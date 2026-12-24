@@ -10,6 +10,7 @@ import {
   projectRelativePathFromRepoPath,
   runGitInCwd,
 } from './git-tools-runtime.mjs'
+import { isPdfPath, readConflictKind } from './git-tools-operation-state.mjs'
 
 const NULL_DEVICE_PATH = '/dev/null'
 
@@ -91,9 +92,9 @@ function parsePorcelainStatusOutput(output = '') {
       previousRepoRelativePath,
       isUntracked: stagedCode === '?' && unstagedCode === '?',
       isIgnored: stagedCode === '!' && unstagedCode === '!',
-      isConflicted: stagedCode === 'U'
-        || unstagedCode === 'U'
-        || ['A', 'D'].includes(stagedCode) && ['A', 'D'].includes(unstagedCode),
+      // Git's seven unmerged pairs (git-status, "Short Format"); AD is a staged add since deleted.
+      conflictKind: readConflictKind(stagedCode, unstagedCode),
+      isConflicted: readConflictKind(stagedCode, unstagedCode) !== '',
       isRenamed: stagedCode === 'R' || unstagedCode === 'R',
       isCopied: stagedCode === 'C' || unstagedCode === 'C',
     })
@@ -102,59 +103,34 @@ function parsePorcelainStatusOutput(output = '') {
   return entries
 }
 
-function parseNumstatBinaryPaths(output = '') {
-  const binaryPaths = new Set()
-  const lines = normalizeNewlines(output).split('\n')
-  for (const line of lines) {
-    const trimmed = String(line || '').trim()
-    if (!trimmed) continue
-    const parts = trimmed.split('\t')
-    if (parts.length < 3) continue
-    if (parts[0] !== '-' || parts[1] !== '-') continue
-    const repoRelativePath = normalizeStatusPath(parts.slice(2).join('\t'))
-    if (repoRelativePath) {
-      binaryPaths.add(repoRelativePath)
-    }
-  }
-  return binaryPaths
-}
-
-function normalizeNumstatPath(value = '') {
-  const normalized = normalizeStatusPath(value)
-  if (!normalized.includes(' => ')) return normalized
-
-  const braceMatch = normalized.match(/^(.*)\{([^{}]+) => ([^{}]+)\}(.*)$/)
-  if (braceMatch) {
-    return normalizeStatusPath(`${braceMatch[1]}${braceMatch[3]}${braceMatch[4]}`)
-  }
-
-  const plainMatch = normalized.match(/^(.+?) => (.+)$/)
-  if (plainMatch) {
-    return normalizeStatusPath(plainMatch[2])
-  }
-
-  return normalized
-}
-
-function parseNumstatLineStats(output = '') {
+function parseNumstatLineStatsZ(output = '') {
   const statsByPath = new Map()
-  const lines = normalizeNewlines(output).split('\n')
-  for (const line of lines) {
-    const trimmed = String(line || '').trim()
-    if (!trimmed) continue
-    const parts = trimmed.split('\t')
-    if (parts.length < 3) continue
+  const fields = String(output || '').split('\0')
+  for (let index = 0; index < fields.length; index += 1) {
+    const field = fields[index]
+    if (!field) continue
+    const match = /^(-|\d+)\t(-|\d+)\t(.*)$/s.exec(field)
+    if (!match) continue
 
-    const pathPart = normalizeNumstatPath(parts.slice(2).join('\t'))
-    if (!pathPart) continue
+    let pathPart = normalizeStatusPath(match[3])
+    let previousPathPart = ''
+    if (!pathPart) {
+      previousPathPart = normalizeStatusPath(fields[index + 1] || '')
+      pathPart = normalizeStatusPath(fields[index + 2] || '')
+      index += 2
+    }
+    if (!pathPart && !previousPathPart) continue
 
-    const isBinary = parts[0] === '-' || parts[1] === '-'
+    const isBinary = match[1] === '-' || match[2] === '-' || isPdfPath(pathPart || previousPathPart)
     const nextStats = {
-      addedLines: isBinary ? 0 : Math.max(0, Number(parts[0] || 0) || 0),
-      deletedLines: isBinary ? 0 : Math.max(0, Number(parts[1] || 0) || 0),
+      addedLines: isBinary ? 0 : Math.max(0, Number(match[1] || 0) || 0),
+      deletedLines: isBinary ? 0 : Math.max(0, Number(match[2] || 0) || 0),
       isBinary,
     }
-    statsByPath.set(pathPart, nextStats)
+    if (pathPart) statsByPath.set(pathPart, nextStats)
+    if (previousPathPart && !statsByPath.has(previousPathPart)) {
+      statsByPath.set(previousPathPart, nextStats)
+    }
   }
   return statsByPath
 }
@@ -197,14 +173,6 @@ export async function readStageEntriesForRepoPath(repoRoot, repoRelativePath = '
   const normalizedPath = String(repoRelativePath || '').trim()
   if (!normalizedPath) return []
   const run = await runGitInCwd(repoRoot, ['ls-files', '--stage', '--', normalizedPath], 'ls-files')
-  if (!run.ok) return []
-  return parseLsFilesStageOutput(run.stdout)
-}
-
-export async function readUnmergedStageEntriesForRepoPath(repoRoot, repoRelativePath = '') {
-  const normalizedPath = String(repoRelativePath || '').trim()
-  if (!normalizedPath) return []
-  const run = await runGitInCwd(repoRoot, ['ls-files', '-u', '--', normalizedPath], 'ls-files')
   if (!run.ok) return []
   return parseLsFilesStageOutput(run.stdout)
 }
@@ -330,16 +298,7 @@ export async function readSubmoduleStatusSummary(repoRoot, repoRelativePath = ''
   }
 }
 
-async function readBinaryPathSet(repoRoot, scope, repoPaths = []) {
-  const normalizedPaths = Array.isArray(repoPaths) ? repoPaths.filter(Boolean) : []
-  if (normalizedPaths.length === 0) return new Set()
-  const args = ['diff', '--numstat']
-  if (normalizeGitScope(scope) === 'staged') args.push('--cached')
-  args.push('--', ...normalizedPaths)
-  const run = await runGitInCwd(repoRoot, args, 'diff')
-  if (!run.ok) return new Set()
-  return parseNumstatBinaryPaths(run.stdout)
-}
+const UNTRACKED_STAT_CONCURRENCY = 16
 
 async function readSubmodulePathSet(repoRoot, repoPaths = []) {
   const normalizedPaths = Array.isArray(repoPaths) ? repoPaths.filter(Boolean) : []
@@ -352,19 +311,120 @@ async function readSubmodulePathSet(repoRoot, repoPaths = []) {
 async function readScopedNumstatMap(repoRoot, scope, repoPaths = []) {
   const normalizedPaths = Array.isArray(repoPaths) ? repoPaths.filter(Boolean) : []
   if (normalizedPaths.length === 0) return new Map()
-  const args = ['diff', '--numstat']
+  const args = ['diff', '--numstat', '-z']
   if (normalizeGitScope(scope) === 'staged') args.push('--cached')
   args.push('--', ...normalizedPaths)
-  const run = await runGitInCwd(repoRoot, args, 'diff')
+  const run = await runGitInCwd(repoRoot, args, 'diff', { protocolOutput: true })
   if (!run.ok) return new Map()
-  return parseNumstatLineStats(run.stdout)
+  return parseNumstatLineStatsZ(run.stdout)
 }
 
-export async function collectGitStatusEntries(projectRoot, repoInfo) {
-  const statusRun = await runGitInCwd(
+// A new file too large to read whole is counted in pieces, so the totals include it.
+const MAX_COUNTED_FILE_BYTES = 64 * 1024 * 1024
+// The header reads the status again and again; an unchanged large file is counted once.
+const largeFileCounts = new Map()
+const MAX_LARGE_FILE_COUNTS = 200
+
+async function countLargeFileLines(handle, size) {
+  const buffer = Buffer.alloc(256 * 1024)
+  let position = 0
+  let lines = 0
+  let last = 0
+  while (position < size) {
+    const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, size - position), position)
+    if (!bytesRead) return null // The file shrank while it was read.
+    if (position === 0 && buffer.subarray(0, Math.min(bytesRead, 8000)).includes(0)) return { addedLines: 0, isBinary: true }
+    for (let at = buffer.indexOf(10); at >= 0 && at < bytesRead; at = buffer.indexOf(10, at + 1)) lines += 1
+    last = buffer[bytesRead - 1]
+    position += bytesRead
+  }
+  return { addedLines: last === 10 ? lines : lines + 1, isBinary: false }
+}
+
+export async function readUntrackedLineStats(repoRoot, entries, { includeFileMeta = false } = {}) {
+  const stats = new Map()
+  const maxBytes = 2 * 1024 * 1024
+  const untracked = []
+  for (const entry of entries || []) {
+    if (entry?.isUntracked) untracked.push(entry)
+  }
+  if (untracked.length === 0) return stats
+
+  let nextIndex = 0
+  const worker = async () => {
+    while (nextIndex < untracked.length) {
+      const entry = untracked[nextIndex]
+      nextIndex += 1
+      const absolutePath = path.join(repoRoot, entry.repoRelativePath)
+      let handle = null
+      try {
+        const stat = await fs.lstat(absolutePath)
+        if (stat.isSymbolicLink()) {
+          stats.set(entry.repoRelativePath, { addedLines: 1, deletedLines: 0, isBinary: false })
+          continue
+        }
+        if (!stat.isFile() || stat.size > MAX_COUNTED_FILE_BYTES) continue
+        if (stat.size === 0) {
+          stats.set(entry.repoRelativePath, includeFileMeta
+            ? { addedLines: 0, deletedLines: 0, isBinary: false, mtimeMs: stat.mtimeMs, size: 0 }
+            : { addedLines: 0, deletedLines: 0, isBinary: false })
+          continue
+        }
+        if (isPdfPath(absolutePath)) {
+          stats.set(entry.repoRelativePath, {
+            addedLines: 0, deletedLines: 0, isBinary: true, ...(includeFileMeta ? { mtimeMs: stat.mtimeMs, size: stat.size } : {}),
+          })
+          continue
+        }
+        handle = await fs.open(absolutePath, 'r')
+        if (stat.size > maxBytes) {
+          const key = `${stat.mtimeMs}:${stat.size}`
+          const known = largeFileCounts.get(absolutePath)
+          const counted = known?.key === key ? known.counted : await countLargeFileLines(handle, stat.size)
+          largeFileCounts.delete(absolutePath)
+          if (counted) largeFileCounts.set(absolutePath, { key, counted })
+          if (largeFileCounts.size > MAX_LARGE_FILE_COUNTS) largeFileCounts.delete(largeFileCounts.keys().next().value)
+          if (counted) {
+            stats.set(entry.repoRelativePath, {
+              ...counted, deletedLines: 0, ...(includeFileMeta ? { mtimeMs: stat.mtimeMs, size: stat.size } : {}),
+            })
+          }
+          continue
+        }
+        const buffer = Buffer.alloc(Math.min(stat.size + 1, maxBytes + 1))
+        let length = 0
+        while (length < buffer.length) {
+          const { bytesRead } = await handle.read(buffer, length, buffer.length - length, length)
+          if (!bytesRead) break
+          length += bytesRead
+        }
+        if (length > stat.size) continue // The file changed while the status was collected.
+        const bytes = buffer.subarray(0, length)
+        const isBinary = bytes.subarray(0, 8000).includes(0)
+        const content = isBinary ? '' : normalizeNewlines(bytes.toString('utf8'))
+        const addedLines = content ? content.split('\n').length - (content.endsWith('\n') ? 1 : 0) : 0
+        stats.set(entry.repoRelativePath, includeFileMeta
+          ? { addedLines, deletedLines: 0, isBinary, mtimeMs: stat.mtimeMs, size: stat.size }
+          : { addedLines, deletedLines: 0, isBinary })
+      } catch {
+        // A concurrently removed, unreadable or large file has no trustworthy line count.
+      } finally {
+        await handle?.close().catch(() => {})
+      }
+    }
+  }
+
+  const workerCount = Math.min(UNTRACKED_STAT_CONCURRENCY, untracked.length)
+  await Promise.all(Array.from({ length: workerCount }, () => worker()))
+  return stats
+}
+
+export async function collectGitStatusEntries(projectRoot, repoInfo, { statusRun: precomputedStatusRun = null } = {}) {
+  const statusRun = precomputedStatusRun || await runGitInCwd(
     repoInfo.repoRoot,
     ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
     'status',
+    { protocolOutput: true },
   )
   if (!statusRun.ok) {
     return {
@@ -377,45 +437,86 @@ export async function collectGitStatusEntries(projectRoot, repoInfo) {
   const rawEntries = parsePorcelainStatusOutput(statusRun.stdout)
     .filter((entry) => entry.isIgnored !== true)
 
-  const repoPaths = Array.from(new Set(
-    rawEntries
-      .flatMap((entry) => [entry.repoRelativePath, entry.previousRepoRelativePath])
-      .filter(Boolean),
-  ))
+  const scopedEntries = []
+  const stagedTrackedPathSet = new Set()
+  const unstagedTrackedPathSet = new Set()
+  const trackedPathSet = new Set()
+  const untrackedEntries = []
 
-  const [stagedBinaryPaths, unstagedBinaryPaths, submodulePaths, stagedNumstat, unstagedNumstat] = await Promise.all([
-    readBinaryPathSet(repoInfo.repoRoot, 'staged', repoPaths),
-    readBinaryPathSet(repoInfo.repoRoot, 'unstaged', repoPaths),
-    readSubmodulePathSet(repoInfo.repoRoot, repoPaths),
-    readScopedNumstatMap(repoInfo.repoRoot, 'staged', repoPaths),
-    readScopedNumstatMap(repoInfo.repoRoot, 'unstaged', repoPaths),
+  for (const entry of rawEntries) {
+    const projectRelativePath = projectRelativePathFromRepoPath(
+      repoInfo.projectRoot,
+      repoInfo.repoRoot,
+      entry.repoRelativePath,
+    )
+    const previousProjectRelativePath = projectRelativePathFromRepoPath(
+      repoInfo.projectRoot,
+      repoInfo.repoRoot,
+      entry.previousRepoRelativePath,
+    )
+    if (!projectRelativePath && !previousProjectRelativePath) continue
+
+    const stagedKind = readScopedStatusKind(entry.stagedCode)
+    const unstagedKind = readScopedStatusKind(entry.unstagedCode)
+    const hasStagedChanges = !entry.isUntracked && stagedKind !== 'none' && stagedKind !== 'ignored'
+    const hasUnstagedChanges = entry.isUntracked || (unstagedKind !== 'none' && unstagedKind !== 'ignored')
+
+    scopedEntries.push({
+      entry,
+      projectRelativePath,
+      previousProjectRelativePath,
+      stagedKind,
+      unstagedKind,
+      hasStagedChanges,
+      hasUnstagedChanges,
+    })
+
+    if (entry.isUntracked) {
+      untrackedEntries.push(entry)
+    } else {
+      if (entry.repoRelativePath) trackedPathSet.add(entry.repoRelativePath)
+      if (entry.previousRepoRelativePath) trackedPathSet.add(entry.previousRepoRelativePath)
+      if (hasStagedChanges) {
+        if (entry.repoRelativePath) stagedTrackedPathSet.add(entry.repoRelativePath)
+        if (entry.previousRepoRelativePath) stagedTrackedPathSet.add(entry.previousRepoRelativePath)
+      }
+      if (hasUnstagedChanges) {
+        if (entry.repoRelativePath) unstagedTrackedPathSet.add(entry.repoRelativePath)
+        if (entry.previousRepoRelativePath) unstagedTrackedPathSet.add(entry.previousRepoRelativePath)
+      }
+    }
+  }
+
+  const [submodulePaths, stagedNumstat, unstagedNumstat, untrackedStats] = await Promise.all([
+    trackedPathSet.size > 0 ? readSubmodulePathSet(repoInfo.repoRoot, [...trackedPathSet]) : Promise.resolve(new Set()),
+    stagedTrackedPathSet.size > 0 ? readScopedNumstatMap(repoInfo.repoRoot, 'staged', [...stagedTrackedPathSet]) : Promise.resolve(new Map()),
+    unstagedTrackedPathSet.size > 0 ? readScopedNumstatMap(repoInfo.repoRoot, 'unstaged', [...unstagedTrackedPathSet]) : Promise.resolve(new Map()),
+    untrackedEntries.length > 0 ? readUntrackedLineStats(repoInfo.repoRoot, untrackedEntries) : Promise.resolve(new Map()),
   ])
 
-  const entries = rawEntries
-    .map((entry) => {
-      const projectRelativePath = projectRelativePathFromRepoPath(
-        repoInfo.projectRoot,
-        repoInfo.repoRoot,
-        entry.repoRelativePath,
-      )
-      const previousProjectRelativePath = projectRelativePathFromRepoPath(
-        repoInfo.projectRoot,
-        repoInfo.repoRoot,
-        entry.previousRepoRelativePath,
-      )
-      if (!projectRelativePath && !previousProjectRelativePath) return null
-
+  const entries = scopedEntries
+    .map(({
+      entry,
+      projectRelativePath,
+      previousProjectRelativePath,
+      stagedKind,
+      unstagedKind,
+      hasStagedChanges,
+      hasUnstagedChanges,
+    }) => {
       const preferredRepoRelativePath = entry.repoRelativePath || entry.previousRepoRelativePath
       const preferredProjectRelativePath = projectRelativePath || previousProjectRelativePath
-      const stagedKind = readScopedStatusKind(entry.stagedCode)
-      const unstagedKind = readScopedStatusKind(entry.unstagedCode)
-      const hasStagedChanges = !entry.isUntracked && stagedKind !== 'none' && stagedKind !== 'ignored'
-      const hasUnstagedChanges = entry.isUntracked || (unstagedKind !== 'none' && unstagedKind !== 'ignored')
       const isSubmodule = submodulePaths.has(entry.repoRelativePath) || submodulePaths.has(entry.previousRepoRelativePath)
-      const isBinary = stagedBinaryPaths.has(entry.repoRelativePath)
-        || stagedBinaryPaths.has(entry.previousRepoRelativePath)
-        || unstagedBinaryPaths.has(entry.repoRelativePath)
-        || unstagedBinaryPaths.has(entry.previousRepoRelativePath)
+      const stagedLineStats = stagedNumstat.get(entry.repoRelativePath)
+        || stagedNumstat.get(entry.previousRepoRelativePath)
+        || null
+      const unstagedLineStats = unstagedNumstat.get(entry.repoRelativePath)
+        || unstagedNumstat.get(entry.previousRepoRelativePath)
+        || untrackedStats.get(entry.repoRelativePath)
+        || null
+      const isBinary = stagedLineStats?.isBinary === true
+        || unstagedLineStats?.isBinary === true
+        || untrackedStats.get(entry.repoRelativePath)?.isBinary === true
       const unsupportedReason = entry.isConflicted
         ? 'merge_conflict'
         : isBinary
@@ -426,12 +527,6 @@ export async function collectGitStatusEntries(projectRoot, repoInfo) {
       const inlineUnsupportedReason = unsupportedReason
         || (entry.isRenamed || entry.isCopied ? 'rename' : '')
         || (stagedKind === 'deleted' || unstagedKind === 'deleted' ? 'deleted_file' : '')
-      const stagedLineStats = stagedNumstat.get(entry.repoRelativePath)
-        || stagedNumstat.get(entry.previousRepoRelativePath)
-        || null
-      const unstagedLineStats = unstagedNumstat.get(entry.repoRelativePath)
-        || unstagedNumstat.get(entry.previousRepoRelativePath)
-        || null
 
       return {
         key: buildStatusKey({
@@ -452,6 +547,7 @@ export async function collectGitStatusEntries(projectRoot, repoInfo) {
         isUntracked: entry.isUntracked,
         isIgnored: entry.isIgnored,
         isConflicted: entry.isConflicted,
+        conflictKind: entry.conflictKind,
         isRenamed: entry.isRenamed,
         isCopied: entry.isCopied,
         isDeleted: stagedKind === 'deleted' || unstagedKind === 'deleted',

@@ -4,7 +4,6 @@ import assert from 'node:assert/strict'
 import {
   applyAdaptiveBudgetDiagnosticsState,
   buildAdaptiveBudgetUserExplanation,
-  buildToolWorkflowTelemetryPayload,
   buildWriteIntentWithoutMutationReason,
   classifyToolWorkflowFamily,
   formatRuntimeDiagnosticsDetail,
@@ -19,7 +18,7 @@ import {
 } from '../../src/main/chat/chat-runtime-diagnostics.mjs'
 import { createRuntimeDiagnosticsEmitter } from '../../src/main/ipc-handlers/chat-stream-handler-runtime-diagnostics.mjs'
 import { summarizeCanonicalTurnToolEvidence } from '../../src/main/chat/chat-runtime-diagnostic-evidence.mjs'
-import { resolveProviderModelAdapter } from '../../src/main/api-clients/provider-model-adapters.mjs'
+import { resolveProviderModelAdapter } from '../../src/common/api-clients/provider-model-adapters.mjs'
 import {
   applyDevToolSurfaceDiagnostics,
   recordDevCapabilityCatalogOperation,
@@ -167,10 +166,8 @@ test('formatRuntimeDiagnosticsDetail emits the strict runtime contract summary',
   const detail = formatRuntimeDiagnosticsDetail({
     providerId: 'openai',
     model: 'gpt-5.4',
-    authMethod: 'account',
+    authMethod: 'api_key',
     permissionMode: 'autonomy',
-    persistedPermissionMode: 'ask',
-    permissionModeInSync: false,
     adapterSelection: 'curated',
     adapterReason: 'registry_exact',
     adapterId: 'openai:gpt-5.4',
@@ -185,11 +182,9 @@ test('formatRuntimeDiagnosticsDetail emits the strict runtime contract summary',
     workspaceTrustSource: 'workspace_guardrails',
     toolSurfaceKind: 'mixed',
     toolSurfaceComponents: ['addom_native', 'openai_hosted'],
-    delegationBackend: 'openai_native',
-    availableDelegationBackends: ['openai_native', 'addom_moa'],
-    delegationBackendPreference: 'auto',
+    delegationBackend: 'addom_moa',
+    availableDelegationBackends: ['addom_moa'],
     delegationBackendReason: 'capability_default',
-    nativeCollaborationModeId: 'plan',
     mixedToolSurfaceDetected: true,
     modelSupportsTools: true,
     modelSupportsAnyToolSurface: true,
@@ -225,14 +220,11 @@ test('formatRuntimeDiagnosticsDetail emits the strict runtime contract summary',
   assert.match(detail, /availability_gates: upstream:openai/i)
   assert.match(detail, /wire_api: ai_sdk_stream_text:openai/i)
   assert.match(detail, /tool_surface_kind: mixed/i)
-  assert.match(detail, /delegation_backend: openai_native/i)
-  assert.match(detail, /delegation_backends_available: openai_native, addom_moa/i)
-  assert.match(detail, /delegation_backend_preference: auto/i)
+  assert.match(detail, /delegation_backend: addom_moa/i)
+  assert.match(detail, /delegation_backends_available: addom_moa/i)
   assert.match(detail, /delegation_backend_reason: capability_default/i)
-  assert.match(detail, /native_collaboration_mode_id: plan/i)
   assert.match(detail, /model_any_tool_surface: true/i)
   assert.match(detail, /model_tool_support_mode: openai_hosted/i)
-  assert.match(detail, /permission_mode_in_sync: false/i)
   assert.match(detail, /capability_block_reasons: missing_vector_store/i)
   assert.match(detail, /guardrail_failures: repeated_tool_call_loop/i)
   assert.match(detail, /surface_policy_reresolution: model_changed/i)
@@ -289,76 +281,6 @@ test('formatRuntimeDiagnosticsDetail includes provider-owned runtime context exp
   assert.match(detail, /model_tool_support_mode: provider_owned_runtime_only/i)
   assert.match(detail, /capability_block_reasons: provider_owned_runtime_no_local_tool_calls/i)
   assert.match(detail, /surface_resolution_failure: provider_owned_runtime_no_local_tool_calls/i)
-})
-
-test('formatRuntimeDiagnosticsDetail includes OpenAI account auto-compaction diagnostics explicitly', () => {
-  const detail = formatRuntimeDiagnosticsDetail({
-    providerId: 'openai',
-    model: 'gpt-5.4',
-    providerNativeRuntimeFamily: 'codex_app_server_chatgpt',
-    providerNativeRuntimeMode: 'provider_owned_runtime',
-    accountAutoCompactionEnabled: true,
-    accountAutoCompactionTokenLimit: 180000,
-    accountAutoCompactionPromptConfigured: true,
-  })
-
-  assert.match(detail, /provider_native_runtime_family: codex_app_server_chatgpt/i)
-  assert.match(detail, /account_auto_compaction_enabled: true/i)
-  assert.match(detail, /account_auto_compaction_token_limit: 180000/i)
-  assert.match(detail, /account_auto_compaction_prompt_configured: true/i)
-})
-
-test('formatRuntimeDiagnosticsDetail includes explicit OpenAI auth parity drift diagnostics', () => {
-  const detail = formatRuntimeDiagnosticsDetail({
-    providerId: 'openai',
-    model: 'gpt-5.4',
-    authMethod: 'account',
-    accountRuntimeStatus: 'parity',
-    openAIAuthParityStatus: 'mismatch',
-    openAIAuthParityCoreSummary: ['web_search=equivalent_native', 'shell=equivalent_native'],
-    openAIAuthParityExceptions: [],
-    openAIAuthParityMismatches: [{
-      capabilityId: 'shell',
-      apiKeySupported: true,
-      accountSupported: false,
-      accountStatus: 'parity',
-    }],
-  })
-
-  assert.match(detail, /auth_method: account/i)
-  assert.match(detail, /account_runtime_status: parity/i)
-  assert.match(detail, /openai_auth_parity_status: mismatch/i)
-  assert.match(detail, /openai_auth_parity_core: web_search=equivalent_native, shell=equivalent_native/i)
-  assert.doesNotMatch(detail, /openai_auth_parity_exceptions:/i)
-  assert.match(detail, /openai_auth_parity_mismatches: shell\(api=true,account=false,status=parity\)/i)
-})
-
-test('formatRuntimeDiagnosticsDetail includes memory context lane counts and token estimates', () => {
-  const detail = formatRuntimeDiagnosticsDetail({
-    memoryContextNodeCount: 5,
-    memoryContextEstimatedTokens: 240,
-    memoryContextLaneCounts: {
-      thread: 4,
-      project: 1,
-      global: 0,
-    },
-    memoryContextLaneEstimatedTokens: {
-      thread: 192,
-      project: 48,
-      global: 0,
-    },
-    memoryContextPromotionCounts: {
-      thread: 0,
-      project: 1,
-      global: 0,
-    },
-  })
-
-  assert.match(detail, /memory_context_node_count: 5/i)
-  assert.match(detail, /memory_context_estimated_tokens: 240/i)
-  assert.match(detail, /memory_context_lane_counts: thread=4, project=1/i)
-  assert.match(detail, /memory_context_lane_estimated_tokens: thread=192, project=48/i)
-  assert.match(detail, /memory_context_promoted_lane_counts: project=1/i)
 })
 
 test('formatRuntimeDiagnosticsDetail explains adaptive Anthropic budget posture and hides credential material', () => {
@@ -546,10 +468,6 @@ test('summarizeRuntimeDiagnostics promotes zero-tool and mixed-surface incidents
     { type: 'warning', label: 'Runtime diagnostics: model emitted textual approval request without tool call' },
   )
   assert.deepEqual(
-    summarizeRuntimeDiagnostics({ openAIAuthParityStatus: 'mismatch' }),
-    { type: 'warning', label: 'Runtime diagnostics: openai_auth_surface_mismatch' },
-  )
-  assert.deepEqual(
     summarizeRuntimeDiagnostics({ toolResultSpilloverDegraded: true }),
     { type: 'warning', label: 'Runtime diagnostics: spillover persistence degraded' },
   )
@@ -619,15 +537,13 @@ test('formatRuntimeDiagnosticsDetail includes textual-approval-without-tool-call
   assert.match(detail, /model_textual_approval_cue_count: 2/i)
 })
 
-test('tool workflow telemetry helpers keep a low-cardinality payload', () => {
+test('tool workflow counters appear in runtime diagnostics', () => {
   const diagnostics = {
     providerId: 'openai',
     model: 'gpt-5.4',
-    authMethod: 'account',
+    authMethod: 'api_key',
     delegationBackend: 'addom_moa',
-    delegationBackendPreference: 'addom_moa',
-    availableDelegationBackends: ['openai_native', 'addom_moa'],
-    nativeCollaborationModeId: '',
+    availableDelegationBackends: ['addom_moa'],
     toolWorkflowLintRejectCount: 0,
     toolWorkflowLintWarnCount: 0,
     toolWorkflowRerouteCount: 0,
@@ -637,7 +553,6 @@ test('tool workflow telemetry helpers keep a low-cardinality payload', () => {
     toolWorkflowWriteIntentDetected: false,
     toolWorkflowApplyPatchFailureCount: 0,
     toolWorkflowApplyPatchRetryAllowedCount: 1,
-    toolWorkflowApplyPatchHardBlockCount: 1,
     toolWorkflowRawDelegationExposureCount: 1,
     toolWorkflowCompactDelegationOnlyExposureCount: 0,
     toolWorkflowFetchBrowserCoexposureCount: 1,
@@ -685,54 +600,9 @@ test('tool workflow telemetry helpers keep a low-cardinality payload', () => {
     finishedAt: 260,
   })
 
-  const payload = buildToolWorkflowTelemetryPayload(diagnostics, {
-    threadId: 'thread_telemetry',
-    turnId: 'turn_telemetry',
-  })
   const detail = formatRuntimeDiagnosticsDetail(diagnostics)
 
   assert.equal(classifyToolWorkflowFamily('edit_file'), 'file')
-  assert.deepEqual(payload, {
-    threadId: 'thread_telemetry',
-    turnId: 'turn_telemetry',
-    version: 2,
-    providerId: 'openai',
-    model: 'gpt-5.4',
-    authMethod: 'account',
-    toolSurfaceKind: '',
-    delegationBackend: 'addom_moa',
-    delegationBackendPreference: 'addom_moa',
-    availableDelegationBackends: ['openai_native', 'addom_moa'],
-    nativeCollaborationModeId: '',
-    lintRejectCount: 1,
-    lintWarnCount: 0,
-    rerouteCount: 1,
-    wrongToolRetryCount: 1,
-    shadowIntent: 'targeted_edit',
-    shadowIntentConfidence: 'high',
-    requestedToolCount: 5,
-    activeToolCount: 3,
-    surfaceNarrowed: true,
-    suppressedToolCount: 2,
-    writeIntentDetected: true,
-    applyPatchFailureCount: 1,
-    applyPatchRetryAllowedCount: 1,
-    applyPatchHardBlockCount: 1,
-    rawDelegationExposureCount: 1,
-    compactDelegationOnlyExposureCount: 0,
-    fetchBrowserCoexposureCount: 1,
-    firstSuccessfulMutationLatencyMs: 160,
-    failureClassCounts: { MALFORMED_PATCH_SYNTAX: 2 },
-    failureStageCounts: { pre_execution_lint: 1 },
-    failureReasonCounts: { lint_rejected: 1 },
-    toolIdentityFailureCounts: { 'apply_patch=>apply_patch': 1 },
-    executionPathFailureCounts: { pre_execution: 1 },
-    toolAttemptCounts: { apply_patch: 1, write_file: 1 },
-    toolFailureCounts: { apply_patch: 1 },
-    writeToolFailureCounts: { apply_patch: 1 },
-    lintCodeCounts: { apply_patch_missing_hunk: 1 },
-    toolFamilyCounts: { file: 3 },
-  })
   assert.match(detail, /tool_workflow_summary: lint_reject=1, lint_warn=0, reroute=1, wrong_tool_retry=1/i)
   assert.match(detail, /tool_workflow_failure_classes: MALFORMED_PATCH_SYNTAX=2/i)
   assert.match(detail, /tool_workflow_failure_stages: pre_execution_lint=1/i)
@@ -746,84 +616,11 @@ test('tool workflow telemetry helpers keep a low-cardinality payload', () => {
   assert.match(detail, /tool_workflow_surface_narrowed: true \(2 suppressed\)/i)
   assert.match(detail, /tool_workflow_apply_patch_failures: 1/i)
   assert.match(detail, /tool_workflow_apply_patch_retry_allowed: 1/i)
-  assert.match(detail, /tool_workflow_apply_patch_hard_block: 1/i)
   assert.match(detail, /delegation_backend: addom_moa/i)
-  assert.match(detail, /delegation_backends_available: openai_native, addom_moa/i)
-  assert.match(detail, /delegation_backend_preference: addom_moa/i)
+  assert.match(detail, /delegation_backends_available: addom_moa/i)
   assert.match(detail, /tool_workflow_raw_delegation_exposure: 1/i)
   assert.match(detail, /tool_workflow_fetch_browser_coexposure: 1/i)
   assert.match(detail, /tool_workflow_first_successful_mutation_ms: 160/i)
-})
-
-test('buildToolWorkflowTelemetryPayload emits baseline payloads for narrowed zero-error execute turns', () => {
-  const payload = buildToolWorkflowTelemetryPayload({
-    providerId: 'openai',
-    model: 'gpt-5.4',
-    toolSurfaceKind: 'addom_native',
-    toolShadowIntent: 'targeted_edit',
-    toolShadowIntentConfidence: 'high',
-    requestedToolCount: 4,
-    activeToolCount: 2,
-    toolWorkflowSurfaceNarrowed: true,
-    toolWorkflowSuppressedToolCount: 2,
-    toolWorkflowToolAttemptCounts: {},
-    toolWorkflowToolFailureCounts: {},
-    toolWorkflowWriteFailureCounts: {},
-    toolWorkflowFailureClassCounts: {},
-    toolWorkflowLintCodeCounts: {},
-    toolWorkflowFamilyCounts: {},
-    toolWorkflowApplyPatchRetryAllowedCount: 0,
-    toolWorkflowApplyPatchHardBlockCount: 0,
-    toolWorkflowRawDelegationExposureCount: 0,
-    toolWorkflowCompactDelegationOnlyExposureCount: 1,
-    toolWorkflowFetchBrowserCoexposureCount: 1,
-    nativeCollaborationModeId: '',
-  }, {
-    threadId: 'thread_zero',
-    turnId: 'turn_zero',
-  })
-
-  assert.deepEqual(payload, {
-    threadId: 'thread_zero',
-    turnId: 'turn_zero',
-    version: 2,
-    providerId: 'openai',
-    model: 'gpt-5.4',
-    authMethod: '',
-    toolSurfaceKind: 'addom_native',
-    delegationBackend: '',
-    delegationBackendPreference: '',
-    availableDelegationBackends: [],
-    nativeCollaborationModeId: '',
-    lintRejectCount: 0,
-    lintWarnCount: 0,
-    rerouteCount: 0,
-    wrongToolRetryCount: 0,
-    shadowIntent: 'targeted_edit',
-    shadowIntentConfidence: 'high',
-    requestedToolCount: 4,
-    activeToolCount: 2,
-    surfaceNarrowed: true,
-    suppressedToolCount: 2,
-    writeIntentDetected: false,
-    applyPatchFailureCount: 0,
-    applyPatchRetryAllowedCount: 0,
-    applyPatchHardBlockCount: 0,
-    rawDelegationExposureCount: 0,
-    compactDelegationOnlyExposureCount: 1,
-    fetchBrowserCoexposureCount: 1,
-    firstSuccessfulMutationLatencyMs: 0,
-    failureClassCounts: {},
-    failureStageCounts: {},
-    failureReasonCounts: {},
-    toolIdentityFailureCounts: {},
-    executionPathFailureCounts: {},
-    toolAttemptCounts: {},
-    toolFailureCounts: {},
-    writeToolFailureCounts: {},
-    lintCodeCounts: {},
-    toolFamilyCounts: {},
-  })
 })
 
 test('formatRuntimeDiagnosticsDetail summarizes shell file-change hydration suppression reasons', () => {
@@ -936,22 +733,6 @@ test('canonical runtime evidence deduplicates local and provider-native tool act
       meta: { toolCallId: 'native-web-1', toolName: 'web_search' },
     },
     {
-      eventId: 4,
-      turnId: 'turn-runtime',
-      kind: 'openai_continuity_status',
-      meta: {
-        accountProtocol: { runtime: { version: '0.124.0' } },
-        accountNativeActivity: {
-          webSearch: { itemIds: ['native-web-1'], completed: true },
-          commandExecution: { itemIds: ['native-command-1'], completed: true },
-          fileChange: { itemIds: ['native-file-1'], completed: true },
-          imageGeneration: { itemIds: ['native-image-1'], completed: true },
-          plan: { itemIds: ['native-plan-1'], completed: true },
-          reviewMode: { itemIds: ['native-review-1'], entered: true },
-        },
-      },
-    },
-    {
       eventId: 5,
       turnId: 'other-turn',
       kind: 'tool_executing',
@@ -962,10 +743,9 @@ test('canonical runtime evidence deduplicates local and provider-native tool act
   assert.deepEqual(evidence, {
     available: true,
     localToolCallCount: 1,
-    providerToolCallCount: 4,
-    totalToolCallCount: 5,
-    usedTools: ['command_execution', 'file_change', 'image_generation', 'read_file', 'web_search'],
-    providerRuntimeVersion: '0.124.0',
+    providerToolCallCount: 1,
+    totalToolCallCount: 2,
+    usedTools: ['read_file', 'web_search'],
   })
 })
 
@@ -983,29 +763,14 @@ test('runtime diagnostics reconcile mutable counters with canonical provider act
     errorDiagnostics: diagnostics,
     getAdapterProfile: () => ({
       providerId: 'openai',
-      wireApi: 'codex_app_server_chatgpt',
-      transportFamily: 'openai_account',
-      openaiRuntimeSupport: {
-        authMethod: 'account',
-        providerNativeRuntimeMode: 'provider_owned_runtime',
-      },
+      openaiRuntimeSupport: { authMethod: 'api_key' },
     }),
     activeThreadId: 'thread-runtime',
     activeTurnId: 'turn-runtime',
-    readTimelineEvents: () => [{
-      eventId: 1,
-      turnId: 'turn-runtime',
-      kind: 'openai_continuity_status',
-      meta: {
-        accountProtocol: { runtime: { version: '0.124.0' } },
-        accountNativeActivity: {
-          webSearch: { itemIds: ['native-web-1'], completed: true },
-          commandExecution: { itemIds: ['native-command-1'], completed: true },
-          fileChange: { itemIds: ['native-file-1'], completed: true },
-          imageGeneration: { itemIds: ['native-image-1'], completed: true },
-        },
-      },
-    }],
+    readTimelineEvents: () => [
+      { eventId: 1, turnId: 'turn-runtime', kind: 'provider_tool_output', meta: { toolCallId: 'web-1', toolName: 'web_search' } },
+      { eventId: 2, turnId: 'turn-runtime', kind: 'provider_tool_output', meta: { toolCallId: 'image-1', toolName: 'image_generation' } },
+    ],
     addomBuildIdentity: {
       version: '1.0.0',
       mode: 'development',
@@ -1017,21 +782,14 @@ test('runtime diagnostics reconcile mutable counters with canonical provider act
 
   emit()
 
-  assert.equal(diagnostics.toolCallCount, 4)
+  assert.equal(diagnostics.toolCallCount, 2)
   assert.equal(diagnostics.zeroToolExecuteTurn, false)
-  assert.deepEqual(diagnostics.usedTools, [
-    'command_execution',
-    'file_change',
-    'image_generation',
-    'web_search',
-  ])
+  assert.deepEqual(diagnostics.usedTools, ['image_generation', 'web_search'])
   assert.equal(sent.length, 1)
-  assert.match(sent[0].payload.detail, /tool_calls_emitted: 4/i)
+  assert.match(sent[0].payload.detail, /tool_calls_emitted: 2/i)
   assert.match(sent[0].payload.detail, /tool_activity_evidence: canonical_timeline/i)
-  assert.match(sent[0].payload.detail, /tool_activity_counts: local=0, provider_native=4, total=4/i)
-  assert.match(sent[0].payload.detail, /provider_runtime_version: 0\.124\.0/i)
+  assert.match(sent[0].payload.detail, /tool_activity_counts: local=0, provider_native=2, total=2/i)
   assert.match(sent[0].payload.detail, /addom_build_identity: version=1\.0\.0, mode=development, process_id=4242/i)
-  assert.match(sent[0].payload.detail, /image_generation_protocol_support: supported .*qualification=qualified/i)
   assert.doesNotMatch(sent[0].payload.detail, /zero_tool_execute_turn: true/i)
 })
 
@@ -1050,7 +808,7 @@ test('provider-owned diagnostics do not assert zero tool activity when canonical
     getAdapterProfile: () => ({
       providerId: 'openai',
       openaiRuntimeSupport: {
-        authMethod: 'account',
+        authMethod: 'api_key',
         providerNativeRuntimeMode: 'provider_owned_runtime',
       },
     }),

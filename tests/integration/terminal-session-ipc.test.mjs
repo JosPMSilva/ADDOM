@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
+import os from 'node:os'
 import test from 'node:test'
 
 import { registerTerminalSessionHandlers } from '../../src/main/ipc-handlers/terminal-session.mjs'
@@ -91,6 +92,9 @@ function createIpcMainHarness() {
   }
 }
 
+// The stored permission mode the handlers read; requests never carry their own.
+let storedMode = 'ask'
+
 test('terminal session IPC exposes deterministic lifecycle handlers and subscription cleanup', async () => {
   const harness = createIpcMainHarness()
   const sender = new FakeSender()
@@ -104,6 +108,7 @@ test('terminal session IPC exposes deterministic lifecycle handlers and subscrip
   })
   const registration = registerTerminalSessionHandlers({
     ipcMainImpl: harness.ipcMain,
+    readPermissionMode: () => storedMode,
     sessionManager: manager,
   })
 
@@ -128,14 +133,6 @@ test('terminal session IPC exposes deterministic lifecycle handlers and subscrip
   assert.equal(attached.ok, true)
   assert.equal(attached.session.id, 'term_ipc_1')
 
-  const readSnapshot = await harness.invoke('v1:terminal:session:read-snapshot', { sender }, {
-    sessionId: 'term_ipc_1',
-  })
-  assert.equal(readSnapshot.ok, true)
-  assert.equal(readSnapshot.sessionId, 'term_ipc_1')
-  assert.match(readSnapshot.summary, /Read a terminal snapshot from term_ipc_1/i)
-  assert.equal(readSnapshot.output.mode, 'buffer_tail')
-
   const publishedVisibleSnapshot = await harness.invoke('v1:terminal:session:publish-visible-snapshot', { sender }, {
     sessionId: 'term_ipc_1',
     text: 'visible prompt> ',
@@ -154,8 +151,14 @@ test('terminal session IPC exposes deterministic lifecycle handlers and subscrip
   assert.equal(subscription.ok, true)
   assert.match(subscription.subscriptionId, /^term_sub_/)
 
-  pty.emitData('ready\n')
+  pty.emitData('rea')
+  pty.emitData('dy\n')
+  // Output frames of one session are joined for a short window, then sent as one.
+  assert.equal(sender.sent.length, 0)
+  await new Promise((resolve) => setTimeout(resolve, 60))
   assert.equal(sender.sent.length, 1)
+  assert.equal(sender.sent[0].payload.event.chunk.data, 'ready\n')
+  assert.equal(sender.sent[0].payload.event.session.id, 'term_ipc_1')
   assert.equal(sender.sent[0].channel, 'v1:terminal:session:event')
   assert.equal(sender.sent[0].payload.subscriptionId, subscription.subscriptionId)
   assert.equal(sender.sent[0].payload.event.type, 'data')
@@ -175,18 +178,11 @@ test('terminal session IPC exposes deterministic lifecycle handlers and subscrip
   assert.equal(resizeResult.ok, true)
   assert.deepEqual(pty.resizes, [{ cols: 120, rows: 40 }])
 
-  const signalResult = await harness.invoke('v1:terminal:session:signal', { sender }, {
-    sessionId: 'term_ipc_1',
-    signal: 'SIGTERM',
-  })
-  assert.equal(signalResult.ok, true)
-  assert.deepEqual(pty.kills, ['SIGTERM'])
-
   const interruptResult = await harness.invoke('v1:terminal:session:interrupt', { sender }, {
     sessionId: 'term_ipc_1',
   })
   assert.equal(interruptResult.ok, true)
-  assert.deepEqual(pty.kills, ['SIGTERM', 'SIGINT'])
+  assert.deepEqual(pty.kills, ['SIGINT'])
 
   const takeoverResult = await harness.invoke('v1:terminal:session:takeover', { sender }, {
     sessionId: 'term_ipc_1',
@@ -264,6 +260,7 @@ test('terminal session IPC lets user-created chat opens request chat_dock as the
 
   registerTerminalSessionHandlers({
     ipcMainImpl: harness.ipcMain,
+    readPermissionMode: () => storedMode,
     sessionManager: manager,
   })
 
@@ -300,6 +297,7 @@ test('terminal session IPC creates and renames user-visible session titles', asy
 
   registerTerminalSessionHandlers({
     ipcMainImpl: harness.ipcMain,
+    readPermissionMode: () => storedMode,
     sessionManager: manager,
   })
 
@@ -312,11 +310,11 @@ test('terminal session IPC creates and renames user-visible session titles', asy
   assert.equal(created.ok, true)
   assert.equal(created.session.sessionTitle, 'Initial IPC title')
 
+  storedMode = 'ask'
   const renamed = await harness.invoke('v1:terminal:session:rename', { sender }, {
     sessionId: 'term_ipc_rename_1',
     sessionTitle: 'Renamed IPC title',
     projectFolder: process.cwd(),
-    permissionMode: 'ask',
   })
   assert.equal(renamed.ok, true)
   assert.equal(renamed.session.sessionTitle, 'Renamed IPC title')
@@ -339,61 +337,43 @@ test('terminal session IPC enforces workspace-bound reuse and hides foreign sess
 
   registerTerminalSessionHandlers({
     ipcMainImpl: harness.ipcMain,
+    readPermissionMode: () => storedMode,
     sessionManager: manager,
   })
 
-  const outsideRoot = process.platform === 'win32'
-    ? 'C:\\outside-workspace'
-    : '/tmp/outside-workspace'
+  const outsideRoot = os.tmpdir()
+  storedMode = 'full_access'
   const createResult = await harness.invoke('v1:terminal:session:create', { sender }, {
     projectFolder: process.cwd(),
     cwd: outsideRoot,
     shell: 'default',
-    permissionMode: 'full_access',
   })
   assert.equal(createResult.ok, true)
   assert.equal(createResult.session.id, 'term_ipc_scope_1')
 
+  storedMode = 'ask'
   const visibleInWorkspaceSafe = await harness.invoke('v1:terminal:session:list', { sender }, {
     projectFolder: process.cwd(),
-    permissionMode: 'ask',
   })
   assert.equal(visibleInWorkspaceSafe.ok, true)
   assert.deepEqual(visibleInWorkspaceSafe.sessions, [])
 
+  storedMode = 'ask'
   const blockedAttach = await harness.invoke('v1:terminal:session:attach', { sender }, {
     sessionId: 'term_ipc_scope_1',
     projectFolder: process.cwd(),
-    permissionMode: 'ask',
   })
   assert.equal(blockedAttach.ok, false)
   assert.equal(blockedAttach.error, 'terminal_session_attach_denied')
   assert.equal(blockedAttach.approvalPolicy?.policyDecision, 'deny')
 
-  const blockedReadSnapshot = await harness.invoke('v1:terminal:session:read-snapshot', { sender }, {
-    sessionId: 'term_ipc_scope_1',
-    projectFolder: process.cwd(),
-    permissionMode: 'ask',
-  })
-  assert.equal(blockedReadSnapshot.ok, false)
-  assert.equal(blockedReadSnapshot.error, 'terminal_session_read_snapshot_denied')
-  assert.equal(blockedReadSnapshot.approvalPolicy?.policyDecision, 'deny')
-
+  storedMode = 'full_access'
   const allowedFullAccessAttach = await harness.invoke('v1:terminal:session:attach', { sender }, {
     sessionId: 'term_ipc_scope_1',
     projectFolder: process.cwd(),
-    permissionMode: 'full_access',
   })
   assert.equal(allowedFullAccessAttach.ok, true)
   assert.equal(allowedFullAccessAttach.session.id, 'term_ipc_scope_1')
-
-  const allowedFullAccessReadSnapshot = await harness.invoke('v1:terminal:session:read-snapshot', { sender }, {
-    sessionId: 'term_ipc_scope_1',
-    projectFolder: process.cwd(),
-    permissionMode: 'full_access',
-  })
-  assert.equal(allowedFullAccessReadSnapshot.ok, true)
-  assert.equal(allowedFullAccessReadSnapshot.session.id, 'term_ipc_scope_1')
 
   manager.dispose()
 })
@@ -412,14 +392,15 @@ test('terminal session IPC preserves explicit approval-safe create denial for ou
 
   registerTerminalSessionHandlers({
     ipcMainImpl: harness.ipcMain,
+    readPermissionMode: () => storedMode,
     sessionManager: manager,
   })
 
+  storedMode = 'ask'
   const result = await harness.invoke('v1:terminal:session:create', { sender }, {
     projectFolder: process.cwd(),
     cwd: '..',
     shell: 'default',
-    permissionMode: 'ask',
   })
 
   assert.equal(result.ok, false)
@@ -446,6 +427,7 @@ test('terminal session IPC attach returns only output deltas after the requested
 
   registerTerminalSessionHandlers({
     ipcMainImpl: harness.ipcMain,
+    readPermissionMode: () => storedMode,
     sessionManager: manager,
   })
 
@@ -480,107 +462,6 @@ test('terminal session IPC attach returns only output deltas after the requested
   manager.dispose()
 })
 
-test('terminal session IPC read-snapshot returns bounded delta text after the requested sequence', async () => {
-  const harness = createIpcMainHarness()
-  const sender = new FakeSender()
-  const pty = new FakePty()
-  const manager = createTerminalSessionManager({
-    platform: 'linux',
-    env: { SHELL: '/bin/bash' },
-    now: createNowSequence(),
-    generateSessionId: () => 'term_ipc_read_1',
-    spawnTerminal: () => pty,
-  })
-
-  registerTerminalSessionHandlers({
-    ipcMainImpl: harness.ipcMain,
-    sessionManager: manager,
-  })
-
-  const created = await harness.invoke('v1:terminal:session:create', { sender }, {
-    projectFolder: process.cwd(),
-    cwd: '.',
-    shell: 'default',
-    cols: 80,
-    rows: 24,
-  })
-  assert.equal(created.ok, true)
-
-  pty.emitData('one')
-  pty.emitData('two')
-  pty.emitData('three')
-
-  const snapshot = await harness.invoke('v1:terminal:session:read-snapshot', { sender }, {
-    sessionId: 'term_ipc_read_1',
-    sinceSequence: 1,
-    maxChars: 8,
-    mode: 'buffer_tail',
-  })
-  assert.equal(snapshot.ok, true)
-  assert.equal(snapshot.sessionId, 'term_ipc_read_1')
-  assert.equal(snapshot.output.text, 'twothree')
-  assert.equal(snapshot.output.preview, 'twothree')
-  assert.equal(snapshot.output.chunkCount, 2)
-  assert.equal(snapshot.output.nextSequence, 3)
-  assert.equal(snapshot.output.truncated, false)
-  assert.equal(snapshot.output.mode, 'buffer_tail')
-  assert.equal(typeof snapshot.output.capturedAt, 'number')
-
-  manager.dispose()
-})
-
-test('terminal session IPC read-snapshot can return explicit visible viewport text', async () => {
-  const harness = createIpcMainHarness()
-  const sender = new FakeSender()
-  const pty = new FakePty()
-  const manager = createTerminalSessionManager({
-    platform: 'linux',
-    env: { SHELL: '/bin/bash' },
-    now: createNowSequence(),
-    generateSessionId: () => 'term_ipc_visible_1',
-    spawnTerminal: () => pty,
-  })
-
-  registerTerminalSessionHandlers({
-    ipcMainImpl: harness.ipcMain,
-    sessionManager: manager,
-  })
-
-  const created = await harness.invoke('v1:terminal:session:create', { sender }, {
-    projectFolder: process.cwd(),
-    cwd: '.',
-    shell: 'default',
-    cols: 80,
-    rows: 24,
-    preferredSurface: 'chat_dock',
-  })
-  assert.equal(created.ok, true)
-
-  const published = await harness.invoke('v1:terminal:session:publish-visible-snapshot', { sender }, {
-    sessionId: 'term_ipc_visible_1',
-    text: 'first line\nprompt> ',
-    capturedAt: 4123,
-    cols: 80,
-    rows: 24,
-    surface: 'chat_dock',
-    available: true,
-  })
-  assert.equal(published.ok, true)
-
-  const snapshot = await harness.invoke('v1:terminal:session:read-snapshot', { sender }, {
-    sessionId: 'term_ipc_visible_1',
-    maxChars: 64,
-    mode: 'visible_text',
-  })
-  assert.equal(snapshot.ok, true)
-  assert.equal(snapshot.output.text, 'first line\nprompt> ')
-  assert.equal(snapshot.output.mode, 'visible_text')
-  assert.equal(snapshot.output.available, true)
-  assert.equal(snapshot.output.capturedAt, 4123)
-
-  manager.dispose()
-})
-
 test('terminal session IPC write accepts submit mode without changing raw write semantics', async () => {
   const harness = createIpcMainHarness()
   const sender = new FakeSender()
@@ -595,6 +476,7 @@ test('terminal session IPC write accepts submit mode without changing raw write 
 
   registerTerminalSessionHandlers({
     ipcMainImpl: harness.ipcMain,
+    readPermissionMode: () => storedMode,
     sessionManager: manager,
   })
 

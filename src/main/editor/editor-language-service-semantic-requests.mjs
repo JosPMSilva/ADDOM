@@ -2,6 +2,7 @@ import {
   cleanString,
   createJavaProjectContextMessage,
   createUnsupportedResponse,
+  detectNearestConfigRoot,
   isBenignSemanticMiss,
   isCOrCppLanguage,
   isCSharpLanguage,
@@ -11,6 +12,7 @@ import {
   normalizeLanguageId,
   selectHoverContents,
 } from './editor-language-service-manager-shared.mjs'
+import { createToolchainProjectContextMessage, toolchainLspForLanguage } from './editor-toolchain-lsp-providers.mjs'
 
 export function createEditorLanguageServiceSemanticRequester(context = {}) {
   const {
@@ -49,6 +51,12 @@ export function createEditorLanguageServiceSemanticRequester(context = {}) {
       providerId = 'jdtls'
       if (!detectNearestJavaProjectRootFn(doc.projectFolder, doc.filePath)) {
         missingContextMessage = createJavaProjectContextMessage('Semantic editor features')
+      }
+    } else if (toolchainLspForLanguage(language)) {
+      const toolchain = toolchainLspForLanguage(language)
+      providerId = toolchain.providerId
+      if (!detectNearestConfigRoot(doc.projectFolder, doc.filePath, toolchain.projectMarkers)) {
+        missingContextMessage = createToolchainProjectContextMessage(toolchain)
       }
     } else {
       return {

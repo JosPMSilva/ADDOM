@@ -1,14 +1,10 @@
 ﻿import fs from 'fs'
 import path from 'path'
 import crypto from 'node:crypto'
+import { DEFAULT_UI_ZOOM_FACTOR, normalizeUiZoomFactor } from '../common/ui/application-zoom.mjs'
 import { DEFAULT_MOA_POLICY, normalizeMoaPolicy } from './moa/moa-policy.mjs'
-import { DEFAULT_MOA_BUDGET_POLICY, normalizeMoaBudgetPolicy } from './moa/moa-budget-policy.mjs'
-import {
-  DEFAULT_AGENT_SETTINGS,
-  normalizeAgentSettings,
-} from '../common/agents/agent-settings.mjs'
-import { DEFAULT_CONTINUITY_POLICY, normalizeContinuityPolicy } from './chat/continuity/continuity-policy.mjs'
-import { inferMoaUserTier, enforceMoaTierGuardrails, enforceMoaProductionGuardrails, normalizeMoaUserTier } from '../common/moa/moa-tier-policy.mjs'
+import { DEFAULT_AGENT_SETTINGS, normalizeAgentSettings } from '../common/agents/agent-settings.mjs'
+import { enforceMoaProductionGuardrails } from '../common/moa/moa-guardrails.mjs'
 import {
   COMPLIANCE_MODE_WARN_ONLY,
   normalizeComplianceMode,
@@ -25,21 +21,25 @@ import {
 } from '../common/api-clients/model-catalog-visibility.mjs'
 import {
   DEFAULT_PERMISSION_MODE,
-  resolvePermissionModeFromLegacySettings,
+  normalizePermissionMode,
 } from '../common/chat/permission-mode.mjs'
 import {
   DEFAULT_RISKY_ACTION_POLICY,
   normalizeRiskyActionPolicy,
 } from '../common/chat/risky-action-policy.mjs'
-import { canonicalizeRegistryModelSelection } from './api-clients/model-registry.mjs'
+import { normalizeApprovalCommandRules } from '../common/chat/approval-command-rules.mjs'
 import { DEFAULT_COMMAND_SAFETY, normalizeCommandSafety } from './settings-command-safety.mjs'
+import { applyRuntimePolicySettingsPatch } from './settings-runtime-policy-patch.mjs'
+import {
+  normalizeCustomPipelines,
+  normalizeMoaRoles,
+} from './settings-moa-roles.mjs'
 import { normalizeProviderAuthSettings } from './settings-provider-auth.mjs'
 import { getUserDataPath } from './platform/electron-app.mjs'
 import {
   DEFAULT_PROVIDER_RUNTIME_SETTINGS,
   normalizeProviderRuntimeSettings,
-} from './api-clients/openai-runtime-types.mjs'
-import { normalizePipeline } from './moa/pipeline-definitions.mjs'
+} from '../common/api-clients/openai-runtime-types.mjs'
 import {
   DEFAULT_CHAT_TYPOGRAPHY_SETTINGS,
   normalizeChatTypographySettings,
@@ -52,24 +52,25 @@ import {
   DEFAULT_BACKGROUND_TONE_SETTINGS,
   normalizeBackgroundToneSettings,
 } from '../common/ui/background-tone-settings.mjs'
-import { DEFAULT_UI_LOCALE, normalizeUiLocale } from '../common/i18n/locale-config.mjs'
+import { SYSTEM_UI_LOCALE, normalizeUiLocale } from '../common/i18n/locale-config.mjs'
 import { DEFAULT_APPEARANCE_SETTINGS, normalizeAppearanceSettings } from '../common/ui/appearance-settings.mjs'
 import {
   DEFAULT_TERMINAL_SETTINGS,
   normalizeTerminalSettings,
 } from '../common/terminal/terminal-settings.mjs'
+import { DEFAULT_BROWSER_SETTINGS, normalizeBrowserSettings } from '../common/browser/browser-settings.mjs'
 import { applyUiSurfaceSettingsPatch } from './settings-ui-surface-patch.mjs'
 import { getAdvancedConfig } from './advanced-config.mjs'
 import {
-  collectSettingsLeafPaths,
-  collectShadowedSettingsJsonPaths,
   mergeAdvancedOverlaySettings,
+  withoutAdvancedOnlySettings,
 } from './settings-effective-overlay.mjs'
-import { collectMoaProductionDiagnostics, resolveMoaAdvancedOverlayState } from './moa/moa-production-diagnostics.mjs'
+import { updateBrowserUserSettings } from './tools/browser-user-settings.mjs'
+import { resolveMoaAdvancedOverlayState } from './moa/moa-production-diagnostics.mjs'
 
 export { DEFAULT_COMMAND_SAFETY, normalizeCommandSafety } from './settings-command-safety.mjs'
 
-const SECURITY_FIELDS = ['permissionMode', 'riskyActionPolicy', 'commandSafety']
+const SECURITY_FIELDS = ['permissionMode', 'riskyActionPolicy', 'commandSafety', 'agentSettings']
 const EDITOR_LANGUAGE_SERVICE_ROLLOUT_CHANNELS = new Set(['off', 'shadow', 'pilot'])
 
 export const DEFAULT_EDITOR_LANGUAGE_SERVICE_PLATFORM = Object.freeze({
@@ -79,6 +80,7 @@ export const DEFAULT_EDITOR_LANGUAGE_SERVICE_PLATFORM = Object.freeze({
 
 let settingsCache = null
 let settingsCacheMtimeMs = null
+let settingsCacheSize = -1
 let settingsCachePath = ''
 let settingsWriteQueue = Promise.resolve()
 let lastSecuritySnapshot = null
@@ -86,9 +88,8 @@ let lastSecurityHash = ''
 let pendingSettingsSecurityWarning = null
 let lastSettingsSecurityWarningFingerprint = ''
 let settingsSecurityWarningSequence = 0
-let lastEffectiveSettingsDiagnostics = null
 
-function getSettingsFilePath() {
+export function getSettingsFilePath() {
   return path.join(getUserDataPath(), 'settings.json')
 }
 
@@ -97,37 +98,25 @@ function getSettingsSecurityAuditFilePath() {
 }
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  uiLocale: DEFAULT_UI_LOCALE,
+  uiLocale: SYSTEM_UI_LOCALE,
   permissionMode: DEFAULT_PERMISSION_MODE,
   riskyActionPolicy: DEFAULT_RISKY_ACTION_POLICY,
   providerAuthSettings: {
     openai: {
-      authMethod: 'account',
-    },
-    cursor: {
-      authMethod: 'account',
+      authMethod: 'chatgpt_plan',
     },
   },
   inlineCompletionEnabled: true,
   commandSafety: { ...DEFAULT_COMMAND_SAFETY },
-  chatMode: 'execute',
-  memoryCompressionEnabled: true,
-  memoryCompressionThreshold: 50,
-  memoryCompressionCooldownMs: 120_000,
-  memoryCompressionMaxPerHour: 4,
-  memoryCompressionMinNewLogs: 12,
-  includeGlobalMemoryInContext: false,
+
+  approvalCommandRules: {},
   liveExecutionStreamEnabled: true,
-  perThreadBackgroundSessions: true,
-  moaUserTier: 'basic',
-  systemPromptAppendix: '',
+  taskListEnabled: true,
   moaRoles: [],
   customPipelines: [],
   customPipelinesEnabled: false,
   moaPolicy: { ...DEFAULT_MOA_POLICY },
-  moaBudgetPolicy: { ...DEFAULT_MOA_BUDGET_POLICY },
   agentSettings: DEFAULT_AGENT_SETTINGS,
-  continuityPolicy: { ...DEFAULT_CONTINUITY_POLICY },
   complianceMode: COMPLIANCE_MODE_WARN_ONLY,
   providerTermsAcknowledgements: {},
   providerRuntimeSettings: { ...DEFAULT_PROVIDER_RUNTIME_SETTINGS },
@@ -135,35 +124,13 @@ export const DEFAULT_SETTINGS = Object.freeze({
   editorLanguageServicePlatform: { ...DEFAULT_EDITOR_LANGUAGE_SERVICE_PLATFORM },
   modelCatalogVisibility: cloneJsonSafe(DEFAULT_MODEL_CATALOG_VISIBILITY),
   uiScaling: { ...DEFAULT_UI_SCALING_SETTINGS },
+  uiZoomFactor: DEFAULT_UI_ZOOM_FACTOR,
   backgroundTone: { ...DEFAULT_BACKGROUND_TONE_SETTINGS },
   appearance: { ...DEFAULT_APPEARANCE_SETTINGS },
   chatTypography: { ...DEFAULT_CHAT_TYPOGRAPHY_SETTINGS },
   terminal: { ...DEFAULT_TERMINAL_SETTINGS },
+  browser: { ...DEFAULT_BROWSER_SETTINGS, blockedSites: [] },
 })
-
-function clampCompressionThreshold(value) {
-  const n = Number(value)
-  if (!Number.isFinite(n)) return DEFAULT_SETTINGS.memoryCompressionThreshold
-  return Math.min(500, Math.max(5, Math.round(n)))
-}
-
-function clampCompressionCooldownMs(value) {
-  const n = Number(value)
-  if (!Number.isFinite(n)) return DEFAULT_SETTINGS.memoryCompressionCooldownMs
-  return Math.min(86_400_000, Math.max(10_000, Math.round(n)))
-}
-
-function clampCompressionMaxPerHour(value) {
-  const n = Number(value)
-  if (!Number.isFinite(n)) return DEFAULT_SETTINGS.memoryCompressionMaxPerHour
-  return Math.min(50, Math.max(1, Math.round(n)))
-}
-
-function clampCompressionMinNewLogs(value) {
-  const n = Number(value)
-  if (!Number.isFinite(n)) return DEFAULT_SETTINGS.memoryCompressionMinNewLogs
-  return Math.min(500, Math.max(1, Math.round(n)))
-}
 
 function normalizeEditorLanguageServiceRolloutChannel(value, fallback = 'off') {
   const normalizedFallback = EDITOR_LANGUAGE_SERVICE_ROLLOUT_CHANNELS.has(String(fallback || '').trim().toLowerCase())
@@ -194,78 +161,14 @@ export function normalizeEditorLanguageServicePlatform(raw = {}, fallback = DEFA
   }
 }
 
-export function normalizeMoaRoles(raw) {
-  if (!Array.isArray(raw)) return []
-  const roles = raw
-    .filter((r) => r && typeof r === 'object')
-    .filter((r) => {
-      const id = String(r.id ?? '').trim()
-      const name = String(r.name ?? '').trim()
-      const providerId = String(r.providerId ?? '').trim()
-      const model = String(r.model ?? '').trim()
-      return id && name && providerId && model
-    })
-    .map((r) => {
-      const normalizedProviderId = String(r.providerId).trim()
-      const normalizedModel = String(r.model).trim()
-      const primarySelection = canonicalizeRegistryModelSelection(normalizedProviderId, normalizedModel)
-      const entry = {
-        id: String(r.id).trim(),
-        name: String(r.name).trim(),
-        providerId: String(primarySelection.providerId || normalizedProviderId).trim(),
-        model: String(primarySelection.modelId || normalizedModel).trim(),
-        canWriteFiles: !!r.canWriteFiles,
-      }
-      const sp = String(r.systemPrompt ?? '').trim()
-      if (sp) entry.systemPrompt = sp.slice(0, 2000)
-      const templateId = String(r.templateId ?? '').trim()
-      if (templateId) entry.templateId = templateId.slice(0, 80)
-      const templateVersion = Number(r.templateVersion)
-      if (Number.isFinite(templateVersion) && templateVersion > 0) {
-        entry.templateVersion = Math.round(templateVersion)
-      }
-      const templateLabel = String(r.templateLabel ?? '').trim()
-      if (templateLabel) entry.templateLabel = templateLabel.slice(0, 80)
-      return entry
-    })
-  return roles.slice(0, 20)
-}
-
-export function normalizeCustomPipelines(raw) {
-  if (!Array.isArray(raw)) return []
-  const out = []
-  const seen = new Set()
-  for (const row of raw) {
-    if (out.length >= 50) break
-    const normalized = normalizePipeline({ ...(row && typeof row === 'object' ? row : {}), source: 'custom' })
-    const normalizedId = String(normalized?.id || '').trim().toLowerCase()
-    if (!normalizedId || seen.has(normalizedId) || normalized.steps.length === 0) continue
-    seen.add(normalizedId)
-    out.push(normalized)
-  }
-  return out
-}
-
 function normalize(raw = {}, options = {}) {
-  const allowAdvancedMoaPolicy = options?.allowAdvancedMoaPolicy === true
   const customPipelinesEnabled = options?.customPipelinesEnabled === true
-  const uiLocale = normalizeUiLocale(raw.uiLocale, DEFAULT_UI_LOCALE)
-  const permissionMode = resolvePermissionModeFromLegacySettings(raw, DEFAULT_PERMISSION_MODE)
-  const chatMode = raw.chatMode === 'plan' || raw.chatMode === 'thinking'
-    ? raw.chatMode
-    : 'execute'
-  const systemPromptAppendix = String(raw.systemPromptAppendix ?? '').trim().slice(0, 12_000)
+  const uiLocale = normalizeUiLocale(raw.uiLocale, SYSTEM_UI_LOCALE)
+  const permissionMode = normalizePermissionMode(raw.permissionMode, DEFAULT_PERMISSION_MODE)
   const normalizedMoaRoles = normalizeMoaRoles(raw.moaRoles)
-  const normalizedMoaBudgetPolicy = normalizeMoaBudgetPolicy(raw.moaBudgetPolicy, DEFAULT_MOA_BUDGET_POLICY)
-  const requestedMoaTier = allowAdvancedMoaPolicy ? normalizeMoaUserTier(raw.moaUserTier, '') : ''
-  const moaUserTier = requestedMoaTier || (allowAdvancedMoaPolicy ? inferMoaUserTier({
-    moaRoles: normalizedMoaRoles, moaBudgetPolicy: normalizedMoaBudgetPolicy,
-  }) : 'basic')
   const normalizedMoaPolicy = normalizeMoaPolicy(raw.moaPolicy, DEFAULT_MOA_POLICY)
   const agentSettings = normalizeAgentSettings(raw.agentSettings)
-  const guardedMoa = allowAdvancedMoaPolicy
-    ? enforceMoaTierGuardrails(moaUserTier, { moaRoles: normalizedMoaRoles, moaPolicy: normalizedMoaPolicy, moaBudgetPolicy: normalizedMoaBudgetPolicy })
-    : enforceMoaProductionGuardrails({ moaRoles: normalizedMoaRoles, moaPolicy: normalizedMoaPolicy, moaBudgetPolicy: normalizedMoaBudgetPolicy })
+  const guardedMoa = enforceMoaProductionGuardrails({ moaRoles: normalizedMoaRoles, moaPolicy: normalizedMoaPolicy })
   const complianceMode = normalizeComplianceMode(raw.complianceMode, COMPLIANCE_MODE_WARN_ONLY)
   const providerTermsAcknowledgements = normalizeProviderTermsAcknowledgements(raw.providerTermsAcknowledgements)
   const commandSafety = normalizeCommandSafety(
@@ -303,30 +206,24 @@ function normalize(raw = {}, options = {}) {
     DEFAULT_CHAT_TYPOGRAPHY_SETTINGS,
   )
   const terminal = normalizeTerminalSettings(raw.terminal, DEFAULT_TERMINAL_SETTINGS)
+  const browser = normalizeBrowserSettings(raw.browser)
   return {
     uiLocale,
     permissionMode,
     riskyActionPolicy: normalizeRiskyActionPolicy(raw.riskyActionPolicy, DEFAULT_RISKY_ACTION_POLICY),
     inlineCompletionEnabled: raw.inlineCompletionEnabled !== false,
     commandSafety,
-    chatMode,
-    memoryCompressionEnabled: raw.memoryCompressionEnabled !== false,
-    memoryCompressionThreshold: clampCompressionThreshold(raw.memoryCompressionThreshold),
-    memoryCompressionCooldownMs: clampCompressionCooldownMs(raw.memoryCompressionCooldownMs),
-    memoryCompressionMaxPerHour: clampCompressionMaxPerHour(raw.memoryCompressionMaxPerHour),
-    memoryCompressionMinNewLogs: clampCompressionMinNewLogs(raw.memoryCompressionMinNewLogs),
-    includeGlobalMemoryInContext: !!raw.includeGlobalMemoryInContext,
+
+    approvalCommandRules: normalizeApprovalCommandRules(raw.approvalCommandRules),
+
     liveExecutionStreamEnabled: raw.liveExecutionStreamEnabled !== false,
-    perThreadBackgroundSessions: raw.perThreadBackgroundSessions !== false,
-    moaUserTier,
-    systemPromptAppendix,
+    taskListEnabled: raw.taskListEnabled !== false,
     moaRoles: normalizeMoaRoles(guardedMoa.moaRoles),
     customPipelines: customPipelinesEnabled ? normalizeCustomPipelines(raw.customPipelines) : [],
     customPipelinesEnabled,
+    // Budget per task replaces the separate per-agent and per-delegation token rows.
     moaPolicy: normalizeMoaPolicy(guardedMoa.moaPolicy, DEFAULT_MOA_POLICY),
-    moaBudgetPolicy: normalizeMoaBudgetPolicy(guardedMoa.moaBudgetPolicy, DEFAULT_MOA_BUDGET_POLICY),
     agentSettings,
-    continuityPolicy: normalizeContinuityPolicy(raw.continuityPolicy, DEFAULT_CONTINUITY_POLICY),
     complianceMode,
     providerTermsAcknowledgements,
     providerAuthSettings,
@@ -335,10 +232,12 @@ function normalize(raw = {}, options = {}) {
     editorLanguageServicePlatform,
     modelCatalogVisibility,
     uiScaling,
+    uiZoomFactor: normalizeUiZoomFactor(raw.uiZoomFactor),
     backgroundTone,
     appearance,
     chatTypography,
     terminal,
+    browser,
   }
 }
 
@@ -348,9 +247,10 @@ function cloneJsonSafe(value) {
 
 function extractSecurityCriticalSettings(settings = {}) {
   return {
-    permissionMode: resolvePermissionModeFromLegacySettings(settings, DEFAULT_PERMISSION_MODE),
+    permissionMode: normalizePermissionMode(settings.permissionMode, DEFAULT_PERMISSION_MODE),
     riskyActionPolicy: normalizeRiskyActionPolicy(settings.riskyActionPolicy, DEFAULT_RISKY_ACTION_POLICY),
     commandSafety: normalizeCommandSafety(settings.commandSafety, DEFAULT_COMMAND_SAFETY),
+    agentSettings: normalizeAgentSettings(settings.agentSettings),
   }
 }
 
@@ -395,14 +295,7 @@ function readSettingsSecurityAudit() {
       ? extractSecurityCriticalSettings(parsed.securityFields)
       : null
     if (!securityFields) return null
-    const storedSecurityHash = String(parsed.securityHash || '').trim().toLowerCase()
-    const normalizedSecurityHash = hashSecurityCriticalSettings(securityFields)
-    return {
-      securityHash: normalizedSecurityHash,
-      storedSecurityHash,
-      securityFields,
-      requiresRewrite: storedSecurityHash !== normalizedSecurityHash,
-    }
+    return { securityHash: hashSecurityCriticalSettings(securityFields), securityFields }
   } catch {
     return null
   }
@@ -462,7 +355,6 @@ function observeSettingsSecurity(settings) {
   const currentHash = hashSecurityCriticalSettings(currentSecurity)
   const audit = readSettingsSecurityAudit()
   const auditHash = String(audit?.securityHash || '').trim().toLowerCase()
-  const auditNeedsRewrite = audit?.requiresRewrite === true
   const auditSecurity = audit?.securityFields && typeof audit.securityFields === 'object'
     ? audit.securityFields
     : null
@@ -493,12 +385,6 @@ function observeSettingsSecurity(settings) {
     } catch (error) {
       console.warn('[settings] failed to initialize settings security audit:', error?.message || error)
     }
-  } else if (auditNeedsRewrite && !hashMismatch && changedFields.length === 0) {
-    try {
-      writeSettingsSecurityAudit(currentSecurity, currentHash)
-    } catch (error) {
-      console.warn('[settings] failed to refresh legacy settings security audit:', error?.message || error)
-    }
   }
 }
 
@@ -513,18 +399,21 @@ function readSettingsFile() {
     }
     const stat = fs.statSync(settingsFilePath)
     const mtimeMs = Number(stat?.mtimeMs || 0) || 0
+    const size = Number(stat?.size ?? -1)
     if (
       settingsCache
       && typeof settingsCache === 'object'
       && settingsCachePath === settingsFilePath
       && settingsCacheMtimeMs === mtimeMs
+      && settingsCacheSize === size
     ) {
       return { ...settingsCache }
     }
     const parsed = JSON.parse(fs.readFileSync(settingsFilePath, 'utf8'))
-    const safeParsed = parsed && typeof parsed === 'object' ? parsed : {}
+    const safeParsed = parsed && typeof parsed === 'object' ? withoutAdvancedOnlySettings(parsed) : {}
     settingsCache = { ...safeParsed }
     settingsCacheMtimeMs = mtimeMs
+    settingsCacheSize = size
     settingsCachePath = settingsFilePath
     return { ...safeParsed }
   } catch {
@@ -536,7 +425,7 @@ function readSettingsFile() {
 }
 
 function writeSettingsFile(settings) {
-  const safeSettings = settings && typeof settings === 'object' ? settings : {}
+  const safeSettings = settings && typeof settings === 'object' ? withoutAdvancedOnlySettings(settings) : {}
   const payload = JSON.stringify(safeSettings, null, 2)
   const securityFields = extractSecurityCriticalSettings(safeSettings)
   const securityHash = hashSecurityCriticalSettings(securityFields)
@@ -554,6 +443,7 @@ function writeSettingsFile(settings) {
   try {
     const stat = fs.statSync(settingsFilePath)
     settingsCacheMtimeMs = Number(stat?.mtimeMs || 0) || 0
+    settingsCacheSize = Number(stat?.size ?? -1)
   } catch {
     settingsCacheMtimeMs = null
   }
@@ -565,6 +455,8 @@ function writeSettingsFile(settings) {
 function areSettingsSnapshotsEqual(left = {}, right = {}) {
   return JSON.stringify(normalize(left)) === JSON.stringify(normalize(right))
 }
+
+export { normalizeCustomPipelines, normalizeMoaRoles }
 
 export function getPersistedSettings() {
   const rawSettings = readSettingsFile()
@@ -580,19 +472,8 @@ export function applyAdvancedOverlay(settings = {}, overlay = {}) {
   if (Object.keys(advancedOverlay).length === 0) return normalize(base)
   const moaAdvanced = resolveMoaAdvancedOverlayState(advancedOverlay)
   return normalize(mergeAdvancedOverlaySettings(base, advancedOverlay), {
-    allowAdvancedMoaPolicy: moaAdvanced.moaPolicyAdvanced,
     customPipelinesEnabled: moaAdvanced.customPipelinesEnabled,
   })
-}
-
-export function getEffectiveSettingsDiagnostics() {
-  return lastEffectiveSettingsDiagnostics ? cloneJsonSafe(lastEffectiveSettingsDiagnostics) : {
-    schemaVersion: 1,
-    advancedOverlayApplied: false,
-    advancedOverlayKeys: [],
-    shadowedSettingsJsonPaths: [],
-    moaProductionDiagnostics: collectMoaProductionDiagnostics(),
-  }
 }
 
 export function getSettings() {
@@ -603,131 +484,36 @@ export function getSettings() {
     ? advancedConfig.overlay
     : {}
   const moaAdvanced = resolveMoaAdvancedOverlayState(overlay)
-  const effectiveBase = moaAdvanced.moaPolicyAdvanced || moaAdvanced.customPipelinesEnabled
-    ? normalize(rawSettings, {
-        allowAdvancedMoaPolicy: moaAdvanced.moaPolicyAdvanced,
-        customPipelinesEnabled: moaAdvanced.customPipelinesEnabled,
-      })
+  const effectiveBase = moaAdvanced.customPipelinesEnabled
+    ? normalize(rawSettings, { customPipelinesEnabled: true })
     : persisted
   const effective = applyAdvancedOverlay(effectiveBase, overlay)
-  const overlayKeys = collectSettingsLeafPaths(overlay)
-  lastEffectiveSettingsDiagnostics = {
-    schemaVersion: 1,
-    advancedOverlayApplied: overlayKeys.length > 0,
-    advancedOverlayKeys: overlayKeys,
-    shadowedSettingsJsonPaths: collectShadowedSettingsJsonPaths(rawSettings, overlay),
-    advancedConfigStatus: String(advancedConfig?.diagnostics?.status || '').trim(),
-    advancedConfigOk: advancedConfig?.diagnostics?.ok === true,
-    advancedConfigSourcePath: String(advancedConfig?.diagnostics?.sourcePath || '').trim(),
-    moaProductionDiagnostics: collectMoaProductionDiagnostics(rawSettings, overlay),
-  }
+  updateBrowserUserSettings(effective.browser)
   return effective
+}
+
+const isPlainObject = value => !!value && typeof value === 'object' && !Array.isArray(value)
+
+function mergeProviderMap(current, patch, defaults) {
+  const base = isPlainObject(current) ? current : defaults
+  const merged = { ...base }
+  for (const [key, value] of Object.entries(patch)) {
+    merged[key] = isPlainObject(value) ? { ...(isPlainObject(base[key]) ? base[key] : defaults[key] || {}), ...value } : value
+  }
+  return merged
 }
 
 function applySettingsPatch(patch = {}) {
   const current = getPersistedSettings()
   const mergedPatch = { ...patch }
-  if (patch?.commandSafety && typeof patch.commandSafety === 'object') {
-    mergedPatch.commandSafety = {
-      ...(current.commandSafety && typeof current.commandSafety === 'object'
-        ? current.commandSafety
-        : DEFAULT_COMMAND_SAFETY),
-      ...patch.commandSafety,
-    }
-  }
-  if (patch?.attachmentTextExtraction && typeof patch.attachmentTextExtraction === 'object') {
-    mergedPatch.attachmentTextExtraction = {
-      ...(current.attachmentTextExtraction && typeof current.attachmentTextExtraction === 'object'
-        ? current.attachmentTextExtraction
-        : DEFAULT_ATTACHMENT_TEXT_EXTRACTION_SETTINGS),
-      ...patch.attachmentTextExtraction,
-    }
-  }
-  if (patch?.providerAuthSettings && typeof patch.providerAuthSettings === 'object') {
-    mergedPatch.providerAuthSettings = {
-      ...(current.providerAuthSettings && typeof current.providerAuthSettings === 'object'
-        ? current.providerAuthSettings
-        : DEFAULT_SETTINGS.providerAuthSettings),
-      ...patch.providerAuthSettings,
-      openai: {
-        ...(
-          current.providerAuthSettings?.openai
-          && typeof current.providerAuthSettings.openai === 'object'
-            ? current.providerAuthSettings.openai
-            : DEFAULT_SETTINGS.providerAuthSettings.openai
-        ),
-        ...(
-          patch.providerAuthSettings?.openai
-          && typeof patch.providerAuthSettings.openai === 'object'
-            ? patch.providerAuthSettings.openai
-            : {}
-        ),
-      },
-      cursor: {
-        ...(
-          current.providerAuthSettings?.cursor
-          && typeof current.providerAuthSettings.cursor === 'object'
-            ? current.providerAuthSettings.cursor
-            : DEFAULT_SETTINGS.providerAuthSettings.cursor
-        ),
-        ...(
-          patch.providerAuthSettings?.cursor
-          && typeof patch.providerAuthSettings.cursor === 'object'
-            ? patch.providerAuthSettings.cursor
-            : {}
-        ),
-      },
-    }
-  }
-  if (patch?.providerRuntimeSettings && typeof patch.providerRuntimeSettings === 'object') {
-    mergedPatch.providerRuntimeSettings = {
-      ...(current.providerRuntimeSettings && typeof current.providerRuntimeSettings === 'object'
-        ? current.providerRuntimeSettings
-        : DEFAULT_PROVIDER_RUNTIME_SETTINGS),
-      ...patch.providerRuntimeSettings,
-      anthropic: {
-        ...(
-          current.providerRuntimeSettings?.anthropic
-          && typeof current.providerRuntimeSettings.anthropic === 'object'
-            ? current.providerRuntimeSettings.anthropic
-            : DEFAULT_PROVIDER_RUNTIME_SETTINGS.anthropic
-        ),
-        ...(
-          patch.providerRuntimeSettings?.anthropic
-          && typeof patch.providerRuntimeSettings.anthropic === 'object'
-            ? patch.providerRuntimeSettings.anthropic
-            : {}
-        ),
-      },
-      moonshot: {
-        ...(
-          current.providerRuntimeSettings?.moonshot
-          && typeof current.providerRuntimeSettings.moonshot === 'object'
-            ? current.providerRuntimeSettings.moonshot
-            : DEFAULT_PROVIDER_RUNTIME_SETTINGS.moonshot
-        ),
-        ...(
-          patch.providerRuntimeSettings?.moonshot
-          && typeof patch.providerRuntimeSettings.moonshot === 'object'
-            ? patch.providerRuntimeSettings.moonshot
-            : {}
-        ),
-      },
-      openai: {
-        ...(
-          current.providerRuntimeSettings?.openai
-          && typeof current.providerRuntimeSettings.openai === 'object'
-            ? current.providerRuntimeSettings.openai
-            : DEFAULT_PROVIDER_RUNTIME_SETTINGS.openai
-        ),
-        ...(
-          patch.providerRuntimeSettings?.openai
-          && typeof patch.providerRuntimeSettings.openai === 'object'
-            ? patch.providerRuntimeSettings.openai
-            : {}
-        ),
-      },
-    }
+  applyRuntimePolicySettingsPatch(mergedPatch, patch, current)
+  // Provider maps merge per provider: a patch for one field of one provider keeps that provider's
+  // other fields and every other provider.
+  for (const [field, defaults] of [['providerAuthSettings', DEFAULT_SETTINGS.providerAuthSettings],
+    ['providerRuntimeSettings', DEFAULT_PROVIDER_RUNTIME_SETTINGS]]) {
+    if (isPlainObject(patch?.[field])) mergedPatch[field] = mergeProviderMap(current[field], patch[field], defaults)
+    // A malformed map (an array, a string) never replaces the saved one.
+    else delete mergedPatch[field]
   }
   if (patch?.editorLanguageServicePlatform && typeof patch.editorLanguageServicePlatform === 'object') {
     mergedPatch.editorLanguageServicePlatform = {
@@ -785,6 +571,17 @@ export function setSettingsPatch(patch = {}) {
   const queued = settingsWriteQueue.then(run, run)
   settingsWriteQueue = queued.catch(() => {})
   return queued
+}
+
+/** Takes the security values now in settings.json as the expected ones, so they stop raising a warning. */
+export function acceptCurrentSettingsSecurity() {
+  const currentSecurity = extractSecurityCriticalSettings({ ...DEFAULT_SETTINGS, ...normalize(readSettingsFile()) })
+  const currentHash = hashSecurityCriticalSettings(currentSecurity)
+  writeSettingsSecurityAudit(currentSecurity, currentHash)
+  lastSecuritySnapshot = currentSecurity
+  lastSecurityHash = currentHash
+  lastSettingsSecurityWarningFingerprint = ''
+  pendingSettingsSecurityWarning = null
 }
 
 export function consumePendingSettingsSecurityWarning() {

@@ -1,11 +1,10 @@
 import {
-  MAX_THREAD_TITLE_CHARS,
   getProjectByIdInternal,
   mapProjectRow,
   mapThreadRow,
   safeMetaJson,
-  trimString,
 } from './workspace-store-utils.mjs'
+import { normalizeThreadTitle, sanitizeThreadTitleText } from '../../common/chat/thread-title.mjs'
 
 function messageText(message = {}) {
   return (Array.isArray(message.contentParts) ? message.contentParts : [])
@@ -19,9 +18,11 @@ function messageText(message = {}) {
     .join('\n\n')
 }
 
+// The agent's final answer is the assistant side; what the user, the assistant
+// or a parent agent wrote to it is what it was asked.
 function rootRole(message = {}) {
-  if (message.authorKind === 'user' || message.authorKind === 'orchestrator') return 'user'
-  if (message.authorKind === 'agent') return 'assistant'
+  if (message.authorKind === 'agent' && message.kind === 'final') return 'assistant'
+  if (['user', 'orchestrator', 'agent'].includes(message.authorKind)) return 'user'
   return ''
 }
 
@@ -117,9 +118,8 @@ export function createPromotedProjectThread({
     const createdAt = Number(now())
     const threadId = String(idFactory('thread') || '').trim()
     if (!threadId) throw new TypeError('thread id is required')
-    const cleanTitle = trimString(
-      String(title || '').trim() || `Continue: ${String(snapshot.sourceRoleLabel || snapshot.sourceRoleId || 'agent')}`,
-      MAX_THREAD_TITLE_CHARS,
+    const cleanTitle = normalizeThreadTitle(
+      sanitizeThreadTitleText(title) || `Continue: ${String(snapshot.sourceRoleLabel || snapshot.sourceRoleId || 'agent')}`,
     )
     db.prepare(`
       INSERT INTO chat_threads (id, project_id, title, last_provider, last_model, created_at, updated_at, last_viewed_at, archived)

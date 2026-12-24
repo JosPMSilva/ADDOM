@@ -16,12 +16,19 @@ export function createAgentControlService({
       ? runService.listCancellableAttemptIds({ scope, runId, targetNodeId })
       : []
     const unsupported = new Set(result.unsupportedAttemptIds)
+    if (typeof registry.cancelAttempts === 'function') {
+      const alreadyAborted = new Set(result.cancelledAttemptIds)
+      registry.cancelAttempts(
+        durableAttemptIds.filter((attemptId) => !alreadyAborted.has(attemptId)),
+        { reason },
+      )
+    }
     const attemptIds = [...new Set([
       ...result.cancelledAttemptIds,
       ...durableAttemptIds,
     ])].filter((attemptId) => !unsupported.has(attemptId))
     let cancelledAttemptIds = attemptIds
-    if (attemptIds.length > 0) {
+    if (attemptIds.length > 0 || (scope === 'run' && unsupported.size === 0)) {
       const persisted = runService.cancelAttempts(attemptIds, {
         scope,
         runId,
@@ -30,7 +37,7 @@ export function createAgentControlService({
       })
       if (Array.isArray(persisted)) cancelledAttemptIds = persisted
     }
-    onAttemptsCancelled?.(cancelledAttemptIds)
+    onAttemptsCancelled?.(cancelledAttemptIds, { runId, scope, targetNodeId, reason })
     const outcome = result.unsupportedAttemptIds.length > 0
       ? (cancelledAttemptIds.length > 0 ? 'partial' : 'unsupported')
       : 'cancelled'

@@ -6,20 +6,20 @@ export const PSEUDO_UI_LOCALE = 'en-XA'
 const CANONICAL_UI_LOCALE_DEFINITIONS = Object.freeze([
   Object.freeze({ code: 'en', label: 'English', shipped: true, exposed: true }),
   Object.freeze({ code: PSEUDO_UI_LOCALE, label: 'Pseudo (Accented)', shipped: true, exposed: false, validationOnly: true }),
-  Object.freeze({ code: 'es', label: 'Spanish', shipped: true, exposed: true }),
-  Object.freeze({ code: 'pt-BR', label: 'Portuguese (Brazil)', shipped: true, exposed: true }),
-  Object.freeze({ code: 'fr', label: 'French', shipped: true, exposed: true }),
-  Object.freeze({ code: 'de', label: 'German', shipped: true, exposed: true }),
-  Object.freeze({ code: 'ja', label: 'Japanese', shipped: true, exposed: true }),
-  Object.freeze({ code: 'zh-CN', label: 'Chinese (Simplified)', shipped: true, exposed: true }),
-  Object.freeze({ code: 'ko', label: 'Korean', shipped: true, exposed: true }),
-  Object.freeze({ code: 'it', label: 'Italian', shipped: true, exposed: true }),
-  Object.freeze({ code: 'nl', label: 'Dutch', shipped: true, exposed: true }),
-  Object.freeze({ code: 'pl', label: 'Polish', shipped: true, exposed: true }),
-  Object.freeze({ code: 'tr', label: 'Turkish', shipped: true, exposed: true }),
-  Object.freeze({ code: 'uk', label: 'Ukrainian', shipped: true, exposed: true }),
-  Object.freeze({ code: 'id', label: 'Indonesian', shipped: true, exposed: true }),
-  Object.freeze({ code: 'vi', label: 'Vietnamese', shipped: true, exposed: true }),
+  Object.freeze({ code: 'es', label: 'Español', shipped: true, exposed: true }),
+  Object.freeze({ code: 'pt-BR', label: 'Português (Brasil)', shipped: true, exposed: true }),
+  Object.freeze({ code: 'fr', label: 'Français', shipped: true, exposed: true }),
+  Object.freeze({ code: 'de', label: 'Deutsch', shipped: true, exposed: true }),
+  Object.freeze({ code: 'ja', label: '日本語', shipped: true, exposed: true }),
+  Object.freeze({ code: 'zh-CN', label: '简体中文', shipped: true, exposed: true }),
+  Object.freeze({ code: 'ko', label: '한국어', shipped: true, exposed: true }),
+  Object.freeze({ code: 'it', label: 'Italiano', shipped: true, exposed: true }),
+  Object.freeze({ code: 'nl', label: 'Nederlands', shipped: true, exposed: true }),
+  Object.freeze({ code: 'pl', label: 'Polski', shipped: true, exposed: true }),
+  Object.freeze({ code: 'tr', label: 'Türkçe', shipped: true, exposed: true }),
+  Object.freeze({ code: 'uk', label: 'Українська', shipped: true, exposed: true }),
+  Object.freeze({ code: 'id', label: 'Bahasa Indonesia', shipped: true, exposed: true }),
+  Object.freeze({ code: 'vi', label: 'Tiếng Việt', shipped: true, exposed: true }),
 ])
 
 const SYSTEM_UI_LOCALE_DEFINITION = Object.freeze({
@@ -34,14 +34,6 @@ const UI_LOCALE_SETTING_DEFINITIONS = Object.freeze([
   ...CANONICAL_UI_LOCALE_DEFINITIONS,
 ])
 
-export const CANONICAL_UI_LOCALES = Object.freeze(
-  CANONICAL_UI_LOCALE_DEFINITIONS.map((entry) => entry.code),
-)
-
-export const UI_LOCALE_SETTING_VALUES = Object.freeze(
-  UI_LOCALE_SETTING_DEFINITIONS.map((entry) => entry.code),
-)
-
 export const SHIPPED_UI_LOCALES = Object.freeze(
   CANONICAL_UI_LOCALE_DEFINITIONS
     .filter((entry) => entry.shipped === true)
@@ -54,7 +46,6 @@ export const EXPOSED_UI_LOCALES = Object.freeze(
     .map((entry) => entry.code),
 )
 
-const CANONICAL_UI_LOCALE_SET = new Set(CANONICAL_UI_LOCALES)
 const SHIPPED_UI_LOCALE_SET = new Set(SHIPPED_UI_LOCALES)
 const EXPOSED_UI_LOCALE_SET = new Set(EXPOSED_UI_LOCALES)
 const UI_LOCALE_DEFINITION_LOOKUP = new Map(
@@ -115,10 +106,6 @@ export function normalizeUiLocale(value, fallback = DEFAULT_UI_LOCALE) {
   const resolved = resolveCanonicalUiLocale(value)
   if (resolved) return resolved
   return normalizeUiLocaleFallback(fallback)
-}
-
-export function isCanonicalUiLocale(value) {
-  return CANONICAL_UI_LOCALE_SET.has(normalizeUiLocale(value, ''))
 }
 
 export function isShippedUiLocale(value) {

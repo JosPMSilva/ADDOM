@@ -15,7 +15,6 @@ function createSources(overrides = {}) {
     listManagedApprovals: () => [],
     listOpenAIBackgroundJobs: () => [],
     listBackgroundCommands: () => [],
-    listTrackedCursorAgentPids: () => [],
     listTerminalSessions: () => [],
     ...overrides,
   }
@@ -27,7 +26,6 @@ test('activity monitor reports every production work source with sanitized count
     ['listManagedRuns', [{ id: 'agent-secret', status: 'waiting' }], 'running-task'],
     ['listOpenAIBackgroundJobs', [{ id: 'response-secret', status: 'queued' }], 'running-task'],
     ['listBackgroundCommands', [{ command: 'private command', status: 'running' }], 'running-task'],
-    ['listTrackedCursorAgentPids', [4455], 'running-task'],
     ['listTerminalSessions', [{ id: 'terminal-secret', status: 'running' }], 'active-terminal'],
     ['listManagedApprovals', [{ id: 'approval-secret', status: 'pending' }], 'pending-approval'],
   ]

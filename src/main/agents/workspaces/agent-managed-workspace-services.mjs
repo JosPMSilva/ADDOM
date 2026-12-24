@@ -22,6 +22,7 @@ export function createManagedWorkspaceServices({
   const workspaceCleanup = createAgentWorkspaceCleanup({
     db,
     storageRoot: workspaceManager.storageRoot,
+    captureRoot: workspaceManager.captureRoot,
     now,
     removeWorktree: (workspace) => workspaceManager.worktreeManager.remove(workspace),
     diagnostics,
@@ -31,6 +32,7 @@ export function createManagedWorkspaceServices({
     eventStore,
     now,
     idFactory: () => idFactory('merge'),
+    captureRoot: workspaceManager.captureRoot,
     onTerminalDecision: (entry) => workspaceCleanup.cleanupWorkspace(entry.workspaceId),
     diagnostics,
   })

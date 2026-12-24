@@ -104,10 +104,10 @@
       "replacement mapping"
     ],
     "consumers": [
-      "src/main/api-clients/provider-model-adapters.mjs",
+      "src/common/api-clients/provider-model-adapters.mjs",
       "src/main/api-clients/provider-model-transform.mjs",
       "src/main/api-clients/ai-provider-capability-probes.mjs",
-      "src/main/api-clients/model-context-limits.mjs"
+      "src/common/api-clients/model-context-limits.mjs"
     ],
     "migrationAction": "Keep as read adapter, not a fact source."
   },
@@ -157,7 +157,7 @@
     "migrationAction": "Use generated factual catalog as enrichment baseline; stop degrading OpenRouter live rows."
   },
   {
-    "path": "src/main/api-clients/model-context-limits.mjs",
+    "path": "src/common/api-clients/model-context-limits.mjs",
     "kind": "legacy_factual_fallbacks",
     "currentRole": "Resolves context limits from registry, then provider/model prefix heuristics.",
     "fields": [
@@ -195,21 +195,6 @@
     ],
     "consumers": [
       "OpenAI tool-surface runtime"
-    ],
-    "migrationAction": "Keep curated."
-  },
-  {
-    "path": "src/common/api-clients/moonshot-formula-catalog.mjs",
-    "kind": "runtime_policy_catalog",
-    "currentRole": "Defines Moonshot Formula provider-native tool catalog.",
-    "fields": [
-      "provider-native tool ids",
-      "tool labels",
-      "tool descriptions",
-      "risk levels"
-    ],
-    "consumers": [
-      "Moonshot provider-native runtime"
     ],
     "migrationAction": "Keep curated."
   }

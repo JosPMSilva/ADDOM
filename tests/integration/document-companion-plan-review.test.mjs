@@ -25,12 +25,21 @@ test('managed plan review exposes exactly one lifecycle action', () => {
   assert.deepEqual(resolveManagedPlanPrimaryAction({
     lifecycle: 'revising', review: { pendingChanges: [{ id: 'change_1' }] },
   }), { kind: 'submit_changes', disabled: true })
-  assert.deepEqual(resolveManagedPlanPrimaryAction({
+  assert.equal(resolveManagedPlanPrimaryAction({
     lifecycle: 'approved', review: { pendingChanges: [] },
-  }), { kind: 'implement', disabled: false })
+  }), null)
   assert.deepEqual(resolveManagedPlanPrimaryAction({
     lifecycle: 'approved', review: { pendingChanges: [{ id: 'legacy_change' }] },
   }), { kind: 'submit_changes', disabled: false })
+})
+
+test('Implement waits while a turn runs; staged changes can still be submitted', () => {
+  assert.deepEqual(resolveManagedPlanPrimaryAction({
+    lifecycle: 'ready_for_review', review: { pendingChanges: [] },
+  }, { turnRunning: true }), { kind: 'implement', disabled: true })
+  assert.deepEqual(resolveManagedPlanPrimaryAction({
+    lifecycle: 'ready_for_review', review: { pendingChanges: [{ id: 'change_1' }] },
+  }, { turnRunning: true }), { kind: 'submit_changes', disabled: false })
 })
 
 test('managed plans use an arrow at rest and expose the text cursor only while pressing', () => {

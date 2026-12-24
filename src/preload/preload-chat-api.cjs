@@ -1,22 +1,14 @@
-const MAX_INLINE_ATTACHMENT_ACTION_DATA_LENGTH = 28 * 1024 * 1024
-
 function normalizeAttachmentActionDescriptor(attachment = {}) {
   const source = attachment && typeof attachment === 'object' ? attachment : {}
   const descriptor = {}
-  const addString = (key, value, { trim = true } = {}) => {
-    const normalized = typeof value === 'string' ? (trim ? value.trim() : value) : ''
+  const addString = (key, value) => {
+    const normalized = typeof value === 'string' ? value.trim() : ''
     if (normalized) descriptor[key] = normalized
   }
   addString('attachmentId', source.attachmentId)
   addString('kind', source.kind || source.type)
   addString('mediaType', source.mediaType || source.mimeType)
   addString('fileName', source.fileName || source.filename)
-  const inlineData = typeof (source.data || source.dataUrl || source.image) === 'string'
-    ? (source.data || source.dataUrl || source.image)
-    : ''
-  if (inlineData && inlineData.length <= MAX_INLINE_ATTACHMENT_ACTION_DATA_LENGTH) {
-    descriptor.data = inlineData
-  }
   return descriptor
 }
 
@@ -82,6 +74,7 @@ function createVaultApi({ invokeVersioned }) {
         providerId: String(providerId || ''),
         forceRefresh: !!forceRefresh,
       }),
+    getLocalProviders: () => invokeVersioned('vault:getLocalProviders', {}),
     getModelCapabilities: (providerId, modelId, forceRefresh = false) =>
       invokeVersioned('vault:getModelCapabilities', {
         providerId: String(providerId || ''),
@@ -90,6 +83,7 @@ function createVaultApi({ invokeVersioned }) {
       }),
     setKey: (id, key) => invokeVersioned('vault:setKey', { providerId: id, apiKey: key }),
     deleteKey: (id) => invokeVersioned('vault:deleteKey', { providerId: id }),
+    checkKey: (id, force = false) => invokeVersioned('vault:checkKey', { providerId: id, force: !!force }),
   }
 }
 
@@ -111,10 +105,7 @@ function createChatApi(deps) {
       model,
       messages,
       projectFolder,
-      permissionMode = 'ask',
       mode = 'execute',
-      memoryCompressionEnabled = true,
-      memoryCompressionThreshold = 50,
       projectId = '',
       threadId = '',
       turnId = '',
@@ -126,10 +117,7 @@ function createChatApi(deps) {
       model,
       messages,
       projectFolder,
-      permissionMode,
       mode,
-      memoryCompressionEnabled,
-      memoryCompressionThreshold,
       projectId,
       threadId,
       turnId,
@@ -143,31 +131,59 @@ function createChatApi(deps) {
       threadId: asTrimmedString(threadId),
       turnId: asTrimmedString(turnId),
     }),
-    getPendingQuestionUser: (threadId = '', requestId = '') => invokeVersioned('chat:getPendingQuestionUser', {
-      threadId: asTrimmedString(threadId),
-      requestId: asTrimmedString(requestId),
-    }),
-    respondQuestionUser: (payload = {}) => {
+    sendTurnMessage: (payload = {}) => {
       const source = asPlainObject(payload)
-      return invokeVersioned('chat:respondQuestionUser', {
+      const rawAttachments = Array.isArray(source.attachments) ? source.attachments : []
+      const attachments = rawAttachments
+        .filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
+        .slice(0, 16)
+        .map((entry) => ({
+          id: asTrimmedString(entry.id),
+          ...(asTrimmedString(entry.attachmentId) ? { attachmentId: asTrimmedString(entry.attachmentId) } : {}),
+          kind: asTrimmedString(entry.kind || entry.type),
+          mediaType: asTrimmedString(entry.mediaType || entry.mimeType),
+          ...(asTrimmedString(entry.fileName || entry.filename) ? { fileName: asTrimmedString(entry.fileName || entry.filename) } : {}),
+          ...(asTrimmedString(entry.previewUrl) ? { previewUrl: asTrimmedString(entry.previewUrl) } : {}),
+          ...(entry.inlineTextValid === true ? { inlineTextValid: true } : {}),
+          ...(!asTrimmedString(entry.attachmentId) && asString(entry.dataUrl) ? { dataUrl: asString(entry.dataUrl) } : {}),
+        }))
+      return invokeVersioned('chat:sendTurnMessage', {
         threadId: asTrimmedString(source.threadId),
-        requestId: asTrimmedString(source.requestId),
-        answer: asString(source.answer),
-        selectedOptionId: asTrimmedString(source.selectedOptionId),
-        cancel: source.cancel === true,
+        turnId: asTrimmedString(source.turnId),
+        clientMessageId: asTrimmedString(source.clientMessageId),
+        text: asString(source.text),
+        ...(attachments.length > 0 ? { attachments } : {}),
       })
     },
-    getPendingMcpElicitation: (threadId = '') => invokeVersioned('chat:getPendingMcpElicitation', {
-      threadId: asTrimmedString(threadId),
-    }),
-    respondMcpElicitation: (payload = {}) => {
+    withdrawTurnMessage: (payload = {}) => {
       const source = asPlainObject(payload)
-      return invokeVersioned('chat:respondMcpElicitation', {
+      return invokeVersioned('chat:withdrawTurnMessage', {
         threadId: asTrimmedString(source.threadId),
-        action: asTrimmedString(source.action),
-        content: asPlainObject(source.content),
+        turnId: asTrimmedString(source.turnId),
+        clientMessageId: asTrimmedString(source.clientMessageId),
       })
     },
+    loadTurnMessageQueue: () => invokeVersioned('chat:loadTurnMessageQueue', {}),
+    reattachLiveTurns: (payload = {}) => invokeVersioned('chat:reattachLiveTurns', {
+      threadId: asTrimmedString(asPlainObject(payload).threadId),
+    }),
+    getBackgroundHelperSnapshot: () => invokeVersioned('chat:backgroundHelperSnapshot', {}),
+    stopWakeBackgroundCommands: (threadId) => invokeVersioned('chat:stopWakeBackgroundCommands', {
+      threadId: asTrimmedString(threadId),
+    }),
+    getTaskList: (payload = {}) => invokeVersioned('chat:getTaskList', {
+      threadId: asTrimmedString(payload?.threadId),
+      projectFolder: asTrimmedString(payload?.projectFolder),
+    }),
+    removeTaskNotes: (payload = {}) => invokeVersioned('chat:removeTaskNotes', {
+      threadId: asTrimmedString(payload?.threadId),
+      projectFolder: asTrimmedString(payload?.projectFolder),
+      text: asTrimmedString(payload?.text),
+      all: payload?.all === true,
+    }),
+    saveTurnMessageQueue: (payload = {}) => invokeVersioned('chat:saveTurnMessageQueue', {
+      threads: asPlainObject(asPlainObject(payload).threads),
+    }),
     logComplianceEvent: (payload = {}) => {
       const source = asPlainObject(payload)
       sendVersioned('chat:compliance-event', {
@@ -201,7 +217,7 @@ function createChatApi(deps) {
     onToolResult: (cb) => subVersioned('chat:tool-result', cb),
     onPlanDocumentReady: (cb) => subVersioned('chat:plan-document-ready', cb),
     onPlanLifecycleEvent: (cb) => subVersioned('chat:plan-lifecycle-event', cb),
-    onMemoryInjected: (cb) => subVersioned('memory:context-injected', cb),
+    onLocalModelStart: (cb) => subVersioned('chat:local-model-start', cb),
     onReasoningChunk: (cb) => subVersioned('chat:reasoning-chunk', cb),
     onReasoningDone: (cb) => subVersioned('chat:reasoning-done', cb),
     onCancelled: (cb) => subVersioned('chat:cancelled', cb),
@@ -211,70 +227,38 @@ function createChatApi(deps) {
     onProviderToolOutput: (cb) => subVersioned('chat:provider-tool-output', cb),
     onProviderToolStatus: (cb) => subVersioned('chat:provider-tool-status', cb),
     onRuntimeDiagnostics: (cb) => subVersioned('chat:runtime-diagnostics', cb),
-    onToolWorkflowTelemetry: (cb) => subVersioned('chat:tool-workflow-telemetry', cb),
     onCostEstimate: (cb) => subVersioned('chat:cost-estimate', cb),
     onPromptComposition: (cb) => subVersioned('chat:prompt-composition', cb),
     onTurnState: (cb) => subVersioned('chat:turn-state', cb),
+    onTurnUserMessage: (cb) => subVersioned('chat:turn-user-message', cb),
     onFileChange: (cb) => subVersioned('chat:file-change', cb),
     onArtifactTracking: (cb) => subVersioned('chat:artifact-tracking', cb),
     onWriteConflict: (cb) => subVersioned('chat:write-conflict', cb),
-    onMemoryCompressed: (cb) => subVersioned('chat:memory-compressed', cb),
     onContextCompacted: (cb) => subVersioned('chat:context-compacted', cb),
-    onContinuityStatus: (cb) => subVersioned('chat:continuity-status', cb),
-    onContinuityPacket: (cb) => subVersioned('chat:continuity-packet', cb),
     onOpenAIContinuityStatus: (cb) => subVersioned('chat:openai-continuity-status', cb),
-    onOpenAICompactionEvent: (cb) => subVersioned('chat:openai-compaction-event', cb),
-    onAnthropicCompactionEvent: (cb) => subVersioned('chat:anthropic-compaction-event', cb),
     onOpenAIWebSocketReconnect: (cb) => subVersioned('chat:openai-websocket-reconnect', cb),
     onBackgroundResponseQueued: (cb) => subVersioned('chat:background-response-queued', cb),
     onBackgroundResponseCompleted: (cb) => subVersioned('chat:background-response-completed', cb),
     onBackgroundResponseFailed: (cb) => subVersioned('chat:background-response-failed', cb),
-    onQuestionUserRequested: (cb) => subVersioned('chat:question-user-requested', cb),
-    onQuestionUserCleared: (cb) => subVersioned('chat:question-user-cleared', cb),
-    onMcpElicitationRequested: (cb) => subVersioned('chat:mcp-elicitation-requested', cb),
-    onMcpElicitationCleared: (cb) => subVersioned('chat:mcp-elicitation-cleared', cb),
     onApprovalCountdown: (cb) => subVersioned('chat:approval-countdown', cb),
     onApprovalTimeout: (cb) => subVersioned('chat:approval-timeout', cb),
-    onCompressionState: (cb) => subVersioned('chat:compression-state', cb),
     onComplianceEvent: (cb) => subVersioned('chat:compliance-event', cb),
     onNotice: (cb) => subVersioned('chat:notice', cb),
+    onBackgroundJobEnded: (cb) => subVersioned('chat:background-job-ended', cb),
+    onBackgroundHelpersRunning: (cb) => subVersioned('chat:background-helpers-running', cb),
+    onBackgroundCommandsRunning: (cb) => subVersioned('chat:background-commands-running', cb),
   }
 }
 
-function createOpenAIAccountApi({ invokeOpenAIAccountVersioned, subVersioned, asTrimmedString }) {
+// "Continue with ChatGPT" (plan usage). Tokens stay in the main process.
+function createOpenAIPlanApi({ invokeVersioned, subVersioned, asTrimmedString }) {
   return {
-    getState: () => invokeOpenAIAccountVersioned('openai-account:get-state'),
-    refreshState: () => invokeOpenAIAccountVersioned('openai-account:refresh-state'),
-    prepareRuntime: (options = {}) => invokeOpenAIAccountVersioned('openai-account:prepare-runtime', {
-      force: options?.force === true,
-    }),
-    checkRuntimeUpdate: () => invokeOpenAIAccountVersioned('openai-account:check-runtime-update'),
-    installRuntimeUpdate: () => invokeOpenAIAccountVersioned('openai-account:install-runtime-update'),
-    startLogin: () => invokeOpenAIAccountVersioned('openai-account:start-login'),
-    reopenLoginBrowser: (loginId) => invokeOpenAIAccountVersioned('openai-account:reopen-login-browser', {
-      loginId: asTrimmedString(loginId),
-    }),
-    cancelLogin: (loginId) => invokeOpenAIAccountVersioned('openai-account:cancel-login', {
-      loginId: asTrimmedString(loginId),
-    }),
-    disconnect: () => invokeOpenAIAccountVersioned('openai-account:disconnect'),
-    onSessionUpdated: (cb) => subVersioned('openai-account:session-updated', cb),
-    onLoginUpdated: (cb) => subVersioned('openai-account:login-updated', cb),
-    onStorageUpdated: (cb) => subVersioned('openai-account:storage-updated', cb),
-  }
-}
-
-function createCursorAgentApi({ invokeVersioned }) {
-  return {
-    getState: (options = {}) => invokeVersioned('cursor-agent:get-state', {
-      forceRefresh: options?.forceRefresh !== false,
-    }),
-    prepareRuntime: () => invokeVersioned('cursor-agent:prepare-runtime'),
-    checkRuntimeUpdate: () => invokeVersioned('cursor-agent:check-runtime-update'),
-    installRuntimeUpdate: () => invokeVersioned('cursor-agent:install-runtime-update'),
-    startLogin: () => invokeVersioned('cursor-agent:start-login'),
-    cancelLogin: () => invokeVersioned('cursor-agent:cancel-login'),
-    logout: () => invokeVersioned('cursor-agent:logout'),
+    getState: () => invokeVersioned('openai-plan:get-state'),
+    startLogin: (mode = 'reconnect') => invokeVersioned('openai-plan:start-login', { mode: mode === 'add' ? 'add' : 'reconnect' }),
+    cancelLogin: (loginId) => invokeVersioned('openai-plan:cancel-login', { loginId: asTrimmedString(loginId) }),
+    useAccount: (accountId) => invokeVersioned('openai-plan:use-account', { accountId: asTrimmedString(accountId) }),
+    signOut: (accountId) => invokeVersioned('openai-plan:sign-out', { accountId: asTrimmedString(accountId) }),
+    onStateUpdated: (cb) => subVersioned('openai-plan:state-updated', cb),
   }
 }
 
@@ -282,6 +266,5 @@ module.exports = {
   createAttachmentsApi,
   createVaultApi,
   createChatApi,
-  createOpenAIAccountApi,
-  createCursorAgentApi,
+  createOpenAIPlanApi,
 }

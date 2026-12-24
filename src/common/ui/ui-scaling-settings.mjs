@@ -82,14 +82,11 @@ export function buildUiScalingCssVars(scale = 1) {
   const resolvedScale = normalizeUiScalingScale(scale, DEFAULT_UI_SCALING_SETTINGS.scale)
   return {
     '--app-ui-scale': String(resolvedScale),
-    '--app-sidebar-collapsed-width': `${scaleDesignPixels(56, resolvedScale)}px`,
-    '--app-sidebar-expanded-width': `${scaleDesignPixels(160, resolvedScale)}px`,
     '--app-thread-drawer-min-width': `${scaleDesignPixels(180, resolvedScale)}px`,
     '--app-thread-drawer-max-width': `${scaleDesignPixels(520, resolvedScale)}px`,
     '--app-thread-drawer-default-width': `${scaleDesignPixels(260, resolvedScale)}px`,
     '--app-chat-companion-width': `${scaleDesignPixels(300, resolvedScale)}px`,
-    '--app-chat-content-max-width': `${scaleDesignPixels(980, resolvedScale)}px`,
-    '--app-chat-header-max-width': `${scaleDesignPixels(1280, resolvedScale)}px`,
-    '--app-chat-composer-max-width': `${scaleDesignPixels(1028, resolvedScale)}px`,
+    '--app-chat-content-max-width': `${scaleDesignPixels(768, resolvedScale)}px`,
+    '--app-chat-composer-max-width': `${scaleDesignPixels(768, resolvedScale)}px`,
   }
 }

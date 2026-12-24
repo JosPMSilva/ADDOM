@@ -16,7 +16,8 @@ export function installSingleInstanceGuard({
     throw new TypeError('Electron app with single-instance support is required.')
   }
 
-  const acquired = app.requestSingleInstanceLock()
+  // The process entry takes the lock before main loads (main-entry.mjs).
+  const acquired = app.hasSingleInstanceLock?.() || app.requestSingleInstanceLock()
   if (!acquired) {
     app.quit?.()
     return false

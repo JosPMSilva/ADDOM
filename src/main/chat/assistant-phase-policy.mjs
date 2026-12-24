@@ -3,17 +3,7 @@ import {
   ASSISTANT_PHASE_FINAL_ANSWER,
   normalizeAssistantPhase,
 } from '../../common/chat/assistant-phase.mjs'
-import { resolveProviderModelAdapter } from '../api-clients/provider-model-adapters.mjs'
-
-const OPENAI_ACCOUNT_TRANSPORT_MODES = new Set([
-  'codex_app_server_chatgpt',
-  'codex_app_server_chatgpt_background',
-])
-
-const OPENAI_ACCOUNT_AGENT_MESSAGE_ACTIVITY_KINDS = new Set([
-  'item/agentmessage/delta',
-  'item/completed:agentmessage',
-])
+import { resolveProviderModelAdapter } from '../../common/api-clients/provider-model-adapters.mjs'
 
 const OPENAI_RESPONSES_STREAM_ACTIVITY_KINDS = new Set([
   'text-delta',
@@ -42,9 +32,6 @@ function shouldNormalizeUnphasedOpenAICommentary({
   const normalizedTransportMode = normalizeId(transportMode)
   const normalizedActivityKind = normalizeId(activityKind)
   if (!normalizedTransportMode || !normalizedActivityKind) return false
-  if (OPENAI_ACCOUNT_TRANSPORT_MODES.has(normalizedTransportMode)) {
-    return OPENAI_ACCOUNT_AGENT_MESSAGE_ACTIVITY_KINDS.has(normalizedActivityKind)
-  }
   if (normalizedTransportMode === 'responses_stream') {
     return OPENAI_RESPONSES_STREAM_ACTIVITY_KINDS.has(normalizedActivityKind)
   }
@@ -86,20 +73,3 @@ export function resolveOpenAIAssistantPhase({
   return ASSISTANT_PHASE_COMMENTARY
 }
 
-export function resolveOpenAIAccountAssistantPhase({
-  modelId = '',
-  phase = '',
-  transportMode = '',
-  authMethod = '',
-  activityKind = '',
-} = {}) {
-  if (normalizeId(authMethod) !== 'account') return ''
-  return resolveOpenAIAssistantPhase({
-    providerId: 'openai',
-    modelId,
-    phase,
-    transportMode,
-    authMethod,
-    activityKind,
-  })
-}

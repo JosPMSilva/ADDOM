@@ -3,6 +3,26 @@ import assert from 'node:assert/strict'
 import dns from 'node:dns/promises'
 
 import { evaluateBrowserNavigationRequestPolicy } from '../../src/main/tools/browser-tool.mjs'
+import { refreshSessionTarget, classifyUrl } from '../../src/main/tools/browser-tool-policy.mjs'
+
+test('a Chromium error page clears stale target state so a new navigation can recover', async () => {
+  const session = {
+    page: { url: () => 'chrome-error://chromewebdata/' },
+    targetClass: 'private_network', targetOrigin: 'http://127.0.0.1:3000',
+    targetHost: '127.0.0.1', resolvedAddresses: ['127.0.0.1'],
+  }
+  await refreshSessionTarget(session)
+  assert.equal(session.targetClass, 'none')
+  assert.equal(session.targetOrigin, 'about:blank')
+  assert.deepEqual(session.resolvedAddresses, [])
+  session.page.url = () => 'http://127.0.0.1:3000/recovered'
+  await refreshSessionTarget(session)
+  assert.equal(session.targetClass, 'private_network')
+  assert.equal(session.targetOrigin, 'http://127.0.0.1:3000')
+  // An internal error page is a browser state, never a permitted navigation destination.
+  await assert.rejects(classifyUrl('chrome-error://chromewebdata/'), /http\/https/)
+  await assert.rejects(refreshSessionTarget({ page: { url: () => 'file:///private.txt' } }), /http\/https/)
+})
 
 function withPatchedLookup(lookup, run) {
   const originalLookup = dns.lookup

@@ -3,6 +3,7 @@ import { createOpenAICompatibleProviderAdapter } from './ai-provider-openai-comp
 const lmstudioProviderAdapter = createOpenAICompatibleProviderAdapter({
   providerId: 'lmstudio',
   providerName: 'lmstudio',
+  includeUsage: true,
   resolveBaseUrl: () => 'http://localhost:1234/v1',
   resolveApiKey: () => 'lmstudio',
 })

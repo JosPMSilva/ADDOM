@@ -384,67 +384,55 @@ test('upsertLiveExecutionActivity keeps non-terminal turn phases active', () => 
   assert.equal(turn.status, 'active')
 })
 
-test('upsertLiveExecutionActivity keeps requested provider compaction active until it is applied', () => {
+test('a stopped turn retains cancellation when late delegated completion reports failure', () => {
   let state = upsertLiveExecutionActivity(createEmptyLiveExecutionState(), {
-    id: 'openai_compaction:thread-live:turn-live:automatic:provider_chain_compaction',
-    type: 'info',
-    eventKind: 'openai_compaction_event',
-    threadId: 'thread-live',
-    turnId: 'turn-live',
-    status: 'requested',
-    label: 'Compacting context',
-    createdAt: 100,
-    coalesce: true,
+    id: 'stopped', type: 'turn', eventKind: 'turn_cancelled', turnState: 'cancelled',
+    turnStatus: 'cancelled', turnId: 'stopped-turn', createdAt: 100,
   })
-
-  let turn = state.turnsById['turn-live']
-  assert.ok(turn)
-  let event = turn.eventsById['activity:openai_compaction:thread-live:turn-live:automatic:provider_chain_compaction']
-  assert.ok(event)
-  assert.equal(event.status, 'active')
-
   state = upsertLiveExecutionActivity(state, {
-    id: 'openai_compaction:thread-live:turn-live:automatic:provider_chain_compaction',
-    type: 'info',
-    eventKind: 'openai_compaction_event',
-    threadId: 'thread-live',
-    turnId: 'turn-live',
-    status: 'running',
-    label: 'Compacting context',
-    createdAt: 120,
-    coalesce: true,
+    id: 'late-delegation', type: 'info', eventKind: 'moa_delegation_done', turnId: 'stopped-turn',
+    moa: { status: 'failed' }, createdAt: 110,
   })
+  assert.equal(state.turnsById['stopped-turn'].status, 'cancelled')
+  assert.equal(state.turnsById['stopped-turn'].terminalState, 'cancelled')
+})
 
-  turn = state.turnsById['turn-live']
-  assert.ok(turn)
-  event = turn.eventsById['activity:openai_compaction:thread-live:turn-live:automatic:provider_chain_compaction']
-  assert.ok(event)
-  assert.equal(event.status, 'active')
-  assert.equal(event.updatedAt, 120)
+test('persisted cancellation stays stopped after a late failed fanout summary on reload', () => {
+  const mapped = mapTimelineFromPersistedEvents([
+    { eventId: 1, turnId: 'stopped-turn', kind: 'turn_started', createdAt: 100, meta: { state: 'started' } },
+    { eventId: 2, turnId: 'stopped-turn', kind: 'turn_cancelled', createdAt: 110, meta: { state: 'cancelled', status: 'cancelled' } },
+    { eventId: 3, turnId: 'stopped-turn', kind: 'moa_delegation_done', createdAt: 120, meta: { status: 'failed' } },
+  ])
+  const state = buildLiveExecutionState(mapped)
+  assert.equal(state.turnsById['stopped-turn'].status, 'cancelled')
+})
 
+test('a turn interrupted by quitting stays interrupted after the late delegation cancellation on reload', () => {
+  // Stored order after a normal quit during a delegation: the interruption first, then the
+  // delegation's own cancellation as its agents are stopped.
+  const mapped = mapTimelineFromPersistedEvents([
+    { eventId: 1, turnId: 'quit-turn', kind: 'turn_started', createdAt: 100, meta: { state: 'started' } },
+    { eventId: 2, turnId: 'quit-turn', kind: 'moa_delegation_start', createdAt: 110, meta: {} },
+    {
+      eventId: 3, turnId: 'quit-turn', kind: 'turn_interrupted', createdAt: 34_000, content: 'Application quit.',
+      meta: { state: 'interrupted', status: 'interrupted', reason: 'application_quit', startedAt: 100, finishedAt: 34_000, durationMs: 33_900 },
+    },
+    { eventId: 4, turnId: 'quit-turn', kind: 'moa_delegation_done', createdAt: 34_100, meta: { status: 'cancelled' } },
+  ])
+  const turn = buildLiveExecutionState(mapped).turnsById['quit-turn']
+  assert.equal(turn.status, 'interrupted')
+})
+
+test('a live interrupted turn ignores a later delegation outcome', () => {
+  let state = upsertLiveExecutionActivity(createEmptyLiveExecutionState(), {
+    id: 'quit', type: 'turn', eventKind: 'turn_interrupted', turnState: 'interrupted',
+    turnStatus: 'interrupted', turnId: 'quit-turn', createdAt: 100,
+  })
   state = upsertLiveExecutionActivity(state, {
-    id: 'openai_compaction:thread-live:turn-live:automatic:provider_chain_compaction',
-    type: 'info',
-    eventKind: 'openai_compaction_event',
-    threadId: 'thread-live',
-    turnId: 'turn-live',
-    status: 'applied',
-    label: 'OpenAI compaction applied',
-    compactionMilestone: true,
-    compactionMilestoneTitle: 'Context compacted before the next turn',
-    compactionMilestoneDetail: 'OpenAI server-side compaction',
-    createdAt: 140,
-    coalesce: true,
+    id: 'late-delegation', type: 'info', eventKind: 'moa_delegation_done', turnId: 'quit-turn',
+    moa: { status: 'cancelled' }, createdAt: 110,
   })
-
-  turn = state.turnsById['turn-live']
-  assert.ok(turn)
-  assert.deepEqual(turn.eventOrder, ['activity:openai_compaction:thread-live:turn-live:automatic:provider_chain_compaction'])
-  event = turn.eventsById['activity:openai_compaction:thread-live:turn-live:automatic:provider_chain_compaction']
-  assert.ok(event)
-  assert.equal(event.status, 'done')
-  assert.equal(event.createdAt, 100)
-  assert.equal(event.updatedAt, 140)
+  assert.equal(state.turnsById['quit-turn'].status, 'interrupted')
 })
 
 test('upsertLiveExecutionActivity marks completed MoA delegations as done turns', () => {
@@ -935,93 +923,6 @@ test('pruneDuplicatedFinalReasoningFromLiveExecution strips smashed answer leak 
   assert.doesNotMatch(String(reasoningEvents[0].detail || ''), /I'?ll add a new page/i)
 })
 
-test('appendLiveExecutionReasoningEvent drops OpenRouter answer prose after a completed thinking title', () => {
-  let state = createEmptyLiveExecutionState()
-  state = appendLiveExecutionReasoningEvent(state, {
-    turnId: 'turn-or',
-    threadId: 'thread-or',
-    messageId: 'msg-or',
-    chunk: '**Creating simple electrical calculator**',
-    emittedAt: 100,
-    streamMeta: { providerId: 'openrouter', turnId: 'turn-or', threadId: 'thread-or' },
-  })
-  state = appendLiveExecutionReasoningEvent(state, {
-    turnId: 'turn-or',
-    threadId: 'thread-or',
-    messageId: 'msg-or',
-    chunk: 'Done — I created a simple Python electrical calculator at: V, I,',
-    emittedAt: 110,
-    streamMeta: { providerId: 'openrouter', turnId: 'turn-or', threadId: 'thread-or' },
-  })
-
-  const turn = state.turnsById['turn-or']
-  const reasoningEvents = turn.eventOrder
-    .map((eventId) => turn.eventsById[eventId])
-    .filter((event) => event?.kind === 'reasoning' && event?.archived !== true)
-  assert.equal(reasoningEvents.length, 1)
-  assert.equal(reasoningEvents[0].detail, '**Creating simple electrical calculator**')
-  assert.doesNotMatch(String(reasoningEvents[0].detail || ''), /Done —/)
-})
-
-test('appendLiveExecutionReasoningEvent drops OpenRouter final-answer prose after tools seal titles', () => {
-  let state = createEmptyLiveExecutionState()
-  state = appendLiveExecutionReasoningEvent(state, {
-    turnId: 'turn-post-tool',
-    threadId: 'thread-post-tool',
-    messageId: 'msg-post-tool',
-    chunk: '**Planning GPU occupancy script**',
-    emittedAt: 100,
-    streamMeta: { providerId: 'openrouter', turnId: 'turn-post-tool', threadId: 'thread-post-tool' },
-  })
-  // Seal the title the same way tool_started does.
-  const sealed = state.turnsById['turn-post-tool']
-  const activeId = sealed.eventOrder.find((eventId) => sealed.eventsById[eventId]?.kind === 'reasoning')
-  sealed.eventsById[activeId] = {
-    ...sealed.eventsById[activeId],
-    status: 'done',
-  }
-
-  state = appendLiveExecutionReasoningEvent(state, {
-    turnId: 'turn-post-tool',
-    threadId: 'thread-post-tool',
-    messageId: 'msg-post-tool',
-    chunk: 'Done — I created a simple GPU occupancy checker at:',
-    emittedAt: 200,
-    streamMeta: { providerId: 'openrouter', turnId: 'turn-post-tool', threadId: 'thread-post-tool' },
-  })
-
-  const turn = state.turnsById['turn-post-tool']
-  const reasoningEvents = turn.eventOrder
-    .map((eventId) => turn.eventsById[eventId])
-    .filter((event) => event?.kind === 'reasoning' && event?.archived !== true)
-  assert.equal(reasoningEvents.length, 1)
-  assert.equal(reasoningEvents[0].detail, '**Planning GPU occupancy script**')
-  assert.equal(reasoningEvents[0].status, 'done')
-  assert.doesNotMatch(
-    reasoningEvents.map((event) => event.detail).join('\n'),
-    /Done —|occupancy checker/i,
-  )
-})
-
-test('appendLiveExecutionReasoningEvent keeps only the title from a smashed OpenRouter heading+answer chunk', () => {
-  let state = createEmptyLiveExecutionState()
-  state = appendLiveExecutionReasoningEvent(state, {
-    turnId: 'turn-smash-chunk',
-    threadId: 'thread-smash-chunk',
-    messageId: 'msg-smash-chunk',
-    chunk: '**Creating simple electrical calculator**Done — I created a simple Python electrical calculator.',
-    emittedAt: 100,
-    streamMeta: { providerId: 'openrouter', turnId: 'turn-smash-chunk', threadId: 'thread-smash-chunk' },
-  })
-
-  const turn = state.turnsById['turn-smash-chunk']
-  const reasoningEvents = turn.eventOrder
-    .map((eventId) => turn.eventsById[eventId])
-    .filter((event) => event?.kind === 'reasoning' && event?.archived !== true)
-  assert.equal(reasoningEvents.length, 1)
-  assert.equal(reasoningEvents[0].detail, '**Creating simple electrical calculator**')
-})
-
 test('store syncs live reasoning state from the streaming assistant message', async () => {
   await withChatStore(async ({ store }) => {
     const api = store.getState()
@@ -1187,66 +1088,6 @@ test('execution commentary keeps one stable round slot across intervening tools'
     assert.equal(reasoningEvents[0].detail, 'Checking the workspace.')
     assert.equal(reasoningEvents[1].messageId, 'execution_commentary:turn-stable-commentary:2')
     assert.equal(reasoningEvents[1].detail, 'Running verification.')
-  })
-})
-
-test('OpenAI account empty-final fallback is transport-scoped and keeps execution commentary settled in live execution', async () => {
-  await withChatStore(async ({ store }) => {
-    const api = store.getState()
-    api.setActiveThread('thread-openai-account-live-execution')
-    const messageId = api.addAssistantPlaceholder({ threadId: 'thread-openai-account-live-execution' })
-
-    api.markStreamStarted(messageId, {
-      startedAt: 4_000,
-      threadId: 'thread-openai-account-live-execution',
-      turnId: 'turn-openai-account-live-execution',
-      providerId: 'openai',
-      model: 'gpt-5.4',
-      transportMode: 'codex_app_server_chatgpt',
-    })
-
-    api.appendExecutionCommentary({
-      threadId: 'thread-openai-account-live-execution',
-      turnId: 'turn-openai-account-live-execution',
-      chunk: 'Inspecting the workspace first.',
-      emittedAt: 4_020,
-      streamMeta: {
-        threadId: 'thread-openai-account-live-execution',
-        turnId: 'turn-openai-account-live-execution',
-        transportMode: 'codex_app_server_chatgpt',
-      },
-    })
-
-    api.finalizeMessage(messageId, '   ', {
-      threadId: 'thread-openai-account-live-execution',
-      providerId: 'openai',
-      model: 'gpt-5.4',
-      transportMode: 'codex_app_server_chatgpt',
-    })
-    api.markExecutionCommentaryDone({
-      threadId: 'thread-openai-account-live-execution',
-      turnId: 'turn-openai-account-live-execution',
-      streamMeta: {
-        threadId: 'thread-openai-account-live-execution',
-        turnId: 'turn-openai-account-live-execution',
-        completedAt: 4_040,
-      },
-    })
-
-    const message = store.getState().messages.find((entry) => entry.id === messageId)
-    assert.ok(message)
-    assert.equal(String(message?.status || ''), 'done')
-    assert.equal(String(message?.content || ''), 'Completed, but no final answer text was returned.')
-    assert.equal(String(message?.reasoning || ''), '')
-
-    const turn = store.getState().liveExecution.turnsById['turn-openai-account-live-execution']
-    assert.ok(turn)
-    const reasoningEvents = turn.eventOrder
-      .map((eventId) => turn.eventsById[eventId])
-      .filter((event) => event?.kind === 'reasoning' && event?.archived !== true)
-    assert.equal(reasoningEvents.length, 1)
-    assert.equal(String(reasoningEvents[0]?.detail || ''), 'Inspecting the workspace first.')
-    assert.equal(String(reasoningEvents[0]?.status || ''), 'done')
   })
 })
 
@@ -1571,27 +1412,6 @@ test('buildLiveExecutionState skips malformed step-less output previews instead 
   assert.equal(events.some((event) => event.kind === 'tool_output'), false)
 })
 
-test('legacy reasoning activity upserts do not mutate live execution reasoning', async () => {
-  await withChatStore(async ({ store }) => {
-    const api = store.getState()
-    api.upsertReasoningActivity({
-      id: 'legacy-reasoning-1',
-      type: 'reasoning',
-      turnId: 'turn-legacy',
-      label: 'Reasoning summary captured',
-      detail: 'legacy reasoning summary',
-      createdAt: 100,
-    })
-
-    const liveTurn = store.getState().liveExecution.turnsById['turn-legacy']
-    assert.equal(liveTurn, undefined)
-
-    const reasoningActivities = store.getState().toolActivity.filter((entry) => entry?.type === 'reasoning')
-    assert.equal(reasoningActivities.length, 1)
-    assert.equal(reasoningActivities[0].detail, 'legacy reasoning summary')
-  })
-})
-
 test('useChatStore keeps provider tool status in canonical live execution while retaining timeline activity', async () => {
   await withChatStore(async ({ store }) => {
     const api = store.getState()
@@ -1617,4 +1437,45 @@ test('useChatStore keeps provider tool status in canonical live execution while 
     assert.equal(turn.itemOrder.length, 1)
     assert.equal(turn.sessionsById['session:turn-live:call-live'].state, 'active')
   })
+})
+
+test('a delegation finishing inside a turn does not end the turn early', () => {
+  const events = (end) => mapTimelineFromPersistedEvents([
+    { eventId: 1, turnId: 't', kind: 'turn_started', createdAt: 1_000, meta: { state: 'started' } },
+    { eventId: 2, turnId: 't', kind: 'moa_delegation_done', createdAt: 7_000, meta: { status: 'preflight_failed' } },
+    { eventId: 3, turnId: 't', kind: 'moa_delegation_done', createdAt: 20_000, meta: { status: 'cancelled' } },
+    end,
+  ])
+  const completed = buildLiveExecutionState(events(
+    { eventId: 4, turnId: 't', kind: 'turn_completed', createdAt: 30_000, meta: { state: 'completed', status: 'ok' } },
+  )).turnsById.t
+  assert.equal(completed.status, 'done')
+  assert.equal(completed.completedAt, 30_000)
+  const interrupted = buildLiveExecutionState(events({
+    eventId: 4, turnId: 't', kind: 'turn_interrupted', createdAt: 34_000,
+    meta: { state: 'interrupted', status: 'interrupted', reason: 'application_quit' },
+  })).turnsById.t
+  assert.equal(interrupted.status, 'interrupted')
+  assert.equal(interrupted.completedAt, 34_000)
+})
+
+test('an update that keeps an event in place leaves the order as it was', () => {
+  const activity = (id, createdAt, label) => ({ id, type: 'call', threadId: 'thread-1', turnId: 'turn-1', stepId: id, toolName: 'read_file', label, createdAt })
+  let state = upsertLiveExecutionActivity(createEmptyLiveExecutionState(), activity('a', 100, 'Reading a'))
+  state = upsertLiveExecutionActivity(state, activity('b', 200, 'Reading b'))
+  const before = [...state.turnsById['turn-1'].eventOrder]
+  state = upsertLiveExecutionActivity(state, activity('a', 100, 'Still reading a'))
+  const turn = state.turnsById['turn-1']
+  assert.deepEqual(turn.eventOrder, before)
+  assert.equal(before.length >= 2, true)
+  assert.equal(turn.eventOrder.map((id) => turn.eventsById[id]).some((event) => event.summary === 'Still reading a'), true)
+})
+
+test('an update that changes the sequence of an event moves it among events of the same time', () => {
+  const activity = (id, sequence) => ({ id, type: 'call', threadId: 'thread-1', turnId: 'turn-1', stepId: id, toolName: 'read_file', label: id, createdAt: 100, sequence })
+  let state = upsertLiveExecutionActivity(createEmptyLiveExecutionState(), activity('a', 1))
+  state = upsertLiveExecutionActivity(state, activity('b', 2))
+  assert.deepEqual(state.turnsById['turn-1'].eventOrder, ['activity:a', 'activity:b'])
+  state = upsertLiveExecutionActivity(state, activity('a', 3))
+  assert.deepEqual(state.turnsById['turn-1'].eventOrder, ['activity:b', 'activity:a'])
 })

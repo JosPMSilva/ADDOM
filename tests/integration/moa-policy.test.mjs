@@ -8,24 +8,10 @@ import {
   resolveDelegationRole,
   preflightDelegation,
 } from '../../src/main/moa/moa-policy.mjs'
-import { setSettingsPatch } from '../../src/main/settings.mjs'
 import {
   resolveProviderAgentReadiness,
   resolveProviderCredentialReadiness,
 } from '../../src/main/moa/provider-credential-readiness.mjs'
-
-test('resolveProviderCredentialReadiness blocks Cursor as a delegated leaf until isolation exists', () => {
-  for (const requireConfiguredApiKey of [true, false]) {
-    const readiness = resolveProviderCredentialReadiness('cursor', {
-      requireConfiguredApiKey,
-      getApiKey: () => 'configured-but-not-safe',
-    })
-
-    assert.equal(readiness.ready, false)
-    assert.equal(readiness.code, 'delegated_runtime_unavailable')
-    assert.match(readiness.message, /isolated delegated workspace/i)
-  }
-})
 
 test('resolveProviderAgentReadiness rejects a configured model that cannot run ADDOM agent tools', () => {
   const readiness = resolveProviderAgentReadiness('openrouter', {
@@ -43,30 +29,6 @@ test('resolveProviderAgentReadiness rejects a configured model that cannot run A
   assert.equal(readiness.ready, false)
   assert.equal(readiness.code, 'delegated_model_tools_unavailable')
   assert.match(readiness.message, /cannot run ADDOM's delegated agent tools/i)
-})
-
-test('preflightDelegation rejects Cursor roles before execution', () => {
-  const roles = [
-    { id: 'role_cursor', name: 'Security Reviewer', providerId: 'cursor', model: 'cursor-grok-4.5-high-fast' },
-  ]
-  const tasks = [{
-    task_id: 'task_1',
-    agent_role_id: 'role_cursor',
-    instruction: 'Review auth logic',
-    injected_context: 'const x = 1',
-    expected_output_format: 'bullet list',
-  }]
-
-  const result = preflightDelegation(
-    tasks,
-    roles,
-    () => '',
-    DEFAULT_MOA_POLICY,
-    (providerId, options = {}) => resolveProviderCredentialReadiness(providerId, options),
-  )
-
-  assert.equal(result.ok, false)
-  assert.match(JSON.stringify(result.errors), /isolated delegated workspace/i)
 })
 
 test('preflightDelegation semantically routes only across roles whose providers are ready', () => {
@@ -108,6 +70,8 @@ test('preflightDelegation semantically routes only across roles whose providers 
         code: 'delegated_runtime_unavailable',
         message: 'This provider cannot run delegated agents in the current ADDOM runtime.',
       },
+    { currentProviderId: 'shared-provider', currentModel: 'ready-review-model',
+      routes: [{ provider_id: 'shared-provider', model_id: 'ready-review-model', status: 'ready' }] },
   )
 
   assert.equal(result.ok, true)
@@ -147,6 +111,8 @@ test('preflightDelegation accepts the closest reasonable runnable role for compa
     () => '',
     DEFAULT_MOA_POLICY,
     (providerId) => ({ ready: true, providerId }),
+    { currentProviderId: 'ready-provider', currentModel: 'review-model',
+      routes: [{ provider_id: 'ready-provider', model_id: 'review-model', status: 'ready' }] },
   )
 
   assert.equal(result.ok, true)
@@ -179,21 +145,27 @@ test('preflightDelegation keeps an explicit any-agent request runnable when no r
     () => '',
     DEFAULT_MOA_POLICY,
     (providerId) => ({ ready: true, providerId }),
+    { currentProviderId: 'ready-provider', currentModel: 'ready-model',
+      routes: [{ provider_id: 'ready-provider', model_id: 'ready-model', status: 'ready' }] },
   )
 
   assert.equal(result.ok, true)
   assert.equal(result.tasks[0].agent_role_id, 'role_available')
 })
 
+test('helper idle defaults are 20 minutes and saved overrides are preserved', () => {
+  assert.equal(normalizeMoaPolicy({}).localAgentStreamIdleTimeoutMs, 1_200_000)
+  assert.equal(normalizeMoaPolicy({ localAgentStreamIdleTimeoutMs: 180_000 }).localAgentStreamIdleTimeoutMs, 180_000)
+  assert.equal(normalizeMoaPolicy({}).agentStreamIdleTimeoutMs, 1_200_000)
+})
+
 test('normalizeMoaPolicy clamps and defaults correctly', () => {
   const normalized = normalizeMoaPolicy({
     maxTasksPerDelegation: 999,
-    maxAgentRounds: 0,
-    maxDelegationDurationMs: 1,
+    maxAgentCalls: 900,
     agentStreamIdleTimeoutMs: 1,
-    localAgentStreamIdleTimeoutMs: 999_999,
+    localAgentStreamIdleTimeoutMs: 9_999_999,
     maxLoopRecoveryAttempts: 99,
-    maxTotalTokensPerDelegation: 'invalid',
     maxAgentOutputChars: -5,
     requireConfiguredApiKey: false,
     agentWriteAccessEnabled: true,
@@ -205,12 +177,11 @@ test('normalizeMoaPolicy clamps and defaults correctly', () => {
   })
 
   assert.equal(normalized.maxTasksPerDelegation, 512)
-  assert.equal(normalized.maxAgentRounds, 1)
-  assert.equal(normalized.maxDelegationDurationMs, 10_000)
+  assert.equal(normalized.maxAgentCalls, 200)
+  assert.equal(normalizeMoaPolicy({}).maxAgentCalls, 0, 'no call cap unless one is set')
   assert.equal(normalized.agentStreamIdleTimeoutMs, 5_000)
-  assert.equal(normalized.localAgentStreamIdleTimeoutMs, 300_000)
-  assert.equal(normalized.maxLoopRecoveryAttempts, 3)
-  assert.equal(normalized.maxTotalTokensPerDelegation, DEFAULT_MOA_POLICY.maxTotalTokensPerDelegation)
+  assert.equal(normalized.localAgentStreamIdleTimeoutMs, 1_800_000)
+  assert.equal(normalized.maxLoopRecoveryAttempts, 10)
   assert.equal(normalized.maxAgentOutputChars, 500)
   assert.equal(normalized.requireConfiguredApiKey, false)
   assert.equal(normalized.agentWriteAccessEnabled, true)
@@ -299,44 +270,6 @@ test('preflightDelegation allows local provider roles without API key', () => {
   assert.equal(result.errors.length, 0)
 })
 
-test('preflightDelegation reports account-specific OpenAI auth blocks instead of missing_api_key', async () => {
-  await setSettingsPatch({
-    providerAuthSettings: {
-      openai: {
-        authMethod: 'account',
-      },
-    },
-  })
-
-  const roles = [
-    { id: 'role_sec', name: 'Security Reviewer', providerId: 'openai', model: 'gpt-5' },
-  ]
-  const tasks = [{
-    task_id: 'task_1',
-    agent_role_id: 'role_sec',
-    instruction: 'Review auth logic',
-    injected_context: 'const x = 1',
-    expected_output_format: 'bullet list',
-  }]
-
-  const result = preflightDelegation(
-    tasks,
-    roles,
-    () => '',
-    DEFAULT_MOA_POLICY,
-    (providerId, options = {}) => resolveProviderCredentialReadiness(providerId, {
-      ...options,
-      allowOpenAIAccountRuntime: false,
-    }),
-  )
-
-  assert.equal(result.ok, false)
-  assert.notEqual(result.errors[0]?.code, 'missing_api_key')
-  assert.match(String(result.errors[0]?.code || ''), /bridge_not_checked|account_/i)
-  assert.match(String(result.errors[0]?.message || ''), /OpenAI account|bridge/i)
-  assert.equal(result.errors[0]?.canonicalErrorClass, 'provider_transport_error')
-})
-
 test('resolveDelegationRole can route a semantic task to the best configured role', () => {
   const roles = [
     { id: 'role_sec', name: 'Security Reviewer', providerId: 'openai', model: 'gpt-5', templateLabel: 'Security Analyst' },
@@ -371,7 +304,9 @@ test('preflightDelegation resolves semantic routing into an explicit configured 
     expected_output_format: 'test plan',
   }]
 
-  const result = preflightDelegation(tasks, roles, () => 'key', DEFAULT_MOA_POLICY)
+  const result = preflightDelegation(tasks, roles, () => 'key', DEFAULT_MOA_POLICY, null,
+    { currentProviderId: 'openai', currentModel: 'gpt-5-mini',
+      routes: [{ provider_id: 'openai', model_id: 'gpt-5-mini', status: 'ready' }] })
 
   assert.equal(result.ok, true)
   assert.equal(result.tasks[0].agent_role_id, 'role_test')
@@ -399,10 +334,11 @@ test('resolveDelegationRole rejects stale explicit role names even when semantic
   assert.equal(resolved.strategy, 'invalid_explicit_pin')
 })
 
-test('default policy keeps agent staged writes disabled', () => {
+test('default policy lets agents stage file changes, and an explicit off is kept', () => {
   const normalized = normalizeMoaPolicy({})
-  assert.equal(normalized.agentWriteAccessEnabled, false)
+  assert.equal(normalized.agentWriteAccessEnabled, true)
   assert.equal(normalized.agentWriteMode, 'staged')
+  assert.equal(normalizeMoaPolicy({ agentWriteAccessEnabled: false }).agentWriteAccessEnabled, false)
 })
 
 test('normalizeDelegationTask preserves explicit output contract overrides', () => {

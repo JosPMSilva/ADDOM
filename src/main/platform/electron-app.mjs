@@ -21,7 +21,20 @@ const electronApp = (() => {
   return null
 })()
 
-const TEST_USER_DATA_DIR = path.join(os.tmpdir(), 'addom-node-test-userdata')
+const TEST_USER_DATA_DIR = path.join(os.tmpdir(), `addom-node-test-userdata-${process.pid}`)
+let usedEphemeralTestUserData = false
+
+export function cleanupEphemeralTestUserDataPath() {
+  if (!usedEphemeralTestUserData) return false
+  try {
+    fs.rmSync(TEST_USER_DATA_DIR, { recursive: true, force: true })
+    usedEphemeralTestUserData = false
+    return true
+  } catch {
+    // This is disposable test data; cleanup must not block process exit.
+    return false
+  }
+}
 
 function hasElectronAppPathApi() {
   return !!(electronApp && typeof electronApp.getPath === 'function')
@@ -33,6 +46,7 @@ export function getUserDataPath() {
   }
   const override = String(process.env.ADDOM_USER_DATA_PATH || '').trim()
   const fallback = override || TEST_USER_DATA_DIR
+  if (!override) usedEphemeralTestUserData = true
   try {
     fs.mkdirSync(fallback, { recursive: true })
   } catch {

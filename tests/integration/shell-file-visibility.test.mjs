@@ -239,7 +239,7 @@ test('shell change detector suppresses unreadable invalid UTF-8 content', async 
   }
 })
 
-test('shell change detector suppresses truncated snapshots', async () => {
+test('shell change detector hydrates explicit pre-images despite truncated project scans', async () => {
   const projectRoot = makeTempProject('addom-shell-truncated-')
   try {
     for (let index = 0; index <= 6_000; index += 1) {
@@ -253,9 +253,14 @@ test('shell change detector suppresses truncated snapshots', async () => {
       },
     )
 
-    assert.equal(outcome.diagnostics?.status, 'suppressed')
-    assert.deepEqual(outcome.diagnostics?.reasonCodes, ['snapshot_truncated'])
-    assert.equal(outcome.changes.length, 0)
+    assert.equal(outcome.diagnostics?.status, 'hydrated')
+    assert.equal(outcome.diagnostics?.snapshotTruncated, true)
+    assert.equal(outcome.changes.length, 1)
+    assert.ok(outcome.changes[0].prevRevId)
+    const unknownSnapshot = await takeShellWriteSnapshot(projectRoot, { commandText: 'node unknown-writer.js' })
+    const unknown = await detectShellWriteArtifactChanges({ projectFolder: projectRoot, beforeSnapshot: unknownSnapshot, commandText: 'node unknown-writer.js' })
+    assert.deepEqual(unknown.diagnostics?.reasonCodes, ['snapshot_truncated'])
+    assert.equal(unknown.changes.length, 0)
   } finally {
     fs.rmSync(projectRoot, { recursive: true, force: true })
   }

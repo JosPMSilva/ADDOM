@@ -1,50 +1,40 @@
+import { createOpenAIFinalAnswerText } from './openai-final-answer-text.mjs'
+import { splitProviderTurnContext } from './provider-turn-context.mjs'
+import { isHistoryExecutionContext } from '../../common/chat/history-execution-context.mjs'
+import { isOpenAINewUserTurn, isProjectContextInstruction, noteRecordedProjectContextUpdates, prepareOpenAITurnMessages, usesPromptCacheOptions } from './openai-turn-instructions.mjs'
+import { appendTurnStateMessage } from './provider-turn-state.mjs'
 import crypto from 'node:crypto'
-import { canonicalizeRequestedModel } from './ai-provider-model-utils.mjs'
+import { canonicalizeRequestedModel } from '../../common/api-clients/ai-provider-model-utils.mjs'
 import { canExecuteResolvedToolSurface } from './ai-provider-capability-probes.mjs'
 import { normalizeUsage } from './ai-provider-stream-utils.mjs'
 import { createOpenAIBackgroundResponse, resolveOpenAIBackgroundModeEligibility } from './openai-background-runtime.mjs'
-import { resolveModelContextLimit } from './model-context-limits.mjs'
 import {
   normalizeProviderProcessingMode,
   resolveProviderProcessingMode,
 } from '../../common/api-clients/provider-processing-mode.mjs'
-import { resolveProviderModelAdapter } from './provider-model-adapters.mjs'
-import { normalizeOpenAIProviderRuntimeSettings } from './openai-runtime-types.mjs'
-import {
-  buildOpenAIServerSideCompactionResponseMeta,
-  createOpenAIServerSideCompactionStreamCollector,
-  injectOpenAIServerSideCompactionMetadata,
-  resolveOpenAIServerSideCompactionPolicy,
-} from './openai-server-side-compaction.mjs'
-import { resolveOpenAIExecutionAuth } from '../openai-account/openai-execution-auth.mjs'
+import { normalizeOpenAIProviderRuntimeSettings } from '../../common/api-clients/openai-runtime-types.mjs'
+import { resolveOpenAIExecutionAuth } from './openai-execution-auth.mjs'
 
 function toStringSafe(value) {
   return String(value ?? '').trim()
 }
 
+export function extractOpenAIReasoningHistoryParts(parts = []) {
+  return parts.filter(part => part?.type === 'reasoning').flatMap(part => {
+    const metadata = part.providerOptions?.openai || part.providerMetadata?.openai
+    return typeof metadata?.itemId === 'string' ? [{ type: 'reasoning', text: String(part.text ?? ''),
+      providerOptions: { openai: { ...metadata } } }] : []
+  })
+}
+
 function resolveOpenAIBackgroundAuthMethod(apiKey = '') {
-  const auth = resolveOpenAIExecutionAuth({ apiKey, allowAccountRuntime: true })
-  return String(auth?.authMethod || '').trim().toLowerCase() === 'account'
-    ? 'account'
-    : 'api_key'
+  const auth = resolveOpenAIExecutionAuth({ apiKey })
+  const method = String(auth?.authMethod || '').trim().toLowerCase()
+  return method === 'chatgpt_plan' ? method : 'api_key'
 }
 
 function supportsOpenAIResponsesControls(adapterProfile = {}) {
   return String(adapterProfile?.optionFamily || '').trim().toLowerCase() === 'openai_responses'
-}
-
-function flattenContentForHash(content) {
-  if (typeof content === 'string') return content
-  if (!Array.isArray(content)) return String(content ?? '')
-  return content.map((part) => {
-    if (!part || typeof part !== 'object') return String(part ?? '')
-    if (typeof part.text === 'string') return part.text
-    try {
-      return JSON.stringify(part)
-    } catch {
-      return String(part ?? '')
-    }
-  }).join('\n')
 }
 
 function hashPromptCacheParts(parts = []) {
@@ -60,7 +50,6 @@ function resolveModelFamily(modelId = '') {
   const lower = String(modelId || '').trim().toLowerCase()
   if (lower.startsWith('gpt-5.5')) return 'gpt-5.5'
   if (lower.startsWith('gpt-5.4')) return 'gpt-5.4'
-  if (lower.startsWith('gpt-5.3-codex')) return 'gpt-5.3-codex'
   if (lower.startsWith('gpt-5.2')) return 'gpt-5.2'
   if (lower.startsWith('gpt-5.1')) return 'gpt-5.1'
   if (lower.startsWith('gpt-5')) return 'gpt-5'
@@ -72,12 +61,17 @@ function resolveModelFamily(modelId = '') {
   return lower || 'model'
 }
 
-function usesImplicitPromptCacheRetention(modelId = '') {
+function normalizeCacheModelId(modelId = '') {
   return String(modelId || '')
     .trim()
     .toLowerCase()
     .replace(/-\d{4}-\d{2}-\d{2}$/, '')
-    .startsWith('gpt-5.6-')
+}
+
+function usesImplicitPromptCacheRetention(modelId = '') {
+  // GPT-5.5 rejects in_memory; later families use prompt_cache_options with
+  // provider defaults rather than the legacy prompt_cache_retention field.
+  return usesPromptCacheOptions(modelId) || /^gpt-5\.5(?:-pro)?$/.test(normalizeCacheModelId(modelId))
 }
 
 function normalizePromptCacheSegment(value = '', fallback = 'segment') {
@@ -107,11 +101,14 @@ export function buildOpenAIPromptCacheKey({
   messages = [],
   toolNames = [],
 } = {}) {
+  // The leading instructions only: notes and recorded facts change by turn and
+  // by round, and a changed key is a cold cache on models that route by it.
   const stableMessagePrefix = []
   for (const message of Array.isArray(messages) ? messages : []) {
     const role = String(message?.role || '').trim().toLowerCase()
-    if (role !== 'system' && role !== 'developer') continue
-    const content = flattenContentForHash(message?.content)
+    if (role !== 'system' && role !== 'developer') break
+    if (message.addomContext || isHistoryExecutionContext(message) || isProjectContextInstruction(message)) continue
+    const content = splitProviderTurnContext(message?.content).stable
     if (!content) continue
     stableMessagePrefix.push(`${role}:${content}`)
   }
@@ -161,7 +158,6 @@ export function buildOpenAIProviderOptions({
     store: openAIRequestContext.store === true,
   }
   const supportsResponsesControls = supportsOpenAIResponsesControls(adapterProfile)
-  const modelContext = resolveModelContextLimit('openai', modelId)
   const hasExplicitProcessingMode = Object.prototype.hasOwnProperty.call(
     requestContext || {},
     'processingMode',
@@ -173,6 +169,9 @@ export function buildOpenAIProviderOptions({
     && settings.reasoningSummary !== 'none'
   ) {
     openaiOptions.reasoningSummary = settings.reasoningSummary
+  } else if (supportsResponsesControls) {
+    // The SDK requests a detailed summary whenever the key is absent.
+    openaiOptions.reasoningSummary = null
   }
 
   if (
@@ -196,7 +195,8 @@ export function buildOpenAIProviderOptions({
     const processing = resolveProviderProcessingMode({
       providerId: 'openai',
       modelId,
-      authMethod: 'api_key',
+      // The route decides whether Fast exists: the ChatGPT plan route has none.
+      authMethod: modelSupport?.authMethod || 'api_key',
       providerConfigured: true,
       requestedMode: requestedProcessingMode,
     })
@@ -236,6 +236,7 @@ export function buildOpenAIProviderOptions({
     })
     const useExtendedPromptCache = (
       supportsResponsesControls
+        && !usesPromptCacheOptions(modelId)
         && settings.promptCacheRetention === '24h'
         && modelSupport?.supportsPromptCache24h
     )
@@ -244,20 +245,6 @@ export function buildOpenAIProviderOptions({
     } else if (!usesImplicitPromptCacheRetention(modelId)) {
       openaiOptions.promptCacheRetention = 'in_memory'
     }
-  }
-
-  const serverSideCompaction = resolveOpenAIServerSideCompactionPolicy({
-    runtimeSettings: settings,
-    requestContext,
-    modelSupport,
-    forBackground: false,
-    modelContextLimitTokens: modelContext.limitTokens,
-  })
-  if (serverSideCompaction.enabled) {
-    openaiOptions.metadata = injectOpenAIServerSideCompactionMetadata(
-      openaiOptions.metadata,
-      serverSideCompaction.thresholdTokens,
-    )
   }
 
   if (openAIRequestContext.store === true && toStringSafe(openAIRequestContext.conversationId)) {
@@ -273,18 +260,30 @@ export function buildOpenAIProviderOptions({
   return { openai: openaiOptions }
 }
 
+// Responses may report billing fields the stream SDK has not adopted yet, so the
+// final usage is read from response.completed.
 export function createOpenAIRawStreamMetaCollector() {
-  return createOpenAIServerSideCompactionStreamCollector()
+  let responseUsage = null
+  const answer = createOpenAIFinalAnswerText()
+  return {
+    handleRawChunk(rawChunk = null) {
+      if (rawChunk?.type === 'response.output_item.done') answer.noteItem(rawChunk.item)
+      if (rawChunk?.type === 'response.completed') responseUsage = normalizeUsage(rawChunk.response?.usage)
+      return false
+    },
+    extractFinalUsage(sdkUsage = null) {
+      return responseUsage || sdkUsage
+    },
+    stripNonAnswerText(text = '') {
+      return answer.resolve(text)
+    },
+  }
 }
 
-export function extractOpenAIResponseMeta(providerMetadata = null, response = null, fallbackModelId = '', rawStreamMeta = null) {
+export function extractOpenAIResponseMeta(providerMetadata = null, response = null, fallbackModelId = '') {
   const openaiMetadata = providerMetadata?.openai && typeof providerMetadata.openai === 'object'
     ? providerMetadata.openai
     : {}
-  const compactionMeta = buildOpenAIServerSideCompactionResponseMeta({
-    response,
-    rawStreamMeta,
-  })
   const usageTelemetry = normalizeUsage(
     response?.usage
     || openaiMetadata.usage
@@ -310,10 +309,6 @@ export function extractOpenAIResponseMeta(providerMetadata = null, response = nu
     ...(usageTelemetry ? { usageTelemetry } : {}),
     background: response?.background === true,
     status: String(response?.status || '').trim().toLowerCase(),
-    autoCompactionApplied: compactionMeta.autoCompactionApplied === true,
-    autoCompactionIds: Array.isArray(compactionMeta.autoCompactionIds)
-      ? compactionMeta.autoCompactionIds
-      : [],
   }
 }
 
@@ -345,6 +340,7 @@ export function toOpenAIStreamChunkError(rawChunk = null, fallbackModelId = '') 
   const type = String(payload.type || '').trim().toLowerCase()
 
   const error = new Error(message || 'OpenAI streaming response failed.')
+  error.isProviderStreamError = true
   if (code) error.code = code
   if (type) error.providerErrorType = type
   if (param) error.providerErrorParam = param
@@ -361,20 +357,40 @@ function isOpenAIToolResultMessage(message = null) {
 }
 
 export function prepareOpenAIContinuationMessages(messages = [], requestContext = {}) {
-  const rows = Array.isArray(messages) ? messages : []
-  const openAIContext = requestContext?.openai && typeof requestContext.openai === 'object'
+  const originalRows = Array.isArray(messages) ? messages : []
+  // Recorded instruction-file changes go as developer items; see openai-turn-instructions.mjs.
+  noteRecordedProjectContextUpdates(originalRows)
+  const rows = prepareOpenAITurnMessages(originalRows)
+  let openAIContext = requestContext?.openai && typeof requestContext.openai === 'object'
     ? { ...requestContext.openai }
     : null
+  const lastAssistant = originalRows.findLastIndex(message => message?.role === 'assistant')
+  const newTurn = originalRows.some((message, index) => index > lastAssistant
+    && isOpenAINewUserTurn(message, originalRows[index - 1]))
+  if (newTurn && openAIContext) {
+    // Cross-turn history is ADDOM-owned, including each original opener.
+    // A chain given for a within-turn round is kept here, but the chat path gives none: a response
+    // with tool calls is stored chain-invalid (tool_outputs_pending) and the round loop does not
+    // pass a round's response id to the next, so each round replays ADDOM's history, reasoning
+    // items included (openai-chain-pin test).
+    openAIContext.previousResponseId = ''
+    openAIContext.conversationId = ''
+
+  }
+  const isInstructionRole = (message) => ['system', 'developer'].includes(String(message?.role || '').trim().toLowerCase())
+  // Leading host instructions stay as developer input items on full-input requests and are stored
+  // in OpenAI's response chain, so chained requests omit both host instructions and any leading
+  // project-context baseline rather than duplicating them.
+  const leadingEnd = rows.findIndex((message) => !isInstructionRole(message) || isHistoryExecutionContext(message)
+    || isProjectContextInstruction(message))
+  const leadingInstructions = leadingEnd < 0 ? rows : rows.slice(0, leadingEnd)
+  const initialPrefixEnd = rows.findIndex((message) => !isInstructionRole(message) || isHistoryExecutionContext(message))
+  const initialPrefixLength = initialPrefixEnd < 0 ? rows.length : initialPrefixEnd
+  if (openAIContext) {
+    openAIContext.instructionCount = leadingInstructions.length
+  }
   if (!openAIContext?.previousResponseId) {
     return { messages: rows, openAIContext }
-  }
-
-  const systemMessages = []
-  for (const message of rows) {
-    const role = String(message?.role || '').trim().toLowerCase()
-    if (role === 'system' || role === 'developer') {
-      systemMessages.push(message)
-    }
   }
 
   let lastAssistantIndex = -1
@@ -385,18 +401,14 @@ export function prepareOpenAIContinuationMessages(messages = [], requestContext 
       break
     }
   }
-
-  const deltaMessages = (lastAssistantIndex >= 0 ? rows.slice(lastAssistantIndex + 1) : rows)
-    .filter((message) => {
-      const role = String(message?.role || '').trim().toLowerCase()
-      return role !== 'system' && role !== 'developer'
-    })
+  const deltaStart = Math.max(initialPrefixLength, lastAssistantIndex >= 0 ? lastAssistantIndex + 1 : 0)
+  const deltaMessages = rows.slice(deltaStart)
   const firstToolResultIndex = deltaMessages.findIndex((message) => isOpenAIToolResultMessage(message))
   const reducedDeltaMessages = firstToolResultIndex >= 0
     ? deltaMessages.slice(firstToolResultIndex)
     : deltaMessages
 
-  if (reducedDeltaMessages.length === 0) {
+  if (!reducedDeltaMessages.some((message) => !isInstructionRole(message))) {
     return {
       messages: rows,
       openAIContext: {
@@ -408,8 +420,11 @@ export function prepareOpenAIContinuationMessages(messages = [], requestContext 
   }
 
   return {
-    messages: [...systemMessages, ...reducedDeltaMessages],
-    openAIContext,
+    messages: reducedDeltaMessages,
+    openAIContext: {
+      ...openAIContext,
+      instructionCount: 0,
+    },
   }
 }
 
@@ -427,6 +442,7 @@ function buildOpenAIBackgroundWarning(reason = '', modelId = '') {
 }
 
 export async function prepareOpenAIBackgroundTurnPayload({
+  maxOutputTokens = null,
   apiKey,
   modelId,
   originalMessages = [],
@@ -452,6 +468,10 @@ export async function prepareOpenAIBackgroundTurnPayload({
         : null,
     }
     : prepareOpenAIContinuationMessages(originalMessages, requestContext)
+  // Background input skips the streamed dispatch, so it carries the Turn State itself. It is
+  // prepared before it is known to be sent, so it only reads the turn's copies.
+  continuationPrep.messages = appendTurnStateMessage(continuationPrep.messages, requestContext?.turnState, 'openai',
+    continuationPrep.openAIContext, { requestContext })
   const normalizedRequestContext = {
     ...requestContext,
     openai: continuationPrep.openAIContext,
@@ -503,33 +523,12 @@ export async function prepareOpenAIBackgroundTurnPayload({
     authMethod,
   })
   const normalizedSettings = normalizeOpenAIProviderRuntimeSettings(providerRuntimeSettings || {})
-  const modelSupport = resolveProviderModelAdapter('openai', effectiveModelId, { authMethod })?.openaiRuntimeSupport || null
-  const backgroundServerSideCompaction = resolveOpenAIServerSideCompactionPolicy({
-    runtimeSettings: normalizedSettings,
-    requestContext: normalizedRequestContext,
-    modelSupport,
-    forBackground: true,
-    modelContextLimitTokens: resolveModelContextLimit('openai', effectiveModelId).limitTokens,
-  })
-  if (resolvedProviderOptions?.openai && typeof resolvedProviderOptions.openai === 'object') {
-    resolvedProviderOptions = {
-      ...resolvedProviderOptions,
-      openai: {
-        ...resolvedProviderOptions.openai,
-        metadata: injectOpenAIServerSideCompactionMetadata(
-          resolvedProviderOptions.openai.metadata,
-          backgroundServerSideCompaction.enabled
-            ? backgroundServerSideCompaction.thresholdTokens
-            : 0,
-        ),
-      },
-    }
-  }
 
   return {
     eligible: openAIBackgroundEligibility.eligible === true,
     reason: String(openAIBackgroundEligibility.reason || '').trim(),
     messages: continuationPrep.messages,
+    requestContext: normalizedRequestContext,
     modelId: effectiveModelId,
     openaiOptions: resolvedProviderOptions?.openai || null,
     warning: (
@@ -548,16 +547,20 @@ export async function prepareOpenAIBackgroundTurnPayload({
       }
       : null,
     execute: openAIBackgroundEligibility.eligible === true
-      ? async ({ abortSignal } = {}) => createOpenAIBackgroundResponse({
-        apiKey,
-        modelId: effectiveModelId,
-        messages: continuationPrep.messages,
-        runtimeSettings: providerRuntimeSettings,
-        openaiOptions: resolvedProviderOptions?.openai || {},
-        abortSignal,
-        requestContext: normalizedRequestContext,
-        onProviderWarning,
-      })
+      ? async ({ abortSignal } = {}) => {
+        const result = await createOpenAIBackgroundResponse({
+          maxOutputTokens,
+          apiKey,
+          modelId: effectiveModelId,
+          messages: continuationPrep.messages,
+          runtimeSettings: providerRuntimeSettings,
+          openaiOptions: resolvedProviderOptions?.openai || {},
+          abortSignal,
+          requestContext: normalizedRequestContext,
+          onProviderWarning,
+        })
+        return result
+      }
       : null,
   }
 }

@@ -2,11 +2,10 @@ import {
   buildOpenAIHostedToolBundle,
   resolveOpenAIHostedToolExposure,
 } from '../api-clients/openai-hosted-tools-runtime.mjs'
-import { buildProviderNativeToolBundle } from '../api-clients/provider-native-tool-runtime.mjs'
 import {
   resolveAdapterToolSurfaceMode,
   resolveProviderModelAdapter,
-} from '../api-clients/provider-model-adapters.mjs'
+} from '../../common/api-clients/provider-model-adapters.mjs'
 import {
   applyConservativeIntentNarrowing,
   applyDelegationEntryPointCollapse,
@@ -23,7 +22,7 @@ import { buildToolIdentityMap } from '../tools/tool-identity-registry.mjs'
 import { resolveToolReliabilityProfile } from './tool-reliability-profile.mjs'
 import { resolveToolIntentShadow } from './tool-intent-router.mjs'
 import { resolveProviderPromptBudgetProfile } from './provider-prompt-budget-profile.mjs'
-import { filterToolsForMode } from './turn-mode.mjs'
+import { applyDeferredToolSurface, resolveDeferredToolLoading } from './deferred-tool-surface.mjs'
 
 const KNOWN_PROVIDER_SETTING_KEYS = new Set([
   'openai',
@@ -66,7 +65,6 @@ export async function resolveRuntimeToolSurface({
   mode = 'execute',
   history = [],
   userMessage = '',
-  apiKey = '',
   learnedBudgetProfile = null,
   addomTools = {},
   disableAllTools = false,
@@ -74,10 +72,11 @@ export async function resolveRuntimeToolSurface({
   vectorStoreIds = [],
   includeOpenAILocalRuntimeTools = true,
   adapterProfile = null,
-  fetchImpl = null,
-  abortSignal = null,
   terminalSessionRuntimeHealth = null,
+  terminalSessionsOpen = false,
   toolSurfaceActivations = [],
+  // Helper agents keep their short fixed list whole: their loop runs no tool_search or call_tool.
+  deferTools = true,
 } = {}) {
   const normalizedProviderId = String(providerId || '').trim().toLowerCase()
   const resolvedAdapterProfile = adapterProfile || resolveProviderModelAdapter(normalizedProviderId, modelId)
@@ -85,7 +84,6 @@ export async function resolveRuntimeToolSurface({
     return {
       adapterProfile: resolvedAdapterProfile,
       providerSurfaceTools: {},
-      providerToolExecutionContext: null,
       resolvedToolSurface: {
         tools: {},
         toolSurfaceKind: 'none',
@@ -95,13 +93,13 @@ export async function resolveRuntimeToolSurface({
         excludedToolsWithReasons: [],
         delegationBackend: 'none',
         delegationBackends: [],
-        delegationBackendPreference: 'auto',
         delegationBackendReason: 'delegation_unavailable',
         canonicalDelegationBackend: 'none',
-        nativeCollaborationBackend: 'none',
         delegationEntryPointPolicy: 'none',
         delegationBackendSelectionSeparatedFromVisibility: false,
         toolExecutionMap: {},
+        deferredTools: {},
+        deferredToolLoading: 'off',
         toolIdentityMap: {},
         toolReliabilityProfile: null,
         shadowIntent: null,
@@ -124,7 +122,6 @@ export async function resolveRuntimeToolSurface({
     learnedBudgetProfile,
   })
   let providerSurfaceTools = {}
-  let providerToolExecutionContext = null
   let openaiHostedToolIds = []
   let openaiDefaultSupportedToolIds = []
   let openaiExcludedToolReasons = []
@@ -162,6 +159,9 @@ export async function resolveRuntimeToolSurface({
       runtimeSettings: scopedProviderRuntimeSettings,
       vectorStoreIds,
       includeLocalRuntimeTools: includeOpenAILocalRuntimeTools,
+      // The plan route offers fewer hosted tools; every other route keeps the API-key bundle.
+      authMethod: String(resolvedAdapterProfile?.openaiRuntimeSupport?.authMethod || '').trim().toLowerCase() === 'chatgpt_plan'
+        ? 'chatgpt_plan' : 'api_key',
     })
     providerSurfaceTools = openaiBundle.tools || {}
     openaiHostedToolIds = Array.isArray(openaiBundle.enabledToolIds)
@@ -174,18 +174,6 @@ export async function resolveRuntimeToolSurface({
       ? openaiBundle.excludedToolReasons
       : []
     notices = Array.isArray(openaiBundle.notices) ? openaiBundle.notices : []
-  } else if (toolSurfaceMode === 'remote_tool_bundle') {
-    const providerNativeBundle = await buildProviderNativeToolBundle({
-      providerId: normalizedProviderId,
-      apiKey,
-      runtimeSettings: scopedProviderRuntimeSettings,
-      adapterProfile: resolvedAdapterProfile,
-      fetchImpl,
-      abortSignal,
-    })
-    providerSurfaceTools = providerNativeBundle.tools || {}
-    providerToolExecutionContext = providerNativeBundle.toolRuntimeContext || null
-    notices = Array.isArray(providerNativeBundle.notices) ? providerNativeBundle.notices : []
   }
 
   const baseResolvedToolSurface = resolveProviderToolSurface({
@@ -201,7 +189,6 @@ export async function resolveRuntimeToolSurface({
     providerId: normalizedProviderId,
     adapterProfile: resolvedAdapterProfile,
     addomTools,
-    runtimeSettings: scopedProviderRuntimeSettings,
   })
   const toolReliabilityProfile = resolveToolReliabilityProfile({
     providerId: normalizedProviderId,
@@ -251,6 +238,7 @@ export async function resolveRuntimeToolSurface({
       shadowIntent,
       userMessage,
       history,
+      terminalSessionsOpen,
     },
   )
   resolvedToolSurface = applyToolSurfaceActivation(
@@ -260,26 +248,17 @@ export async function resolveRuntimeToolSurface({
       toolSurfaceActivations,
     },
   )
-  const modeFilteredTools = filterToolsForMode(resolvedToolSurface.tools, mode)
-  const modeHiddenToolNames = Object.keys(resolvedToolSurface.tools || {})
-    .filter((toolName) => !Object.prototype.hasOwnProperty.call(modeFilteredTools, toolName))
-  if (modeHiddenToolNames.length > 0) {
-    const toolExecutionMap = { ...(resolvedToolSurface.toolExecutionMap || {}) }
-    for (const toolName of modeHiddenToolNames) delete toolExecutionMap[toolName]
-    resolvedToolSurface = {
-      ...resolvedToolSurface,
-      tools: modeFilteredTools,
-      toolExecutionMap,
-      excludedToolsWithReasons: [
-        ...(resolvedToolSurface.excludedToolsWithReasons || []),
-        ...modeHiddenToolNames.map((toolName) => ({ toolName, reason: 'excluded_due_to_turn_mode_capability' })),
-      ],
-    }
-  }
+  // The chat mode never narrows the list: plan and thinking refuse a write per call, so a mode
+  // switch keeps the request head (OpenAI chain, account thread, prompt cache).
+  resolvedToolSurface = applyDeferredToolSurface(resolvedToolSurface, {
+    loading: deferTools === false ? 'off' : resolveDeferredToolLoading(resolvedToolSurface, {
+      providerId: normalizedProviderId, modelId, runtimeSettings: scopedProviderRuntimeSettings,
+      authMethod: String(resolvedAdapterProfile?.openaiRuntimeSupport?.authMethod || '').trim().toLowerCase(),
+    }),
+  })
   resolvedToolSurface.toolIdentityMap = buildToolIdentityMap(
-    Object.keys(resolvedToolSurface.tools || {}),
+    [...Object.keys(resolvedToolSurface.tools || {}), ...Object.keys(resolvedToolSurface.deferredTools || {})],
     {
-      providerToolExecutionContext,
       toolBackendNameMap: resolvedToolSurface.toolExecutionMap,
     },
   )
@@ -288,7 +267,6 @@ export async function resolveRuntimeToolSurface({
   resolvedToolSurface.promptBudgetProfile = promptBudgetProfile
   resolvedToolSurface.delegationBackend = delegationBackendResolution.selectedBackend
   resolvedToolSurface.delegationBackends = [...delegationBackendResolution.availableBackends]
-  resolvedToolSurface.delegationBackendPreference = delegationBackendResolution.requestedPreference
   resolvedToolSurface.delegationBackendReason = delegationBackendResolution.selectionReason
   const delegationPolicy = resolvedAdapterProfile?.openaiRuntimeSupport?.delegationPolicy
     && typeof resolvedAdapterProfile.openaiRuntimeSupport.delegationPolicy === 'object'
@@ -298,10 +276,6 @@ export async function resolveRuntimeToolSurface({
   resolvedToolSurface.canonicalDelegationBackend = String(
     delegationPolicy?.canonicalDelegationBackend
     || (delegationBackendResolution.supportsAddomMoaDelegation ? 'addom_moa' : 'none'),
-  ).trim().toLowerCase() || 'none'
-  resolvedToolSurface.nativeCollaborationBackend = String(
-    delegationPolicy?.nativeCollaborationBackend
-    || (delegationBackendResolution.supportsOpenAINativeDelegation ? 'openai_native' : 'none'),
   ).trim().toLowerCase() || 'none'
   resolvedToolSurface.delegationEntryPointPolicy = String(
     delegationPolicy?.visibleEntryPointPolicy
@@ -316,7 +290,6 @@ export async function resolveRuntimeToolSurface({
   return {
     adapterProfile: resolvedAdapterProfile,
     providerSurfaceTools,
-    providerToolExecutionContext,
     resolvedToolSurface,
     openaiHostedToolIds,
     openaiDefaultSupportedToolIds,

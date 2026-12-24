@@ -35,6 +35,13 @@ function isPathInside(rootPath = '', candidatePath = '') {
     || comparableCandidate.startsWith(`${comparableRoot}${path.sep}`)
 }
 
+function isSamePath(left = '', right = '') {
+  if (!left || !right) return false
+  const a = path.resolve(left)
+  const b = path.resolve(right)
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+}
+
 async function fileDigest(absolutePath = '') {
   try {
     const bytes = await fs.promises.readFile(absolutePath)
@@ -81,6 +88,49 @@ async function removeUnexpectedMirrorEntries(rootPath = '', expectedPaths = new 
 
 export function getAttachmentAgentMirrorRoot() {
   return path.resolve(path.join(getUserDataPath(), 'attachment-agent-mirrors'))
+}
+
+export async function resolveCurrentThreadAttachmentRead(filePath, { threadId = '', projectFolder = '' } = {}) {
+  if (!filePath || !threadId || !projectFolder) return null
+  const absolutePath = path.resolve(filePath)
+  const mirrorRoot = getAttachmentAgentMirrorRoot()
+  try {
+    if (fs.lstatSync(absolutePath).isSymbolicLink()) return null
+    const realMirrorRoot = fs.realpathSync.native(mirrorRoot)
+    const actual = fs.realpathSync.native(absolutePath)
+    if (!isPathInside(realMirrorRoot, actual)) return null
+    const scope = getDb().prepare(`
+      SELECT t.project_id, p.path FROM chat_threads t
+      JOIN workspace_projects p ON p.id = t.project_id
+      WHERE t.id = ? AND t.archived = 0
+    `).get(threadId)
+    if (!scope || fs.realpathSync.native(scope.path) !== fs.realpathSync.native(projectFolder)) return null
+    const rootPath = resolveThreadFilesRoot(scope.project_id, threadId)
+    const realThreadFilesRoot = path.join(realMirrorRoot, path.relative(mirrorRoot, rootPath))
+    if (!isPathInside(realThreadFilesRoot, actual)) return null
+    // Links must never expand this automatic read grant to another file or directory.
+    // The profile folder itself may be reached through a short or linked path, so every
+    // segment below the resolved mirror root is checked directly: nothing inside may redirect.
+    for (const [base, target] of [
+      [realMirrorRoot, actual],
+      ...(isPathInside(mirrorRoot, absolutePath) ? [[mirrorRoot, absolutePath]] : []),
+    ]) {
+      let cursor = base
+      for (const segment of path.relative(base, target).split(path.sep).filter(Boolean)) {
+        cursor = path.join(cursor, segment)
+        if (fs.lstatSync(cursor).isSymbolicLink()) return null
+      }
+    }
+    const listed = await listCachedAttachmentsForThread({ projectId: scope.project_id, threadId })
+    const attachment = listed.attachments.find((item) => {
+      const mirrorFile = buildMirrorPath(rootPath, item)
+      return mirrorFile && isSamePath(path.join(realThreadFilesRoot, path.basename(mirrorFile)), actual)
+    })
+    if (!attachment) return null
+    const digest = await fileDigest(actual)
+    if (!digest.ok || digest.sha256 !== attachment.sha256 || digest.sizeBytes !== attachment.sizeBytes) return null
+    return { attachmentId: attachment.attachmentId, fileName: attachment.fileName }
+  } catch { return null }
 }
 
 function resolveThreadFilesRoot(projectId = '', threadId = '') {

@@ -11,7 +11,7 @@ function formatWord(word = '') {
   return normalized.charAt(0).toUpperCase() + normalized.slice(1).toLowerCase()
 }
 
-export function humanizeMoaToken(value = '', fallback = '') {
+function humanizeMoaToken(value = '', fallback = '') {
   const normalized = normalizeText(value)
   if (!normalized) return fallback
   return normalized
@@ -78,53 +78,23 @@ export function summarizeMoaRoleLabels(entries = [], { maxVisible = 3, fallback 
   return `${labels.slice(0, maxVisible).join(', ')} +${labels.length - maxVisible} more`
 }
 
-export function formatMoaDelegationLabel(value = '', fallback = '-') {
-  const normalized = normalizeText(value)
-  if (!normalized) return fallback
-  const suffix = extractCompactIdSuffix(normalized)
-  return suffix ? `#${suffix}` : fallback
-}
-
-export function formatMoaDispatchLabel(value = '', fallback = '-') {
-  const normalized = normalizeText(value)
-  if (!normalized) return fallback
-  return `Run ${formatMoaDelegationLabel(normalized, fallback)}`
-}
-
-export function formatMoaInitiatorLabel(value = '', fallback = '-') {
-  const normalized = normalizeText(value).toLowerCase()
-  if (!normalized) return fallback
-  if (normalized === 'orchestrator') return 'Orchestrator'
-  if (normalized === 'user_direct') return 'User'
-  if (normalized === 'hybrid') return 'Hybrid'
-  return humanizeMoaToken(normalized, fallback)
-}
-
-export function formatMoaRouteLabel(value = '', fallback = '-') {
-  const normalized = normalizeText(value).toLowerCase()
-  if (!normalized) return fallback
-  if (normalized === 'delegate_to_agents') return 'Delegation'
-  if (normalized === 'direct_single') return 'Direct Single Agent'
-  if (normalized === 'direct_fanout') return 'Direct Fanout'
-  return humanizeMoaToken(normalized, fallback)
-}
-
-export function formatMoaEstimateConfidenceLabel(value = '', fallback = '-') {
-  const normalized = normalizeText(value).toLowerCase()
-  if (!normalized) return fallback
-  if (normalized === 'token_only') return 'Token-only estimate'
-  if (normalized === 'token_plus_pricing') return 'Pricing-backed estimate'
-  if (normalized === 'partial_request_fee') return 'Partial pricing estimate'
-  return humanizeMoaToken(normalized, fallback)
+// The one reasoning effort every helper ran at, or '' when they differ or none was set.
+export function summarizeMoaReasoningEffort(results = []) {
+  const values = (Array.isArray(results) ? results : [])
+    .map((entry) => normalizeText(entry?.reasoningEffort).toLowerCase())
+  if (values.some((effort) => !effort || effort === 'provider_default')) return ''
+  const efforts = new Set(values)
+  return efforts.size === 1 ? [...efforts][0] : ''
 }
 
 export function parseMoaStructuredOutput(value = '') {
-  const source = normalizeText(value)
+  const source = normalizeText(value).replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i, '$1').trim()
   if (!source) return null
   try {
     const parsed = JSON.parse(source)
     return parsed && typeof parsed === 'object' ? parsed : null
   } catch {
+    if (/^[{[]/.test(source)) return null
     // Some provider CLIs prepend a short commentary sentence to an otherwise valid
     // contract. Recover only a complete JSON object that consumes the remaining suffix;
     // never guess at or repair an arbitrary partial payload here.
@@ -138,6 +108,42 @@ export function parseMoaStructuredOutput(value = '') {
     }
     return null
   }
+}
+
+// Recovers findings reports in saved chats, for display only. Code examples can contain unescaped
+// quotes; preserve their text rather than repairing JSON or treating it as valid data. Unknown
+// fields and incomplete rows fall back to the original response.
+function parseCompactFindingsContract(source = '') {
+  const envelope = String(source).match(/^\{\s*"summary"\s*:\s*"([\s\S]*?)"\s*,\s*"findings"\s*:\s*\[([\s\S]*)\]\s*\}$/)
+  if (!envelope) return null
+  const rows = envelope[2]
+  const pattern = /\{\s*"severity"\s*:\s*"([\s\S]*?)"\s*,\s*"file"\s*:\s*"([\s\S]*?)"\s*,\s*"issue"\s*:\s*"([\s\S]*?)"\s*,\s*"evidence"\s*:\s*"([\s\S]*?)"\s*,\s*"suggestion"\s*:\s*"([\s\S]*?)"\s*\}/g
+  const findings = []
+  let consumed = 0
+  for (const match of rows.matchAll(pattern)) {
+    if (!(findings.length ? /^\s*,\s*$/ : /^\s*$/).test(rows.slice(consumed, match.index))) return null
+    if (match.slice(1).some(value => /"\s*,\s*"[a-zA-Z_][a-zA-Z0-9_]*"\s*:/.test(value))) return null
+    // Invalid envelopes give no reliable escape semantics: a literal Windows
+    // backslash can resemble a JSON TAB or form-feed escape. Keep field text.
+    const values = match.slice(1)
+    findings.push(Object.fromEntries(['severity', 'file', 'issue', 'evidence', 'suggestion'].map((key, index) => [key, values[index]])))
+    consumed = match.index + match[0].length
+  }
+  if (!findings.length || rows.slice(consumed).trim()) return null
+  return { summary: envelope[1], findings }
+}
+
+/** Formats only complete findings reports in saved chats and keeps data it does not know. */
+export function formatLegacyMoaFindingsReport(value = '', { label = englishLabel } = {}) {
+  const source = String(value ?? '')
+  const parsed = parseMoaStructuredOutput(source) || parseCompactFindingsContract(source.trim())
+  if (!parsed || !Array.isArray(parsed.findings)) return source
+  if (Object.keys(parsed).some(key => !['summary', 'message', 'findings'].includes(key))) return source
+  if (['summary', 'message'].some(key => key in parsed && typeof parsed[key] !== 'string')) return source
+  const fields = ['severity', 'file', 'path', 'issue', 'title', 'description', 'evidence', 'suggestion']
+  if (parsed.findings.some(row => !row || typeof row !== 'object' || Array.isArray(row)
+    || Object.keys(row).some(key => !fields.includes(key) || typeof row[key] !== 'string'))) return source
+  return buildFindingsMarkdown(parsed, label) || source
 }
 
 function decodeLooseStructuredString(value = '') {
@@ -254,6 +260,17 @@ function markdownInlineCode(value = '') {
   return `\`${text.replace(/`/g, '\\`')}\``
 }
 
+// Section and field names are UI words: the renderer passes a translator, main keeps English.
+const englishLabel = (_key, fallback) => fallback
+const LEVEL_TOKENS = new Set(['info', 'low', 'medium', 'high', 'critical'])
+const CHANGE_TOKENS = new Set(['create', 'update', 'delete', 'rename'])
+
+function tokenLabel(label, group, known, value, fallback) {
+  const token = normalizeText(value).toLowerCase()
+  const humanized = humanizeMoaToken(value, fallback)
+  return known.has(token) ? label(`${group}.${token}`, humanized) : humanized
+}
+
 function pushMarkdownSection(lines, title, bodyLines = []) {
   const content = (Array.isArray(bodyLines) ? bodyLines : [])
     .map((line) => String(line ?? ''))
@@ -277,7 +294,7 @@ function pushMarkdownBlock(lines, label, value, { code = false } = {}) {
   lines.push(`- ${label}: ${text}`)
 }
 
-function buildFindingsMarkdown(payload = {}) {
+function buildFindingsMarkdown(payload = {}, label = englishLabel) {
   const summary = normalizeText(payload.summary || payload.message)
   const findings = Array.isArray(payload.findings) ? payload.findings : []
   const lines = []
@@ -287,32 +304,32 @@ function buildFindingsMarkdown(payload = {}) {
   if (findings.length > 0) {
     const findingLines = []
     findings.forEach((row, index) => {
-      const severity = humanizeMoaToken(row?.severity || 'info', 'Info')
-      const issue = normalizeText(row?.issue || row?.title || row?.description) || 'Finding'
+      const severity = tokenLabel(label, 'level', LEVEL_TOKENS, row?.severity || 'info', 'Info')
+      const issue = normalizeText(row?.issue || row?.title || row?.description) || label('finding', 'Finding')
       const file = normalizeText(row?.file || row?.path)
       findingLines.push(`${index + 1}. **${severity}**: ${issue}`)
-      if (file) findingLines.push(`   - File: ${markdownInlineCode(file)}`)
-      if (normalizeText(row?.evidence)) findingLines.push(`   - Evidence: ${normalizeText(row.evidence)}`)
+      if (file) findingLines.push(`   - ${label('file', 'File')}: ${markdownInlineCode(file)}`)
+      if (normalizeText(row?.evidence)) findingLines.push(`   - ${label('evidence', 'Evidence')}: ${normalizeText(row.evidence)}`)
       if (normalizeText(row?.suggestion)) {
         const suggestion = normalizeText(row.suggestion)
         if (suggestion.includes('\n')) {
-          findingLines.push('   - Suggestion:')
+          findingLines.push(`   - ${label('suggestion', 'Suggestion')}:`)
           findingLines.push('     ```text')
           suggestion.split('\n').forEach((line) => findingLines.push(`     ${line}`))
           findingLines.push('     ```')
         } else {
-          findingLines.push(`   - Suggestion: ${suggestion}`)
+          findingLines.push(`   - ${label('suggestion', 'Suggestion')}: ${suggestion}`)
         }
       }
       if (index < findings.length - 1) findingLines.push('')
     })
-    pushMarkdownSection(lines, 'Findings', findingLines)
+    pushMarkdownSection(lines, label('findings', 'Findings'), findingLines)
   }
 
   return lines.join('\n').trim()
 }
 
-function buildRecommendationsMarkdown(payload = {}) {
+function buildRecommendationsMarkdown(payload = {}, label = englishLabel) {
   const summary = normalizeText(payload.summary || payload.message)
   const recommendations = Array.isArray(payload.recommendations) ? payload.recommendations : []
   const lines = []
@@ -321,21 +338,22 @@ function buildRecommendationsMarkdown(payload = {}) {
   if (recommendations.length > 0) {
     const body = []
     recommendations.forEach((row, index) => {
-      const priority = humanizeMoaToken(row?.priority || 'medium', 'Medium')
-      const title = normalizeText(row?.title || row?.recommendation) || `Recommendation ${index + 1}`
+      const priority = tokenLabel(label, 'level', LEVEL_TOKENS, row?.priority || 'medium', 'Medium')
+      const title = normalizeText(row?.title || row?.recommendation)
+        || label('recommendationNumber', `Recommendation ${index + 1}`, { number: index + 1 })
       body.push(`${index + 1}. **${title}**`)
-      body.push(`   - Priority: ${priority}`)
-      if (normalizeText(row?.file)) body.push(`   - File: ${markdownInlineCode(row.file)}`)
-      if (normalizeText(row?.rationale)) body.push(`   - Rationale: ${normalizeText(row.rationale)}`)
+      body.push(`   - ${label('priority', 'Priority')}: ${priority}`)
+      if (normalizeText(row?.file)) body.push(`   - ${label('file', 'File')}: ${markdownInlineCode(row.file)}`)
+      if (normalizeText(row?.rationale)) body.push(`   - ${label('rationale', 'Rationale')}: ${normalizeText(row.rationale)}`)
       if (index < recommendations.length - 1) body.push('')
     })
-    pushMarkdownSection(lines, 'Recommendations', body)
+    pushMarkdownSection(lines, label('recommendations', 'Recommendations'), body)
   }
 
   return lines.join('\n').trim()
 }
 
-function buildStagedChangesMarkdown(payload = {}) {
+function buildStagedChangesMarkdown(payload = {}, label = englishLabel) {
   const summary = normalizeText(payload.summary || payload.message)
   const stagedChanges = Array.isArray(payload.stagedChanges || payload.staged_changes)
     ? (payload.stagedChanges || payload.staged_changes)
@@ -345,22 +363,23 @@ function buildStagedChangesMarkdown(payload = {}) {
   if (summary) lines.push(summary)
   if (stagedChanges.length > 0) {
     const body = stagedChanges.map((row, index) => {
-      const filePath = normalizeText(row?.filePath || row?.file_path) || `Change ${index + 1}`
-      const changeType = humanizeMoaToken(row?.changeType || row?.change_type || 'update', 'Update')
+      const filePath = normalizeText(row?.filePath || row?.file_path)
+        || label('changeNumber', `Change ${index + 1}`, { number: index + 1 })
+      const changeType = tokenLabel(label, 'changeType', CHANGE_TOKENS, row?.changeType || row?.change_type || 'update', 'Update')
       const rationale = normalizeText(row?.rationale)
       return [
         `${index + 1}. **${filePath}**`,
-        `   - Change: ${changeType}`,
-        rationale ? `   - Rationale: ${rationale}` : '',
+        `   - ${label('change', 'Change')}: ${changeType}`,
+        rationale ? `   - ${label('rationale', 'Rationale')}: ${rationale}` : '',
       ].filter(Boolean).join('\n')
     })
-    pushMarkdownSection(lines, 'Staged Changes', body)
+    pushMarkdownSection(lines, label('stagedChanges', 'Staged Changes'), body)
   }
 
   return lines.join('\n\n').trim()
 }
 
-function buildScorecardMarkdown(payload = {}) {
+function buildScorecardMarkdown(payload = {}, label = englishLabel) {
   const summary = normalizeText(payload.summary || payload.message)
   const scorecard = Array.isArray(payload.scorecard) ? payload.scorecard : []
   const lines = []
@@ -368,41 +387,41 @@ function buildScorecardMarkdown(payload = {}) {
   if (summary) lines.push(summary)
   if (scorecard.length > 0) {
     const body = scorecard.map((row, index) => {
-      const label = normalizeText(row?.label) || `Score ${index + 1}`
+      const name = normalizeText(row?.label) || label('scoreNumber', `Score ${index + 1}`, { number: index + 1 })
       const score = Number(row?.score)
       const rationale = normalizeText(row?.rationale)
       return [
-        `${index + 1}. **${label}**`,
-        Number.isFinite(score) ? `   - Score: ${score}` : '',
-        rationale ? `   - Rationale: ${rationale}` : '',
+        `${index + 1}. **${name}**`,
+        Number.isFinite(score) ? `   - ${label('score', 'Score')}: ${score}` : '',
+        rationale ? `   - ${label('rationale', 'Rationale')}: ${rationale}` : '',
       ].filter(Boolean).join('\n')
     })
-    pushMarkdownSection(lines, 'Scorecard', body)
+    pushMarkdownSection(lines, label('scorecard', 'Scorecard'), body)
   }
 
   return lines.join('\n\n').trim()
 }
 
-function buildStructuredContractMarkdown(parsed = null, contractType = '', rawFallback = '') {
+function buildStructuredContractMarkdown(parsed = null, contractType = '', rawFallback = '', label = englishLabel) {
   if (!parsed || typeof parsed !== 'object') return rawFallback
   if (normalizeText(parsed.reportMarkdown || parsed.displayOutput || parsed.markdown)) {
     return normalizeText(parsed.reportMarkdown || parsed.displayOutput || parsed.markdown)
   }
   if (contractType === 'recommendations' || Array.isArray(parsed.recommendations)) {
-    return buildRecommendationsMarkdown(parsed) || rawFallback
+    return buildRecommendationsMarkdown(parsed, label) || rawFallback
   }
   if (contractType === 'staged_changes' || Array.isArray(parsed.stagedChanges) || Array.isArray(parsed.staged_changes)) {
-    return buildStagedChangesMarkdown(parsed) || rawFallback
+    return buildStagedChangesMarkdown(parsed, label) || rawFallback
   }
   if (contractType === 'scorecard' || Array.isArray(parsed.scorecard)) {
-    return buildScorecardMarkdown(parsed) || rawFallback
+    return buildScorecardMarkdown(parsed, label) || rawFallback
   }
   if (Array.isArray(parsed.findings) || normalizeText(parsed.summary || parsed.message)) {
-    return buildFindingsMarkdown(parsed) || rawFallback
+    return buildFindingsMarkdown(parsed, label) || rawFallback
   }
 
   const lines = []
-  pushMarkdownSection(lines, 'Summary', [normalizeText(parsed.summary || parsed.message)])
+  pushMarkdownSection(lines, label('summary', 'Summary'), [normalizeText(parsed.summary || parsed.message)])
   Object.entries(parsed).forEach(([key, value]) => {
     if (key === 'summary' || key === 'message' || value == null) return
     if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
@@ -417,6 +436,7 @@ export function buildMoaAgentReportMarkdown({
   rawOutput = '',
   outputContractType = '',
   structuredOutput = null,
+  label = englishLabel,
 } = {}) {
   const explicit = normalizeText(reportMarkdown)
   const raw = String(rawOutput ?? '').trim()
@@ -427,12 +447,12 @@ export function buildMoaAgentReportMarkdown({
   const explicitParsed = explicit ? parseMoaStructuredOutput(explicit) : null
   const rawParsed = raw ? parseMoaStructuredOutput(raw) : null
   const looseParsed = !normalizedStructured && !explicitParsed && !rawParsed
-    ? parseLooseFindingsContract(explicit || raw)
+    ? parseCompactFindingsContract(explicit || raw) || parseLooseFindingsContract(explicit || raw)
     : null
   const parsed = normalizedStructured || explicitParsed || rawParsed || looseParsed
 
   if (parsed) {
-    return buildStructuredContractMarkdown(parsed, contractType, explicit || raw)
+    return buildStructuredContractMarkdown(parsed, contractType, explicit || raw, label)
   }
   if (explicit) return explicit
   return raw

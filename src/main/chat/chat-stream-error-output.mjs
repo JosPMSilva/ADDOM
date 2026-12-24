@@ -1,37 +1,48 @@
+import { sanitizeTextForSecrets, redactKnownSecrets } from '../../common/security/secret-sanitization.mjs'
 import {
+  buildFailureTechnicalDetails,
   buildRunbookErrorReason,
   extractProviderErrorDetail,
   formatProviderErrorForUser,
+  isProviderConnectionClosedError,
   withAttachmentSupportHint,
   withModelSelectionHint,
 } from './chat-error-hints.mjs'
 import { trimText } from './tool-event-mapper.mjs'
+import { resolveProviderFailureCode } from './provider-failure-code.mjs'
+import { isProviderBillingError } from '../api-clients/provider-policy.mjs'
+import { resolveProviderContextLimitError } from './provider-context-limit-error.mjs'
+import { resolveOpenAIPlanLimitError } from '../openai-plan/openai-plan-limit-error.mjs'
 
 export function emitStreamFailure({
   outerErr = null,
   providerId = '',
   model = '',
+  apiKey = '',
   errorDiagnostics = {},
   send = () => {},
   sendTurnState = () => {},
   persistTimelineEvent = () => {},
   commitFailureTurn = null,
 } = {}) {
+  const secrets = [apiKey]
+  const redact = (value) => sanitizeTextForSecrets(value, secrets)
   const isStaleNoProgress = (
     outerErr?.streamStale === true
     || String(outerErr?.code || '').trim().toLowerCase() === 'provider_stream_stale'
   )
-  const normalizedProviderError = formatProviderErrorForUser(
+  const normalizedProviderError = redact(formatProviderErrorForUser(
     outerErr,
     providerId,
     model,
-  )
+    { secrets },
+  ))
   const hinted = withAttachmentSupportHint(
     withModelSelectionHint(normalizedProviderError, providerId, model),
     providerId,
     model,
   )
-  const providerDetail = extractProviderErrorDetail(outerErr)
+  const providerDetail = extractProviderErrorDetail(outerErr, { secrets })
   const runbookReason = trimText(
     buildRunbookErrorReason({
       err: outerErr,
@@ -41,6 +52,7 @@ export function emitStreamFailure({
       providerDetail,
       detailMode: errorDiagnostics.runbookDetailMode,
       diagnostics: errorDiagnostics,
+      secrets,
     }),
     4200,
   )
@@ -56,18 +68,50 @@ export function emitStreamFailure({
     })
   }
   const terminalReason = runbookReason || String(normalizedProviderError || 'unknown_error')
+  const contextLimitError = resolveProviderContextLimitError(outerErr)
+  const partialAssistantText = String(outerErr?.partialAssistantText || '')
+  const accountPlanLimit = resolveOpenAIPlanLimitError(outerErr)
+  const localPromptBudgetBlock = outerErr?.localPromptBudgetBlocked === true && outerErr?.promptBudget
+    ? {
+      kind: 'local_prompt_budget_block',
+      inputTokens: Number(outerErr.promptBudget.safeEstimateTokens || 0) || 0,
+      limitTokens: Number(outerErr.promptBudget.hardLimitTokens || 0) || 0,
+    }
+    : null
+  const ownCode = ['openrouter_route_ineligible', 'command_failed'].includes(outerErr?.code)
+  const failureCode = ownCode ? '' : resolveProviderFailureCode(outerErr, { providerId })
+  const technicalDetails = trimText(buildFailureTechnicalDetails(outerErr, { providerId, model, providerDetail, secrets }), 2000)
+  const errorMeta = redactKnownSecrets({
+    ...(outerErr?.code === 'openrouter_route_ineligible'
+      ? { providerErrorCode: outerErr.code, reasonCode: outerErr.reasonCode }
+      : outerErr?.code === 'command_failed' ? { providerErrorCode: 'command_failed' } : {}),
+    ...(outerErr?.nativeToolHistory ? { nativeToolHistory: outerErr.nativeToolHistory } : {}),
+    ...(outerErr?.contextCompaction ? { contextCompaction: outerErr.contextCompaction } : {}),
+    ...(localPromptBudgetBlock ? { localPromptBudgetBlock } : {}),
+    ...(accountPlanLimit ? { providerErrorCode: 'account_plan_limit', accountPlanLimitResetHint: accountPlanLimit.resetHint }
+      : isProviderBillingError(outerErr) ? { providerErrorCode: 'billing' }
+      : isProviderConnectionClosedError(outerErr) ? { providerErrorCode: 'connection_closed' }
+      : failureCode ? { providerErrorCode: failureCode } : {}),
+    ...(contextLimitError ? { contextLimitError, providerId: String(providerId || ''), model: String(model || '') } : {}),
+    ...(partialAssistantText.trim() ? { partialAssistantText } : {}),
+    ...(technicalDetails ? { technicalDetails } : {}),
+  }, secrets)
   if (typeof commitFailureTurn === 'function') {
     commitFailureTurn({
+      secrets,
       message: cardMessage,
       reason: terminalReason,
+      errorMeta,
+      errorPayload: errorMeta,
     })
     return
   }
   persistTimelineEvent('chat_error', {
     role: 'system',
     content: `Error: ${cardMessage}`,
+    meta: errorMeta,
   })
-  send('chat:error', { message: cardMessage })
+  send('chat:error', { message: cardMessage, ...errorMeta })
   sendTurnState('completed', {
     status: 'error',
     reason: terminalReason,

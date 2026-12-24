@@ -1,10 +1,27 @@
 export const RECENT_PROJECT_LIMIT = 20
-export const DEFAULT_EXPANDED_PROJECT_LIMIT = 10
 
 function numericTimestamp(value) {
   const timestamp = Number(value || 0)
   return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : 0
 }
+
+/**
+ * Projects keep their place in the list while the app runs: each one's rank is its last-worked
+ * time when the session first lists it, so working in a project or answering its approvals does
+ * not move it. A project first listed later in the session (one just added) ranks at that moment,
+ * so it goes on top. `ranks` is the session's map; returns the rows with `sessionRank` set.
+ */
+export function withSessionRanks(rows = [], ranks = new Map(), now = Date.now()) {
+  const firstListing = ranks.size === 0
+  return rows.map((project) => {
+    const id = String(project?.id || '').trim()
+    if (id && !ranks.has(id)) ranks.set(id, firstListing ? numericTimestamp(project?.lastWorkedAt) : now)
+    return id ? { ...project, sessionRank: ranks.get(id) } : project
+  })
+}
+
+const sessionProjectRanks = new Map()
+export const withThisSessionRanks = (rows) => withSessionRanks(rows, sessionProjectRanks)
 
 export function normalizeProjectRestorePriorities(restoredAtById = {}) {
   return Object.fromEntries(Object.entries(restoredAtById || {}).flatMap(([rawId, value]) => {
@@ -56,14 +73,15 @@ export function partitionWorkspaceProjects(projects = [], restoredAtById = {}, a
     project,
     sourceIndex,
     rank: Math.max(
-      numericTimestamp(project?.lastWorkedAt),
+      numericTimestamp(project?.sessionRank ?? project?.lastWorkedAt),
       numericTimestamp(restorePriorities[String(project?.id || '')]),
     ),
   })).sort((left, right) => right.rank - left.rank || left.sourceIndex - right.sourceIndex)
   const recent = ranked.slice(0, RECENT_PROJECT_LIMIT)
   const archived = [...manuallyArchived, ...ranked.slice(RECENT_PROJECT_LIMIT)]
     .sort((left, right) => (
-      numericTimestamp(right.project?.lastWorkedAt) - numericTimestamp(left.project?.lastWorkedAt)
+      numericTimestamp(right.project?.sessionRank ?? right.project?.lastWorkedAt)
+      - numericTimestamp(left.project?.sessionRank ?? left.project?.lastWorkedAt)
       || left.sourceIndex - right.sourceIndex
     ))
 
@@ -73,12 +91,6 @@ export function partitionWorkspaceProjects(projects = [], restoredAtById = {}, a
     restorePriorities,
     archiveOverrides,
   }
-}
-
-export function resolveInitialExpandedProjectIds(recentProjects = []) {
-  return recentProjects.slice(0, DEFAULT_EXPANDED_PROJECT_LIMIT)
-    .map((project) => String(project?.id || '').trim())
-    .filter(Boolean)
 }
 
 export function resolveProjectMenuPosition(anchorRect = {}, menuSize = {}, viewport = {}) {

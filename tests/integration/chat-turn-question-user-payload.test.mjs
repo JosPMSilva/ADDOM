@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import { buildQuestionUserAssistantText } from '../../src/main/chat/chat-stream-rounds-tool-batch-helpers.mjs'
 import { finalizeRoundWithoutTools } from '../../src/main/chat/chat-turn-events.mjs'
 
 test('finalizeRoundWithoutTools emits structured question_user payload on chat:done and persisted assistant message metadata', () => {
@@ -43,8 +44,6 @@ test('finalizeRoundWithoutTools emits structured question_user payload on chat:d
   assert.ok(doneEvent)
   assert.equal(doneEvent.payload.questionUser.header, 'Project setup needed')
   assert.equal(doneEvent.payload.questionUser.question, 'What stack should I use?')
-  assert.equal(doneEvent.payload.questionUser.source, 'local_tool')
-  assert.equal(doneEvent.payload.questionUser.answerMode, 'new_user_turn')
   assert.deepEqual(doneEvent.payload.questionUser.options.map((option) => option.label), [
     'Python + SQLite',
     'Node + Express',
@@ -59,14 +58,14 @@ test('finalizeRoundWithoutTools emits structured question_user payload on chat:d
   assert.equal(assistantMessageEvent.payload.meta.stopReason, 'question_user')
   assert.equal(assistantMessageEvent.payload.meta.questionUser.header, 'Project setup needed')
   assert.equal(assistantMessageEvent.payload.meta.questionUser.options.length, 2)
-  assert.equal(assistantMessageEvent.payload.meta.questionUser.source, 'local_tool')
-  assert.equal(assistantMessageEvent.payload.meta.questionUser.answerMode, 'new_user_turn')
 
   assert.deepEqual(turnStates.at(-1), {
     state: 'completed',
     payload: {
       status: 'ok',
       stopReason: 'question_user',
+      providerId: 'openai',
+      model: 'gpt-5.4',
     },
   })
 })
@@ -248,6 +247,36 @@ test('finalizeRoundWithoutTools delegates final and terminal projection to the a
   assert.deepEqual(commits[0].terminalPayload, {
     status: 'ok',
     stopReason: '',
+    providerId: 'openai',
+    model: 'gpt-5.4',
+    noActionsRan: true,
   })
   assert.equal(loop.turnStateFinalized, true)
+})
+
+test('a local-tool question is sent and saved bound to the turn that asked it', () => {
+  const sent = []
+  const persisted = []
+  finalizeRoundWithoutTools({
+    send: (channel, payload) => sent.push({ channel, payload }),
+    persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
+    sendTurnState: () => {},
+    assistantText: 'Which currency?',
+    threadId: 'thread_q',
+    turnId: 'turn_q',
+    stopReason: 'question_user',
+    questionUser: { header: 'Currency', question: 'Which currency?', options: [{ label: 'EUR' }] },
+  })
+  const done = sent.find((entry) => entry.channel === 'chat:done')
+  assert.equal(done.payload.questionUser.turnId, 'turn_q')
+  assert.equal(done.payload.questionUser.threadId, 'thread_q')
+  const saved = persisted.find((entry) => entry.payload?.meta?.questionUser)
+  assert.equal(saved.payload.meta.questionUser.turnId, 'turn_q')
+})
+
+test('a question kept in the transcript records what was asked and does not ask for a reply', () => {
+  assert.equal(
+    buildQuestionUserAssistantText({ question: 'Which label?', options: [{ label: 'Alpha' }, { label: 'Beta' }] }),
+    'Question:\nWhich label?\n- Alpha\n- Beta',
+  )
 })

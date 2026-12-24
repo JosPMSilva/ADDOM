@@ -1,25 +1,8 @@
 export function ensureIndexes(db) {
   db.exec(`
-    CREATE INDEX IF NOT EXISTS idx_nodes_project ON nodes(project);
-    CREATE INDEX IF NOT EXISTS idx_nodes_pinned ON nodes(pinned);
-    CREATE INDEX IF NOT EXISTS idx_nodes_updated ON nodes(updated_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_nodes_project_sort ON nodes(project, pinned DESC, sort_id DESC);
-    CREATE INDEX IF NOT EXISTS idx_nodes_project_compressed ON nodes(project, compressed);
-    CREATE INDEX IF NOT EXISTS idx_nodes_project_source_sort ON nodes(project, source, compressed, sort_id);
-    CREATE INDEX IF NOT EXISTS idx_nodes_project_scope_updated ON nodes(project, scope, updated_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_nodes_thread_scope_updated ON nodes(thread_id, scope, updated_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_nodes_project_scope_source_compressed_pinned
-      ON nodes(project, scope, source, compressed, pinned);
-    CREATE INDEX IF NOT EXISTS idx_nodes_scope_last_used ON nodes(scope, last_used_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_nodes_origin_thread_promoted
-      ON nodes(origin_thread_id, promoted_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_nodes_origin_thread_state_scope
-      ON nodes(origin_thread_id, origin_thread_state, scope);
-    CREATE INDEX IF NOT EXISTS idx_nodes_origin_project_state
-      ON nodes(origin_project_id, origin_project_state);
-
     CREATE INDEX IF NOT EXISTS idx_artifacts_project ON artifacts(project);
-    CREATE INDEX IF NOT EXISTS idx_artifacts_file ON artifacts(project, file_path);
+    -- A file's revisions newest first: the latest-revision and history reads stop after a seek.
+    CREATE INDEX IF NOT EXISTS idx_artifacts_file_rev ON artifacts(project, file_path, rev DESC);
     CREATE INDEX IF NOT EXISTS idx_artifacts_created ON artifacts(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_artifacts_origin_thread
       ON artifacts(project, origin_thread_id, created_at DESC);
@@ -55,25 +38,10 @@ export function ensureIndexes(db) {
     CREATE INDEX IF NOT EXISTS idx_chat_attachments_created
       ON chat_attachments(created_at DESC);
 
-    CREATE INDEX IF NOT EXISTS idx_moa_agent_memory_project_scope
-      ON moa_agent_memory(project_id, scope_key, created_at DESC);
-
-    CREATE INDEX IF NOT EXISTS idx_continuity_snapshots_thread_created
-      ON continuity_snapshots(thread_id, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_continuity_facts_thread_status_used
-      ON continuity_facts(thread_id, status, last_used_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_continuity_facts_project_status_updated
-      ON continuity_facts(project, status, updated_at DESC);
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_continuity_facts_thread_key
-      ON continuity_facts(thread_id, fact_key);
-    CREATE INDEX IF NOT EXISTS idx_continuity_invariants_thread_status_updated
-      ON continuity_invariants(thread_id, status, updated_at DESC);
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_continuity_invariants_thread_key
-      ON continuity_invariants(thread_id, invariant_key);
-    CREATE INDEX IF NOT EXISTS idx_thread_continuity_state_updated
-      ON thread_continuity_state(updated_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_thread_continuity_turns_thread_created
-      ON thread_continuity_turns(thread_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_continuity_sources_owner_turn
+      ON continuity_event_sources(thread_id, json_extract(source_json,'$.turnId'), event_id);
+    CREATE INDEX IF NOT EXISTS idx_continuity_sources_owner_kind
+      ON continuity_event_sources(thread_id, json_extract(source_json,'$.kind'), event_id);
 
     CREATE INDEX IF NOT EXISTS idx_provider_files_provider_project
       ON provider_files(provider_id, project_id, updated_at DESC);

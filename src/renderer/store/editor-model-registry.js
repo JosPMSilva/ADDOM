@@ -1,3 +1,4 @@
+import { restoreLineEndings } from '../../common/text/line-matching.mjs'
 const modelRegistry = new Map()
 
 function stripFileUri(value = '') {
@@ -107,6 +108,9 @@ function createEntry({ projectFolder, filePath, uri, language }) {
     language: normalizeLanguage(language),
     savedContent: '',
     currentContent: '',
+    // Monaco may normalize mixed line endings when it loads text. The model value it produced from the
+    // saved content is still unmodified, so it must not count as an edit or be saved over the file.
+    cleanModelValue: null,
     model: null,
   }
 }
@@ -133,21 +137,32 @@ export function getModelRegistryEntry(uri = '') {
 export function setModelRegistryModel(uri = '', model = null) {
   const entry = getModelRegistryEntry(uri)
   if (!entry) return null
+  let wasClean
+  try { wasClean = !isModelRegistryDirty(entry.uri) } catch { wasClean = entry.currentContent === entry.savedContent }
   entry.model = model || null
   if (entry.model) {
     entry.currentContent = readModelValue(entry.model)
+    entry.cleanModelValue = wasClean ? entry.currentContent : null
   }
   return entry
-}
-
-export function getModelRegistryModel(uri = '') {
-  return getModelRegistryEntry(uri)?.model || null
 }
 
 export function readModelRegistryContent(uri = '') {
   const entry = getModelRegistryEntry(uri)
   if (!entry) return ''
   return entry.model ? readModelValue(entry.model) : String(entry.currentContent || '')
+}
+
+/**
+ * The text to write to disk. Monaco gives a file with mixed line endings one ending; lines the user left
+ * alone get theirs back, unless the user chose another ending for the file.
+ */
+export function readModelRegistrySaveContent(uri = '') {
+  const content = readModelRegistryContent(uri)
+  const entry = getModelRegistryEntry(uri)
+  if (!entry?.model || entry.cleanModelValue === null) return content
+  if (content.includes('\r\n') !== entry.cleanModelValue.includes('\r\n')) return content
+  return restoreLineEndings(entry.savedContent, content)
 }
 
 export function setModelRegistryContent(uri = '', content = '') {
@@ -157,16 +172,19 @@ export function setModelRegistryContent(uri = '', content = '') {
   if (entry.model) {
     writeModelValue(entry.model, nextContent)
     entry.currentContent = readModelValue(entry.model)
+    if (nextContent === entry.savedContent) entry.cleanModelValue = entry.currentContent
   } else {
     entry.currentContent = nextContent
   }
   return entry.currentContent
 }
 
-export function setModelRegistrySavedContent(uri = '', content = '') {
+// `modelContent` is the editor's text these bytes were saved from, when its line endings differ.
+export function setModelRegistrySavedContent(uri = '', content = '', modelContent = content) {
   const entry = getModelRegistryEntry(uri)
   if (!entry) return ''
   entry.savedContent = String(content ?? '')
+  entry.cleanModelValue = modelContent === content ? null : String(modelContent)
   return entry.savedContent
 }
 
@@ -180,7 +198,9 @@ export function syncModelRegistryLanguage(uri = '', language = '') {
 export function isModelRegistryDirty(uri = '') {
   const entry = getModelRegistryEntry(uri)
   if (!entry) return false
-  return readModelRegistryContent(uri) !== String(entry.savedContent || '')
+  const current = readModelRegistryContent(uri)
+  if (current === String(entry.savedContent || '')) return false
+  return entry.cleanModelValue === null || current !== entry.cleanModelValue
 }
 
 export function removeModelRegistryEntry(uri = '') {

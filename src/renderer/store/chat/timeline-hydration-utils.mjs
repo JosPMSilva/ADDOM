@@ -2,10 +2,35 @@ import { resolveExecutionReasoningMessageId } from '../../../common/chat/reasoni
 import { splitTerminalTextByExactPrefix } from '../../../common/chat/terminal-text-ownership.mjs'
 import { toTimelineTool, withActivityTimestamp } from './activity-builders.mjs'
 import { appendLiveExecutionReasoningEvent } from './live-execution-store.mjs'
+import { pickTurnNetFields } from '../../../common/chat/file-change-turn-net.mjs'
 
-const MAX_USER_CONTENT_PARTS = 16
 const MAX_FILE_DATA_CHUNKS = 120
 const MAX_IMAGE_DATA_CHUNKS = 120
+
+export function rememberHydratedReasoningIdentity(keys, {
+  threadId = '',
+  turnId = '',
+  messageId = '',
+  providerId = '',
+  model = '',
+  authMethod = '',
+  transportMode = '',
+  lastChunkAt = 0,
+} = {}) {
+  const normalizedTurnId = String(turnId || '').trim()
+  const normalizedMessageId = String(messageId || '').trim()
+  if (!normalizedTurnId || !normalizedMessageId) return
+  keys.set(`${normalizedTurnId}::${normalizedMessageId}`, {
+    threadId: String(threadId || '').trim(),
+    turnId: normalizedTurnId,
+    messageId: normalizedMessageId,
+    providerId: String(providerId || '').trim(),
+    model: String(model || '').trim(),
+    authMethod: String(authMethod || '').trim().toLowerCase(),
+    transportMode: String(transportMode || '').trim().toLowerCase(),
+    lastChunkAt: Number(lastChunkAt || 0) || 0,
+  })
+}
 
 export function recoverHydratedTerminalAssistant({
   kind = '', content = '', meta = {}, turnId = '', eventKey = '', createdAt = 0,
@@ -18,6 +43,8 @@ export function recoverHydratedTerminalAssistant({
   const providerHistoryParts = recovered.commentaryParts.length > 0 && sourceParts
     ? sourceParts.map((part) => {
       if (String(part?.type || '').trim().toLowerCase() !== 'text') return part
+      // A provider compaction summary is replayed verbatim; it is not answer text.
+      if (String(part?.providerOptions?.anthropic?.type || '').trim().toLowerCase() === 'compaction') return part
       const partOwnership = splitTerminalTextByExactPrefix({ text: part.text, hasToolContext: true })
       return partOwnership.commentaryParts.length > 0 ? { ...part, text: partOwnership.finalText } : part
     })
@@ -151,7 +178,6 @@ function normalizePersistedUserContentParts(rawParts) {
   if (!Array.isArray(rawParts)) return []
   const out = []
   for (const part of rawParts) {
-    if (out.length >= MAX_USER_CONTENT_PARTS) break
     const normalized = normalizeUserContentPart(part)
     if (normalized) out.push(normalized)
   }
@@ -177,70 +203,29 @@ export function resolveHydratedUserContent(content = '', meta = {}) {
   return content
 }
 
-export function resolveHydratedReasoningDone(meta = {}, content = '') {
-  const fullReasoning = String(meta.full || content || '')
-  const currentReasoning = String(meta.current || content || meta.full || '')
-  const hasAuthoritativeFull = Object.hasOwn(meta, 'current')
-  const normalizedReasoning = fullReasoning.trim()
-  const reasoningTokens = Number(meta.reasoningTokens || 0) || 0
-  const reasoningParts = normalizedReasoning
-    ? normalizedReasoning.split('\n\n---\n\n').map((part) => String(part || '').trim()).filter(Boolean)
-    : []
-  const currentParts = hasAuthoritativeFull && currentReasoning.trim()
-    ? [currentReasoning.trim()]
-    : reasoningParts
+export function resolveHydratedReasoningDone(meta = {}) {
+  // `current` is this round's thought, even when empty. A round never stands in for another.
+  const currentReasoning = String(meta.current || '').trim()
   return {
-    fullReasoning,
     currentReasoning,
-    hasAuthoritativeFull,
-    normalizedReasoning,
-    reasoningTokens,
-    reasoningParts,
-    currentParts,
+    reasoningTokens: Number(meta.reasoningTokens || 0) || 0,
+    currentParts: currentReasoning ? [currentReasoning] : [],
   }
 }
 
 export function buildMoaHydratedActivity(kind, meta = {}) {
   const activity = {}
-  const leanDetail = [
-    Number(meta.leanTaskCount || 0) > 0 ? `lean_tasks: ${Number(meta.leanTaskCount)}` : '',
-    Number(meta.leanEstimatedTokens || 0) > 0 ? `lean_estimated_tokens: ${Number(meta.leanEstimatedTokens)}` : '',
-    Number(meta.plannedVsLeanTokenDelta || 0) > 0 ? `lean_token_delta: ${Number(meta.plannedVsLeanTokenDelta)}` : '',
-    Number.isFinite(Number(meta.plannedVsLeanUsdDelta)) && Number(meta.plannedVsLeanUsdDelta) > 0
-      ? `lean_usd_delta: ${Number(meta.plannedVsLeanUsdDelta).toFixed(4)}`
-      : '',
-  ].filter(Boolean)
 
   if (kind === 'moa_delegation_planned') {
     const requestedTaskCount = Number(meta.requestedTaskCount || 0) || 0
     const plannedTaskCount = Number(meta.plannedTaskCount || 0) || 0
     activity.type = 'info'
-    activity.label = `MoA plan: ${String(meta.riskTier || 'n/a')} / ${String(meta.strategy || 'n/a')}${meta.pattern ? ` / ${String(meta.pattern)}` : ''}`
+    activity.label = plannedTaskCount > 0 ? `MoA plan (${plannedTaskCount} task${plannedTaskCount === 1 ? '' : 's'})` : 'MoA plan'
     activity.detail = [
       requestedTaskCount > 0 ? `requested_tasks: ${requestedTaskCount}` : '',
       plannedTaskCount > 0 ? `planned_tasks: ${plannedTaskCount}` : '',
       Number(meta.estimatedTokens || 0) > 0 ? `estimated_tokens: ${Number(meta.estimatedTokens)}` : '',
       meta.usdAvailable && Number(meta.estimatedUsd || 0) > 0 ? `estimated_usd: ${Number(meta.estimatedUsd).toFixed(4)}` : '',
-      meta.pattern ? `pattern: ${String(meta.pattern)}` : '',
-      ...leanDetail,
-    ].filter(Boolean).join('\n')
-  } else if (kind === 'moa_delegation_cost_warning') {
-    activity.type = 'info'
-    activity.label = 'MoA cost warning'
-    activity.detail = [
-      Number(meta.estimatedTokens || 0) > 0 ? `estimated_tokens: ${Number(meta.estimatedTokens)}` : '',
-      meta.usdAvailable && Number(meta.estimatedUsd || 0) > 0 ? `estimated_usd: ${Number(meta.estimatedUsd).toFixed(4)}` : '',
-      meta.pattern ? `pattern: ${String(meta.pattern)}` : '',
-      ...leanDetail,
-    ].filter(Boolean).join('\n')
-  } else if (kind === 'moa_delegation_cost_confirmed') {
-    activity.type = 'info'
-    activity.label = `MoA cost decision: ${String(meta.decision || 'proceed_planned')}`
-    activity.detail = [
-      Number(meta.estimatedTokens || 0) > 0 ? `estimated_tokens: ${Number(meta.estimatedTokens)}` : '',
-      meta.usdAvailable && Number(meta.estimatedUsd || 0) > 0 ? `estimated_usd: ${Number(meta.estimatedUsd).toFixed(4)}` : '',
-      meta.pattern ? `pattern: ${String(meta.pattern)}` : '',
-      ...leanDetail,
     ].filter(Boolean).join('\n')
   } else if (kind === 'moa_delegation_start') {
     activity.type = 'info'
@@ -331,9 +316,7 @@ export function buildMoaHydratedActivity(kind, meta = {}) {
     activity.type = 'info'
     activity.label = `Delegation finished (${String(meta.status || 'completed')})`
     activity.detail = [
-      meta.riskTier ? `risk: ${String(meta.riskTier)}` : '',
-      meta.strategy ? `strategy: ${String(meta.strategy)}` : '',
-      meta.pattern ? `pattern: ${String(meta.pattern)}` : '',
+      summarizeMoaReasoningEffort(meta.results) ? `reasoning_effort: ${summarizeMoaReasoningEffort(meta.results)}` : '',
       meta.delegationId ? `delegationId: ${String(meta.delegationId)}` : '',
       requestedTaskCount > 0 ? `requested_tasks: ${requestedTaskCount}` : '',
       plannedTaskCount > 0 ? `planned_tasks: ${plannedTaskCount}` : '',
@@ -344,7 +327,7 @@ export function buildMoaHydratedActivity(kind, meta = {}) {
       Number(summaryMeta.timeout || 0) > 0 ? `timeout: ${Number(summaryMeta.timeout)}` : '',
       Number(summaryMeta.stale || 0) > 0 ? `stale: ${Number(summaryMeta.stale)}` : '',
       Number(summaryMeta.aborted || 0) > 0 ? `aborted: ${Number(summaryMeta.aborted)}` : '',
-      Number(summaryMeta.budgetExceeded || 0) > 0 ? `budget_exceeded: ${Number(summaryMeta.budgetExceeded)}` : '',
+      Number(summaryMeta.budgetExceeded || 0) > 0 ? `cut_off: ${Number(summaryMeta.budgetExceeded)}` : '',
       Number(summaryMeta.rateLimited || 0) > 0 ? `rate_limited: ${Number(summaryMeta.rateLimited)}` : '',
       Number(summaryMeta.notFound || 0) > 0 ? `not_found: ${Number(summaryMeta.notFound)}` : '',
       Number(summaryMeta.missingApiKey || 0) > 0 ? `missing_api_key: ${Number(summaryMeta.missingApiKey)}` : '',
@@ -355,7 +338,6 @@ export function buildMoaHydratedActivity(kind, meta = {}) {
       Number(meta.dedupeCount || 0) > 0 ? `dedupe: ${Number(meta.dedupeCount)}` : '',
       Number(meta.droppedFindings || 0) > 0 ? `dropped_findings: ${Number(meta.droppedFindings)}` : '',
       Number(meta.durationMs || 0) > 0 ? `duration_ms: ${Number(meta.durationMs)}` : '',
-      ...leanDetail,
     ].filter(Boolean).join('\n')
   } else {
     return null
@@ -365,4 +347,28 @@ export function buildMoaHydratedActivity(kind, meta = {}) {
   return activity
 }
 
-import { formatMoaRoleLabel } from '../../../common/moa/moa-display-formatters.mjs'
+import { formatMoaRoleLabel, summarizeMoaReasoningEffort } from '../../../common/moa/moa-display-formatters.mjs'
+
+export function applyHydratedFileChangeActivity(activity, meta = {}) {
+  activity.type = 'file_change'
+  const filePath = String(meta.filePath || '')
+  const addedLines = Number(meta.addedLines || 0) || 0
+  const removedLines = Number(meta.removedLines || 0) || 0
+  activity.fileChange = {
+    filePath,
+    renamedFrom: String(meta.renamedFrom || ''),
+    newRevId: String(meta.newRevId || ''),
+    prevRevId: String(meta.prevRevId || ''),
+    rev: Number(meta.rev || 0) || 0,
+    contentBytes: Number(meta.contentBytes || 0) || 0,
+    addedLines,
+    removedLines,
+    changeType: String(meta.changeType || '').trim().toLowerCase(),
+    source: String(meta.source || '').trim().toLowerCase(),
+    diffText: String(meta.diffText || meta.diff || '').trim(),
+    ...pickTurnNetFields(meta),
+  }
+  activity.label = filePath
+    ? `File changed: ${filePath} (+${addedLines} / -${removedLines})`
+    : 'File changed'
+}

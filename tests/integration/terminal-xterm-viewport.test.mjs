@@ -13,6 +13,7 @@ import {
   getTerminalShortcutLabels,
   resolveTerminalKeyAction,
 } from '../../src/renderer/components/terminal/terminal-keymap.mjs'
+import { appendOutputState, mergeAttachOutput } from '../../src/renderer/store/terminal-store-shared.js'
 import {
   findTerminalWorkspaceFileLinks,
   resolveTerminalWorkspaceFileReference,
@@ -22,8 +23,50 @@ function flushAsync() {
   return new Promise((resolve) => setTimeout(resolve, 0))
 }
 
+test('returning a hidden terminal to view refits unchanged host bounds and disposes observers', async () => {
+  const previous = globalThis.IntersectionObserver
+  let notify, disconnected = false
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { notify = callback }
+    observe() {}
+    disconnect() { disconnected = true }
+  }
+  let controller
+  try {
+    const rig = createFakeTerminalRig()
+    const resized = []
+    controller = createXtermViewportController({
+      hostElement: createFakeHost(), createTerminal: rig.createTerminal,
+      createFitAddon: rig.createFitAddon, resizeSettleMs: 0, onResize: (_id, size) => resized.push(size),
+    })
+    controller.update({nextSessionId:'visible-terminal',nextRawOutput:'prompt> ',nextCanInteract:true})
+    await flushAsync()
+    assert.equal(typeof notify, 'function', 'visibility changes are observed independently of size')
+    const before = rig.fitCalls
+    notify([{isIntersecting:false}])
+    await flushAsync()
+    assert.equal(rig.fitCalls, before)
+    assert.equal(rig.terminal.refreshes.length, 0)
+    rig.cols = 72
+    notify([{isIntersecting:true}])
+    await flushAsync()
+    assert.ok(rig.fitCalls > before)
+    assert.equal(rig.terminal.cols, 72)
+    assert.deepEqual(resized.at(-1), {cols:72,rows:40})
+    // Rows drawn while hidden are redrawn once the terminal is back in view.
+    assert.deepEqual(rig.terminal.refreshes, [[0, rig.terminal.rows - 1]])
+    controller.dispose()
+    assert.equal(disconnected, true)
+  } finally {
+    controller?.dispose()
+    if (previous === undefined) delete globalThis.IntersectionObserver
+    else globalThis.IntersectionObserver = previous
+  }
+})
+
 function createTerminalKeyEvent({
   key,
+  code = /^[a-z]$/i.test(key || '') ? `Key${key.toUpperCase()}` : '',
   ctrlKey = false,
   shiftKey = false,
   metaKey = false,
@@ -33,6 +76,7 @@ function createTerminalKeyEvent({
   return {
     type: 'keydown',
     key,
+    code,
     ctrlKey,
     shiftKey,
     metaKey,
@@ -54,6 +98,9 @@ function createTerminalKeyEvent({
 function createFakeHost() {
   const listeners = new Map()
   return {
+    isConnected: true,
+    clientWidth: 800,
+    clientHeight: 240,
     listeners,
     addEventListener(eventName, handler) {
       const nextHandlers = listeners.get(eventName) || []
@@ -66,6 +113,44 @@ function createFakeHost() {
     },
   }
 }
+
+test('a zero-size or disconnected terminal never fits or publishes a PTY resize', async () => {
+  const host = createFakeHost()
+  const rig = createFakeTerminalRig()
+  const resizes = []
+  const controller = createXtermViewportController({
+    hostElement: host, createTerminal: rig.createTerminal, createFitAddon: rig.createFitAddon,
+    resizeSettleMs: 0, onResize: (_id, size) => resizes.push(size),
+  })
+  try {
+    controller.update({ nextSessionId: 'visible', nextRawOutput: 'prompt> ', nextCanInteract: true })
+    await flushAsync()
+    const fitCount = rig.fitCalls
+    const resizeCount = resizes.length
+    rig.cols = 11
+    rig.rows = 4
+    for (const bounds of [
+      { clientWidth: 0, clientHeight: 0 },
+      { clientWidth: 800, clientHeight: 0 },
+      { clientWidth: 0, clientHeight: 240 },
+      { clientWidth: 800, clientHeight: 240, isConnected: false },
+    ]) {
+      Object.assign(host, bounds)
+      controller.setFontSize(18)
+      controller.update({ nextSessionId: 'visible', nextRawOutput: 'prompt> hidden output', nextCanInteract: true })
+      await flushAsync()
+      assert.equal(rig.fitCalls, fitCount)
+      assert.equal(resizes.length, resizeCount)
+      assert.equal(rig.terminal.cols, 120)
+    }
+    Object.assign(host, { isConnected: true, clientWidth: 800, clientHeight: 240 })
+    rig.cols = 80
+    rig.rows = 24
+    controller.setFontSize(14)
+    await flushAsync()
+    assert.deepEqual(resizes.at(-1), { cols: 80, rows: 24 })
+  } finally { controller.dispose() }
+})
 
 function createFakeTerminalRig({
   initialTerminalCols = 120,
@@ -123,6 +208,8 @@ function createFakeTerminalRig({
     options: {
       fontSize: 12,
     },
+    refreshes: [],
+    refresh(start, end) { rig.terminal.refreshes.push([start, end]) },
     buffer: {
       active: {
         viewportY,
@@ -300,22 +387,29 @@ test('terminal keymap exposes deterministic platform labels', () => {
 
   assert.equal(windowsLabels.cutSelection, 'Ctrl+Shift+X')
   assert.equal(windowsLabels.copySelection, 'Ctrl+Shift+C')
-  assert.equal(windowsLabels.pasteClipboard, 'Ctrl+Shift+V')
+  assert.equal(windowsLabels.pasteClipboard, 'Ctrl+V')
+  assert.equal(getTerminalShortcutLabels('linux').pasteClipboard, 'Ctrl+Shift+V')
   assert.equal(windowsLabels.find, 'Ctrl+Shift+F')
   assert.equal(windowsLabels.clear, 'Ctrl+Shift+K')
   assert.equal(windowsLabels.newTerminal, 'Ctrl+Shift+`')
   assert.equal(windowsLabels.closeTerminal, 'Ctrl+Shift+W')
   assert.equal(windowsLabels.switchPreviousSession, 'Ctrl+Shift+[')
   assert.equal(windowsLabels.switchNextSession, 'Ctrl+Shift+]')
-  assert.equal(windowsLabels.zoomIn, 'Ctrl+=')
-  assert.equal(windowsLabels.zoomOut, 'Ctrl+-')
-  assert.equal(windowsLabels.zoomReset, 'Ctrl+0')
 
   assert.equal(macLabels.cutSelection, 'Cmd+X')
   assert.equal(macLabels.copySelection, 'Cmd+C')
   assert.equal(macLabels.pasteClipboard, 'Cmd+V')
   assert.equal(macLabels.find, 'Cmd+Shift+F')
-  assert.equal(macLabels.zoomReset, 'Cmd+0')
+})
+
+test('terminal keymap pastes on Ctrl+V on Windows and leaves it to the shell on Linux', () => {
+  const plain = () => createTerminalKeyEvent({ key: 'v', ctrlKey: true })
+  const shifted = () => createTerminalKeyEvent({ key: 'v', ctrlKey: true, shiftKey: true })
+
+  assert.equal(resolveTerminalKeyAction(plain(), 'win32')?.id, TERMINAL_KEY_ACTIONS.pasteClipboard)
+  assert.equal(resolveTerminalKeyAction(shifted(), 'win32')?.id, TERMINAL_KEY_ACTIONS.pasteClipboard)
+  assert.equal(resolveTerminalKeyAction(plain(), 'linux'), null)
+  assert.equal(resolveTerminalKeyAction(shifted(), 'linux')?.id, TERMINAL_KEY_ACTIONS.pasteClipboard)
 })
 
 test('terminal keymap preserves Windows/Linux Ctrl+C for terminal interrupt', () => {
@@ -333,17 +427,15 @@ test('terminal keymap preserves Windows/Linux Ctrl+C for terminal interrupt', ()
   assert.equal(resolveTerminalKeyAction(copyEvent, 'linux')?.id, TERMINAL_KEY_ACTIONS.copySelection)
 })
 
+// What a US keyboard sends: with Shift held, the key value is the shifted character.
 test('terminal keymap resolves reserved terminal actions from one registry', () => {
   const shortcutCases = [
     [TERMINAL_KEY_ACTIONS.find, createTerminalKeyEvent({ key: 'f', ctrlKey: true, shiftKey: true })],
     [TERMINAL_KEY_ACTIONS.clear, createTerminalKeyEvent({ key: 'k', ctrlKey: true, shiftKey: true })],
-    [TERMINAL_KEY_ACTIONS.newTerminal, createTerminalKeyEvent({ key: '`', ctrlKey: true, shiftKey: true })],
+    [TERMINAL_KEY_ACTIONS.newTerminal, createTerminalKeyEvent({ key: '~', code: 'Backquote', ctrlKey: true, shiftKey: true })],
     [TERMINAL_KEY_ACTIONS.closeTerminal, createTerminalKeyEvent({ key: 'w', ctrlKey: true, shiftKey: true })],
-    [TERMINAL_KEY_ACTIONS.switchPreviousSession, createTerminalKeyEvent({ key: '[', ctrlKey: true, shiftKey: true })],
-    [TERMINAL_KEY_ACTIONS.switchNextSession, createTerminalKeyEvent({ key: ']', ctrlKey: true, shiftKey: true })],
-    [TERMINAL_KEY_ACTIONS.zoomIn, createTerminalKeyEvent({ key: '=', ctrlKey: true })],
-    [TERMINAL_KEY_ACTIONS.zoomOut, createTerminalKeyEvent({ key: '-', ctrlKey: true })],
-    [TERMINAL_KEY_ACTIONS.zoomReset, createTerminalKeyEvent({ key: '0', ctrlKey: true })],
+    [TERMINAL_KEY_ACTIONS.switchPreviousSession, createTerminalKeyEvent({ key: '{', code: 'BracketLeft', ctrlKey: true, shiftKey: true })],
+    [TERMINAL_KEY_ACTIONS.switchNextSession, createTerminalKeyEvent({ key: '}', code: 'BracketRight', ctrlKey: true, shiftKey: true })],
   ]
 
   for (const [expectedAction, event] of shortcutCases) {
@@ -361,7 +453,7 @@ test('xterm viewport controller writes raw PTY output deltas and replays full ou
     hostElement: host,
     createTerminal: rig.createTerminal,
     createFitAddon: rig.createFitAddon,
-    onResize: (sessionId, nextMetrics) => {
+    resizeSettleMs: 0, onResize: (sessionId, nextMetrics) => {
       resizes.push({ sessionId, metrics: nextMetrics })
     },
     onMetricsChange: (nextMetrics) => {
@@ -494,7 +586,7 @@ test('xterm viewport controller keeps local metrics fresh but only publishes PTY
     onMetricsChange: (nextMetrics) => {
       metrics.push(nextMetrics)
     },
-    onResize: (sessionId, nextMetrics) => {
+    resizeSettleMs: 0, onResize: (sessionId, nextMetrics) => {
       resizes.push({ sessionId, metrics: nextMetrics })
     },
   })
@@ -601,6 +693,337 @@ test('xterm viewport controller suppresses terminal-generated replay responses w
   }])
 
   controller.dispose()
+})
+
+test('xterm viewport controller keeps keys typed while output is still being written', async () => {
+  const host = createFakeHost()
+  const rig = createFakeTerminalRig()
+  const inputs = []
+  const pendingWriteCallbacks = []
+
+  rig.terminal.write = (data, callback) => {
+    rig.writes.push(data)
+    pendingWriteCallbacks.push(callback)
+  }
+
+  const controller = createXtermViewportController({
+    hostElement: host,
+    createTerminal: rig.createTerminal,
+    createFitAddon: rig.createFitAddon,
+    onInput: (sessionId, data) => {
+      inputs.push(data)
+    },
+  })
+
+  controller.update({
+    nextSessionId: 'term_typing',
+    nextRawOutput: 'prompt> e',
+    nextCanInteract: true,
+  })
+  await flushAsync()
+  assert.ok(pendingWriteCallbacks.length > 0)
+
+  // The echo of the first key is still being drawn when the next keys arrive.
+  rig.emitData('c')
+  rig.emitData('h')
+  rig.emitData('\u001b[A')
+  rig.emitData('\r')
+  // The terminal's own answers during that write stay suppressed.
+  rig.emitData('\u001b[12;40R')
+  rig.emitData('\u001b[?1;2c')
+  rig.emitData('\u001b[0n')
+
+  assert.deepEqual(inputs, ['c', 'h', '\u001b[A', '\r'])
+
+  for (const callback of pendingWriteCallbacks) callback?.()
+  controller.dispose()
+})
+
+test('xterm viewport controller answers queries in live output so the shell is not held', async () => {
+  const host = createFakeHost()
+  const rig = createFakeTerminalRig()
+  const inputs = []
+
+  // xterm answers a cursor position query while it parses the output that carries it.
+  rig.terminal.write = (data, callback) => {
+    rig.writes.push(data)
+    if (String(data).includes('\u001b[6n')) rig.emitData('\u001b[1;9R')
+    callback?.()
+  }
+
+  const controller = createXtermViewportController({
+    hostElement: host,
+    createTerminal: rig.createTerminal,
+    createFitAddon: rig.createFitAddon,
+    onInput: (sessionId, data) => {
+      inputs.push(data)
+    },
+  })
+
+  // A query in the replayed history is stale and stays unanswered.
+  controller.update({ nextSessionId: 'term_live', nextRawOutput: 'PS> \u001b[6n', nextCanInteract: true })
+  await flushAsync()
+  assert.deepEqual(inputs, [])
+
+  // After a resize the Windows ConPTY asks again and waits for the answer.
+  controller.update({ nextSessionId: 'term_live', nextRawOutput: 'PS> \u001b[6n\u001b[6n', nextCanInteract: true })
+  await flushAsync()
+  assert.deepEqual(inputs, ['\u001b[1;9R'])
+
+  controller.dispose()
+})
+
+// xterm answers a cursor position query while it parses the output that carries it. With
+// `queued`, writes are parsed later and in order, as xterm's write buffer does. With
+// `reportColumn`, the reply carries the cursor column of the screen parsed so far, and
+// `parseQueued.screen` is that screen's text.
+function answerCursorQueries(rig, { queued = false, reportColumn = false } = {}) {
+  const pending = []
+  const screen = { text: '' }
+  const parse = (data, callback) => {
+    const parts = String(data).split('\u001b[6n')
+    parts.forEach((part, index) => {
+      screen.text += part
+      if (index === parts.length - 1) return
+      rig.emitData(reportColumn ? `\u001b[1;${screen.text.split('\n').at(-1).length + 1}R` : '\u001b[1;9R')
+    })
+    callback?.()
+  }
+  const reset = rig.terminal.reset
+  rig.terminal.reset = () => {
+    screen.text = ''
+    reset()
+  }
+  rig.terminal.write = (data, callback) => {
+    rig.writes.push(data)
+    if (queued) pending.push([data, callback])
+    else parse(data, callback)
+  }
+  const parseQueued = () => { for (const [data, callback] of pending.splice(0)) parse(data, callback) }
+  parseQueued.screen = screen
+  return parseQueued
+}
+
+function createQueryViewport(rig, inputs) {
+  return createXtermViewportController({
+    hostElement: createFakeHost(),
+    createTerminal: rig.createTerminal,
+    createFitAddon: rig.createFitAddon,
+    onInput: (sessionId, data) => { inputs.push(data) },
+  })
+}
+
+test('xterm viewport controller answers a query after the kept output starts rolling', async () => {
+  const rig = createFakeTerminalRig()
+  const inputs = []
+  answerCursorQueries(rig)
+  const controller = createQueryViewport(rig, inputs)
+  const first = 'PS> old line\r\nPS> retained line\r\n'
+  controller.update({ nextSessionId: 'term_live', nextRawOutput: first, nextOutputPosition: { endOffset: first.length, epoch: 0 }, nextCanInteract: true })
+  await flushAsync()
+  const resets = rig.resets
+
+  // The kept tail dropped its oldest line while the query arrived: not a prefix any more, but
+  // the store's position says only the query is new.
+  controller.update({
+    nextSessionId: 'term_live',
+    nextRawOutput: 'PS> retained line\r\n\u001b[6n',
+    nextOutputPosition: { endOffset: first.length + 4, epoch: 0 },
+    nextCanInteract: true,
+  })
+  await flushAsync()
+
+  assert.deepEqual(inputs, ['\u001b[1;9R'])
+  assert.equal(rig.resets, resets)
+  assert.equal(rig.writes.at(-1), '\u001b[6n')
+  controller.dispose()
+})
+
+test('xterm viewport controller writes each chunk once past the store limit and keeps answering', async () => {
+  const rig = createFakeTerminalRig()
+  const inputs = []
+  answerCursorQueries(rig)
+  const controller = createQueryViewport(rig, inputs)
+  let state = appendOutputState(null, 'PS> ', 1)
+  const show = () => controller.update({ nextSessionId: 'term_long', nextRawOutput: state.rawOutput, nextOutputPosition: state, nextCanInteract: true })
+  show()
+  await flushAsync()
+  const resets = rig.resets
+  const writes = rig.writes.length
+  const chunks = Array.from({ length: 30 }, (_, index) => `${String(index).padStart(2, '0')}${'x'.repeat(9_998)}\r\n`)
+  chunks.forEach((chunk, index) => {
+    state = appendOutputState(state, chunk, index + 2)
+    show()
+  })
+  state = appendOutputState(state, '\u001b[6n', 40)
+  show()
+  await flushAsync()
+
+  assert.equal(state.truncated, true)
+  assert.equal(rig.resets, resets)
+  assert.deepEqual(rig.writes.slice(writes), [...chunks, '\u001b[6n'])
+  assert.deepEqual(inputs, ['\u001b[1;9R'])
+  controller.dispose()
+})
+
+test('xterm viewport controller drops a replayed query but answers live output queued behind it', async () => {
+  const rig = createFakeTerminalRig()
+  const inputs = []
+  const parseQueued = answerCursorQueries(rig, { queued: true })
+  const controller = createQueryViewport(rig, inputs)
+  let state = appendOutputState(null, 'PS> \u001b[6n', 1)
+  controller.update({ nextSessionId: 'term_queued', nextRawOutput: state.rawOutput, nextOutputPosition: state, nextCanInteract: true })
+  // A reattach replaces the stored text, so it is replayed again before anything is parsed.
+  state = mergeAttachOutput(state, { chunks: [{ sequence: 9, data: 'PS> again \u001b[6n' }], nextSequence: 9, truncated: true })
+  controller.update({ nextSessionId: 'term_queued', nextRawOutput: state.rawOutput, nextOutputPosition: state, nextCanInteract: true })
+  state = appendOutputState(state, '\u001b[6n', 10)
+  controller.update({ nextSessionId: 'term_queued', nextRawOutput: state.rawOutput, nextOutputPosition: state, nextCanInteract: true })
+
+  parseQueued()
+  await flushAsync()
+
+  // The empty write is the reset, queued behind the write still waiting to be parsed.
+  assert.deepEqual(rig.writes, ['PS> \u001b[6n', '', 'PS> again \u001b[6n', '\u001b[6n'])
+  assert.deepEqual(inputs, ['\u001b[1;9R'])
+  controller.dispose()
+})
+
+test('a queued later replay does not suppress the live reply queued before it', async () => {
+  const rig = createFakeTerminalRig()
+  const inputs = []
+  const parseQueued = answerCursorQueries(rig, { queued: true })
+  const controller = createQueryViewport(rig, inputs)
+  try {
+    let state = appendOutputState(null, 'PS> ', 1)
+    const show = () => controller.update({ nextSessionId: 'term_queued', nextRawOutput: state.rawOutput, nextOutputPosition: state, nextCanInteract: true })
+    show()
+    state = appendOutputState(state, '\u001b[6n', 2)
+    show()
+    state = mergeAttachOutput(state, { chunks: [{ sequence: 9, data: 'PS> replayed' }], nextSequence: 9, truncated: true })
+    show()
+    parseQueued()
+    await flushAsync()
+    assert.deepEqual(rig.writes, ['PS> ', '\u001b[6n', '', 'PS> replayed'])
+    assert.deepEqual(inputs, ['\u001b[1;9R'])
+  } finally { controller.dispose() }
+})
+
+test('replies follow the write being parsed when live and replayed writes alternate', async () => {
+  const rig = createFakeTerminalRig()
+  const inputs = []
+  const parseQueued = answerCursorQueries(rig, { queued: true })
+  const controller = createQueryViewport(rig, inputs)
+  try {
+    // The first view of a session is history, so it starts from a plain prompt. Then: live query,
+    // replayed query, live query, replayed query; only the two live ones are answered.
+    let state = appendOutputState(null, 'PS> ', 1)
+    const show = () => controller.update({ nextSessionId: 'term_mixed', nextRawOutput: state.rawOutput, nextOutputPosition: state, nextCanInteract: true })
+    show()
+    state = appendOutputState(state, '\u001b[6n', 2)
+    show()
+    state = mergeAttachOutput(state, { chunks: [{ sequence: 5, data: 'PS> old \u001b[6n' }], nextSequence: 5, truncated: true })
+    show()
+    state = appendOutputState(state, ' live \u001b[6n', 6)
+    show()
+    state = mergeAttachOutput(state, { chunks: [{ sequence: 9, data: 'PS> old again \u001b[6n' }], nextSequence: 9, truncated: true })
+    show()
+    assert.equal(rig.writes.filter(Boolean).length, 5)
+    parseQueued()
+    await flushAsync()
+    assert.deepEqual(inputs, ['\u001b[1;9R', '\u001b[1;9R'])
+  } finally { controller.dispose() }
+})
+
+function createSessionQueryViewport(rig, inputs) {
+  return createXtermViewportController({
+    hostElement: createFakeHost(),
+    createTerminal: rig.createTerminal,
+    createFitAddon: rig.createFitAddon,
+    onInput: (sessionId, data) => { inputs.push({ sessionId, data }) },
+  })
+}
+
+test('switching sessions with writes pending answers each live query in its own session', async () => {
+  const rig = createFakeTerminalRig()
+  const inputs = []
+  const parseQueued = answerCursorQueries(rig, { queued: true })
+  const controller = createSessionQueryViewport(rig, inputs)
+  try {
+    let first = appendOutputState(null, 'A> ', 1)
+    controller.update({ nextSessionId: 'term_a', nextRawOutput: first.rawOutput, nextOutputPosition: first, nextCanInteract: true })
+    first = appendOutputState(first, '\u001b[6n', 2)
+    controller.update({ nextSessionId: 'term_a', nextRawOutput: first.rawOutput, nextOutputPosition: first, nextCanInteract: true })
+    // Switching replays the other session's history, including an old query, then a live query arrives.
+    let second = appendOutputState(null, 'B> old \u001b[6n', 1)
+    controller.update({ nextSessionId: 'term_b', nextRawOutput: second.rawOutput, nextOutputPosition: second, nextCanInteract: true })
+    second = appendOutputState(second, '\u001b[6n', 2)
+    controller.update({ nextSessionId: 'term_b', nextRawOutput: second.rawOutput, nextOutputPosition: second, nextCanInteract: true })
+    parseQueued()
+    await flushAsync()
+    // Each live query is answered in the session it came from; the replay is not answered.
+    assert.deepEqual(inputs, [
+      { sessionId: 'term_a', data: '\u001b[1;9R' },
+      { sessionId: 'term_b', data: '\u001b[1;9R' },
+    ])
+  } finally { controller.dispose() }
+})
+
+test('a live query queued before a switch is answered from its own screen, never in the next session', async () => {
+  const rig = createFakeTerminalRig()
+  const inputs = []
+  const parseQueued = answerCursorQueries(rig, { queued: true, reportColumn: true })
+  const controller = createSessionQueryViewport(rig, inputs)
+  try {
+    let first = appendOutputState(null, 'A> ', 1)
+    controller.update({ nextSessionId: 'term_a', nextRawOutput: first.rawOutput, nextOutputPosition: first, nextCanInteract: true })
+    first = appendOutputState(first, '\u001b[6n', 2)
+    controller.update({ nextSessionId: 'term_a', nextRawOutput: first.rawOutput, nextOutputPosition: first, nextCanInteract: true })
+    const second = appendOutputState(null, 'B> ', 1)
+    controller.update({ nextSessionId: 'term_b', nextRawOutput: second.rawOutput, nextOutputPosition: second, nextCanInteract: true })
+    parseQueued()
+    await flushAsync()
+    // The cursor stood after "A> " (column 4) when the query was parsed, and the switch's reset
+    // comes after it, so nothing of the first session is left on the second one's screen.
+    assert.deepEqual(inputs, [{ sessionId: 'term_a', data: '\u001b[1;4R' }])
+    assert.equal(parseQueued.screen.text, 'B> ')
+  } finally { controller.dispose() }
+})
+
+test('switching away and back with a live query pending answers it once, in that session', async () => {
+  const rig = createFakeTerminalRig()
+  const inputs = []
+  const parseQueued = answerCursorQueries(rig, { queued: true, reportColumn: true })
+  const controller = createSessionQueryViewport(rig, inputs)
+  try {
+    let first = appendOutputState(null, 'A> ', 1)
+    const showFirst = () => controller.update({ nextSessionId: 'term_a', nextRawOutput: first.rawOutput, nextOutputPosition: first, nextCanInteract: true })
+    showFirst()
+    first = appendOutputState(first, '\u001b[6n', 2)
+    showFirst()
+    const second = appendOutputState(null, 'B> wide prompt ', 1)
+    controller.update({ nextSessionId: 'term_b', nextRawOutput: second.rawOutput, nextOutputPosition: second, nextCanInteract: true })
+    // Coming back replays the first session, its already-sent query included.
+    showFirst()
+    parseQueued()
+    await flushAsync()
+    assert.deepEqual(inputs, [{ sessionId: 'term_a', data: '\u001b[1;4R' }])
+    assert.equal(parseQueued.screen.text, 'A> ')
+  } finally { controller.dispose() }
+})
+
+test('disposing the viewport with writes pending sends nothing afterwards', async () => {
+  const rig = createFakeTerminalRig()
+  const inputs = []
+  const parseQueued = answerCursorQueries(rig, { queued: true })
+  const controller = createQueryViewport(rig, inputs)
+  let state = appendOutputState(null, 'PS> ', 1)
+  controller.update({ nextSessionId: 'term_gone', nextRawOutput: state.rawOutput, nextOutputPosition: state, nextCanInteract: true })
+  state = appendOutputState(state, '\u001b[6n', 2)
+  controller.update({ nextSessionId: 'term_gone', nextRawOutput: state.rawOutput, nextOutputPosition: state, nextCanInteract: true })
+  controller.dispose()
+  assert.doesNotThrow(() => parseQueued())
+  await flushAsync()
+  assert.deepEqual(inputs, [])
 })
 
 test('xterm viewport controller fits the host before replaying session output', async () => {
@@ -1036,7 +1459,7 @@ test('xterm viewport controller supports search addon navigation and result even
 
   assert.equal(searchAddon.findNextCalls[0].term, 'prompt')
   assert.equal(searchAddon.findNextCalls[0].options.incremental, true)
-  assert.equal(searchAddon.findNextCalls[0].options.decorations.matchOverviewRuler, '#d5d0c1')
+  assert.equal(searchAddon.findNextCalls[0].options.decorations.matchOverviewRuler, '#f2c5b8')
   assert.equal(searchAddon.findPreviousCalls[0].term, 'prompt')
   assert.deepEqual(results, [
     { resultIndex: 0, resultCount: 2 },
@@ -1211,6 +1634,17 @@ test('xterm viewport controller keeps macOS Cmd+C/V clipboard shortcuts', async 
   assert.equal(pasteRequests, 1)
 })
 
+test('the terminal is allowed to highlight search matches', async () => {
+  // The library itself, not a stand-in: it refuses decorations unless the options allow them.
+  const { default: xterm } = await import('@xterm/xterm')
+  const terminal = new xterm.Terminal(buildTerminalOptions({ platform: 'win32' }))
+  try {
+    assert.doesNotThrow(() => terminal.registerDecoration({ marker: terminal.registerMarker(0) }))
+  } finally {
+    terminal.dispose()
+  }
+})
+
 test('xterm terminal options keep native macOS Option and dead-key composition enabled', () => {
   const macOptions = buildTerminalOptions({ platform: 'MacIntel' })
   const winOptions = buildTerminalOptions({ platform: 'Win32' })
@@ -1232,8 +1666,8 @@ test('xterm terminal options match the Windows ConPTY backend and OS build on re
 
 test('chat terminal dock passes PTY output through without trimming control whitespace', () => {
   const source = fs.readFileSync(path.resolve('src/renderer/components/chat/ChatTerminalDock.jsx'), 'utf8')
-  assert.doesNotMatch(source, /asTrimmedString\(rawOutputBySessionId\?/)
-  assert.match(source, /String\(rawOutputBySessionId\?\.\[selectedSession\.id\]\?\.rawOutput \|\| ''\)/)
+  assert.doesNotMatch(source, /asTrimmedString\((?:rawOutputBySessionId|outputState)\?/)
+  assert.match(source, /const rawOutput = String\(outputState\?\.rawOutput \|\| ''\)/)
 })
 
 test('xterm terminal font size is locally clamped', () => {
@@ -1270,7 +1704,7 @@ test('terminal viewport baseline keeps clipboard context menu actions focus-pres
   assert.match(source, /pasteClipboardIntoTerminal/)
   assert.match(source, /pasteClipboardIntoTerminalAsSingleLine/)
   assert.match(source, /handleClearShortcut/)
-  assert.match(source, /handleZoomInShortcut/)
+  assert.match(source, /handleZoomIn\b/)
   assert.match(menuSource, /onSelectAll/)
   assert.match(source, /getTerminalShortcutLabels/)
   assert.match(menuSource, /onMouseDown=\{onKeepFocusPointer\}/)
@@ -1283,4 +1717,39 @@ test('terminal viewport keeps the settings store selector snapshot stable', () =
   assert.match(source, /const rawTerminalSettings = useSettingsStore\(\(state\) => state\.coreSettings\?\.terminal\)/)
   assert.match(source, /const terminalSettings = React\.useMemo\(\(\) => normalizeTerminalSettings\(/)
   assert.doesNotMatch(source, /useSettingsStore\(\(state\) => normalizeTerminalSettings\(/)
+})
+
+test('a terminal resized continuously tells the shell its size once it settles', async () => {
+  const previous = globalThis.IntersectionObserver
+  let notify = null
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { notify = callback }
+    observe() {}
+    disconnect() {}
+  }
+  let controller
+  try {
+    const rig = createFakeTerminalRig()
+    const resized = []
+    controller = createXtermViewportController({
+      hostElement: createFakeHost(), createTerminal: rig.createTerminal, createFitAddon: rig.createFitAddon,
+      resizeSettleMs: 40, onResize: (_id, size) => resized.push(size),
+    })
+    controller.update({ nextSessionId: 'settling-terminal', nextRawOutput: 'prompt> ', nextCanInteract: true })
+    await flushAsync()
+    resized.length = 0
+    for (const cols of [90, 95, 100]) {
+      rig.cols = cols
+      notify([{ isIntersecting: true }])
+      await flushAsync()
+      assert.equal(rig.terminal.cols, cols, 'the terminal itself refits on every step')
+    }
+    assert.deepEqual(resized, [])
+    await new Promise((resolve) => setTimeout(resolve, 70))
+    assert.deepEqual(resized, [{ cols: 100, rows: 40 }])
+  } finally {
+    controller?.dispose()
+    if (previous === undefined) delete globalThis.IntersectionObserver
+    else globalThis.IntersectionObserver = previous
+  }
 })

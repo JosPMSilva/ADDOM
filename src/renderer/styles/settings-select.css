@@ -1,0 +1,140 @@
+/* ── Settings dropdowns ──────────────────────────────────────────────────── */
+
+/* Settings dropdowns: a customizable select, so options can be styled (the font list shows each in its
+   own font. developer.chrome.com/blog/a-customizable-select (Chrome 135+), read 2026-11-19. */
+.settings-select,
+.settings-select::picker(select) {
+  appearance: base-select;
+}
+
+/* Settings dropdowns are ghost controls: the value and a chevron at the row's right edge,
+   with a box only on hover or focus. */
+.settings-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  max-width: 16rem;
+  padding: 0 8px 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 120ms, border-color 120ms;
+}
+
+.settings-select:hover,
+.settings-select:open {
+  background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+}
+
+.settings-select:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+
+.settings-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* The list opens under the trigger, lined up with its right edge like the row's controls. */
+.settings-select::picker(select) {
+  position-area: block-end span-inline-start;
+  min-width: max(anchor-size(width), 12rem);
+  margin-top: 4px;
+  padding: 4px;
+  border: 1px solid var(--color-surface-border);
+  border-radius: 8px;
+  background: var(--color-surface-panel);
+  box-shadow: 0 12px 28px rgb(var(--theme-shadow-rgb) / 0.28);
+}
+
+.settings-select option {
+  /* SettingsFontBlock nudges each option's start padding from this by its font's side bearing. */
+  --font-option-padding: 10px;
+  padding: 6px var(--font-option-padding);
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.settings-select option:hover,
+.settings-select option:focus-visible {
+  background: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+  color: var(--color-text-primary);
+}
+
+.settings-select option:checked {
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+
+/* The ✓ slot takes the option's font, so its width changed per font and moved each name;
+   one font and a fixed width keep every name on the same left edge. */
+.settings-select option::checkmark {
+  font-family: var(--font-default-sans);
+  font-weight: 400;
+  inline-size: 1em;
+  text-align: start;
+}
+
+/* The app's thin chevron instead of the default solid triangle. */
+.settings-select::picker-icon {
+  content: '';
+  /* A small chevron, about the x-height of the 13px value beside it. */
+  width: 5px;
+  height: 5px;
+  margin-inline-start: 2px;
+  border-right: 1.25px solid var(--color-text-tertiary);
+  border-bottom: 1.25px solid var(--color-text-tertiary);
+  transform: translateY(-1.5px) rotate(45deg);
+  transition: transform 120ms;
+}
+
+.settings-select:open::picker-icon {
+  transform: translateY(1px) rotate(225deg);
+}
+
+/* Form fields in Settings (the role editor) keep their box and full width, with the same chevron. */
+.settings-select.settings-select-boxed {
+  justify-content: space-between;
+  width: 100%;
+  max-width: none;
+  height: 32px;
+  padding: 0 10px 0 12px;
+  border-color: var(--color-surface-border);
+  background: var(--color-surface);
+}
+
+.settings-select.settings-select-boxed:hover {
+  border-color: var(--color-border-hover);
+  background: var(--color-surface);
+}
+
+.settings-select.settings-select-boxed::picker(select) {
+  position-area: block-end span-inline-end;
+}
+
+/* The same chevron for every other caret in Settings (disclosures, menus, row links). */
+.settings-chevron {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 5px;
+  height: 5px;
+  margin-inline: 2px;
+  border-right: 1.25px solid var(--color-text-tertiary);
+  border-bottom: 1.25px solid var(--color-text-tertiary);
+  transform: translateY(-1.5px) rotate(45deg);
+  transition: transform 120ms;
+}
+
+.settings-chevron[data-dir='up'] {
+  transform: translateY(1px) rotate(225deg);
+}
+
+.settings-chevron[data-dir='right'] {
+  transform: rotate(-45deg);
+}

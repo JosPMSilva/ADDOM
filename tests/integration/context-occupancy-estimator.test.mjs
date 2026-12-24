@@ -1,14 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { buildToolResultMessage } from '../../src/main/api-clients/ai-provider.mjs'
 import { estimateDispatchedPromptOccupancy } from '../../src/main/chat/context-occupancy-estimator.mjs'
 import { preparePreCallRoundContext } from '../../src/main/chat/chat-stream-precall-round.mjs'
-import { pruneOldToolResultHistory } from '../../src/main/chat/tool-result-history-pruning.mjs'
 import { getProviderUsageFixture } from '../fixtures/provider-usage-fixtures.mjs'
+import { countContextEnvelope } from '../../src/main/chat/continuity/context-assembly.mjs'
 import { createBaseArgs } from './chat-stream-precall-round-test-helpers.mjs'
 
-test('estimateDispatchedPromptOccupancy stays within bounded error against provider-backed prompt usage fixtures', () => {
+test('an unmeasured dispatch estimate is the serialized envelope, with the raw text estimate kept as a diagnostic', () => {
   const cases = [
     {
       providerId: 'openai',
@@ -65,10 +64,13 @@ test('estimateDispatchedPromptOccupancy stays within bounded error against provi
     })
 
     assert.ok(
-      Math.abs(estimated.tokenEstimate - testCase.expectedInputTokens) <= testCase.maxAbsoluteError,
-      `${testCase.providerId} expected ${testCase.expectedInputTokens}, got ${estimated.tokenEstimate}`,
+      Math.abs(estimated.diagnostics.rawTokenEstimate - testCase.expectedInputTokens) <= testCase.maxAbsoluteError,
+      `${testCase.providerId} raw estimate diagnostic changed`,
     )
-    assert.equal(estimated.occupancyConfidence, 'calibrated_estimate')
+    assert.equal(estimated.tokenEstimate, countContextEnvelope(testCase.history, testCase.activeToolDefinitions,
+      { providerId: testCase.providerId, model: 'fixture-model' }))
+    assert.equal(estimated.diagnostics.envelopeEstimateTokens, estimated.tokenEstimate)
+    assert.equal(estimated.occupancyConfidence, 'rough_estimate')
   }
 })
 
@@ -112,46 +114,15 @@ test('preparePreCallRoundContext upgrades the final fallback estimate after tran
       },
     },
     providerRuntimeSettings: null,
-    continuityPolicy: null,
   })
 
   const result = await preparePreCallRoundContext(args)
 
   assert.equal(result.preCallOccupancyEstimateTokens, 30)
   assert.ok(result.promptOccupancyEstimateTokens > 30)
-  assert.equal(result.promptOccupancyEstimateConfidence, 'calibrated_estimate')
-  assert.equal(result.promptOccupancyEstimateMethod, 'transformed_history_plus_tool_schema')
-  assert.equal(args.errorDiagnostics.promptOccupancyEstimateConfidence, 'calibrated_estimate')
-  assert.equal(args.errorDiagnostics.promptOccupancyEstimateMethod, 'transformed_history_plus_tool_schema')
+  assert.equal(result.promptOccupancyEstimateConfidence, 'rough_estimate')
+  assert.equal(result.promptOccupancyEstimateMethod, 'dispatch_envelope_v1')
+  assert.equal(args.errorDiagnostics.promptOccupancyEstimateConfidence, 'rough_estimate')
+  assert.equal(args.errorDiagnostics.promptOccupancyEstimateMethod, 'dispatch_envelope_v1')
 })
 
-test('estimateDispatchedPromptOccupancy separates old-result placeholders from intact tool output diagnostics', () => {
-  const oldHistory = [
-    { role: 'system', content: 'You are ADDOM.' },
-    { role: 'user', content: 'turn one' },
-    buildToolResultMessage('call_old', 'search_code', `old search\n${'match line\n'.repeat(300)}`, false),
-    { role: 'user', content: 'turn two' },
-    { role: 'assistant', content: 'ack' },
-    buildToolResultMessage('call_recent', 'run_command', `stdout\n${'recent line\n'.repeat(80)}`, false),
-    { role: 'user', content: 'turn three' },
-  ]
-  const pruned = pruneOldToolResultHistory({
-    history: oldHistory,
-    promptBudgetProfile: {
-      id: 'test_prune_profile',
-      oldToolResultPrune: 'aggressive',
-      perTurnToolResultBudgetChars: 500,
-      oldToolResultMinPruneChars: 200,
-    },
-  })
-
-  const estimated = estimateDispatchedPromptOccupancy({
-    history: pruned.history,
-    activeToolDefinitions: {},
-    providerId: 'openai',
-    model: 'fixture-model',
-  })
-
-  assert.ok((estimated.diagnostics.categoryEstimates.oldToolResultPlaceholderTokens || 0) > 0)
-  assert.ok((estimated.diagnostics.categoryEstimates.recentToolResultTokens || 0) > 0)
-})

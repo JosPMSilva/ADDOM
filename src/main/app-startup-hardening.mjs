@@ -1,4 +1,36 @@
+import { applyWindowLaunchState } from './window-launch-state.mjs'
+
 const ABORTED_NAVIGATION_ERROR_CODE = -3
+
+/**
+ * The startup splash is only a picture: it takes no focus, lets every click through to what is
+ * behind it and does not stay above other apps, so the user can go on working while ADDOM starts.
+ */
+export function startupSplashInputOptions(platform = process.platform) {
+  // On Linux an unfocusable window leaves the window manager and stays above everything.
+  return { alwaysOnTop: false, ...(platform === 'linux' ? {} : { focusable: false }) }
+}
+
+export function showStartupSplash(window, { isWayland = false } = {}) {
+  window.setIgnoreMouseEvents(true)
+  // Wayland has no way to show a window without focus.
+  if (isWayland) window.show()
+  else window.showInactive()
+}
+
+export async function revealStartupWindow({
+  window,
+  launchState = {},
+  closeSplash = () => {},
+} = {}) {
+  if (!window || window.isDestroyed()) return false
+  if (window.isMinimized?.()) window.restore()
+  window.show()
+  applyWindowLaunchState(window, launchState)
+  closeSplash()
+  window.focus()
+  return true
+}
 
 export async function prepareStartupWindows({
   createSplash = () => {},

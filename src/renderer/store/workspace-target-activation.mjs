@@ -7,6 +7,7 @@ export function resolveWorkspaceTargetIntent({
   projectId,
   threadId,
   createThread = false,
+  route = null,
 } = {}) {
   const destinationProjectId = normalizeId(projectId)
   if (!destinationProjectId) return null
@@ -16,7 +17,19 @@ export function resolveWorkspaceTargetIntent({
     projectId: destinationProjectId,
     threadId: createThread === true ? '' : normalizeId(threadId),
     createThread: createThread === true,
+    ...(createThread === true && route ? { route } : {}),
   }
+}
+
+/** The thread a project opens on: the one asked for, else its last open one, else the first; null when it has none. */
+export function resolveProjectActivationThreadId(activeThread, projectInfo, threads = []) {
+  const explicitThreadId = normalizeId(activeThread?.id)
+  if (explicitThreadId) return explicitThreadId
+  const projectThreadId = normalizeId(projectInfo?.activeThreadId)
+  if (projectThreadId && threads.some((thread) => normalizeId(thread?.id) === projectThreadId)) {
+    return projectThreadId
+  }
+  return normalizeId(threads[0]?.id) || null
 }
 
 export function captureWorkspaceTargetRoute(workspaceState = {}, appState = {}) {

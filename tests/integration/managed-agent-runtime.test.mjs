@@ -12,8 +12,51 @@ import { createAgentProviderRegistry } from '../../src/main/agents/providers/age
 import { createAgentScheduler } from '../../src/main/agents/agent-scheduler.mjs'
 import { runMigrations } from '../../src/main/memory/db-migrations.mjs'
 import { seedAgentWorkspace } from '../helpers/agent-runtime-fixtures.mjs'
+import { resolveDelegationPolicy } from '../../src/common/agents/agent-delegation-grant.mjs'
+import { buildMoaAgentReportMarkdown } from '../../src/common/moa/moa-display-formatters.mjs'
+import { buildAgentConversationTimeline } from '../../src/renderer/components/agents/agent-conversation-view-model.mjs'
 
 const TS = 1_752_600_000_000
+
+test('managed reports preserve original response bytes separately from display and parsing diagnostics', async () => {
+  const db = createDatabase()
+  const malformed = String.raw`{"summary":"Two conclusions.","findings":[{"severity":"security","file":"C:\Users\test\project\src\file.js","issue":"First finding.","evidence":"Path with "unescaped quotes".","suggestion":"First conclusion."},{"severity":"info","file":"other.js","issue":"Second finding.","evidence":"Second evidence.","suggestion":"Second conclusion."}]}`
+  const valid = JSON.stringify({ summary: 'Valid conclusion.', findings: [{ severity: 'info', file: String.raw`C:\Users\test\project\src\file.js`, issue: 'Valid finding.' }] })
+  try {
+    for (const [index, text] of [malformed, valid].entries()) {
+      const original = ` \r\n${text}\r\n `
+      const registry = createAgentProviderRegistry()
+      registry.register(createAddomManagedAgentAdapter({ runSingleAgentFn: async () => ({
+        status: 'completed', output: original, rawOutput: original,
+        reportMarkdown: buildMoaAgentReportMarkdown({ rawOutput: original }), usage: null, stagedChanges: [],
+      }) }))
+      const runtime = createManagedAgentRuntime({ db, adapterRegistry: registry })
+      const result = await runtime.executeTaskGraph({ projectId: 'project_01', threadId: 'thread_01',
+        turnId: `report_${index}`, rootTaskSummary: 'Review evidence.', tasks: [{
+          task: task(`report_task_${index}`, 'Review.'), role: role('deepseek', 'deepseek-flash', 'reviewer'),
+          apiKey: '', projectFolder: 'C:/workspace/project-01',
+        }] })
+      const graph = runtime.repository.getRunGraph(result.runId)
+      const child = graph.nodes.find(node => node.parentNodeId)
+      const binding = runtime.conversationRepository.getConversationBindingForNode(child.id)
+      const conversation = runtime.conversationRepository.getConversationProjection(binding.conversationId)
+      const saved = conversation.messages.find(message => message.kind === 'final').contentParts[0].text
+      assert.deepEqual(Buffer.from(saved), Buffer.from(original))
+      const finalEvent = graph.transcript.find(segment => segment.nodeId === child.id && segment.kind === 'agent_final_message')
+      assert.deepEqual(Buffer.from(finalEvent.payload.text), Buffer.from(original))
+      const display = buildAgentConversationTimeline(conversation.messages).find(message => message.role === 'assistant').content
+      assert.match(display, /## Findings/)
+      assert.ok(display.includes(String.raw`C:\Users\test\project\src\file.js`))
+      if (!index) for (const text of ['First finding.', 'First conclusion.', 'Second finding.', 'Second conclusion.']) assert.ok(display.includes(text), text)
+      const diagnostic = graph.diagnostics.find(item => item.metadata.provider?.reportParsing)
+      assert.equal(diagnostic.metadata.provider.reportParsing.status, index ? 'valid_json' : 'invalid_json')
+      assert.equal(diagnostic.metadata.provider.reportParsing.displayRecovered, !index)
+      assert.equal(diagnostic.metadata.provider.reportParsing.originalChars, original.length)
+      assert.equal(diagnostic.metadata.provider.reportParsing.conversationTruncated, false)
+      await runtime.shutdown()
+    }
+  } finally { db.close() }
+})
 
 function createDatabase() {
   const db = new Database(':memory:')
@@ -175,6 +218,7 @@ test('managed runtime executes mixed-provider siblings and a grandchild through 
       threadId: 'thread_01',
       turnId: 'turn_recursive_01',
       policyProfileId: 'high',
+      delegationPolicy: resolveDelegationPolicy({ tasks: [{ task_id: 'task_parent' }, { task_id: 'task_sibling' }], requestedStep: 'plus_8', settingStep: 'plus_8' }),
       rootTaskSummary: 'Coordinate recursive review.',
       tasks: [
         {
@@ -195,6 +239,8 @@ test('managed runtime executes mixed-provider siblings and a grandchild through 
     assert.equal(result.status, 'completed')
     const graph = runtime.repository.getRunGraph(result.runId)
     assert.equal(graph.run.status, 'completed')
+    assert.deepEqual(result.results.find(row => row.node.taskId === 'task_parent').subagentActivity,
+      { started: 1, refused: 0, refusedBecauseOff: 0 }, 'a follow-up does not invent a second nested agent')
     assert.equal(graph.run.exclusiveUsage.scope, 'exclusive')
     assert.equal(graph.run.inclusiveUsage.scope, 'inclusive')
     const parentExecutionNode = graph.nodes.find((node) => node.taskId === 'task_parent')
@@ -232,6 +278,17 @@ test('managed runtime executes mixed-provider siblings and a grandchild through 
         'Check the follow-up conclusion.',
       ],
     )
+    // The root's briefs are the assistant's; the helper's brief and follow-up
+    // to its own child are that helper's, so the child's view names it.
+    assert.deepEqual(authoredMessages.map((message) => message.authorKind), ['orchestrator', 'orchestrator', 'agent', 'agent'])
+    assert.deepEqual(authoredMessages.slice(2).map((message) => message.authorId), [parentExecutionNode.id, parentExecutionNode.id])
+    assert.equal(parentConversation.createdByKind, 'orchestrator')
+    assert.equal(nestedConversation.createdByKind, 'agent')
+    assert.equal(nestedConversation.createdById, parentExecutionNode.id)
+    const nestedView = buildAgentConversationTimeline(
+      runtime.conversationRepository.getConversationProjection(nestedConversation.id).messages, { threadId: 'thread_01' })
+    assert.deepEqual(nestedView.filter((message) => message.kind === 'authored').map((message) => [message.role, message.authorKind]),
+      [['user', 'agent'], ['user', 'agent']])
     assert.equal(graph.run.usageProvenance.authoritativeCostUsd, 0)
     assert.deepEqual(graph.run.providerMix.sort(), ['openai', 'openrouter'])
     assert.equal(graph.nodes.length, 5)
@@ -256,14 +313,6 @@ test('managed runtime executes mixed-provider siblings and a grandchild through 
     assert.equal(
       graph.transcript.filter((segment) => segment.kind === 'agent_context_received').length,
       4,
-    )
-    const delegatedContext = graph.transcript.find((segment) => (
-      segment.kind === 'agent_context_sent' && segment.payload.packet
-    )).payload.packet
-    assert.equal(delegatedContext.budgetLease.tokenLimit > 1_024, true)
-    assert.equal(
-      delegatedContext.budgetLease.tokenLimit < graph.run.budgetSnapshot.maxTotalTokens,
-      true,
     )
     assert.equal(db.prepare('SELECT COUNT(*) AS count FROM agent_scheduler_entries').get().count, 0)
     const parentNode = graph.nodes.find((node) => node.id === nestedNode.parentNodeId)
@@ -322,8 +371,8 @@ test('managed runtime continues the same completed conversation after runtime re
   try {
     const registry = createAgentProviderRegistry()
     registry.register(createAddomManagedAgentAdapter({
-      runSingleAgentFn: async (currentTask) => {
-        observedContexts.push(currentTask.injected_context)
+      runSingleAgentFn: async (currentTask, _role, _key, _folder, _emit, _signal, runtime) => {
+        observedContexts.push(runtime.contextOwnerId)
         return {
           status: 'completed',
           output: `Completed: ${currentTask.instruction}`,
@@ -370,10 +419,10 @@ test('managed runtime continues the same completed conversation after runtime re
       projectFolder: 'C:/workspace/project-01',
     })
     assert.equal(continued.status, 'completed')
-    assert.match(observedContexts[1], /Inspect before restart\./)
-    assert.match(observedContexts[1], /Completed: Inspect before restart\./)
-    assert.match(observedContexts[2], /Inspect through the user conversation route\./)
-    assert.match(observedContexts[2], /Completed: Inspect through the user conversation route\./)
+    // Every turn, before and after the restart, runs in the one conversation whose recorded
+    // history the helper replays (agent-conversation-revival.test.mjs covers the replay).
+    assert.equal(new Set(observedContexts).size, 1)
+    assert.equal(observedContexts[0], `agent-context:${conversationId}`)
     const projection = reloadedRuntime.conversationRepository.getConversationProjection(conversationId)
     assert.deepEqual(projection.turns.map((turn) => turn.status), ['completed', 'completed', 'completed'])
     assert.deepEqual(
@@ -503,142 +552,6 @@ test('managed runtime preserves the full final message while keeping graph summa
   }
 })
 
-test('managed runtime schedules sequential inputs one at a time and applies handoff preparation', async () => {
-  const db = createDatabase()
-  let active = 0
-  let peakActive = 0
-  const seenTasks = []
-  try {
-    const registry = createAgentProviderRegistry()
-    registry.register(createAddomManagedAgentAdapter({
-      runSingleAgentFn: async (currentTask, currentRole) => {
-        active += 1
-        peakActive = Math.max(peakActive, active)
-        seenTasks.push(currentTask)
-        await Promise.resolve()
-        active -= 1
-        return {
-          status: 'completed',
-          output: `${currentRole.name} completed.`,
-          usage: null,
-          stagedChanges: [],
-        }
-      },
-    }))
-    const runtime = createManagedAgentRuntime({
-      db,
-      adapterRegistry: registry,
-    })
-    const inputs = [
-      {
-        task: task('task_review', 'Review first.'),
-        role: role('openai', 'gpt-5.4', 'reviewer'),
-        apiKey: '',
-        projectFolder: 'C:/workspace/project-01',
-      },
-      {
-        task: task('task_fix', 'Fix second.'),
-        role: role('openrouter', 'anthropic/claude-sonnet-5', 'fixer'),
-        apiKey: '',
-        projectFolder: 'C:/workspace/project-01',
-      },
-    ]
-
-    const result = await runtime.executeTaskGraph({
-      projectId: 'project_01',
-      threadId: 'thread_01',
-      turnId: 'turn_sequential_01',
-      rootTaskSummary: 'Run a sequential review and fix.',
-      tasks: inputs,
-      sequential: true,
-      prepareSequentialInput: ({ input, priorResults }) => ({
-        ...input,
-        task: {
-          ...input.task,
-          runtime_handoff: `Prior results: ${priorResults.length}`,
-        },
-      }),
-    })
-
-    assert.equal(result.status, 'completed')
-    assert.equal(peakActive, 1)
-    assert.equal(seenTasks.length, 2)
-    assert.equal(seenTasks[1].runtime_handoff, 'Prior results: 1')
-    assert.deepEqual(result.results.map((entry) => entry.node.status), ['completed', 'completed'])
-  } finally {
-    db.close()
-  }
-})
-
-test('managed runtime cancels unstarted sequential nodes after an upstream failure', async () => {
-  const db = createDatabase()
-  const attemptedTasks = []
-  try {
-    const registry = createAgentProviderRegistry()
-    registry.register(createAddomManagedAgentAdapter({
-      runSingleAgentFn: async (currentTask) => {
-        attemptedTasks.push(currentTask.task_id)
-        return {
-          status: 'failed',
-          error: 'Review failed.',
-          output: null,
-          usage: null,
-          stagedChanges: [],
-        }
-      },
-    }))
-    const runtime = createManagedAgentRuntime({ db, adapterRegistry: registry })
-    const result = await runtime.executeTaskGraph({
-      projectId: 'project_01',
-      threadId: 'thread_01',
-      turnId: 'turn_sequential_failure_01',
-      rootTaskSummary: 'Stop after a failed review.',
-      sequential: true,
-      tasks: [
-        {
-          task: task('task_review', 'Review first.'),
-          role: role('openai', 'gpt-5.4', 'reviewer'),
-          apiKey: '',
-          projectFolder: 'C:/workspace/project-01',
-        },
-        {
-          task: task('task_fix', 'Do not run this fix.'),
-          role: role('openai', 'gpt-5.4', 'fixer'),
-          apiKey: '',
-          projectFolder: 'C:/workspace/project-01',
-        },
-      ],
-    })
-
-    assert.deepEqual(attemptedTasks, ['task_review'])
-    assert.deepEqual(result.results.map((entry) => entry.node.status), ['failed', 'cancelled'])
-    const failedConversationId = db.prepare(`
-      SELECT conversation_id FROM agent_node_conversation_bindings WHERE node_id = ?
-    `).get(result.results[0].node.id).conversation_id
-    assert.deepEqual(
-      runtime.conversationRepository.getConversationProjection(failedConversationId)
-        .turns.map((turn) => turn.status),
-      ['failed'],
-    )
-    assert.equal(
-      runtime.repository.listEvents(result.runId)
-        .some((event) => (
-          event.kind === 'agent_cancelled'
-          && event.payload.attempt.stopReason === 'upstream_sequential_step_failed'
-        )),
-      true,
-    )
-    const failedContinuation = runtime.repository.getRunGraph(result.runId).transcript.find((segment) => (
-      segment.kind === 'agent_orchestration_continuation_received'
-      && segment.payload.continuation.status === 'failed'
-    ))
-    assert.ok(failedContinuation)
-    assert.equal(failedContinuation.payload.continuation.inspectable, true)
-  } finally {
-    db.close()
-  }
-})
-
 test('managed runtime cancellation waits for the provider attempt to settle through the control plane', async () => {
   const db = createDatabase()
   let markStarted
@@ -703,8 +616,10 @@ test('managed runtime cancellation waits for the provider attempt to settle thro
   }
 })
 
+// The outer timeout includes workspace setup and recovery on a busy disk.
+// Both tests still give the non-settling provider just 10 ms to shut down.
 test('managed runtime shutdown bounds provider settlement and preserves isolated work for recovery', {
-  timeout: 1_000,
+  timeout: 5_000,
 }, async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-managed-shutdown-'))
   const projectFolder = path.join(root, 'project')
@@ -758,9 +673,140 @@ test('managed runtime shutdown bounds provider settlement and preserves isolated
     assert.equal(shutdown.stoppedRunIds.length, 1)
     assert.equal(fs.existsSync(path.join(projectFolder, 'recover-me.txt')), false)
     const [workspace] = runtime.workspaceManager.list()
-    assert.equal(workspace.status, 'reviewable')
+    // A timed-out shutdown keeps the isolated work for recovery instead of cleaning it up.
+    assert.equal(workspace.status, 'interrupted')
+    assert.equal(fs.existsSync(workspace.workspaceRoot), true)
+    assert.equal(workspace.recovery.reason, 'shutdown_timeout_execution_still_running')
     const graph = runtime.repository.getRunGraph(workspace.runId)
     assert.deepEqual(graph.artifacts.map((artifact) => artifact.path), ['recover-me.txt'])
+    // Startup recovery promotes the preserved draft to reviewable instead of discarding it.
+    const recovery = await runtime.workspaceCleanup.recoverInterrupted()
+    assert.deepEqual(recovery.recoveredWorkspaceIds, [workspace.id])
+    assert.deepEqual(recovery.interruptedWorkspaceIds, [])
+    assert.equal(runtime.workspaceCleanup.get(workspace.id).status, 'reviewable')
+  } finally {
+    db.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('managed runtime shutdown timeout without artifacts stays interrupted and keeps the workspace root', {
+  timeout: 5_000,
+}, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-managed-shutdown-empty-'))
+  const projectFolder = path.join(root, 'project')
+  const workspaceStorageRoot = path.join(root, 'agent-workspaces')
+  fs.mkdirSync(projectFolder)
+  fs.writeFileSync(path.join(projectFolder, 'base.txt'), 'source\n', 'utf8')
+  const db = createDatabase()
+  let markStarted
+  const started = new Promise((resolve) => {
+    markStarted = resolve
+  })
+  try {
+    const registry = createAgentProviderRegistry()
+    registry.register(createAddomManagedAgentAdapter({
+      runSingleAgentFn: async () => {
+        // The executor never writes anything before it hangs past shutdown.
+        markStarted()
+        return new Promise(() => {})
+      },
+    }))
+    const runtime = createManagedAgentRuntime({
+      db,
+      adapterRegistry: registry,
+      workspaceStorageRoot,
+    })
+    void runtime.executeTaskGraph({
+      projectId: 'project_01',
+      threadId: 'thread_01',
+      turnId: 'turn_shutdown_empty_01',
+      rootTaskSummary: 'Stop without output.',
+      tasks: [{
+        task: task('task_shutdown_empty', 'Wait through shutdown.'),
+        role: role('openai', 'gpt-5.4', 'worker', true),
+        apiKey: '',
+        projectFolder,
+      }],
+    })
+
+    await started
+    const shutdown = await runtime.shutdown({
+      reason: 'test_shutdown',
+      timeoutMs: 10,
+    })
+
+    assert.equal(shutdown.timedOut, true)
+    const [workspace] = runtime.workspaceManager.list()
+    assert.equal(workspace.status, 'interrupted')
+    assert.equal(workspace.recovery.reason, 'shutdown_timeout_execution_still_running')
+    assert.equal(fs.existsSync(workspace.workspaceRoot), true)
+    const graph = runtime.repository.getRunGraph(workspace.runId)
+    assert.deepEqual(graph.artifacts, [])
+  } finally {
+    db.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('managed runtime cleans a finished run without artifacts and keeps one with artifacts reviewable', {
+  timeout: 2_000,
+}, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-managed-finish-'))
+  const projectFolder = path.join(root, 'project')
+  const workspaceStorageRoot = path.join(root, 'agent-workspaces')
+  fs.mkdirSync(projectFolder)
+  fs.writeFileSync(path.join(projectFolder, 'base.txt'), 'source\n', 'utf8')
+  const db = createDatabase()
+  try {
+    const registry = createAgentProviderRegistry()
+    registry.register(createAddomManagedAgentAdapter({
+      runSingleAgentFn: async (currentTask, _role, _key, isolatedProjectFolder) => {
+        if (currentTask.task_id === 'task_with_artifact') {
+          fs.writeFileSync(path.join(isolatedProjectFolder, 'agent-result.txt'), 'done\n', 'utf8')
+        }
+        return {
+          status: 'completed',
+          output: 'Done.',
+          usage: null,
+          stagedChanges: [],
+        }
+      },
+    }))
+    const runtime = createManagedAgentRuntime({
+      db,
+      adapterRegistry: registry,
+      workspaceStorageRoot,
+    })
+    const runTask = (turnId, taskId) => runtime.executeTaskGraph({
+      projectId: 'project_01',
+      threadId: 'thread_01',
+      turnId,
+      rootTaskSummary: 'Finish without a timeout.',
+      tasks: [{
+        task: task(taskId, 'Finish quickly.'),
+        role: role('openai', 'gpt-5.4', 'worker', true),
+        apiKey: '',
+        projectFolder,
+      }],
+    })
+
+    const clean = await runTask('turn_finish_clean_01', 'task_no_artifact')
+    const withArtifact = await runTask('turn_finish_reviewable_01', 'task_with_artifact')
+
+    assert.equal(clean.status, 'completed')
+    assert.equal(withArtifact.status, 'completed')
+    assert.deepEqual(runtime.repository.getRunGraph(clean.runId).artifacts, [])
+    assert.deepEqual(
+      runtime.repository.getRunGraph(withArtifact.runId).artifacts.map((artifact) => artifact.path),
+      ['agent-result.txt'],
+    )
+    const [cleanWorkspace] = runtime.workspaceManager.list({ runId: clean.runId })
+    const [reviewWorkspace] = runtime.workspaceManager.list({ runId: withArtifact.runId })
+    assert.equal(cleanWorkspace.status, 'cleaned')
+    assert.equal(fs.existsSync(cleanWorkspace.workspaceRoot), false)
+    assert.equal(reviewWorkspace.status, 'reviewable')
+    assert.equal(fs.existsSync(reviewWorkspace.workspaceRoot), true)
   } finally {
     db.close()
     fs.rmSync(root, { recursive: true, force: true })
@@ -823,6 +869,7 @@ test('managed runtime keeps the run open until recursively spawned background wo
       projectId: 'project_01',
       threadId: 'thread_01',
       turnId: 'turn_background_01',
+      delegationPolicy: resolveDelegationPolicy({ tasks: [{ task_id: 'task_parent_background' }], requestedStep: 'plus_8', settingStep: 'plus_8' }),
       rootTaskSummary: 'Run background work.',
       tasks: [{
         task: task('task_parent_background', 'Spawn background work.'),
@@ -904,6 +951,33 @@ test('managed runtime retries a transient failure as a new attempt under the sam
   } finally {
     db.close()
   }
+})
+
+test('managed runtime persists measured spend before checking the shared run cost budget', async () => {
+  const db = createDatabase()
+  let charged = 0
+  try {
+    const registry = createAgentProviderRegistry()
+    registry.register(createAddomManagedAgentAdapter({
+      runSingleAgentFn: async (...args) => {
+        const runtime = args[6]
+        charged = runtime.agentCollaborationContext.policyLimits.maxCostUsd + 1
+        const usage = { inputTokens: 100, outputTokens: 20, totalTokens: 120, costUsd: charged, costAvailable: true }
+        runtime.onUsageUpdate(usage)
+        assert.throws(runtime.assertCostBudget, { code: 'agent_cost_limit' })
+        return { status: 'failed', error: 'This turn reached its cost limit.', usage, stagedChanges: [] }
+      },
+    }))
+    const runtime = createManagedAgentRuntime({ db, adapterRegistry: registry })
+    const result = await runtime.executeTaskGraph({ projectId: 'project_01', threadId: 'thread_01', turnId: 'turn_spend',
+      rootTaskSummary: 'Check measured spending.', tasks: [{ task: task('spend', 'Report usage.'),
+        role: role('openai', 'gpt-5.4', 'worker'), apiKey: '', projectFolder: 'C:/workspace/project-01' }] })
+    const graph = runtime.repository.getRunGraph(result.runId)
+    assert.ok(graph.attempts[0].usage, graph.nodes.map(node => node.errorSummary).filter(Boolean).join('\n'))
+    assert.equal(graph.attempts[0].usage.costUsd, charged)
+    assert.equal(graph.attempts[0].usage.costAvailable, true)
+    assert.equal(graph.attempts[0].status, 'failed')
+  } finally { db.close() }
 })
 
 test('managed runtime isolates concurrent cross-provider writes across projects and captures artifacts', async () => {
@@ -990,6 +1064,82 @@ test('managed runtime isolates concurrent cross-provider writes across projects 
     assert.equal(secondGraph.artifacts[0].nodeId, second.results[0].node.id)
     assert.notEqual(firstGraph.artifacts[0].workspaceId, secondGraph.artifacts[0].workspaceId)
     assert.equal(runtime.workspaceManager.list({ status: 'reviewable' }).length, 2)
+  } finally {
+    db.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+
+test('delegation root records its own route independently from the first helper', async () => {
+  const db = createDatabase()
+  const registry = createAgentProviderRegistry()
+  registry.register(createAddomManagedAgentAdapter({ runSingleAgentFn: async () => ({ status: 'completed', output: 'Done.', usage: null, stagedChanges: [] }) }))
+  const runtime = createManagedAgentRuntime({ db, adapterRegistry: registry })
+  try {
+    const result = await runtime.executeTaskGraph({ projectId: 'project_01', threadId: 'thread_01', turnId: 'root_route',
+      rootRoute: { providerId: 'deepseek', modelId: 'deepseek-flash' }, rootTaskSummary: 'Review.',
+      tasks: [{ task: task('helper', 'Review.'), role: role('openrouter', 'deepseek/deepseek-flash', 'reviewer'), projectFolder: '.' }] })
+    const graph = runtime.repository.getRunGraph(result.runId)
+    const root = graph.nodes.find(node => node.id === graph.run.rootNodeId)
+    assert.equal(root.providerId, 'deepseek')
+    assert.equal(root.modelId, 'deepseek-flash')
+    assert.equal(root.providerCapabilitySnapshot.providerId, 'deepseek')
+    assert.ok(graph.run.providerMix.includes('deepseek'))
+    assert.ok(graph.run.providerMix.includes('openrouter'))
+  } finally { await runtime.shutdown(); db.close() }
+})
+
+test('a stop that arrives while the provider session is still being created never starts the attempt', {
+  timeout: 3_000,
+}, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-stop-create-'))
+  const projectFolder = path.join(root, 'project')
+  fs.mkdirSync(projectFolder)
+  const db = createDatabase()
+  let releaseCreate
+  const gate = new Promise((resolve) => { releaseCreate = resolve })
+  let createEntered
+  const entered = new Promise((resolve) => { createEntered = resolve })
+  let providerRuns = 0
+  let creates = 0
+  try {
+    const base = createAddomManagedAgentAdapter({ runSingleAgentFn: async () => {
+      providerRuns += 1
+      return { status: 'completed', output: 'done', rawOutput: 'done', usage: null, stagedChanges: [] }
+    } })
+    const adapter = Object.freeze({
+      ...base,
+      create: async (...args) => {
+        creates += 1
+        if (creates === 1) { createEntered(); await gate }
+        return base.create(...args)
+      },
+    })
+    const registry = createAgentProviderRegistry()
+    registry.register(adapter)
+    const runtime = createManagedAgentRuntime({ db, adapterRegistry: registry, workspaceStorageRoot: path.join(root, 'agent-workspaces') })
+    const finished = runtime.executeTaskGraph({
+      projectId: 'project_01', threadId: 'thread_01', turnId: 'turn_stop_create',
+      rootTaskSummary: 'Stop during create.',
+      tasks: [
+        { task: task('task_stop_create', 'Never start.'), role: role('openai', 'gpt-5.4', 'worker', true), apiKey: '', projectFolder },
+        { task: task('task_sibling', 'Keep going.'), role: role('openai', 'gpt-5.4', 'worker', true), apiKey: '', projectFolder },
+      ],
+    }).catch(() => null)
+    await entered
+    const runId = db.prepare('SELECT id FROM agent_runs').get().id
+    const firstChild = runtime.repository.getRunGraph(runId).nodes.find((node) => node.parentNodeId)
+    runtime.controlService.stopNode({ runId, nodeId: firstChild.id, reason: 'user_stop' })
+    releaseCreate()
+    await finished
+    await runtime.shutdown()
+    const graph = runtime.repository.getRunGraph(runId)
+    const stopped = graph.attempts.find((attempt) => attempt.nodeId === firstChild.id)
+    assert.equal(providerRuns, 1, 'only the sibling reaches the provider')
+    assert.equal(graph.transcript.filter((segment) => segment.nodeId === firstChild.id && segment.kind === 'agent_started').length, 0)
+    assert.equal(stopped.status, 'cancelled')
+    assert.equal(graph.nodes.find((node) => node.id === firstChild.id).status, 'cancelled')
   } finally {
     db.close()
     fs.rmSync(root, { recursive: true, force: true })

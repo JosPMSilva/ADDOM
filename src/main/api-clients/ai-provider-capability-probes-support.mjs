@@ -2,15 +2,17 @@ import { buildOpenRouterRouteFieldProvenance } from '../../common/api-clients/mo
 import { findOpenRouterCompatibilityByRouteId } from '../../common/api-clients/openrouter-compatibility-data.mjs'
 import { resolveModelAttachmentSupport } from '../../common/attachments/attachment-support-policy.mjs'
 import { mergeOpenRouterManifestModels } from '../../common/api-clients/openrouter-live-models.mjs'
+import { resolveOpenRouterChatEligibility } from '../../common/api-clients/openrouter-chat-eligibility.mjs'
+import { readOpenRouterLiveModel } from '../../common/api-clients/openrouter-live-model-cache.mjs'
 import { resolveRegistryModel } from './model-registry.mjs'
 import {
   cloneModels,
   normalizeModelList,
-} from './ai-provider-model-utils.mjs'
+} from '../../common/api-clients/ai-provider-model-utils.mjs'
 import {
   resolveAdapterToolSurfaceMode,
   resolveProviderModelAdapter,
-} from './provider-model-adapters.mjs'
+} from '../../common/api-clients/provider-model-adapters.mjs'
 
 function cloneJson(value) {
   return JSON.parse(JSON.stringify(value))
@@ -58,21 +60,28 @@ export function mergeDynamicDiscoveredModels(providerId = '', discoveredModels =
         .map((model) => String(model?.id || '').trim().toLowerCase())
         .filter(Boolean),
     )
+    // The ChatGPT plan lists its own models (fetchOpenAIManifestModels marks them).
+    const planListing = discoveredModels.some((model) => model?.listingSource === 'chatgpt_plan')
     return normalizeModelList(fallbackModels).map((model) => {
       const listed = listedIds.has(String(model?.id || '').trim().toLowerCase())
+      const label = String(model?.label || model?.id || 'This model').trim()
       return {
         ...model,
         selectable: listed,
         unavailableReason: listed
           ? ''
-          : `${String(model?.label || model?.id || 'This model').trim()} is not listed for the configured OpenAI key.`,
+          : planListing
+            ? `${label} is not available on your ChatGPT plan.`
+            : `${label} is not listed for the configured OpenAI key.`,
         modelEligibility: {
           status: listed ? 'provider_listed' : 'not_listed',
           eligible: listed,
           source: 'openai_models_api',
           reason: listed
             ? ''
-            : 'The OpenAI models endpoint did not list this curated model for the configured key.',
+            : planListing
+              ? 'The ChatGPT plan models endpoint did not list this curated model.'
+              : 'The OpenAI models endpoint did not list this curated model for the configured key.',
         },
         availability: {
           ...(model?.availability && typeof model.availability === 'object' ? model.availability : {}),
@@ -107,6 +116,7 @@ export function readDynamicRemoteModels(dynamicRemoteModelCache, providerId = ''
 }
 
 export function canExecuteResolvedToolSurface(capabilities = null) {
+  if (capabilities?.chatEligibility?.eligible === false) return false
   const source = capabilities && typeof capabilities === 'object' ? capabilities : {}
   const toolSupportMode = normalizeLowerString(source.toolSupportMode)
   if (source.supportsTools !== false) return true
@@ -136,75 +146,27 @@ function resolveCapabilityToolSemantics(providerId, modelId, {
   let allowProviderNativeTools = adapterProfile?.allowProviderNativeTools === true
   let supportsChatToolSurface = supportsTools === true
   let supportsDelegatedToolSurface = supportsTools === true
-  let supportsCollabAgentActivities = adapterProfile?.openaiRuntimeSupport?.supportsCollabAgentActivities === true
   let supportsAddomMoaDelegation = adapterProfile?.openaiRuntimeSupport?.supportsAddomMoaDelegation !== false
   let delegationBackends = Array.isArray(adapterProfile?.openaiRuntimeSupport?.delegationBackends)
     ? adapterProfile.openaiRuntimeSupport.delegationBackends.map((value) => normalizeLowerString(value)).filter(Boolean)
     : []
   let preferredDelegationBackend = normalizeLowerString(adapterProfile?.openaiRuntimeSupport?.preferredDelegationBackend) || 'none'
-  let accountRuntimeStatus = normalizedAuthMethod === 'account' ? 'parity' : 'not_applicable'
-  let accountCapabilityContract = adapterProfile?.openaiRuntimeSupport?.accountCapabilityContract
-    && typeof adapterProfile.openaiRuntimeSupport.accountCapabilityContract === 'object'
-    ? cloneJson(adapterProfile.openaiRuntimeSupport.accountCapabilityContract)
-    : null
-  let accountCapabilityExceptions = Array.isArray(adapterProfile?.openaiRuntimeSupport?.accountCapabilityExceptions)
-    ? cloneJson(adapterProfile.openaiRuntimeSupport.accountCapabilityExceptions)
-    : []
 
   if (normalizeLowerString(source) !== 'unknown') {
-    if (String(providerId || '').trim().toLowerCase() === 'openai' && normalizedAuthMethod === 'account') {
-      const runtimeSupport = adapterProfile?.openaiRuntimeSupport && typeof adapterProfile.openaiRuntimeSupport === 'object'
-        ? adapterProfile.openaiRuntimeSupport
-        : {}
-      const hasAccountNativeToolSurface = (
-        runtimeSupport.supportsProviderNativeRuntime === true
-        || runtimeSupport.supportsChatToolSurface === true
-        || runtimeSupport.supportsDelegatedToolSurface === true
-      )
-      providerNativeRuntimeFamily = normalizeLowerString(runtimeSupport.providerNativeRuntimeFamily) || 'openai_codex_app_server'
-      providerNativeRuntimeMode = normalizeLowerString(runtimeSupport.providerNativeRuntimeMode) || 'provider_owned_runtime'
-      toolSupportMode = hasAccountNativeToolSurface ? providerNativeRuntimeMode : 'unsupported'
-      resolvedToolSurfaceMode = providerNativeRuntimeMode || 'provider_owned_runtime'
-      toolFamily = providerNativeRuntimeFamily || 'openai_codex_app_server'
-      allowProviderNativeTools = runtimeSupport.supportsProviderNativeRuntime === true
-      supportsChatToolSurface = runtimeSupport.supportsChatToolSurface === true
-      supportsDelegatedToolSurface = runtimeSupport.supportsDelegatedToolSurface === true
-      supportsCollabAgentActivities = runtimeSupport.supportsCollabAgentActivities === true
-      supportsAddomMoaDelegation = runtimeSupport.supportsAddomMoaDelegation === true
-      delegationBackends = Array.isArray(runtimeSupport.delegationBackends)
-        ? runtimeSupport.delegationBackends.map((value) => normalizeLowerString(value)).filter(Boolean)
-        : []
-      preferredDelegationBackend = normalizeLowerString(runtimeSupport.preferredDelegationBackend) || (delegationBackends[0] || 'none')
-      accountRuntimeStatus = normalizeLowerString(runtimeSupport.accountRuntimeStatus) || 'parity'
-      accountCapabilityContract = runtimeSupport.accountCapabilityContract
-        && typeof runtimeSupport.accountCapabilityContract === 'object'
-        ? cloneJson(runtimeSupport.accountCapabilityContract)
-        : accountCapabilityContract
-      accountCapabilityExceptions = Array.isArray(runtimeSupport.accountCapabilityExceptions)
-        ? cloneJson(runtimeSupport.accountCapabilityExceptions)
-        : accountCapabilityExceptions
-    } else if (toolSurfaceMode === 'provider_owned_runtime' && supportsTools !== true) {
+    if (toolSurfaceMode === 'provider_owned_runtime' && supportsTools !== true) {
       toolSupportMode = 'provider_owned_runtime_only'
     } else if (supportsTools !== true) {
       toolSupportMode = 'unsupported'
-      supportsCollabAgentActivities = false
       supportsAddomMoaDelegation = false
       delegationBackends = []
       preferredDelegationBackend = 'none'
     } else if (toolSurfaceMode === 'openai_hosted') {
       toolSupportMode = 'openai_hosted'
-    } else if (toolSurfaceMode === 'openai_codex_local') {
-      toolSupportMode = 'openai_codex_local'
-    } else if (toolSurfaceMode === 'remote_tool_bundle') {
-      toolSupportMode = 'remote_tool_bundle'
     } else if (toolSurfaceMode === 'provider_owned_runtime') {
       toolSupportMode = 'provider_owned_runtime'
     } else {
       toolSupportMode = 'local_tool_calls'
     }
-  }
-  if (!(String(providerId || '').trim().toLowerCase() === 'openai' && normalizedAuthMethod === 'account')) {
-    resolvedToolSurfaceMode = normalizeLowerString(toolSurfaceMode) || 'addom_native'
   }
 
   return {
@@ -216,13 +178,9 @@ function resolveCapabilityToolSemantics(providerId, modelId, {
     allowProviderNativeTools,
     supportsChatToolSurface,
     supportsDelegatedToolSurface,
-    supportsCollabAgentActivities,
     supportsAddomMoaDelegation,
     delegationBackends,
     preferredDelegationBackend,
-    accountRuntimeStatus,
-    accountCapabilityContract,
-    accountCapabilityExceptions,
   }
 }
 
@@ -285,6 +243,8 @@ export function buildMergedCatalogCapabilities(providerId, modelId, authMethod =
     supportsVision: attachment.supportsVision === true,
     supportsPdf: attachment.supportsPdf === true,
     source: 'merged_catalog',
+    ...(provider === 'openrouter' ? { chatEligibility: resolveOpenRouterChatEligibility(
+      readOpenRouterLiveModel(model) || registryResolved.model) } : {}),
     checkedAt: Date.now(),
     note: 'Capabilities resolved from the merged model catalog; runtime/provider probes may refine them.',
     ...(fieldProvenance ? { fieldProvenance } : {}),
@@ -334,8 +294,11 @@ export function buildOpenRouterLiveCapabilities(modelId = '', liveModel = null) 
     supportsVision,
     supportsPdf: false,
     source: 'openrouter_live',
+    chatEligibility: resolveOpenRouterChatEligibility(source),
     checkedAt: Date.now(),
     note: noteParts.join(' '),
+    contextWindowTokens: source.contextWindowTokens,
+    maxOutputTokens: source.maxOutputTokens,
     fieldProvenance,
   }
 }
@@ -348,6 +311,9 @@ export function normalizeCapabilities(raw = {}, fallback = {}) {
   const supportsVision = raw.supportsVision === true
     || (raw.supportsVision !== false && !!fallback.supportsVision)
   const normalized = {
+    ...((raw.chatEligibility || fallback.chatEligibility)
+      ? { chatEligibility: raw.chatEligibility || fallback.chatEligibility } : {}),
+    ...(Number.isSafeInteger(raw.maxOutputTokens) && raw.maxOutputTokens > 0 ? { maxOutputTokens: raw.maxOutputTokens } : {}),
     providerId: String(raw.providerId || fallback.providerId || '').trim().toLowerCase(),
     modelId: String(raw.modelId || fallback.modelId || '').trim(),
     authMethod: String(raw.authMethod || fallback.authMethod || 'api_key').trim().toLowerCase() || 'api_key',
@@ -357,6 +323,13 @@ export function normalizeCapabilities(raw = {}, fallback = {}) {
     source: String(raw.source || fallback.source || 'unknown'),
     checkedAt: Number(raw.checkedAt || fallback.checkedAt || Date.now()),
     note: String(raw.note || fallback.note || '').trim(),
+    ...(raw.reasoningEvidence ? { reasoningEvidence: raw.reasoningEvidence,
+      reasoningEffortLevels: Array.isArray(raw.reasoningEffortLevels) ? uniqueStrings(raw.reasoningEffortLevels) : [],
+      reasoningProbeAttempted: raw.reasoningProbeAttempted === true } : {}),
+    ...(Number.isInteger(raw.contextWindowTokens) && raw.contextWindowTokens > 0
+      ? { contextWindowTokens: raw.contextWindowTokens,
+          contextWindowSource: raw.contextWindowSource,
+          contextWindowLastVerified: raw.contextWindowLastVerified } : {}),
   }
   const toolSemantics = resolveCapabilityToolSemantics(normalized.providerId, normalized.modelId, {
     supportsTools: normalized.supportsTools === true,
@@ -386,9 +359,6 @@ export function normalizeCapabilities(raw = {}, fallback = {}) {
   normalized.supportsDelegatedToolSurface = raw.supportsDelegatedToolSurface === true
     || (raw.supportsDelegatedToolSurface !== false && fallback.supportsDelegatedToolSurface === true)
     || toolSemantics.supportsDelegatedToolSurface === true
-  normalized.supportsCollabAgentActivities = raw.supportsCollabAgentActivities === true
-    || (raw.supportsCollabAgentActivities !== false && fallback.supportsCollabAgentActivities === true)
-    || toolSemantics.supportsCollabAgentActivities === true
   normalized.supportsAddomMoaDelegation = raw.supportsAddomMoaDelegation === true
     || (raw.supportsAddomMoaDelegation !== false && fallback.supportsAddomMoaDelegation === true)
     || toolSemantics.supportsAddomMoaDelegation === true
@@ -403,35 +373,17 @@ export function normalizeCapabilities(raw = {}, fallback = {}) {
     || toolSemantics.preferredDelegationBackend
     || (normalized.delegationBackends[0] || 'none')
   ) || 'none'
-  normalized.accountRuntimeStatus = String(
-    raw.accountRuntimeStatus
-    || fallback.accountRuntimeStatus
-    || toolSemantics.accountRuntimeStatus
-    || (normalized.authMethod === 'account' ? 'parity' : 'not_applicable')
-  ).trim().toLowerCase()
-  if (raw.accountCapabilityContract && typeof raw.accountCapabilityContract === 'object') {
-    normalized.accountCapabilityContract = cloneJson(raw.accountCapabilityContract)
-  } else if (fallback.accountCapabilityContract && typeof fallback.accountCapabilityContract === 'object') {
-    normalized.accountCapabilityContract = cloneJson(fallback.accountCapabilityContract)
-  } else if (toolSemantics.accountCapabilityContract && typeof toolSemantics.accountCapabilityContract === 'object') {
-    normalized.accountCapabilityContract = cloneJson(toolSemantics.accountCapabilityContract)
-  }
-  const rawExceptions = Array.isArray(raw.accountCapabilityExceptions)
-    ? raw.accountCapabilityExceptions
-    : (
-        Array.isArray(fallback.accountCapabilityExceptions)
-          ? fallback.accountCapabilityExceptions
-          : toolSemantics.accountCapabilityExceptions
-      )
-  if (Array.isArray(rawExceptions)) {
-    normalized.accountCapabilityExceptions = cloneJson(rawExceptions)
-  }
   normalized.supportsAnyToolSurface = raw.supportsAnyToolSurface === true
     || (
       raw.supportsAnyToolSurface !== false
       && fallback.supportsAnyToolSurface === true
     )
     || canExecuteResolvedToolSurface(normalized)
+  if (normalized.chatEligibility?.eligible === false) {
+    normalized.supportsAnyToolSurface = false
+    normalized.supportsChatToolSurface = false
+    normalized.supportsDelegatedToolSurface = false
+  }
   if (Object.prototype.hasOwnProperty.call(raw, 'supportsPdf') || Object.prototype.hasOwnProperty.call(fallback, 'supportsPdf')) {
     normalized.supportsPdf = raw.supportsPdf === true
       || (raw.supportsPdf !== false && fallback.supportsPdf === true)
@@ -439,6 +391,7 @@ export function normalizeCapabilities(raw = {}, fallback = {}) {
   if (Object.prototype.hasOwnProperty.call(raw, 'probeFailed')) {
     normalized.probeFailed = raw.probeFailed === true
   }
+  if (typeof raw.localAvailable === 'boolean') normalized.localAvailable = raw.localAvailable
   if (raw.fieldProvenance && typeof raw.fieldProvenance === 'object') {
     normalized.fieldProvenance = cloneJson(raw.fieldProvenance)
   } else if (fallback.fieldProvenance && typeof fallback.fieldProvenance === 'object') {

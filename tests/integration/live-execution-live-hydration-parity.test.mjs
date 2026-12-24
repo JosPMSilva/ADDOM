@@ -29,6 +29,25 @@ function project(state, turnId) {
   }
 }
 
+test('hydration keeps completed streamed commentary instead of its redundant account fallback', () => {
+  const snapshot = {
+    eventId: 1, kind: 'execution_commentary_chunk', turnId: 'turn-1', content: 'Checking the site.', createdAt: 100,
+    canonical: { progressiveKey: 'execution_commentary:1:0', lifecycle: 'completed' },
+    meta: { threadId: 'thread-1', assistantMessageId: 'assistant-1', round: 1, reasoningSegment: 0, sequence: 2 },
+  }
+  const fallback = { ...snapshot, eventId: 2, canonical: null,
+    meta: { threadId: 'thread-1', assistantMessageId: 'assistant-1', round: 1 } }
+  const rows = [snapshot, fallback,
+    { ...snapshot, eventId: 3, canonical: { progressiveKey: 'execution_commentary:2:1', lifecycle: 'completed' },
+      meta: { ...snapshot.meta, round: 2, reasoningSegment: 1 } },
+  ]
+  const hydrated = mapTimelineFromPersistedEvents(rows)
+  const commentary = Object.values(hydrated.liveExecution.turnsById['turn-1'].reasoningById).map((entry) => entry.detail.trim())
+  assert.deepEqual(commentary, ['Checking the site.', 'Checking the site.'])
+  const incomplete = mapTimelineFromPersistedEvents([{ ...snapshot, canonical: { ...snapshot.canonical, lifecycle: 'active' } }, fallback])
+  assert.ok(Object.values(incomplete.liveExecution.turnsById['turn-1'].reasoningById).some((entry) => entry.detail.includes('Checking the site.')))
+})
+
 test('persisted commentary records retain round identity in the canonical contract', () => {
   const events = mapPersistedTimelineRecordToExecutionEvents({
     eventId: 1,
@@ -317,7 +336,7 @@ test('timeline hydration preserves same-round commentary boundaries and removes 
   assert.equal(hydrated.messages[0].content, finalAnswer)
 })
 
-test('timeline hydration derives missing account reasoning segments from result-only tool boundaries', () => {
+test('timeline hydration keeps each persisted reasoning segment between result-only tool boundaries', () => {
   const turnId = 'turn-account-result-only'
   const hydrated = mapTimelineFromPersistedEvents([
     {
@@ -330,6 +349,8 @@ test('timeline hydration derives missing account reasoning segments from result-
         threadId: 'thread-account',
         providerId: 'openai',
         assistantMessageId: 'assistant-account',
+        round: 1,
+        reasoningSegment: 0,
       },
     },
     {
@@ -355,6 +376,8 @@ test('timeline hydration derives missing account reasoning segments from result-
         threadId: 'thread-account',
         providerId: 'openai',
         assistantMessageId: 'assistant-account',
+        round: 2,
+        reasoningSegment: 1,
       },
     },
     {
@@ -380,6 +403,8 @@ test('timeline hydration derives missing account reasoning segments from result-
         threadId: 'thread-account',
         providerId: 'openai',
         assistantMessageId: 'assistant-account',
+        round: 3,
+        reasoningSegment: 2,
       },
     },
   ])
@@ -532,24 +557,19 @@ test('timeline hydration preserves DeepSeek reasoning from every persisted model
   )
 })
 
-test('timeline hydration preserves an OpenRouter Codex reasoning title after later commentary and final-answer rounds', () => {
+test('timeline hydration preserves a reasoning title after later commentary and final-answer rounds', () => {
   const turnId = 'turn-openrouter-codex-title'
   const assistantMessageId = 'assistant-openrouter-codex-title'
   const firstCommentary = 'I’ll inspect README.md for documented commands first.'
   const progressCommentary = 'README is documented. Next I’ll inspect package.json.'
   const finalAnswer = 'FINAL ACCEPTANCE:\n\n- documented commands\n- actual scripts\n- mismatch'
-  const fullReasoning = [
-    '**Planning file inspections**',
-    progressCommentary,
-    finalAnswer,
-  ].join('\n\n---\n\n')
 
   const hydrated = mapTimelineFromPersistedEvents([
     {
       eventId: 1,
       kind: 'execution_reasoning_chunk',
       turnId,
-      content: `**Planning file inspections**${firstCommentary}`,
+      content: '**Planning file inspections**',
       createdAt: 100,
       meta: {
         threadId: 'thread-openrouter-codex-title',
@@ -571,7 +591,7 @@ test('timeline hydration preserves an OpenRouter Codex reasoning title after lat
         assistantMessageId,
         round: 1,
         reasoningSegment: 0,
-        current: `**Planning file inspections**${firstCommentary}`,
+        current: '**Planning file inspections**',
         full: '**Planning file inspections**',
       },
     },
@@ -603,36 +623,6 @@ test('timeline hydration preserves an OpenRouter Codex reasoning title after lat
       },
     },
     {
-      eventId: 5,
-      kind: 'execution_reasoning_chunk',
-      turnId,
-      content: progressCommentary,
-      createdAt: 130,
-      meta: {
-        threadId: 'thread-openrouter-codex-title',
-        providerId: 'openrouter',
-        assistantMessageId,
-        round: 2,
-        reasoningSegment: 1,
-      },
-    },
-    {
-      eventId: 6,
-      kind: 'reasoning_done',
-      turnId,
-      content: progressCommentary,
-      createdAt: 135,
-      meta: {
-        threadId: 'thread-openrouter-codex-title',
-        providerId: 'openrouter',
-        assistantMessageId,
-        round: 2,
-        reasoningSegment: 1,
-        current: progressCommentary,
-        full: fullReasoning.split('\n\n---\n\n').slice(0, 2).join('\n\n---\n\n'),
-      },
-    },
-    {
       eventId: 7,
       kind: 'execution_commentary_chunk',
       turnId,
@@ -657,36 +647,6 @@ test('timeline hydration preserves an OpenRouter Codex reasoning title after lat
         stepId: 'read-package',
         toolName: 'read_file',
         finishedAt: 150,
-      },
-    },
-    {
-      eventId: 9,
-      kind: 'execution_reasoning_chunk',
-      turnId,
-      content: finalAnswer,
-      createdAt: 160,
-      meta: {
-        threadId: 'thread-openrouter-codex-title',
-        providerId: 'openrouter',
-        assistantMessageId,
-        round: 3,
-        reasoningSegment: 2,
-      },
-    },
-    {
-      eventId: 10,
-      kind: 'reasoning_done',
-      turnId,
-      content: finalAnswer,
-      createdAt: 165,
-      meta: {
-        threadId: 'thread-openrouter-codex-title',
-        providerId: 'openrouter',
-        assistantMessageId,
-        round: 3,
-        reasoningSegment: 2,
-        current: finalAnswer,
-        full: fullReasoning,
       },
     },
     {

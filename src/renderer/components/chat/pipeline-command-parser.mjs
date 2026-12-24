@@ -18,15 +18,6 @@ const PIPELINE_EXECUTE_RE = /^\/pipeline\s+(\S+)(?:\s+(.+))?$/is
 
 /**
  * @param {string} text
- * @returns {boolean}
- */
-export function isPipelineCommand(text) {
-    const trimmed = String(text || '').trim()
-    return PIPELINE_LIST_RE.test(trimmed) || PIPELINE_EXECUTE_RE.test(trimmed)
-}
-
-/**
- * @param {string} text
  * @returns {{ action: 'list' } | { action: 'execute', pipelineId: string, context: string } | null}
  */
 export function parsePipelineCommand(text) {

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { COMPACTION_MODES } from '../../src/main/chat/continuity/compaction-mode-contract.mjs'
 
 const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-openai-bg-recovery-'))
 process.env.ADDOM_USER_DATA_PATH = userDataPath
@@ -16,7 +15,9 @@ const {
 } = await import('../../src/main/api-clients/openai-background-runtime.mjs')
 const {
   __resetOpenAIBackgroundJobsForTests,
+  listOpenAIBackgroundJobs,
   recoverPersistedOpenAIBackgroundJobs,
+  stopAllOpenAIBackgroundJobs,
 } = await import('../../src/main/api-clients/openai-background-jobs.mjs')
 const {
   getOpenAIBackgroundJob,
@@ -84,6 +85,32 @@ test.after(() => {
   try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
 })
 
+test('project-scoped lists and stop-all exclude persisted jobs from other projects', async () => {
+  const a = createProjectFixture('scope-a')
+  const b = createProjectFixture('scope-b')
+  for (const [id, fixture] of [['scope-job-a', a], ['scope-job-b', b]]) {
+    upsertOpenAIBackgroundJob({ id, projectId: fixture.projectId, threadId: fixture.threadId,
+      status: 'queued', model: 'fixture', remoteResponseId: `response-${id}` })
+  }
+  const projectRoot = path.join(userDataPath, 'scope-a')
+  assert.deepEqual(listOpenAIBackgroundJobs({ projectRoot }).map(job => job.id), ['scope-job-a'])
+  assert.equal((await stopAllOpenAIBackgroundJobs({ projectRoot })).requested, 1)
+  assert.equal(getOpenAIBackgroundJob('scope-job-b').status, 'queued')
+  assert.deepEqual(listOpenAIBackgroundJobs({ projectRoot: path.join(userDataPath, 'missing') }), [])
+})
+
+test('a project path written with other slashes or case still selects that project on Windows', () => {
+  const fixture = createProjectFixture('scope-case')
+  upsertOpenAIBackgroundJob({ id: 'scope-job-case', projectId: fixture.projectId, threadId: fixture.threadId,
+    status: 'queued', model: 'fixture', remoteResponseId: 'response-case' })
+  const root = path.join(userDataPath, 'scope-case')
+  assert.deepEqual(listOpenAIBackgroundJobs({ projectRoot: `${root}${path.sep}` }).map(job => job.id), ['scope-job-case'])
+  if (process.platform === 'win32') {
+    const other = root.replaceAll(path.sep, '/').toUpperCase()
+    assert.deepEqual(listOpenAIBackgroundJobs({ projectRoot: other }).map(job => job.id), ['scope-job-case'])
+  }
+})
+
 test('recovered openai background jobs finalize into the original thread and restore continuity state', async (t) => {
   try {
     const fixture = createProjectFixture('recovered-success')
@@ -119,15 +146,6 @@ test('recovered openai background jobs finalize into the original thread and res
       promptPreview: 'Summarize the workspace.',
       requestContextUsed: {
         previousResponseId: 'resp_prev_recover_1',
-        compaction: {
-          requestedMode: COMPACTION_MODES.PROVIDER_TRUNCATION,
-          selectedMode: COMPACTION_MODES.LOCAL_SUMMARY,
-          candidateModes: [COMPACTION_MODES.PROVIDER_TRUNCATION, COMPACTION_MODES.LOCAL_SUMMARY],
-          failureReason: 'below_threshold',
-          fallbackMode: COMPACTION_MODES.LOCAL_SUMMARY,
-          fallbackReason: 'provider_truncation_unavailable',
-          providerTruncationThresholdTokens: 180_000,
-        },
       },
     },
   })
@@ -153,11 +171,6 @@ test('recovered openai background jobs finalize into the original thread and res
         conversation: { id: 'conv_recover_1' },
         output_text: 'Recovered OpenAI completion.',
         output: [
-          {
-            id: 'cmp_recover_auto_1',
-            type: 'compaction',
-            encrypted_content: 'enc_recover_1',
-          },
           {
             type: 'reasoning',
             summary: [{ text: 'Recovered reasoning summary.' }],
@@ -207,18 +220,6 @@ test('recovered openai background jobs finalize into the original thread and res
   assert.equal(timeline.some((row) => row.kind === 'assistant_message' && /Recovered OpenAI completion/.test(String(row.content || ''))), true)
   assert.equal(timeline.some((row) => row.kind === 'reasoning_done'), true)
   assert.equal(timeline.some((row) => row.kind === 'openai_continuity_status'), true)
-  const continuityStatusEvent = timeline.find((row) => row.kind === 'openai_continuity_status')
-  assert.equal(continuityStatusEvent?.meta?.compactionStrategy, COMPACTION_MODES.PROVIDER_TRUNCATION)
-  assert.equal(continuityStatusEvent?.meta?.selectedCompactionMode, COMPACTION_MODES.LOCAL_SUMMARY)
-  assert.deepEqual(continuityStatusEvent?.meta?.candidateCompactionModes, [
-    COMPACTION_MODES.PROVIDER_TRUNCATION,
-    COMPACTION_MODES.LOCAL_SUMMARY,
-  ])
-  assert.equal(continuityStatusEvent?.meta?.compactionFailureReason, 'below_threshold')
-  assert.equal(continuityStatusEvent?.meta?.fallbackReason, 'provider_truncation_unavailable')
-  assert.equal(continuityStatusEvent?.meta?.serverSideCompactionThresholdTokens, 180_000)
-  assert.equal(continuityStatusEvent?.meta?.autoCompactionApplied, true)
-  assert.deepEqual(continuityStatusEvent?.meta?.autoCompactionIds, ['cmp_recover_auto_1'])
 
   const state = getOpenAIThreadState(fixture.threadId)
   assert.equal(state?.chainValid, true)
@@ -228,8 +229,6 @@ test('recovered openai background jobs finalize into the original thread and res
 
     assert.equal(broadcasts.some((row) => row.channel === 'chat:background-response-completed'), true)
     const continuityBroadcast = broadcasts.find((row) => row.channel === 'chat:openai-continuity-status')
-    assert.equal(continuityBroadcast?.body?.selectedCompactionMode, COMPACTION_MODES.LOCAL_SUMMARY)
-    assert.equal(continuityBroadcast?.body?.compactionStrategy, COMPACTION_MODES.PROVIDER_TRUNCATION)
     assert.equal(continuityBroadcast?.body?.previousResponseIdUsed, 'resp_prev_recover_1')
   } catch (err) {
     if (isNativeDbLoadError(err)) {
@@ -240,43 +239,37 @@ test('recovered openai background jobs finalize into the original thread and res
   }
 })
 
-test('account-auth background jobs fail explicitly during startup recovery until bridge resume support exists', async (t) => {
-  try {
-    const fixture = createProjectFixture('account-recovery-unsupported')
-    upsertOpenAIBackgroundJob({
-      id: 'oaibg-account-recover-1',
-      providerId: 'openai',
-      projectId: fixture.projectId,
-      threadId: fixture.threadId,
-      assistantMessageId: fixture.messageId,
-      model: 'gpt-5.2',
-      status: 'queued',
-      remoteResponseId: 'turn_account_bg_1',
-      conversationId: 'thr_account_bg_1',
-      backgroundModeEnabled: true,
-      resultSummary: {
-        turnId: fixture.turnId,
-        promptPreview: 'Resume me later.',
-        runtimeAuthMethod: 'account',
-        transportMode: 'codex_app_server_chatgpt_background',
-      },
-    })
+test('recovered output-limited responses retain partial text and a resumable failure after hydration', async () => {
+  const { mapTimelineFromPersistedEvents } = await import('../../src/renderer/store/chat/timeline-hydration.mjs')
+  const { canContinueExecutionTurn } = await import('../../src/renderer/components/chat/interrupted-turn-action.mjs')
+  const fixture = createProjectFixture('output-limit')
+  const job = upsertOpenAIBackgroundJob({
+    id: 'output-limit-job', providerId: 'openai', projectId: fixture.projectId,
+    threadId: fixture.threadId, model: 'gpt-5.2', status: 'incomplete', remoteResponseId: 'response-limit',
+    assistantMessageId: fixture.messageId, resultSummary: { turnId: fixture.turnId },
+  })
+  appendEvent(fixture.threadId, { turnId: fixture.turnId, kind: 'background_response_queued', role: 'system', content: 'Queued.' })
+  const sent = []
+  finalizeRecoveredOpenAIBackgroundJobSuccess({ job,
+    payload: { text: 'Partial result', stopReason: 'length', providerResponseMeta: { status: 'incomplete' } },
+    broadcast: (channel, payload) => sent.push({ channel, payload }),
+  })
+  const events = listTimeline(fixture.threadId)
+  const assistant = events.find(event => event.kind === 'assistant_message')
+  const completed = events.find(event => event.kind === 'background_response_completed')
+  assert.equal(assistant.content, 'Partial result')
+  assert.equal(completed.meta.reason, 'output_limit')
+  assert.equal(completed.meta.status, 'error')
+  const projected = sent.find(event => event.channel === 'chat:background-response-completed')
+  assert.equal(projected.payload.reason, 'output_limit')
+  const hydrated = mapTimelineFromPersistedEvents(events)
+  const turn = hydrated.liveExecution.turnsById[fixture.turnId]
+  assert.equal(turn.status, 'error')
+  assert.equal(canContinueExecutionTurn(turn, { latestTurnId: fixture.turnId }), true)
+})
 
-    const recovered = await recoverPersistedOpenAIBackgroundJobs({
-      onCompleted: async () => {},
-      onFailed: async () => {},
-    })
-
-    assert.deepEqual(recovered, [])
-    const job = getOpenAIBackgroundJob('oaibg-account-recover-1')
-    assert.equal(job?.status, 'failed')
-    assert.equal(job?.errorCode, 'account_background_recovery_unsupported')
-    assert.match(String(job?.errorMessage || ''), /cannot be resumed after app restart yet/i)
-  } catch (err) {
-    if (isNativeDbLoadError(err)) {
-      t.skip('better-sqlite3 native binding is unavailable for this Node runtime')
-      return
-    }
-    throw err
-  }
+test('an empty or root project path matches no project', async () => {
+  const { samePath } = await import('../../src/main/api-clients/openai-background-job-store.mjs')
+  for (const [a, b] of [['', ''], ['/', ''], [null, '/'], ['/', '/'], ['C:\\', 'C:/'], ['c:', 'C:\\']]) assert.equal(samePath(a, b), false, `${a}|${b}`)
+  assert.equal(samePath('/a/b/', '/a//b'), true)
 })

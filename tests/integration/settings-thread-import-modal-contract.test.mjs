@@ -42,7 +42,8 @@ test('SettingsImportThreadModal renders textarea-based import dialog semantics',
 
   assert.match(html, /role="dialog"/)
   assert.match(html, /aria-modal="true"/)
-  assert.match(html, /Import thread JSON/i)
+  assert.match(html, /Import a conversation/)
   assert.match(html, /textarea/i)
-  assert.match(html, /Import Thread/)
+  assert.match(html, /Import conversation/)
+  assert.match(html, /Choose file…/)
 })

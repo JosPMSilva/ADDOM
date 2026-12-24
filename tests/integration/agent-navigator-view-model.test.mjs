@@ -101,6 +101,17 @@ function keysOf(rows) {
   return rows.map((row) => row.nodeId)
 }
 
+test('navigator preserves task-defined helper labels and the latest route metadata', () => {
+  const metadata = { agentDefinition: { kind: 'ad_hoc', label: 'Reviewer A', reasoningEffort: 'high' } }
+  const state = stateWith([makeSnapshot({ nodes: [makeNode('custom', { metadata, providerId: 'deepseek', modelId: 'deepseek-flash' })] })])
+  const model = selectAgentNavigatorModel(state, { ...SCOPE, now: NOW })
+  const row = model.done[0]
+  assert.equal(row.label, 'Reviewer A')
+  assert.equal(row.providerId, 'deepseek')
+  assert.equal(row.modelId, 'deepseek-flash')
+  assert.deepEqual(row.metadata, metadata)
+})
+
 test('the navigator omits the synthetic root row and groups agents by their own status', () => {
   const state = stateWith([makeSnapshot({
     nodes: [
@@ -120,6 +131,23 @@ test('the navigator omits the synthetic root row and groups agents by their own 
     false,
     'the run root must never appear as a navigator row',
   )
+})
+
+test('cancelled agent time measures the execution rather than time since finishing', () => {
+  const state = stateWith([makeSnapshot({
+    nodes: [makeNode('cancelled', {
+      status: 'cancelled',
+      startedAt: NOW - 10_000,
+      finishedAt: NOW - 5_000,
+    }), makeNode('running', { status: 'running', startedAt: NOW - 3_000 })],
+  })])
+  const first = selectAgentNavigatorModel(state, { ...SCOPE, now: NOW })
+  const later = selectAgentNavigatorModel(state, { ...SCOPE, now: NOW + 60_000 })
+  assert.equal(first.done[0].status, 'cancelled')
+  assert.equal(first.done[0].durationMs, 5_000)
+  assert.equal(later.done[0].durationMs, 5_000)
+  assert.equal(first.active[0].durationMs, 3_000)
+  assert.equal(later.active[0].durationMs, 63_000)
 })
 
 test('completed branches stay collapsed and only the selected ancestry auto-expands', () => {
@@ -238,6 +266,18 @@ test('the Done section is bounded to a recent batch and reports the remainder', 
   )
   assert.equal(expanded.done.length, DEFAULT_COMPLETED_BATCH_SIZE + 3)
   assert.equal(expanded.doneHidden, 0)
+})
+
+test('a failed agent is listed first in Done, never behind Show more', () => {
+  const nodes = []
+  for (let index = 0; index < DEFAULT_COMPLETED_BATCH_SIZE + 2; index += 1) {
+    nodes.push(makeNode(`done_${index}`, { status: 'completed', finishedAt: NOW - (index * 1_000) }))
+  }
+  nodes.push(makeNode('oldest_failed', { status: 'failed', finishedAt: NOW - 100_000 }))
+  const model = selectAgentNavigatorModel(stateWith([makeSnapshot({ nodes })]), { ...SCOPE, now: NOW })
+  assert.equal(model.done[0].nodeId, 'oldest_failed')
+  assert.equal(model.done[1].nodeId, 'done_0', 'the rest stay most recent first')
+  assert.equal(model.doneHidden, 3)
 })
 
 test('the navigator spans every run in the thread and excludes other threads', () => {

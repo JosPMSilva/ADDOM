@@ -129,3 +129,24 @@ test('apply_patch can delete host paths in full access mode', async () => {
     }
   })
 })
+
+test('the patch preview never reads a file through a link that leaves the project', async () => {
+  await withTempProject(async (projectRoot) => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-apply-patch-outside-'))
+    fs.writeFileSync(path.join(outside, 'secret.txt'), 'SECRET-LINE\n', 'utf8')
+    try {
+      try { fs.symlinkSync(outside, path.join(projectRoot, 'link'), process.platform === 'win32' ? 'junction' : 'dir') } catch { return }
+      for (const body of [['@@', '-SECRET-LINE', '+changed'], ['@@', '-WRONG', '+x']]) {
+        const patch = ['*** Begin Patch', '*** Update File: link/secret.txt', ...body, '*** End Patch'].join('\n')
+        assert.throws(() => resolveApplyPatchPreview({ projectRoot, toolInput: { patch } }), (error) => {
+          assert.match(error.message, /via symlink/i)
+          assert.doesNotMatch(error.message, /SECRET-LINE/)
+          return true
+        })
+      }
+      assert.equal(fs.readFileSync(path.join(outside, 'secret.txt'), 'utf8'), 'SECRET-LINE\n')
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true })
+    }
+  })
+})

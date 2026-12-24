@@ -1,5 +1,11 @@
 const APP_VERSION_ARG_PREFIX = '--addom-app-version='
 const INITIAL_APPEARANCE_ARG_PREFIX = '--addom-initial-appearance='
+const INITIAL_BACKGROUND_TONE_ARG_PREFIX = '--addom-initial-background-tone='
+// Dark and light tone ids; the renderer re-validates against the presets.
+const INITIAL_BACKGROUND_TONES = new Set([
+  'obsidian', 'charcoal', 'graphite', 'slate', 'ash', 'smoke',
+  'porcelain', 'paper', 'linen', 'mist', 'stone', 'pebble',
+])
 
 function readVersionFromProcessArgs() {
   const argv = Array.isArray(process?.argv) ? process.argv : []
@@ -17,7 +23,7 @@ function resolveAppVersion() {
   if (envVersion) return envVersion
   const argvVersion = readVersionFromProcessArgs()
   if (argvVersion) return argvVersion
-  return '0.2.0-beta'
+  return '0.3.0-beta'
 }
 
 function resolveInitialAppearance() {
@@ -29,6 +35,17 @@ function resolveInitialAppearance() {
     if (appearance === 'light' || appearance === 'dark') return appearance
   }
   return 'dark'
+}
+
+function resolveInitialBackgroundTone() {
+  const argv = Array.isArray(process?.argv) ? process.argv : []
+  for (const entry of argv) {
+    const value = String(entry || '')
+    if (!value.startsWith(INITIAL_BACKGROUND_TONE_ARG_PREFIX)) continue
+    const tone = value.slice(INITIAL_BACKGROUND_TONE_ARG_PREFIX.length).trim().toLowerCase()
+    if (INITIAL_BACKGROUND_TONES.has(tone)) return tone
+  }
+  return ''
 }
 
 function asTrimmedString(value) {
@@ -47,10 +64,6 @@ function notifyRendererOption(options = {}) {
   return asPlainObject(options).notifyRenderer === false ? { notifyRenderer: false } : {}
 }
 
-function hasOwn(value, key) {
-  return Object.prototype.hasOwnProperty.call(value, key)
-}
-
 function isPlainObject(value) {
   return value && typeof value === 'object' && !Array.isArray(value)
 }
@@ -65,68 +78,11 @@ function asOptionalRoundedNumber(value) {
   return Math.round(n)
 }
 
-function asOptionalNumber(value) {
-  const n = Number(value)
-  if (!Number.isFinite(n)) return undefined
-  return n
-}
-
 function asStringArray(value) {
   if (!Array.isArray(value)) return []
   return value
     .map((entry) => asTrimmedString(entry))
     .filter(Boolean)
-}
-
-function normalizeMemoryListPayload(projectOrPayload, opts = {}) {
-  const source = isPlainObject(projectOrPayload)
-    ? asPlainObject(projectOrPayload)
-    : { ...asPlainObject(opts), project: projectOrPayload }
-  const nextPayload = {
-    project: asTrimmedString(source.project),
-    includeCompressed: asBoolean(source.includeCompressed),
-    includeDeletedThreads: asBoolean(source.includeDeletedThreads),
-    includeGlobal: asBoolean(source.includeGlobal),
-    globalOnly: asBoolean(source.globalOnly),
-    scope: asTrimmedString(source.scope || source.scopeFilter).toLowerCase(),
-    threadId: asTrimmedString(source.threadId),
-  }
-  if (hasOwn(source, 'includeProject')) nextPayload.includeProject = asBoolean(source.includeProject)
-  return nextPayload
-}
-
-function normalizeMemorySearchPayload(projectOrPayload, queryOrPayload, opts = {}) {
-  const source = isPlainObject(projectOrPayload)
-    ? asPlainObject(projectOrPayload)
-    : { ...asPlainObject(opts), project: projectOrPayload, query: queryOrPayload }
-  const nextPayload = {
-    project: asTrimmedString(source.project),
-    query: asString(source.query),
-    topK: asOptionalRoundedNumber(source.topK),
-    threshold: asOptionalNumber(source.threshold),
-    includeCompressed: asBoolean(source.includeCompressed),
-    includeDeletedThreads: asBoolean(source.includeDeletedThreads),
-    includeGlobal: asBoolean(source.includeGlobal),
-    scope: asTrimmedString(source.scope || source.scopeFilter).toLowerCase(),
-    threadId: asTrimmedString(source.threadId),
-  }
-  if (hasOwn(source, 'includeProject')) nextPayload.includeProject = asBoolean(source.includeProject)
-  return nextPayload
-}
-
-function normalizeMemoryScopeMutationPayload(idOrPayload, options = {}) {
-  const source = isPlainObject(idOrPayload)
-    ? asPlainObject(idOrPayload)
-    : { ...asPlainObject(options), id: idOrPayload }
-  const nextPayload = {
-    id: asTrimmedString(source.id),
-  }
-  if (hasOwn(source, 'targetScope')) nextPayload.targetScope = asTrimmedString(source.targetScope).toLowerCase()
-  if (hasOwn(source, 'project')) nextPayload.project = asTrimmedString(source.project)
-  if (hasOwn(source, 'threadId')) nextPayload.threadId = asTrimmedString(source.threadId)
-  if (hasOwn(source, 'originThreadId')) nextPayload.originThreadId = asTrimmedString(source.originThreadId)
-  if (hasOwn(source, 'supersededBy')) nextPayload.supersededBy = asTrimmedString(source.supersededBy)
-  return nextPayload
 }
 
 function sanitizeOpenAIAssetPayload(value) {
@@ -139,35 +95,15 @@ function sanitizeOpenAIAssetPayload(value) {
 function normalizeChatTurnOptions(value) {
   const source = asPlainObject(value)
   const openai = asPlainObject(source.openai)
-  const anthropic = asPlainObject(source.anthropic)
   const command = asPlainObject(source.command)
   const nextOpenAI = {}
-  const nextAnthropic = {}
   const nextCommand = {}
   const requiredAgentDelegation = normalizeRequiredAgentDelegation(source.requiredAgentDelegation)
   const processingMode = asTrimmedString(source.processingMode).toLowerCase()
   const planAction = normalizePlanAction(source.planAction)
 
   if (openai.forceManualCompaction === true) nextOpenAI.forceManualCompaction = true
-  if (openai.forceServerSideCompaction === true) nextOpenAI.forceServerSideCompaction = true
   if (openai.commandOnly === true) nextOpenAI.commandOnly = true
-
-  const thresholdTokens = asOptionalRoundedNumber(openai.serverSideCompactionThresholdTokens)
-  if (Number.isFinite(thresholdTokens) && thresholdTokens > 0) {
-    nextOpenAI.serverSideCompactionThresholdTokens = thresholdTokens
-  }
-
-  if (anthropic.forceContextManagementCompaction === true) nextAnthropic.forceContextManagementCompaction = true
-
-  const anthropicThresholdTokens = asOptionalRoundedNumber(anthropic.contextManagementCompactionThresholdTokens)
-  if (Number.isFinite(anthropicThresholdTokens) && anthropicThresholdTokens > 0) {
-    nextAnthropic.contextManagementCompactionThresholdTokens = anthropicThresholdTokens
-  }
-
-  const anthropicInstructions = asTrimmedString(anthropic.contextManagementCompactionInstructions)
-  if (anthropicInstructions) {
-    nextAnthropic.contextManagementCompactionInstructions = anthropicInstructions.slice(0, 4000)
-  }
 
   if (command.disableTools === true) nextCommand.disableTools = true
 
@@ -176,11 +112,31 @@ function normalizeChatTurnOptions(value) {
     nextTurnOptions.processingMode = processingMode
   }
   if (Object.keys(nextOpenAI).length > 0) nextTurnOptions.openai = nextOpenAI
-  if (Object.keys(nextAnthropic).length > 0) nextTurnOptions.anthropic = nextAnthropic
   if (Object.keys(nextCommand).length > 0) nextTurnOptions.command = nextCommand
   if (requiredAgentDelegation) nextTurnOptions.requiredAgentDelegation = requiredAgentDelegation
   if (planAction) nextTurnOptions.planAction = planAction
+  const requiredCommand = normalizeRequiredCommand(source.requiredCommand)
+  if (requiredCommand) nextTurnOptions.requiredCommand = requiredCommand
+  const timelineAction = asTrimmedString(source.timelineAction).toLowerCase()
+  if (['synthesize_direction', 'draft_plan', 'revise_plan', 'implement_plan', 'terminate_plan', 'helpers_finished', 'command_finished', 'continue_helpers'].includes(timelineAction)) nextTurnOptions.timelineAction = timelineAction
+  const retryOfTurnId = asTrimmedString(source.retryOfTurnId).slice(0, 160)
+  if (retryOfTurnId) nextTurnOptions.retryOfTurnId = retryOfTurnId
   return nextTurnOptions
+}
+
+// Same limits as src/main/chat/required-command-input.mjs.
+function normalizeRequiredCommand(value) {
+  const source = asPlainObject(value)
+  const kind = asTrimmedString(source.kind).toLowerCase()
+  if (kind === 'pipeline') {
+    const pipelineId = asTrimmedString(source.pipelineId).slice(0, 120)
+    return pipelineId ? { kind, pipelineId, context: asTrimmedString(source.context).slice(0, 4000) } : null
+  }
+  if (kind === 'council') {
+    const instruction = asTrimmedString(source.instruction).slice(0, 12000)
+    return instruction ? { kind, instruction } : null
+  }
+  return null
 }
 
 function normalizePlanAction(value) {
@@ -195,6 +151,8 @@ function normalizePlanAction(value) {
   if (!planId || !Number.isInteger(expectedRevision) || !Number.isInteger(expectedDirectionRevision)) return null
   if (kind === 'synthesize_direction' && (!requestId || !Number.isInteger(expectedAnswerRevision))) return null
   if (kind === 'revise_plan' && !requestId) return null
+  // A Revise plan sends its review comments, a Change direction the words that asked for it.
+  const reviewNotes = kind === 'revise_plan' || kind === 'synthesize_direction' ? normalizeReviewNotes(source.reviewNotes) : []
   return {
     kind,
     planId,
@@ -202,7 +160,24 @@ function normalizePlanAction(value) {
     expectedRevision,
     expectedDirectionRevision,
     ...(Number.isInteger(expectedAnswerRevision) ? { expectedAnswerRevision } : {}),
+    ...(reviewNotes.length > 0 ? { reviewNotes } : {}),
   }
+}
+
+// Same bounds as normalizeTimelineReviewNotes (src/common/chat/timeline-user-action.mjs).
+function clipReviewNoteText(value, maxLength) {
+  const normalized = asTrimmedString(value).replace(/\s+/g, ' ')
+  return normalized.length > maxLength ? `${normalized.slice(0, maxLength - 1).trimEnd()}\u2026` : normalized
+}
+
+function normalizeReviewNotes(value) {
+  return (Array.isArray(value) ? value : [])
+    .map((note) => ({
+      instruction: clipReviewNoteText(asPlainObject(note).instruction, 400),
+      excerpt: clipReviewNoteText(asPlainObject(note).excerpt ?? asPlainObject(note).blockText, 80),
+    }))
+    .filter((note) => note.instruction)
+    .slice(0, 20)
 }
 
 function normalizeRequiredAgentDelegation(value) {
@@ -286,19 +261,15 @@ module.exports = {
   readVersionFromProcessArgs,
   resolveAppVersion,
   resolveInitialAppearance,
+  resolveInitialBackgroundTone,
   asTrimmedString,
   asString,
   asPlainObject,
   notifyRendererOption,
-  hasOwn,
   isPlainObject,
   asBoolean,
   asOptionalRoundedNumber,
-  asOptionalNumber,
   asStringArray,
-  normalizeMemoryListPayload,
-  normalizeMemorySearchPayload,
-  normalizeMemoryScopeMutationPayload,
   sanitizeOpenAIAssetPayload,
   normalizeChatTurnOptions,
   requireNonEmptyString,

@@ -4,10 +4,6 @@ import assert from 'node:assert/strict'
 import Database from 'better-sqlite3'
 
 import { createAgentEventStore } from '../../src/main/agents/agent-event-store.mjs'
-import {
-  compactTerminalAgentTranscriptDeltas,
-  pruneExpiredAgentProviderDiagnostics,
-} from '../../src/main/agents/agent-event-retention.mjs'
 import { rebuildAgentRunProjection } from '../../src/main/agents/agent-event-projector.mjs'
 import { createAgentRunRepository } from '../../src/main/agents/agent-run-repository.mjs'
 import { runMigrations } from '../../src/main/memory/db-migrations.mjs'
@@ -193,128 +189,6 @@ test('mixed high-frequency and lifecycle events retain one authoritative FIFO se
     ])
     assert.deepEqual(transcript.map((segment) => segment.nodeSequence), [4, 5, 6, 7, 8])
     assert.deepEqual(repository.listEvents('run_01').map((event) => event.runSequence), [1, 2, 3, 4, 5, 6, 7, 8])
-  } finally {
-    db.close()
-  }
-})
-
-test('terminal transcript compaction is lossless, replay-equivalent, and preserves dedupe receipts', () => {
-  const db = createDatabase()
-  try {
-    const store = createAgentEventStore(db)
-    const repository = createAgentRunRepository(db)
-    const oldTimestamp = AGENT_TEST_TIMESTAMP - (40 * 24 * 60 * 60 * 1_000)
-    appendActiveRun(store)
-    appendMixedTranscript(store, { createdAt: oldTimestamp })
-
-    const completedNode = makeAgentNode({ status: 'completed', finishedAt: AGENT_TEST_TIMESTAMP + 100 })
-    const completedAttempt = makeAgentAttempt('agent_root', {
-      status: 'completed',
-      finishedAt: AGENT_TEST_TIMESTAMP + 100,
-    })
-    store.append(makeAgentEventDraft('agent_completed', {
-      resultSummary: 'Root work completed.',
-      node: completedNode,
-      attempt: completedAttempt,
-    }, {
-      eventId: 'event_agent_completed',
-      idempotencyKey: 'run_01:agent-completed',
-      createdAt: AGENT_TEST_TIMESTAMP + 100,
-    }))
-    const completedRun = makeAgentRun({
-      status: 'completed',
-      startedAt: AGENT_TEST_TIMESTAMP + 1,
-      finishedAt: AGENT_TEST_TIMESTAMP + 101,
-      activeNodeCount: 0,
-      queuedNodeCount: 0,
-      terminalNodeCount: 1,
-      completionReason: 'root_final_emitted',
-    })
-    store.append(makeAgentEventDraft('agent_run_completed', {
-      finalAuthorityNodeId: 'agent_root',
-      completionReason: 'root_final_emitted',
-      run: completedRun,
-    }, {
-      eventId: 'event_run_completed',
-      idempotencyKey: 'run_01:run-completed',
-      createdAt: AGENT_TEST_TIMESTAMP + 101,
-    }))
-
-    const eventsBefore = JSON.stringify(repository.listEvents('run_01'))
-    const graphBefore = JSON.stringify(repository.getRunGraph('run_01'))
-    const result = compactTerminalAgentTranscriptDeltas(db, { now: AGENT_TEST_TIMESTAMP })
-    assert.ok(result.compactedEvents >= 3)
-    assert.ok(result.compactions >= 1)
-    assert.equal(JSON.stringify(repository.listEvents('run_01')), eventsBefore)
-
-    rebuildAgentRunProjection(db, 'run_01')
-    assert.equal(JSON.stringify(repository.getRunGraph('run_01')), graphBefore)
-
-    const duplicate = store.append(makeAgentEventDraft('agent_commentary_delta', {
-      delta: 'Inspecting the event store.',
-    }, {
-      eventId: 'event_mixed_1',
-      idempotencyKey: 'run_01:mixed:1',
-      createdAt: oldTimestamp,
-    }))
-    assert.equal(duplicate.inserted, false)
-    assert.equal(duplicate.event.eventId, 'event_mixed_1')
-  } finally {
-    db.close()
-  }
-})
-
-test('raw provider diagnostics expire independently and never remove canonical events or transcript', () => {
-  const db = createDatabase()
-  try {
-    const store = createAgentEventStore(db)
-    const repository = createAgentRunRepository(db)
-    appendActiveRun(store)
-    store.append(makeAgentEventDraft('agent_commentary_delta', {
-      delta: 'Canonical text remains.',
-      providerMetadata: { vendor_trace: 'temporary' },
-    }, {
-      eventId: 'event_diagnostic',
-      idempotencyKey: 'run_01:diagnostic',
-      createdAt: AGENT_TEST_TIMESTAMP,
-      adapterMetadata: { raw_kind: 'vendor.delta' },
-    }))
-
-    assert.equal(repository.getRunGraph('run_01').diagnostics.length, 1)
-    const result = pruneExpiredAgentProviderDiagnostics(db, {
-      now: AGENT_TEST_TIMESTAMP + (15 * 24 * 60 * 60 * 1_000),
-    })
-    assert.equal(result.deleted, 1)
-    const graph = repository.getRunGraph('run_01')
-    assert.equal(graph.diagnostics.length, 0)
-    assert.equal(graph.transcript.at(-1).payload.delta, 'Canonical text remains.')
-    assert.equal(repository.listEvents('run_01').at(-1).eventId, 'event_diagnostic')
-  } finally {
-    db.close()
-  }
-})
-
-test('active runs and unresolved approvals are never eligible for automatic transcript compaction', () => {
-  const db = createDatabase()
-  try {
-    const store = createAgentEventStore(db)
-    appendActiveRun(store)
-    appendMixedTranscript(store, {
-      createdAt: AGENT_TEST_TIMESTAMP - (40 * 24 * 60 * 60 * 1_000),
-    })
-    store.append(makeAgentEventDraft(
-      'agent_approval_requested',
-      approvalRequestPayload('approval_pending'),
-      {
-        eventId: 'event_approval_pending',
-        idempotencyKey: 'run_01:approval:pending',
-      },
-    ))
-
-    assert.deepEqual(compactTerminalAgentTranscriptDeltas(db, { now: AGENT_TEST_TIMESTAMP }), {
-      compactions: 0,
-      compactedEvents: 0,
-    })
   } finally {
     db.close()
   }

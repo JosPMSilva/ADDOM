@@ -294,8 +294,8 @@ test('buildNormalizedFinalDocumentSemanticSnapshot counts root input determinist
       messageId: 'message-2',
       turnId: 'turn-2',
       threadId: 'thread-2',
-      providerId: 'cursor',
-      modelId: 'composer-2.5',
+      providerId: 'openai',
+      modelId: 'gpt-5.5',
     },
     includeInlineAnnotations: false,
   })

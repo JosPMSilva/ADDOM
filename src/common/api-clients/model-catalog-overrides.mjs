@@ -1,5 +1,5 @@
-import { GENERATED_MODEL_CATALOG_SNAPSHOT } from './generated/model-catalog.snapshot.mjs'
-import { MODEL_PROVIDER_REGISTRY_DATA } from './model-registry-data.mjs'
+import { normalizeProviderId } from './model-catalog-ids.mjs'
+import { buildModelProviderRegistryData } from './model-registry-data.mjs'
 
 function trimString(value = '') {
   return String(value || '').trim()
@@ -11,38 +11,6 @@ function cloneJson(value) {
 
 function isPlainObject(value) {
   return value && typeof value === 'object' && !Array.isArray(value)
-}
-
-const PROVIDER_ID_ALIASES = Object.freeze({
-  google: 'gemini',
-  moonshotai: 'moonshot',
-  xai: 'grok',
-})
-
-function normalizeProviderId(value = '') {
-  const normalized = trimString(value).toLowerCase()
-  return PROVIDER_ID_ALIASES[normalized] || normalized
-}
-
-const GENERATED_MODEL_INDEX = Object.freeze(
-  Object.fromEntries(
-    (Array.isArray(GENERATED_MODEL_CATALOG_SNAPSHOT) ? GENERATED_MODEL_CATALOG_SNAPSHOT : [])
-      .map((provider) => [
-        normalizeProviderId(provider?.providerId),
-        Object.fromEntries(
-          (Array.isArray(provider?.models) ? provider.models : [])
-            .map((model) => [trimString(model?.id), model])
-            .filter(([modelId]) => Boolean(modelId)),
-        ),
-      ]),
-  ),
-)
-
-function getGeneratedModel(providerId = '', modelId = '') {
-  const normalizedProviderId = normalizeProviderId(providerId)
-  const normalizedModelId = trimString(modelId)
-  if (!normalizedProviderId || !normalizedModelId) return null
-  return GENERATED_MODEL_INDEX[normalizedProviderId]?.[normalizedModelId] || null
 }
 
 function hasGeneratedLimits(model = null) {
@@ -70,9 +38,8 @@ function hasGeneratedAttachment(model = null) {
     || inputModalities.length > 0
 }
 
-function normalizeModelOverride(providerId = '', model = {}) {
+function normalizeModelOverride(providerId, model, generatedModel) {
   const normalizedProviderId = trimString(providerId).toLowerCase()
-  const generatedModel = getGeneratedModel(providerId, model.id)
   const authoritativeFields = new Set(
     Array.isArray(model.authoritativeFields)
       ? model.authoritativeFields.map((field) => trimString(field).toLowerCase()).filter(Boolean)
@@ -175,7 +142,7 @@ function normalizeModelOverride(providerId = '', model = {}) {
     label: trimString(model.label || model.id),
     group: trimString(model.group || 'Other'),
     ...(Array.isArray(model.aliases) && model.aliases.length > 0 ? { aliases: model.aliases.map((entry) => trimString(entry)).filter(Boolean) } : {}),
-    ...(model.deprecated === true ? { deprecated: true } : {}),
+    ...(typeof model.deprecated === 'boolean' ? { deprecated: model.deprecated } : {}),
     ...(trimString(model.replacementModelId) ? { replacementModelId: trimString(model.replacementModelId) } : {}),
     ...(preserveRelease && trimString(model.releaseDate) ? { releaseDate: trimString(model.releaseDate) } : {}),
     ...(preserveRelease && trimString(model.lastUpdated) ? { lastUpdated: trimString(model.lastUpdated) } : {}),
@@ -253,13 +220,26 @@ function normalizeModelOverride(providerId = '', model = {}) {
   }
 }
 
-function normalizeProviderOverride(provider = {}) {
+function normalizeProviderOverride(provider, generatedModels) {
   const includeModelIds = Array.isArray(provider.models)
     ? provider.models.map((model) => trimString(model.id)).filter(Boolean)
     : []
+  if (provider.providerId === 'anthropic') {
+    const aliases = new Set((provider.models || []).flatMap((model) => model.aliases || []))
+    const generated = [...generatedModels.values()]
+    const activeIds = new Set([
+      ...includeModelIds,
+      ...generated.filter((model) => !model.deprecated).map((model) => model.id),
+    ])
+    for (const model of generated) {
+      const stableId = model.id.replace(/-\d{8}$/, '')
+      if (stableId !== model.id && activeIds.has(stableId)) continue
+      if (!model.deprecated && !aliases.has(model.id) && !includeModelIds.includes(model.id)) includeModelIds.push(model.id)
+    }
+  }
   const models = Object.fromEntries(
     (provider.models || [])
-      .map((model) => normalizeModelOverride(provider.providerId, model))
+      .map((model) => normalizeModelOverride(provider.providerId, model, generatedModels.get(model.id)))
       .filter((model) => model.id)
       .map((model) => [model.id, model]),
   )
@@ -282,7 +262,12 @@ function normalizeProviderOverride(provider = {}) {
   }
 }
 
-export const MODEL_CATALOG_OVERRIDES = Object.freeze(
-  MODEL_PROVIDER_REGISTRY_DATA
-    .map(normalizeProviderOverride),
-)
+export function buildModelCatalogOverrides(snapshot) {
+  const index = new Map(snapshot.map(provider => [
+    normalizeProviderId(provider.providerId),
+    new Map((provider.models || []).map(model => [model.id, model])),
+  ]))
+  const getGeneratedModel = (providerId, modelId) => index.get(normalizeProviderId(providerId))?.get(modelId)
+  return buildModelProviderRegistryData(getGeneratedModel)
+    .map(provider => normalizeProviderOverride(provider, index.get(provider.providerId) || new Map()))
+}

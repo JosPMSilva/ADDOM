@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -48,7 +49,25 @@ export function collectPublicMarkdownPaths(repoRoot = resolveRepoRoot()) {
     .map((entry) => entry.name)
 
   walkMarkdownFiles(path.join(repoRoot, 'docs'), repoRoot, files)
-  return files.sort()
+  const ignored = gitIgnoredPaths(repoRoot, files)
+  return files.filter((file) => !ignored.has(file)).sort()
+}
+
+// Local notes that git ignores are never published, so they need no inventory entry.
+// Outside a git checkout nothing is skipped.
+function gitIgnoredPaths(repoRoot, files) {
+  if (!files.length) return new Set()
+  const result = spawnSync('git', ['check-ignore', '--stdin'], { cwd: repoRoot, input: files.join('\n'), encoding: 'utf8' })
+  if (result.error || ![0, 1].includes(result.status)) return new Set()
+  return new Set(String(result.stdout || '').split(/\r?\n/u).filter(Boolean).map(toPosix))
+}
+
+// Ignored paths are local-only. A force-added one would later overwrite the local copy on pull, so
+// it must never be tracked.
+export function trackedIgnoredPaths(repoRoot = resolveRepoRoot()) {
+  const result = spawnSync('git', ['ls-files', '-z', '--cached', '--ignored', '--exclude-standard'], { cwd: repoRoot, encoding: 'utf8' })
+  if (result.error || result.status !== 0) return []
+  return String(result.stdout || '').split('\0').filter(Boolean).map(toPosix).sort()
 }
 
 function readInventory(repoRoot) {
@@ -121,6 +140,10 @@ export function validatePublicDocumentInventory({ repoRoot = resolveRepoRoot() }
     if (containsInternalReleaseLanguage(path.join(repoRoot, relativePath))) {
       issues.push(`${relativePath} contains internal release-control language.`)
     }
+  }
+
+  for (const relativePath of trackedIgnoredPaths(repoRoot)) {
+    issues.push(`${relativePath} is tracked although .gitignore excludes it; untrack it with git rm --cached.`)
   }
 
   return issues.sort((left, right) => left.localeCompare(right))

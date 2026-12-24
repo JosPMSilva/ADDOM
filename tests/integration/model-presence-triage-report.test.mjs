@@ -8,7 +8,9 @@ import {
 } from '../../scripts/classify-model-presence-overflow.mjs'
 
 test('classifyPresenceOverflowId buckets common upstream-only ids', () => {
-  assert.equal(classifyPresenceOverflowId('deepseek/deepseek-r1__58__free'), 'free_or_promo')
+  assert.equal(classifyPresenceOverflowId('deepseek/deepseek-r1:free'), 'free_or_promo')
+  assert.equal(classifyPresenceOverflowId('deepseek/deepseek-v3.1-terminus:exacto'), 'free_or_promo')
+  assert.equal(classifyPresenceOverflowId('deepseek/model:freestyle'), 'provider_family_match')
   assert.equal(classifyPresenceOverflowId('google/gemini-3.1-pro-preview-customtools'), 'preview_or_exp')
   assert.equal(classifyPresenceOverflowId('openai/gpt-5-image'), 'image_or_media')
   assert.equal(classifyPresenceOverflowId('openai/gpt-5'), 'provider_family_match')
@@ -71,7 +73,7 @@ test('buildPresenceTriage creates a conservative review queue', () => {
   const triage = buildPresenceTriage({
     providerId: 'openrouter',
     onlyInModelsDev: [
-      'deepseek/deepseek-r1__58__free',
+      'deepseek/deepseek-r1:free',
       'google/gemini-3.1-pro-preview-customtools',
       'openai/gpt-5-image',
       'openai/gpt-5',

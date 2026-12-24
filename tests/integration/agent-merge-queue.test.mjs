@@ -11,6 +11,7 @@ import { insertAgentWorkspaceOwnership } from '../helpers/agent-workspace-fixtur
 import { runMigrations } from '../../src/main/memory/db-migrations.mjs'
 import { createAgentEventStore } from '../../src/main/agents/agent-event-store.mjs'
 import { createAgentMergeQueue } from '../../src/main/agents/workspaces/agent-merge-queue.mjs'
+import { createAgentWorkspaceArtifacts } from '../../src/main/agents/workspaces/agent-workspace-artifacts.mjs'
 
 function digest(content) {
   return `sha256:${createHash('sha256').update(content).digest('hex')}`
@@ -85,6 +86,7 @@ function artifact({
     workspaceMode,
     baseRevision: 'snapshot:base',
     baseContentDigest: digest(baseContent),
+    baseExists: baseContent !== '',
     kind: 'file_patch',
     operationType,
     path: filePath,
@@ -126,6 +128,69 @@ function insertArtifact(db, value, status = 'staged') {
     value.createdAt,
     value.createdAt,
   )
+}
+
+for (const [name, base, current, expected] of [
+  ['deleted empty update target', '', null, 'conflicted'],
+  ['created empty create target', null, '', 'conflicted'],
+  ['deleted nonempty update target', 'base', null, 'conflicted'],
+  ['created nonempty create target', null, 'user', 'conflicted'],
+  ['unchanged empty update target', '', '', 'applied'],
+  ['unchanged absent create target', null, null, 'applied'],
+]) {
+  test(`captured artifact Apply respects base existence: ${name}`, async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-merge-existence-'))
+    const projectRoot = path.join(root, 'project'), workspaceRoot = path.join(root, 'workspace')
+    fs.mkdirSync(projectRoot); fs.mkdirSync(workspaceRoot)
+    const target = path.join(projectRoot, 'app.txt'), draft = path.join(workspaceRoot, 'app.txt')
+    const db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    runMigrations(db)
+    try {
+      insertWorkspace(db, { projectRoot, workspaceRoot })
+      if (base !== null) { fs.writeFileSync(target, base); fs.writeFileSync(draft, base) }
+      const eventStore = createAgentEventStore(db)
+      const capture = createAgentWorkspaceArtifacts({ db, eventStore })
+      await capture.snapshotBase('workspace_01')
+      fs.writeFileSync(draft, 'agent change')
+      const [captured] = await capture.capture('workspace_01')
+      if (current === null) fs.rmSync(target, { force: true })
+      else fs.writeFileSync(target, current)
+      const queue = createAgentMergeQueue({ db, eventStore })
+      const entry = queue.enqueue({ runId: 'run_01', artifactId: captured.id })
+      const result = await queue.processThrough(entry.id)
+      assert.equal(result.entry.status, expected)
+      assert.equal(fs.existsSync(target), expected === 'applied' || current !== null)
+      if (fs.existsSync(target)) assert.equal(fs.readFileSync(target, 'utf8'), expected === 'applied' ? 'agent change' : current)
+      assert.equal(captured.baseExists, base !== null)
+      assert.deepEqual(db.pragma('foreign_key_check'), [])
+    } finally { db.close(); fs.rmSync(root, { recursive: true, force: true }) }
+  })
+}
+
+for (const current of [null, '', 'base']) {
+  test(`legacy artifact Apply fails safe for ambiguous empty bases: ${JSON.stringify(current)}`, async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-merge-legacy-base-'))
+    const projectRoot = path.join(root, 'project'), workspaceRoot = path.join(root, 'workspace')
+    fs.mkdirSync(projectRoot); fs.mkdirSync(workspaceRoot)
+    const db = new Database(':memory:')
+    runMigrations(db)
+    try {
+      insertWorkspace(db, { projectRoot, workspaceRoot })
+      const legacy = artifact({ id: 'artifact_legacy', path: 'app.txt', content: 'agent change', baseContent: current || '' })
+      delete legacy.baseExists
+      insertArtifact(db, legacy)
+      const target = path.join(projectRoot, 'app.txt')
+      if (current !== null) fs.writeFileSync(target, current)
+      const queue = createAgentMergeQueue({ db })
+      const entry = queue.enqueue({ runId: 'run_01', artifactId: legacy.id })
+      const result = await queue.processThrough(entry.id)
+      assert.equal(result.entry.status, current ? 'applied' : 'conflicted')
+      if (!current) assert.equal(result.conflict.reason, 'base_existence_unknown')
+      assert.equal(fs.existsSync(target), current !== null)
+      if (current !== null) assert.equal(fs.readFileSync(target, 'utf8'), current ? 'agent change' : '')
+    } finally { db.close(); fs.rmSync(root, { recursive: true, force: true }) }
+  })
 }
 
 test('merge queue applies dependency-ordered artifacts and never changes unrelated project files', async () => {

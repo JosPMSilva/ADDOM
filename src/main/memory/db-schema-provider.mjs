@@ -1,5 +1,3 @@
-import { hasColumn } from './db-schema-utils.mjs'
-
 export function ensureOpenAIProviderTables(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS provider_files (
@@ -64,7 +62,6 @@ export function ensureOpenAIProviderTables(db) {
       toolset_hash          TEXT NOT NULL DEFAULT '',
       system_prompt_hash    TEXT NOT NULL DEFAULT '',
       continuity_signature  TEXT NOT NULL DEFAULT '',
-      last_compaction_id    TEXT NOT NULL DEFAULT '',
       chain_valid           INTEGER NOT NULL DEFAULT 1,
       chain_invalid_reason  TEXT NOT NULL DEFAULT '',
       continuity_epoch      INTEGER NOT NULL DEFAULT 1,
@@ -104,6 +101,38 @@ export function ensureOpenAIProviderTables(db) {
       created_at               INTEGER NOT NULL,
       updated_at               INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS provider_turn_state_ledgers (
+      thread_id                TEXT PRIMARY KEY,
+      epoch                    TEXT NOT NULL DEFAULT '',
+      provider                 TEXT NOT NULL DEFAULT '',
+      copies_json              TEXT NOT NULL DEFAULT '[]',
+      updated_at               INTEGER NOT NULL DEFAULT 0
+    );
+
+    -- The browser snapshots a thread's requests carried (browser-snapshot-store.mjs).
+    CREATE TABLE IF NOT EXISTS thread_browser_snapshots (
+      thread_id                TEXT PRIMARY KEY,
+      snapshots_json           TEXT NOT NULL DEFAULT '[]'
+    );
+
+    -- A thread's instruction-file baseline for its current context epoch (project-context.mjs).
+    CREATE TABLE IF NOT EXISTS thread_project_context (
+      thread_id                TEXT PRIMARY KEY,
+      epoch_id                 TEXT NOT NULL DEFAULT '',
+      scope_key                TEXT NOT NULL DEFAULT '',
+      sources_json             TEXT NOT NULL DEFAULT '{}',
+      updated_at               INTEGER NOT NULL DEFAULT 0
+    );
+
+    -- Who last wrote each instruction file through ADDOM (instruction-file-changes.mjs).
+    CREATE TABLE IF NOT EXISTS instruction_file_changes (
+      file_key                 TEXT PRIMARY KEY,
+      revision                 TEXT NOT NULL DEFAULT '',
+      actor                    TEXT NOT NULL DEFAULT '',
+      thread_id                TEXT NOT NULL DEFAULT '',
+      changed_at               INTEGER NOT NULL DEFAULT 0
+    );
   `)
 }
 
@@ -135,34 +164,4 @@ export function ensureProviderBudgetTables(db) {
       updated_at                INTEGER NOT NULL DEFAULT 0
     );
   `)
-}
-
-export function ensureProviderBudgetColumns(db) {
-  if (!hasColumn(db, 'provider_budget_profiles', 'last_resolved_at')) {
-    db.exec('ALTER TABLE provider_budget_profiles ADD COLUMN last_resolved_at INTEGER NOT NULL DEFAULT 0')
-  }
-  db.exec('UPDATE provider_budget_profiles SET last_resolved_at = 0 WHERE last_resolved_at IS NULL OR last_resolved_at < 0')
-}
-
-export function ensureOpenAIProviderColumns(db) {
-  if (!hasColumn(db, 'openai_thread_state', 'metadata_json')) {
-    db.exec(`ALTER TABLE openai_thread_state ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'`)
-  }
-  if (!hasColumn(db, 'openai_thread_state', 'continuity_epoch')) {
-    db.exec(`ALTER TABLE openai_thread_state ADD COLUMN continuity_epoch INTEGER NOT NULL DEFAULT 1`)
-  }
-  if (!hasColumn(db, 'openai_thread_state', 'continuity_reducer_version')) {
-    db.exec(`ALTER TABLE openai_thread_state ADD COLUMN continuity_reducer_version TEXT NOT NULL DEFAULT ''`)
-  }
-  if (!hasColumn(db, 'openai_thread_state', 'mode_signature')) {
-    db.exec(`ALTER TABLE openai_thread_state ADD COLUMN mode_signature TEXT NOT NULL DEFAULT ''`)
-  }
-  if (!hasColumn(db, 'openai_thread_state', 'model_signature')) {
-    db.exec(`ALTER TABLE openai_thread_state ADD COLUMN model_signature TEXT NOT NULL DEFAULT ''`)
-  }
-  db.exec(`UPDATE openai_thread_state SET metadata_json = '{}' WHERE metadata_json IS NULL OR TRIM(metadata_json) = ''`)
-  db.exec(`UPDATE openai_thread_state SET continuity_epoch = 1 WHERE continuity_epoch IS NULL OR continuity_epoch <= 0`)
-  db.exec(`UPDATE openai_thread_state SET continuity_reducer_version = '' WHERE continuity_reducer_version IS NULL`)
-  db.exec(`UPDATE openai_thread_state SET mode_signature = '' WHERE mode_signature IS NULL`)
-  db.exec(`UPDATE openai_thread_state SET model_signature = '' WHERE model_signature IS NULL`)
 }

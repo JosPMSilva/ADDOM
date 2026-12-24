@@ -55,14 +55,11 @@ Documents the major event types shown during chat turns and how they map to runb
 - `chat:cost-estimate`
 
 ## Context, Memory, Continuity
-- `memory:context-injected`
-- `chat:memory-compressed`
 - `chat:context-compacted`
 - `chat:continuity-status`
 - `chat:continuity-packet`
 - `chat:openai-compaction-event`
 - `chat:anthropic-compaction-event`
-- `chat:compression-state`
 
 ## File and Artifacts
 - `chat:file-change`
@@ -111,13 +108,10 @@ the current Agents runtime and remain stable for stored event compatibility.
   - `Updated Xs/m/h ago`
 
 ## Compaction Event Semantics
-- Provider compaction event rows are concise by default and focus on:
-  - compaction mode
-  - boundary phase (`imminent`, `applied`, `resumed_after`)
-  - carry-forward source (`continuity packet`, `compaction handoff`, or both)
-  - canonical handoff usage
+- ADDOM's local engine is the only compaction engine. Each compaction records one `context_compacted` event.
+- The row is concise by default: it says whether the compaction was manual or automatic and how many messages were summarized.
 - Runtime diagnostics keep full raw key/value detail for debugging, but those details are developer-oriented and not the default user-facing stream.
-- Automatic provider compaction events are shown as compaction milestones in the execution stream.
+- Compactions are shown as milestones in the execution stream.
 
 ## Common Pitfalls
 ### What Can Go Wrong

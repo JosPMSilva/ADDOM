@@ -5,7 +5,6 @@ function createAgentRunsApi(deps) {
     asTrimmedString,
     asPlainObject,
     asString,
-    asBoolean,
     asOptionalRoundedNumber,
   } = deps
   const subscribers = new Map()
@@ -70,12 +69,9 @@ function createAgentRunsApi(deps) {
       'agent-runs:get',
       scope(input, ['runId', 'reconciliationReason']),
     ),
+    listSnapshotsForThread: (input = {}) => invokeVersioned('agent-runs:list-snapshots-for-thread', page(input)),
     getTranscriptPage: (input = {}) => invokeVersioned(
       'agent-runs:transcript-page',
-      page(input, ['runId', 'nodeId']),
-    ),
-    getEventsPage: (input = {}) => invokeVersioned(
-      'agent-runs:events-page',
       page(input, ['runId', 'nodeId']),
     ),
     getConversation: (input = {}) => invokeVersioned(
@@ -102,6 +98,28 @@ function createAgentRunsApi(deps) {
         text: asString(source.text).trim().slice(0, 200_000),
       })
     },
+    sendTurnMessage: (input = {}) => {
+      const source = asPlainObject(input)
+      return invokeVersioned('agent-runs:send-turn-message', {
+        ...scope(source, ['runId', 'nodeId']),
+        clientMessageId: asTrimmedString(source.clientMessageId),
+        text: asString(source.text).trim().slice(0, 200_000),
+      })
+    },
+    withdrawTurnMessage: (input = {}) => {
+      const source = asPlainObject(input)
+      return invokeVersioned('agent-runs:withdraw-turn-message', {
+        ...scope(source, ['runId', 'nodeId']),
+        clientMessageId: asTrimmedString(source.clientMessageId),
+      })
+    },
+    cancelQueuedFollowup: (input = {}) => {
+      const source = asPlainObject(input)
+      return invokeVersioned('agent-runs:cancel-queued-followup', {
+        ...scope(source, ['runId', 'nodeId']),
+        turnId: asTrimmedString(source.turnId),
+      })
+    },
     promoteConversation: (input = {}) => invokeVersioned(
       'agent-runs:promote-conversation',
       scope(input, ['runId', 'nodeId']),
@@ -110,30 +128,6 @@ function createAgentRunsApi(deps) {
       'agent-runs:retry',
       scope(input, ['runId', 'nodeId']),
     ),
-    setQueuePaused: (input = {}) => {
-      const source = asPlainObject(input)
-      return invokeVersioned('agent-runs:queue', {
-        ...scope(source),
-        paused: asBoolean(source.paused),
-      })
-    },
-    resolveApproval: (input = {}) => {
-      const source = asPlainObject(input)
-      return invokeVersioned('agent-runs:approval', {
-        ...scope(source, ['runId', 'approvalId']),
-        outcome: asTrimmedString(source.outcome),
-        resolutionScope: asTrimmedString(source.resolutionScope),
-        expiresAt: asOptionalRoundedNumber(source.expiresAt),
-        reason: asString(source.reason).trim().slice(0, 1_000),
-      })
-    },
-    decideArtifact: (input = {}) => {
-      const source = asPlainObject(input)
-      return invokeVersioned('agent-runs:artifact-action', {
-        ...scope(source, ['runId', 'artifactId']),
-        operation: asTrimmedString(source.operation),
-      })
-    },
   }
 }
 

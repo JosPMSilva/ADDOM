@@ -10,13 +10,13 @@ import {
   formatExecutionToolLabel,
   resolveExecutionToolLabelParts,
 } from '../../src/renderer/components/chat/live-execution-stream-labels.mjs'
-import { buildExecutionEvidenceSections, hasUsefulExecutionEvidence } from '../../src/renderer/components/chat/execution-evidence-view-model.mjs'
+import { buildExecutionEvidenceSections, hasUsefulExecutionEvidence, searchResultForDisplay, SLOW_STEP_DURATION_MS } from '../../src/renderer/components/chat/execution-evidence-view-model.mjs'
 import {
   formatToolClusterSummary,
   projectExecutionStreamClusters,
 } from '../../src/renderer/components/chat/live-execution-stream-clusters.mjs'
 
-test('formatExecutionToolLabel puts short identity on L2 rows', () => {
+test('formatExecutionToolLabel puts a short name on step rows', () => {
   assert.equal(formatExecutionToolLabel({
     toolKind: 'file_read',
     state: 'succeeded',
@@ -106,6 +106,36 @@ test('buildExecutionEvidenceSections curates command evidence', () => {
   })), false)
 })
 
+test('streamed command output reads as one block per stream, without terminal escapes', () => {
+  const esc = String.fromCharCode(27)
+  const chunks = [
+    `${esc}]0;title${String.fromCharCode(7)}${esc}[32mstarting${esc}[0m\n`,
+    `\r${esc}[Kbuild 10%`, `\r${esc}[Kbuild 100%\n`,
+    `${esc}[1G${esc}[2K| checking`, `${esc}[1G${esc}[2K${esc}7checked${esc}8\n`,
+  ]
+  const outputs = [
+    ...chunks.map((detail, index) => ({ eventId: `o${index}`, stream: 'stdout', detail })),
+    { eventId: 'e1', stream: 'stderr', detail: `${esc}[31mdone with 1 warning${esc}[0m\n` },
+  ]
+  const sections = buildExecutionEvidenceSections({ toolKind: 'command', evidence: { input: 'node demo.mjs', outputs } })
+  assert.deepEqual(sections.map((section) => section.label), ['Command', 'Output', 'Stderr'])
+  assert.equal(sections[1].value, 'starting\nbuild 100%\nchecked')
+  assert.equal(sections[2].value, 'done with 1 warning')
+})
+
+test('expanded output keeps its newest lines and drops a cut-off first line and text-direction overrides', () => {
+  const esc = String.fromCharCode(27)
+  const outputs = Array.from({ length: 40 }, (_, index) => ({ eventId: `o${index}`, stream: 'stdout', detail: `line ${index}a\nline ${index}b\nline ${index}c\n` }))
+  outputs[0].detail = `1m half a colour code\n${outputs[0].detail}`
+  outputs.push({ eventId: 'last', stream: 'stdout', detail: `FAIL: 1 test failed \u202eevil\n${esc}[0m` })
+  const sections = buildExecutionEvidenceSections({ toolKind: 'command', evidence: { input: 'npm test', outputs, outputTruncated: true } })
+  const output = sections.find((section) => section.labelKey === 'core:executionStream.evidence.output').value
+  assert.match(output, /^…\n/)
+  assert.match(output, /FAIL: 1 test failed evil$/)
+  assert.doesNotMatch(output, /half a colour code|\u202e/)
+  assert.ok(output.split('\n').length <= 81)
+})
+
 test('command result metadata survives activity mapping into expanded evidence', () => {
   const fullCommand = 'npm test -- --reporter spec\n# preserve this exact command evidence'
   const [event] = mapActivityToCanonicalExecutionEvents({
@@ -167,12 +197,12 @@ test('projectExecutionStreamClusters collapses settled contiguous tools and brea
   ]
   const projected = projectExecutionStreamClusters(items, { threshold: 3, collapseSettled: true })
   assert.equal(projected[0].kind, 'cluster')
-  assert.match(projected[0].label, /Read 2 files/)
+  assert.match(projected[0].label, /[Rr]ead 2 files/)
   assert.match(projected[0].label, /Edited 1 file/)
   assert.equal(projected[1].kind, 'commentary')
   assert.equal(projected[2].kind, 'cluster')
   assert.match(projected[2].label, /Wrote 2 files/)
-  assert.match(formatToolClusterSummary(items.slice(0, 3)), /Read 2 files/)
+  assert.match(formatToolClusterSummary(items.slice(0, 3)), /[Rr]ead 2 files/)
   assert.match(formatToolClusterSummary([
     { toolKind: 'file_read', state: 'failed' },
     { toolKind: 'file_read', state: 'succeeded' },
@@ -210,7 +240,7 @@ test('formatToolClusterSummary ignores empty interrupted ghost failures', () => 
     { toolKind: 'file_edit', state: 'succeeded', identity: 'test_pdfa_checker.py', inputDetail: 'test_pdfa_checker.py' },
     { toolKind: 'command', state: 'interrupted', identity: '', inputDetail: '' },
   ])
-  assert.match(summary, /Read pdfa_checker\.py/)
+  assert.match(summary, /[Rr]ead pdfa_checker\.py/)
   assert.match(summary, /Edited test_pdfa_checker\.py/)
   assert.doesNotMatch(summary, /failed/)
 })
@@ -222,7 +252,7 @@ test('formatToolClusterSummary enriches small clusters with short identities', (
     { toolKind: 'file_read', state: 'succeeded', identity: 'b.js', inputDetail: 'src/b.js' },
   ])
   assert.match(summary, /Edited pdfa_checker\.py/)
-  assert.match(summary, /Read 2 files/)
+  assert.match(summary, /[Rr]ead 2 files/)
   assert.doesNotMatch(summary, /Edited 1 file/)
 })
 
@@ -233,10 +263,10 @@ test('formatToolClusterSummary keeps count-only labels for larger clusters', () 
     { toolKind: 'file_read', state: 'succeeded', identity: 'c.js', inputDetail: 'c.js' },
     { toolKind: 'file_edit', state: 'succeeded', identity: 'd.js', inputDetail: 'd.js' },
   ])
-  assert.match(summary, /Read 3 files/)
+  assert.match(summary, /[Rr]ead 3 files/)
   assert.match(summary, /Edited 1 file/)
   assert.doesNotMatch(summary, /Edited d\.js/)
-  assert.doesNotMatch(summary, /Read a\.js/)
+  assert.doesNotMatch(summary, /[Rr]ead a\.js/)
 })
 
 test('formatToolClusterSummary enriches small clusters while keeping real failures', () => {
@@ -245,8 +275,56 @@ test('formatToolClusterSummary enriches small clusters while keeping real failur
     { toolKind: 'file_read', state: 'failed', identity: 'missing.py', inputDetail: 'src/missing.py' },
   ])
   assert.match(summary, /Edited foo\.py/)
-  assert.match(summary, /1 failed/)
+  // The failed step is a read, not an edit, so the count does not read as a failed edit.
+  assert.match(summary, /, 1 step failed$/)
   assert.doesNotMatch(summary, /Edited 1 file/)
+})
+
+test('formatToolClusterSummary counts files, not operations, for file steps', () => {
+  const edit = (path) => ({ toolKind: 'file_edit', state: 'succeeded', identity: path.split('/').pop(), fullIdentity: path })
+  const read = (path) => ({ toolKind: 'file_read', state: 'succeeded', identity: path.split('/').pop(), fullIdentity: path })
+  const summary = formatToolClusterSummary([
+    read('src/content.ts'),
+    read('src/pages/privacy.astro'),
+    edit('src/content.ts'),
+    edit('src/content.ts'),
+    edit('src/pages/privacy.astro'),
+    edit('src/pages/product.astro'),
+  ])
+  assert.match(summary, /Edited 3 files/)
+  assert.match(summary, /[Rr]ead 2 files/)
+  // Same name in two folders is two files; steps without a path still count one each.
+  assert.match(formatToolClusterSummary([
+    edit('src/a/index.ts'),
+    edit('src/b/index.ts'),
+    { toolKind: 'file_edit', state: 'succeeded' },
+    { toolKind: 'file_edit', state: 'succeeded' },
+  ]), /Edited 4 files/)
+  // A small cluster that edits one file twice names that file.
+  assert.match(formatToolClusterSummary([edit('src/content.ts'), edit('src/content.ts')]), /Edited content\.ts/)
+  assert.match(formatToolClusterSummary([
+    { toolKind: 'command', state: 'succeeded', inputDetail: 'npm test' },
+    { toolKind: 'command', state: 'succeeded', inputDetail: 'npm test' },
+    { toolKind: 'command', state: 'succeeded', inputDetail: 'npm test' },
+    { toolKind: 'command', state: 'succeeded', inputDetail: 'npm test' },
+  ]), /Ran 4 commands/)
+})
+
+test('stream clusters count same-name attachments and plans by their raw paths', () => {
+  const mirror = (id) => `C:\\Users\\example\\addom\\attachment-agent-mirrors\\projects\\p1\\threads\\t1\\files\\att_1700000000000_${id}_image.png`
+  const plan = (id) => `C:\\Users\\example\\addom\\managed-plans\\${id.repeat(24)}-${'b'.repeat(24)}\\plan.md`
+  const reads = [mirror('aaaa-1111'), mirror('bbbb-2222'), mirror('aaaa-1111'), mirror('bbbb-2222'), plan('a'), plan('c')]
+  const turn = {
+    itemOrder: reads.map((_, index) => `tool:s${index}`),
+    sessionsById: Object.fromEntries(reads.map((path, index) => [
+      `s${index}`, { id: `s${index}`, toolKind: 'file_read', state: 'succeeded', inputDetail: path },
+    ])),
+  }
+  const [cluster] = buildExecutionStreamItems(turn, { tools: true })
+  assert.equal(cluster.kind, 'cluster')
+  assert.equal(cluster.label, 'Read 4 files')
+  // The shortened names stay what the rows show.
+  assert.deepEqual([...new Set(cluster.items.map((item) => item.fullIdentity))], ['image.png', 'Plan.md'])
 })
 
 test('openrouter-style reasoning_details text interleaves with tools in canonical projection', () => {
@@ -343,7 +421,7 @@ test('live turns still cluster settled contiguous tools while keeping active too
     },
   }, resolveExecutionCapabilityProfile({ providerId: 'openrouter' }))
   assert.equal(items[0].kind, 'cluster')
-  assert.match(items[0].label, /Read 3 files/)
+  assert.match(items[0].label, /[Rr]ead 3 files/)
   assert.equal(items[1].kind, 'tool')
   assert.equal(items[1].label, 'Editing d.js')
 })
@@ -358,4 +436,131 @@ test('unnamed generic tool sessions are omitted from the stream', () => {
     },
   }, resolveExecutionCapabilityProfile({ providerId: 'openrouter' }))
   assert.deepEqual(items.map((item) => item.label), ['Read index.html'])
+})
+
+test('expanded output that is one long line stays visible after older output was dropped', () => {
+  const outputs = [{ eventId: 'json', stream: 'stdout', detail: `${'y'.repeat(3_000)}}\n` }]
+  const sections = buildExecutionEvidenceSections({ toolKind: 'command', evidence: { input: 'gh api repos', outputs, outputTruncated: true } })
+  const output = sections.find((section) => section.labelKey === 'core:executionStream.evidence.output')
+  assert.ok(output, 'the output section is kept')
+  assert.match(output.value, /y+\}$/)
+})
+
+test('interleaved streams retain their own incomplete terminal escape state', () => {
+  const outputs = [
+    { eventId: 'a', stream: 'stdout', detail: '\u001b[' },
+    { eventId: 'b', stream: 'stderr', detail: 'warning\n' },
+    { eventId: 'c', stream: 'stdout', detail: '31mhello\u001b[0m\n\u001b]title' },
+    { eventId: 'd', stream: 'stderr', detail: 'error\n' },
+    { eventId: 'e', stream: 'stdout', detail: ' continuation\u0007done\n' },
+  ]
+  const sections = buildExecutionEvidenceSections({ toolKind: 'command', evidence: { outputs } })
+  assert.deepEqual(sections.map(section => section.value), ['warning', 'hello', 'error', 'done'])
+  assert.equal(new Set(sections.map(section => section.key)).size, sections.length)
+})
+
+test('a command result that repeats the shown output and exit code is not shown again', () => {
+  const outputs = [{ eventId: 'a', stream: 'stdout', detail: 'line 0\nFAIL: 1 test failed\n' }]
+  const failed = 'Tool error: Command failed with exit code 1 (pwsh).\n\nstdout:\nline 0\nFAIL: 1 test failed'
+  const keys = (evidence) => buildExecutionEvidenceSections({ toolKind: 'command', evidence: { input: 'node t.mjs', ...evidence } }).map(section => section.key)
+  assert.deepEqual(keys({ outputs, result: failed, exitCode: 1 }), ['command', 'output:a', 'exit-code'])
+  assert.ok(keys({ outputs, result: `${failed}\n\nShell hints:\n- retry`, exitCode: 1 }).includes('result'))
+  assert.deepEqual(keys({ outputs, result: 'stdout:\nline 0', exitCode: 0 }), ['command', 'output:a', 'exit-code'])
+  // Without the output or the exit code on screen, or for any other error, the result stays.
+  assert.ok(keys({ result: failed, exitCode: 1 }).includes('result'))
+  assert.ok(keys({ outputs, result: failed }).includes('result'))
+  assert.ok(keys({ outputs, result: 'Tool error: Command timed out after 20000 ms.', exitCode: 1 }).includes('result'))
+})
+
+test('command result deduplication preserves diagnostics not covered by visible output', () => {
+  const result = 'Tool error: Command failed with exit code 1 (pwsh).\n\nstdout:\nok\n\nstderr:\nFATAL: missing dependency'
+  const keys = (outputs, exitCode = 1) => buildExecutionEvidenceSections({ toolKind: 'command', evidence: {
+    input: 'node test.mjs', outputs, result, exitCode,
+  } }).map(section => section.key)
+  assert.ok(keys([{ stream: 'stdout', detail: '' }]).includes('result'))
+  assert.ok(keys([{ stream: 'stdout', detail: 'ok' }]).includes('result'))
+  assert.ok(keys([{ stream: 'stdout', detail: 'ok' }, { stream: 'stderr', detail: 'earlier warning' }]).includes('result'))
+  const complete = [{ stream: 'stdout', detail: 'ok' }, { stream: 'stderr', detail: 'FATAL: missing dependency' }]
+  assert.equal(keys(complete).includes('result'), false)
+  assert.ok(keys(complete, 2).includes('result'))
+  const long = buildExecutionEvidenceSections({ toolKind: 'command', evidence: {
+    outputs: [{ stream: 'stdout', detail: 'early output' }], exitCode: 1,
+    result: `Tool error: Command failed with exit code 1 (pwsh).\n\nstdout:\n${'x'.repeat(12_000)}\n\nstderr:\nFATAL: missing dependency`,
+  } })
+  assert.match(long.find(section => section.key === 'result').value, /FATAL: missing dependency$/)
+})
+
+test('a step that waited for approval shows its run time as Duration and the wait on its own line', () => {
+  const [event] = mapActivityToCanonicalExecutionEvents({
+    id: 'tool:turn-wait:read-1',
+    type: 'result',
+    threadId: 'thread-wait',
+    turnId: 'turn-wait',
+    stepId: 'read-1',
+    toolName: 'run_command',
+    toolInput: { command: 'npm test' },
+    detail: 'Tests passed.',
+    exitCode: 0,
+    durationMs: 842,
+    approvalWaitMs: 12_000,
+    createdAt: 1000,
+  })
+  const state = reduceCanonicalExecutionEvent({ turnsById: {}, turnOrder: [] }, event)
+  const [item] = buildExecutionStreamItems(state.turnsById['turn-wait'], { tools: true })
+  assert.equal(item.evidenceSections.find((section) => section.key === 'duration')?.value, '842ms')
+  const wait = item.evidenceSections.find((section) => section.key === 'approval_wait')
+  assert.equal(wait?.labelKey, 'core:executionStream.evidence.approvalWait')
+  assert.equal(wait?.durationMs, 12_000)
+})
+
+test('a duration taken from timestamps leaves out the approval wait, and a short wait is not shown', () => {
+  const sections = buildExecutionEvidenceSections({
+    toolKind: 'command',
+    evidence: { input: 'npm test', exitCode: 0, startedAt: 1000, completedAt: 14_000, approvalWaitMs: 12_500 },
+  })
+  assert.equal(sections.find((section) => section.key === 'duration')?.durationMs, 500)
+  assert.equal(sections.find((section) => section.key === 'approval_wait')?.value, '13s')
+  const quick = buildExecutionEvidenceSections({
+    toolKind: 'command',
+    evidence: { input: 'npm test', exitCode: 0, durationMs: 300, approvalWaitMs: 400 },
+  })
+  assert.equal(quick.some((section) => section.key === 'approval_wait'), false)
+  assert.equal(hasUsefulExecutionEvidence(buildExecutionEvidenceSections({
+    toolKind: 'file_read', evidence: { startedAt: 1, completedAt: 50_000, approvalWaitMs: 40_000 },
+  })), false)
+})
+
+test('only commands and slow steps show a Duration; fast reads, searches and edits leave it out', () => {
+  const duration = (toolKind, durationMs) => buildExecutionEvidenceSections({
+    toolKind, evidence: { input: 'src/a.ts', result: 'ok', durationMs },
+  }).find((section) => section.key === 'duration')
+  for (const kind of ['file_read', 'file_outline', 'search', 'file_list', 'file_edit', 'file_write']) {
+    assert.equal(duration(kind, 143), undefined, `${kind} at 143ms has no Duration`)
+  }
+  assert.equal(duration('file_read', SLOW_STEP_DURATION_MS)?.durationMs, SLOW_STEP_DURATION_MS, 'a slow read keeps its time')
+  assert.equal(duration('command', 53)?.value, '53ms', 'a command always keeps its time')
+  const waited = buildExecutionEvidenceSections({
+    toolKind: 'file_write', evidence: { input: 'a.ts', result: 'ok', durationMs: 20, approvalWaitMs: 9_000 },
+  })
+  assert.equal(waited.some((section) => section.key === 'duration'), false)
+  assert.equal(waited.find((section) => section.key === 'approval_wait')?.value, '9s', 'the approval wait still shows')
+})
+
+test('an expanded search starts at its matches, without the paging line written for the model', () => {
+  const raw = 'Showing 4 match group(s) for "budgetStatus" from offset 0 (limit=200).\npackages/core/src/context/budget.ts:28:\n> 28: export interface BudgetStatus {'
+  const sections = buildExecutionEvidenceSections({ toolKind: 'search', evidence: { input: 'budgetStatus', result: raw } })
+  const result = sections.find((section) => section.key === 'result')?.value || ''
+  assert.match(result, /^packages\/core\/src\/context\/budget\.ts:28:/)
+  assert.equal(searchResultForDisplay('Showing 5 matching file(s) for "api/tags" from offset 0 (limit=50).\na.ts\nb.ts'), 'a.ts\nb.ts')
+  assert.equal(searchResultForDisplay('Showing 0 match(es) for "x" from offset 0 (limit=200).\n'), 'Showing 0 match(es) for "x" from offset 0 (limit=200).\n', 'a result with nothing after the line keeps it')
+  const read = buildExecutionEvidenceSections({ toolKind: 'file_read', evidence: { input: 'a.md', result: raw } })
+  assert.match(read.find((section) => section.key === 'result')?.value || '', /^Showing 4 match group/, 'other tools are unchanged')
+})
+
+test('a group row names the step still under way instead of counting it as done', () => {
+  const step = (toolKind, state, inputDetail) => ({ kind: 'tool', toolKind, state, inputDetail, identity: inputDetail })
+  const items = [step('file_read', 'succeeded', 'a.ts'), step('command', 'active', 'npm test')]
+  assert.equal(formatToolClusterSummary(items), 'Read a.ts, running npm test')
+  assert.doesNotMatch(formatToolClusterSummary(items, { identities: false }), /ran a command|npm test/i)
+  assert.equal(formatToolClusterSummary([step('file_read', 'active', 'a.ts'), step('file_read', 'active', 'b.ts')]), 'Reading b.ts')
 })

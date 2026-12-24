@@ -98,7 +98,7 @@ export function resolveCouncilMembers(moaRoles, { councilRoleIds, maxMembers = 3
  * @param {Array} councilMembers — resolved roles
  * @returns {Array<object>}
  */
-export function buildCouncilTasks(instruction, councilMembers) {
+function buildCouncilTasks(instruction, councilMembers) {
     return councilMembers.map((role, i) => ({
         task_id: `council_${i + 1}_${cleanString(role.id).slice(0, 20)}`,
         agent_role_id: cleanString(role.id),
@@ -188,7 +188,6 @@ export async function executeCouncil({
     const costEstimate = estimateDelegationCost({
         tasks,
         roles: moaRoles,
-        strategy: 'balanced',
     })
 
     emit('moa:council-cost-estimate', {

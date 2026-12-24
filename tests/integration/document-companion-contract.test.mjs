@@ -52,7 +52,9 @@ test('preload exposes a narrow versioned project-document API', () => {
 
 test('the shared dock owns tabs, resize, focused mode, and hidden-surface semantics', () => {
   const app = read('src/renderer/App.jsx')
+  // Each area's header renders its tabs; the shell owns the panel around them.
   const shell = read('src/renderer/components/chat/ChatCompanionShell.jsx')
+    + read('src/renderer/components/chat/ChatCompanionAreaHeader.jsx')
   const styles = read('src/renderer/styles/globals-foundation.css')
 
   assert.match(shell, /role="tablist"/)
@@ -62,13 +64,16 @@ test('the shared dock owns tabs, resize, focused mode, and hidden-surface semant
   assert.match(shell, /motion-reduce:transition-none/)
   assert.match(shell, /data-companion-mode=/)
   assert.match(shell, /inert=\{visible \? undefined : true\}/)
-  assert.match(shell, /visible \? 'opacity-100' : 'hidden'/)
+  assert.match(shell, /visible \? 'opacity-100' : 'pointer-events-none opacity-0'/)
   assert.match(app, /chatCompanionFocused/)
   assert.match(app, /aria-hidden=\{chatCompanionFocused/)
   assert.match(app, /inert=\{chatCompanionFocused/)
   assert.match(app, /data-chat-workspace-main="true"/)
   assert.match(app, /data-companion-visible=/)
-  assert.match(styles, /@media \(max-width: 1099px\)/)
+  // Takeover follows the measured workspace, not a viewport breakpoint.
+  assert.doesNotMatch(styles, /@media \(max-width: 1099px\)/)
+  assert.match(styles, /\.chat-companion-shell\[data-takeover='true'\]/)
+  assert.match(shell, /data-ui="chat-companion-back-to-chat"/)
   assert.match(styles, /data-chat-workspace-main='true'/)
   assert.match(styles, /data-companion-resizer/)
 })
@@ -120,7 +125,16 @@ test('managed plan readiness uses a dedicated live bridge instead of inspecting 
   assert.match(bridge, /chatApi\.onPlanDocumentReady/)
   assert.match(bridge, /chatApi\.onPlanLifecycleEvent/)
   assert.doesNotMatch(bridge, /toolName \|\| ''\)\.trim\(\) === 'plan_document_write'/)
-  assert.match(composerArea, /plan\.lifecycle === 'ready_for_review' \|\| plan\.lifecycle === 'revising' \|\| plan\.lifecycle === 'approved'/)
+  // Opening a thread shows its plan only while under review or under way (see isPlanInProgress).
+  assert.match(composerArea, /if \(isPlanInProgress\(plan\)\)/)
+})
+
+test('a plan view moved to another area re-reads the plan instead of its opening snapshot', () => {
+  const view = read('src/renderer/components/chat/DocumentCompanionView.jsx')
+  // The snapshot only paints first; the mount effect always reads the current plan.
+  assert.match(view, /useState\(\(\) => view\?\.initialDocument \|\| null\)/)
+  assert.match(view, /setReviewHintDismissed\(false\)\n(?:\s*\/\/.*\n)*\s*void loadDocument\(\)\n\s*\}, \[loadDocument, view\?\.initialDocument, view\?\.key\]\)/)
+  assert.doesNotMatch(view, /if \(!view\?\.initialDocument\) void loadDocument\(\)/)
 })
 
 test('managed plan review uses durable annotations and one contextual primary action', () => {
@@ -150,7 +164,7 @@ test('managed plan review uses durable annotations and one contextual primary ac
   assert.match(documentView, /saveManagedPlanCopy/)
   assert.doesNotMatch(preload, /documents:approve-managed-plan/)
   assert.match(chatPanel, /pendingManagedPlanTurnRequest/)
-  assert.match(chatPanel, /Implement this exact accepted managed plan revision now\./)
+  assert.match(chatPanel, /sendMessage\(buildManagedPlanImplementationPrompt\(request\), 'execute'/)
 })
 
 test('managed plan review keeps the Markdown reading column natively selectable', () => {
@@ -181,7 +195,7 @@ test('managed plan change composer has calm focus chrome and a bounded resize su
   assert.match(documentView, /data-ui="managed-plan-review-composer-input"/)
   assert.match(documentView, /data-ui="managed-plan-review-instruction"/)
   assert.doesNotMatch(documentView, /focus:border-border-strong/)
-  assert.match(documentView, /data-ui="managed-plan-review-tray"[\s\S]*?className="absolute inset-x-0 -bottom-1 z-10 h-2 cursor-row-resize touch-none outline-none"/)
+  assert.match(documentView, /data-ui="managed-plan-review-tray"[\s\S]*?className="absolute inset-x-0 -bottom-1 z-10 h-2 cursor-row-resize touch-none outline-none [^"]*focus-visible:after:bg-accent"/)
   assert.match(documentView, /createPlanReviewComposerDragSession/)
   assert.match(runtimeStyles, /managed-plan-review-instruction.*focus-visible/)
 })
@@ -197,4 +211,30 @@ test('managed plan annotations are suspended for document selections and an open
   assert.doesNotMatch(documentView, /setHasPlanDocumentSelection/)
   assert.doesNotMatch(documentView, /enabled: annotationActionsEnabled/)
   assert.match(documentStyles, /data-plan-annotation-actions='disabled'/)
+})
+
+test('managed plan steps sit on a borderless darker card and fade only while more steps sit below', () => {
+  const progress = read('src/renderer/components/chat/ManagedPlanProgress.jsx')
+  const runtimeStyles = read('src/renderer/styles/globals-runtime.css')
+  assert.match(progress, /data-ui="managed-plan-progress" className="[^"]*rounded-xl bg-surface-panel-alt[^"]*"/)
+  assert.doesNotMatch(progress, /data-ui="managed-plan-progress" className="[^"]*\bborder\b/)
+  assert.match(progress, /data-ui="managed-plan-steps" className="[^"]*max-h-40[^"]*overflow-auto/)
+  // The steps fold behind their summary line, folded by default, so a long list leaves the plan in view.
+  assert.match(progress, /data-ui="managed-plan-steps-toggle"[\s\S]*aria-expanded=\{expanded\}/)
+  assert.match(progress, /tasks\.length > 0 && expanded \? <ul/)
+  assert.match(progress, /planFoldIsCurrent\(storedFold, planKey\)/)
+  const steps = runtimeStyles.match(/\[data-ui='managed-plan-steps'\][^{]*\{([^}]*)\}/s)?.[1] || ''
+  // Messages sent during a turn and expanded tool and command output scroll in capped boxes too, so
+  // they share the same fade.
+  assert.match(runtimeStyles, /\[data-ui='managed-plan-steps'\],\s*\[data-ui='chat-turn-message-list'\],\s*\[data-ui='execution-evidence-output'\],\s*\[data-ui='command-evidence-output'\]\s*\{/)
+  // The fade follows the list's own scroll: full while steps sit below, gone at the end.
+  assert.match(steps, /mask-image:\s*linear-gradient\(to bottom, black calc\(100% - var\(--plan-steps-fade\)\), transparent 100%\), linear-gradient\(black, black\)/)
+  assert.match(steps, /(?:^|\s)mask-size:\s*100% 100%, 10px 100%/)
+  assert.match(steps, /animation-timeline:\s*scroll\(self\)/)
+  assert.match(runtimeStyles, /@property --plan-steps-fade \{[^}]*initial-value: 0px;/)
+  assert.match(runtimeStyles, /@keyframes plan-steps-fade \{\s*0%, 92% \{ --plan-steps-fade: 28px; \}\s*100% \{ --plan-steps-fade: 0px; \}/)
+  assert.doesNotMatch(steps, /backdrop-filter:/)
+  // A copy that is behind says so above the steps card, which sits on the plan.
+  const documentView = read('src/renderer/components/chat/DocumentCompanionView.jsx')
+  assert.ok(documentView.indexOf('data-ui="managed-plan-copy-behind"') < documentView.indexOf('<ManagedPlanProgress'))
 })

@@ -1,5 +1,6 @@
 import { normalizeAssistantPhase } from '../../../common/chat/assistant-phase.mjs'
 import { buildCanonicalFinalDocument } from '../../../common/chat/final-document-contract.mjs'
+import { normalizeDeclinedActions } from '../../../common/chat/declined-actions.mjs'
 
 export function buildHydratedAssistantMessage({
   eventKey = '',
@@ -24,6 +25,7 @@ export function buildHydratedAssistantMessage({
     role: 'assistant',
     content,
     status: 'done',
+    ...(meta.questionUser ? { questionUser: meta.questionUser } : {}),
     ...(phase ? { phase } : {}),
     reasoning: '',
     reasoningDone: true,
@@ -37,6 +39,7 @@ export function buildHydratedAssistantMessage({
     },
     ...(providerHistoryParts ? { providerHistoryParts } : {}),
     ...(Array.isArray(meta.generatedArtifacts) ? { generatedArtifacts: meta.generatedArtifacts } : {}),
+    ...(normalizeDeclinedActions(meta.declinedActions) ? { declinedActions: normalizeDeclinedActions(meta.declinedActions) } : {}),
     ...(finalDocument ? { finalDocument } : {}),
   }
 }

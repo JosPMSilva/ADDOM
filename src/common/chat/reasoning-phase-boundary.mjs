@@ -1,4 +1,4 @@
-/** Marker chunk emitted between Cursor thinking phases (thinking_completed → next thinking_delta). */
+/** Marker chunk sent between two separate stretches of reasoning in one turn. */
 export const REASONING_PHASE_BOUNDARY = '\n\n'
 
 export function isReasoningPhaseBoundary(value = '') {

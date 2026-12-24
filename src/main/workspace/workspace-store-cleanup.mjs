@@ -9,9 +9,7 @@ import {
   clearThreadAttachmentAgentMirror,
 } from '../attachments/attachment-agent-mirror.mjs'
 import {
-  clearOpenAIThreadAssetAssociations,
   deleteAllOpenAIWorkspaceAssets,
-  deleteOpenAIProjectAssets,
 } from '../api-clients/openai-asset-service.mjs'
 
 function fallbackCleanupResult() {
@@ -48,18 +46,6 @@ export async function cleanupThreadAttachments(threadId) {
   }
 }
 
-export function cleanupThreadProviderAssets(threadId) {
-  try {
-    return {
-      scope: 'thread',
-      id: String(threadId || '').trim(),
-      ...clearOpenAIThreadAssetAssociations(threadId),
-    }
-  } catch {
-    return fallbackProviderAssetCleanupResult('thread', String(threadId || '').trim())
-  }
-}
-
 export async function cleanupProjectAttachments(projectId) {
   try {
     const mirror = await clearProjectAttachmentAgentMirrors(projectId)
@@ -71,18 +57,6 @@ export async function cleanupProjectAttachments(projectId) {
     }
   } catch {
     return fallbackCleanupResult()
-  }
-}
-
-export async function cleanupProjectProviderAssets(projectId) {
-  try {
-    return {
-      scope: 'project',
-      id: String(projectId || '').trim(),
-      ...(await deleteOpenAIProjectAssets(projectId)),
-    }
-  } catch {
-    return fallbackProviderAssetCleanupResult('project', String(projectId || '').trim())
   }
 }
 

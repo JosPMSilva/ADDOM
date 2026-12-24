@@ -1,12 +1,16 @@
 import fs from 'node:fs/promises'
 import path from 'path'
-import { recordWrite } from '../memory/artifact-store.mjs'
-import { countLineDelta } from './diff-math.mjs'
+import { recordWrite, getLatestRevision } from '../memory/artifact-store.mjs'
+import { countLineDelta } from '../../common/chat/diff-math.mjs'
 import { buildPreviewableUnifiedDiff } from '../tools/apply-patch-core.mjs'
+import { resolveShellMutationTrackingPaths, MAX_TRACKED_SHELL_FILE_BYTES, MAX_TRACKED_SHELL_PATHS } from '../tools/shell-mutation-tracking-paths.mjs'
+import { classifyCommandIntent } from '../tools/command-tools-core.mjs'
 
-const MAX_PREVIEW_FILE_BYTES = 1_048_576
+const MAX_PREVIEW_FILE_BYTES = MAX_TRACKED_SHELL_FILE_BYTES
 const MAX_SHELL_SNAPSHOT_FILES = 6_000
-const MAX_SHELL_TRACKED_CHANGES = 64
+const MAX_SHELL_TRACKED_CHANGES = MAX_TRACKED_SHELL_PATHS
+// Files in one directory are stat'ed this many at a time instead of one after another.
+const SHELL_SNAPSHOT_STAT_BATCH = 32
 const SHELL_SNAPSHOT_IGNORED_DIRS = new Set([
   '.cache',
   '.git',
@@ -17,10 +21,15 @@ const SHELL_SNAPSHOT_IGNORED_DIRS = new Set([
   '.turbo',
   '.venv',
   '__pycache__',
+  'build',
+  'coverage',
+  'dist',
+  'dist-electron',
   'node_modules',
+  'out',
+  'target',
   'venv',
 ])
-const SHELL_BROAD_CHURN_COMMAND_RE = /\b(?:npm|pnpm|yarn|bun|pip|pip3|poetry|composer|cargo|dotnet|go)\s+(?:install|add|update|upgrade|restore|sync|vendor)\b|\b(?:prettier|eslint|stylelint|black|ruff|isort|goimports|gofmt|rustfmt)\b[\s\S]*(?:--write|--fix)?|\b(?:create|scaffold|generate|init)\b/i
 const SHELL_STATE_KIND_PRESENT = 'present'
 const SHELL_STATE_KIND_MISSING = 'missing'
 const SHELL_STATE_KIND_OVERSIZED = 'oversized'
@@ -149,133 +158,8 @@ function shellHydratedOutcome({
   })
 }
 
-function isBroadShellMutationCommand(commandText = '') {
-  return SHELL_BROAD_CHURN_COMMAND_RE.test(String(commandText || ''))
-}
-
-function toRelativeWithinRoot(projectFolder = '', value = '') {
-  const root = String(projectFolder || '').trim()
-  const raw = String(value || '').trim()
-  if (!root || !raw) return ''
-  const unquoted = raw.replace(/^['"`]|['"`]$/g, '')
-  if (!unquoted) return ''
-  try {
-    const absolute = path.resolve(root, unquoted)
-    const relative = path.relative(root, absolute)
-    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return ''
-    return toPosixRelative(relative)
-  } catch {
-    return ''
-  }
-}
-
-function resolveRenameDestinationWithinRoot(projectFolder = '', fromPath = '', destination = '') {
-  const root = String(projectFolder || '').trim()
-  const from = String(fromPath || '').trim()
-  const rawDestination = String(destination || '').trim()
-  if (!root || !from || !rawDestination) return ''
-  const unquotedDestination = rawDestination.replace(/^['"`]|['"`]$/g, '')
-  if (!unquotedDestination) return ''
-  try {
-    const fromAbsolute = path.resolve(root, from)
-    const nextAbsolute = path.isAbsolute(unquotedDestination)
-      ? path.resolve(unquotedDestination)
-      : path.resolve(path.dirname(fromAbsolute), unquotedDestination)
-    const relative = path.relative(root, nextAbsolute)
-    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return ''
-    return toPosixRelative(relative)
-  } catch {
-    return ''
-  }
-}
-
-function appendShellMutationHint(target = null, {
-  filePath = '',
-  renamedFrom = '',
-} = {}) {
-  if (!target || typeof target !== 'object') return
-  const normalizedPath = String(filePath || '').trim()
-  const normalizedRenamedFrom = String(renamedFrom || '').trim()
-  if (!normalizedPath) return
-  if (!(target.candidatePathSet instanceof Set)) target.candidatePathSet = new Set()
-  target.candidatePathSet.add(normalizedPath)
-  if (normalizedRenamedFrom) target.candidatePathSet.add(normalizedRenamedFrom)
-}
-
-function buildShellMutationHints(projectFolder = '', commandText = '') {
-  const text = String(commandText || '')
-  const normalizedCommandText = text.trim()
-  const hints = {
-    broadCommand: false,
-    suppressionReason: '',
-    renames: [],
-    candidatePathSet: new Set(),
-  }
-  if (!normalizedCommandText) {
-    return {
-      broadCommand: false,
-      suppressionReason: '',
-      renames: [],
-      candidatePaths: [],
-    }
-  }
-  if (isBroadShellMutationCommand(normalizedCommandText)) {
-    hints.broadCommand = true
-    hints.suppressionReason = 'broad_command'
-  }
-
-  const push = (rawPath) => {
-    const normalizedPath = toRelativeWithinRoot(projectFolder, rawPath)
-    if (!normalizedPath) return
-    appendShellMutationHint(hints, { filePath: normalizedPath })
-  }
-  const pushRename = (fromPath, toPath) => {
-    const from = toRelativeWithinRoot(projectFolder, fromPath)
-    const to = toRelativeWithinRoot(projectFolder, toPath)
-    if (!from || !to) return
-    appendShellMutationHint(hints, {
-      filePath: to,
-      renamedFrom: from,
-    })
-    hints.renames.push({ from, to })
-  }
-  const pushRenameWithinSourceDir = (fromPath, newName) => {
-    const from = toRelativeWithinRoot(projectFolder, fromPath)
-    const to = resolveRenameDestinationWithinRoot(projectFolder, fromPath, newName)
-    if (!from || !to) return
-    appendShellMutationHint(hints, {
-      filePath: to,
-      renamedFrom: from,
-    })
-    hints.renames.push({ from, to })
-  }
-
-  const patternToPairs = [
-    { pattern: /\bset-content\b[\s\S]*?-path\s+("[^"]+"|'[^']+'|[^\s;]+)/ig, changeType: 'modified' },
-    { pattern: /\bnew-item\b[\s\S]*?-path\s+("[^"]+"|'[^']+'|[^\s;]+)/ig, changeType: 'created' },
-    { pattern: /\badd-content\b[\s\S]*?-path\s+("[^"]+"|'[^']+'|[^\s;]+)/ig, changeType: 'modified' },
-    { pattern: /\bremove-item\b[\s\S]*?-path\s+("[^"]+"|'[^']+'|[^\s;]+)/ig, changeType: 'deleted' },
-    { pattern: /\bdel\b\s+("[^"]+"|'[^']+'|[^\s;]+)/ig, changeType: 'deleted' },
-    { pattern: /\berase\b\s+("[^"]+"|'[^']+'|[^\s;]+)/ig, changeType: 'deleted' },
-  ]
-  for (const row of patternToPairs) {
-    for (const match of normalizedCommandText.matchAll(row.pattern)) {
-      push(String(match?.[1] || ''), row.changeType)
-    }
-  }
-  for (const match of normalizedCommandText.matchAll(/\brename-item\b[\s\S]*?-path\s+("[^"]+"|'[^']+'|[^\s;]+)[\s\S]*?-newname\s+("[^"]+"|'[^']+'|[^\s;]+)/ig)) {
-    pushRenameWithinSourceDir(String(match?.[1] || ''), String(match?.[2] || ''))
-  }
-  for (const match of normalizedCommandText.matchAll(/\bmove-item\b[\s\S]*?-path\s+("[^"]+"|'[^']+'|[^\s;]+)[\s\S]*?-destination\s+("[^"]+"|'[^']+'|[^\s;]+)/ig)) {
-    pushRename(String(match?.[1] || ''), String(match?.[2] || ''))
-  }
-
-  return {
-    broadCommand: hints.broadCommand,
-    suppressionReason: String(hints.suppressionReason || '').trim(),
-    renames: hints.renames.slice(0, MAX_SHELL_TRACKED_CHANGES),
-    candidatePaths: Array.from(hints.candidatePathSet).slice(0, MAX_SHELL_TRACKED_CHANGES),
-  }
+function buildShellMutationHints(projectFolder = '', commandText = '', options = {}) {
+  return resolveShellMutationTrackingPaths(commandText, { projectRoot: projectFolder, ...options })
 }
 
 function ignoredDirectoryContainsCandidate(childRelPosix = '', candidatePaths = []) {
@@ -288,7 +172,7 @@ async function readProvableShellFileState(absPath = '') {
   if (!targetPath) return { kind: SHELL_STATE_KIND_MISSING }
   let stat = null
   try {
-    stat = await fs.stat(targetPath)
+    stat = await fs.lstat(targetPath)
   } catch (error) {
     if (String(error?.code || '').trim().toUpperCase() === 'ENOENT') {
       return { kind: SHELL_STATE_KIND_MISSING }
@@ -315,7 +199,7 @@ async function readProvableShellFileState(absPath = '') {
     }
   }
   try {
-    const decoder = new TextDecoder('utf8', { fatal: true })
+    const decoder = new TextDecoder('utf8', { fatal: true, ignoreBOM: true })
     const content = decoder.decode(buffer)
     return {
       kind: SHELL_STATE_KIND_PRESENT,
@@ -335,7 +219,15 @@ function mapShellStateToSuppressionReason(state = null) {
   return ''
 }
 
-async function snapshotProjectFilesForShellTracking(projectFolder = '', { commandText = '' } = {}) {
+// A command whose outcome is decided without comparing the project (a read-only command, or one the
+// detector suppresses as broad) takes no walk: the walk before it and the one after would be discarded.
+function shellWalkSkipReason(commandText = '', commandHints = {}, options = {}) {
+  if (commandHints?.broadCommand === true || String(commandHints?.suppressionReason || '').trim()) return 'suppressed'
+  const { commandClass } = classifyCommandIntent(commandText, { shell: options.shell, resolvedCwd: options.resolvedCwd })
+  return commandClass === 'project_readonly_shell' ? 'read_only' : ''
+}
+
+async function snapshotProjectFilesForShellTracking(projectFolder = '', { commandText = '', ...options } = {}) {
   const root = String(projectFolder || '').trim()
   if (!root) {
     return {
@@ -348,7 +240,11 @@ async function snapshotProjectFilesForShellTracking(projectFolder = '', { comman
   const entries = new Map()
   const queue = ['']
   let truncated = false
-  const commandHints = buildShellMutationHints(root, commandText)
+  const commandHints = buildShellMutationHints(root, commandText, options)
+  const walkSkipped = shellWalkSkipReason(commandText, commandHints, options)
+  if (walkSkipped) {
+    return { entries, truncated, commandHints, candidateStates: new Map(), trackingOptions: options, walkSkipped }
+  }
   const candidatePaths = Array.isArray(commandHints.candidatePaths) ? commandHints.candidatePaths : []
 
   while (queue.length > 0 && !truncated) {
@@ -361,6 +257,7 @@ async function snapshotProjectFilesForShellTracking(projectFolder = '', { comman
       continue
     }
 
+    const files = []
     for (const dirent of dirEntries) {
       const name = String(dirent?.name || '').trim()
       if (!name) continue
@@ -376,21 +273,23 @@ async function snapshotProjectFilesForShellTracking(projectFolder = '', { comman
         queue.push(childRel)
         continue
       }
-      if (!dirent.isFile()) continue
+      if (dirent.isFile()) files.push({ childRel, childRelPosix })
+    }
 
-      let stat = null
-      try {
-        stat = await fs.stat(path.resolve(root, childRel))
-      } catch {
-        continue
-      }
-      entries.set(childRelPosix, {
-        size: Number(stat?.size || 0) || 0,
-        mtimeMs: Number(stat?.mtimeMs || 0) || 0,
-      })
-      if (entries.size >= MAX_SHELL_SNAPSHOT_FILES) {
-        truncated = true
-        break
+    // In directory order, a batch at a time; the cap still stops at the same file.
+    for (let start = 0; start < files.length && !truncated; start += SHELL_SNAPSHOT_STAT_BATCH) {
+      const batch = files.slice(start, start + SHELL_SNAPSHOT_STAT_BATCH)
+      const stats = await Promise.all(batch.map(({ childRel }) => fs.stat(path.resolve(root, childRel)).catch(() => null)))
+      for (const [index, stat] of stats.entries()) {
+        if (!stat) continue
+        entries.set(batch[index].childRelPosix, {
+          size: Number(stat?.size || 0) || 0,
+          mtimeMs: Number(stat?.mtimeMs || 0) || 0,
+        })
+        if (entries.size >= MAX_SHELL_SNAPSHOT_FILES) {
+          truncated = true
+          break
+        }
       }
     }
   }
@@ -406,17 +305,34 @@ async function snapshotProjectFilesForShellTracking(projectFolder = '', { comman
     truncated,
     commandHints,
     candidateStates,
+    trackingOptions: options,
   }
 }
 
-function buildShellSnapshotDiff(beforeSnapshot = null, afterSnapshot = null) {
+function buildShellSnapshotDiff(beforeSnapshot = null, afterSnapshot = null, candidatePaths = null) {
   const before = beforeSnapshot?.entries instanceof Map ? beforeSnapshot.entries : new Map()
   const after = afterSnapshot?.entries instanceof Map ? afterSnapshot.entries : new Map()
   const createdPaths = []
   const modifiedPaths = []
   const deletedPaths = []
 
+  // Explicit pre-images remain provable when the project-wide metadata scan is
+  // capped. Compare their contents too: size/mtime alone can miss fast overwrites.
+  const knownPaths = candidatePaths || [...new Set([
+    ...beforeSnapshot.candidateStates.keys(), ...afterSnapshot.candidateStates.keys(),
+  ])]
+  const knownPathSet = new Set(knownPaths)
+  for (const filePath of knownPaths) {
+    const previous = beforeSnapshot.candidateStates.get(filePath)
+    const next = afterSnapshot.candidateStates.get(filePath)
+    if (!previous || !next) continue
+    if (previous.kind === SHELL_STATE_KIND_MISSING && next.kind !== SHELL_STATE_KIND_MISSING) createdPaths.push(filePath)
+    else if (previous.kind !== SHELL_STATE_KIND_MISSING && next.kind === SHELL_STATE_KIND_MISSING) deletedPaths.push(filePath)
+    else if (previous.kind !== next.kind || previous.content !== next.content) modifiedPaths.push(filePath)
+  }
+
   for (const [filePath, afterMeta] of after.entries()) {
+    if (knownPathSet.has(filePath) || candidatePaths) continue
     const beforeMeta = before.get(filePath)
     if (!beforeMeta) {
       createdPaths.push(filePath)
@@ -431,6 +347,7 @@ function buildShellSnapshotDiff(beforeSnapshot = null, afterSnapshot = null) {
   }
 
   for (const [filePath] of before.entries()) {
+    if (knownPathSet.has(filePath) || candidatePaths) continue
     if (after.has(filePath)) continue
     deletedPaths.push(filePath)
   }
@@ -485,11 +402,18 @@ function createShellHydratedArtifactChange({
   if (!normalizedPath) return null
   let primaryRecord = null
   try {
+    if (['modified', 'deleted'].includes(changeType) && beforeContent === '' && !getLatestRevision(projectFolder, normalizedPath)) {
+      // An existing empty file still needs a previous revision: Undo must restore
+      // the file, not mistake it for a newly-created destination.
+      recordWrite({ project: projectFolder, filePath: normalizedPath, newContent: '', source: 'baseline', note: 'Observed empty file before shell mutation' })
+    }
     primaryRecord = recordWrite({
       project: projectFolder,
       filePath: normalizedPath,
       newContent: String(afterContent ?? ''),
-      prevContent: changeType === 'created' ? null : String(beforeContent ?? ''),
+      // A proven shell rename creates the destination; its display diff still uses the source.
+      prevContent: changeType === 'created' || changeType === 'renamed' ? '' : String(beforeContent ?? ''),
+      prevExists: changeType === 'created' ? false : null,
       source: normalizedSource,
       note: changeType === 'renamed' && normalizedRenamedFrom
         ? `Renamed from ${normalizedRenamedFrom} via shell`
@@ -512,6 +436,7 @@ function createShellHydratedArtifactChange({
   } catch {
     primaryRecord = null
   }
+  if (!primaryRecord?.newRevId) return null
   const lineDelta = countLineDelta(beforeContent ?? '', afterContent ?? '')
   return {
     filePath: normalizedPath,
@@ -676,6 +601,9 @@ export async function detectShellWriteArtifactChanges({
         candidatePaths,
       })
     }
+    if (beforeSnapshot.walkSkipped === 'read_only') {
+      return shellNonFileOutcome({ source: normalizedSource, reasonCodes: ['read_only_command'] })
+    }
     if (candidatePaths.length > MAX_SHELL_TRACKED_CHANGES) {
       return shellSuppressedOutcome({
         source: normalizedSource,
@@ -684,12 +612,12 @@ export async function detectShellWriteArtifactChanges({
       })
     }
 
-    const afterSnapshot = await snapshotProjectFilesForShellTracking(root, { commandText })
+    const afterSnapshot = await snapshotProjectFilesForShellTracking(root, { commandText, ...beforeSnapshot.trackingOptions })
     const snapshotTruncated = beforeSnapshot?.truncated === true || afterSnapshot?.truncated === true
-    const snapshotDiff = buildShellSnapshotDiff(beforeSnapshot, afterSnapshot)
+    const snapshotDiff = buildShellSnapshotDiff(beforeSnapshot, afterSnapshot, snapshotTruncated && candidatePaths.length ? candidatePaths : null)
     const changedPaths = Array.isArray(snapshotDiff?.changedPaths) ? snapshotDiff.changedPaths : []
 
-    if (snapshotTruncated) {
+    if (snapshotTruncated && candidatePaths.length === 0) {
       return shellSuppressedOutcome({
         source: normalizedSource,
         reasonCodes: ['snapshot_truncated'],
@@ -755,6 +683,7 @@ export async function detectShellWriteArtifactChanges({
       changes: Array.isArray(hydrated?.changes) ? hydrated.changes : [],
       changedPaths,
       candidatePaths,
+      snapshotTruncated,
     })
   } catch {
     return shellSuppressedOutcome({

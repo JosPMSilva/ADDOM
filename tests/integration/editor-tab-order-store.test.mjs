@@ -50,3 +50,22 @@ test('moveTab clamps the target index and reports no_change when already ordered
   const noChange = useEditorStore.getState().moveTab('tab_a', 1)
   assert.deepEqual(noChange, { ok: false, reason: 'no_change', tabId: 'tab_a', index: 1 })
 })
+
+test('moveTab in a group takes the index in that group and reports the move', () => {
+  const tab = (id) => ({ id, filePath: `${id}.js`, label: `${id}.js`, modelUri: `file:///${id}.js`, language: 'javascript', loading: false, error: null, dirty: false })
+  useEditorStore.setState({
+    tabs: ['tab_c', 'tab_a', 'tab_b', 'tab_d'].map(tab),
+    activeTab: 'tab_a',
+    groupTabs: { main: ['tab_a', 'tab_b'], side: ['tab_d', 'tab_c'] },
+  })
+
+  // tab_c is first in the shared list but second in the side group.
+  const result = useEditorStore.getState().moveTab('tab_c', 0, 'side')
+  assert.deepEqual(result, { ok: true, tabId: 'tab_c', index: 0 })
+  assert.deepEqual(useEditorStore.getState().groupTabs.side, ['tab_c', 'tab_d'])
+  assert.deepEqual(useEditorStore.getState().groupTabs.main, ['tab_a', 'tab_b'])
+  assert.deepEqual(useEditorStore.getState().tabs.map((entry) => entry.id), ['tab_a', 'tab_b', 'tab_c', 'tab_d'])
+
+  const again = useEditorStore.getState().moveTab('tab_c', 0, 'side')
+  assert.deepEqual(again, { ok: false, reason: 'no_change', tabId: 'tab_c', index: 0 })
+})

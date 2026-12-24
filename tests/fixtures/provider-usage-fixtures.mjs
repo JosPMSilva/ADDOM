@@ -45,6 +45,15 @@ const OPENAI_COMPATIBLE_RAW_USAGE = {
   },
 }
 
+// xAI Responses usage: output_tokens already includes the reasoning tokens.
+const XAI_RAW_USAGE = {
+  input_tokens: 100,
+  output_tokens: 75,
+  total_tokens: 175,
+  input_tokens_details: { cached_tokens: 40 },
+  output_tokens_details: { reasoning_tokens: 15 },
+}
+
 export const PROVIDER_USAGE_FIXTURES = Object.freeze({
   openai: Object.freeze({
     usage: clone(OPENAI_RAW_USAGE),
@@ -137,29 +146,37 @@ export const PROVIDER_USAGE_FIXTURES = Object.freeze({
   }),
   xai: Object.freeze({
     usage: {
-      prompt_tokens: 100,
-      completion_tokens: 60,
-      prompt_tokens_details: {
-        cached_tokens: 40,
+      inputTokens: 100,
+      outputTokens: 75,
+      totalTokens: 175,
+      reasoningTokens: 15,
+      cachedInputTokens: 40,
+      inputTokenDetails: {
+        noCacheTokens: 60,
+        cacheReadTokens: 40,
       },
-      completion_tokens_details: {
-        reasoning_tokens: 15,
+      outputTokenDetails: {
+        textTokens: 60,
+        reasoningTokens: 15,
       },
+      raw: clone(XAI_RAW_USAGE),
     },
     expected: Object.freeze({
       inputTokens: 100,
-      outputTokens: 60,
+      outputTokens: 75,
       reasoningTokens: 15,
-      totalTokens: 160,
+      totalTokens: 175,
       cachedInputTokens: 40,
       inputTokenDetails: {
+        noCacheTokens: 60,
         cachedTokens: 40,
         cacheReadTokens: 40,
       },
       outputTokenDetails: {
         reasoningTokens: 15,
-        textTokens: 45,
+        textTokens: 60,
       },
+      raw: clone(XAI_RAW_USAGE),
     }),
   }),
   groq: Object.freeze({
@@ -211,12 +228,13 @@ export const PROVIDER_USAGE_FIXTURES = Object.freeze({
     }),
   }),
   perplexity: Object.freeze({
+    // Agent API usage; the Sonar citation and search-query counts are gone.
     usage: {
-      prompt_tokens: 55,
-      completion_tokens: 24,
-      reasoning_tokens: 5,
-      citation_tokens: 9,
-      num_search_queries: 2,
+      input_tokens: 55,
+      output_tokens: 24,
+      total_tokens: 79,
+      output_tokens_details: { reasoning_tokens: 5 },
+      tool_calls_details: { web_search: { invocation: 2 } },
     },
     expected: Object.freeze({
       inputTokens: 55,

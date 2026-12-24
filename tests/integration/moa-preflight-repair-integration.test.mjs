@@ -86,7 +86,6 @@ async function runDelegationForTest({
     loop: { abortController: new AbortController() },
     moaRoles,
     moaPolicy: DEFAULT_MOA_POLICY,
-    moaBudgetPolicy: {},
     getApiKey,
     requestFanoutConfirmation: async () => ({ decision: 'launch_all' }),
     history: harness.history,
@@ -125,7 +124,7 @@ test('runDelegationToolCall injects one-shot repair prompt for repairable malfor
 
   assert.equal(result?.handled, true)
   assert.equal(result?.preflightRepairTriggered, true)
-  assert.match(String(result?.pendingSynthesisPrompt || ''), /\[MoA DELEGATION PRE-FLIGHT ERRORS\]/)
+  assert.match(String(result?.pendingDelegationDirective || ''), /\[MoA DELEGATION PRE-FLIGHT ERRORS\]/)
 
   const telemetryEvent = sent.find((row) => row.channel === 'moa:delegation-preflight-telemetry')
   assert.ok(telemetryEvent, 'expected moa:delegation-preflight-telemetry event')
@@ -169,68 +168,10 @@ test('preflight failure remains repairable through strict canonical persistence 
   })
 
   assert.equal(result.preflightRepairTriggered, true)
-  assert.match(result.pendingSynthesisPrompt, /DELEGATION PRE-FLIGHT ERRORS/)
+  assert.match(result.pendingDelegationDirective, /DELEGATION PRE-FLIGHT ERRORS/)
   const start = sent.find((entry) => entry.channel === 'moa:delegation-start')
   assert.equal(start.payload.agentSummary[0].providerId, '')
   assert.equal(start.payload.agentSummary[0].model, '')
-})
-
-test('runDelegationToolCall does not inject repair prompt for non-retryable preflight failure (account auth blocked)', async () => {
-  await setSettingsPatch({
-    providerAuthSettings: {
-      openai: {
-        authMethod: 'account',
-      },
-    },
-  })
-
-  const { result, sent } = await runDelegationForTest({
-    toolInput: {
-      tasks: [
-        {
-          task_id: 'task_1',
-          agent_role_id: 'role_sec',
-          agent_role: '',
-          instruction: 'Audit auth middleware for vulnerabilities.',
-          injected_context: 'File: src/auth.ts\nfunction login() {}',
-          expected_output_format: 'Return JSON findings.',
-        },
-      ],
-    },
-    moaRoles: [
-      { id: 'role_sec', name: 'Security Reviewer', providerId: 'openai', model: 'gpt-5' },
-    ],
-    getApiKey: () => '',
-    allowPreflightRepairRetry: true,
-    isPreflightRepairRetryAttempt: false,
-  })
-
-  assert.equal(result?.handled, true)
-  assert.equal(result?.preflightRepairTriggered, false)
-  assert.doesNotMatch(String(result?.pendingSynthesisPrompt || ''), /\[MoA DELEGATION PRE-FLIGHT ERRORS\]/)
-  assert.match(String(result?.pendingSynthesisPrompt || ''), /Delegation did not run due to preflight\/policy errors/)
-
-  const telemetryEvent = sent.find((row) => row.channel === 'moa:delegation-preflight-telemetry')
-  assert.ok(telemetryEvent, 'expected moa:delegation-preflight-telemetry event')
-  assert.equal(telemetryEvent.payload.preflightStatus, 'failed')
-  assert.equal(telemetryEvent.payload.repairable, false)
-  assert.equal(telemetryEvent.payload.repairPromptInjected, false)
-  assert.equal(telemetryEvent.payload.errorCodes.some((row) => row.code === 'missing_api_key'), false)
-  assert.equal(
-    telemetryEvent.payload.errorCodes.some((row) => /bridge_not_checked|account_/i.test(String(row.code || ''))),
-    true,
-  )
-
-  const workerErrorEvents = sent.filter((row) => row.channel === 'moa:agent-error')
-  assert.equal(workerErrorEvents.length, 0)
-
-  const delegationDoneEvent = sent.find((row) => row.channel === 'moa:delegation-done')
-  assert.ok(delegationDoneEvent, 'expected moa:delegation-done event')
-  assert.equal(delegationDoneEvent.payload.status, 'preflight_failed')
-  assert.match(
-    String(delegationDoneEvent.payload.errors?.[0]?.message || ''),
-    /OpenAI account|bridge/i,
-  )
 })
 
 test('runDelegationToolCall does not emit agent-error events for malformed delegation preflight failures', async () => {
@@ -288,7 +229,7 @@ test('an unresolved semantic role stays in the orchestrated turn as a normal pre
 
   assert.equal(result?.handled, true)
   assert.equal(result?.preflightRepairTriggered, true)
-  assert.match(String(result?.pendingSynthesisPrompt || ''), /\[MoA DELEGATION PRE-FLIGHT ERRORS\]/)
+  assert.match(String(result?.pendingDelegationDirective || ''), /\[MoA DELEGATION PRE-FLIGHT ERRORS\]/)
 
   const toolResultEvent = sent.find((row) => row.channel === 'chat:tool-result')
   assert.ok(toolResultEvent, 'expected chat:tool-result')
@@ -322,7 +263,6 @@ test('runDelegationToolCall repairs explicit pinned role misses semantically ins
   assert.equal(result?.handled, true)
   assert.equal(result?.preflightRepairTriggered, true)
   assert.equal(result?.runtimeRoleProposalTriggered, undefined)
-  assert.match(String(result?.pendingSynthesisPrompt || ''), /\[MoA DELEGATION PRE-FLIGHT ERRORS\]/)
-  assert.match(String(result?.pendingSynthesisPrompt || ''), /Repair toward semantic routing hints/)
-  assert.doesNotMatch(String(result?.pendingSynthesisPrompt || ''), /\[MoA ROLE CATALOG\]/)
+  assert.match(String(result?.pendingDelegationDirective || ''), /\[MoA DELEGATION PRE-FLIGHT ERRORS\]/)
+  assert.match(String(result?.pendingDelegationDirective || ''), /Repair toward semantic routing hints/)
 })

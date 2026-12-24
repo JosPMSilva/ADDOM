@@ -2,6 +2,11 @@ name: Package Release Artifacts
 
 on:
   workflow_dispatch:
+    inputs:
+      development_platforms:
+        description: Include unvalidated macOS/Linux development packages (not for release)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -11,50 +16,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  select-platforms:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.platforms.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+      - name: Select release and development platforms
+        id: platforms
+        env:
+          DEVELOPMENT_PLATFORMS: ${{ inputs.development_platforms }}
+        run: node scripts/release-package-matrix.mjs
+
   package:
+    needs: select-platforms
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - name: Windows x64
-            os: windows-latest
-            target: --win
-            arch: --x64
-            update_provider: github
-            artifact_name: ADDOM-Windows-x64
-            artifact_path: |
-              dist-electron/*.exe
-              dist-electron/*.blockmap
-              dist-electron/latest.yml
-          - name: Linux x64
-            os: ubuntu-latest
-            target: --linux
-            arch: --x64
-            artifact_name: ADDOM-Linux-x64
-            artifact_path: |
-              dist-electron/*.AppImage
-              dist-electron/*.deb
-          - name: macOS x64
-            os: macos-15-intel
-            target: --mac
-            arch: --x64
-            package_arch: x64
-            artifact_name: ADDOM-macOS-x64
-            artifact_path: |
-              dist-electron/*.dmg
-              dist-electron/*.zip
-          - name: macOS arm64
-            os: macos-15
-            target: --mac
-            arch: --arm64
-            package_arch: arm64
-            artifact_name: ADDOM-macOS-arm64
-            artifact_path: |
-              dist-electron/*.dmg
-              dist-electron/*.zip
+      matrix: ${{ fromJSON(needs.select-platforms.outputs.matrix) }}
 
     steps:
       - name: Checkout
@@ -93,7 +79,11 @@ jobs:
           ADDOM_UPDATE_PROVIDER: ${{ matrix.update_provider }}
         run: node scripts/check-ci-package-output.mjs
 
-      - name: Upload release files
+      - name: Verify Windows-only release assets
+        if: matrix.target == '--win'
+        run: node scripts/check-release-assets.mjs
+
+      - name: Upload package files (development targets are not releases)
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ${{ matrix.artifact_name }}

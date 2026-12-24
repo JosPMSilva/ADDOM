@@ -184,10 +184,28 @@ test('the chat surface keeps the thread mounted behind the opened agent', () => 
 
   assert.match(source, /useSelectedAgentConversation/)
   assert.match(source, /<AgentConversationView conversation=\{agentConversation\} \/>/)
-  assert.match(source, /const behind = agentOpen \? \{ inert: '', 'aria-hidden': true \} : null/)
+  assert.match(source, /const behind = agentOpen \? \{ inert: true, 'aria-hidden': true \} : null/)
   const behindTargets = source.match(/\{\.\.\.behind\}/g) || []
   assert.equal(behindTargets.length, 2, 'timeline and composer regions are both made inert')
   assert.doesNotMatch(source, /agentOpen \? null : <ChatPanelTimelineArea/)
+  // Closing the agent with nowhere to return focus lands it on the composer, not the page body.
+  assert.match(source, /const closed = agentWasOpenRef\.current && !agentOpen/)
+  assert.match(source, /if \(!active \|\| active === document\.body\) composerInputRef\?\.current\?\.focus\(\)/)
+})
+
+test('the hidden thread is really inert: React 19 keeps inert only as a boolean', async () => {
+  const React = (await import('react')).default
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const render = (props) => renderToStaticMarkup(React.createElement('div', props))
+  // An empty string would leave keyboard focus free to reach the thread behind the agent.
+  const warn = console.error
+  console.error = () => {}
+  try { assert.doesNotMatch(render({ inert: '' }), /inert/) } finally { console.error = warn }
+  assert.match(render({ inert: true, 'aria-hidden': true }), /inert=""/)
+  for (const file of fs.readdirSync(path.join(process.cwd(), 'src/renderer'), { recursive: true })) {
+    if (!/\.(jsx|mjs|js)$/.test(file)) continue
+    assert.doesNotMatch(readSource(path.join('src/renderer', file)), /inert: ''|inert=""|inert=\{''\}/, file)
+  }
 })
 
 test('the child conversation reads its scoped durable state through the canonical chat surface', () => {
@@ -250,6 +268,6 @@ test('the conversation hook reads durable state, pages conversation-wide evidenc
   assert.match(source, /getConversationTranscriptPage\(\{/)
   assert.doesNotMatch(source, /hydrateAgentNodeTranscript/)
   assert.match(source, /followup\(\{/)
-  assert.match(source, /returnAnchor: \{ focusNodeId: nodeId, focusSurface: 'stream' \}/)
+  assert.match(source, /returnAnchor: \{ focusNodeId: nodeId, focusSurface: placement === AGENT_PLACEMENT_PANEL \? 'navigator' : 'stream' \}/)
   assert.match(source, /selectNavigatorNode\(\{ threadId, runId, nodeId: '' \}\)/)
 })

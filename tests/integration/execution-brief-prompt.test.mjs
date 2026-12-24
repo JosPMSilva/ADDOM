@@ -17,7 +17,7 @@ test('buildExecutionBriefPrompt degrades zero-tool execute turns to a compact re
   })
 
   assert.match(prompt, /\[ADDOM EXECUTION BRIEF\]/)
-  assert.match(prompt, /Mode: execute/)
+  assert.doesNotMatch(prompt, /Mode:/)
   assert.match(prompt, /Execution state: response_only/)
   assert.match(prompt, /Respond as a normal assistant for this turn/i)
   assert.match(prompt, /Provide code, edits, or other concrete output inline when helpful/i)
@@ -64,7 +64,7 @@ test('buildExecutionBriefPrompt distinguishes provider-owned runtime-only tool s
 
   assert.match(prompt, /Tool surface: perplexity_search/)
   assert.match(prompt, /Tool calling: provider-owned runtime only \(merged_catalog\)/i)
-  assert.match(prompt, /Execution state: tool_execution_available/)
+  assert.match(prompt, /Execution state: the newest ADDOM Turn State sets the mode; plan and thinking refuse writes, commands, terminals and agents per call./)
 })
 
 test('buildExecutionBriefPrompt falls back to normalized any-tool-surface truth when toolSupportMode is absent', () => {
@@ -81,7 +81,7 @@ test('buildExecutionBriefPrompt falls back to normalized any-tool-surface truth 
   })
 
   assert.match(prompt, /Tool calling: non-local tool surface only \(merged_catalog\)/i)
-  assert.match(prompt, /Execution state: tool_execution_available/)
+  assert.match(prompt, /Execution state: the newest ADDOM Turn State sets the mode; plan and thinking refuse writes, commands, terminals and agents per call./)
 })
 
 test('buildExecutionBriefPrompt carries full_access permission mode through the turn contract', () => {
@@ -94,7 +94,7 @@ test('buildExecutionBriefPrompt carries full_access permission mode through the 
   })
 
   assert.match(prompt, /Permission mode: full_access/)
-  assert.match(prompt, /Execution state: tool_execution_available/)
+  assert.match(prompt, /Execution state: the newest ADDOM Turn State sets the mode; plan and thinking refuse writes, commands, terminals and agents per call./)
   assert.match(prompt, /Enabled tools: run_command/)
   assert.match(prompt, /Capability catalog: unavailable/)
   assert.match(prompt, /Write strategy: read_only/)
@@ -102,6 +102,19 @@ test('buildExecutionBriefPrompt carries full_access permission mode through the 
   assert.match(prompt, /Approval outlook: file tools direct; shell commands run directly when policy allows/i)
   assert.match(prompt, /Visible tool families: shell/i)
   assert.match(prompt, /Recent context: none/i)
+})
+
+test('a permission mode switch leaves the cached execution rules unchanged and rides with the turn', () => {
+  const build = (permissionMode) => buildExecutionBriefPrompt({ asParts: true, mode: 'execute', permissionMode,
+    toolSurfaceKind: 'addom_native', activeTools: { run_command: {}, read_file: {} }, modelSupportsTools: true })
+  const full = build('full_access')
+  const ask = build('ask')
+  assert.equal(full.stable, ask.stable)
+  assert.doesNotMatch(ask.stable, /Permission mode:|Approval outlook:/)
+  assert.equal(full.fields.permissionMode, 'full_access')
+  assert.equal(ask.fields.permissionMode, 'ask')
+  assert.match(full.fields.approvalOutlook, /shell commands run directly when policy allows/)
+  assert.match(ask.fields.approvalOutlook, /may require approval/)
 })
 
 test('buildExecutionBriefPrompt biases trivial file work toward write_file and brief execution', () => {
@@ -117,10 +130,7 @@ test('buildExecutionBriefPrompt biases trivial file work toward write_file and b
   assert.match(prompt, /Use edit_file for exact-text replacements and apply_patch for targeted diffs, multi-file edits, or file moves\/deletes/i)
   assert.match(prompt, /Never invoke apply_patch inside run_command, bash, or PowerShell/i)
   assert.match(prompt, /send one canonical patch string/i)
-  assert.match(prompt, /make the first useful tool call quickly/i)
-  assert.match(prompt, /avoid narrating tool syntax, channels, or patch grammar/i)
-  assert.match(prompt, /Do not add read-back verification or extra exploration after a simple write/i)
-  assert.match(prompt, /strict structured contract such as output-only JSON or an in-app card payload/i)
+  assert.match(prompt, /strict structured output contracts \(such as output-only JSON or in-app card payloads\)/i)
   assert.match(prompt, /Write strategy: apply_patch_preferred/i)
   assert.match(prompt, /Visible tool families: files\(read\/write\), shell/i)
 })
@@ -169,6 +179,7 @@ test('buildExecutionBriefPrompt keeps recent context bounded and stable', () => 
     recentContext: {
       lastFilePath: 'src/auth.js',
       lastFailedToolName: 'apply_patch',
+      lastFailureClass: 'MALFORMED_PATCH_SYNTAX',
       lastToolFamily: 'apply_patch',
     },
   })
@@ -211,77 +222,84 @@ test('buildExecutionBriefPrompt prefers deterministic fact context over raw hist
   })
 
   assert.match(prompt, /Recent context: last file=src\/facts\.js; recent failure=apply_patch \(MALFORMED_PATCH_SYNTAX\)/i)
-  assert.match(prompt, /Recent fact context: failure apply_patch \(MALFORMED_PATCH_SYNTAX\); read src\/facts\.js @ 0123456789ab/i)
+  assert.match(prompt, /Recent fact context: failure apply_patch \(MALFORMED_PATCH_SYNTAX\); read src\/facts\.js$/im)
   assert.doesNotMatch(prompt, /stale\/raw\.js/i)
 })
 
-test('buildExecutionBriefPrompt includes web research playbook when fetch_page is enabled', () => {
-  const prompt = buildExecutionBriefPrompt({
-    mode: 'execute',
-    permissionMode: 'full_access',
-    toolSurfaceKind: 'addom_native',
-    activeTools: { fetch_page: {}, run_command: {} },
-    modelSupportsTools: true,
-  })
+function skillListing(prompt) {
+  return prompt.split('\n').filter((line) => line.startsWith('- ') && line.includes('addom://skills/'))
+}
 
-  assert.match(prompt, /probe unknown hosts in one pass: direct URL \+ robots\.txt \+ r\.jina\.ai mirror/i)
-  assert.match(prompt, /Attempt direct fetch at most once per host per turn/i)
-  assert.match(prompt, /If direct fetch returns 401\/403\/429\/503 or a challenge page/i)
-  assert.match(prompt, /Return a source table with URL, method, status, and why each source was used/i)
-})
-
-test('buildExecutionBriefPrompt adds browser_action guidance without replacing fetch_page guidance', () => {
+test('buildExecutionBriefPrompt lists the built-in skills for the active tools instead of inlining their guidance', () => {
   const prompt = buildExecutionBriefPrompt({
     mode: 'execute',
     permissionMode: 'ask',
     toolSurfaceKind: 'addom_native',
+    activeTools: { read_file: {}, fetch_page: {}, browser_action: {}, run_command: {} },
+    modelSupportsTools: true,
+  })
+
+  assert.match(prompt, /Skills: before work a skill covers, read its file with read_file; read it again if its text is no longer in this conversation\./)
+  const listing = skillListing(prompt)
+  assert.deepEqual(listing.map((line) => line.match(/^- ([a-z-]+) /)[1]), ['browser', 'web-research'])
+  assert.match(listing[0], /\(addom:\/\/skills\/browser\/SKILL\.md\): Read before the first browser_action/)
+  // The playbooks now live in the skill files, not in every request.
+  assert.doesNotMatch(prompt, /Attempt direct fetch at most once per host|Playwright CLI|Cookie\/consent|cookie\/consent dialogs/i)
+  assert.doesNotMatch(prompt, /Helpers have no browser/)
+  assert.match(prompt, /Before showing a screenshot, inspect it/)
+})
+
+test('buildExecutionBriefPrompt lists skills only when read_file can open them', () => {
+  const prompt = buildExecutionBriefPrompt({
+    mode: 'execute',
     activeTools: { fetch_page: {}, browser_action: {}, run_command: {} },
     modelSupportsTools: true,
   })
-
-  const browserGuidance = prompt
-    .split('\n')
-    .filter((line) => line.startsWith('- '))
-    .filter((line) => /browser_action|playwright cli|list_options|console_messages|network_errors/i.test(line))
-  assert.equal(browserGuidance.length, 1)
-  assert.match(browserGuidance[0], /inspect\/find_elements\/list_options before interaction/i)
-  assert.match(browserGuidance[0], /console_messages\/network_errors for UI debugging/i)
-  assert.match(browserGuidance[0], /fetch_page for static public docs/i)
-  assert.match(browserGuidance[0], /never Playwright CLI\/package workflows/i)
-  assert.match(prompt, /probe unknown hosts in one pass/i)
+  assert.doesNotMatch(prompt, /Skills: before work/)
+  assert.deepEqual(skillListing(prompt), [])
+  assert.deepEqual(skillListing(buildExecutionBriefPrompt({ activeTools: { read_file: {}, run_command: {} } })), [])
 })
 
-test('buildExecutionBriefPrompt routes curated skill requests to the local skill tools when available', () => {
-  const prompt = buildExecutionBriefPrompt({
-    mode: 'execute',
-    permissionMode: 'ask',
-    toolSurfaceKind: 'openai_hosted',
-    activeTools: { list_curated_skills: {}, install_curated_skill: {}, run_command: {} },
-    modelSupportsTools: true,
-  })
-
-  assert.match(prompt, /Enabled tools: run_command, list_curated_skills, install_curated_skill/i)
-  assert.match(prompt, /Visible tool families: shell, skills/i)
-  assert.match(prompt, /For curated OpenAI skill requests, use the local curated-skill tools instead of repo or web exploration/i)
-  assert.match(prompt, /Call list_curated_skills first when the exact skill name is unclear, then install_curated_skill/i)
-})
-
-test('buildExecutionBriefPrompt adds post-close terminal memory suggestion guardrails when the tool is enabled', () => {
+test('buildExecutionBriefPrompt keeps browser steps with the root when helpers can be delegated', () => {
+  // The main chat must not hand a browser or screenshot request to helpers that can only fetch pages.
   const prompt = buildExecutionBriefPrompt({
     mode: 'execute',
     permissionMode: 'ask',
     toolSurfaceKind: 'addom_native',
-    activeTools: {
-      terminal_session_close: {},
-      terminal_memory_suggest: {},
-    },
+    activeTools: { fetch_page: {}, browser_action: {}, delegate_tasks: {} },
+    modelSupportsTools: true,
+    delegationAvailable: true,
+  })
+  assert.match(prompt, /Helpers have no browser: keep interaction, cookie choices and screenshots for yourself/)
+  assert.match(prompt, /instead of delegating another fetch-only agent/)
+})
+
+test('browser screenshot guidance requires checking the requested detail instead of claiming an obscured price', () => {
+  const prompt = buildExecutionBriefPrompt({ activeTools: { browser_action: {}, show_file: {} } })
+  assert.match(prompt, /Before showing a screenshot, inspect it and verify that the requested detail is visible/)
+  assert.match(prompt, /Dismiss obstructing country dialogs and reject non-essential cookies/i)
+  assert.match(prompt, /if an overlay still hides the detail, say so/i)
+  assert.doesNotMatch(buildExecutionBriefPrompt({ activeTools: { read_file: {} } }), /dismiss obstructing country dialogs/i)
+})
+
+test('buildExecutionBriefPrompt points curated skill and terminal session requests to their skills', () => {
+  const curated = buildExecutionBriefPrompt({
+    mode: 'execute',
+    permissionMode: 'ask',
+    toolSurfaceKind: 'openai_hosted',
+    activeTools: { read_file: {}, list_curated_skills: {}, install_curated_skill: {}, run_command: {} },
     modelSupportsTools: true,
   })
+  assert.match(curated, /Visible tool families: .*skills/i)
+  assert.match(skillListing(curated).join('\n'), /^- curated-skills \(addom:\/\/skills\/curated-skills\/SKILL\.md\)/)
+  assert.doesNotMatch(curated, /For curated OpenAI skill requests/)
 
-  assert.match(prompt, /Use terminal_memory_suggest only after terminal_session_close has succeeded/i)
-  assert.match(prompt, /Never use terminal_memory_suggest before terminal close completion/i)
-  assert.match(prompt, /Never auto-save or ask a conversational follow-up/i)
-  assert.match(prompt, /Do not suggest raw transcript storage, secrets, credentials, or generic completion notes/i)
+  const terminal = buildExecutionBriefPrompt({
+    mode: 'execute',
+    activeTools: { read_file: {}, terminal_session_open: {} },
+    modelSupportsTools: true,
+  })
+  assert.match(skillListing(terminal).join('\n'), /^- terminal-sessions \(addom:\/\/skills\/terminal-sessions\/SKILL\.md\)/)
 })
 
 test('buildExecutionBriefPrompt lists visible thread terminal sessions with access state', () => {
@@ -324,11 +342,10 @@ test('buildExecutionBriefPrompt lists visible thread terminal sessions with acce
 
   assert.match(prompt, /Visible terminal sessions: term_user_1 \(cwd=C:\\Users\\example\\Documents\\ADDOM, shell=powershell, owner=user, surface=chat_dock, access=locked_by_user, next=17, use=visible only until the user hands it back to AI\); term_ai_1 \(cwd=C:\\Users\\example\\Documents\\ADDOM, shell=powershell, owner=model, surface=chat_dock, access=ai_reusable, next=42, use=reuse this session for the ongoing interactive workflow\)/i)
   assert.match(prompt, /Recent terminal context: none/i)
-  assert.match(prompt, /If a listed terminal says access=locked_by_user, acknowledge that the session exists but do not claim you can read or interact with it until the user hands it back to AI/i)
-  assert.match(prompt, /If a listed terminal says access=ai_reusable, you may reuse that sessionId directly instead of opening a new terminal/i)
-  assert.match(prompt, /Use terminal_session_list first when you need to discover reusable visible sessions/i)
-  assert.match(prompt, /Use terminal_session_wait_for_output after terminal_session_write instead of repeatedly polling snapshots/i)
-  assert.match(prompt, /Prefer terminal_session_\* for interactive shells, long-running dev servers, prompt-driven workflows, and TUIs\. Use run_command for bounded one-shot commands/i)
+  assert.match(prompt, /If a listed terminal says access=locked_by_user, acknowledge it exists without claiming read or write access until the user hands it back/i)
+  assert.match(prompt, /If a listed terminal says access=ai_reusable, reuse that sessionId directly instead of opening another terminal/i)
+  // The how-to lines moved to the terminal-sessions skill.
+  assert.doesNotMatch(prompt, /Use terminal_session_wait_for_output after terminal_session_write/i)
 })
 
 test('buildExecutionBriefPrompt adds terminal reuse and anti-loop guidance from recent terminal facts', () => {
@@ -393,12 +410,48 @@ test('buildExecutionBriefPrompt adds terminal reuse and anti-loop guidance from 
 
   assert.match(prompt, /Recent context: recent tool family=terminal_session_wait_for_output; recent terminal=term_ai_1 action=wait_for_output command=npm run dev/i)
   assert.match(prompt, /Recent terminal context: term_ai_1, action=wait_for_output, command=npm run dev, next=42, reusable=term_ai_1, loop_risk=wait_timeout_streak/i)
-  assert.match(prompt, /Prefer reusing term_ai_1 when continuing the same interactive workflow instead of opening another terminal/i)
+  assert.match(prompt, /Prefer reusing term_ai_1 \(shell=powershell\) when continuing the same interactive workflow instead of opening another terminal/i)
   assert.match(prompt, /prefer sinceSequence=42 on the next snapshot or wait call/i)
   assert.match(prompt, /Recent terminal waits timed out repeatedly without output progress\. Do not loop on the same wait pattern again/i)
 })
 
-test('buildExecutionBriefPrompt lets the model infer delegation from explicit intent and task complexity', () => {
+test('buildExecutionBriefPrompt says when the reusable terminal is not the one the model used before', () => {
+  // The model wrote PowerShell to its own session; after a restart only the user's cmd session is open.
+  const prompt = buildExecutionBriefPrompt({
+    mode: 'execute',
+    permissionMode: 'ask',
+    toolSurfaceKind: 'addom_native',
+    activeTools: { terminal_session_open: {}, terminal_session_write: {}, terminal_session_wait_for_output: {} },
+    modelSupportsTools: true,
+    toolContextFacts: [{
+      kind: 'terminal_session',
+      toolName: 'terminal_session_write',
+      action: 'write',
+      sessionId: 'term_old',
+      commandPreview: 'Write-Output "Hello"',
+      commandHash: 'b'.repeat(64),
+      outputSequence: 31,
+    }],
+    visibleTerminalSessions: [{
+      sessionId: 'term_new',
+      cwd: 'C:\\Users\\example\\Documents\\ADDOM',
+      shell: 'default',
+      shellKind: 'cmd',
+      owner: 'user',
+      focusedSurface: 'chat_dock',
+      access: 'ai_reusable',
+      outputSequence: 6,
+      suggestedUse: 'reuse this session for the ongoing interactive workflow',
+    }],
+  })
+
+  assert.match(prompt, /term_new \(cwd=[^)]*shell=cmd,/)
+  assert.match(prompt, /Your last terminal term_old is no longer open\. term_new is a different session \(shell=cmd\); write commands for its shell, not the earlier one\./)
+  assert.doesNotMatch(prompt, /Prefer reusing term_new/)
+  assert.doesNotMatch(prompt, /sinceSequence=31/)
+})
+
+test('buildExecutionBriefPrompt lets the model infer delegation without forcing escalation after failed attempts', () => {
   const prompt = buildExecutionBriefPrompt({
     mode: 'execute',
     permissionMode: 'ask',
@@ -408,12 +461,13 @@ test('buildExecutionBriefPrompt lets the model infer delegation from explicit in
     delegationAvailable: true,
   })
 
-  assert.match(prompt, /Treat an explicit user request to use agents as authoritative/i)
-  assert.match(prompt, /Otherwise decide from the task's semantics and complexity/i)
-  assert.match(prompt, /independent specialist or parallel work materially improves/i)
-  assert.match(prompt, /Keep trivial, tightly serial, or underspecified work local/i)
-  assert.match(prompt, /include the relevant context and workspace paths/i)
-  assert.match(prompt, /Use semantic routing unless the user explicitly requests a configured role/i)
+  assert.match(prompt, /Honor explicit user requests to delegate when a bounded task can be formed/i)
+  assert.match(prompt, /parallel or independent specialist work materially helps/i)
+  assert.match(prompt, /keep trivial or tightly serial work local/i)
+  assert.doesNotMatch(prompt, /two different attempts leave the same problem unchanged/i)
+  assert.match(prompt, /Define agents with custom instructions, any ready model and per-agent reasoning/i)
+  assert.match(prompt, /Check cheap agent findings yourself or report them as unverified/i)
+  assert.match(prompt, /if you did work an agent was asked to do, say so/i)
   assert.doesNotMatch(prompt, /Lead Engineer and Orchestrator of a multi-agent team/i)
 })
 
@@ -427,49 +481,22 @@ test('buildExecutionBriefPrompt omits MoA hint when delegation is not available 
     delegationAvailable: true,
   })
 
-  assert.doesNotMatch(prompt, /Treat an explicit user request to use agents as authoritative/i)
+  assert.doesNotMatch(prompt, /Honor explicit user requests to delegate/i)
   assert.doesNotMatch(prompt, /Use semantic routing unless the user explicitly requests a configured role/i)
 })
 
-test('buildExecutionBriefPrompt forbids acknowledgment-only completions for implementation asks', () => {
+test('buildExecutionBriefPrompt omits duplicated micro-rules already governed by SYSTEM_PROMPT', () => {
   const prompt = buildExecutionBriefPrompt({
     mode: 'execute',
     permissionMode: 'full_access',
     toolSurfaceKind: 'addom_native',
-    activeTools: { read_file: {}, write_file: {}, run_command: {} },
+    activeTools: { read_file: {}, write_file: {}, run_command: {}, create_directory: {} },
     modelSupportsTools: true,
   })
 
-  assert.match(prompt, /Do not stop after scope acknowledgment or a plan recap when the user asked for implementation/i)
-  assert.match(prompt, /either act, report a concrete blocker, or finish the requested work/i)
-  assert.match(prompt, /When the user gives an ordered execute request with cues like first, then, after that, or and then, complete the requested steps in that order within the same turn/i)
-  assert.match(prompt, /Do not stop after the first successful tool call if later requested steps are still immediately actionable in this turn/i)
-})
-
-test('buildExecutionBriefPrompt biases execute mode toward acting on explicit autonomy cues', () => {
-  const prompt = buildExecutionBriefPrompt({
-    mode: 'execute',
-    permissionMode: 'autonomy',
-    toolSurfaceKind: 'addom_native',
-    activeTools: { read_file: {}, write_file: {} },
-    modelSupportsTools: true,
-  })
-
-  assert.match(prompt, /If the user explicitly delegates choice with phrases like choose yourself, you decide, or use your judgment, do not ask a clarifying question just to pick a valid option/i)
-})
-
-test('buildExecutionBriefPrompt preserves exact requested paths and output filenames', () => {
-  const prompt = buildExecutionBriefPrompt({
-    mode: 'execute',
-    permissionMode: 'full_access',
-    toolSurfaceKind: 'addom_native',
-    activeTools: { read_file: {}, write_file: {}, create_directory: {} },
-    modelSupportsTools: true,
-  })
-
-  assert.match(prompt, /If the user or controller provides an exact target path, preserve that exact path unless a concrete runtime error blocks it/i)
-  assert.match(prompt, /Preserve exact required output filenames instead of inventing alternates or substitutes/i)
-  assert.match(prompt, /If a missing directory is immediately recoverable by creating it, recover and continue instead of failing the turn early/i)
+  assert.doesNotMatch(prompt, /ordered execute request with cues like first, then/i)
+  assert.doesNotMatch(prompt, /choose yourself, you decide, or use your judgment/i)
+  assert.doesNotMatch(prompt, /Preserve exact required output filenames/i)
 })
 
 test('upsertExecutionBriefPrompt replaces prior execution brief block instead of duplicating it', () => {
@@ -491,5 +518,52 @@ test('upsertExecutionBriefPrompt replaces prior execution brief block instead of
 
   assert.equal((updated.match(/\[ADDOM EXECUTION BRIEF\]/g) || []).length, 1)
   assert.match(updated, /\[ADDOM Runtime Context\]/)
-  assert.match(updated, /Mode: thinking/)
+  assert.match(updated, /Execution state: response_only/)
+  assert.doesNotMatch(updated, /read_file/)
+})
+
+test('upsertExecutionBriefPrompt keeps base prompt text that names the brief in prose', () => {
+  const base = 'You are ADDOM.\nYou will receive an authoritative "[ADDOM EXECUTION BRIEF]" block for the current turn.\nRead files first.\n\n[ADDOM Runtime Context]\nos_family=windows'
+  const first = upsertExecutionBriefPrompt(base, '[ADDOM EXECUTION BRIEF]\nMode: execute\n[ADDOM EXECUTION BRIEF END]')
+  const second = upsertExecutionBriefPrompt(first, '[ADDOM EXECUTION BRIEF]\nMode: plan\n[ADDOM EXECUTION BRIEF END]')
+
+  assert.equal(second, `${base}\n\n[ADDOM EXECUTION BRIEF]\nMode: plan\n[ADDOM EXECUTION BRIEF END]`)
+  assert.equal(upsertExecutionBriefPrompt(second, ''), base)
+})
+
+test('buildExecutionBriefPrompt never transfers a cursor from a still-open user-locked terminal', () => {
+  // The user took over the previous terminal; the AI can use a different shell.
+  const prompt = buildExecutionBriefPrompt({
+    mode: 'execute',
+    permissionMode: 'ask',
+    toolSurfaceKind: 'addom_native',
+    activeTools: { terminal_session_open: {}, terminal_session_write: {}, terminal_session_wait_for_output: {} },
+    modelSupportsTools: true,
+    toolContextFacts: [{
+      kind: 'terminal_session',
+      toolName: 'terminal_session_write',
+      action: 'write',
+      sessionId: 'term_old',
+      commandPreview: 'Write-Output "Hello"',
+      commandHash: 'b'.repeat(64),
+      outputSequence: 31,
+    }],
+    visibleTerminalSessions: [{ sessionId: 'term_old', shellKind: 'powershell', access: 'locked_by_user', owner: 'user' }, {
+      sessionId: 'term_new',
+      cwd: 'C:\\Users\\example\\Documents\\ADDOM',
+      shell: 'default',
+      shellKind: 'cmd',
+      owner: 'user',
+      focusedSurface: 'chat_dock',
+      access: 'ai_reusable',
+      outputSequence: 6,
+      suggestedUse: 'reuse this session for the ongoing interactive workflow',
+    }],
+  })
+
+  assert.match(prompt, /term_new \(cwd=[^)]*shell=cmd,/)
+  assert.match(prompt, /term_new is a different session \(shell=cmd\); write commands for its shell, not the earlier one\./)
+  assert.doesNotMatch(prompt, /Your last terminal term_old is no longer open/)
+  assert.doesNotMatch(prompt, /Prefer reusing term_new/)
+  assert.doesNotMatch(prompt, /sinceSequence=31/)
 })

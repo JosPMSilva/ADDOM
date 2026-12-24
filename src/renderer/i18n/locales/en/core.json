@@ -1,8 +1,119 @@
 {
+  "slashCommands": {
+    "descriptions": {
+      "compact": "Summarize this conversation.",
+      "agent": "Give a task to one saved agent.",
+      "agents": "Give a task to several saved agents.",
+      "pipeline": "List or run a saved workflow.",
+      "council": "Compare answers from several models.",
+      "review": "Run a code review.",
+      "auto-compact": "Set when this provider compacts the conversation.",
+      "shortcuts": "Show the keyboard shortcuts."
+    },
+    "categories": {
+      "Context": "Context",
+      "Agents": "Agents",
+      "Automation": "Automation",
+      "Review": "Review",
+      "Help": "Help"
+    },
+    "menu": "Slash commands",
+    "invalidCompact": "Use /compact or /compact :: <prompt>.",
+    "pipelineSteps": "{{total}} steps",
+    "localCommandBusy": "Wait for the active turn to finish before using this command.",
+    "autoCompact": {
+      "unsupported": "Choose a provider before using /auto-compact.",
+      "invalid": "Use /auto-compact 300k to set it, /auto-compact off for the default, or /auto-compact to see it.",
+      "showDefault": "{{provider}} compacts at its default point.",
+      "show": "{{provider}} compacts at {{tokens}} tokens.",
+      "showAboveWindow": "{{provider}} is set to {{tokens}} tokens, but this model compacts at {{max}} at the latest, so it compacts there.",
+      "aboveWindow": "{{tokens}} is above the most this model allows ({{max}} tokens): the rest of its context window is kept for the reply and the next turn. Choose {{max}} or less.",
+      "saveFailed": "Could not save the automatic compaction setting. Try again.",
+      "cleared": "{{provider}} is back to its default compaction point.",
+      "saved": "{{provider}} compacts at {{tokens}} tokens from the next round.",
+      "savedPending": "{{provider}} will compact at {{tokens}} tokens. This model’s context window is not known yet; the value applies only if it is below that window.",
+      "showPending": "{{provider}} is set to {{tokens}} tokens. This model’s context window is not known yet; the value applies only if it is below that window."
+    }
+  },
+  "messageActions": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
+    "edit": "Edit as new message",
+    "retry": "Retry",
+    "retryHint": "Run this request again from the start",
+    "replaceTitle": "Replace current draft?",
+    "replaceDescription": "Your current draft and attachments will be replaced with this message. Review it before sending.",
+    "replace": "Replace draft",
+    "selectionActions": "Selected text",
+    "addToComposer": "Add to composer"
+  },
+  "webSources": {
+    "title": "Sources",
+    "opened": "Pages opened",
+    "found": "Search results"
+  },
+  "editorBrowser": {
+    "quickOpen": "Quick Open ({{shortcut}})",
+    "searchProject": "Search project ({{shortcut}})",
+    "newFile": "New file",
+    "newFolder": "New folder",
+    "rename": "Rename",
+    "delete": "Delete",
+    "open": "Open",
+    "revealInExplorer": "Show in File Explorer",
+    "copyPath": "Copy path",
+    "copyRelativePath": "Copy relative path",
+    "fileActions": "File actions",
+    "filePath": "Path within project",
+    "query": "Search",
+    "scope": "Dependency and generated folders are excluded; text search skips binary files and files over 2 MB.",
+    "resultsLimit": "Some results were omitted. Narrow your query.",
+    "noResults": "No results.",
+    "unsavedWarning": "Unsaved edits in affected tabs will be discarded.",
+    "failed": "Could not complete the file action. Check the project path and use a destination that does not already exist.",
+    "confirmPermanentDelete": "Permanently delete {{filePath}}? This cannot be undone.",
+    "confirmRename": "Rename {{filePath}} to {{newPath}}?"
+  },
+  "gitCommitDetails": {
+    "localScope": "Local staging, commits and branches. Pull and push are managed outside this panel.",
+    "authorIdentity": "Author: {{name}} <{{email}}>",
+    "committerIdentity": "Committer: {{name}} <{{email}}>",
+    "missingIdentity": "Git identity unavailable. Configure a Git name and email before committing."
+  },
+  "systemLanguage": "System default",
+  "providerAvailability": "Unavailable",
+  "planProgress": {
+    "title": "Implementation progress",
+    "steps": "{{completed}} of {{total}} steps completed",
+    "unrecorded": "Approved for implementation. Step progress has not been recorded.",
+    "running": "In progress"
+  },
+  "planProfileDescriptions": {
+    "implementation": "Ordered code changes and verification.",
+    "technicalDesign": "Architecture, contracts, and tradeoffs.",
+    "investigation": "Questions, evidence, and decision criteria.",
+    "deepImplementation": "Dependencies, migrations, rollout, and test layers."
+  },
+  "artifactReview": {
+    "editor": "You (editor)",
+    "change": "Change",
+    "rollbackTitle": "Restore revision?",
+    "rollbackMessage": "Restore revision {{rev}} to {{filePath}}? This replaces the current file on disk. Unsaved editor changes are not included.",
+    "restore": "Restore revision"
+  },
+  "threadTransfer": {
+    "saved": "Thread export saved.",
+    "chooseFile": "Choose file…",
+    "importedTitle": "{{title}} (imported)"
+  },
   "app": {
     "singleInstanceNotice": {
       "message": "ADDOM is already open. Switched to the existing window.",
       "dismiss": "Dismiss notification"
+    },
+    "rendererRecoveredNotice": {
+      "message": "ADDOM reloaded the window after a display crash."
     },
     "workspacePanelSkeleton": {
       "ariaLabel": "Loading {{panelLabel}}",
@@ -39,11 +150,23 @@
     }
   },
   "companionDock": {
-    "resize": "Resize companion",
-    "views": "Companion views",
+    "resize": "Resize panel",
+    "views": "Open panels",
     "restoreSplit": "Restore split view",
-    "focus": "Focus companion",
-    "close": "Close companion view",
+    "focus": "Expand panel",
+    "backToChat": "Back to chat",
+    "viewsBottom": "Open panels, bottom",
+    "moveToTop": "Move to top",
+    "moveToBottom": "Move to bottom",
+    "tabActions": "Panel tab actions",
+    "morePanels": "More panels ({{number}})",
+    "hiddenPanels": "Hidden panels",
+    "resizeAreas": "Resize top and bottom panels",
+    "resizeAreasHint": "Drag to resize. Double-click to reset.",
+    "releaseToExpand": "Release to expand",
+    "resizeBrowserHint": "Drag to resize. Double-click to expand.",
+    "dropBelow": "Drop here to show it below",
+    "dropHere": "Drop here to move it here",
     "document": {
       "search": "Search document",
       "missing": "This document no longer exists.",
@@ -56,22 +179,29 @@
       "savedCopy": "Saved copy: {{path}}",
       "saveCopyFailed": "The copy could not be saved. Choose another location and try again.",
       "stalePlan": "The plan has changed. Reload it before saving a copy.",
+      "planChanged": "The plan changed while this view was open. It now shows the latest version; check it and try again.",
       "openInEditor": "Open in editor",
       "reveal": "Reveal in file explorer",
       "reload": "Reload document",
       "loading": "Loading document…",
       "retry": "Retry",
-        "implementPlan": "Implement",
-        "changePlaceholder": "Describe the change…",
-        "resizeChangeEditor": "Resize change editor",
-        "addChange": "Add change",
-        "annotateChange": "Annotate change",
-        "reviewHint": "Hover a paragraph to suggest a change.",
-        "changeCount": "{{count}} changes",
-        "undoLastChange": "Undo latest change",
-        "submitChanges": "Submit changes",
-        "pendingChanges": "Pending plan changes",
-        "removeChange": "Remove change"
+      "implementPlan": "Implement",
+      "terminatePlan": "Terminate plan",
+      "changePlaceholder": "Describe the change…",
+      "resizeChangeEditor": "Resize change editor",
+      "addChange": "Add change",
+      "annotateChange": "Annotate change",
+      "revisionChanged": "{count, plural, one {# place changed in this version, marked below.} other {# places changed in this version, marked below.}}",
+      "revisionRemoved": "{count, plural, one {# passage was removed.} other {# passages were removed.}}",
+      "showRemovedText": "Show removed text",
+      "hideRemovedText": "Hide removed text",
+      "reviewHint": "Hover a paragraph to suggest a change.",
+      "planCopyBehind": "This revision isn't saved in the project copy.",
+      "changeCount": "{count, plural, one {# change} other {# changes}}",
+      "undoLastChange": "Undo latest change",
+      "submitChanges": "Submit changes",
+      "pendingChanges": "Pending plan changes",
+      "removeChange": "Remove change"
     }
   },
   "startup": {
@@ -88,37 +218,44 @@
     "refresh": "Refresh",
     "loading": "Loading changes...",
     "noRepo": "This workspace is not inside a git repository.",
-    "clean": "Working tree clean.",
+    "clean": "No changes",
+    "cleanDetail": "Everything in this project is committed.",
     "emptyFilter": "No files match the current filter.",
     "filters": {
       "all": "All",
       "staged": "Staged",
-      "unstaged": "Unstaged",
       "conflicted": "Conflicts",
-      "untracked": "Untracked"
+      "untracked": "Untracked",
+      "menuLabel": "Filter changes"
     },
     "search": {
       "label": "Search changed files",
-      "placeholder": "Search changed files"
+      "placeholder": "Search changed files",
+      "close": "Close search"
     },
     "groups": {
       "staged": "Staged",
-      "unstaged": "Unstaged"
+      "changed": "Changed"
     },
     "actions": {
       "stageFile": "Stage file",
       "unstageFile": "Unstage file",
+      "discardFile": "Discard changes",
       "stageAll": "Stage all",
       "unstageAll": "Unstage all"
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "message": "{{path}} goes back to its last staged or committed version. Its unstaged changes are lost and cannot be recovered."
     },
     "summary": {
       "title": "Changes",
       "branch": "Branch: {{branch}}",
       "repoState": "{{repoRoot}}",
       "chips": {
-        "staged": "Staged",
-        "unstaged": "Unstaged",
-        "conflicts": "Conflicts"
+        "staged": "staged",
+        "unstaged": "unstaged",
+        "conflicts": "conflicts"
       }
     },
     "commit": {
@@ -127,15 +264,66 @@
       "pending": "Committing...",
       "action": "Commit",
       "placeholder": "Commit message",
-      "disabledPlaceholder": "Stage files to enable commit authoring"
+      "disabledPlaceholder": "Stage files to commit them",
+      "stagedCount": "{count, plural, =0 {Nothing staged} one {# file staged} other {# files staged}}",
+      "committed": "Committed:",
+      "resolveFirst": "Resolve the conflicts first",
+      "rebaseMessage": "Git keeps each commit’s message",
+      "continueRebase": "Continue rebase",
+      "continueCherryPick": "Continue cherry-pick",
+      "continueRevert": "Continue revert",
+      "commitAndContinue": "Commit and continue",
+      "skip": "Skip this commit",
+      "nothingToCommit": "Nothing is staged for this commit"
     },
     "entry": {
-      "renameFrom": "from {{path}}"
+      "renameFrom": "from {{path}}",
+      "status": {
+        "conflicted": "Conflicted",
+        "submodule": "Submodule",
+        "binary": "Binary",
+        "renamed": "Renamed",
+        "copied": "Copied",
+        "deleted": "Deleted",
+        "untracked": "Untracked",
+        "added": "Added",
+        "modified": "Modified",
+        "changed": "Changed"
+      }
     },
     "detail": {
-      "stage": "Stage: {{scope}}",
+      "kinds": {
+        "deletedStaged": {
+          "title": "Deleted file",
+          "summary": "Showing the last committed file content because the staged delete removed it from the index."
+        },
+        "deletedUnstaged": {
+          "title": "Deleted file",
+          "summary": "Showing the indexed file content because the worktree file has been deleted."
+        },
+        "renamed": {
+          "title": "Renamed file",
+          "summary": "Source Control is tracking this change as a rename. Old and new paths stay visible together."
+        },
+        "copied": {
+          "title": "Copied file",
+          "summary": "Source Control is tracking this change as a copy. Inline text diff stays explicit about the path transition."
+        },
+        "binary": {
+          "title": "Binary file",
+          "summary": "Binary files do not render as inline text diffs in the editor."
+        },
+        "submodule": {
+          "title": "Submodule",
+          "summary": "Submodule changes are tracked as commit pointers, not normal text hunks."
+        },
+        "tooLarge": {
+          "title": "Large change",
+          "summary": "This change is too large to show as a diff."
+        }
+      },
       "loading": "Loading SCM detail...",
-      "title": "SCM detail",
+      "back": "Back",
       "path": "Path:",
       "previousPath": "Previous path:",
       "previewSource": "Preview source:",
@@ -153,6 +341,102 @@
     "common": {
       "yes": "yes",
       "no": "no"
+    },
+    "conflict": {
+      "yours": "yours",
+      "incoming": "incoming",
+      "keepMenu": "Keep…",
+      "markResolved": "Mark resolved",
+      "markResolvedAnyway": "Mark resolved anyway",
+      "readyHint": "No conflict markers left",
+      "readyLabel": "Ready",
+      "text": "Both sides changed the same lines. Pick what stays in each conflict with Keep…, or edit the file and delete the {{open}}, {{middle}} and {{close}} lines. Then mark it resolved.",
+      "ready": "No conflict markers left. Check the file reads as you want, then mark it resolved.",
+      "tooLarge": "This file is too large to show here. Open it in the editor, keep what you want, delete the conflict markers, then mark it resolved.",
+      "askAgent": "Ask the agent",
+      "left": "{count, plural, one {# conflict left} other {# conflicts left}}",
+      "bothDeleted": "Both sides deleted this file.",
+      "deleteChange": "{{deleter}} deleted this file and {{changer}} changed it. Keep the changed file or delete it.",
+      "keepFile": "Keep the file",
+      "deleteFile": "Delete the file",
+      "binary": "Both sides changed this binary file. Keep one of them whole.",
+      "keepSide": "Keep {{side}}",
+      "agentRequest": "Resolve the merge conflict in {{path}} ({{from}}). Combine both sides where they fit, remove the conflict markers, and tell me what you kept from each side. Leave the file unstaged so I can review it and mark it resolved.",
+      "agentFrom": {
+        "merge": "from merging {{incoming}} into {{current}}",
+        "rebase": "from rebasing {{current}} onto {{incoming}}",
+        "cherryPickFrom": "from applying commit {{commit}} from {{incoming}}",
+        "cherryPick": "from applying commit {{commit}}",
+        "revert": "from reverting commit {{commit}}",
+        "stash": "from applying stashed changes",
+        "conflicts": "left by a Git command"
+      },
+      "keepBoth": "Keep both",
+      "oneSideOnly": "Only {{side}} has this file, usually because of a rename. Keep it or delete it."
+    },
+    "operation": {
+      "merge": "Merging {{incoming}} into {{current}}.",
+      "rebase": "Rebasing {{current}} onto {{incoming}}.",
+      "cherryPickFrom": "Applying commit {{commit}} from {{incoming}}.",
+      "cherryPick": "Applying commit {{commit}}.",
+      "revert": "Reverting commit {{commit}}.",
+      "stash": "Applying stashed changes.",
+      "left": "{count, plural, one {# file left to resolve before you can commit.} other {# files left to resolve before you can commit.}}",
+      "leftContinue": "{count, plural, one {# file left to resolve before the rebase can continue.} other {# files left to resolve before the rebase can continue.}}",
+      "resolved": "All conflicts are resolved.",
+      "more": "More actions",
+      "abort": {
+        "merge": "Abort merge",
+        "rebase": "Abort rebase",
+        "cherryPick": "Abort cherry-pick",
+        "revert": "Abort revert"
+      },
+      "abortTitle": {
+        "merge": "Abort the merge?",
+        "rebase": "Abort the rebase?",
+        "cherryPick": "Abort the cherry-pick?",
+        "revert": "Abort the revert?"
+      },
+      "abortMessage": "Git puts the branch and its files back as they were before it started. Changes made while resolving are lost.",
+      "abortConfirm": "Abort",
+      "stashKept": "The stashed changes are applied. Git kept the stash in case you need it again.",
+      "keepStash": "Keep it",
+      "dropStash": "Drop the stash",
+      "dropStashTitle": "Drop the stash?",
+      "dropStashMessage": "Git deletes the stash you applied. Its changes are already in your files.",
+      "dropStashConfirm": "Drop",
+      "conflicts": "Git stopped on conflicts.",
+      "pausedCherryPick": "{count, plural, one {Cherry-pick paused with # commit left to apply.} other {Cherry-pick paused with # commits left to apply.}}",
+      "pausedRevert": "{count, plural, one {Revert paused with # commit left to undo.} other {Revert paused with # commits left to undo.}}",
+      "waitTurn": "An agent is working here. Keeping a side, continuing and aborting wait until it ends."
+    },
+    "branch": {
+      "menu": "Branches",
+      "newName": "New branch name",
+      "newNamePlaceholder": "New branch from {{branch}}",
+      "waitTurn": "An agent turn is running here. Switching waits until it ends.",
+      "waitOperation": {
+        "merge": "Finish or abort the merge to switch branches.",
+        "rebase": "Finish or abort the rebase to switch branches.",
+        "cherryPick": "Finish or abort the cherry-pick to switch branches.",
+        "revert": "Finish or abort the revert to switch branches."
+      },
+      "waitUnsaved": "Save the editor’s unsaved tabs to switch branches.",
+      "loading": "Reading branches…",
+      "otherWorktrees": "Open in another worktree",
+      "missingFolder": "Missing folder",
+      "create": "Create branch from {{branch}}…",
+      "createHere": "Create branch from this commit…",
+      "copy": "Copy branch name",
+      "detachedAt": "Detached at {{commit}}"
+    },
+    "dismissError": "Dismiss",
+    "selection": {
+      "selected": "Selected",
+      "count": "{{count}} selected",
+      "stage": "Stage selected files",
+      "unstage": "Unstage selected files",
+      "hint": "{{key}}+click or Shift+click files to pick several"
     }
   },
   "terminal": {
@@ -179,17 +463,7 @@
         "closedPrefix": "Closed",
         "startedPrefix": "Started"
       },
-      "suggestion": {
-        "dismissed": "Dismissed",
-        "suggested": "Suggested",
-        "none": "No suggestion"
-      }
-    },
-    "memorySuggestion": {
-      "title": "Save terminal insight?",
-      "scopeLabel": "Memory scope",
-      "projectMemory": "Project memory",
-      "save": "Save insight"
+      "save": "Save"
     },
     "banner": {
       "thisPlatform": "this platform",
@@ -234,7 +508,9 @@
       "aria": {
         "archivedViewport": "Archived terminal viewport",
         "interactiveViewport": "Interactive terminal viewport",
-        "terminalActions": "Terminal actions"
+        "terminalActions": "Terminal actions",
+        "input": "Terminal input",
+        "tooMuchOutput": "Too much output to announce. Move through the terminal lines to read it."
       },
       "context": {
         "cut": "Cut selection",
@@ -252,8 +528,7 @@
         "terminalFontSize": "{{size}}px",
         "sendOutputToChat": "Send output to chat",
         "explainLastError": "Explain last error",
-        "summarizeSession": "Summarize session",
-        "saveSnapshotToMemory": "Save snapshot to Memory"
+        "summarizeSession": "Summarize session"
       },
       "search": {
         "placeholder": "Search terminal output",
@@ -273,7 +548,7 @@
         "approval": "Approval",
         "approvalSuffix": "approval",
         "denied": "Denied",
-        "userTakeover": "User takeover",
+        "userTakeover": "You are in control",
         "aiWaiting": "AI waiting",
         "aiControlling": "AI controlling",
         "running": "Running"
@@ -282,23 +557,25 @@
         "userTakeoverActive": "User takeover is active.",
         "takeoverRequired": "Take over this terminal to start typing."
       },
-      "resize": "Resize terminal dock",
-      "tablistAriaLabel": "Thread terminal sessions",
+      "shellsMenu": "Shells",
       "unread": "Unread",
       "terminalSessions": "Terminal Sessions",
       "workspaceRoot": "workspace root",
       "control": {
         "aiControlsShell": "AI controls this shell. Take over before typing.",
+        "takeoverActiveNotice": "Takeover active. Keyboard input now goes to this session.",
+        "yourShell": "Your shell",
         "userControlsShell": "You currently control this shell.",
         "typingBlockedUntilTakeover": "Typing is blocked until you confirm takeover.",
-        "aiWaitingForUser": "AI is waiting for user confirmation before continuing."
+        "aiWaitingForUser": "AI is waiting for your confirmation to continue.",
+        "letAiUseShellDescription": "Allow AI to type and run commands in this shell. Take over again whenever you need."
       },
       "browser": {
-        "title": "Terminal browser",
-        "subtitle": "Current Thread / Other Live / History",
+        "title": "Terminal sessions",
+        "subtitle": "This thread · Other threads · History",
         "sections": {
-          "currentThread": "Current Thread",
-          "otherLive": "Other Live",
+          "currentThread": "This thread",
+          "otherLive": "Other threads",
           "history": "History"
         },
         "empty": {
@@ -312,7 +589,6 @@
           "updated": "Updated"
         },
         "requestedIn": "Requested in {{section}}",
-        "suggestionFallback": "Timeline suggestion cards stay separate from this browser.",
         "crossThread": {
           "title": "Cross-thread session",
           "description": "Browse the metadata here, then use {{openThreadLabel}} to inspect or interact from the owning chat thread."
@@ -320,10 +596,6 @@
         "selectSession": "Select a terminal session",
         "actions": {
           "openThread": "Open thread",
-          "savedToMemory": "Saved to Memory",
-          "noMemorySummary": "No Memory summary",
-          "saveToThreadMemory": "Save to thread memory",
-          "saveToProjectMemory": "Save to project memory",
           "deletingArchive": "Deleting...",
           "deleteArchive": "Delete archive",
           "openTerminal": "Open terminal",
@@ -342,11 +614,11 @@
           "renameSession": "Rename session",
           "editTitle": "Edit title",
           "duplicateSession": "Duplicate session",
-          "sameCwdShell": "Same cwd and shell",
+          "sameCwdShell": "Same folder and shell",
           "newAtProjectRoot": "New at project root",
-          "newFromCurrentCwd": "New from current cwd",
+          "newFromCurrentCwd": "New from current folder",
           "newFromEditorCwd": "New from editor folder",
-          "currentCwd": "Current cwd",
+          "currentCwd": "Current folder",
           "editorFolder": "Editor folder",
           "defaultShell": "Default shell",
           "newWithShell": "New with shell",
@@ -360,12 +632,7 @@
           "killProcess": "Kill process",
           "sendOutputToChat": "Send output to chat",
           "explainLastError": "Explain last error",
-          "summarizeSession": "Summarize session",
-          "saveSnapshotToMemory": "Save snapshot to Memory",
-          "prefillComposer": "Prefill composer",
-          "recentOutput": "Recent output",
-          "boundedOutput": "Bounded output",
-          "threadMemory": "Thread memory"
+          "summarizeSession": "Summarize session"
         }
       },
       "prompts": {
@@ -387,8 +654,9 @@
         }
       },
       "actions": {
+        "letAiUseShell": "Let AI use this shell",
         "openTerminal": "Open terminal",
-        "backToDock": "Back to dock",
+        "backToDock": "Back to terminal",
         "browseSessions": "Browse sessions",
         "handBackToAi": "Hand back to AI",
         "confirmTakeover": "Confirm takeover",
@@ -401,41 +669,36 @@
         "terminalDockActions": "Terminal dock actions",
         "closeBrowser": "Close browser",
         "renameSession": "Rename session",
-        "editTitle": "Edit title",
         "duplicateSession": "Duplicate session",
-        "sameCwdShell": "Same cwd and shell",
         "newAtProjectRoot": "New at project root",
-        "newFromCurrentCwd": "New from current cwd",
+        "newFromCurrentCwd": "New from current folder",
         "newFromEditorCwd": "New from editor folder",
-        "currentCwd": "Current cwd",
-        "editorFolder": "Editor folder",
-        "defaultShell": "Default shell",
         "newWithShell": "New with shell",
         "interrupt": "Interrupt",
-        "stopInput": "Stop input",
         "closeSession": "Close session",
+        "closeNamedSession": "Close {{name}}",
         "archiveSession": "Archive session",
-        "hideTerminal": "Hide terminal",
         "dismiss": "Dismiss",
         "forceTerminate": "Force terminate",
-        "killProcess": "Kill process"
+        "newTerminal": "New terminal"
       }
     },
     "globalIndicator": {
-      "threadCount": "{{count}} thread{{suffix}}",
-      "liveCount": "{{count}} live terminal{{suffix}}",
+      "title": "Terminals in other threads",
+      "terminalCount": "{count, plural, one {# terminal} other {# terminals}}",
       "priority": {
         "approval": "Approval needed",
         "waiting": "Waiting for user"
-      }
+      },
+      "ariaLabel": "Show terminal activity in other threads ({{count}})."
     },
     "pendingApproval": {
       "title": "Terminal waiting for approval",
-      "scopeLabel": "Scope",
-      "scopeHost": "Host access",
-      "scopeWorkspace": "Workspace",
+      "scopeLabel": "Runs in",
+      "scopeHost": "Your computer",
+      "scopeWorkspace": "This project",
       "directoryLabel": "Directory",
-      "workspaceRoot": "workspace root"
+      "workspaceRoot": "project folder"
     }
   },
   "editor": {
@@ -445,13 +708,18 @@
       "openProjectFolder": "Open project folder",
       "refresh": "Refresh file tree",
       "ariaLabel": "{{projectName}} files",
+      "generatedFolderHint": "Dependency or build output. Contents load when you open it.",
+      "loadingFolder": "Loading…",
+      "moreItemsNotShown": "More items not shown: {{total}}",
+      "folderLoadFailed": "Could not load this folder.",
       "loading": "Loading...",
       "emptyProject": "Empty project.",
-      "binaryTitle": "{{path}} (cannot open binary file)"
+      "binaryTitle": "{{path}} (cannot open binary file)",
+      "projectFolderPath": "Project folder: {{path}}"
     },
     "emptyState": {
       "title": "Select a file from the tree to open it",
-      "shortcutHint": "Ctrl+S to save | click x to close tab"
+      "shortcutHint": "{{shortcut}} to save | click x to close tab"
     },
     "loadingPane": "Loading...",
     "panel": {
@@ -459,25 +727,20 @@
       "closeDirty": {
         "title": "Unsaved changes",
         "message": "Save changes to {{fileLabel}} before closing?",
-        "confirm": "Save & Close",
-        "cancel": "More Options"
+        "cancel": "Cancel",
+        "save": "Save",
+        "dontSave": "Don't save"
       },
       "saveFailed": {
         "title": "Save failed",
         "message": "The file could not be saved."
       },
-      "discard": {
-        "title": "Discard changes?",
-        "message": "Discard unsaved changes in {{fileLabel}} and close it?",
-        "confirm": "Discard Changes",
-        "cancel": "Keep Editing"
-      },
-      "formatActionTitle": "Format document with the active formatter route (Shift+Alt+F)",
+      "formatActionTitle": "Format this file (Shift+Alt+F)",
       "formatUnavailableTitle": "Formatting is unavailable for the current file",
-      "fixActionTitle": "Apply auto-fixable issues from the active code-action provider",
+      "fixActionTitle": "Apply the automatic fixes available for this file",
       "fixUnavailableTitle": "Code actions are unavailable for the current file",
       "serviceNotice": {
-        "providerDegraded": "{{providerLabel}} is degraded. Editor features may be limited.",
+        "providerDegraded": "{{providerLabel}} is having problems. Some editor features may be limited.",
         "providerUnavailable": "{{providerLabel}} is unavailable. Editor features may be limited.",
         "genericUnavailable": "Some editor services are unavailable right now."
       },
@@ -486,11 +749,32 @@
       "fileWatcherCap": "File watcher reached directory cap ({{watchedCount}}/{{maxDirectories}}). Some folders are not actively watched for external edits.",
       "dismiss": "Dismiss",
       "externalChangeDetected": "External change detected for {{filePath}}. Your unsaved edits were preserved.",
-      "reloadFromDisk": "Reload From Disk",
+      "reloadFromDisk": "Reload from disk",
+      "compare": "Compare",
+      "compareHint": "On disk on the left, your text on the right. Use the arrows to take a change from disk.",
+      "compareDone": "Done",
+      "compareTake": "Take this change from disk",
+      "compareUndoMine": "Undo your change here",
+      "compareReplaceMine": "Replace your lines with the ones on disk",
       "resizeMarkdownPreview": "Resize markdown preview pane",
       "errors": {
         "noProjectOrTabSelected": "No project or tab selected."
-      }
+      },
+      "deletedOnDisk": "{{filePath}} was deleted on disk. Your buffer is preserved; automatic saving is disabled. Use Save to recreate it.",
+      "saveNotText": "{{filePath}} on disk is binary or not valid UTF-8 text, so ADDOM did not overwrite it. Your edits were preserved.",
+      "saveConflict": {
+        "title": "File changed on disk",
+        "message": "{{filePath}} changed since it was loaded. Overwrite the disk version with your edits, reload and discard your edits, or cancel.",
+        "changedAgain": "{{filePath}} changed again while you were deciding. Overwrite the latest disk version with your edits, reload and discard your edits, or cancel.",
+        "overwrite": "Overwrite"
+      },
+      "quit": {
+        "message": "Save unsaved editor files before quitting ADDOM?",
+        "closing": "Closing ADDOM…"
+      },
+      "linkOutsideProject": "This link points outside the project. ADDOM did not open it.",
+      "pathOutsideProject": "This path is outside the project. ADDOM did not open it.",
+      "resizeGroups": "Resize editor groups"
     },
     "tabBar": {
       "openTabsAriaLabel": "Open editor tabs",
@@ -499,16 +783,17 @@
       "saveTabAriaLabel": "Save {{fileLabel}}",
       "unsavedChangesTitle": "Unsaved changes - click to save",
       "externalChangedTitle": "External file change detected",
-      "problemSummaryTitle": "{{count}} problem{{suffix}} ({{error}} error{{errorSuffix}}, {{warning}} warning{{warningSuffix}}, {{info}} info)",
+      "problemSummaryTitle": "Problems: {{total}} (Errors: {{error}}, Warnings: {{warning}}, Info: {{info}})",
       "closeTabAriaLabel": "Close {{tabLabel}}",
       "aiActionsTitle": "AI actions for selected code",
+      "ai": "AI",
       "aiDraftHint": "Drafts to Chat using current selection and nearby context.",
       "preview": "Preview",
       "fix": "Fix",
       "format": "Format",
-      "auto": "Auto",
-      "togglePreviewTitle": "Toggle markdown preview (Ctrl/Cmd+Shift+V)",
-      "toggleFormatOnSaveTitle": "Toggle format on save when the current file has an active formatter route",
+      "auto": "Format on save",
+      "togglePreviewTitle": "Toggle markdown preview ({{shortcut}})",
+      "toggleFormatOnSaveTitle": "Format this file each time you save it, when a formatter is available for it",
       "aiSelection": {
         "explain": {
           "label": "Explain",
@@ -530,14 +815,24 @@
           "title": "Generate tests for selected code in Chat",
           "description": "Write tests for the selected code."
         }
+      },
+      "modified": "Modified",
+      "deletedOnDisk": "Deleted on disk",
+      "formatMenuTitle": "Format options",
+      "menu": {
+        "openToSide": "Open to the side",
+        "openLeft": "Open on the left",
+        "label": "Tab actions",
+        "close": "Close",
+        "closeOthers": "Close others",
+        "closeRight": "Close to the right",
+        "closeSaved": "Close saved",
+        "closeAll": "Close all",
+        "reopenClosed": "Reopen closed tab"
       }
     },
     "diagnostics": {
-      "currentFile": "Current file",
-      "common": {
-        "expand": "Expand",
-        "collapse": "Collapse"
-      },
+      "common": {},
       "filters": {
         "all": "All",
         "errors": "Errors",
@@ -551,14 +846,9 @@
         "hint": "Hint"
       },
       "problems": {
-        "title": "Problems",
-        "errorCount": "{{count}} error{{suffix}}",
-        "warningCount": "{{count}} warning{{suffix}}",
+        "errorCount": "Errors: {{total}}",
+        "warningCount": "Warnings: {{total}}",
         "infoCount": "{{count}} info",
-        "none": "No problems",
-        "expandTitle": "Expand Problems panel",
-        "collapseTitle": "Collapse Problems panel",
-        "setDefaultStateTitle": "Set Problems panel default state",
         "preferences": "Problems panel preferences",
         "defaultCollapsed": "Default collapsed",
         "noMatch": "No problems match the current filter.",
@@ -567,12 +857,14 @@
       "outline": {
         "title": "Outline",
         "expandTitle": "Expand outline",
-        "collapseTitle": "Collapse outline",
+        "expand": "Show {{name}} symbols",
+        "collapse": "Hide {{name}} symbols",
+        "resizeHint": "Drag to resize. Drag past the edge to collapse.",
         "filterSymbols": "Filter symbols",
-        "symbolCount": "{{count}} symbol{{suffix}}",
-        "refreshing": "Refreshing...",
+        "closeFilter": "Close filter",
+        "symbolCount": "Symbols: {{total}}",
         "setupTitle": "Setup",
-        "hintCount": "{{count}} hint{{suffix}}",
+        "hintCount": "Hints: {{total}}",
         "dismissSetupHintTitle": "Dismiss {{actionLabel}} setup hint",
         "unavailableForFileType": "Outline is not available for this file type yet.",
         "loadingSymbols": "Loading symbols...",
@@ -580,14 +872,28 @@
         "noMatch": "No symbols match the current filter.",
         "noneDetected": "No symbols detected in this file.",
         "symbolFallback": "Symbol",
+        "kinds": {
+          "type": "Type",
+          "function": "Function",
+          "class": "Class",
+          "interface": "Interface",
+          "enum": "Enum",
+          "module": "Module",
+          "const": "Const",
+          "var": "Var",
+          "property": "Property",
+          "constructor": "Ctor",
+          "import": "Import"
+        },
         "messages": {
           "serviceUnavailable": "Symbols are unavailable because the editor service is not ready.",
           "loadFailed": "Failed to load symbols.",
-          "realProviderMissing": "This file stays syntax-only because no real provider is available for this language.",
+          "realProviderMissing": "This file only has syntax highlighting because no editor service is set up for this language.",
+          "projectFileRequired": "Outline needs one of these project files: {{files}}.",
           "formatOnlyLanguage": "This language stays syntax-only in the editor right now.",
           "missingBinary": "{{providerLabel}} was not found in this project or on PATH.",
           "providerUnavailable": "{{providerLabel}} is unavailable for symbols in this file.",
-          "providerDegraded": "{{providerLabel}} is degraded for symbols in this file.",
+          "providerDegraded": "There is a problem with {{providerLabel}} while getting symbols for this file.",
           "providerRequestFailed": "{{providerLabel}} failed while loading symbols for this file.",
           "unsupportedFile": "Outline is unavailable for this file type.",
           "unsupported": "Outline is unavailable for this file."
@@ -596,7 +902,7 @@
       "setupHints": {
         "messages": {
           "formatting": {
-            "realProviderMissing": "Formatting requires a real provider for this file.",
+            "realProviderMissing": "Set up an editor service to format this file.",
             "biomeConfigRequired": "Formatting requires a project Biome config.",
             "ruffConfigRequired": "Formatting requires a project Ruff config.",
             "clangFormatConfigRequired": "Formatting requires a project .clang-format or _clang-format config.",
@@ -604,12 +910,19 @@
             "dotnetProjectRequired": "Formatting requires a real .csproj or .sln context.",
             "missingBinary": "{{providerLabel}} was not found in this project or on PATH.",
             "providerUnavailable": "{{providerLabel}} is unavailable for this file.",
-            "providerDegraded": "{{providerLabel}} is degraded for this file.",
+            "providerDegraded": "There is a problem with {{providerLabel}} for this file.",
             "providerRequestFailed": "{{providerLabel}} failed while serving this file.",
-            "formatOnlyLanguage": "This language is formatting-only right now."
+            "formatOnlyLanguage": "This language can be formatted, but has no automatic fixes.",
+            "clangCompileContextRequired": "Code actions require compile_commands.json or compile_flags.txt.",
+            "clangTidyConfigRequired": "Code actions require a project .clang-tidy config.",
+            "dotnetNotInstalled": "dotnet was not found on PATH.",
+            "eslintProjectRequired": "Code actions require a project-configured ESLint provider.",
+            "javaNotInstalled": "A usable JDK was not found on PATH or JAVA_HOME. jdtls requires Java.",
+            "rustProjectRequired": "Formatting requires a Cargo project (Cargo.toml, rust-project.json).",
+            "goProjectRequired": "Formatting requires a Go module (go.mod, go.work)."
           },
           "codeActions": {
-            "realProviderMissing": "Code actions require a real provider for this file.",
+            "realProviderMissing": "Set up an editor service to apply automatic fixes to this file.",
             "eslintProjectRequired": "Code actions require a project-configured ESLint provider.",
             "ruffConfigRequired": "Code actions require a project Ruff config.",
             "clangTidyConfigRequired": "Code actions require a project .clang-tidy config.",
@@ -620,12 +933,106 @@
             "dotnetNotInstalled": "dotnet was not found on PATH.",
             "missingBinary": "{{providerLabel}} was not found in this project or on PATH.",
             "providerUnavailable": "{{providerLabel}} is unavailable for this file.",
-            "providerDegraded": "{{providerLabel}} is degraded for this file.",
+            "providerDegraded": "There is a problem with {{providerLabel}} for this file.",
             "providerRequestFailed": "{{providerLabel}} failed while serving this file.",
-            "formatOnlyLanguage": "This language is formatting-only right now."
+            "formatOnlyLanguage": "This language can be formatted, but has no automatic fixes.",
+            "biomeConfigRequired": "Formatting requires a project Biome config.",
+            "clangFormatConfigRequired": "Formatting requires a project .clang-format or _clang-format config."
           }
         }
       }
+    },
+    "git": {
+      "overlay": {
+        "binaryFile": "Binary file changes are listed in Source Control, but inline SCM preview is unavailable.",
+        "deletedFile": "Deleted files cannot render inline Git overlays.",
+        "inlineUnavailable": "Inline SCM preview is unavailable for this file state.",
+        "mergeConflict": "This file has merge conflicts. Resolve them in the Git panel; the inline diff comes back once the file is resolved.",
+        "noRepo": "This file is not inside a Git worktree.",
+        "noStagedChanges": "No staged changes for this file.",
+        "rename": "Renamed files are listed in Source Control, but inline SCM preview is unavailable.",
+        "submodule": "Submodule changes are listed in Source Control, but inline SCM preview is unavailable."
+      },
+      "scope": {
+        "ariaLabel": "Git diff scope",
+        "selectAriaLabel": "Select Git diff scope",
+        "staged": "Staged",
+        "unstaged": "Unstaged"
+      },
+      "selection": {
+        "actionableRange": "Actionable range: {{labels}}",
+        "actionableRanges": "Actionable ranges: {{labels}}",
+        "changed": "Selection: changed lines {{lineLabel}}",
+        "includesContext": "Selection includes unchanged context lines. {{hint}}",
+        "moreRangesSuffix": ", +{{count}} more",
+        "noMatch": "Selection does not match a changed segment. {{hint}}",
+        "noMatchPlain": "Selection does not match a changed segment.",
+        "reason": "Selection: {{reason}}.",
+        "staged": "Selection: staged lines {{lineLabel}}"
+      },
+      "widget": {
+        "close": "Close",
+        "discard": "Discard",
+        "discarding": "Discarding...",
+        "discardLines": "Discard Lines",
+        "hunkPrefix": "Change",
+        "more": "More",
+        "moreHunkActions": "More change actions",
+        "noLineDelta": "No line delta",
+        "stage": "Stage",
+        "stageLines": "Stage Lines",
+        "staging": "Staging...",
+        "unstage": "Unstage",
+        "unstageLines": "Unstage Lines",
+        "unstaging": "Unstaging..."
+      }
+    },
+    "breadcrumb": {
+      "ariaLabel": "File path"
+    },
+    "statusBar": {
+      "ariaLabel": "Editor status",
+      "toggleProblems": "Show or hide Problems",
+      "position": "Ln {{line}}, Col {{column}}",
+      "spaces": "Spaces: {{size}}",
+      "tabSize": "Tab size: {{size}}",
+      "indentSpaces": "Indent with spaces",
+      "indentTabs": "Indent with tabs",
+      "tabWidth": "Tab width: {{size}}",
+      "detectIndentation": "Detect from content",
+      "convertToSpaces": "Convert indentation to spaces",
+      "convertToTabs": "Convert indentation to tabs",
+      "goToLine": "Go to line",
+      "indentationMenu": "Indentation",
+      "encodingMenu": "Save with encoding",
+      "eolMenu": "Line endings",
+      "languagePicker": "Language mode",
+      "languageSearch": "Search languages",
+      "languageNoMatch": "No matching language",
+      "languageAuto": "Auto detect",
+      "wordWrap": "Word wrap",
+      "wordWrapTitle": "Word wrap ({{shortcut}})"
+    },
+    "imagePreview": {
+      "fit": "Fit to pane",
+      "cannotShow": "This image could not be displayed. Open it in your system application instead."
+    },
+    "pdfPreview": {
+      "label": "PDF preview",
+      "loading": "Opening PDF…",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "pageNumber": "Page number",
+      "pageCount": "of {{count}}",
+      "pageLabel": "Page {{page}}",
+      "autoZoom": "Automatic zoom",
+      "passwordPrompt": "This PDF is password-protected. Enter its password to view it.",
+      "passwordLabel": "Password",
+      "passwordWrong": "That password is not correct. Try again.",
+      "unlock": "Open PDF",
+      "tooLarge": "This PDF is larger than the 20 MB preview limit. Open it in your system application.",
+      "cannotShow": "This PDF could not be displayed. It may be damaged. Open it in your system application instead.",
+      "pageFailed": "Some pages could not be drawn. Open the file in your system application to see them."
     }
   },
   "settings": {
@@ -635,12 +1042,6 @@
     "controls": {
       "expandAll": "Expand all",
       "collapseAll": "Collapse all"
-    },
-    "counts": {
-      "sectionOne": "1 section",
-      "sectionOther": "{{count}} sections",
-      "visibleSectionOne": "1 visible section",
-      "visibleSectionOther": "{{count}} visible sections"
     },
     "common": {
       "yes": "Yes",
@@ -653,6 +1054,9 @@
       "unknown": "unknown",
       "checking": "Checking...",
       "disabled": "Disabled"
+    },
+    "instructions": {
+      "topicsLabel": "Guide topics"
     }
   },
   "artifacts": {
@@ -662,8 +1066,9 @@
       "label": "Artifact scope",
       "entireProject": "Project",
       "thisThread": "Thread",
-      "resultCount": "{{count}} files"
+      "resultCount": "{count, plural, one {# file} other {# files}}"
     },
+    "resizeFileList": "Resize file list",
     "loadingTrackedFiles": "Loading tracked files...",
     "emptyTrackedFiles": "No versioned files yet. AI file writes and code suggestions will appear here.",
     "deleteRevisionDialog": {
@@ -679,15 +1084,7 @@
       "cancel": "Cancel"
     },
     "selectFile": "Select a file to view its revision history.",
-    "labels": {
-      "fromBase": "From (base)",
-      "toHead": "To (head)",
-      "base": "base",
-      "head": "head"
-    },
-    "deleteRevisionTitle": "Delete this revision",
     "deleteFileHistoryTitle": "Delete all history for this file",
-    "selectRevisions": "Select revisions above to compare.",
     "revisionSource": {
       "baseline": "baseline",
       "rollback": "rollback",
@@ -695,36 +1092,72 @@
       "aiWrite": "AI write"
     },
     "revisionOrigin": {
-      "thread": "Thread {{threadTitle}}",
-      "deletedThread": "Deleted thread {{threadTitle}} · {{date}}"
+      "thread": "Thread “{{threadTitle}}”",
+      "deletedThread": "Deleted thread “{{threadTitle}}” · {{date}}"
     },
     "suggestionBadge": "suggestion",
-    "revisionCountOne": "{{count}} rev",
-    "revisionCountOther": "{{count}} revs",
+    "deletedBadge": "deleted",
     "footer": {
       "suggestionPending": "This revision has not been written to disk yet",
       "apply": "Apply to disk",
-      "applying": "Applying...",
-      "rollbackNotice": "Rollback will restore rev {{rev}} to disk",
-      "rollback": "Rollback to base",
-      "rollingBack": "Rolling back..."
-    },
-    "picker": {
-      "placeholder": "- {{label}} -",
-      "empty": "- new file (empty) -",
-      "notOnDisk": "not on disk",
-      "option": "rev {{rev}} - {{source}}{{notOnDisk}} - {{date}}",
-      "optionWithProvenance": "rev {{rev}} - {{source}}{{notOnDisk}} - {{date}} · {{provenance}}"
+      "applying": "Applying..."
     },
     "action": {
       "rollbackSuccess": "Rolled back to rev {{rev}}. New rev {{newRev}} recorded.",
       "rollbackFailed": "Rollback failed.",
       "applySuccess": "Applied to disk. New rev {{newRev}} recorded.",
       "applyFailed": "Apply failed.",
-      "revisionDeleted": "Rev {{rev}} deleted."
+      "revisionDeleted": "Rev {{rev}} deleted.",
+      "revisionLoadFailed": "Could not read this revision.",
+      "revisionDeleteFailed": "Could not delete rev {{rev}}."
     },
     "diffLoading": "Loading diff...",
-    "diffTimeout": "Diff runtime failed to initialize. Reload the app."
+    "diffTimeout": "Diff runtime failed to initialize. Reload the app.",
+    "fileRow": {
+      "menuTitle": "File actions",
+      "openInEditor": "Open in editor"
+    },
+    "revisionCount": "{count, plural, one {# revision} other {# revisions}}",
+    "bar": {
+      "rev": "Rev {{rev}}",
+      "older": "Older revision",
+      "newer": "Newer revision",
+      "created": "File created",
+      "comparingFrom": "Comparing from rev {{rev}} · {{moment}}",
+      "comparingFromEmpty": "Comparing from an empty file",
+      "clearCompare": "Stop comparing",
+      "lineCounts": "{{added}} lines added, {{removed}} removed",
+      "requestChanged": "What this request changed",
+      "editChanged": "What this edit changed",
+      "changedOnDisk": "File changed since",
+      "changedOnDiskHint": "The file was changed after this version, by a command or another program. Open it in the editor to see it as it is now."
+    },
+    "timeline": {
+      "label": "Revision history",
+      "noThread": "Edits outside a chat",
+      "edits": "{count, plural, one {# edit} other {# edits}}",
+      "notOnDisk": "Not on disk",
+      "latest": "Latest",
+      "compareTitle": "Compare with the revision shown (Shift+click)",
+      "original": "Original file",
+      "outside": "Changed outside ADDOM",
+      "restored": "Restored rev {{rev}}",
+      "restore": "Restore",
+      "yourEdits": "{count, plural, one {Your edit} other {Your edits}}",
+      "latestRecorded": "Latest recorded"
+    },
+    "menu": {
+      "label": "Revision actions",
+      "openThread": "Go to thread",
+      "restore": "Restore rev {{rev}} to disk…",
+      "delete": "Delete rev {{rev}} from history…"
+    },
+    "view": {
+      "layout": "Diff layout",
+      "sideBySide": "Side by side",
+      "inline": "Inline",
+      "changesOnly": "Changes only"
+    }
   },
   "workspaceDisposal": {
     "activeMessage": "Active work must stop before this data can be removed.",
@@ -732,10 +1165,15 @@
     "stopAndDelete": "Stop and delete",
     "stopAndRemove": "Stop and remove",
     "stopAndClear": "Stop and clear",
-    "stopAndArchive": "Stop and archive"
+    "stopAndArchive": "Stop and archive",
+    "backgroundJobsWillStop": "These background commands will be stopped:",
+    "backgroundJobsStillRunning": "Still running:",
+    "backgroundJobsStopFailed": "Some background commands could not be stopped, so nothing was changed.",
+    "backgroundJobsKeepRunning": "ADDOM cannot stop these, so they will keep running:",
+    "threadDeleteStopFailedTitle": "Could not delete [[canon:thread]]",
+    "threadDeleteFailed": "Nothing was deleted. Please try again."
   },
   "threadDrawer": {
-    "title": "Threads",
     "threadCount": "{{count}} threads",
     "previewRole": {
       "user": "You",
@@ -751,19 +1189,26 @@
       "sessionBlocked": "Session blocked",
       "idle": "Idle",
       "pendingBadge": "Pending",
-      "blockedBadge": "Blocked"
+      "blockedBadge": "Blocked",
+      "needsApproval": "Needs approval"
     },
     "fallbackTitle": "Untitled thread",
     "renameTitle": "Rename thread",
+    "renameLimit": "Thread titles can be up to {{max}} characters.",
     "deleteTitle": "Delete thread",
     "searchPlaceholder": "Search threads...",
     "newThreadTitle": "New thread",
-    "newThread": "New",
     "emptySearch": "No threads match your search.",
     "empty": "No threads yet.",
     "createThread": "Create a thread",
-    "loadMore": "Load more threads ({{count}} hidden)",
-    "resizeTitle": "Drag to resize"
+    "loadMore": "{{count}} more",
+    "loadMoreTitle": "Show more threads",
+    "resizeTitle": "Drag to resize",
+    "actionsTitle": "Thread actions",
+    "defaultTitle": "New thread",
+    "loadFailedTitle": "This thread couldn't be opened",
+    "loadFailedBody": "Its messages are still saved. Sending stays off until it loads.",
+    "retry": "Retry"
   },
   "backgroundJobs": {
     "status": {
@@ -773,33 +1218,63 @@
       "failed": "Failed",
       "cancelled": "Cancelled",
       "orphaned": "Orphaned",
-      "queued": "Queued"
+      "queued": "Queued",
+      "running": "Running",
+      "stopped": "Stopped",
+      "exited": "Exited",
+      "exitedCode": "Exited with code {{code}}"
     },
-    "title": "[[canon:background_jobs]]",
-    "runningJobs": "Running jobs: {{count}}",
-    "updated": "Updated {{time}}",
-    "refresh": "Refresh",
-    "close": "Close",
-    "description": "Stop long-running local commands or detached OpenAI background responses when they are no longer needed.",
-    "stopAll": "Stop All",
+    "title": "Commands",
+    "stopAll": "Stop all",
     "stopping": "Stopping...",
-    "loading": "Loading background jobs...",
-    "empty": "No background jobs are currently running.",
-    "table": {
-      "job": "Job",
-      "task": "Task",
-      "runtime": "Runtime",
-      "context": "Context",
-      "action": "Action"
-    },
-    "statusLabel": "status: {{status}}",
+    "loading": "Loading commands...",
+    "empty": "Nothing is running.",
     "openAiResponse": "OpenAI background response",
     "detachedOpenAiResponse": "Detached OpenAI response",
     "emptyCommand": "(empty)",
-    "stop": "Stop"
+    "stop": "Stop",
+    "recoveredProgram": "Recovered: {{program}}",
+    "recoveredUnknown": "Recovered background command",
+    "listeningPorts": "port {{ports}}",
+    "startedAt": "Started {{time}}",
+    "ranFor": "Ran for {{duration}}",
+    "thisThread": "This thread",
+    "untitledThread": "Untitled thread",
+    "otherProject": "Project {{name}}",
+    "otherThread": "Another thread",
+    "unknownThread": "No thread recorded",
+    "tabAll": "All",
+    "scopeLabel": "Show jobs from",
+    "emptyRecent": "No recent commands.",
+    "emptyThread": "No commands in this thread yet.",
+    "showOutput": "Output",
+    "hideOutput": "Hide output",
+    "outputLoading": "Loading output...",
+    "outputUnavailable": "Output from before ADDOM restarted is not available.",
+    "outputEmpty": "No output yet.",
+    "outputOmitted": "Earlier output not kept ({{count}} characters).",
+    "outputLabel": "Command output",
+    "outputGone": "This job is no longer available.",
+    "otherThreadsRunning": "{{count}} running in other threads.",
+    "showAll": "Show all",
+    "runningHeading": "Running",
+    "runningInOtherThreads": "Running in other threads",
+    "failedCount": "{count, plural, one {# failed} other {# failed}}",
+    "clearFinished": "Clear finished",
+    "clearFinishedTitle": "Clear finished?",
+    "clearFinishedMessage": "Finished commands and jobs leave this list. Command output stays in the chat (an agent’s in its own view); the saved output of background jobs is deleted.",
+    "helperWorktree": "Run by agent {{label}} in its own worktree",
+    "helperProjectFolder": "Run by agent {{label}} in the project folder",
+    "helperCommand": "Run by agent {{label}}",
+    "clearFinishedConfirm": "Clear",
+    "leftRunning": "Left running by this command",
+    "commandLabel": "Command",
+    "outputNotRecorded": "This command’s output is no longer in the chat.",
+    "outputStopped": "Stopped before it finished. Its output wasn’t kept."
   },
   "chat": {
     "planDirection": {
+      "open": "Open plan",
       "questionNavigation": "Plan direction questions",
       "goToQuestion": "Go to question {{count}}",
       "continue": "Continue",
@@ -809,6 +1284,8 @@
       "recommendedShort": "Recommended",
       "synthesizing": "Updating the direction from your choices…",
       "synthesisFailed": "The direction could not be updated.",
+      "planUpdateFailed": "The plan was not updated. Your current plan has not changed.",
+      "keepPlan": "Keep current plan",
       "retryDraft": "Retry plan draft",
       "retry": "Retry",
       "reviewChoices": "Review choices",
@@ -817,6 +1294,9 @@
       "changePlaceholder": "What should change in this direction?",
       "updateDirection": "Update direction",
       "creating": "Creating the managed Markdown plan…",
+      "chosenProfile": "Plan type: {{profile}}",
+      "draftStopped": "The draft stopped before the plan was written.",
+      "chooseAnotherProfile": "Change plan type",
       "recommended": "Recommended:",
       "recommendationDetail": "{{profile}} - {{rationale}}",
       "create": "Create plan",
@@ -831,14 +1311,24 @@
         "answerSave": "The direction answer could not be saved.",
         "profileUnavailable": "The selected plan profile was unavailable.",
         "changeFailed": "The direction feedback could not be saved.",
-        "retryFailed": "The direction update could not be retried."
-      }
+        "retryFailed": "The direction update could not be retried.",
+        "keepFailed": "The current plan could not be kept."
+      },
+      "draftOutputLimit": "The draft reached the model's output limit before the plan was written. Retry to continue."
     },
     "emptyState": {
+      "connectProvider": "Connect a provider",
       "title": "No messages yet",
-      "planDescription": "[[canon:plan]] mode is active. [[canon:ask]] for a structured plan, then use interactive choices in the response to guide the path.",
-      "thinkingDescription": "[[canon:thinking]] mode is active. Brainstorm options and tradeoffs here, then switch to [[canon:execute]] when ready to implement.",
-      "executeDescription": "Select a provider and start chatting. Use the header [[canon:permission_mode]] control to switch between [[canon:ask]], [[canon:autonomy]], and [[canon:full_access]] for execute turns.",
+      "greeting": "What are we working on?",
+      "greetingInProject": "What are we working on in {{name}}?",
+      "starters": {
+        "reviewChanges": "Review the pending changes",
+        "reviewChangesPrompt": "Review the uncommitted changes in this project and tell me what you would fix before committing.",
+        "explainStructure": "Explain the project structure",
+        "explainStructurePrompt": "Explain how this project is organized: the main folders, the entry points, and how the parts fit together.",
+        "planFeature": "Plan a feature",
+        "planFeaturePrompt": "I want to plan:"
+      },
       "needsProviderSetup": "Connect OpenAI account auth or add an API key in Settings, then select a provider to start."
     },
     "composer": {
@@ -846,34 +1336,34 @@
         "selectProvider": "Select a provider to start...",
         "selectThread": "Select or create a thread to continue...",
         "streaming": "AI is thinking...",
-        "plan": "Ask for a plan... (Enter to send, Shift+Enter for newline)",
-        "thinking": "Brainstorm ideas, tradeoffs, and direction... (Enter to send, Shift+Enter for newline)",
-        "execute": "Ask anything about your project... (Enter to send, Shift+Enter for newline)"
-      },
-      "blockLabels": {
-        "code": "Code",
-        "text": "Text"
+        "plan": "Ask for a plan...",
+        "thinking": "Brainstorm ideas, tradeoffs, and direction...",
+        "execute": "Ask anything about your project...",
+        "streamingSendIntoTurn": "Enter adds to this turn, Tab queues",
+        "streamingQueue": "Enter queues for after",
+        "waitingSendIntoTurn": "Answer the request above, or type here to add to this turn (Tab queues)",
+        "waitingQueue": "Answer the request above, or type here to send after this turn"
       },
       "codeLanguage": "Code language",
-      "openAdvancedEditor": "Open advanced code editor",
-      "advanced": "Advanced",
-      "removeBlock": "Remove block",
-      "removeCodeBlock": "Remove code block",
-      "removeTextBlock": "Remove text block",
-      "codePlaceholder": "Code...",
-      "insertSnippet": "Insert snippet",
-      "codeSnippet": "Code snippet",
-      "textSnippet": "Text snippet"
+      "chips": {
+        "listLabel": "Added to your message",
+        "lines": "{count, plural, one {# line} other {# lines}}",
+        "open": "Open {{name}}",
+        "remove": "Remove {{name}}"
+      }
     },
     "controlRail": {
-      "quickActionsTitle": "[[canon:quick_actions]]",
       "refreshModels": "Refresh models",
-      "refreshingModels": "Refreshing models",
       "refreshing": "Refreshing...",
-      "openBackgroundJobs": "Open [[canon:background_jobs]]",
-      "backgroundJobs": "[[canon:background_jobs]]",
       "agents": "Agents",
       "directAgentsMenu": "Agent selection menu",
+      "hidePanel": "Hide panel",
+      "showPanel": "Show panel",
+      "chatModeGroup": "Chat mode",
+      "manageProviders": "Manage providers…",
+      "gitOpenDetails": "Open Git details",
+      "gitCloseDetails": "Close Git details",
+      "gitLineChanges": "lines added: {{added}}, lines removed: {{removed}}",
       "moreActions": "More actions",
       "stopResponse": "Stop response",
       "sendMessage": "Send message",
@@ -884,16 +1374,28 @@
         "files": "Attach files"
       },
       "collaborationMode": {
-        "defaultLabel": "[[canon:native_collaboration_mode]]",
-        "buttonTitle": "[[canon:native_collaboration_mode]]: {{value}}",
-        "optionsAriaLabel": "[[canon:native_collaboration_mode]] options"
+        "defaultLabel": "Native collaboration mode",
+        "buttonTitle": "Native collaboration mode: {{value}}",
+        "optionsAriaLabel": "Native collaboration mode options"
       },
       "reasoningEffort": {
         "providerDefault": "Provider default",
+        "none": "None",
+        "default": "On",
+        "minimal": "Minimal",
+        "low": "Light",
+        "medium": "Medium",
+        "high": "High",
         "xhigh": "Extra High",
-        "buttonTitle": "[[canon:reasoning_effort]]: {{value}}. Controls how much reasoning the model applies.",
-        "buttonAriaLabel": "[[canon:reasoning_effort]]: {{value}}",
-        "optionsAriaLabel": "[[canon:reasoning_effort]] options"
+        "max": "Max",
+        "on": "On",
+        "off": "Off",
+        "ultra": "Ultra",
+        "buttonTitle": "Reasoning effort: {{value}}. Controls how much reasoning the model applies.",
+        "buttonAriaLabel": "Reasoning effort: {{value}}",
+        "optionsAriaLabel": "Reasoning effort options",
+        "chipLabel": "Effort",
+        "chipDefault": "Default"
       },
       "processingMode": {
         "fast": "Fast",
@@ -901,15 +1403,48 @@
         "enable": "Use faster processing",
         "disable": "Use standard processing",
         "pricingNote": "Faster processing may use premium pricing.",
+        "planUsageNote": "Fast uses your ChatGPT plan limits at 2.5x the standard rate.",
         "returnedMode": "Last response used {{mode}} processing."
       },
       "rateLimits": {
-        "title": "[[canon:rate_limits]]",
-        "remainingTitle": "OpenAI account rate limits remaining",
+        "resetCredit": "Usage reset",
+        "availableResets": "{count, plural, one {# reset available} other {# resets available}}",
+        "doesNotExpire": "Does not expire",
+        "confirmReset": "Use one reset credit “{{title}}”{{expiry}}? This consumes that credit.",
+        "creditExpires": "Expires {{date}}",
+        "expiryUnknown": "Expiry unavailable",
+        "applyReset": "Apply a reset",
+        "applyingReset": "Applying…",
+        "resetAction": "Reset",
+        "confirmResetPrompt": "Reset your usage limits now? This uses this credit and can’t be undone.",
+        "confirmResetAction": "Yes, reset",
+        "loadingResetDetails": "Loading reset details…",
+        "resetUnsupported": "Reset credits are not supported by this runtime.",
+        "resetFailed": "The reset could not be applied. You can try again.",
+        "resetOutcome": {
+          "reset": "Reset applied.",
+          "nothingToReset": "There is nothing to reset right now.",
+          "noCredit": "No reset credit is available.",
+          "alreadyRedeemed": "This reset credit was already used."
+        },
+        "title": "Rate Limits",
         "weekly": "Weekly",
         "primary": "Primary",
-        "secondary": "Secondary"
-      }
+        "secondary": "Secondary",
+        "remaining": "{{percent}}% left",
+        "resets": "Resets {{date}}"
+      },
+      "extendedThinking": {
+        "description": "Enable only on Anthropic models that support thinking.",
+        "disabled": "Off",
+        "enabled": "On",
+        "providerDefault": "Provider default",
+        "title": "Extended thinking"
+      },
+      "terminal": "Terminal",
+      "plan": "[[canon:plan]]",
+      "replaceCurrentTurn": "Replace current turn",
+      "runSettings": "Run settings"
     },
     "moaToggle": {
       "activeTitle": "[[canon:moa]] mode active - click to disable",
@@ -923,33 +1458,21 @@
       },
       "create": {
         "title": "Create [[canon:thread]]",
-        "description": "Enter a title for the new conversation [[canon:thread]].",
+        "description": "Enter a title for the new thread.",
         "placeholder": "New [[canon:thread]]",
         "confirm": "Create"
       },
       "rename": {
         "title": "Rename [[canon:thread]]",
-        "description": "Update the title for the current conversation [[canon:thread]].",
+        "description": "Update the title of the current thread.",
         "placeholder": "[[canon:thread]] title",
         "confirm": "Save"
       },
       "clear": {
-        "deleteTitle": "Delete [[canon:thread]]?",
-        "deleteMessage": "This [[canon:thread]]{{threadTitle}} will be removed from ADDOM. Project Memory and Artifacts remain available, and no project files are changed.",
-        "deleteConfirm": "Delete [[canon:thread]]"
+        "deleteTitle": "Delete thread?",
+        "deleteMessage": "This thread{{threadTitle}} will be removed from ADDOM. Project Memory and Artifacts remain available, and no project files are changed.",
+        "deleteConfirm": "Delete thread"
       }
-    },
-    "providerSwitchContextBanner": {
-      "title": "Provider/model changed",
-      "previousProvider": "previous provider",
-      "newProvider": "new provider",
-      "movedFrom": "Moved from",
-      "movedTo": "to",
-      "continuityHint": "Inject context to preserve project continuity.",
-      "injectMemory": "Memory",
-      "injectArtifacts": "[[canon:artifacts]]",
-      "injectBoth": "Inject context",
-      "dismiss": "Dismiss"
     },
     "contextMeter": {
       "toggleDetails": "Toggle context details",
@@ -967,7 +1490,13 @@
         "contextLeftAvailable": "Context left {{remaining}}/{{modelLimit}} tokens ({{percent}}%)",
         "contextLeftFallback": "Context left {{remaining}}/{{modelLimit}} tokens ({{percent}}%, empty thread)",
         "contextLeftUnavailable": "Context left unavailable ({{modelLimit}} token limit; thread occupancy unavailable)",
-        "contextLeftRecalculating": "Context left recalculating after compaction ({{modelLimit}} token limit)"
+        "contextLeftRecalculating": "Context left recalculating after compaction ({{modelLimit}} token limit)",
+        "contextWindow": "Context window: {{usedPercent}}% used ({{remainingPercent}}% left), {{used}}/{{modelLimit}} tokens used",
+        "compactionLimit": "Until compaction: {{usedPercent}}% used ({{remainingPercent}}% left), {{used}}/{{limit}} tokens used",
+        "contextWindowEmptyThread": "Context window: 0% used (100% left), empty thread",
+        "contextWindowInitialTurn": "Context window: 0% used (100% left), first turn",
+        "contextWindowRecalculating": "Context window recalculating after compaction ({{modelLimit}} token limit)",
+        "contextWindowUnavailable": "Context window unavailable ({{modelLimit}} token limit; thread occupancy unavailable)"
       },
       "values": {
         "left": "left",
@@ -994,73 +1523,76 @@
         "packet": "Packet",
         "drift": "Drift",
         "compactionDelta": "Compaction delta"
-      }
-    },
-    "cursor": {
-      "fullAccessRequired": "Cursor runs only with Full Access.",
-      "useFullAccess": "Use Full Access"
+      },
+      "tooltipEstimatedLimit": "Estimated window; the provider may report a different effective limit.",
+      "tooltipPercent": "{{usedPercent}}% used ({{remainingPercent}}% left)",
+      "tooltipTitle": "Context window",
+      "tooltipTitleCompaction": "Until compaction",
+      "tooltipTokensUsed": "{{used}} / {{modelLimit}} tokens used",
+      "tooltipUnavailable": "Unavailable",
+      "compactionSettings": "Compaction settings",
+      "compactAt": "Compact at",
+      "compactAtCapped": "Compacts at {{max}}, the most this model allows.",
+      "aboutUsage": "What counts toward the context window",
+      "breakdown": {
+        "label": "Context breakdown",
+        "fixed": "System and tools",
+        "summary": "Summary",
+        "conversation": "Conversation"
+      },
+      "compactedBy": "Compacted by"
     },
     "composerArea": {
+      "openProviders": "Open Providers",
       "selectProvider": "Select a provider below to start chatting.",
       "selectThread": "Select or create a thread before sending messages.",
-      "selectedModelMissing": "Selected model may be unavailable. Refresh curated models from the actions menu.",
-      "addApiKey": "Add an API key in Settings to start.",
+      "selectedModelMissing": "Selected model may be unavailable. Open the model list to load the current models.",
+      "connectProvider": "Connect a provider to start: add an API key, sign in with an account, or start a local model.",
       "switchToExecute": "Switch to [[canon:execute]]",
-      "imagesDisabled": "Images are disabled for this model. File attachments remain enabled.",
-      "pipeline": {
-        "stepRunning": "Step {{currentStep}}/{{totalSteps}}: {{stepName}}",
-        "completed": "Pipeline complete",
-        "failedAt": "Pipeline failed at {{stepName}}",
-        "cancelled": "Pipeline cancelled",
-        "starting": "Starting pipeline ({{totalSteps}} steps)..."
-      },
-      "council": {
-        "completed": "Council complete ({{successCount}}/{{memberCount}} successful)",
-        "failed": "Council failed",
-        "cancelled": "Council cancelled",
-        "running": "Council running ({{memberCount}} member{{suffix}})..."
-      }
+      "imagesDisabled": "Images are disabled for this model. File attachments remain enabled."
     },
     "permissionMode": {
-      "planActive": "[[canon:plan]] mode: research and plan tools are available; project changes are blocked.",
-      "thinkingActive": "[[canon:thinking]] mode: read and research tools are available; project changes are blocked.",
-      "planDormant": "[[canon:plan]] mode disables tool execution for this turn.",
-      "thinkingDormant": "[[canon:thinking]] mode disables tool execution for this turn.",
+      "scopeNote": "Applies to this thread only.",
+      "confirmFullAccessTitle": "Switch to [[canon:full_access]]?",
+      "confirmFullAccessMessage": "[[canon:full_access]] can run destructive commands, perform global installs, and request elevated host access without asking. Deleting or moving outside the project asks every time, in every mode; the system temporary folder is exempt in [[canon:full_access]]. Protected locations and prohibited operations stay blocked.",
+      "confirmFullAccessAction": "Use [[canon:full_access]]",
       "label": "Permission",
       "groupAriaLabel": "Permission mode",
       "optionsAriaLabel": "Permission mode options",
       "helpers": {
-        "ask": "Prompt before risky actions",
-        "autonomy": "Act inside workspace guardrails",
-        "fullAccess": "Host-level tool execution"
+        "ask": "Project edits and safe commands run automatically. Asks before risky actions, network access, or access outside the project.",
+        "autonomy": "Runs project commands without routine prompts. Asks on the first network or install use in the project session; outside access and protected changes still ask.",
+        "fullAccess": "Runs host commands and file changes directly. Deleting or moving outside the project still asks, except in the system temporary folder. Prohibited operations stay blocked."
       }
     },
-    "dispatchConfirmation": {
-      "dispatchFailed": "Dispatch failed.",
-      "executed": "Dispatch Executed",
-      "executedDescription": "{{count}} agent{{suffix}} dispatched. Results will appear below as agents complete.",
-      "failed": "Dispatch Failed",
-      "unknownError": "Unknown error.",
-      "retry": "Retry",
-      "title": "Task Dispatch Plan",
-      "selected": "{{selected}}/{{total}} selected",
-      "dispatching": "Dispatching...",
-      "executeTasks": "Execute {{count}} task{{suffix}}"
+    "timelineActions": {
+      "synthesize_direction": "Plan direction response sent",
+      "draft_plan": "Create implementation plan",
+      "revise_plan": "Revise implementation plan",
+      "implement_plan": "Implement plan",
+      "terminate_plan": "Terminate plan",
+      "continue_helpers": "Use the result"
     },
-    "timeline": {
-      "showEarlier": "Show {{count}} earlier",
-      "showEarlierAriaLabel": "Show up to {{count}} earlier timeline entries. {{hiddenCount}} hidden."
+    "turnReasons": {
+      "helpersReported": "Helpers reported",
+      "commandFinished": "Background command finished"
+    },
+    "sendReplacement": {
+      "title": "Stop the current response?",
+      "message": "Sending now stops the current response. Its work may be incomplete. Your draft and attachments will stay here if you keep it running.",
+      "confirm": "Stop and send",
+      "cancel": "Keep running"
     },
     "questionUser": {
       "clarificationNeeded": "Clarification Needed",
-      "waitingOnYou": "Waiting On You",
       "recommended": "Recommended",
       "yourAnswer": "Your answer",
       "answerPlaceholder": "Type your answer…",
       "answerHint": "Send a quick answer here, or keep editing in the composer below.",
       "sending": "Sending...",
       "sendAnswer": "Send",
-      "sendAnswerTitle": "Send answer (Enter)"
+      "sendAnswerTitle": "Send answer (Enter)",
+      "questionBody": "Question"
     },
     "mcpElicitation": {
       "sendFailed": "Could not send this response."
@@ -1072,7 +1604,7 @@
     "providerTerms": {
       "providerFallback": "this provider",
       "title": "Before using {{providerName}}",
-      "lead": "You're responsible for this provider's terms. Prompts and tool activity can leave this machine.",
+      "lead": "You're responsible for this provider's terms. Prompts and tool activity can leave this machine. Replies are generated by AI models and can be wrong.",
       "cancel": "Cancel",
       "openTerms": "Open terms",
       "continue": "Continue"
@@ -1083,7 +1615,8 @@
         "finishedWithErrors": "finished with errors",
         "finishedWithWarnings": "finished with warnings",
         "finished": "finished",
-        "running": "running"
+        "running": "running",
+        "interrupted": "interrupted"
       },
       "filters": {
         "all": "All",
@@ -1110,6 +1643,7 @@
     },
     "fileChanges": {
       "header": "Files changed: {{count}}",
+      "conflictCount": "{count, plural, one {# conflict} other {# conflicts}}",
       "unknownFile": "Unknown file",
       "updatedAgo": "updated {{time}}",
       "changeType": {
@@ -1124,17 +1658,29 @@
       "syncStatus": {
         "deleted": "deleted",
         "undone": "undone",
-        "conflict": "conflict"
+        "conflict": "conflict",
+        "discardedDraft": "discarded draft",
+        "draftUntracked": "not recorded by ADDOM",
+        "draftUntrackedTitle": "ADDOM kept no saved version of this change, so it cannot be undone from here.",
+        "changedLater": "changed later",
+        "changedOutside": "changed outside ADDOM",
+        "conflictTitle": "Another change landed on this file while this turn was editing it. Review the diff.",
+        "changedOutsideTitle": "The file was changed outside ADDOM after this turn. Undo is off so that change is kept.",
+        "changedLaterThreadTitle": "A later turn changed this file again. Undo it from that turn.",
+        "changedLaterOtherThreadTitle": "Another thread changed this file after this turn. Undo it from there.",
+        "changedLaterYouTitle": "You edited this file after this turn, so undo is off.",
+        "changedLaterRestoredTitle": "An earlier version of this file was restored after this turn."
       },
       "reason": {
         "changedSinceTurn": "Changed since this turn",
-        "missingRevisionMetadata": "Missing revision metadata"
+        "missingRevisionMetadata": "Missing revision metadata",
+        "renameNotUndoable": "Renames can't be undone here"
       },
       "actions": {
         "fallbackAction": "Action",
         "openInEditor": "Open in editor",
         "openInDocumentViewer": "Open in document viewer",
-        "openArtifacts": "Open [[canon:artifacts]]",
+        "openArtifacts": "Open Artifacts",
         "copyPath": "Copy path",
         "deleting": "Deleting...",
         "deleteFile": "Delete file",
@@ -1151,29 +1697,30 @@
         "expandForFile": "Expand preview for {{path}}",
         "fileChangeFallback": "file change",
         "limited": "preview limited",
-        "limitWithLineCount": "File size exceeds preview limits ({{lineCount}} lines). Open in editor or [[canon:artifacts]] to inspect changes.",
-        "limitNoLineCount": "File size exceeds preview limits. Preview is disabled above {{maxLines}} lines."
+        "limitWithLineCount": "File size exceeds preview limits ({{lineCount}} lines). Open in editor or Artifacts to inspect changes.",
+        "limitNoLineCount": "File size exceeds preview limits. Preview is disabled above {{maxLines}} lines.",
+        "collapsedRegions": "Collapsed regions: {{total}}",
+        "partialShown": "Showing +{{shownAdded}} −{{shownRemoved}} in preview",
+        "scrollForMore": "Scroll for more"
       },
       "dialogs": {
         "undoOne": {
-          "title": "Undo File Change",
-          "message": "Restore the previous version of {{path}}?",
-          "confirm": "Undo Change"
+          "title": "Undo this change?",
+          "message": "{{path}} goes back to its earlier version.",
+          "confirm": "Undo"
         },
         "deleteOne": {
-          "title": "Delete Created File",
-          "message": "Delete {{path}}? This removes the file created in this turn from disk.",
-          "confirm": "Delete File"
+          "title": "Delete this file?",
+          "message": "{{path}} was created by the assistant. Deleting it removes it from disk.",
+          "confirm": "Delete"
         },
         "undoAll": {
-          "title": "Undo File Changes",
-          "message": "Restore the previous version for {{count}} file{{suffix}}?",
-          "confirm": "Undo Changes"
+          "title": "Undo these changes?",
+          "message": "{count, plural, one {# file goes back to its earlier version.} other {# files go back to their earlier versions.}}"
         },
         "deleteAll": {
-          "title": "Delete Created Files",
-          "message": "Delete {{count}} file{{suffix}} created in this turn? This removes them from disk.",
-          "confirm": "Delete Files"
+          "title": "Delete the created files?",
+          "message": "{count, plural, one {# file created by the assistant is removed from disk.} other {# files created by the assistant are removed from disk.}}"
         }
       },
       "feedback": {
@@ -1189,17 +1736,17 @@
         "conflict": "{{path}}: changed since this turn.",
         "actionFailed": "{{path}}: {{message}}",
         "undoAllUnavailable": "Undo all unavailable (missing revision metadata).",
-        "undoAllSummary": "Undo all: {{success}} succeeded{{conflicts}}{{failed}}{{skipped}}.",
-        "undoAllFailed": "Undo all failed.",
+        "undoAllSummary": "{count, plural, one {Undid changes to # file.} other {Undid changes to # files.}}",
+        "undoAllFailed": "Could not undo the changes.",
         "deleteAllUnavailable": "Delete all unavailable (missing revision metadata).",
-        "deleteAllSummary": "Delete created files: {{success}} succeeded{{conflicts}}{{failed}}{{skipped}}.",
-        "deleteAllFailed": "Delete created files failed."
+        "deleteAllSummary": "{count, plural, one {Deleted # file.} other {Deleted # files.}}",
+        "bulkConflicts": "{count, plural, one {# file changed since and was left as it is.} other {# files changed since and were left as they are.}}",
+        "bulkFailed": "{count, plural, one {# file could not be changed.} other {# files could not be changed.}}",
+        "deleteAllFailed": "Could not delete the files."
       },
       "activity": {
         "undoOne": "Undid file change: {{path}}",
-        "deleteOne": "Deleted created file: {{path}}",
-        "undoAll": "Undo all file changes ({{success}} succeeded{{conflicts}}{{failed}}{{skipped}})",
-        "deleteAll": "Deleted created files ({{success}} succeeded{{conflicts}}{{failed}}{{skipped}})"
+        "deleteOne": "Deleted created file: {{path}}"
       },
       "bulkActions": {
         "undoingTitle": "Undoing file changes",
@@ -1209,17 +1756,17 @@
       }
     },
     "roleConfirmation": {
-      "title": "[[canon:ai_generated_agent_role]]",
-      "saveRole": "[[canon:save_role]]",
-      "saveRoleAndContinue": "[[canon:save_role_continue]]",
-      "useForDelegation": "[[canon:use_for_delegation]]",
+      "title": "AI-generated agent role",
+      "saveRole": "Save role",
+      "saveRoleAndContinue": "Save role and continue",
+      "useForDelegation": "Use for this delegation",
       "saving": "Saving...",
       "starting": "Starting...",
       "saved": "Role \"{{name}}\" saved",
       "usedForDelegation": "Role \"{{name}}\" used for this delegation",
       "savedDescription": "Available for delegation immediately.",
       "usedTemporaryDescription": "This temporary role will be removed automatically after the delegation finishes.",
-      "roleName": "[[canon:role_name]]",
+      "roleName": "Role name",
       "instructions": "Instructions",
       "noInstructions": "No instructions",
       "provider": "Provider",
@@ -1299,10 +1846,8 @@
         "cancel": "Cancel"
       },
       "errors": {
-        "cachedOpenFailed": "Unable to open cached attachment file.",
-        "unavailable": "Attachment open is unavailable in this build.",
-        "historyUnavailable": "This attachment cannot be reopened because its data is unavailable in timeline history.",
-        "openFailed": "Unable to open attachment file."
+        "blockedType": "ADDOM does not open programs or scripts. Right-click the file to save it or show it in its folder.",
+        "cachedOpenFailed": "Unable to open cached attachment file."
       },
       "labels": {
         "pdfAttachment": "PDF attachment",
@@ -1321,7 +1866,7 @@
         "openPdfAttachment": "Open PDF attachment",
         "openFileAttachment": "Open file attachment",
         "clickOpenViewer": "Click to open in viewer",
-        "clickOpenFile": "Click to open file"
+        "openInPlayer": "Open in your video player"
       },
       "dialogs": {
         "openFileAriaLabel": "Open file confirmation",
@@ -1329,26 +1874,14 @@
         "closeFileOpenAriaLabel": "Close file open confirmation",
         "openPdfDescription": "This file will open outside ADDOM using your system PDF application.",
         "openPdfConfirm": "Open PDF"
-      }
-    },
-    "planRequests": {
-      "label": {
-        "memoryReview": "Inject Memory Context",
-        "artifactReview": "Inject [[canon:artifacts]] Context",
-        "webIngest": "Ingest Website",
-        "runRequest": "Run Request"
       },
-      "summary": {
-        "from": "from #{{value}}",
-        "to": "to #{{value}}",
-        "tags": "tags: {{value}}",
-        "sources": "sources: {{value}}",
-        "limit": "limit {{value}}",
-        "files": "files: {{value}}",
-        "latestOnly": "latest only",
-        "revisionsPerFile": "revisions/file: {{value}}",
-        "fromRev": "from rev {{value}}",
-        "toRev": "to rev {{value}}"
+      "gallery": {
+        "previous": "Previous image",
+        "next": "Next image",
+        "position": "{{current}} of {{total}}"
+      },
+      "turnFiles": {
+        "label": "Files from this turn"
       }
     },
     "toolExecution": {
@@ -1368,69 +1901,182 @@
         "toolFailed": "{{toolName}} - failed",
         "toolDone": "{{toolName}} - done"
       }
+    },
+    "providerSelector": {
+      "localProviderHelp": "Start {{name}} and enable its local server. Configure its address in Settings → Providers.",
+      "localProviderSettings": "Set up {{name}}",
+      "notRunning": "Not running",
+      "noModelsLoaded": "No models loaded",
+      "contextTokens": "Context: {{formattedCount}} tokens",
+      "catalogRates": "Catalog base USD / 1M tokens: {{input}} input, {{output}} output",
+      "ratesUnknown": "Price unavailable",
+      "planIncluded": "Included in plan"
+    },
+    "compliance": {
+      "modelSwitch": "Compliance reminder: model switched from {{from}} to {{to}}. Review provider/model usage terms for this thread context.",
+      "muteSession": "Mute session",
+      "muteSessionTitle": "Don’t show this notice again during this app session",
+      "newProvider": "new provider",
+      "previousProvider": "previous provider",
+      "providerSwitch": "Compliance reminder: provider switched from {{from}} to {{to}}. Review routing and provider terms for this thread context."
+    },
+    "modelMenu": {
+      "showModelsWithoutTools": "Show models that cannot use tools ({{count}})",
+      "hideModelsWithoutTools": "Hide models that cannot use tools",
+      "openrouterClassifierRoute": "Safety classifier, not a chat model.",
+      "openrouterOutputUnknown": "OpenRouter does not list what this model returns.",
+      "openrouterNoTextOutput": "Does not return plain text replies, so it cannot run chat turns."
+    },
+    "turnMessages": {
+      "sentDuringTurn": "You, during this turn",
+      "queueFull": "The queue holds {{count}} messages. Remove one or wait for the turn to end.",
+      "tooLongForTurn": "Messages added to a running turn hold up to {{count}} characters. This one is queued and starts its own turn.",
+      "tooLongItem": "Over {{count}} characters: starts its own turn",
+      "statusSending": "Sending to this turn…",
+      "inTurnHeading": "Sent to this turn. Read at its next step, or sent after the turn if it ends first.",
+      "editInTurnItem": "Edit message {{index}} sent to this turn",
+      "removeInTurnItem": "Remove message {{index}} sent to this turn",
+      "alreadyRead": "The turn already read this message, so it stays as sent.",
+      "turnEnding": "The turn is ending. This message goes back to the queue, where you can edit or remove it.",
+      "queuePausedStopped": "Queued. Paused because the turn was stopped.",
+      "queuePausedFailed": "Queued. Paused because the turn failed.",
+      "queuePausedQuestion": "Queued. Paused until you answer the question.",
+      "queuePausedAway": "Queued. Paused because the turn ended while this chat was not open.",
+      "queuePausedRestart": "Queued. Paused because ADDOM was restarted before the turn finished.",
+      "queueAfterTurn": "Queued. Sent when this turn is over, one turn each.",
+      "queueSending": "Queued. Sending the next message.",
+      "sendIntoTurn": "Send into this turn",
+      "sendNow": "Send now",
+      "regionLabel": "Messages sent during the turn",
+      "queueCount": "{{count}} of {{max}} queued",
+      "sendNext": "Send next",
+      "editItem": "Edit queued message {{index}}",
+      "edit": "Edit",
+      "removeItem": "Remove queued message {{index}}",
+      "remove": "Remove",
+      "escapeAgain": "Press Esc again to stop",
+      "sendIntoTurnEnter": "Send into this turn (Enter). Tab queues it for after the turn. Esc twice stops the turn.",
+      "queueEnter": "Queue for after this turn (Enter). Esc twice stops the turn.",
+      "inTurnHeadingDecision": "Sent to this turn. Read when it continues after your decision, or sent after the turn ends.",
+      "helperWakeFailed": "Agents finished. Their results are waiting because the last turn failed.",
+      "helperWakeStopped": "Agents ended. Their results are waiting because you stopped the turn.",
+      "helperWakeLimit": "Agents finished. ADDOM paused after three automatic turns.",
+      "wakeUseResult": "{count, plural, one {Use the result} other {Use the results}}",
+      "commandWakeFailedNamed": "{{command}} finished, but the last turn failed.",
+      "commandWakeStoppedNamed": "{{command}} finished after you stopped the turn.",
+      "commandWakeBlockedNamed": "{{command}} finished. ADDOM could not start a turn for its result.",
+      "commandWakeLimitNamed": "{{command}} finished. ADDOM paused after three automatic turns.",
+      "commandWakeStoppedByUserNamed": "{{command}} was stopped. Its result is waiting.",
+      "helperRunning": "Agents are running.",
+      "helperStop": "Stop agents",
+      "helperWakeHelpersStopped": "Agents stopped. Their partial results are waiting.",
+      "helperWakeBlocked": "Agents finished. ADDOM could not start a turn for their results.",
+      "commandRunning": "Background command is running. ADDOM will continue when it finishes.",
+      "commandStop": "Stop command",
+      "commandWakeFailed": "{count, plural, one {A background command finished. Its result is waiting because the last turn failed.} other {Background commands finished. Their results are waiting because the last turn failed.}}",
+      "commandWakeStopped": "{count, plural, one {A background command finished. Its result is waiting because you stopped the turn.} other {Background commands finished. Their results are waiting because you stopped the turn.}}",
+      "commandWakeLimit": "{count, plural, one {A background command finished. ADDOM paused after three automatic turns.} other {Background commands finished. ADDOM paused after three automatic turns.}}",
+      "commandWakeBlocked": "{count, plural, one {A background command finished. ADDOM could not start a turn for its result.} other {Background commands finished. ADDOM could not start a turn for their results.}}",
+      "commandRunningPaused": "Background command is running. Automatic continuation is paused.",
+      "commandWakeStoppedByUser": "{count, plural, one {Background command stopped. Its result is waiting.} other {Background commands stopped. Their results are waiting.}}"
+    },
+    "providerRuntimeBadge": {
+      "nativeLabel": "Provider runtime",
+      "nativeTitle": "Uses provider-native runtime semantics."
+    },
+    "noActionNotice": {
+      "title": "No action ran in this turn.",
+      "declined": "You did not approve.",
+      "blocked": "ADDOM blocked the requested actions.",
+      "invalid": "The requested actions had invalid arguments.",
+      "mixed": "You did not approve some actions; ADDOM blocked the rest."
+    },
+    "fileReference": {
+      "notInProject": "No file with this name in this project"
+    },
+    "userMessage": {
+      "showFull": "Show full message ({count, plural, one {# more line} other {# more lines}})",
+      "showLess": "Show less"
+    },
+    "changes": {
+      "title": "Changes",
+      "scope": {
+        "turn": "This turn",
+        "all": "All turns"
+      },
+      "scopeLabel": "Show changes from",
+      "undoTurn": "Undo turn",
+      "undoTurnTitle": "Undo this turn’s changes that are still current",
+      "deleteCreated": "Delete created",
+      "deleteCreatedTitle": "Delete the files this turn created",
+      "pickTurn": "Choose a turn",
+      "turnFallback": "Turn {{index}}",
+      "fileCount": "{count, plural, one {# file} other {# files}}",
+      "turnCount": "{count, plural, one {# turn} other {# turns}}",
+      "expandFile": "Show changes in {{path}}",
+      "collapseFile": "Hide changes in {{path}}",
+      "empty": "No file changes in this thread yet.",
+      "unchangedLines": "{count, plural, one {# unchanged line} other {# unchanged lines}}",
+      "openInGit": "Open in Git",
+      "wrapLines": "Wrap long lines",
+      "combined": "All turns combined",
+      "showFullLine": "{count, plural, one {… show full line (# character)} other {… show full line (# characters)}}",
+      "foldLine": "fold line",
+      "badgeNew": "New",
+      "badgeDeleted": "Deleted",
+      "openAll": "Open all files",
+      "closeAll": "Close all files",
+      "filterFiles": "Filter files",
+      "noFilterMatch": "No file matches this filter.",
+      "clearFilter": "Clear filter"
+    },
+    "modeMenu": {
+      "executeDescription": "Works on the project: runs tools and changes files within your permissions.",
+      "planDescription": "Researches the task and writes a plan. No project changes.",
+      "thinkingDescription": "Explores or explains a question. No project changes.",
+      "executeOnly": "This provider only runs in [[canon:execute]] mode.",
+      "nextMode": "Next mode, from the message box",
+      "changed": "{{mode}} mode"
+    },
+    "fileOpen": {
+      "browser": "Open in ADDOM’s browser",
+      "systemBrowser": "Open in system browser"
     }
   },
   "toolApprovalOverlay": {
-    "header": {
-      "title": "AI wants to:",
-      "reviewFileChanges": "Review the proposed file changes, then approve or deny",
-      "reviewDiff": "Review the diff below, then approve or deny",
-      "approveFilesystem": "Approve to allow this action on your filesystem",
-      "expiresIn": "Expires in {{time}}"
-    },
     "footer": {
       "expired": "Approval expired",
-      "enterDisabled": "Enter shortcut disabled for elevated approvals",
-      "shortcuts": "Shortcuts: Enter allow, Esc deny",
       "submitting": "Submitting approval..."
     },
     "actions": {
       "deny": "Deny (Esc)",
-      "allowForSession": "Allow For Session",
-      "allowForSessionTitle": "Allow and remember this approval for the current app session when supported",
-      "openGuardrails": "Open Guardrails Settings",
-      "openGuardrailsTitle": "Cancel this approval and open Guardrails settings",
-      "allowHostFallback": "Allow Host Fallback",
-      "allowHostFallbackTitle": "Allow host fallback (one-shot)",
-      "allowHostFullAccessThisTurn": "Allow Host Full Access (This Turn)",
-      "allowHostFullAccessThisTurnTitle": "Allow host full access for the rest of this turn",
-      "allowHostFullAccess": "Allow Host Full Access",
-      "allowHostFullAccessTitle": "Allow host full access (one-shot)",
-      "allowWslCompatibility": "Allow WSL Compatibility Run",
-      "allowWslCompatibilityTitle": "Allow a one-shot WSL compatibility run",
-      "allowDisabledWslTitle": "Use explicit WSL compatibility approval for this command",
-      "allowDisabledHostTitle": "Use explicit host full access action for this command",
+      "openGuardrailsTitle": "Denies this request and opens Settings › Guardrails.",
+      "allowHostFallbackTitle": "Run this install once on your computer, outside the isolated environment.",
+      "allowHostFullAccessThisTurnTitle": "Run commands with full access to your computer until this turn ends.",
+      "allowHostFullAccessTitle": "Run this command once with full access to your computer.",
+      "allowWslCompatibilityTitle": "Run this install once in WSL.",
       "allowTitle": "Allow (Enter)",
-      "allowDisabled": "Allow (disabled)",
-      "allowCaution": "Allow (caution)",
-      "allow": "Allow"
+      "alwaysAllowCommandTitle": "Run this exact command in this project without asking again. Remove it any time in Settings > Safety.",
+      "allowRestOfTurnTitle": "Run further project commands in this turn without asking. Network use, installs and anything outside the project still ask.",
+      "allowBrowserRestOfTurnTitle": "Allow ordinary browser actions on the same origin for this turn. Uploads, JavaScript and recordings still ask.",
+      "allowFetchRestOfTurnTitle": "Fetch other pages from this site in this turn without asking. Other sites still ask.",
+      "confirmOnceTitle": "Allow this one action. The next one asks again."
     },
     "review": {
-      "grantedRoot": "Granted Root",
+      "grantedRoot": "Allowed folder",
       "empty": "No file changes were included in this approval request.",
       "file": "File",
-      "unknownPath": "(unknown path)",
+      "unknownPath": "(no path given)",
       "noDiff": "No diff was provided for this file change."
     },
     "policy": {
-      "runCommandTitle": "Run Command Policy",
-      "browserActionTitle": "Browser Action Policy",
-      "warnings": "Warnings",
-      "hints": "Hints",
-      "explicitHostElevation": "Explicit Host Elevation Required",
-      "explicitHostElevationDescription": "This command exceeds `workspace_safe` policy. Use the dedicated one-shot host_full_access action to proceed.",
-      "explicitWslApproval": "Explicit WSL Compatibility Approval Required",
-      "explicitWslApprovalDescription": "WSL is not a security boundary. This approval acknowledges a compatibility run with host filesystem reachability, not a contained sandbox."
+      "terminalVisibleOpen": "If approved, ADDOM opens a terminal you can see in this chat. The assistant keeps using that same terminal.",
+      "terminalVisibleReuse": "Uses the terminal already open in this chat ({{sessionId}})."
     },
     "diff": {
       "file": "file",
       "newFile": "new file",
       "noChanges": "No changes detected."
-    },
-    "risk": {
-      "readOnly": "Read-only",
-      "writesFile": "Writes file",
-      "runsCode": "Runs code"
     },
     "intent": {
       "runCommand": "Run command",
@@ -1438,54 +2084,208 @@
       "openTerminal": "Open terminal",
       "useTerminal": "Use terminal",
       "useBrowser": "Use browser",
+      "browser": {
+        "inspect": "Inspect the page",
+        "readText": "Read the page's text",
+        "click": "Click",
+        "type": "Type",
+        "press": "Press",
+        "findElements": "Find on the page",
+        "listOptions": "List the options",
+        "consoleMessages": "Read the page's console",
+        "networkErrors": "Read network errors",
+        "screenshot": "Take a screenshot",
+        "scroll": "Scroll",
+        "waitFor": "Wait for the page",
+        "pageInfo": "Read the page's details",
+        "fillForm": "Fill in a form",
+        "selectOption": "Select",
+        "hover": "Point at",
+        "accessibilityTree": "Read the page's structure",
+        "startRecording": "Start a video recording",
+        "doubleClick": "Double-click",
+        "rightClick": "Right-click",
+        "drag": "Drag",
+        "answerDialog": "Answer the page's question",
+        "answerDownload": "Save a download"
+      },
       "reviewFileChanges": "Review file changes",
       "createDirectory": "Create directory",
-      "scopeSandboxUnavailable": "Sandbox unavailable; host fallback is available.",
-      "scopeInstallSandbox": "Runs in the install sandbox.",
-      "scopeHostAccess": "Requires host access.",
-      "scopeWorkspaceShell": "Runs in the workspace shell.",
+      "closeTerminal": "Close terminal",
+      "readFile": "Read file",
+      "outlineFile": "Outline file",
+      "readFileLines": "Read file lines",
+      "searchInFile": "Search in file",
+      "searchCode": "Search code",
+      "findFiles": "Find files",
+      "listDirectory": "List directory",
+      "readToolResult": "Read saved tool output",
+      "readSource": "Reopen earlier source",
+      "searchConversation": "Search earlier conversation",
+      "writeFile": "Write file",
+      "editFile": "Edit file",
+      "editFiles": "Edit files",
+      "deleteFile": "Delete file",
+      "deletePlan": "Delete plan",
+      "renameFile": "Rename file",
+      "restoreFileVersion": "Restore file version",
+      "applyAgentChange": "Apply agent change",
+      "gitStatus": "Check Git status",
+      "gitDiff": "View Git changes",
+      "gitLog": "View Git history",
+      "gitCommit": "Commit changes",
+      "gitRestoreFile": "Restore file from Git",
+      "fetchPage": "Fetch web page",
+      "webSearch": "Search the web",
+      "listBackgroundJobs": "List background jobs",
+      "stopBackgroundJob": "Stop background job",
+      "listSkills": "List skills",
+      "installSkill": "Install skill",
+      "delegateToAgents": "Delegate to agents",
+      "grantAccess": "Grant extra access",
+      "scopeSandboxUnavailable": "The isolated environment isn't available; you can run this install on your computer instead.",
+      "scopeInstallSandbox": "Installs inside an isolated environment.",
+      "scopeInstallWsl": "Installs in WSL.",
+      "scopeHostAccess": "Runs with full access to your computer, not just the project.",
+      "scopeOutsideProject": "Outside the project: {{folder}}",
+      "scopeWorkspaceShell": "Runs in the project folder.",
+      "scopeBackground": "Starts in the background and keeps running after this turn.",
       "scopeBrowserTarget": "Target: {{target}}",
-      "scopeTerminalHostPath": "Opens against a host path.",
+      "scopeBrowserForm": "Target: {{target}}\nAllow also covers the other fields of this form. Sending it asks again.",
+      "scopeTerminalHostPath": "Opens in a folder outside the project.",
       "scopeWorkingDirectory": "Working directory: {{cwd}}",
-      "warningExplicitHost": "This needs an explicit host access decision.",
-      "warningExplicitWsl": "WSL can reach host files. Use the explicit WSL action only if that is intended.",
-      "warningSandboxFallback": "The sandbox route is unavailable. Host fallback is a one-time exception.",
-      "warningPrivateNetwork": "This targets a local or private network address.",
-      "warningTerminalOutsideWorkspace": "This terminal opens outside the workspace."
+      "scopeCommitAll": "Stages all changes, then commits.",
+      "scopeCommitPaths": "Stages and commits: {{paths}}",
+      "scopeCommitStaged": "Commits the changes already staged.",
+      "warningExplicitHost": "Runs with full access to your computer, not just the project.",
+      "warningExplicitWsl": "WSL can reach the files on your computer, so it doesn't isolate this install. Allow only if that's fine.",
+      "warningPrivateNetwork": "This page is on this computer or your local network.",
+      "warningFileUpload": "The page receives this file and may send it on at once.",
+      "warningExecuteJs": "This script runs in the page: it can read and change what the page shows and send requests as the page.",
+      "scopeLocalServer": "Calls a local server: {{target}}",
+      "scopeAddomData": "Targets ADDOM's protected data folder.",
+      "saveAttachment": "Save attachment",
+      "startAgents": "Start these agents?",
+      "runWithoutCostLimit": "Run without a cost limit?",
+      "allowMoreSubagents": "Allow more subagents?",
+      "allowSubagents": "Allow subagents?",
+      "allowMoreAgents": "Allow more agents?",
+      "instructionFile": {
+        "global": {
+          "change": "Change your ADDOM.md for all projects?",
+          "create": "Create your ADDOM.md for all projects?"
+        },
+        "agents": {
+          "change": "Change this project's AGENTS.md?",
+          "create": "Create this project's AGENTS.md?"
+        },
+        "project": {
+          "change": "Change this project's ADDOM.md?",
+          "create": "Create this project's ADDOM.md?"
+        }
+      },
+      "warningDownload": "Saves a file from this site in your Downloads folder."
     },
     "production": {
       "deny": "Deny",
-      "allowForSession": "Allow for session",
-      "openGuardrails": "Settings",
-      "allowHostFallback": "Host fallback",
-      "allowHostFullAccessThisTurn": "Host this turn",
-      "allowHostFullAccess": "Host once",
-      "allowWslCompatibility": "WSL once",
-      "allowDisabled": "Choose explicit action",
-      "allowCaution": "Allow",
+      "openGuardrails": "Deny and open Guardrails",
+      "allowHostFallback": "Run on my computer",
+      "allowHostFullAccessThisTurn": "Allow for this turn",
+      "allowHostFullAccess": "Allow once",
+      "allowWslCompatibility": "Allow in WSL once",
       "allow": "Allow",
-      "explicitActionRequired": "Use an explicit approval action for this request.",
-      "browserRisk": "External action",
-      "reviewRisk": "Review",
       "details": "Details",
-      "requestData": "Request data"
+      "alwaysAllowCommand": "Always allow this command",
+      "allowRestOfTurn": "Allow for this turn",
+      "allowSiteRestOfTurn": "Allow this site for this turn",
+      "allowOnce": "Allow once",
+      "confirmOnceWarning": "Deletes or moves files outside the project. ADDOM asks every time, in every mode.",
+      "confirmOnceWarnings": {
+        "projectWipe": "Can remove project files or rewrite Git history. ADDOM asks every time in Ask and Autonomy; a turn grant never covers it.",
+        "publish": "Publishes outside the project. ADDOM asks every time in Ask and Autonomy.",
+        "hostConfiguration": "Changes system settings, services or scheduled tasks. ADDOM asks every time in Ask and Autonomy.",
+        "processStop": "Stops a running process, which may not be one ADDOM started. ADDOM asks every time in Ask and Autonomy.",
+        "processStopOwn": "Stops {{job}}, which ADDOM started. ADDOM asks every time in Ask and Autonomy.",
+        "dataFolder": "Uses ADDOM's own data folder. ADDOM asks every time in Ask and Autonomy.",
+        "unresolvedDelete": "Deletes or moves a path ADDOM can only locate when the command runs. ADDOM asks every time, in every mode.",
+        "generic": "ADDOM asks every time for this kind of action.",
+        "delegation": "Your choice applies to this request only."
+      }
     },
-    "productionPolicy": {
-      "command": "Command policy",
-      "browser": "Browser policy",
-      "terminal": "Terminal policy",
-      "hostAccessRequired": "Host access required",
-      "hostAccessDescription": "Use an explicit host action if this should run outside workspace-safe limits.",
-      "wslCompatibility": "WSL compatibility",
-      "wslDescription": "WSL can reach host files. Use the WSL action only when that is intended.",
-      "notes": "Notes"
+    "expiresIn": "Auto-deny in {{time}}",
+    "inline": {
+      "ariaLabel": "Approval needed: {{label}}",
+      "announce": "Approval needed: {{label}}. Press Enter to allow or Escape to deny.",
+      "moreWaiting": "More waiting in this thread: {{count}}",
+      "askedByAgent": "Asked by agent: {{name}}",
+      "askedByUnnamedAgent": "Asked by an agent"
+    },
+    "plainDetails": {
+      "touch": {
+        "folder": "Folder: {{value}}",
+        "outside": "Outside the project: {{value}}",
+        "network": "Network: {{value}}",
+        "packages": "Packages: {{value}}"
+      },
+      "reason": {
+        "outsideDelete": "It deletes something outside the project.",
+        "unresolvedDelete": "It deletes or moves something ADDOM can only locate when the command runs.",
+        "outsideChange": "It changes files outside the project.",
+        "outsidePath": "It uses paths outside the project.",
+        "outsideFolder": "It runs in a folder outside the project.",
+        "dataFolder": "It reaches ADDOM’s protected data folder. Saved-key vault access is blocked.",
+        "unknownCommand": "This command isn’t on ADDOM’s list of known safe commands.",
+        "network": "It may connect to the internet.",
+        "privateNetwork": "It connects to a local or private network address.",
+        "systemInstall": "It installs software for the whole system.",
+        "projectInstall": "It installs packages for this project.",
+        "packageDownload": "It may download and run a package.",
+        "privileged": "It needs administrator rights or changes the system.",
+        "gitMetadata": "It changes Git history or settings.",
+        "projectWipe": "It can wipe the project or rewrite Git history.",
+        "publish": "It publishes something outside this computer.",
+        "hostConfiguration": "It changes system configuration, such as environment variables, the registry, services or scheduled tasks.",
+        "processStop": "It stops a running process.",
+        "longRunning": "It keeps running in the background.",
+        "generic": "Your current permission mode asks before this kind of action."
+      }
+    },
+    "delegation": {
+      "agentCount": "Agents for this request: {{agents}}.",
+      "subagentStep": "Subagents allowed: {{step}}.",
+      "settingStep": "Your setting: {{step}}.",
+      "stepOff": "Off",
+      "stepVeryHigh": "Very high",
+      "raiseAgents": "This request used all its extra agents ({{used}}). Allow raises the limit to {{next}}.",
+      "unpricedRoutes": "No price is known for {{routes}}, so your cost limit cannot apply. Allow runs this request without that limit; other limits stay."
+    },
+    "repeatedCall": {
+      "warning": "The model made this same call {{count}} times in a row, after ADDOM told it the result had not changed.",
+      "continue": "Continue one more round",
+      "continueTitle": "Run this call once more. If the model repeats it again, ADDOM asks again.",
+      "endTurn": "End turn",
+      "endTurnTitle": "End this turn (Esc)"
+    },
+    "instructionFile": {
+      "keptOutOfGit": "Kept out of git.",
+      "onlyBlankLines": "Only blank lines or spacing change.",
+      "willKeepOutOfGit": "ADDOM will keep it out of git.",
+      "trackedByGit": "Git tracks this file, so the change can be committed.",
+      "notIgnoredByGit": "Git does not ignore this file.",
+      "partial": "Not every changed line is shown.",
+      "showWhole": "Show the whole file after the change",
+      "hideWhole": "Hide the whole file"
     }
   },
   "common": {
     "close": "Close",
     "clear": "Clear",
     "clearAll": "Clear all",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "no": "No",
+    "saveFailed": "Could not save",
+    "saving": "Saving…",
+    "yes": "Yes"
   },
   "errorBoundary": {
     "technicalDetails": "Technical details",
@@ -1503,116 +2303,6 @@
       "title": "{{panelLabel}} could not be displayed.",
       "description": "Retry this panel to restore it. Your project and thread data are unchanged.",
       "retry": "Retry panel"
-    }
-  },
-  "settingsInstructions": {
-    "title": "Using ADDOM",
-    "updated": "Last updated {{date}}",
-    "description": "A concise guide to current ADDOM behavior, safety defaults, and where to look when you need a refresher.",
-    "sections": {
-      "chat-modes": {
-        "title": "Chat Modes",
-        "items": {
-          "0": "`[[canon:execute]]` lets ADDOM use enabled tools under the selected [[canon:permission_mode]] (`[[canon:ask]]`, `[[canon:autonomy]]`, or `[[canon:full_access]]`).",
-          "1": "`[[canon:plan]]` keeps the turn tool-free and focuses on options, questions, and next steps.",
-          "2": "`[[canon:thinking]]` is for brainstorming and tradeoffs without tool execution.",
-          "3": "Choosing `[[canon:implement_plan]]` switches the chat back to `[[canon:execute]]` before sending."
-        }
-      },
-      "tool-approvals": {
-        "title": "Tool Approvals",
-        "items": {
-          "0": "`[[canon:ask]]` prompts before risky actions, `[[canon:autonomy]]` suppresses routine prompts, and `[[canon:full_access]]` grants host-level tool execution for the turn.",
-          "1": "Even in `[[canon:full_access]]`, destructive command blocklists still apply to clearly dangerous host operations.",
-          "2": "Command requests are checked against your command-safety policy before they can run.",
-          "3": "Background commands appear in `[[canon:background_jobs]]`, where you can inspect or stop them."
-        }
-      },
-      "memory": {
-        "title": "Memory Behavior",
-        "items": {
-          "0": "Project memory stores notes, summaries, and auto-logged context locally in SQLite.",
-          "1": "Older auto-logs can be compressed after the threshold you set in Settings.",
-          "2": "Compressed entries are archived, not deleted, and can still be reviewed.",
-          "3": "Memory activity is visible in chat and in the Memory panel."
-        }
-      },
-      "continuity": {
-        "title": "[[canon:continuity_engine]]",
-        "items": {
-          "0": "Continuity keeps track of goals, decisions, open loops, errors, and file references across turns.",
-          "1": "Its retrieval scope defaults to `thread + project` and can be tuned in Settings.",
-          "2": "Profiles such as `economy`, `balanced`, and `deep` control how much continuity is injected.",
-          "3": "Continuity events appear in the timeline when retrieval, packet building, or compaction runs.",
-          "4": "Drift checks can warn when a new turn appears to conflict with established context."
-        }
-      },
-      "artifacts": {
-        "title": "[[canon:artifacts]] Behavior",
-        "items": {
-          "0": "Each approved AI file write creates an artifact revision for that file.",
-          "1": "[[canon:artifacts]] support diff review, rollback/apply, and revision metadata.",
-          "2": "Artifact context can include bounded revision history, not only the latest version."
-        }
-      },
-      "workspace": {
-        "title": "[[canon:workspace]] Persistence",
-        "items": {
-          "0": "Projects, threads, and timeline events persist locally in SQLite.",
-          "1": "Switching provider or model keeps the active thread and can offer context bootstrap actions.",
-          "2": "Reset controls support thread-level, project-level, and full-workspace clearing."
-        }
-      },
-      "commands": {
-        "title": "[[canon:background_jobs]]",
-        "items": {
-          "0": "Long-running tasks such as dev servers, watchers, and detached OpenAI responses may run in the background so chat can continue.",
-          "1": "Use `[[canon:background_jobs]]` to inspect output, stop a task, or review background activity.",
-          "2": "Persisted command output is trimmed to keep timelines responsive."
-        }
-      },
-      "command-palette": {
-        "title": "[[canon:command_palette]]",
-        "items": {
-          "0": "Open the global `[[canon:command_palette]]` with `Ctrl+Shift+P` to search actions across ADDOM.",
-          "1": "Use `Up` and `Down` to navigate, `Enter` to run, and `Esc` to close.",
-          "2": "Commands are searchable by title and aliases such as `switch project`, `autofix`, or `outline`.",
-          "3": "Disabled commands stay visible with a reason, such as no active thread or no open editor tab.",
-          "4": "Recent commands are shown when search is empty for faster repeat workflows."
-        }
-      },
-      "streaming-responses": {
-        "title": "Streaming Responses",
-        "items": {
-          "0": "Assistant answers stream into the chat as response chunks instead of waiting for the full turn to finish.",
-          "1": "Chunk size and cadence depend on the provider and model and are not exact tokenizer units.",
-          "2": "ADDOM smooths chunk delivery in the UI to reduce flicker while preserving real-time progress.",
-          "3": "Reasoning text appears only when the provider exposes it; ADDOM does not fabricate hidden chain-of-thought."
-        }
-      },
-      "runbook": {
-        "title": "Turn [[canon:runbook]] Transparency",
-        "items": {
-          "0": "Each model turn is grouped into a collapsed `Turn [[canon:runbook]]` in chat with chronological actions.",
-          "1": "[[canon:runbook]]s include approvals, command steps, file changes, usage updates, and turn state.",
-          "2": "Turns with file writes show a `Files changed` card with per-file +/- counts, previews, and review actions.",
-          "3": "Undo actions include conflict guards such as `Changed since this turn` to avoid unsafe reverts.",
-          "4": "Reasoning text shown in the UI is provider-only; ADDOM never fabricates hidden chain-of-thought."
-        }
-      },
-      "moa": {
-        "title": "[[canon:moa]] Mode",
-        "items": {
-          "0": "`[[canon:moa]]` delegates parallel agent tasks while the orchestrator keeps final authority.",
-          "1": "Agent roles are configured in Settings and can use templates as editable starting points.",
-          "2": "Delegations enforce limits such as task caps, timeouts, token budgets, and output truncation.",
-          "3": "Budget warnings can require an explicit choice before an expensive delegation proceeds.",
-          "4": "Agent file writes are optional, disabled by default, and staged as artifact suggestions rather than direct disk writes.",
-          "5": "Only the orchestrator can finalize staged agent revisions through explicit apply actions.",
-          "6": "[[canon:moa]] lifecycle events are visible in both the [[canon:runbook]] and the [[canon:moa]] panel.",
-          "7": "[[canon:moa]] can consume substantially more tokens than a single-agent turn, so monitor policy and usage metrics."
-        }
-      }
     }
   },
   "commandPalette": {
@@ -1650,7 +2340,7 @@
       "direct_agents_are_only_available_in_execute_mode": "Agents are only available in [[canon:execute]] mode",
       "enable_moa_first": "Enable [[canon:moa]] first",
       "wait_for_the_current_response_to_finish": "Wait for the current response to finish",
-      "provider_model_switch_context_banner_is_not_active": "Provider/model switch context banner is not active",
+      "provider_model_switch_context_banner_is_not_active": "Available right after you switch provider or model",
       "open_a_file_in_editor_first": "Open a file in Editor first",
       "open_a_markdown_file_in_editor_first": "Open a Markdown file in Editor first",
       "open_the_editor_and_select_code_first": "Open the Editor and select code first",
@@ -1669,6 +2359,12 @@
     },
     "commands": {
       "nav": {
+        "toggleProjects": {
+          "title": "Show or Hide Project List"
+        },
+        "toggleSidePanel": {
+          "title": "Show or Hide Side Panel"
+        },
         "chat": {
           "title": "Go to Chat"
         },
@@ -1676,7 +2372,7 @@
           "title": "Go to Editor"
         },
         "artifacts": {
-          "title": "Go to [[canon:artifacts]]"
+          "title": "Go to Artifacts"
         },
         "memory": {
           "title": "Go to Memory"
@@ -1687,14 +2383,11 @@
         "openProjectFolder": {
           "title": "Open Project Folder"
         },
-        "sidebar": {
-          "toggle": {
-            "expandTitle": "Expand Sidebar",
-            "collapseTitle": "Collapse Sidebar"
-          }
-        },
         "projectEntry": {
           "title": "Open Projects"
+        },
+        "shortcuts": {
+          "title": "Keyboard Shortcuts"
         }
       },
       "chat": {
@@ -1721,25 +2414,26 @@
         "openThreadSelector": {
           "title": "Open Thread Selector"
         },
+        "openTerminal": {
+          "title": "Open Terminal"
+        },
+        "openGit": {
+          "title": "Open Git"
+        },
+        "openChanges": {
+          "title": "Open Changes"
+        },
+        "openBrowser": {
+          "title": "Open Browser"
+        },
         "openBackgroundJobs": {
-          "title": "Open [[canon:background_jobs]]"
+          "title": "Open Commands"
         },
         "openDirectAgents": {
           "title": "Open Direct Agents Menu"
         },
         "toggleMoa": {
           "title": "Toggle [[canon:moa]] Mode"
-        },
-        "inject": {
-          "memory": {
-            "title": "Inject Memory Into Chat"
-          },
-          "artifacts": {
-            "title": "Inject [[canon:artifacts]] Into Chat"
-          },
-          "both": {
-            "title": "Inject Memory + [[canon:artifacts]]"
-          }
         }
       },
       "terminal": {
@@ -1756,7 +2450,7 @@
           "title": "Take Over Terminal"
         },
         "handBack": {
-          "title": "Hand Back Terminal to AI"
+          "title": "Let AI use this shell"
         },
         "interrupt": {
           "title": "Interrupt Terminal"
@@ -1805,42 +2499,119 @@
         }
       },
       "memory": {
-        "exportProjectJson": {
-          "title": "Export Project Context JSON",
-          "alerts": {
-            "failedTitle": "Export failed",
-            "failedMessage": "Failed to export context JSON: {{error}}",
-            "completedTitle": "Export complete",
-            "completedMessage": "Exported context JSON.\n\nFile: {{filePath}}\nMemory nodes: {{memoryNodeCount}}\nArtifact files: {{artifactFileCount}}\nArtifact revisions: {{artifactRevisionCount}}"
-          }
-        },
         "openPanel": {
           "title": "Open Memory Panel"
         }
       }
+    },
+    "searchAriaLabel": "Search commands",
+    "title": "Command palette"
+  },
+  "agentReport": {
+    "findings": "Findings",
+    "recommendations": "Recommendations",
+    "stagedChanges": "Staged Changes",
+    "scorecard": "Scorecard",
+    "summary": "Summary",
+    "finding": "Finding",
+    "file": "File",
+    "evidence": "Evidence",
+    "suggestion": "Suggestion",
+    "priority": "Priority",
+    "rationale": "Rationale",
+    "change": "Change",
+    "score": "Score",
+    "recommendationNumber": "Recommendation {number}",
+    "changeNumber": "Change {number}",
+    "scoreNumber": "Score {number}",
+    "level": {
+      "info": "Info",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "changeType": {
+      "create": "Create",
+      "update": "Update",
+      "delete": "Delete",
+      "rename": "Rename"
     }
   },
   "executionStream": {
-    "showEarlier": "Show {{count}} earlier event{{suffix}}",
+    "evidence": {
+      "command": "Command",
+      "path": "Path",
+      "query": "Query",
+      "url": "URL",
+      "input": "Input",
+      "output": "Output",
+      "stderr": "Stderr",
+      "outputStream": "Output ({{stream}})",
+      "outputRetention": "Output retention",
+      "outputRetentionDetail": "Earlier output was omitted from this bounded preview.",
+      "result": "Result",
+      "resultMissing": "No result was recorded for this step.",
+      "exitCode": "Exit code",
+      "duration": "Duration",
+      "approvalWait": "Waited for approval",
+      "jumpToLatest": "Jump to latest",
+      "backgroundStarted": "Started in the background · job {{job}}"
+    },
+    "status": {
+      "deniedByYou": "Denied by you",
+      "approvalExpired": "Approval expired",
+      "actionDenied": "Action denied",
+      "delegationOff": "Agent delegation off",
+      "budgetReached": "Budget reached",
+      "notAvailable": "Not available to this agent",
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "interrupted": "Interrupted",
+      "completed": "Completed",
+      "working": "Working…",
+      "waitingForYou": "Waiting for you",
+      "noActions": "No actions were run",
+      "outputLimitReached": "Output limit reached",
+      "loadingModel": "Loading the model…",
+      "readingConversation": "Reading the conversation…"
+    },
+    "showEarlier": "Show earlier events ({{total}})",
     "thought": {
       "verb": "Reasoned",
-      "briefly": "briefly",
       "show": "Show reasoning",
-      "hide": "Hide reasoning"
+      "hide": "Hide reasoning",
+      "thinking": "Thinking…"
     },
     "transport": {
       "startingTurn": "Starting turn"
     },
     "compaction": {
-      "requested": "Compacting context",
       "running": "Compacting context",
-      "applied": "OpenAI compaction applied",
-      "failed": "OpenAI compaction failed",
-      "milestoneTitle": "Context compacted before the next turn",
+      "failedTitle": "Context compaction failed",
+      "milestoneTitle": "Context compacted",
       "milestoneDetail": {
-        "codexThreadCompaction": "Codex account thread compaction",
-        "providerServerSide": "OpenAI server-side compaction",
-        "manualServerSide": "OpenAI manual server-side compaction"
+        "localSummary": "Local continuity summary",
+        "stepsSummarized": "{{count}} steps summarized",
+        "stepsSummarizedOne": "1 step summarized"
+      },
+      "notice": {
+        "tokens": "{{before}} → {{after}} tokens",
+        "summaryLabel": "Compaction summary",
+        "estimateHint": "≈ marks an estimate of the prepared context.",
+        "part": "Part {{n}} of {{total}}"
+      },
+      "automaticTitle": "Context automatically compacted",
+      "manualTitle": "Context manually compacted",
+      "label": {
+        "contextCompacted": "Context compacted ({{count}} earlier steps summarized)",
+        "contextCompactedOne": "Context compacted (1 earlier step summarized)"
+      },
+      "wait": {
+        "waiting": "Compaction is waiting for the provider rate limit",
+        "retryIn": "Retrying in {{count}} s"
       }
     },
     "progress": {
@@ -1864,6 +2635,7 @@
       "terminalResizeNamed": "Resizing {{terminalLabel}}",
       "terminalSignal": "Signaling terminal session",
       "terminalSignalNamed": "Signaling {{terminalLabel}}",
+      "backgroundStop": "Stopping background command",
       "terminalClose": "Closing terminal session",
       "terminalCloseNamed": "Closing {{terminalLabel}}"
     },
@@ -1873,6 +2645,7 @@
       "writeFile": "Wrote {{pathLabel}}",
       "editFile": "Updated {{pathLabel}}",
       "readFile": "Read {{pathLabel}}",
+      "fileOutline": "Outlined {{pathLabel}}",
       "deleteFile": "Deleted {{pathLabel}}",
       "rollbackFile": "Rolled back {{pathLabel}}",
       "renameFile": "Renamed {{oldPath}} to {{newPath}}",
@@ -1900,8 +2673,6 @@
       "commandDenied": "Command denied in {{commandScope}}",
       "revisionApplyFailed": "Revision apply failed",
       "revisionApplied": "Revision applied",
-      "planUpdated": "Plan updated",
-      "planUpdatedBatch": "Plan updated ({{count}} changes)",
       "genericToolResult": "{{toolName}} {{verb}}",
       "actionFinished": "Action finished",
       "ranCommand": "Ran command",
@@ -1923,6 +2694,7 @@
       "terminalResizeNamed": "Resized {{terminalLabel}}",
       "terminalSignal": "Terminal session signaled",
       "terminalSignalNamed": "Signaled {{terminalLabel}}",
+      "backgroundStop": "Stopped background command",
       "terminalClose": "Closed terminal",
       "terminalCloseNamed": "Closed {{terminalLabel}}"
     },
@@ -1936,8 +2708,8 @@
     },
     "header": {
       "title": "Execution Stream",
-      "show": "Show live execution stream",
-      "hide": "Hide live execution stream",
+      "show": "Show execution details",
+      "hide": "Hide execution details",
       "awaitingFirstEvent": "Awaiting first event",
       "eventCount": "{{count}} event{{suffix}}",
       "hiddenSummary": "Showing the latest {{visibleItemCount}} events. {{hiddenItemCount}} earlier event{{eventSuffix}} hidden.",
@@ -1947,7 +2719,12 @@
         "completed": "completed",
         "started": "started",
         "generic": "{{status}}"
-      }
+      },
+      "stoppedByYou": "Stopped by you",
+      "failedSteps": "{count, plural, one {# step failed} other {# steps failed}}",
+      "fileCount": "{count, plural, one {# file} other {# files}}",
+      "showChanges": "Show changes",
+      "undone": "Undone"
     },
     "output": {
       "openCopyOptions": "Open copy options",
@@ -1955,23 +2732,12 @@
       "copyVisibleOutput": "Copy visible output",
       "copyPersistedPreview": "Copy persisted preview",
       "commandOutput": "Command output",
-      "showCommandOutput": "Show command output",
-      "hideCommandOutput": "Hide command output",
       "truncated": "Output truncated"
     },
     "bridge": {
       "native": {
-        "activity": "Codex app-server activity",
-        "webSearch": "Codex app-server web search",
-        "command": "Codex app-server command: {{commandName}}",
         "commandSummary": "{{total}} commands · {{completed}} completed · {{failed}} failed",
-        "commandSummaryPending": "{{total}} commands · outcome details unavailable",
-        "fileChangeOne": "Codex app-server file change",
-        "fileChangeOther": "Codex app-server file changes",
-        "mcpTool": "Codex app-server MCP tool: {{toolName}}",
-        "imageView": "Codex app-server image view",
-        "planGenerated": "Codex app-server plan generated",
-        "reviewMode": "Codex review mode activity"
+        "commandSummaryPending": "{{total}} commands · outcome details unavailable"
       },
       "source": {
         "urlTitle": "Source: {{title}}",
@@ -2002,7 +2768,6 @@
         "recoveredStoredResponse": "Recovered the final response from stored state",
         "storedRecoveryFailed": "Stored-response recovery failed",
         "recovered": "Reconnected after retry {{attempt}}/{{maxAttempts}}",
-        "bypassed": "Using the standard OpenAI transport for this turn",
         "fallback": "Falling back to the standard OpenAI stream",
         "exhausted": "Reconnect exhausted ({{attempt}}/{{maxAttempts}})",
         "cancelled": "Reconnect cancelled ({{attempt}}/{{maxAttempts}})"
@@ -2016,124 +2781,758 @@
         "noTextOutput": "OpenAI background response completed with no text output.",
         "errorPrefix": "Error: {{message}}"
       }
+    },
+    "toolLabels": {
+      "verbs": {
+        "command": {
+          "active": "Running",
+          "completed": "Ran",
+          "failed": "Failed"
+        },
+        "file_read": {
+          "active": "Reading",
+          "completed": "Read",
+          "failed": "Failed to read"
+        },
+        "file_outline": {
+          "active": "Outlining",
+          "completed": "Outlined",
+          "failed": "Failed to outline"
+        },
+        "file_list": {
+          "active": "Listing",
+          "completed": "Listed",
+          "failed": "Failed to list"
+        },
+        "folder_create": {
+          "active": "Creating folder",
+          "completed": "Created folder",
+          "failed": "Failed to create folder"
+        },
+        "file_write": {
+          "active": "Writing",
+          "completed": "Wrote",
+          "failed": "Failed to write"
+        },
+        "file_edit": {
+          "active": "Editing",
+          "completed": "Edited",
+          "failed": "Failed to edit"
+        },
+        "file_delete": {
+          "active": "Deleting",
+          "completed": "Deleted",
+          "failed": "Failed to delete"
+        },
+        "search": {
+          "active": "Searching",
+          "completed": "Searched",
+          "failed": "Search failed"
+        },
+        "conversation_search": {
+          "active": "Searching earlier conversation for",
+          "completed": "Searched earlier conversation for",
+          "failed": "Conversation search failed"
+        },
+        "conversation_read": {
+          "active": "Reopening an earlier source",
+          "completed": "Reopened an earlier source",
+          "failed": "Failed to reopen an earlier source"
+        },
+        "tool_lookup": {
+          "active": "Looking up tools",
+          "completed": "Looked up tools",
+          "failed": "Tool lookup failed"
+        },
+        "plan": {
+          "active": "Updating plan",
+          "completed": "Updated plan",
+          "failed": "Plan update failed"
+        },
+        "plan_read": {
+          "active": "Reading plan",
+          "completed": "Read plan",
+          "failed": "Failed to read plan"
+        },
+        "task_list": {
+          "active": "Updating task list",
+          "completed": "Updated task list",
+          "failed": "Task list update failed"
+        },
+        "web_search": {
+          "active": "Searching the web for",
+          "completed": "Searched the web for",
+          "failed": "Web search failed"
+        },
+        "web": {
+          "active": "Fetching",
+          "completed": "Fetched",
+          "failed": "Fetch failed"
+        },
+        "browser": {
+          "active": "Using browser",
+          "completed": "Used browser",
+          "failed": "Browser action failed"
+        },
+        "agent": {
+          "active": "Running agent",
+          "completed": "Ran agent",
+          "failed": "Agent failed"
+        },
+        "tool": {
+          "active": "Running tool",
+          "completed": "Ran tool",
+          "failed": "Tool failed"
+        }
+      },
+      "fallbacks": {
+        "command": {
+          "active": "Running command",
+          "completed": "Ran command",
+          "failed": "Command failed"
+        },
+        "file_read": {
+          "active": "Reading file",
+          "completed": "Read file",
+          "failed": "Failed to read file"
+        },
+        "file_outline": {
+          "active": "Outlining file",
+          "completed": "Outlined file",
+          "failed": "Failed to outline file"
+        },
+        "file_list": {
+          "active": "Listing folder",
+          "completed": "Listed folder",
+          "failed": "Failed to list folder"
+        },
+        "folder_create": {
+          "active": "Creating folder",
+          "completed": "Created folder",
+          "failed": "Failed to create folder"
+        },
+        "file_write": {
+          "active": "Writing file",
+          "completed": "Wrote file",
+          "failed": "Failed to write file"
+        },
+        "file_edit": {
+          "active": "Editing file",
+          "completed": "Edited file",
+          "failed": "Failed to edit file"
+        },
+        "file_delete": {
+          "active": "Deleting file",
+          "completed": "Deleted file",
+          "failed": "Failed to delete file"
+        },
+        "search": {
+          "active": "Searching files",
+          "completed": "Searched files",
+          "failed": "Search failed"
+        },
+        "conversation_search": {
+          "active": "Searching earlier conversation",
+          "completed": "Searched earlier conversation",
+          "failed": "Conversation search failed"
+        },
+        "conversation_read": {
+          "active": "Reopening an earlier source",
+          "completed": "Reopened an earlier source",
+          "failed": "Failed to reopen an earlier source"
+        },
+        "tool_lookup": {
+          "active": "Looking up tools",
+          "completed": "Looked up tools",
+          "failed": "Tool lookup failed"
+        },
+        "plan": {
+          "active": "Updating plan",
+          "completed": "Updated plan",
+          "failed": "Plan update failed"
+        },
+        "plan_read": {
+          "active": "Reading plan",
+          "completed": "Read plan",
+          "failed": "Failed to read plan"
+        },
+        "task_list": {
+          "active": "Updating task list",
+          "completed": "Updated task list",
+          "failed": "Task list update failed"
+        },
+        "web_search": {
+          "active": "Searching the web",
+          "completed": "Searched the web",
+          "failed": "Web search failed"
+        },
+        "web": {
+          "active": "Fetching page",
+          "completed": "Fetched page",
+          "failed": "Fetch failed"
+        },
+        "browser": {
+          "active": "Using browser",
+          "completed": "Used browser",
+          "failed": "Browser action failed"
+        },
+        "agent": {
+          "active": "Running agent",
+          "completed": "Ran agent",
+          "failed": "Agent failed"
+        },
+        "tool": {
+          "active": "Running tool",
+          "completed": "Ran tool",
+          "failed": "Tool failed"
+        }
+      },
+      "stopped": {
+        "command": {
+          "cancelled": "Command cancelled",
+          "interrupted": "Command interrupted"
+        },
+        "file_read": {
+          "cancelled": "File read cancelled",
+          "interrupted": "File read interrupted"
+        },
+        "file_outline": {
+          "cancelled": "File outline cancelled",
+          "interrupted": "File outline interrupted"
+        },
+        "file_list": {
+          "cancelled": "Folder listing cancelled",
+          "interrupted": "Folder listing interrupted"
+        },
+        "folder_create": {
+          "cancelled": "Folder creation cancelled",
+          "interrupted": "Folder creation interrupted"
+        },
+        "file_write": {
+          "cancelled": "File write cancelled",
+          "interrupted": "File write interrupted"
+        },
+        "file_edit": {
+          "cancelled": "File edit cancelled",
+          "interrupted": "File edit interrupted"
+        },
+        "file_delete": {
+          "cancelled": "File delete cancelled",
+          "interrupted": "File delete interrupted"
+        },
+        "search": {
+          "cancelled": "Search cancelled",
+          "interrupted": "Search interrupted"
+        },
+        "conversation_search": {
+          "cancelled": "Conversation search cancelled",
+          "interrupted": "Conversation search interrupted"
+        },
+        "conversation_read": {
+          "cancelled": "Source lookup cancelled",
+          "interrupted": "Source lookup interrupted"
+        },
+        "tool_lookup": {
+          "cancelled": "Tool lookup cancelled",
+          "interrupted": "Tool lookup interrupted"
+        },
+        "plan": {
+          "cancelled": "Plan update cancelled",
+          "interrupted": "Plan update interrupted"
+        },
+        "plan_read": {
+          "cancelled": "Plan read cancelled",
+          "interrupted": "Plan read interrupted"
+        },
+        "task_list": {
+          "cancelled": "Task list update cancelled",
+          "interrupted": "Task list update interrupted"
+        },
+        "web_search": {
+          "cancelled": "Web search cancelled",
+          "interrupted": "Web search interrupted"
+        },
+        "web": {
+          "cancelled": "Fetch cancelled",
+          "interrupted": "Fetch interrupted"
+        },
+        "browser": {
+          "cancelled": "Browser action cancelled",
+          "interrupted": "Browser action interrupted"
+        },
+        "agent": {
+          "cancelled": "Agent cancelled",
+          "interrupted": "Agent interrupted"
+        },
+        "agent_start": {
+          "cancelled": "Agent start cancelled",
+          "interrupted": "Agent start interrupted"
+        },
+        "agent_wait": {
+          "cancelled": "Wait for an agent cancelled",
+          "interrupted": "Wait for an agent interrupted"
+        },
+        "agent_message": {
+          "cancelled": "Message to an agent cancelled",
+          "interrupted": "Message to an agent interrupted"
+        },
+        "agent_message_received": {
+          "cancelled": "Message from an agent cancelled",
+          "interrupted": "Message from an agent interrupted"
+        },
+        "agent_stop": {
+          "cancelled": "Agent stop cancelled",
+          "interrupted": "Agent stop interrupted"
+        },
+        "agent_change": {
+          "cancelled": "Agent change cancelled",
+          "interrupted": "Agent change interrupted"
+        },
+        "agent_list": {
+          "cancelled": "Agent check cancelled",
+          "interrupted": "Agent check interrupted"
+        },
+        "agent_catalog": {
+          "cancelled": "Agent lookup cancelled",
+          "interrupted": "Agent lookup interrupted"
+        },
+        "tool": {
+          "cancelled": "Tool cancelled",
+          "interrupted": "Tool interrupted"
+        }
+      },
+      "agentsNotStarted": "Agents not started",
+      "incompleteRequest": "Incomplete request",
+      "taskListUnchanged": "Task list unchanged",
+      "taskListNotesUpdated": "Updated notes",
+      "taskListAndNotesUpdated": "Updated task list and notes",
+      "agentLimitExceeded": "Over the agent limit",
+      "waitingForApproval": "Waiting for approval",
+      "gitStatus": "Git status",
+      "gitDiff": "Git diff",
+      "gitLog": "Git history",
+      "operations": {
+        "file_save_attachment": {
+          "active": "Saving attachment",
+          "completed": "Saved attachment",
+          "failed": "Failed to save attachment"
+        },
+        "file_rename": {
+          "active": "Renaming",
+          "completed": "Renamed",
+          "failed": "Failed to rename"
+        },
+        "file_rollback": {
+          "active": "Rolling back",
+          "completed": "Rolled back",
+          "failed": "Failed to roll back"
+        },
+        "git_commit": {
+          "active": "Committing",
+          "completed": "Committed",
+          "failed": "Commit failed"
+        },
+        "git_restore": {
+          "active": "Restoring",
+          "completed": "Restored",
+          "failed": "Failed to restore"
+        },
+        "file_show": {
+          "active": "Showing",
+          "completed": "Showed",
+          "failed": "Failed to show",
+          "made": {
+            "screenshot": {
+              "active": "Showing a screenshot",
+              "completed": "Showed a screenshot",
+              "failed": "Failed to show a screenshot"
+            },
+            "print": {
+              "active": "Showing the printed page",
+              "completed": "Showed the printed page",
+              "failed": "Failed to show the printed page"
+            },
+            "recording": {
+              "active": "Showing a recording",
+              "completed": "Showed a recording",
+              "failed": "Failed to show a recording"
+            }
+          }
+        },
+        "image_generate": {
+          "active": "Generating an image",
+          "completed": "Generated an image",
+          "failed": "Image generation failed"
+        },
+        "agent_start": {
+          "active": "Starting an agent",
+          "completed": "Started an agent",
+          "failed": "Agent did not start",
+          "named": {
+            "active": "Starting {{name}}",
+            "completed": "Started {{name}}",
+            "failed": "{{name}} did not start"
+          }
+        },
+        "agent_wait": {
+          "active": "Waiting for an agent",
+          "completed": "Waited for an agent",
+          "failed": "Waiting for an agent failed",
+          "named": {
+            "active": "Waiting for {{name}}",
+            "completed": "Waited for {{name}}",
+            "failed": "Waiting for {{name}} failed"
+          }
+        },
+        "agent_message": {
+          "active": "Sending a message to an agent",
+          "completed": "Sent a message to an agent",
+          "failed": "Message to an agent failed",
+          "named": {
+            "active": "Sending a message to {{name}}",
+            "completed": "Sent a message to {{name}}",
+            "failed": "Message to {{name}} failed"
+          }
+        },
+        "agent_message_received": {
+          "active": "Receiving a message from an agent",
+          "completed": "Received a message from an agent",
+          "failed": "Message from an agent failed",
+          "named": {
+            "active": "Receiving a message from {{name}}",
+            "completed": "Received a message from {{name}}",
+            "failed": "Message from {{name}} failed"
+          }
+        },
+        "agent_stop": {
+          "active": "Stopping an agent",
+          "completed": "Stopped an agent",
+          "failed": "Could not stop agent",
+          "named": {
+            "active": "Stopping {{name}}",
+            "completed": "Stopped {{name}}",
+            "failed": "Could not stop {{name}}"
+          }
+        },
+        "agent_change": {
+          "active": "Applying an agent’s change",
+          "completed": "Applied an agent’s change",
+          "failed": "Could not apply an agent’s change"
+        },
+        "agent_list": {
+          "active": "Checking on agents",
+          "completed": "Checked on agents",
+          "failed": "Could not check on agents"
+        },
+        "agent_catalog": {
+          "active": "Checking available agents",
+          "completed": "Checked available agents",
+          "failed": "Could not check available agents"
+        }
+      },
+      "browserActions": {
+        "fill": {
+          "active": "Filling in the form",
+          "completed": "Filled in the form",
+          "partial": "Filled in {{done}} of {{total}} fields",
+          "failed": "Filling in the form failed"
+        },
+        "open": {
+          "active": "Opening",
+          "completed": "Opened",
+          "failed": "Failed to open"
+        },
+        "screenshot": {
+          "active": "Taking screenshot",
+          "completed": "Took screenshot",
+          "failed": "Screenshot failed"
+        },
+        "inspect": {
+          "active": "Inspecting page",
+          "completed": "Inspected page",
+          "failed": "Page inspection failed"
+        },
+        "click": {
+          "active": "Clicking",
+          "completed": "Clicked",
+          "failed": "Click failed",
+          "plain": {
+            "active": "Clicking on the page",
+            "completed": "Clicked on the page"
+          }
+        },
+        "type": {
+          "active": "Typing in",
+          "completed": "Typed in",
+          "failed": "Typing failed",
+          "plain": {
+            "active": "Typing in a field",
+            "completed": "Typed in a field"
+          }
+        },
+        "select": {
+          "active": "Choosing from",
+          "completed": "Chose from",
+          "failed": "Choice failed",
+          "plain": {
+            "active": "Choosing an option",
+            "completed": "Chose an option"
+          }
+        },
+        "interact": {
+          "active": "Interacting with page",
+          "completed": "Interacted with page",
+          "failed": "Page interaction failed"
+        },
+        "script": {
+          "active": "Running page script",
+          "completed": "Ran page script",
+          "failed": "Page script failed"
+        },
+        "tabs": {
+          "active": "Working with tabs",
+          "completed": "Worked with tabs",
+          "failed": "Tab action failed"
+        },
+        "viewport": {
+          "active": "Setting page size",
+          "completed": "Set page size",
+          "failed": "Setting page size failed"
+        },
+        "conditions": {
+          "active": "Setting test conditions",
+          "completed": "Set test conditions",
+          "failed": "Setting test conditions failed"
+        },
+        "download": {
+          "active": "Answering a download",
+          "completed": "Answered a download",
+          "failed": "Download failed"
+        },
+        "upload": {
+          "active": "Attaching",
+          "completed": "Attached",
+          "failed": "Failed to attach"
+        },
+        "read": {
+          "active": "Reading page text",
+          "completed": "Read page text",
+          "failed": "Reading page text failed"
+        },
+        "find": {
+          "active": "Looking for",
+          "completed": "Looked for",
+          "failed": "Page search failed",
+          "plain": {
+            "active": "Looking for elements on the page",
+            "completed": "Looked for elements on the page"
+          }
+        }
+      }
+    },
+    "clusters": {
+      "command": "{count, plural, one {Ran a command} other {Ran # commands}}",
+      "file_read": "{count, plural, one {Read # file} other {Read # files}}",
+      "file_outline": "{count, plural, one {Outlined # file} other {Outlined # files}}",
+      "file_list": "{count, plural, one {Listed a folder} other {Listed # folders}}",
+      "folder_create": "{count, plural, one {Created a folder} other {Created # folders}}",
+      "file_show": "{count, plural, one {Showed # file} other {Showed # files}}",
+      "image_generate": "{count, plural, one {Generated an image} other {Generated # images}}",
+      "file_write": "{count, plural, one {Wrote # file} other {Wrote # files}}",
+      "file_edit": "{count, plural, one {Edited # file} other {Edited # files}}",
+      "file_delete": "{count, plural, one {Deleted # file} other {Deleted # files}}",
+      "search": "{count, plural, one {Ran a search} other {Ran # searches}}",
+      "conversation_search": "{count, plural, one {Searched earlier conversation} other {Searched earlier conversation # times}}",
+      "conversation_read": "{count, plural, one {Reopened an earlier source} other {Reopened # earlier sources}}",
+      "tool_lookup": "{count, plural, one {Looked up tools} other {Looked up tools # times}}",
+      "plan": "Updated plan",
+      "plan_read": "{count, plural, one {Read plan} other {Read plan # times}}",
+      "task_list": "Updated task list",
+      "web_search": "{count, plural, one {Searched the web} other {Searched the web # times}}",
+      "web": "{count, plural, one {Fetched a page} other {Fetched # pages}}",
+      "browser": "{count, plural, one {Used the browser} other {Used the browser # times}}",
+      "agent": "{count, plural, one {Ran # agent} other {Ran # agents}}",
+      "agent_start": "{count, plural, one {Started an agent} other {Started # agents}}",
+      "agent_wait": "{count, plural, one {Waited for an agent} other {Waited for # agents}}",
+      "agent_message": "{count, plural, one {Sent a message to an agent} other {Sent # messages to agents}}",
+      "agent_message_received": "{count, plural, one {Received a message from an agent} other {Received # messages from agents}}",
+      "agent_stop": "{count, plural, one {Stopped an agent} other {Stopped # agents}}",
+      "agent_change": "{count, plural, one {Applied an agent’s change} other {Applied # agent changes}}",
+      "agent_list": "{count, plural, one {Checked on agents} other {Checked on agents # times}}",
+      "agent_catalog": "{count, plural, one {Checked available agents} other {Checked available agents # times}}",
+      "tool": "{count, plural, one {Ran # tool} other {Ran # tools}}",
+      "allFailed": "{count, plural, one {# tool failed} other {# tools failed}}",
+      "failed": "{{count}} failed",
+      "rateLimited": "{{count}} rate-limited",
+      "siteBlocked": "{{count}} blocked by the site",
+      "withBreakdown": "{{summary}} ({{breakdown}})",
+      "denied": "{{count}} denied",
+      "allCancelled": "{count, plural, one {# tool cancelled} other {# tools cancelled}}",
+      "cancelled": "{{count}} cancelled",
+      "allInterrupted": "{count, plural, one {# tool interrupted} other {# tools interrupted}}",
+      "interrupted": "{{count}} interrupted",
+      "agentStopped": "{count, plural, one {# agent stopped} other {# agents stopped}}",
+      "agentCutOff": "{count, plural, one {# agent cut off} other {# agents cut off}}",
+      "agentFailed": "{count, plural, one {# agent failed} other {# agents failed}}",
+      "commandFailed": "{count, plural, one {# command failed} other {# commands failed}}",
+      "subagents": "{count, plural, one {# subagent} other {# subagents}}"
+    },
+    "actions": {
+      "continue": "Continue in composer",
+      "continueDraft": "Continue from the saved context.",
+      "continueWithAgents": "Continue the interrupted work. Use the saved agent summaries below. Finish unfinished tasks; repeat completed tasks only if their inputs changed or verification is needed. Summaries may be shortened; inspect the saved agent conversation for details.",
+      "agentSummariesUnavailable": "Saved agent summaries could not be loaded. Check completed agent conversations before repeating their tasks."
     }
   },
   "memoryPanel": {
     "title": "Memory",
     "visibleCount": {
       "eventOne": "{{count}} event",
-      "eventOther": "{{count}} events",
-      "nodeOne": "{{count}} node",
-      "nodeOther": "{{count}} nodes"
-    },
-    "controls": {
-      "showArchived": "Show archived",
-      "includeGlobal": "Include global",
-      "exportJsonTitle": "Export memory logs and artifacts to JSON",
-      "exporting": "Exporting...",
-      "exportJson": "Export JSON",
-      "addNode": "Add Node"
+      "eventOther": "{{count}} events"
     },
     "tabs": {
-      "memory": "Durable Memory",
-      "history": "[[canon:thread_history]]"
-    },
-    "export": {
-      "completedTitle": "Export complete",
-      "completedMessage": "Exported context JSON.\n\nFile: {{filePath}}\nMemory nodes: {{memoryNodeCount}}\nArtifact files: {{artifactFileCount}}\nArtifact revisions: {{artifactRevisionCount}}",
-      "failedTitle": "Export failed",
-      "failedMessage": "Failed to export context JSON: {{message}}"
-    },
-    "search": {
-      "placeholder": "Search memory...",
-      "searching": "Searching...",
-      "resultOne": "{{count}} result",
-      "resultOther": "{{count}} results"
-    },
-    "compression": {
-      "latestBatchTitle": "Latest compression batch",
-      "summary": "Compressed logs #{{rangeStart}} to #{{rangeEnd}} into summary node ({{archivedCount}} archived).",
-      "jumpToSummary": "Jump to Summary",
-      "dismiss": "Dismiss"
+      "history": "History",
+      "instructions": "Instructions"
     },
     "loading": {
-      "memory": "Loading memory...",
       "threadHistory": "Loading thread history..."
     },
-    "sections": {
-      "pinned": "Pinned",
-      "allNodes": "All Memory Nodes"
-    },
-    "embedder": {
-      "downloading": "Downloading model {{progress}}%",
-      "loading": "Loading model...",
-      "unavailable": "Embedding unavailable"
-    },
-    "source": {
-      "userMemory": "User memory",
-      "workspaceEvent": "Workspace event",
-      "terminalSummary": "Terminal summary",
-      "validatedDecision": "Validated decision",
-      "referenceNote": "Reference note"
-    },
-    "provenance": {
-      "ariaLabel": "Memory provenance",
-      "origin": "Origin",
-      "terminalSession": "Accepted terminal summary",
-      "session": "Session",
-      "thread": "Thread",
-      "saved": "Saved"
-    },
-    "badges": {
-      "global": "global",
-      "archived": "archived",
-      "deletedThread": "Deleted thread"
-    },
-    "meta": {
-      "deletedThreadOrigin": "{{threadTitle}} · deleted {{time}}"
-    },
-    "actions": {
-      "unpin": "Unpin",
-      "pin": "Pin",
-      "edit": "Edit",
-      "delete": "Delete",
-      "showLess": "Show less",
-      "showMore": "Show more",
-      "continue": "Continue",
-      "continueDraft": "Continue from the saved context."
-    },
-    "scoreRef": "{{score}}% ref",
     "history": {
       "userMessage": "User message",
       "assistantMessage": "Assistant message",
       "emptyTitle": "No thread history yet",
       "noActiveThreadTitle": "No active thread selected",
       "emptyDescription": "User and assistant transcript events for this thread will appear here.",
-      "noActiveThreadDescription": "Open or create a thread to inspect its transcript history."
+      "noActiveThreadDescription": "Open or create a thread to inspect its transcript history.",
+      "you": "You",
+      "assistant": "Assistant",
+      "selectHint": "Select a message to read it in full."
     },
-    "addForm": {
-      "title": "Add New Memory Node",
-      "topicPlaceholder": "Topic / title",
-      "contentPlaceholder": "Write down any context, facts, or instructions...",
-      "tagsPlaceholder": "Tags (comma separated)",
-      "saveAsGlobal": "Save as persistent global memory",
-      "saving": "Saving...",
-      "saveNode": "Save Node"
+    "detail": {
+      "ariaLabel": "Details",
+      "back": "Back"
     },
-    "editForm": {
-      "title": "Edit Memory Node",
-      "closeAriaLabel": "Close memory node editor",
-      "topicPlaceholder": "Topic",
-      "contentPlaceholder": "Content",
-      "tagsPlaceholder": "Tags (comma separated)",
-      "saving": "Saving...",
-      "saveChanges": "Save Changes"
-    },
-    "empty": {
-      "searchTitle": "No matching memories",
-      "title": "No memories yet",
-      "searchDescription": "Try a different search term or clear the search to see all memory nodes.",
-      "description": "Durable memory stores explicit notes, workspace events, accepted terminal summaries, validated decisions, and reference notes. Raw chat turns now live in thread history instead."
+    "instructions": {
+      "titleGlobal": "ADDOM.md · all projects",
+      "titleAgents": "AGENTS.md · this project",
+      "titleProject": "ADDOM.md · this project",
+      "metaGlobal": "Your rules for every project",
+      "metaAgents": "Read by other coding tools too",
+      "metaProject": "Your rules for this project",
+      "metaDeleted": "Deleted outside ADDOM · {{time}}",
+      "metaError": "ADDOM can't read it",
+      "metaMissing": "Not created",
+      "unsavedMark": "unsaved",
+      "pill": {
+        "large": "large",
+        "keptOutOfGit": "kept out of git",
+        "trackedByGit": "tracked by git",
+        "notKeptOut": "not ignored by git",
+        "sharedInGit": "shared in git",
+        "notInGitYet": "not in git yet",
+        "ignoredByGit": "ignored by git"
+      },
+      "loadNone": "Next reply: no instruction files",
+      "loadOne": "Next reply: 1 file, {{tokens}} tokens",
+      "loadOther": "Next reply: {{count}} files, {{tokens}} tokens",
+      "loadShare": "{{share}}% of the space before compaction",
+      "loadWarn": "warns at {{warn}}%",
+      "order": {
+        "intro": "When rules conflict, the first one wins:",
+        "chat": "What you say in the chat",
+        "project": "This project's ADDOM.md",
+        "agents": "AGENTS.md",
+        "global": "ADDOM.md for all projects",
+        "none": " · none",
+        "permissions": "These files guide the model. They don't allow or block actions; permissions do."
+      },
+      "git": {
+        "global": "Stored locally and sent to the selected model",
+        "noRepository": "Not in a git repository",
+        "keptOut": "Kept out of git",
+        "projectTracked": "Tracked by git: anyone with the repository gets it",
+        "projectUntracked": "Not ignored by git",
+        "agentsTracked": "Tracked by git · shared with your team",
+        "agentsUntracked": "Not committed yet",
+        "agentsIgnored": "Ignored by git"
+      },
+      "last": {
+        "outside": "Last change: edited outside ADDOM",
+        "user": "Last change: you, {{time}}, in this panel",
+        "model": "Last change: the model, {{time}}",
+        "modelThread": "Last change: the model, {{time}}, in \"{{thread}}\" ›",
+        "threadTitle": "Opens the thread where this change was made. You can see it and undo it there."
+      },
+      "bothCaption": "On disk (−) and your edits (+)",
+      "empty": {
+        "keepShort": "Each reply carries the whole file, so keep it short.",
+        "project": {
+          "title": "No ADDOM.md in this project yet",
+          "body": "Write rules that every thread in this project should follow: commands, conventions, things to avoid.",
+          "point1": "It is kept out of git: ADDOM adds it to this repository's exclude file before writing it.",
+          "point2": "For rules your team shares, use AGENTS.md instead.",
+          "create": "Create ADDOM.md"
+        },
+        "agents": {
+          "title": "No AGENTS.md in this project yet",
+          "body": "Write rules for anyone working on this project: your team, ADDOM, and other coding tools that read AGENTS.md.",
+          "point1": "It is meant to be committed: ADDOM does not keep it out of git.",
+          "point2": "For rules only you need, use this project's ADDOM.md.",
+          "create": "Create AGENTS.md"
+        },
+        "global": {
+          "title": "No ADDOM.md for all projects yet",
+          "body": "Write rules every project should follow: how you like answers, tools you always use, things to avoid.",
+          "point1": "ADDOM stores this file locally and sends its contents to the models you use, including cloud providers.",
+          "point2": "Project files win over it when they disagree.",
+          "create": "Create ADDOM.md"
+        }
+      },
+      "save": {
+        "button": "Save",
+        "saveNotKeptOut": "ADDOM cannot keep this file out of git, so nothing was written.",
+        "saveTooLarge": "The file is over 4 MiB, so nothing was written.",
+        "saveOutsideFolder": "The file is a link to a file outside its folder, so nothing was written.",
+        "saveNoProject": "Open a project to save this file.",
+        "saveFailed": "ADDOM could not save the file.",
+        "saveLinked": "This file is a symbolic link. Edit its target directly."
+      },
+      "readError": {
+        "outsideFolder": "This file is a link to a file outside its folder, so ADDOM does not read it. Replace the link with the file itself to use it.",
+        "tooLarge": "This file is over 4 MiB, so ADDOM does not read it. Shorten it outside ADDOM.",
+        "notFile": "Something other than a file has this name, so ADDOM does not read it.",
+        "unreadable": "ADDOM could not read this file."
+      },
+      "conflict": {
+        "showBoth": "Show both",
+        "discard": "Discard mine",
+        "overwrite": "Overwrite",
+        "byModel": "The model changed the file after you opened it ({{time}}). Your edits are not saved.",
+        "outside": "The file changed on disk after you opened it (edited outside ADDOM, {{time}}). Your edits are not saved."
+      },
+      "deleted": {
+        "discard": "Discard",
+        "create": "Create again",
+        "text": "The file was deleted outside ADDOM at {{time}}. Threads stop following it at their next message. Your unsaved edits are still here."
+      },
+      "tooBig": "These files are now {{share}}% of the space before this thread compacts. Each edit sends them whole again. Move details the model rarely needs into other files it can read when it needs them.",
+      "footer": {
+        "notOnDisk": "Unsaved edits · not on disk",
+        "unsaved": "Unsaved edits",
+        "savedGlobal": "Saved. Threads get the change at their next message.",
+        "savedProject": "Saved. Threads in this project get the change at their next message."
+      },
+      "groupAll": "All projects",
+      "groupProject": "This project",
+      "noProject": "Open a project to see its files.",
+      "globalPath": "ADDOM's data folder",
+      "notCreated": " · not created",
+      "deletedSuffix": " · deleted",
+      "openInEditor": "Open in editor",
+      "lineOne": "line",
+      "lines": "lines",
+      "tokens": "tokens",
+      "revert": "Revert"
     }
   },
   "workspaceRail": {
@@ -2160,7 +3559,19 @@
     "archiveProjectDialog": {
       "title": "Stop active work and archive project?",
       "message": "Active work in \"{{name}}\" will stop before the project moves to Archive.",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "stopFailedTitle": "Could not archive project"
+    },
+    "folderMissing": {
+      "badge": "Folder missing",
+      "title": "This project's folder is missing",
+      "locate": "Locate folder",
+      "remove": "Remove project",
+      "locateDialogTitle": "Locate the project folder",
+      "locateFailed": "Could not use that folder",
+      "inUse": "That folder is already a project in ADDOM. Choose another.",
+      "activeWork": "Work is still running in this project. Stop it, then try again.",
+      "notFolder": "Choose a folder that exists."
     },
     "removeProjectDialog": {
       "title": "Remove from ADDOM?",
@@ -2202,21 +3613,45 @@
       "open": "Open"
     },
     "empty": {
-      "title": "No recent projects",
-      "description": "Open a folder to start working in the main workspace."
+      "title": "No recent projects"
     },
     "home": {
+      "providerMissing": "No provider connected",
       "placeholder": "Describe a task to start working",
       "noProject": "No project",
       "projectMenu": "Choose target project",
       "start": "Start task",
-      "commandsHint": "Commands"
+      "recent": "Recent",
+      "searchProjects": "Search projects",
+      "noProjectsFound": "No matching projects",
+      "setupLedeTwo": "Two steps and you're ready.",
+      "setupLedeOne": "One step left.",
+      "setupLabel": "Setup steps",
+      "stepModelTitle": "Connect a model",
+      "stepModelBody": "Use an API key, an account, or a local model.",
+      "stepModelDone": "Model connected",
+      "stepConnect": "Connect",
+      "stepChange": "Change",
+      "stepFolderTitle": "Open a project folder",
+      "stepFolderBody": "Choose the folder you want to work in.",
+      "stepFolderDone": "Project folder ready",
+      "keysLocal": "API keys are encrypted and stay on this computer."
+    },
+    "search": {
+      "label": "Search projects and threads",
+      "placeholder": "Search projects and threads",
+      "noResults": "No matching projects or threads",
+      "clear": "Clear search",
+      "noResultsDescription": "Clear search to return to recent projects."
+    },
+    "threads": {
+      "loading": "Loading threads"
     }
   },
   "agents": {
     "fanoutConfirmation": {
       "title": "Launch {{count}} agents?",
-      "description": "The orchestrator requested more agents than your {{limit}}-agent confirmation limit.",
+      "description": "The assistant asked for more agents than your {{limit}}-agent confirmation limit.",
       "stopTurn": "Stop turn",
       "limit": "Limit to {{count}}",
       "launch": "Launch {{count}}"
@@ -2227,7 +3662,6 @@
     "close": "Close agents",
     "settings": "Agent settings",
     "sectionActive": "Active",
-    "sectionDone": "Done · {{count}}",
     "emptyActive": "No active agents",
     "emptyThread": "No agents in this thread.",
     "showMore": "Show {{count}} more",
@@ -2251,15 +3685,32 @@
       "waiting": "Waiting",
       "paused": "Paused",
       "approval_required": "Needs approval",
-      "cancelling": "Cancelling",
+      "cancelling": "Stopping",
       "completed": "Completed",
       "failed": "Failed",
-      "cancelled": "Cancelled"
-    }
+      "cancelled": "Stopped",
+      "cut_off": "Cut off"
+    },
+    "cutOffLine": {
+      "toolRounds": "Stopped at its limit of tool rounds.",
+      "costLimit": "Stopped at the cost limit.",
+      "loopGuard": "Stopped because it kept repeating the same calls.",
+      "stalled": "Stopped because the provider stopped responding.",
+      "withPartial": "{{stop}} Partial results below.",
+      "withoutPartial": "{{stop}} It wrote no partial results.",
+      "timeLimit": "Stopped at its time limit."
+    },
+    "sectionFinished": "Finished · {{count}}",
+    "waitingLocalModel": "Waiting for a free local model"
   },
   "agentConversation": {
+    "failed": "This agent could not finish its task. Check the details.",
     "back": "Back",
+    "backToAgents": "Back to agents",
+    "openFull": "Open in full view",
+    "openInPanel": "Show in side panel",
     "rootLabel": "Thread",
+    "parentLabel": "Parent",
     "regionLabel": "Agent conversation",
     "loading": "Loading transcript…",
     "empty": "No transcript recorded yet.",
@@ -2279,7 +3730,8 @@
       "failure": "The agent action could not be completed.",
       "interrupt": "Interrupt",
       "retry": "Retry",
-      "promote": "Continue as project thread"
+      "promote": "Continue as project thread",
+      "stopping": "Stopping…"
     },
     "origin": {
       "label": "Branched from {{role}} · Turn {{turn}}",
@@ -2287,6 +3739,23 @@
       "unavailable": "Source unavailable",
       "artifacts": "{{count}} unmerged source artifact(s)",
       "failure": "Could not open the source agent."
+    },
+    "author": {
+      "orchestrator": "From the assistant",
+      "agentNamed": "From {{name}}",
+      "agent": "From its parent agent",
+      "system": "From ADDOM"
+    },
+    "usage": "Usage",
+    "fileScope": {
+      "read_only": {
+        "label": "Reads files only",
+        "description": "This agent can read project files but not change them."
+      },
+      "staged_changes": {
+        "label": "Can propose file changes",
+        "description": "File changes this agent makes are kept as proposals; nothing is written to your project directly."
+      }
     }
   },
   "agentStream": {
@@ -2299,7 +3768,557 @@
     "active": "Agents · {{count}} active",
     "approval": "Agents · needs approval",
     "failed": "Agents · {{count}} failed",
-    "open": "Open Agents",
-    "close": "Close Agents"
+    "cutOff": "Agents · {{count}} cut off"
+  },
+  "chatRecoveryInterrupted": "Interrupted — the app closed",
+  "agentFailureNotice": {
+    "completedWithErrors": "Completed with errors",
+    "allFailed": "The delegated agents failed. The parent continued with its own answer.",
+    "partialFailed": "Some delegated agents failed. Review their errors in Agents.",
+    "providerUnavailable": "This provider is unavailable. Start the local service or choose another provider.",
+    "modelId": "Model ID from this provider",
+    "localUnavailable": "{{provider}} is not reachable at {{endpoint}}. Start it or change this role’s provider."
+  },
+  "agentSetup": {
+    "openSettings": "Set up agents",
+    "empty": "Add an agent role or start from a template.",
+    "starter": "Start from a template",
+    "reviewer": "Reviewer",
+    "tester": "Tester",
+    "architect": "Architect",
+    "name": "Role name",
+    "description": "Set persistent instructions and manage agent roles.",
+    "roles": "Roles: {{total}}"
+  },
+  "editorBundledFeatures": "Bundled editor features are available; the optional TypeScript service is not installed.",
+  "attachmentPreviewUnavailable": "Preview unavailable.",
+  "contextSafety": {
+    "overflowKnown": "This thread exceeds the model's {{limit}}-token window. Compact it or start a new thread before retrying.",
+    "overflowUnknown": "This thread exceeds the model's context window. Compact it or start a new thread before retrying.",
+    "toolsUnavailable": "This model cannot use project tools. Execute will answer from the conversation only.",
+    "toolsUnverified": "Tool support is unverified for this model. Execute may answer without reading files.",
+    "accountOverhead": "Includes conversation history, instructions and tools. Compaction reduces older history; instructions and tools still take space each turn.",
+    "partialResponse": "Partial response",
+    "retryingIn": "Reconnecting in {{seconds}} s (attempt {{attempt}} of {{attempts}})",
+    "waitingForNetwork": "No network. Retrying in {{seconds}} s",
+    "nothingToCompact": "There are no older messages to compact yet.",
+    "compactThread": "Compact thread",
+    "localBudgetStopped": "ADDOM stopped this request before sending it.",
+    "localBudgetCounts": "Input budget {{input}} of {{limit}} tokens.",
+    "compactionPoint": "Older messages are condensed at about {{percent}}% of the window.",
+    "exceedsWindow": "This thread exceeds the selected model’s window. Compact it before sending.",
+    "localCompactionResult": "{{total}} older messages summarized. Estimated tokens: {{before}} → {{after}}.",
+    "noReduction": "Compaction would not reduce this context. The existing history was kept.",
+    "connectionClosed": "The connection to the model closed before the reply finished. Try again in a moment.",
+    "toolRoundLimit": "This turn reached the limit of {{count}} tool rounds. Completed actions and file changes were kept. Choose Continue to resume from the saved context.",
+    "unverifiedExecution": "The model reported actions without matching tool results. Check the details, then retry.",
+    "repeatedToolFailure": "The same action kept failing, so this turn stopped. Check the failed action details, then retry.",
+    "providerFailure": "The model could not finish this turn. Check the details, then retry.",
+    "providerBilling": "The provider account has no credit left for this request. Add credit with the provider, or choose another provider or model, then send again.",
+    "accountPlanLimit": "The OpenAI account has reached its plan usage limit. Retry after it resets.",
+    "accountPlanLimitReset": "Provider reset information: {{reset}}",
+    "openrouterClassifierRoute": "This OpenRouter model is a safety classifier, not a chat model. Choose another model, then send again.",
+    "openrouterNoTextOutput": "This OpenRouter model does not return plain text replies, so it cannot run chat turns. Choose another model, then send again.",
+    "repeatedToolLoop": "The model repeated the same action without making progress, so this turn stopped. Completed actions were kept. Rephrase the request or choose another model, then send again.",
+    "compactionHelp": "At this size, older messages are summarized.",
+    "compactionHelpPrice": "At this size, before the higher price tier, older messages are summarized.",
+    "compactionRateLimit": {
+      "stopped": "Compaction stopped at the provider rate limit. The conversation was kept.",
+      "retryAt": "The provider allows a retry at {{time}}.",
+      "retryNow": "The provider wait has passed. Retry now.",
+      "retrySoon": "Wait a moment, then retry."
+    },
+    "compactionFailure": {
+      "default": "Compaction could not finish. The existing conversation was kept.",
+      "compaction_stalled": "Compaction stopped because the summary model sent nothing for 5 minutes. The saved conversation was kept.",
+      "context_checkpoint_read_failed": "The saved summary could not be read. The saved conversation was kept.",
+      "checkpoint_rebuild_no_progress": "A replacement summary could not reduce the saved conversation. The saved conversation was kept.",
+      "compaction_no_progress": "Compaction could not reduce the conversation further: nothing new was recorded since the last one.",
+      "summary_route_unavailable": "The selected compaction route is unavailable. The existing conversation was kept.",
+      "summary_provider_failed": "The provider returned an error while the conversation was being summarized. The saved conversation was kept; try again.",
+      "summary_template_missing": "The model did not write the summary in the required form. The saved conversation was kept; try again or switch to another model.",
+      "summary_completion_unverified": "The model did not finish the summary. The saved conversation was kept; try again or switch to another model.",
+      "summary_input_exceeds_window": "The conversation to summarize does not fit this model’s input window, even shortened. Choose a larger-window model.",
+      "summary_limits_unavailable": "This model leaves no room to write a summary. Choose a larger-window model.",
+      "context_source_pending": "A step of this conversation was still running, so compaction could not finish. Try again when it ends.",
+      "context_checkpoint_conflict": "Another compaction of this conversation finished first. Try again.",
+      "context_plan_changed": "The conversation changed while compaction ran. Try again.",
+      "incomplete_tool_batch": "A saved tool call has no saved result, so the conversation could not be assembled.",
+      "context_checkpoint_operation_failed": "Compaction stopped on an internal error. The saved conversation was kept.",
+      "required_context_exceeds_window": "Mandatory instructions, current requests and required recorded facts do not fit this model’s input window.",
+      "recent_context_exceeds_window": "The recent conversation does not fit this model’s input window.",
+      "context_source_gaps": "Required earlier records are missing, so compaction could not safely finish.",
+      "native_tool_reasoning_missing": "Required provider reasoning was not saved with an earlier tool call. Switch to another provider in this conversation, or start a new one; retrying cannot restore it.",
+      "native_tool_capture_invalid": "Saved provider reasoning could not be verified. Switch to another provider or start a new conversation; retrying cannot repair it.",
+      "native_tool_part_unsupported": "This provider returned a history part that ADDOM cannot safely replay. Switch to another provider or start a new conversation."
+    },
+    "replyRefused": "The provider declined this reply, so its text was removed. Rephrase your message, or choose another model.",
+    "replyRefusedLeftOut": "Later requests leave this message out.",
+    "turnFailure": {
+      "model_unavailable": "This model isn’t available. Choose another model, then send again.",
+      "key_rejected": "The provider did not accept your API key or sign-in. Check it in Settings › Providers, then retry.",
+      "rate_limited": "The provider’s request limit was reached. Wait before retrying, or choose another model.",
+      "provider_down": "The provider is having problems right now. Retry in a moment, or choose another model.",
+      "model_silent": "The model stopped responding. Retry, or choose another model.",
+      "local_server_off": "The local model server isn’t running. Start Ollama or LM Studio, then retry.",
+      "addom_storage_failed": "ADDOM could not save this turn, so it stopped. The model and your key are not the cause. Check the details, then retry.",
+      "network_unreachable": "ADDOM could not reach the provider. Check your internet connection, then retry.",
+      "missing_api_key": "No API key is saved for this provider. Add one in Settings › Providers, then retry.",
+      "chatgpt_plan_sign_in_required": "You are not signed in to ChatGPT. Sign in under Settings › Providers, then retry.",
+      "project_folder_missing": "This project’s folder is missing. Locate the folder or remove the project.",
+      "stream_setup_failed": "ADDOM could not start this turn. Retry.",
+      "model_capability_probe_failed": "ADDOM could not check whether this model can use tools, so nothing was sent. Retry, or choose another model.",
+      "model_delegation_unsupported": "This model cannot work with agents. Choose another model, then send again.",
+      "no_output": "The model ended without an answer. Retry, or choose another model.",
+      "textual_tool_call": "The model wrote its action as plain text, so ADDOM did not run it. Retry, or choose another model.",
+      "attachment_unreadable": "ADDOM could not read an attached file. Attach it again or send without it."
+    }
+  },
+  "turnEndNotification": {
+    "finished": "ADDOM finished",
+    "failed": "ADDOM stopped with an error",
+    "question": "ADDOM has a question for you"
+  },
+  "approvalAttention": {
+    "runCommand": "Run: {{command}}",
+    "useFile": "Use {{path}}",
+    "useTool": "Use {{tool}}",
+    "useGenericTool": "Use a tool",
+    "otherThread": "Another thread",
+    "heading": "Approval needed",
+    "systemTitle": "ADDOM needs your approval",
+    "review": "Review",
+    "dismiss": "Dismiss approval notice",
+    "waiting": "Approvals waiting: {{count}}"
+  },
+  "costUsage": {
+    "details": "Turn details",
+    "tokens": "{{tokens}} tokens",
+    "preTurnCompactionFirst": "Before sending: the context is compacted first, then the estimate updates",
+    "input": "Input: {{tokens}}",
+    "output": "Output: {{tokens}}",
+    "estimatedCost": "Estimated cost: {{cost}}",
+    "partialCost": "Partial estimated cost: {{cost}}",
+    "included": "Included in plan",
+    "unavailable": "Cost unavailable",
+    "local": "Local, no charge",
+    "accountIncluded": "Account turns included in plan",
+    "apiUsage": "API usage",
+    "accountUsage": "Account-plan usage",
+    "localUsage": "Local usage",
+    "unknownUsage": "Connection not recorded",
+    "byAgentModel": "By agent and model",
+    "mainChat": "Main chat",
+    "delegatedAgents": "Delegated agents",
+    "rows": {
+      "input": "Input",
+      "cacheRead": "Cache read",
+      "cacheWrite": "Cache write",
+      "output": "Output",
+      "total": "Total tokens",
+      "cost": "Cost",
+      "estimatedCost": "Estimated cost",
+      "partialCost": "Partial estimated cost",
+      "notAvailable": "Not available",
+      "estimate": "Estimate before sending",
+      "estimateWithCompaction": "Estimate before sending, compaction included"
+    }
+  },
+  "composerReferences": {
+    "removeRole": "Remove {{name}} role",
+    "picker": "Project files and agent roles",
+    "files": "Project files",
+    "roles": "Agent roles",
+    "noMatches": "No matching files or roles.",
+    "attachUnavailable": "File attachments are unavailable for the selected model.",
+    "attachError": "Could not attach this file. Your draft was preserved.",
+    "largeDraft": "Large draft: approximately {{tokens}} tokens. This may use a substantial share of the context window.",
+    "attachDraft": "Attach draft as a file",
+    "editorTooLarge": "This file exceeds the editor’s 2 MB limit. Open it in your system application.",
+    "editorNotText": "This file is binary or not valid UTF-8 text, so the editor won’t open it for editing. Open it in your system application, or convert it to UTF-8 if it is text in another encoding.",
+    "openExternal": "Open in system application",
+    "externalOpenError": "Could not open this file. Only text documents, images, PDFs, audio and video can open in a system application.",
+    "sensitiveFileTitle": "Attach a potentially sensitive file?",
+    "sensitiveFileDescription": "{{filePath}} may contain secrets or private configuration. If you send this message, its full contents will be sent to {{model}} through {{provider}}. Attach it only if you intend to share those contents.",
+    "sensitiveFileConfirm": "Attach file",
+    "unsupportedFiles": "These files were not attached because {{model}} does not support their format. Choose a supported file or another model.",
+    "rejectedEmpty": "{{fileName}} was not attached because the file is empty.",
+    "rejectedTextTooLarge": "{{fileName}} was not attached because it is larger than the {{limit}} KiB limit for text attachments.",
+    "rejectedTooLarge": "{{fileName}} was not attached because it is larger than the {{limit}} MB attachment limit.",
+    "rejectedImagesDisabled": "{{fileName}} was not attached because {{model}} does not accept images.",
+    "rejectedImageUndecodable": "{{fileName}} was not attached because it could not be read as an image.",
+    "rejectedImageTooLarge": "{{fileName}} was not attached because it is {{width}}×{{height}} px; the maximum for {{model}} is {{limit}} px per side.",
+    "rejectedFormat": "{{fileName}} was not attached because {{model}} does not support its format.",
+    "imageDownscaled": "{{fileName}} was resized from {{width}}×{{height}} to {{toWidth}}×{{toHeight}} px to fit the {{limit}} px limit of {{model}}.",
+    "selectedRoleMissing": "A selected agent role is no longer available. Remove it or select another role.",
+    "selectedRoleInstructionMissing": "Write an instruction for the selected agents.",
+    "storageLimit": "This draft is too large to send. The message limit is {{limit}} characters, including formatting. Shorten it or split it into smaller messages. Your draft has been kept.",
+    "contextLimit": "This draft is approximately {{tokens}} tokens, exceeding the model’s {{limit}}-token context window. Shorten it or split it into smaller messages. Your draft has been kept.",
+    "textAttachmentLimit": "Text attachments are limited to {{limit}} KiB.",
+    "draftStorageTitle": "Draft could not be saved",
+    "draftStorageError": "ADDOM could not save this draft for reload. Keep this window open and copy the text to a file before restarting.",
+    "requestImageInvalid": "The request was not sent because {{fileName}} could not be read as an image. Remove or replace it before trying again.",
+    "requestImageTooLarge": "The request was not sent because {{fileName}} could not be resized to the {{limit}} px per-side limit. Remove or replace it before trying again.",
+    "requestImagesResized": "{count, plural, one {# image resized} other {# images resized}} for {{model}} (maximum {{limit}} px).",
+    "requestImagesOptimized": "{count, plural, one {# image optimized} other {# images optimized}} for {{model}} to fit image and request size limits.",
+    "requestImageByteLimit": "The request was not sent because an image could not fit the {{limit}} MB encoded-image limit. Use a smaller image.",
+    "requestByteLimit": "The request was not sent because it exceeds {{limit}} MB. Shorten the conversation or start a new thread."
+  },
+  "uiLabels": {
+    "provider": "Provider",
+    "model": "Model",
+    "chat": "Chat",
+    "editor": "Editor",
+    "settings": "Settings",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close",
+    "artifacts": "Artifacts",
+    "memory": "Memory",
+    "pages": "Pages"
+  },
+  "agentQuickMenu": {
+    "title": "Agents",
+    "refresh": "Refresh agent roles from Settings",
+    "single": "One role",
+    "singleHint": "Pick a role to mention it in your message.",
+    "fanout": "Several roles",
+    "fanoutHint": "Pick several roles, then insert their mentions to run them side by side.",
+    "loading": "Loading agent roles...",
+    "write": "write",
+    "selected": "Selected",
+    "showingFirst": "Showing first {{count}} roles.",
+    "selectedOne": "{{count}} role selected",
+    "selectedOther": "{{count}} roles selected",
+    "clear": "Clear",
+    "insert": "Insert mentions",
+    "delegationOff": "Agent delegation is off, so agents will not start.",
+    "openAgentSettings": "Open Agents settings",
+    "noRoles": "No agent roles yet. The assistant can still start helpers on its own; a role sets their model, tools and instructions.",
+    "setUpRoles": "Set up roles"
+  },
+  "toolApprovalPolicy": {
+    "browser": {
+      "warnings": {
+        "blocked": "ADDOM blocks this address: it points somewhere on the network that isn't safe to open.",
+        "recording": "Records a video of the browser until the recording stops."
+      }
+    },
+    "runCommand": {
+      "warnings": {
+        "hostFullAccess": "This command reaches outside the project, so ADDOM asks before it runs.",
+        "packageDownload": "May download and run {{package}} from the package registry; it is not installed in this project.",
+        "packageCache": "Runs {{package}} from the package cache; it is not installed in this project.",
+        "strictEgressUnsupported": "You asked to block network access during installs, but this setup can't enforce it."
+      }
+    }
+  },
+  "backgroundJobsNotice": {
+    "unknownProgram": "command",
+    "more": "{count, plural, one {# more command} other {# more commands}}. See them all in the Commands panel.",
+    "moreInThreads": "{count, plural, one {# more command} other {# more commands}} in {others, plural, one {# other thread} other {# other threads}}. See them all in the Commands panel."
+  },
+  "backgroundJobsQuit": {
+    "title": "Commands are still running",
+    "message": "Commands started in ADDOM are still running. Stop them before quitting, or leave them running? ADDOM lists commands left running again the next time it opens.",
+    "cancel": "Cancel",
+    "leave": "Leave running and quit",
+    "stop": "Stop all and quit",
+    "stillRunningTitle": "Some commands are still running",
+    "stillRunningMessage": "These background commands could not be stopped, so ADDOM stays open. Stop them in the Commands panel, or quit again and leave them running.",
+    "uncheckedTitle": "ADDOM couldn't check for background commands",
+    "uncheckedMessage": "Some agent background commands may still be running. Quit anyway, or cancel and try again in a moment?",
+    "quitAnyway": "Quit anyway",
+    "unconfirmedTitle": "ADDOM couldn't confirm the commands stopped",
+    "unconfirmedMessage": "ADDOM asked these background commands to stop but couldn't check the result. ADDOM will quit, and lists any still running the next time it opens."
+  },
+  "liveUi": {
+    "noKeysConfigured": "No provider connected",
+    "genericAdapter": "This model uses the generic compatibility profile.",
+    "reviewTerms": "Review provider terms",
+    "termsReviewNeeded": "Terms review needed",
+    "liveCatalog": "Live catalog",
+    "builtinCatalog": "Built-in catalog",
+    "missingDependency": "A required program may be missing.",
+    "sandbox": "Isolated environment",
+    "host": "This computer",
+    "hostFallback": "Execution on this computer",
+    "elevated": "Elevated access",
+    "attachment": "Attachment",
+    "removeAttachment": "Remove attachment",
+    "removeAttachmentNamed": "Remove {{name}}",
+    "advancedEditor": "Advanced code editor",
+    "editorShortcuts": "{{mod}}+I: AI suggestion · Alt+→ to accept",
+    "apply": "Apply",
+    "markdownPreview": "Markdown preview",
+    "showEditor": "Show editor",
+    "hideEditor": "Hide editor",
+    "localImageUnavailable": "Local image previews are not available here yet.",
+    "markdownImage": "Markdown image"
+  },
+  "browserPreview": {
+    "agentControl": {
+      "message": "ADDOM is controlling this page",
+      "stop": "Stop"
+    },
+    "title": "Browser",
+    "toggle": "Browser",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "stop": "Stop loading",
+    "newTab": "New tab",
+    "address": "Page address",
+    "addressPlaceholder": "Enter an address, like localhost:5173",
+    "pageSize": "Page size: {{size}}, shown at {{percent}}%",
+    "pageSizeMenu": "Page size",
+    "presets": {
+      "fit": "Fit pane",
+      "desktop": "Desktop",
+      "laptop": "Laptop",
+      "tablet": "Tablet",
+      "phone": "Phone"
+    },
+    "openExternal": "Open in your browser",
+    "pageMenu": "Page actions",
+    "copyAddress": "Copy page address",
+    "attachScreenshot": "Add screenshot to message",
+    "saveScreenshot": "Save screenshot…",
+    "openFile": "Open HTML file…",
+    "page": "Web page",
+    "pageTitled": "Web page: {{title}}",
+    "keyboardHint": "Keys go to the page. Press F6 to move to the address bar.",
+    "emptyTitle": "No page open",
+    "emptyBody": "Enter an address above, or ask the agent to open a page. You and the agent see and use the same page.",
+    "errors": {
+      "blocked": "This address can't be opened in the browser.",
+      "generic": "The page couldn't be opened: {{message}}",
+      "cantConnect": "Can't connect to this address. Its server may have stopped.",
+      "cantConnectHost": "Can't connect to {{host}}. Its server may have stopped.",
+      "edit": "This text action could not be completed. Select the text again and retry.",
+      "tabsNotSaved": "Couldn't save the browser tabs, so no new tab was opened.",
+      "blockedSite": "You blocked this site in Browser settings."
+    },
+    "settings": "Browser settings…",
+    "deleteData": {
+      "menu": "Delete browsing data…",
+      "title": "Delete browsing data?",
+      "message": "Cookies, site data, cached files and page history are deleted from the browser in every chat. You are signed out of sites. Open pages stay open. This can’t be undone.",
+      "confirm": "Delete",
+      "cancel": "Cancel",
+      "failedTitle": "Browsing data not deleted",
+      "failed": "The browser could not delete its data. Try again."
+    },
+    "blankTitle": "New page",
+    "newPageFailed": "Couldn't open a new page",
+    "requests": {
+      "leaveDetail": "Changes you made may not be saved.",
+      "leaveTitle": "Leave this page?",
+      "leave": "Leave",
+      "stay": "Stay",
+      "thisPage": "This page",
+      "ok": "OK",
+      "saveQuestion": "Save {{name}}?",
+      "save": "Save",
+      "dontSave": "Don't save",
+      "saving": "Saving {{name}}…",
+      "saved": "Saved {{name}}",
+      "failed": "Couldn't save {{name}}",
+      "showInFolder": "Show in folder",
+      "downloads": "Downloads",
+      "clearList": "Clear list"
+    }
+  },
+  "agentDelegationNotice": {
+    "delegating": "{count, plural, one {Delegating # agent} other {Delegating # agents}}",
+    "subagents": "Subagents: {{step}}",
+    "subagentsUsed": "Subagents: {{used}} of {{limit}} used",
+    "effortLowered": "{count, plural, one {Effort lowered for # agent} other {Effort lowered for # agents}}",
+    "change": "Change",
+    "changeHint": "Opens agent settings. Changes apply to your next request."
+  },
+  "chartBlock": {
+    "drawing": "Drawing chart…",
+    "invalid": "This chart can't be drawn ({{reason}}).",
+    "showData": "Data",
+    "showChart": "Chart",
+    "copyData": "Copy data",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
+    "ariaName": "Chart: {{title}}",
+    "explore": "Chart values. Use the arrow keys to read each one.",
+    "columnLabel": "Label",
+    "columnValue": "Value",
+    "columnSize": "Size",
+    "columnGroup": "Group",
+    "columnChange": "Change"
+  },
+  "mockupBlock": {
+    "drawing": "Drawing mockup…",
+    "untitled": "Mockup",
+    "showCode": "Code",
+    "showMockup": "Mockup",
+    "copyCode": "Copy code",
+    "stuck": "This mockup stopped responding, so it was closed.",
+    "runAgain": "Run again"
+  },
+  "answerContent": {
+    "table": "Table",
+    "expand": "Expand table",
+    "copy": "Copy table",
+    "markdown": "Copy as Markdown",
+    "spreadsheet": "Copy for spreadsheet",
+    "diagram": "Expand diagram",
+    "wrap": "Wrap lines",
+    "close": "Close"
+  },
+  "markdownDiagram": {
+    "title": "Mermaid diagram",
+    "showCode": "Show code",
+    "showDiagram": "Show diagram"
+  },
+  "markdownAlert": {
+    "note": "Note",
+    "tip": "Tip",
+    "important": "Important",
+    "warning": "Warning",
+    "caution": "Caution"
+  },
+  "taskList": {
+    "label": "Task list",
+    "notes": "Notes",
+    "count": "Tasks {{done}}/{{total}}",
+    "showNotes": "Show notes ({{count}})",
+    "notesScope": "This thread · {{count}}",
+    "noNotes": "No notes in this thread.",
+    "clearNotes": "Clear notes",
+    "deleteNote": "Delete note",
+    "earlierNotes": "Earlier notes",
+    "earlierNotesHint": "Notes the assistant replaced or dropped. Only you see them; the assistant works from the current notes.",
+    "replacedAt": "Replaced {{time}}",
+    "status": {
+      "completed": "Done",
+      "in_progress": "In progress",
+      "pending": "Pending"
+    },
+    "commandsRunning": "{count, plural, one {# command running} other {# commands running}}"
+  },
+  "startupNotices": {
+    "dismiss": "Dismiss notice",
+    "openFile": "Open file",
+    "ignored": {
+      "title": "advanced.toml was ignored",
+      "body": "Defaults apply until it’s fixed.",
+      "showErrors": "Show all errors ({{total}})",
+      "hideErrors": "Hide errors",
+      "unknownKey": "unknown key"
+    },
+    "security": {
+      "title": "Security settings changed outside ADDOM",
+      "keep": "Keep it",
+      "body": "In {{file}}: {{fields}}.",
+      "bodyMore": "In {{file}}: {{fields}} and {{extra}} more.",
+      "bodyUnnamed": "{{file}} no longer matches what ADDOM last saved."
+    }
+  },
+  "panelLauncher": {
+    "add": "Open in panel",
+    "shellsRunning": "{count, plural, one {Shell running} other {# shells running}}",
+    "agents": {
+      "active": "{count, plural, other {# active}}",
+      "approval": "Needs approval",
+      "failed": "{count, plural, other {# failed}}",
+      "cutOff": "{count, plural, other {# cut off}}",
+      "finished": "{count, plural, other {# finished}}"
+    },
+    "aiUsingShell": "AI is using it",
+    "openShell": "New shell",
+    "newPage": "New page",
+    "openPage": "Open a page",
+    "planReview": "In review",
+    "earlierNotes": "Earlier notes",
+    "thisThread": "This thread",
+    "tools": "Tools",
+    "openField": "Search or enter a URL",
+    "threadEmptyShort": "Changes, notes and commands show up here.",
+    "planSteps": "{done} of {total} steps",
+    "files": "{count, plural, one {# file} other {# files}}",
+    "running": "{count, plural, other {# running}}",
+    "git": "Git",
+    "pageLimit": "{count, plural, one {# page max} other {# pages max}}"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "searchPlaceholder": "Search shortcuts...",
+    "close": "Close",
+    "or": "or",
+    "empty": "No shortcuts match your search.",
+    "areas": {
+      "app": "App",
+      "composer": "Composer",
+      "chat": "Chat",
+      "browser": "Browser",
+      "editor": "Editor",
+      "terminal": "Terminal"
+    },
+    "items": {
+      "app": {
+        "commandPalette": "Open the command palette",
+        "shortcuts": "Show keyboard shortcuts",
+        "focusComposer": "Go to the chat composer",
+        "openTerminal": "Open the thread's terminal",
+        "toggleProjects": "Show or hide the project list",
+        "toggleSidePanel": "Show or hide the side panel",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "zoomReset": "Reset zoom"
+      },
+      "composer": {
+        "send": "Send the message",
+        "newLine": "New line",
+        "queue": "Queue the message while a turn runs",
+        "recall": "Recall your last message",
+        "stop": "Stop the turn (press twice)",
+        "nextMode": "Next composer mode",
+        "menus": "Move through and pick in the @ and / menus"
+      },
+      "chat": {
+        "approve": "Approve the request",
+        "deny": "Deny the request",
+        "contextMenu": "Open a message's menu",
+        "closeTab": "Close the selected tab",
+        "moveTab": "Move the selected tab",
+        "findNext": "Next or previous match"
+      },
+      "browser": {
+        "focusAddress": "Go to the address bar"
+      },
+      "editor": {
+        "save": "Save the file",
+        "quickOpen": "Open a file by name",
+        "searchProject": "Search the project",
+        "openToSide": "Open the file to the side",
+        "reopenTab": "Reopen the closed tab",
+        "format": "Format the document",
+        "markdownPreview": "Toggle the Markdown preview",
+        "suggest": "Ask for an inline suggestion",
+        "acceptSuggestion": "Accept part of a suggestion",
+        "wordWrap": "Toggle word wrap",
+        "moveTab": "Move the selected tab",
+        "closeTab": "Close the selected tab"
+      },
+      "terminal": {
+        "cutSelection": "Cut the selection",
+        "copySelection": "Copy the selection",
+        "pasteClipboard": "Paste",
+        "find": "Find in the terminal",
+        "clear": "Clear the terminal",
+        "newTerminal": "New terminal",
+        "closeTerminal": "Close the terminal",
+        "previousSession": "Previous terminal",
+        "nextSession": "Next terminal"
+      }
+    }
   }
 }

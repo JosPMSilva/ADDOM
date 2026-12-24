@@ -31,23 +31,16 @@ export function normalizeCommandSafety(raw = {}, fallback = DEFAULT_COMMAND_SAFE
   return {
     showDeveloperOptions: typeof source.showDeveloperOptions === 'boolean'
       ? source.showDeveloperOptions
-      : typeof source.developerOptionsVisible === 'boolean'
-        ? source.developerOptionsVisible
-        : !!base.showDeveloperOptions,
+      : !!base.showDeveloperOptions,
     installSandboxEnabled: typeof source.installSandboxEnabled === 'boolean'
       ? source.installSandboxEnabled
       : !!base.installSandboxEnabled,
     installSandboxIgnoreScriptsFirstPass: typeof source.installSandboxIgnoreScriptsFirstPass === 'boolean'
       ? source.installSandboxIgnoreScriptsFirstPass
-      : typeof source.ignoreScriptsFirstPass === 'boolean'
-        ? source.ignoreScriptsFirstPass
       : !!base.installSandboxIgnoreScriptsFirstPass,
-    preferredBackend: normalizeBackend(source.preferredBackend ?? source.installSandboxBackend ?? base.preferredBackend),
+    preferredBackend: normalizeBackend(source.preferredBackend ?? base.preferredBackend),
     sandboxNetworkEnforcementMode: normalizeNetworkEnforcementMode(
-      source.sandboxNetworkEnforcementMode
-      ?? source.networkEnforcementMode
-      ?? source.installSandboxNetworkEnforcement
-      ?? base.sandboxNetworkEnforcementMode,
+      source.sandboxNetworkEnforcementMode ?? base.sandboxNetworkEnforcementMode,
     ),
     registryAllowlist: normalizeStringList(source.registryAllowlist ?? base.registryAllowlist, 50),
     cacheDirs: normalizeStringList(source.cacheDirs ?? base.cacheDirs, 20),

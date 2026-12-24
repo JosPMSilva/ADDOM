@@ -81,7 +81,6 @@ test('api keys block keeps the preferred provider order and opens OpenRouter vis
       { id: 'deepseek', name: 'DeepSeek', noKeyRequired: false, hasApiKey: false, authMethod: 'api_key' },
       { id: 'openrouter', name: 'OpenRouter', noKeyRequired: false, hasApiKey: true, authMethod: 'api_key' },
       { id: 'gemini', name: 'Google Gemini', noKeyRequired: false, hasApiKey: false, authMethod: 'api_key' },
-      { id: 'cursor', name: 'Cursor', noKeyRequired: false, hasApiKey: false, authMethod: 'api_key', runtimeStatus: 'runtime_missing' },
       { id: 'openai', name: 'OpenAI', noKeyRequired: false, hasApiKey: false, authMethod: 'api_key', accountRuntimeSupported: true },
     ],
     modelCatalogVisibility: {},
@@ -91,15 +90,13 @@ test('api keys block keeps the preferred provider order and opens OpenRouter vis
     openDetailView: () => {},
   }))
 
-  const preferredLabels = ['OpenAI', 'Cursor', 'OpenRouter', 'Anthropic', 'Google Gemini', 'DeepSeek', 'xAI Grok']
+  const preferredLabels = ['OpenAI', 'OpenRouter', 'Anthropic', 'Google Gemini', 'DeepSeek', 'xAI Grok']
   const preferredPositions = preferredLabels.map((label) => html.indexOf(`>${label}</span>`))
   assert.ok(preferredPositions.every((position) => position >= 0))
   assert.deepEqual(preferredPositions, [...preferredPositions].sort((a, b) => a - b))
   assert.ok(preferredPositions.at(-1) < html.lastIndexOf('Ollama'))
   assert.match(html, /data-ui="settings-provider-credential-row"/)
-  assert.match(html, /bg-transparent/)
-  assert.match(html, /data-ui="settings-openrouter-manage"/)
-  assert.match(html, /Manage visibility/)
+  assert.match(html, /data-ui="settings-openrouter-manage"[^>]*aria-label="Manage visibility"/)
   assert.doesNotMatch(html, /Catalog visibility/)
   assert.match(html, /data-ui="openai-access-row"/)
   assert.match(html, /data-ui="openai-api-key-row"/)

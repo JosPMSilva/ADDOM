@@ -1,4 +1,7 @@
-import { supportsNativeFileMediaTypeForProvider } from '../../common/attachments/attachment-support-policy.mjs'
+import {
+  providerAcceptsNativeFileType,
+  supportsNativeFileMediaTypeForProvider,
+} from '../../common/attachments/attachment-support-policy.mjs'
 import {
   normalizeMediaType,
   normalizePartType,
@@ -11,7 +14,7 @@ function buildUnsupportedAttachmentPlaceholder(part = {}, attachment = {}) {
   const label = toAttachmentLabel(part, type === 'image' ? 'image' : 'file')
   const suffix = type === 'image'
     ? 'this model does not support image input'
-    : 'this model does not support this file input'
+    : 'this provider cannot take it as a file. If it is listed under ADDOM thread attachments, read it from that path with your file tools before answering about its contents'
 
   if (type === 'image') {
     return {
@@ -39,10 +42,15 @@ function partIsSupportedByAttachment({
   part = {},
   attachment = {},
 } = {}) {
-  if (String(attachment?.family || '').trim().toLowerCase() === 'unknown') {
-    return true
-  }
   const type = normalizePartType(part?.type)
+  // A model with unknown capabilities may try any media, but only a file type its route can send.
+  if (String(attachment?.family || '').trim().toLowerCase() === 'unknown') {
+    return type !== 'file' || providerAcceptsNativeFileType({
+      providerId,
+      mediaType: normalizeMediaType(part?.mediaType || part?.mimeType || ''),
+      fileName: toStringSafe(part?.filename || part?.fileName || ''),
+    })
+  }
   if (type === 'image') {
     return attachment?.supportsVision === true
   }

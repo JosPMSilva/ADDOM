@@ -28,14 +28,14 @@ const {
 
 function createMockSafeStorage() {
   return {
-    isEncryptionAvailable: () => true,
-    encryptString: (raw = '') => Buffer.from(`enc:${String(raw || '')}`, 'utf8'),
-    decryptString: (buffer) => {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (raw = '') => Buffer.from(`enc:${String(raw || '')}`, 'utf8'),
+    decryptStringAsync: async (buffer) => {
       const text = Buffer.isBuffer(buffer) ? buffer.toString('utf8') : String(buffer || '')
       if (!text.startsWith('enc:')) {
         throw new Error('decrypt_failed')
       }
-      return text.slice(4)
+      return { result: text.slice(4), shouldReEncrypt: false }
     },
   }
 }
@@ -142,10 +142,10 @@ test('deleting an openai mcp server removes its runtime presence', async () => {
 test('saving an openai mcp server preserves advanced overlay values outside settings.json', async () => {
   fs.writeFileSync(path.join(userDataPath, 'advanced.toml'), `
 [providers.openai.runtime]
-use_server_side_compaction = true
+websocket_fallback_to_stream = false
 `, 'utf8')
 
-  assert.equal(getSettings().providerRuntimeSettings.openai.useServerSideCompaction, true)
+  assert.equal(getSettings().providerRuntimeSettings.openai.websocketFallbackToStream, false)
 
   await saveOpenAIMcpServer({
     id: 'overlay_docs',
@@ -158,8 +158,8 @@ use_server_side_compaction = true
   const effective = getSettings()
   const persisted = getPersistedSettings()
 
-  assert.equal(effective.providerRuntimeSettings.openai.useServerSideCompaction, true)
-  assert.equal(persisted.providerRuntimeSettings.openai.useServerSideCompaction, false)
+  assert.equal(effective.providerRuntimeSettings.openai.websocketFallbackToStream, false)
+  assert.equal(persisted.providerRuntimeSettings.openai.websocketFallbackToStream, true)
   assert.equal(persisted.providerRuntimeSettings.openai.hostedToolConfig.mcp.servers.length, 1)
   assert.equal(
     persisted.providerRuntimeSettings.openai.hostedToolConfig.mcp.servers[0].authSecretRef,

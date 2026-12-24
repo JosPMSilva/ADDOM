@@ -1,19 +1,21 @@
 import React from 'react'
-import useVaultStore from '../../store/useVaultStore.js'
 import {
   normalizeAnthropicProviderRuntimeSettings,
   normalizeOpenAIProviderRuntimeSettings,
-} from '../../../main/api-clients/openai-runtime-types.mjs'
-import { resolveProviderModelAdapter } from '../../../main/api-clients/provider-model-adapters.mjs'
+} from '../../../common/api-clients/openai-runtime-types.mjs'
+import { resolveProviderModelAdapter } from '../../../common/api-clients/provider-model-adapters.mjs'
+import { resolveRegistryModel } from '../../../common/api-clients/model-registry.mjs'
+import {
+  CATALOG_EFFORT_PROVIDER_IDS,
+  isCatalogEffortProvider,
+  listCatalogEffortValues,
+  normalizeCatalogReasoningEffort,
+} from '../../../common/api-clients/catalog-reasoning-effort.mjs'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import ChatComposerControlRailView from './ChatComposerControlRailView.jsx'
-import {
-  ANTHROPIC_REASONING_EFFORT_OPTIONS,
-  RAIL_INLINE_GAP_PX,
-  formatAnthropicThinkingLabel,
-  formatCollaborationModeLabel,
-  formatEffortLabel,
-} from './chat-composer-control-rail-helpers.jsx'
+import { MenuSwitchRow } from './chat-header-control-ornaments.jsx'
+import { ANTHROPIC_REASONING_EFFORT_OPTIONS, formatAnthropicThinkingLabel, formatEffortLabel } from './chat-composer-control-rail-labels.mjs'
+
 function ChatComposerControlRail({
   providers = [],
   loaded = false,
@@ -21,6 +23,7 @@ function ChatComposerControlRail({
   selectedProvider = '',
   selectedModel = '',
   modelCatalogVisibility = null,
+  hideModelsWithoutTools = false,
   activeThreadId = '',
   activeThreadIsEmpty = false,
   activeThreadContextFallbackMode = 'none',
@@ -28,122 +31,31 @@ function ChatComposerControlRail({
   onComplianceNotice = () => { },
   onProviderChange = () => { },
   onModelChange = () => { },
-  onRefreshProviders = () => { },
   contextUsage = null,
+  home = false,
+  showContextMeter = true,
   agentQuickActionsEnabled = false,
   agentMenuOpen = false,
-  disabled = false,
   isStreaming = false,
-  canSend = false,
+  stopHint = '',
+  stopHintVisible = false,
   onAgentMenuOpenChange = () => { },
-  onSend = () => { },
-  onStop = () => { },
-  onOpenJobsModal = () => { },
+  onOpenBackgroundJobs = () => { },
   commandPaletteEvent = null,
-  openAIAccountSessionOverride = undefined,
-  overflowOpenOverride = undefined,
-  terminalButtonEnabled = false,
-  terminalButtonActive = false,
-  onToggleTerminalDock = () => {},
 }) {
   const { t } = useRendererTranslation(['core'])
-  const openAIAccountSessionFromStore = useVaultStore((s) => s.openAIAccountSession)
-  const openAIAccountSession = openAIAccountSessionOverride === undefined
-    ? openAIAccountSessionFromStore
-    : openAIAccountSessionOverride
-  const [overflowOpenState, setOverflowOpenState] = React.useState(false)
   const [effortMenuOpen, setEffortMenuOpen] = React.useState(false)
-  const [collaborationModeMenuOpen, setCollaborationModeMenuOpen] = React.useState(false)
-  const [providerModelOnSecondRow, setProviderModelOnSecondRow] = React.useState(false)
   const [anthropicRuntimeSettings, setAnthropicRuntimeSettings] = React.useState(
     () => normalizeAnthropicProviderRuntimeSettings({}),
   )
   const [openAIRuntimeSettings, setOpenAIRuntimeSettings] = React.useState(
     () => normalizeOpenAIProviderRuntimeSettings({}),
   )
-  const railRef = React.useRef(null)
-  const meterSlotRef = React.useRef(null)
-  const modeSlotRef = React.useRef(null)
-  const providerModelSlotRef = React.useRef(null)
-  const overflowRef = React.useRef(null)
-  const rightClusterRef = React.useRef(null)
+  // Effort chosen for routes whose catalog lists effort values (DeepSeek, Kimi, Gemini, Grok, Groq), by provider.
+  const [catalogEfforts, setCatalogEfforts] = React.useState({})
   const effortRef = React.useRef(null)
-  const collaborationModeRef = React.useRef(null)
   const handledCommandPaletteEventIdRef = React.useRef('')
-  const overflowOpen = overflowOpenOverride === undefined
-    ? overflowOpenState
-    : overflowOpenOverride
-  const openTerminalTitle = t(`core:chat.controlRail.${terminalButtonActive ? 'hideTerminal' : 'showTerminal'}`, {
-    defaultValue: terminalButtonActive ? 'Hide terminal' : 'Show terminal',
-  })
-  const setOverflowOpen = React.useCallback((valueOrUpdater) => {
-    if (overflowOpenOverride !== undefined) return
-    setOverflowOpenState((prev) => (
-      typeof valueOrUpdater === 'function'
-        ? valueOrUpdater(prev)
-        : valueOrUpdater
-    ))
-  }, [overflowOpenOverride])
-
-  const recomputeProviderModelRow = React.useCallback(() => {
-    const railNode = railRef.current
-    if (!railNode) return
-    const railWidth = railNode.getBoundingClientRect().width
-    if (!Number.isFinite(railWidth) || railWidth <= 0) return
-
-    const meterWidth = meterSlotRef.current?.getBoundingClientRect?.().width || 0
-    const modeWidth = modeSlotRef.current?.getBoundingClientRect?.().width || 0
-    const actionsWidth = rightClusterRef.current?.getBoundingClientRect?.().width || 0
-    const providerModelWidth = providerModelSlotRef.current
-      ?.querySelector?.('[data-ui="provider-model-selector"]')
-      ?.getBoundingClientRect?.().width || 0
-    const requiredInlineWidth = (
-      meterWidth
-      + modeWidth
-      + actionsWidth
-      + providerModelWidth
-      + (RAIL_INLINE_GAP_PX * 3)
-    )
-    const shouldUseSecondRow = railWidth < requiredInlineWidth
-    setProviderModelOnSecondRow((prev) => (prev === shouldUseSecondRow ? prev : shouldUseSecondRow))
-  }, [])
-
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return undefined
-    const railNode = railRef.current
-    if (!railNode) return undefined
-    const meterNode = meterSlotRef.current
-    const modeNode = modeSlotRef.current
-    const actionsNode = rightClusterRef.current
-    const providerModelNode = providerModelSlotRef.current?.querySelector?.('[data-ui="provider-model-selector"]')
-
-    let rafId = 0
-    const scheduleRecompute = () => {
-      if (rafId) window.cancelAnimationFrame(rafId)
-      rafId = window.requestAnimationFrame(() => {
-        recomputeProviderModelRow()
-      })
-    }
-
-    scheduleRecompute()
-    let observer = null
-    if (typeof window.ResizeObserver === 'function') {
-      observer = new window.ResizeObserver(() => {
-        scheduleRecompute()
-      })
-      observer.observe(railNode)
-      if (meterNode) observer.observe(meterNode)
-      if (modeNode) observer.observe(modeNode)
-      if (actionsNode) observer.observe(actionsNode)
-      if (providerModelNode) observer.observe(providerModelNode)
-    }
-    window.addEventListener('resize', scheduleRecompute)
-    return () => {
-      window.removeEventListener('resize', scheduleRecompute)
-      if (rafId) window.cancelAnimationFrame(rafId)
-      observer?.disconnect?.()
-    }
-  }, [recomputeProviderModelRow])
+  const settingsRevisionRef = React.useRef(0)
 
   React.useEffect(() => {
     const settingsApi = typeof window !== 'undefined' ? window?.addom?.settings : null
@@ -153,44 +65,49 @@ function ChatComposerControlRail({
       return undefined
     }
     let active = true
-    settingsApi.get()
-      .then((settings) => {
+    const applyRuntimeSettings = (settings) => {
+      setAnthropicRuntimeSettings(
+        normalizeAnthropicProviderRuntimeSettings(settings?.providerRuntimeSettings?.anthropic || {}),
+      )
+      setOpenAIRuntimeSettings(
+        normalizeOpenAIProviderRuntimeSettings(settings?.providerRuntimeSettings?.openai || {}),
+      )
+      setCatalogEfforts(Object.fromEntries(CATALOG_EFFORT_PROVIDER_IDS.map((id) => [
+        id, normalizeCatalogReasoningEffort(settings?.providerRuntimeSettings?.[id]?.reasoningEffort),
+      ])))
+    }
+    const fetchSettings = () => {
+      const requestRevision = settingsRevisionRef.current
+      settingsApi.get()
+        .then((settings) => {
+          if (!active || settingsRevisionRef.current !== requestRevision) return
+          applyRuntimeSettings(settings)
+        })
+        .catch(() => {
+          if (!active || settingsRevisionRef.current !== requestRevision) return
+          setAnthropicRuntimeSettings(normalizeAnthropicProviderRuntimeSettings({}))
+          setOpenAIRuntimeSettings(normalizeOpenAIProviderRuntimeSettings({}))
+        })
+    }
+    fetchSettings()
+    const unsubscribe = typeof settingsApi.onUpdated === 'function'
+      ? settingsApi.onUpdated((payload = {}) => {
         if (!active) return
-        setAnthropicRuntimeSettings(
-          normalizeAnthropicProviderRuntimeSettings(settings?.providerRuntimeSettings?.anthropic || {}),
-        )
-        setOpenAIRuntimeSettings(
-          normalizeOpenAIProviderRuntimeSettings(settings?.providerRuntimeSettings?.openai || {}),
-        )
+        if (payload?.settings && typeof payload.settings === 'object') {
+          settingsRevisionRef.current += 1
+          applyRuntimeSettings(payload.settings)
+          return
+        }
+        fetchSettings()
       })
-      .catch(() => {
-        if (!active) return
-        setAnthropicRuntimeSettings(normalizeAnthropicProviderRuntimeSettings({}))
-        setOpenAIRuntimeSettings(normalizeOpenAIProviderRuntimeSettings({}))
-      })
+      : null
     return () => {
       active = false
+      if (typeof unsubscribe === 'function') unsubscribe()
     }
   }, [])
 
-  React.useEffect(() => {
-    if (!overflowOpen) return undefined
-    const onPointerDown = (event) => {
-      if (!overflowRef.current?.contains(event.target)) {
-        setOverflowOpen(false)
-      }
-    }
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') setOverflowOpen(false)
-    }
-    window.addEventListener('mousedown', onPointerDown, true)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('mousedown', onPointerDown, true)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [overflowOpen, setOverflowOpen])
-
+  // An outside click closes the effort list; its own keys (popup-keyboard) handle the rest.
   React.useEffect(() => {
     if (!effortMenuOpen) return undefined
     const onPointerDown = (event) => {
@@ -198,34 +115,11 @@ function ChatComposerControlRail({
         setEffortMenuOpen(false)
       }
     }
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') setEffortMenuOpen(false)
-    }
     window.addEventListener('mousedown', onPointerDown, true)
-    window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('mousedown', onPointerDown, true)
-      window.removeEventListener('keydown', onKeyDown)
     }
   }, [effortMenuOpen])
-
-  React.useEffect(() => {
-    if (!collaborationModeMenuOpen) return undefined
-    const onPointerDown = (event) => {
-      if (!collaborationModeRef.current?.contains(event.target)) {
-        setCollaborationModeMenuOpen(false)
-      }
-    }
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') setCollaborationModeMenuOpen(false)
-    }
-    window.addEventListener('mousedown', onPointerDown, true)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('mousedown', onPointerDown, true)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [collaborationModeMenuOpen])
 
   React.useEffect(() => {
     const event = commandPaletteEvent
@@ -242,13 +136,11 @@ function ChatComposerControlRail({
     handledCommandPaletteEventIdRef.current = eventId
 
     if (type === 'chat.openBackgroundJobs') {
-      setOverflowOpen(false)
-      onOpenJobsModal?.()
+      onOpenBackgroundJobs?.()
       return
     }
 
     if (type === 'chat.openDirectAgents' && agentQuickActionsEnabled && !isStreaming) {
-      setOverflowOpen(false)
       onAgentMenuOpenChange(true)
     }
   }, [
@@ -256,8 +148,7 @@ function ChatComposerControlRail({
     commandPaletteEvent,
     isStreaming,
     onAgentMenuOpenChange,
-    onOpenJobsModal,
-    setOverflowOpen,
+    onOpenBackgroundJobs,
   ])
 
   const normalizedProvider = String(selectedProvider || '').trim().toLowerCase()
@@ -294,17 +185,6 @@ function ChatComposerControlRail({
     }).openaiRuntimeSupport,
     [selectedOpenAIModel, selectedProviderAuthMethod],
   )
-  const showOpenAIAccountRateLimits = (
-    normalizedProvider === 'openai'
-    && selectedProviderAuthMethod === 'account'
-    && openAIAccountSession?.hasSession === true
-  )
-  const openAIAccountCollaborationModes = React.useMemo(
-    () => (Array.isArray(openAIAccountSession?.collaborationModes)
-      ? openAIAccountSession.collaborationModes.filter((entry) => entry && String(entry.id || '').trim())
-      : []),
-    [openAIAccountSession],
-  )
   const openAIEffortOptions = React.useMemo(
     () => (Array.isArray(openAIModelSupport?.reasoningEffortOptions) ? openAIModelSupport.reasoningEffortOptions : []),
     [openAIModelSupport],
@@ -332,27 +212,56 @@ function ChatComposerControlRail({
   const selectedAnthropicThinkingType = String(
     anthropicRuntimeSettings?.thinkingType,
   ).trim().toLowerCase() || 'disabled'
-  const effortOptionsByProvider = React.useMemo(() => (
-    normalizedProvider === 'openai'
-      ? openAIEffortOptions
-      : (normalizedProvider === 'anthropic' ? anthropicEffortOptions : [])
-  ), [anthropicEffortOptions, normalizedProvider, openAIEffortOptions])
+  const catalogEffortRoute = isCatalogEffortProvider(normalizedProvider)
+  const catalogEffortModelId = String(selectedModel || selectedProviderRow?.defaultModel || '').trim()
+  const localEffortRoute = catalogEffortRoute && ['ollama', 'lmstudio'].includes(normalizedProvider)
+  // Local servers report their effort levels per model; ask once per selection.
+  const [localEffortCapabilities, setLocalEffortCapabilities] = React.useState(null)
+  React.useEffect(() => {
+    setLocalEffortCapabilities(null)
+    const getCapabilities = typeof window !== 'undefined' ? window.addom?.vault?.getModelCapabilities : null
+    if (!localEffortRoute || !catalogEffortModelId || typeof getCapabilities !== 'function') return undefined
+    let cancelled = false
+    Promise.resolve(getCapabilities(normalizedProvider, catalogEffortModelId))
+      .then((capabilities) => {
+        if (!cancelled && capabilities && typeof capabilities === 'object') {
+          setLocalEffortCapabilities({ providerId: normalizedProvider, modelId: catalogEffortModelId, capabilities })
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [catalogEffortModelId, localEffortRoute, normalizedProvider])
+  const catalogEffortOptions = React.useMemo(() => {
+    if (!catalogEffortRoute) return []
+    if (localEffortRoute) {
+      const current = localEffortCapabilities?.providerId === normalizedProvider
+        && localEffortCapabilities?.modelId === catalogEffortModelId
+      return current ? listCatalogEffortValues(normalizedProvider, localEffortCapabilities.capabilities) : []
+    }
+    const registryModel = resolveRegistryModel(normalizedProvider, catalogEffortModelId)?.model || null
+    if (normalizedProvider === 'openrouter') {
+      // Live OpenRouter rows carry the levels the route accepts.
+      const liveRow = (Array.isArray(selectedProviderRow?.models) ? selectedProviderRow.models : [])
+        .find((entry) => String(entry?.id || '').trim() === catalogEffortModelId)
+      if (liveRow?.openrouterLive) {
+        return listCatalogEffortValues(normalizedProvider, { ...(registryModel || { id: catalogEffortModelId }), openrouterLive: liveRow.openrouterLive })
+      }
+    }
+    return listCatalogEffortValues(normalizedProvider, registryModel)
+  }, [catalogEffortModelId, catalogEffortRoute, localEffortCapabilities, localEffortRoute, normalizedProvider, selectedProviderRow?.models])
+  const effortOptionsByProvider = React.useMemo(() => {
+    if (normalizedProvider === 'openai') return openAIEffortOptions
+    if (normalizedProvider === 'anthropic') return anthropicEffortOptions
+    return catalogEffortOptions
+  }, [anthropicEffortOptions, catalogEffortOptions, normalizedProvider, openAIEffortOptions])
   const effortControlEnabled = (
-    (normalizedProvider === 'openai' || normalizedProvider === 'anthropic')
+    (normalizedProvider === 'openai' || normalizedProvider === 'anthropic' || catalogEffortRoute)
     && effortOptionsByProvider.length > 0
   )
-  const collaborationModeControlEnabled = (
-    normalizedProvider === 'openai'
-    && selectedProviderAuthMethod === 'account'
-    && openAIAccountCollaborationModes.length > 0
-  )
-  React.useEffect(() => {
-    recomputeProviderModelRow()
-  }, [recomputeProviderModelRow, selectedProvider, selectedModel, loaded, effortControlEnabled, collaborationModeControlEnabled])
   const selectedEffort = String(
     normalizedProvider === 'anthropic'
       ? anthropicRuntimeSettings?.reasoningEffort
-      : openAIRuntimeSettings?.reasoningEffort,
+      : (catalogEffortRoute ? catalogEfforts[normalizedProvider] : openAIRuntimeSettings?.reasoningEffort),
   ).trim().toLowerCase() || 'provider_default'
   const effectiveEffort = effortControlEnabled && (
     selectedEffort === 'provider_default'
@@ -360,16 +269,10 @@ function ChatComposerControlRail({
   )
     ? selectedEffort
     : 'provider_default'
-  const selectedCollaborationModeId = String(openAIRuntimeSettings?.nativeCollaborationModeId || '').trim()
-  const effectiveCollaborationModeId = (
-    openAIAccountCollaborationModes.some((entry) => String(entry.id || '').trim() === selectedCollaborationModeId)
-      ? selectedCollaborationModeId
-      : String(openAIAccountSession?.defaultCollaborationModeId || openAIAccountCollaborationModes[0]?.id || '').trim()
-  )
-
   const handleAnthropicThinkingTypeChange = React.useCallback((nextValue) => {
     const normalizedValue = String(nextValue || 'disabled').trim().toLowerCase() || 'disabled'
     const settingsApi = typeof window !== 'undefined' ? window?.addom?.settings : null
+    settingsRevisionRef.current += 1
     setAnthropicRuntimeSettings((prev) => normalizeAnthropicProviderRuntimeSettings({
       ...(prev && typeof prev === 'object' ? prev : {}),
       thinkingType: normalizedValue,
@@ -384,6 +287,16 @@ function ChatComposerControlRail({
   const handleReasoningEffortChange = React.useCallback((event) => {
     const nextValue = String(event?.target?.value || 'provider_default').trim().toLowerCase() || 'provider_default'
     const settingsApi = typeof window !== 'undefined' ? window?.addom?.settings : null
+    settingsRevisionRef.current += 1
+    if (catalogEffortRoute) {
+      setCatalogEfforts((prev) => ({ ...prev, [normalizedProvider]: nextValue }))
+      if (settingsApi && typeof settingsApi.setProviderRuntimeSettings === 'function') {
+        settingsApi.setProviderRuntimeSettings(normalizedProvider, {
+          reasoningEffort: nextValue,
+        }).catch(() => { })
+      }
+      return
+    }
     if (normalizedProvider === 'anthropic') {
       setAnthropicRuntimeSettings((prev) => normalizeAnthropicProviderRuntimeSettings({
         ...(prev && typeof prev === 'object' ? prev : {}),
@@ -405,50 +318,18 @@ function ChatComposerControlRail({
         reasoningEffort: nextValue,
       }).catch(() => { })
     }
-  }, [normalizedProvider])
-
-  const handleCollaborationModeChange = React.useCallback((nextValue) => {
-    const normalizedValue = String(nextValue || '').trim()
-    setOpenAIRuntimeSettings((prev) => normalizeOpenAIProviderRuntimeSettings({
-      ...(prev && typeof prev === 'object' ? prev : {}),
-      nativeCollaborationModeId: normalizedValue,
-    }))
-    const settingsApi = typeof window !== 'undefined' ? window?.addom?.settings : null
-    if (settingsApi && typeof settingsApi.setProviderRuntimeSettings === 'function') {
-      settingsApi.setProviderRuntimeSettings('openai', {
-        nativeCollaborationModeId: normalizedValue,
-      }).catch(() => { })
-    }
-  }, [])
+  }, [catalogEffortRoute, normalizedProvider])
 
   React.useEffect(() => {
     if (effortControlEnabled) return
     setEffortMenuOpen(false)
   }, [effortControlEnabled, selectedProvider, selectedModel])
 
-  React.useEffect(() => {
-    if (collaborationModeControlEnabled) return
-    setCollaborationModeMenuOpen(false)
-  }, [collaborationModeControlEnabled, selectedProvider, selectedProviderAuthMethod])
-
   const effortOptions = React.useMemo(() => {
     const options = ['provider_default', ...effortOptionsByProvider]
     return Array.from(new Set(options))
   }, [effortOptionsByProvider])
 
-  const sendDisabled = disabled || !canSend
-  const collaborationModeLabel = formatCollaborationModeLabel(
-    effectiveCollaborationModeId,
-    openAIAccountCollaborationModes,
-    t,
-  )
-  const collaborationModeButtonTitle = t('core:chat.controlRail.collaborationMode.buttonTitle', {
-    defaultValue: `Native collaboration mode: ${collaborationModeLabel}`,
-    value: collaborationModeLabel,
-  })
-  const collaborationModeOptionsAriaLabel = t('core:chat.controlRail.collaborationMode.optionsAriaLabel', {
-    defaultValue: 'Native collaboration mode options',
-  })
   const reasoningEffortLabel = formatEffortLabel(effectiveEffort, t)
   const reasoningEffortButtonTitle = t('core:chat.controlRail.reasoningEffort.buttonTitle', {
     defaultValue: `Reasoning effort: ${reasoningEffortLabel}. Controls how much reasoning the model applies.`,
@@ -472,34 +353,15 @@ function ChatComposerControlRail({
     })
     const toggleLabel = formatAnthropicThinkingLabel(enabled ? 'enabled' : 'disabled', t)
     return (
-      <button
-        type="button"
-        role="switch"
-        aria-checked={enabled}
-        aria-label={`${label}: ${toggleLabel}`}
-        onClick={() => {
-          handleAnthropicThinkingTypeChange(enabled ? 'disabled' : 'enabled')
-        }}
-        className="group mb-0.5 flex min-h-7 w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-[11px] text-text-secondary transition-colors hover:bg-surface-panel-alt hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/35"
-        data-ui="provider-model-selector-anthropic-thinking"
+      <MenuSwitchRow
+        checked={enabled}
+        label={label}
+        hint={toggleLabel}
+        ariaLabel={`${label}: ${toggleLabel}`}
         title={`${description} ${label}: ${toggleLabel}`}
-      >
-        <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
-        <span className="max-w-0 overflow-hidden truncate text-[10px] text-text-tertiary opacity-0 transition-opacity group-hover:max-w-[40%] group-hover:opacity-100 group-focus-visible:max-w-[40%] group-focus-visible:opacity-100">
-          {toggleLabel}
-        </span>
-        <span
-          className={[
-            'inline-flex h-4.5 w-8 shrink-0 items-center rounded-full border px-[2px] transition-colors',
-            enabled
-              ? 'justify-end border-border-hover bg-surface-panel-alt'
-              : 'justify-start border-surface-border/80 bg-surface-panel',
-          ].join(' ')}
-          aria-hidden="true"
-        >
-          <span className="h-3.5 w-3.5 rounded-full bg-accent-strong shadow-[0_1px_2px_rgb(var(--theme-shadow-rgb)_/_0.18)]" />
-        </span>
-      </button>
+        onToggle={() => handleAnthropicThinkingTypeChange(enabled ? 'disabled' : 'enabled')}
+        dataUi="provider-model-selector-anthropic-thinking"
+      />
     )
   }, [anthropicThinkingControlEnabled, handleAnthropicThinkingTypeChange, selectedAnthropicThinkingType, t])
 
@@ -511,63 +373,37 @@ function ChatComposerControlRail({
       agentMenuOpen={agentMenuOpen}
       agentQuickActionsEnabled={agentQuickActionsEnabled}
       anthropicThinkingMenuContent={anthropicThinkingMenuContent}
-      collaborationModeButtonTitle={collaborationModeButtonTitle}
-      collaborationModeControlEnabled={collaborationModeControlEnabled}
-      collaborationModeLabel={collaborationModeLabel}
-      collaborationModeMenuOpen={collaborationModeMenuOpen}
-      collaborationModeOptionsAriaLabel={collaborationModeOptionsAriaLabel}
-      collaborationModeRef={collaborationModeRef}
       contextUsage={contextUsage}
-      effectiveCollaborationModeId={effectiveCollaborationModeId}
+      home={home}
+      showContextMeter={showContextMeter}
       effectiveEffort={effectiveEffort}
       effortControlEnabled={effortControlEnabled}
       effortMenuOpen={effortMenuOpen}
       effortOptions={effortOptions}
       effortRef={effortRef}
-      handleCollaborationModeChange={handleCollaborationModeChange}
       handleReasoningEffortChange={handleReasoningEffortChange}
       hasConversation={hasConversation}
       isStreaming={isStreaming}
+      stopHint={stopHint}
+      stopHintVisible={stopHintVisible}
       loaded={loaded}
-      modeSlotRef={modeSlotRef}
       modelCatalogVisibility={modelCatalogVisibility}
-      meterSlotRef={meterSlotRef}
+      hideModelsWithoutTools={hideModelsWithoutTools}
       onAgentMenuOpenChange={onAgentMenuOpenChange}
       onComplianceNotice={onComplianceNotice}
       onModelChange={onModelChange}
-      onOpenJobsModal={onOpenJobsModal}
       onProviderChange={onProviderChange}
-      onRefreshProviders={onRefreshProviders}
-      onSend={onSend}
-      onStop={onStop}
-      onToggleTerminalDock={onToggleTerminalDock}
-      openAIAccountCollaborationModes={openAIAccountCollaborationModes}
-      openAIAccountSession={openAIAccountSession}
-      openTerminalTitle={openTerminalTitle}
-      overflowOpen={overflowOpen}
-      overflowRef={overflowRef}
-      providerModelOnSecondRow={providerModelOnSecondRow}
-      providerModelSlotRef={providerModelSlotRef}
       providers={providers}
-      railRef={railRef}
       reasoningEffortButtonAriaLabel={reasoningEffortButtonAriaLabel}
       reasoningEffortButtonTitle={reasoningEffortButtonTitle}
       reasoningEffortLabel={reasoningEffortLabel}
       reasoningEffortOptionsAriaLabel={reasoningEffortOptionsAriaLabel}
       refreshing={refreshing}
-      rightClusterRef={rightClusterRef}
       selectedModel={selectedModel}
-      selectedOpenAIModel={selectedOpenAIModel}
       selectedProvider={selectedProvider}
       selectedProviderRow={selectedProviderRow}
-      sendDisabled={sendDisabled}
-      setCollaborationModeMenuOpen={setCollaborationModeMenuOpen}
       setEffortMenuOpen={setEffortMenuOpen}
-      setOverflowOpen={setOverflowOpen}
-      showOpenAIAccountRateLimits={showOpenAIAccountRateLimits}
       t={t}
-      terminalButtonActive={terminalButtonActive}
-      terminalButtonEnabled={terminalButtonEnabled}
     />
   )
 }
@@ -575,4 +411,3 @@ const MemoChatComposerControlRail = React.memo(ChatComposerControlRail)
 MemoChatComposerControlRail.displayName = 'MemoChatComposerControlRail'
 
 export { ChatComposerControlRail, MemoChatComposerControlRail }
-export default ChatComposerControlRail

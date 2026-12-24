@@ -1,4 +1,5 @@
 import net from 'node:net'
+import { commandArgumentValue, commandProgramName, splitCommandStatements, unquoteToken } from './command-tools-statements.mjs'
 
 export function tokenizeCommandText(commandText) {
   const text = String(commandText ?? '')
@@ -7,17 +8,7 @@ export function tokenizeCommandText(commandText) {
   return parts.map((part) => String(part || '').trim()).filter(Boolean)
 }
 
-export function unquoteToken(token) {
-  const value = String(token ?? '')
-  if (
-    (value.startsWith('"') && value.endsWith('"'))
-    || (value.startsWith("'") && value.endsWith("'"))
-    || (value.startsWith('`') && value.endsWith('`'))
-  ) {
-    return value.slice(1, -1)
-  }
-  return value
-}
+export { unquoteToken }
 
 export function detectPackageManager(commandTextLower) {
   const lower = String(commandTextLower || '').trim()
@@ -38,7 +29,7 @@ export function looksLikeUrlToken(token) {
 }
 
 function extractHostsFromCommand(commandText) {
-  const tokens = tokenizeCommandText(commandText)
+  const tokens = String(commandText || '').match(/https?:\/\/[^\s"'\x60<>(){}|;]+/gi) || []
   const hosts = new Set()
   for (const token of tokens) {
     const raw = unquoteToken(token)
@@ -75,7 +66,7 @@ function isPrivateOrLoopbackIpv6(ipText) {
 }
 
 export function isPrivateNetworkHost(host = '') {
-  const normalizedHost = String(host || '').trim().toLowerCase()
+  const normalizedHost = String(host || '').trim().toLowerCase().replace(/^\[|\]$/g, '')
   if (!normalizedHost) return false
   if (
     normalizedHost === 'localhost'
@@ -93,10 +84,73 @@ export function isPrivateNetworkHost(host = '') {
   return false
 }
 
-export function extractCommandInstallIntent(commandText, { shell = 'auto' } = {}) {
-  void shell
+export function isLoopbackNetworkHost(host = '') {
+  const normalized = String(host || '').trim().toLowerCase().replace(/^\[|\]$/g, '')
+  if (normalized === 'localhost' || normalized.endsWith('.localhost')) return true
+  if (net.isIP(normalized) === 4) return normalized.startsWith('127.')
+  if (net.isIP(normalized) !== 6) return false
+  const compressed = new URL(`http://[${normalized}]`).hostname.slice(1, -1)
+  if (compressed === '::1') return true
+  return /^::ffff:(?:0:)?7f[0-9a-f]{2}:[0-9a-f]{1,4}$/.test(compressed)
+}
+
+// Inspect command boundaries without treating quoted file content or ordinary
+// string arguments as another command. An install after cleanup still needs its
+// own install policy even when it is not the first command on the line.
+function splitCommandSegments(commandText) {
+  const segments = []
+  let start = 0
+  let quote = ''
+  for (let index = 0; index < commandText.length; index += 1) {
+    const char = commandText[index]
+    if (quote) {
+      if ((char === '`' || (quote === '"' && char === '\\')) && index + 1 < commandText.length) { index += 1; continue }
+      if (char === quote) {
+        if (quote === "'" && commandText[index + 1] === "'") index += 1
+        else quote = ''
+      }
+    } else if (char === '"' || char === "'") quote = char
+    else if (char === '`' && index + 1 < commandText.length) index += 1
+    else if (/[;&|\r\n]/.test(char)) {
+      const segment = commandText.slice(start, index).trim()
+      if (segment) segments.push(segment)
+      start = index + 1
+    }
+  }
+  const segment = commandText.slice(start).trim()
+  if (segment) segments.push(segment)
+  return segments
+}
+
+export function extractCommandInstallIntent(commandText, { shell = 'auto', invocation = false } = {}) {
+  if (!invocation) {
+    const intents = splitCommandStatements(commandText, { shell }).flatMap((words) => words.flatMap((word, index) => {
+      if (!word.isCommand) return []
+      const text = [word.token, ...words.slice(index + 1).map((argument) => argument.part)].join(' ')
+      return [extractCommandInstallIntent(text, { shell, invocation: true })]
+    })).filter((intent) => intent.isInstallLike)
+    if (intents.length) return {
+      isInstallLike: true,
+      isGlobalOrSystemInstall: intents.some((intent) => intent.isGlobalOrSystemInstall),
+      ecosystem: new Set(intents.map((intent) => intent.ecosystem)).size === 1 ? intents[0].ecosystem : 'other',
+      packagesHint: [...new Set(intents.flatMap((intent) => intent.packagesHint))].slice(0, 6),
+    }
+  }
   const raw = String(commandText ?? '').trim()
   const lower = raw.toLowerCase()
+  const segments = splitCommandSegments(raw)
+  if (segments.length > 1) {
+    const installs = segments.map((segment) => extractCommandInstallIntent(segment, { shell, invocation: true })).filter((intent) => intent.isInstallLike)
+    if (installs.length > 0) {
+      const ecosystems = new Set(installs.map((intent) => intent.ecosystem))
+      return {
+        isInstallLike: true,
+        isGlobalOrSystemInstall: installs.some((intent) => intent.isGlobalOrSystemInstall),
+        ecosystem: ecosystems.size === 1 ? installs[0].ecosystem : 'other',
+        packagesHint: Array.from(new Set(installs.flatMap((intent) => intent.packagesHint))).slice(0, 6),
+      }
+    }
+  }
   if (!raw) {
     return {
       isInstallLike: false,
@@ -115,7 +169,7 @@ export function extractCommandInstallIntent(commandText, { shell = 'auto' } = {}
   if (/^(npm|pnpm|yarn|bun)\b/.test(lower)) {
     ecosystem = 'npm'
     isInstallLike = /^(npm|pnpm|yarn|bun)\s+(install|i|add|ci)\b/.test(lower)
-    isGlobalOrSystemInstall = /\s(-g|--global)\b/.test(lower)
+    isGlobalOrSystemInstall = tokens.some((token) => /^(?:-g|--global)(?:=|$)/i.test(token))
   } else if (/^(pip|pip3)\s+install\b/.test(lower) || /^(python|python3|py)\s+-m\s+pip\s+install\b/.test(lower) || /^uv\s+pip\s+install\b/.test(lower) || /^poetry\s+(add|install)\b/.test(lower)) {
     ecosystem = 'python'
     isInstallLike = true
@@ -170,7 +224,6 @@ export function extractCommandInstallIntent(commandText, { shell = 'auto' } = {}
 }
 
 export function extractCommandNetworkIntent(commandText, { shell = 'auto' } = {}) {
-  void shell
   const raw = String(commandText ?? '').trim()
   const lower = raw.toLowerCase()
   if (!raw) {
@@ -181,7 +234,36 @@ export function extractCommandNetworkIntent(commandText, { shell = 'auto' } = {}
   const hostHints = extractHostsFromCommand(raw)
   const reasons = []
 
-  if (/\b(curl|wget)\b/.test(lower) || /\binvoke-webrequest\b/.test(lower) || /\binvoke-restmethod\b/.test(lower) || /\bstart-bitstransfer\b/.test(lower) || /\bgit\s+clone\b/.test(lower)) {
+  // Network diagnostics and package downloads are operations of the invoked
+  // program. Quoted report text and arguments to another program are only data.
+  const diagnostics = new Set(['nslookup', 'dig', 'host', 'ping', 'ping6', 'tracert', 'traceroute',
+    'resolve-dnsname', 'test-netconnection'])
+  const pipValueFlags = new Set(['--proxy', '--retries', '--timeout', '--cache-dir', '--cert', '--client-cert', '--log', '--python'])
+  const pipSubcommand = args => {
+    let index = 0
+    while (args[index]?.startsWith('-')) { if (pipValueFlags.has(args[index])) index += 1; index += 1 }
+    return args[index]
+  }
+  const parsedNetwork = splitCommandStatements(raw, { shell }).some(words => words.some((word, index) => {
+    if (!word.isCommand) return false
+    const program = commandProgramName(commandArgumentValue(word)).replace(/\.(?:exe|cmd|ps1)$/, '')
+    const args = words.slice(index + 1).map(commandArgumentValue)
+    // PowerShell accepts shortened parameter names; tasklist also supports /S:host.
+    // These otherwise read-only lookups contact another machine.
+    const remoteParameter = ['get-process', 'gps'].includes(program) ? 'computername'
+      : program === 'get-nettcpconnection' ? 'cimsession' : ''
+    if (remoteParameter && args.some(arg => {
+      const flag = arg.toLowerCase().match(/^[-\u2010-\u2015\u2212](\w+)(?::|$)/)?.[1]
+      return flag && remoteParameter.startsWith(flag)
+    })) return true
+    if (program === 'tasklist' && args.some(arg => /^\/s(?::|$)/i.test(arg))) return true
+    if (diagnostics.has(program)) return !(args.length === 1 && /^(?:--help|--version|-h|-V)$/.test(args[0]))
+    return (['pip', 'pip3'].includes(program) && pipSubcommand(args) === 'download')
+      || (['python', 'python3', 'py'].includes(program) && args[0] === '-m' && args[1] === 'pip' && pipSubcommand(args.slice(2)) === 'download')
+  }))
+  if (parsedNetwork) return { networkIntent: hostHints.length ? 'external' : 'unknown', hostHints, reasons: ['network_program_invocation'] }
+
+  if (/\b(curl|wget|iwr|irm|ssh|scp)\b/.test(lower) || /\bgh\s+api\b/.test(lower) || /\binvoke-webrequest\b/.test(lower) || /\binvoke-restmethod\b/.test(lower) || /\bstart-bitstransfer\b/.test(lower) || /\bgit\s+(clone|fetch|pull|push|ls-remote)\b/.test(lower)) {
     reasons.push('explicit_network_fetch')
     return {
       networkIntent: hostHints.length > 0 ? 'external' : 'unknown',
@@ -197,6 +279,10 @@ export function extractCommandNetworkIntent(commandText, { shell = 'auto' } = {}
       hostHints,
       reasons,
     }
+  }
+
+  if (/\b(npm|pnpm|yarn|bun)\s+(view|info|show|search|ping|outdated|audit)\b/.test(lower) || /(?:^|\s)--registry(?:=|\s)/.test(lower)) {
+    return { networkIntent: 'external', hostHints, reasons: ['registry_metadata_request'] }
   }
 
   if (hostHints.length > 0) {

@@ -1,6 +1,7 @@
 import React from 'react'
+import '../../monaco-setup.js'
 import Editor from '@monaco-editor/react'
-import { useMonacoLoadGuard } from '../editor/MonacoLoadGuard.jsx'
+import { useMonacoLoadGuard } from '../editor/use-monaco-load-guard.jsx'
 
 export default function ComposerCodeBlockAdvancedEditorSurface({
   language,

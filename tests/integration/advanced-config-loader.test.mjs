@@ -6,7 +6,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parse as parseToml } from 'smol-toml'
 
-import { validateAdvancedConfigTomlObject } from '../../src/main/advanced-config-schema.mjs'
+import { describeAdvancedConfigSpecs, validateAdvancedConfigTomlObject } from '../../src/main/advanced-config-schema.mjs'
 
 function makeUserData() {
   const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-advanced-config-'))
@@ -25,6 +25,17 @@ test('shipped advanced example stays aligned with the strict schema', () => {
   const result = validateAdvancedConfigTomlObject(parsed)
 
   assert.deepEqual(result.errors, [])
+})
+
+test('the file ADDOM creates is the shipped example, each key explained', async () => {
+  const exampleToml = fs.readFileSync(path.resolve('build/advanced/advanced.example.toml'), 'utf8')
+  const { DEFAULT_ADVANCED_CONFIG_TOML } = await importAdvancedConfig('template')
+  assert.equal(DEFAULT_ADVANCED_CONFIG_TOML, exampleToml)
+  const lines = exampleToml.split('\n')
+  lines.forEach((line, index) => {
+    if (!/^# [a-z_]+ = /.test(line)) return
+    assert.match(lines[index - 1], /^# (?![a-z_]+ = )\S/, `${line} has an explanation above it`)
+  })
 })
 
 test('advanced config bootstrap creates a commented default file without producing an overlay', async () => {
@@ -58,11 +69,8 @@ test('advanced config maps valid TOML snake_case keys to a camelCase overlay', a
       '[runtime]',
       'live_execution_stream_enabled = false',
       '',
-      '[memory]',
-      'compression_threshold = 80',
-      '',
-      '[terminal]',
-      'scrollback = 12000',
+      '[attachment_text_extraction]',
+      'max_chars_per_attachment = 8000',
       '',
       '[command_safety.install_sandbox]',
       'enabled = true',
@@ -72,8 +80,7 @@ test('advanced config maps valid TOML snake_case keys to a camelCase overlay', a
       '',
       '[providers.openai.runtime]',
       'transport_mode = "responses_stream"',
-      'use_server_side_compaction = true',
-      'server_side_compaction_threshold_tokens = 120000',
+      'websocket_fallback_to_stream = false',
       'web_search_context_size = "high"',
       '',
       '[providers.openai.hosted_tools]',
@@ -81,20 +88,15 @@ test('advanced config maps valid TOML snake_case keys to a camelCase overlay', a
       'enabled_tools = ["web_search", "file_search"]',
       '',
       '[providers.anthropic.runtime]',
-      'use_context_management_compaction = false',
+      'prompt_preflight_hard_guard_enabled = false',
       '',
       '[providers.moonshot.runtime]',
-      'remote_tools_enabled = true',
       '',
-      '[model_catalog.openrouter.filters]',
-      'reviewed_only = true',
+      '[model_catalog.paused_providers]',
+      'groq = true',
       '',
       '[agents]',
-      'enabled = true',
-      'default_profile = "high"',
-      'fanout_confirmation_threshold = 12',
-      'max_live_agents = 24',
-      'max_depth = 6',
+      'max_duration_ms = 60000',
     ].join('\n'), 'utf8')
 
     const advanced = await importAdvancedConfig('valid')
@@ -103,24 +105,129 @@ test('advanced config maps valid TOML snake_case keys to a camelCase overlay', a
     assert.equal(result.diagnostics.ok, true)
     assert.equal(result.diagnostics.status, 'valid')
     assert.equal(result.overlay.liveExecutionStreamEnabled, false)
-    assert.equal(result.overlay.memoryCompressionThreshold, 80)
-    assert.equal(result.overlay.terminal.scrollback, 12000)
+    assert.equal(result.overlay.attachmentTextExtraction.maxCharsPerAttachment, 8000)
     assert.equal(result.overlay.commandSafety.installSandboxEnabled, true)
     assert.equal(result.overlay.commandSafety.preferredBackend, 'docker')
     assert.deepEqual(result.overlay.commandSafety.cacheDirs, ['C:/cache/npm'])
     assert.equal(result.overlay.providerRuntimeSettings.openai.transportMode, 'responses_stream')
-    assert.equal(result.overlay.providerRuntimeSettings.openai.useServerSideCompaction, true)
+    assert.equal(result.overlay.providerRuntimeSettings.openai.websocketFallbackToStream, false)
     assert.deepEqual(result.overlay.providerRuntimeSettings.openai.enabledHostedTools, ['web_search', 'file_search'])
-    assert.equal(result.overlay.providerRuntimeSettings.anthropic.useContextManagementCompaction, false)
-    assert.equal(result.overlay.providerRuntimeSettings.moonshot.remoteToolsEnabled, true)
-    assert.equal(result.overlay.modelCatalogVisibility.openrouter.filters.reviewedOnly, true)
-    assert.equal(result.overlay.agentSettings.enabled, true)
-    assert.equal(result.overlay.agentSettings.defaultProfile, 'high')
-    assert.equal(result.overlay.agentSettings.fanoutConfirmationThreshold, 12)
-    assert.equal(result.overlay.agentSettings.limits.maxLiveAgents, 24)
-    assert.equal(result.overlay.agentSettings.limits.maxDepth, 6)
+    assert.equal(result.overlay.providerRuntimeSettings.anthropic.promptPreflightHardGuardEnabled, false)
+    assert.equal(result.overlay.modelCatalogVisibility.pausedProviders.groq, true)
+    assert.equal(result.overlay.agentSettings.limits.maxDurationMs, 60000)
   } finally {
     try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
+  }
+})
+
+test('advanced config sets delegation limits and rejects values past the guardrails', async () => {
+  const userDataPath = makeUserData()
+  try {
+    const tomlPath = path.join(userDataPath, 'advanced.toml')
+    fs.writeFileSync(tomlPath, [
+      '[agents.delegation]',
+      'max_agent_calls = 200',
+      'max_output_chars = 500000',
+      'max_identical_tool_rounds = 50',
+      'max_loop_recovery_attempts = 10',
+      'stream_idle_timeout_ms = 1800000',
+    ].join('\n'), 'utf8')
+    const valid = (await importAdvancedConfig('delegation')).getAdvancedConfig()
+    assert.equal(valid.diagnostics.ok, true)
+    assert.deepEqual(valid.overlay.moaPolicy, {
+      maxAgentCalls: 200,
+      maxAgentOutputChars: 500_000,
+      maxConsecutiveIdenticalToolRounds: 50,
+      maxLoopRecoveryAttempts: 10,
+      agentStreamIdleTimeoutMs: 1_800_000,
+    })
+
+    fs.writeFileSync(tomlPath, '[agents.delegation]\nmax_agent_calls = 201\n', 'utf8')
+    const tooHigh = (await importAdvancedConfig('delegation-high')).getAdvancedConfig()
+    assert.equal(tooHigh.diagnostics.ok, false)
+    assert.deepEqual(tooHigh.overlay, {})
+
+    // The task count follows agents.max_descendants, so the delegation section has no task key.
+    fs.writeFileSync(tomlPath, '[agents.delegation]\nmax_tasks = 3\n', 'utf8')
+    const taskKey = (await importAdvancedConfig('delegation-tasks')).getAdvancedConfig()
+    assert.ok(taskKey.diagnostics.errors.some((error) => error.code === 'unknown_key'))
+  } finally {
+    try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
+  }
+})
+
+// Each commented "# key = value" line must show the value ADDOM uses when the key is absent,
+// and the note above it must give the schema's range or allowed values.
+test('the shipped template shows the runtime defaults and the schema ranges', async () => {
+  const userDataPath = makeUserData()
+  try {
+    const exampleToml = fs.readFileSync(path.resolve('build/advanced/advanced.example.toml'), 'utf8')
+    const specByPath = new Map(describeAdvancedConfigSpecs().map((entry) => [entry.tomlPath, entry]))
+    const settingsUrl = pathToFileURL(path.resolve('src/main/settings.mjs')).href
+    const { applyAdvancedOverlay } = await import(`${settingsUrl}?template-defaults-${Date.now()}`)
+    const defaults = applyAdvancedOverlay({}, {})
+    const readTarget = (targetPath) => targetPath.split('.').reduce((node, key) => node?.[key], defaults)
+
+    const uncommented = []
+    const listed = new Set()
+    let section = ''
+    const lines = exampleToml.split('\n')
+    lines.forEach((line, index) => {
+      const header = line.match(/^\[([a-z_.]+)\]$/)
+      if (header) {
+        section = header[1]
+        uncommented.push(line)
+        return
+      }
+      const setting = line.match(/^# ([a-z_]+) = (.+)$/)
+      if (!setting) return
+      uncommented.push(line.slice(2))
+      const tomlPath = `${section}.${setting[1]}`
+      const entry = specByPath.get(tomlPath)
+      assert.ok(entry, `${tomlPath} is a schema key`)
+      const shown = parseToml(`value = ${setting[2]}`).value
+      assert.deepEqual(shown, readTarget(entry.targetPath), `${tomlPath} shows the runtime default`)
+
+      const note = lines[index - 1]
+      if (entry.type === 'integer' || entry.type === 'number') {
+        const range = [...note.matchAll(/\((-?[\d.]+)-([\d.]+)\)/g)].at(-1)
+        assert.ok(range, `${tomlPath} note gives a range`)
+        assert.deepEqual([Number(range[1]), Number(range[2])], [entry.min, entry.max], `${tomlPath} range`)
+      }
+      const allowed = entry.enum || entry.values
+      if (allowed) {
+        const quoted = [...note.matchAll(/"([^"]+)"/g)].map((match) => match[1])
+        assert.deepEqual([...new Set(quoted)].sort(), [...allowed].sort(), `${tomlPath} allowed values`)
+      } else if (entry.type === 'string_array') {
+        assert.match(note, new RegExp(`up to ${entry.maxItems}\\)`), `${tomlPath} item limit`)
+      } else if (entry.maxLength) {
+        assert.match(note, new RegExp(`up to ${entry.maxLength} characters\\)`), `${tomlPath} length limit`)
+      }
+      listed.add(tomlPath)
+    })
+    const missing = [...specByPath.keys()].filter((tomlPath) => !listed.has(tomlPath))
+    assert.deepEqual(missing, [], 'every schema key is listed in the template')
+
+    // Uncommenting everything must be a valid file that changes nothing.
+    const validation = validateAdvancedConfigTomlObject(parseToml(uncommented.join('\n')))
+    assert.deepEqual(validation.errors, [])
+    assert.deepEqual(applyAdvancedOverlay({}, validation.overlay), defaults)
+  } finally {
+    try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
+  }
+})
+
+test('removed keys are unknown to advanced.toml', () => {
+  for (const [section, key] of [
+    ['runtime', 'per_thread_background_sessions'],
+    ['continuity', 'architecture'],
+    ['continuity', 'latency_p95_target_ms'],
+    ['continuity', 'provider_truncation_enabled'],
+    ['providers.openai.runtime', 'auto_create_project_vector_store'],
+    ['providers.openai.runtime', 'auto_attach_project_vector_store'],
+  ]) {
+    const result = validateAdvancedConfigTomlObject(parseToml(`[${section}]\n${key} = true\n`))
+    assert.ok(result.errors.some((error) => error.code === 'unknown_key'), `${section}.${key}`)
   }
 })
 
@@ -128,8 +235,8 @@ test('advanced config rejects unknown keys and ignores the whole overlay', async
   const userDataPath = makeUserData()
   try {
     fs.writeFileSync(path.join(userDataPath, 'advanced.toml'), [
-      '[memory]',
-      'compression_threshold = 80',
+      '[attachment_text_extraction]',
+      'max_chars_per_attachment = 8000',
       'surprise_knob = true',
     ].join('\n'), 'utf8')
 
@@ -139,7 +246,7 @@ test('advanced config rejects unknown keys and ignores the whole overlay', async
     assert.equal(result.diagnostics.ok, false)
     assert.equal(result.diagnostics.status, 'invalid')
     assert.deepEqual(result.overlay, {})
-    assert.ok(result.diagnostics.errors.some((error) => error.path === 'memory.surprise_knob' && error.code === 'unknown_key'))
+    assert.ok(result.diagnostics.errors.some((error) => error.path === 'attachment_text_extraction.surprise_knob' && error.code === 'unknown_key'))
     assert.ok(result.diagnostics.warnings.some((warning) => warning.code === 'overlay_ignored'))
   } finally {
     try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
@@ -156,9 +263,6 @@ test('advanced config rejects auth, consent, secret, destructive, and hard-bypas
       '[providers.openai.runtime]',
       'remote_data_warning_acknowledged_at = 123',
       'auth_secret_ref = "openai:mcp:docs"',
-      '',
-      '[providers.moonshot.runtime]',
-      'remote_tool_warning_acknowledged_at = 123',
       '',
       '[command_safety]',
       'allow_global_system_installs = true',
@@ -181,7 +285,6 @@ test('advanced config rejects auth, consent, secret, destructive, and hard-bypas
     assert.ok(rejectedPaths.includes('providers.openai.auth.auth_method'))
     assert.ok(rejectedPaths.includes('providers.openai.runtime.remote_data_warning_acknowledged_at'))
     assert.ok(rejectedPaths.includes('providers.openai.runtime.auth_secret_ref'))
-    assert.ok(rejectedPaths.includes('providers.moonshot.runtime.remote_tool_warning_acknowledged_at'))
     assert.ok(rejectedPaths.includes('command_safety.allow_global_system_installs'))
     assert.ok(rejectedPaths.includes('destructive_actions.delete_history'))
     assert.ok(rejectedPaths.includes('secrets.openai_api_key'))
@@ -194,54 +297,42 @@ test('advanced config reload is read-only and does not write effective values in
   const userDataPath = makeUserData()
   try {
     const settingsPath = path.join(userDataPath, 'settings.json')
-    fs.writeFileSync(settingsPath, JSON.stringify({ memoryCompressionThreshold: 35 }, null, 2), 'utf8')
+    fs.writeFileSync(settingsPath, JSON.stringify({ attachmentTextExtraction: { maxCharsPerAttachment: 3500 } }, null, 2), 'utf8')
     fs.writeFileSync(path.join(userDataPath, 'advanced.toml'), [
-      '[memory]',
-      'compression_threshold = 90',
+      '[attachment_text_extraction]',
+      'max_chars_per_attachment = 9000',
     ].join('\n'), 'utf8')
 
     const advanced = await importAdvancedConfig('readonly')
     const result = advanced.reloadAdvancedConfig()
 
-    assert.equal(result.overlay.memoryCompressionThreshold, 90)
-    assert.equal(JSON.parse(fs.readFileSync(settingsPath, 'utf8')).memoryCompressionThreshold, 35)
+    assert.equal(result.overlay.attachmentTextExtraction.maxCharsPerAttachment, 9000)
+    assert.equal(JSON.parse(fs.readFileSync(settingsPath, 'utf8')).attachmentTextExtraction.maxCharsPerAttachment, 3500)
   } finally {
     try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
   }
 })
 
-test('advanced config IPC exposes diagnostics and reload without a write channel', async () => {
+test('agent run time comes only from advanced.toml, never from settings.json', async () => {
   const userDataPath = makeUserData()
-  const handlers = new Map()
-  const ipcMain = {
-    handle(channel, handler) {
-      handlers.set(channel, handler)
-    },
-  }
   try {
-    fs.writeFileSync(path.join(userDataPath, 'advanced.toml'), [
-      '[memory]',
-      'compression_threshold = 75',
-    ].join('\n'), 'utf8')
-    globalThis.__ADDOM_TEST_ELECTRON__ = { ipcMain }
+    const settingsPath = path.join(userDataPath, 'settings.json')
+    fs.writeFileSync(settingsPath, JSON.stringify({ agentSettings: { limits: { maxCostUsd: 5, maxDurationMs: 1_800_000 } } }, null, 2), 'utf8')
+    const settingsUrl = pathToFileURL(path.resolve('src/main/settings.mjs')).href
+    const settings = await import(`${settingsUrl}?run-time-${Date.now()}`)
+    assert.equal(settings.getSettings().agentSettings.limits.maxDurationMs, 0)
+    assert.equal(settings.getSettings().agentSettings.limits.maxCostUsd, 5)
 
-    const handlerUrl = pathToFileURL(path.resolve('src/main/ipc-handlers/advanced-config.mjs')).href
-    const { registerAdvancedConfigHandlers } = await import(`${handlerUrl}?ipc-${Date.now()}-${Math.random()}`)
-    registerAdvancedConfigHandlers()
+    fs.writeFileSync(path.join(userDataPath, 'advanced.toml'), '[agents]\nmax_duration_ms = 600000\n', 'utf8')
+    ;(await importAdvancedConfig('run-time')).reloadAdvancedConfig()
+    const effective = settings.getSettings()
+    assert.equal(effective.agentSettings.limits.maxDurationMs, 600_000)
 
-    assert.equal(handlers.has('v1:advanced-config:get-diagnostics'), true)
-    assert.equal(handlers.has('v1:advanced-config:reload'), true)
-    assert.equal(handlers.has('v1:advanced-config:security-warning'), true)
-    assert.equal([...handlers.keys()].some((channel) => channel.includes(':set')), false)
-
-    const diagnostics = handlers.get('v1:advanced-config:get-diagnostics')()
-    const reloaded = handlers.get('v1:advanced-config:reload')()
-
-    assert.equal(diagnostics.ok, true)
-    assert.equal(reloaded.ok, true)
-    assert.ok(reloaded.overlayKeys.includes('memoryCompressionThreshold'))
+    await settings.setSettingsPatch({ agentSettings: { ...effective.agentSettings, limits: { ...effective.agentSettings.limits, maxCostUsd: 7 } } })
+    const stored = JSON.parse(fs.readFileSync(settingsPath, 'utf8')).agentSettings.limits
+    assert.equal(stored.maxCostUsd, 7)
+    assert.equal('maxDurationMs' in stored, false)
   } finally {
-    try { delete globalThis.__ADDOM_TEST_ELECTRON__ } catch { /* best-effort test cleanup */ }
     try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
   }
 })

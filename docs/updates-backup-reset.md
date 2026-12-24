@@ -25,7 +25,11 @@ The available update controls depend on how ADDOM was installed:
   offer the GitHub download or install actions. Store updates normally install
   automatically; you can also use
   `winget upgrade --id 9N3MG7BJRSRB --exact --source msstore`.
-- macOS and Linux updates are currently manual.
+- Official macOS and Linux downloads are paused starting with `0.3.0-beta`.
+  Previously released packages remain available, but there is no macOS or Linux
+  package for this update. Development builds remain possible from source; they
+  have not received comparable native testing. See the
+  [developer's explanation](../README.md#a-note-from-the-developer-about-macos-and-linux).
 
 For a GitHub-distributed Windows build:
 
@@ -36,27 +40,31 @@ For a GitHub-distributed Windows build:
 
 ### 2. Export Thread Backup
 1. Open `Settings > Data`.
-2. Export current thread backup.
+2. Select **Export current conversation**.
 3. Save file in a secure location.
 
 Agent Runs associated with the thread remain local runtime records. The thread export
 format does not promise a portable provider-native child session.
 
 ### 3. Import Thread Backup
-1. Open the restore action in the Data category.
+1. Select **Import conversation…** in the Data category.
 2. Select valid exported payload.
 3. Confirm import target project/thread behavior.
 
 ### 4. Use Reset Actions Carefully
-- Clear current thread:
-  - removes current thread transcript/history and its scoped Agent Run history.
-- Clear current project:
-  - removes project-scoped ADDOM history, including scoped Agent Runs.
-- Clear memory and transcript workspace-wide:
-  - broadest reset scope; use only intentionally.
+- **Delete Current Thread** (command palette) or the thread menu’s delete action:
+  - removes the selected conversation after confirmation. Project files and Artifacts
+    remain; export the conversation first if you need a backup.
+- A project-only transcript reset is not available in the current interface.
+- **Reset local profile & restart** (Settings > Data):
+  - broadest reset: removes local history, cached models, attachments, credentials, and saved
+    settings, then restarts ADDOM. Use it only intentionally.
 
-Older profiles may retain a legacy migration backup. The active Agent Run runtime does
-not read that backup; ADDOM preserves it only as local rollback evidence.
+### 5. Uninstall
+- The GitHub uninstaller keeps your local history and settings by default, and always deletes API keys.
+  Clear **Keep local history and settings after uninstall** to delete everything.
+- For Microsoft Store installations, Windows removes the app's data with the package.
+- Your project files are not deleted. Export any conversation you want to keep first.
 
 ## Common Pitfalls
 ### What Can Go Wrong

@@ -1,25 +1,47 @@
 import React from 'react'
 import SlashCommandMenu from './SlashCommandMenu.jsx'
+import ComposerRoleChips from './ComposerRoleChips.jsx'
+import { normalizeComposerRoleTargets } from '../../../common/chat/composer-role-targets.mjs'
+import { useComposerReferencePicker } from './use-composer-reference-picker.jsx'
+import { getAvailableSlashCommands } from './composer-local-commands.mjs'
 import {
   applySlashCommandSelection,
   resolveSlashCommandMenuState,
 } from './slash-command-registry.mjs'
+const EMPTY_ROLE_TARGETS = Object.freeze([])
 
 function ChatComposerDraftTextarea({
   composerDraftText = '',
+  composerRoleTargets = EMPTY_ROLE_TARGETS,
+  composerCommandError = '',
+  onClearComposerCommandError,
+  directAgentRoles = [], projectFolder = '', onAttachFiles = null, attachDisabled = true, referenceScopeKey = '',
   composerDraftSyncVersion = 0,
   onDraftTextChange,
   onKeyDown,
   placeholder,
   disabled = false,
-  activeDraftTextareaMaxHeight = 115,
-  draftTextareaExplicitHeight = null,
+  draftTextareaMaxHeight = 115,
   minDraftTextareaHeightPx = 38,
   setPrimaryComposerRef,
   slashCommandsEnabled = true,
-  slashMenuExtraWidthPx = 0,
+  selectedProvider = '', selectedModel = '',
 }) {
   const [draftText, setDraftText] = React.useState(() => String(composerDraftText || ''))
+  const [roleTargets, setRoleTargets] = React.useState(() => normalizeComposerRoleTargets(composerRoleTargets))
+  const visibleDraftText = draftText
+  const commands = React.useMemo(() => getAvailableSlashCommands({ providerId: selectedProvider, roles: directAgentRoles }), [selectedProvider, directAgentRoles])
+  // Saved workflows for the "/pipeline " menu, read when the draft first asks for them.
+  const [workflows, setWorkflows] = React.useState(null)
+  const wantsWorkflows = /^\/pipeline(\s|$)/i.test(String(draftText || ''))
+  React.useEffect(() => {
+    if (!wantsWorkflows || workflows) return undefined
+    let live = true
+    Promise.resolve(window.addom?.pipeline?.list?.()).then((result) => {
+      if (live) setWorkflows(Array.isArray(result?.pipelines) ? result.pipelines : [])
+    }).catch(() => { if (live) setWorkflows([]) })
+    return () => { live = false }
+  }, [wantsWorkflows, workflows])
   const [layout, setLayout] = React.useState(() => ({
     heightPx: Math.max(Number(minDraftTextareaHeightPx) || 38, 38),
     shouldScroll: false,
@@ -29,14 +51,14 @@ function ChatComposerDraftTextarea({
   const [selection, setSelection] = React.useState(() => ({ start: 0, end: 0 }))
   const [dismissedSlashToken, setDismissedSlashToken] = React.useState('')
   const textareaRef = React.useRef(null)
+  const mirrorRef = React.useRef(null)
+  const measuredHeightRef = React.useRef(Math.max(Number(minDraftTextareaHeightPx) || 38, 38))
+  const measuredShouldScrollRef = React.useRef(false)
+  const measuredMaxHeightRef = React.useRef(Math.max(Number(draftTextareaMaxHeight) || 0, Math.max(Number(minDraftTextareaHeightPx) || 38, 38)))
+  const measuredValueRef = React.useRef('')
+  const forceShrinkCheckRef = React.useRef(false)
   const minHeight = Math.max(Number(minDraftTextareaHeightPx) || 38, 38)
-  const maxHeight = Math.max(Number(activeDraftTextareaMaxHeight) || 0, minHeight)
-  const numericExplicitHeight = draftTextareaExplicitHeight == null
-    ? null
-    : Number(draftTextareaExplicitHeight)
-  const resolvedExplicitHeight = Number.isFinite(numericExplicitHeight)
-    ? Math.max(minHeight, Math.round(numericExplicitHeight))
-    : null
+  const maxHeight = Math.max(Number(draftTextareaMaxHeight) || 0, minHeight)
 
   const setComposerTextareaRef = React.useCallback((node) => {
     textareaRef.current = node || null
@@ -46,40 +68,83 @@ function ChatComposerDraftTextarea({
   React.useEffect(() => {
     setDraftText(String(composerDraftText || ''))
   }, [composerDraftSyncVersion, composerDraftText])
+  React.useEffect(() => { setRoleTargets(normalizeComposerRoleTargets(composerRoleTargets)) }, [composerRoleTargets, composerDraftSyncVersion])
 
   React.useEffect(() => {
     if (!dismissedSlashToken) return
     const nextState = resolveSlashCommandMenuState({
-      draftText,
+      draftText: visibleDraftText,
       selectionStart: selection.start,
       selectionEnd: selection.end,
       slashCommandsEnabled,
+      commands,
+      workflows: workflows || [],
     })
     if (nextState.token !== dismissedSlashToken) {
       setDismissedSlashToken('')
     }
-  }, [dismissedSlashToken, draftText, selection.end, selection.start, slashCommandsEnabled])
+  }, [dismissedSlashToken, visibleDraftText, selection.end, selection.start, slashCommandsEnabled, commands, workflows])
 
   const measureLayout = React.useCallback(() => {
     const node = textareaRef.current
     if (!node) return
 
-    const previousHeight = node.style.height
-    node.style.height = `${minHeight}px`
-    const contentHeight = Math.max(minHeight, Math.ceil(Number(node.scrollHeight) || 0))
-    node.style.height = previousHeight
+    // An empty box is one row: Chromium counts a wrapped placeholder in scrollHeight, so a long
+    // hint would grow the box and leave it grown once a short hint returns.
+    const forceShrinkCheck = forceShrinkCheckRef.current || measuredMaxHeightRef.current !== maxHeight
+    forceShrinkCheckRef.current = false
+    let contentHeight = minHeight
+    if (node.value) {
+      const currentValue = String(node.value || '')
+      const previousValue = measuredValueRef.current
+      const pureAppend = !forceShrinkCheck
+        && currentValue.length >= previousValue.length
+        && currentValue.startsWith(previousValue)
+      if (pureAppend && measuredHeightRef.current === maxHeight && measuredShouldScrollRef.current) {
+        // Already capped at maxHeight and scrolling: appending cannot grow or shrink the box.
+        contentHeight = maxHeight + 1
+      } else {
+        const liveHeight = Math.max(minHeight, Math.ceil(Number(node.scrollHeight) || 0))
+        const mirror = mirrorRef.current
+        // At minHeight or appending at the end, the height can never shrink; and while the text still
+        // overflows the box's current height (a capped draft, or any edit that keeps it tall) it
+        // cannot shrink either. In all three the box's own scrollHeight is its content height.
+        const directMeasure = measuredHeightRef.current <= minHeight || pureAppend
+          || liveHeight > measuredHeightRef.current || !mirror
+        if (directMeasure) {
+          contentHeight = liveHeight
+        } else {
+          // A box that may shrink is measured in a hidden one-row copy. Collapsing the live box to
+          // measure would let the timeline above grow for that layout, and the browser would pull the
+          // timeline's scroll position back, which reads as the reader scrolling up and stops it
+          // following the stream. The copy takes the box's exact text width (clientWidth rounds, and
+          // half a pixel can wrap a line), then gives its text and width back.
+          const scrollbar = node.offsetWidth - node.clientWidth
+          mirror.style.width = `${node.getBoundingClientRect().width - scrollbar}px`
+          mirror.value = node.value
+          contentHeight = Math.max(minHeight, Math.ceil(Number(mirror.scrollHeight) || 0))
+          mirror.value = ''
+          mirror.style.width = ''
+          // Keep DOM inline height in sync with measuredHeightRef immediately so a keystroke before
+          // React commits cannot read a stale tall scrollHeight on the fast path.
+          node.style.height = `${Math.min(contentHeight, maxHeight)}px`
+        }
+      }
+    }
 
-    const nextHeight = Number.isFinite(resolvedExplicitHeight)
-      ? Math.max(minHeight, Math.round(resolvedExplicitHeight))
-      : Math.min(contentHeight, maxHeight)
+    const nextHeight = Math.min(contentHeight, maxHeight)
     const nextShouldScroll = contentHeight > nextHeight
+    measuredHeightRef.current = nextHeight
+    measuredShouldScrollRef.current = nextShouldScroll
+    measuredMaxHeightRef.current = maxHeight
+    measuredValueRef.current = String(node.value || '')
 
     setLayout((prev) => (
       prev.heightPx === nextHeight && prev.shouldScroll === nextShouldScroll
         ? prev
         : { heightPx: nextHeight, shouldScroll: nextShouldScroll }
     ))
-  }, [maxHeight, minHeight, resolvedExplicitHeight])
+  }, [maxHeight, minHeight])
 
   React.useLayoutEffect(() => {
     measureLayout()
@@ -88,7 +153,14 @@ function ChatComposerDraftTextarea({
   React.useEffect(() => {
     const node = textareaRef.current
     if (!node || typeof ResizeObserver !== 'function') return undefined
-    const observer = new ResizeObserver(() => {
+    // Only a width change can rewrap the text. The box's own height changes come from measureLayout,
+    // and measuring again inside them is what raises "ResizeObserver loop" errors.
+    let lastWidth = -1
+    const observer = new ResizeObserver((entries) => {
+      const width = Math.round(entries[entries.length - 1]?.contentRect?.width ?? 0)
+      if (width === lastWidth) return
+      lastWidth = width
+      forceShrinkCheckRef.current = true
       measureLayout()
     })
     observer.observe(node)
@@ -96,10 +168,11 @@ function ChatComposerDraftTextarea({
   }, [measureLayout])
 
   const handleDraftTextChange = React.useCallback((event) => {
+    onClearComposerCommandError?.()
     const rawNext = String(event?.target?.value || '')
     setDraftText(rawNext)
     const resolvedNext = typeof onDraftTextChange === 'function'
-      ? onDraftTextChange(rawNext)
+      ? onDraftTextChange(rawNext, { roleTargets })
       : rawNext
     const nextDraftText = typeof resolvedNext === 'string'
       ? resolvedNext
@@ -107,7 +180,7 @@ function ChatComposerDraftTextarea({
     if (nextDraftText !== rawNext) {
       setDraftText(String(nextDraftText || ''))
     }
-  }, [onDraftTextChange])
+  }, [onDraftTextChange, roleTargets, onClearComposerCommandError])
 
   const syncSelectionFromNode = React.useCallback((node) => {
     if (!node) return
@@ -122,12 +195,14 @@ function ChatComposerDraftTextarea({
 
   const slashMenuState = React.useMemo(() => (
     resolveSlashCommandMenuState({
-      draftText,
+      draftText: visibleDraftText,
       selectionStart: selection.start,
       selectionEnd: selection.end,
       slashCommandsEnabled,
+      commands,
+      workflows: workflows || [],
     })
-  ), [draftText, selection.end, selection.start, slashCommandsEnabled])
+  ), [visibleDraftText, selection.end, selection.start, slashCommandsEnabled, commands, workflows])
 
   const slashMenuOpen = hasFocus
     && slashMenuState.open
@@ -151,33 +226,60 @@ function ChatComposerDraftTextarea({
 
   const applySlashCommand = React.useCallback((command) => {
     const nextDraftText = applySlashCommandSelection({
-      draftText,
+      draftText: visibleDraftText,
       command,
       selectionStart: selection.start,
       selectionEnd: selection.end,
       slashCommandsEnabled,
     })
-    if (!nextDraftText || nextDraftText === draftText) return
+    if (!nextDraftText || nextDraftText === visibleDraftText) return
+    onClearComposerCommandError?.()
+    const canonicalNext = nextDraftText
     setDismissedSlashToken('')
-    setDraftText(nextDraftText)
+    setDraftText(canonicalNext)
     const resolvedNext = typeof onDraftTextChange === 'function'
-      ? onDraftTextChange(nextDraftText)
-      : nextDraftText
-    const finalDraftText = typeof resolvedNext === 'string' ? resolvedNext : nextDraftText
-    if (finalDraftText !== nextDraftText) {
+      ? onDraftTextChange(canonicalNext, { roleTargets })
+      : canonicalNext
+    const finalDraftText = typeof resolvedNext === 'string' ? resolvedNext : canonicalNext
+    if (finalDraftText !== canonicalNext) {
       setDraftText(String(finalDraftText || ''))
     }
     requestAnimationFrame(() => {
       const node = textareaRef.current
       if (!node) return
-      const caret = String(finalDraftText || '').length
+      const caret = finalDraftText.length
       node.focus()
       node.setSelectionRange?.(caret, caret)
       syncSelectionFromNode(node)
     })
-  }, [draftText, onDraftTextChange, selection.end, selection.start, slashCommandsEnabled, syncSelectionFromNode])
+  }, [visibleDraftText, roleTargets, onClearComposerCommandError, onDraftTextChange, selection.end, selection.start, slashCommandsEnabled, syncSelectionFromNode])
 
+  const commitReferenceText = (text, targets = roleTargets, caret = null) => {
+    onClearComposerCommandError?.()
+    const nextTargets = normalizeComposerRoleTargets(targets)
+    setRoleTargets(nextTargets)
+    const resolved = onDraftTextChange?.(text, { roleTargets: nextTargets })
+    setDraftText(typeof resolved === 'string' ? resolved : text)
+    // A folder opened in the "@" picker keeps the caret right after it, so the picker lists its contents.
+    if (Number.isInteger(caret)) {
+      requestAnimationFrame(() => {
+        const node = textareaRef.current
+        if (!node) return
+        node.focus()
+        node.setSelectionRange?.(caret, caret)
+        syncSelectionFromNode(node)
+      })
+    }
+  }
+  const referencePicker = useComposerReferencePicker({
+    text: visibleDraftText, selection, hasFocus, disabled, roles: directAgentRoles,
+    projectFolder, onAttachFiles, attachDisabled, selectedProvider, selectedModel, referenceScopeKey,
+    onChange: (text, caret) => commitReferenceText(text, roleTargets, caret),
+    onAddRole: (role, text) => commitReferenceText(text, [...roleTargets, role]),
+    focusInput: () => requestAnimationFrame(() => textareaRef.current?.focus()),
+  })
   const handleTextareaKeyDown = React.useCallback((e) => {
+    if (referencePicker.onKeyDown(e)) return
     if (slashMenuOpen && slashItems.length > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault()
@@ -190,7 +292,12 @@ function ChatComposerDraftTextarea({
         return
       }
       if (e.key === 'Enter' || e.key === 'Tab') {
-        if (activeSlashCommand) {
+        // A command typed in full that takes no arguments sends on Enter;
+        // completing it first would leave the draft unsent with no feedback.
+        const typedInFull = e.key === 'Enter' && activeSlashCommand
+          && visibleDraftText.trim() === activeSlashCommand.label
+          && String(activeSlashCommand.insertText || '').trim() === activeSlashCommand.label
+        if (activeSlashCommand && !typedInFull) {
           e.preventDefault()
           applySlashCommand(activeSlashCommand)
           return
@@ -208,23 +315,26 @@ function ChatComposerDraftTextarea({
       blockType: 'text',
       source: 'draft_row',
     })
-  }, [activeSlashCommand, applySlashCommand, onKeyDown, slashItems.length, slashMenuOpen, slashMenuState.token])
+  }, [activeSlashCommand, applySlashCommand, onKeyDown, slashItems.length, slashMenuOpen, slashMenuState.token, referencePicker, visibleDraftText])
 
   return (
     <div className="relative">
+      <ComposerRoleChips roles={roleTargets.map((role) => role.name)} disabled={disabled} onRemove={(name) => commitReferenceText(visibleDraftText, roleTargets.filter((role) => role.name !== name))} />
+      {referencePicker.content}
       <SlashCommandMenu
         open={slashMenuOpen}
         items={slashItems}
         selectedIndex={activeSlashIndex}
         listId={slashListId}
-        extraWidthPx={slashMenuExtraWidthPx}
         onHighlight={setSlashSelectionIndex}
         onSelect={applySlashCommand}
       />
       <textarea
         ref={setComposerTextareaRef}
         rows={1}
-        value={draftText}
+        value={visibleDraftText}
+        aria-invalid={composerCommandError ? true : undefined}
+        aria-describedby={composerCommandError ? 'chat-composer-command-error' : undefined}
         onChange={(event) => {
           handleDraftTextChange(event)
           syncSelectionFromNode(event?.target || null)
@@ -244,17 +354,27 @@ function ChatComposerDraftTextarea({
         aria-label={placeholder || undefined}
         disabled={disabled}
         aria-haspopup="listbox"
-        aria-expanded={slashMenuOpen}
-        aria-controls={slashMenuOpen ? slashListId : undefined}
-        aria-activedescendant={slashMenuOpen ? activeSlashOptionId : undefined}
-        className={`w-full min-h-[38px] bg-transparent py-2 text-chat-text placeholder:text-text-secondary/65 text-[13px] leading-5 resize-none outline-none disabled:opacity-40 ${layout.shouldScroll ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
+        aria-expanded={referencePicker.open || slashMenuOpen}
+        aria-controls={referencePicker.open ? referencePicker.listId : slashMenuOpen ? slashListId : undefined}
+        aria-activedescendant={referencePicker.open ? referencePicker.activeId : slashMenuOpen ? activeSlashOptionId : undefined}
+        className={`block w-full min-h-[38px] bg-transparent py-2 text-chat-text placeholder:text-text-secondary/65 placeholder:truncate text-[13px] leading-5 resize-none outline-none disabled:opacity-40 ${layout.shouldScroll ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
         style={{
           height: `${Math.round(Number(layout.heightPx) || 0)}px`,
-          maxHeight: `${activeDraftTextareaMaxHeight}px`,
+          maxHeight: `${maxHeight}px`,
           minHeight: `${minDraftTextareaHeightPx}px`,
           ...(layout.shouldScroll ? { scrollbarGutter: 'stable' } : {}),
         }}
         data-ui="chat-composer-input"
+      />
+      <textarea
+        ref={mirrorRef}
+        rows={1}
+        readOnly
+        tabIndex={-1}
+        aria-hidden="true"
+        className="pointer-events-none invisible absolute left-0 top-0 block resize-none overflow-hidden py-2 text-[13px] leading-5"
+        style={{ height: `${minHeight}px`, minHeight: 0, contain: 'layout paint style' }}
+        data-ui="chat-composer-input-measure"
       />
     </div>
   )

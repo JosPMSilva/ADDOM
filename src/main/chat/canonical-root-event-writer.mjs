@@ -1,4 +1,8 @@
+import { sanitizeTextForSecrets, redactKnownSecrets } from '../../common/security/secret-sanitization.mjs'
+import { outputLimitMetadata } from '../../common/chat/output-limit-stop.mjs'
 import crypto from 'node:crypto'
+import { toolWireValue } from './tool-message-capture.mjs'
+import { captureAssistantNativeEvent } from './native-tool-capture.mjs'
 
 import { projectCanonicalRootEvent } from '../../common/chat/canonical-root-event-projection.mjs'
 import {
@@ -137,6 +141,7 @@ export function createCanonicalRootEventWriter({
   providerId = '',
   transport = '',
   runtime = '',
+  secrets = [],
   send = () => {},
   now = Date.now,
   idFactory = () => crypto.randomUUID(),
@@ -177,7 +182,12 @@ export function createCanonicalRootEventWriter({
     lifecycle = '',
     progressiveKey = '',
   } = {}) {
-    const eventMeta = objectValue(meta)
+    if (kind === 'chat_error' || (kind === 'turn_completed' && meta.status === 'error')) {
+      content = sanitizeTextForSecrets(content, secrets)
+      meta = redactKnownSecrets(meta, secrets)
+      delivery = redactKnownSecrets(delivery, secrets)
+    }
+    const eventMeta = ['tool_pending', 'tool_result'].includes(kind) ? toolWireValue(objectValue(meta)) : objectValue(meta)
     const effectiveTurnId = String(turn || scope.turnId).trim()
     const occurredAt = Number(eventMeta.emittedAt || eventMeta.finishedAt || eventMeta.startedAt || now()) || now()
     const normalizedRole = String(role || '')
@@ -185,17 +195,32 @@ export function createCanonicalRootEventWriter({
     const actorId = normalizedRole === 'user' ? 'user' : actorKind
     const normalizedKind = token(kind)
     const deliveryValue = objectValue(delivery)
-    const storedMeta = { ...eventMeta }
+    const storedMeta = { ...captureAssistantNativeEvent({ kind, meta: eventMeta }).meta }
+    const continuityEvidence = storedMeta.contextEvidence ? { contextEvidence: storedMeta.contextEvidence }
+      : storedMeta.assistantNativeCapture ? { assistantNativeCapture: storedMeta.assistantNativeCapture } : null
+    if (continuityEvidence) {
+      storedMeta.contextEvidenceRef = { version: 1, sha256: crypto.createHash('sha256')
+        .update(JSON.stringify(continuityEvidence.contextEvidence || continuityEvidence.assistantNativeCapture)).digest('hex') }
+      delete storedMeta.contextEvidence
+      delete storedMeta.assistantNativeCapture
+    }
     if (['turn_completed', 'turn_cancelled', 'turn_interrupted'].includes(normalizedKind)) {
       delete storedMeta.finishedAt
     }
     const storedDeliveryPayload = { ...objectValue(deliveryValue.payload) }
+    // This post-commit receipt is supplied by the repository, never part of
+    // a caller's canonical payload (including an echoed/retried delivery).
+    delete storedDeliveryPayload.sourceEventId
+    if (continuityEvidence?.assistantNativeCapture && Array.isArray(storedDeliveryPayload.providerHistoryParts)) {
+      storedDeliveryPayload.providerHistoryParts = storedMeta.providerHistoryParts
+    }
     delete storedDeliveryPayload.emittedAt
     delete storedDeliveryPayload.completedAt
     delete storedDeliveryPayload.failedAt
     delete storedDeliveryPayload.queuedAt
     return {
       canonicalEventId: stableId(normalizedKind, eventMeta, canonicalEventId),
+      ...(continuityEvidence ? { continuityEvidence } : {}),
       projectId: scope.projectId,
       conversationId: scope.threadId,
       threadId: scope.threadId,
@@ -242,7 +267,11 @@ export function createCanonicalRootEventWriter({
     if (!result || (result.inserted !== true && result.advanced !== true)) return false
     const projection = projectCanonicalRootEvent(result.event?.canonical || fallbackDraft)
     if (!projection?.delivery) return true
-    send(projection.delivery.channel, projection.delivery.payload)
+    const sourceId = result.event?.eventId
+    const payload = projection.delivery.channel === 'chat:done' && Number.isSafeInteger(sourceId) && sourceId > 0
+      ? { ...projection.delivery.payload, sourceEventId: sourceId }
+      : projection.delivery.payload
+    send(projection.delivery.channel, payload)
     return true
   }
 
@@ -293,13 +322,15 @@ export function createCanonicalRootEventWriter({
     terminalPayload = {},
     doneChannel = 'chat:done',
   } = {}) {
-    const normalizedDone = objectValue(donePayload)
+    const limitMeta = outputLimitMetadata(assistantMeta?.stopReason || donePayload?.stopReason || terminalPayload?.stopReason)
+    const normalizedDone = { ...objectValue(donePayload), ...limitMeta }
     const normalizedTerminal = {
       threadId: scope.threadId,
       turnId: scope.turnId,
       state: 'completed',
       status: 'ok',
       ...objectValue(terminalPayload),
+      ...limitMeta,
     }
     return commitBatch([
       {
@@ -307,7 +338,7 @@ export function createCanonicalRootEventWriter({
         options: {
           role: 'assistant',
           content: String(normalizedDone.full || ''),
-          meta: objectValue(assistantMeta),
+          meta: { ...objectValue(assistantMeta), ...limitMeta },
           semanticKind: 'assistant_final',
           phase: 'final_answer',
           lifecycle: 'completed',
@@ -370,6 +401,7 @@ export function createCanonicalRootEventWriter({
   }
 
   function commitFailureTurn({
+    secrets: requestSecrets = secrets,
     message = '',
     reason = '',
     errorMeta = {},
@@ -380,6 +412,11 @@ export function createCanonicalRootEventWriter({
     const mutationSummary = buildRootMutationSummary(listRecords(scope.threadId, { limit: 5000 }), {
       turnId: scope.turnId,
     })
+    message = sanitizeTextForSecrets(message, requestSecrets)
+    reason = sanitizeTextForSecrets(reason, requestSecrets)
+    errorMeta = redactKnownSecrets(errorMeta, requestSecrets)
+    terminalPayload = redactKnownSecrets(terminalPayload, requestSecrets)
+    errorPayload = redactKnownSecrets(errorPayload, requestSecrets)
     const baseMessage = String(message || 'The turn could not be completed.').trim()
     const visibleMessage = mutationSummary.fileChangeCount > 0
       ? `${baseMessage} File changes from this turn were preserved; review Changes before retrying.`
@@ -414,9 +451,12 @@ export function createCanonicalRootEventWriter({
           lifecycle: 'failed',
           delivery: {
             channel: String(errorChannel || 'chat:error'),
-            payload: errorPayload && typeof errorPayload === 'object'
-              ? { ...errorPayload, message: visibleMessage }
-              : { message: visibleMessage },
+            payload: {
+              ...persistedErrorMeta,
+              assistantMessageId: String(assistantMessageId || ''),
+              ...objectValue(errorPayload),
+              message: visibleMessage,
+            },
           },
         },
       },

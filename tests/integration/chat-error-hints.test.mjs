@@ -5,6 +5,7 @@ import {
   buildRunbookErrorReason,
   extractProviderErrorDetail,
   formatProviderErrorForUser,
+  isProviderConnectionClosedError,
   resolveRunbookErrorDetailMode,
   withAttachmentSupportHint,
   withModelSelectionHint,
@@ -43,6 +44,17 @@ test('withAttachmentSupportHint leaves unrelated errors unchanged', () => {
   const base = 'Network timeout while contacting provider'
   const hinted = withAttachmentSupportHint(base, 'openai', 'gpt-5')
   assert.equal(hinted, base)
+})
+
+test('generic provider failures retain a long Retry-After header as visible guidance', () => {
+  for (const provider of ['openai', 'gemini', 'deepseek', 'openrouter']) {
+    const error = new Error('Request failed.')
+    error.statusCode = 503
+    error.responseHeaders = { 'retry-after': '120' }
+    assert.equal(formatProviderErrorForUser(error, provider, 'fixture/model'), 'Request failed. Retry in about 2 min.')
+  }
+  const gateway = Object.assign(new Error('Gateway Timeout'), { statusCode: 504, responseHeaders: { 'retry-after': '120' } })
+  assert.equal(formatProviderErrorForUser(gateway, 'openai', 'gpt-6-luna'), 'Gateway Timeout. Retry in about 2 min.')
 })
 
 test('formatProviderErrorForUser emits concise quota guidance', () => {
@@ -209,7 +221,6 @@ test('buildRunbookErrorReason includes local prompt budget diagnostics', () => {
       promptOccupancyEstimateTokens: 25_740,
       promptBudgetCategoryEstimates: {
         systemRuntimeTokens: 60,
-        memoryTokens: 0,
         continuityTokens: 0,
         historyTokens: 25_100,
         activeToolSchemaTokens: 220,
@@ -222,6 +233,9 @@ test('buildRunbookErrorReason includes local prompt budget diagnostics', () => {
       ],
     },
   })
+
+  assert.match(reason, /Compact this conversation or reduce attached content/i)
+  assert.doesNotMatch(reason, /start a fresh thread|fewer active tool families/i)
 
   assert.match(reason, /ADDOM blocked this request locally/i)
   assert.match(reason, /prompt_budget_profile: anthropic_strict/i)
@@ -309,8 +323,6 @@ test('buildRunbookErrorReason includes runtime contract diagnostics for strict s
     diagnostics: {
       mode: 'execute',
       permissionMode: 'autonomy',
-      persistedPermissionMode: 'ask',
-      permissionModeInSync: false,
       adapterSelection: 'curated',
       adapterReason: 'registry_exact',
       adapterId: 'openai:gpt-5.4',
@@ -348,7 +360,6 @@ test('buildRunbookErrorReason includes runtime contract diagnostics for strict s
     },
   })
 
-  assert.match(reason, /permission_mode_in_sync: false/i)
   assert.match(reason, /adapter_id: openai:gpt-5\.4/i)
   assert.match(reason, /availability: unknown \(curated\)/i)
   assert.match(reason, /availability_gates: upstream:openai/i)
@@ -444,4 +455,26 @@ test('buildRunbookErrorReason basic mode omits technical diagnostics', () => {
   assert.doesNotMatch(reason, /Diagnostics:/i)
   assert.doesNotMatch(reason, /provider_model:/i)
   assert.doesNotMatch(reason, /Provider detail:/i)
+})
+
+test('closed provider connections give useful guidance without masking other failures', () => {
+  for (const error of [new Error('terminated'), new Error('No output generated', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) }), Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })]) {
+    assert.equal(isProviderConnectionClosedError(error), true)
+    assert.match(formatProviderErrorForUser(error, 'lmstudio', 'fixture'), /connection to the model closed before the reply finished/i)
+  }
+  for (const error of [Object.assign(new Error('terminated'), { name: 'AbortError' }), Object.assign(new Error('terminated'), { statusCode: 401 }), new Error('The process terminated with exit code 1'), new Error('Invalid API key', { cause: Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }) }), new Error('Rate limit exceeded', { cause: Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }) })]) {
+    assert.equal(isProviderConnectionClosedError(error), false)
+  }
+})
+
+test('a plan limit inside the response stream says to wait for the reset', () => {
+  const err = Object.assign(new Error('The usage cap was hit.'), { code: 'subscription_sharing_usage_limit_exceeded' })
+  const formatted = formatProviderErrorForUser(err, 'openai', 'gpt-6-luna')
+  assert.match(formatted, /plan usage limit reached/i)
+  assert.doesNotMatch(formatted, /Reduce prompt size|Retry once/)
+})
+
+test('a plan limit message with no reset time gets the plain next step', () => {
+  const err = Object.assign(new Error('Try again after their usage limit resets or use an API key instead.'), { code: 'subscription_sharing_usage_limit_exceeded' })
+  assert.equal(formatProviderErrorForUser(err, 'openai', 'gpt-6-luna'), 'OpenAI account plan usage limit reached. Retry after the account limit resets.')
 })

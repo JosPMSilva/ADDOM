@@ -103,6 +103,8 @@ test('Plan Direction Card renders Markdown in an intrinsic-height bounded scroll
 
 test('Plan Direction Card preserves bounded Markdown while the managed plan is drafting', () => {
   const html = renderToStaticMarkup(React.createElement(PlanDirectionCard, {
+    // The draft turn is running, so the card is disabled.
+    disabled: true,
     plan: {
       revision: 4,
       lifecycle: 'drafting',
@@ -120,10 +122,59 @@ test('Plan Direction Card preserves bounded Markdown while the managed plan is d
   assert.match(html, /<h2[^>]*>Phases<\/h2>/)
   assert.match(html, /<ul[^>]*>.*<li[^>]*>Inspect<\/li>.*<li[^>]*>Implement<\/li>.*<\/ul>/s)
   assert.match(html, /Creating the managed Markdown plan/)
-  assert.match(html, /Retry plan draft/)
+  assert.doesNotMatch(html, /Retry/, 'a running draft has nothing to retry')
   assert.ok(
     html.indexOf('data-ui="plan-direction-scroll-region"') < html.indexOf('Creating the managed Markdown plan'),
   )
+})
+
+test('Plan Direction Card lets a stopped draft retry, take another plan type or change direction', () => {
+  const html = renderToStaticMarkup(React.createElement(PlanDirectionCard, {
+    plan: {
+      revision: 5,
+      lifecycle: 'drafting',
+      profile: { selectedProfile: 'technical_design', directionRevision: 2 },
+      direction: {
+        stage: 'review',
+        revision: 2,
+        summary: 'Add CSV output.',
+        recommendation: { profile: 'implementation', rationale: 'Small change.' },
+        questions: [],
+      },
+    },
+  }))
+
+  assert.match(html, /data-ui="plan-direction-draft-status"/)
+  assert.match(html, /Plan type: Technical design/)
+  assert.match(html, /The draft stopped before the plan was written/)
+  assert.doesNotMatch(html, /Creating the managed Markdown plan/)
+  const actions = html.slice(html.indexOf('data-ui="plan-direction-actions"'))
+  assert.ok(actions.indexOf('Retry plan draft') >= 0)
+  assert.ok(actions.indexOf('Retry plan draft') < actions.indexOf('Change direction'))
+  assert.doesNotMatch(actions, /Change plan type|aria-haspopup="menu"/)
+})
+
+test('a completed recommended plan keeps one change-direction action, not a profile gate', () => {
+  const html = renderToStaticMarkup(React.createElement(PlanDirectionCard, {
+    plan: { lifecycle: 'ready_for_review', document: { kind: 'managed_plan' },
+      profile: { selectedProfile: 'implementation', directionRevision: 1 },
+      direction: { stage: 'review', revision: 1, summary: 'Recommended direction.', questions: [] } },
+  }))
+  assert.match(html, /data-ui="plan-direction-modifications"/)
+  assert.match(html, /Change direction/)
+  assert.doesNotMatch(html, /Create plan|Recommended direction|Change plan type/)
+})
+
+test('after Change direction the card offers the plan type again, since the old type was for the old direction', () => {
+  const html = renderToStaticMarkup(React.createElement(PlanDirectionCard, {
+    plan: { revision: 7, lifecycle: 'awaiting_decision', document: { kind: 'managed_plan' },
+      profile: { selectedProfile: 'implementation', directionRevision: 1 },
+      direction: { stage: 'review', revision: 2, summary: 'Also reject SKUs with line breaks.', questions: [],
+        recommendation: { profile: 'implementation', rationale: 'Still a focused change.' } } },
+  }))
+  const actions = html.slice(html.indexOf('data-ui="plan-direction-actions"'))
+  assert.match(actions, /Change direction/)
+  assert.match(actions, /aria-haspopup="menu"/)
 })
 
 test('Plan Direction Card renders synthesis progress and an explicit retry after failure', () => {
@@ -140,9 +191,51 @@ test('Plan Direction Card renders synthesis progress and an explicit retry after
     },
   }))
 
-  assert.match(html, /Provider stopped\./)
+  assert.match(html, /The direction could not be updated\./)
+  assert.doesNotMatch(html, /Provider stopped|Keep current plan/)
   assert.match(html, /Retry/)
   assert.doesNotMatch(html, /Create plan/)
+})
+
+test('Plan Direction Card offers no retry while the synthesis turn runs', () => {
+  const html = renderToStaticMarkup(React.createElement(PlanDirectionCard, {
+    disabled: true,
+    plan: {
+      revision: 4,
+      lifecycle: 'awaiting_decision',
+      direction: { stage: 'synthesizing', summary: '', questions: [], synthesis: { status: 'pending', error: '' } },
+    },
+  }))
+  assert.match(html, /Updating the direction from your choices/)
+  assert.doesNotMatch(html, /Retry/)
+})
+
+test('a written plan can be kept when its update failed, but not while the update runs', () => {
+  const render = (disabled) => renderToStaticMarkup(React.createElement(PlanDirectionCard, {
+    disabled,
+    plan: {
+      revision: 7,
+      lifecycle: 'awaiting_decision',
+      document: { kind: 'managed_plan' },
+      direction: { stage: 'synthesizing', summary: 'Kept.', questions: [], synthesis: { status: disabled ? 'pending' : 'failed', error: 'Internal.' } },
+    },
+  }))
+  const failed = render(false)
+  assert.match(failed, /Your current plan has not changed\./)
+  assert.ok(failed.indexOf('Retry') < failed.indexOf('Keep current plan') && failed.includes('Retry'))
+  assert.doesNotMatch(render(true), /Keep current plan|Retry/)
+})
+
+test('a written plan can be kept beside its new direction until the new plan is written', () => {
+  const render = (plan) => renderToStaticMarkup(React.createElement(PlanDirectionCard, {
+    plan: { revision: 8, document: { kind: 'managed_plan' }, lifecycle: 'awaiting_decision', direction: { stage: 'review', revision: 3, summary: 'New.', questions: [] }, ...plan },
+  }))
+  const changed = render({})
+  assert.ok(changed.includes('Create plan') && changed.includes('Keep current plan'))
+  assert.match(render({ direction: { stage: 'collecting_answers', revision: 3, summary: 'New.', questions: [{ id: 'a', question: 'Which?', options: [] }] } }), /Keep current plan/)
+  assert.match(render({ lifecycle: 'drafting' }), /Keep current plan/)
+  assert.doesNotMatch(render({ document: null }), /Keep current plan/)
+  assert.doesNotMatch(render({ lifecycle: 'ready_for_review' }), /Keep current plan/)
 })
 
 test('Plan Direction Card keeps a reload-recovery retry available for pending synthesis', () => {
@@ -159,7 +252,16 @@ test('Plan Direction Card keeps a reload-recovery retry available for pending sy
     },
   }))
 
-  assert.match(html, /Updating the direction from your choices/)
+  assert.match(html, /The direction could not be updated\./)
   assert.match(html, /Retry/)
   assert.doesNotMatch(html, /Create plan/)
+})
+
+test('a stopped plan draft explains the output limit and keeps Retry available', () => {
+  const plan = { lifecycle: 'drafting', direction: { stage: 'review', summary: 'Saved direction', questions: [] } }
+  const html = renderToStaticMarkup(React.createElement(PlanDirectionCard, { plan, draftStopReason: 'output_limit' }))
+  assert.match(html, /output limit/)
+  assert.match(html, /Retry/)
+  const running = renderToStaticMarkup(React.createElement(PlanDirectionCard, { plan, draftStopReason: 'output_limit', disabled: true }))
+  assert.doesNotMatch(running, /reached the model&#x27;s output limit/)
 })

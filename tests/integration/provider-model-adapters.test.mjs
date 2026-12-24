@@ -6,7 +6,7 @@ import {
   resolveAdapterToolSurfaceMode,
   resolveAdapterToolSurfaceKind,
   resolveProviderModelAdapter,
-} from '../../src/main/api-clients/provider-model-adapters.mjs'
+} from '../../src/common/api-clients/provider-model-adapters.mjs'
 import {
   resolveAttachmentSupportFamily,
 } from '../../src/common/attachments/attachment-support-policy.mjs'
@@ -14,7 +14,7 @@ import {
 test('provider model adapter resolves curated OpenAI families and dated snapshots centrally', () => {
   const curated = resolveProviderModelAdapter('openai', 'gpt-5.4')
   const snapshot = resolveProviderModelAdapter('openai', 'gpt-5.4-2026-03-05')
-  const accountOnly = resolveProviderModelAdapter('openai', 'gpt-5.5', { authMethod: 'account' })
+  const plan = resolveProviderModelAdapter('openai', 'gpt-5.6-sol', { authMethod: 'chatgpt_plan' })
 
   assert.equal(curated.adapterSelection, 'curated')
   assert.equal(curated.adapterReason, 'registry_exact')
@@ -44,10 +44,9 @@ test('provider model adapter resolves curated OpenAI families and dated snapshot
   assert.equal(snapshot.adapterReason, 'registry_snapshot')
   assert.equal(snapshot.adapterModelId, 'gpt-5.4')
   assert.equal(snapshot.openaiRuntimeSupport?.supportsBackgroundMode, true)
-  assert.equal(accountOnly.adapterSelection, 'curated')
-  assert.equal(accountOnly.adapterModelId, 'gpt-5.5')
-  assert.equal(accountOnly.openaiRuntimeSupport?.authMethod, 'account')
-  assert.equal(accountOnly.openaiRuntimeSupport?.accountRuntimeStatus, 'parity')
+  assert.equal(plan.adapterSelection, 'curated')
+  assert.equal(plan.adapterModelId, 'gpt-5.6-sol')
+  assert.equal(plan.openaiRuntimeSupport?.authMethod, 'chatgpt_plan')
 })
 
 test('provider model adapter routes unknown OpenAI models through the conservative generic profile', () => {
@@ -77,11 +76,11 @@ test('provider model adapter routes unknown OpenAI models through the conservati
 
 test('provider model adapter keeps curated providers on explicit tool families', () => {
   const anthropic = resolveProviderModelAdapter('anthropic', 'claude-sonnet-5')
-  const gemini = resolveProviderModelAdapter('gemini', 'gemini-2.5-pro')
+  const gemini = resolveProviderModelAdapter('gemini', 'gemini-4-carbon')
   const groq = resolveProviderModelAdapter('groq', 'openai/gpt-oss-120b')
   const groqCompound = resolveProviderModelAdapter('groq', 'groq/compound')
-  const mistral = resolveProviderModelAdapter('mistral', 'mistral-medium-2604')
-  const moonshot = resolveProviderModelAdapter('moonshot', 'kimi-k2.6')
+  const mistral = resolveProviderModelAdapter('mistral', 'mistral-large-4-0')
+  const moonshot = resolveProviderModelAdapter('moonshot', 'kimi-k3.1-pro')
   const openrouter = resolveProviderModelAdapter('openrouter', 'openai/gpt-5.4')
   const perplexitySearch = resolveProviderModelAdapter('perplexity', 'sonar-pro')
   const perplexityResearch = resolveProviderModelAdapter('perplexity', 'sonar-deep-research')
@@ -113,11 +112,9 @@ test('provider model adapter keeps curated providers on explicit tool families',
   assert.equal(moonshot.capabilityFamily, 'openai_compatible_curated')
   assert.equal(moonshot.optionFamily, 'none')
   assert.equal(moonshot.attachmentFamily, 'image_input')
-  assert.equal(moonshot.toolFamily, 'moonshot_formula')
-  assert.equal(moonshot.allowProviderNativeTools, true)
-  assert.equal(moonshot.providerNativeRuntime.supported, true)
-  assert.equal(moonshot.providerNativeRuntime.family, 'moonshot_formula')
-  assert.deepEqual(moonshot.providerNativeRuntime.surfaces, ['formula'])
+  assert.equal(moonshot.toolFamily, 'addom_native_curated')
+  assert.equal(moonshot.allowProviderNativeTools, false)
+  assert.equal(moonshot.providerNativeRuntime.supported, false)
 
   assert.equal(openrouter.adapterSelection, 'curated')
   assert.equal(openrouter.transportFamily, 'openai_compatible')
@@ -157,22 +154,11 @@ test('provider model adapter keeps custom openrouter routes on the conservative 
   assert.equal(generic.providerNativeRuntime.supported, false)
 })
 
-test('provider model adapter assigns only the retained Codex model to the local execution profile', () => {
-  const codex = resolveProviderModelAdapter('openai', 'gpt-5.3-codex')
-  const codexSnapshot = resolveProviderModelAdapter('openai', 'gpt-5.1-codex-max')
-
-  assert.equal(codex.adapterSelection, 'curated')
-  assert.equal(codex.toolFamily, 'openai_codex_local')
-
-  assert.equal(codexSnapshot.adapterSelection, 'generic')
-  assert.equal(codexSnapshot.toolFamily, 'generic_addom_native')
-})
-
 test('provider model adapter derives configuration-aware availability when API key state is known', () => {
-  const configured = resolveProviderModelAdapter('gemini', 'gemini-2.5-pro', {
+  const configured = resolveProviderModelAdapter('gemini', 'gemini-4-carbon', {
     apiKeyConfigured: true,
   })
-  const unconfigured = resolveProviderModelAdapter('gemini', 'gemini-2.5-pro', {
+  const unconfigured = resolveProviderModelAdapter('gemini', 'gemini-4-carbon', {
     apiKeyConfigured: false,
   })
 
@@ -203,19 +189,15 @@ test('attachment family helper classifies shared attachment support consistently
 test('adapter tool surface kind resolves from the adapter tool family instead of raw provider ids', () => {
   const openaiHosted = resolveAdapterToolSurfaceKind(
     resolveProviderModelAdapter('openai', 'gpt-5.4'),
-    ['web_search'],
+    ['web_search', 'file_search'],
   )
-  const openaiLocalRuntime = resolveAdapterToolSurfaceKind(
-    resolveProviderModelAdapter('openai', 'gpt-5.3-codex'),
-    ['apply_patch'],
+  const openaiWebSearchOnly = resolveAdapterToolSurfaceKind(
+    resolveProviderModelAdapter('openai', 'gpt-5.4'),
+    ['web_search'],
   )
   const genericOpenAI = resolveAdapterToolSurfaceKind(
     resolveProviderModelAdapter('openai', 'custom-openai-model'),
     ['web_search'],
-  )
-  const curatedMoonshot = resolveAdapterToolSurfaceKind(
-    resolveProviderModelAdapter('moonshot', 'kimi-k2.6'),
-    ['moonshot_formula__web_search__search'],
   )
   const curatedPerplexity = resolveAdapterToolSurfaceKind(
     resolveProviderModelAdapter('perplexity', 'sonar-pro'),
@@ -223,28 +205,19 @@ test('adapter tool surface kind resolves from the adapter tool family instead of
   )
 
   assert.equal(openaiHosted, 'openai_hosted')
-  assert.equal(openaiLocalRuntime, 'openai_codex_local')
+  assert.equal(openaiWebSearchOnly, 'addom_native')
   assert.equal(genericOpenAI, 'addom_native')
-  assert.equal(curatedMoonshot, 'moonshot_formula')
   assert.equal(curatedPerplexity, 'perplexity_search')
 })
 
 test('adapter tool surface mode resolves from explicit runtime semantics instead of family-specific switch logic', () => {
   assert.equal(
-    resolveAdapterToolSurfaceMode(resolveProviderModelAdapter('openai', 'gpt-5.4', { authMethod: 'account' })),
-    'provider_owned_runtime',
-  )
-  assert.equal(
     resolveAdapterToolSurfaceMode(resolveProviderModelAdapter('openai', 'gpt-5.4')),
     'openai_hosted',
   )
   assert.equal(
-    resolveAdapterToolSurfaceMode(resolveProviderModelAdapter('openai', 'gpt-5.3-codex')),
-    'openai_codex_local',
-  )
-  assert.equal(
-    resolveAdapterToolSurfaceMode(resolveProviderModelAdapter('moonshot', 'kimi-k2.6')),
-    'remote_tool_bundle',
+    resolveAdapterToolSurfaceMode(resolveProviderModelAdapter('moonshot', 'kimi-k3.1-pro')),
+    'addom_native',
   )
   assert.equal(
     resolveAdapterToolSurfaceMode(resolveProviderModelAdapter('perplexity', 'sonar-pro')),

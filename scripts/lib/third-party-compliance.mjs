@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { rendererBundledPackages } from './renderer-bundled-packages.mjs'
 
 export const SCHEMA_VERSION = 1
 export const LEGAL_DIR = path.join('build', 'legal')
@@ -43,11 +44,16 @@ const FORBIDDEN_LICENSE_PATTERNS = [
 ]
 
 const REQUIRED_MANUAL_ITEMS = new Set([
-  'vendored:phosphor',
+  'vendored:lucide',
+  'vendored:tabler-icons',
   'vendored:models-dev',
   'vendored:geist-fonts',
   'vendored:inter-font',
   'vendored:jetbrains-mono-font',
+  'vendored:ibm-plex-sans-font',
+  'vendored:source-sans-3-font',
+  'vendored:atkinson-hyperlegible-next-font',
+  'vendored:figtree-font',
   'bundled:electron-runtime',
   'bundled:chromium-notice-bundle',
 ])
@@ -219,8 +225,25 @@ function resolveDependencyPackagePath(packages, parentPackagePath = '', dependen
   return packages[rootCandidate] ? rootCandidate : ''
 }
 
-function collectRuntimeReachablePackagePaths(packages, runtimeDeps = new Set()) {
+function isPlatformOptionalPackage(lockEntry = {}) {
+  return lockEntry?.optional === true && (Array.isArray(lockEntry?.os) || Array.isArray(lockEntry?.cpu))
+}
+
+// Whole packages kept out of the packaged app: those package.json build.files excludes
+// ("!node_modules/<name>{,/**}" or "!node_modules/<name>/**"), and reviewed notShippedPackages
+// (for example one a Vite alias replaces with a stub). after-pack checks they are really absent.
+export function packagesKeptOutOfPackage(pkg, manual) {
+  const names = new Set(Object.keys(manual?.notShippedPackages || {}))
+  for (const pattern of ensureArray(pkg?.build?.files)) {
+    const match = /^!node_modules\/((?:@[^/{}*]+\/)?[^/{}*]+)(?:\{,\/\*\*\}|\/\*\*)$/.exec(String(pattern))
+    if (match) names.add(match[1])
+  }
+  return names
+}
+
+function collectRuntimeReachablePackagePaths(packages, runtimeDeps = new Set(), keptOut = new Set()) {
   const visited = new Set()
+  const reachable = new Set()
   const queue = []
 
   for (const dep of runtimeDeps) {
@@ -232,11 +255,15 @@ function collectRuntimeReachablePackagePaths(packages, runtimeDeps = new Set()) 
     const packagePath = queue.shift()
     if (!packagePath || visited.has(packagePath)) continue
     visited.add(packagePath)
+    // A kept-out package is not shipped, but build.files removes only its own folder: what it
+    // depends on is still packed, so the walk goes on through it.
+    if (!keptOut.has(packages[packagePath]?.name || deriveNameFromLockPath(packagePath))) reachable.add(packagePath)
 
     const lockEntry = packages[packagePath]
-    const dependencies = lockEntry?.dependencies && typeof lockEntry.dependencies === 'object'
-      ? Object.keys(lockEntry.dependencies)
-      : []
+    const dependencies = [
+      ...(lockEntry?.dependencies && typeof lockEntry.dependencies === 'object' ? Object.keys(lockEntry.dependencies) : []),
+      ...(lockEntry?.optionalDependencies && typeof lockEntry.optionalDependencies === 'object' ? Object.keys(lockEntry.optionalDependencies) : []),
+    ]
 
     for (const dependencyName of dependencies) {
       const dependencyPath = resolveDependencyPackagePath(packages, packagePath, dependencyName)
@@ -244,7 +271,7 @@ function collectRuntimeReachablePackagePaths(packages, runtimeDeps = new Set()) 
     }
   }
 
-  return visited
+  return reachable
 }
 
 function collectLockMetadata(name, lockEntry = {}) {
@@ -362,10 +389,11 @@ function buildManualItem(root, manualItem = {}, installedVersions = new Map()) {
 }
 
 function aggregateInventory(root, pkg, lock, manual) {
-  const runtimeDeps = new Set(Object.keys(pkg.dependencies || {}))
+  // Shipped: what main loads from app.asar (dependencies) and what the renderer bundles into dist/.
+  const runtimeDeps = new Set([...Object.keys(pkg.dependencies || {}), ...rendererBundledPackages(root)])
   const devDeps = new Set(Object.keys(pkg.devDependencies || {}))
   const packages = lock?.packages && typeof lock.packages === 'object' ? lock.packages : {}
-  const runtimeReachablePaths = collectRuntimeReachablePackagePaths(packages, runtimeDeps)
+  const runtimeReachablePaths = collectRuntimeReachablePackagePaths(packages, runtimeDeps, packagesKeptOutOfPackage(pkg, manual))
   const installedVersions = new Map()
   const rowsByKey = new Map()
 
@@ -378,7 +406,9 @@ function aggregateInventory(root, pkg, lock, manual) {
     if (!installedVersions.has(name)) installedVersions.set(name, version)
 
     const baseMetadata = collectLockMetadata(name, { ...lockEntry, name })
-    const installedMetadata = runtimeReachablePaths.has(packagePath)
+    // Platform-specific optional binaries are only installed on matching OS/arch hosts; keep their
+    // inventory metadata lockfile-driven so generated legal artifacts stay deterministic across OSes.
+    const installedMetadata = runtimeReachablePaths.has(packagePath) && !isPlatformOptionalPackage(lockEntry)
       ? collectInstalledModuleMetadata(root, packagePath, { ...lockEntry, name })
       : null
     const metadata = installedMetadata
@@ -426,9 +456,28 @@ function aggregateInventory(root, pkg, lock, manual) {
     rowsByKey.set(key, current)
   }
 
+  // A package that declares no license in package.json can be resolved by a reviewed entry for that
+  // exact version (its license file read by a person); an upgrade needs a new review.
+  const reviewedLicenses = manual?.reviewedPackageLicenses || {}
+  const reviewedDynamicLgpl = manual?.reviewedDynamicLgplPackages || {}
+  const manualRows = ensureArray(manual?.items).map((item) => buildManualItem(root, item, installedVersions))
+  const shippedManualItemsById = new Map(
+    manualRows.filter((item) => item.shipped === true && item.id).map((item) => [item.id, item]),
+  )
   const packageRows = [...rowsByKey.values()]
     .map((row) => {
-      const license = asNonEmptyString(row.license)
+      const packageKey = `${row.name}@${row.version}`
+      const license = asNonEmptyString(row.license) || asNonEmptyString(reviewedLicenses[packageKey]?.license)
+      const reviewedLgpl = reviewedDynamicLgpl[packageKey]
+      const linkedManualItem = reviewedLgpl && asNonEmptyString(reviewedLgpl.license) === license
+        ? shippedManualItemsById.get(asNonEmptyString(reviewedLgpl.manualItemId))
+        : null
+      const approvedDynamicLgpl = Boolean(
+        row.shipped
+        && linkedManualItem
+        && linkedManualItem.licenseFiles.length > 0
+        && linkedManualItem.licenseFiles.every((filePath) => fileExists(path.join(root, filePath))),
+      )
       const classification = row.shipped
         ? (license ? 'shipped_runtime' : 'manual_review_required')
         : 'inventory_only'
@@ -448,12 +497,11 @@ function aggregateInventory(root, pkg, lock, manual) {
         sourcePaths: stableSort(row.sourcePaths),
         licenseFiles: stableSort([...new Set(row.licenseFiles)]),
         noticeFiles: stableSort([...new Set(row.noticeFiles)]),
-        manualOverride: false,
+        ...(approvedDynamicLgpl ? { notes: `Dynamically linked LGPL-3.0-or-later package covered by ${linkedManualItem.id} (unpacked outside app.asar).` } : {}),
+        manualOverride: approvedDynamicLgpl,
         forbiddenLicense: isForbiddenLicense(license),
       }
     })
-
-  const manualRows = ensureArray(manual?.items).map((item) => buildManualItem(root, item, installedVersions))
 
   const fullInventory = [...packageRows, ...manualRows]
     .sort((a, b) => compareStrings(`${a.name}@${a.version}`, `${b.name}@${b.version}`))
@@ -473,7 +521,7 @@ function readTextBlock(root, relativePath = '') {
   return normalizeTextBlock(fs.readFileSync(absolutePath, 'utf8'))
 }
 
-function buildNoticesText(root, shippedInventory = []) {
+function buildNoticesText(root, shippedInventory = [], runtimeInstalls = []) {
   const lines = [
     'ADDOM Third-Party Notices',
     '',
@@ -556,6 +604,20 @@ function buildNoticesText(root, shippedInventory = []) {
     lines.push('')
   }
 
+  // Not redistributed by ADDOM: fetched from their own source the first time a feature needs them.
+  if (runtimeInstalls.length > 0) {
+    lines.push('Downloaded on first use (not shipped with ADDOM)')
+    lines.push('')
+    for (const row of runtimeInstalls) {
+      lines.push(`=== ${row.id} ===`)
+      lines.push(`Name: ${row.name}`)
+      lines.push(`License: ${row.license}`)
+      if (row.homepage || row.repository) lines.push(`Source: ${row.homepage || row.repository}`)
+      if (row.inlineNoticeText) lines.push('', row.inlineNoticeText)
+      lines.push('')
+    }
+  }
+
   return `${lines.join('\n').trim()}\n`
 }
 
@@ -607,7 +669,7 @@ export function buildComplianceArtifacts(root = process.cwd()) {
   const { fullInventory, shippedInventory } = aggregateInventory(root, packageJson, packageLock, manual)
 
   const outputs = buildJsonOutputs(fullInventory, shippedInventory)
-  const noticesText = buildNoticesText(root, shippedInventory)
+  const noticesText = buildNoticesText(root, shippedInventory, fullInventory.filter((row) => row.classification === 'runtime_install'))
   const credits = buildCredits(shippedInventory)
 
   return {
@@ -636,9 +698,15 @@ export function writeComplianceArtifacts(root = process.cwd()) {
 export function validateComplianceArtifacts(root = process.cwd()) {
   const artifacts = buildComplianceArtifacts(root)
   const failures = []
+  const packageJson = readJson(path.join(root, 'package.json'))
+  const asarUnpack = new Set(ensureArray(packageJson?.build?.asarUnpack).map((entry) => asNonEmptyString(entry)))
   const manualIds = new Set(ensureArray(artifacts.manual?.items).map((item) => asNonEmptyString(item?.id)).filter(Boolean))
   for (const requiredId of REQUIRED_MANUAL_ITEMS) {
     if (!manualIds.has(requiredId)) failures.push(`Missing required manual attribution entry: ${requiredId}`)
+  }
+  const hasReviewedLgpl = Object.keys(artifacts.manual?.reviewedDynamicLgplPackages || {}).length > 0
+  if (hasReviewedLgpl && !asarUnpack.has('node_modules/@img/**/*')) {
+    failures.push('package.json build.asarUnpack must include "node_modules/@img/**/*" when shipping dynamically linked LGPL sharp/libvips binaries.')
   }
 
   for (const [relativePath, expectedContent] of Object.entries(artifacts.outputContents)) {
@@ -672,11 +740,6 @@ export function validateComplianceArtifacts(root = process.cwd()) {
     ) {
       failures.push(`THIRD_PARTY_NOTICES.txt does not include shipped notice section: ${row.id}`)
     }
-  }
-
-  const vendoredPhosphor = artifacts.shippedInventory.find((row) => row.id === 'vendored:phosphor')
-  if (!vendoredPhosphor) {
-    failures.push('Vendored Phosphor assets are missing from shipped inventory.')
   }
 
   return {

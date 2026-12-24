@@ -88,7 +88,6 @@ test('event store and renderer queries emit content-free projection, dedupe, hyd
       new Set([
         'projection_replay',
         'dedupe',
-        'renderer_reconciliation',
         'sequence_gap',
         'transcript_hydration',
       ]),

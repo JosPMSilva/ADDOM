@@ -1,3 +1,5 @@
+import { isRefusedStop, REPLY_REFUSED } from '../../common/chat/refused-reply.mjs'
+
 function normalizeId(value = '') {
   return String(value || '').trim()
 }
@@ -52,6 +54,9 @@ export function resolveOpenAIContinuationPersistence({
     }
   }
 
+  // Chaining from a declined response would send the declined request again.
+  if (isRefusedStop(normalizedStopReason)) return { chainValid: false, chainInvalidReason: REPLY_REFUSED }
+
   if (hasPendingToolCalls) {
     return {
       chainValid: false,
@@ -63,4 +68,14 @@ export function resolveOpenAIContinuationPersistence({
     chainValid: true,
     chainInvalidReason: '',
   }
+}
+
+// What an OpenAI request carried, read from the provider options and tools the stream was given
+// (the SDK writes them to the body as previous_response_id and the hosted tools), so diagnostics
+// name the request as sent and not the context before the adapter prepared it.
+export function sentOpenAIRequestFacts(providerOptions = null, tools = {}) {
+  const hostedToolIdsSent = Object.values(tools && typeof tools === 'object' ? tools : {})
+    .filter(tool => tool?.type === 'provider' && String(tool.id || '').startsWith('openai.'))
+    .map(tool => String(tool.id).slice('openai.'.length))
+  return { previousResponseIdSent: normalizeId(providerOptions?.openai?.previousResponseId), hostedToolIdsSent }
 }

@@ -1,20 +1,37 @@
+import { isAgentCutOffStopReason } from '../../common/agents/agent-cut-off.mjs'
 import { parseAgentOutputContract } from './agent-output-contract.mjs'
+import { formatSubagentActivity } from '../agents/agent-subagent-activity.mjs'
+import { answeredAtCallLimit, CALL_LIMIT_ANSWER_FACT, formatSubagentResults, SUBAGENT_RESULTS_FACT } from '../agents/agent-subagent-results.mjs'
+import { latestAgentStagedChanges } from './staged-write-pipeline.mjs'
 
 export const DELEGATION_RETURN_BUDGETS = Object.freeze({
   summaryChars: 1_200,
   itemCount: 4,
+  issueChars: 320,
+  evidenceChars: 480,
+  suggestionChars: 240,
+  rationaleChars: 240,
   parseFailClipChars: 2_000,
   failureClipChars: 2_000,
   stagedInventoryRows: 20,
   envelopeSoftCharsPerAgent: 12_000,
   envelopeHardChars: 48_000,
-  synthesisExcerptPerAgent: 16_000,
-  synthesisExcerptTotal: 48_000,
-  synthesisRawFallbackChars: 40_000,
+  toolResultPerAgent: 12_000,
+  toolResultTotal: 36_000,
 })
 
 function clean(value) {
   return String(value ?? '').trim()
+}
+
+export function formatAgentFileSetting(agent = {}) {
+  return agent.fileChangesDisabledBySetting === true
+    ? 'File changes: disabled by the user setting "Agents can change files" in Settings > Agents.' : ''
+}
+
+export function isAgentReturnCutOff(agent = {}) {
+  return agent.status === 'budget_exceeded' || (agent.status === 'failed'
+    && isAgentCutOffStopReason(agent.stopReason))
 }
 
 function clip(value, maxChars) {
@@ -28,8 +45,7 @@ export function hasRevisionBackedStagedWrites(agent = {}) {
 }
 
 function revisionBackedStagedRows(agent = {}) {
-  const staged = Array.isArray(agent?.stagedChanges) ? agent.stagedChanges : []
-  return staged.filter((row) => clean(row?.revisionId).length > 0)
+  return latestAgentStagedChanges(agent?.stagedChanges)
 }
 
 function formatContractProjection(parsed, budgets) {
@@ -37,9 +53,15 @@ function formatContractProjection(parsed, budgets) {
   const summary = clip(parsed?.summary, budgets.summaryChars)
   if (summary) lines.push(`Summary: ${summary}`)
   const findings = Array.isArray(parsed?.findings) ? parsed.findings.slice(0, budgets.itemCount) : []
+  // The evidence carries what the agent actually found (a value, a quote); the
+  // issue alone is only its title, and an answer built from titles is wrong.
   for (const row of findings) {
+    const evidence = clip(row.evidence, budgets.evidenceChars)
+    const suggestion = clip(row.suggestion, budgets.suggestionChars)
     lines.push(
-      `Finding [${clean(row.severity) || 'info'}] ${clean(row.file) || '(no file)'}: ${clip(row.issue, 320)}`,
+      `Finding [${clean(row.severity) || 'info'}] ${clean(row.file) || '(no file)'}: ${clip(row.issue, budgets.issueChars)}`,
+      ...(evidence ? [`  Evidence: ${evidence}`] : []),
+      ...(suggestion ? [`  Suggestion: ${suggestion}`] : []),
     )
   }
   const recommendations = Array.isArray(parsed?.recommendations)
@@ -48,13 +70,23 @@ function formatContractProjection(parsed, budgets) {
   for (const row of recommendations) {
     lines.push(
       `Recommendation [${clean(row.priority) || 'medium'}] ${clip(row.title, 240)}`,
+      ...(clean(row.rationale) ? [`  Rationale: ${clip(row.rationale, budgets.rationaleChars)}`] : []),
     )
   }
   const scorecard = Array.isArray(parsed?.scorecard) ? parsed.scorecard.slice(0, budgets.itemCount) : []
   for (const row of scorecard) {
-    lines.push(`Scorecard ${clip(row.label, 200)}=${Number(row.score) || 0}`)
+    lines.push(`Scorecard ${clip(row.label, 200)}=${Number(row.score) || 0}`,
+      ...(clean(row.rationale) ? [`  Rationale: ${clip(row.rationale, budgets.rationaleChars)}`] : []))
   }
-  return lines
+  const omittedItems = {
+    findings: Math.max(0, (parsed?.findings?.length || 0) - findings.length),
+    recommendations: Math.max(0, (parsed?.recommendations?.length || 0) - recommendations.length),
+    scorecard: Math.max(0, (parsed?.scorecard?.length || 0) - scorecard.length),
+  }
+  for (const [kind, count] of Object.entries(omittedItems)) {
+    if (count > 0) lines.unshift(`${kind} omitted from this result: ${count}; continue this helper to get them.`)
+  }
+  return { lines, omittedItems }
 }
 
 function stagedChangeType(change = {}) {
@@ -87,11 +119,20 @@ export function projectAgentReturnForOrchestrator(agent = {}, options = {}) {
   const parsed = parseAgentOutputContract(agent?.output, {
     type: agent?.outputContractType,
   })
-  const lines = []
+  const activity = formatSubagentActivity(agent.subagentActivity)
+  const lines = [formatAgentFileSetting(agent), activity].filter(Boolean)
+  let omittedItems = { findings: 0, recommendations: 0, scorecard: 0 }
+  if (Number.isSafeInteger(agent.requiredSubagentCount) && agent.subagentActivity) {
+    lines.push(`Subagent requirement: ${agent.requiredSubagentCount} requested; ${agent.subagentActivity.started} actually started${agent.subagentActivity.started < agent.requiredSubagentCount ? '; requirement NOT met' : ''}.`)
+  }
 
+  // Before the report, so a clipped report never drops it.
+  if (answeredAtCallLimit(agent)) lines.push(CALL_LIMIT_ANSWER_FACT)
   if (status === 'completed') {
     if (parsed.parsedOk) {
-      lines.push(...formatContractProjection(parsed, budgets))
+      const projection = formatContractProjection(parsed, budgets)
+      lines.push(...projection.lines)
+      omittedItems = projection.omittedItems
     } else {
       const salvage = clip(agent?.output || parsed.summary, budgets.parseFailClipChars)
       lines.push(salvage || '[no agent output]')
@@ -100,7 +141,7 @@ export function projectAgentReturnForOrchestrator(agent = {}, options = {}) {
   } else if (status === 'pending') {
     lines.push('Pending: waiting for runtime role approval before dispatch.')
   } else {
-    lines.push(`Error: ${clean(agent?.error) || 'Unknown error'}`)
+    lines.push(`${isAgentReturnCutOff(agent) ? 'Cut off' : 'Error'}: ${clean(agent?.error) || 'Unknown error'}`)
     const partial = clip(agent?.output, budgets.failureClipChars)
     if (partial) {
       lines.push('Partial output:')
@@ -108,6 +149,10 @@ export function projectAgentReturnForOrchestrator(agent = {}, options = {}) {
     }
   }
 
+  if (isAgentReturnCutOff(agent) || answeredAtCallLimit(agent)) {
+    const children = formatSubagentResults(agent.subagentResults)
+    if (children) lines.push(children, `Execution fact: ${SUBAGENT_RESULTS_FACT}`)
+  }
   const text = lines.join('\n').trim()
   let mode = 'error'
   if (status === 'pending') mode = 'pending'
@@ -120,38 +165,7 @@ export function projectAgentReturnForOrchestrator(agent = {}, options = {}) {
     text: text || '[no projected output]',
     rich,
     parsedOk: parsed.parsedOk === true,
+    omittedItems,
     mode,
-  }
-}
-
-const SYNTHESIS_BODY_MODES = new Set([
-  'contract_with_staged',
-  'error',
-])
-
-/**
- * Body excerpts when reducer.parsedOk: writers + failures only.
- * Parse-fail salvage is handled by the synthesis raw_fallback rebuild, not this gate.
- */
-export function shouldIncludeAgentBodyInSynthesis(agent = {}, options = {}) {
-  if (options.force === true) return true
-  const projected = projectAgentReturnForOrchestrator(agent, options)
-  if (SYNTHESIS_BODY_MODES.has(projected.mode)) return true
-  // Explicit pending stays out; unknown/non-completed that projected as error already covered.
-  return false
-}
-
-export function projectAgentBodyExcerptForSynthesis(agent = {}, options = {}) {
-  const budgets = { ...DELEGATION_RETURN_BUDGETS, ...(options.budgets || {}) }
-  const projected = projectAgentReturnForOrchestrator(agent, options)
-  if (!shouldIncludeAgentBodyInSynthesis(agent, options)) {
-    return { include: false, text: '', truncated: false, mode: projected.mode }
-  }
-  const clipped = clip(projected.text, budgets.synthesisExcerptPerAgent)
-  return {
-    include: true,
-    text: clipped || '[no output]',
-    truncated: clean(projected.text).length > budgets.synthesisExcerptPerAgent,
-    mode: projected.mode,
   }
 }

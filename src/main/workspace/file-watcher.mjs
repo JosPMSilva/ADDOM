@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { isFileSaveTempName } from '../../common/file-save-temp.mjs'
 
 const DEFAULT_IGNORED_DIR_NAMES = new Set([
   '.git',
@@ -49,7 +50,20 @@ function isIgnoredRelativePath(relativePath = '', ignoredDirNames = DEFAULT_IGNO
   const normalized = normalizeRelativePath(relativePath)
   if (!normalized) return false
   const segments = normalized.split('/').filter(Boolean)
+  if (isFileSaveTempName(segments.at(-1))) return true
   return segments.some((segment) => ignoredDirNames.has(String(segment || '').trim().toLowerCase()))
+}
+
+// The folder's identity, so a folder deleted and re-created at the same path counts as a new one.
+// '' when it cannot be read or the file system gives no inode.
+async function readFolderIdentity(folderPath = '') {
+  try {
+    const stat = await fs.promises.stat(folderPath, { bigint: true })
+    if (!stat.isDirectory() || !stat.ino) return ''
+    return `${stat.dev}:${stat.ino}`
+  } catch {
+    return ''
+  }
 }
 
 function isRecursiveWatchSupported() {
@@ -79,6 +93,8 @@ export function createWorkspaceFileWatcher({
   const recentEvents = new Map()
   let directoryRescanTimer = null
   let directoryScanGeneration = 0
+  let rootIdentity = ''
+  let restartGeneration = 0
   let watcherStatus = {
     projectPath: '',
     mode: 'idle',
@@ -212,6 +228,13 @@ export function createWorkspaceFileWatcher({
     }, DIR_RESCAN_DEBOUNCE_MS)
   }
 
+  function closeLostDirectoryWatcher(dirPath, watcher) {
+    if (directoryWatchers.get(dirPath) !== watcher) return
+    try { watcher.close() } catch { /* best-effort cleanup of a dead watch */ }
+    directoryWatchers.delete(dirPath)
+    scheduleDirectoryRescan()
+  }
+
   function attachDirectoryWatcher(dirPath) {
     const normalizedDir = String(dirPath || '').trim()
     if (!normalizedDir || directoryWatchers.has(normalizedDir)) return
@@ -220,6 +243,10 @@ export function createWorkspaceFileWatcher({
       watcher = fs.watch(normalizedDir, { persistent: false }, (eventType, filename) => {
         const fileNameText = String(filename || '').trim()
         if (!fileNameText) return
+        if (path.isAbsolute(fileNameText)) {
+          closeLostDirectoryWatcher(normalizedDir, watcher)
+          return
+        }
         const targetAbsPath = path.resolve(normalizedDir, fileNameText)
         emitFileChange(targetAbsPath, eventType)
         if (String(eventType || '').toLowerCase() === 'rename') {
@@ -229,13 +256,7 @@ export function createWorkspaceFileWatcher({
     } catch {
       return
     }
-    watcher.on('error', () => {
-      const current = directoryWatchers.get(normalizedDir)
-      if (current !== watcher) return
-      try { watcher.close() } catch { /* best-effort watcher cleanup after error */ }
-      directoryWatchers.delete(normalizedDir)
-      scheduleDirectoryRescan()
-    })
+    watcher.on('error', () => closeLostDirectoryWatcher(normalizedDir, watcher))
     directoryWatchers.set(normalizedDir, watcher)
   }
 
@@ -344,6 +365,12 @@ export function createWorkspaceFileWatcher({
       const watcher = fs.watch(activeProjectPath, { recursive: true, persistent: false }, (eventType, filename) => {
         const fileNameText = String(filename || '').trim()
         if (!fileNameText) return
+        // Windows names the watched folder itself, by absolute path and without end, once it is
+        // deleted or moved; the watch is dead from then on. Close it.
+        if (path.isAbsolute(fileNameText)) {
+          closeLostRecursiveWatcher(watcher)
+          return
+        }
         const targetAbsPath = path.resolve(activeProjectPath, fileNameText)
         emitFileChange(targetAbsPath, eventType)
       })
@@ -371,11 +398,48 @@ export function createWorkspaceFileWatcher({
     }
   }
 
+  function closeLostRecursiveWatcher(watcher) {
+    if (recursiveWatcher !== watcher) return
+    closeRecursiveWatcher()
+    mode = 'idle'
+    emitStatus({
+      projectPath: activeProjectPath,
+      mode,
+      capped: false,
+      watchedCount: 0,
+      scannedDirectories: 0,
+      isScanning: false,
+    })
+  }
+
+  function hasLiveWatch() {
+    if (mode === 'recursive') return Boolean(recursiveWatcher)
+    if (mode === 'directory') return watcherStatus.isScanning || directoryWatchers.size > 0
+    return false
+  }
+
+  // Reopening the same path restarts the watch when it has died or the folder was replaced.
+  async function restartIfFolderReplaced(projectPath) {
+    const generation = ++restartGeneration
+    const live = hasLiveWatch()
+    const identity = live ? await readFolderIdentity(projectPath) : ''
+    if (disposed || generation !== restartGeneration || activeProjectPath !== projectPath) return
+    if (live && (!identity || !rootIdentity || identity === rootIdentity)) return
+    closeAllWatchers()
+    recentEvents.clear()
+    startWatchersForActiveProject()
+  }
+
   function startWatchersForActiveProject() {
+    rootIdentity = ''
     if (!activeProjectPath) {
       mode = 'idle'
       return
     }
+    const projectPath = activeProjectPath
+    void readFolderIdentity(projectPath).then((identity) => {
+      if (activeProjectPath === projectPath) rootIdentity = identity
+    })
     const recursiveStarted = startRecursiveWatcher()
     if (recursiveStarted) return
     void startDirectoryWatchers()
@@ -384,7 +448,11 @@ export function createWorkspaceFileWatcher({
   function setProjectPath(projectPath = '') {
     if (disposed) return { projectPath: activeProjectPath, mode }
     const nextPath = normalizeProjectPath(projectPath)
-    if (nextPath === activeProjectPath) return { ...watcherStatus }
+    if (nextPath === activeProjectPath) {
+      if (nextPath) void restartIfFolderReplaced(nextPath)
+      return { ...watcherStatus }
+    }
+    restartGeneration += 1
     closeAllWatchers()
     activeProjectPath = nextPath
     recentEvents.clear()

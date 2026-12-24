@@ -6,6 +6,7 @@ import { resolveChromiumExecutablePathInRoot } from './browser-runtime-paths.mjs
 
 const require = createRequire(import.meta.url)
 const installPromisesByRoot = new Map()
+const ffmpegInstallsByRoot = new Map()
 
 export function resolvePlaywrightCliPath() {
   try {
@@ -26,10 +27,7 @@ export async function installPlaywrightChromiumRuntime({
   processVersions = process.versions,
   platform = process.platform,
 } = {}) {
-  const targetRoot = path.resolve(String(installRoot || '').trim())
-  if (!targetRoot) {
-    throw new Error('A browser runtime install root is required.')
-  }
+  const targetRoot = resolveInstallRoot(installRoot)
   if (!cliPath) {
     throw new Error(
       'playwright-core is required before installing the browser runtime. Run npm install first.',
@@ -37,11 +35,30 @@ export async function installPlaywrightChromiumRuntime({
   }
 
   await fs.mkdir(targetRoot, { recursive: true })
+  await runPlaywrightInstall('chromium', { targetRoot, cliPath, spawnImpl, execPath, cwd, env, processVersions })
 
-  await new Promise((resolve, reject) => {
+  const executablePath = await resolveChromiumExecutablePathInRoot(targetRoot, { platform })
+  if (!executablePath) {
+    throw new Error('Playwright Chromium install completed but no browser executable was found.')
+  }
+  return executablePath
+}
+
+// An empty folder must not resolve to the current directory: Playwright would download into it
+// (a test run outside Electron once filled the repository root this way).
+function resolveInstallRoot(installRoot) {
+  const raw = String(installRoot || '').trim()
+  if (!raw) throw new Error('A browser runtime install root is required.')
+  return path.resolve(raw)
+}
+
+// Playwright reads PLAYWRIGHT_BROWSERS_PATH both when it installs and when it runs, so ADDOM installs into
+// its own folder and loads Playwright with the same folder.
+function runPlaywrightInstall(name, { targetRoot, cliPath, spawnImpl, execPath, cwd, env, processVersions }) {
+  return new Promise((resolve, reject) => {
     const child = spawnImpl(
       execPath,
-      [cliPath, 'install', 'chromium'],
+      [cliPath, 'install', name],
       {
         cwd,
         stdio: 'inherit',
@@ -59,15 +76,34 @@ export async function installPlaywrightChromiumRuntime({
         resolve()
         return
       }
-      reject(new Error(`Playwright Chromium install failed with exit code ${code || 1}.`))
+      reject(new Error(`Playwright ${name} install failed with exit code ${code || 1}.`))
     })
   })
+}
 
-  const executablePath = await resolveChromiumExecutablePathInRoot(targetRoot, { platform })
-  if (!executablePath) {
-    throw new Error('Playwright Chromium install completed but no browser executable was found.')
+// Recording video needs Playwright's ffmpeg in the same folder. Playwright skips the download when the
+// right version is already there, so this runs once per folder while the app is open.
+export async function ensurePlaywrightFfmpegRuntime({
+  installRoot = '',
+  cliPath = resolvePlaywrightCliPath(),
+  spawnImpl = spawn,
+  execPath = process.execPath,
+  cwd = process.cwd(),
+  env = process.env,
+  processVersions = process.versions,
+} = {}) {
+  const targetRoot = resolveInstallRoot(installRoot)
+  if (!cliPath) {
+    throw new Error('playwright-core is required before installing the browser runtime. Run npm install first.')
   }
-  return executablePath
+  let install = ffmpegInstallsByRoot.get(targetRoot)
+  if (!install) {
+    install = fs.mkdir(targetRoot, { recursive: true })
+      .then(() => runPlaywrightInstall('ffmpeg', { targetRoot, cliPath, spawnImpl, execPath, cwd, env, processVersions }))
+    ffmpegInstallsByRoot.set(targetRoot, install)
+    install.catch(() => ffmpegInstallsByRoot.delete(targetRoot))
+  }
+  await install
 }
 
 export async function ensurePlaywrightChromiumRuntime({
@@ -75,25 +111,23 @@ export async function ensurePlaywrightChromiumRuntime({
   platform = process.platform,
   ...options
 } = {}) {
-  const targetRoot = path.resolve(String(installRoot || '').trim())
-  if (!targetRoot) {
-    throw new Error('A browser runtime install root is required.')
-  }
+  const targetRoot = resolveInstallRoot(installRoot)
 
-  const existingExecutablePath = await resolveChromiumExecutablePathInRoot(targetRoot, { platform })
-  if (existingExecutablePath) {
-    return {
-      executablePath: existingExecutablePath,
-      installed: false,
-    }
-  }
-
+  // Callers that arrive together share one check and one install, so none of them mistakes the
+  // others' fresh install for one that was already there.
   const existingInstallPromise = installPromisesByRoot.get(targetRoot)
   if (existingInstallPromise) {
     return await existingInstallPromise
   }
 
   const installPromise = (async () => {
+    const existingExecutablePath = await resolveChromiumExecutablePathInRoot(targetRoot, { platform })
+    if (existingExecutablePath) {
+      return {
+        executablePath: existingExecutablePath,
+        installed: false,
+      }
+    }
     const executablePath = await installPlaywrightChromiumRuntime({
       installRoot: targetRoot,
       platform,

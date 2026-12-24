@@ -6,43 +6,38 @@ const DELTA_PROVIDER_KINDS = new Set(['assistant_delta', 'commentary', 'reasonin
 function normalizeProviderDeltaPayload(kind, payload) {
   if (!DELTA_PROVIDER_KINDS.has(kind)) return payload
   const source = payload && typeof payload === 'object' ? payload : {}
-  const delta = readRegisteredText(source, { requireNonWhitespace: true })
+  // Prefer a field with visible text; otherwise keep a whitespace-only chunk, which is the
+  // space or newline between two streamed words. Only an empty chunk is dropped.
+  const delta = readRegisteredText(source, { requireNonWhitespace: true }) || readRegisteredText(source)
   if (!delta) return null
   return { ...source, delta }
 }
 
 export function createManagedProviderEventAppender({
-  collaborationProjection,
   draft,
   eventStore,
   repository,
 } = {}) {
-  if (!collaborationProjection || !draft || !eventStore || !repository) {
+  if (!draft || !eventStore || !repository) {
     throw new TypeError('Managed provider event appender requires runtime dependencies')
   }
 
   return function appendProviderEvent(entry, providerEvent) {
     if (String(providerEvent?.kind || '') === 'node_discovered') {
-      if (String(entry?.adapterId || '') !== 'openai-native') {
-        throw new TypeError(`Adapter ${String(entry?.adapterId || 'unknown')} does not own node discovery`)
-      }
-      collaborationProjection.materializeProviderDiscoveredChild(entry, providerEvent)
-      return
+      throw new TypeError(`Adapter ${String(entry?.adapterId || 'unknown')} does not own node discovery`)
     }
     const canonicalKind = managedProviderEventKind(providerEvent.kind)
     if (!canonicalKind) return
     const payload = normalizeProviderDeltaPayload(providerEvent.kind, providerEvent.payload)
     if (payload === null) return
-    const graph = repository.getRunGraph(entry.runId)
-    const node = graph.nodes.find((candidate) => candidate.id === entry.nodeId)
-    const attempt = graph.attempts.find((candidate) => candidate.id === entry.attemptId)
+    const scope = repository.getProviderEventScope(entry.runId, entry.nodeId, entry.attemptId)
     eventStore.append(draft(canonicalKind, {
       runId: entry.runId,
       nodeId: entry.nodeId,
-      parentNodeId: node.parentNodeId,
+      parentNodeId: scope.parentNodeId,
       attemptId: entry.attemptId,
       providerEventId: providerEvent.providerEventId,
-      providerCorrelationKey: attempt.providerCorrelationKey || `addom-managed:${entry.attemptId}`,
+      providerCorrelationKey: scope.providerCorrelationKey || `addom-managed:${entry.attemptId}`,
       payload,
       suffix: `provider:${providerEvent.providerEventId}`,
       createdAt: providerEvent.occurredAt,

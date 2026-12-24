@@ -1,5 +1,7 @@
 import crypto from 'node:crypto'
 
+import { normalizeTimelineReviewNotes } from '../../common/chat/timeline-user-action.mjs'
+
 const MAX_REVIEW_CHANGES = 20
 const MAX_REVIEW_BLOCK_ID_LENGTH = 240
 const MAX_REVIEW_BLOCK_KIND_LENGTH = 40
@@ -20,12 +22,8 @@ function normalizeReviewChange(raw = null) {
     id,
     headingAnchor: text(raw.headingAnchor || raw.heading_anchor, 240),
     blockId: text(raw.blockId || raw.block_id, MAX_REVIEW_BLOCK_ID_LENGTH),
-    blockKind: text(raw.blockKind || raw.block_kind, MAX_REVIEW_BLOCK_KIND_LENGTH)
-      || (raw.selectedText || raw.selected_text ? 'legacy' : ''),
-    blockText: text(
-      raw.blockText || raw.block_text || raw.selectedText || raw.selected_text,
-      MAX_REVIEW_BLOCK_TEXT_LENGTH,
-    ),
+    blockKind: text(raw.blockKind || raw.block_kind, MAX_REVIEW_BLOCK_KIND_LENGTH),
+    blockText: text(raw.blockText || raw.block_text, MAX_REVIEW_BLOCK_TEXT_LENGTH),
     instruction,
     createdAt: text(raw.createdAt || raw.created_at) || null,
   }
@@ -50,12 +48,6 @@ export function normalizePlanReview(raw = null) {
       }
     : null
   return { pendingChanges, submission }
-}
-
-export function recoverLegacyPlanReviewLifecycle(lifecycle = '', review = null) {
-  return lifecycle === 'approved' && normalizePlanReview(review).pendingChanges.length > 0
-    ? 'ready_for_review'
-    : lifecycle
 }
 
 export function createPlanReviewOperations({ readRecord, requireRevision, finalizeMutation } = {}) {
@@ -133,6 +125,7 @@ export function createPlanReviewOperations({ readRecord, requireRevision, finali
         kind: 'revise_plan', planId: plan.planId, requestId,
         expectedRevision: plan.revision,
         expectedDirectionRevision: plan.direction?.revision || 0,
+        reviewNotes: normalizeTimelineReviewNotes(record.review.pendingChanges),
       },
       event: { kind: 'plan_review_revision_started', planId: plan.planId, revision: plan.revision },
     }
@@ -173,12 +166,16 @@ export function createPlanReviewOperations({ readRecord, requireRevision, finali
       throw new Error('Submit or remove pending review changes before implementation.')
     }
     const acceptedRevision = record.revision
-    const plan = record.lifecycle === 'approved'
-      ? record
-      : finalizeMutation(paths, record, { lifecycle: 'approved' })
+    // A repeated approval (a second click on a stale panel) changes nothing and says so.
+    const alreadyApproved = record.lifecycle === 'approved'
+    const plan = alreadyApproved ? record : finalizeMutation(paths, record, { lifecycle: 'approved' })
+    // The project copy's path lets a long build read the plan's sections back after its context
+    // is compacted (continuity/head-request-compaction.mjs).
+    const planPath = String(plan.document?.projectCopyPath || '')
     return {
       plan,
-      handoff: { planId: plan.planId, revision: acceptedRevision, threadId: plan.threadId },
+      alreadyApproved,
+      handoff: { planId: plan.planId, revision: acceptedRevision, threadId: plan.threadId, ...(planPath ? { planPath } : {}) },
     }
   }
 

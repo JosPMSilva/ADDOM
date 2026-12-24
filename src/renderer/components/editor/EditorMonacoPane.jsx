@@ -1,11 +1,16 @@
-import React, { startTransition, useCallback, useEffect, useRef, useState } from 'react'
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import { LoadingPane } from './EditorFileTree.jsx'
+import Icon from '../ui/Icon.jsx'
 import EditorMonacoSurface from './EditorMonacoSurface.jsx'
+import { getMonacoDocumentSymbolProviders } from '../../monaco-setup.js'
+import { attachMonacoCursorStatus } from './editor-cursor-status.mjs'
 import useEditorStore from '../../store/useEditorStore.js'
+import useEditorViewPreferences from '../../store/editor-view-preferences-store.js'
 import {
   MONACO_OPTIONS,
+  monacoUnicodeHighlight,
   bindMonacoAppearance,
   ensureTheme,
   emptyOutlineState,
@@ -32,6 +37,14 @@ const INITIAL_LAYOUT_RETRY_FRAMES = 12
 const GIT_SCOPE_CHIP_MINIMAP_GAP_PX = 12
 const DEFAULT_GIT_SCOPE_CHIP_RIGHT_OFFSET_PX = 156
 const GIT_NO_REPO_NOTICE_AUTO_DISMISS_MS = 3_000
+
+// A newly shown file takes focus, unless the user is moving through the tabs with the keyboard
+// or it shows in the editor group that does not have focus.
+function focusEditorUnlessInTabs(editor) {
+  if (document.activeElement?.closest?.('[role="tablist"]')) return
+  if (editor.getContainerDomNode?.()?.closest?.('[data-editor-group]')?.getAttribute('data-focused') === 'false') return
+  editor.focus()
+}
 
 function readEditorContainerSize(node) {
   if (!node?.getBoundingClientRect) return EMPTY_EDITOR_SIZE
@@ -64,12 +77,8 @@ function describeGitOverlayMessage(gitDiff, gitDiffError = '', t) {
     }
   }
   if (!gitDiff) return null
-  if (gitDiff?.dirtyBufferBlocked) {
-    return {
-      tone: 'warning',
-      text: t('core:editor.git.overlay.saveBeforeOverlay', { defaultValue: 'Save the file before showing Git overlays.' }),
-    }
-  }
+  // Typing is not a problem to report: the markers simply return on the next save.
+  if (gitDiff?.dirtyBufferBlocked) return null
   if (gitDiff?.previewNotice) {
     return {
       tone: 'neutral',
@@ -80,7 +89,7 @@ function describeGitOverlayMessage(gitDiff, gitDiffError = '', t) {
   const reason = String(gitDiff?.editorBlockedReason || gitDiff?.unsupportedReason || '').trim()
   switch (reason) {
     case 'merge_conflict':
-      return { tone: 'warning', text: t('core:editor.git.overlay.mergeConflict', { defaultValue: 'Conflicted files are listed in Source Control, but inline SCM is disabled until the conflict is resolved.' }) }
+      return { tone: 'warning', text: t('core:editor.git.overlay.mergeConflict', { defaultValue: 'This file has merge conflicts. Resolve them in the Git panel; the inline diff comes back once the file is resolved.' }) }
     case 'binary_file':
       return { tone: 'warning', text: t('core:editor.git.overlay.binaryFile', { defaultValue: 'Binary file changes are listed in Source Control, but inline SCM preview is unavailable.' }) }
     case 'submodule':
@@ -137,6 +146,7 @@ export function MonacoPane({
 }) {
   const { t } = useRendererTranslation(['core'])
   const editorRef = useRef(null)
+  const wordWrap = useEditorViewPreferences((state) => state.wordWrap)
   const gitUiControllerRef = useRef(null)
   const gitScopeLayoutDisposableRef = useRef(null)
   const gitScopeMenuRef = useRef(null)
@@ -186,14 +196,12 @@ export function MonacoPane({
     setTabGitScope: state.setTabGitScope,
   })))
 
-  const fileStatus = gitUnstagedDiff?.fileStatus || gitStagedDiff?.fileStatus || gitDiff?.fileStatus || null
-  const showGitScopeToggle = !!(
-    fileStatus?.hasUnstagedChanges
-    || fileStatus?.hasStagedChanges
-    || gitUnstagedDiff
-    || gitStagedDiff
-    || gitDiffLoading
-  )
+  const showGitScopeToggle = [gitUnstagedDiff, gitStagedDiff, gitDiff].some((diff) => (
+    diff?.fileStatus?.hasUnstagedChanges
+    || diff?.fileStatus?.hasStagedChanges
+    || diff?.hasDiff
+    || diff?.hunks?.length > 0
+  ))
   const gitOverlayMessage = describeGitOverlayMessage(gitDiff, gitDiffError, t)
   const showGitOverlayMessage = !!(
     gitOverlayMessage
@@ -208,13 +216,13 @@ export function MonacoPane({
   const activePreviewState = gitPreviewState?.previewReadOnly ? gitPreviewState : null
   const activeModelUri = activePreviewState?.modelUri || tabModelUri
   const activeInitialValue = activePreviewState?.previewContent || initialValue
-  const editorOptions = activePreviewState || tab?.readOnly
-    ? {
-        ...MONACO_EDITOR_OPTIONS,
-        readOnly: true,
-        domReadOnly: true,
-      }
-    : MONACO_EDITOR_OPTIONS
+  const editorReadOnly = Boolean(activePreviewState || tab?.readOnly)
+  const editorOptions = useMemo(() => ({
+    ...MONACO_EDITOR_OPTIONS,
+    unicodeHighlight: monacoUnicodeHighlight(tabLanguage),
+    wordWrap: wordWrap ? 'on' : 'off',
+    ...(editorReadOnly ? { readOnly: true, domReadOnly: true } : {}),
+  }), [editorReadOnly, tabLanguage, wordWrap])
 
   onSaveRef.current = onSave
   onFormatRef.current = onFormat
@@ -285,22 +293,6 @@ export function MonacoPane({
     ensureTheme(monaco)
     bindMonacoAppearance(monaco, { editor })
 
-    const pendingInlineSuggestionRef = { current: null }
-    const logInlineCompletionTelemetry = (eventType, payload = {}) => {
-      const api = window?.addom?.editor
-      if (!api || typeof api.logInlineCompletionTelemetry !== 'function') return
-      const normalizedType = String(eventType || '').trim().toLowerCase()
-      if (!normalizedType) return
-      api.logInlineCompletionTelemetry({
-        eventType: normalizedType,
-        providerId: String(providerIdRef.current || '').trim().toLowerCase(),
-        model: String(modelIdRef.current || '').trim(),
-        filePath: tabFilePath,
-        chars: Math.max(0, Number(payload?.chars || 0) || 0),
-        reason: String(payload?.reason || '').trim().toLowerCase(),
-      }).catch(() => { })
-    }
-
     registerMonacoEditorCommands({
       editor,
       monaco,
@@ -308,8 +300,7 @@ export function MonacoPane({
       onSave: () => onSaveRef.current?.(),
       onFormat: () => onFormatRef.current?.(),
       onToggleMarkdownPreview: () => onToggleMarkdownPreviewRef.current?.(),
-      pendingInlineSuggestionRef,
-      logInlineCompletionTelemetry,
+      onToggleWordWrap: () => useEditorViewPreferences.getState().toggleWordWrap(),
     })
 
     const model = editor.getModel()
@@ -319,9 +310,11 @@ export function MonacoPane({
       onEditorApiChange?.(null)
       onProblemsChange?.([])
       onOutlineChange?.(emptyOutlineState())
-      editor.focus()
+      focusEditorUnlessInTabs(editor)
       return
     }
+
+    attachMonacoCursorStatus({ editor, monaco, tabId })
 
     const previewState = gitPreviewStateRef.current
     if (previewState?.modelUri && String(model?.uri || '') === previewState.modelUri) {
@@ -371,7 +364,7 @@ export function MonacoPane({
         unstage: t('core:editor.git.widget.unstage', { defaultValue: 'Unstage' }),
         unstaging: t('core:editor.git.widget.unstaging', { defaultValue: 'Unstaging...' }),
         more: t('core:editor.git.widget.more', { defaultValue: 'More' }),
-        moreHunkActions: t('core:editor.git.widget.moreHunkActions', { defaultValue: 'More hunk actions' }),
+        moreHunkActions: t('core:editor.git.widget.moreHunkActions', { defaultValue: 'More change actions' }),
         discard: t('core:editor.git.widget.discard', { defaultValue: 'Discard' }),
         discarding: t('core:editor.git.widget.discarding', { defaultValue: 'Discarding...' }),
         close: t('core:editor.git.widget.close', { defaultValue: 'Close' }),
@@ -380,7 +373,7 @@ export function MonacoPane({
         discardLines: t('core:editor.git.widget.discardLines', { defaultValue: 'Discard Lines' }),
         staged: t('core:editor.git.scope.staged', { defaultValue: 'Staged' }),
         unstaged: t('core:editor.git.scope.unstaged', { defaultValue: 'Unstaged' }),
-        hunkPrefix: t('core:editor.git.widget.hunkPrefix', { defaultValue: 'Hunk' }),
+        hunkPrefix: t('core:editor.git.widget.hunkPrefix', { defaultValue: 'Change' }),
         selectionPrefixChanged: t('core:editor.git.selection.changed', { defaultValue: 'Selection: changed lines {{lineLabel}}' }),
         selectionPrefixStaged: t('core:editor.git.selection.staged', { defaultValue: 'Selection: staged lines {{lineLabel}}' }),
         selectionReason: t('core:editor.git.selection.reason', { defaultValue: 'Selection: {{reason}}.' }),
@@ -402,13 +395,13 @@ export function MonacoPane({
       providerIdRef,
       modelIdRef,
       inlineCompletionEnabledRef,
-      pendingInlineSuggestionRef,
     })
 
     attachMonacoAnalysisObservers({
       editor,
       monaco,
       model,
+      documentSymbolProviders: getMonacoDocumentSymbolProviders(),
       projectFolder: String(projectFolderRef.current || '').trim(),
       tabFilePath,
       tabLanguage,
@@ -419,7 +412,7 @@ export function MonacoPane({
       onServiceStateChange,
     })
 
-    editor.focus()
+    focusEditorUnlessInTabs(editor)
     relayout(editorSizeRef.current)
     updateGitScopeChipRightOffset(editor)
   }, [onEditorApiChange, onOutlineChange, onProblemsChange, onServiceStateChange, relayout, t, tabFilePath, tabId, tabLanguage, updateGitScopeChipRightOffset])
@@ -470,9 +463,10 @@ export function MonacoPane({
   useEffect(() => {
     const previousUri = lastPreviewModelUriRef.current
     const nextUri = String(activePreviewState?.modelUri || '')
-    if (previousUri && previousUri !== nextUri) {
-      useEditorStore.getState().disposeGitPreviewModel(previousUri)
-    }
+    if (previousUri === nextUri) return
+    // The other editor group may show the same preview model; the store keeps it while either does.
+    if (previousUri) useEditorStore.getState().disposeGitPreviewModel(previousUri)
+    if (nextUri) useEditorStore.getState().retainGitPreviewModel(nextUri)
     lastPreviewModelUriRef.current = nextUri
   }, [activePreviewState?.modelUri])
 
@@ -597,7 +591,7 @@ export function MonacoPane({
                 <div
                   role="menu"
                   aria-label={t('core:editor.git.scope.ariaLabel', { defaultValue: 'Git diff scope' })}
-                  className="absolute bottom-[calc(100%+0.375rem)] right-0 w-28 overflow-hidden rounded-md border border-surface-border bg-surface-panel shadow-lg"
+                  className="absolute bottom-[calc(100%+0.375rem)] right-0 w-max min-w-[7rem] overflow-hidden rounded-md border border-surface-border bg-surface-panel shadow-lg"
                 >
                   {['unstaged', 'staged'].map((scope) => {
                     const selected = gitScope === scope
@@ -610,7 +604,7 @@ export function MonacoPane({
                         type="button"
                         role="menuitemradio"
                         aria-checked={selected}
-                        className={`flex w-full items-center justify-between px-2.5 py-1.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
+                        className={`flex w-full items-center justify-between px-2.5 py-1.5 text-left text-xs font-medium transition-colors focus-inset ${
                           selected ? 'bg-emerald-500/20 text-text-primary' : 'text-text-secondary hover:bg-surface-border hover:text-text-primary'
                         }`}
                         onClick={() => {
@@ -629,11 +623,11 @@ export function MonacoPane({
                 aria-haspopup="menu"
                 aria-expanded={gitScopeMenuOpen}
                 aria-label={t('core:editor.git.scope.selectAriaLabel', { defaultValue: 'Select Git diff scope' })}
-                className="inline-flex h-6 items-center gap-1 rounded-md border border-surface-border bg-surface-panel/95 px-2.5 text-[11px] font-medium text-text-secondary shadow-lg opacity-70 transition-[background-color,border-color,color,opacity] hover:border-border-hover hover:text-text-primary hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:opacity-100"
+                className="inline-flex h-6 items-center gap-1 rounded-md border border-surface-border bg-surface-panel px-2.5 text-[11px] font-medium text-text-secondary shadow-lg transition-[background-color,border-color,color] hover:border-border-hover hover:text-text-primary"
                 onClick={() => setGitScopeMenuOpen((value) => !value)}
               >
                 <span>{gitScopeLabel}</span>
-                <span aria-hidden="true" className={`text-[9px] transition-transform ${gitScopeMenuOpen ? 'rotate-180' : ''}`}>v</span>
+                <Icon aria-hidden="true" name="caret-down" className={`text-[10px] transition-transform ${gitScopeMenuOpen ? 'rotate-180' : ''}`} />
               </button>
             </div>
           ) : null}

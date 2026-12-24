@@ -1,27 +1,30 @@
 import { hasSemanticRoutingHints, resolveRoleForTask } from './role-fit-scoring.mjs'
 import { resolveMoaRoleKey } from '../../common/moa/moa-role-keys.mjs'
 import { AGENT_POLICY_HARD_CEILINGS } from '../../common/agents/agent-policy-profile.mjs'
+import { clampDelegationLimit, DELEGATION_LIMIT_RANGES } from '../../common/moa/moa-guardrails.mjs'
+import { agentDefinitionFields, hasAgentDefinition, resolveAgentDefinition, RESOLVED_AGENT_ROLE } from './agent-definition-resolver.mjs'
+
+// Agent file changes are on by default (the orchestrator requests and reviews them, the user can turn them off).
+function resolveAgentWriteAccess(value, fallback = true) {
+  return typeof value === 'boolean' ? value : fallback
+}
 
 export const DEFAULT_MOA_POLICY = Object.freeze({
   maxTasksPerDelegation: 6,
-  maxAgentRounds: 8,
-  maxConsecutiveIdenticalToolRounds: 3,
-  maxConsecutiveNearDuplicateExplorationRounds: 4,
-  maxLoopRecoveryAttempts: 1,
-  maxDelegationDurationMs: 600_000,
-  agentStreamIdleTimeoutMs: 30_000,
-  localAgentStreamIdleTimeoutMs: 180_000,
-  maxTotalTokensPerDelegation: 120_000,
-  maxAgentOutputChars: 100_000,
+  maxAgentCalls: DELEGATION_LIMIT_RANGES.maxAgentCalls.default,
+  maxConsecutiveIdenticalToolRounds: DELEGATION_LIMIT_RANGES.maxConsecutiveIdenticalToolRounds.default,
+  maxConsecutiveNearDuplicateExplorationRounds: DELEGATION_LIMIT_RANGES.maxConsecutiveNearDuplicateExplorationRounds.default,
+  maxLoopRecoveryAttempts: DELEGATION_LIMIT_RANGES.maxLoopRecoveryAttempts.default,
+  agentStreamIdleTimeoutMs: DELEGATION_LIMIT_RANGES.agentStreamIdleTimeoutMs.default,
+  localAgentStreamIdleTimeoutMs: DELEGATION_LIMIT_RANGES.localAgentStreamIdleTimeoutMs.default,
+  maxAgentOutputChars: DELEGATION_LIMIT_RANGES.maxAgentOutputChars.default,
   requireConfiguredApiKey: true,
-  agentWriteAccessEnabled: false,
+  agentWriteAccessEnabled: true,
   agentWriteMode: 'staged',
-  maxAgentStagedFilesPerTask: 4,
-  maxAgentStagedFilesPerDelegation: 12,
+  maxAgentStagedFilesPerTask: 12,
+  maxAgentStagedFilesPerDelegation: 24,
   maxAgentStagedBytesPerFile: 1_048_576,
   maxAgentStagedTotalBytesPerDelegation: 2_097_152,
-  promptEnhancementEnabled: true,
-  agentMemoryEnabled: true,
 })
 
 function clampInteger(value, fallback, min, max) {
@@ -47,8 +50,7 @@ export function normalizeMoaPolicy(raw = {}, fallback = DEFAULT_MOA_POLICY) {
     ? { ...DEFAULT_MOA_POLICY, ...fallback }
     : { ...DEFAULT_MOA_POLICY }
   const input = raw && typeof raw === 'object' ? raw : {}
-  const requestedWriteMode = cleanString(input.agentWriteMode).toLowerCase()
-  const agentWriteMode = requestedWriteMode === 'staged' ? 'staged' : 'staged'
+  const agentWriteMode = 'staged'
   const maxAgentStagedBytesPerFile = clampInteger(
     input.maxAgentStagedBytesPerFile,
     base.maxAgentStagedBytesPerFile,
@@ -69,44 +71,24 @@ export function normalizeMoaPolicy(raw = {}, fallback = DEFAULT_MOA_POLICY) {
       1,
       AGENT_POLICY_HARD_CEILINGS.maxDescendants,
     ),
-    maxAgentRounds: clampInteger(input.maxAgentRounds, base.maxAgentRounds, 1, 20),
-    maxConsecutiveIdenticalToolRounds: clampInteger(
-      input.maxConsecutiveIdenticalToolRounds,
-      base.maxConsecutiveIdenticalToolRounds,
-      2,
-      12,
-    ),
-    maxConsecutiveNearDuplicateExplorationRounds: clampInteger(
+    maxAgentCalls: clampDelegationLimit('maxAgentCalls', input.maxAgentCalls, base.maxAgentCalls),
+    maxConsecutiveIdenticalToolRounds: clampDelegationLimit('maxConsecutiveIdenticalToolRounds', input.maxConsecutiveIdenticalToolRounds, base.maxConsecutiveIdenticalToolRounds),
+    maxConsecutiveNearDuplicateExplorationRounds: clampDelegationLimit(
+      'maxConsecutiveNearDuplicateExplorationRounds',
       input.maxConsecutiveNearDuplicateExplorationRounds,
       base.maxConsecutiveNearDuplicateExplorationRounds,
-      2,
-      12,
     ),
-    maxLoopRecoveryAttempts: clampInteger(
-      input.maxLoopRecoveryAttempts,
-      base.maxLoopRecoveryAttempts,
-      0,
-      3,
-    ),
-    maxDelegationDurationMs: clampInteger(input.maxDelegationDurationMs, base.maxDelegationDurationMs, 10_000, 600_000),
-    agentStreamIdleTimeoutMs: clampInteger(input.agentStreamIdleTimeoutMs, base.agentStreamIdleTimeoutMs, 5_000, 300_000),
-    localAgentStreamIdleTimeoutMs: clampInteger(
-      input.localAgentStreamIdleTimeoutMs,
-      base.localAgentStreamIdleTimeoutMs,
-      5_000,
-      300_000,
-    ),
-    maxTotalTokensPerDelegation: clampInteger(input.maxTotalTokensPerDelegation, base.maxTotalTokensPerDelegation, 1_000, 2_000_000),
-    maxAgentOutputChars: clampInteger(input.maxAgentOutputChars, base.maxAgentOutputChars, 500, 500_000),
+    maxLoopRecoveryAttempts: clampDelegationLimit('maxLoopRecoveryAttempts', input.maxLoopRecoveryAttempts, base.maxLoopRecoveryAttempts),
+    agentStreamIdleTimeoutMs: clampDelegationLimit('agentStreamIdleTimeoutMs', input.agentStreamIdleTimeoutMs, base.agentStreamIdleTimeoutMs),
+    localAgentStreamIdleTimeoutMs: clampDelegationLimit('localAgentStreamIdleTimeoutMs', input.localAgentStreamIdleTimeoutMs, base.localAgentStreamIdleTimeoutMs),
+    maxAgentOutputChars: clampDelegationLimit('maxAgentOutputChars', input.maxAgentOutputChars, base.maxAgentOutputChars),
     requireConfiguredApiKey: input.requireConfiguredApiKey !== false,
-    agentWriteAccessEnabled: !!input.agentWriteAccessEnabled,
+    agentWriteAccessEnabled: resolveAgentWriteAccess(input.agentWriteAccessEnabled, base.agentWriteAccessEnabled !== false),
     agentWriteMode,
     maxAgentStagedFilesPerTask: clampInteger(input.maxAgentStagedFilesPerTask, base.maxAgentStagedFilesPerTask, 1, 20),
     maxAgentStagedFilesPerDelegation: clampInteger(input.maxAgentStagedFilesPerDelegation, base.maxAgentStagedFilesPerDelegation, 1, 100),
     maxAgentStagedBytesPerFile,
     maxAgentStagedTotalBytesPerDelegation: Math.max(maxAgentStagedBytesPerFile, maxAgentStagedTotalBytesPerDelegation),
-    promptEnhancementEnabled: input.promptEnhancementEnabled !== false,
-    agentMemoryEnabled: input.agentMemoryEnabled !== false,
   }
 }
 
@@ -115,7 +97,7 @@ export function isLocalProvider(providerId) {
   return id === 'ollama' || id === 'lmstudio'
 }
 
-export function toTaskId(value, index = 0) {
+function toTaskId(value, index = 0) {
   const existing = cleanString(value)
   if (existing) return existing
   return `task_${index + 1}`
@@ -125,6 +107,13 @@ export function normalizeDelegationTask(task, index = 0) {
   const row = task && typeof task === 'object' ? task : {}
   return {
     task_id: toTaskId(row.task_id, index),
+    ...agentDefinitionFields(row),
+    ...(row[RESOLVED_AGENT_ROLE] ? { [RESOLVED_AGENT_ROLE]: row[RESOLVED_AGENT_ROLE] } : {}),
+    ...(cleanString(row.continue_helper_id) ? { continue_helper_id: cleanString(row.continue_helper_id) } : {}),
+    requested_access: cleanString(row.requested_access || row.access).toLowerCase(),
+    ...(row.read_only === true ? { read_only: true } : {}),
+    ...(Number.isSafeInteger(row.subagent_count) && row.subagent_count >= 0 && row.subagent_count <= 63
+      ? { subagent_count: row.subagent_count } : {}),
     agent_role_key: cleanString(row.agent_role_key || row.agentRoleKey),
     agent_role_id: cleanString(row.agent_role_id || row.agentRoleId),
     agent_role: cleanString(row.agent_role || row.agentRole),
@@ -134,6 +123,9 @@ export function normalizeDelegationTask(task, index = 0) {
       ? 'best_available'
       : '',
     goal: cleanString(row.goal),
+    ...(Array.isArray(row.paths) && row.paths.length > 0
+      ? { paths: row.paths.map(cleanString).filter(Boolean) }
+      : {}),
     constraints: normalizeConstraints(row.constraints),
     instruction: cleanString(row.instruction),
     injected_context: String(row.injected_context ?? ''),
@@ -159,17 +151,15 @@ export function normalizeDelegationTasks(rawTasks = []) {
 }
 
 export function resolveRoleByIdentity(task, moaRoles = []) {
+  if (task?.[RESOLVED_AGENT_ROLE]) return task[RESOLVED_AGENT_ROLE]
   const roles = Array.isArray(moaRoles) ? moaRoles : []
+  // A saved role ID is the user's pin. A stale ID must never choose a replacement by name/key.
+  const roleId = cleanString(task?.agent_role_id || task?.agentRoleId).toLowerCase()
+  if (roleId) return roles.find((role) => cleanString(role?.id).toLowerCase() === roleId) || null
   const roleKey = cleanString(task?.agent_role_key || task?.agentRoleKey).toLowerCase()
   if (roleKey) {
     const byKey = roles.find((role) => resolveMoaRoleKey(role) === roleKey)
     if (byKey) return byKey
-  }
-
-  const roleId = cleanString(task?.agent_role_id || task?.agentRoleId).toLowerCase()
-  if (roleId) {
-    const byId = roles.find((role) => cleanString(role?.id).toLowerCase() === roleId)
-    if (byId) return byId
   }
 
   const roleName = cleanString(task?.agent_role || task?.agentRole).toLowerCase()
@@ -245,11 +235,12 @@ export function resolveDelegationRole(task, moaRoles = []) {
   return semanticResolution
 }
 
-export function preflightDelegation(tasks, moaRoles, getApiKey, policyInput = DEFAULT_MOA_POLICY, getCredentialReadiness = null) {
+export function preflightDelegation(tasks, moaRoles, getApiKey, policyInput = DEFAULT_MOA_POLICY, getCredentialReadiness = null, routeContext = {}) {
   const policy = normalizeMoaPolicy(policyInput)
   const normalizedTasks = normalizeDelegationTasks(tasks)
   const errors = []
   const configuredRoles = Array.isArray(moaRoles) ? moaRoles : []
+  const routes = routeContext.routes || []
   const readinessByRuntime = new Map()
   const resolveRoleReadiness = (role = {}) => {
     const providerId = cleanString(role.providerId)
@@ -328,22 +319,44 @@ export function preflightDelegation(tasks, moaRoles, getApiKey, policyInput = DE
     }
 
     let candidateRoles = configuredRoles
-    if (!hasExplicitRolePin(task)) {
-      const readyRoles = configuredRoles.filter((role) => resolveRoleReadiness(role).ready)
-      if (readyRoles.length > 0) candidateRoles = readyRoles
+    const readyRoles = configuredRoles.filter((role) => resolveRoleReadiness(role).ready)
+    if (!hasExplicitRolePin(task) && readyRoles.length > 0) candidateRoles = readyRoles
+    let definition = hasAgentDefinition(task) || routeContext.userPinnedRole
+      ? resolveAgentDefinition({ ...routeContext, task, moaRoles, routes, policy }) : null
+    let semanticResolution = null
+    if (!definition && !hasExplicitRolePin(task)) {
+      semanticResolution = resolveDelegationRole(task, candidateRoles)
+      const template = semanticResolution.role
+      // Semantic role fit selects instructions, never a provider or model. Only
+      // an explicit role/route pin may replace the current root route.
+      definition = resolveAgentDefinition({ ...routeContext, moaRoles, routes, policy,
+        task: { ...task, agent_label: template?.name, agent_instructions: template?.systemPrompt } })
+      if (template && definition.role) {
+        definition.role = { ...template, ...definition.role, id: template.id,
+          canWriteFiles: template.canWriteFiles === true && definition.role.canWriteFiles }
+      }
     }
-    const roleResolution = resolveDelegationRole(task, candidateRoles)
+    if (definition?.error) {
+      errors.push({ ...definition.error, taskId: task.task_id })
+      continue
+    }
+    // With no ready preset to match, the task stays the ad-hoc helper on the current route.
+    const roleResolution = semanticResolution && hasSemanticRoutingHints(task) && readyRoles.length > 0
+      ? { ...semanticResolution, role: semanticResolution.role ? definition.role : null }
+      : definition
+      ? { role: definition.role, strategy: definition.role.agentDefinition.kind, confidence: 'high', score: 100, margin: 100, matchedTerms: [] }
+      : resolveDelegationRole(task, candidateRoles)
     const role = roleResolution.role
     if (!role) {
       const hasSemanticHints = hasSemanticRoutingHints(task)
       errors.push({
         code: 'role_not_found',
         message: task.agent_role_key
-          ? `Role key "${task.agent_role_key}" is not configured in Settings > Subagents.`
+          ? `Role key "${task.agent_role_key}" is not configured in Settings > Agents.`
           : task.agent_role_id
-          ? `Role id "${task.agent_role_id}" is not configured in Settings > Subagents.`
+          ? `Role id "${task.agent_role_id}" is not configured in Settings > Agents.`
           : task.agent_role
-            ? `Role "${task.agent_role}" is not configured in Settings > Subagents.`
+            ? `Role "${task.agent_role}" is not configured in Settings > Agents.`
             : hasSemanticHints
               ? 'No configured MoA agent role strongly matched the provided semantic routing hints.'
               : 'Delegation task is missing both explicit role identity and semantic routing hints.',
@@ -358,6 +371,18 @@ export function preflightDelegation(tasks, moaRoles, getApiKey, policyInput = DE
       continue
     }
     task.agent_role_key = resolveMoaRoleKey(role)
+    task[RESOLVED_AGENT_ROLE] = role
+    if (semanticResolution?.role) {
+      // Planning or persistence can strip the internal role symbol. Keep the
+      // effective route and instructions so another preflight cannot revive the
+      // configured template's unrelated provider through generated role IDs.
+      task.provider_id = role.providerId
+      task.model_id = role.model
+      task.agent_label = role.name
+      task.agent_instructions = role.systemPrompt
+      task.requested_access = role.canWriteFiles ? 'staged_write' : 'read_only'
+    }
+    task.agent_adjustments = definition?.adjustments || []
     if (!task.agent_role_id) task.agent_role_id = cleanString(role.id)
     task.agent_role = cleanString(role.name)
     task.role_resolution_strategy = cleanString(roleResolution.strategy)

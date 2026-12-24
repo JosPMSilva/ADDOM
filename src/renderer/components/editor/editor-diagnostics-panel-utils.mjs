@@ -1,5 +1,39 @@
-export const EDITOR_OUTLINE_PANEL_WIDTH = 280
-export const EDITOR_OUTLINE_PANEL_COLLAPSED_WIDTH = 40
+// The outline resizes between these widths; dragged below the minimum it collapses, as the
+// projects rail does, and comes back at its last width.
+export const EDITOR_OUTLINE_DEFAULT_WIDTH = 280
+export const EDITOR_OUTLINE_MIN_WIDTH = 200
+export const EDITOR_OUTLINE_MAX_WIDTH = 480
+export const EDITOR_OUTLINE_KEYBOARD_STEP = 16
+const EDITOR_OUTLINE_WIDTH_KEY = 'addom.editor.outline.width'
+
+export function clampOutlineWidth(value) {
+  const width = Number(value)
+  if (!Number.isFinite(width)) return EDITOR_OUTLINE_DEFAULT_WIDTH
+  return Math.min(EDITOR_OUTLINE_MAX_WIDTH, Math.max(EDITOR_OUTLINE_MIN_WIDTH, width))
+}
+
+/** A drag that ends below the minimum collapses the outline and keeps the width it had. */
+export function resolveOutlineDragEnd({ candidateWidth, previousWidth }) {
+  if (Number(candidateWidth) < EDITOR_OUTLINE_MIN_WIDTH) return { open: false, width: clampOutlineWidth(previousWidth) }
+  return { open: true, width: clampOutlineWidth(candidateWidth) }
+}
+
+export function readOutlineWidth() {
+  try {
+    const raw = window.localStorage.getItem(EDITOR_OUTLINE_WIDTH_KEY)
+    return raw == null || String(raw).trim() === '' ? EDITOR_OUTLINE_DEFAULT_WIDTH : clampOutlineWidth(raw)
+  } catch {
+    return EDITOR_OUTLINE_DEFAULT_WIDTH
+  }
+}
+
+export function writeOutlineWidth(value) {
+  try {
+    window.localStorage.setItem(EDITOR_OUTLINE_WIDTH_KEY, String(clampOutlineWidth(value)))
+  } catch {
+    // The width just is not remembered.
+  }
+}
 
 const EDITOR_FORMAT_ON_SAVE_KEY = 'addom.editor.formatOnSave'
 const PROBLEMS_PANEL_DEFAULT_COLLAPSED_KEY = 'addom.editor.problemsPanel.defaultCollapsed'

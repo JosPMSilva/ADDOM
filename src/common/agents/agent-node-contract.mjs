@@ -3,6 +3,7 @@ import {
   deepFreeze,
   validateInternalId,
   validateInteger,
+  validateEnum,
   validateOptionalExternalId,
   validateOptionalString,
   validateSchemaVersion,
@@ -16,7 +17,7 @@ import {
   areAgentCapabilitiesEquivalent,
   validateAgentProviderCapabilitySnapshot,
 } from './agent-provider-capability-snapshot.mjs'
-import { validateAgentPermissionSnapshot } from './agent-permissions.mjs'
+import { AGENT_FILE_SCOPES, validateAgentPermissionSnapshot } from './agent-permissions.mjs'
 import {
   AGENT_TERMINAL_STATUSES,
   validateAgentStatus,
@@ -112,6 +113,9 @@ export function validateAgentNode(input) {
     capabilitySnapshot,
     providerCapabilitySnapshot,
     permissionSnapshot: validateAgentPermissionSnapshot(source.permissionSnapshot),
+    ...(Object.hasOwn(source, 'fileScope') ? {
+      fileScope: source.fileScope === null ? null : validateEnum(source.fileScope, 'node.fileScope', AGENT_FILE_SCOPES),
+    } : {}),
     workspaceId: validateOptionalString(source.workspaceId, 'node.workspaceId', { maxLength: 256 }),
     workspaceMode,
     createdAt,

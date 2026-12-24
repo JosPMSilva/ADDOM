@@ -1,9 +1,7 @@
-import { unified } from 'unified'
-import remarkParse from 'remark-parse'
-import remarkGfm from 'remark-gfm'
+import { markdownParseCache } from './markdown-parse-cache.mjs'
+import { prepareMarkdownMathForBlockParse } from './markdown-math.mjs'
 
 const MAX_SEEN_EVENT_IDS = 128
-const markdownParser = unified().use(remarkParse).use(remarkGfm)
 
 function normalizeSequence(value = 0) {
   const number = Number(value)
@@ -34,8 +32,8 @@ function validTopLevelNodesFromTree(tree = null) {
   })
 }
 
-function treeRequiresDocumentContext(tree = null) {
-  const pending = Array.isArray(tree?.children) ? [...tree.children] : []
+function nodesRequireDocumentContext(nodes = []) {
+  const pending = Array.isArray(nodes) ? [...nodes] : []
   while (pending.length > 0) {
     const node = pending.pop()
     const type = String(node?.type || '')
@@ -59,28 +57,51 @@ function trailingBoundaryIsStable(text = '', lastNode = null) {
   return /(?:\r?\n)[\t ]*(?:\r?\n)[\s]*$/.test(text.slice(end))
 }
 
+const OPEN_DISPLAY_MATH_LINE_RE = /^((?:[ \t]{0,3}>[ \t]?)*[ \t]*)\\\[[ \t]*$/
+const CLOSE_DISPLAY_MATH_RE = /(?:^|[^\\])(?:\\\\)*\\\]/
+
 function repairOpenFence(text = '') {
   const lines = String(text || '').split(/\r?\n/)
   let openFence = null
+  let openDisplayMath = null
   for (const line of lines) {
-    const match = line.match(/^[\t ]{0,3}(`{3,}|~{3,})(.*)$/)
-    if (!match) continue
-    const marker = match[1]
-    if (!openFence) {
-      openFence = { char: marker[0], length: marker.length }
-      continue
+    if (!openDisplayMath) {
+      const match = line.match(/^[\t ]{0,3}(`{3,}|~{3,})(.*)$/)
+      if (match) {
+        const marker = match[1]
+        if (!openFence) {
+          openFence = { char: marker[0], length: marker.length }
+          continue
+        }
+        if (
+          marker[0] === openFence.char
+          && marker.length >= openFence.length
+          && String(match[2] || '').trim() === ''
+        ) {
+          openFence = null
+        }
+        continue
+      }
     }
-    if (
-      marker[0] === openFence.char
-      && marker.length >= openFence.length
-      && String(match[2] || '').trim() === ''
-    ) {
-      openFence = null
+    if (!openFence) {
+      if (!openDisplayMath) {
+        const mathOpen = line.match(OPEN_DISPLAY_MATH_LINE_RE)
+        if (mathOpen) {
+          openDisplayMath = { prefix: mathOpen[1] }
+        }
+      } else if (CLOSE_DISPLAY_MATH_RE.test(line)) {
+        openDisplayMath = null
+      }
     }
   }
-  if (!openFence) return text
-  const closing = openFence.char.repeat(openFence.length)
-  return `${text}${text.endsWith('\n') ? '' : '\n'}${closing}`
+  if (openFence) {
+    const closing = openFence.char.repeat(openFence.length)
+    return `${text}${text.endsWith('\n') ? '' : '\n'}${closing}`
+  }
+  if (openDisplayMath) {
+    return `${text}${text.endsWith('\n') ? '' : '\n'}${openDisplayMath.prefix}\\]`
+  }
+  return text
 }
 
 function createBlock({ id = '', messageId = '', start = 0, end = 0, text = '', renderText = text } = {}) {
@@ -142,15 +163,21 @@ export function projectStreamingFinalDocument({
   const canonicalText = String(text ?? '')
   const normalizedMessageId = String(messageId || '').trim() || 'message'
   const previousMatchesMessage = previous?.messageId === normalizedMessageId
-  const previousStableText = previousMatchesMessage ? stablePrefixFromProjection(previous) : ''
+  const previousStableText = previousMatchesMessage
+    ? (typeof previous._stablePrefix === 'string' ? previous._stablePrefix : stablePrefixFromProjection(previous))
+    : ''
   const canReuseStableBlocks = previousMatchesMessage && canonicalText.startsWith(previousStableText)
   const blocks = canReuseStableBlocks ? [...previous.blocks] : []
   const sourceStart = canReuseStableBlocks ? previousStableText.length : 0
   const source = canonicalText.slice(sourceStart)
-  const sourceTree = markdownParser.parse(source)
+  const parseSource = prepareMarkdownMathForBlockParse(source, { allowUnclosedDisplay: !settled })
+  const sourceTree = markdownParseCache.parse(normalizedMessageId, parseSource, { retain: settled && parseSource === source })
   const nodes = validTopLevelNodesFromTree(sourceTree)
-  const documentTree = sourceStart === 0 ? sourceTree : markdownParser.parse(canonicalText)
-  const requiresDocumentContext = treeRequiresDocumentContext(documentTree)
+  // References and their definitions may sit in different blocks. The stable blocks never change once
+  // cut, so whether they hold a reference construct is carried forward; only the new text is parsed.
+  let stableRequiresDocumentContext = canReuseStableBlocks && previous.stableRequiresDocumentContext === true
+  const requiresDocumentContext = stableRequiresDocumentContext
+    || nodesRequireDocumentContext(Array.isArray(sourceTree?.children) ? sourceTree.children : [])
 
   let completeCount = settled ? nodes.length : Math.max(0, nodes.length - 1)
   if (
@@ -173,23 +200,38 @@ export function projectStreamingFinalDocument({
       end: sourceStart + localEnd,
       text: blockText,
     }))
+    stableRequiresDocumentContext ||= nodesRequireDocumentContext([nodes[index]])
     cursor = localEnd
   }
+  const stablePrefix = canonicalText.slice(0, sourceStart + cursor)
 
   const tailText = source.slice(cursor)
-  return {
+  // Build the whole-document block only when document-wide context is actually needed (or on lazy
+  // property read), avoiding O(N) repairOpenFence + hashing over the full text on every 24 ms chunk.
+  let cachedDocument = null
+  const getDocument = () => {
+    if (!cachedDocument) {
+      cachedDocument = createBlock({
+        id: `${normalizedMessageId}:final-document-context`,
+        messageId: normalizedMessageId,
+        start: 0,
+        end: canonicalText.length,
+        text: canonicalText,
+        renderText: settled ? canonicalText : repairOpenFence(canonicalText),
+      })
+    }
+    return cachedDocument
+  }
+  if (requiresDocumentContext) getDocument()
+  const projection = {
     messageId: normalizedMessageId,
     text: canonicalText,
     settled: settled === true,
     requiresDocumentContext,
-    document: createBlock({
-      id: `${normalizedMessageId}:final-document-context`,
-      messageId: normalizedMessageId,
-      start: 0,
-      end: canonicalText.length,
-      text: canonicalText,
-      renderText: settled ? canonicalText : repairOpenFence(canonicalText),
-    }),
+    stableRequiresDocumentContext,
+    get document() {
+      return getDocument()
+    },
     blocks,
     tail: {
       id: `${normalizedMessageId}:final-tail:${sourceStart + cursor}`,
@@ -198,4 +240,11 @@ export function projectStreamingFinalDocument({
       renderText: settled ? tailText : repairOpenFence(tailText),
     },
   }
+  Object.defineProperty(projection, '_stablePrefix', {
+    value: stablePrefix,
+    enumerable: false,
+    configurable: false,
+    writable: false,
+  })
+  return projection
 }

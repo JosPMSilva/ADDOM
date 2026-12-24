@@ -1,5 +1,4 @@
 import {
-  EDITOR_SERVICE_CAPABILITY_KEYS,
   EDITOR_SERVICE_REQUEST_KINDS,
   EDITOR_SERVICE_SYNC_EVENTS,
 } from './editor-language-service-contract.mjs'
@@ -8,11 +7,7 @@ import {
   buildDocumentUri,
   buildProviderDescriptor,
   cleanString,
-  createBaseCapabilityMap,
   createUnsupportedResponse,
-  detectNearestConfigRoot,
-  isJavaScriptOrTypeScript,
-  isMonacoNativeDiagnosticLanguage,
   normalizeLanguageId,
   normalizeWorkspaceRoot,
   normalizeWorkspaceRelativeFilePath,
@@ -62,8 +57,10 @@ import {
   resolveCSharpLsRuntime,
   resolveJdtlsRuntime,
   resolvePyrightRuntime,
+  resolveToolchainLspRuntime,
   resolveTsServerRuntime,
 } from './editor-provider-discovery.mjs'
+import { createToolchainLspProviderSession, TOOLCHAIN_LSP_PROVIDER_IDS } from './editor-toolchain-lsp-providers.mjs'
 import { createClangdProviderSession } from './editor-clangd-provider.mjs'
 import { createCSharpLsProviderSession } from './editor-csharp-ls-provider.mjs'
 import { createJdtlsProviderSession } from './editor-jdtls-provider.mjs'
@@ -115,11 +112,13 @@ export function createEditorLanguageServiceManager(dependencies = {}) {
   const resolveJdtlsRuntimeFn = dependencies.resolveJdtlsRuntime || resolveJdtlsRuntime
   const resolveTsServerRuntimeFn = dependencies.resolveTsServerRuntime || resolveTsServerRuntime
   const resolvePyrightRuntimeFn = dependencies.resolvePyrightRuntime || resolvePyrightRuntime
+  const resolveToolchainLspRuntimeFn = dependencies.resolveToolchainLspRuntime || resolveToolchainLspRuntime
   const createClangdProviderSessionFn = dependencies.createClangdProviderSession || createClangdProviderSession
   const createCSharpLsProviderSessionFn = dependencies.createCSharpLsProviderSession || createCSharpLsProviderSession
   const createJdtlsProviderSessionFn = dependencies.createJdtlsProviderSession || createJdtlsProviderSession
   const createTsServerProviderSessionFn = dependencies.createTsServerProviderSession || createTsServerProviderSession
   const createPyrightProviderSessionFn = dependencies.createPyrightProviderSession || createPyrightProviderSession
+  const createToolchainLspProviderSessionFn = dependencies.createToolchainLspProviderSession || createToolchainLspProviderSession
   const resetFormatterCommandCachesFn = dependencies.resetFormatterCommandCaches || resetFormatterCommandCaches
   const documents = new Map()
   const providerHealth = new Map()
@@ -164,11 +163,13 @@ export function createEditorLanguageServiceManager(dependencies = {}) {
     resolveJdtlsRuntimeFn,
     resolveTsServerRuntimeFn,
     resolvePyrightRuntimeFn,
+    resolveToolchainLspRuntimeFn,
     createClangdProviderSessionFn,
     createCSharpLsProviderSessionFn,
     createJdtlsProviderSessionFn,
     createTsServerProviderSessionFn,
     createPyrightProviderSessionFn,
+    createToolchainLspProviderSessionFn,
     setProviderHealth,
     logProviderFailure,
   })
@@ -176,7 +177,7 @@ export function createEditorLanguageServiceManager(dependencies = {}) {
   function clearRuntimeProviderState() {
     resetFormatterCommandCachesFn()
     providerResolutionCache.clear()
-    for (const providerId of ['biome', 'clang-format', 'clang-tidy', 'clangd', 'csharp-ls', 'csharpier', 'dotnet-format', 'jdtls', 'pyright', 'ruff', 'tsserver']) {
+    for (const providerId of ['biome', 'clang-format', 'clang-tidy', 'clangd', 'csharp-ls', 'csharpier', 'dotnet-format', 'jdtls', 'pyright', 'ruff', 'tsserver', ...TOOLCHAIN_LSP_PROVIDER_IDS]) {
       providerHealth.delete(providerId)
       lastLoggedFailureByProvider.delete(providerId)
     }
@@ -482,24 +483,3 @@ export function createEditorLanguageServiceManager(dependencies = {}) {
   }
 }
 
-let editorLanguageServiceManager = null
-
-export function getEditorLanguageServiceManager() {
-  if (!editorLanguageServiceManager) {
-    editorLanguageServiceManager = createEditorLanguageServiceManager()
-  }
-  return editorLanguageServiceManager
-}
-
-export const __testEditorLanguageServiceManagerInternals = Object.freeze({
-  createEditorLanguageServiceManager,
-  createBaseCapabilityMap,
-  normalizeWorkspaceRelativeFilePath,
-  detectNearestConfigRoot,
-  normalizeLanguageId,
-  isMonacoNativeDiagnosticLanguage,
-  isJavaScriptOrTypeScript,
-  buildDocumentUri,
-  buildAbsoluteFilePath,
-  EDITOR_SERVICE_CAPABILITY_KEYS,
-})

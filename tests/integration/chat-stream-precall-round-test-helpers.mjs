@@ -1,13 +1,9 @@
-import { resolveProviderModelAdapter } from '../../src/main/api-clients/provider-model-adapters.mjs'
-
 export function createBaseArgs(overrides = {}) {
   const history = [
     { role: 'system', content: 'You are ADDOM.' },
     { role: 'user', content: 'Continue.' },
   ]
   const captured = {
-    providerNativeContext: null,
-    persistedThreadState: null,
     sentEvents: [],
     timelineEvents: [],
   }
@@ -26,24 +22,15 @@ export function createBaseArgs(overrides = {}) {
         openai: {
           usePreviousResponseId: false,
           useConversationState: false,
-          useResponseCompaction: false,
-          useServerSideCompaction: true,
-          serverSideCompactionThresholdTokens: 180_000,
           enableBackgroundMode: false,
         },
-      },
-      continuityPolicy: {
-        providerChainCompactionEnabled: true,
-        providerTruncationEnabled: true,
-        providerCompactionAllowlist: ['openai'],
       },
       activeProjectId: 'project-precall',
       activeThreadId: 'thread-precall',
       activeTurnId: 'turn-precall',
       apiKey: 'sk-test',
       continuityRuntime: {
-        async applyBeforeModelCall(payload = {}) {
-          captured.providerNativeContext = payload.providerNativeContext || null
+        async applyBeforeModelCall() {
           return {
             history,
             compaction: null,
@@ -52,7 +39,6 @@ export function createBaseArgs(overrides = {}) {
       },
       modelContext: { limitTokens: 200_000 },
       loop: { abortController: new AbortController() },
-      latestOpenAICompactionId: '',
       send: (channel, payload) => {
         captured.sentEvents.push({ channel, payload })
       },
@@ -79,21 +65,10 @@ export function createBaseArgs(overrides = {}) {
         previousResponseId: '',
         conversationId: '',
         invalidReason: '',
-        manualCompactedWindow: [],
-        resetChainFromCompactedWindow: false,
       }),
       pushUniqueRuntimeValue: () => {},
-      upsertOpenAIThreadState: (payload = {}) => {
-        captured.persistedThreadState = payload
-      },
       ...overrides,
     },
-  }
-  if (!args.args.adapterProfile) {
-    args.args.adapterProfile = resolveProviderModelAdapter(
-      args.args.providerId,
-      args.args.model,
-    )
   }
   return args
 }

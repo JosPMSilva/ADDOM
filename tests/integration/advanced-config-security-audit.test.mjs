@@ -32,12 +32,8 @@ test('advanced config writes a separate security audit for safety-sensitive over
       'enabled = true',
       'enabled_tools = ["web_search"]',
       '',
-      '[providers.moonshot.runtime]',
-      'remote_tools_enabled = true',
-      '',
       '[agents]',
-      'default_profile = "high"',
-      'max_live_agents = 24',
+      'max_duration_ms = 60000',
     ].join('\n'), 'utf8')
 
     const { advanced } = await importAdvancedModules('audit-write')
@@ -53,9 +49,7 @@ test('advanced config writes a separate security audit for safety-sensitive over
     assert.equal(persistedAudit.securityFields.commandSafety.installSandboxEnabled, true)
     assert.equal(persistedAudit.securityFields.providerRuntimeSettings.openai.hostedToolsEnabled, true)
     assert.deepEqual(persistedAudit.securityFields.providerRuntimeSettings.openai.enabledHostedTools, ['web_search'])
-    assert.equal(persistedAudit.securityFields.providerRuntimeSettings.moonshot.remoteToolsEnabled, true)
-    assert.equal(persistedAudit.securityFields.agentSettings.defaultProfile, 'high')
-    assert.equal(persistedAudit.securityFields.agentSettings.limits.maxLiveAgents, 24)
+    assert.equal(persistedAudit.securityFields.agentSettings.limits.maxDurationMs, 60000)
   } finally {
     try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
   }
@@ -122,6 +116,11 @@ test('advanced config queues a security warning when audited keys change externa
     assert.ok(warning.changedFields.includes('commandSafety'))
     assert.ok(warning.changedFields.includes('providerRuntimeSettings'))
     assert.equal(audit.consumePendingAdvancedConfigSecurityWarning(), null)
+
+    audit.acceptCurrentAdvancedConfigSecurity()
+    const accepted = JSON.parse(fs.readFileSync(path.join(userDataPath, 'advanced-config-security-audit.json'), 'utf8'))
+    assert.equal(accepted.securityFields.commandSafety.installSandboxEnabled, true)
+    assert.deepEqual(accepted.securityFields.providerRuntimeSettings.openai.enabledHostedTools, ['web_search'])
   } finally {
     try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
   }

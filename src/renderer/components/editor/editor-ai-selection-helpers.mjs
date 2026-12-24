@@ -1,3 +1,5 @@
+import { fileLinesLabel } from '../chat/composer-chips.mjs'
+
 export const AI_SELECTION_ACTIONS = [
   {
     id: 'explain',
@@ -67,14 +69,18 @@ export function buildAiSelectionVisibleDraft(selection) {
   ].join('\n')
 }
 
-export function buildAiSelectionVisibleComposerSegments(selection) {
+// The selection goes to the composer as a chip named after its file and lines.
+export function buildAiSelectionVisibleComposerSegments(selection, tab = null) {
   const language = String(selection?.language || 'plaintext').trim() || 'plaintext'
   const selectedText = String(selection?.selectedText || '')
   if (!selectedText.trim()) return []
+  const startLine = Math.max(1, Number(selection?.selectionStartLineNumber || 1) || 1)
+  const endLine = Math.max(startLine, Number(selection?.selectionEndLineNumber || startLine) || startLine)
   return [{
     type: 'code',
     language,
     code: trimPromptBlock(selectedText, 12000),
+    label: fileLinesLabel(tab?.filePath || selection?.filePath || '', startLine, endLine),
   }]
 }
 

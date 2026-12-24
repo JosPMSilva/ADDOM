@@ -6,6 +6,7 @@ import {
   __resetSharedStreamTextForTests,
   __setSharedStreamTextForTests,
 } from '../../src/main/api-clients/ai-provider-adapter-core.mjs'
+import { createAnthropicRawStreamMetaCollector } from '../../src/main/api-clients/ai-provider-anthropic-runtime.mjs'
 
 test.afterEach(() => {
   __resetSharedStreamTextForTests()
@@ -208,40 +209,6 @@ test('shared stream preserves whitespace-only text and reasoning deltas in provi
   assert.deepEqual(reasoningChunks, ['Inspect', '\n', 'Verify'])
 })
 
-test('shared stream routes interleaved OpenRouter Codex text deltas into reasoning', async () => {
-  __setSharedStreamTextForTests(createFakeStreamText({
-    events: [
-      { type: 'text-delta', delta: 'First step. ', at: 0 },
-      { type: 'text-delta', delta: 'Second step.', at: 10 },
-    ],
-    finalText: 'Final answer.',
-  }))
-
-  const textChunks = []
-  const reasoningChunks = []
-  const payload = await createSharedStreamWithTools({
-    adapter: createTestAdapter(),
-    providerId: 'openrouter',
-    apiKey: 'sk-test',
-    messages: [{ role: 'user', content: 'Hi' }],
-    options: {
-      model: 'openai/gpt-5.3-codex',
-      streamTimeoutMs: 120,
-      streamIdleTimeoutMs: 40,
-    },
-    onChunk(delta) {
-      textChunks.push(delta)
-    },
-    onReasoning(delta) {
-      reasoningChunks.push(delta)
-    },
-  })
-
-  assert.deepEqual(textChunks, [])
-  assert.deepEqual(reasoningChunks, ['First step. ', 'Second step.'])
-  assert.equal(payload.text, 'Final answer.')
-})
-
 test('shared stream preserves final reasoning for non-interleaved OpenRouter OpenAI routes', async () => {
   __setSharedStreamTextForTests(createFakeStreamText({
     events: [
@@ -393,7 +360,57 @@ test('shared stream stale timeout resets on provider tool progress', async () =>
   assert.equal(payload.providerToolStatuses.length > 0, true)
 })
 
-test('shared stream throws stale when no activity arrives from the start of the turn', async () => {
+test('shared stream does not stale while Anthropic pings keep a hidden thinking block alive', async () => {
+  const raw = (rawValue, at) => ({ type: 'raw', rawValue, at })
+  __setSharedStreamTextForTests(createFakeStreamText({
+    events: [
+      raw({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } }, 0),
+      raw({ type: 'ping' }, 25),
+      raw({ type: 'ping' }, 50),
+      raw({ type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'sig' } }, 75),
+      { type: 'text-delta', delta: 'Done.', at: 95 },
+    ],
+    finalText: 'Done.',
+    finalDelayMs: 10,
+  }))
+
+  const payload = await createSharedStreamWithTools({
+    adapter: { ...createTestAdapter(), includeRawChunks: true, createRawStreamMetaCollector: createAnthropicRawStreamMetaCollector },
+    providerId: 'anthropic',
+    apiKey: 'sk-test',
+    messages: [{ role: 'user', content: 'Hi' }],
+    options: {
+      model: 'claude-haiku-5-5',
+      streamTimeoutMs: 400,
+      streamIdleTimeoutMs: 40,
+    },
+  })
+
+  assert.equal(payload.text, 'Done.')
+  const collector = createAnthropicRawStreamMetaCollector()
+  assert.equal(collector.isProgressChunk({ type: 'message_delta' }), false)
+})
+
+test('shared stream does not stale while empty thinking deltas arrive before a late summary', async () => {
+  const keepAlive = at => ({ type: 'raw', at, rawValue: { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: '' } } })
+  __setSharedStreamTextForTests(createFakeStreamText({
+    events: [keepAlive(0), keepAlive(120), keepAlive(240), keepAlive(360), { type: 'text-delta', delta: 'Done.', at: 480 }],
+    finalText: 'Done.',
+    finalDelayMs: 10,
+  }))
+
+  const payload = await createSharedStreamWithTools({
+    adapter: { ...createTestAdapter(), includeRawChunks: true, createRawStreamMetaCollector: createAnthropicRawStreamMetaCollector },
+    providerId: 'anthropic',
+    apiKey: 'sk-test',
+    messages: [{ role: 'user', content: 'Hi' }],
+    options: { model: 'claude-opus-5-6', streamTimeoutMs: 3000, streamIdleTimeoutMs: 300 },
+  })
+
+  assert.equal(payload.text, 'Done.')
+})
+
+test('a cloud request whose provider never responds ends as a response timeout', async () => {
   __setSharedStreamTextForTests(createFakeStreamText({
     events: [],
     finalText: '',
@@ -409,9 +426,11 @@ test('shared stream throws stale when no activity arrives from the start of the 
       options: {
         model: 'gpt-test',
         streamIdleTimeoutMs: 30,
+        streamRetries: 0,
       },
     }),
-    (error) => error?.streamStale === true && String(error?.code || '') === 'provider_stream_stale',
+    (error) => error?.streamStale === true && String(error?.code || '') === 'provider_response_timeout'
+      && error.message === 'The provider sent no response within 1 s.',
   )
 })
 
@@ -540,7 +559,7 @@ test('shared stream uses strict capability probing when tools are present', asyn
     apiKey: 'sk-test',
     messages: [{ role: 'user', content: 'Hi' }],
     options: {
-      model: 'gemini-2.5-pro',
+      model: 'gemini-4-carbon',
       tools: {
         test_tool: {
           description: 'test',
@@ -572,7 +591,7 @@ test('shared stream reuses pre-resolved tool capabilities without probing again'
     apiKey: 'sk-test',
     messages: [{ role: 'user', content: 'Hi' }],
     options: {
-      model: 'gemini-2.5-pro',
+      model: 'gemini-4-carbon',
       resolvedModelCapabilities: {
         supportsTools: true,
         source: 'merged_catalog',
@@ -590,51 +609,6 @@ test('shared stream reuses pre-resolved tool capabilities without probing again'
   assert.equal(payload.text, 'A')
 })
 
-test('shared stream logs reasoning classification anomalies for openrouter codex text-only reasoning-like output', async () => {
-  __setSharedStreamTextForTests(createFakeStreamText({
-    events: [
-      { type: 'text-delta', delta: 'Got it — I will inspect the repo first.', at: 0 },
-      { type: 'text-delta', delta: ' I will apply a narrower patch next.', at: 10 },
-    ],
-    finalText: 'Got it — I will inspect the repo first. I will apply a narrower patch next.',
-    finalReasoning: '',
-  }))
-
-  const logs = []
-  const originalInfo = console.info
-  console.info = (...args) => logs.push(args)
-
-  try {
-    const payload = await createSharedStreamWithTools({
-      adapter: createTestAdapter(),
-      providerId: 'openrouter',
-      apiKey: 'sk-test',
-      messages: [{ role: 'user', content: 'Hi' }],
-      options: {
-        model: 'openai/gpt-5.3-codex',
-        streamTimeoutMs: 120,
-        streamIdleTimeoutMs: 40,
-      },
-    })
-
-    assert.equal(payload.text.length > 0, true)
-  } finally {
-    console.info = originalInfo
-  }
-
-  const anomalyLog = logs.find(([label, payload]) => (
-    label === '[reasoning-classification]'
-    && payload?.providerId === 'openrouter'
-    && payload?.modelId === 'openai/gpt-5.3-codex'
-  ))
-
-  assert.ok(anomalyLog)
-  assert.equal(anomalyLog[1].anomaly, true)
-  assert.equal(anomalyLog[1].textDeltaCount > 0, true)
-  assert.equal(anomalyLog[1].reasoningDeltaCount, 0)
-  assert.match(String(anomalyLog[1].firstTextSample || ''), /inspect the repo first/i)
-})
-
 test('shared stream routes OpenRouter reasoning_details raw chunks into onReasoning', async () => {
   __setSharedStreamTextForTests(createFakeStreamText({
     events: [
@@ -645,6 +619,7 @@ test('shared stream routes OpenRouter reasoning_details raw chunks into onReason
             delta: {
               reasoning_details: [{
                 type: 'reasoning.text',
+                index: 0,
                 text: 'First, inspect the workspace. ',
               }],
             },
@@ -659,12 +634,28 @@ test('shared stream routes OpenRouter reasoning_details raw chunks into onReason
             delta: {
               reasoning_details: [{
                 type: 'reasoning.text',
+                index: 0,
                 text: 'Then edit the target file.',
               }],
             },
           }],
         },
         at: 10,
+      },
+      {
+        type: 'raw',
+        rawValue: {
+          choices: [{
+            delta: {
+              reasoning_details: [{
+                type: 'reasoning.text',
+                index: 1,
+                text: 'Checking the result.',
+              }],
+            },
+          }],
+        },
+        at: 20,
       },
     ],
     finalText: 'Done.',
@@ -682,6 +673,7 @@ test('shared stream routes OpenRouter reasoning_details raw chunks into onReason
       ...createTestAdapter(),
       includeRawChunks: true,
       extractReasoningFromRawChunk: openrouterProviderAdapter.extractReasoningFromRawChunk,
+      reasoningPartKeyFromRawChunk: openrouterProviderAdapter.reasoningPartKeyFromRawChunk,
     },
     providerId: 'openrouter',
     apiKey: 'sk-test',
@@ -703,9 +695,12 @@ test('shared stream routes OpenRouter reasoning_details raw chunks into onReason
   assert.deepEqual(reasoningChunks, [
     'First, inspect the workspace. ',
     'Then edit the target file.',
+    'Checking the result.',
   ])
+  // Fragments of one reasoning_details entry share its index; only a new entry starts a new part.
   assert.deepEqual(reasoningMetadata, [
-    { boundaryBefore: true },
+    undefined,
+    undefined,
     { boundaryBefore: true },
   ])
   assert.deepEqual(textChunks, [])
@@ -754,4 +749,20 @@ test('shared stream keeps provider-owned runtime tools active when the resolved 
   assert.equal(probeCalls, 0)
   assert.deepEqual(capturedToolNames, ['read_file'])
   assert.equal(payload.text, 'A')
+})
+
+test('a stream that closes without the provider finish event fails instead of completing', async () => {
+  __setSharedStreamTextForTests(createFakeStreamText({
+    events: [{ type: 'text-delta', delta: 'Partial', at: 0 }],
+    finalText: 'Partial',
+    finishReason: 'interrupted',
+  }))
+
+  await assert.rejects(createSharedStreamWithTools({
+    adapter: createTestAdapter(),
+    providerId: 'openai',
+    apiKey: 'sk-test',
+    messages: [{ role: 'user', content: 'Hi' }],
+    options: { model: 'gpt-test' },
+  }), { code: 'provider_stream_interrupted' })
 })

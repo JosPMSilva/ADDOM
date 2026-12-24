@@ -4,38 +4,9 @@ import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import { MemoToolActivityLine } from './ToolActivityLine.jsx'
 import { collectTurnFileChanges } from './turn-file-changes.mjs'
 import { resolveCompletedTurnStatus } from '../../store/chat/turn-status-classifier.mjs'
+import Icon from '../ui/Icon.jsx'
 
 const FILE_TOOL_NAMES = new Set(['write_file', 'edit_file', 'delete_file', 'rename_file'])
-const ACCOUNT_AUTH_HIDDEN_EVENT_KINDS = new Set([
-  'chat_cost_estimate',
-  'continuity_packet_built',
-  'openai_continuity_status',
-])
-
-function shouldHideAccountAuthRunbookActivity(activity = {}, contextUsage = {}) {
-  const authMethod = String(activity.authMethod || contextUsage?.authMethod || '').trim().toLowerCase()
-  if (authMethod !== 'account') return false
-
-  const eventKind = String(activity.eventKind || '').trim().toLowerCase()
-  if (ACCOUNT_AUTH_HIDDEN_EVENT_KINDS.has(eventKind)) return true
-
-  if (eventKind === 'chat_usage') {
-    const providerUsageAvailable = (
-      typeof activity.providerUsageAvailable === 'boolean'
-        ? activity.providerUsageAvailable
-        : contextUsage?.providerUsageAvailable === true
-    )
-    const totalTokens = Number(
-      activity.totalTokens
-      || activity?.usage?.totalTokens
-      || 0,
-    ) || 0
-    if (!providerUsageAvailable && totalTokens <= 0) return true
-  }
-
-  return false
-}
-
 function classifyActivity(activity = {}) {
   const type = String(activity.type || '').trim()
   const eventKind = String(activity.eventKind || '').trim()
@@ -129,16 +100,6 @@ export default function TurnRunbook({
     if (!ownerThreadId || ownerThreadId === activeThreadId) return !!s.streamingId
     return !!s.threadStateById?.[ownerThreadId]?.streamingId
   })
-  const threadContextUsage = useChatStore((s) => {
-    const activeThreadId = String(s.activeThreadId || '').trim()
-    if (!ownerThreadId || ownerThreadId === activeThreadId) {
-      return s.contextUsage && typeof s.contextUsage === 'object' ? s.contextUsage : {}
-    }
-    const threadState = s.threadStateById?.[ownerThreadId]
-    return threadState?.contextUsage && typeof threadState.contextUsage === 'object'
-      ? threadState.contextUsage
-      : {}
-  })
   const firstActivity = rows.find((a) => a && typeof a.createdAt === 'number' && a.createdAt > 0)
   const turnTs = firstActivity?.createdAt || 0
   const shortTurn = turnTs > 0
@@ -152,10 +113,6 @@ export default function TurnRunbook({
     () => (Array.isArray(fileChanges) ? fileChanges : collectTurnFileChanges(rows)),
     [fileChanges, rows],
   )
-  const visibleRows = useMemo(
-    () => rows.filter((activity) => !shouldHideAccountAuthRunbookActivity(activity, threadContextUsage)),
-    [rows, threadContextUsage],
-  )
   const grouped = useMemo(() => {
     const commands = []
     const usage = []
@@ -164,7 +121,7 @@ export default function TurnRunbook({
     let turnState = ''
     let turnStatus = ''
 
-    for (const activity of visibleRows) {
+    for (const activity of rows) {
       if (!activity || typeof activity !== 'object') continue
       const type = String(activity.type || '').trim()
       if (type === 'turn') {
@@ -187,12 +144,12 @@ export default function TurnRunbook({
       turnState,
       turnStatus,
     }
-  }, [resolvedFileChanges, visibleRows])
+  }, [resolvedFileChanges, rows])
 
   const pill = statusPill(
     grouped.turnState,
     grouped.turnStatus,
-    visibleRows,
+    rows,
     isGloballyStreaming,
     t,
   )
@@ -232,7 +189,7 @@ export default function TurnRunbook({
         onClick={() => setExpanded((v) => !v)}
         className={[
           'inline-flex max-w-full items-center gap-1.5 text-left transition-colors',
-          expanded ? 'w-full pb-1.5 border-b border-surface-border/60' : 'hover:opacity-80',
+          expanded ? 'w-full pb-1.5 border-b border-divider' : 'hover:opacity-80',
         ].join(' ')}
         aria-label={expanded
           ? t('core:chat.runbook.aria.collapse', { defaultValue: 'Collapse turn runbook' })
@@ -240,13 +197,7 @@ export default function TurnRunbook({
         aria-expanded={expanded}
         aria-controls={`turn-runbook-panel-${String(turnId || '').trim()}`}
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-          className={`w-2.5 h-2.5 shrink-0 text-text-muted transition-transform ${expanded ? 'rotate-90' : ''}`}
-        >
-          <polyline points="9 18 15 12 9 6" />
-        </svg>
+        <Icon name="caret-right" size={10} className={`text-text-muted transition-transform ${expanded ? 'rotate-90' : ''}`} />
         <span className="chat-typo-runbook-header-meta text-text-muted">{shortTurn}</span>
         <span className={`chat-typo-runbook-header-meta ${pill.cls}`}>{pill.label}</span>
         {!expanded && grouped.files.length > 0 && (
@@ -257,7 +208,7 @@ export default function TurnRunbook({
       </button>
 
       {expanded && (
-        <div id={`turn-runbook-panel-${String(turnId || '').trim()}`} className="mt-1.5 space-y-2 border-t border-chat-border pt-2">
+        <div id={`turn-runbook-panel-${String(turnId || '').trim()}`} className="mt-1.5 space-y-2 border-t border-divider pt-2">
           <div className="chat-typo-runbook-summary flex flex-wrap items-center gap-x-3 gap-y-1 text-text-secondary">
             <span>{t('core:chat.runbook.summary.actions', { defaultValue: 'actions {{count}}', count: grouped.actions.length })}</span>
             <span>{t('core:chat.runbook.summary.commands', { defaultValue: 'commands {{count}}', count: grouped.commands.length })}</span>

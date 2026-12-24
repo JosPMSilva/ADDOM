@@ -60,7 +60,7 @@ test('approveHostInstallFallback sends explicit one-shot host fallback metadata 
         hostInstallFallback: true,
       },
     })
-    assert.equal(store.getState().getPendingForThread('thread_host_fallback'), null)
+    assert.deepEqual(store.getState().getPendingListForThread('thread_host_fallback'), [])
   })
 })
 
@@ -95,7 +95,7 @@ test('approveHostFullAccess sends explicit one-shot host_full_access metadata an
         hostFullAccess: true,
       },
     })
-    assert.equal(store.getState().getPendingForThread('thread_host_full_access'), null)
+    assert.deepEqual(store.getState().getPendingListForThread('thread_host_full_access'), [])
   })
 })
 
@@ -131,6 +131,6 @@ test('approveHostFullAccessThisTurn sends explicit turn-scoped host_full_access 
         hostFullAccessThisTurn: true,
       },
     })
-    assert.equal(store.getState().getPendingForThread('thread_host_full_access_turn'), null)
+    assert.deepEqual(store.getState().getPendingListForThread('thread_host_full_access_turn'), [])
   })
 })

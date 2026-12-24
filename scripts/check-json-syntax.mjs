@@ -9,7 +9,6 @@ const scanRoots = [
 ]
 const extraFiles = [
   path.join(repoRoot, 'package.json'),
-  path.join(repoRoot, 'knip.json'),
 ]
 const cliTargets = process.argv.slice(2)
 const ignoreDirs = new Set([

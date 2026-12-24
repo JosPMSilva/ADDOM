@@ -85,6 +85,9 @@ export function validateAgentArtifact(input) {
   validateSchemaVersion(source.schemaVersion)
   if (!AGENT_ARTIFACT_KINDS.includes(source.kind)) throw new TypeError('artifact.kind is invalid')
   const workspaceMode = validateAgentWorkspaceMode(source.workspaceMode, 'artifact.workspaceMode')
+  if (source.baseExists !== undefined && typeof source.baseExists !== 'boolean') {
+    throw new TypeError('artifact.baseExists must be a boolean')
+  }
   return deepFreeze({
     ...source,
     schemaVersion: 1,

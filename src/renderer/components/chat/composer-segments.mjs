@@ -12,25 +12,26 @@ function sanitizeLanguage(value) {
   return raw.replace(/[^a-z0-9_+.-]/g, '').slice(0, 40) || ''
 }
 
-function isPlausibleLanguageToken(value) {
-  return /^[a-z0-9_+.-]{1,40}$/i.test(String(value || '').trim())
+function withLabel(segment, label) {
+  const name = String(label || '').trim()
+  return name ? { ...segment, label: name } : segment
 }
 
-export function createTextComposerSegment(text = '', id = '') {
-  return {
+export function createTextComposerSegment(text = '', id = '', label = '') {
+  return withLabel({
     id: String(id || '').trim() || nextComposerSegmentId('composer_text'),
     type: 'text',
     text: String(text || ''),
-  }
+  }, label)
 }
 
-export function createCodeComposerSegment({ language = 'plaintext', code = '' } = {}, id = '') {
-  return {
+export function createCodeComposerSegment({ language = 'plaintext', code = '', label = '' } = {}, id = '') {
+  return withLabel({
     id: String(id || '').trim() || nextComposerSegmentId('composer_code'),
     type: 'code',
     language: sanitizeLanguage(language),
     code: String(code || ''),
-  }
+  }, label)
 }
 
 export const createTextComposerBlock = createTextComposerSegment
@@ -58,12 +59,13 @@ function separatorBetweenSerializedSegments(previousSegment, nextSegment, previo
   if (!previousSegment || !nextSegment) return ''
   const prevType = String(previousSegment.type || '')
   const nextType = String(nextSegment.type || '')
-  if (prevType === 'text' && nextType === 'text') return ''
-
   const prevValue = String(previousChunk || '')
   const nextValue = String(nextChunk || '')
   const prevEndsWithNewline = /\r?\n$/.test(prevValue)
   const nextStartsWithNewline = /^\r?\n/.test(nextValue)
+
+  // Two text chips are two pastes: a blank line keeps them apart.
+  if (prevType === 'text' && nextType === 'text') return prevEndsWithNewline || nextStartsWithNewline ? '' : '\n\n'
 
   if (prevType === 'code' && nextType === 'code') {
     return '\n\n'
@@ -77,17 +79,17 @@ function separatorBetweenSerializedSegments(previousSegment, nextSegment, previo
   return ''
 }
 
-function mergeAdjacentTextSegments(segments = []) {
+function mergeAdjacentTextSegments(segments = [], mergeText = true) {
   const merged = []
   for (const segment of segments) {
     if (!segment) continue
     if (segment.type === 'text') {
       const text = String(segment.text || '')
       const prev = merged[merged.length - 1]
-      if (prev?.type === 'text') {
+      if (mergeText && prev?.type === 'text') {
         prev.text = `${String(prev.text || '')}${text}`
       } else {
-        merged.push(createTextComposerSegment(text, segment.id))
+        merged.push(createTextComposerSegment(text, segment.id, segment.label))
       }
       continue
     }
@@ -95,92 +97,11 @@ function mergeAdjacentTextSegments(segments = []) {
       merged.push(createCodeComposerSegment({
         language: segment.language,
         code: segment.code,
+        label: segment.label,
       }, segment.id))
     }
   }
   return merged
-}
-
-function parseInlineFencePayload(payload = '') {
-  const raw = String(payload || '')
-  const trimmed = raw.trim()
-  if (!trimmed) {
-    return { language: 'plaintext', code: '' }
-  }
-
-  const firstWhitespaceIndex = trimmed.search(/\s/)
-  if (firstWhitespaceIndex === -1) {
-    if (isPlausibleLanguageToken(trimmed)) {
-      return { language: trimmed, code: '' }
-    }
-    return { language: 'plaintext', code: trimmed }
-  }
-
-  const firstToken = trimmed.slice(0, firstWhitespaceIndex).trim()
-  const rest = trimmed.slice(firstWhitespaceIndex + 1)
-  if (isPlausibleLanguageToken(firstToken)) {
-    return { language: firstToken, code: rest }
-  }
-  return { language: 'plaintext', code: trimmed }
-}
-
-function splitInlineFencesInTextSegment(segment) {
-  const text = String(segment?.text || '')
-  if (!text.includes('```')) return [createTextComposerSegment(text, segment?.id)]
-
-  const inlineFencePattern = /(`{3,})([^\r\n]*?)\1/g
-  const parts = []
-  let cursor = 0
-  let match
-  let preservedTextIdUsed = false
-
-  while ((match = inlineFencePattern.exec(text))) {
-    const [fullMatch, , innerPayload] = match
-    const start = match.index
-    const end = start + fullMatch.length
-
-    if (start > cursor) {
-      const beforeText = text.slice(cursor, start)
-      if (beforeText) {
-        parts.push(createTextComposerSegment(
-          beforeText,
-          !preservedTextIdUsed ? segment?.id : '',
-        ))
-        preservedTextIdUsed = true
-      }
-    }
-
-    const { language, code } = parseInlineFencePayload(innerPayload)
-    parts.push(createCodeComposerSegment({ language, code }))
-    cursor = end
-  }
-
-  if (cursor < text.length) {
-    const tailText = text.slice(cursor)
-    parts.push(createTextComposerSegment(
-      tailText,
-      !preservedTextIdUsed ? segment?.id : '',
-    ))
-    preservedTextIdUsed = true
-  }
-
-  if (parts.length === 0) {
-    return [createTextComposerSegment(text, segment?.id)]
-  }
-
-  return parts
-}
-
-function explodeInlineFencesInTextSegments(segments = []) {
-  const expanded = []
-  for (const segment of Array.isArray(segments) ? segments : []) {
-    if (!segment || segment.type !== 'text') {
-      if (segment) expanded.push(segment)
-      continue
-    }
-    expanded.push(...splitInlineFencesInTextSegment(segment))
-  }
-  return expanded
 }
 
 function normalizeSegmentInput(segment) {
@@ -189,22 +110,25 @@ function normalizeSegmentInput(segment) {
     return createCodeComposerSegment({
       language: segment.language,
       code: segment.code,
+      label: segment.label,
     }, segment.id)
   }
-  return createTextComposerSegment(segment.text, segment.id)
+  return createTextComposerSegment(segment.text, segment.id, segment.label)
 }
 
+/** `mergeAdjacentText: false` keeps each text segment apart: composer chips are separate pastes. */
 export function normalizeComposerSegments(input = [], options = {}) {
   const {
     ensureTextSegment = true,
     ensureTrailingTextSegment = true,
+    mergeAdjacentText = true,
   } = options
 
   const list = Array.isArray(input)
     ? input.map(normalizeSegmentInput).filter(Boolean)
     : []
 
-  let normalized = mergeAdjacentTextSegments(list)
+  let normalized = mergeAdjacentTextSegments(list, mergeAdjacentText)
 
   if (normalized.length === 0 && ensureTextSegment) {
     return [createTextComposerSegment('')]
@@ -223,92 +147,6 @@ export function normalizeComposerSegments(input = [], options = {}) {
 
 export const normalizeComposerBlocks = normalizeComposerSegments
 
-export function parseComposerTextToSegments(text = '', options = {}) {
-  const value = String(text || '')
-  if (!value) {
-    return normalizeComposerSegments([], options)
-  }
-
-  const segments = []
-  const fencePattern = /(^|\r?\n)(`{3,})([^\n`]*)[ \t]*\r?\n([\s\S]*?)\r?\n?\2/g
-  let cursor = 0
-  let match
-
-  while ((match = fencePattern.exec(value))) {
-    const [fullMatch, linePrefix, , rawLanguage, rawCode] = match
-    const prefixLength = String(linePrefix || '').length
-    const start = match.index + prefixLength
-    const end = match.index + fullMatch.length
-
-    if (start > cursor) {
-      segments.push(createTextComposerSegment(value.slice(cursor, start)))
-    }
-
-    segments.push(createCodeComposerSegment({
-      language: rawLanguage,
-      code: rawCode,
-    }))
-
-    cursor = end
-  }
-
-  if (cursor < value.length) {
-    segments.push(createTextComposerSegment(value.slice(cursor)))
-  }
-
-  return normalizeComposerSegments(explodeInlineFencesInTextSegments(segments), options)
-}
-
-export function parseTextToComposerBlocks(text = '', options = {}) {
-  return parseComposerTextToSegments(text, {
-    ensureTextSegment: false,
-    ensureTrailingTextSegment: false,
-    ...options,
-  })
-}
-
-export function extractComposerBlocksFromDraftText(draftText = '') {
-  const raw = String(draftText || '')
-  const parsed = parseComposerTextToSegments(raw, {
-    ensureTextSegment: true,
-    ensureTrailingTextSegment: true,
-  })
-  if (!Array.isArray(parsed) || parsed.length === 0) {
-    return {
-      blocksToAppend: [],
-      remainingDraftText: raw,
-    }
-  }
-
-  const trailing = parsed[parsed.length - 1]
-  if (!trailing || trailing.type !== 'text') {
-    return {
-      blocksToAppend: normalizeComposerBlocks(parsed, {
-        ensureTextSegment: false,
-        ensureTrailingTextSegment: false,
-      }),
-      remainingDraftText: '',
-    }
-  }
-
-  const preceding = parsed.slice(0, -1)
-  const blocksToAppend = normalizeComposerBlocks(
-    preceding.filter((segment) => (
-      segment?.type === 'code'
-      || String(segment?.text || '').length > 0
-    )),
-    {
-      ensureTextSegment: false,
-      ensureTrailingTextSegment: false,
-    },
-  )
-
-  return {
-    blocksToAppend,
-    remainingDraftText: String(trailing.text || ''),
-  }
-}
-
 export function serializeComposerSegments(input = [], options = {}) {
   const {
     trimOuterWhitespace = true,
@@ -317,6 +155,7 @@ export function serializeComposerSegments(input = [], options = {}) {
   const segments = normalizeComposerSegments(input, {
     ensureTextSegment: false,
     ensureTrailingTextSegment: false,
+    mergeAdjacentText: false,
   })
 
   const parts = []
@@ -372,111 +211,4 @@ export function serializeComposerBlocksAndDraft(params = {}) {
   }
 
   return trimOuterWhitespace ? combined.trim() : combined
-}
-
-export function parseComposerMarkdownToBlocksAndDraft(markdown = '') {
-  const raw = String(markdown || '')
-  if (!raw) {
-    return {
-      composerBlocks: [],
-      composerDraftText: '',
-    }
-  }
-  const { blocksToAppend, remainingDraftText } = extractComposerBlocksFromDraftText(raw)
-  return {
-    composerBlocks: normalizeComposerBlocks(blocksToAppend, {
-      ensureTextSegment: false,
-      ensureTrailingTextSegment: false,
-    }),
-    composerDraftText: String(remainingDraftText || ''),
-  }
-}
-
-export function splitTextComposerSegmentByFences(segment, nextText = '') {
-  const base = segment && typeof segment === 'object' ? segment : createTextComposerSegment('')
-  const parsed = parseComposerTextToSegments(nextText, {
-    ensureTextSegment: false,
-    ensureTrailingTextSegment: false,
-  })
-
-  if (parsed.length === 0) {
-    return [createTextComposerSegment('', base.id)]
-  }
-
-  if (parsed.length === 1 && parsed[0]?.type === 'text') {
-    return [createTextComposerSegment(parsed[0].text, base.id)]
-  }
-
-  return parsed
-}
-
-export function replaceComposerSegmentById(segments = [], segmentId, replacement = []) {
-  const targetId = String(segmentId || '').trim()
-  const source = Array.isArray(segments) ? segments : []
-  const next = []
-  let replaced = false
-
-  for (const segment of source) {
-    if (!replaced && String(segment?.id || '').trim() === targetId) {
-      const items = Array.isArray(replacement) ? replacement : [replacement]
-      next.push(...items.map(normalizeSegmentInput).filter(Boolean))
-      replaced = true
-      continue
-    }
-    const normalized = normalizeSegmentInput(segment)
-    if (normalized) next.push(normalized)
-  }
-
-  if (!replaced) {
-    const items = Array.isArray(replacement) ? replacement : [replacement]
-    next.push(...items.map(normalizeSegmentInput).filter(Boolean))
-  }
-
-  return normalizeComposerSegments(next)
-}
-
-export function replaceComposerBlockById(blocks = [], blockId, replacement = []) {
-  const targetId = String(blockId || '').trim()
-  const source = Array.isArray(blocks) ? blocks : []
-  const next = []
-  let replaced = false
-
-  for (const block of source) {
-    if (!replaced && String(block?.id || '').trim() === targetId) {
-      const items = Array.isArray(replacement) ? replacement : [replacement]
-      next.push(...items.map(normalizeSegmentInput).filter(Boolean))
-      replaced = true
-      continue
-    }
-    const normalized = normalizeSegmentInput(block)
-    if (normalized) next.push(normalized)
-  }
-
-  if (!replaced) {
-    const items = Array.isArray(replacement) ? replacement : [replacement]
-    next.push(...items.map(normalizeSegmentInput).filter(Boolean))
-  }
-
-  return normalizeComposerBlocks(next, {
-    ensureTextSegment: false,
-    ensureTrailingTextSegment: false,
-  })
-}
-
-export function removeComposerSegmentById(segments = [], segmentId) {
-  const targetId = String(segmentId || '').trim()
-  return normalizeComposerSegments(
-    (Array.isArray(segments) ? segments : []).filter((segment) => String(segment?.id || '').trim() !== targetId),
-  )
-}
-
-export function removeComposerBlockById(blocks = [], blockId) {
-  const targetId = String(blockId || '').trim()
-  return normalizeComposerBlocks(
-    (Array.isArray(blocks) ? blocks : []).filter((block) => String(block?.id || '').trim() !== targetId),
-    {
-      ensureTextSegment: false,
-      ensureTrailingTextSegment: false,
-    },
-  )
 }

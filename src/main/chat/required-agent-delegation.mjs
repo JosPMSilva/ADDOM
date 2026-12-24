@@ -1,3 +1,4 @@
+import { delegationDirectiveRow, dropDeliveredDelegationDirectives } from './delegation-finalizer.mjs'
 export async function runRequiredAgentDelegationBeforeRoot({
   requiredAgentDelegation = null,
   orchestratorIntent = '',
@@ -7,7 +8,6 @@ export async function runRequiredAgentDelegationBeforeRoot({
   projectFolder = '',
   moaRoles = [],
   moaPolicy = null,
-  moaBudgetPolicy = null,
   agentSettings = null,
   providerRuntimeSettings = null,
   activeThreadId = '',
@@ -75,7 +75,6 @@ export async function runRequiredAgentDelegationBeforeRoot({
     loop,
     moaRoles,
     moaPolicy,
-    moaBudgetPolicy,
     agentSettings,
     requestFanoutConfirmation,
     history,
@@ -90,13 +89,11 @@ export async function runRequiredAgentDelegationBeforeRoot({
     orchestratorIntent,
     delegationSelectionIntent,
     isPreflightRepairRetryAttempt: false,
+    pinnedTasks: true,
   })
 
-  if (Array.isArray(outcome?.pendingSynthesisMessages) && outcome.pendingSynthesisMessages.length > 0) {
-    history.push(...outcome.pendingSynthesisMessages)
-  } else if (outcome?.pendingSynthesisPrompt) {
-    history.push({ role: 'system', content: outcome.pendingSynthesisPrompt })
-  }
+  dropDeliveredDelegationDirectives(history)
+  if (outcome?.pendingDelegationDirective) history.push(delegationDirectiveRow(outcome.pendingDelegationDirective))
   return {
     stepSequence: nextSequence,
     handled: outcome?.handled === true,

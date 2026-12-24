@@ -171,48 +171,9 @@ function buildOccupancyTelemetry({
   }
 }
 
-function extractProviderResponseContextTelemetry(providerResponseMeta = null) {
-  const responseMeta = providerResponseMeta && typeof providerResponseMeta === 'object'
-    ? providerResponseMeta
-    : null
-  if (!responseMeta) {
-    return {
-      inputLimitTokens: null,
-      remainingContextTokens: null,
-      threadOccupancyTokens: null,
-    }
-  }
-
-  const inputLimitTokens = pickTokenCount(responseMeta?.inputLimitTokens)
-  const remainingContextTokens = pickTokenCount(
-    responseMeta?.remainingContextTokens,
-    responseMeta?.contextRemainingTokens,
-    responseMeta?.remainingTokens,
-  )
-  const explicitThreadOccupancyTokens = pickTokenCount(
-    responseMeta?.threadOccupancyTokens,
-    responseMeta?.contextOccupancyTokens,
-    responseMeta?.occupancyTokens,
-  )
-  const threadOccupancyTokens = explicitThreadOccupancyTokens !== null
-    ? explicitThreadOccupancyTokens
-    : (
-        inputLimitTokens !== null && remainingContextTokens !== null
-          ? Math.max(0, inputLimitTokens - remainingContextTokens)
-          : null
-      )
-  const threadCumulativeTotalTokens = pickTokenCount(responseMeta?.threadCumulativeTotalTokens)
-
-  return {
-    inputLimitTokens,
-    remainingContextTokens,
-    threadOccupancyTokens,
-    threadCumulativeTotalTokens,
-  }
-}
 
 function mapAnthropicUsage({
-  usage = null,
+  fullRequest = false, usage = null,
   base = {},
   estimatedOccupancyTokens = 0,
   estimatedOccupancyConfidence = 'rough_estimate',
@@ -239,7 +200,7 @@ function mapAnthropicUsage({
   const providerTotalTokens = providerOccupancyTokens === null && providerOutputTokens === null
     ? null
     : (providerOccupancyTokens ?? 0) + (providerOutputTokens ?? 0)
-  const providerContextOccupancyTokens = providerTotalTokens ?? providerOccupancyTokens
+  const providerContextOccupancyTokens = fullRequest ? providerOccupancyTokens : providerTotalTokens ?? providerOccupancyTokens
 
   return buildOccupancyTelemetry({
     base,
@@ -257,34 +218,30 @@ function mapAnthropicUsage({
     occupancySource: providerContextOccupancyTokens !== null ? 'provider_last_request' : 'estimated_history',
     occupancyConfidence: providerContextOccupancyTokens !== null ? 'provider_mapped' : estimatedOccupancyConfidence,
     occupancyMethod: providerContextOccupancyTokens !== null
-      ? 'anthropic_current_turn_total_raw_plus_cache'
+      ? fullRequest ? 'anthropic_prompt_input_raw_plus_cache' : 'anthropic_current_turn_total_raw_plus_cache'
       : estimatedOccupancyMethod,
-    providerUsageSemantics: 'anthropic_top_level_current_turn_plus_cache_vs_billed_iterations',
+    providerUsageSemantics: fullRequest ? 'anthropic_full_prompt_raw_input_plus_cache' : 'anthropic_top_level_current_turn_plus_cache_vs_billed_iterations',
   })
 }
 
 export function mapProviderContextUsage({
   providerId = '',
   usage = null,
-  providerResponseMeta = null,
   promptOccupancyEstimateTokens = 0,
   promptOccupancyEstimateConfidence = 'rough_estimate',
   promptOccupancyEstimateMethod = 'history_estimate',
-  authMethod = '',
+  requestScope = '',
 } = {}) {
+  const fullRequest = requestScope === 'full_request'
   const normalizedProviderId = String(providerId || '').trim().toLowerCase()
-  const normalizedAuthMethod = String(
-    authMethod || providerResponseMeta?.authMethod || ''
-  ).trim().toLowerCase()
   const estimatedOccupancyTokens = asTokenCountOrNull(promptOccupancyEstimateTokens) ?? 0
   const estimatedOccupancyConfidence = String(promptOccupancyEstimateConfidence || 'rough_estimate')
   const estimatedOccupancyMethod = String(promptOccupancyEstimateMethod || 'history_estimate')
-  const providerResponseContext = extractProviderResponseContextTelemetry(providerResponseMeta)
   const base = buildBaseProviderUsage(usage)
 
   if (normalizedProviderId === 'anthropic') {
     return mapAnthropicUsage({
-      usage,
+      fullRequest, usage,
       base,
       estimatedOccupancyTokens,
       estimatedOccupancyConfidence,
@@ -292,9 +249,15 @@ export function mapProviderContextUsage({
     })
   }
 
-  const providerLastRequestTokens = base.providerTotalTokens ?? base.providerInputTokens
+  const providerLastRequestTokens = fullRequest ? base.providerInputTokens : base.providerTotalTokens ?? base.providerInputTokens
   const directProviderOccupancy = buildOccupancyTelemetry({
     base,
+    ...(fullRequest ? {
+      occupancySource: 'provider_last_request',
+      occupancyConfidence: ['openai', 'gemini', 'groq', 'mistral', 'perplexity'].includes(normalizedProviderId)
+        ? 'provider_verified' : 'provider_mapped',
+      occupancyMethod: 'provider_prompt_input_tokens',
+    } : {}),
     estimatedOccupancyTokens,
     providerOccupancyTokens: providerLastRequestTokens,
     providerInputTokens: base.providerInputTokens,
@@ -310,135 +273,74 @@ export function mapProviderContextUsage({
 
   switch (normalizedProviderId) {
     case 'openai':
-      if (normalizedAuthMethod === 'account') {
-        if (providerResponseContext.threadOccupancyTokens !== null) {
-          return buildOccupancyTelemetry({
-            base,
-            estimatedOccupancyTokens,
-            providerOccupancyTokens: providerResponseContext.threadOccupancyTokens,
-            providerInputTokens: base.providerInputTokens,
-            providerInputNoCacheTokens: base.providerInputNoCacheTokens,
-            providerCachedReadTokens: base.providerCachedReadTokens,
-            providerCachedWriteTokens: base.providerCachedWriteTokens,
-            providerOutputTokens: base.providerOutputTokens,
-            providerReasoningTokens: base.providerReasoningTokens,
-            providerTotalTokens: base.providerTotalTokens,
-            providerBilledInputTokens: base.providerBilledInputTokens,
-            providerBilledTotalTokens: base.providerBilledTotalTokens,
-            occupancySource: 'provider_thread_context',
-            occupancyConfidence: 'provider_verified',
-            occupancyMethod: providerResponseContext.remainingContextTokens !== null
-              ? 'provider_remaining_tokens'
-              : 'provider_thread_occupancy_tokens',
-            providerUsageSemantics: String(providerResponseMeta?.providerUsageSemantics || 'openai_account_provider_context'),
-          })
-        }
-        return buildOccupancyTelemetry({
-          base,
-          estimatedOccupancyTokens,
-          providerInputTokens: base.providerInputTokens,
-          providerInputNoCacheTokens: base.providerInputNoCacheTokens,
-          providerCachedReadTokens: base.providerCachedReadTokens,
-          providerCachedWriteTokens: base.providerCachedWriteTokens,
-          providerOutputTokens: base.providerOutputTokens,
-          providerReasoningTokens: base.providerReasoningTokens,
-          providerTotalTokens: base.providerTotalTokens,
-          providerBilledInputTokens: base.providerBilledInputTokens,
-          providerBilledTotalTokens: base.providerBilledTotalTokens,
-          occupancySource: 'thread_local_estimate',
-          occupancyConfidence: estimatedOccupancyConfidence,
-          occupancyMethod: estimatedOccupancyMethod,
-          providerUsageSemantics: String(
-            providerResponseMeta?.providerUsageSemantics || 'openai_account_provider_context_unavailable'
-          ),
-        })
-      }
       return {
         ...directProviderOccupancy,
         occupancySource: 'provider_last_request',
         occupancyConfidence: 'provider_verified',
-        occupancyMethod: 'provider_last_total_tokens',
-        providerUsageSemantics: 'openai_last_request_total_tokens',
+        occupancyMethod: fullRequest ? 'provider_prompt_input_tokens' : 'provider_last_total_tokens',
+        providerUsageSemantics: fullRequest ? 'openai_full_prompt_input_tokens' : 'openai_last_request_total_tokens',
       }
     case 'gemini':
       return {
         ...directProviderOccupancy,
         occupancySource: 'provider_last_request',
         occupancyConfidence: 'provider_verified',
-        occupancyMethod: 'provider_last_total_tokens',
-        providerUsageSemantics: 'gemini_last_request_total_tokens',
+        occupancyMethod: fullRequest ? 'provider_prompt_input_tokens' : 'provider_last_total_tokens',
+        providerUsageSemantics: fullRequest ? 'gemini_full_prompt_input_tokens' : 'gemini_last_request_total_tokens',
       }
     case 'groq':
       return {
         ...directProviderOccupancy,
         occupancySource: 'provider_last_request',
         occupancyConfidence: 'provider_verified',
-        occupancyMethod: 'provider_last_total_tokens',
-        providerUsageSemantics: 'groq_last_request_total_tokens',
+        occupancyMethod: fullRequest ? 'provider_prompt_input_tokens' : 'provider_last_total_tokens',
+        providerUsageSemantics: fullRequest ? 'groq_full_prompt_input_tokens' : 'groq_last_request_total_tokens',
       }
     case 'mistral':
       return {
         ...directProviderOccupancy,
         occupancySource: 'provider_last_request',
         occupancyConfidence: 'provider_verified',
-        occupancyMethod: 'provider_last_total_tokens',
-        providerUsageSemantics: 'mistral_last_request_total_tokens',
+        occupancyMethod: fullRequest ? 'provider_prompt_input_tokens' : 'provider_last_total_tokens',
+        providerUsageSemantics: fullRequest ? 'mistral_full_prompt_input_tokens' : 'mistral_last_request_total_tokens',
       }
     case 'perplexity':
       return {
         ...directProviderOccupancy,
         occupancySource: 'provider_last_request',
         occupancyConfidence: 'provider_verified',
-        occupancyMethod: 'provider_last_total_tokens',
-        providerUsageSemantics: 'perplexity_last_request_total_tokens',
+        occupancyMethod: fullRequest ? 'provider_prompt_input_tokens' : 'provider_last_total_tokens',
+        providerUsageSemantics: fullRequest ? 'perplexity_full_prompt_input_tokens' : 'perplexity_last_request_total_tokens',
       }
     case 'grok':
       return {
         ...directProviderOccupancy,
         occupancySource: 'provider_last_request',
         occupancyConfidence: 'provider_mapped',
-        occupancyMethod: 'provider_last_total_tokens',
-        providerUsageSemantics: 'xai_last_request_total_tokens_cache_heuristic',
+        occupancyMethod: fullRequest ? 'provider_prompt_input_tokens' : 'provider_last_total_tokens',
+        providerUsageSemantics: fullRequest ? 'xai_full_prompt_input_tokens' : 'xai_last_request_total_tokens_cache_heuristic',
       }
     case 'openrouter':
     case 'moonshot':
+    case 'deepseek':
+    case 'lmstudio':
+    case 'ollama':
       if (directProviderOccupancy.providerUsageAvailable) {
         return {
           ...directProviderOccupancy,
           occupancySource: 'provider_last_request',
           occupancyConfidence: 'provider_mapped',
-          occupancyMethod: 'provider_last_total_tokens',
-          providerUsageSemantics: 'openai_compatible_last_request_total_tokens',
+          occupancyMethod: fullRequest ? 'provider_prompt_input_tokens' : 'provider_last_total_tokens',
+          providerUsageSemantics: fullRequest ? 'openai_compatible_full_prompt_input_tokens' : 'openai_compatible_last_request_total_tokens',
         }
       }
-      return {
-        ...directProviderOccupancy,
-        providerOccupancyTokens: null,
-        effectiveOccupancyTokens: estimatedOccupancyTokens,
+      return buildOccupancyTelemetry({
+        base,
+        estimatedOccupancyTokens,
         occupancySource: 'estimated_history',
         occupancyConfidence: estimatedOccupancyConfidence,
         occupancyMethod: estimatedOccupancyMethod,
         providerUsageSemantics: 'openai_compatible_usage_missing',
-      }
-    case 'deepseek':
-    case 'lmstudio':
-    case 'ollama':
-      return buildOccupancyTelemetry({
-        base,
-        estimatedOccupancyTokens,
-        providerInputTokens: base.providerInputTokens,
-        providerInputNoCacheTokens: base.providerInputNoCacheTokens,
-        providerCachedReadTokens: base.providerCachedReadTokens,
-        providerCachedWriteTokens: base.providerCachedWriteTokens,
-        providerOutputTokens: base.providerOutputTokens,
-        providerReasoningTokens: base.providerReasoningTokens,
-        providerTotalTokens: base.providerTotalTokens,
-        providerBilledInputTokens: base.providerBilledInputTokens,
-        providerBilledTotalTokens: base.providerBilledTotalTokens,
-        occupancySource: 'estimated_history',
-        occupancyConfidence: estimatedOccupancyConfidence,
-        occupancyMethod: estimatedOccupancyMethod,
-        providerUsageSemantics: 'provider_estimate_only',
       })
     default:
       return buildOccupancyTelemetry({

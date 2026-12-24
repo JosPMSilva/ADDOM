@@ -1,4 +1,4 @@
-/** Persist the canonical child conversation records with the legacy run/node ownership. */
+/** Records which run and node own a helper's conversation. */
 export function createManagedChildConversationOwnership({
   attempt,
   conversationRepository,
@@ -11,6 +11,9 @@ export function createManagedChildConversationOwnership({
 } = {}) {
   return () => {
     const conversationId = `conversation:${node.id}`
+    // The root's brief is the assistant's; a helper's brief to its own child
+    // is that agent's, so the child's conversation can name who asked.
+    const creatorKind = parent.id === graph.run.rootNodeId ? 'orchestrator' : 'agent'
     const turnId = `agent_turn:${attempt.id}`
     const parentConversation = conversationRepository.getConversationBindingForNode(parent.id)
     const parentTurn = owner?.attemptId
@@ -25,7 +28,7 @@ export function createManagedChildConversationOwnership({
       creatorTurnId: parentTurn?.turnId || graph.run.turnId,
       ownerKind: 'agent',
       ownerId: node.id,
-      createdByKind: 'orchestrator',
+      createdByKind: creatorKind,
       createdById: parent.id,
       roleId: node.roleId,
       providerRoute: { providerId: node.providerId, modelId: node.modelId },
@@ -39,7 +42,7 @@ export function createManagedChildConversationOwnership({
       id: turnId,
       conversationId,
       sequence: 1,
-      authorKind: 'orchestrator',
+      authorKind: creatorKind,
       authorId: parent.id,
       sourceTurnId: graph.run.turnId,
       requestedAction: 'delegated_task',
@@ -57,7 +60,7 @@ export function createManagedChildConversationOwnership({
       turnId,
       sequence: 1,
       kind: 'authored',
-      authorKind: 'orchestrator',
+      authorKind: creatorKind,
       authorId: parent.id,
       sourceConversationId: null,
       sourceTurnId: graph.run.turnId,
@@ -76,7 +79,7 @@ export function createManagedChildConversationOwnership({
       messageId: `agent_message:${attempt.id}`,
       conversationId,
       targetTurnId: turnId,
-      authorKind: 'orchestrator',
+      authorKind: creatorKind,
       authorId: parent.id,
       enqueueSequence: 1,
       deliveryState: 'delivered',

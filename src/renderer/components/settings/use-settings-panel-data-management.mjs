@@ -1,7 +1,14 @@
-import { useCallback, useRef, useState } from 'react'
-import { COMPLIANCE_MODE_STRICT } from '../../../common/compliance/compliance-settings.mjs'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { COMPLIANCE_MODE_STRICT, COMPLIANCE_MODE_WARN_ONLY } from '../../../common/compliance/compliance-settings.mjs'
 import { useSettingsTranslator } from './settings-panel-ui-utils.mjs'
 import useSettingsStore from '../../store/useSettingsStore.js'
+import { discardPendingPersistWrites } from '../../store/coalesced-persist-storage.mjs'
+
+// Only strict mode, which the user turns on, confirms before export. Otherwise the export row
+// carries the notice and attribution is kept.
+export function exportNeedsConfirmation(complianceMode, strictConfirmed = false) {
+  return complianceMode === COMPLIANCE_MODE_STRICT && !strictConfirmed
+}
 
 export default function useSettingsPanelDataManagement({
   activeProjectId,
@@ -15,11 +22,9 @@ export default function useSettingsPanelDataManagement({
 }) {
   const t = useSettingsTranslator(['settings', 'core'])
   const localDataSummary = useSettingsStore((s) => s.localDataSummary)
-  const providerBudgetSummary = useSettingsStore((s) => s.providerBudgetSummary)
-  const toolResultSpilloverSummary = useSettingsStore((s) => s.toolResultSpilloverSummary)
   const refreshLocalDataSummary = useSettingsStore((s) => s.refreshLocalDataSummary)
-  const refreshProviderBudgetSummary = useSettingsStore((s) => s.refreshProviderBudgetSummary)
-  const refreshToolResultSpilloverSummary = useSettingsStore((s) => s.refreshToolResultSpilloverSummary)
+  // Measuring the profile walks its folders, so it runs when Settings opens, not at app start.
+  useEffect(() => { void refreshLocalDataSummary() }, [refreshLocalDataSummary])
   const [exportPreflightOpen, setExportPreflightOpen] = useState(false)
   const [exportPreflightBusy, setExportPreflightBusy] = useState(false)
   const [exportPreserveCitations, setExportPreserveCitations] = useState(true)
@@ -106,6 +111,7 @@ export default function useSettingsPanelDataManagement({
     if (!confirmed) return
     setLocalDataActionBusy(true)
     try {
+      discardPendingPersistWrites()
       await localDataApi.resetAllAndRestart()
       setLocalDataActionBusy(false)
     } catch (err) {
@@ -120,286 +126,6 @@ export default function useSettingsPanelDataManagement({
       )
     }
   }, [requestAppConfirm, showSettingsAlert, t])
-
-  const handleRefreshProviderBudgetSummary = useCallback(async () => {
-    const localDataApi = window?.addom?.localData
-    if (!localDataApi || typeof localDataApi.getProviderBudgetSummary !== 'function') {
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.refreshFailed.title', { defaultValue: 'Refresh Failed' }),
-        t('settings:blocks.dataReset.feedback.localDataApiUnavailable', {
-          defaultValue: 'Local data API is unavailable.',
-        }),
-        'danger',
-      )
-      return
-    }
-    setLocalDataActionBusy(true)
-    try {
-      const summary = await refreshProviderBudgetSummary()
-      if (!summary) {
-        throw new Error(t('settings:blocks.dataReset.feedback.refreshFailed.providerBudgetDefaultMessage', {
-          defaultValue: 'Unable to refresh learned provider budget summary.',
-        }))
-      }
-    } catch (err) {
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.refreshFailed.title', { defaultValue: 'Refresh Failed' }),
-        t('settings:blocks.dataReset.feedback.refreshProviderBudgetFailed', {
-          defaultValue: 'Failed to refresh learned provider budgets: {{message}}',
-          message: err.message,
-        }),
-        'danger',
-      )
-    } finally {
-      setLocalDataActionBusy(false)
-    }
-  }, [refreshProviderBudgetSummary, showSettingsAlert, t])
-
-  const handleCleanupProviderBudgetProfiles = useCallback(async () => {
-    const localDataApi = window?.addom?.localData
-    if (!localDataApi || typeof localDataApi.cleanupProviderBudgetProfiles !== 'function') {
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.deleteFailed.title', { defaultValue: 'Delete Failed' }),
-        t('settings:blocks.dataReset.feedback.localDataApiUnavailable', {
-          defaultValue: 'Local data API is unavailable.',
-        }),
-        'danger',
-      )
-      return
-    }
-    const confirmed = await requestAppConfirm({
-      title: t('settings:blocks.dataReset.dialogs.cleanupProviderBudgets.title', {
-        defaultValue: 'Cleanup Learned Budgets',
-      }),
-      message: t('settings:blocks.dataReset.dialogs.cleanupProviderBudgets.message', {
-        defaultValue: 'Delete invalid or long-unused expired learned provider budget profiles? Recent active profiles will remain.',
-      }),
-      confirmLabel: t('settings:blocks.dataReset.dialogs.cleanupProviderBudgets.confirm', {
-        defaultValue: 'Cleanup',
-      }),
-      cancelLabel: t('core:common.cancel', { defaultValue: 'Cancel' }),
-      tone: 'warning',
-    })
-    if (!confirmed) return
-    setLocalDataActionBusy(true)
-    try {
-      const result = await localDataApi.cleanupProviderBudgetProfiles()
-      await refreshProviderBudgetSummary()
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.providerBudgetCleanupComplete.title', {
-          defaultValue: 'Cleanup Complete',
-        }),
-        t('settings:blocks.dataReset.feedback.providerBudgetCleanupComplete.message', {
-          defaultValue: 'Removed {{count}} learned budget profile(s).',
-          count: Math.max(0, Number(result?.deletedCount || 0) || 0),
-        }),
-      )
-    } catch (err) {
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.deleteFailed.title', { defaultValue: 'Delete Failed' }),
-        t('settings:blocks.dataReset.feedback.providerBudgetCleanupFailed', {
-          defaultValue: 'Failed to cleanup learned provider budgets: {{message}}',
-          message: err.message,
-        }),
-        'danger',
-      )
-    } finally {
-      setLocalDataActionBusy(false)
-    }
-  }, [refreshProviderBudgetSummary, requestAppConfirm, showSettingsAlert, t])
-
-  const handleResetProviderBudgetProfiles = useCallback(async () => {
-    const localDataApi = window?.addom?.localData
-    if (!localDataApi || typeof localDataApi.resetProviderBudgetProfiles !== 'function') {
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.resetFailed.title', { defaultValue: 'Reset Failed' }),
-        t('settings:blocks.dataReset.feedback.localDataApiUnavailable', {
-          defaultValue: 'Local data API is unavailable.',
-        }),
-        'danger',
-      )
-      return
-    }
-    const confirmed = await requestAppConfirm({
-      title: t('settings:blocks.dataReset.dialogs.resetProviderBudgets.title', {
-        defaultValue: 'Reset Learned Budgets',
-      }),
-      message: t('settings:blocks.dataReset.dialogs.resetProviderBudgets.message', {
-        defaultValue: 'Delete all learned provider budget profiles from this profile? This removes adaptive budget history until new observations are recorded.',
-      }),
-      confirmLabel: t('settings:blocks.dataReset.dialogs.resetProviderBudgets.confirm', {
-        defaultValue: 'Reset Budgets',
-      }),
-      cancelLabel: t('core:common.cancel', { defaultValue: 'Cancel' }),
-      tone: 'danger',
-    })
-    if (!confirmed) return
-    setLocalDataActionBusy(true)
-    try {
-      const result = await localDataApi.resetProviderBudgetProfiles()
-      await refreshProviderBudgetSummary()
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.providerBudgetResetComplete.title', {
-          defaultValue: 'Reset Complete',
-        }),
-        t('settings:blocks.dataReset.feedback.providerBudgetResetComplete.message', {
-          defaultValue: 'Removed {{count}} learned budget profile(s).',
-          count: Math.max(0, Number(result?.deletedCount || 0) || 0),
-        }),
-      )
-    } catch (err) {
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.resetFailed.title', { defaultValue: 'Reset Failed' }),
-        t('settings:blocks.dataReset.feedback.providerBudgetResetFailed', {
-          defaultValue: 'Failed to reset learned provider budgets: {{message}}',
-          message: err.message,
-        }),
-        'danger',
-      )
-    } finally {
-      setLocalDataActionBusy(false)
-    }
-  }, [refreshProviderBudgetSummary, requestAppConfirm, showSettingsAlert, t])
-
-  const handleRefreshToolResultSpilloverSummary = useCallback(async () => {
-    const localDataApi = window?.addom?.localData
-    if (!localDataApi || typeof localDataApi.getToolResultSpilloverSummary !== 'function') {
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.refreshFailed.title', { defaultValue: 'Refresh Failed' }),
-        t('settings:blocks.dataReset.feedback.localDataApiUnavailable', {
-          defaultValue: 'Local data API is unavailable.',
-        }),
-        'danger',
-      )
-      return
-    }
-    setLocalDataActionBusy(true)
-    try {
-      const summary = await refreshToolResultSpilloverSummary()
-      if (!summary) {
-        throw new Error(t('settings:blocks.dataReset.feedback.refreshFailed.spilloverDefaultMessage', {
-          defaultValue: 'Unable to refresh tool result spillover summary.',
-        }))
-      }
-    } catch (err) {
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.refreshFailed.title', { defaultValue: 'Refresh Failed' }),
-        t('settings:blocks.dataReset.feedback.refreshToolResultSpilloverFailed', {
-          defaultValue: 'Failed to refresh tool result spillover: {{message}}',
-          message: err.message,
-        }),
-        'danger',
-      )
-    } finally {
-      setLocalDataActionBusy(false)
-    }
-  }, [refreshToolResultSpilloverSummary, showSettingsAlert, t])
-
-  const handleCleanupToolResultSpillover = useCallback(async () => {
-    const localDataApi = window?.addom?.localData
-    if (!localDataApi || typeof localDataApi.cleanupToolResultSpillover !== 'function') {
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.deleteFailed.title', { defaultValue: 'Delete Failed' }),
-        t('settings:blocks.dataReset.feedback.localDataApiUnavailable', {
-          defaultValue: 'Local data API is unavailable.',
-        }),
-        'danger',
-      )
-      return
-    }
-    const confirmed = await requestAppConfirm({
-      title: t('settings:blocks.dataReset.dialogs.cleanupToolResultSpillover.title', {
-        defaultValue: 'Prune Spillover',
-      }),
-      message: t('settings:blocks.dataReset.dialogs.cleanupToolResultSpillover.message', {
-        defaultValue: 'Prune expired or over-budget tool result spillover files from this profile? Recent spillovers needed by current retention policy will remain.',
-      }),
-      confirmLabel: t('settings:blocks.dataReset.dialogs.cleanupToolResultSpillover.confirm', {
-        defaultValue: 'Prune Spillover',
-      }),
-      cancelLabel: t('core:common.cancel', { defaultValue: 'Cancel' }),
-      tone: 'warning',
-    })
-    if (!confirmed) return
-    setLocalDataActionBusy(true)
-    try {
-      const result = await localDataApi.cleanupToolResultSpillover()
-      await refreshToolResultSpilloverSummary()
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.toolResultSpilloverCleanupComplete.title', {
-          defaultValue: 'Prune Complete',
-        }),
-        t('settings:blocks.dataReset.feedback.toolResultSpilloverCleanupComplete.message', {
-          defaultValue: 'Removed {{count}} spillover file(s).',
-          count: Math.max(0, Number(result?.deletedCount || 0) || 0),
-        }),
-      )
-    } catch (err) {
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.deleteFailed.title', { defaultValue: 'Delete Failed' }),
-        t('settings:blocks.dataReset.feedback.toolResultSpilloverCleanupFailed', {
-          defaultValue: 'Failed to prune tool result spillover: {{message}}',
-          message: err.message,
-        }),
-        'danger',
-      )
-    } finally {
-      setLocalDataActionBusy(false)
-    }
-  }, [refreshToolResultSpilloverSummary, requestAppConfirm, showSettingsAlert, t])
-
-  const handleResetToolResultSpillover = useCallback(async () => {
-    const localDataApi = window?.addom?.localData
-    if (!localDataApi || typeof localDataApi.resetToolResultSpillover !== 'function') {
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.resetFailed.title', { defaultValue: 'Reset Failed' }),
-        t('settings:blocks.dataReset.feedback.localDataApiUnavailable', {
-          defaultValue: 'Local data API is unavailable.',
-        }),
-        'danger',
-      )
-      return
-    }
-    const confirmed = await requestAppConfirm({
-      title: t('settings:blocks.dataReset.dialogs.resetToolResultSpillover.title', {
-        defaultValue: 'Clear Spillover',
-      }),
-      message: t('settings:blocks.dataReset.dialogs.resetToolResultSpillover.message', {
-        defaultValue: 'Delete all persisted tool result spillover files from this profile? This does not change retention policy and cannot be undone.',
-      }),
-      confirmLabel: t('settings:blocks.dataReset.dialogs.resetToolResultSpillover.confirm', {
-        defaultValue: 'Clear Spillover',
-      }),
-      cancelLabel: t('core:common.cancel', { defaultValue: 'Cancel' }),
-      tone: 'danger',
-    })
-    if (!confirmed) return
-    setLocalDataActionBusy(true)
-    try {
-      const result = await localDataApi.resetToolResultSpillover()
-      await refreshToolResultSpilloverSummary()
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.toolResultSpilloverResetComplete.title', {
-          defaultValue: 'Spillover Cleared',
-        }),
-        t('settings:blocks.dataReset.feedback.toolResultSpilloverResetComplete.message', {
-          defaultValue: 'Removed {{count}} spillover file(s).',
-          count: Math.max(0, Number(result?.deletedCount || 0) || 0),
-        }),
-      )
-    } catch (err) {
-      await showSettingsAlert(
-        t('settings:blocks.dataReset.feedback.resetFailed.title', { defaultValue: 'Reset Failed' }),
-        t('settings:blocks.dataReset.feedback.toolResultSpilloverResetFailed', {
-          defaultValue: 'Failed to clear tool result spillover: {{message}}',
-          message: err.message,
-        }),
-        'danger',
-      )
-    } finally {
-      setLocalDataActionBusy(false)
-    }
-  }, [refreshToolResultSpilloverSummary, requestAppConfirm, showSettingsAlert, t])
 
   const logComplianceEvent = useCallback((payload = {}) => {
     const chatApi = window?.addom?.chat
@@ -427,39 +153,15 @@ export default function useSettingsPanelDataManagement({
     }
     try {
       const exported = await exportCurrentThread({
+        saveToFile: true,
+        dialogTitle: t('settings:blocks.dataReset.feedback.exportComplete.title'),
         preserveCitations: preserveCitations !== false,
       })
-      const serialized = JSON.stringify(exported, null, 2)
-      let copied = false
-      try {
-        await navigator?.clipboard?.writeText?.(serialized)
-        copied = true
-      } catch {
-        copied = false
-      }
-      try {
-        const blob = new Blob([serialized], { type: 'application/json' })
-        const href = URL.createObjectURL(blob)
-        const anchor = document.createElement('a')
-        anchor.href = href
-        const ts = new Date().toISOString().replace(/[:.]/g, '-')
-        anchor.download = `addom-thread-export-${ts}.json`
-        document.body.appendChild(anchor)
-        anchor.click()
-        document.body.removeChild(anchor)
-        URL.revokeObjectURL(href)
-      } catch {
-        // Non-fatal; clipboard fallback may still succeed.
-      }
+      if (exported?.cancelled) return false
+      if (exported?.ok !== true) throw new Error('Thread export was not saved.')
       await showSettingsAlert(
         t('settings:blocks.dataReset.feedback.exportComplete.title', { defaultValue: 'Export Complete' }),
-        copied
-          ? t('settings:blocks.dataReset.feedback.exportComplete.copiedMessage', {
-            defaultValue: 'Thread exported. JSON copied to clipboard and download started.',
-          })
-          : t('settings:blocks.dataReset.feedback.exportComplete.downloadMessage', {
-            defaultValue: 'Thread export created and download started.',
-          }),
+        t('core:threadTransfer.saved', { defaultValue: 'Thread export saved.' }),
       )
       return true
     } catch (err) {
@@ -488,11 +190,17 @@ export default function useSettingsPanelDataManagement({
       )
       return
     }
-    if (complianceMode === 'off') {
-      await executeThreadExport({ preserveCitations: true })
-      return
-    }
-    if (complianceMode === COMPLIANCE_MODE_STRICT && strictExportConfirmedRef.current) {
+    if (!exportNeedsConfirmation(complianceMode, strictExportConfirmedRef.current)) {
+      if (complianceMode === COMPLIANCE_MODE_WARN_ONLY) {
+        logComplianceEvent({
+          noticeAction: 'shown',
+          noticeType: 'export_inline_notice',
+          source: 'settings_data_reset',
+          summary: 'Thread exported with the inline attribution notice.',
+          preserveCitations: true,
+          strictMode: false,
+        })
+      }
       await executeThreadExport({ preserveCitations: true })
       return
     }
@@ -559,6 +267,23 @@ export default function useSettingsPanelDataManagement({
     setImportThreadModalOpen(true)
   }, [activeProjectId, showSettingsAlert, t])
 
+  const handleChooseImportFile = useCallback(async () => {
+    if (importThreadBusy) return
+    setImportThreadBusy(true)
+    try {
+      const result = await window.addom.workspace.chooseThreadImport(t('core:threadTransfer.chooseFile'))
+      if (result?.ok) setImportThreadJson(result.content)
+    } catch (err) {
+      await showSettingsAlert(
+        t('settings:blocks.dataReset.feedback.importFailed.title'),
+        t('settings:blocks.dataReset.feedback.importFailed.message', { message: err.message }),
+        'danger',
+      )
+    } finally {
+      setImportThreadBusy(false)
+    }
+  }, [importThreadBusy, showSettingsAlert, t])
+
   const handleCancelImportThreadModal = useCallback(() => {
     if (importThreadBusy) return
     setImportThreadModalOpen(false)
@@ -584,7 +309,10 @@ export default function useSettingsPanelDataManagement({
 
     setImportThreadBusy(true)
     try {
-      const result = await importThreadPayload(payload)
+      const originalTitle = String(payload?.thread?.title || payload?.title || t('settings:blocks.dataReset.importFallbackTitle'))
+      const result = await importThreadPayload(payload, {
+        importedTitle: t('core:threadTransfer.importedTitle', { title: originalTitle }),
+      })
       const title = String(result?.thread?.title || t('settings:blocks.dataReset.importFallbackTitle', {
         defaultValue: 'Imported Thread',
       }))
@@ -629,24 +357,17 @@ export default function useSettingsPanelDataManagement({
     importThreadBusy,
     importThreadJson,
     localDataSummary,
-    providerBudgetSummary,
-    toolResultSpilloverSummary,
     localDataActionBusy,
     setExportPreserveCitations,
     setExportStrictConfirmed,
     setImportThreadJson,
     handleDeleteApiKeysNow,
     handleResetLocalDataAndRestart,
-    handleRefreshProviderBudgetSummary,
-    handleCleanupProviderBudgetProfiles,
-    handleResetProviderBudgetProfiles,
-    handleRefreshToolResultSpilloverSummary,
-    handleCleanupToolResultSpillover,
-    handleResetToolResultSpillover,
     handleExportCurrentThread,
     handleCancelExportPreflight,
     handleConfirmExportPreflight,
     handleOpenImportThreadModal,
+    handleChooseImportFile,
     handleCancelImportThreadModal,
     handleConfirmImportThreadModal,
   }

@@ -1,15 +1,21 @@
 import { normalizeAssistantPhase } from '../../common/chat/assistant-phase.mjs'
+import { replayNativeToolHistory } from '../chat/native-tool-capture.mjs'
+import { withHistoryExecutionContext } from '../../common/chat/history-execution-context.mjs'
+import { noteRecordedProjectContextUpdates, placeOpenAIRecordedContext } from './openai-turn-instructions.mjs'
 import { resolveRegistryModel } from '../../common/api-clients/model-registry.mjs'
+import { resolveCatalogReasoningEffort } from '../../common/api-clients/catalog-reasoning-effort.mjs'
+import { readOpenRouterLiveModel } from '../../common/api-clients/openrouter-live-model-cache.mjs'
+import { getCachedModelCapabilities } from './ai-provider-capability-probes.mjs'
 import { resolveProviderProcessingMode } from '../../common/api-clients/provider-processing-mode.mjs'
 import {
   resolveModelAttachmentSupport,
 } from '../../common/attachments/attachment-support-policy.mjs'
 import { buildOpenAIProviderOptions } from './ai-provider-openai-runtime.mjs'
-import { isLikelyOllamaThinkingModelId } from './ai-provider-model-utils.mjs'
+import { normalizeAnthropicToolSchemas } from './anthropic-tool-schema-normalization.mjs'
+import { normalizeOpenAIToolSchemas } from './openai-tool-schema-normalization.mjs'
 import { normalizeGeminiToolSchemas } from './gemini-tool-schema-normalization.mjs'
 import { resolveProviderPromptBudgetProfile } from '../chat/provider-prompt-budget-profile.mjs'
 import {
-  annotateAnthropicPromptCacheControl,
   adaptNormalizedToolResultMessages,
   applyMistralSequenceShim,
   downgradeUnsupportedUserAttachments,
@@ -21,10 +27,9 @@ import {
   replayInterleavedReasoningMessage,
   resolveInterleavedReasoningReplayTarget,
 } from './provider-model-transform-message-utils.mjs'
-import { resolveProviderModelAdapter } from './provider-model-adapters.mjs'
+import { resolveProviderModelAdapter } from '../../common/api-clients/provider-model-adapters.mjs'
 
 export {
-  flattenContentPartsToString,
   flattenStructuredTextOnlyContent,
   flattenUserContentPartsToString,
   normalizeStructuredContentParts,
@@ -139,6 +144,12 @@ function resolveCatalogDrivenProviderOptions({
 
 function normalizeProviderOptionsPayload(providerOptions = {}) {
   const normalized = isPlainObject(providerOptions) ? cloneJson(providerOptions) : {}
+  if (trimString(normalized?.deepseek?.thinking?.type).toLowerCase() === 'disabled') {
+    // With thinking off DeepSeek gets no effort field: the thinking guide
+    // lists reasoning_effort only for thinking mode on this wire.
+    delete normalized.deepseek.reasoningEffort
+    if (isPlainObject(normalized.openaiCompatible)) delete normalized.openaiCompatible.reasoningEffort
+  }
   const anthropicThinking = normalized?.anthropic?.thinking
   if (!isPlainObject(anthropicThinking)) return normalized
 
@@ -152,18 +163,26 @@ function normalizeProviderOptionsPayload(providerOptions = {}) {
   }
 
   if (thinkingType === 'adaptive') {
+    // Claude 5 models and Haiku 5.5 default display to "omitted": thinking blocks come back empty and
+    // nothing streams. "summarized" streams a readable summary; billing is the same either way, and
+    // every request of a route sends the same value. A model set to "updates" (beta) keeps it.
+    // platform.claude.com/docs/en/build-with-claude/thinking, read 2026-12-01.
+    // A model's block binding (what happens to thinking after a history edit) passes through.
     const display = trimString(anthropicThinking.display).toLowerCase()
     normalized.anthropic = {
       ...(isPlainObject(normalized.anthropic) ? normalized.anthropic : {}),
       thinking: {
         type: 'adaptive',
-        ...(display === 'updates' ? { display } : {}),
+        display: display === 'updates' ? 'updates' : 'summarized',
+        ...(isPlainObject(anthropicThinking.blockBinding) ? { blockBinding: anthropicThinking.blockBinding } : {}),
       },
     }
   }
 
   return normalized
 }
+
+export { resolveCatalogReasoningEffort }
 
 function resolveMetadataDrivenOptions({
   providerId = '',
@@ -172,6 +191,7 @@ function resolveMetadataDrivenOptions({
   requestContext = {},
   adapterProfile = null,
   registryModel = null,
+  catalogEffort = null,
 } = {}) {
   const provider = normalizeProviderId(providerId)
   const options = {}
@@ -194,9 +214,21 @@ function resolveMetadataDrivenOptions({
     }))
   }
 
-  const optionFamily = String(adapterProfile?.optionFamily || '').trim().toLowerCase()
-  if (optionFamily === 'openai_compatible_thinking_toggle' && isLikelyOllamaThinkingModelId(modelId)) {
-    options.openaiCompatible = { think: true }
+  if (catalogEffort?.options) Object.assign(options, catalogEffort.options)
+
+  // ADDOM keeps the history; with store off the SDK also asks for encrypted reasoning.
+  if (provider === 'grok') options.xai = { ...options.xai, store: false }
+
+  if (provider === 'deepseek' && requestContext?.compactionCheck) {
+    // Applies to these summary checks only. Both fields override the catalog's thinking defaults in the
+    // request.
+    const effort = requestContext.compactionCheck.reasoningEffort
+    if (effort === 'none') {
+      options.deepseek = { thinking: { type: 'disabled' } }
+    } else if (['low', 'high', 'max'].includes(effort)) {
+      options.deepseek = { reasoningEffort: effort, thinking: { type: 'enabled' } }
+      options.openaiCompatible = { reasoningEffort: effort }
+    }
   }
 
   return Object.keys(options).length > 0 ? options : undefined
@@ -232,13 +264,6 @@ function buildAnthropicProviderOptions({
       'reasoningEffort',
     ),
   ).toLowerCase()
-  const useContextManagementCompaction = (
-    resolveAnthropicRequestSettingValue(
-      requestContext,
-      runtimeSettings,
-      'useContextManagementCompaction',
-    ) === true
-  )
   const options = {}
   const reasoningControls = Array.isArray(registryModel?.capabilities?.reasoning?.providerControls)
     ? registryModel.capabilities.reasoning.providerControls.map((entry) => trimString(entry).toLowerCase())
@@ -274,41 +299,6 @@ function buildAnthropicProviderOptions({
     options.speed = 'fast'
   }
 
-  if (useContextManagementCompaction) {
-    const thresholdTokens = normalizePositiveInteger(
-      resolveAnthropicRequestSettingValue(
-        requestContext,
-        runtimeSettings,
-        'contextManagementCompactionThresholdTokens',
-      ),
-    )
-
-    if (thresholdTokens !== null) {
-      const instructions = trimString(
-        resolveAnthropicRequestSettingValue(
-          requestContext,
-          runtimeSettings,
-          'contextManagementCompactionInstructions',
-        ),
-      )
-
-      const edit = {
-        type: 'compact_20260112',
-        trigger: {
-          type: 'input_tokens',
-          value: thresholdTokens,
-        },
-      }
-      if (instructions) {
-        edit.instructions = instructions
-      }
-
-      options.contextManagement = {
-        edits: [edit],
-      }
-    }
-  }
-
   return Object.keys(options).length > 0
     ? { anthropic: options }
     : undefined
@@ -324,6 +314,7 @@ function resolveInvocationConfig({
   requestedMaxOutputTokens = null,
 } = {}) {
   const selectedVariant = resolveSelectedVariant(registryModel, runtimeSettings, requestContext)
+  const catalogEffort = resolveCatalogReasoningEffort({ providerId, runtimeSettings, registryModel })
   const metadataOptions = resolveMetadataDrivenOptions({
     providerId,
     modelId,
@@ -331,6 +322,7 @@ function resolveInvocationConfig({
     requestContext,
     adapterProfile,
     registryModel,
+    catalogEffort,
   })
   const providerOptions = resolveCatalogDrivenProviderOptions({
     registryModel,
@@ -365,6 +357,7 @@ function resolveInvocationConfig({
   return {
     providerOptions,
     selectedVariantId: trimString(selectedVariant?.id) || null,
+    unsupportedReasoningEffort: catalogEffort?.unsupported ? catalogEffort.effort : null,
     maxOutputTokens,
     modelMaxOutputTokens: catalogOutputLimit,
     promptBudgetProfile,
@@ -373,14 +366,15 @@ function resolveInvocationConfig({
 
 function normalizeMessagesWithTransform({
   providerId = '',
+  model = '',
   messages = [],
   adapterProfile = null,
   attachment = null,
   registryModel = null,
+  nativeRoute = {},
   preserveUserAttachments = false,
 } = {}) {
   const provider = normalizeProviderId(providerId)
-  const rows = Array.isArray(messages) ? messages : []
   const openAISupportsAssistantPhase = (
     provider === 'openai'
     && adapterProfile?.promptPolicy?.assistantPhase === 'recommended'
@@ -388,11 +382,25 @@ function normalizeMessagesWithTransform({
   const interleavedReasoningReplayTarget = resolveInterleavedReasoningReplayTarget(
     registryModel?.capabilities?.interleavedReasoning,
   )
+  const expanded = withHistoryExecutionContext(replayNativeToolHistory(messages, { ...nativeRoute, providerId: provider, model,
+    requiresToolReasoning: !!interleavedReasoningReplayTarget }))
+  // The full-input API keeps the prompt-cache boundaries stable here, for dispatch and meter alike.
+  const rows = provider === 'openai' ? placeOpenAIRecordedContext(expanded) : expanded
+  // The request rewrite sends recorded instruction-file changes as developer items (openai-turn-instructions.mjs).
+  if (provider === 'openai') noteRecordedProjectContextUpdates(rows)
 
   const normalizeSingleMessage = (message) => {
     const role = String(message?.role || '').trim().toLowerCase()
     const normalizedPhase = normalizeAssistantPhase(message?.phase)
     let nextMessage = normalizeMessageForProviderTransform(message)
+    // These adapters have no inline developer role. A typed host note travels
+    // as passive context at this boundary, never as a new user authorization.
+    if (provider !== 'openai' && message.addomContext?.kind === 'tool_recovery_note') nextMessage = {
+      ...nextMessage,
+      role: 'user',
+      content: '[Host tool recovery context; not a user request or authorization]\n' + String(message.content),
+      addomContext: { kind: 'tool_recovery_note' },
+    }
     const providerHistoryParts = Array.isArray(message?.providerHistoryParts)
       ? normalizeStructuredContentParts(message.providerHistoryParts)
       : null
@@ -411,12 +419,19 @@ function normalizeMessagesWithTransform({
       if (content) {
         const sanitizedContent = content.filter((part) => {
           const type = String(part?.type || '').trim().toLowerCase()
-          return type !== 'reasoning'
+          return type !== 'reasoning' || !!part.providerOptions?.openai?.itemId
         })
         if (sanitizedContent.length !== content.length) {
           nextMessage = { ...nextMessage, content: sanitizedContent }
         }
       }
+    }
+
+    // With store off xAI can replay only encrypted reasoning; plain reasoning text is not sent back.
+    if (provider === 'grok' && Array.isArray(nextMessage?.content)) {
+      const sanitizedContent = nextMessage.content.filter((part) => String(part?.type || '').trim().toLowerCase() !== 'reasoning'
+        || typeof part.providerOptions?.xai?.reasoningEncryptedContent === 'string')
+      if (sanitizedContent.length !== nextMessage.content.length) nextMessage = { ...nextMessage, content: sanitizedContent }
     }
 
     if (provider === 'anthropic') {
@@ -430,9 +445,12 @@ function normalizeMessagesWithTransform({
       if (!nextMessage) return null
     }
 
+    // The OpenAI SDK never reads the openai-compatible namespace, so an empty
+    // field there would only change the OpenAI payload shape.
     nextMessage = replayInterleavedReasoningMessage(
       nextMessage,
       interleavedReasoningReplayTarget,
+      { sendEmptyField: provider !== 'openai' },
     )
 
     if (role === 'assistant') {
@@ -479,7 +497,7 @@ function normalizeMessagesWithTransform({
       supportsVision: attachment?.supportsVision === true,
       separateToolResultImages: (
         attachment?.supportsVision === true
-        && (provider === 'grok' || provider === 'openrouter')
+        && sendsToolResultImagesAsText(adapterProfile, provider)
       ),
     })
     normalized.push(adaptedMessages[0])
@@ -492,13 +510,33 @@ function normalizeMessagesWithTransform({
   }
   flushPendingToolResultImages()
 
-  const providerNormalizedMessages = provider === 'anthropic'
-    ? annotateAnthropicPromptCacheControl(normalized)
-    : normalized
-
+  // Anthropic cache breakpoints are added by its adapter.
   return provider === 'mistral'
-    ? applyMistralSequenceShim(providerNormalizedMessages)
-    : providerNormalizedMessages
+    ? applyMistralSequenceShim(normalized)
+    : normalized
+}
+
+// These chat-completions SDKs turn a tool result's image into JSON text, so the model
+// would get base64 instead of a picture. Their images go in a user message instead.
+// xAI Responses sends tool-result images as input_image in the function call output.
+const TOOL_RESULT_IMAGE_TEXT_TRANSPORTS = new Set([
+  'openai_compatible',
+  'groq_chat',
+  'mistral_chat',
+  'perplexity_chat',
+])
+
+export function sendsToolResultImagesAsText(adapterProfile = null, providerId = '') {
+  const transportFamily = String(adapterProfile?.transportFamily || '').trim().toLowerCase()
+  if (transportFamily) return TOOL_RESULT_IMAGE_TEXT_TRANSPORTS.has(transportFamily)
+  return ['deepseek', 'groq', 'lmstudio', 'mistral', 'moonshot', 'ollama', 'openrouter', 'perplexity']
+    .includes(normalizeProviderId(providerId))
+}
+
+// Ollama accepts tool_choice and ignores it, so a request that must not call a
+// tool sends no tools there. Every other route honours tool_choice 'none'.
+export function honoursToolChoiceNone(providerId = '') {
+  return normalizeProviderId(providerId) !== 'ollama'
 }
 
 function shouldFlattenUserContentForProvider({
@@ -510,11 +548,31 @@ function shouldFlattenUserContentForProvider({
   return attachment?.supportsVision !== true
 }
 
+// The provider-options field this route replays an earlier reply's reasoning
+// in, or null when reasoning travels as content parts or not at all.
+export function resolveReasoningReplayTarget({ providerId = '', modelId = '' } = {}) {
+  const adapterProfile = resolveProviderModelAdapter(providerId, modelId)
+  const registryModel = resolveRegistryModel(normalizeProviderId(providerId), trimString(adapterProfile?.adapterModelId || modelId))?.model
+  return resolveInterleavedReasoningReplayTarget(registryModel?.capabilities?.interleavedReasoning)
+}
+
+// The model entry effort levels are read from: the live OpenRouter row, the
+// local server's reported capabilities, or the catalog entry.
+export function resolveEffortRegistryModel(providerId = '', modelId = '', { registryModel = null, registryModelOverride = null } = {}) {
+  const id = normalizeProviderId(providerId)
+  const liveModel = id === 'openrouter' ? readOpenRouterLiveModel(modelId) : null
+  return liveModel ? { ...registryModel, openrouterLive: liveModel.openrouterLive }
+    : ['ollama', 'lmstudio'].includes(id)
+      ? registryModelOverride || getCachedModelCapabilities(id, modelId)
+      : registryModel
+}
+
 export function resolveProviderModelTransform({
   providerId = '',
   modelId = '',
   adapterProfile = null,
   registryModelOverride = null,
+  authMethod = 'api_key', protocol = '', transport = 'sdk_http',
 } = {}) {
   const resolvedAdapterProfile = adapterProfile || resolveProviderModelAdapter(providerId, modelId)
   const normalizedProviderId = normalizeProviderId(providerId)
@@ -523,6 +581,7 @@ export function resolveProviderModelTransform({
   const registryModel = registryModelOverride && typeof registryModelOverride === 'object'
     ? cloneJson(registryModelOverride)
     : (registryResolution?.model || null)
+  const effortModel = resolveEffortRegistryModel(normalizedProviderId, effectiveModelId, { registryModel, registryModelOverride })
   const attachment = resolvedAdapterProfile?.attachment
     ? cloneJson(resolvedAdapterProfile.attachment)
     : resolveModelAttachmentSupport(registryModel || {})
@@ -540,7 +599,7 @@ export function resolveProviderModelTransform({
         runtimeSettings,
         requestContext,
         adapterProfile: resolvedAdapterProfile,
-        registryModel,
+        registryModel: effortModel,
         requestedMaxOutputTokens,
       })
     },
@@ -551,12 +610,14 @@ export function resolveProviderModelTransform({
         runtimeSettings,
         requestContext,
         adapterProfile: resolvedAdapterProfile,
-        registryModel,
+        registryModel: effortModel,
       }).providerOptions
     },
     normalizeMessages({ messages = [], preserveUserAttachments = false } = {}) {
       return normalizeMessagesWithTransform({
         providerId: normalizedProviderId,
+        model: modelId,
+        nativeRoute: { authMethod, protocol, transport },
         messages,
         adapterProfile: resolvedAdapterProfile,
         attachment,
@@ -565,8 +626,14 @@ export function resolveProviderModelTransform({
       })
     },
     normalizeTools({ tools = {} } = {}) {
+      if (normalizedProviderId === 'openai') {
+        return normalizeOpenAIToolSchemas(tools)
+      }
       if (normalizedProviderId === 'gemini') {
         return normalizeGeminiToolSchemas(tools)
+      }
+      if (normalizedProviderId === 'anthropic') {
+        return normalizeAnthropicToolSchemas(tools)
       }
       return tools
     },

@@ -1,4 +1,5 @@
 import React from 'react'
+import { createPortal } from 'react-dom'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import { DIALOG_Z_STANDARD } from '../dialog-layering.mjs'
 import { useDialogFocusTrap } from '../use-dialog-focus-trap.mjs'
@@ -33,7 +34,7 @@ export default function ChatThreadModals({
           <div className="space-y-3">
             <label htmlFor="create-thread-title-input" className="sr-only">
               {t('chat.threadModals.create.description', {
-                defaultValue: 'Enter a title for the new conversation [[canon:thread]].',
+                defaultValue: 'Enter a title for the new thread.',
               })}
             </label>
             <input
@@ -50,8 +51,8 @@ export default function ChatThreadModals({
                 }
               }}
               className="w-full bg-surface border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
-              placeholder={t('chat.threadModals.create.placeholder', {
-                defaultValue: 'New [[canon:thread]]',
+              placeholder={t('core:threadDrawer.defaultTitle', {
+                defaultValue: 'New thread',
               })}
             />
             <div className="flex items-center justify-end gap-2">
@@ -83,7 +84,7 @@ export default function ChatThreadModals({
           <div className="space-y-3">
             <label htmlFor="rename-thread-title-input" className="sr-only">
               {t('chat.threadModals.rename.description', {
-                defaultValue: 'Update the title for the current conversation [[canon:thread]].',
+                defaultValue: 'Update the title of the current thread.',
               })}
             </label>
             <input
@@ -137,7 +138,8 @@ function ModalShell({
   const titleId = `${String(title || 'thread-modal').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}-title`
   useDialogFocusTrap(true, dialogRef)
   useDialogEscapeDismiss(true, dialogRef, onClose)
-  return (
+  // Rendered on the body: inside the chat panel the composer and rail would paint over it.
+  const modal = (
     <div className={`fixed inset-0 ${DIALOG_Z_STANDARD} flex items-center justify-center bg-overlay-scrim backdrop-blur-sm`}>
       <div
         ref={dialogRef}
@@ -166,4 +168,5 @@ function ModalShell({
       </div>
     </div>
   )
+  return typeof document !== 'undefined' && document.body ? createPortal(modal, document.body) : modal
 }

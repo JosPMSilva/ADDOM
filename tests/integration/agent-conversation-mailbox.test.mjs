@@ -30,7 +30,7 @@ function seedConversation(db) {
     schemaVersion: 1, id: 'conversation_01', projectId: 'project_01', rootThreadId: 'thread_01',
     parentConversationId: null, creatorTurnId: null, ownerKind: 'agent', ownerId: 'agent_root',
     createdByKind: 'orchestrator', createdById: 'agent_root', roleId: 'reviewer',
-    providerRoute: { providerId: 'openai-account', modelId: 'gpt-5.6-luna' },
+    providerRoute: { providerId: 'openai-account', modelId: 'gpt-6-luna' },
     scope: 'nested_agent', status: 'completed', createdAt: NOW, updatedAt: NOW,
   }, { nodeId: 'agent_root' })
   return repository
@@ -176,7 +176,7 @@ test('completed managed conversation rehydrates through a fresh run-local node a
       schedulerEntry: {
         attemptId: 'attempt_followup', runId: 'run_followup', nodeId: 'agent_followup', parentNodeId: null,
         projectId: 'project_01', threadId: 'thread_01', providerId: 'openai-account', depth: 0,
-        tokenReservation: 1, costReservationUsd: 0, toolCallReservation: 1, createdAt: followupNow,
+        createdAt: followupNow,
       },
       createOwnership() {
         store.append(makeAgentEventDraft('agent_attempt_queued', {

@@ -18,7 +18,7 @@ test('new project folder selection enters through the guarded target boundary', 
   const appSource = readSource('src/renderer/App.jsx')
   const transitionSource = readSource('src/renderer/use-workspace-target-transition.js')
   assert.match(appSource, /const handleCreateProject = useCallback/)
-  assert.match(appSource, /const folder = await openFolder\(\)/)
+  assert.match(appSource, /const folder = await openFolder\(\{ title: t\('core:projectEntry\.openFolder'/)
   assert.match(appSource, /requestWorkspaceTarget\(\{ projectPath: folder \}\)/)
   assert.doesNotMatch(appSource, /if \(projectFolder\) return window\.addom\?\.shell\?\.openPath/)
   assert.doesNotMatch(appSource, /folder \? openProjectPath\(folder\) : null/)
@@ -41,16 +41,13 @@ test('canonical rail owns project creation and each project row owns thread crea
   assert.doesNotMatch(railSource, /data-ui="workspace-rail-open-folder"/)
   assert.match(treeSource, /data-ui="project-entry-new-thread"/)
   assert.match(projectGroupSource, /data-ui="project-entry-controls"/)
-  assert.equal(
-    projectGroupSource.indexOf('data-ui="project-entry-actions-trigger"')
-      < projectGroupSource.indexOf('data-ui="project-entry-new-thread"'),
-    true,
-  )
+  assert.doesNotMatch(projectGroupSource, /project-entry-caret/)
+  assert.match(projectGroupSource, /data-ui="project-entry-disclosure"[\s\S]*data-ui="project-entry-actions-trigger"[\s\S]*data-ui="project-entry-new-thread"/)
   assert.match(treeSource, /name="chat-circle-dots"/)
   assert.match(treeSource, /onClick=\{\(\) => onCreateThread\(project\.id\)\}/)
-  assert.match(treeSource, /group-focus-within\/project:opacity-100/)
+  assert.match(treeSource, /group-data-\[focus-visible=true\]\/project:opacity-100/)
   assert.match(treeSource, /menuOpen\s*\?\s*'opacity-100/)
-  assert.match(treeSource, /\{tree\.projects\.length > 0 && \(/)
+  assert.match(treeSource, /\{searchOpen && tree\.projects\.length > 0 && \(/)
   assert.doesNotMatch(emptyStateSource, /projectEntry\.openFolder/)
   assert.doesNotMatch(emptyStateSource, /<button/)
 })
@@ -70,9 +67,20 @@ test('project entry home surface is a work-first composer with draft handoff', (
 
   assert.match(homeSource, /queueChatDraftInjection\(\{/)
   assert.match(homeSource, /source: 'project_entry_home'/)
-  assert.match(homeSource, /clearPendingChatDraftInjection\(\)/)
 
-  assert.doesNotMatch(homeSource, /project-entry-home-open-folder/)
+  // First use shows two setup steps (connect a model, open a folder); once both are done the
+  // screen offers recent threads, and the composer stays docked below, as in an empty thread.
+  assert.match(homeSource, /<ProjectEntrySetupSteps/)
+  assert.match(homeSource, /data-ui="project-entry-home-open-folder"/)
+  assert.match(homeSource, /data-ui="project-entry-home-recent"/)
+  assert.match(homeSource, /autoSend: !viaFolder/)
+  assert.match(homeSource, /<ChatComposerControlRail/)
+  assert.match(homeSource, /onOpenThread\?\.\(/)
+  assert.match(entrySource, /onOpenThread=\{handleOpenThread\}/)
+  assert.match(entrySource, /onRequestTarget\?\.\(\{ projectId, threadId \}\)/)
+  // Threads are read for the card without switching the store's active project.
+  assert.match(homeSource, /window\.addom\?\.workspace\?\.listThreads/)
+  assert.doesNotMatch(homeSource, /useWorkspaceStore/)
 
   assert.doesNotMatch(homeSource, /\b(?:bg|text|border)-(?:blue|sky|cyan|indigo|slate)-/)
   assert.doesNotMatch(homeSource, /gradient/)
@@ -83,9 +91,14 @@ test('project entry expands projects explicitly and loads only requested thread 
 
   assert.doesNotMatch(source, /PROJECT_THREAD_PREFETCH_LIMIT/)
   assert.match(source, /const \[expandedProjectIds, setExpandedProjectIds\] = useState/)
-  assert.match(source, /resolveInitialExpandedProjectIds\(recentProjects\)/)
+  // Only the active project opens at start; each open project loads its thread list.
+  assert.match(source, /setExpandedProjectIds\(new Set\(\[active\]\.filter\(Boolean\)\)\)/)
   assert.match(source, /expansionInitializedRef\.current = true/)
-  assert.match(source, /setExpandedProjectIds\(new Set\(resolveInitialExpandedProjectIds\(recentProjects\)\)\)/)
+  // Only a project the list holds opens; an active one it lacks waits until the list has it.
+  assert.match(source, /const active = validIds\.has\(activeProjectRef\.current\) \? activeProjectRef\.current : ''/)
+  assert.match(source, /pendingExpandRef\.current = activeProjectId/)
+  // The project that becomes active opens, so a project opened later shows its thread.
+  assert.match(source, /current\.has\(activeProjectId\) \? current : new Set\(\[\.\.\.current, activeProjectId\]\)/)
   assert.match(source, /threadStateByProject/)
   assert.match(source, /expandedProjectIds/)
   assert.match(source, /resolveProjectThreadLoadState\(undefined, loadError, cached\?\.threads\)/)
@@ -94,8 +107,9 @@ test('project entry expands projects explicitly and loads only requested thread 
 test('thread preview rows do not repeat project activity timestamps', () => {
   const rowSource = readSource('src/renderer/components/workspace/WorkspaceThreadRow.jsx')
 
-  assert.doesNotMatch(rowSource, /formatRelativeTime|tabular-nums|relative/)
-  assert.match(rowSource, /preview \|\| title/)
+  assert.doesNotMatch(rowSource, /formatRelativeTime|lastViewedAt|lastEventAt|relative/)
+  // The hover names the thread; its latest message is a different text.
+  assert.match(rowSource, /title=\{title\}\s+data-tooltip-slow=""/)
 })
 
 test('expanded thread lists do not render a vertical guide beside thread rows', () => {
@@ -104,7 +118,7 @@ test('expanded thread lists do not render a vertical guide beside thread rows', 
   const projectGroupEnd = treeSource.indexOf('function ProjectThreadState', projectGroupStart)
   const projectGroupSource = treeSource.slice(projectGroupStart, projectGroupEnd)
 
-  assert.match(projectGroupSource, /<div id=\{regionId\} className="ml-3\.5 mt-0\.5 space-y-px pl-1\.5">/)
+  assert.match(projectGroupSource, /<div id=\{regionId\} className="mt-0\.5 space-y-px pl-3"[ >]/)
   assert.doesNotMatch(projectGroupSource, /space-y-px border-l/)
 })
 
@@ -153,24 +167,12 @@ test('project actions archive or restore without exposing transcript clearing', 
 })
 
 test('failed project removal stays visible as a retryable app decision', () => {
-  const source = readSource('src/renderer/components/workspace/useWorkspaceProjectTree.js')
+  const source = readSource('src/renderer/components/workspace/workspace-remove-project.mjs')
 
   assert.match(source, /requestAppAlert/)
   assert.match(source, /removeProjectDialog\.failureTitle/)
   assert.match(source, /removeProjectDialog\.failureMessage/)
   assert.match(source, /result\?\.retryable/)
-})
-
-test('project activity timestamp remains visible through hover, focus, and menu interaction', () => {
-  const source = readSource('src/renderer/components/workspace/WorkspaceProjectTree.jsx')
-  const groupStart = source.indexOf('function WorkspaceProjectGroup')
-  const groupEnd = source.indexOf('function ProjectThreadState', groupStart)
-  const groupSource = source.slice(groupStart, groupEnd)
-
-  assert.equal(groupStart >= 0, true)
-  assert.doesNotMatch(groupSource, /group-hover\/project:opacity-0/)
-  assert.doesNotMatch(groupSource, /group-focus-within\/project:opacity-0/)
-  assert.doesNotMatch(groupSource, /menuOpen \? 'opacity-0'/)
 })
 
 test('project actions use an opaque portaled menu above the project rail', () => {

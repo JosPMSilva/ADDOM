@@ -1,37 +1,38 @@
-import { useCallback, useMemo, useRef } from 'react'
-import { requestAppConfirm } from '../../store/useAppStore.js'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { assessComposerDraft } from '../../../common/chat/composer-draft-limits.mjs'
+import { resolveRegistryModel } from '../../../common/api-clients/model-registry.mjs'
+import { composerDraftLimitMessage } from './composer-draft-limit-message.mjs'
+import { validateComposerCommand, isAutoCompactCommandText, runAutoCompactCommandLocally, autoCompactMaxTokens } from './composer-local-commands.mjs'
+import useChatMessageActions from './use-chat-message-actions.mjs'
+import useAppStore, { requestAppConfirm } from '../../store/useAppStore.js'
 import useChatStore from '../../store/useChatStore.js'
 import useSettingsStore from '../../store/useSettingsStore.js'
+import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import {
   normalizeComposerBlocks,
   serializeComposerBlocksAndDraft,
 } from './composer-segments.mjs'
 import { filterEligibleEditorPreludeEntries } from './composer-hidden-prelude.mjs'
-import { getLatestAssistantNote } from './chat-utils.js'
 import { parseCompactionCommand } from './compaction-command-parser.mjs'
 import { isDirectAgentCommandText, parseDirectAgentCommand } from './direct-agent-command-parser.mjs'
-import { parseRoleCommand, buildRoleGenerationPrompts } from './role-command-parser.mjs'
-import { parseDispatchCommand } from './dispatch-command-parser.mjs'
-import { buildDispatchDecompositionPrompts } from './dispatch-decomposer.mjs'
+import { buildComposerRoleDelegation, normalizeComposerRoleTargets } from '../../../common/chat/composer-role-targets.mjs'
 import { parsePipelineCommand } from './pipeline-command-parser.mjs'
 import { parseCouncilCommand } from './council-command-parser.mjs'
 import { parseReviewCommand } from './review-command-parser.mjs'
 import { stageComposerAttachmentFiles } from './chat-panel-attachment-staging.mjs'
+import { isTurnMessageCandidate, useTurnMessageComposer } from './use-turn-message-composer.mjs'
 import {
   buildAttachmentCapabilityNoticeMessage,
   buildRecentUserMessageFingerprint,
   countSimilarRecentUserMessages,
   logComplianceEvent,
-  waitForMoaExecutionResult,
 } from './chat-panel-composer-action-utils.mjs'
 import {
-  formatRoleMention,
   buildHiddenPreludeHistoryMessage,
-  buildToolFreeCommandTurnOptions,
   executeSendMessage,
+  confirmComposerTurnReplacement,
   executeCompactionCommand,
   executeOrchestratedAgentCommand,
-  isPdfAttachment,
   partitionAttachmentsByCapability,
 } from './chat-panel-helpers.mjs'
 import {
@@ -39,21 +40,21 @@ import {
   COMPLIANCE_MODE_WARN_ONLY,
   normalizeComplianceMode,
 } from '../../../common/compliance/compliance-settings.mjs'
+import { takeFilesOfferedToComposer } from './composer-file-offers.mjs'
 
 export function useChatPanelComposerActions({
   fileAttachmentsEnabled = false,
   imageAttachmentsEnabled = false,
+  acceptsFileAttachment = null,
   isStreaming = false,
   canSend = false,
+  turnsBlocked = false,
   selectedProvider = '',
   selectedModel = '',
   selectedProviderManifest = null,
   projectFolder = '',
   activeProjectId = '',
   activeThreadId = '',
-  permissionMode = 'ask',
-  memoryCompressionEnabled = false,
-  memoryCompressionThreshold = 0,
   attachedImagesRef,
   setAttachedImages = () => {},
   pushNotice = () => {},
@@ -67,15 +68,32 @@ export function useChatPanelComposerActions({
   setPendingEditorDraftPreludes = () => {},
   composerBlocksRef,
   composerDraftTextRef,
+  composerRoleTargetsRef,
+  setComposerRoleTargets = () => {},
   setComposerDraftText = () => {},
   setComposerBlocks = () => {},
+  setComposerFromMarkdownText = () => {},
   composerInputRef,
   devPerfEnabled = false,
   keydownStartRef,
 } = {}) {
+  const { t } = useRendererTranslation(['core'])
+  const [commandError, setCommandError] = useState(null)
+  const [localCommandNotice, setLocalCommandNotice] = useState(null)
+  const clearComposerCommandError = useCallback(() => setCommandError(null), [])
+  const dismissLocalCommandNotice = useCallback(() => setLocalCommandNotice(null), [])
+  const noticeThreadRef = useRef(activeThreadId)
+  noticeThreadRef.current = activeThreadId
+  useEffect(() => { setLocalCommandNotice(null) }, [activeThreadId])
+  useEffect(() => {
+    if (!localCommandNotice) return undefined
+    const timer = setTimeout(dismissLocalCommandNotice, 20_000)
+    return () => clearTimeout(timer)
+  }, [localCommandNotice, dismissLocalCommandNotice])
+  const replacementConfirmationPendingRef = useRef(false)
   const repetitiveNoticeSeenRef = useRef(new Set())
   const repetitiveStrictConfirmedRef = useRef(new Set())
-  const attachmentsEnabled = fileAttachmentsEnabled || imageAttachmentsEnabled
+  const attachmentsEnabled = !!selectedProvider || fileAttachmentsEnabled || imageAttachmentsEnabled
   const coreSettings = useSettingsStore((s) => s.coreSettings)
   const complianceMode = normalizeComplianceMode(coreSettings?.complianceMode, COMPLIANCE_MODE_WARN_ONLY)
   const moaRoles = useMemo(
@@ -84,27 +102,40 @@ export function useChatPanelComposerActions({
   )
 
   const stageAttachmentFilesFromList = useCallback(async (fileList) => {
-    await stageComposerAttachmentFiles({
+    return stageComposerAttachmentFiles({
       activeProjectId,
       activeThreadId,
+      isCurrent: () => useAppStore.getState().activeThreadId === activeThreadId,
       fileAttachmentsEnabled,
       imageAttachmentsEnabled,
+      acceptsFileAttachment,
       files: fileList,
+      existingImageCount: (attachedImagesRef?.current || []).filter((row) => row?.kind === 'image').length,
       pushNotice,
       selectedModel,
       selectedProvider,
+      t,
       setAttachedImages,
     })
   }, [
     activeProjectId,
     activeThreadId,
+    attachedImagesRef,
     fileAttachmentsEnabled,
     imageAttachmentsEnabled,
+    acceptsFileAttachment,
     pushNotice,
     selectedModel,
     selectedProvider,
     setAttachedImages,
+    t,
   ])
+
+  useEffect(() => (attachmentsEnabled ? takeFilesOfferedToComposer(activeThreadId, (files) => {
+    stageAttachmentFilesFromList(files)
+    // The next thing to do with an offered file is to write about it.
+    composerInputRef?.current?.focus()
+  }) : undefined), [activeThreadId, attachmentsEnabled, composerInputRef, stageAttachmentFilesFromList])
 
   const handleComposerPaste = useCallback((e) => {
     if (!attachmentsEnabled) return
@@ -127,10 +158,12 @@ export function useChatPanelComposerActions({
 
   const handleComposerFilesSelected = useCallback((fileList) => {
     if (!attachmentsEnabled) return
-    void stageAttachmentFilesFromList(fileList)
+    return stageAttachmentFilesFromList(fileList)
   }, [attachmentsEnabled, stageAttachmentFilesFromList])
 
   const sendMessage = useCallback((rawContent, modeOverride, options = {}) => {
+    // Every turn starter (send, retry, plan actions) passes here: none without the folder or the loaded history.
+    if (turnsBlocked) return false
     const { chatMode, processingMode } = useChatStore.getState()
     return executeSendMessage({
       rawContent,
@@ -139,14 +172,10 @@ export function useChatPanelComposerActions({
       isStreaming,
       selectedProvider,
       selectedModel,
-      selectedProviderManifest,
       activeThreadId,
       projectFolder,
-      permissionMode,
       chatMode,
       processingMode,
-      memoryCompressionEnabled,
-      memoryCompressionThreshold,
       activeProjectId,
       attachedImagesRef,
       consumePendingContextPrefix,
@@ -158,15 +187,12 @@ export function useChatPanelComposerActions({
       autoTitleThread,
     })
   }, [
+    turnsBlocked,
     isStreaming,
     selectedProvider,
     selectedModel,
-    selectedProviderManifest,
     activeThreadId,
     projectFolder,
-    permissionMode,
-    memoryCompressionEnabled,
-    memoryCompressionThreshold,
     activeProjectId,
     attachedImagesRef,
     consumePendingContextPrefix,
@@ -177,17 +203,13 @@ export function useChatPanelComposerActions({
     autoTitleThread,
   ])
 
-  const sendToolFreeCommandMessage = useCallback((rawContent, modeOverride, options = {}) => sendMessage(
-    rawContent,
-    modeOverride,
-    {
-      ...options,
-      turnOptions: buildToolFreeCommandTurnOptions(options?.turnOptions || {}),
-    },
-  ), [sendMessage])
+  const { sendDuringTurn, supportsTurnMessages, turnMessageQueue } = useTurnMessageComposer({ activeThreadId, isStreaming,
+    selectedProviderManifest, sendMessage, pushNotice, setComposerFromMarkdownText, setAttachedImages, attachedImagesRef, composerDraftTextRef, composerBlocksRef, t })
 
-  const sendOrchestratedAgentCommand = useCallback((rawContent) => executeOrchestratedAgentCommand({
+  const sendOrchestratedAgentCommand = useCallback((rawContent, roleTargets) => executeOrchestratedAgentCommand({
     rawContent,
+    roleTargets,
+    t,
     isStreaming,
     activeThreadId,
     projectFolder,
@@ -199,6 +221,7 @@ export function useChatPanelComposerActions({
     moaRoles,
     sendMessage,
   }), [
+    t,
     isStreaming,
     activeThreadId,
     projectFolder,
@@ -231,57 +254,101 @@ export function useChatPanelComposerActions({
     sendMessage,
   ])
 
-  const send = useCallback(async () => {
+  const send = useCallback(async (sendOptions = {}) => {
     if (!canSend) return
+    dismissLocalCommandNotice()
+    // Each chip is its own paste: kept apart, they serialize with a blank line between them.
+    const rawComposerBlocks = normalizeComposerBlocks(composerBlocksRef?.current, {
+      ensureTextSegment: false, ensureTrailingTextSegment: false, mergeAdjacentText: false,
+    })
+    const rawComposerDraftText = String(composerDraftTextRef?.current || '')
+    const rawComposerContent = serializeComposerBlocksAndDraft({ blocks: rawComposerBlocks, draftText: rawComposerDraftText, trimOuterWhitespace: false })
+    const content = rawComposerContent.trim()
+    const draftSize = assessComposerDraft(rawComposerContent, resolveRegistryModel(selectedProvider, selectedModel)?.model?.contextWindowTokens)
+    if (draftSize.blocked) {
+      setCommandError({ text: composerDraftLimitMessage(draftSize, t, document.documentElement.lang || 'en'), threadId: activeThreadId, draft: composerDraftTextRef?.current, blocks: composerBlocksRef?.current })
+      return
+    }
+    const roleTargets = normalizeComposerRoleTargets(composerRoleTargetsRef?.current)
+    const selectedDelegation = buildComposerRoleDelegation(content, roleTargets, moaRoles, t)
+    // "/pipeline" alone or "/pipeline list" opens the workflows in the slash menu.
+    if (!roleTargets.length && /^\/pipeline(?:\s+list)?$/i.test(content)) {
+      setCommandError(null)
+      setComposerFromMarkdownText('/pipeline ', { focusComposer: true })
+      return
+    }
+    // "/shortcuts" opens the keyboard shortcuts dialog and keeps nothing in the thread.
+    if (!roleTargets.length && /^\/shortcuts$/i.test(content)) {
+      setCommandError(null)
+      setComposerDraftText('')
+      setComposerBlocks([])
+      useAppStore.getState().setShortcutsDialogOpen(true)
+      return
+    }
+    const autoCompact = isAutoCompactCommandText(content)
+    const localList = !roleTargets.length && autoCompact
+    const error = (selectedDelegation ? (selectedDelegation.ok ? '' : selectedDelegation.message) : validateComposerCommand(content, { providerId: selectedProvider, modelId: selectedModel, settings: coreSettings, roles: moaRoles, t }))
+      || (localList && isStreaming ? t('core:slashCommands.localCommandBusy') : '')
+    if (error) { setCommandError({ text: error, threadId: activeThreadId, draft: composerDraftTextRef?.current, blocks: composerBlocksRef?.current }); return }
+    setCommandError(null)
+    if (localList) {
+      setComposerDraftText('')
+      setComposerBlocks([])
+      const notice = await runAutoCompactCommandLocally({ text: content, providerId: selectedProvider, providerName: selectedProviderManifest?.name, modelId: selectedModel, settings: coreSettings, t,
+          locale: document.documentElement.lang, save: (id, patch) => window.addom.settings.setProviderRuntimeSettings(id, patch),
+          maxTokens: autoCompactMaxTokens({ providerId: selectedProvider, modelId: selectedModel,
+            manifest: selectedProviderManifest, contextUsage: useChatStore.getState().contextUsage }) })
+      if (noticeThreadRef.current === activeThreadId) setLocalCommandNotice({ ...notice, threadId: activeThreadId })
+      return
+    }
     const pendingAttachmentsSnapshot = Array.isArray(attachedImagesRef?.current)
       ? attachedImagesRef.current
       : []
     const gatedSnapshot = partitionAttachmentsByCapability(pendingAttachmentsSnapshot, {
       fileAttachmentsEnabled,
       imageAttachmentsEnabled,
+      acceptsFileAttachment,
     })
     if (gatedSnapshot.blocked.length > 0) {
       const threadOptions = activeThreadId ? { threadId: activeThreadId } : undefined
-      const assistantId = addAssistantPlaceholder(threadOptions)
       const providerLabel = String(selectedProvider || 'selected provider')
       const modelLabel = String(selectedModel || 'selected model')
+      const noticeText = buildAttachmentCapabilityNoticeMessage({
+        blocked: gatedSnapshot.blocked,
+        providerLabel,
+        modelLabel,
+      })
       setAttachedImages(gatedSnapshot.allowed)
-      markError(
-        assistantId,
-        buildAttachmentCapabilityNoticeMessage({
-          blocked: gatedSnapshot.blocked,
-          providerLabel,
-          modelLabel,
-        }),
-        threadOptions,
-      )
+      if (isStreaming) {
+        pushNotice({ type: 'warning', text: noticeText, threadId: activeThreadId })
+      } else {
+        const assistantId = addAssistantPlaceholder(threadOptions)
+        markError(assistantId, noticeText, threadOptions)
+      }
       return
     }
-    const hasPdfAttachment = gatedSnapshot.allowed.some((attachment) => isPdfAttachment(attachment))
-    if (hasPdfAttachment && !fileAttachmentsEnabled) {
-      const threadOptions = activeThreadId ? { threadId: activeThreadId } : undefined
-      const assistantId = addAssistantPlaceholder(threadOptions)
-      const providerLabel = String(selectedProvider || 'selected provider')
-      const modelLabel = String(selectedModel || 'selected model')
-      markError(
-        assistantId,
-        `PDF attachments are not supported by ${providerLabel}/${modelLabel}. Switch to a model with document support or remove the PDF and retry.`,
-        threadOptions,
-      )
+    // Plain text and staged attachments join the running turn, or wait for it to end (queue: true, or a runtime that takes no input mid-turn).
+    if (isStreaming && !roleTargets.length && isTurnMessageCandidate(content, { attachmentCount: gatedSnapshot.allowed.length })) {
+      if (sendDuringTurn(content, { queue: sendOptions?.queue === true, attachments: gatedSnapshot.allowed })) {
+        setComposerDraftText('')
+        setComposerBlocks([])
+        if (gatedSnapshot.allowed.length > 0) setAttachedImages([])
+      }
       return
     }
-
-    const rawComposerBlocks = normalizeComposerBlocks(composerBlocksRef?.current, {
-      ensureTextSegment: false,
-      ensureTrailingTextSegment: false,
-    })
-    const rawComposerDraftText = String(composerDraftTextRef?.current || '')
-    const rawComposerContent = serializeComposerBlocksAndDraft({
-      blocks: rawComposerBlocks,
-      draftText: rawComposerDraftText,
-      trimOuterWhitespace: false,
-    })
-    const content = rawComposerContent.trim()
+    if (isStreaming) {
+      if (replacementConfirmationPendingRef.current) return
+      replacementConfirmationPendingRef.current = true
+      let confirmed = false
+      try {
+        confirmed = await confirmComposerTurnReplacement({ isStreaming, activeThreadId, t, requestConfirm: requestAppConfirm,
+          getActiveThreadId: () => useChatStore.getState().activeThreadId,
+        })
+      } finally {
+        replacementConfirmationPendingRef.current = false
+      }
+      if (!confirmed) return
+    }
 
     if (complianceMode !== 'off' && content.length >= 24 && activeThreadId) {
       const state = getChatState() || { messages: [] }
@@ -362,269 +429,24 @@ export function useChatPanelComposerActions({
       ensureTrailingTextSegment: false,
     }))
 
-    const handledAgentSelection = await sendOrchestratedAgentCommand(content)
+    const handledAgentSelection = await sendOrchestratedAgentCommand(content, roleTargets)
     if (handledAgentSelection) {
       setPendingEditorDraftPreludes([])
       return
     }
 
-    const roleCmd = parseRoleCommand(content)
-    if (roleCmd) {
-      setPendingEditorDraftPreludes([])
-      const providers = typeof window !== 'undefined' && Array.isArray(window.__addom_providers_cache)
-        ? window.__addom_providers_cache
-        : []
-      const chatState = getChatState() || { messages: [] }
-      const latestAssistantNote = getLatestAssistantNote(chatState.messages).note
-      const genericRoleDescription = /^(?:help\s+(?:you|me|us)\s+with\s+(?:this|the)\s+task|this\s+task|that\s+task|the\s+task)$/i
-      const roleDescription = genericRoleDescription.test(String(roleCmd.description || '').trim())
-        && String(latestAssistantNote || '').trim()
-        ? String(latestAssistantNote || '').trim()
-        : roleCmd.description
-      const { systemPrompt: roleSysPrompt, userPrompt: roleUserPrompt } = buildRoleGenerationPrompts(
-        roleDescription,
-        { providers, selectedProvider, selectedModel },
-      )
-      sendToolFreeCommandMessage(
-        content,
-        'execute',
-        {
-          hiddenPreludeMessages: [
-            { role: 'system', content: roleSysPrompt },
-          ],
-          historyContentOverride: roleUserPrompt,
-          currentUserMessage: roleUserPrompt,
-          turnOptions: {
-            command: {
-              preserveHistory: false,
-            },
-          },
-          roleGenerationDescription: roleDescription,
-        },
-      )
-      return
-    }
-
-    const dispatchCmd = parseDispatchCommand(content)
-    if (dispatchCmd) {
-      setPendingEditorDraftPreludes([])
-      const { systemPrompt: dispatchSysPrompt, userPrompt: dispatchUserPrompt } =
-        buildDispatchDecompositionPrompts(dispatchCmd.description, { moaRoles })
-      sendToolFreeCommandMessage(
-        content,
-        'execute',
-        {
-          hiddenPreludeMessages: [
-            { role: 'system', content: dispatchSysPrompt },
-            { role: 'user', content: dispatchUserPrompt },
-          ],
-          dispatchDecomposition: true,
-          dispatchDescription: dispatchCmd.description,
-        },
-      )
-      return
-    }
-
+    // /pipeline, /review and /council run in the turn before the model answers (required-command.mjs):
+    // a normal turn, with the thread's instructions and tools, so it keeps the cached prefix.
     const pipelineCmd = parsePipelineCommand(content)
-    if (pipelineCmd) {
+    const reviewCmd = pipelineCmd ? null : parseReviewCommand(content)
+    const councilCmd = pipelineCmd || reviewCmd ? null : parseCouncilCommand(content)
+    const requiredCommand = pipelineCmd?.action === 'execute'
+      ? { kind: 'pipeline', pipelineId: pipelineCmd.pipelineId, context: pipelineCmd.context }
+      : reviewCmd ? { kind: 'pipeline', pipelineId: 'comprehensive-code-review', context: reviewCmd.focus || '' }
+        : councilCmd ? { kind: 'council', instruction: councilCmd.instruction } : null
+    if (requiredCommand) {
       setPendingEditorDraftPreludes([])
-
-      if (pipelineCmd.action === 'list') {
-        ; (async () => {
-          try {
-            const result = await window.addom?.pipeline?.list?.()
-            if (result?.ok && Array.isArray(result.pipelines) && result.pipelines.length > 0) {
-              const lines = result.pipelines.map((p) =>
-                `• **\`${p.id}\`** — ${p.name}\n  ${p.description || 'No description.'} *(${p.steps?.length || 0} steps)*`,
-              )
-              sendToolFreeCommandMessage(
-                content,
-                'execute',
-                {
-                  hiddenPreludeMessages: [
-                    { role: 'system', content: `The user asked for the list of available pipelines. Present the following list formatted nicely:\n\n${lines.join('\n\n')}\n\nExplain that they can execute any pipeline with \`/pipeline <id> [optional context]\`.` },
-                  ],
-                },
-              )
-            } else {
-              sendToolFreeCommandMessage(content, 'execute', {
-                hiddenPreludeMessages: [
-                  { role: 'system', content: 'No pipelines are currently available. Suggest the user check their MoA configuration.' },
-                ],
-              })
-            }
-          } catch { /* non-fatal */ }
-        })()
-        return
-      }
-
-      sendToolFreeCommandMessage(
-        content,
-        'execute',
-        {
-          hiddenPreludeMessages: [
-            { role: 'system', content: `The user is executing pipeline "${pipelineCmd.pipelineId}".\nContext: ${pipelineCmd.context || 'No additional context provided.'}\nThis is an automated pipeline execution. Acknowledge the pipeline is running and will produce results step by step.` },
-          ],
-          pipelineExecution: true,
-          pipelineId: pipelineCmd.pipelineId,
-          pipelineContext: pipelineCmd.context,
-        },
-      )
-      ; (async () => {
-        try {
-          const result = await window.addom?.pipeline?.execute?.({
-            pipelineId: pipelineCmd.pipelineId,
-            initialContext: pipelineCmd.context,
-            projectFolder,
-          })
-          if (result?.ok && result.steps) {
-            const stepsJson = JSON.stringify({
-              pipelineId: pipelineCmd.pipelineId,
-              steps: result.steps,
-              summary: result.summary || result.finalOutput || '',
-            })
-            sendToolFreeCommandMessage(
-              `Pipeline "${pipelineCmd.pipelineId}" complete - ${result.steps.length} steps finished.`,
-              'execute',
-              {
-                hiddenPreludeMessages: [
-                  { role: 'system', content: `The pipeline has completed. Present these results to the user in a clear, structured format:\n\n${stepsJson}` },
-                ],
-                pipelineResult: true,
-              },
-            )
-          } else if (result && !result.ok) {
-            sendToolFreeCommandMessage(
-              `Pipeline failed: ${result.message || result.error || 'unknown error'}`,
-              'execute',
-              { hiddenPreludeMessages: [] },
-            )
-          }
-        } catch { /* non-fatal */ }
-      })()
-      return
-    }
-
-    const councilCmd = parseCouncilCommand(content)
-    if (councilCmd) {
-      setPendingEditorDraftPreludes([])
-      sendToolFreeCommandMessage(
-        content,
-        'execute',
-        {
-          hiddenPreludeMessages: [
-            { role: 'system', content: 'The user is running an LLM Council session. Multiple AI models will analyze the same task in parallel, then their outputs will be synthesized into a consensus report. Acknowledge the council is running and explain that results will appear once all models complete.' },
-          ],
-          councilExecution: true,
-          councilInstruction: councilCmd.instruction,
-        },
-      )
-      ; (async () => {
-        try {
-          const started = await window.addom?.council?.start?.({
-            instruction: councilCmd.instruction,
-            projectFolder,
-            threadId: activeThreadId,
-          })
-          if (!started?.ok || !started.executionId) {
-            sendToolFreeCommandMessage(
-              `Council failed: ${started?.message || started?.error || 'unknown error'}`,
-              'execute',
-              { hiddenPreludeMessages: [] },
-            )
-            return
-          }
-          const result = await waitForMoaExecutionResult({
-            getStatus: (executionId) => window.addom?.council?.getStatus?.(executionId),
-            executionId: started.executionId,
-          })
-          if (result?.ok && result.synthesisPrompts) {
-            sendToolFreeCommandMessage(
-              'Council outputs collected - synthesizing consensus...',
-              'execute',
-              {
-                hiddenPreludeMessages: [
-                  { role: 'system', content: result.synthesisPrompts.systemPrompt },
-                  { role: 'user', content: result.synthesisPrompts.userPrompt },
-                ],
-                councilSynthesis: true,
-              },
-            )
-          } else if (result && !result.ok) {
-            sendToolFreeCommandMessage(
-              `Council failed: ${result.message || result.error || 'unknown error'}`,
-              'execute',
-              { hiddenPreludeMessages: [] },
-            )
-          }
-        } catch { /* non-fatal */ }
-      })()
-      return
-    }
-
-    const reviewCmd = parseReviewCommand(content)
-    if (reviewCmd) {
-      setPendingEditorDraftPreludes([])
-      const focusText = reviewCmd.focus
-        ? `Focus area: ${reviewCmd.focus}`
-        : 'Review the entire project'
-      sendToolFreeCommandMessage(
-        content,
-        'execute',
-        {
-          hiddenPreludeMessages: [
-            { role: 'system', content: `The user is running a comprehensive code review pipeline. Three review passes will execute sequentially: Structural -> Security -> Performance. Each pass chains its output to the next. Acknowledge the review is starting and explain that results will arrive in three passes.\n\n${focusText}` },
-          ],
-          pipelineExecution: true,
-          pipelineId: 'comprehensive-code-review',
-          pipelineContext: reviewCmd.focus,
-        },
-      )
-      ; (async () => {
-        try {
-          const started = await window.addom?.pipeline?.start?.({
-            pipelineId: 'comprehensive-code-review',
-            initialContext: reviewCmd.focus || '',
-            projectFolder,
-            threadId: activeThreadId,
-          })
-          if (!started?.ok || !started.executionId) {
-            sendToolFreeCommandMessage(
-              `?? Review failed: ${started?.message || started?.error || 'unknown error'}`,
-              'execute',
-              { hiddenPreludeMessages: [] },
-            )
-            return
-          }
-          const result = await waitForMoaExecutionResult({
-            getStatus: (executionId) => window.addom?.pipeline?.getStatus?.(executionId),
-            executionId: started.executionId,
-          })
-          if (result?.ok && result.steps) {
-            const stepsJson = JSON.stringify({
-              pipelineId: 'comprehensive-code-review',
-              steps: result.steps,
-              summary: result.summary || result.finalOutput || '',
-            })
-            sendToolFreeCommandMessage(
-              `?? Code review complete — ${result.steps.length} passes finished.`,
-              'execute',
-              {
-                hiddenPreludeMessages: [
-                  { role: 'system', content: `The code review pipeline has completed. Present these results to the user in a clear, structured format:\n\n${stepsJson}` },
-                ],
-                pipelineResult: true,
-              },
-            )
-          } else if (result && !result.ok) {
-            sendToolFreeCommandMessage(
-              `?? Review failed: ${result.message || result.error || 'unknown error'}`,
-              'execute',
-              { hiddenPreludeMessages: [] },
-            )
-          }
-        } catch { /* non-fatal */ }
-      })()
+      sendMessage(content, 'execute', { turnOptions: { requiredCommand } })
       return
     }
 
@@ -648,52 +470,34 @@ export function useChatPanelComposerActions({
     sendMessage(content, undefined, { hiddenPreludeMessages: matchingEditorPreludeMessages })
   }, [
     activeThreadId,
-    projectFolder,
     canSend,
+    isStreaming,
+    t,
     composerBlocksRef,
     composerDraftTextRef,
+    composerRoleTargetsRef,
     attachedImagesRef,
     selectedProvider,
     selectedModel,
+    selectedProviderManifest,
     fileAttachmentsEnabled,
     imageAttachmentsEnabled,
-    addAssistantPlaceholder,
-    getChatState,
-    markError,
-    pushNotice,
-    setAttachedImages,
-    setComposerDraftText,
-    setComposerBlocks,
-    sendCompactionCommand,
-    sendOrchestratedAgentCommand,
-    pendingEditorDraftPreludes,
-    setPendingEditorDraftPreludes,
-    sendMessage,
-    sendToolFreeCommandMessage,
-    complianceMode,
-    moaRoles,
+    acceptsFileAttachment,
+    addAssistantPlaceholder, getChatState, markError, pushNotice, coreSettings, setAttachedImages,
+    setComposerDraftText, setComposerBlocks, sendCompactionCommand, sendOrchestratedAgentCommand,
+    dismissLocalCommandNotice, pendingEditorDraftPreludes, setPendingEditorDraftPreludes,
+    sendMessage, sendDuringTurn, complianceMode, moaRoles, setComposerFromMarkdownText,
   ])
 
-  const handleInsertDirectAgentTarget = useCallback(({ route, roles }) => {
-    const selected = Array.isArray(roles) ? roles : []
-    const preferredRoute = String(route || '').trim()
-    const mentions = selected
-      .map((role) => formatRoleMention(role))
-      .filter(Boolean)
-      .join(' ')
-      .trim()
-    if (!mentions) return
+  const handleInsertDirectAgentTarget = useCallback(({ roles }) => {
+    setComposerRoleTargets(normalizeComposerRoleTargets([...(composerRoleTargetsRef?.current || []), ...(roles || [])]))
+    requestAnimationFrame(() => composerInputRef?.current?.focus?.())
+  }, [setComposerRoleTargets, composerRoleTargetsRef, composerInputRef])
 
-    setComposerDraftText((prev) => {
-      const current = String(prev || '')
-      const trimmed = current.trim()
-      if (!trimmed) return `${mentions} `
-      if (isDirectAgentCommandText(trimmed)) return current
-      if (preferredRoute === 'orchestrated_single' && selected.length === 1 && trimmed.startsWith('@')) return current
-      return `${mentions} ${current}`.trimStart()
-    }, { focusComposer: true })
-  }, [setComposerDraftText])
-
+  const { handleEditMessage, handleRetryMessage } = useChatMessageActions({ activeThreadId, isStreaming, getChatState, sendMessage, t,
+    composerBlocksRef, composerDraftTextRef, attachedImagesRef, setAttachedImages, setComposerFromMarkdownText,
+    fileAttachmentsEnabled, imageAttachmentsEnabled, acceptsFileAttachment, selectedProvider, selectedModel, pushNotice,
+  })
   const handleKeyDown = useCallback((e, meta = {}) => {
     if (devPerfEnabled && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
       if (keydownStartRef) keydownStartRef.current = performance.now()
@@ -705,11 +509,23 @@ export function useChatPanelComposerActions({
       return
     }
     if (meta?.editorKind !== 'draft') return
+    // A follow-up of only pasted chips or attachments queues too.
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && isStreaming
+      && (String(composerDraftTextRef?.current || '').trim() || composerBlocksRef?.current?.length || attachedImagesRef?.current?.length)) {
+      e.preventDefault()
+      void send({ queue: true })
+      return
+    }
+    if (e.key === 'ArrowUp' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.isComposing
+      && !String(composerDraftTextRef?.current || '') && !composerBlocksRef?.current?.length && !isStreaming) {
+      const prompt = (getChatState()?.messages || []).findLast((message) => message.role === 'user' && !message.timelineAction)
+      if (prompt) { e.preventDefault(); void handleEditMessage(prompt, { recall: true }); return }
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       void send()
     }
-  }, [devPerfEnabled, keydownStartRef, send])
+  }, [devPerfEnabled, keydownStartRef, send, composerDraftTextRef, composerBlocksRef, attachedImagesRef, isStreaming, getChatState, handleEditMessage])
 
   const focusComposerInput = useCallback((event) => {
     const target = event?.target
@@ -720,11 +536,17 @@ export function useChatPanelComposerActions({
   }, [composerInputRef])
 
   return {
+    clearComposerCommandError, dismissLocalCommandNotice,
+    localCommandNotice: localCommandNotice?.threadId === activeThreadId ? localCommandNotice : null,
+    composerCommandError: commandError?.threadId === activeThreadId && commandError?.draft === composerDraftTextRef?.current && commandError?.blocks === composerBlocksRef?.current ? commandError?.text || '' : '',
     handleComposerPaste,
     handleComposerDrop,
     handleComposerFilesSelected,
     sendMessage,
+    sendCompactionCommand,
     send,
+    sendDuringTurn, supportsTurnMessages, turnMessageQueue,
+    handleEditMessage, handleRetryMessage,
     handleInsertDirectAgentTarget,
     handleKeyDown,
     focusComposerInput,

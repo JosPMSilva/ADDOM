@@ -1,4 +1,6 @@
 import { isLikelyLongRunningCommand } from './command-tools-command-classifier.mjs'
+import { stripTerminalAnsi } from './terminal-session-output-text.mjs'
+import { cleanTerminalTail, cleanTerminalText } from '../../common/terminal/terminal-escape-text.mjs'
 
 const DEFAULT_MAX_COMMAND_OUTPUT_CHARS = 200_000
 const TRUNCATED_STREAM_TAIL_PREVIEW_CHARS = 1_800
@@ -54,7 +56,7 @@ function trimTailPreviewLines(text, maxLines = TRUNCATED_STREAM_TAIL_PREVIEW_MAX
 }
 
 function formatStream(name, state) {
-  const body = state.text.trimEnd()
+  const body = stripTerminalAnsi(cleanTerminalText(state.text)).trimEnd()
   if (!body) return ''
   const maxChars = Number.isFinite(Number(state?.maxChars)) ? Number(state.maxChars) : DEFAULT_MAX_COMMAND_OUTPUT_CHARS
   const suffix = state.truncated ? `\n[${name} truncated at ${maxChars} chars]` : ''
@@ -67,7 +69,8 @@ function buildTruncatedStreamSummary(name, state) {
   const totalChars = Math.max(capturedChars, Number(state?.totalChars || 0))
   const omittedChars = Math.max(0, totalChars - capturedChars)
   const lineCount = estimateStreamLineCount(state)
-  const tailPreview = trimTailPreviewLines(state?.tailPreview)
+  const tail = String(state?.tailPreview || '')
+  const tailPreview = trimTailPreviewLines(stripTerminalAnsi(cleanTerminalTail(tail, { cut: totalChars > tail.length })))
   const parts = [
     `- ${name}: captured ${capturedChars.toLocaleString()} / ${totalChars.toLocaleString()} chars`,
   ]

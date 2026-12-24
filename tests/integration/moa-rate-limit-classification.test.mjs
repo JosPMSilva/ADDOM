@@ -17,7 +17,6 @@ test('delegation summary counts rate-limited agents separately from generic fail
 test('delegation text includes rate-limited summary counts and per-agent status', () => {
   const text = formatDelegationText({
     status: 'completed_with_errors',
-    pattern: 'review_gate',
     taskCount: 1,
     requestedTaskCount: 3,
     plannedTaskCount: 1,
@@ -43,7 +42,6 @@ test('delegation text includes rate-limited summary counts and per-agent status'
   })
 
   assert.match(text, /Rate limited:\s*1/i)
-  assert.match(text, /Pattern:\s*review_gate/i)
   assert.match(text, /Requested tasks:\s*3/i)
   assert.match(text, /Planned tasks:\s*1/i)
   assert.match(text, /Executed tasks:\s*1/i)

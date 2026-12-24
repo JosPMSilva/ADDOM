@@ -1,44 +1,34 @@
-import { buildProviderTruncationEffectivePromptBudget, buildSafeProviderTruncationOccupancyEstimate } from '../../common/chat/provider-truncation-budget-policy.mjs'
-import { updateOpenAIContinuationContext } from '../api-clients/openai-continuation-context.mjs'
-import { COMPACTION_MODES } from './continuity/compaction-mode-contract.mjs'
-import { resolveOpenAIPreCallCompactionDecision } from './continuity/openai-precall-compaction-decision.mjs'
-import { buildAnthropicProviderRequestContext, buildProviderTruncationCriticalTaskState } from './chat-stream-precall-budget.mjs'
-import { assignCompactionDiagnostics, buildCurrentOpenAIRequestContext, injectCompactionImminentAwareness, injectProviderChainResumedAfterHandoff, injectProviderTruncationResumedAfterHandoff } from './chat-stream-precall-compaction-helpers.mjs'
+import { summaryUsageReporter } from './dispatch-envelope-precall.mjs'
+import { preparePreCallDispatchSelection } from './precall-dispatch-selection.mjs'
+import { createCompactionWaitReporter, createCompactionActivityReporter } from './continuity/compaction-wait-notice.mjs'
+import { resolveOpenAIStoreState } from './openai-store-state.mjs'
+import { invalidateOpenAIThreadState as invalidateStoredOpenAIChain } from '../api-clients/openai-thread-state-service.mjs'
 import {
   emitAdaptiveBudgetUserNote,
   applyPreCallHistoryConditioning,
-  resolveLatestPersistedContextUsage,
 } from './chat-stream-precall-history-conditioning.mjs'
-import {
-  handleAutomaticOpenAIAccountCompaction,
-  handleManualOpenAICompactionCommand,
-} from './chat-stream-precall-openai-command.mjs'
-import { estimateDispatchedPromptOccupancy } from './context-occupancy-estimator.mjs'
-import {
-  buildPromptBudgetDiagnosticSnapshot,
-  resolveProviderPromptBudgetProfile,
-} from './provider-prompt-budget-profile.mjs'
-import {
-  buildPreCallContinuityIdentity,
-  createOpenAIProviderNativeCompactionRunner,
-  resolveEffectivePreCallCommandOptions,
-} from './chat-stream-precall-round-context.mjs'
+import { handleManualLocalCompactionCommand } from './chat-stream-manual-local-compaction.mjs'
+import { buildPromptBudgetDiagnosticSnapshot } from './provider-prompt-budget-profile.mjs'
+import { resolveCompactionTriggerTokens } from '../../common/chat/price-step-compaction.mjs'
+import { combinedCompaction, emitPostCompactionEstimate } from './chat-post-compaction-estimate.mjs'
+import { buildPreCallContinuityIdentity } from './chat-stream-precall-round-context.mjs'
+import { normalizeManualCompactionTurnOptions } from './chat-stream-precall-budget.mjs'
+import { countRequestContext } from './context-count-layers.mjs'
 
 export async function preparePreCallRoundContext({
   history = [],
   round = 0,
   rollingUsage = {},
   userMessage = '',
-  turnToolResults = [],
-  turnReasoningSegments = [],
   errorDiagnostics = {},
   providerId = '',
   model = '',
-  adapterProfile = null,
   promptBudgetProfile = null,
+  resolveLearnedBudgetProfile,
   activeToolDefinitions = {},
+  providerTools = activeToolDefinitions,
+  providerTokenCount = false,
   providerRuntimeSettings = null,
-  continuityPolicy = null,
   openAIExecutionAuthContext = null,
   activeProjectId = '',
   activeThreadId = '',
@@ -48,7 +38,6 @@ export async function preparePreCallRoundContext({
   continuityRuntime = null,
   modelContext = {},
   loop,
-  latestOpenAICompactionId = '',
   send = () => {},
   persistTimelineEvent = () => {},
   buildPreCallContinuityInput,
@@ -56,75 +45,69 @@ export async function preparePreCallRoundContext({
   applyCompactionIfNeeded,
   estimateHistoryTokens,
   resolveOpenAIThreadContinuation,
+  invalidateOpenAIThreadState = invalidateStoredOpenAIChain,
   pushUniqueRuntimeValue,
-  upsertOpenAIThreadState = () => {},
+  renderTurnState = null,
+  readTaskNotes = null,
 } = {}) {
+  // The compaction point is read live each round, like the permission mode, so a change made
+  // during a turn applies to the next request, as the context meter already shows.
+  if (typeof loop?.readProviderRuntimeSettings === 'function') {
+    providerRuntimeSettings = loop.readProviderRuntimeSettings() || providerRuntimeSettings
+  }
+  const configuredTriggerTokens = providerRuntimeSettings?.[providerId]?.autoCompactTokenLimit || 0
+  const compactionTriggerTokens = resolveCompactionTriggerTokens({ providerId, modelId: model ?? '',
+    modelLimitTokens: modelContext?.limitTokens, configuredTokens: configuredTriggerTokens,
+    authMethod: openAIExecutionAuthContext?.authMethod || 'api_key' })
+  const onSummaryUsage = summaryUsageReporter({ activeThreadId, activeTurnId, round, rollingUsage, send, persistTimelineEvent })
+  const onSummaryWait = continuityRuntime?.onSummaryWait || createCompactionWaitReporter({
+    threadId: activeThreadId, turnId: activeTurnId, send, persistTimelineEvent })
+  const onSummaryActive = continuityRuntime?.onSummaryActive || createCompactionActivityReporter({ threadId: activeThreadId, turnId: activeTurnId, send })
+  // The Turn State block, rendered once. Counts prepare the request with it,
+  // as the dispatch does.
+  const turnState = String((typeof renderTurnState === 'function' && renderTurnState()) || '').trim()
+  const requestContext = countRequestContext({ threadId: activeThreadId, turnId: activeTurnId, turnState,
+    turnStateChangeKey: renderTurnState?.lastChangeKey, turnStateEpoch: renderTurnState?.lastEpoch })
+  const { effectivePromptBudget, resolvedPromptBudgetProfile, destinationContextBudget, countAnchor,
+    preCallOccupancyEstimateTokens, continuityInput } = await preparePreCallDispatchSelection({
+    history, providerId, model, apiKey, promptBudgetProfile, providerRuntimeSettings, turnOptions, resolveLearnedBudgetProfile,
+    modelContext, activeToolDefinitions, activeThreadId, activeTurnId, authMethod: openAIExecutionAuthContext?.authMethod || 'api_key',
+    round, rollingUsage, userMessage, buildPreCallContinuityInput, errorDiagnostics, continuityRuntime, abortSignal: loop?.abortController?.signal,
+    requestContext })
+  const providerCount = providerTokenCount ? { tools: providerTools, requestContext } : null
+  const openAIContinuityEnabled = String(providerId || '').trim().toLowerCase() === 'openai'
+  const { effectiveOpenAIRuntimeSettings, shouldStoreOpenAIState } = resolveOpenAIStoreState({
+    providerId, providerRuntimeSettings, openAIExecutionAuthContext })
+  const currentProviderRequestContext = (
+    turnOptions?.processingMode === 'standard' || turnOptions?.processingMode === 'fast'
+  )
+    ? { processingMode: turnOptions.processingMode }
+    : undefined
+  // A summary forked from this round's request is sent as the round sends it, so it reads the
+  // round's prompt cache: the same stored state (an API-key request with store on replays its
+  // reasoning as item references, which a request with store off cannot carry) and the same tier.
+  // Its response chain is never sent (summary-call.mjs).
+  const forkRequestContext = { ...requestContext, ...(currentProviderRequestContext || {}),
+    ...(openAIContinuityEnabled ? { openai: { store: shouldStoreOpenAIState } } : {}) }
+  if (typeof compactHistoryForContextWindow === 'function') {
+    const compactHistory = compactHistoryForContextWindow
+    compactHistoryForContextWindow = (rows, options = {}) => compactHistory(rows, { ...options, projectId: activeProjectId, activeTurnId, onSummaryUsage, onSummaryWait, onSummaryActive,
+      requestContext: options.requestContext || requestContext, forkRequestContext: options.forkRequestContext || forkRequestContext,
+      countAnchor: options.countAnchor !== undefined ? options.countAnchor : countAnchor, providerRuntimeSettings,
+      contextBudget: options.contextBudget || destinationContextBudget,
+      compactionRoute: continuityRuntime?.compactionRoute || null, readTaskNotes,
+      authMethod: openAIExecutionAuthContext?.authMethod || 'api_key',
+      configuredTriggerTokens,
+      spendingAlertUsd: providerRuntimeSettings?.compaction?.spendingAlertUsd ?? null,
+      summaryModelLimits: { inputTokens: modelContext?.limitTokens, outputTokens: modelContext?.maxOutputTokens,
+        inputCeilingTokens: resolvedPromptBudgetProfile?.localPreflightInputCeilingTokens }, activeToolDefinitions,
+      // Compaction near its trigger may ask the provider to count the envelope,
+      // captured with the tools this round sends.
+      providerCount: options.providerCount === undefined ? providerCount : options.providerCount })
+  }
   let compaction = null
   let preparedHistory = null
-  let continuityPacketPayload = null
-  const preCallPromptOccupancyEstimate = estimateDispatchedPromptOccupancy({
-    history,
-    activeToolDefinitions,
-    providerId,
-    model,
-  })
-  const latestPersistedContextUsage = resolveLatestPersistedContextUsage(activeThreadId)
-  const {
-    preCallOccupancyEstimateTokens,
-    continuityInput,
-  } = buildPreCallContinuityInput({
-    history,
-    round,
-    rollingUsage,
-    userMessage,
-    latestContextUsage: latestPersistedContextUsage,
-    promptOccupancyEstimateTokens: preCallPromptOccupancyEstimate.tokenEstimate,
-    promptOccupancyEstimateConfidence: preCallPromptOccupancyEstimate.occupancyConfidence,
-    promptOccupancyEstimateMethod: preCallPromptOccupancyEstimate.occupancyMethod,
-  })
-  errorDiagnostics.preCallOccupancyEstimateTokens = Number(preCallOccupancyEstimateTokens || 0) || 0
-  const safePreCallOccupancyEstimateTokens = buildSafeProviderTruncationOccupancyEstimate(
-    preCallOccupancyEstimateTokens,
-  )
-  const providerTruncationCriticalTaskState = buildProviderTruncationCriticalTaskState({
-    turnToolResults,
-    turnReasoningSegments,
-  })
-  const effectivePromptBudget = buildProviderTruncationEffectivePromptBudget({
-    modelContextLimitTokens: modelContext?.limitTokens,
-    maxOutputTokens: modelContext?.maxOutputTokens,
-  })
-  errorDiagnostics.preCallSafeOccupancyEstimateTokens = Number(safePreCallOccupancyEstimateTokens || 0) || 0
-  errorDiagnostics.effectivePromptBudgetTokens = Number(effectivePromptBudget.effectivePromptBudgetTokens || 0) || 0
-  errorDiagnostics.promptBudgetOutputReserveTokens = Number(effectivePromptBudget.outputReserveTokens || 0) || 0
-  errorDiagnostics.promptBudgetSafetyReserveTokens = Number(effectivePromptBudget.safetyReserveTokens || 0) || 0
-  errorDiagnostics.providerTruncationCriticalTaskActive = providerTruncationCriticalTaskState.active === true
-  errorDiagnostics.providerTruncationCriticalTaskReasons = [...(providerTruncationCriticalTaskState.reasons || [])]
-  const {
-    openAICommandTurnOptions,
-    effectiveOpenAICommandTurnOptions,
-    effectiveAnthropicCommandTurnOptions,
-    openAIContinuityEnabled,
-    anthropicContinuityEnabled,
-  } = resolveEffectivePreCallCommandOptions({
-    turnOptions,
-    providerId,
-    providerRuntimeSettings,
-    continuityPolicy,
-    model,
-    activeThreadId,
-    activeTurnId,
-    send,
-    persistTimelineEvent,
-  })
-  const resolvedPromptBudgetProfile = promptBudgetProfile && typeof promptBudgetProfile === 'object'
-    ? promptBudgetProfile
-    : resolveProviderPromptBudgetProfile({
-      providerId,
-      modelId: model,
-      runtimeSettings: providerRuntimeSettings,
-      requestContext: turnOptions,
-    })
+  const manualCompaction = normalizeManualCompactionTurnOptions(turnOptions)
   Object.assign(
     errorDiagnostics,
     buildPromptBudgetDiagnosticSnapshot(resolvedPromptBudgetProfile),
@@ -147,500 +130,103 @@ export async function preparePreCallRoundContext({
     providerId,
     model,
   })
-  const resolvedAdapterProfile = adapterProfile && typeof adapterProfile === 'object'
-    ? adapterProfile
-    : null
-  const openAIModelSupport = openAIContinuityEnabled
-    ? (resolvedAdapterProfile?.openaiRuntimeSupport || null)
-    : null
-  const initialOpenAIPreCallCompactionDecision = resolveOpenAIPreCallCompactionDecision({
-    providerId,
-    modelId: String(model ?? ''),
-    modelSupport: openAIModelSupport,
-    providerRuntimeSettings,
-    continuityPolicy,
-    requestContext: effectiveOpenAICommandTurnOptions,
-    previousResponseId: '',
-    openAIExecutionAuthContext,
-    occupancyEstimateTokens: Number(safePreCallOccupancyEstimateTokens || 0) || 0,
-    modelContextLimitTokens: Number(modelContext?.limitTokens || 0) || 0,
-    criticalTaskState: providerTruncationCriticalTaskState,
-  })
-  const usingExperimentalOpenAIWebSocketTransport = (
-    openAIContinuityEnabled
-    && String(providerRuntimeSettings?.openai?.transportMode || '').trim().toLowerCase() === 'responses_websocket_experimental'
-  )
-  const openAIContinuation = openAIContinuityEnabled
+  let effectiveOpenAIContinuation = openAIContinuityEnabled
     ? resolveOpenAIThreadContinuation({
       threadId: activeThreadId,
       model: String(model ?? ''),
       toolsetHash,
       systemPromptHash,
       continuitySignature,
-      usePreviousResponseId: initialOpenAIPreCallCompactionDecision.effectiveOpenAIRuntimeSettings.usePreviousResponseId !== false,
-      useConversationState: initialOpenAIPreCallCompactionDecision.effectiveOpenAIRuntimeSettings.useConversationState === true,
+      usePreviousResponseId: effectiveOpenAIRuntimeSettings.usePreviousResponseId !== false,
+      useConversationState: effectiveOpenAIRuntimeSettings.useConversationState === true,
     })
     : null
-  const pendingProviderTruncationResume = (
-    openAIContinuation?.pendingProviderTruncationResume
-    && typeof openAIContinuation.pendingProviderTruncationResume === 'object'
-  )
-    ? openAIContinuation.pendingProviderTruncationResume
-    : null
 
-  if (String(openAIContinuation?.invalidReason || '').trim()) {
+  if (String(effectiveOpenAIContinuation?.invalidReason || '').trim()) {
     pushUniqueRuntimeValue(
       errorDiagnostics.surfacePolicyReresolution,
-      String(openAIContinuation.invalidReason || '').trim(),
+      String(effectiveOpenAIContinuation.invalidReason || '').trim(),
     )
   }
-  const openAIPreCallCompactionDecision = resolveOpenAIPreCallCompactionDecision({
-    providerId,
-    modelId: String(model ?? ''),
-    modelSupport: openAIModelSupport,
-    providerRuntimeSettings,
-    continuityPolicy,
-    requestContext: effectiveOpenAICommandTurnOptions,
-    previousResponseId: String(openAIContinuation?.previousResponseId || '').trim(),
-    openAIExecutionAuthContext,
-    accountBridgeThreadId: String(
-      openAIContinuation?.accountBridgeThreadId
-      || openAIContinuation?.state?.metadata?.accountBridgeThreadId
-      || ''
-    ).trim(),
-    occupancyEstimateTokens: Number(safePreCallOccupancyEstimateTokens || 0) || 0,
-    modelContextLimitTokens: Number(modelContext?.limitTokens || 0) || 0,
-    criticalTaskState: providerTruncationCriticalTaskState,
-  })
-  const {
-    openAICompactionStrategy,
-    providerChainCompactionUsable: openAIProviderChainCompactionUsable,
-    shouldStoreOpenAIState,
-    automaticAccountCompactionDecision,
-    manualDecision,
-    contextManagementDiagnostics,
-  } = openAIPreCallCompactionDecision
-  if (contextManagementDiagnostics && typeof contextManagementDiagnostics === 'object') {
-    errorDiagnostics.contextManagementStrategy = contextManagementDiagnostics.selectedStrategy
-    errorDiagnostics.contextManagementSkippedReasons = Array.isArray(contextManagementDiagnostics.skippedReasons)
-      ? [...contextManagementDiagnostics.skippedReasons]
-      : []
-    errorDiagnostics.contextManagementFallbackStrategy = contextManagementDiagnostics.fallbackStrategy
-    errorDiagnostics.contextManagementFallbackReason = contextManagementDiagnostics.fallbackReason
-    errorDiagnostics.contextManagementThresholdTokens = Number(contextManagementDiagnostics.thresholdTokens || 0) || 0
-  }
-
-  let effectiveOpenAIContinuation = openAIContinuation
-  let currentProviderRequestContext = (
-    turnOptions?.processingMode === 'standard' || turnOptions?.processingMode === 'fast'
-  )
-    ? { processingMode: turnOptions.processingMode }
-    : undefined
-  let nextLatestOpenAICompactionId = String(latestOpenAICompactionId || '')
-  let commandOnly = false
-  let commandOnlyAssistantText = ''
-  let effectiveCompactionStrategyMode = String(openAICompactionStrategy.mode || COMPACTION_MODES.NONE)
-  let selectedCompactionMode = String(openAIPreCallCompactionDecision.selectedCompactionMode || COMPACTION_MODES.LOCAL_SUMMARY)
-  let candidateCompactionModes = [...(openAIPreCallCompactionDecision.candidateCompactionModes || [])]
-  let compactionFailureReason = ''
-  let fallbackCompactionMode = ''
-  let fallbackReason = ''
-  let compactionEventType = ''
-  let compactionEventPhase = ''
-  let compactionEventOccurred = null
-  let canonicalHandoffUsed = null
-  let carryForwardSource = ''
-  let manualCompactionAppliedPreCall = false
-  let automaticAccountCompactionAppliedPreCall = false
-  let providerChainCompactionAppliedAutomatic = false
-  let providerTruncationResumedAfterInjected = false
-  assignCompactionDiagnostics(errorDiagnostics, {
-    selectedCompactionMode,
-    candidateCompactionModes,
-    compactionEventType,
-    compactionEventPhase,
-    compactionEventOccurred,
-    canonicalHandoffUsed,
-    carryForwardSource,
-  })
-
-  if (anthropicContinuityEnabled) {
-    currentProviderRequestContext = {
-      ...(currentProviderRequestContext || {}),
-      ...buildAnthropicProviderRequestContext({
-        providerRuntimeSettings,
-        effectiveAnthropicCommandTurnOptions,
-        continuityPolicy,
-        modelContext,
-        providerTruncationCriticalTaskState,
-      }),
+  const buildOpenAIRequestContext = () => (openAIContinuityEnabled
+    ? {
+      previousResponseId: String(effectiveOpenAIContinuation?.previousResponseId || ''),
+      conversationId: String(effectiveOpenAIContinuation?.conversationId || ''),
+      store: shouldStoreOpenAIState,
     }
-  }
+    : undefined)
 
-  if (openAICommandTurnOptions.forceManualCompaction) {
-    const manualCommandResult = await handleManualOpenAICompactionCommand({
-      enabled: true,
-      continuityPolicy,
-      history,
-      model,
-      effectiveOpenAIContinuation,
-      apiKey,
-      preCallOccupancyEstimateTokens,
-      activeThreadId,
-      activeTurnId,
-      activeProjectId,
-      toolsetHash,
-      systemPromptHash,
-      continuitySignature,
-      shouldStoreOpenAIState,
-      openAIExecutionAuthContext,
-      usingExperimentalOpenAIWebSocketTransport,
-      openAICommandTurnOptions,
-      manualDecision,
-      effectiveCompactionStrategyMode,
-      send,
-      persistTimelineEvent,
-      upsertOpenAIThreadState,
-      nextLatestOpenAICompactionId,
+  if (manualCompaction.requested) {
+    const manual = await handleManualLocalCompactionCommand({
+      providerId, modelContext, loop, compactHistoryForContextWindow, applyCompactionIfNeeded, activeToolDefinitions,
+      history, model, apiKey, activeThreadId, activeTurnId, send, persistTimelineEvent,
     })
-    candidateCompactionModes = [...(manualCommandResult.candidateCompactionModes || candidateCompactionModes)]
-    compactionFailureReason = String(manualCommandResult.compactionFailureReason || compactionFailureReason)
-    fallbackCompactionMode = String(manualCommandResult.fallbackCompactionMode || fallbackCompactionMode)
-    fallbackReason = String(manualCommandResult.fallbackReason || fallbackReason)
-    compactionEventType = String(manualCommandResult.compactionEventType || compactionEventType)
-    compactionEventPhase = String(manualCommandResult.compactionEventPhase || compactionEventPhase)
-    compactionEventOccurred = Object.prototype.hasOwnProperty.call(manualCommandResult, 'compactionEventOccurred')
-      ? manualCommandResult.compactionEventOccurred
-      : compactionEventOccurred
-    selectedCompactionMode = String(manualCommandResult.selectedCompactionMode || selectedCompactionMode)
-    effectiveCompactionStrategyMode = String(
-      manualCommandResult.effectiveCompactionStrategyMode || effectiveCompactionStrategyMode,
-    )
-    effectiveOpenAIContinuation = manualCommandResult.effectiveOpenAIContinuation || effectiveOpenAIContinuation
-    nextLatestOpenAICompactionId = String(
-      manualCommandResult.nextLatestOpenAICompactionId || nextLatestOpenAICompactionId,
-    )
-    manualCompactionAppliedPreCall = manualCommandResult.manualCompactionAppliedPreCall === true
-    commandOnly = manualCommandResult.commandOnly === true
-    commandOnlyAssistantText = commandOnly
-      ? String(manualCommandResult.commandOnlyAssistantText || '')
-      : ''
-  }
-
-  if (
-    !commandOnly
-    && automaticAccountCompactionDecision?.shouldAttempt === true
-  ) {
-    const automaticAccountCompactionResult = await handleAutomaticOpenAIAccountCompaction({
-      enabled: true,
-      automaticDecision: automaticAccountCompactionDecision,
-      model,
-      effectiveOpenAIContinuation,
-      activeThreadId,
-      activeTurnId,
-      activeProjectId,
-      toolsetHash,
-      systemPromptHash,
-      continuitySignature,
-      shouldStoreOpenAIState,
-      send,
-      persistTimelineEvent,
-      upsertOpenAIThreadState,
-      nextLatestOpenAICompactionId,
-    })
-    if (automaticAccountCompactionResult.handled) {
-      candidateCompactionModes = [...(automaticAccountCompactionResult.candidateCompactionModes || candidateCompactionModes)]
-      compactionFailureReason = String(automaticAccountCompactionResult.compactionFailureReason || compactionFailureReason)
-      fallbackCompactionMode = String(automaticAccountCompactionResult.fallbackCompactionMode || fallbackCompactionMode)
-      fallbackReason = String(automaticAccountCompactionResult.fallbackReason || fallbackReason)
-      compactionEventType = String(automaticAccountCompactionResult.compactionEventType || compactionEventType)
-      compactionEventPhase = String(automaticAccountCompactionResult.compactionEventPhase || compactionEventPhase)
-      compactionEventOccurred = Object.prototype.hasOwnProperty.call(automaticAccountCompactionResult, 'compactionEventOccurred')
-        ? automaticAccountCompactionResult.compactionEventOccurred
-        : compactionEventOccurred
-      selectedCompactionMode = String(automaticAccountCompactionResult.selectedCompactionMode || selectedCompactionMode)
-      effectiveCompactionStrategyMode = String(
-        automaticAccountCompactionResult.automaticAccountCompactionAppliedPreCall === true
-          ? COMPACTION_MODES.CODEX_THREAD_COMPACTION
-          : effectiveCompactionStrategyMode,
-      )
-      effectiveOpenAIContinuation = automaticAccountCompactionResult.effectiveOpenAIContinuation || effectiveOpenAIContinuation
-      nextLatestOpenAICompactionId = String(
-        automaticAccountCompactionResult.nextLatestOpenAICompactionId || nextLatestOpenAICompactionId,
-      )
-      automaticAccountCompactionAppliedPreCall = automaticAccountCompactionResult.automaticAccountCompactionAppliedPreCall === true
+    // Resolved before the compaction ran, so it would continue the replaced history.
+    if (manual?.compacted && effectiveOpenAIContinuation) {
+      effectiveOpenAIContinuation = { ...effectiveOpenAIContinuation, previousResponseId: '', conversationId: '', invalidReason: 'manual_compaction' }
     }
-  }
-
-  if (commandOnly) {
-    assignCompactionDiagnostics(errorDiagnostics, {
-      selectedCompactionMode,
-      candidateCompactionModes,
-      compactionFailureReason,
-      fallbackCompactionMode,
-      fallbackReason,
-      compactionEventType,
-      compactionEventPhase,
-      compactionEventOccurred,
-      canonicalHandoffUsed,
-      carryForwardSource,
-    })
-    const requestedCompactionMode = String(
-      effectiveCompactionStrategyMode || COMPACTION_MODES.NONE
-    )
-    const currentOpenAIRequestContext = buildCurrentOpenAIRequestContext({
-      openAIContinuityEnabled,
-      effectiveOpenAIContinuation,
-      shouldStoreOpenAIState,
-      openAIProviderChainCompactionUsable,
-      requestedCompactionMode,
-      forceProviderTruncation: effectiveOpenAICommandTurnOptions.forceServerSideCompaction === true,
-      providerTruncationThresholdTokens: Number(openAICompactionStrategy.thresholdTokens || 0) || 0,
-      selectedCompactionMode,
-      candidateCompactionModes,
-      compactionFailureReason,
-      fallbackCompactionMode,
-      fallbackReason,
-      compactionEventType,
-      compactionEventPhase,
-      compactionEventOccurred,
-      canonicalHandoffUsed,
-      carryForwardSource,
-    })
-    return {
-      preCallOccupancyEstimateTokens,
-      promptOccupancyEstimateTokens: Number(preCallOccupancyEstimateTokens || 0) || 0,
-      openAIContinuityEnabled,
-      openAIContinuation: effectiveOpenAIContinuation,
-      shouldStoreOpenAIState,
-      currentOpenAIRequestContext,
-      currentProviderRequestContext,
-      toolsetHash,
-      systemPromptHash,
-      continuitySignature,
-      latestOpenAICompactionId: nextLatestOpenAICompactionId,
-      commandOnly: true,
-      commandOnlyAssistantText,
-    }
-  }
-
-  if (manualCompactionAppliedPreCall || automaticAccountCompactionAppliedPreCall) {
-    injectProviderChainResumedAfterHandoff({
-      history,
-      continuityInput,
-      selectedStrategyMode: effectiveCompactionStrategyMode,
-      compactionEventType: String(compactionEventType || '').trim().toLowerCase() || 'provider_chain_compaction',
-      providerId: String(providerId || '').trim().toLowerCase(),
-      threadId: activeThreadId,
-      turnId: activeTurnId,
-      persistTimelineEvent,
-    })
-    compactionEventType = String(compactionEventType || '').trim().toLowerCase() || 'provider_chain_compaction'
-    compactionEventPhase = 'resumed_after'
-    compactionEventOccurred = true
-    canonicalHandoffUsed = true
-  } else if (String(effectiveCompactionStrategyMode || '').trim() === COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION) {
-    injectCompactionImminentAwareness({
-      history,
-      continuityInput,
-      selectedStrategyMode: effectiveCompactionStrategyMode,
-      allowedStrategyModes: [COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION],
-      occurred: false,
-      type: 'provider_chain_compaction',
-      phase: 'imminent',
-      source: 'provider',
-      confidence: 'explicit',
-      providerId: String(providerId || '').trim().toLowerCase(),
-      threadId: activeThreadId,
-      turnId: activeTurnId,
-      preCallOccupancyEstimateTokens,
-      modelLimitTokens: Number(modelContext?.limitTokens || 0) || 0,
-      note: 'Provider chain compaction selected for this turn; preserve objective and next step explicitly before boundary application.',
-      persistTimelineEvent,
-    })
-    if (String(effectiveCompactionStrategyMode || '').trim() === COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION) {
-      compactionEventType = 'provider_chain_compaction'
-      compactionEventPhase = 'imminent'
-      compactionEventOccurred = false
-    }
-  }
-  if (String(effectiveCompactionStrategyMode || '').trim() === COMPACTION_MODES.PROVIDER_TRUNCATION) {
-    providerTruncationResumedAfterInjected = injectProviderTruncationResumedAfterHandoff({
-      history,
-      continuityInput,
-      selectedStrategyMode: effectiveCompactionStrategyMode,
-      providerId: String(providerId || '').trim().toLowerCase(),
-      threadId: activeThreadId,
-      turnId: activeTurnId,
-      modelLimitTokens: Number(modelContext?.limitTokens || 0) || 0,
-      preCallOccupancyEstimateTokens,
-      pendingTruncationResume: pendingProviderTruncationResume,
-      persistTimelineEvent,
-    })
-    if (providerTruncationResumedAfterInjected) {
-      compactionEventType = 'provider_truncation'
-      compactionEventPhase = 'resumed_after'
-      compactionEventOccurred = true
-      canonicalHandoffUsed = true
-    }
-  }
-  if (String(effectiveCompactionStrategyMode || '').trim() === COMPACTION_MODES.PROVIDER_TRUNCATION) {
-    if (!providerTruncationResumedAfterInjected) {
-      injectCompactionImminentAwareness({
-        history,
-        continuityInput,
-        selectedStrategyMode: effectiveCompactionStrategyMode,
-        allowedStrategyModes: [COMPACTION_MODES.PROVIDER_TRUNCATION],
-        occurred: false,
-        type: 'provider_truncation',
-        phase: 'imminent',
-        source: 'provider',
-        confidence: 'explicit',
-        providerId: String(providerId || '').trim().toLowerCase(),
-        threadId: activeThreadId,
-        turnId: activeTurnId,
+    if (manualCompaction.commandOnly) {
+      return {
         preCallOccupancyEstimateTokens,
-        modelLimitTokens: Number(modelContext?.limitTokens || 0) || 0,
-        note: 'Provider truncation is armed for this turn; preserve objective and next step explicitly before provider-managed boundary changes.',
-        persistTimelineEvent,
-      })
-      compactionEventType = 'provider_truncation'
-      compactionEventPhase = 'imminent'
-      compactionEventOccurred = false
+        promptOccupancyEstimateTokens: Number(preCallOccupancyEstimateTokens || 0) || 0,
+        openAIContinuityEnabled,
+        openAIContinuation: effectiveOpenAIContinuation,
+        shouldStoreOpenAIState,
+        currentOpenAIRequestContext: buildOpenAIRequestContext(),
+        currentProviderRequestContext,
+        toolsetHash,
+        systemPromptHash,
+        continuitySignature,
+        commandOnly: true,
+        commandOnlyAssistantText: '',
+      }
     }
   }
 
   try {
     const continuity = await continuityRuntime.applyBeforeModelCall({
+      contextBudget: destinationContextBudget, providerCount, providerRuntimeSettings,
+      compactionTriggerTokens, configuredTriggerTokens,
+      activeToolDefinitions,
+      summaryInputCeilingTokens: resolvedPromptBudgetProfile?.localPreflightInputCeilingTokens,
+      onSummaryUsage,
+      abortSignal: loop?.abortController?.signal,
+      requestContext,
+      forkRequestContext,
       ...continuityInput,
-      providerNativeContext: openAIContinuityEnabled
-        ? {
-          model: String(model ?? ''),
-          previousResponseId: String(effectiveOpenAIContinuation?.previousResponseId || ''),
-          manualCompactedWindow: Array.isArray(effectiveOpenAIContinuation?.manualCompactedWindow)
-            ? effectiveOpenAIContinuation.manualCompactedWindow
-            : [],
-          resetChainFromCompactedWindow: effectiveOpenAIContinuation?.resetChainFromCompactedWindow === true,
-          apiKey,
-          historyTokenEstimate: Number(preCallOccupancyEstimateTokens || 0) || 0,
-          compactionStrategy: effectiveCompactionStrategyMode,
-          serverSideCompactionThresholdTokens: Number(openAICompactionStrategy.thresholdTokens || 0) || 0,
-          runProviderNativeCompaction: createOpenAIProviderNativeCompactionRunner({
-            enabled: effectiveCompactionStrategyMode === COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION,
-            activeThreadId,
-            activeTurnId,
-            model,
-            candidateCompactionModes,
-            providerId,
-            continuityPolicy,
-            history,
-            effectiveOpenAIContinuation,
-            apiKey,
-            send,
-            persistTimelineEvent,
-          }),
-        }
-        : null,
+      checkpointSelection: errorDiagnostics.contextSelection,
+      model: String(model || ''),
+      apiKey,
     })
     compaction = continuity?.compaction || null
     preparedHistory = Array.isArray(continuity?.history) ? continuity.history : null
-    const continuityBudget = continuity?.budget && typeof continuity.budget === 'object'
-      ? continuity.budget
-      : null
-    const packetPayload = continuity?.packetPayload && typeof continuity.packetPayload === 'object'
-      ? continuity.packetPayload
-      : null
-    if (packetPayload) {
-      continuityPacketPayload = packetPayload
-      errorDiagnostics.continuityPacketTokens = Number(packetPayload.packetTokens || 0) || 0
-      errorDiagnostics.continuitySourceRefs = Number(packetPayload.sourceRefCount || 0) || 0
-      errorDiagnostics.continuityPacketBudgetReductionApplied = continuityBudget?.packet?.budgetReductionApplied === true
-      errorDiagnostics.continuityPacketBudgetReductionReasons = Array.isArray(continuityBudget?.packet?.budgetReductionReasons)
-        ? [...continuityBudget.packet.budgetReductionReasons]
-        : []
-      const providerNativeMeta = packetPayload.providerNativeMeta && typeof packetPayload.providerNativeMeta === 'object'
-        ? packetPayload.providerNativeMeta
-        : null
-      if (effectiveCompactionStrategyMode === COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION) {
-        if (providerNativeMeta?.used === true) {
-          providerChainCompactionAppliedAutomatic = true
-          if (usingExperimentalOpenAIWebSocketTransport) {
-            effectiveOpenAIContinuation = {
-              previousResponseId: '',
-              conversationId: '',
-              manualCompactedWindow: Array.isArray(providerNativeMeta?.compactedWindow)
-                ? providerNativeMeta.compactedWindow
-                : [],
-              resetChainFromCompactedWindow: true,
-            }
-          } else {
-            effectiveOpenAIContinuation = updateOpenAIContinuationContext({
-              previousResponseId: String(effectiveOpenAIContinuation?.previousResponseId || ''),
-              conversationId: String(effectiveOpenAIContinuation?.conversationId || ''),
-              manualCompactedWindow: Array.isArray(effectiveOpenAIContinuation?.manualCompactedWindow)
-                ? effectiveOpenAIContinuation.manualCompactedWindow
-                : [],
-              resetChainFromCompactedWindow: effectiveOpenAIContinuation?.resetChainFromCompactedWindow === true,
-            }, {
-              responseId: String(providerNativeMeta?.responseId || ''),
-            })
-          }
-          selectedCompactionMode = String(
-            providerNativeMeta?.compactionMode
-            || COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION,
-          )
-          compactionFailureReason = ''
-          fallbackCompactionMode = ''
-          fallbackReason = ''
-          compactionEventType = 'provider_chain_compaction'
-          compactionEventPhase = 'resumed_after'
-          compactionEventOccurred = true
-        } else {
-          selectedCompactionMode = COMPACTION_MODES.LOCAL_SUMMARY
-          compactionFailureReason = String(providerNativeMeta?.reason || '')
-          fallbackCompactionMode = COMPACTION_MODES.LOCAL_SUMMARY
-          fallbackReason = providerNativeMeta?.reason ? 'provider_chain_compaction_unavailable' : ''
-          compactionEventType = 'provider_chain_compaction'
-          compactionEventPhase = 'imminent'
-          compactionEventOccurred = false
-        }
-      }
-      nextLatestOpenAICompactionId = String(
-        providerNativeMeta?.compactionId
-        || providerNativeMeta?.compactionIds?.[0]
-        || nextLatestOpenAICompactionId
-        || '',
-      )
+  } catch (error) {
+    if (error?.contextCompaction) throw error
+    if (loop?.abortController?.signal?.aborted || error?.name === 'AbortError' || error?.name === 'APIUserAbortError') throw error
+    errorDiagnostics.continuityRuntimeError = {
+      reason: String(error?.contextCompaction?.reason || ''),
+      code: String(error?.code || error?.name || ''),
+      message: String(error?.message || error || '').slice(0, 400),
+      gaps: (error?.contextCompaction?.gaps || []).slice(0, 4),
     }
-  } catch {
-    selectedCompactionMode = COMPACTION_MODES.LOCAL_SUMMARY
-    compactionFailureReason = compactionFailureReason || 'continuity_runtime_failed'
-    fallbackCompactionMode = COMPACTION_MODES.LOCAL_SUMMARY
-    fallbackReason = 'continuity_runtime_failed'
-    if (!compactionEventType) {
-      compactionEventType = String(effectiveCompactionStrategyMode || '').trim() === COMPACTION_MODES.PROVIDER_TRUNCATION
-        ? 'provider_truncation'
-        : 'provider_chain_compaction'
-    }
-    if (!compactionEventPhase) {
-      compactionEventPhase = 'imminent'
-    }
-    if (compactionEventOccurred === null) {
-      compactionEventOccurred = false
-    }
+    console.warn('[continuity] runtime failed before model call:', JSON.stringify(errorDiagnostics.continuityRuntimeError),
+      String(error?.stack || '').split('\n').slice(1, 6).join(' | '))
     compaction = await compactHistoryForContextWindow(history, {
       modelLimit: modelContext.limitTokens,
-      softThreshold: 0.85,
-      hardThreshold: 0.92,
+      compactionTriggerTokens,
       providerId,
       model: model ?? '',
       apiKey,
       abortSignal: loop.abortController.signal,
+      threadId: activeThreadId, activeToolDefinitions,
     })
     preparedHistory = Array.isArray(compaction?.history) ? compaction.history : null
   }
-
   const conditionedHistory = await applyPreCallHistoryConditioning({
+    authMethod: openAIExecutionAuthContext?.authMethod || 'api_key',
+    requestContext,
+    providerRuntimeSettings,
+    countAnchor,
     history,
     compaction,
     preparedHistory,
@@ -649,15 +235,10 @@ export async function preparePreCallRoundContext({
     persistTimelineEvent,
     activeThreadId,
     activeTurnId,
-    continuityPacketPayload,
     errorDiagnostics,
     resolvedPromptBudgetProfile,
     providerId,
     model,
-    effectiveCompactionStrategyMode,
-    providerChainCompactionAppliedAutomatic,
-    continuityInput,
-    preCallOccupancyEstimateTokens,
     activeToolDefinitions,
     effectivePromptBudget,
     estimateHistoryTokens,
@@ -665,48 +246,20 @@ export async function preparePreCallRoundContext({
     applyCompactionIfNeeded,
     apiKey,
     loop,
-    selectedCompactionMode,
-    compactionEventPhase,
-    carryForwardSource,
-    canonicalHandoffUsed,
   })
-  carryForwardSource = conditionedHistory.carryForwardSource
-  canonicalHandoffUsed = conditionedHistory.canonicalHandoffUsed
-  assignCompactionDiagnostics(errorDiagnostics, {
-    selectedCompactionMode,
-    candidateCompactionModes,
-    compactionFailureReason,
-    fallbackCompactionMode,
-    fallbackReason,
-    compactionEventType,
-    compactionEventPhase,
-    compactionEventOccurred,
-    canonicalHandoffUsed,
-    carryForwardSource,
-  })
-
-  const requestedCompactionMode = String(
-    effectiveCompactionStrategyMode || COMPACTION_MODES.NONE,
-  )
-  const currentOpenAIRequestContext = buildCurrentOpenAIRequestContext({
-    openAIContinuityEnabled,
-    effectiveOpenAIContinuation,
-    shouldStoreOpenAIState,
-    openAIProviderChainCompactionUsable,
-    requestedCompactionMode,
-    forceProviderTruncation: effectiveOpenAICommandTurnOptions.forceServerSideCompaction === true,
-    providerTruncationThresholdTokens: Number(openAICompactionStrategy.thresholdTokens || 0) || 0,
-    selectedCompactionMode,
-    candidateCompactionModes,
-    compactionFailureReason,
-    fallbackCompactionMode,
-    fallbackReason,
-    compactionEventType,
-    compactionEventPhase,
-    compactionEventOccurred,
-    canonicalHandoffUsed,
-    carryForwardSource,
-  })
+  if (openAIContinuityEnabled
+    && (compaction?.checkpointCommitted || conditionedHistory.promptBudgetCompaction?.checkpointCommitted)) {
+    effectiveOpenAIContinuation = { ...effectiveOpenAIContinuation, previousResponseId: '', conversationId: '', invalidReason: 'automatic_compaction' }
+    // The stored chain holds the replaced history, and a wake turn (opened by an ADDOM notice) would
+    // continue from it: invalidate it as a manual /compact does.
+    invalidateOpenAIThreadState(activeThreadId, 'automatic_compaction')
+  }
+  // A compaction before the turn's first request (continuity, the budget
+  // guard's, or both) replaces the pre-turn estimate. The round's anchor
+  // predates the compaction, so none is used.
+  const roundCompaction = round === 1 ? combinedCompaction(compaction, conditionedHistory.promptBudgetCompaction) : null
+  if (roundCompaction) emitPostCompactionEstimate({ compaction: roundCompaction, history, activeToolDefinitions,
+    providerId, model, authMethod: openAIExecutionAuthContext?.authMethod || 'api_key', requestContext, providerRuntimeSettings, threadId: activeThreadId, turnId: activeTurnId, send, persistTimelineEvent })
 
   return {
     preCallOccupancyEstimateTokens,
@@ -716,12 +269,11 @@ export async function preparePreCallRoundContext({
     openAIContinuityEnabled,
     openAIContinuation: effectiveOpenAIContinuation,
     shouldStoreOpenAIState,
-    currentOpenAIRequestContext,
+    currentOpenAIRequestContext: buildOpenAIRequestContext(),
     currentProviderRequestContext,
     toolsetHash,
     systemPromptHash,
     continuitySignature,
-    latestOpenAICompactionId: nextLatestOpenAICompactionId,
     commandOnly: false,
     commandOnlyAssistantText: '',
   }

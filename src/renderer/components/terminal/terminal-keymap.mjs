@@ -1,4 +1,9 @@
-const PLATFORM_DARWIN = 'darwin'
+import {
+  keyboardShortcutLabel,
+  matchesKeyboardShortcut,
+  normalizeShortcutPlatform,
+} from '../../../common/ui/keyboard-shortcuts.mjs'
+import { currentKeyboardLayoutMap } from '../../utils/keyboard-shortcut-input.mjs'
 
 export const TERMINAL_KEY_ACTIONS = Object.freeze({
   cutSelection: 'cutSelection',
@@ -10,131 +15,41 @@ export const TERMINAL_KEY_ACTIONS = Object.freeze({
   closeTerminal: 'closeTerminal',
   switchPreviousSession: 'switchPreviousSession',
   switchNextSession: 'switchNextSession',
-  zoomIn: 'zoomIn',
-  zoomOut: 'zoomOut',
-  zoomReset: 'zoomReset',
 })
 
-function asTrimmedString(value = '') {
-  return String(value || '').trim()
-}
+// The terminal's actions are the shortcut registry's terminal.* entries.
+const REGISTRY_IDS = Object.freeze({
+  cutSelection: 'terminal.cutSelection',
+  copySelection: 'terminal.copySelection',
+  pasteClipboard: 'terminal.pasteClipboard',
+  find: 'terminal.find',
+  clear: 'terminal.clear',
+  newTerminal: 'terminal.newTerminal',
+  closeTerminal: 'terminal.closeTerminal',
+  switchPreviousSession: 'terminal.previousSession',
+  switchNextSession: 'terminal.nextSession',
+})
+
+export { isTerminalGeneratedReply } from '../../../common/terminal/terminal-reply.mjs'
 
 export function normalizeTerminalPlatform(platform = '') {
-  const normalized = asTrimmedString(platform).toLowerCase()
-  if (!normalized) return ''
-  if (normalized === PLATFORM_DARWIN || normalized.includes('mac')) return PLATFORM_DARWIN
-  if (normalized === 'win32' || normalized.startsWith('win')) return 'win32'
-  if (normalized.includes('linux')) return 'linux'
-  return normalized
-}
-
-function isMacPlatform(platform = '') {
-  return normalizeTerminalPlatform(platform) === PLATFORM_DARWIN
-}
-
-function getEventKey(event = null) {
-  return asTrimmedString(event?.key).toLowerCase()
+  return String(platform || '').trim() ? normalizeShortcutPlatform(platform) : ''
 }
 
 function isKeyboardShortcutCandidate(event = null) {
   if (!event || typeof event !== 'object') return false
   if (event.defaultPrevented === true) return false
-  if (asTrimmedString(event.type || 'keydown').toLowerCase() !== 'keydown') return false
-  if (event.altKey === true) return false
-  return true
-}
-
-function hasPrimaryModifier(event = null, platform = '') {
-  if (isMacPlatform(platform)) {
-    return event?.metaKey === true && event?.ctrlKey !== true
-  }
-  return event?.ctrlKey === true && event?.metaKey !== true
-}
-
-function hasTerminalClipboardModifier(event = null, platform = '') {
-  if (isMacPlatform(platform)) return hasPrimaryModifier(event, platform)
-  return event?.ctrlKey === true && event?.shiftKey === true && event?.metaKey !== true
-}
-
-function hasShiftedPrimaryModifier(event = null, platform = '') {
-  return hasPrimaryModifier(event, platform) && event?.shiftKey === true
-}
-
-function createTerminalKeybindings(platform = '') {
-  const primaryLabel = isMacPlatform(platform) ? 'Cmd' : 'Ctrl'
-  const clipboardLabel = isMacPlatform(platform) ? primaryLabel : `${primaryLabel}+Shift`
-
-  return [
-    {
-      id: TERMINAL_KEY_ACTIONS.cutSelection,
-      label: `${clipboardLabel}+X`,
-      matches: (event) => hasTerminalClipboardModifier(event, platform) && getEventKey(event) === 'x',
-    },
-    {
-      id: TERMINAL_KEY_ACTIONS.copySelection,
-      label: `${clipboardLabel}+C`,
-      matches: (event) => hasTerminalClipboardModifier(event, platform) && getEventKey(event) === 'c',
-    },
-    {
-      id: TERMINAL_KEY_ACTIONS.pasteClipboard,
-      label: `${clipboardLabel}+V`,
-      matches: (event) => hasTerminalClipboardModifier(event, platform) && getEventKey(event) === 'v',
-    },
-    {
-      id: TERMINAL_KEY_ACTIONS.find,
-      label: `${primaryLabel}+Shift+F`,
-      matches: (event) => hasShiftedPrimaryModifier(event, platform) && getEventKey(event) === 'f',
-    },
-    {
-      id: TERMINAL_KEY_ACTIONS.clear,
-      label: `${primaryLabel}+Shift+K`,
-      matches: (event) => hasShiftedPrimaryModifier(event, platform) && getEventKey(event) === 'k',
-    },
-    {
-      id: TERMINAL_KEY_ACTIONS.newTerminal,
-      label: `${primaryLabel}+Shift+\``,
-      matches: (event) => hasShiftedPrimaryModifier(event, platform) && ['`', '~'].includes(getEventKey(event)),
-    },
-    {
-      id: TERMINAL_KEY_ACTIONS.closeTerminal,
-      label: `${primaryLabel}+Shift+W`,
-      matches: (event) => hasShiftedPrimaryModifier(event, platform) && getEventKey(event) === 'w',
-    },
-    {
-      id: TERMINAL_KEY_ACTIONS.switchPreviousSession,
-      label: `${primaryLabel}+Shift+[`,
-      matches: (event) => hasShiftedPrimaryModifier(event, platform) && getEventKey(event) === '[',
-    },
-    {
-      id: TERMINAL_KEY_ACTIONS.switchNextSession,
-      label: `${primaryLabel}+Shift+]`,
-      matches: (event) => hasShiftedPrimaryModifier(event, platform) && getEventKey(event) === ']',
-    },
-    {
-      id: TERMINAL_KEY_ACTIONS.zoomIn,
-      label: `${primaryLabel}+=`,
-      matches: (event) => hasPrimaryModifier(event, platform) && ['=', '+'].includes(getEventKey(event)),
-    },
-    {
-      id: TERMINAL_KEY_ACTIONS.zoomOut,
-      label: `${primaryLabel}+-`,
-      matches: (event) => hasPrimaryModifier(event, platform) && getEventKey(event) === '-',
-    },
-    {
-      id: TERMINAL_KEY_ACTIONS.zoomReset,
-      label: `${primaryLabel}+0`,
-      matches: (event) => hasPrimaryModifier(event, platform) && getEventKey(event) === '0',
-    },
-  ]
+  return String(event.type || 'keydown').trim().toLowerCase() === 'keydown'
 }
 
 export function getTerminalShortcutLabels(platform = '') {
-  return Object.fromEntries(
-    createTerminalKeybindings(platform).map((binding) => [binding.id, binding.label]),
-  )
+  const options = { platform, layoutMap: currentKeyboardLayoutMap() }
+  return Object.fromEntries(Object.entries(REGISTRY_IDS).map(([action, id]) => [action, keyboardShortcutLabel(id, options)]))
 }
 
 export function resolveTerminalKeyAction(event = null, platform = '') {
   if (!isKeyboardShortcutCandidate(event)) return null
-  return createTerminalKeybindings(platform).find((binding) => binding.matches(event)) || null
+  const options = { platform, layoutMap: currentKeyboardLayoutMap() }
+  const action = Object.keys(REGISTRY_IDS).find((name) => matchesKeyboardShortcut(REGISTRY_IDS[name], event, options))
+  return action ? { id: TERMINAL_KEY_ACTIONS[action] } : null
 }

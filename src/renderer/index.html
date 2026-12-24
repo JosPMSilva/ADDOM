@@ -17,6 +17,8 @@
   </head>
   <body class="bg-surface text-text-primary font-sans antialiased select-none">
     <div id="root"></div>
+    <!-- Runs first, on its own: if main.jsx or its imports fail, it shows a notice instead of an empty window. -->
+    <script type="module" src="./startup/boot-guard.mjs"></script>
     <script type="module" src="./main.jsx"></script>
   </body>
 </html>

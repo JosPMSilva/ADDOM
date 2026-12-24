@@ -1,4 +1,7 @@
-import { canonicalizeRequestedModel } from '../../ai-provider-model-utils.mjs'
+import { applyOpenAIPromptCacheWrites, applyOpenAITurnInstructions } from '../../openai-turn-instructions.mjs'
+import { recordOpenAIRequestManifest } from '../../openai-request-manifest.mjs'
+import { replayNativeToolHistory } from '../../../chat/native-tool-capture.mjs'
+import { canonicalizeRequestedModel } from '../../../../common/api-clients/ai-provider-model-utils.mjs'
 import {
   prepareOpenAIContinuationMessages,
 } from '../../ai-provider-openai-runtime.mjs'
@@ -7,13 +10,12 @@ import {
   normalizeToolResultMediaMessages,
   resolveProviderModelTransform,
 } from '../../provider-model-transform.mjs'
-import { resolveProviderModelAdapter } from '../../provider-model-adapters.mjs'
-import { normalizeOpenAIProviderRuntimeSettings } from '../../openai-runtime-types.mjs'
-import { applyOpenAIServerSideCompactionTransportShim } from '../../openai-server-side-compaction.mjs'
-import { resolveOpenAIRequestContextCompaction } from '../../openai-request-context-compaction.mjs'
+import { resolveProviderModelAdapter } from '../../../../common/api-clients/provider-model-adapters.mjs'
+import { normalizeOpenAIProviderRuntimeSettings } from '../../../../common/api-clients/openai-runtime-types.mjs'
 import { resolveContinuationRequestContext } from '../../continuation-request-context.mjs'
-import { COMPACTION_MODES } from '../../../chat/continuity/compaction-mode-contract.mjs'
-import { convertUserContentParts, extractPostAssistantDeltaMessages, flattenTextOnlyContent, normalizeRequestedTools, normalizeRole } from './openai-websocket-request-content-utils.mjs'
+import { appendTurnStateMessage } from '../../provider-turn-state.mjs'
+import { resolveOpenAIModeAllowedTools } from '../../openai-hosted-tools-runtime.mjs'
+import { convertUserContentParts, flattenTextOnlyContent, normalizeRequestedTools, normalizeRole } from './openai-websocket-request-content-utils.mjs'
 import { normalizeRequestedToolDefinitions, serializeStructuredValue, serializeToolResultOutput } from './openai-websocket-tool-normalizers.mjs'
 
 function normalizePromptCacheRetention(value = '') {
@@ -40,12 +42,6 @@ function createTextConfig(openaiOptions = {}) {
   const verbosity = String(openaiOptions.textVerbosity || '').trim().toLowerCase()
   if (!verbosity) return null
   return { verbosity }
-}
-
-function normalizeCompactedWindow(openAIContext = {}) {
-  return Array.isArray(openAIContext?.manualCompactedWindow)
-    ? openAIContext.manualCompactedWindow.filter((item) => item && typeof item === 'object')
-    : []
 }
 
 function normalizeMessagesForWebSocketCreateBodyBoundary(messages = []) {
@@ -79,7 +75,7 @@ function splitWarmupInputItems(input = []) {
   return { prefix, tail }
 }
 
-function resolveWarmupBodies(createBody = null, runtimeSettings = null, requestContext = {}) {
+function resolveWarmupBodies(createBody = null, runtimeSettings = null) {
   const body = createBody && typeof createBody === 'object' ? createBody : null
   if (!body) return { warmupBody: null, createBody: body }
 
@@ -88,19 +84,15 @@ function resolveWarmupBodies(createBody = null, runtimeSettings = null, requestC
     return { warmupBody: null, createBody: body }
   }
 
-  const openAIContext = requestContext?.openai && typeof requestContext.openai === 'object'
-    ? requestContext.openai
-    : {}
   if (
     String(body.previous_response_id || '').trim()
     || String(body.conversation || '').trim()
-    || normalizeCompactedWindow(openAIContext).length > 0
   ) {
     return { warmupBody: null, createBody: body }
   }
 
   const { prefix, tail } = splitWarmupInputItems(body.input)
-  if (prefix.length === 0 || tail.length !== 1) {
+  if ((!prefix.length && !String(body.instructions || '').trim()) || tail.length !== 1) {
     return { warmupBody: null, createBody: body }
   }
   const tailItem = tail[0]
@@ -306,7 +298,6 @@ export function resolveOpenAIResponsesWebSocketEligibility({
   messages = [],
   tools = {},
   runtimeSettings = null,
-  requestContext = {},
   adapterProfile = null,
 } = {}) {
   const normalizedRuntimeSettings = normalizeOpenAIProviderRuntimeSettings(runtimeSettings || {})
@@ -321,21 +312,6 @@ export function resolveOpenAIResponsesWebSocketEligibility({
 
   if (normalizedRuntimeSettings.enableBackgroundMode === true) {
     return { eligible: false, reason: 'background_mode_enabled' }
-  }
-
-  const openAIContext = requestContext?.openai && typeof requestContext.openai === 'object'
-    ? requestContext.openai
-    : {}
-  const requestCompaction = resolveOpenAIRequestContextCompaction(openAIContext)
-  const compactedWindow = normalizeCompactedWindow(openAIContext)
-  if (
-    (
-      openAIContext.forceManualCompaction === true
-      || requestCompaction.requestedCompactionMode === COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION
-    )
-    && compactedWindow.length === 0
-  ) {
-    return { eligible: false, reason: 'manual_compaction_unsupported' }
   }
 
   for (const rawMessage of Array.isArray(messages) ? messages : []) {
@@ -354,6 +330,18 @@ export function resolveOpenAIResponsesWebSocketEligibility({
   return { eligible: true, reason: '' }
 }
 
+// The stream's providerOptions.openai.allowedTools, written as the SDK writes it.
+function buildAllowedToolsChoice({ tools = [], names = [] } = {}, allowedTools = null) {
+  const allowed = new Set(Array.isArray(allowedTools?.toolNames) ? allowedTools.toolNames : [])
+  if (allowed.size === 0) return null
+  const entries = tools.filter((_row, index) => allowed.has(names[index])).map(row => {
+    if (row.type === 'function' || row.type === 'custom') return { type: row.type, name: row.name }
+    if (row.type === 'mcp') return { type: 'mcp', server_label: row.server_label }
+    return { type: row.type }
+  })
+  return entries.length > 0 ? { type: 'allowed_tools', mode: allowedTools.mode || 'auto', tools: entries } : null
+}
+
 export function buildOpenAIResponsesWebSocketCreateBody({
   modelId = '',
   messages = [],
@@ -361,6 +349,7 @@ export function buildOpenAIResponsesWebSocketCreateBody({
   maxOutputTokens = null,
   requestContext = {},
   tools = {},
+  toolChoice = null,
   messagesNormalized = false,
 } = {}) {
   const normalizedMessages = messagesNormalized === true
@@ -369,7 +358,6 @@ export function buildOpenAIResponsesWebSocketCreateBody({
   const openAIContext = requestContext?.openai && typeof requestContext.openai === 'object'
     ? requestContext.openai
     : {}
-  const compactedWindow = normalizeCompactedWindow(openAIContext)
   const inputPayload = convertMessagesToInput(normalizedMessages)
   if (!inputPayload.ok) {
     return {
@@ -392,9 +380,7 @@ export function buildOpenAIResponsesWebSocketCreateBody({
   }
   const body = {
     model: String(modelId || '').trim(),
-    input: compactedWindow.length > 0
-      ? [...compactedWindow, ...inputPayload.input]
-      : inputPayload.input,
+    input: inputPayload.input,
   }
 
   if (typeof openaiOptions.store === 'boolean') {
@@ -406,9 +392,7 @@ export function buildOpenAIResponsesWebSocketCreateBody({
   if (openaiOptions.metadata && typeof openaiOptions.metadata === 'object') {
     body.metadata = openaiOptions.metadata
   }
-  if (compactedWindow.length > 0) {
-    // Standalone /responses/compact starts a fresh chain; the returned window is the new base input.
-  } else if (String(openaiOptions.conversation || '').trim()) {
+  if (String(openaiOptions.conversation || '').trim()) {
     body.conversation = String(openaiOptions.conversation || '').trim()
   } else if (String(openaiOptions.previousResponseId || '').trim()) {
     body.previous_response_id = String(openaiOptions.previousResponseId || '').trim()
@@ -433,14 +417,19 @@ export function buildOpenAIResponsesWebSocketCreateBody({
   }
   if (normalizedTools.tools.length > 0) {
     body.tools = normalizedTools.tools
+    // 'none' keeps the tool list, as the HTTP path does, so the cached prefix holds.
+    const choice = toolChoice === 'none' ? 'none' : buildAllowedToolsChoice(normalizedTools, openaiOptions.allowedTools)
+    if (choice) body.tool_choice = choice
   }
   if (Number.isFinite(Number(maxOutputTokens)) && Number(maxOutputTokens) > 0) {
     body.max_output_tokens = Math.round(Number(maxOutputTokens))
   }
 
+  const finalBody = applyOpenAIPromptCacheWrites(applyOpenAITurnInstructions(body, openAIContext), openAIContext)
+  recordOpenAIRequestManifest(finalBody, 'websocket')
   return {
     ok: true,
-    body: applyOpenAIServerSideCompactionTransportShim(body),
+    body: finalBody,
     reason: '',
   }
 }
@@ -448,6 +437,7 @@ export function buildOpenAIResponsesWebSocketCreateBody({
 export function prepareOpenAIResponsesWebSocketRequest({
   messages = [],
   options = {},
+  record = false,
 } = {}) {
   const requestedOptions = options && typeof options === 'object' ? options : {}
   const requestedMessages = Array.isArray(messages) ? messages : []
@@ -460,7 +450,7 @@ export function prepareOpenAIResponsesWebSocketRequest({
     adapterProfile,
   })
   const continuationPrep = prepareOpenAIContinuationMessages(
-    requestedMessages,
+    replayNativeToolHistory(requestedMessages, { providerId: 'openai', model: modelId, transport: 'sdk_websocket' }),
     requestedOptions.requestContext,
   )
   const continuationMessages = Array.isArray(continuationPrep?.messages)
@@ -470,37 +460,36 @@ export function prepareOpenAIResponsesWebSocketRequest({
     requestedOptions.requestContext,
     continuationPrep,
   )
-  const openAIContext = requestContext?.openai && typeof requestContext.openai === 'object'
-    ? requestContext.openai
-    : {}
-  const hasCompactedWindow = normalizeCompactedWindow(openAIContext).length > 0
-  const effectiveMessages = hasCompactedWindow
-    ? extractPostAssistantDeltaMessages(requestedMessages)
-    : continuationMessages
-  const normalizedMessages = providerTransform.normalizeMessages({
-    messages: effectiveMessages,
+  const normalizedMessages = appendTurnStateMessage(providerTransform.normalizeMessages({
+    messages: continuationMessages,
     preserveUserAttachments: true,
-  })
+  }), requestedOptions.requestContext?.turnState, 'openai', requestContext?.openai,
+  { requestContext: requestedOptions.requestContext, record: record === true })
   const eligibility = resolveOpenAIResponsesWebSocketEligibility({
     modelId,
     messages: normalizedMessages,
     tools: requestedOptions.tools,
     runtimeSettings: requestedOptions.providerRuntimeSettings,
-    requestContext,
     adapterProfile,
   })
-  const requestedToolNames = Object.keys(normalizeRequestedTools(requestedOptions.tools))
+  const toolChoice = requestedOptions.toolChoice === 'none' ? 'none' : null
+  const modeAllowedTools = toolChoice ? null
+    : resolveOpenAIModeAllowedTools(normalizeRequestedTools(requestedOptions.tools), requestedOptions.requestContext?.mode)
+  const requestedTools = modeAllowedTools?.tools || requestedOptions.tools
+  const requestedToolNames = Object.keys(normalizeRequestedTools(requestedTools))
   const requestConfig = providerTransform.resolveInvocationConfig({
     runtimeSettings: requestedOptions.providerRuntimeSettings,
     requestContext: {
       ...(requestContext && typeof requestContext === 'object' ? requestContext : {}),
       messages: requestedMessages,
       toolNames: requestedToolNames,
-      tools: normalizeRequestedTools(requestedOptions.tools),
+      tools: normalizeRequestedTools(requestedTools),
     },
     requestedMaxOutputTokens: requestedOptions.maxOutputTokens ?? null,
   })
-  const providerOptions = requestConfig.providerOptions
+  const providerOptions = modeAllowedTools?.allowedTools
+    ? { ...requestConfig.providerOptions, openai: { ...requestConfig.providerOptions?.openai, allowedTools: modeAllowedTools.allowedTools } }
+    : requestConfig.providerOptions
 
   if (!eligibility.eligible) {
     return {
@@ -522,7 +511,8 @@ export function prepareOpenAIResponsesWebSocketRequest({
     providerOptions,
     maxOutputTokens: requestConfig.maxOutputTokens,
     requestContext,
-    tools: requestedOptions.tools,
+    tools: requestedTools,
+    toolChoice,
     messagesNormalized: true,
   })
   if (!createBody.ok) {
@@ -542,7 +532,6 @@ export function prepareOpenAIResponsesWebSocketRequest({
   const warmupBodies = resolveWarmupBodies(
     createBody.body,
     requestedOptions.providerRuntimeSettings,
-    requestContext,
   )
 
   return {

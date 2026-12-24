@@ -3,52 +3,54 @@ import assert from 'node:assert/strict'
 
 import { applyOwnerOnlyFilePermissions } from '../../src/main/utils/private-file-permissions.mjs'
 
-test('applyOwnerOnlyFilePermissions uses chmod on unix-like platforms', () => {
+test('applyOwnerOnlyFilePermissions uses chmod on unix-like platforms', async () => {
   const calls = []
-  const result = applyOwnerOnlyFilePermissions('/tmp/demo.txt', {
+  const result = await applyOwnerOnlyFilePermissions('/tmp/demo.txt', {
     platform: 'linux',
-    chmodSyncImpl: (...args) => { calls.push(args) },
+    chmodImpl: async (...args) => { calls.push(args) },
   })
 
   assert.equal(result, true)
   assert.deepEqual(calls, [['/tmp/demo.txt', 0o600]])
 })
 
-test('applyOwnerOnlyFilePermissions uses icacls on Windows', () => {
+test('applyOwnerOnlyFilePermissions runs icacls asynchronously and hidden on Windows', async () => {
   const calls = []
-  const result = applyOwnerOnlyFilePermissions('C:\\demo.txt', {
+  const pending = applyOwnerOnlyFilePermissions('C:\\demo.txt', {
     platform: 'win32',
     username: 'demo-user',
-    execFileSyncImpl: (...args) => { calls.push(args) },
+    execFileImpl: (file, args, options, callback) => {
+      calls.push([file, args, options])
+      setImmediate(() => callback(null))
+    },
   })
+  assert.equal(calls.length, 1)
 
-  assert.equal(result, true)
+  assert.equal(await pending, true)
   assert.deepEqual(calls, [[
     'icacls',
     ['C:\\demo.txt', '/inheritance:r', '/grant:r', 'demo-user:(R,W)'],
-    { stdio: 'ignore' },
+    { windowsHide: true },
   ]])
 })
 
-test('applyOwnerOnlyFilePermissions returns false for blank paths', () => {
-  assert.equal(applyOwnerOnlyFilePermissions('   '), false)
+test('applyOwnerOnlyFilePermissions returns false for blank paths', async () => {
+  assert.equal(await applyOwnerOnlyFilePermissions('   '), false)
 })
 
-test('applyOwnerOnlyFilePermissions swallows hardening errors', () => {
-  const unixResult = applyOwnerOnlyFilePermissions('/tmp/demo.txt', {
+test('applyOwnerOnlyFilePermissions swallows hardening errors', async () => {
+  const unixResult = await applyOwnerOnlyFilePermissions('/tmp/demo.txt', {
     platform: 'linux',
-    chmodSyncImpl: () => {
+    chmodImpl: async () => {
       throw new Error('chmod failed')
     },
   })
   assert.equal(unixResult, false)
 
-  const windowsResult = applyOwnerOnlyFilePermissions('C:\\demo.txt', {
+  const windowsResult = await applyOwnerOnlyFilePermissions('C:\\demo.txt', {
     platform: 'win32',
     username: 'demo-user',
-    execFileSyncImpl: () => {
-      throw new Error('icacls failed')
-    },
+    execFileImpl: (_file, _args, _options, callback) => callback(new Error('icacls failed')),
   })
   assert.equal(windowsResult, false)
 })

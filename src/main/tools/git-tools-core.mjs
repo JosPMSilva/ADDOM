@@ -1,4 +1,7 @@
+import { createHash } from 'node:crypto'
+import fs from 'node:fs/promises'
 import path from 'node:path'
+import { readGitCommitIdentity } from './git-tools-identity.mjs'
 import {
   findHunkSegmentByLineRange,
   parseUnifiedDiffForSingleFile,
@@ -10,6 +13,7 @@ import {
   buildEditorBlockedReason,
   buildFileMutationUnavailable,
   buildNoDiffResult,
+  buildTooLargeDetail,
   buildUnsupportedDiffResult,
   readDiffTextForScope,
   resolvePreviewContent,
@@ -18,11 +22,10 @@ import { createGitPatchOps } from './git-tools-patch-ops.mjs'
 import {
   collectGitStatusEntries,
   findStatusEntryForRepoPath,
-  resolveExistingGitProbeCwd,
+  readUntrackedLineStats,
   resolveGitRepoForProject,
 } from './git-tools-status.mjs'
 import {
-  canonicalizeExistingPath,
   clampInt,
   isGitNotRepositoryError,
   normalizeCommitMessage,
@@ -34,124 +37,283 @@ import {
   normalizeRef,
   normalizeRepoPath,
   normalizeRepoPaths,
-  normalizeRepoRelativePath,
-  resolveProjectFilePath,
-  resolveRepoRelativeProjectPath,
   runGit,
   runGitInCwd,
 } from './git-tools-runtime.mjs'
+import {
+  findConflictStashes,
+  isBinaryWorktreeFile,
+  isPdfPath,
+  readConflictMarkerLines,
+  readConflictStamp,
+  readGitOperationState,
+  readRebasingBranch,
+  readUnmergedStages,
+} from './git-tools-operation-state.mjs'
+import { resolveGitFileRepo } from './git-tools-file-repo.mjs'
 
-export async function resolveGitFileRepo(projectRoot, filePath = '') {
-  const target = resolveProjectFilePath(projectRoot, filePath)
-  const probeCwd = await resolveExistingGitProbeCwd(target.projectRoot, target.absolutePath)
-  const probeRun = await runGitInCwd(probeCwd, ['rev-parse', '--show-toplevel'], 'rev-parse')
-  if (!probeRun.ok) {
-    if (isGitNotRepositoryError(probeRun.error)) {
-      return {
-        ok: true,
-        insideWorkTree: false,
-        repoRoot: '',
-        relativePath: '',
-        projectRoot: target.projectRoot,
-        projectRelativePath: target.projectRelativePath,
-        absolutePath: target.absolutePath,
-      }
-    }
-    return {
-      ok: false,
-      error: 'git_repo_probe_failed',
-      message: probeRun.error,
-    }
-  }
+export { resolveGitFileRepo }
+export { keepGitConflictSide, markGitResolved } from './git-tools-conflict-actions.mjs'
+export { setGitFilesStaged, stageGitAll, stageGitFile, unstageGitAll, unstageGitFile } from './git-tools-stage-actions.mjs'
 
-  const [canonicalProjectRoot, repoRoot] = await Promise.all([
-    canonicalizeExistingPath(target.projectRoot),
-    canonicalizeExistingPath(String(probeRun.stdout || '').trim()),
+const MAX_HEADER_UNTRACKED_FILES = 200
+// The empty tree, which a repository with no commit yet is compared against (`git hash-object -t tree
+// /dev/null` in a sha1 and a sha256 repository).
+const EMPTY_TREE = Object.freeze({
+  sha1: '4b825dc642cb6eb9a060e54bf8d69288fbee4904',
+  sha256: '6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321',
+})
+
+const inFlightHeaderStatusByRoot = new Map()
+const inFlightRepositoryStatusByRoot = new Map()
+
+function coalesceByProjectRoot(inFlightMap, normalizedProjectRoot, run) {
+  const key = process.platform === 'win32'
+    ? normalizedProjectRoot.toLowerCase()
+    : normalizedProjectRoot
+  const existing = inFlightMap.get(key)
+  if (existing) return existing
+  const promise = Promise.resolve()
+    .then(run)
+    .finally(() => {
+      if (inFlightMap.get(key) === promise) inFlightMap.delete(key)
+    })
+  inFlightMap.set(key, promise)
+  return promise
+}
+
+// The checked-out branch (during a rebase, the branch being rebased), the short commit id on any
+// other detached HEAD, and the revision the working
+// tree is compared against: HEAD, or the empty tree before the first commit (where the branch is
+// still named, though `rev-parse --abbrev-ref HEAD` fails).
+export async function readGitHeadState(cwd) {
+  const [symbolicRun, headRun] = await Promise.all([
+    runGitInCwd(cwd, ['symbolic-ref', '-q', 'HEAD'], 'symbolic-ref'),
+    runGitInCwd(cwd, ['rev-parse', '--verify', '-q', '--short', 'HEAD'], 'rev-parse'),
   ])
-  const absolutePath = path.resolve(
-    canonicalProjectRoot,
-    ...target.projectRelativePath.split('/').filter(Boolean),
-  )
-  const relativePath = normalizeRepoRelativePath(repoRoot, absolutePath)
-  if (!relativePath) {
-    return {
-      ok: true,
-      insideWorkTree: false,
-      repoRoot,
-      relativePath: '',
-      projectRoot: canonicalProjectRoot,
-      projectRelativePath: target.projectRelativePath,
-      absolutePath,
-    }
+  const branch = symbolicRun.ok ? String(symbolicRun.stdout || '').trim().replace(/^refs\/heads\//, '') : ''
+  const commit = headRun.ok ? String(headRun.stdout || '').trim() : ''
+  if (commit) {
+    const named = branch || await readRebasingBranch(cwd)
+    return { ok: true, branch: named || commit, detached: !named, base: 'HEAD' }
   }
+  // Unborn repo (no commits yet) or not a git repository: inspect object format once.
+  const formatRun = await runGitInCwd(cwd, ['rev-parse', '--show-object-format'], 'rev-parse')
+  if (!formatRun.ok) {
+    return isGitNotRepositoryError(formatRun.error)
+      ? { ok: false, error: 'not_a_git_repository' }
+      : { ok: false, error: 'git_error', message: formatRun.error }
+  }
+  const format = String(formatRun.stdout || '').trim()
+  return { ok: true, branch, detached: false, base: EMPTY_TREE[format] || EMPTY_TREE.sha1 }
+}
 
-  return {
-    ok: true,
-    insideWorkTree: true,
-    repoRoot,
-    relativePath,
-    projectRoot: canonicalProjectRoot,
-    projectRelativePath: target.projectRelativePath,
-    absolutePath,
-  }
+export async function readGitHeadBranch(cwd) {
+  const symbolicRun = await runGitInCwd(cwd, ['symbolic-ref', '-q', 'HEAD'], 'symbolic-ref')
+  const branch = symbolicRun.ok ? String(symbolicRun.stdout || '').trim().replace(/^refs\/heads\//, '') : ''
+  if (branch) return { ok: true, branch, detached: false }
+  const headRun = await runGitInCwd(cwd, ['rev-parse', '--verify', '-q', '--short', 'HEAD'], 'rev-parse')
+  const commit = headRun.ok ? String(headRun.stdout || '').trim() : ''
+  const rebasing = await readRebasingBranch(cwd)
+  return { ok: true, branch: rebasing || commit, detached: Boolean(commit) && !rebasing }
 }
 
 export async function getGitHeaderStatus(projectRoot) {
   const normalizedProjectRoot = normalizeProjectRoot(projectRoot)
-  const [branchRun, statRun] = await Promise.all([
-    runGitInCwd(normalizedProjectRoot, ['rev-parse', '--abbrev-ref', 'HEAD'], 'rev-parse'),
-    runGitInCwd(normalizedProjectRoot, ['diff', 'HEAD', '--shortstat'], 'diff'),
-  ])
-  if (!branchRun.ok) {
-    if (isGitNotRepositoryError(branchRun.error)) {
-      return { ok: false, error: 'not_a_git_repository' }
+  return coalesceByProjectRoot(inFlightHeaderStatusByRoot, normalizedProjectRoot, async () => {
+    // Run head probe alongside working-tree queries so most repositories need one round of Git calls.
+    const [head, headStatRun, untrackedRun, stagedRun] = await Promise.all([
+      readGitHeadState(normalizedProjectRoot),
+      // Plumbing: porcelain `git diff` rewrites the index to refresh it, even with optional locks off.
+      // `-M` finds renames, as `git diff` does by default.
+      runGitInCwd(normalizedProjectRoot, ['diff-index', '-M', 'HEAD', '--numstat', '--relative', '-z', '--', '.'], 'diff-index', { protocolOutput: true }),
+      runGitInCwd(normalizedProjectRoot, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.'], 'ls-files', { protocolOutput: true }),
+      runGitInCwd(normalizedProjectRoot, ['diff', '--cached', '--raw', '-z', '--', '.'], 'diff', { protocolOutput: true }),
+    ])
+    if (!head.ok) return head
+    const statRun = head.base === 'HEAD'
+      ? headStatRun
+      : await runGitInCwd(normalizedProjectRoot, ['diff-index', '-M', head.base, '--numstat', '--relative', '-z', '--', '.'], 'diff-index', { protocolOutput: true })
+    // A file another program holds open can stop Git from reading it ("cannot hash"). The branch is
+    // still known, so the header keeps it and leaves out the line counts it could not read.
+    const numstat = parseNumstatZ(statRun.ok ? statRun.stdout : '')
+    // `git diff` leaves out new files not yet added to Git; count their lines too, so the header
+    // agrees with Files changed. Paths are relative to the project folder (the command cwd).
+    const untrackedPaths = untrackedRun.ok
+      ? String(untrackedRun.stdout || '').split('\0').filter(Boolean).slice(0, MAX_HEADER_UNTRACKED_FILES)
+      : []
+    const [untrackedStats, changedStats] = await Promise.all([
+      readUntrackedLineStats(
+        normalizedProjectRoot,
+        untrackedPaths.map((repoRelativePath) => ({ isUntracked: true, repoRelativePath })),
+        { includeFileMeta: true },
+      ),
+      Promise.all(numstat.paths.slice(0, MAX_HEADER_UNTRACKED_FILES).map(async (relativePath) => {
+        try {
+          const info = await fs.stat(path.join(normalizedProjectRoot, relativePath))
+          return `${info.mtimeMs}:${info.size}`
+        } catch {
+          return '-'
+        }
+      })),
+    ])
+    let untrackedAdded = 0
+    for (const stat of untrackedStats.values()) if (!stat.isBinary) untrackedAdded += Number(stat.addedLines) || 0
+    const stamp = await buildHeaderStamp({
+      changedStats,
+      stagedRun,
+      projectRoot: normalizedProjectRoot,
+      untrackedPaths,
+      untrackedStats,
+    })
+    return {
+      ok: true,
+      branch: head.branch,
+      detached: head.detached,
+      added: numstat.added + untrackedAdded,
+      removed: numstat.removed,
+      // Lets an open Git panel tell an edit apart from one of the same size in another file.
+      files: numstat.paths.length + untrackedPaths.length,
+      stamp,
     }
-    return { ok: false, error: 'git_error', message: branchRun.error }
+  })
+}
+
+// `git diff --numstat -z`: "added<TAB>removed<TAB>path<NUL>", or for a rename an empty path followed
+// by "old<NUL>new<NUL>". A binary file counts "-" for both.
+export function parseNumstatZ(stdout = '') {
+  const fields = String(stdout || '').split('\0')
+  const result = { added: 0, removed: 0, paths: [] }
+  for (let index = 0; index < fields.length; index += 1) {
+    const match = /^(-|\d+)\t(-|\d+)\t(.*)$/s.exec(fields[index])
+    if (!match) continue
+    let changedPath = match[3]
+    if (!changedPath) {
+      changedPath = fields[index + 2] || ''
+      index += 2
+    }
+    if (!isPdfPath(changedPath)) {
+      result.added += Number(match[1]) || 0
+      result.removed += Number(match[2]) || 0
+    }
+    if (changedPath) result.paths.push(changedPath)
   }
-  if (!statRun.ok && !isGitNotRepositoryError(statRun.error)) {
-    return { ok: false, error: 'git_error', message: statRun.error }
-  }
-  const statRaw = String(statRun.stdout || '').trim()
-  return {
-    ok: true,
-    branch: String(branchRun.stdout || '').trim(),
-    added: Number((statRaw.match(/(\d+) insertion/) || [])[1] || 0),
-    removed: Number((statRaw.match(/(\d+) deletion/) || [])[1] || 0),
+  return result
+}
+
+// What the counts miss. Staging: the staged blobs (`diff --cached --raw`). The index file itself
+// can't be used, because `git status` rewrites it on every full refresh. A same-size edit: the
+// changed and new files' modified times. Reuses metadata already read during untracked line counting.
+async function buildHeaderStamp({ changedStats, stagedRun, projectRoot, untrackedPaths, untrackedStats }) {
+  const untrackedMeta = await Promise.all(untrackedPaths.map(async (relativePath) => {
+    const cached = untrackedStats.get(relativePath)
+    if (cached && Number.isFinite(cached.mtimeMs) && Number.isFinite(cached.size)) {
+      return `${cached.mtimeMs}:${cached.size}`
+    }
+    try {
+      const info = await fs.stat(path.join(projectRoot, relativePath))
+      return `${info.mtimeMs}:${info.size}`
+    } catch {
+      return '-'
+    }
+  }))
+  return createHash('sha1')
+    .update(stagedRun.ok ? String(stagedRun.stdout || '') : '')
+    .update('\0')
+    .update([...changedStats, ...untrackedMeta].join('|'))
+    .digest('hex').slice(0, 16)
+}
+
+// Each conflicted entry carries the lines of its leftover markers; none left means it is ready to
+// mark resolved. One `diff --check` over the conflicted paths, only when there are any.
+async function withConflictMarkers(repoRoot, entries = [], stages = new Map()) {
+  const conflicted = entries.filter((entry) => entry.isConflicted)
+  if (conflicted.length === 0) return entries
+  const markers = await readConflictMarkerLines(repoRoot, conflicted.map((entry) => entry.repoRelativePath))
+  if (!markers.ok) return entries
+  // Git finds no markers in a binary file, so a file without markers says whether it is binary:
+  // such a conflict is never "ready", it is a choice of side.
+  return Promise.all(entries.map(async (entry) => {
+    if (!entry.isConflicted) return entry
+    const conflictMarkerLines = markers.byPath.get(entry.repoRelativePath) || []
+    const conflictBinary = conflictMarkerLines.length === 0
+      && await isBinaryWorktreeFile(path.join(repoRoot, ...entry.repoRelativePath.split('/')))
+    const conflictStamp = await readConflictStamp(repoRoot, entry.repoRelativePath, stages)
+    return { ...entry, conflictMarkerLines, conflictBinary, conflictStamp }
+  }))
+}
+
+// A conflicted stash pop or apply writes no state file; its markers name the sides "Updated
+// upstream" and "Stashed changes" (git-stash). Other stateless conflicts (checkout -m,
+// apply --3way) use other labels, so they are not offered a stash drop.
+async function readStashPopEvidence(repoRoot, entries = []) {
+  const marked = entries.find((entry) => entry.isConflicted && entry.conflictMarkerLines?.length > 0)
+  if (!marked) return false
+  try {
+    const text = await fs.readFile(path.join(repoRoot, ...marked.repoRelativePath.split('/')), 'utf8')
+    return /^>{7} Stashed changes\r?$/m.test(text)
+  } catch {
+    return false
   }
 }
 
 export async function getGitRepositoryStatus(projectRoot) {
-  const repoInfo = await resolveGitRepoForProject(projectRoot)
-  if (!repoInfo.ok) return repoInfo
-  if (!repoInfo.insideWorkTree) {
+  const normalizedProjectRoot = normalizeProjectRoot(projectRoot)
+  return coalesceByProjectRoot(inFlightRepositoryStatusByRoot, normalizedProjectRoot, async () => {
+    const [repoInfo, head, commitIdentity, statusRun] = await Promise.all([
+      resolveGitRepoForProject(normalizedProjectRoot),
+      readGitHeadBranch(normalizedProjectRoot),
+      readGitCommitIdentity(normalizedProjectRoot),
+      runGitInCwd(
+        normalizedProjectRoot,
+        ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
+        'status',
+        { protocolOutput: true },
+      ),
+    ])
+    if (!repoInfo.ok) return repoInfo
+    if (!repoInfo.insideWorkTree) {
+      return {
+        ok: true,
+        status: 'no_repo',
+        repoRoot: '',
+        projectRoot: repoInfo.projectRoot,
+        branch: '',
+        entries: [],
+        totals: {
+          staged: 0,
+          unstaged: 0,
+          conflicted: 0,
+          unsupported: 0,
+        },
+      }
+    }
+
+    const branch = head.ok ? head.branch : ''
+    const [result, operation] = await Promise.all([
+      collectGitStatusEntries(normalizedProjectRoot, repoInfo, { statusRun }),
+      readGitOperationState(repoInfo.repoRoot, { currentBranch: branch }),
+    ])
+    if (!result.ok) return result
+    const stages = result.entries.some((entry) => entry.isConflicted) ? await readUnmergedStages(repoInfo.repoRoot) : new Map()
+    const entries = await withConflictMarkers(repoInfo.repoRoot, result.entries, stages)
+    if (operation.kind === 'none') {
+      operation.stashPop = await readStashPopEvidence(repoInfo.repoRoot, entries)
+      operation.stashIds = operation.stashPop ? await findConflictStashes(repoInfo.repoRoot, stages) : []
+    }
     return {
       ok: true,
-      status: 'no_repo',
-      repoRoot: '',
+      status: 'ok',
+      repoRoot: repoInfo.repoRoot,
       projectRoot: repoInfo.projectRoot,
-      branch: '',
-      entries: [],
-      totals: {
-        staged: 0,
-        unstaged: 0,
-        conflicted: 0,
-        unsupported: 0,
-      },
+      branch,
+      detached: head.ok && head.detached,
+      entries,
+      totals: result.totals,
+      operation,
+      commitIdentity,
     }
-  }
-
-  const branchRun = await runGitInCwd(repoInfo.repoRoot, ['rev-parse', '--abbrev-ref', 'HEAD'], 'rev-parse')
-  const result = await collectGitStatusEntries(projectRoot, repoInfo)
-  if (!result.ok) return result
-  return {
-    ok: true,
-    status: 'ok',
-    repoRoot: repoInfo.repoRoot,
-    projectRoot: repoInfo.projectRoot,
-    branch: branchRun.ok ? String(branchRun.stdout || '').trim() : '',
-    entries: result.entries,
-    totals: result.totals,
-  }
+  })
 }
 
 export async function getGitFileDiff(projectRoot, input = {}) {
@@ -195,6 +357,8 @@ export async function getGitFileDiff(projectRoot, input = {}) {
   }
 
   const diffRun = await readDiffTextForScope(repoInfo, fileStatus, scope)
+  // A cut diff cannot be read, so the card says the change is too large to show.
+  if (diffRun.truncated) return buildTooLargeDetail(repoInfo, fileStatus, scope)
   if (!diffRun.ok) {
     return {
       ok: false,
@@ -322,6 +486,8 @@ export async function unstageGitHunk(projectRoot, input = {}) {
   })
 }
 
+const DISCARDABLE_UNSTAGED_KINDS = new Set(['modified', 'deleted', 'type_changed'])
+
 export async function restoreGitFile(projectRoot, input = {}) {
   const filePath = normalizeFileInputPath(input?.filePath || input?.path || '')
   const repoInfo = await resolveGitFileRepo(projectRoot, filePath)
@@ -339,11 +505,12 @@ export async function restoreGitFile(projectRoot, input = {}) {
   if (fileStatus.isConflicted) {
     return buildFileMutationUnavailable('merge_conflict', 'Restore file is not available for unmerged paths.')
   }
-  if (fileStatus.unstagedKind !== 'deleted') {
-    return buildFileMutationUnavailable('restore_file_not_available', 'Restore file is available only for unstaged deleted files.')
+  // Puts the file back as the index has it: an unstaged edit, deletion or type change is dropped.
+  if (!DISCARDABLE_UNSTAGED_KINDS.has(fileStatus.unstagedKind)) {
+    return buildFileMutationUnavailable('restore_file_not_available', 'Discard changes is available only for unstaged changes to tracked files.')
   }
 
-  const restoreRun = await runGitInCwd(repoInfo.repoRoot, ['restore', '--worktree', '--', repoInfo.relativePath], 'restore')
+  const restoreRun = await runGitInCwd(repoInfo.repoRoot, ['--literal-pathspecs', 'restore', '--worktree', '--', repoInfo.relativePath], 'restore')
   if (!restoreRun.ok) {
     return {
       ok: false,
@@ -361,157 +528,6 @@ export async function restoreGitFile(projectRoot, input = {}) {
     repoRoot: repoInfo.repoRoot,
     relativePath: repoInfo.relativePath,
   }
-}
-
-export async function stageGitFile(projectRoot, input = {}) {
-  const filePath = normalizeFileInputPath(input?.filePath || input?.path || '')
-  const repoInfo = await resolveGitFileRepo(projectRoot, filePath)
-  if (!repoInfo.ok) return repoInfo
-  if (!repoInfo.insideWorkTree) {
-    return buildFileMutationUnavailable('no_repo', 'The selected file is not inside a git repository.')
-  }
-
-  const statusResult = await collectGitStatusEntries(projectRoot, repoInfo)
-  if (!statusResult.ok) return statusResult
-  const fileStatus = findStatusEntryForRepoPath(statusResult.entries, repoInfo.relativePath)
-  if (!fileStatus) {
-    return buildFileMutationUnavailable('no_file_change', 'The selected file has no Source Control entry.')
-  }
-  if (fileStatus.isConflicted) {
-    return buildFileMutationUnavailable('merge_conflict', 'Stage file is not available for unmerged paths.')
-  }
-
-  const pathsToStage = [repoInfo.relativePath]
-  let previousRepoRelativePath = ''
-  const rawPreviousFilePath = String(input?.previousFilePath || input?.previousPath || '').trim()
-  if (fileStatus.isRenamed || fileStatus.isCopied) {
-    if (!rawPreviousFilePath) {
-      return buildFileMutationUnavailable('missing_previous_file_path', 'Stage rename requires the previous file path.')
-    }
-    const previousFilePath = normalizeFileInputPath(rawPreviousFilePath)
-    const previousTarget = resolveRepoRelativeProjectPath(repoInfo.projectRoot, repoInfo.repoRoot, previousFilePath)
-    previousRepoRelativePath = previousTarget.repoRelativePath
-    if (!fileStatus.previousRepoRelativePath || fileStatus.previousRepoRelativePath !== previousRepoRelativePath) {
-      return buildFileMutationUnavailable('rename_metadata_mismatch', 'Stage rename requires matching previous path metadata.')
-    }
-    pathsToStage.unshift(previousRepoRelativePath)
-  }
-
-  const addRun = await runGitInCwd(repoInfo.repoRoot, ['add', '--all', '--', ...pathsToStage], 'add')
-  if (!addRun.ok) {
-    return { ok: false, error: 'stage_file_failed', message: addRun.error }
-  }
-
-  return {
-    ok: true,
-    status: 'ok',
-    action: 'stage_file',
-    scope: 'unstaged',
-    filePath: repoInfo.projectRelativePath,
-    repoRoot: repoInfo.repoRoot,
-    relativePath: repoInfo.relativePath,
-    previousRelativePath: previousRepoRelativePath,
-  }
-}
-
-export async function unstageGitFile(projectRoot, input = {}) {
-  const filePath = normalizeFileInputPath(input?.filePath || input?.path || '')
-  const repoInfo = await resolveGitFileRepo(projectRoot, filePath)
-  if (!repoInfo.ok) return repoInfo
-  if (!repoInfo.insideWorkTree) {
-    return buildFileMutationUnavailable('no_repo', 'The selected file is not inside a git repository.')
-  }
-
-  const statusResult = await collectGitStatusEntries(projectRoot, repoInfo)
-  if (!statusResult.ok) return statusResult
-  const fileStatus = findStatusEntryForRepoPath(statusResult.entries, repoInfo.relativePath)
-  if (!fileStatus) {
-    return buildFileMutationUnavailable('no_file_change', 'The selected file has no Source Control entry.')
-  }
-  if (fileStatus.isConflicted) {
-    return buildFileMutationUnavailable('merge_conflict', 'Unstage file is not available for unmerged paths.')
-  }
-
-  const pathsToUnstage = []
-  let previousRepoRelativePath = ''
-  let previousProjectRelativePath = ''
-
-  if (!fileStatus.hasStagedChanges) {
-    return buildFileMutationUnavailable('unstage_file_not_available', 'The selected file has no staged changes.')
-  }
-
-  if (fileStatus.stagedKind === 'deleted') {
-    pathsToUnstage.push(repoInfo.relativePath)
-  } else if (
-    (fileStatus.isRenamed || fileStatus.isCopied)
-    && (fileStatus.stagedKind === 'renamed' || fileStatus.stagedKind === 'copied')
-  ) {
-    const rawPreviousFilePath = String(input?.previousFilePath || input?.previousPath || '').trim()
-    if (!rawPreviousFilePath) {
-      return buildFileMutationUnavailable('missing_previous_file_path', 'Unstage rename requires the previous file path.')
-    }
-    const previousFilePath = normalizeFileInputPath(rawPreviousFilePath)
-    const previousTarget = resolveRepoRelativeProjectPath(repoInfo.projectRoot, repoInfo.repoRoot, previousFilePath)
-    previousRepoRelativePath = previousTarget.repoRelativePath
-    previousProjectRelativePath = previousTarget.projectRelativePath
-
-    if (!fileStatus.previousRepoRelativePath || fileStatus.previousRepoRelativePath !== previousRepoRelativePath) {
-      return buildFileMutationUnavailable('rename_metadata_mismatch', 'Unstage rename requires matching previous path metadata.')
-    }
-
-    pathsToUnstage.push(previousRepoRelativePath, repoInfo.relativePath)
-  } else {
-    pathsToUnstage.push(repoInfo.relativePath)
-  }
-
-  const restoreRun = await runGitInCwd(repoInfo.repoRoot, ['restore', '--staged', '--', ...pathsToUnstage], 'restore')
-  if (!restoreRun.ok) {
-    return {
-      ok: false,
-      error: 'unstage_file_failed',
-      message: restoreRun.error,
-    }
-  }
-
-  return {
-    ok: true,
-    status: 'ok',
-    action: fileStatus.stagedKind === 'deleted'
-      ? 'unstage_deletion'
-      : fileStatus.stagedKind === 'copied'
-        ? 'unstage_copy'
-        : fileStatus.stagedKind === 'renamed'
-          ? 'unstage_rename'
-          : 'unstage_file',
-    scope: 'staged',
-    filePath: repoInfo.projectRelativePath,
-    previousFilePath: previousProjectRelativePath,
-    repoRoot: repoInfo.repoRoot,
-    relativePath: repoInfo.relativePath,
-    previousRelativePath: previousRepoRelativePath,
-  }
-}
-
-export async function stageGitAll(projectRoot) {
-  const repoInfo = await resolveGitRepoForProject(projectRoot)
-  if (!repoInfo.ok) return repoInfo
-  if (!repoInfo.insideWorkTree) {
-    return buildFileMutationUnavailable('no_repo', 'The project is not inside a git repository.')
-  }
-  const addRun = await runGitInCwd(repoInfo.repoRoot, ['add', '--all'], 'add')
-  if (!addRun.ok) return { ok: false, error: 'stage_all_failed', message: addRun.error }
-  return { ok: true, status: 'ok', action: 'stage_all', repoRoot: repoInfo.repoRoot }
-}
-
-export async function unstageGitAll(projectRoot) {
-  const repoInfo = await resolveGitRepoForProject(projectRoot)
-  if (!repoInfo.ok) return repoInfo
-  if (!repoInfo.insideWorkTree) {
-    return buildFileMutationUnavailable('no_repo', 'The project is not inside a git repository.')
-  }
-  const restoreRun = await runGitInCwd(repoInfo.repoRoot, ['restore', '--staged', '--', '.'], 'restore')
-  if (!restoreRun.ok) return { ok: false, error: 'unstage_all_failed', message: restoreRun.error }
-  return { ok: true, status: 'ok', action: 'unstage_all', repoRoot: repoInfo.repoRoot }
 }
 
 export async function stageGitLines(projectRoot, input = {}) {

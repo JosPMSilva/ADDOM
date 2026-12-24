@@ -1,30 +1,34 @@
+import { readPlanRevisionBase, savePlanRevisionBase } from './plan-revision-changes.mjs'
+import { resolvePlanDocumentText } from './plan-document-edits.mjs'
+import { isApprovedPlanFinished } from '../../common/chat/managed-plan-progress.mjs'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-
+import { resolveDirectPlanDraft } from './plan-direct-draft.mjs'
+import { normalizeTasks } from './plan-task-state.mjs'
 import { getUserDataPath } from '../platform/electron-app.mjs'
-import {
-  resolvePlanAuthoringProfile,
-  validateRecommendedPlanProfile,
-} from './plan-authoring-profiles.mjs'
+import { normalizePlanProfileRecord as normalizeProfile, resolvePlanAuthoringProfile, validateRecommendedPlanProfile } from './plan-authoring-profiles.mjs'
 import {
   buildPlanDirectionAction,
   createSynthesisRequest,
-  directionAnswerIds,
+  exactAnswerCoverage,
+  nextSynthesisQuestion,
   normalizePlanDirection,
   normalizePlanDirectionAnswer,
   normalizePlanDirectionQuestions,
+  requireAnswerRevision,
+  requireSynthesisRequest,
   sameAnswer,
 } from './plan-direction-state.mjs'
 import {
   createPlanReviewOperations,
   normalizePlanReview,
-  recoverLegacyPlanReviewLifecycle,
 } from './plan-review-state.mjs'
+import {
+  normalizePlanDocumentFields, planDocumentTitle, prepareProjectPlanCopy, projectPlanCopySaved,
+} from './managed-plan-project-copy.mjs'
+import { renameWithRetry } from '../tools/rename-with-retry.mjs'
 
-const MAX_PLAN_TASKS = 32
-const MAX_TEXT_LENGTH = 240
-const MAX_NOTES_LENGTH = 400
 const PLAN_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/
 const PLAN_LIFECYCLES = new Set([
   'exploring', 'awaiting_decision', 'drafting', 'ready_for_review', 'revising', 'approved', 'superseded',
@@ -45,44 +49,8 @@ function normalizeLifecycle(value = '', fallback = 'exploring') {
   return PLAN_LIFECYCLES.has(normalized) ? normalized : fallback
 }
 
-function normalizeTasks(tasks = []) {
-  const seen = new Set()
-  const out = []
-  for (const [index, raw] of (Array.isArray(tasks) ? tasks : []).entries()) {
-    if (out.length >= MAX_PLAN_TASKS) break
-    const content = text(raw?.content || raw?.text, MAX_TEXT_LENGTH)
-    if (!content) continue
-    const id = text(raw?.id || `task_${index + 1}`, 64) || `task_${index + 1}`
-    if (seen.has(id.toLowerCase())) continue
-    seen.add(id.toLowerCase())
-    const notes = text(raw?.notes, MAX_NOTES_LENGTH)
-    out.push({ id, content, status: normalizeStatus(raw?.status), ...(notes ? { notes } : {}) })
-  }
-  return out
-}
-
 function normalizeDirection(raw = null) {
   return normalizePlanDirection(raw, { validateRecommendation: validateRecommendedPlanProfile })
-}
-
-function normalizeProfile(raw = null) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
-  const selectedProfile = text(raw.selectedProfile || raw.selected_profile || raw.id, 80).toLowerCase()
-  const version = text(raw.version, 32)
-  const contentHash = text(raw.contentHash || raw.content_hash, 64).toLowerCase()
-  if (!selectedProfile || !version || !/^[a-f0-9]{64}$/.test(contentHash)) return null
-  const provenance = raw.provenance && typeof raw.provenance === 'object' && !Array.isArray(raw.provenance)
-    ? structuredClone(raw.provenance)
-    : null
-  return {
-    id: text(raw.id || selectedProfile, 80).toLowerCase(),
-    label: text(raw.label, 120),
-    version,
-    contentHash,
-    ...(provenance ? { provenance } : {}),
-    selectedProfile,
-    directionRevision: Math.max(0, Number(raw.directionRevision || raw.direction_revision || 0) || 0),
-  }
 }
 
 function normalizePlanId(value = '', { required = false } = {}) {
@@ -122,7 +90,7 @@ function atomicWrite(filePath = '', value = '') {
   const temporary = `${filePath}.${process.pid}.${crypto.randomUUID()}.tmp`
   try {
     fs.writeFileSync(temporary, value, { encoding: 'utf8', mode: 0o600 })
-    fs.renameSync(temporary, filePath)
+    renameWithRetry(temporary, filePath)
   } finally {
     try { fs.rmSync(temporary, { force: true }) } catch { /* best effort */ }
   }
@@ -166,6 +134,18 @@ function emptyPlan() {
   }
 }
 
+function normalizeWrittenFrom(raw = null) {
+  const direction = normalizeDirection(raw?.direction)
+  return direction ? { direction, profile: normalizeProfile(raw.profile) } : null
+}
+
+// What the written plan came from, held from its first change until a new plan is written, so the
+// user can go back to it however many changes followed.
+function holdWrittenPlan(record) {
+  if (!record?.document?.filePath || record.writtenFrom) return {}
+  return { writtenFrom: { direction: record.direction, profile: record.profile } }
+}
+
 function normalizeRecord(record = null) {
   if (!record || typeof record !== 'object') return null
   let planId = ''
@@ -177,6 +157,7 @@ function normalizeRecord(record = null) {
         planId,
         filePath: text(record.document.filePath, 512),
         revision: Math.max(0, Number(record.document.revision || revision) || 0),
+        ...normalizePlanDocumentFields(record.document),
       }
     : null
   const review = normalizePlanReview(record.review)
@@ -185,13 +166,14 @@ function normalizeRecord(record = null) {
     project: text(record.project, 2048),
     threadId: text(record.threadId, 256),
     tasks: normalizeTasks(record.tasks),
-    lifecycle: recoverLegacyPlanReviewLifecycle(normalizeLifecycle(record.lifecycle), review),
+    lifecycle: normalizeLifecycle(record.lifecycle),
     revision,
     updatedAt: text(record.updatedAt) || null,
     unresolvedQuestionIds: [...new Set((Array.isArray(record.unresolvedQuestionIds) ? record.unresolvedQuestionIds : [])
       .map((value) => text(value, 256)).filter(Boolean))],
     direction: normalizeDirection(record.direction),
     profile: normalizeProfile(record.profile),
+    writtenFrom: normalizeWrittenFrom(record.writtenFrom),
     review,
     document,
     supersedesPlanId: normalizePlanId(record.supersedesPlanId),
@@ -325,10 +307,13 @@ function createRecord(paths, planId = '') {
   }
 }
 
-function summary(tasks = []) {
-  const counts = { pending: 0, in_progress: 0, completed: 0 }
-  for (const task of tasks) counts[normalizeStatus(task?.status)] += 1
-  return `${tasks.length} task${tasks.length === 1 ? '' : 's'} (${counts.pending} pending, ${counts.in_progress} in progress, ${counts.completed} completed)`
+// The plan's state in one line. Tasks exist only once Execute keeps a list for an approved plan.
+function summary(plan) {
+  const head = `Plan ${plan.lifecycle}, revision ${plan.revision}.`
+  const tasks = plan.tasks
+  if (!tasks.length) return head
+  const done = tasks.filter((task) => normalizeStatus(task?.status) === 'completed').length
+  return `${head} Execute progress: ${done} of ${tasks.length} steps completed.`
 }
 
 function buildMutation(prior, update = {}) {
@@ -351,7 +336,7 @@ function finalizeMutation(paths, prior, update = {}) {
   return next
 }
 
-function supersedeApprovedPlan(paths, current, direction) {
+function supersedeApprovedPlan(paths, current, direction, draft = {}) {
   const replacementId = crypto.randomUUID()
   const activeRecord = buildMutation({
     ...createRecord(paths, replacementId),
@@ -359,6 +344,7 @@ function supersedeApprovedPlan(paths, current, direction) {
   }, {
     direction,
     lifecycle: 'awaiting_decision',
+    ...draft,
   })
   const historicalRecord = buildMutation(current, {
     lifecycle: 'superseded',
@@ -375,45 +361,50 @@ function supersedeApprovedPlan(paths, current, direction) {
   return activeRecord
 }
 
+// The user left the plan: it is kept as superseded with no successor, and the thread has no active plan.
+export function dropActivePlan(projectRoot, options = {}) {
+  const { paths, record } = readRecord(projectRoot, { ...options, planId: '' })
+  if (!record?.planId || record.lifecycle === 'superseded') return null
+  const dropped = buildMutation(record, { lifecycle: 'superseded', supersededByPlanId: '' })
+  writeRecordFile(paths, dropped)
+  writeActivePlanIndex(paths, '')
+  return dropped
+}
+
+// Removes ADDOM's files of a plan that is no longer active. The project copy is the caller's to handle.
+export function deleteInactivePlanFiles(projectRoot, options = {}) {
+  const { paths, record } = readRecord(projectRoot, options)
+  if (!record) return null
+  if (record.lifecycle !== 'superseded' || readIndex(paths) === record.planId) throw new Error('Only a dropped or replaced plan can be deleted.')
+  for (const ext of ['.json', '.md', '.copy-sha256', '.before']) fs.rmSync(path.join(paths.scopePath, `${record.planId}${ext}`), { force: true })
+  return record
+}
+
 export function readPlanState(projectRoot, options = {}) {
   const { record } = readRecord(projectRoot, options)
   const plan = record || emptyPlan()
-  return { plan, summary: summary(plan.tasks) }
+  return { plan, summary: summary(plan) }
 }
 
-export function replacePlanTasks(projectRoot, tasks = [], options = {}) {
-  const { paths, record } = readRecord(projectRoot, options)
-  const current = record || createRecord(paths, options.planId)
-  requireRevision(current, options.expectedRevision ?? options.expected_revision)
-  requireMutablePlan(current)
-  const plan = finalizeMutation(paths, current, { tasks, lifecycle: 'drafting' })
-  return { plan, summary: summary(plan.tasks) }
+// The folder that holds this thread's plan records; the task list keeps its file there too.
+// How every thread folder of a project's plans, task lists and notes begins: a hash of its path.
+export function planProjectFolderPrefix(projectRoot = '') {
+  return `${hash(path.resolve(text(projectRoot)))}-`
 }
 
-export function updatePlanTask(projectRoot, update = {}, options = {}) {
+export function planScopePath(projectRoot, options = {}) {
+  return storagePaths(projectRoot, options).scopePath
+}
+
+// An approved plan's progress is the task list Execute keeps for it: each change to that list is
+// copied here, so the plan shows the steps being built and keeps them once the list is done.
+// Returns null when no approved plan is open: a finished plan keeps its steps for good.
+export function syncApprovedPlanTasks(projectRoot, tasks = [], options = {}) {
   const { paths, record } = readRecord(projectRoot, options)
-  const current = record || createRecord(paths, options.planId)
-  requireRevision(current, update?.expected_revision ?? update?.expectedRevision ?? options.expectedRevision ?? options.expected_revision)
-  requireMutablePlan(current)
-  const taskId = text(update?.task_id || update?.taskId || update?.id, 64)
-  if (!taskId) throw new Error('plan_update requires task_id.')
-  const tasks = [...current.tasks]
-  const index = tasks.findIndex((task) => task.id.toLowerCase() === taskId.toLowerCase())
-  const content = text(update?.content, MAX_TEXT_LENGTH)
-  const notes = text(update?.notes, MAX_NOTES_LENGTH)
-  if (index < 0 && !content) throw new Error('plan_update requires content when creating a new task.')
-  if (index < 0 && tasks.length < MAX_PLAN_TASKS) {
-    tasks.push({ id: taskId, content, status: normalizeStatus(update?.status), ...(notes ? { notes } : {}) })
-  } else if (index >= 0) {
-    tasks[index] = {
-      ...tasks[index],
-      ...(content ? { content } : {}),
-      ...(update?.status != null ? { status: normalizeStatus(update.status) } : {}),
-      ...(notes ? { notes } : {}),
-    }
-  }
-  const plan = finalizeMutation(paths, current, { tasks, lifecycle: 'drafting' })
-  return { plan, task: plan.tasks.find((task) => task.id.toLowerCase() === taskId.toLowerCase()) || null, summary: summary(plan.tasks) }
+  if (record?.lifecycle !== 'approved' || isApprovedPlanFinished(record)) return null
+  const next = normalizeTasks(tasks)
+  if (JSON.stringify(next) === JSON.stringify(record.tasks)) return record
+  return finalizeMutation(paths, record, { tasks: next, lifecycle: 'approved' })
 }
 
 export function savePlanDirection(projectRoot, input = {}, options = {}) {
@@ -432,15 +423,16 @@ export function savePlanDirection(projectRoot, input = {}, options = {}) {
     questions: input?.questions,
     recommendation: input?.recommendation,
   })
+  const draft = resolveDirectPlanDraft(input, direction)
   const plan = replacingApprovedPlan
-    ? supersedeApprovedPlan(paths, current, direction)
-    : finalizeMutation(paths, current, { direction, lifecycle: 'awaiting_decision' })
+    ? supersedeApprovedPlan(paths, current, direction, draft.patch)
+    : finalizeMutation(paths, current, { ...holdWrittenPlan(current), direction, lifecycle: 'awaiting_decision', ...draft.patch })
   return {
     plan,
+    ...(draft.draftingContext ? { draftingContext: draft.draftingContext } : {}),
     event: { kind: 'plan_direction_ready', planId: plan.planId, revision: plan.revision, direction: plan.direction },
   }
 }
-
 export function answerPlanDirectionQuestion(projectRoot, input = {}, options = {}) {
   const { paths, record } = readRecord(projectRoot, options)
   if (!record?.direction) throw new Error('No plan direction is awaiting an answer.')
@@ -490,53 +482,6 @@ export function answerPlanDirectionQuestion(projectRoot, input = {}, options = {
   }
 }
 
-function requireAnswerRevision(direction = null, expectedRevision = undefined) {
-  const expected = Number(expectedRevision)
-  if (!Number.isInteger(expected) || expected < 0) throw new Error('expected_answer_revision is required for direction synthesis.')
-  const actual = Number(direction?.answerRevision || 0)
-  if (expected !== actual) {
-    throw new Error(`Stale answer revision: expected ${expected}, current answer revision is ${actual}. Re-read the direction before retrying.`)
-  }
-}
-
-function requireSynthesisRequest(direction = null, input = {}) {
-  const requestId = text(input?.request_id || input?.requestId, 160)
-  if (!requestId || direction?.synthesis?.requestId !== requestId) {
-    throw new Error('The plan direction synthesis request is stale or unknown.')
-  }
-  return requestId
-}
-
-function exactAnswerCoverage(direction = null, input = {}) {
-  const expected = [...directionAnswerIds(direction)].sort()
-  const actual = [...new Set((Array.isArray(input?.incorporated_answer_ids)
-    ? input.incorporated_answer_ids
-    : input?.incorporatedAnswerIds || [])
-    .map((value) => text(value, 128).toLowerCase()).filter(Boolean))].sort()
-  if (expected.length !== actual.length || expected.some((id, index) => id !== actual[index])) {
-    throw new Error('Direction synthesis must incorporate every answered direction question exactly once.')
-  }
-  return actual
-}
-
-function nextSynthesisQuestion(direction = null, input = {}) {
-  const raw = input?.next_question ?? input?.nextQuestion
-  if (raw == null) return null
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new Error('The next plan direction question is invalid.')
-  }
-  const existing = Array.isArray(direction?.questions) ? direction.questions : []
-  if (existing.length >= 5) throw new Error('The plan direction already contains the maximum of five questions.')
-  const question = normalizePlanDirectionQuestions([raw])[0] || null
-  if (!question) throw new Error('The next plan direction question is invalid.')
-  const duplicate = existing.some((entry) => (
-    entry.id === question.id
-    || text(entry.question).toLowerCase() === text(question.question).toLowerCase()
-  ))
-  if (duplicate) throw new Error('Direction synthesis may append only a genuinely new question.')
-  return question
-}
-
 export function finalizePlanDirectionSynthesis(projectRoot, input = {}, options = {}) {
   const { paths, record } = readRecord(projectRoot, options)
   if (!record?.direction || record.direction.stage !== 'synthesizing') {
@@ -545,7 +490,7 @@ export function finalizePlanDirectionSynthesis(projectRoot, input = {}, options 
   requireRevision(record, input?.expected_revision ?? input?.expectedRevision ?? options.expectedRevision ?? options.expected_revision)
   requireDirectionRevision(record.direction, input?.expected_direction_revision ?? input?.expectedDirectionRevision)
   requireAnswerRevision(record.direction, input?.expected_answer_revision ?? input?.expectedAnswerRevision)
-  requireSynthesisRequest(record.direction, input)
+  // The revisions alone tell a stale call apart: every step of a request moves the plan's revision.
   if (record.direction.synthesis?.status !== 'pending') {
     throw new Error('The plan direction synthesis request is not pending.')
   }
@@ -636,6 +581,7 @@ export function retryPlanDirectionSynthesis(projectRoot, input = {}, options = {
 
 export function changePlanDirection(projectRoot, input = {}, options = {}) {
   const { paths, record } = readRecord(projectRoot, options)
+  requireMutablePlan(record)
   if (!record?.direction || record.direction.stage !== 'review') {
     throw new Error('Only a direction ready for review can be changed.')
   }
@@ -660,12 +606,34 @@ export function changePlanDirection(projectRoot, input = {}, options = {}) {
     ...direction,
     synthesis: createSynthesisRequest(direction, `plan_direction_${crypto.randomUUID()}`),
   })
-  const plan = finalizeMutation(paths, record, { direction, lifecycle: 'awaiting_decision' })
+  const plan = finalizeMutation(paths, record, { ...holdWrittenPlan(record), direction, lifecycle: 'awaiting_decision' })
   return {
     plan,
     action: buildPlanDirectionAction(plan.direction),
     event: { kind: 'plan_direction_change_requested', planId: plan.planId, revision: plan.revision, direction: plan.direction },
   }
+}
+
+/**
+ * Gives up every change since the plan was written, finished or not: the plan goes back under review with the
+ * direction and type it was written from.
+ */
+export function keepCurrentPlan(projectRoot, input = {}, options = {}) {
+  const { paths, record } = readRecord(projectRoot, options)
+  requireMutablePlan(record)
+  if (!record?.document?.filePath) throw new Error('There is no written plan to keep.')
+  if (!record.writtenFrom) throw new Error('The current plan has no change to give up.')
+  requireRevision(record, input?.expected_revision ?? input?.expectedRevision)
+  requireDirectionRevision(record.direction, input?.expected_direction_revision ?? input?.expectedDirectionRevision)
+  const { direction: writtenDirection, profile } = record.writtenFrom
+  const direction = { ...writtenDirection, revision: record.direction.revision + 1 }
+  const plan = finalizeMutation(paths, record, {
+    direction,
+    lifecycle: 'ready_for_review',
+    profile: profile && { ...profile, directionRevision: direction.revision },
+    writtenFrom: null,
+  })
+  return { plan }
 }
 
 function requireDirectionRevision(direction = null, expectedRevision = undefined) {
@@ -694,6 +662,7 @@ export function selectPlanAuthoringProfile(projectRoot, input = {}, options = {}
     direction: record.direction,
   })
   const plan = finalizeMutation(paths, record, {
+    ...holdWrittenPlan(record),
     lifecycle: 'drafting',
     profile: {
       ...resolved.selectedProfile,
@@ -716,7 +685,7 @@ export function selectPlanAuthoringProfile(projectRoot, input = {}, options = {}
 
 export function writeManagedPlanDocument(projectRoot, input = {}, options = {}) {
   const { paths, record } = readRecord(projectRoot, options)
-  if (!record) throw new Error('No active plan exists. Update the structured plan before writing its document.')
+  if (!record) throw new Error('No active plan exists. Set a plan direction before writing its document.')
   requireRevision(record, input?.expected_revision ?? input?.expectedRevision ?? options.expectedRevision ?? options.expected_revision)
   if (!record.direction || record.direction.stage !== 'review' || record.direction.questions.some((question) => !question.answer)) {
     throw new Error('An accepted plan direction is required before writing the managed plan document.')
@@ -731,13 +700,17 @@ export function writeManagedPlanDocument(projectRoot, input = {}, options = {}) 
   if (record.lifecycle === 'revising' && record.review?.submission?.status !== 'pending') {
     throw new Error('The managed plan revision request is no longer pending.')
   }
-  const content = String(input?.content ?? input?.markdown ?? '').trim()
-  if (!content) throw new Error('plan_document_write requires Markdown content.')
-  const nextRevision = Number(record.revision || 0) + 1
   const filePath = documentFilePath(paths, record.planId)
-  const document = { kind: 'managed_plan', planId: record.planId, filePath, revision: nextRevision }
+  const readCurrent = () => (record.document?.filePath ? fs.readFileSync(filePath, 'utf8') : null)
+  const content = resolvePlanDocumentText(input, readCurrent)
+  const nextRevision = Number(record.revision || 0) + 1
+  let previousText = null
+  try { previousText = readCurrent() } catch { /* a missing file has nothing to compare with */ }
+  const projectCopy = prepareProjectPlanCopy({ projectRoot, content, previous: record.document, managedFilePath: filePath })
+  const document = { kind: 'managed_plan', planId: record.planId, filePath, revision: nextRevision, ...projectCopy.fields }
   const plan = buildMutation(record, {
     document,
+    writtenFrom: null,
     lifecycle: 'ready_for_review',
     review: record.lifecycle === 'revising' || directReviewRevision ? { pendingChanges: [], submission: null } : record.review,
   })
@@ -751,9 +724,13 @@ export function writeManagedPlanDocument(projectRoot, input = {}, options = {}) 
     nextRecord: plan,
   }, null, 2)}\n`)
   recoverPendingDocumentCommit(paths)
+  savePlanRevisionBase({ basePath: revisionBasePath(filePath), previousText, turnId: text(options.turnId, 256) })
+  const copied = projectCopy.write(document)
   return {
+    // First, so a step row still names the file this write saved when its long result is cut short.
+    savedCopyPath: copied.ok ? copied.relativePath : '',
     plan,
-    document: { ...document, content },
+    document: { ...document, content, projectCopySaved: copied.ok },
     event: { kind: 'plan_document_ready', planId: plan.planId, revision: plan.revision, document },
   }
 }
@@ -774,6 +751,11 @@ export const {
 
 export const approvePlan = implementManagedPlan
 
+function revisionBasePath(filePath) {
+  return filePath.replace(/\.md$/, '.before')
+}
+
+/** `withPrevious` adds the text before the last revision, for the plan view; the model never needs it. */
 export function readManagedPlanDocument(projectRoot, options = {}) {
   const { paths, record } = readRecord(projectRoot, options)
   if (!record?.document?.filePath) return { ok: false, error: 'plan_document_not_found' }
@@ -787,10 +769,13 @@ export function readManagedPlanDocument(projectRoot, options = {}) {
       planId: record.planId,
       revision: record.revision,
       lifecycle: record.lifecycle,
+      tasks: normalizeTasks(record.tasks),
       review: normalizePlanReview(record.review),
-      name: 'Plan.md',
+      // Plans written before they were named take the title from their content.
+      name: record.document.title || planDocumentTitle(content) || 'Plan.md',
       content,
-      document: { ...record.document },
+      ...(options.withPrevious ? { previousContent: readPlanRevisionBase(revisionBasePath(documentFilePath(paths, record.planId))) } : {}),
+      document: { ...record.document, projectCopySaved: projectPlanCopySaved(projectRoot, record.document, content) },
     }
   } catch {
     return { ok: false, error: 'plan_document_unavailable' }

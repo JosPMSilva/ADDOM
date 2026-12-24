@@ -1,8 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 
 import { runDelegationToolCall } from '../../src/main/chat/moa-tool-flow.mjs'
 import { DEFAULT_MOA_POLICY } from '../../src/main/moa/moa-policy.mjs'
@@ -73,13 +70,16 @@ async function runDelegation({
   moaRetryState,
   executeDelegationFn,
   projectFolder = process.cwd(),
-  moaPolicy = { ...DEFAULT_MOA_POLICY, promptEnhancementEnabled: false },
+  moaPolicy = { ...DEFAULT_MOA_POLICY },
   agentSettings = null,
   requestFanoutConfirmation = async () => ({ decision: 'launch_all' }),
   loop = { abortController: new AbortController() },
   modelFacingToolName = 'delegate_to_agents',
   delegationSelectionIntent = '',
+  pinnedTasks = false,
 }) {
+  loop.agentRouteContext = { providerManifest: [{ id: 'ollama', localAvailable: true,
+    models: [...new Set(moaRoles.filter(role => role.providerId === 'ollama').map(role => role.model))].map(id => ({ id, supportsTools: true })) }] }
   return runDelegationToolCall({
     tc: {
       id: 'tc_delegate',
@@ -96,7 +96,6 @@ async function runDelegation({
     loop,
     moaRoles,
     moaPolicy,
-    moaBudgetPolicy: {},
     getApiKey: () => 'sk-test',
     agentSettings,
     requestFanoutConfirmation,
@@ -107,8 +106,92 @@ async function runDelegation({
     moaRetryState,
     executeDelegationFn,
     delegationSelectionIntent,
+    pinnedTasks,
   })
 }
+
+test('provider credit failure blocks only that route and is not described as exhausted task retries', async () => {
+  const harness = createHarness()
+  const retryState = createMoaRetryState()
+  const roles = [buildRole('reviewer', 'Reviewer')]
+  const toolInput = { tasks: [buildTask('review', 'reviewer', 'Reviewer', 'Review parser.')] }
+  let calls = 0
+  const executeDelegationFn = async tasks => {
+    calls++
+    return { status: 'completed_with_errors', taskCount: 1, usage: {},
+      agents: [buildAgent(tasks[0].task_id, 'reviewer', 'Reviewer', 'provider_unavailable', { error: 'Provider credits are exhausted.' })] }
+  }
+  const params = { toolInput, moaRoles: roles, harness, moaRetryState: retryState, executeDelegationFn, pinnedTasks: true }
+  const first = await runDelegation(params)
+  assert.equal(calls, 1)
+  assert.equal(lastToolResult(harness).moa.retryExhaustedTasks.length, 0)
+  assert.equal(lastToolResult(harness).moa.blockedProviderTasks.length, 1)
+  assert.match(first.toolResult, /another configured provider/)
+  assert.doesNotMatch(first.toolResult, /without further delegation/)
+  await runDelegation(params)
+  assert.equal(calls, 1, 'do not hammer the unchanged unavailable provider')
+  roles[0].providerId = 'anthropic'
+  roles[0].model = 'another-model'
+  await runDelegation(params)
+  assert.equal(calls, 2, 'a different configured route is not marked exhausted')
+})
+
+test('a delegation interrupted during execution emits no failed result or directive', async () => {
+  const harness = createHarness()
+  const loop = { abortController: new AbortController(), cancelled: false }
+  const result = await runDelegation({
+    toolInput: buildToolInput([buildTask('review', 'reviewer', 'Reviewer')]),
+    moaRoles: [buildRole('reviewer', 'Reviewer')], harness, loop, pinnedTasks: true,
+    executeDelegationFn: async () => {
+      loop.cancelled = true
+      loop.abortController.abort('application_quit')
+      throw new Error('The provider stopped during quit.')
+    },
+  })
+  assert.equal(result.toolIsError, false)
+  assert.equal(result.pendingDelegationDirective, null)
+  assert.equal(harness.turnToolResults.length, 0)
+  assert.equal(harness.sent.some((event) => event.channel === 'moa:agent-error'), false)
+})
+
+test('mixed model-defined roles dispatch their stated tasks and rejected preflight retains their count', async () => {
+  const roles = [buildRole('role_review', 'Reviewer'), buildRole('role_tests', 'Test Designer')]
+  const toolInput = { tasks: [
+    { role_key: 'reviewer', instruction: 'Review frontend behavior.', paths: ['src/frontend'] },
+    { role_key: 'test_designer', instruction: 'Design regression tests.', paths: ['tests'] },
+    { role_key: 'reviewer', instruction: 'Review backend behavior.', paths: ['src/backend'] },
+  ] }
+  const harness = createHarness()
+  harness.history.push({ role: 'user', content: 'Run two tasks for Reviewer, one for Test Designer.' })
+  const retryState = createMoaRetryState()
+  const executed = []
+  const executeDelegationFn = async (tasks) => {
+    executed.push(...tasks)
+    return {
+      status: 'completed', taskCount: tasks.length,
+      agents: tasks.map((task) => buildAgent(task.task_id, task.agent_role_id, task.agent_role, 'completed')),
+      usage: { totalTokens: 30 }, errors: [], stagedChanges: [], summary: { completed: tasks.length },
+    }
+  }
+  const params = { modelFacingToolName: 'delegate_tasks', toolInput, moaRoles: roles,
+    harness, moaRetryState: retryState, executeDelegationFn }
+  await runDelegation(params)
+  assert.equal(executed.length, 3)
+  assert.equal(executed.filter((task) => task.agent_role === 'Reviewer').length, 2)
+  assert.equal(executed.filter((task) => task.agent_role === 'Test Designer').length, 1)
+
+  const rejected = createHarness()
+  rejected.history.push({ role: 'user', content: 'Run two tasks for Reviewer, one for Test Designer.' })
+  await runDelegation({ ...params, harness: rejected, moaRetryState: createMoaRetryState(),
+    moaPolicy: { ...DEFAULT_MOA_POLICY, maxTasksPerDelegation: 2 },
+    executeDelegationFn: async () => assert.fail('Rejected work must not execute'),
+  })
+  const executing = rejected.sent.find((event) => event.channel === 'chat:tool-executing').payload
+  assert.equal(executing.toolInput.taskCount, 3)
+  const done = rejected.sent.find((event) => event.channel === 'moa:delegation-done').payload
+  assert.equal(done.taskCount, 3)
+  assert.equal(done.executedTaskCount, 0)
+})
 
 test('universal delegate_tasks expands application-owned all-role intent before execution', async () => {
   const harness = createHarness()
@@ -250,7 +333,7 @@ test('turn selection contract prevents a second model call from redispatching re
   assert.equal(payload.isError, false)
   assert.equal(payload.moa.status, 'already_fulfilled')
   assert.equal(payload.moa.selectionContractStatus, 'already_fulfilled')
-  assert.match(String(second.pendingSynthesisPrompt || ''), /Do not call delegate_tasks again/i)
+  assert.match(String(second.pendingDelegationDirective || ''), /Do not call delegate_tasks again/i)
 })
 
 test('compact delegation compiles the current user role contract before preflight', async () => {
@@ -322,9 +405,9 @@ test('compact delegation normalizes instruction-only task briefs before prefligh
   assert.equal(executing?.payload?.toolInput?.contextCount, 1)
 })
 
-test('fanout admission limits only after user confirmation and preserves task accounting', async () => {
+test('fanout Limit to 2 names the third task that did not start across model, live and saved returns', async () => {
   const harness = createHarness()
-  const roles = Array.from({ length: 6 }, (_, index) => (
+  const roles = Array.from({ length: 3 }, (_, index) => (
     buildRole(`role_${index + 1}`, `Reviewer ${index + 1}`)
   ))
   const tasks = roles.map((role, index) => (
@@ -332,15 +415,15 @@ test('fanout admission limits only after user confirmation and preserves task ac
   ))
   const executed = []
 
-  await runDelegation({
+  const returned = await runDelegation({
     toolInput: buildToolInput(tasks),
     moaRoles: roles,
     harness,
     moaRetryState: createMoaRetryState(),
-    agentSettings: { fanoutConfirmationThreshold: 5 },
+    agentSettings: { fanoutConfirmationThreshold: 2 },
     requestFanoutConfirmation: async ({ requestedCount, threshold }) => {
-      assert.equal(requestedCount, 6)
-      assert.equal(threshold, 5)
+      assert.equal(requestedCount, 3)
+      assert.equal(threshold, 2)
       return { decision: 'limit' }
     },
     executeDelegationFn: async (admittedTasks) => {
@@ -357,14 +440,26 @@ test('fanout admission limits only after user confirmation and preserves task ac
     },
   })
 
-  assert.deepEqual(executed, ['task_1', 'task_2', 'task_3', 'task_4', 'task_5'])
+  assert.deepEqual(executed, ['task_1', 'task_2'])
   const payload = lastToolResult(harness)
-  assert.equal(payload.moa.requestedTaskCount, 6)
-  assert.equal(payload.moa.plannedTaskCount, 6)
-  assert.equal(payload.moa.admittedTaskCount, 5)
-  assert.equal(payload.moa.executedTaskCount, 5)
+  assert.equal(payload.moa.requestedTaskCount, 3)
+  assert.equal(payload.moa.plannedTaskCount, 3)
+  assert.equal(payload.moa.admittedTaskCount, 2)
+  assert.equal(payload.moa.executedTaskCount, 2)
   assert.equal(payload.moa.limitedTaskCount, 1)
   assert.equal(payload.moa.fanoutDecision, 'limit')
+  const notStarted = [{ taskId: 'task_3', label: 'Reviewer 3', reason: 'fanout_limit' }]
+  assert.deepEqual(payload.moa.notStartedTasks, notStarted)
+  assert.deepEqual(payload.moa.agents.map(agent => agent.taskId), ['task_1', 'task_2'])
+  assert.match(returned.toolResult, /The user limited this request to 2 of 3 requested agents/)
+  assert.match(returned.toolResult, /Not started:.*task_3.*Reviewer 3/)
+  assert.match(returned.toolResult, /do not present.*as an agent/i)
+  const done = harness.sent.find(event => event.channel === 'moa:delegation-done').payload
+  assert.deepEqual(done.notStartedTasks, notStarted)
+  const saved = harness.timeline.find(event => event.kind === 'tool_result').payload
+  assert.deepEqual(saved.meta.moa.notStartedTasks, notStarted)
+  assert.match(saved.content, /The user limited this request to 2 of 3/)
+  assert.match(JSON.stringify(harness.history), /The user limited this request to 2 of 3/)
 })
 
 test('stopping fanout confirmation cancels the root turn without executing agents', async () => {
@@ -394,8 +489,10 @@ test('stopping fanout confirmation cancels the root turn without executing agent
   assert.equal(executionCount, 0)
   assert.equal(loop.cancelled, true)
   assert.match(loop.cancelReason, /fanout confirmation/i)
-  assert.equal(result.toolIsError, true)
+  assert.equal(result.toolIsError, false)
   const payload = lastToolResult(harness)
+  assert.equal(payload.decision, 'cancelled')
+  assert.equal(payload.state, 'cancelled')
   assert.equal(payload.moa.status, 'cancelled')
   assert.equal(payload.moa.plannedTaskCount, 6)
   assert.equal(payload.moa.admittedTaskCount, 0)
@@ -452,6 +549,7 @@ test('retries only failed agents once and merges successful retry result', async
     harness,
     moaRetryState,
     executeDelegationFn,
+    pinnedTasks: true,
   })
 
   assert.equal(result.handled, true)
@@ -480,6 +578,7 @@ test('task-scoped preflight failure does not cancel a ready sibling and returns 
     moaRoles: roles,
     harness,
     moaRetryState: createMoaRetryState(),
+    pinnedTasks: true,
     executeDelegationFn: async (tasks) => {
       executedTaskIds.push(...tasks.map((task) => task.task_id))
       return {
@@ -505,7 +604,7 @@ test('task-scoped preflight failure does not cancel a ready sibling and returns 
   assert.match(payload.moa.agents[1].error, /not configured/i)
 })
 
-test('does not create a second run after the managed runtime exhausts node retry', async () => {
+for (const attemptCount of [1, 2]) test(`does not create a second run after managed retry owns ${attemptCount} attempt(s)`, async () => {
   const harness = createHarness()
   const calls = []
   const task = buildTask('task_1', 'role_ui', 'UI Reviewer')
@@ -519,8 +618,9 @@ test('does not create a second run after the managed runtime exhausts node retry
       usage: { totalTokens: 10, inputTokens: 6, outputTokens: 4, reasoningTokens: 1 },
       agents: [
         buildAgent('task_1', 'role_ui', 'UI Reviewer', 'timeout', {
-          managedAttemptCount: 2,
-          managedRetryExhausted: true,
+          managedAttemptCount: attemptCount,
+          managedRunId: 'run_managed',
+          managedRetryExhausted: attemptCount > 1,
         }),
       ],
       stagedChanges: [],
@@ -534,6 +634,7 @@ test('does not create a second run after the managed runtime exhausts node retry
     harness,
     moaRetryState: createMoaRetryState(),
     executeDelegationFn,
+    pinnedTasks: true,
   })
 
   assert.equal(result.handled, true)
@@ -555,6 +656,7 @@ test('does not retry an aborted agent after the root turn is cancelled', async (
     harness,
     loop,
     moaRetryState: createMoaRetryState(),
+    pinnedTasks: true,
     executeDelegationFn: async (tasks) => {
       calls.push(tasks.map((entry) => entry.task_id))
       loop.abortController.abort()
@@ -621,6 +723,7 @@ test('marks retry-exhausted tasks terminal for the turn and continues with parti
     harness,
     moaRetryState,
     executeDelegationFn,
+    pinnedTasks: true,
   })
 
   assert.equal(result.handled, true)
@@ -631,8 +734,8 @@ test('marks retry-exhausted tasks terminal for the turn and continues with parti
   assert.equal(payload.moa.partialSuccess, true)
   assert.equal(payload.moa.allAgentsFailed, false)
   assert.equal(payload.moa.retryExhaustedTasks.length, 1)
-  assert.match(String(result.pendingSynthesisPrompt || ''), /Do not call delegate_tasks again/)
-  assert.match(String(result.pendingSynthesisPrompt || ''), /Some agents succeeded/)
+  assert.match(result.toolResult, /Do not call delegate_tasks again/)
+  assert.match(result.toolResult, /Some agents succeeded/)
 })
 
 test('delegation result preserves requested, planned, admitted, and executed task counts', async () => {
@@ -707,6 +810,7 @@ test('skips same exhausted delegation signature later in the same turn', async (
     harness,
     moaRetryState,
     executeDelegationFn,
+    pinnedTasks: true,
   })
 
   assert.equal(callCount, 2, 'initial attempt plus one retry')
@@ -718,64 +822,15 @@ test('skips same exhausted delegation signature later in the same turn', async (
     harness: secondHarness,
     moaRetryState,
     executeDelegationFn,
+    pinnedTasks: true,
   })
 
   assert.equal(callCount, 2, 'exhausted task should not execute again')
   const payload = lastToolResult(secondHarness)
   assert.equal(payload.isError, false)
   assert.equal(payload.moa.skippedRetryExhaustedTasks.length, 1)
-  assert.match(String(result.pendingSynthesisPrompt || ''), /Do not call delegate_tasks again/)
+  assert.match(result.toolResult, /Do not call delegate_tasks again/)
   assert.ok(secondHarness.sent.some((entry) => entry.channel === 'moa:delegation-skip'))
-})
-
-test('prompt-driven delegation enhances planned tasks with project context before execution', async () => {
-  const harness = createHarness()
-  const moaRetryState = createMoaRetryState()
-  const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-moa-enhance-'))
-  fs.writeFileSync(path.join(tempProject, 'index.html'), '<main>hello</main>\n')
-  fs.writeFileSync(path.join(tempProject, 'styles.css'), 'body { color: black; }\n')
-
-  const task = buildTask(
-    'task_1',
-    'role_ui',
-    'UI Reviewer',
-    'Review only index.html for UI quality and return 3 short bullets.',
-  )
-  let receivedTasks = []
-  const executeDelegationFn = async (tasks) => {
-    receivedTasks = tasks
-    return {
-      delegationId: 'del_enhanced',
-      startedAt: 1,
-      finishedAt: 2,
-      durationMs: 1,
-      usage: { totalTokens: 10, inputTokens: 6, outputTokens: 4, reasoningTokens: 0 },
-      agents: [buildAgent('task_1', 'role_ui', 'UI Reviewer', 'completed')],
-      stagedChanges: [],
-      errors: [],
-    }
-  }
-
-  await runDelegation({
-    toolInput: buildToolInput([task]),
-    moaRoles: [buildRole('role_ui', 'UI Reviewer')],
-    harness,
-    moaRetryState,
-    executeDelegationFn,
-    projectFolder: tempProject,
-    moaPolicy: {
-      ...DEFAULT_MOA_POLICY,
-      promptEnhancementEnabled: true,
-      agentMemoryEnabled: false,
-    },
-  })
-
-  assert.equal(receivedTasks.length, 1)
-  const injected = String(receivedTasks[0]?.injected_context || '')
-  assert.match(injected, /Project Context \(auto-enriched\)/)
-  assert.match(injected, /Project structure:/)
-  assert.match(injected, /Files likely relevant to this task:/)
-  assert.match(injected, /index\.html/)
 })
 
 test('runs only new tasks when delegation mixes exhausted and fresh signatures', async () => {
@@ -818,6 +873,7 @@ test('runs only new tasks when delegation mixes exhausted and fresh signatures',
     harness,
     moaRetryState,
     executeDelegationFn,
+    pinnedTasks: true,
   })
 
   const secondHarness = createHarness()
@@ -827,6 +883,7 @@ test('runs only new tasks when delegation mixes exhausted and fresh signatures',
     harness: secondHarness,
     moaRetryState,
     executeDelegationFn,
+    pinnedTasks: true,
   })
 
   assert.deepEqual(calls, [['task_1'], ['task_1'], ['task_2']])

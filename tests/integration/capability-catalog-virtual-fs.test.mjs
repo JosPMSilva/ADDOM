@@ -46,6 +46,32 @@ test('virtual catalog path detection is explicit to addom capabilities URIs', ()
   assert.equal(normalizeCapabilityCatalogVirtualPath('addom://capabilities/'), CAPABILITY_CATALOG_INDEX_PATH)
 })
 
+test('built-in skills are virtual read-only files under addom://skills', async () => {
+  assert.equal(isCapabilityCatalogVirtualPath('addom://skills/browser/SKILL.md'), true)
+  assert.equal(isCapabilityCatalogVirtualPath('addom://skills-extra/x.md'), false)
+  assert.equal(normalizeCapabilityCatalogVirtualPath('ADDOM:/Skills/Browser'), 'addom://skills/browser/SKILL.md')
+
+  await withTempProject(async (projectRoot) => {
+    const skill = await readFile(projectRoot, { path: 'addom://skills/browser/SKILL.md' })
+    assert.match(skill, /^---\nname: browser\ndescription: .+\n---\n/)
+    assert.match(skill, /# Browser \(browser_action\)/)
+    const index = await readFile(projectRoot, { path: 'addom://skills' })
+    assert.match(index, /\[terminal-sessions\]\(addom:\/\/skills\/terminal-sessions\/SKILL\.md\)/)
+
+    const hits = await searchCode(projectRoot, { path: 'addom://skills', query: 'sinceSequence' })
+    assert.match(hits, /addom:\/\/skills\/terminal-sessions\/SKILL\.md:\d+:/)
+
+    await assert.rejects(() => readFile(projectRoot, { path: 'addom://skills/../package.json' }), /Invalid skill path/i)
+    await assert.rejects(() => readFile(projectRoot, { path: 'addom://skills/nope/SKILL.md' }), /Skill not found/i)
+    await assert.rejects(() => readFile(projectRoot, { path: 'addom://skills/mockups/SKILL.md' }), /comes from the mockup_guide tool\. Available pages/)
+    await assert.rejects(
+      () => executeTool(projectRoot, 'write_file', { path: 'addom://skills/browser/SKILL.md', content: 'nope' }),
+      /virtual read-only paths/i,
+    )
+    assert.equal(fs.existsSync(path.join(projectRoot, 'addom:')), false)
+  })
+})
+
 test('read_file routes known addom capability pages to the virtual catalog', async () => {
   await withTempProject(async (projectRoot) => {
     const index = await readFile(projectRoot, { path: 'addom://capabilities' })
@@ -139,7 +165,7 @@ test('write and mutate tools reject virtual catalog paths', async () => {
   await withTempProject(async (projectRoot) => {
     await assert.rejects(
       () => writeFile(projectRoot, { path: 'addom://capabilities/files.md', content: 'nope' }),
-      /virtual catalog path|virtual read-only catalog/i,
+      /virtual read-only paths/i,
     )
     await assert.rejects(
       () => editFile(projectRoot, {
@@ -147,14 +173,14 @@ test('write and mutate tools reject virtual catalog paths', async () => {
         old_text: 'Files',
         new_text: 'Changed',
       }),
-      /virtual catalog path|virtual read-only catalog/i,
+      /virtual read-only paths/i,
     )
     await assert.rejects(
       () => executeTool(projectRoot, 'write_file', {
         path: 'addom://capabilities/files.md',
         content: 'nope',
       }),
-      /virtual read-only catalog/i,
+      /virtual read-only paths/i,
     )
     await assert.rejects(
       () => executeTool(projectRoot, 'apply_patch', {
@@ -165,7 +191,7 @@ test('write and mutate tools reject virtual catalog paths', async () => {
           '*** End Patch',
         ].join('\n'),
       }),
-      /virtual read-only catalog/i,
+      /virtual read-only paths/i,
     )
   })
 })

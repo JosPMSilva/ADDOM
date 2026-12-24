@@ -5,12 +5,8 @@ import {
 } from './agent-contract-utils.mjs'
 
 export const AGENT_PERMISSION_LEVELS = Object.freeze(['read_only', 'read_write', 'execute', 'all'])
+export const AGENT_FILE_SCOPES = Object.freeze(['read_only', 'staged_changes'])
 export const AGENT_TOOL_CLASSES = Object.freeze(['read', 'write', 'execute'])
-export const AGENT_TOOL_CLASS_MINIMUM_PERMISSION = Object.freeze({
-  read: 'read_only',
-  write: 'read_write',
-  execute: 'execute',
-})
 
 const LEVEL_TOOL_CLASSES = Object.freeze({
   read_only: Object.freeze(['read']),

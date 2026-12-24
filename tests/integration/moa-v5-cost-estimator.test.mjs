@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { estimateDelegationCost } from '../../src/main/moa/cost-estimator.mjs'
-import { evaluateDelegationCostGate } from '../../src/main/moa/delegation-cost-gate.mjs'
-import { resolveEffectivePricingProfiles } from '../../src/main/moa/moa-budget-policy.mjs'
+import { deriveRegistryPricingProfiles } from '../../src/main/moa/registry-pricing-profiles.mjs'
 
 function pickPricedOpenAIModel(pricingProfiles = []) {
   return (Array.isArray(pricingProfiles) ? pricingProfiles : []).find((row) => (
@@ -21,11 +20,10 @@ function makeTask(taskId, agentRoleId, instruction = 'Review implementation', ex
 }
 
 test('estimateDelegationCost returns partial request-fee confidence for Perplexity models', () => {
-  const pricingProfiles = resolveEffectivePricingProfiles([])
+  const pricingProfiles = deriveRegistryPricingProfiles()
   const packet = estimateDelegationCost({
     tasks: [makeTask('t1', 'pplx')],
     roles: [{ id: 'pplx', name: 'research', providerId: 'perplexity', model: 'sonar-pro' }],
-    strategy: 'balanced',
     pricingProfiles,
   })
 
@@ -37,12 +35,11 @@ test('estimateDelegationCost returns partial request-fee confidence for Perplexi
 })
 
 test('estimateDelegationCost returns token_plus_pricing for registry-priced non-request-fee models', () => {
-  const pricingProfiles = resolveEffectivePricingProfiles([])
+  const pricingProfiles = deriveRegistryPricingProfiles()
   const model = pickPricedOpenAIModel(pricingProfiles)
   const packet = estimateDelegationCost({
     tasks: [makeTask('t1', 'oa')],
     roles: [{ id: 'oa', name: 'coder', providerId: 'openai', model }],
-    strategy: 'balanced',
     pricingProfiles,
   })
 
@@ -57,7 +54,6 @@ test('estimateDelegationCost falls back to token_only when no pricing profile is
   const packet = estimateDelegationCost({
     tasks: [makeTask('t1', 'oa')],
     roles: [{ id: 'oa', name: 'coder', providerId: 'openai', model: 'gpt-4o-mini' }],
-    strategy: 'balanced',
     pricingProfiles: [],
   })
 
@@ -65,27 +61,3 @@ test('estimateDelegationCost falls back to token_only when no pricing profile is
   assert.equal(packet.estimatedUsd, null)
   assert.equal(packet.estimateConfidence, 'token_only')
 })
-
-test('evaluateDelegationCostGate keeps partial request-fee estimates as silent warnings', () => {
-  const gate = evaluateDelegationCostGate(
-    {
-      estimatedTokens: 45_000,
-      estimatedUsd: 1.2,
-      usdAvailable: true,
-      estimateConfidence: 'partial_request_fee',
-    },
-    {
-      softTokenWarnThreshold: 40_000,
-      softUsdWarnThreshold: 0,
-      highCostConfirmEnabled: true,
-      highCostConfirmTokenThreshold: 120_000,
-      highCostConfirmUsdThreshold: 100,
-      showLeanAlternative: true,
-    },
-  )
-
-  assert.equal(gate.shouldWarn, true)
-  assert.equal(gate.partialRequestFee, true)
-  assert.equal('shouldConfirm' in gate, false)
-})
-

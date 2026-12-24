@@ -14,7 +14,7 @@ function resolveGitWidgetLabels(labels = {}) {
     unstage: String(labels?.unstage || '').trim() || 'Unstage',
     unstaging: String(labels?.unstaging || '').trim() || 'Unstaging...',
     more: String(labels?.more || '').trim() || 'More',
-    moreHunkActions: String(labels?.moreHunkActions || '').trim() || 'More hunk actions',
+    moreHunkActions: String(labels?.moreHunkActions || '').trim() || 'More change actions',
     discard: String(labels?.discard || '').trim() || 'Discard',
     discarding: String(labels?.discarding || '').trim() || 'Discarding...',
     close: String(labels?.close || '').trim() || 'Close',
@@ -23,7 +23,7 @@ function resolveGitWidgetLabels(labels = {}) {
     discardLines: String(labels?.discardLines || '').trim() || 'Discard Lines',
     staged: String(labels?.staged || '').trim() || 'Staged',
     unstaged: String(labels?.unstaged || '').trim() || 'Unstaged',
-    hunkPrefix: String(labels?.hunkPrefix || '').trim() || 'Hunk',
+    hunkPrefix: String(labels?.hunkPrefix || '').trim() || 'Change',
   }
 }
 

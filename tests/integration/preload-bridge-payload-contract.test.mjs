@@ -114,7 +114,6 @@ test('preload shell helpers validate and normalize shell IPC payloads', async ()
   const addom = harness.addom
 
   await addom.shell.openPath('  C:\\Users\\example\\Documents\\ADDOM  ')
-  await addom.shell.showOpenContainingFolderMenu('  C:\\Users\\example\\Documents\\ADDOM\\src  ')
   await addom.shell.openExternal('https://example.com/docs?q=1')
 
   assert.deepEqual(harness.invokeCalls[0], {
@@ -122,10 +121,6 @@ test('preload shell helpers validate and normalize shell IPC payloads', async ()
     payload: 'C:\\Users\\example\\Documents\\ADDOM',
   })
   assert.deepEqual(harness.invokeCalls[1], {
-    channel: 'v1:shell:showOpenContainingFolderMenu',
-    payload: 'C:\\Users\\example\\Documents\\ADDOM\\src',
-  })
-  assert.deepEqual(harness.invokeCalls[2], {
     channel: 'v1:shell:openExternal',
     payload: 'https://example.com/docs?q=1',
   })
@@ -169,7 +164,7 @@ test('preload normalizes string identifiers and prevents payload override merges
   await addom.git.stageLines('  C:\\repo  ', '  src\\app.js  ', { hunkId: ' hunk:3 ', startLine: '12', endLine: '14', filePath: 'evil' })
   await addom.git.unstageLines('  C:\\repo  ', '  src\\app.js  ', { hunkId: ' hunk:4 ', startLine: 15.4, endLine: 16.6 })
   await addom.git.discardLines('  C:\\repo  ', '  src\\app.js  ', { hunkId: ' hunk:4 ', startLine: 18.8, endLine: 21.2, projectFolder: 'evil' })
-  await addom.git.commitStaged('  C:\\repo  ', '  staged commit  ')
+  await addom.git.commitStaged('  C:\\repo  ', '  staged commit  ', { branch: ' main ' })
   await addom.terminal.writeSession('  term_1  ', 'echo hi', {
     submit: true,
     projectFolder: '  C:\\repo  ',
@@ -179,7 +174,6 @@ test('preload normalizes string identifiers and prevents payload override merges
   })
   await addom.workspace.listTimeline('safe-thread', { threadId: 'evil-thread', limit: 99, afterEventId: 4 })
   await addom.processes.stopBackground(42)
-  await addom.memory.update('safe-id', { id: 'evil-id', topic: 'x', pinned: true })
   await addom.artifacts.undoFileChange('proj', { project: 'evil', filePath: 'a.js', newRevId: 'rev-2' })
 
   assert.deepEqual(harness.invokeCalls[0], {
@@ -282,6 +276,7 @@ test('preload normalizes string identifiers and prevents payload override merges
     payload: {
       projectFolder: 'C:\\repo',
       message: 'staged commit',
+      branch: 'main',
     },
   })
   assert.deepEqual(harness.invokeCalls[14], {
@@ -291,7 +286,6 @@ test('preload normalizes string identifiers and prevents payload override merges
       data: 'echo hi',
       submit: true,
       projectFolder: 'C:\\repo',
-      permissionMode: 'ask',
     },
   })
   assert.deepEqual(harness.invokeCalls[15], {
@@ -307,14 +301,6 @@ test('preload normalizes string identifiers and prevents payload override merges
     payload: { id: '42' },
   })
   assert.deepEqual(harness.invokeCalls[17], {
-    channel: 'v1:memory:update',
-    payload: {
-      id: 'safe-id',
-      topic: 'x',
-      pinned: true,
-    },
-  })
-  assert.deepEqual(harness.invokeCalls[18], {
     channel: 'v1:artifacts:undoFileChange',
     payload: {
       project: 'proj',
@@ -365,8 +351,15 @@ test('preload normalizes whole-file and repository staging payloads', async () =
   const addom = harness.addom
 
   await addom.git.stageFile('  C:\\repo  ', '  src\\renamed.js  ', { previousPath: ' src\\old.js ', filePath: 'evil' })
-  await addom.git.stageAll('  C:\\repo  ')
+  await addom.git.stageAll('  C:\\repo  ', { only: ' untracked ' })
   await addom.git.unstageAll('  C:\\repo  ')
+  await addom.git.markResolved('  C:\\repo  ', '  src\\loop.ts  ', { choice: ' delete ', force: 'yes', stamp: ' s ' })
+  await addom.git.finishOperation('  C:\\repo  ', ' drop_stash ', { stashId: ' abc ' })
+  await addom.git.keepConflictSide('  C:\\repo  ', ' a.txt ', { index: 2, choice: ' both ', hash: ' h ' })
+  await addom.git.keepConflictSide('C:\\repo', 'a.txt', { index: '1', choice: 'ours' })
+  await addom.git.listBranches(' C:\\repo ')
+  await addom.git.switchBranch('C:\\repo', 'feature/x')
+  await addom.git.createBranch('C:\\repo', ' topic ')
 
   assert.deepEqual(harness.invokeCalls, [
     {
@@ -379,12 +372,31 @@ test('preload normalizes whole-file and repository staging payloads', async () =
     },
     {
       channel: 'v1:git:stageAll',
-      payload: { projectFolder: 'C:\\repo' },
+      payload: { projectFolder: 'C:\\repo', only: 'untracked' },
     },
     {
       channel: 'v1:git:unstageAll',
       payload: { projectFolder: 'C:\\repo' },
     },
+    {
+      channel: 'v1:git:markResolved',
+      payload: { projectFolder: 'C:\\repo', filePath: 'src\\loop.ts', choice: 'delete', force: false, stamp: 's' },
+    },
+    {
+      channel: 'v1:git:finishOperation',
+      payload: { projectFolder: 'C:\\repo', action: 'drop_stash', operationId: '', stashId: 'abc' },
+    },
+    {
+      channel: 'v1:git:keepConflictSide',
+      payload: { projectFolder: 'C:\\repo', filePath: 'a.txt', index: 2, choice: 'both', hash: 'h' },
+    },
+    {
+      channel: 'v1:git:keepConflictSide',
+      payload: { projectFolder: 'C:\\repo', filePath: 'a.txt', index: -1, choice: 'ours', hash: '' },
+    },
+    { channel: 'v1:git:listBranches', payload: { projectFolder: 'C:\\repo' } },
+    { channel: 'v1:git:switchBranch', payload: { projectFolder: 'C:\\repo', name: 'feature/x' } },
+    { channel: 'v1:git:createBranch', payload: { projectFolder: 'C:\\repo', name: 'topic' } },
   ])
 })
 
@@ -463,185 +475,6 @@ test('preload exposes a scoped active-project clear operation', async () => {
   ])
 })
 
-test('preload normalizes memory.add payloads to a safe plain object', async () => {
-  const harness = await createPreloadHarness()
-  const addom = harness.addom
-
-  await addom.memory.add({
-    project: '  demo-project  ',
-    topic: 123,
-    content: 456,
-    tags: [' alpha ', '', 7, null],
-    source: '  user  ',
-    dataPolicy: ' preserve ',
-    isGlobal: 1,
-    scope: ' thread ',
-    threadId: ' thread-1 ',
-    originThreadId: ' origin-thread-1 ',
-    durability: ' promoted ',
-    confidence: '0.85',
-  })
-
-  await addom.memory.add(null)
-
-  assert.deepEqual(harness.invokeCalls[0], {
-    channel: 'v1:memory:add',
-    payload: {
-      project: 'demo-project',
-      topic: '123',
-      content: '456',
-      tags: ['alpha', '7'],
-      source: 'user',
-      dataPolicy: 'preserve',
-      isGlobal: false,
-      scope: 'thread',
-      threadId: 'thread-1',
-      originThreadId: 'origin-thread-1',
-      durability: 'promoted',
-      confidence: 0.85,
-    },
-  })
-  assert.deepEqual(harness.invokeCalls[1], {
-    channel: 'v1:memory:add',
-    payload: {
-      project: '',
-      topic: '',
-      content: '',
-      tags: [],
-      isGlobal: false,
-    },
-  })
-})
-
-test('preload normalizes scoped memory query and mutation payloads', async () => {
-  const harness = await createPreloadHarness()
-  const addom = harness.addom
-
-  await addom.memory.list('  demo-project  ', {
-    includeCompressed: true,
-    includeDeletedThreads: true,
-    includeGlobal: true,
-    includeProject: false,
-    scope: ' thread ',
-    threadId: ' thread-1 ',
-  })
-  await addom.memory.list({
-    project: '  demo-project  ',
-    scope: ' project ',
-    includeCompressed: true,
-  })
-
-  await addom.memory.search('  demo-project  ', '  find this  ', {
-    topK: '12.4',
-    threshold: '0.75',
-    includeCompressed: true,
-    includeDeletedThreads: true,
-    includeGlobal: true,
-    includeProject: false,
-    threadId: ' thread-2 ',
-  })
-  await addom.memory.search({
-    project: '  demo-project  ',
-    query: 42,
-    scope: ' global ',
-  })
-
-  await addom.memory.promote(' node-1 ', {
-    targetScope: ' global ',
-    project: ' demo-project ',
-    threadId: ' thread-1 ',
-    originThreadId: ' origin-1 ',
-  })
-  await addom.memory.demote({
-    id: ' node-2 ',
-    targetScope: ' thread ',
-    project: ' demo-project ',
-    threadId: ' thread-2 ',
-  })
-  await addom.memory.invalidate(' node-3 ', { supersededBy: ' node-4 ' })
-
-  assert.deepEqual(harness.invokeCalls[0], {
-    channel: 'v1:memory:list',
-    payload: {
-      project: 'demo-project',
-      includeCompressed: true,
-      includeDeletedThreads: true,
-      includeGlobal: true,
-      globalOnly: false,
-      scope: 'thread',
-      threadId: 'thread-1',
-      includeProject: false,
-    },
-  })
-  assert.deepEqual(harness.invokeCalls[1], {
-    channel: 'v1:memory:list',
-    payload: {
-      project: 'demo-project',
-      includeCompressed: true,
-      includeDeletedThreads: false,
-      includeGlobal: false,
-      globalOnly: false,
-      scope: 'project',
-      threadId: '',
-    },
-  })
-  assert.deepEqual(harness.invokeCalls[2], {
-    channel: 'v1:memory:search',
-    payload: {
-      project: 'demo-project',
-      query: '  find this  ',
-      topK: 12,
-      threshold: 0.75,
-      includeCompressed: true,
-      includeDeletedThreads: true,
-      includeGlobal: true,
-      scope: '',
-      threadId: 'thread-2',
-      includeProject: false,
-    },
-  })
-  assert.deepEqual(harness.invokeCalls[3], {
-    channel: 'v1:memory:search',
-    payload: {
-      project: 'demo-project',
-      query: '42',
-      topK: undefined,
-      threshold: undefined,
-      includeCompressed: false,
-      includeDeletedThreads: false,
-      includeGlobal: false,
-      scope: 'global',
-      threadId: '',
-    },
-  })
-  assert.deepEqual(harness.invokeCalls[4], {
-    channel: 'v1:memory:promote',
-    payload: {
-      id: 'node-1',
-      targetScope: 'global',
-      project: 'demo-project',
-      threadId: 'thread-1',
-      originThreadId: 'origin-1',
-    },
-  })
-  assert.deepEqual(harness.invokeCalls[5], {
-    channel: 'v1:memory:demote',
-    payload: {
-      id: 'node-2',
-      targetScope: 'thread',
-      project: 'demo-project',
-      threadId: 'thread-2',
-    },
-  })
-  assert.deepEqual(harness.invokeCalls[6], {
-    channel: 'v1:memory:invalidate',
-    payload: {
-      id: 'node-3',
-      supersededBy: 'node-4',
-    },
-  })
-})
-
 test('preload normalizes free-form object payload helpers', async () => {
   const harness = await createPreloadHarness()
   const addom = harness.addom
@@ -659,11 +492,10 @@ test('preload normalizes free-form object payload helpers', async () => {
   await addom.editor.service.syncDocument(['bad'])
   await addom.editor.service.request({ kind: 'formatting', projectFolder: ' C:\\repo ', filePath: ' src\\app.js ' })
   await addom.editor.requestInlineCompletion(['bad'])
-  await addom.editor.logInlineCompletionTelemetry({ eventType: 'accept', chars: 12 })
   assert.equal(addom.moa, undefined)
   assert.deepEqual(
     Object.keys(addom.agents).sort(),
-    ['createRole', 'listRoleTemplates', 'onFanoutConfirmRequest', 'respondFanoutConfirm'],
+    ['listRoleTemplates', 'onFanoutConfirmRequest', 'respondFanoutConfirm'],
   )
 
   assert.deepEqual(harness.sent[0], {
@@ -719,9 +551,5 @@ test('preload normalizes free-form object payload helpers', async () => {
   assert.deepEqual(harness.invokeCalls[2], {
     channel: 'v1:editor:request-inline-completion',
     payload: {},
-  })
-  assert.deepEqual(harness.invokeCalls[3], {
-    channel: 'v1:editor:log-inline-completion-telemetry',
-    payload: { eventType: 'accept', chars: 12 },
   })
 })

@@ -6,6 +6,11 @@ import { projectAgentEvent } from './agent-event-projector.mjs'
 import { recordAgentRuntimeDiagnostic } from './agent-runtime-diagnostics.mjs'
 
 const PROVIDER_DIAGNOSTIC_RETENTION_MS = 14 * 24 * 60 * 60 * 1_000
+// Provider diagnostics are kept 14 days; the runtime drops older rows when it starts.
+export function pruneExpiredAgentProviderDiagnostics(db, { now = Date.now() } = {}) {
+  return Number(db.prepare('DELETE FROM agent_provider_diagnostics WHERE expires_at <= ?').run(now).changes || 0)
+}
+
 const TRANSCRIPT_DELTA_KINDS = new Set([
   'agent_commentary_delta',
   'agent_assistant_delta',
@@ -65,6 +70,7 @@ export function createAgentEventStore(db, {
   warn = console.warn,
 } = {}) {
   const listeners = new Set()
+  const deliveryFrames = []
   const findReceiptByEventId = db.prepare(`
     SELECT * FROM agent_event_receipts WHERE event_id = ?
   `)
@@ -242,26 +248,47 @@ export function createAgentEventStore(db, {
     }
   }
 
-  const appendTransaction = db.transaction((drafts) => drafts.map(appendInsideTransaction))
+  function notifyCommitted(insertedEvents) {
+    if (insertedEvents.length === 0) return
+    for (const listener of [...listeners]) {
+      try { listener(insertedEvents) }
+      catch (error) { warn('[agent-event-store] Subscriber delivery failed after commit.', error) }
+    }
+  }
+
+  // Explicit outer boundary for ownership/scheduler/budget writes. Nested frames
+  // merge only after their savepoint succeeds; a rollback discards their notices.
+  function withTransaction(callback, { requireOuter = false } = {}) {
+    if (requireOuter && db.inTransaction && deliveryFrames.length === 0) {
+      throw new TypeError('budget ownership requires a managed outer transaction boundary')
+    }
+    let committedEvents = []
+    const result = db.transaction(() => {
+      deliveryFrames.push([])
+      try {
+        const value = callback()
+        if (value?.then) throw new TypeError('agent event transactions must be synchronous')
+        committedEvents = deliveryFrames.pop()
+        return value
+      } catch (error) {
+        deliveryFrames.pop()
+        throw error
+      }
+    })()
+    if (deliveryFrames.length) deliveryFrames.at(-1).push(...committedEvents)
+    else notifyCommitted(committedEvents)
+    return result
+  }
 
   function appendMany(drafts) {
     if (!Array.isArray(drafts) || drafts.length === 0) {
       throw new TypeError('appendMany requires at least one agent event draft')
     }
-    const results = appendTransaction(drafts)
-    const insertedEvents = results
-      .filter((result) => result.inserted && result.event)
-      .map((result) => result.event)
-    if (insertedEvents.length > 0) {
-      for (const listener of [...listeners]) {
-        try {
-          listener(insertedEvents)
-        } catch (error) {
-          warn('[agent-event-store] Subscriber delivery failed after commit.', error)
-        }
-      }
-    }
-    return results
+    return withTransaction(() => {
+      const results = drafts.map(appendInsideTransaction)
+      deliveryFrames.at(-1).push(...results.filter(result => result.inserted && result.event).map(result => result.event))
+      return results
+    })
   }
 
   function append(draft) {
@@ -274,7 +301,6 @@ export function createAgentEventStore(db, {
     return () => listeners.delete(listener)
   }
 
-  return Object.freeze({ append, appendMany, subscribe })
+  return Object.freeze({ append, appendMany, subscribe, withTransaction })
 }
 
-export { PROVIDER_DIAGNOSTIC_RETENTION_MS }

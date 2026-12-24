@@ -9,9 +9,13 @@ import {
 } from '../../store/agents/agent-navigator-view-model.mjs'
 import { presentationKey } from '../../store/agents/agent-run-normalizers.mjs'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
+import { formatDurationMs } from '../../i18n/formatters.mjs'
 import Icon from '../ui/Icon.jsx'
+import ScrollTopFade from '../ui/ScrollTopFade.jsx'
 import AgentNavigatorRow, { AGENT_NAVIGATOR_ROW_HEIGHT } from './AgentNavigatorRow.jsx'
 import AgentNavigatorSection from './AgentNavigatorSection.jsx'
+import { openAgentConversation } from './agent-conversation-placement.mjs'
+import { localModelWaitLabel } from './local-model-wait-label.mjs'
 import {
   focusAgentNavigatorIndex,
   settleAgentNavigatorFocus,
@@ -22,62 +26,47 @@ const AGE_TICK_MS = 15_000
 
 function CloseIcon() {
   return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5">
-      <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
+    <Icon name="x" size={14} />
   )
 }
 
-function formatAge(t, ageMs) {
-  if (ageMs === null || ageMs === undefined) return ''
-  const seconds = Math.floor(ageMs / 1000)
-  if (seconds < 60) {
-    return t('core:agentNavigator.age.seconds', { count: seconds, defaultValue: '{{count}}s' })
-  }
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) {
-    return t('core:agentNavigator.age.minutes', { count: minutes, defaultValue: '{{count}}m' })
-  }
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) {
-    return t('core:agentNavigator.age.hours', { count: hours, defaultValue: '{{count}}h' })
-  }
-  return t('core:agentNavigator.age.days', {
-    count: Math.floor(hours / 24),
-    defaultValue: '{{count}}d',
-  })
+// The same minutes-and-seconds form as the turn header ("1m 50s"), so a run near a time limit
+// does not read as "1m".
+function formatDuration(durationMs, locale = '') {
+  if (durationMs === null || durationMs === undefined) return ''
+  return formatDurationMs(durationMs, { locale, maxParts: 2, fallback: '' })
 }
 
 export default function AgentNavigatorPanel({ onClose, embeddedInCompanion = false }) {
-  const { t } = useRendererTranslation(['core'])
+  const { t, locale } = useRendererTranslation(['core'])
   const activeProjectId = useAppStore((state) => state.activeProjectId)
   const activeThreadId = useAppStore((state) => state.activeThreadId)
   const openSettingsTarget = useAppStore((state) => state.openSettingsTarget)
   const setPresentation = useAgentRunStore((state) => state.setPresentation)
-  const selectNavigatorNode = useAgentRunStore((state) => state.selectNavigatorNode)
 
   // Narrow slices keep the navigator off the transcript and event write paths.
   const runsById = useAgentRunStore((state) => state.runsById)
   const nodesById = useAgentRunStore((state) => state.nodesById)
+  const attemptsById = useAgentRunStore((state) => state.attemptsById)
   const childIdsByParent = useAgentRunStore((state) => state.childIdsByParent)
   const runIdsByScope = useAgentRunStore((state) => state.runIdsByScope)
   const presentationByScope = useAgentRunStore((state) => state.presentationByScope)
 
   const [nowTick, setNowTick] = React.useState(() => Date.now())
-  React.useEffect(() => {
-    const timer = setInterval(() => setNowTick(Date.now()), AGE_TICK_MS)
-    return () => clearInterval(timer)
-  }, [])
 
   const model = React.useMemo(() => selectAgentNavigatorModel(
-    { runsById, nodesById, childIdsByParent, runIdsByScope, presentationByScope },
+    { runsById, nodesById, attemptsById, childIdsByParent, runIdsByScope, presentationByScope },
     { projectId: activeProjectId, threadId: activeThreadId, now: nowTick },
   ), [
-    runsById, nodesById, childIdsByParent, runIdsByScope, presentationByScope,
+    runsById, nodesById, attemptsById, childIdsByParent, runIdsByScope, presentationByScope,
     activeProjectId, activeThreadId, nowTick,
   ])
 
   const rows = React.useMemo(() => [...model.active, ...model.done], [model.active, model.done])
+  React.useEffect(() => {
+    const timer = setInterval(() => setNowTick(Date.now()), model.active.length ? 1000 : AGE_TICK_MS)
+    return () => clearInterval(timer)
+  }, [model.active.length])
   const [focusedIndex, setFocusedIndex] = React.useState(0)
   const rowRefs = React.useRef(new Map())
   const pendingFocusIndexRef = React.useRef(null)
@@ -89,8 +78,9 @@ export default function AgentNavigatorPanel({ onClose, embeddedInCompanion = fal
   }, [focusedIndex, rows.length])
 
   const handleSelect = React.useCallback((row) => {
-    selectNavigatorNode({ threadId: activeThreadId, runId: row.runId, nodeId: row.nodeId })
-  }, [activeThreadId, selectNavigatorNode])
+    if (row.selected) return
+    openAgentConversation({ threadId: activeThreadId, runId: row.runId, nodeId: row.nodeId })
+  }, [activeThreadId])
 
   const handleToggle = React.useCallback((row) => {
     const presentation = useAgentRunStore.getState()
@@ -224,8 +214,8 @@ export default function AgentNavigatorPanel({ onClose, embeddedInCompanion = fal
       key={row.key}
       row={row}
       focused={index === focusedIndex}
-      statusLabel={t(`core:agentNavigator.status.${row.status}`, { defaultValue: row.status })}
-      ageLabel={formatAge(t, row.ageMs)}
+      statusLabel={localModelWaitLabel(row, t) || t(`core:agentNavigator.status.${row.status}`, { defaultValue: row.status })}
+      durationLabel={formatDuration(row.durationMs, locale)}
       hiddenLabel={t('core:agentNavigator.hidden', {
         count: row.hiddenDescendantCount,
         defaultValue: '+{{count}}',
@@ -248,7 +238,7 @@ export default function AgentNavigatorPanel({ onClose, embeddedInCompanion = fal
         else rowRefs.current.delete(index)
       }}
     />
-  ), [focusedIndex, handleSelect, handleToggle, t])
+  ), [focusedIndex, handleSelect, handleToggle, locale, t])
 
   return (
     <aside
@@ -260,8 +250,9 @@ export default function AgentNavigatorPanel({ onClose, embeddedInCompanion = fal
       </div>
       {!embeddedInCompanion ? (
         <div
-          className="flex min-h-[52px] shrink-0 items-center justify-between border-b border-surface-border px-3"
+          className="flex min-h-panel-header shrink-0 items-center justify-between border-b border-divider px-3"
           data-ui="agent-navigator-header"
+          data-surface-region="header"
         >
           <span className="font-display text-xs font-semibold text-text-primary">
             {t('core:agentNavigator.title', { defaultValue: 'Agents' })}
@@ -292,8 +283,9 @@ export default function AgentNavigatorPanel({ onClose, embeddedInCompanion = fal
       <div
         ref={viewportRef}
         className="min-h-0 flex-1 overflow-y-auto px-1 pb-3"
-        data-ui="agent-navigator-viewport"
+        data-ui="agent-navigator-viewport" data-scroll-fade-root=""
       >
+        <ScrollTopFade inset="top-0 -mx-1" />
         {model.isEmpty ? (
           <p className="px-2 pt-6 text-center text-[11px] text-text-muted">
             {t('core:agentNavigator.emptyThread', { defaultValue: 'No agents in this thread.' })}
@@ -304,22 +296,25 @@ export default function AgentNavigatorPanel({ onClose, embeddedInCompanion = fal
             aria-label={t('core:agentNavigator.title', { defaultValue: 'Agents' })}
             onKeyDown={handleKeyDown}
           >
-            <AgentNavigatorSection
-              label={t('core:agentNavigator.sectionActive', { defaultValue: 'Active' })}
-              rows={model.active}
-              indexOffset={0}
-              virtualize={model.virtualize}
-              scrollTop={scroll.top}
-              viewportHeight={scroll.height}
-              renderRow={renderRow}
-              emptyMessage={t('core:agentNavigator.emptyActive', { defaultValue: 'No active agents' })}
-            />
+            {/* With finished agents listed, an empty Active section only repeats that nothing runs. */}
+            {model.active.length > 0 || model.doneTotal === 0 ? (
+              <AgentNavigatorSection
+                label={t('core:agentNavigator.sectionActive', { defaultValue: 'Active' })}
+                rows={model.active}
+                indexOffset={0}
+                virtualize={model.virtualize}
+                scrollTop={scroll.top}
+                viewportHeight={scroll.height}
+                renderRow={renderRow}
+                emptyMessage={t('core:agentNavigator.emptyActive', { defaultValue: 'No active agents' })}
+              />
+            ) : null}
 
             {model.doneTotal > 0 ? (
               <AgentNavigatorSection
-                label={t('core:agentNavigator.sectionDone', {
-                  count: model.doneTotal,
-                  defaultValue: 'Done · {{count}}',
+                label={t('core:agentNavigator.sectionFinished', {
+                  count: model.doneAgentCount,
+                  defaultValue: 'Finished · {{count}}',
                 })}
                 rows={model.done}
                 indexOffset={model.active.length}
@@ -335,7 +330,7 @@ export default function AgentNavigatorPanel({ onClose, embeddedInCompanion = fal
               <button
                 type="button"
                 onClick={handleShowMoreCompleted}
-                className="mx-2 mt-1 rounded-md px-1 py-1 text-left text-[11px] text-text-tertiary transition-colors hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                className="mx-2 mt-1 rounded-md px-1 py-1 text-left text-[11px] text-text-tertiary transition-colors hover:text-text-secondary"
               >
                 {t('core:agentNavigator.showMore', {
                   count: model.doneHidden,

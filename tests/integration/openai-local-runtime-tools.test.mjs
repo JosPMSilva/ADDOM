@@ -9,6 +9,7 @@ import {
   isOpenAILocalRuntimeToolName,
   resolveOpenAIApplyPatchPreview,
 } from '../../src/main/api-clients/openai-local-runtime-tools.mjs'
+import { executeTool } from '../../src/main/tools/fs-tools.mjs'
 import { createTrustedCommandSafetyOverride } from '../../src/main/tools/command-tools-runner.mjs'
 
 function canonicalizePathForAssertion(targetPath = '') {
@@ -125,11 +126,14 @@ test('openai apply_patch execution writes and deletes files through local toolin
       },
     })
 
+    const fileRevisionContext = new Map()
+    await executeTool(projectRoot, 'read_file', { path: 'created.txt' }, { fileRevisionContext })
     const createdPath = path.join(projectRoot, 'created.txt')
     assert.equal(fs.readFileSync(createdPath, 'utf8'), 'hello\nworld\n')
 
     await executeOpenAILocalRuntimeTool({
       projectRoot,
+      fileRevisionContext,
       toolName: 'apply_patch',
       toolInput: {
         patch: [

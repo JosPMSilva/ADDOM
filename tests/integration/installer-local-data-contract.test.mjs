@@ -9,7 +9,7 @@ test('builder config and NSIS include define secure local-data uninstall behavio
 
   assert.equal(packageJson?.build?.nsis?.include, 'build/installer.nsh')
   assert.match(installerSource, /customUnWelcomePage/)
-  assert.match(installerSource, /Section \/o "un\.Keep local history and settings after uninstall"/)
+  assert.match(installerSource, /Section "un\.Keep local history and settings after uninstall"/)
   assert.match(installerSource, /\$\{isUpdated\}/)
   assert.match(installerSource, /\$TEMP\\addom-attachments/)
   assert.match(installerSource, /vault\.json/)

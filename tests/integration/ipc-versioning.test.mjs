@@ -4,7 +4,6 @@ import {
   sendVersioned,
   onVersioned,
   handleVersioned,
-  toVersionedChannel,
 } from '../../src/main/ipc/ipc-versioning.mjs'
 
 test('sendVersioned emits only one message on versioned channel', () => {
@@ -28,77 +27,36 @@ test('sendVersioned keeps already-versioned channel unchanged', () => {
   assert.equal(calls[0].channel, 'v1:chat:chunk')
 })
 
-test('onVersioned dual-registers receive channels and warns once for bare fallback', () => {
+test('onVersioned and handleVersioned register the versioned channel', async () => {
   const onCalls = []
-  const ipcMain = {
-    on: (channel, listener) => onCalls.push({ channel, listener }),
-  }
-  const received = []
-  const listener = (...args) => {
-    received.push(args)
-    return 'ok'
-  }
-  const channel = 'chat:test-on-versioned'
-  onVersioned(ipcMain, channel, listener)
-
-  assert.equal(onCalls.length, 2)
-  const versioned = onCalls.find((row) => row.channel === toVersionedChannel(channel))
-  const legacy = onCalls.find((row) => row.channel === channel)
-  assert.ok(versioned)
-  assert.ok(legacy)
-
-  const originalWarn = console.warn
-  const warnings = []
-  console.warn = (...args) => warnings.push(args.map((v) => String(v)).join(' '))
-  try {
-    assert.equal(versioned.listener('evt', { id: 1 }), 'ok')
-    assert.equal(legacy.listener('evt', { id: 2 }), 'ok')
-    assert.equal(legacy.listener('evt', { id: 3 }), 'ok')
-  } finally {
-    console.warn = originalWarn
-  }
-
-  assert.equal(received.length, 3)
-  assert.equal(warnings.length, 1)
-  assert.match(warnings[0], /Legacy bare channel received/i)
-  assert.match(warnings[0], new RegExp(channel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
-})
-
-test('handleVersioned dual-registers handlers and warns once for bare fallback', async () => {
   const handleCalls = []
   const ipcMain = {
+    on: (channel, listener) => onCalls.push({ channel, listener }),
     handle: (channel, listener) => handleCalls.push({ channel, listener }),
   }
-  const received = []
-  const listener = async (...args) => {
-    received.push(args)
-    return { ok: true }
-  }
-  const channel = 'chat:test-handle-versioned'
-  handleVersioned(ipcMain, channel, listener)
+  onVersioned(ipcMain, 'chat:test-on-versioned', () => 'ok')
+  handleVersioned(ipcMain, 'chat:test-handle-versioned', async () => ({ ok: true }))
+  assert.deepEqual(onCalls.map((row) => row.channel), ['v1:chat:test-on-versioned'])
+  assert.deepEqual(handleCalls.map((row) => row.channel), ['v1:chat:test-handle-versioned'])
+  assert.equal(onCalls[0].listener('evt'), 'ok')
+  assert.deepEqual(await handleCalls[0].listener('evt'), { ok: true })
+})
 
-  assert.equal(handleCalls.length, 2)
-  const versioned = handleCalls.find((row) => row.channel === toVersionedChannel(channel))
-  const legacy = handleCalls.find((row) => row.channel === channel)
-  assert.ok(versioned)
-  assert.ok(legacy)
-
-  const originalWarn = console.warn
-  const warnings = []
-  console.warn = (...args) => warnings.push(args.map((v) => String(v)).join(' '))
-  try {
-    const versionedResult = await versioned.listener('evt', { id: 1 })
-    const legacyResult = await legacy.listener('evt', { id: 2 })
-    const legacyResult2 = await legacy.listener('evt', { id: 3 })
-    assert.deepEqual(versionedResult, { ok: true })
-    assert.deepEqual(legacyResult, { ok: true })
-    assert.deepEqual(legacyResult2, { ok: true })
-  } finally {
-    console.warn = originalWarn
-  }
-
-  assert.equal(received.length, 3)
-  assert.equal(warnings.length, 1)
-  assert.match(warnings[0], /Legacy bare channel received/i)
-  assert.match(warnings[0], new RegExp(channel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+test('gated channels wait for the startup step; other channels and later calls run at once', async () => {
+  const { gateVersionedChannelsUntil, handleVersioned } = await import('../../src/main/ipc/ipc-versioning.mjs')
+  const handlers = new Map()
+  const ipc = { handle: (channel, listener) => handlers.set(channel, listener) }
+  let unlock
+  const ready = gateVersionedChannelsUntil(new Promise((resolve) => { unlock = resolve }), ['vault:'])
+  handleVersioned(ipc, 'vault:getKey', () => 'key')
+  handleVersioned(ipc, 'window:is-maximized', () => false)
+  assert.equal(handlers.get('v1:window:is-maximized')(), false)
+  let settled = false
+  const keyRead = handlers.get('v1:vault:getKey')().then((value) => { settled = true; return value })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(settled, false)
+  unlock()
+  assert.equal(await keyRead, 'key')
+  await ready
+  assert.equal(handlers.get('v1:vault:getKey')(), 'key')
 })

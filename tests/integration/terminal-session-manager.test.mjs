@@ -284,7 +284,7 @@ test('terminal session manager readSessionSnapshot returns bounded delta text wi
   manager.dispose()
 })
 
-test('terminal session manager readSessionSnapshot can return ANSI-stripped plain text tails', () => {
+test('terminal session manager readSessionSnapshot can return ANSI-stripped plain text tails', async () => {
   const pty = new FakePty()
   const manager = createTerminalSessionManager({
     platform: 'linux',
@@ -301,7 +301,7 @@ test('terminal session manager readSessionSnapshot can return ANSI-stripped plai
 
   pty.emitData('\u001b[32mready\u001b[39m\n')
 
-  const snapshot = manager.readSessionSnapshot('term_test_plain_text_1', {
+  const snapshot = await manager.readSessionSnapshot('term_test_plain_text_1', {
     maxChars: 32,
     mode: 'plain_text_tail',
   })
@@ -757,19 +757,19 @@ test('terminal session manager bulk-closes sessions by thread, project, and work
   })
 
   manager.createSession({
-    cwd: 'C:\\RepoA',
+    cwd: process.cwd(),
     project: 'C:\\RepoA',
     threadId: 'thread_a',
     shell: 'default',
   })
   manager.createSession({
-    cwd: 'C:\\RepoA',
+    cwd: process.cwd(),
     project: 'C:\\RepoA',
     threadId: 'thread_b',
     shell: 'default',
   })
   manager.createSession({
-    cwd: 'C:\\RepoB',
+    cwd: process.cwd(),
     project: 'C:\\RepoB',
     threadId: 'thread_c',
     shell: 'default',
@@ -864,4 +864,125 @@ test('terminal shell availability detects optional Windows shells without optimi
     }),
     /Shell "wsl" is not available on win32/,
   )
+})
+
+test('terminal session manager remembers model input that has not been submitted yet', () => {
+  const manager = createTerminalSessionManager({
+    platform: 'win32',
+    windowsPtyBuildNumber: 22631,
+    env: { ComSpec: 'C:\\Windows\\System32\\cmd.exe' },
+    now: createNowSequence(),
+    generateSessionId: () => 'term_pending_1',
+    spawnTerminal: () => new FakePty(4321),
+  })
+  manager.createSession({
+    cwd: process.cwd(),
+    shell: 'default',
+    policy: { type: 'terminal_session_policy_v1', policyDecision: 'allow' },
+  })
+  const pending = () => manager.getPendingModelInput('term_pending_1')
+
+  assert.equal(pending(), '')
+  manager.writeSession('term_pending_1', 'del /s /q build & ', { actor: 'model' })
+  manager.writeSession('term_pending_1', 'git ', { actor: 'model' })
+  assert.equal(pending(), 'del /s /q build & git ')
+
+  manager.writeSession('term_pending_1', 'status', { actor: 'model', submit: true })
+  assert.equal(pending(), '')
+
+  manager.writeSession('term_pending_1', 'echo one\recho two', { actor: 'model' })
+  assert.equal(pending(), 'echo two')
+
+  manager.signalSession('term_pending_1', { signal: 'SIGINT' })
+  assert.equal(pending(), '')
+
+  const longInput = `npm install -g thing; ${' '.repeat(2100)}`
+  manager.writeSession('term_pending_1', longInput, { actor: 'model' })
+  manager.writeSession('term_pending_1', 'git status', { actor: 'model' })
+  assert.equal(pending(), `${longInput}git status`)
+  manager.signalSession('term_pending_1', { signal: 'SIGINT' })
+  assert.equal(pending(), '')
+
+  manager.writeSession('term_pending_1', 'typed by the model', { actor: 'model' })
+  manager.setSessionTakeover('term_pending_1', { controlOwner: 'user' })
+  assert.equal(pending(), '')
+  assert.equal(manager.getPendingModelInput('term_missing'), '')
+  manager.dispose()
+})
+
+test('archive captures submitted first command and VT output geometry across resize', () => {
+  const pty = new FakePty()
+  let archived = null
+  const manager = createTerminalSessionManager({
+    platform: 'win32', env: { ComSpec: 'C:\\Windows\\System32\\cmd.exe' },
+    generateSessionId: () => 'term_history', spawnTerminal: () => pty,
+    archiveClosedSession: snapshot => { archived = snapshot },
+  })
+  manager.createSession({ cwd: process.cwd(), cols: 80, rows: 24 })
+  manager.writeSession('term_history', 'node ', { actor: 'model' })
+  manager.writeSession('term_history', 'scripts/server.mjs', { actor: 'model', submit: true })
+  pty.emitData('initial\r\n')
+  manager.resizeSession('term_history', { cols: 120, rows: 8 })
+  pty.emitData('resized\r\n')
+  manager.closeSession('term_history')
+  pty.emitExit()
+  assert.equal(archived.metadata.firstCommand, 'node scripts/server.mjs')
+  assert.deepEqual(archived.outputTail.map(({ cols, rows }) => ({ cols, rows })), [
+    { cols: 80, rows: 24 }, { cols: 120, rows: 8 },
+  ])
+  manager.dispose()
+})
+
+test('terminal session manager answers the Windows startup device query once and drops a late duplicate', () => {
+  const pty = new FakePty()
+  const manager = createTerminalSessionManager({
+    platform: 'win32',
+    env: { ComSpec: 'C:\\Windows\\System32\\cmd.exe' },
+    generateSessionId: () => 'term_startup_query',
+    spawnTerminal: () => pty,
+  })
+
+  manager.createSession({ cwd: process.cwd(), shell: 'default' })
+  pty.emitData('\u001b[c\u001b[?1004h')
+  assert.deepEqual(pty.writes, ['\u001b[?1;2c'])
+
+  manager.writeSession('term_startup_query', '\u001b[?1;2c')
+  assert.deepEqual(pty.writes, ['\u001b[?1;2c'])
+  manager.writeSession('term_startup_query', 'dir')
+  assert.deepEqual(pty.writes, ['\u001b[?1;2c', 'dir'])
+  pty.emitData('\u001b[c')
+  manager.writeSession('term_startup_query', '\u001b[?1;2c')
+  assert.deepEqual(pty.writes, ['\u001b[?1;2c', 'dir', '\u001b[?1;2c'])
+
+  manager.dispose()
+})
+
+test('terminal session manager leaves the startup device query alone outside Windows', () => {
+  const pty = new FakePty()
+  const manager = createTerminalSessionManager({
+    platform: 'linux',
+    env: { SHELL: '/bin/bash' },
+    generateSessionId: () => 'term_startup_query_linux',
+    spawnTerminal: () => pty,
+  })
+
+  manager.createSession({ cwd: process.cwd(), shell: 'default' })
+  pty.emitData('\u001b[c')
+  assert.deepEqual(pty.writes, [])
+
+  manager.dispose()
+})
+
+test('a terminal in a folder that does not exist is refused before a shell starts', () => {
+  const manager = createTerminalSessionManager({
+    platform: 'linux',
+    env: { SHELL: '/bin/bash' },
+    spawnTerminal: () => { throw new Error('no shell may start') },
+  })
+  assert.throws(
+    () => manager.createSession({ cwd: 'no-such-folder', shell: 'default' }),
+    (error) => error?.code === 'terminal_session_folder_not_found' && /Folder not found: .*no-such-folder/.test(error.message),
+  )
+  assert.deepEqual(manager.listSessions(), [])
+  manager.dispose()
 })

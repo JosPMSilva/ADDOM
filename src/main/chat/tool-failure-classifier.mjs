@@ -1,4 +1,14 @@
 import { TOOL_CALL_FAILURE_CLASSES } from './tool-call-linter.mjs'
+import { FILE_TOOL_ERROR_CODES } from '../tools/file-tool-errors.mjs'
+
+// Typed execution failures keep their own reason code, whichever tool raised them.
+const TYPED_EXECUTION_ERROR_CODES = new Set([
+  ...FILE_TOOL_ERROR_CODES,
+  'search_directory_not_found',
+  'search_pattern_invalid',
+  'apply_patch_hunk_mismatch',
+  'apply_patch_file_too_large',
+])
 
 export function resolveToolFailureClass({
   toolName = '',
@@ -6,6 +16,8 @@ export function resolveToolFailureClass({
   decision = 'approved',
   denyReason = '',
   lintResult = null,
+  fileRevisionError = null,
+  toolErrorCode = '',
 } = {}) {
   const lintFailureClass = String(lintResult?.failureClass || '').trim()
   if (lintFailureClass) return lintFailureClass
@@ -15,8 +27,17 @@ export function resolveToolFailureClass({
   const normalizedDenyReason = String(denyReason || '').trim().toLowerCase()
   const text = String(result || '').toLowerCase()
 
+  // Refused before it ran for a wrong or missing argument, not for safety.
+  if (toolErrorCode === 'browser_invalid_input') return TOOL_CALL_FAILURE_CLASSES.BROWSER_INVALID_INPUT
+  // A selector that matched no visible element is a page lookup failure, not a policy block.
+  if (toolErrorCode === 'browser_element_not_found') return ''
   if (normalizedDecision === 'denied' && normalizedDenyReason === 'policy_denied') {
     return TOOL_CALL_FAILURE_CLASSES.COMMAND_POLICY_BLOCKED
+  }
+
+  if (fileRevisionError?.code === 'file_inspection_required' || toolErrorCode === 'file_inspection_required'
+    || text.includes('requires a prior read_file') || text.includes('requires a prior full read_file')) {
+    return TOOL_CALL_FAILURE_CLASSES.FILE_INSPECTION_REQUIRED
   }
 
   if (normalizedToolName === 'apply_patch') {
@@ -34,13 +55,14 @@ export function resolveToolFailureClass({
   if (normalizedToolName === 'edit_file') {
     if (
       text.includes('old_text not found')
-      || text.includes('requires a prior read_file or view_file_range')
     ) {
       return TOOL_CALL_FAILURE_CLASSES.EXACT_TEXT_NO_MATCH
     }
   }
 
   if (normalizedToolName === 'browser_action') {
+    // A script that timed out may already have acted: the page is read first, not the call retried.
+    if (toolErrorCode === 'browser_execution_uncertain') return TOOL_CALL_FAILURE_CLASSES.BROWSER_EXECUTION_UNCERTAIN
     if (text.includes('timed out') || text.includes('timeout')) {
       return TOOL_CALL_FAILURE_CLASSES.BROWSER_TIMEOUT
     }
@@ -57,6 +79,8 @@ export function resolveToolFailureDiagnostics({
   denyReason = '',
   lintResult = null,
   inputValidationError = null,
+  fileRevisionError = null,
+  toolErrorCode = '',
   modeCapability = null,
   missingDependencySuspected = false,
   cancelled = false,
@@ -67,6 +91,8 @@ export function resolveToolFailureDiagnostics({
     decision,
     denyReason,
     lintResult,
+    fileRevisionError,
+    toolErrorCode,
   })
   const normalizedDecision = String(decision || '').trim().toLowerCase()
   const normalizedDenyReason = String(denyReason || '').trim().toLowerCase()
@@ -77,8 +103,20 @@ export function resolveToolFailureDiagnostics({
   if (inputValidationError && typeof inputValidationError === 'object') {
     return { failureClass, failureStage: 'input_validation', failureReasonCode: 'schema_rejected' }
   }
+  if (toolErrorCode === 'browser_invalid_input') {
+    return { failureClass, failureStage: 'input_validation', failureReasonCode: 'browser_invalid_input' }
+  }
+  if (toolErrorCode === 'invalid_input') {
+    return { failureClass, failureStage: 'input_validation', failureReasonCode: 'invalid_input' }
+  }
+  if (toolErrorCode === 'browser_element_not_found') {
+    return { failureClass, failureStage: 'execution', failureReasonCode: 'browser_element_not_found' }
+  }
   if (modeCapability && modeCapability.allowed === false) {
     return { failureClass, failureStage: 'capability', failureReasonCode: 'mode_not_allowed' }
+  }
+  if (/tool error: .+ is not available for this turn/.test(text)) {
+    return { failureClass, failureStage: 'capability', failureReasonCode: 'tool_surface_unavailable' }
   }
   if (lintCode === 'hidden_known_tool' || lintCode === 'hidden_known_tool_disabled_for_turn') {
     return { failureClass, failureStage: 'capability', failureReasonCode: 'tool_surface_unavailable' }
@@ -90,6 +128,9 @@ export function resolveToolFailureDiagnostics({
     if (normalizedDenyReason === 'policy_denied') {
       return { failureClass, failureStage: 'policy', failureReasonCode: 'policy_denied' }
     }
+    if (normalizedDenyReason === 'network_denied_for_turn') {
+      return { failureClass, failureStage: 'approval', failureReasonCode: 'network_denied_for_turn' }
+    }
     if (normalizedDenyReason === 'renderer_unavailable') {
       return { failureClass, failureStage: 'approval', failureReasonCode: 'approval_unavailable' }
     }
@@ -99,6 +140,9 @@ export function resolveToolFailureDiagnostics({
     if (normalizedDenyReason === 'cancelled' || cancelled === true) {
       return { failureClass, failureStage: 'execution', failureReasonCode: 'cancelled' }
     }
+    if (normalizedDenyReason && normalizedDenyReason !== 'user_denied') {
+      return { failureClass, failureStage: 'policy', failureReasonCode: normalizedDenyReason }
+    }
     return { failureClass, failureStage: 'approval', failureReasonCode: 'user_denied' }
   }
   if (cancelled === true) {
@@ -107,7 +151,13 @@ export function resolveToolFailureDiagnostics({
   if (isError !== true) {
     return { failureClass, failureStage: '', failureReasonCode: '' }
   }
-  if (text.includes('requires a prior read_file or view_file_range')) {
+  if (TYPED_EXECUTION_ERROR_CODES.has(toolErrorCode)) {
+    return { failureClass, failureStage: 'execution', failureReasonCode: toolErrorCode }
+  }
+  if (['file_revision_stale', 'file_inspection_required', 'file_not_text'].includes(fileRevisionError?.code)) {
+    return { failureClass, failureStage: 'pre_execution_guard', failureReasonCode: fileRevisionError.code }
+  }
+  if (text.includes('requires a prior read_file') || text.includes('requires a prior full read_file')) {
     return { failureClass, failureStage: 'pre_execution_guard', failureReasonCode: 'inspection_required' }
   }
   if (text.includes('invalid_tool_input')) {

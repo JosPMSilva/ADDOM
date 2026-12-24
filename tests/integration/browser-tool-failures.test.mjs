@@ -113,3 +113,13 @@ test('browser failure guidance preserves unknown errors', async () => {
 
   assert.equal(result, null)
 })
+
+test('a click that never landed names what covers its target', async () => {
+  const short = 'elementHandle.click: Timeout 5000ms exceeded.'
+  const long = `${short}\nCall log:\n - waiting for element to be visible, enabled and stable\n - <div id="box"></div> intercepts pointer events`
+  const click = (cover, message = short) => buildBrowserActionFailureGuidance({ action: 'click', input: { selector: '#go' }, page: { evaluate: async () => cover }, error: new Error(message) })
+  assert.equal(await click('Attention\n File not added \nOK'),
+    'The click did not happen: something on the page covers that element: "Attention File not added OK". Close or answer it first, then retry.')
+  assert.match(await click('Notice OK', long), /covers that element: "Notice OK"/)
+  assert.equal(await click(''), null, 'nothing in the way keeps the original error')
+})

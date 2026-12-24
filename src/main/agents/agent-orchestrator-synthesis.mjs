@@ -144,7 +144,8 @@ export function assertParentFollowupBudget({
   }
   if (!Number.isInteger(limit) || limit < 1) throw new TypeError('Parent follow-up limit must be a positive integer')
   const sent = (projection?.messages || []).filter((message) => (
-    message?.authorKind === 'orchestrator'
+    (message?.authorKind === 'orchestrator' || message?.authorKind === 'agent')
+    && message?.kind !== 'final'
     && message?.sourceConversationId === sourceConversationId
     && message?.sourceTurnId === sourceTurnId
   )).length

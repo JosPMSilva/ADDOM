@@ -4,6 +4,10 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+import { closeViteSsrLoader, ssrLoadRendererModule } from '../helpers/vite-ssr-loader.mjs'
 import {
   isOpaqueAgentNode,
   listAgentConversationActions,
@@ -106,7 +110,8 @@ test('agent messaging uses the scoped composer rather than a dialog or browser p
   assert.match(viewSource, /<AgentConversationComposer/)
   assert.match(viewSource, /route=\{routePresentation\}/)
   assert.match(viewSource, /followupSupported/)
-  assert.match(viewSource, /queuedCount/)
+  assert.match(viewSource, /turnMessageQueue/)
+  assert.match(composerSource, /<ChatTurnMessageQueue/)
   assert.match(composerSource, /data-ui="agent-conversation-composer"/)
   assert.match(composerSource, /--app-chat-composer-max-width/)
   assert.match(composerSource, /<ConversationComposerFoundation variant="agent">/)
@@ -116,7 +121,7 @@ test('agent messaging uses the scoped composer rather than a dialog or browser p
   assert.doesNotMatch(composerSource, /ProviderModelSelector|ChatModeToggle|ReasoningEffort/)
 })
 
-test('root and agent composers share the same shell and control-rail surfaces', () => {
+test('root and agent composers share one box shape: the draft and its buttons on one row, a status line under it', () => {
   const composerSource = fs.readFileSync(
     path.join(ROOT, 'src/renderer/components/agents/AgentConversationComposer.jsx'),
     'utf8',
@@ -129,22 +134,29 @@ test('root and agent composers share the same shell and control-rail surfaces', 
     path.join(ROOT, 'src/renderer/components/chat/ChatPanelComposerArea.jsx'),
     'utf8',
   )
-  const rootRailSource = fs.readFileSync(
-    path.join(ROOT, 'src/renderer/components/chat/ChatComposerControlRailView.jsx'),
+  const rootRowSource = fs.readFileSync(
+    path.join(ROOT, 'src/renderer/components/chat/ChatComposer.jsx'),
+    'utf8',
+  )
+  const rootSendSource = fs.readFileSync(
+    path.join(ROOT, 'src/renderer/components/chat/ChatComposerSendButton.jsx'),
     'utf8',
   )
 
   assert.match(foundationSource, /export function ConversationComposerInputSurface/)
-  assert.match(foundationSource, /export const ConversationComposerControlSurface/)
   assert.match(foundationSource, /export const ConversationComposerActionButton/)
+  assert.match(foundationSource, /rounded-2xl border/)
   assert.match(composerSource, /<ConversationComposerInputSurface/)
-  assert.match(composerSource, /<ConversationComposerControlSurface/)
   assert.match(composerSource, /<ConversationComposerActionButton/)
   assert.match(composerSource, /data-ui="agent-conversation-composer-route"/)
   assert.match(rootComposerSource, /<ConversationComposerInputSurface/)
-  assert.match(rootRailSource, /<ConversationComposerControlSurface/)
-  assert.match(rootRailSource, /<ConversationComposerActionButton/)
-  assert.doesNotMatch(composerSource, /items-end|rounded-xl bg-surface-panel/)
+  assert.match(rootSendSource, /<ConversationComposerActionButton/)
+  // Both rows keep their buttons on the draft's last line.
+  assert.match(composerSource, /flex h-\[38px\] shrink-0 items-center self-end/)
+  assert.match(rootRowSource, /flex h-\[38px\] shrink-0 items-center self-end/)
+  // Both status lines use the main line's text size.
+  assert.match(composerSource, /data-ui="agent-conversation-composer-status-line"/)
+  assert.match(composerSource, /text-\[11\.5px\]/)
 })
 
 test('the public one-shot message route is absent while canonical follow-up remains available', () => {
@@ -154,4 +166,19 @@ test('the public one-shot message route is absent while canonical follow-up rema
   assert.doesNotMatch(preloadSource, /agent-runs:message/)
   assert.doesNotMatch(ipcSource, /agent-runs:message/)
   assert.match(preloadSource, /agent-runs:followup/)
+})
+
+test('the agent composer shows Stop in place of Send while the agent runs, never both', async () => {
+  try {
+    const { default: AgentConversationComposer } = await ssrLoadRendererModule('/components/agents/AgentConversationComposer.jsx')
+    const render = (props) => renderToStaticMarkup(React.createElement(AgentConversationComposer, props))
+    const running = render({ active: true })
+    assert.match(running, /data-ui="agent-conversation-composer-stop"/)
+    assert.doesNotMatch(running, /data-ui="agent-conversation-composer-send"/)
+    const idle = render({ active: false })
+    assert.match(idle, /data-ui="agent-conversation-composer-send"/)
+    assert.doesNotMatch(idle, /data-ui="agent-conversation-composer-stop"/)
+  } finally {
+    await closeViteSsrLoader()
+  }
 })

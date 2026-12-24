@@ -89,12 +89,11 @@ export function buildPlanActionPrompt(projectRoot, {
       `Expected plan revision: ${plan.revision}`,
       `Expected direction revision: ${plan.direction.revision}`,
       `Expected answer revision: ${plan.direction.answerRevision}`,
-      `Synthesis request ID: ${plan.direction.synthesis.requestId}`,
       `Provisional direction: ${plan.direction.summary}`,
       ...(answers.length > 0 ? ['Durable answers that must all be incorporated:', ...answers] : []),
       ...(feedback.length > 0 ? ['Requested direction changes that must be incorporated:', ...feedback] : []),
       'Synthesize one concise review-ready direction, then call plan_direction_finalize exactly once.',
-      'Pass every answered question ID as incorporated_answer_ids and the exact revisions and request ID above.',
+      'Pass every answered question ID as incorporated_answer_ids and the exact revisions above.',
       'If one genuinely new decision is still required, include exactly one next_question; otherwise publish review directly.',
       'Do not emit a user-facing final answer. The durable Direction Card is the review surface.',
     ].join('\n')
@@ -145,7 +144,7 @@ export function buildPlanActionPrompt(projectRoot, {
       ...changes,
       'Current managed Plan.md:',
       document.content,
-      'Call plan_document_write exactly once with the complete revised Markdown and the exact current plan revision.',
+      'Apply every change, including ones that add, remove, move or reword implementation steps, in exactly one plan_document_write call with exact edits and the exact current plan revision. Send the whole document only if a review change asks for a rewrite.',
       'Do not emit a user-facing final answer. The refreshed managed document is the review surface.',
     ].join('\n')
   }

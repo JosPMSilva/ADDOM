@@ -1,8 +1,8 @@
+import { isBrowserRuntimeContextEvent } from '../../common/browser-action-evidence.mjs'
 import { getDb } from '../memory/db.mjs'
-import { clearNodes } from '../memory/memory-store.mjs'
 import { clearAllArtifacts } from '../memory/artifact-store.mjs'
 import {
-  exportCachedAttachmentsByIds,
+  exportThreadAttachments,
   importThreadAttachmentPayloads,
 } from '../attachments/attachment-cache.mjs'
 import {
@@ -12,9 +12,6 @@ import {
   clearAllOpenAIBackgroundJobs,
   listRecoverableOpenAIBackgroundJobs,
 } from '../api-clients/openai-background-job-store.mjs'
-import {
-  clearAllContinuityState,
-} from '../chat/continuity/continuity-store.mjs'
 import {
   clearAllTerminalSessionArchives,
 } from '../terminal/terminal-session-archive-store.mjs'
@@ -48,13 +45,14 @@ import {
   pruneThreadEventsInternal,
   extractAttachmentIdsFromMeta,
   remapAttachmentReferencesInMetaJson,
+  remapCanonicalAttachmentReferences,
   normalizeImportedThreadEvents,
 } from './workspace-store-utils.mjs'
 import {
   acknowledgeWorkspaceThreadActivity,
   listWorkspaceThreads,
 } from './workspace-thread-activity.mjs'
-import { reconcileInterruptedWorkspaceTurns } from './workspace-turn-recovery.mjs'
+import { readTurnEnding, reconcileInterruptedWorkspaceTurns } from './workspace-turn-recovery.mjs'
 import {
   deleteWorkspaceThread,
   removeWorkspaceProject,
@@ -62,19 +60,26 @@ import {
 import { createPromotedProjectThread } from './workspace-promotion-service.mjs'
 import { createRootEventRepository } from './root-event-repository.mjs'
 import { deriveThreadTitleFromPrompt } from './thread-auto-title.mjs'
+import { normalizeThreadTitle, sanitizeThreadTitleText } from '../../common/chat/thread-title.mjs'
+import { makeThreadExportPortable } from './workspace-portable-export.mjs'
+import { attachExportEvidence, withImportedEvidence } from './workspace-export-evidence.mjs'
+import { recordContinuitySource, resetRecordedContinuityIndex } from '../chat/continuity/recorded-source-store.mjs'
+import { closeOpenToolCalls, isToolTerminal, lateToolResult } from '../chat/continuity/tool-turn-closure.mjs'
+import { captureAssistantNativeEvent } from '../chat/native-tool-capture.mjs'
 export {
   listTimeline,
+  findCanonicalRootEvent,
   touchProjectUsage,
   touchProjectUsageByThread,
+  setThreadRoute,
 } from './workspace-store-usage.mjs'
 
 function purgeAllWorkspaceDatabaseState() {
   clearAllOpenAIThreadState()
   clearAllOpenAIBackgroundJobs()
-  clearAllContinuityState()
+  resetRecordedContinuityIndex(getDb(), { all: true })
   clearAllTerminalSessionArchives()
   clearAllArtifacts()
-  clearNodes(null)
 }
 
 export function registerProject(projectPath) {
@@ -110,14 +115,6 @@ export function registerProject(projectPath) {
       project: mapProjectRow({
         ...row,
         thread_count: Number(db.prepare('SELECT COUNT(*) AS c FROM chat_threads WHERE project_id = ? AND archived = 0').get(row.id)?.c || 0),
-        latest_assistant_note: db.prepare(`
-          SELECT ce.content AS content
-          FROM chat_events ce
-          INNER JOIN chat_threads t ON t.id = ce.thread_id
-          WHERE t.project_id = ? AND ce.kind = 'assistant_message'
-          ORDER BY ce.event_id DESC
-          LIMIT 1
-        `).get(row.id)?.content ?? '',
       }),
       activeThread,
     }
@@ -136,32 +133,22 @@ export function listProjects() {
       FROM chat_threads t
       WHERE t.archived = 0
       GROUP BY t.project_id
-    ),
-    latest_assistant_ranked AS (
-      SELECT
-        t.project_id,
-        ce.content,
-        ROW_NUMBER() OVER (
-          PARTITION BY t.project_id
-          ORDER BY ce.event_id DESC
-        ) AS assistant_rank
-      FROM chat_events ce
-      INNER JOIN chat_threads t ON t.id = ce.thread_id
-      WHERE ce.kind = 'assistant_message'
     )
     SELECT
       p.*,
-      COALESCE(tc.thread_count, 0) AS thread_count,
-      COALESCE(la.content, '') AS latest_assistant_note
+      COALESCE(tc.thread_count, 0) AS thread_count
     FROM workspace_projects p
     LEFT JOIN thread_counts tc ON tc.project_id = p.id
-    LEFT JOIN latest_assistant_ranked la
-      ON la.project_id = p.id
-      AND la.assistant_rank = 1
     ORDER BY p.last_worked_at DESC, p.last_opened_at DESC
   `).all()
 
   return rows.map(mapProjectRow)
+}
+
+// Only the folders of the projects the user added: what a "is this a registered project" check needs, without
+// listProjects' thread counts (that query ran once per file in a turn's undo).
+export function listProjectPaths() {
+  return getDb().prepare('SELECT path FROM workspace_projects').all().map((row) => ({ path: row.path }))
 }
 
 export function setActiveProject(projectId) {
@@ -190,15 +177,24 @@ export function acknowledgeThreadActivity(threadId, acknowledgedAt = Date.now())
   return acknowledgeWorkspaceThreadActivity(threadId, acknowledgedAt)
 }
 
-export function createThread(projectId, title = 'New Thread') {
+// Never named and no prompt sent (a page opened in its browser leaves an event, not a prompt): the open one first, else the newest.
+function findUnusedThreadId(db, project) {
+  return db.prepare(`
+    SELECT t.id FROM chat_threads t
+    WHERE t.project_id = ? AND t.archived = 0 AND t.title_source = 'default'
+      AND NOT EXISTS (SELECT 1 FROM chat_events e WHERE e.thread_id = t.id AND e.kind = 'user_message')
+    ORDER BY t.id = ? DESC, t.created_at DESC LIMIT 1
+  `).get(project.id, String(project.active_thread_id || ''))?.id || ''
+}
+
+export function createThread(projectId, title = 'New Thread', { titleSource: requestedTitleSource } = {}) {
   const db = getDb()
   const id = String(projectId ?? '').trim()
   if (!id) throw new Error('projectId is required.')
 
-  const cleanTitle = String(title ?? '').trim() || 'New Thread'
-  const titleSource = cleanTitle === 'New Thread' ? 'default' : 'manual'
+  const cleanTitle = normalizeThreadTitle(title) || 'New Thread'
+  const titleSource = requestedTitleSource === 'manual' || cleanTitle !== 'New Thread' ? 'manual' : 'default'
   const ts = now()
-  const threadId = genId('thread')
 
   const tx = db.transaction(() => {
     const project = getProjectByIdInternal(db, id)
@@ -206,10 +202,13 @@ export function createThread(projectId, title = 'New Thread') {
     const projectProvider = String(project.last_provider || '').trim()
     const projectModel = String(project.last_model || '').trim()
 
-    db.prepare(`
+    // A project keeps one unused thread; a new unnamed thread is that one again, not one more.
+    const unusedId = titleSource === 'default' ? findUnusedThreadId(db, project) : ''
+    const threadId = unusedId || genId('thread')
+    if (!unusedId) db.prepare(`
       INSERT INTO chat_threads (id, project_id, title, title_source, last_provider, last_model, created_at, updated_at, last_viewed_at, archived)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-    `).run(threadId, id, trimString(cleanTitle, MAX_THREAD_TITLE_CHARS), titleSource, projectProvider, projectModel, ts, ts, ts)
+    `).run(threadId, id, cleanTitle, titleSource, projectProvider, projectModel, ts, ts, ts)
 
     db.prepare(`
       UPDATE workspace_projects
@@ -262,6 +261,15 @@ export function setActiveThread(projectId, threadId) {
   return tx()
 }
 
+// The project and title of a thread, for notices about a thread that may not be open.
+export function getThreadLocation(threadId) {
+  const tid = String(threadId ?? '').trim()
+  if (!tid) return null
+  const row = getThreadInternal(getDb(), tid)
+  if (!row) return null
+  return { projectId: String(row.project_id || ''), title: String(row.title || '') }
+}
+
 export function resolveWorkspaceProjectPath({ projectId = '', threadId = '' } = {}) {
   const db = getDb()
   const normalizedThreadId = String(threadId ?? '').trim()
@@ -292,8 +300,11 @@ export function renameThread(projectId, threadId, title = '') {
   const tid = String(threadId ?? '').trim()
   if (!pid || !tid) throw new Error('projectId and threadId are required.')
 
-  const cleanTitle = trimString(String(title ?? '').trim(), MAX_THREAD_TITLE_CHARS)
+  const cleanTitle = sanitizeThreadTitleText(title)
   if (!cleanTitle) throw new Error('Thread title is required.')
+  if (cleanTitle.length > MAX_THREAD_TITLE_CHARS) {
+    throw new Error(`Thread title must be ${MAX_THREAD_TITLE_CHARS} characters or fewer.`)
+  }
 
   const tx = db.transaction(() => {
     const row = db.prepare('SELECT * FROM chat_threads WHERE id = ? AND project_id = ? AND archived = 0').get(tid, pid)
@@ -327,7 +338,7 @@ export function autoTitleThread(projectId, threadId, prompt = '') {
       UPDATE chat_threads
       SET title = ?, title_source = 'auto', updated_at = ?
       WHERE id = ? AND project_id = ? AND archived = 0 AND title_source = 'default'
-    `).run(trimString(title, MAX_THREAD_TITLE_CHARS), ts, tid, pid)
+    `).run(normalizeThreadTitle(title), ts, tid, pid)
     const thread = db.prepare('SELECT * FROM chat_threads WHERE id = ? AND project_id = ?').get(tid, pid)
     return { updated: result.changes === 1, thread: mapThreadRow(thread) }
   })
@@ -359,6 +370,10 @@ export function appendEvent(threadId, {
   return appendNormalizedEventsTx(db, tid, [normalized])[0] || null
 }
 
+export function getTurnEnding(threadId, turnId) {
+  return readTurnEnding(getDb(), threadId, turnId)
+}
+
 export function reconcileWorkspaceTurnsOnStartup() {
   return reconcileInterruptedWorkspaceTurns({
     db: getDb(),
@@ -377,6 +392,10 @@ function normalizeAppendEventInput({
 } = {}) {
   const cleanKind = String(kind ?? '').trim()
   if (!cleanKind) throw new Error('event.kind is required.')
+  meta = captureAssistantNativeEvent({ kind: cleanKind, meta }).meta
+  // Passive dispatch-only state is not a user message or durable memory. This
+  // tests host metadata, never a tag written in user/page text.
+  if (isBrowserRuntimeContextEvent({ meta })) return null
 
   const ts = Number(createdAt) > 0 ? Number(createdAt) : now()
   return {
@@ -384,15 +403,16 @@ function normalizeAppendEventInput({
     kind: cleanKind,
     role: trimString(String(role ?? ''), 40),
     content: normalizeEventContent(cleanKind, content),
-    metaJson: safeMetaJson(meta),
+    metaJson: safeMetaJson(Object.fromEntries(Object.entries(meta).filter(([key]) => key !== 'assistantNativeCapture'))),
     createdAt: ts,
+    continuitySource: { content: String(content ?? ''), meta: JSON.parse(JSON.stringify(meta ?? {})) },
   }
 }
 
 function appendNormalizedEventsTx(db, threadId, normalizedEvents = []) {
   const tid = String(threadId ?? '').trim()
   if (!tid) throw new Error('threadId is required.')
-  const source = Array.isArray(normalizedEvents) ? normalizedEvents : []
+  const source = Array.isArray(normalizedEvents) ? normalizedEvents.filter(Boolean) : []
   if (source.length === 0) return []
 
   const tx = db.transaction(() => {
@@ -414,7 +434,9 @@ function appendNormalizedEventsTx(db, threadId, normalizedEvents = []) {
     const insertedEventIds = []
     let latestCreatedAt = 0
 
-    for (const event of source) {
+    for (let event of source) {
+      const late = lateToolResult({ ...event, meta: event.continuitySource.meta }, { db, ownerId: tid, turnId: event.turnId })
+      if (late.kind !== event.kind) event = normalizeAppendEventInput(late)
       const result = insertStmt.run(
         tid,
         event.turnId,
@@ -425,6 +447,10 @@ function appendNormalizedEventsTx(db, threadId, normalizedEvents = []) {
         event.createdAt,
       )
       insertedEventIds.push(Number(result.lastInsertRowid || 0))
+      const stored = mapEventRow(selectStmt.get(Number(result.lastInsertRowid)))
+      recordContinuitySource(db, { ...stored, ...event.continuitySource })
+      if (isToolTerminal(event.kind)) closeOpenToolCalls({ db, ownerId: tid, turnId: event.turnId, reason: event.kind,
+        append: closure => appendNormalizedEventsTx(db, tid, [normalizeAppendEventInput(closure)])[0] })
       if (event.createdAt > latestCreatedAt) latestCreatedAt = event.createdAt
     }
 
@@ -484,13 +510,14 @@ export async function exportThread(threadId, options = {}) {
     WHERE thread_id = ?
     ORDER BY event_id ASC
   `).all(tid)
-  const events = rows.map(mapEventRow)
+  const events = attachExportEvidence(db, tid, rows.map(mapEventRow))
   const attachmentIds = new Set()
   for (const event of events) {
     const ids = extractAttachmentIdsFromMeta(event?.meta || {})
     for (const id of ids) attachmentIds.add(id)
   }
-  const attachments = await exportCachedAttachmentsByIds(tid, [...attachmentIds])
+  // A lost or damaged file must not block a backup of the chat: it is listed, and import accepts it as missing.
+  const { attachments, missing } = await exportThreadAttachments(tid, [...attachmentIds])
   const provenance = collectExportProvenance(events)
   const complianceSummary = collectComplianceEventSummary(events)
   const exportMeta = {
@@ -499,7 +526,7 @@ export async function exportThread(threadId, options = {}) {
     complianceSummary,
     complianceDisclaimer: buildThreadExportComplianceDisclaimer(normalizedOptions),
   }
-  return {
+  return makeThreadExportPortable({
     schema: 'addom.thread_export.v2',
     exportedAt: now(),
     thread: {
@@ -513,25 +540,39 @@ export async function exportThread(threadId, options = {}) {
     },
     eventCount: rows.length,
     attachmentCount: attachments.length,
+    referencedAttachmentCount: attachmentIds.size,
+    missingAttachments: missing,
     attachments,
     events,
     exportMeta,
-  }
+  }, { projectPath: project.path })
 }
 
-export async function importThread(projectId, payload = {}) {
+export async function importThread(projectId, payload = {}, options = {}) {
   const db = getDb()
   const pid = String(projectId ?? '').trim()
   if (!pid) throw new Error('projectId is required.')
   if (!payload || typeof payload !== 'object') throw new Error('payload is required.')
   const importedEvents = normalizeImportedThreadEvents(payload)
   const importedAttachmentPayloads = Array.isArray(payload?.attachments) ? payload.attachments : []
+  if (payload.referencedAttachmentCount !== undefined) {
+    const referencedIds = new Set(importedEvents.flatMap(event => {
+      try { return extractAttachmentIdsFromMeta(JSON.parse(event.metaJson || '{}')) } catch { return [] }
+    }))
+    const suppliedIds = new Set(importedAttachmentPayloads.map(item => String(item?.id || '').trim()).filter(Boolean))
+    const listedMissing = new Set((Array.isArray(payload.missingAttachments) ? payload.missingAttachments : [])
+      .map(item => String(item?.id || '').trim()).filter(Boolean))
+    if (referencedIds.size !== Number(payload.referencedAttachmentCount) ||
+      [...referencedIds].some(id => !suppliedIds.has(id) && !listedMissing.has(id))) {
+      throw new Error('Referenced attachments are missing from the import.')
+    }
+  }
   const titleCandidate = String(
     payload?.thread?.title
     || payload?.title
     || `Imported ${new Date().toISOString().slice(0, 10)}`,
   ).trim()
-  const cleanTitle = trimString(titleCandidate || 'Imported Thread', MAX_THREAD_TITLE_CHARS)
+  const cleanTitle = normalizeThreadTitle(options.importedTitle || `${titleCandidate || 'Imported Thread'} (imported)`)
   const threadId = genId('thread')
   let attachmentMapping = {}
   if (importedAttachmentPayloads.length > 0) {
@@ -540,6 +581,10 @@ export async function importThread(projectId, payload = {}) {
       threadId,
       attachments: importedAttachmentPayloads,
     })
+    if (payload.referencedAttachmentCount !== undefined && importedAttachments?.errors?.length) {
+      await cleanupThreadAttachments(threadId)
+      throw new Error('An attachment could not be imported; the thread was not imported.')
+    }
     attachmentMapping = importedAttachments?.mapping && typeof importedAttachments.mapping === 'object'
       ? importedAttachments.mapping
       : {}
@@ -563,7 +608,9 @@ export async function importThread(projectId, payload = {}) {
       for (const event of importedEvents) {
         const mappedMetaJson = remapAttachmentReferencesInMetaJson(event.metaJson, attachmentMapping)
         if (Number(event?.canonical?.schemaVersion || 0) > 0) {
-          canonicalRepository.importOne(threadId, { ...event, metaJson: mappedMetaJson }, event.canonical)
+          const { metaJson, canonical, evidence } = withImportedEvidence(event, mappedMetaJson,
+            remapCanonicalAttachmentReferences(event.canonical, attachmentMapping))
+          canonicalRepository.importOne(threadId, { ...event, metaJson }, canonical, evidence)
           continue
         }
         insertStmt.run(

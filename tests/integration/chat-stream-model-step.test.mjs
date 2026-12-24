@@ -1,35 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { buildAssistantToolUseMessage } from '../../src/main/api-clients/ai-provider.mjs'
 
 import {
   executeProviderModelStream,
   finalizeProviderModelRound,
   resolveScopedProviderRuntimeSettings,
 } from '../../src/main/chat/chat-stream-model-step.mjs'
+import { answerTextWithoutStreamedCommentary } from '../../src/main/chat/chat-stream-text-routing.mjs'
 import { buildChatUsagePayload } from '../../src/main/chat/chat-usage-payload.mjs'
 import { emitStreamFailure } from '../../src/main/chat/chat-stream-error-output.mjs'
 import { getProviderUsageFixture } from '../fixtures/provider-usage-fixtures.mjs'
-import { createAccountNativeActivityEmitters } from '../../src/main/api-clients/ai-provider-openai-account-turn-payload.mjs'
-import { mapTimelineFromPersistedEvents } from '../../src/renderer/store/chat/timeline-hydration.mjs'
 
-test('account-native durable starts bound persisted input detail', () => {
-  const statuses = []
-  const native = createAccountNativeActivityEmitters({
-    emitProviderToolStatus: (status) => statuses.push(status),
-  })
-
-  native.emitAccountNativeActivityStarted({
-    id: 'command-large',
-    type: 'commandExecution',
-    command: `node -e "${'x'.repeat(10_000)}"`,
-    cwd: 'C:/repo',
-    status: 'inProgress',
-  })
-
-  assert.equal(statuses.length, 1)
-  assert.equal(statuses[0].durable, true)
-  assert.ok(statuses[0].delta.length <= 2_000)
-  assert.match(statuses[0].delta, /Start detail truncated/)
+test('native execution evidence comes from tool output rather than durable warnings or routing notices', async () => {
+  for (const kind of ['notice', 'output', 'output_chunk']) {
+    const result = await executeProviderModelStream({
+      providerId: 'openai_account', apiKey: '', history: [{ role: 'user', content: 'Build the project' }],
+      options: { model: 'gpt-5.4', tools: {} }, activeThreadId: 'thread', activeTurnId: 'turn',
+      tools: {}, round: 1, model: 'gpt-5.4', send: () => {}, persistTimelineEvent: () => {}, sendNotice: () => {},
+      createStreamWithTools: async (_provider, _key, _history, options) => {
+        options.onProviderToolStatus({ type: 'completed', toolName: 'model_reroute', toolCallId: 'route', durable: true })
+        options.onProviderToolStatus({ type: 'warning', toolName: 'config_warning', toolCallId: 'warning', durable: true })
+        if (kind === 'output') options.onProviderToolOutput({ toolName: 'command_execution', toolCallId: 'command', providerExecuted: true, output: { exitCode: 0, stdout: 'done' } })
+        if (kind === 'output_chunk') options.onProviderToolOutputChunk({ toolName: 'command_execution', toolCallId: 'command', providerExecuted: true, chunk: 'done', sequence: 1 })
+        return { text: 'Done.', toolCalls: [], reasoning: '', usage: null, stopReason: 'stop' }
+      },
+    })
+    assert.equal(result.nativeActionsRan, kind !== 'notice', kind)
+  }
 })
 
 test('executeProviderModelStream passes provider-specific runtime settings to non-OpenAI providers', async () => {
@@ -77,15 +75,11 @@ test('executeProviderModelStream forwards provider-scoped request context for no
     history: [{ role: 'user', content: 'hello' }],
     options: { model: 'claude-sonnet-4-6', tools: {} },
     providerRuntimeSettings: {
-      anthropic: {
-        useContextManagementCompaction: false,
-      },
+      anthropic: {},
     },
     providerRequestContextForRound: {
       anthropic: {
-        useContextManagementCompaction: true,
-        contextManagementCompactionThresholdTokens: 80_000,
-        contextManagementCompactionInstructions: 'Keep decisions.',
+        betaFixture: 'kept',
       },
     },
     activeProjectId: 'project_1',
@@ -110,9 +104,7 @@ test('executeProviderModelStream forwards provider-scoped request context for no
   })
 
   assert.deepEqual(capturedRequestContext?.anthropic, {
-    useContextManagementCompaction: true,
-    contextManagementCompactionThresholdTokens: 80_000,
-    contextManagementCompactionInstructions: 'Keep decisions.',
+    betaFixture: 'kept',
   })
   assert.equal(capturedRequestContext?.threadId, 'thread_1')
 })
@@ -273,98 +265,6 @@ test('executeProviderModelStream routes native command chunks through chat tool 
   assert.equal(persisted.some((entry) => entry.kind === 'provider_tool_status'), false)
 })
 
-test('native provider starts survive reload and preserve start order across reverse completion', async () => {
-  const persisted = []
-
-  await executeProviderModelStream({
-    providerId: 'openai',
-    apiKey: 'account',
-    history: [{ role: 'user', content: 'run both checks' }],
-    options: { model: 'gpt-6-astra', tools: {} },
-    activeProjectId: 'project_native_reload',
-    activeThreadId: 'thread_native_reload',
-    activeTurnId: 'turn_native_reload',
-    tools: {},
-    round: 1,
-    model: 'gpt-6-astra',
-    send: () => {},
-    persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
-    sendNotice: () => {},
-    createStreamWithTools: async (_providerId, _apiKey, _history, options) => {
-      const native = createAccountNativeActivityEmitters({
-        emitProviderToolStatus: options.onProviderToolStatus,
-        emitProviderToolOutput: options.onProviderToolOutput,
-        emitProviderToolOutputChunk: options.onProviderToolOutputChunk,
-      })
-      native.emitAccountNativeActivityStarted({
-        id: 'command-a',
-        type: 'commandExecution',
-        command: 'git status',
-        cwd: 'C:/repo',
-        status: 'inProgress',
-      })
-      native.emitAccountNativeActivityStarted({
-        id: 'command-b',
-        type: 'commandExecution',
-        command: 'npm test',
-        cwd: 'C:/repo',
-        status: 'inProgress',
-      })
-      native.emitAccountNativeActivityCompleted({
-        id: 'command-b',
-        type: 'commandExecution',
-        command: 'npm test',
-        cwd: 'C:/repo',
-        status: 'completed',
-        aggregatedOutput: 'tests passed',
-        exitCode: 0,
-      })
-      native.emitAccountNativeActivityCompleted({
-        id: 'command-a',
-        type: 'commandExecution',
-        command: 'git status',
-        cwd: 'C:/repo',
-        status: 'completed',
-        aggregatedOutput: 'clean',
-        exitCode: 0,
-      })
-      return { stopReason: 'stop', text: 'done', toolCalls: [], usage: null, reasoning: '' }
-    },
-  })
-
-  const persistedEvents = persisted.map((entry, index) => ({
-    eventId: index + 1,
-    kind: entry.kind,
-    content: entry.payload.content,
-    meta: entry.payload.meta,
-    turnId: 'turn_native_reload',
-    createdAt: 1_000 + index,
-  }))
-  const hydrated = mapTimelineFromPersistedEvents(persistedEvents)
-  const turn = hydrated.liveExecution.turnsById.turn_native_reload
-  const activeOnly = mapTimelineFromPersistedEvents(persistedEvents.slice(0, 2))
-  const activeTurn = activeOnly.liveExecution.turnsById.turn_native_reload
-
-  assert.deepEqual(persisted.map((entry) => entry.kind), [
-    'provider_tool_status',
-    'provider_tool_status',
-    'provider_tool_output',
-    'provider_tool_output',
-  ])
-  assert.deepEqual(turn.itemOrder, [
-    'tool:session:turn_native_reload:command-a',
-    'tool:session:turn_native_reload:command-b',
-  ])
-  assert.deepEqual(activeTurn.itemOrder, [
-    'tool:session:turn_native_reload:command-a',
-    'tool:session:turn_native_reload:command-b',
-  ])
-  assert.match(turn.sessionsById['session:turn_native_reload:command-a'].inputDetail, /command: git status/)
-  assert.match(turn.sessionsById['session:turn_native_reload:command-b'].inputDetail, /command: npm test/)
-  assert.equal(activeTurn.sessionsById['session:turn_native_reload:command-a'].state, 'active')
-  assert.equal(activeTurn.sessionsById['session:turn_native_reload:command-b'].state, 'active')
-})
-
 test('executeProviderModelStream keeps recoverable provider protocol drift out of the viewport', async () => {
   const notices = []
 
@@ -372,13 +272,13 @@ test('executeProviderModelStream keeps recoverable provider protocol drift out o
     providerId: 'openai',
     apiKey: 'account',
     history: [{ role: 'user', content: 'continue' }],
-    options: { model: 'gpt-5.6-luna', tools: {} },
+    options: { model: 'gpt-6-luna', tools: {} },
     activeProjectId: 'project_silent_drift',
     activeThreadId: 'thread_silent_drift',
     activeTurnId: 'turn_silent_drift',
     tools: {},
     round: 1,
-    model: 'gpt-5.6-luna',
+    model: 'gpt-6-luna',
     send: () => {},
     persistTimelineEvent: () => {},
     sendNotice: (notice) => notices.push(notice),
@@ -481,9 +381,7 @@ test('executeProviderModelStream forwards reasoning deltas into chat events and 
     history: [{ role: 'user', content: 'hello' }],
     options: { model: 'claude-sonnet-4-6', tools: {} },
     providerRuntimeSettings: {
-      anthropic: {
-        useContextManagementCompaction: false,
-      },
+      anthropic: {},
     },
     activeProjectId: 'project_1',
     activeThreadId: 'thread_1',
@@ -608,14 +506,14 @@ test('OpenAI account reasoning keeps provider-tool phases independently ordered'
     providerId: 'openai',
     apiKey: '',
     history: [{ role: 'user', content: 'inspect both files' }],
-    options: { model: 'gpt-5.6-luna', tools: {} },
+    options: { model: 'gpt-6-luna', tools: {} },
     activeProjectId: 'project-luna',
     activeThreadId: 'thread-luna',
     activeTurnId: 'turn-luna',
     activeAssistantMessageId: 'assistant-luna',
     tools: {},
     round: 1,
-    model: 'gpt-5.6-luna',
+    model: 'gpt-6-luna',
     send: (channel, payload) => sent.push({ channel, payload }),
     persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
     sendNotice: () => {},
@@ -640,7 +538,7 @@ test('OpenAI account reasoning keeps provider-tool phases independently ordered'
         toolCalls: [],
         usage: null,
         reasoning: 'Preparing the first read.Reviewing the first file.Comparing the second file.',
-        providerResponseMeta: { authMethod: 'account', transportMode: 'codex_app_server_chatgpt' },
+        providerResponseMeta: { authMethod: 'account', transportMode: 'account_transport' },
       }
     },
   })
@@ -692,7 +590,7 @@ test('OpenAI account reasoning keeps provider-tool phases independently ordered'
   assert.equal(streamResult.currentReasoningBuffer, 'Comparing the second file.')
 })
 
-test('executeProviderModelStream defers unphased OpenRouter text while a tool-capable round is unresolved', async () => {
+test('executeProviderModelStream streams unphased OpenRouter text then classifies a tool round', async () => {
   const sent = []
 
   const streamResult = await executeProviderModelStream({
@@ -721,7 +619,8 @@ test('executeProviderModelStream defers unphased OpenRouter text while a tool-ca
     },
   })
 
-  assert.equal(sent.some((entry) => entry.channel === 'chat:chunk'), false)
+  assert.equal(sent.find((entry) => entry.channel === 'chat:chunk')?.payload.chunk, "I'll inspect the existing site first.")
+  assert.ok(sent.some((entry) => entry.channel === 'chat:chunk' && entry.payload.replaceText === ''))
   assert.equal(streamResult.text, 'I\'ll inspect the existing site first.')
 })
 
@@ -765,7 +664,7 @@ FINAL ACCEPTANCE:
     },
   })
 
-  const textEvents = sent.filter((entry) => entry.channel === 'chat:chunk')
+  const textEvents = sent.filter((entry) => entry.channel === 'chat:chunk' && entry.payload.phase)
   assert.deepEqual(textEvents.map((entry) => entry.payload.phase), [
     'commentary',
     'commentary',
@@ -784,7 +683,7 @@ FINAL ACCEPTANCE:
   assert.equal(persisted.filter((entry) => entry.kind === 'execution_commentary_chunk').length, 3)
 })
 
-test('executeProviderModelStream defers unphased DeepSeek text while a tool-capable round is unresolved', async () => {
+test('executeProviderModelStream streams unphased DeepSeek text then classifies a tool round', async () => {
   const sent = []
 
   const streamResult = await executeProviderModelStream({
@@ -813,130 +712,9 @@ test('executeProviderModelStream defers unphased DeepSeek text while a tool-capa
     },
   })
 
-  assert.equal(sent.some((entry) => entry.channel === 'chat:chunk'), false)
+  assert.equal(sent.find((entry) => entry.channel === 'chat:chunk')?.payload.chunk, 'I will inspect the file first.')
+  assert.ok(sent.some((entry) => entry.channel === 'chat:chunk' && entry.payload.replaceText === ''))
   assert.equal(streamResult.text, 'I will inspect the file first.')
-})
-
-test('executeProviderModelStream emits account context usage updates from live stream telemetry', async () => {
-  const sent = []
-  const persisted = []
-
-  await executeProviderModelStream({
-    providerId: 'openai',
-    apiKey: 'test-key',
-    history: [{ role: 'user', content: 'hello' }],
-    options: { model: 'gpt-5.4', tools: {} },
-    activeProjectId: 'project_usage',
-    activeThreadId: 'thread_usage',
-    activeTurnId: 'turn_usage',
-    tools: {},
-    round: 1,
-    model: 'gpt-5.4',
-    buildChatUsagePayload,
-    modelContext: { limitTokens: 258_400 },
-    promptOccupancyEstimateTokens: 42_000,
-    promptOccupancyEstimateConfidence: 'rough_estimate',
-    promptOccupancyEstimateMethod: 'history_estimate',
-    rollingUsage: {
-      inputTokens: 0,
-      outputTokens: 0,
-      reasoningTokens: 0,
-      totalTokens: 0,
-    },
-    send: (channel, payload) => sent.push({ channel, payload }),
-    persistTimelineEvent: (kind, event) => persisted.push({ kind, event }),
-    sendNotice: () => {},
-    createStreamWithTools: async (_providerId, _apiKey, _history, options) => {
-      options.onContextUsageUpdate({
-        accountBridgeThreadId: 'bridge_thread_usage',
-        accountBridgeTurnId: 'bridge_turn_usage',
-        remainingContextTokens: 88_878,
-        threadOccupancyTokens: 169_522,
-        threadCumulativeTotalTokens: 686_322,
-        providerUsageSemantics: 'openai_account_provider_context',
-      })
-      return {
-        stopReason: 'stop',
-        text: 'done',
-        toolCalls: [],
-        usage: null,
-        reasoning: '',
-      }
-    },
-  })
-
-  const usageEvents = sent.filter((entry) => entry.channel === 'chat:usage')
-  assert.equal(usageEvents.length, 1)
-  assert.equal(usageEvents[0]?.payload?.threadId, 'thread_usage')
-  assert.equal(usageEvents[0]?.payload?.turnId, 'turn_usage')
-  assert.equal(usageEvents[0]?.payload?.contextRemainingTokens, 88_878)
-  assert.equal(usageEvents[0]?.payload?.contextOccupancyTokens, 169_522)
-  assert.equal(usageEvents[0]?.payload?.accountBridgeThreadId, 'bridge_thread_usage')
-  assert.equal(usageEvents[0]?.payload?.accountBridgeTurnId, 'bridge_turn_usage')
-  assert.equal(usageEvents[0]?.payload?.rollingTotalTokens, 0)
-  assert.equal(persisted.length, 1)
-  assert.equal(persisted[0]?.kind, 'chat_usage')
-  assert.equal(persisted[0]?.event?.meta?.accountBridgeThreadId, 'bridge_thread_usage')
-})
-
-test('executeProviderModelStream persists the accepted account occupancy when a same-generation sample regresses', async () => {
-  const sent = []
-  const persisted = []
-
-  await executeProviderModelStream({
-    providerId: 'openai',
-    apiKey: 'test-key',
-    history: [{ role: 'user', content: 'hello again' }],
-    options: { model: 'gpt-5.4', tools: {} },
-    activeProjectId: 'project_usage_monotonic',
-    activeThreadId: 'thread_usage_monotonic',
-    activeTurnId: 'turn_usage_monotonic_2',
-    tools: {},
-    round: 1,
-    model: 'gpt-5.4',
-    buildChatUsagePayload,
-    modelContext: { limitTokens: 200_000 },
-    rollingUsage: { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, totalTokens: 0 },
-    resolveLatestContextUsage: () => ({
-      threadId: 'thread_usage_monotonic',
-      turnId: 'turn_usage_monotonic_1',
-      authMethod: 'account',
-      accountBridgeThreadId: 'bridge_usage_monotonic',
-      contextCompactionGeneration: 0,
-      modelLimit: 200_000,
-      providerOccupancyTokens: 80_000,
-      effectiveOccupancyTokens: 80_000,
-      contextOccupancyTokens: 80_000,
-      contextRemainingTokens: 120_000,
-      remainingTokens: 120_000,
-      occupancySource: 'provider_thread_context',
-      occupancyConfidence: 'provider_verified',
-    }),
-    send: (channel, payload) => sent.push({ channel, payload }),
-    persistTimelineEvent: (kind, event) => persisted.push({ kind, event }),
-    sendNotice: () => {},
-    createStreamWithTools: async (_providerId, _apiKey, _history, options) => {
-      options.onContextUsageUpdate({
-        accountBridgeThreadId: 'bridge_usage_monotonic',
-        accountBridgeTurnId: 'bridge_turn_usage_monotonic_2',
-        inputLimitTokens: 200_000,
-        threadOccupancyTokens: 70_000,
-        remainingContextTokens: 130_000,
-        providerUsageSemantics: 'openai_account_provider_context',
-      })
-      return { stopReason: 'stop', text: 'done', toolCalls: [], usage: null, reasoning: '' }
-    },
-  })
-
-  const usageEvent = sent.find((entry) => entry.channel === 'chat:usage')
-  assert.equal(usageEvent?.payload?.contextOccupancyTokens, 80_000)
-  assert.equal(usageEvent?.payload?.contextRemainingTokens, 120_000)
-  assert.equal(usageEvent?.payload?.contextUsageAnomaly, 'account_context_usage_regression_without_compaction')
-  assert.deepEqual(persisted.map((entry) => entry.kind), [
-    'account_context_usage_anomaly',
-    'chat_usage',
-  ])
-  assert.equal(persisted[1]?.event?.meta?.contextOccupancyTokens, 80_000)
 })
 
 test('resolveScopedProviderRuntimeSettings normalizes provider ids and does not leak full settings maps', () => {
@@ -988,7 +766,7 @@ test('finalizeProviderModelRound continues into tool execution when tool calls e
     buildChatUsagePayload: () => null,
     emitUsageEvent: () => {},
     send: () => {},
-    persistTimelineEvent: () => {},
+    persistTimelineEvent: (kind) => (kind === 'tool_pending' ? { event: { eventId: 42 } } : {}),
     modelContext: {},
     promptOccupancyEstimateTokens: 0,
     round: 1,
@@ -1018,16 +796,11 @@ test('finalizeProviderModelRound continues into tool execution when tool calls e
     userMessage: '',
     turnToolResults: [],
     mode: 'execute',
-    memoryCompressionEnabled: false,
-    memoryCompressionThreshold: 0,
-    memoryCompressionCooldownMs: 0,
-    memoryCompressionMaxPerHour: 0,
-    memoryCompressionMinNewLogs: 0,
     apiKey: '',
     isAbortError: () => false,
     assistantFinalPhase: 'final_answer',
     assistantCommentaryPhase: 'commentary',
-    buildAssistantToolUseMessage: (text, toolCalls) => ({ role: 'assistant', content: [{ type: 'text', text }, ...toolCalls] }),
+    buildAssistantToolUseMessage,
     history,
     detectTextualApprovalRequestWithoutToolCall: () => false,
   })
@@ -1038,8 +811,10 @@ test('finalizeProviderModelRound continues into tool execution when tool calls e
   assert.equal(result.toolCalls.length, 1)
   assert.equal(history.length, 1)
   assert.equal(history[0]?.role, 'assistant')
+  assert.equal(history[0]?.addomHistory?.turnId, 'turn_1')
+  assert.equal(history[0]?.addomHistory?.sourceEventId, 42)
   assert.equal(Array.isArray(history[0]?.content), true)
-  assert.equal(history[0]?.content?.[1]?.name, 'read_file')
+  assert.equal(history[0]?.content?.find(part => part.type === 'tool-call')?.toolName, 'read_file')
 })
 
 test('finalizeProviderModelRound surfaces an error instead of silently completing when assistant text is empty', () => {
@@ -1109,11 +884,6 @@ test('finalizeProviderModelRound surfaces an error instead of silently completin
     userMessage: 'hey',
     turnToolResults: [],
     mode: 'execute',
-    memoryCompressionEnabled: false,
-    memoryCompressionThreshold: 0,
-    memoryCompressionCooldownMs: 0,
-    memoryCompressionMaxPerHour: 0,
-    memoryCompressionMinNewLogs: 0,
     apiKey: '',
     isAbortError: () => false,
     assistantFinalPhase: 'final_answer',
@@ -1223,11 +993,6 @@ test('finalizeProviderModelRound emits final-only reasoning through the canonica
     userMessage: 'Continue',
     turnToolResults: [],
     mode: 'execute',
-    memoryCompressionEnabled: false,
-    memoryCompressionThreshold: 0,
-    memoryCompressionCooldownMs: 0,
-    memoryCompressionMaxPerHour: 0,
-    memoryCompressionMinNewLogs: 0,
     apiKey: '',
     isAbortError: () => false,
     assistantFinalPhase: 'final_answer',
@@ -1277,9 +1042,7 @@ test('finalizeProviderModelRound prefers authoritative reasoning over malformed 
     pushUniqueRuntimeValue: () => {}, sendNotice: () => {}, sendTurnState: () => {},
     loop: { cancelled: false }, finalizeRoundWithoutTools: () => {}, touchProjectUsageByThread: () => {},
     continuityRuntime: null, runPostTurnTasks: () => {}, projectFolder: '', userMessage: 'Continue',
-    turnToolResults: [], mode: 'execute', memoryCompressionEnabled: false,
-    memoryCompressionThreshold: 0, memoryCompressionCooldownMs: 0,
-    memoryCompressionMaxPerHour: 0, memoryCompressionMinNewLogs: 0, apiKey: '',
+    turnToolResults: [], mode: 'execute', apiKey: '',
     isAbortError: () => false, assistantFinalPhase: 'final_answer',
     assistantCommentaryPhase: 'commentary', buildAssistantToolUseMessage: () => ({}), history: [],
     detectTextualApprovalRequestWithoutToolCall: () => false,
@@ -1368,11 +1131,6 @@ test('finalizeProviderModelRound forwards Anthropic provider reasoning history p
     userMessage: 'Continue',
     turnToolResults: [],
     mode: 'execute',
-    memoryCompressionEnabled: false,
-    memoryCompressionThreshold: 0,
-    memoryCompressionCooldownMs: 0,
-    memoryCompressionMaxPerHour: 0,
-    memoryCompressionMinNewLogs: 0,
     apiKey: '',
     isAbortError: () => false,
     assistantFinalPhase: 'final_answer',
@@ -1405,7 +1163,7 @@ test('finalizeProviderModelRound does not synthesize duplicate persisted comment
       reasoning: '',
       providerResponseMeta: {
         authMethod: 'account',
-        transportMode: 'codex_app_server_chatgpt',
+        transportMode: 'account_transport',
       },
       reasoningBuffer: '',
       commentaryBuffer: 'Inspecting the workspace first. Now drafting the final answer. ',
@@ -1463,11 +1221,6 @@ test('finalizeProviderModelRound does not synthesize duplicate persisted comment
     userMessage: 'Continue',
     turnToolResults: [],
     mode: 'execute',
-    memoryCompressionEnabled: false,
-    memoryCompressionThreshold: 0,
-    memoryCompressionCooldownMs: 0,
-    memoryCompressionMaxPerHour: 0,
-    memoryCompressionMinNewLogs: 0,
     apiKey: '',
     isAbortError: () => false,
     assistantFinalPhase: 'final_answer',
@@ -1487,7 +1240,7 @@ test('finalizeProviderModelRound does not synthesize duplicate persisted comment
   assert.equal(persisted[0]?.payload?.meta?.phase, 'final_answer')
 })
 
-test('finalizeProviderModelRound keeps streamed commentary as the only local OpenAI execution-commentary path', () => {
+for (const transportMode of ['responses_stream', 'responses_websocket_experimental']) test(`finalizeProviderModelRound keeps streamed commentary as the only local OpenAI execution-commentary path (${transportMode})`, () => {
   const sent = []
   const persisted = []
 
@@ -1500,7 +1253,7 @@ test('finalizeProviderModelRound keeps streamed commentary as the only local Ope
       reasoning: '',
       providerResponseMeta: {
         authMethod: 'api_key',
-        transportMode: 'responses_stream',
+        transportMode,
       },
       reasoningBuffer: '',
       commentaryBuffer: 'Checking files before the patch.',
@@ -1551,16 +1304,11 @@ test('finalizeProviderModelRound keeps streamed commentary as the only local Ope
     userMessage: 'Continue',
     turnToolResults: [],
     mode: 'execute',
-    memoryCompressionEnabled: false,
-    memoryCompressionThreshold: 0,
-    memoryCompressionCooldownMs: 0,
-    memoryCompressionMaxPerHour: 0,
-    memoryCompressionMinNewLogs: 0,
     apiKey: '',
     isAbortError: () => false,
     assistantFinalPhase: 'final_answer',
     assistantCommentaryPhase: 'commentary',
-    buildAssistantToolUseMessage: (text, toolCalls) => ({ role: 'assistant', content: [{ type: 'text', text }, ...toolCalls] }),
+    buildAssistantToolUseMessage,
     history: [],
     detectTextualApprovalRequestWithoutToolCall: () => false,
   })
@@ -1570,92 +1318,6 @@ test('finalizeProviderModelRound keeps streamed commentary as the only local Ope
   assert.deepEqual(
     persisted.map((entry) => entry.kind),
     ['tool_pending'],
-  )
-})
-
-test('finalizeProviderModelRound preserves account-auth execution commentary behavior', () => {
-  const sent = []
-  const persisted = []
-
-  const result = finalizeProviderModelRound({
-    streamResult: {
-      stopReason: 'tool_calls',
-      text: 'Checking files before the patch.',
-      toolCalls: [{ id: 'call_account_commentary', name: 'read_file', input: { path: 'src/app.js' } }],
-      usage: null,
-      reasoning: '',
-      providerResponseMeta: {
-        authMethod: 'account',
-        transportMode: 'codex_app_server_chatgpt',
-      },
-      reasoningBuffer: '',
-      commentaryBuffer: 'Checking files before the patch.',
-      commentaryChunkCount: 2,
-    },
-    errorDiagnostics: {
-      mode: 'execute',
-      requestedToolCount: 1,
-      toolCallCount: 0,
-      usedTools: [],
-      guardrailFailures: [],
-      rollingTotalTokens: 0,
-      modelTextualApprovalCueCount: 0,
-    },
-    turnStartedAt: Date.now(),
-    rollingUsage: { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, totalTokens: 0 },
-    buildChatUsagePayload: () => null,
-    emitUsageEvent: () => {},
-    send: (channel, payload) => sent.push({ channel, payload }),
-    persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
-    modelContext: {},
-    promptOccupancyEstimateTokens: 0,
-    round: 1,
-    emitReasoningDone: () => {},
-    activeThreadId: 'thread_account_commentary',
-    activeTurnId: 'turn_account_commentary',
-    activeAssistantMessageId: 'assistant_account_commentary',
-    providerId: 'openai',
-    model: 'gpt-5.4',
-    turnReasoningSegments: [],
-    openAIContinuityEnabled: false,
-    openAIRequestContextForRound: undefined,
-    updateOpenAIContinuationContext: (value) => value,
-    emitOpenAIResponseMeta: () => {},
-    resolveOpenAIContinuationPersistence: () => ({}),
-    repeatedToolCallState: { lastSignature: '', repeatedCount: 0 },
-    recordRepeatedToolCallBatch: () => ({ blocked: false }),
-    maxConsecutiveIdenticalToolRounds: 3,
-    pushUniqueRuntimeValue: () => {},
-    sendNotice: () => {},
-    sendTurnState: () => {},
-    loop: { cancelled: false },
-    finalizeRoundWithoutTools: () => {},
-    touchProjectUsageByThread: () => {},
-    continuityRuntime: null,
-    runPostTurnTasks: () => {},
-    projectFolder: '',
-    userMessage: 'Continue',
-    turnToolResults: [],
-    mode: 'execute',
-    memoryCompressionEnabled: false,
-    memoryCompressionThreshold: 0,
-    memoryCompressionCooldownMs: 0,
-    memoryCompressionMaxPerHour: 0,
-    memoryCompressionMinNewLogs: 0,
-    apiKey: '',
-    isAbortError: () => false,
-    assistantFinalPhase: 'final_answer',
-    assistantCommentaryPhase: 'commentary',
-    buildAssistantToolUseMessage: (text, toolCalls) => ({ role: 'assistant', content: [{ type: 'text', text }, ...toolCalls] }),
-    history: [],
-    detectTextualApprovalRequestWithoutToolCall: () => false,
-  })
-
-  assert.equal(result.shouldBreakRoundLoop, false)
-  assert.equal(sent.some((entry) => entry.channel === 'chat:assistant-commentary'), true)
-  assert.deepEqual(
-    persisted.map((entry) => entry.kind),
-    ['execution_commentary_chunk', 'tool_pending'],
   )
 })
 
@@ -1720,16 +1382,11 @@ test('finalizeProviderModelRound preserves OpenRouter tool-round text as executi
     userMessage: 'Continue',
     turnToolResults: [],
     mode: 'execute',
-    memoryCompressionEnabled: false,
-    memoryCompressionThreshold: 0,
-    memoryCompressionCooldownMs: 0,
-    memoryCompressionMaxPerHour: 0,
-    memoryCompressionMinNewLogs: 0,
     apiKey: '',
     isAbortError: () => false,
     assistantFinalPhase: '',
     assistantCommentaryPhase: '',
-    buildAssistantToolUseMessage: (text, toolCalls) => ({ role: 'assistant', content: [{ type: 'text', text }, ...toolCalls] }),
+    buildAssistantToolUseMessage,
     history: [],
     detectTextualApprovalRequestWithoutToolCall: () => false,
   })
@@ -1763,195 +1420,6 @@ test('emitStreamFailure surfaces the provider error text instead of forcing the 
   assert.doesNotMatch(String(sent[0]?.payload?.message || ''), /^No output generated\./i)
   assert.match(String(turnState?.reason || ''), /in[-_]memory/i)
   assert.match(String(timeline[0]?.payload?.content || ''), /in[-_]memory/i)
-})
-
-test('finalizeProviderModelRound emits an Anthropic compaction event when provider metadata reports compaction', () => {
-  const sent = []
-  const timeline = []
-
-  const result = finalizeProviderModelRound({
-    streamResult: {
-      stopReason: 'stop',
-      text: 'done',
-      toolCalls: [],
-      usage: null,
-      reasoning: '',
-      providerResponseMeta: {
-        providerId: 'anthropic',
-        modelId: 'claude-sonnet-4-6',
-        contextManagementApplied: true,
-        contextManagementAppliedEdits: ['compact_20260112'],
-        compactionApplied: true,
-        compactionSummaryDetected: false,
-        usageIterations: [
-          { type: 'compaction', inputTokens: 1200, outputTokens: 140 },
-          { type: 'message', inputTokens: 700, outputTokens: 110 },
-        ],
-      },
-      reasoningBuffer: '',
-    },
-    errorDiagnostics: {
-      mode: 'execute',
-      requestedToolCount: 0,
-      toolCallCount: 0,
-      usedTools: [],
-      guardrailFailures: [],
-      rollingTotalTokens: 0,
-      modelTextualApprovalCueCount: 0,
-      failure_reason_code: '',
-      failure_message_sanitized: '',
-      next_action_hint: '',
-    },
-    turnStartedAt: Date.now(),
-    rollingUsage: { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, totalTokens: 0 },
-    buildChatUsagePayload: () => null,
-    emitUsageEvent: () => {},
-    send: (channel, payload) => sent.push({ channel, payload }),
-    persistTimelineEvent: (kind, payload) => timeline.push({ kind, payload }),
-    modelContext: {},
-    promptOccupancyEstimateTokens: 0,
-    round: 2,
-    emitReasoningDone: () => {},
-    activeThreadId: 'thread_1',
-    activeTurnId: 'turn_1',
-    providerId: 'anthropic',
-    model: 'claude-sonnet-4-6',
-    turnReasoningSegments: [],
-    openAIContinuityEnabled: false,
-    openAIRequestContextForRound: undefined,
-    providerRequestContextForRound: {
-      anthropic: {
-        contextManagementCompactionThresholdTokens: 80_000,
-      },
-    },
-    updateOpenAIContinuationContext: (value) => value,
-    emitOpenAIResponseMeta: () => {},
-    resolveOpenAIContinuationPersistence: () => ({}),
-    repeatedToolCallState: { lastSignature: '', repeatedCount: 0 },
-    recordRepeatedToolCallBatch: () => ({ blocked: false }),
-    maxConsecutiveIdenticalToolRounds: 3,
-    pushUniqueRuntimeValue: () => {},
-    sendNotice: () => {},
-    sendTurnState: () => {},
-    loop: { cancelled: false },
-    finalizeRoundWithoutTools: () => {},
-    touchProjectUsageByThread: () => {},
-    continuityRuntime: null,
-    runPostTurnTasks: () => {},
-    projectFolder: '',
-    userMessage: 'Continue',
-    turnToolResults: [],
-    mode: 'execute',
-    memoryCompressionEnabled: false,
-    memoryCompressionThreshold: 0,
-    memoryCompressionCooldownMs: 0,
-    memoryCompressionMaxPerHour: 0,
-    memoryCompressionMinNewLogs: 0,
-    apiKey: '',
-    isAbortError: () => false,
-    assistantFinalPhase: 'final_answer',
-    assistantCommentaryPhase: 'commentary',
-    buildAssistantToolUseMessage: () => ({}),
-    history: [],
-    detectTextualApprovalRequestWithoutToolCall: () => false,
-  })
-
-  assert.equal(result.shouldBreakRoundLoop, true)
-  const compactionEvent = sent.find((entry) => entry.channel === 'chat:anthropic-compaction-event')
-  assert.ok(compactionEvent)
-  assert.equal(compactionEvent.payload.selectedCompactionMode, 'provider_chain_compaction')
-  assert.deepEqual(compactionEvent.payload.candidateCompactionModes, ['provider_chain_compaction', 'local_summary'])
-  assert.equal(compactionEvent.payload.contextManagementCompactionThresholdTokens, 80_000)
-  assert.deepEqual(compactionEvent.payload.contextManagementAppliedEdits, ['compact_20260112'])
-  assert.equal(timeline.some((entry) => entry.kind === 'anthropic_compaction_event'), true)
-})
-
-test('finalizeProviderModelRound emits thread-local usage estimates for OpenAI account turns without provider token usage', () => {
-  let emittedUsagePayload = null
-  let finalizedWithoutTools = false
-
-  const result = finalizeProviderModelRound({
-    streamResult: {
-      stopReason: 'stop',
-      text: 'done',
-      toolCalls: [],
-      usage: null,
-      reasoning: '',
-      providerResponseMeta: {
-        authMethod: 'account',
-        transportMode: 'codex_app_server_chatgpt',
-      },
-      reasoningBuffer: '',
-    },
-    errorDiagnostics: {
-      mode: 'execute',
-      requestedToolCount: 0,
-      toolCallCount: 0,
-      usedTools: [],
-      guardrailFailures: [],
-      rollingTotalTokens: 0,
-      modelTextualApprovalCueCount: 0,
-    },
-    turnStartedAt: Date.now(),
-    rollingUsage: { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, totalTokens: 0 },
-    buildChatUsagePayload,
-    emitUsageEvent: ({ usagePayload }) => { emittedUsagePayload = usagePayload },
-    send: () => {},
-    persistTimelineEvent: () => {},
-    modelContext: { limitTokens: 400000, source: 'verified_fallback' },
-    promptOccupancyEstimateTokens: 12000,
-    round: 1,
-    emitReasoningDone: () => {},
-    activeThreadId: 'thread_account_est',
-    activeTurnId: 'turn_account_est',
-    providerId: 'openai',
-    model: 'gpt-5.4',
-    turnReasoningSegments: [],
-    openAIContinuityEnabled: false,
-    openAIRequestContextForRound: undefined,
-    updateOpenAIContinuationContext: (value) => value,
-    emitOpenAIResponseMeta: () => {},
-    resolveOpenAIContinuationPersistence: () => ({}),
-    repeatedToolCallState: { lastSignature: '', repeatedCount: 0 },
-    recordRepeatedToolCallBatch: () => ({ blocked: false }),
-    maxConsecutiveIdenticalToolRounds: 3,
-    pushUniqueRuntimeValue: () => {},
-    sendNotice: () => {},
-    sendTurnState: () => {},
-    loop: { cancelled: false },
-    finalizeRoundWithoutTools: () => { finalizedWithoutTools = true },
-    touchProjectUsageByThread: () => {},
-    continuityRuntime: null,
-    runPostTurnTasks: () => {},
-    projectFolder: '',
-    userMessage: 'Continue',
-    turnToolResults: [],
-    mode: 'execute',
-    memoryCompressionEnabled: false,
-    memoryCompressionThreshold: 0,
-    memoryCompressionCooldownMs: 0,
-    memoryCompressionMaxPerHour: 0,
-    memoryCompressionMinNewLogs: 0,
-    apiKey: '',
-    isAbortError: () => false,
-    assistantFinalPhase: 'final_answer',
-    assistantCommentaryPhase: 'commentary',
-    buildAssistantToolUseMessage: () => ({}),
-    history: [],
-    detectTextualApprovalRequestWithoutToolCall: () => false,
-  })
-
-  assert.equal(result.shouldBreakRoundLoop, true)
-  assert.equal(finalizedWithoutTools, true)
-  assert.ok(emittedUsagePayload)
-  assert.equal(emittedUsagePayload.source, 'account_thread_local_estimate')
-  assert.equal(emittedUsagePayload.limitProvenance, 'account_thread_local_estimate')
-  assert.equal(emittedUsagePayload.limitPrecision, 'estimated')
-  assert.equal(emittedUsagePayload.occupancySource, 'thread_local_estimate')
-  assert.equal(emittedUsagePayload.contextOccupancyTokens, 12000)
-  assert.equal(emittedUsagePayload.providerUsageAvailable, false)
-  assert.equal(emittedUsagePayload.authMethod, 'account')
-  assert.equal(emittedUsagePayload.transportMode, 'codex_app_server_chatgpt')
 })
 
 test('finalizeProviderModelRound prefers mapped provider occupancy over the pre-call estimate when provider usage is valid', () => {
@@ -2014,11 +1482,6 @@ test('finalizeProviderModelRound prefers mapped provider occupancy over the pre-
     userMessage: 'Continue',
     turnToolResults: [],
     mode: 'execute',
-    memoryCompressionEnabled: false,
-    memoryCompressionThreshold: 0,
-    memoryCompressionCooldownMs: 0,
-    memoryCompressionMaxPerHour: 0,
-    memoryCompressionMinNewLogs: 0,
     apiKey: '',
     isAbortError: () => false,
     assistantFinalPhase: 'final_answer',
@@ -2038,4 +1501,29 @@ test('finalizeProviderModelRound prefers mapped provider occupancy over the pre-
   assert.equal(emittedUsagePayload.occupancySource, 'provider_last_request')
   assert.equal(emittedUsagePayload.occupancyConfidence, 'provider_verified')
   assert.equal(emittedUsagePayload.providerCachedReadTokens, 40)
+})
+
+test('a response with a commentary message and the final answer keeps only the answer as the answer', async () => {
+  const streamResult = await executeProviderModelStream({
+    providerId: 'openai', apiKey: 'test-key', history: [{ role: 'user', content: 'list the facts' }],
+    options: { model: 'gpt-6-luna', tools: {} }, activeProjectId: 'p', activeThreadId: 't', activeTurnId: 'turn',
+    tools: {}, round: 3, model: 'gpt-6-luna', send: () => {}, persistTimelineEvent: () => {}, sendNotice: () => {},
+    createStreamWithTools: async (_providerId, _apiKey, _history, _options, onChunk) => {
+      onChunk({ chunk: 'All logs are read.', phase: 'commentary' })
+      onChunk({ chunk: '**Facts:**\n- one', phase: 'final_answer' })
+      // The provider's text joins both messages with no break, as the Responses SDK text does.
+      return { stopReason: 'stop', text: 'All logs are read.**Facts:**\n- one', toolCalls: [], usage: null, reasoning: '' }
+    },
+  })
+  assert.equal(streamResult.answerBuffer, '**Facts:**\n- one')
+  assert.equal(answerTextWithoutStreamedCommentary(streamResult.text, {
+    answerBuffer: streamResult.answerBuffer, commentaryChunkSequence: streamResult.commentaryChunkCount,
+  }), '**Facts:**\n- one')
+})
+
+test('the answer text is left as the provider gave it unless streamed commentary sits before it', () => {
+  assert.equal(answerTextWithoutStreamedCommentary('Done.', { answerBuffer: 'Done.', commentaryChunkSequence: 2 }), 'Done.')
+  assert.equal(answerTextWithoutStreamedCommentary('Note.Done.', { answerBuffer: 'Done.', commentaryChunkSequence: 0 }), 'Note.Done.')
+  assert.equal(answerTextWithoutStreamedCommentary('Note.Done.', { answerBuffer: '', commentaryChunkSequence: 1 }), 'Note.Done.')
+  assert.equal(answerTextWithoutStreamedCommentary('Done. Later text', { answerBuffer: 'Done.', commentaryChunkSequence: 1 }), 'Done. Later text')
 })

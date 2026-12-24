@@ -82,6 +82,10 @@ export function createNoticeActions({
       const targetThreadId = resolveTargetThreadId(state, threadId, meta)
       const suppressedSource = readThreadField(state, targetThreadId, 'suppressedNoticeKeys')
       const suppressedKeys = Array.isArray(suppressedSource) ? suppressedSource : []
+      const resizeKey = meta?.noticeType === 'image_request_resized' && meta?.imageResizeKey
+        ? `image_resize:${meta.imageResizeKey}` : ''
+      if (resizeKey && suppressedKeys.includes(resizeKey)) return
+      const resizeState = resizeKey ? { suppressedNoticeKeys: [...suppressedKeys, resizeKey].slice(-maxSuppressedNoticeKeys) } : {}
       const sessionSuppressKey = String(meta?.sessionSuppressKey || '').trim().toLowerCase()
       if (sessionSuppressKey && suppressedKeys.includes(sessionSuppressKey)) return
       const normalizedMeta = {
@@ -97,13 +101,16 @@ export function createNoticeActions({
         meta: normalizedMeta,
         createdAt: now(),
       }
+      const updateNotices = (notices = []) => appendCappedItem(notices, notice, maxNotices)
       if (hasThreadRouting) {
         set((s) => updateThreadSessionState(s, targetThreadId, (thread) => ({
-          notices: appendCappedItem(thread.notices, notice, maxNotices),
+          notices: updateNotices(thread.notices),
+          ...resizeState,
         })))
       } else {
         set((s) => ({
-          notices: appendCappedItem(s.notices, notice, maxNotices),
+          notices: updateNotices(s.notices),
+          ...resizeState,
         }))
       }
       logComplianceNoticeEvent('shown', notice, 'chat_notice')

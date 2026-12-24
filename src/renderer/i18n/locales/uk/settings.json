@@ -1,141 +1,128 @@
 {
-  "shell": {
-    "badges": {
-      "projectRootSet": "кореневий набір проекту",
-      "projectRootMissing": "відсутній корінь проекту",
-      "languageSystem": "мова: систем",
-      "languageNamed": "мова: {{label}}",
-      "updatesNamed": "оновлення: {{status}}",
-      "updatesIdle": "оновлення неактивні",
-      "uiScale": "ui {{percent}}%{{modeSuffix}}",
-      "uiScaleAutoSuffix": "авто",
-      "typographyScale": "текст {{percent}}%",
-      "providersCount": "{{count}} providers",
-      "configuredCount": "{{count}} налаштовано",
-      "noProvidersConfigured": "providers не налаштовано",
-      "permissionMode": "дозвіл: {{mode}}",
-      "liveStreamOn": "пряма трансляція",
-      "liveStreamOff": "пряму трансляцію вимкнено",
-      "debugVisible": "налагодження видно",
-      "debugHidden": "налагодження приховано",
-      "compressionOn": "стиснення ввімкнено",
-      "compressionOff": "компресія вимкнена",
-      "threshold": "поріг {{value}}",
-      "globalMemoryContextOn": "глобальний контекст пам’яті увімкнено",
-      "globalMemoryContextOff": "глобальний контекст пам’яті вимкнено",
-      "enabled": "включено",
-      "disabled": "вимкнено",
-      "rolesCount": "Ролі {{count}}",
-      "tier": "рівень: {{tier}}",
-      "projectSelected": "обраний проект",
-      "noActiveProject": "немає активного проекту",
-      "threadSelected": "Вибрано thread",
-      "noActiveThread": "немає активного thread"
-    }
-  },
   "categories": {
     "general": {
       "label": "Загальне",
-      "description": "Language, product guidance, updates, and app information."
+      "description": "Мова, поради щодо продукту, оновлення й інформація про застосунок."
     },
     "appearance": {
       "label": "Вигляд",
-      "description": "Choose a theme, interface density, reading scale, and workspace tone."
+      "description": "Виберіть тему, щільність інтерфейсу, масштаб тексту й тон робочого простору."
     },
     "terminal": {
       "label": "Термінал",
-      "description": "Configure terminal type, shell, working folder, and interaction behavior."
+      "description": "Налаштуйте шрифт термінала, оболонку, робочу теку й поведінку під час взаємодії."
     },
     "agents": {
       "label": "Агенти",
-      "description": "Set persistent instructions and manage Subagent roles."
+      "description": "Задайте постійні інструкції й керуйте ролями підлеглих агентів."
     },
     "providers": {
-      "label": "Providers",
-      "description": "Provider connections, credentials, OpenAI account access, and Project Knowledge when enabled."
+      "label": "Постачальники",
+      "description": "Увійдіть в облікові записи, збережіть ключі API і перевірте локальні моделі."
     },
     "toolsSafety": {
-      "label": "Safety",
-      "description": "Execution mode and concise guardrail behavior."
+      "label": "Безпека",
+      "description": "Режим виконання, захисні обмеження й завжди дозволені команди."
     },
     "dataPrivacy": {
-      "label": "Data",
-      "description": "Export, restore, delete, or reset local ADDOM data."
+      "label": "Дані",
+      "description": "Експортуйте, імпортуйте, видаляйте або скидайте локальні дані ADDOM."
+    },
+    "browser": {
+      "label": "Браузер",
+      "description": "Пошукова система, файли cookie, заблоковані сайти й дані веб-перегляду."
     }
   },
   "sections": {
     "general": {
-      "instructions": {
-        "title": "Інструкція з використання",
-        "summary": "Відкрийте посібник у програмі, щоб дізнатися про поточну поведінку, параметри безпеки за замовчуванням і робочі процеси."
-      },
       "language": {
-        "title": "Мова",
-        "summary": "Select the ADDOM app language."
+        "title": "Мова"
       },
       "projectFolder": {
         "title": "Папка проекту",
         "summary": "Виберіть активний корінь проекту для файлових інструментів і команд shell."
       },
-      "assistantPrompt": {
-        "title": "Custom instructions",
-        "summary": "Add persistent guidance to each chat turn."
-      },
       "uiScaling": {
-        "title": "Масштабування інтерфейсу користувача",
-        "summary": "Adjust shell density and chat text size."
-      },
-      "updates": {
-        "title": "Оновлення",
-        "summary": "Перевірте, завантажте та встановіть оновлення ADDOM."
+        "title": "Розмір і масштаб"
       },
       "about": {
-        "title": "про",
-        "summary": "Інформація про версію та збірку."
+        "title": "Про програму"
       },
       "terminal": {
-        "title": "Terminal",
-        "summary": "Set terminal font, shell, start folder, and copy behavior."
+        "title": "Термінал"
       },
       "appearanceMode": {
-        "title": "Theme",
-        "summary": "Choose light, dark, or system appearance."
+        "title": "Тема"
       },
       "backgroundTone": {
-        "title": "Background",
-        "summary": "Choose a gray workspace tone."
+        "title": "Тло"
+      },
+      "accent": {
+        "title": "Акцент"
+      },
+      "syntaxScheme": {
+        "title": "Підсвічування коду"
+      },
+      "fonts": {
+        "title": "Шрифти"
+      },
+      "customColors": {
+        "title": "Власні кольори"
+      },
+      "fontsAndCode": {
+        "title": "Шрифти й код"
       }
     },
     "providers": {
       "apiKeys": {
-        "title": "API Keys",
-        "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+        "title": "Ключі API",
+        "summary": "Ключі шифруються й лишаються на цьому пристрої."
       },
       "openAiKnowledgeBase": {
-        "title": "Project Knowledge",
-        "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+        "title": "Знання проєкту",
+        "summary": "Файли окремого проєкту для пошуку через OpenAI file_search, коли розміщені інструменти ввімкнено в розширеній конфігурації."
+      },
+      "autoCompact": {
+        "title": "Автоматичне ущільнення",
+        "summary": "Коли розмова досягає цього розміру, старіші повідомлення підсумовуються, щоб модель мала місце для подальшої роботи. У чаті те саме робить /auto-compact."
+      },
+      "accounts": {
+        "title": "Облікові записи",
+        "summary": "Увійдіть за своєю підпискою або використайте ключ API."
+      },
+      "local": {
+        "title": "Локальні",
+        "summary": "Моделі, що працюють на цьому комп’ютері."
       }
     },
     "toolsSafety": {
       "executionMode": {
-        "title": "Режим виконання",
-        "summary": "Choose how much ADDOM should pause before running tools."
+        "title": "Режим виконання"
       },
       "commandSafety": {
-        "title": "Guardrails",
-        "summary": "Hard guardrails and first-risky-use behavior."
+        "title": "Захисні обмеження"
+      },
+      "alwaysAllowed": {
+        "title": "Завжди дозволені команди",
+        "description": "Команди, для яких під час схвалення ви вибрали «Завжди дозволяти». Вони виконуються у своєму проєкті без запиту. Приберіть команду, щоб знову отримувати запит.",
+        "empty": "Немає завжди дозволених команд.",
+        "currentProject": "Поточний проєкт",
+        "remove": "Прибрати",
+        "removeAria": "Більше не дозволяти завжди {{command}}"
       }
     },
     "moa": {
+      "policy": {
+        "title": "Делегування"
+      },
       "agents": {
-        "title": "Agent roles",
-        "summary": "Configure agent roles, models, skills, and instructions."
+        "title": "Ролі агентів",
+        "summary": "Налаштуйте ролі агентів, моделі, навички й інструкції."
       }
     },
     "dataPrivacy": {
       "resetCleanup": {
-        "title": "Скидання та очищення",
-        "summary": "Експорт/імпорт thread JSON і виконання очищення в області thread, проекті або workspace."
+        "title": "Скидання та очищення"
       }
     }
   },
@@ -143,16 +130,10 @@
     "permissionRow": {
       "alwaysOn": "Завжди ввімкнено",
       "toggleSetting": "Перемкнути налаштування",
-      "unavailable": "Недоступний",
-      "clickToDisable": "Натисніть, щоб вимкнути",
-      "clickToEnable": "Натисніть, щоб увімкнути"
+      "unavailable": "Недоступний"
     }
   },
   "alerts": {
-    "executionModeSaveFailed": {
-      "title": "Не вдалося зберегти режим виконання",
-      "message": "ADDOM could not persist the selected access mode. The UI was reset to the last saved value."
-    },
     "languageSaveFailed": {
       "title": "Помилка збереження мови",
       "message": "ADDOM не вдалося зберегти вибрану мову програми."
@@ -166,27 +147,18 @@
       "message": "ADDOM не вдалося зберегти вибрані параметри масштабування інтерфейсу користувача."
     },
     "appearanceSaveFailed": {
-      "title": "Theme Save Failed",
-      "message": "ADDOM could not persist the selected theme."
+      "title": "Не вдалося зберегти тему",
+      "message": "ADDOM не зміг зберегти вибрану тему."
     },
     "backgroundToneSaveFailed": {
-      "title": "Background Tone Save Failed",
-      "message": "ADDOM could not persist the selected background tone."
+      "title": "Не вдалося зберегти тон тла",
+      "message": "ADDOM не зміг зберегти вибраний тон тла."
     },
     "backgroundToneRestartRequired": {
-      "message": "The running ADDOM main process did not acknowledge the new background tone. Restart the app so the main process reloads the updated settings handlers."
+      "message": "Запущений головний процес ADDOM не підтвердив новий тон тла. Перезапустіть застосунок, щоб головний процес завантажив оновлені обробники налаштувань."
     }
   },
   "blocks": {
-    "instructions": {
-      "title": "Інструкція з використання",
-      "description": "Перегляньте поточну поведінку ADDOM, параметри безпеки за замовчуванням і вказівки щодо робочого процесу.",
-      "guideLabel": "Довідник із програми",
-      "guideVersion": "Версія {{version}}",
-      "guideUpdated": "Оновлено {{date}}",
-      "openGuide": "Відкрити посібник",
-      "note": "Використовуйте цей посібник як короткий довідник про те, як наразі поводяться режими, схвалення chat, memory, [[canon:artifacts]] і [[canon:moa]]."
-    },
     "projectFolder": {
       "title": "Коренева папка проекту",
       "description": "Виберіть активний корінь проекту, який ADDOM використовує для файлових інструментів і команд shell.",
@@ -196,131 +168,110 @@
     },
     "executionMode": {
       "title": "Режим виконання",
-      "description": "Додаткова поверхня для режиму за замовчуванням [[canon:ask]] / [[canon:autonomy]] / [[canon:full_access]], який використовується для виконання поворотів.",
-      "noticeLabel": "[[canon:info]]",
-      "currentDefault": "Поточне значення за умовчанням:",
+      "description": "Кожен потік має власний режим; змініть його перемикачем режиму в заголовку чату.",
       "mode": {
         "ask": "[[canon:ask]]",
         "autonomy": "[[canon:autonomy]]",
         "fullAccess": "[[canon:full_access]]"
       },
       "summary": {
-        "ask": "Виконання ходів продовжується у звичайному режимі для дій, безпечних для workspace, і призупиняється, коли потребують схвалення більш ризиковані кроки, що впливають на мережу, інсталяцію чи хост.",
-        "autonomy": "Ходи Execute можуть діяти в межах workspace Guardrails без рутинного підтвердження. Жорсткі блокування та дії поза межами області все одно відображаються явно.",
-        "fullAccess": "Виконати вмикає інструменти автоматичного схвалення для цього сеансу, тоді як явна жорстка політика забороняє блокувати небезпечні шляхи."
+        "ask": "Зміни в проєкті та безпечні команди виконуються автоматично. Запитує дозвіл перед ризикованими діями, доступом до мережі або за межі проєкту.",
+        "autonomy": "Виконує команди проєкту без звичайних запитів. Питає при першому доступі до мережі або встановленні в сесії проєкту; доступ поза проєктом і захищені зміни все ще потребують дозволу.",
+        "fullAccess": "[[canon:full_access]] може без запиту виконувати руйнівні команди, встановлювати глобально та запитувати підвищені права. Видалення або переміщення поза проєктом щоразу потребує дозволу в кожному режимі; системна тимчасова тека є винятком у [[canon:full_access]]. Захищені місця й заборонені операції залишаються заблокованими."
       },
-      "notice": "Виконання ходів використовує це збережене значення за умовчанням. Режим планування та мислення зберігає видимість за замовчуванням у chat, але не виконує інструменти наосліп."
-    },
-    "assistantPrompt": {
-      "title": "Custom instructions",
-      "description": "Add persistent guidance to each chat turn.",
-      "placeholder": "Приклад: віддайте перевагу TypeScript. Слідкуйте за тим, щоб зміни коду були мінімальними та спочатку тестувалися. Не використовуйте Tailwind.",
-      "save": "Save instructions"
+      "defaultLabel": "Типово для нових потоків"
     },
     "language": {
       "title": "Мова",
-      "description": "Виберіть мову програми ADDOM лише для поверхонь інтерфейсу користувача рендерера.",
+      "description": "Виберіть мову інтерфейсу ADDOM.",
       "appLanguage": "Мова програми",
-      "systemDefaultDescription": "Система за умовчанням відповідає мові вашої ОС. Відповіді помічника, поведінка [[canon:backend]], команди та технічний tokens залишаються канонічною англійською.",
-      "savedSetting": "Налаштування збережено",
-      "currentRendererLocale": "Поточна локаль рендерера",
-      "systemResolvedNotice": "Мова вашої системи наразі має значення {{label}}. Якщо цю мову ще не надіслано, ADDOM повертається до англійської мови.",
+      "systemDefaultDescription": "Типове налаштування використовує мову операційної системи. Мова відповідей асистента залежить від вашого запиту; вивід команд може бути іншою мовою.",
+      "systemResolvedNotice": "Відповідно до системи: {{label}}.",
       "validationOnlyNotice": "{{label}} є мовою перевірки. Він залишається прихованим від звичайних налаштувань випуску, і його слід увімкнути лише під час перевірки локалізації.",
       "savedOnlyNotice": "{{label}} збережено, але ADDOM наразі постачає лише рядки англійської мови. Інтерфейс користувача залишається англійською мовою, доки не буде доставлено цю мову."
     },
     "apiKeys": {
       "title": "API Keys та ідентифікатори",
-      "description": "Налаштуйте віддалені облікові дані та ідентифікаційні дані provider. Локальні providers, такі як Ollama, можуть не потребувати ключів.",
-      "noProviders": "Немає доступних для налаштування providers.",
-      "cursor": {
-        "accountMethod": "Cursor account",
-        "runtimeReady": "Runtime {{version}} is ready",
-        "runtimeMissing": "Cursor Agent runtime is not installed.",
-        "installRuntime": "Install runtime",
-        "installingRuntime": "Installing runtime",
-        "checkRuntime": "Check runtime",
-        "executionScope": "Composer 2.5 runs in Chat Execute with Full Access.",
-        "accountConnected": "Cursor account connected",
-        "accountDisconnected": "Cursor account not connected",
-        "connect": "Connect account",
-        "disconnect": "Disconnect",
-        "disconnectTitle": "Disconnect Cursor?",
-        "disconnectMessage": "ADDOM will stop using this Cursor account until you reconnect. Your API key and project files are unchanged.",
-        "apiKeyLabel": "Cursor API key",
-        "actionFailed": "Cursor could not complete this action."
-      },
-      "loginErrors": {
-        "callbackPortInUse": "Локальний порт зворотного виклику для входу в систему OpenAI уже використовується. Повторіть процес входу або закрийте конфліктний процес і повторіть спробу.",
-        "consentDenied": "Етап згоди веб-переглядача OpenAI скасовано або відхилено. Почніть процес входу знову, щоб повторити спробу.",
-        "callbackNotCompleted": "Вхід у веб-переглядач OpenAI не завершив зворотний виклик локального хосту. Повторіть процес входу та завершіть згоду, перш ніж повернутися до ADDOM.",
-        "browserOpenFailed": "ADDOM не вдалося автоматично відкрити сторінку входу OpenAI. Скористайтеся Відкрити браузер знову або Скопіювати посилання для входу.",
-        "missingAuthUrl": "Посилання для входу OpenAI більше не доступне. Почніть процес входу ще раз, щоб запитати нове посилання в браузері.",
-        "bridgeProcessExited": "Локальний Codex runtime зупинився під час очікування зворотного виклику браузера OpenAI. Почніть процес входу знову.",
-        "loginTimedOut": "Час входу в систему OpenAI минув перед завершенням зворотного виклику браузера. Почніть процес входу знову, щоб повторити спробу."
-      },
-      "loginAlerts": {
-        "unavailable": "OpenAI Вхід до облікового запису недоступний",
-        "callbackPortInUse": "Локальний порт зворотного виклику зайнятий",
-        "consentDenied": "Згода веб-переглядача відхилена",
-        "callbackNotCompleted": "Зворотний виклик браузера не завершено",
-        "browserOpenFailed": "Помилка запуску браузера",
-        "missingAuthUrl": "Посилання для входу недоступне",
-        "bridgeProcessExited": "Codex Runtime Зупинено",
-        "loginTimedOut": "Час входу минув"
-      },
+      "description": "Налаштуйте облікові дані й ідентифікатори віддалених постачальників. Для локальних постачальників, як-от Ollama, ключі можуть не знадобитися.",
+      "noProviders": "Немає постачальників, доступних для налаштування.",
       "account": {
-        "connected": "Сеанс облікового запису OpenAI підключено.",
-        "waitingForCallback": "Завершіть вхід і дайте згоду в браузері, а потім поверніться після завершення зворотного виклику локального хосту.",
-        "waitingForBrowser": "ADDOM очікує на початок входу в браузер.",
-        "notCompleted": "Вхід до облікового запису OpenAI ще не завершено.",
-        "storedKeyInactive": "Збережений API key залишається доступним, але неактивним.",
-        "preparingRuntime": "Підготовка Codex runtime",
         "reconnect": "Повторне підключення",
-        "continueInBrowser": "Продовжити в браузері",
-        "openBrowserAgain": "Знову відкрийте браузер",
-        "copyLoginLink": "Копіювати посилання для входу",
         "copiedLink": "Скопійоване посилання"
       },
       "accessMethod": {
-        "label": "Sign in with",
-        "apiKey": "API key",
-        "openAiAccount": "Обліковий запис OpenAI",
-        "selectedAccount": "Using your OpenAI account.",
-        "selectedApiKey": "Using an API key."
+        "label": "Спосіб входу",
+        "apiKey": "Ключ API",
+        "chatgptPlan": "План ChatGPT"
       },
       "localProvider": {
-        "label": "Місцевий provider",
         "downloadTitle": "Завантажити {{name}}",
-        "running": "Running - {{count}} model{{suffix}}",
-        "notRunning": "Не працює"
+        "notRunning": "Не працює",
+        "modelCount": "Моделі: {{total}}"
       },
       "removeDialog": {
         "title": "Видаліть API Key",
         "message": "Видалити API key для {{name}}?",
         "confirm": "Видалити ключ"
       },
-      "disconnectDialog": {
-        "title": "Відключіть обліковий запис OpenAI",
-        "message": "Відключити збережений сеанс облікового запису OpenAI для цього профілю ADDOM?",
-        "confirm": "Відключити"
-      },
       "copyFailed": {
-        "title": "Не вдалося копіювати",
-        "message": "ADDOM не вдалося скопіювати посилання для входу в обліковий запис OpenAI у буфер обміну."
+        "title": "Не вдалося копіювати"
       },
       "apiKeyInput": {
         "placeholder": "Вставте свій API key...",
+        "inputLabel": "API-ключ {{name}}",
         "save": "Зберегти ключ",
-        "getKeyTitle": "Отримайте API key від {{name}}"
+        "saveFor": "Зберегти ключ {{name}}",
+        "getKeyTitle": "Отримайте API key від {{name}}",
+        "getKey": "Отримати ключ"
       },
-      "configured": "Налаштовано",
       "saved": "Збережено",
       "replaceKey": "Замінити ключ",
-      "recommendedAccount": {
-        "title": "Recommended for OpenAI",
-        "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-        "action": "Use OpenAI account"
-      }
+      "replaceKeyFor": "Замінити ключ {{name}}",
+      "removeKeyFor": "Видалити ключ {{name}}",
+      "status": {
+        "connected": "Підключено",
+        "notConnected": "Не підключено",
+        "signingIn": "Вхід триває",
+        "keySaved": "Ключ збережено",
+        "notSet": "Не задано",
+        "running": "Працює"
+      },
+      "chatgptPlan": {
+        "addImageKey": "Додати ключ",
+        "imageKeyMissing": "У плані ChatGPT для створення зображень потрібен ключ API OpenAI, і оплата йде з нього. Чати залишаться на вашому плані.",
+        "imageKeySaved": "У плані ChatGPT створення зображень оплачується з вашого збереженого ключа API OpenAI.",
+        "continue": "Продовжити з ChatGPT",
+        "using": "Використовується план ChatGPT",
+        "switched": "Перемкнено на цей обліковий запис",
+        "accountMenu": "Обліковий запис",
+        "accountMenuLabel": "Облікові записи ChatGPT",
+        "switchTo": "Перемкнути",
+        "signOutOthers": "Вийти з інших облікових записів",
+        "signOutOthersTitle": "Вийти з інших облікових записів",
+        "signOutOthersMessage": "{count, plural, one {Вилучити # інший обліковий запис ChatGPT з ADDOM? Поточний обліковий запис залишиться в системі.} few {Вилучити # інші облікові записи ChatGPT з ADDOM? Поточний обліковий запис залишиться в системі.} many {Вилучити # інших облікових записів ChatGPT з ADDOM? Поточний обліковий запис залишиться в системі.} other {Вилучити # іншого облікового запису ChatGPT з ADDOM? Поточний обліковий запис залишиться в системі.}}",
+        "waiting": "Завершіть вхід у браузері.",
+        "workspaceHint": "Використайте робочий простір, який ви підключали раніше. Для іншого облікового запису чи простору виберіть «Додати обліковий запис».",
+        "copyLink": "Копіювати посилання для входу",
+        "copyFailed": "ADDOM не вдалося скопіювати посилання для входу.",
+        "account": "Обліковий запис ChatGPT",
+        "signInAgain": "Цей вхід завершився. Увійдіть знову, щоб і далі користуватися планом.",
+        "addAccount": "Додати обліковий запис",
+        "signOut": "Вийти",
+        "signOutTitle": "Вийти з ChatGPT",
+        "signOutMessage": "Вилучити {{email}} з ADDOM? Ви можете знову увійти будь-коли.",
+        "use": "Використати",
+        "welcomeTitle": "Ви використовуєте свій план ChatGPT",
+        "welcomeMessage": "Відповідне використання в ADDOM тепер іде з вашого плану ChatGPT. Керувати ним можна в налаштуваннях ChatGPT.",
+        "welcomeDismiss": "Зрозуміло"
+      },
+      "keyHintTitle": "Збережений ключ",
+      "keyCheck": {
+        "works": "Налаштовано",
+        "rejected": "Відхилено OpenAI",
+        "unreachable": "Не вдалося перевірити"
+      },
+      "usage": "Використання",
+      "usageTitle": "Переглянути використання й витрати в OpenAI"
     },
     "chatTypography": {
       "title": "Текст chat",
@@ -333,25 +284,23 @@
       "notice": "Масштаб застосовується до зіставлених текстових токенів, які вже використовуються в повідомленнях користувача, виводі оркестратора, агентах, потоці виконання та картках поруч із chat."
     },
     "uiScaling": {
-      "description": "Керуйте щільністю ADDOM shell і масштабуванням тексту chat з одного місця.",
-      "appShellDensity": "Додаток shell щільність",
-      "appShellDensityDescription": "Режим [[canon:auto]] слідує за ефективним вікном перегляду після масштабування ОС. Режим [[canon:manual]] закріплює щільність shell на дисплеях.",
-      "effective": "Ефективний {{percent}}%",
-      "auto": "[[canon:auto]]",
-      "manual": "[[canon:manual]]",
-      "autoModeDescription": "Режим [[canon:auto]] зберігає геометрію shell узгодженою між налаштуваннями 1080p і 4K, реагуючи на фактичне вікно перегляду CSS.",
-      "manualModeDescription": "Режим [[canon:manual]] корисний, якщо вам потрібна одна фіксована щільність shell незалежно від масштабування дисплея.",
-      "shellScale": "Шкала Shell",
-      "shellScaleDescription": "Це масштабує геометрію shell tokens, яку використовують бічна панель, висувний ящик thread, рейка [[canon:moa]] і ширина вмісту chat.",
-      "chatTypographyScale": "Масштаб тексту",
-      "chatTypographyScaleDescription": "Підлаштовуйте розмір тексту chat разом із щільністю shell, щоб узгоджувати обидва шари одночасно.",
-      "range": "Діапазон від {{min}}% до {{max}}%",
+      "description": "Збільшуйте чи зменшуйте все, вибирайте, наскільки компактний макет, і налаштовуйте розмір тексту чату.",
+      "applicationZoom": "Масштаб застосунку",
+      "applicationZoomDescription": "Збільште весь інтерфейс. Використовуйте {{modifier}} + плюс, мінус або 0 для збільшення, зменшення чи скидання масштабу.",
+      "applicationZoomSaveFailed": "Не вдалося зберегти масштаб застосунку. Спробуйте ще раз.",
+      "density": "Щільність інтерфейсу",
+      "densityDescription": "Скільки місця займають бічна панель, панелі та колонка чату. Менше — компактніше.",
+      "matchDisplay": "Підлаштувати під дисплей",
+      "matchDisplayOn": "Зважає на розмір екрана й системне масштабування. Зараз {{percent}}%.",
+      "matchDisplayOff": "Використовує вибраний розмір на кожному дисплеї.",
+      "chatTypographyScale": "Розмір тексту",
+      "chatTypographyScaleDescription": "Розмір повідомлень чату та поля введення.",
       "reset": "Скинути",
-      "notice": "Закріплені панелі залишаються вирівняними, оскільки ширина shell і напрямні вмісту масштабуються з однакових спільних налаштувань model, а не згортаються незалежно."
+      "resetTo": "Скинути до {{percent}}%"
     },
     "commandSafety": {
       "title": "Guardrails і діагностика",
-      "description": "Hard guardrails stay on in all access modes. [[canon:ask]], [[canon:autonomy]], and [[canon:full_access]] only change when approvals interrupt a turn.",
+      "description": "Обов’язкові захисні обмеження діють у всіх режимах дозволів. [[canon:ask]], [[canon:autonomy]] і [[canon:full_access]] змінюють лише те, коли схвалення перериває хід.",
       "common": {
         "unknown": "невідомий"
       },
@@ -359,7 +308,7 @@
         "readFile": "Читати файли",
         "writeFile": "Запис файлів",
         "listDirectory": "Список каталогів",
-        "searchCode": "Код пошуку",
+        "searchCode": "Пошук у коді",
         "applyArtifactRevision": "Застосувати ревізії артефактів",
         "toolOperation": "Робота інструменту",
         "projectReadonlyShell": "Виконайте команди проекту shell лише для читання",
@@ -372,53 +321,75 @@
       },
       "riskyActionApprovals": {
         "title": "Схвалення ризикованих дій",
-        "description": "Перші ризиковані мережеві запити та встановлення залежностей проекту можна запам'ятовувати для активного проекту протягом цього сеансу app. Шляхи поза workspace, деструктивні дії, глобальні інсталяції та підвищений host access, як і раніше, потребують явного схвалення.",
-        "activeProjectScope": "Обсяг сесії активного проекту:",
-        "noActiveWorkspace": "Активного workspace ще не виявлено. Ризикована дія в межах сеансу memory запускається, коли відкрито кореневу папку проекту."
+        "activeProjectScope": "Обсяг сесії активного проекту",
+        "noActiveWorkspace": "Активного workspace ще не виявлено. Ризикована дія в межах сеансу memory запускається, коли відкрито кореневу папку проекту.",
+        "everyModeTerm": "Кожен режим",
+        "gitTerm": "Метадані Git",
+        "rules": {
+          "ask": "Питає перед кожною ризикованою дією.",
+          "autonomy": "Сам виконує звичайну роботу в проєкті. Питає, коли вперше трапляється ризикований мережевий крок або встановлення.",
+          "fullAccess": "Без запиту виконує руйнівні команди, глобальні встановлення та кроки з підвищеними правами на хості.",
+          "everyMode": "Видалення або переміщення будь-чого поза проєктом щоразу потребує дозволу ([[canon:full_access]] може використовувати тимчасову системну теку). Захищені розташування та заборонені операції лишаються заблокованими.",
+          "git": "Зміни потребують схвалення в [[canon:ask]] і [[canon:autonomy]]."
+        }
       },
-      "modeEffect": {
-        "title": "Дія режиму",
-        "description": "[[canon:ask]] призупиняє ризиковані дії. [[canon:autonomy]] підтримує рутинну роботу workspace і переривається лише під час першого ризикованого використання мережі/інсталяції або жорстких блокувань Guardrails. [[canon:full_access]] автоматично схвалює рутинне виконання, але явні результати політики hard-deny усе ще блокують."
-      }
+      "productionDescription": "Обов’язкові захисні обмеження діють у всіх режимах дозволів. Схвалення змінюють лише те, коли хід призупиняється для ризикованих дій.",
+      "productionTitle": "Захисні обмеження"
     },
     "moaAgents": {
-      "title": "Agent roles",
-      "description": "Create and manage the agent roles ADDOM can delegate work to.",
+      "title": "Ролі агентів",
+      "description": "Асистент ADDOM може створювати власних агентів для завдання; збережені ролі є необов’язковими шаблонами.",
       "roles": {
         "guidance": "Імена ролей мають бути унікальними. Ідентифікатори ролі генеруються та залишаються незмінними.",
-        "idLabel": "id:",
+        "idLabel": "Ідентифікатор:",
         "writesLabel": "пише:",
         "templateLabel": "шаблон:",
         "edit": "Редагувати",
         "delete": "Видалити",
         "newRole": "Нова роль агента",
-        "addRole": "+ Додати роль агента",
+        "addRole": "Додати роль",
+        "providerNotSetUp": "Постачальника не налаштовано",
         "removeDialog": {
           "title": "Видалити роль агента",
           "message": "Вилучити цю роль агента?",
           "confirm": "Видалити роль"
         },
-        "editRoleTitle": "Edit agent role",
-        "addRoleTitle": "Add agent role",
-        "namePlaceholder": "Role name (e.g. Security Reviewer)",
-        "providerPlaceholder": "Select provider...",
-        "modelPlaceholder": "Select model...",
-        "modelIdPlaceholder": "Model ID (e.g. gpt-4o)",
-        "openRouterRoutePlaceholder": "Or enter a custom OpenRouter route ID",
-        "sourceTemplateLabel": "Source template:",
-        "hideAdvancedInstructions": "Hide advanced role instructions",
-        "showAdvancedInstructions": "Advanced role instructions",
-        "instructionsPlaceholder": "Optional instructions for this agent role (max 2000 chars)",
-        "saveChanges": "Save changes",
-        "addRoleAction": "Add role"
+        "namePlaceholder": "Назва ролі (наприклад, аудитор безпеки)",
+        "providerPlaceholder": "Виберіть постачальника...",
+        "modelPlaceholder": "Виберіть модель...",
+        "modelIdPlaceholder": "Ідентифікатор моделі (наприклад, gpt-4o)",
+        "openRouterRoutePlaceholder": "Або введіть власний ідентифікатор маршруту OpenRouter",
+        "instructionsPlaceholder": "Необов’язкові інструкції для цієї ролі агента (до 2000 символів)",
+        "saveChanges": "Зберегти зміни",
+        "addRoleAction": "Додати роль",
+        "canWriteFiles": "Може змінювати файли",
+        "canWriteFilesDescription": "Її зміни перевіряються, перш ніж потрапити до проєкту.",
+        "searchModels": "Пошук моделей…",
+        "noModelMatches": "Немає моделей, що відповідають пошуку.",
+        "skills": "Навички",
+        "blankRole": "Порожня роль",
+        "effortLabel": "Зусилля міркування",
+        "effortHint": "коли асистент його не задає",
+        "effortDefault": "Типове зусилля",
+        "blankRoleDescription": "Почати з порожніх полів.",
+        "create": "Створити",
+        "starterDescription": "Попередньо заповнена роль, яку можна налаштувати перед додаванням.",
+        "effortHintSentence": "Використовується, коли асистент не задає її.",
+        "fromTemplate": "З шаблону {{name}}",
+        "instructionsLabel": "Інструкції ролі",
+        "instructionsOptional": "Необов'язково. Додаються до кожного завдання цієї ролі.",
+        "instructionsSet": "Символів: {{count}}",
+        "namePlaceholderShort": "напр. Рецензент безпеки",
+        "providerNotSetUpHint": "{{name}} не налаштовано на цьому пристрої. Додайте ключ або увійдіть у розділі «Постачальники», щоб вибрати модель.",
+        "removeRole": "Видалити роль"
       },
       "templateGallery": {
         "loading": "Завантаження каталогу навичок...",
         "title": "Каталог навичок",
         "skillCount": "Навички {{count}}",
-        "searchPlaceholder": "Навички пошуку...",
-        "clearSearch": "Чіткий пошук навичок",
-        "searchResults": "{{count}} результат{{suffix}} для \"{{query}}\"{{categorySuffix}}",
+        "searchPlaceholder": "Пошук навичок...",
+        "clearSearch": "Очистити пошук навичок",
+        "searchResults": "Результати для «{{query}}»{{categorySuffix}}: {{total}}",
         "inCategory": "в {{category}}",
         "emptySearch": "Жодна навичка не відповідає вашому пошуку.",
         "canWrite": "Може писати",
@@ -427,60 +398,252 @@
         "use": "використання",
         "update": "Оновити",
         "categories": {
-          "all": "всі",
+          "all": "Усі",
           "security": "Безпека",
           "frontend": "[[canon:frontend]]",
           "backend": "[[canon:backend]]",
-          "quality": "якість",
+          "quality": "Якість",
           "engineering": "Інженерія",
           "devops": "DevOps",
           "testing": "Тестування",
           "content": "Зміст",
-          "web": "Інтернет",
+          "web": "Веб",
           "performance": "Продуктивність",
           "desktop": "Робочий стіл",
           "general": "Загальне"
+        },
+        "skills": {
+          "security-web-owasp": {
+            "label": "Аудитор вебзахисту OWASP",
+            "description": "Рецензент лише для читання з фокусом на OWASP: ризики вебу, renderer, IPC, автентифікації, вхідних даних і розкриття даних."
+          },
+          "api-security-reviewer": {
+            "label": "Рецензент безпеки API та IPC",
+            "description": "Рецензент лише для читання контрактів безпеки API, IPC, мосту preload, інструментів і викликів провайдерів."
+          },
+          "react-specialist": {
+            "label": "Спеціаліст із renderer на React",
+            "description": "Рецензент React для потоку стану в renderer, хуків, вартості рендерингу, впливу на доступність і розміру бандла."
+          },
+          "css-ui-polish": {
+            "label": "Експерт із доведення CSS та інтерфейсу",
+            "description": "Спеціаліст з інтерфейсу: адаптивна верстка, дизайн-токени, анімація, переповнення та візуальна узгодженість."
+          },
+          "node-backend-reviewer": {
+            "label": "Рецензент середовища Node",
+            "description": "Рецензент Node і процесу main в Electron: коректність асинхронного коду, звільнення ресурсів, безпека файлової системи та життєвий цикл процесів."
+          },
+          "database-reviewer": {
+            "label": "Рецензент SQLite і цілісності даних",
+            "description": "Рецензент схем SQLite, міграцій, транзакцій, структури запитів і цілісності локально збережених даних."
+          },
+          "typescript-strictness": {
+            "label": "Аудитор типів і контрактів",
+            "description": "Перевіряє зрозумілість контрактів TypeScript/JavaScript, межі схем, валідацію під час виконання та небезпечні припущення щодо типів."
+          },
+          "error-handling-reviewer": {
+            "label": "Рецензент обробки помилок",
+            "description": "Рецензент меж помилок, зрозумілості діагностики, повторних спроб, помилок, видимих користувачу, і проігнорованих помилок."
+          },
+          "refactoring-agent": {
+            "label": "Агент точкового рефакторингу",
+            "description": "Спеціаліст із невеликого рефакторингу без зміни поведінки для SRP і читабельності; пропонує зміни й вносить їх лише тоді, коли агентам дозволено змінювати файли."
+          },
+          "dependency-auditor": {
+            "label": "Аудитор залежностей",
+            "description": "Перевіряє залежності щодо безпеки, розміру бандла, ризиків нативних середовищ, ліцензій і підтримки пакетів."
+          },
+          "electron-specialist": {
+            "label": "Спеціаліст із середовища Electron",
+            "description": "Спеціаліст з Electron: межі між main, preload і renderer, безпечний IPC, пакування, оновлення та поведінка десктопного застосунку."
+          },
+          "test-coverage-analyst": {
+            "label": "Аналітик покриття тестами",
+            "description": "Знаходить цінні прогалини в тестах і пише детерміновані регресійні тести, коли може змінювати файли."
+          },
+          "migration-planner": {
+            "label": "Планувальник міграцій",
+            "description": "Планує міграції фреймворку, залежностей, схеми чи архітектури з оцінкою впливу, послідовністю та ризиком відкату."
+          },
+          "i18n-reviewer": {
+            "label": "Рецензент інтернаціоналізації",
+            "description": "Перевіряє ключі i18n, заповнювачі ICU, покриття мов, поведінку псевдолокалі та жорстко прописаний текст інтерфейсу."
+          },
+          "git-workflow-agent": {
+            "label": "Агент робочого процесу Git",
+            "description": "Помічник Git лише для читання: підсумки диффів, межі комітів, назви гілок і описи PR."
+          },
+          "seo-auditor": {
+            "label": "Аудитор SEO та вебсемантики",
+            "description": "Аудитор SEO і семантичного HTML для публічних сторінок, сайтів документації, лендингів і поверхонь із великою кількістю метаданих."
+          },
+          "copywriting-reviewer": {
+            "label": "Рецензент текстів UX",
+            "description": "Рецензент UX-текстів: тексти продукту, помилки, порожні стани, підписи, підказки та діагностика для користувача."
+          },
+          "memory-leak-hunter": {
+            "label": "Мисливець на витоки пам’яті",
+            "description": "Досліджує витоки в слухачах, таймерах, підписках, кешах, потоках, спостерігачах і довгоживучому стані Electron."
+          },
+          "api-design-reviewer": {
+            "label": "Рецензент дизайну API та контрактів",
+            "description": "Рецензент узгодженості, сумісності та зручності для розробників API для IPC, preload, інструментів, налаштувань і модулів."
+          },
+          "documentation-writer": {
+            "label": "Автор документації",
+            "description": "Пише точну й стислу документацію, runbook-и, нотатки з міграції, довідники API та передачі робіт на основі коду."
+          },
+          "ui-ux-reviewer": {
+            "label": "Рецензент UI/UX",
+            "description": "Рецензент UX лише для читання: зрозумілість сценаріїв, ієрархія, стани взаємодії, доступність і охайність продукту."
+          },
+          "vite-build-specialist": {
+            "label": "Спеціаліст зі збирання Vite",
+            "description": "Спеціаліст зі збирання renderer у Vite, dev-сервера, ресурсів, плагінів, змінних середовища та взаємодії з пакуванням Electron."
+          },
+          "agent-skill-designer": {
+            "label": "Дизайнер навичок агентів",
+            "description": "Проєктує вузькоспрямовані ролі агентів, метадані навичок, тригери, контракти результатів та інструкції делегування MoA."
+          },
+          "tool-surface-architect": {
+            "label": "Архітектор поверхні інструментів",
+            "description": "Архітектор надання інструментів агентам, каталогів можливостей, стану активації, бюджетів токенів і паритету між провайдерами."
+          },
+          "security-reviewer": {
+            "label": "Рецензент безпеки",
+            "description": "Рецензент, що спирається на докази: вразливості, які можна використати, небезпечні припущення довіри, помилки авторизації та розкриття чутливих даних."
+          },
+          "correctness-reviewer": {
+            "label": "Рецензент коректності",
+            "description": "Рецензент лише для читання: логічні дефекти, порушені інваріанти, крайні випадки, застарілий стан, конкурентність і ризик регресій."
+          },
+          "performance-analyst": {
+            "label": "Аналітик продуктивності",
+            "description": "Аналітик, що спирається на вимірювання: критичні шляхи, зростання пам’яті, зайва робота, вартість даних і вузькі місця масштабування."
+          },
+          "test-author": {
+            "label": "Автор тестів",
+            "description": "Спеціаліст із точкових регресійних, контрактних, інтеграційних і граничних тестів; пише тести лише тоді, коли агентам дозволено змінювати файли."
+          },
+          "docs-dx-writer": {
+            "label": "Автор документації та DX",
+            "description": "Автор, що спирається на код: документація для розробників, нотатки з міграції, runbook-и, налаштування й усунення несправностей."
+          },
+          "systematic-debugger": {
+            "label": "Систематичний налагоджувач",
+            "description": "Дослідник першопричин, який відтворює, ізолює, ранжує гіпотези, перевіряє докази й виправляє підтверджені дефекти."
+          },
+          "accessibility-auditor": {
+            "label": "Аудитор доступності",
+            "description": "Аудитор лише для читання на основі WCAG: семантика, керування з клавіатури, фокус, екранні читачі, контраст, анімація та форми."
+          },
+          "architecture-reviewer": {
+            "label": "Рецензент архітектури",
+            "description": "Рецензент лише для читання: межі відповідальності, напрям залежностей, зв’язність, контракти й довгострокова цілісність дизайну."
+          },
+          "codebase-explorer": {
+            "label": "Дослідник кодової бази",
+            "description": "Швидкий картограф лише для читання, що знаходить відповідальність, шляхи виконання, контракти, тести й імовірні місця змін, не пропонуючи широких правок."
+          },
+          "implementation-engineer": {
+            "label": "Інженер реалізації",
+            "description": "Універсальний агент реалізації для обмежених функцій і виправлень, яким потрібні робочий код, тести та наскрізна перевірка."
+          },
+          "release-readiness-reviewer": {
+            "label": "Рецензент готовності до релізу",
+            "description": "Рецензент лише для читання перед релізом: покриття приймання, міграції, пакування, розгортання, відкат, спостережуваність і операційні ризики."
+          },
+          "product-requirements-analyst": {
+            "label": "Аналітик вимог до продукту",
+            "description": "Аналітик між продуктом та інженерією, що перетворює цілі й хаотичні вхідні дані на обмежену поведінку, критерії приймання, стани та відкриті рішення."
+          },
+          "data-pipeline-engineer": {
+            "label": "Інженер конвеєрів даних",
+            "description": "Спеціаліст із приймання, перетворення, еволюції схем, ідемпотентності, походження, якості та відновлення даних у пакетних чи потокових процесах."
+          },
+          "llm-evaluation-engineer": {
+            "label": "Інженер з оцінювання LLM",
+            "description": "Спеціаліст з оцінювання функцій на основі моделей, траєкторій агентів, поведінки інструментів, оцінювачів, наборів даних і регресійних бар’єрів."
+          },
+          "multi-agent-coordinator": {
+            "label": "Координатор кількох агентів",
+            "description": "Координує поділ складної роботи на завдання агентів без перекриття, із залежностями, відповідальністю, умовами зупинки та точками інтеграції."
+          },
+          "provider-runtime-investigator": {
+            "label": "Дослідник середовищ постачальників",
+            "description": "Досліджує автентифікацію, можливості моделей, формування запитів, потокові події, доступність інструментів і розбіжності між постачальниками."
+          }
         }
       },
       "runtime": {
-        "title": "Agent settings",
-        "description": "Control delegation and capacity without changing your saved roles.",
-        "enabled": "Enable agents",
-        "disabled": "Agent delegation is disabled.",
-        "summary": "{{profile}} capacity · {{count}} active at once",
-        "delegation": "Agent delegation",
-        "delegationEnabled": "ADDOM can delegate work to the roles below.",
-        "delegationDisabled": "Roles stay available to configure while delegation is off.",
-        "profile": "Capacity",
-        "profileDescription": "Sets sensible limits for parallel and nested agents.",
-        "advanced": "Advanced limits",
-        "advancedSummary": "{{count}} active · depth {{depth}}",
-        "fanoutConfirmationThreshold": "Ask before launching more than",
-        "agentsUnit": "agents",
-        "providerOverrides": "Provider overrides",
-        "noProviderOverrides": "No provider-specific limits.",
-        "addProviderOverride": "Add provider override…",
-        "removeOverride": "Remove",
-        "discard": "Discard",
-        "saveChanges": "Save changes",
-        "isolationDescription": "Agent file changes stay isolated until the orchestrator integrates them.",
+        "title": "Налаштування агентів",
+        "description": "Керуйте делегуванням і можливостями, не змінюючи збережені ролі.",
+        "enabled": "Увімкнути агентів",
+        "disabled": "Делегування агентам вимкнено.",
+        "delegation": "Делегування агентам",
+        "delegationEnabled": "Асистент може передавати завдання агентам.",
+        "delegationDisabled": "Ролі можна налаштовувати, навіть коли делегування вимкнено.",
+        "advanced": "Розширені обмеження",
+        "fanoutConfirmationThreshold": "Запитувати перед запуском понад",
+        "agentsUnit": "агентів",
+        "providerOverrides": "Окремі налаштування постачальників",
+        "noProviderOverrides": "Немає обмежень для окремих постачальників.",
+        "removeOverride": "видалити",
+        "discard": "Відкинути",
+        "saveChanges": "Зберегти зміни",
+        "isolationDescription": "Зміни файлів агентами зберігаються окремо, доки асистент їх не перевірить і не застосує.",
         "limits": {
-          "maxLiveAgents": "Active at once",
-          "maxDepth": "Nesting depth",
-          "maxDescendants": "Agents per run",
-          "maxTotalTokens": "Token budget",
-          "maxCostUsd": "Cost budget",
-          "maxDurationMs": "Time budget"
-        }
-      }
+          "maxDepth": "Глибина вкладеності",
+          "maxDescendants": "Агентів на запит",
+          "maxCostUsd": "Ліміт витрат на хід"
+        },
+        "units": {
+          "agents": "агентів",
+          "levels": "рівнів",
+          "usd": "дол. США"
+        },
+        "writeAccess": "Агенти можуть змінювати файли",
+        "writeAccessDescription": "Асистент вирішує, які завдання можуть змінювати файли, і перевіряє зміни агентів перед застосуванням.",
+        "subagentStep": "Субагентів на завдання",
+        "subagentStepDescription": "Скільки субагентів ваші агенти можуть запустити для одного завдання.",
+        "subagentSteps": {
+          "off": "Вимкнено",
+          "plus_1": "+1",
+          "plus_2": "+2",
+          "plus_4": "+4",
+          "plus_8": "+8",
+          "plus_16": "+16",
+          "very_high": "Дуже високо"
+        },
+        "agentsPerRequestDescription": "Скільки агентів асистент може попросити за один запит. Субагенти можуть додати більше.",
+        "subagentsEnabled": "Агенти можуть запускати субагентів",
+        "subagentsEnabledDescription": "Агенти можуть передавати частину роботи субагентам.",
+        "liveAgents": "Агентів одночасно",
+        "liveAgentsDescription": "Скільки агентів може працювати одночасно, разом із субагентами.",
+        "localModels": {
+          "label": "Локальні моделі одночасно",
+          "description": "Агенти Ollama і LM Studio, а також локальна відповідь чату. Решта чекає своєї черги, щоб комп’ютер не зависав.",
+          "noLimit": "Без обмеження",
+          "agents": "З них агенти",
+          "subagents": "З них субагенти",
+          "splitHint": "Ці параметри лише ділять «{{total}}» і ніколи його не збільшують.",
+          "onlyTotal": "Лише загальна кількість"
+        },
+        "askBeforeDelegating": "Питати перед делегуванням",
+        "askBeforeDelegatingDescription": "Асистент питає вас, перш ніж запустити будь-яких агентів.",
+        "addOverrideShort": "Додати…",
+        "providerOverrideDescription": "Одночасні агенти для цього постачальника."
+      },
+      "backToAgents": "Назад до агентів",
+      "backToRoles": "Повернутися до ролей"
     },
     "openRouterCatalogVisibility": {
       "title": "Видимість каталогу OpenRouter",
       "description": "Контролюйте, які родини та маршрути OpenRouter відображаються на сторінках веб-перегляду chat і [[canon:moa]].",
-      "notAvailable": "OpenRouter недоступний у поточному маніфесті provider.",
+      "notAvailable": "OpenRouter недоступний у поточному маніфесті постачальників.",
       "loading": "Завантаження каталогу OpenRouter...",
       "browsingVisibility": "Видимість перегляду OpenRouter",
-      "browsingVisibilityDescription": "Приховайте сімейства provider або окремі маршрути від перегляду без видалення явної підтримки власних маршрутів.",
+      "browsingVisibilityDescription": "Приховуйте сімейства постачальників або окремі маршрути під час перегляду, не вимикаючи явну підтримку власних маршрутів.",
       "counts": {
         "filtered": "Показано {{shown}}, увімкнено {{enabled}}",
         "default": "{{enabled}} / {{total}} увімкнено"
@@ -511,108 +674,35 @@
       "modelRow": {
         "visibilityAriaLabel": "Видимість {{label}}"
       },
-      "inlineTitle": "Catalog visibility",
-      "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-      "showInlineAction": "Manage visibility",
-      "hideInlineAction": "Hide controls"
+      "inlineTitle": "Видимість каталогу",
+      "inlineDescription": "Сховайте простори імен або маршрути OpenRouter зі списку, зберігши можливість вводити маршрут безпосередньо.",
+      "showInlineAction": "Керувати видимістю",
+      "hideInlineAction": "Сховати налаштування",
+      "backToCatalog": "Повернутися до каталогу OpenRouter",
+      "backToProviders": "Назад до постачальників",
+      "catalogTitle": "Каталог OpenRouter",
+      "rulesTitle": "Правила"
     },
     "dataReset": {
       "title": "Скидання та очищення даних",
-      "description": "Експортуйте резервні копії thread, очистіть збережену історію або скиньте локальні дані ADDOM.",
-      "migrationTitle": "Активна міграція Thread",
-      "migrationDescription": "Експортуйте свій активний chat безпосередньо в портативну резервну копію JSON або відновіть історію локально.",
-      "exportCurrentThread": "Export Current Conversation",
-      "restoreFromJson": "Відновити з JSON",
+      "description": "Експортуйте резервні копії чатів, очистьте збережену історію або скиньте локальні дані ADDOM.",
+      "migrationTitle": "Експорт та імпорт розмов",
+      "migrationDescription": "Збережіть відкриту розмову у файл або імпортуйте збережену раніше.",
+      "exportNotice": "Експорт зберігає джерела та відомості про авторство. Використовуйте його в межах умов ваших постачальників.",
       "noActiveConversation": "Для експорту не вибрано жодної активної розмови.",
       "localProfileResetTitle": "Скидання локального профілю",
-      "localProfileResetDescription": "Видаліть збережені API keys provider або повністю скиньте локальний profile ADDOM. Повне скидання видаляє локальну історію, кешовані models, вкладення та збережені settings, а потім перезапускає app.",
-      "profile": "Профіль:",
-      "providers": "Providers:",
-      "providersStored": "{{count}} збережено",
-      "memoryIndex": "Memory Індекс:",
-      "indexed": "Індексовано",
-      "empty": "Порожній",
-      "settings": "Налаштування:",
-      "present": "присутній",
-      "attachments": "Додатки:",
-      "cached": "Кешовано",
-      "modelCache": "Model Кеш:",
-      "mounted": "Змонтований",
-      "providerBudget": {
-        "title": "Адаптивні бюджети Provider",
-        "description": "Перегляньте вивчений стан бюджету provider і видаліть застарілу історію адаптивного бюджету, не відкриваючи необроблені заголовки provider або облікові дані.",
-        "refresh": "Оновити",
-        "total": "{{count}} дізнався",
-        "active": "{{count}} активний",
-        "stale": "{{count}} несвіжий",
-        "expired": "{{count}} закінчився",
-        "pruneEligible": "{{count}} готовий до очищення",
-        "lastObserved": "Останнє спостереження: {{value}}",
-        "lastResolved": "Востаннє вирішено: {{value}}",
-        "emptyState": "Для цього профілю ще не зареєстровано вивчених бюджетних профілів provider.",
-        "cleanupAction": "Очистити вивчені бюджети",
-        "resetAction": "Скинути вивчені бюджети",
-        "never": "Ніколи",
-        "recent": "Останні"
-      },
-      "spillover": {
-        "title": "Перелив результату інструменту",
-        "description": "Перевірте постійне сховище вторинних результатів інструменту, видаліть прострочені записи та очистіть корінь вторинних результатів, не відкриваючи необроблені вихідні тіла.",
-        "refresh": "Оновити",
-        "files": "Файли {{count}}",
-        "zeroBytes": "0 Б",
-        "bytesValue": "{{count}} {{unit}}",
-        "retentionValue": "Файли {{files}} / {{bytes}} / {{days}} днів",
-        "sessionCleanupAt": "Очищення цього сеансу: {{value}}",
-        "sessionCleanupResult": "Цей сеанс очищення видалив файл(и) {{files}} / {{bytes}}.",
-        "sessionEmptyState": "Під час цього сеансу додатка ще не було виконано жодне очищення від переливу.",
-        "emptyState": "Наразі для цього профілю не існує файлів збережених результатів інструменту.",
-        "cleanupAction": "Обрізати перелив",
-        "resetAction": "Чіткий перелив",
-        "rootPath": "Перехідний корінь: {{path}}",
-        "states": {
-          "none": "Немає стану очищення сеансу",
-          "sessionNone": "У цьому сеансі очищення не запускається",
-          "pruned": "Обрізали",
-          "prunedWithFailures": "Обрізали з невдачами",
-          "retentionExceeded": "Зберігання перевищено",
-          "prunedRetentionExceeded": "Обрізано, утримання все ще перевищено",
-          "failed": "Помилка очищення",
-          "cleared": "Очищено"
-        }
-      },
+      "localProfileResetDescription": "Видаліть локальну історію ADDOM, збережені ключі постачальників, кешовані моделі, вкладення та налаштування, а потім перезапустіть застосунок.",
       "deleteSavedApiKeys": "Видалити збережені ключі API",
-      "resetLocalProfileAndRestart": "Скинути локальний профіль і перезапустити",
-      "importFallbackTitle": "Імпортований Thread",
+      "importFallbackTitle": "Імпортований чат",
       "dialogs": {
         "deleteApiKeys": {
           "title": "Видалити API Keys",
           "message": "Видалити всі збережені ключі API із цього пристрою зараз? Розмови, memory, artifacts і налаштування залишаться. Це неможливо скасувати.",
           "confirm": "Видалити API Keys"
         },
-        "cleanupProviderBudgets": {
-          "title": "Очищення вивчених бюджетів",
-          "message": "Видалити недійсні або давно невикористані навчені бюджетні профілі provider? Останні активні профілі залишаться.",
-          "confirm": "Очищення"
-        },
-        "resetProviderBudgets": {
-          "title": "Скинути вивчені бюджети",
-          "message": "Видалити всі вивчені бюджетні профілі provider із цього профілю? Це видаляє історію адаптивного бюджету, доки не будуть записані нові спостереження.",
-          "confirm": "Скинути бюджети"
-        },
-        "cleanupToolResultSpillover": {
-          "title": "Обрізати перелив",
-          "message": "Видалити прострочені або надбюджетні файли з цього профілю? Останні переливи, необхідні для поточної політики утримання, залишаться.",
-          "confirm": "Обрізати перелив"
-        },
-        "resetToolResultSpillover": {
-          "title": "Clear Spillover",
-          "message": "Видалити всі файли збережених результатів інструменту з цього профілю? Це не змінює політику збереження та не може бути скасовано.",
-          "confirm": "Clear Spillover"
-        },
         "deleteAllLocalData": {
           "title": "Видалити всі локальні дані",
-          "message": "Видалити всі локальні дані ADDOM для цього профілю та перезапустити? Це видалить API keys, розмови, логи Memory, Artifacts, сеанси проекту, кешовані вкладення, локальний кеш model і settings. Спочатку експортуйте все, що вам потрібно. Цю дію неможливо скасувати.",
+          "message": "Видалити всі локальні дані ADDOM для цього профілю й перезапустити програму? Буде видалено ключі API, розмови, журнали пам’яті, артефакти, сеанси проєктів, кешовані вкладення, локальний кеш моделей і налаштування. Спочатку експортуйте все потрібне. Цю дію неможливо скасувати.",
           "confirm": "Видалити та перезапустити"
         }
       },
@@ -620,51 +710,22 @@
         "deleteFailed": {
           "title": "Не вдалося видалити"
         },
-        "refreshFailed": {
-          "title": "Не вдалося оновити",
-          "providerBudgetDefaultMessage": "Не вдалося оновити вивчений підсумок бюджету provider.",
-          "spilloverDefaultMessage": "Неможливо оновити підсумковий результат інструмента."
-        },
         "localDataApiUnavailable": "Локальні дані API недоступні.",
         "apiKeysDeleted": {
           "title": "API Keys Видалено",
           "message": "Збережені ключі API видалено з цього пристрою."
         },
         "deleteApiKeysFailed": "Не вдалося видалити ключі API: {{message}}",
-        "refreshProviderBudgetFailed": "Не вдалося оновити вивчені бюджети provider: {{message}}",
-        "refreshToolResultSpilloverFailed": "Не вдалося оновити перелив результатів інструменту: {{message}}",
-        "providerBudgetCleanupComplete": {
-          "title": "Очищення завершено",
-          "message": "Видалено профіль (профілі) отриманого бюджету {{count}}."
-        },
-        "providerBudgetCleanupFailed": "Не вдалося очистити вивчені бюджети provider: {{message}}",
-        "toolResultSpilloverCleanupComplete": {
-          "title": "Обрізка завершена",
-          "message": "Видалено додаткові файли {{count}}."
-        },
-        "toolResultSpilloverCleanupFailed": "Не вдалося скоротити перелив результату інструменту: {{message}}",
         "resetFailed": {
           "title": "Не вдалося скинути"
         },
         "deleteLocalDataFailed": "Не вдалося видалити локальні дані: {{message}}",
-        "providerBudgetResetComplete": {
-          "title": "Скидання завершено",
-          "message": "Видалено профіль (профілі) отриманого бюджету {{count}}."
-        },
-        "providerBudgetResetFailed": "Не вдалося скинути вивчені бюджети provider: {{message}}",
-        "toolResultSpilloverResetComplete": {
-          "title": "Потік очищено",
-          "message": "Видалено додаткові файли {{count}}."
-        },
-        "toolResultSpilloverResetFailed": "Не вдалося очистити перелив результатів інструменту: {{message}}",
         "exportComplete": {
-          "title": "Експорт завершено",
-          "copiedMessage": "Thread експортовано. JSON скопійовано в буфер обміну та розпочато завантаження.",
-          "downloadMessage": "Експорт Thread створено та розпочато завантаження."
+          "title": "Експорт завершено"
         },
         "exportFailed": {
           "title": "Помилка експорту",
-          "message": "Не вдалося експортувати thread: {{message}}"
+          "message": "Не вдалося експортувати чат: {{message}}"
         },
         "invalidJson": {
           "title": "Недійсний JSON",
@@ -672,18 +733,26 @@
         },
         "importComplete": {
           "title": "Імпорт завершено",
-          "messageOne": "Імпортовано thread \"{{title}}\" із подією {{count}}.",
-          "messageOther": "Імпортовано thread \"{{title}}\" із подіями {{count}}."
+          "messageOne": "Імпортовано чат «{{title}}» з {{count}} подією.",
+          "messageOther": "Імпортовано чат «{{title}}» з {{count}} подіями."
         },
         "importFailed": {
           "title": "Помилка імпорту",
-          "message": "Не вдалося імпортувати thread: {{message}}"
+          "message": "Не вдалося імпортувати чат: {{message}}"
+        },
+        "projectRequired": {
+          "message": "Не вибрано жодного активного проекту",
+          "title": "Потрібен проєкт"
+        },
+        "threadRequired": {
+          "message": "Не вибрано активного чату.",
+          "title": "Потрібен чат"
         }
       },
       "exportPreflight": {
-        "kicker": "Експорт перед польотом",
+        "kicker": "Перевірка перед експортом",
         "title": "Нагадування про відповідність перед експортом",
-        "description": "Експортовані файли Thread портативні. Не використовуйте експорт для забороненої дистиляції, еталонного збору врожаю або робочих циклів обходу політики provider.",
+        "description": "Експортовані розмови можна переносити. Не використовуйте їх для забороненої дистиляції, збору бенчмарків або обходу політик постачальників.",
         "preserveCitationsLabel": "Зберігайте цитати та метадані авторства під час експорту",
         "preserveCitationsHint": "Рекомендовано для providers/models із термінами, чутливими до авторства.",
         "strictConfirmLabel": "Я підтверджую, що цей експорт призначено для робочого процесу, який відповідає умовам цього сеансу.",
@@ -692,18 +761,21 @@
         "continueExport": "Продовжити експорт"
       },
       "importThread": {
-        "kicker": "Імпорт Thread",
-        "title": "Імпортувати thread JSON",
-        "description": "Вставте попередньо експортоване корисне навантаження thread, щоб імпортувати його в активний проект.",
-        "fieldLabel": "Thread експортувати JSON",
+        "kicker": "Імпорт чату",
+        "title": "Імпорт розмови",
+        "description": "Виберіть файл, експортований з ADDOM, або вставте його вміст. Розмову буде додано до активного проєкту.",
+        "fieldLabel": "Вміст файлу",
         "placeholder": "{\"thread\": {...}, \"events\": [...]}",
         "importing": "Імпорт...",
-        "confirm": "Імпортувати Thread"
-      }
+        "confirm": "Імпортувати розмову"
+      },
+      "deleteApiKeysDescription": "Видаліть усі збережені ключі API з цього пристрою. Чати, пам’ять, артефакти та налаштування залишаться.",
+      "deleteShort": "Видалити ключі",
+      "exportShort": "Експортувати",
+      "importShort": "Імпортувати…",
+      "resetShort": "Скинути й перезапустити"
     },
     "updates": {
-      "title": "Оновлення",
-      "description": "ADDOM автоматично перевіряє наявність оновлень під час запуску. Ви контролюєте час завантаження та встановлення оновлень.",
       "status": {
         "upToDate": "В актуальному стані",
         "unavailable": "Оновлення недоступні в цій збірці.",
@@ -721,7 +793,8 @@
       "actions": {
         "checkForUpdates": "Перевірте наявність оновлень",
         "download": "Завантажити v{{version}}",
-        "restartAndInstall": "Перезапустіть і встановіть"
+        "restartAndInstall": "Перезапустіть і встановіть",
+        "retryDownload": "Повторити завантаження"
       },
       "sidebar": {
         "labels": {
@@ -736,41 +809,48 @@
       }
     },
     "about": {
-      "title": "про",
-      "tagline": "Перший локальний помічник кодування ШІ | BYOK | Немає телеметрії",
-      "copyright": "Copyright (c) 2026 ADDOM contributors.",
-      "licenseLineOne": "Ліцензовано за ліцензією MIT.",
-      "licenseLineTwo": "Докладніше див. у файлі LICENSE.",
+      "title": "Про програму",
+      "tagline": "Локальний робочий простір для програмування з ШІ · Ваші ключі або облікові записи · Без телеметрії розробника",
+      "copyright": "Авторське право (c) 2026 JosPMSilva.",
+      "licenseLineOne": "Ліцензовано за Mozilla Public License 2.0 (MPL-2.0).",
+      "feedback": "Відгуки",
+      "feedbackDescription": "Повідомте про помилку або неприйнятну відповідь ШІ на GitHub. Повідомлення публічні, тож не вказуйте приватних даних.",
+      "reportProblem": "Повідомити про проблему",
+      "projectLicense": "Ліцензія проєкту",
+      "correspondingSource": "Відповідний вихідний код",
       "openSourceNotices": "Повідомлення з відкритого джерела",
       "thirdPartyInventory": "Інвентар третіх сторін",
       "openLegalDocumentError": "Неможливо відкрити юридичний документ.",
-      "legalDocumentsUnavailable": "Юридичні документи недоступні: {{error}}"
+      "legalDocumentsUnavailable": "Юридичні документи недоступні: {{error}}",
+      "license": "Ліцензія",
+      "thirdParty": "Стороннє програмне забезпечення",
+      "thirdPartyDescription": "Повідомлення та повний перелік компонентів з відкритим кодом."
     },
     "openAiKnowledgeBase": {
-      "title": "Project knowledge",
-      "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+      "title": "Знання проєкту",
+      "description": "Файли окремого проєкту для розміщеного пошуку OpenAI. Завантаження потребує явної дії; ці файли зберігаються окремо від звичайних вкладень чату.",
       "notices": {
-        "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-        "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-        "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+        "addApiKey": "Додайте ключ API OpenAI, щоб завантажувати файли знань проєкту.",
+        "accountModeUnsupported": "Знання проєкту наразі потребують доступу через ключ API OpenAI. Щоб використовувати цю панель, перемкніть постачальника в режим ключа API.",
+        "projectRequired": "Спочатку відкрийте проєкт. Знання проєкту стосуються лише активного проєкту."
       },
       "projectScope": "Обсяг проекту",
       "noActiveProjectSelected": "Не вибрано жодного активного проекту",
-      "filesLabel": "Uploaded files",
+      "filesLabel": "Завантажені файли",
       "storeLabel": "Магазин:",
       "quickSetup": "Швидке налаштування",
-      "ready": "Ready",
-      "actionNeeded": "Action needed",
+      "ready": "Готовий",
+      "actionNeeded": "Потрібна дія",
       "nextStepLabel": "Наступний крок:",
       "nextStep": {
         "addApiKey": "Додайте OpenAI API key.",
-        "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
+        "switchBackToApiKey": "Перемкніть OpenAI в режим ключа API. Знання проєкту наразі потребують доступу через ключ API.",
         "openProjectWorkspace": "Відкрийте проект workspace.",
         "uploadFiles": "Завантажте файли, які потрібно шукати.",
-        "createVectorStore": "Prepare project knowledge storage.",
-        "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-        "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-        "readyForRetrieval": "Project knowledge is ready for retrieval."
+        "createVectorStore": "Підготуйте сховище знань проєкту.",
+        "attachPendingOne": "Додайте завантажений файл до знань проєкту. Кількість: {{count}}.",
+        "attachPendingOther": "Додайте завантажені файли до знань проєкту. Кількість: {{count}}.",
+        "readyForRetrieval": "Знання проєкту готові до пошуку."
       },
       "quickFacts": {
         "key": "ключ:",
@@ -778,7 +858,7 @@
         "missing": "Відсутня",
         "access": "Доступ:",
         "account": "Обліковий запис",
-        "apiKey": "API key",
+        "apiKey": "Ключ API",
         "project": "Демонструвати:",
         "active": "Активний",
         "uploads": "Завантаження:",
@@ -786,54 +866,70 @@
       },
       "actions": {
         "refresh": "Оновити",
-        "uploadFiles": "Upload files",
-        "reuseVectorStore": "Refresh project knowledge",
-        "createVectorStore": "Prepare project knowledge",
-        "attachFiles": "Attach files",
-        "attachFilesWithCount": "Attach files ({{count}})",
-        "deleteVectorStore": "Reset project knowledge",
+        "uploadFiles": "Завантажити файли",
+        "reuseVectorStore": "Оновити знання проєкту",
+        "createVectorStore": "Підготувати знання проєкту",
+        "attachFiles": "Прикріпити файли",
+        "attachFilesWithCount": "Додати файли ({{count}})",
+        "deleteVectorStore": "Скинути знання проєкту",
         "remove": "видалити"
       },
-      "uploadedFilesTitle": "Uploaded files",
-      "pendingAttachLabel": "Needs attach",
-      "emptyFiles": "No project knowledge files uploaded yet.",
+      "uploadedFilesTitle": "Завантажені файли",
+      "pendingAttachLabel": "Потрібно додати",
+      "emptyFiles": "Файли знань проєкту ще не завантажено.",
       "fileState": {
         "attached": "Додається",
-        "uploadedOnly": "Uploaded only"
+        "uploadedOnly": "Лише завантажено"
       },
-      "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly.",
-      "attachedFilesLabel": "Attached files"
+      "footerNotice": "Додані тут файли зберігаються для пошуку в проєкті. Звичайні вкладення чату залишаються локальними, доки ви явно не додасте їх до знань проєкту.",
+      "attachedFilesLabel": "Додані файли",
+      "feedback": {
+        "unavailableTitle": "Знання проєкту недоступні",
+        "apisUnavailable": "API знань проєкту недоступні.",
+        "uploadUnavailable": "API завантаження файлів знань проєкту недоступні.",
+        "failedTitle": "Помилка знань проєкту",
+        "refreshFailed": "Не вдалося оновити знання проєкту: {{error}}",
+        "prepareFailed": "Не вдалося підготувати знання проєкту: {{error}}",
+        "uploadFailed": "Не вдалося завантажити файли знань проєкту: {{error}}",
+        "attachFailed": "Не вдалося додати файли до знань проєкту: {{error}}",
+        "removeFailed": "Не вдалося видалити файл зі знань проєкту: {{error}}",
+        "resetFailed": "Не вдалося скинути знання проєкту: {{error}}",
+        "noFilesTitle": "Немає файлів",
+        "removeTitle": "Видалити файл зі знань проєкту",
+        "removeMessage": "Видалити цей віддалений файл OpenAI і вилучити його зі знань проєкту?\n\nЦе також вилучить файл із пошуку в проєкті.",
+        "removeConfirm": "Видалити файл",
+        "resetMessage": "Скинути знання цього проєкту?\n\nЗавантажені файли залишаться у сховищі OpenAI, якщо ви не видалите їх окремо."
+      }
     },
     "terminal": {
-      "title": "Terminal",
-      "description": "Зберігайте обережні типові параметри термінала, не змінюючи глобальну типографіку застосунку.",
+      "title": "Термінал",
+      "description": "Виберіть вигляд терміналів і початкову теку.",
       "fontSizeLabel": "Розмір шрифту",
-      "fontSizeDescription": "Базовий розмір шрифту xterm для нових і активних поверхонь термінала.",
+      "fontSizeDescription": "Розмір тексту в нових і відкритих терміналах.",
       "fontFamilyLabel": "Сімейство шрифтів",
-      "fontFamilyDescription": "Виберіть шрифт термінала, який використовуватиме xterm.",
-      "scrollbackLabel": "Рядки scrollback",
-      "scrollbackDescription": "Скільки історії термінала xterm зберігає в пам’яті.",
+      "fontFamilyDescription": "Шрифт термінала.",
+      "scrollbackLabel": "Збережені рядки виводу",
+      "scrollbackDescription": "Кількість рядків виводу, збережених для прокручування назад.",
       "scrollbackHint": "рядків",
       "defaultShellLabel": "Типова shell",
       "defaultShellDescription": "Типова shell, що використовується, коли новий термінал не запитує конкретну shell.",
-      "defaultCwdBehaviorLabel": "Типова поведінка cwd",
-      "defaultCwdBehaviorDescription": "Виберіть, звідки запускати нові термінали, коли явний cwd не вказано.",
+      "defaultCwdBehaviorLabel": "Початкова тека",
+      "defaultCwdBehaviorDescription": "Де починає роботу новий термінал, якщо теку не вказано.",
       "copyOnSelectionLabel": "Копіювати при виділенні",
       "copyOnSelectionDescription": "Копіює виділення термінала до буфера обміну одразу після вибору тексту.",
       "pasteConfirmationLabel": "Підтвердження великої вставки",
       "pasteConfirmationDescription": "Питайте підтвердження для багаторядкових вставок, коли вони досягають цієї кількості рядків.",
-      "zeroDisablesHint": "0 вимикає запит",
       "cwdBehavior": {
         "project_root": "Корінь проєкту",
         "editor_folder": "Тека редактора",
-        "session_cwd": "Поточний cwd сесії"
+        "session_cwd": "Тека поточного термінала"
       },
       "fontFamilyOptions": {
         "geist_mono": "Geist Mono",
         "jetbrains_mono": "JetBrains Mono",
         "fira_code": "Fira Code",
         "cascadia_code": "Cascadia Code",
-        "system_mono": "System monospace"
+        "system_mono": "Системний моноширинний шрифт"
       },
       "shellOptions": {
         "default": "Системне значення",
@@ -845,108 +941,312 @@
         "git_bash": "Git Bash",
         "wsl": "WSL"
       },
-      "advancedDetailsTitle": "Terminal history and paste safety"
+      "advancedDetailsTitle": "Історія термінала й безпечне вставлення",
+      "zeroTurnsOff": "0 вимикає."
     },
     "appearanceMode": {
-      "description": "Choose a light or dark interface, or follow your system setting.",
-      "mode": "Color theme",
-      "modeDescription": "Updates the entire app, including editors and terminals.",
-      "selected": "Selected {{name}}",
-      "systemResolved": "System currently uses {{name}}.",
+      "description": "Виберіть світлий чи темний інтерфейс або дотримуйтесь налаштувань системи.",
+      "mode": "Колірна тема",
+      "modeDescription": "Змінює весь застосунок, зокрема редактори й термінали.",
+      "systemResolved": "Система зараз використовує {{name}}.",
+      "scheduledResolved": "Зараз: {{name}}.",
+      "schedule": {
+        "label": "Розклад",
+        "description": "Світла між цими годинами, Темна — решту дня, за годинником комп’ютера.",
+        "lightAt": "Світла з",
+        "darkAt": "Темна з"
+      },
       "modes": {
-        "dark": "Dark",
-        "light": "Light",
-        "system": "System"
+        "dark": "Темна",
+        "light": "Світла",
+        "system": "Системна",
+        "scheduled": "За розкладом"
+      },
+      "contrast": {
+        "label": "Контраст",
+        "description": "М’який зменшує різницю між панелями. Високий посилює межі та допоміжний текст.",
+        "options": {
+          "soft": "М’який",
+          "standard": "Стандартний",
+          "high": "Високий"
+        }
       }
     },
     "backgroundTone": {
-      "darkOnly": "Workspace tones are available when the resolved theme is Dark.",
-      "description": "Choose a gray workspace tone. Graphite matches the current ADDOM default.",
-      "tone": "Workspace tone",
-      "toneDescription": "Shifts the shared surface, panel, and border stack together.",
-      "selected": "Selected {{name}}",
+      "perModeDescription": "Виберіть тон робочого простору. Темна й Світла теми запам’ятовують власний тон; стандартний — {{name}}.",
+      "tone": "Тон робочого простору",
+      "darkTone": "Тон темної теми",
+      "lightTone": "Тон світлої теми",
+      "toneDescription": "Одночасно змінює спільні поверхні, панелі й межі.",
       "tones": {
-        "obsidian": "Obsidian",
-        "charcoal": "Charcoal",
-        "graphite": "Graphite",
-        "slate": "Slate",
-        "ash": "Ash"
+        "obsidian": "Обсидіан",
+        "charcoal": "Вугільний",
+        "graphite": "Графіт",
+        "slate": "Сланець",
+        "ash": "Попіл",
+        "smoke": "Дим",
+        "porcelain": "Порцеляна",
+        "paper": "Папір",
+        "linen": "Льон",
+        "mist": "Туман",
+        "stone": "Камінь",
+        "pebble": "Галька"
       }
+    },
+    "accent": {
+      "description": "Колір виділення, рамок фокуса, активних вкладок і основних кнопок. Кожен варіант зберігає текст розбірливим.",
+      "label": "Колір акценту",
+      "hue": "Відтінок",
+      "options": {
+        "neutral": "Нейтральний",
+        "sage": "Шавлія",
+        "amber": "Бурштин",
+        "clay": "Глина",
+        "iris": "Ірис",
+        "teal": "Бірюзовий",
+        "custom": "Власний"
+      }
+    },
+    "syntaxScheme": {
+      "description": "Кольори коду в чаті та редакторі. «Узгоджена» слідує за темою, тоном і акцентом.",
+      "label": "Колірна схема",
+      "hint": "Кожна схема зберігає код розбірливим на своєму тлі.",
+      "schemes": {
+        "matched": "Узгоджена",
+        "github": "GitHub",
+        "one": "Atom One"
+      }
+    },
+    "fonts": {
+      "description": "Системний використовує шрифти вашої операційної системи. Якщо шрифту немає, використовується наступний.",
+      "uiLabel": "Шрифт інтерфейсу",
+      "uiHint": "Чат, бічна панель, меню та налаштування. Типовий — системний шрифт (Segoe UI у Windows).",
+      "codeLabel": "Шрифт коду",
+      "codeHint": "Редактор, а також блоки коду, вбудований код і команди в чаті.",
+      "default": "Типовий",
+      "system": "Системний"
+    },
+    "customColors": {
+      "description": "Налаштовуйте окремі кольори. Власні кольори мають пріоритет над тоном, акцентом і контрастом, тож стежте за позначками контрасту.",
+      "toneColors": "Кольори: {{tone}}",
+      "toneHint": "Кожен тон зберігає власні кольори. Виберіть інший тон, щоб змінити його кольори.",
+      "customized": "{count, plural, one {Змінено # колір} few {Змінено # кольори} many {Змінено # кольорів} other {Змінено # кольору}}",
+      "keys": {
+        "surface": "Тло",
+        "surfacePanel": "Панелі",
+        "surfaceTopBar": "Верхня панель",
+        "surfaceHeader": "Заголовки",
+        "surfaceSidebar": "Список проєктів",
+        "surfaceSidePanel": "Бічна панель",
+        "surfaceBorder": "Межі",
+        "textPrimary": "Основний текст",
+        "textSecondary": "Допоміжний текст",
+        "textMuted": "Приглушений текст",
+        "accent": "Акцент",
+        "success": "Успіх",
+        "warning": "Попередження",
+        "danger": "Небезпека"
+      },
+      "contrastHint": "Коефіцієнт контрасту; від 4,5:1 текст добре читається (WCAG AA).",
+      "contrastPass": "Читабельно {{ratio}}:1",
+      "contrastLow": "Низький {{ratio}}:1",
+      "resetColor": "Скинути",
+      "resetAll": "Скинути всі власні кольори",
+      "undo": "Скасувати",
+      "unreadable": "З цими кольорами текст було б важко читати (менше 3:1), тому їх не застосовано й не збережено.",
+      "adjustedDark": "Затемнено до {{color}}, щоб текст лишався читабельним у темній темі.",
+      "adjustedLight": "Освітлено до {{color}}, щоб текст лишався читабельним у світлій темі.",
+      "themeFile": "Файл теми",
+      "themeFileDescription": "Збережіть тони, акцент, контраст, кольори коду та власні кольори, щоб поділитися ними чи відновити пізніше. Світлий/темний режим не включено.",
+      "export": "Експортувати тему…",
+      "import": "Імпортувати тему…",
+      "exportDialogTitle": "Експортувати тему ADDOM",
+      "importDialogTitle": "Імпортувати тему ADDOM",
+      "exported": "Збережено в {{path}}",
+      "imported": "Застосовано: {{name}}",
+      "errors": {
+        "invalid_json": "Цей файл не є коректним JSON.",
+        "not_a_theme": "Цей файл не є темою ADDOM.",
+        "unsupported_version": "Цю тему створено в новішій версії ADDOM.",
+        "too_large": "Цей файл завеликий для теми.",
+        "write_failed": "Не вдалося зберегти тему в цьому місці. Виберіть інше місце й спробуйте ще раз.",
+        "read_failed": "Не вдалося прочитати цей файл. Перевірте, чи він ще існує, і спробуйте ще раз.",
+        "unreadable": "Власні кольори цієї теми зробили б текст важким для читання, тому її не застосовано.",
+        "failed": "Не вдалося використати цей файл як тему."
+      },
+      "done": "Готово",
+      "edit": "Змінити кольори"
+    },
+    "autoCompact": {
+      "placeholder": "Типово",
+      "unit": "токенів",
+      "invalid": "Введіть кількість токенів від 4k до 2m, наприклад 300k, або залиште порожнім для типового значення.",
+      "saveFailed": "Не вдалося зберегти. Спробуйте ще раз.",
+      "windowUnknown": "Контекстне вікно цієї моделі невідоме, тож укажіть кількість токенів.",
+      "defaultWindow": "Типово: ущільнює приблизно на {{tokens}} токенів, залишаючи місце для відповідей.",
+      "defaultWindowOnly": "Типово: усе контекстне вікно моделі.",
+      "defaultPriceStep": "Типово: приблизно {{tokens}} токенів, до вищого цінового рівня.",
+      "customHint": "Старіші повідомлення підсумовуються, коли розмова досягає цього розміру.",
+      "aboveWindow": "{{model}} стискає не пізніше ніж на {{max}} токенах, тож це значення стискає там.",
+      "sliderLabel": "{{provider}}: ущільнювати на цьому відсотку контекстного вікна",
+      "reset": "Використати типове",
+      "windowSize": "{{model}} має контекстне вікно на {{window}} токенів."
+    },
+    "browser": {
+      "title": "Браузер",
+      "description": "Браузер, яким ви з агентом користуєтеся на бічній панелі.",
+      "searchEngineLabel": "Пошукова система",
+      "searchEngineDescription": "Те, що ви введете в адресному рядку і що не є адресою, шукатиметься тут.",
+      "keepCookiesLabel": "Зберігати файли cookie й дані сайтів",
+      "keepCookiesDescription": "Зберігаються для кожної гілки, щоб ви лишалися в обліковому записі, а сторінки не втрачали збережене, або видаляються, коли браузер гілки закривається. Діє з наступного запуску браузера гілки.",
+      "keepCookiesAlways": "Завжди",
+      "keepCookiesSession": "Поки браузер відкритий",
+      "blockedSitesLabel": "Заблоковані сайти",
+      "blockedSitesDescription": "Ні ви, ні агент не можете відкривати ці сайти та їхні піддомени.",
+      "blockedSitesInvalid": "Введіть адресу сайту, наприклад example.com.",
+      "blockedSitesAdd": "Заблокувати",
+      "blockedSitesRemove": "Розблокувати {{site}}",
+      "deleteDataLabel": "Дані веб-перегляду",
+      "deleteDataDescription": "Файли cookie, дані сайтів, кешовані файли та історія сторінок в усіх гілках.",
+      "deleteDataDone": "Видалено. Сайти попросять увійти знову.",
+      "deleteData": "Видалити…"
     }
   },
   "settings": {
     "categories": {
       "providers": {
-        "description": "Provider connections, model availability, and project knowledge controls when advanced OpenAI hosted tools are enabled."
+        "description": "З’єднання з постачальниками, доступність моделей і керування знаннями проєкту, коли ввімкнено розширені розміщені інструменти OpenAI."
       }
     },
     "sections": {
       "providers": {
         "apiKeys": {
-          "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+          "summary": "Збережіть облікові дані постачальників, використайте рекомендований спосіб входу в OpenAI та перевірте доступність локальних постачальників."
         },
         "openAiKnowledgeBase": {
-          "title": "Project Knowledge",
-          "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+          "title": "Знання проєкту",
+          "summary": "Файли окремого проєкту для пошуку через OpenAI file_search, коли розміщені інструменти ввімкнено в розширеній конфігурації."
         }
       }
     },
     "blocks": {
       "apiKeys": {
         "accessMethod": {
-          "label": "Sign in with",
-          "selectedAccount": "Using your OpenAI account.",
-          "selectedApiKey": "Using an API key."
+          "label": "Спосіб входу"
         },
         "localProvider": {
-          "running": "Running - {{count}} model{{suffix}}"
-        },
-        "recommendedAccount": {
-          "title": "Recommended for OpenAI",
-          "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-          "action": "Use OpenAI account"
+          "running": "Працює · моделі: {{total}}"
         }
       },
       "openRouterCatalogVisibility": {
-        "inlineTitle": "Catalog visibility",
-        "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-        "showInlineAction": "Manage visibility",
-        "hideInlineAction": "Hide controls"
+        "inlineTitle": "Видимість каталогу",
+        "inlineDescription": "Сховайте простори імен або маршрути OpenRouter зі списку, зберігши можливість вводити маршрут безпосередньо.",
+        "showInlineAction": "Керувати видимістю",
+        "hideInlineAction": "Сховати налаштування"
       },
       "openAiKnowledgeBase": {
-        "title": "Project knowledge",
-        "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+        "title": "Знання проєкту",
+        "description": "Файли окремого проєкту для розміщеного пошуку OpenAI. Завантаження потребує явної дії; ці файли зберігаються окремо від звичайних вкладень чату.",
         "notices": {
-          "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-          "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-          "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+          "addApiKey": "Додайте ключ API OpenAI, щоб завантажувати файли знань проєкту.",
+          "accountModeUnsupported": "Знання проєкту наразі потребують доступу через ключ API OpenAI. Щоб використовувати цю панель, перемкніть постачальника в режим ключа API.",
+          "projectRequired": "Спочатку відкрийте проєкт. Знання проєкту стосуються лише активного проєкту."
         },
-        "filesLabel": "Uploaded files",
-        "attachedFilesLabel": "Attached files",
-        "ready": "Ready",
-        "actionNeeded": "Action needed",
-        "pendingAttachLabel": "Needs attach",
+        "filesLabel": "Завантажені файли",
+        "attachedFilesLabel": "Додані файли",
+        "ready": "Готовий",
+        "actionNeeded": "Потрібна дія",
+        "pendingAttachLabel": "Потрібно додати",
         "nextStep": {
-          "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
-          "createVectorStore": "Prepare project knowledge storage.",
-          "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-          "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-          "readyForRetrieval": "Project knowledge is ready for retrieval."
+          "switchBackToApiKey": "Перемкніть OpenAI в режим ключа API. Знання проєкту наразі потребують доступу через ключ API.",
+          "createVectorStore": "Підготуйте сховище знань проєкту.",
+          "attachPendingOne": "Додайте завантажений файл до знань проєкту. Кількість: {{count}}.",
+          "attachPendingOther": "Додайте завантажені файли до знань проєкту. Кількість: {{count}}.",
+          "readyForRetrieval": "Знання проєкту готові до пошуку."
         },
         "actions": {
-          "uploadFiles": "Upload files",
-          "reuseVectorStore": "Refresh project knowledge",
-          "createVectorStore": "Prepare project knowledge",
-          "attachFiles": "Attach files",
-          "attachFilesWithCount": "Attach files ({{count}})",
-          "deleteVectorStore": "Reset project knowledge"
+          "uploadFiles": "Завантажити файли",
+          "reuseVectorStore": "Оновити знання проєкту",
+          "createVectorStore": "Підготувати знання проєкту",
+          "attachFiles": "Прикріпити файли",
+          "attachFilesWithCount": "Додати файли ({{count}})",
+          "deleteVectorStore": "Скинути знання проєкту"
         },
-        "uploadedFilesTitle": "Uploaded files",
-        "emptyFiles": "No project knowledge files uploaded yet.",
+        "uploadedFilesTitle": "Завантажені файли",
+        "emptyFiles": "Файли знань проєкту ще не завантажено.",
         "fileState": {
-          "uploadedOnly": "Uploaded only"
+          "uploadedOnly": "Лише завантажено"
         },
-        "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly."
+        "footerNotice": "Додані тут файли зберігаються для пошуку в проєкті. Звичайні вкладення чату залишаються локальними, доки ви явно не додасте їх до знань проєкту."
+      }
+    }
+  },
+  "usageGuide": {
+    "title": "Як користуватися ADDOM",
+    "description": "Короткий посібник із проєктів, розмов і щоденного керування.",
+    "guideBlock": {
+      "sectionTitle": "Посібник з використання",
+      "sectionDescription": "Короткий посібник із проєктів, розмов і щоденного керування.",
+      "openGuide": "Відкрити посібник"
+    },
+    "sections": {
+      "workspace-basics": {
+        "title": "Проєкти й розмови",
+        "items": [
+          "Додайте теку проєкту кнопкою + угорі списку проєктів, а розмову почніть кнопкою + біля проєкту. Меню розмови дає змогу перейменувати або видалити її.",
+          "Значки вгорі ліворуч перемикають між розділами Розмова, Редактор, Артефакти, Пам’ять і Налаштування. Ctrl+Shift+P відкриває палітру команд, а Ctrl+/ показує всі сполучення клавіш."
+        ]
+      },
+      "chat-composer": {
+        "title": "Повідомлення й режими",
+        "items": [
+          "Виберіть постачальника, модель і рівень зусиль під полем повідомлення. Використовуйте Execute для роботи, Plan для підготовки плану або Thinking для розгляду питання. Plan і Thinking можуть читати й досліджувати, але не змінюють проєкт.",
+          "Додайте файли або зображення кнопкою +. Enter надсилає, Shift+Enter додає рядок. Поки хід триває, Enter додає ваше повідомлення до нього, а Tab ставить його в чергу на потім.",
+          "Введіть / для команд на кшталт /compact або /shortcuts і @, щоб вказати файл проєкту."
+        ]
+      },
+      "plans-and-tasks": {
+        "title": "Плани й поступ",
+        "items": [
+          "У режимі Plan ADDOM пише план, який можна прочитати на бічній панелі, попросити переглянути й виконати кнопкою Реалізувати. Плани зберігаються в проєкті в .addom/plans/.",
+          "Під час довгої роботи модель веде над полем повідомлення список завдань із нотатками. Хід можна зупинити будь-коли; «Продовжити в полі повідомлення» відновлює його."
+        ]
+      },
+      "execution-and-terminal": {
+        "title": "Дозволи й команди",
+        "items": [
+          "Виберіть Ask, Autonomy або Full access у пункті Дозвіл у заголовку розмови; вибір діє лише для поточного потоку. Ask виконує зміни в проєкті та безпечні команди й питає перед ризикованими діями, доступом до мережі чи будь-чим поза проєктом. Autonomy виконує команди проєкту без звичних запитань. Full access виконує команди одразу й просить підтвердження під час перемикання.",
+          "Перш ніж дозволити, прочитайте точний запит на картці дозволу. Видалення або переміщення файлів поза проєктом потребує запитання в кожному режимі.",
+          "Показати панель у заголовку розмови відкриває бічну панель: зміни, план, нотатки, команди й агентів розмови, а також Git, термінали й сторінки браузера. Команди показує вивід команди й дає змогу її зупинити."
+        ]
+      },
+      "editor-and-reviews": {
+        "title": "Файли й редакції",
+        "items": [
+          "Відкрийте файл у Редакторі й натисніть Ctrl+S, щоб зберегти. Якщо його змінили деінде, виберіть, чи перезавантажити, чи перезаписати.",
+          "Позначка гілки в заголовку розмови відкриває Git для перегляду, індексування й коміту змін. Зміни на бічній панелі показує, що змінив хід, а Артефакти зберігає редакції кожного файла для порівняння чи відновлення; видалення там історії файла не видаляє сам файл."
+        ]
+      },
+      "memory-and-continuity": {
+        "title": "Інструкції й контекст",
+        "items": [
+          "Пам’ять › Інструкції містить ваші правила: ADDOM.md для всіх проєктів, а також AGENTS.md (спільний) і ADDOM.md (приватний, поза Git) проєкту. Вони надсилаються з кожним ходом. Якщо у розмові ви назвете стале правило, ADDOM збереже його, процитувавши ваші слова.",
+          "Кільце в полі повідомлення показує, яку частину контекстного вікна займає розмова. Перш ніж воно заповниться, ADDOM підсумовує попередню роботу й продовжує; /compact робить це одразу, а Налаштування › Постачальники › Автоматичне ущільнення визначає, коли."
+        ]
+      },
+      "providers-and-agents": {
+        "title": "Постачальники й агенти",
+        "items": [
+          "У Налаштування › Постачальники виберіть Продовжити з ChatGPT, щоб користуватися планом ChatGPT, або збережіть ключ API будь-якого постачальника. Локальні моделі з Ollama теж працюють.",
+          "Модель може запускати агентів-помічників для окремих частин завдання й показує їхню роботу в ході. Збережені ролі в Налаштування › Агенти задають модель і доступ помічника; виберіть одну кнопкою агентів у полі повідомлення, щоб доручити їй завдання."
+        ]
+      },
+      "settings-and-data": {
+        "title": "Налаштування й дані",
+        "items": [
+          "Налаштування охоплюють мову, вигляд і шрифти, постачальників, агентів, термінал, браузер і безпеку.",
+          "У розділі Дані експортуйте відкриту розмову або імпортуйте іншу, видаліть збережені ключі API чи скиньте локальні дані ADDOM. Перш ніж щось видаляти, прочитайте підтвердження."
+        ]
       }
     }
   }

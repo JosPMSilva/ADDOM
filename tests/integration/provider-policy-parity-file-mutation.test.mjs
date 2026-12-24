@@ -178,7 +178,7 @@ test('OpenAI auth file-mutation parity keeps destructive rename and delete thres
         assert.equal(account.policyType, 'file_tool_policy_v1')
         assert.equal(account.hostAccessRequired, false)
         assert.ok(account.changeKinds.includes(kind))
-        assert.equal(account.promptAction, 'prompt')
+        assert.equal(account.promptAction, kind === 'rename' && permissionMode === 'autonomy' ? 'approve' : 'prompt')
         assert.deepEqual(apiKey, account)
       }
 

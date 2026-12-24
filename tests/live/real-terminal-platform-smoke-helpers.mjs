@@ -408,5 +408,3 @@ export async function runRealTerminalPlatformSmoke({
   await writeResultFile(resultPath, result)
   return result
 }
-
-export { ENABLE_ENV_NAME as REAL_TERMINAL_PLATFORM_SMOKE_ENABLE_ENV_NAME }

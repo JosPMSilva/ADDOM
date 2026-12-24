@@ -1,6 +1,16 @@
 import React from 'react'
+import MoaRoleModelPicker from './MoaRoleModelPicker.jsx'
+import FieldRow from '../ui/FieldRow.jsx'
+import SettingsSwitch from './SettingsSwitch.jsx'
+import { providerIsUsable } from '../../../common/api-clients/provider-readiness.mjs'
 import { useSettingsTranslator } from './settings-panel-ui-utils.mjs'
+import { templateLabelFor } from './moa-role-editor.mjs'
+import { formatEffortLabel } from '../chat/chat-composer-control-rail-labels.mjs'
+import { roleEffortOptions } from './role-effort-options.mjs'
+import { SETTINGS_BUTTON, SETTINGS_INPUT, SETTINGS_SELECT } from './settings-controls.mjs'
 
+// The role editor is three settings rows (name, model, file changes) and a footer.
+// Provider, model and reasoning effort share the Model row, read left to right.
 export default function MoaRoleForm({
   form,
   editingId,
@@ -9,6 +19,7 @@ export default function MoaRoleForm({
   setShowSystemPrompt,
   setForm,
   configuredProviders,
+  allProviders = [],
   activeFormProvider,
   activeFormModels,
   customModelInputEnabled = false,
@@ -20,164 +31,179 @@ export default function MoaRoleForm({
   embedded = false,
 }) {
   const t = useSettingsTranslator(['settings', 'core'])
-  const modelOptions = React.useMemo(() => {
-    const rows = Array.isArray(activeFormModels) ? activeFormModels : []
-    const selectedModel = String(form?.model || '').trim()
-    if (!selectedModel || rows.some((row) => String(row?.id || '').trim() === selectedModel)) return rows
-    return [{ id: selectedModel, label: `Custom: ${selectedModel}`, group: 'Custom' }, ...rows]
-  }, [activeFormModels, form?.model])
+  const effortOptions = React.useMemo(
+    () => roleEffortOptions(activeFormProvider, form.model),
+    [activeFormProvider, form.model],
+  )
+  // A role can keep a provider that is not set up on this device; the list still names it.
+  const savedProviderMissing = Boolean(form.providerId) && !configuredProviders.some((p) => p.id === form.providerId)
+  const savedProviderName = (allProviders || []).find((p) => p?.id === form.providerId)?.name || form.providerId
+  const templateLabel = form.templateLabel ? templateLabelFor(form, t) : ''
+  const modelLabel = t('core:chat.roleConfirmation.model', { defaultValue: 'Model' })
+  const providerMissingHint = savedProviderMissing
+    ? t('settings:blocks.moaAgents.roles.providerNotSetUpHint', { defaultValue: '{{name}} is not set up on this device. Add a key or sign in under Providers to pick from its models.', name: savedProviderName })
+    : null
+
+  const providerSelect = (
+    <select
+      id="agent-role-provider"
+      aria-label={t('core:chat.roleConfirmation.provider', { defaultValue: 'Provider' })}
+      value={form.providerId}
+      onChange={(e) => setForm((f) => ({ ...f, providerId: e.target.value, model: '', reasoningEffort: '' }))}
+      className={SETTINGS_SELECT}
+    >
+      {savedProviderMissing
+        ? <option value={form.providerId}>{savedProviderName}</option>
+        : <option value="">{t('settings:blocks.moaAgents.roles.providerPlaceholder', { defaultValue: 'Select provider...' })}</option>}
+      {configuredProviders.map((p) => (
+        <option key={p.id} value={p.id} disabled={!providerIsUsable(p)}>{p.name}{!providerIsUsable(p) ? ` — ${t('core:providerAvailability', { defaultValue: 'Unavailable' })}` : ''}</option>
+      ))}
+    </select>
+  )
+
+  // A saved effort this route does not offer stays visible, marked, so it can be set back to Default.
+  const staleEffort = form.reasoningEffort && !effortOptions.includes(form.reasoningEffort) ? form.reasoningEffort : ''
+  const effortSelect = effortOptions.length > 0 || staleEffort ? (
+    <select
+      id="agent-role-effort"
+      data-ui="agent-role-effort"
+      aria-label={t('settings:blocks.moaAgents.roles.effortLabel', { defaultValue: 'Reasoning effort' })}
+      title={t('settings:blocks.moaAgents.roles.effortHintSentence', { defaultValue: 'Used when the assistant does not set one.' })}
+      value={form.reasoningEffort || ''}
+      onChange={(e) => setForm((f) => ({ ...f, reasoningEffort: e.target.value }))}
+      className={SETTINGS_SELECT}
+    >
+      <option value="">{t('settings:blocks.moaAgents.roles.effortDefault', { defaultValue: 'Default effort' })}</option>
+      {effortOptions.map((level) => (
+        <option key={level} value={level}>{formatEffortLabel(level, t)}</option>
+      ))}
+      {staleEffort ? (
+        <option value={staleEffort} data-ui="agent-role-effort-unavailable">
+          {formatEffortLabel(staleEffort, t)} — {t('core:providerAvailability', { defaultValue: 'Unavailable' })}
+        </option>
+      ) : null}
+    </select>
+  ) : null
 
   return (
-    <div
-      className={[
-        'flex flex-col gap-3',
-        embedded
-          ? 'p-0 bg-transparent rounded-none border-0 mt-0'
-          : 'mt-3 border-t border-surface-border/55 pt-3',
-      ].join(' ')}
-    >
-      <div className="flex flex-col gap-0.5">
-        <p className="text-sm font-semibold text-text-primary">{editingId
-          ? t('settings:blocks.moaAgents.roles.editRoleTitle', { defaultValue: 'Edit agent role' })
-          : t('settings:blocks.moaAgents.roles.addRoleTitle', { defaultValue: 'Add agent role' })}</p>
-        {editingId && (
-          <p className="text-[11px] font-mono text-text-muted">Role ID: {editingId}</p>
+    <div className={embedded ? '' : 'mt-3 border-t border-divider pt-3'} data-ui="agent-role-form">
+      <div className="[&>*:first-child]:border-t-0">
+        <FieldRow
+          htmlFor="agent-role-name"
+          label={t('core:agentSetup.name', { defaultValue: 'Role name' })}
+          status={templateLabel
+            ? t('settings:blocks.moaAgents.roles.fromTemplate', { defaultValue: 'From the {{name}} template', name: templateLabel })
+            : null}
+        >
+          <input
+            id="agent-role-name"
+            type="text"
+            placeholder={t('settings:blocks.moaAgents.roles.namePlaceholderShort', { defaultValue: 'e.g. Security Reviewer' })}
+            value={form.name}
+            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            className={`${SETTINGS_INPUT} w-64`}
+          />
+        </FieldRow>
+
+        {activeFormProvider ? (
+          <MoaRoleModelPicker
+            key={activeFormProvider.id}
+            id="agent-role-model"
+            layout="row"
+            rowLabel={modelLabel}
+            leading={providerSelect}
+            trailing={effortSelect}
+            provider={activeFormProvider}
+            models={activeFormModels}
+            value={form.model}
+            onChange={(model) => setForm((previous) => ({ ...previous, model, reasoningEffort: '' }))}
+            customInputEnabled={customModelInputEnabled}
+          />
+        ) : (
+          // Without a set-up provider there is no model list; the saved model ID can still be typed.
+          <FieldRow htmlFor="agent-role-model" label={modelLabel} status={providerMissingHint}>
+            <div className="flex flex-wrap items-center justify-end gap-1">
+              {providerSelect}
+              {form.providerId ? (
+                <input
+                  id="agent-role-model"
+                  type="text"
+                  data-ui="agent-role-saved-model"
+                  placeholder={t('core:agentFailureNotice.modelId', { defaultValue: 'Model ID from this provider' })}
+                  value={form.model}
+                  onChange={(e) => setForm((f) => ({ ...f, model: e.target.value, reasoningEffort: '' }))}
+                  className={`${SETTINGS_INPUT} w-44`}
+                />
+              ) : null}
+            </div>
+          </FieldRow>
         )}
+
+        {allowWriteToggle ? (
+          <FieldRow
+            label={t('settings:blocks.moaAgents.roles.canWriteFiles', { defaultValue: 'Can change files' })}
+            description={t('settings:blocks.moaAgents.roles.canWriteFilesDescription', { defaultValue: 'Its changes are reviewed before they reach your project.' })}
+          >
+            <SettingsSwitch
+              checked={form.canWriteFiles}
+              label={t('settings:blocks.moaAgents.roles.canWriteFiles', { defaultValue: 'Can change files' })}
+              onChange={() => setForm((f) => ({ ...f, canWriteFiles: !f.canWriteFiles }))}
+            />
+          </FieldRow>
+        ) : null}
+
+        {allowSystemPrompt ? (
+          // A disclosure row: the text box opens under the row that opens it.
+          <div className="border-t border-divider">
+            <button
+              type="button"
+              aria-expanded={showSystemPrompt}
+              onClick={() => setShowSystemPrompt((v) => !v)}
+              className="flex min-h-[3.25rem] w-full items-center justify-between gap-4 py-3 text-left"
+              data-ui="agent-role-instructions-toggle"
+            >
+              <span>
+                <span className="block text-[13px] font-medium text-text-primary">
+                  {t('settings:blocks.moaAgents.roles.instructionsLabel', { defaultValue: 'Role instructions' })}
+                </span>
+                <span className="mt-0.5 block text-[12px] leading-[1.125rem] text-text-secondary">
+                  {form.systemPrompt
+                    ? t('settings:blocks.moaAgents.roles.instructionsSet', { defaultValue: '{{count}} characters', count: form.systemPrompt.length })
+                    : t('settings:blocks.moaAgents.roles.instructionsOptional', { defaultValue: 'Optional. Added to every task this role gets.' })}
+                </span>
+              </span>
+              <span aria-hidden="true" className="settings-chevron mr-2" data-dir={showSystemPrompt ? 'up' : 'down'} />
+            </button>
+            {showSystemPrompt ? (
+              <textarea
+                rows={6}
+                aria-label={t('settings:blocks.moaAgents.roles.instructionsLabel', { defaultValue: 'Role instructions' })}
+                placeholder={t('settings:blocks.moaAgents.roles.instructionsPlaceholder', { defaultValue: 'Optional instructions for this agent role (max 2000 chars)' })}
+                value={form.systemPrompt}
+                onChange={(e) => setForm((f) => ({ ...f, systemPrompt: e.target.value.slice(0, 2000) }))}
+                className="mb-3 w-full resize-y rounded-md border border-surface-border bg-surface px-3 py-2 font-mono text-[12px] leading-5 text-text-primary outline-none transition-colors placeholder:text-text-muted hover:border-border-hover focus:border-accent/50 focus:ring-1 focus:ring-accent/20"
+              />
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      <input
-        type="text"
-        placeholder={t('settings:blocks.moaAgents.roles.namePlaceholder', { defaultValue: 'Role name (e.g. Security Reviewer)' })}
-        value={form.name}
-        onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-        className="w-full rounded-md border border-surface-border bg-surface px-3 py-2 text-[13px] text-text-primary outline-none transition-colors placeholder-text-muted/60 hover:border-border-hover focus:border-accent/50 focus:ring-1 focus:ring-accent/20"
-      />
+      {formError ? <p role="alert" className="py-2 text-[12px] text-danger-soft">{formError}</p> : null}
 
-      <select
-        value={form.providerId}
-        onChange={(e) => setForm((f) => ({ ...f, providerId: e.target.value, model: '' }))}
-        className="w-full cursor-pointer rounded-md border border-surface-border bg-surface px-3 py-2 text-[13px] text-text-secondary outline-none transition-colors hover:border-border-hover focus:border-accent/50 focus:ring-1 focus:ring-accent/20"
-      >
-        <option value="">{t('settings:blocks.moaAgents.roles.providerPlaceholder', { defaultValue: 'Select provider...' })}</option>
-        {configuredProviders.map((p) => (
-          <option key={p.id} value={p.id}>{p.name}</option>
-        ))}
-      </select>
-
-      {activeFormProvider && (
-        <>
-          {modelOptions.length > 0 ? (
-            <select
-              value={form.model}
-              onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
-              className="w-full cursor-pointer rounded-md border border-surface-border bg-surface px-3 py-2 text-[13px] text-text-secondary outline-none transition-colors hover:border-border-hover focus:border-accent/50 focus:ring-1 focus:ring-accent/20"
-            >
-              <option value="">{t('settings:blocks.moaAgents.roles.modelPlaceholder', { defaultValue: 'Select model...' })}</option>
-              {modelOptions.map((m) => (
-                <option key={m.id} value={m.id}>{m.label || m.id}</option>
-              ))}
-            </select>
-          ) : (
-            <input
-              type="text"
-              placeholder={t('settings:blocks.moaAgents.roles.modelIdPlaceholder', { defaultValue: 'Model ID (e.g. gpt-4o)' })}
-              value={form.model}
-              onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
-              className="w-full rounded-md border border-surface-border bg-surface px-3 py-2 text-[13px] text-text-primary outline-none transition-colors placeholder-text-muted/60 hover:border-border-hover focus:border-accent/50 focus:ring-1 focus:ring-accent/20"
-            />
-          )}
-
-          {customModelInputEnabled && modelOptions.length > 0 && (
-            <input
-              type="text"
-              placeholder={t('settings:blocks.moaAgents.roles.openRouterRoutePlaceholder', { defaultValue: 'Or enter a custom OpenRouter route ID' })}
-              value={form.model}
-              onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
-              className="w-full rounded-md border border-surface-border bg-surface px-3 py-2 text-[13px] text-text-primary outline-none transition-colors placeholder-text-muted/60 hover:border-border-hover focus:border-accent/50 focus:ring-1 focus:ring-accent/20"
-            />
-          )}
-        </>
-      )}
-
-      {form.templateLabel && (
-        <div className="border-y border-surface-border/55 py-2 text-[11px] text-text-tertiary">
-          <span className="font-semibold text-text-secondary">{t('settings:blocks.moaAgents.roles.sourceTemplateLabel', { defaultValue: 'Source template:' })}</span> {form.templateLabel} <span className="text-text-muted ml-1">(v{Number(form.templateVersion || 1)})</span>
-        </div>
-      )}
-
-      {allowWriteToggle && (
-        <div className="mt-1 flex items-center justify-between border-y border-surface-border/55 py-2 transition-colors">
-          <div>
-            <p className="text-[13px] font-medium text-text-primary">Allow staged file writes</p>
-            <p className="text-[11px] text-text-tertiary mt-0.5">When enabled and policy allows, this agent can stage `write_file` suggestions.</p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={form.canWriteFiles}
-            aria-label="Allow staged file writes"
-            onClick={() => setForm((f) => ({ ...f, canWriteFiles: !f.canWriteFiles }))}
-            className={[
-              'relative ml-3 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-75',
-              form.canWriteFiles ? 'bg-accent' : 'bg-surface-panel border border-surface-border',
-            ].join(' ')}
-            title={form.canWriteFiles ? 'Click to disable' : 'Click to enable'}
-          >
-            <span className={[
-              'inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform duration-75',
-              form.canWriteFiles ? 'translate-x-4 border border-accent' : 'translate-x-1 border border-surface-border',
-            ].join(' ')} />
-          </button>
-        </div>
-      )}
-
-      {allowSystemPrompt && (
-        <div className="flex flex-col gap-2 mt-1">
-          <button
-            onClick={() => setShowSystemPrompt((v) => !v)}
-            className="self-start text-[11px] font-medium text-accent hover:text-accent-hover transition-colors"
-          >
-            {showSystemPrompt
-              ? t('settings:blocks.moaAgents.roles.hideAdvancedInstructions', { defaultValue: 'Hide advanced role instructions' })
-              : t('settings:blocks.moaAgents.roles.showAdvancedInstructions', { defaultValue: 'Advanced role instructions' })}
-          </button>
-
-          {showSystemPrompt && (
-            <textarea
-              rows={4}
-              placeholder={t('settings:blocks.moaAgents.roles.instructionsPlaceholder', { defaultValue: 'Optional instructions for this agent role (max 2000 chars)' })}
-              value={form.systemPrompt}
-              onChange={(e) => setForm((f) => ({ ...f, systemPrompt: e.target.value.slice(0, 2000) }))}
-              className="w-full resize-none rounded-md border border-surface-border bg-surface px-3 py-2 font-mono text-[13px] text-text-primary outline-none transition-colors placeholder-text-muted/60 hover:border-border-hover focus:border-accent/50 focus:ring-1 focus:ring-accent/20"
-            />
-          )}
-        </div>
-      )}
-
-      {formError && <p className="text-[12px] font-medium text-danger-soft px-1 mt-1">{formError}</p>}
-
-      <div className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-surface-border/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         {editingId ? (
-          <button
-            type="button"
-            onClick={onDelete}
-            className="min-h-8 rounded-md px-2 text-[12px] font-medium text-text-muted transition-colors hover:bg-danger-bg hover:text-danger-soft"
-          >
-            {t('settings:blocks.moaAgents.roles.removeDialog.confirm', { defaultValue: 'Remove role' })}
+          <button type="button" onClick={onDelete} className={`${SETTINGS_BUTTON} -ml-2.5 !border-transparent !text-danger-soft hover:!bg-danger-bg`}>
+            {t('settings:blocks.moaAgents.roles.removeRole', { defaultValue: 'Remove role' })}
           </button>
         ) : <span />}
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="min-h-8 rounded-md px-3 py-1.5 text-[12px] font-medium text-text-secondary transition-colors hover:bg-surface-panel hover:text-text-primary"
-          >
+          <button type="button" onClick={onCancel} className={SETTINGS_BUTTON}>
             {t('core:common.cancel', { defaultValue: 'Cancel' })}
           </button>
           <button
             type="button"
             onClick={onSave}
-            className="min-h-8 rounded-md bg-accent px-3 py-1.5 text-[12px] font-semibold text-surface transition-colors hover:bg-accent-hover"
+            className="inline-flex h-7 items-center rounded-md bg-primary-fill px-2.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-fill-hover"
           >
             {editingId
               ? t('settings:blocks.moaAgents.roles.saveChanges', { defaultValue: 'Save changes' })

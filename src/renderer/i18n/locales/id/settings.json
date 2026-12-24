@@ -1,141 +1,128 @@
 {
-  "shell": {
-    "badges": {
-      "projectRootSet": "kumpulan akar proyek",
-      "projectRootMissing": "akar proyek hilang",
-      "languageSystem": "bahasa: sistem",
-      "languageNamed": "bahasa: {{label}}",
-      "updatesNamed": "pembaruan: {{status}}",
-      "updatesIdle": "pembaruan menganggur",
-      "uiScale": "di {{percent}}%{{modeSuffix}}",
-      "uiScaleAutoSuffix": "mobil",
-      "typographyScale": "teks {{percent}}%",
-      "providersCount": "{{count}} providers",
-      "configuredCount": "{{count}} dikonfigurasi",
-      "noProvidersConfigured": "tidak ada providers yang dikonfigurasi",
-      "permissionMode": "izin: {{mode}}",
-      "liveStreamOn": "siaran langsung aktif",
-      "liveStreamOff": "streaming langsung mati",
-      "debugVisible": "debug terlihat",
-      "debugHidden": "debug disembunyikan",
-      "compressionOn": "kompresi aktif",
-      "compressionOff": "kompresi mati",
-      "threshold": "ambang batas {{value}}",
-      "globalMemoryContextOn": "konteks memori global aktif",
-      "globalMemoryContextOff": "konteks memori global nonaktif",
-      "enabled": "diaktifkan",
-      "disabled": "dengan disabilitas",
-      "rolesCount": "Peran {{count}}",
-      "tier": "tingkat: {{tier}}",
-      "projectSelected": "proyek dipilih",
-      "noActiveProject": "tidak ada proyek aktif",
-      "threadSelected": "percakapan dipilih",
-      "noActiveThread": "tidak ada percakapan yang aktif"
-    }
-  },
   "categories": {
     "general": {
       "label": "Umum",
-      "description": "Language, product guidance, updates, and app information."
+      "description": "Bahasa, panduan produk, pembaruan, dan informasi aplikasi."
     },
     "appearance": {
       "label": "Tampilan",
-      "description": "Choose a theme, interface density, reading scale, and workspace tone."
+      "description": "Pilih tema, kepadatan antarmuka, skala baca, dan nuansa ruang kerja."
     },
     "terminal": {
       "label": "Terminal",
-      "description": "Configure terminal type, shell, working folder, and interaction behavior."
+      "description": "Atur fon terminal, shell, folder kerja, dan perilaku interaksi."
     },
     "agents": {
       "label": "Agen",
-      "description": "Set persistent instructions and manage Subagent roles."
+      "description": "Tetapkan instruksi tetap dan kelola peran subagen."
     },
     "providers": {
-      "label": "Providers",
-      "description": "Provider connections, credentials, OpenAI account access, and Project Knowledge when enabled."
+      "label": "Penyedia",
+      "description": "Masuk ke akun, simpan kunci API, dan periksa model lokal."
     },
     "toolsSafety": {
-      "label": "Safety",
-      "description": "Execution mode and concise guardrail behavior."
+      "label": "Keamanan",
+      "description": "Mode eksekusi, batas pengaman, dan perintah yang selalu diizinkan."
     },
     "dataPrivacy": {
       "label": "Data",
-      "description": "Export, restore, delete, or reset local ADDOM data."
+      "description": "Ekspor, impor, hapus, atau atur ulang data lokal ADDOM."
+    },
+    "browser": {
+      "label": "Browser",
+      "description": "Mesin pencari, cookie, situs yang diblokir, dan data penjelajahan."
     }
   },
   "sections": {
     "general": {
-      "instructions": {
-        "title": "Panduan Penggunaan",
-        "summary": "Buka panduan dalam aplikasi untuk mengetahui perilaku saat ini, default keselamatan, dan alur kerja."
-      },
       "language": {
-        "title": "Bahasa",
-        "summary": "Select the ADDOM app language."
+        "title": "Bahasa"
       },
       "projectFolder": {
         "title": "Folder Proyek",
         "summary": "Pilih root proyek aktif untuk alat file dan perintah shell."
       },
-      "assistantPrompt": {
-        "title": "Custom instructions",
-        "summary": "Add persistent guidance to each chat turn."
-      },
       "uiScaling": {
-        "title": "Penskalaan UI",
-        "summary": "Adjust shell density and chat text size."
-      },
-      "updates": {
-        "title": "Pembaruan",
-        "summary": "Periksa, unduh, dan instal pembaruan ADDOM."
+        "title": "Ukuran & zoom"
       },
       "about": {
-        "title": "Tentang",
-        "summary": "Versi dan buat informasi."
+        "title": "Tentang"
       },
       "terminal": {
-        "title": "Terminal",
-        "summary": "Set terminal font, shell, start folder, and copy behavior."
+        "title": "Terminal"
       },
       "appearanceMode": {
-        "title": "Theme",
-        "summary": "Choose light, dark, or system appearance."
+        "title": "Tema"
       },
       "backgroundTone": {
-        "title": "Background",
-        "summary": "Choose a gray workspace tone."
+        "title": "Latar belakang"
+      },
+      "accent": {
+        "title": "Aksen"
+      },
+      "syntaxScheme": {
+        "title": "Penyorotan kode"
+      },
+      "fonts": {
+        "title": "Font"
+      },
+      "customColors": {
+        "title": "Warna kustom"
+      },
+      "fontsAndCode": {
+        "title": "Font dan kode"
       }
     },
     "providers": {
       "apiKeys": {
-        "title": "API Keys",
-        "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+        "title": "Kunci API",
+        "summary": "Kunci dienkripsi dan tetap di perangkat ini."
       },
       "openAiKnowledgeBase": {
-        "title": "Project Knowledge",
-        "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+        "title": "Pengetahuan Proyek",
+        "summary": "Berkas lingkup proyek untuk pencarian OpenAI file_search saat alat yang dihosting diaktifkan dalam konfigurasi lanjutan."
+      },
+      "autoCompact": {
+        "title": "Pemadatan otomatis",
+        "summary": "Saat percakapan mencapai ukuran ini, pesan lama diringkas agar model punya ruang untuk terus bekerja. Di chat, /auto-compact melakukan hal yang sama."
+      },
+      "accounts": {
+        "title": "Akun",
+        "summary": "Masuk dengan langganan Anda, atau pakai kunci API."
+      },
+      "local": {
+        "title": "Lokal",
+        "summary": "Model yang berjalan di komputer ini."
       }
     },
     "toolsSafety": {
       "executionMode": {
-        "title": "Modus Eksekusi",
-        "summary": "Choose how much ADDOM should pause before running tools."
+        "title": "Modus Eksekusi"
       },
       "commandSafety": {
-        "title": "Guardrails",
-        "summary": "Hard guardrails and first-risky-use behavior."
+        "title": "Batas pengaman"
+      },
+      "alwaysAllowed": {
+        "title": "Perintah yang selalu diizinkan",
+        "description": "Perintah yang Anda pilih \"Selalu izinkan\" dari sebuah persetujuan. Perintah ini berjalan di proyeknya tanpa bertanya. Hapus salah satunya agar ditanya lagi.",
+        "empty": "Tidak ada perintah yang selalu diizinkan.",
+        "currentProject": "Proyek saat ini",
+        "remove": "Hapus",
+        "removeAria": "Berhenti selalu mengizinkan {{command}}"
       }
     },
     "moa": {
+      "policy": {
+        "title": "Delegasi"
+      },
       "agents": {
-        "title": "Agent roles",
-        "summary": "Configure agent roles, models, skills, and instructions."
+        "title": "Peran agen",
+        "summary": "Atur peran agen, model, keterampilan, dan instruksi."
       }
     },
     "dataPrivacy": {
       "resetCleanup": {
-        "title": "Setel Ulang & Pembersihan",
-        "summary": "Ekspor/impor percakapan JSON dan lakukan pembersihan di cakupan percakapan, proyek, atau workspace."
+        "title": "Setel Ulang & Pembersihan"
       }
     }
   },
@@ -143,16 +130,10 @@
     "permissionRow": {
       "alwaysOn": "Selalu aktif",
       "toggleSetting": "Alihkan pengaturan",
-      "unavailable": "Tidak tersedia",
-      "clickToDisable": "Klik untuk menonaktifkan",
-      "clickToEnable": "Klik untuk mengaktifkan"
+      "unavailable": "Tidak tersedia"
     }
   },
   "alerts": {
-    "executionModeSaveFailed": {
-      "title": "Penyimpanan Mode Eksekusi Gagal",
-      "message": "ADDOM could not persist the selected access mode. The UI was reset to the last saved value."
-    },
     "languageSaveFailed": {
       "title": "Penyimpanan Bahasa Gagal",
       "message": "ADDOM tidak dapat mempertahankan bahasa aplikasi yang dipilih."
@@ -166,27 +147,18 @@
       "message": "ADDOM tidak dapat mempertahankan pengaturan penskalaan UI yang dipilih."
     },
     "appearanceSaveFailed": {
-      "title": "Theme Save Failed",
-      "message": "ADDOM could not persist the selected theme."
+      "title": "Gagal Menyimpan Tema",
+      "message": "ADDOM tidak dapat menyimpan tema yang dipilih."
     },
     "backgroundToneSaveFailed": {
-      "title": "Background Tone Save Failed",
-      "message": "ADDOM could not persist the selected background tone."
+      "title": "Gagal Menyimpan Nuansa Latar",
+      "message": "ADDOM tidak dapat menyimpan nuansa latar yang dipilih."
     },
     "backgroundToneRestartRequired": {
-      "message": "The running ADDOM main process did not acknowledge the new background tone. Restart the app so the main process reloads the updated settings handlers."
+      "message": "Proses utama ADDOM yang berjalan tidak mengonfirmasi nuansa latar baru. Mulai ulang aplikasi agar proses utama memuat ulang penangan pengaturan yang diperbarui."
     }
   },
   "blocks": {
-    "instructions": {
-      "title": "Panduan Penggunaan",
-      "description": "Tinjau perilaku ADDOM saat ini, default keselamatan, dan panduan alur kerja.",
-      "guideLabel": "Panduan Dalam Aplikasi",
-      "guideVersion": "Versi {{version}}",
-      "guideUpdated": "{{date}} yang diperbarui",
-      "openGuide": "Buka Panduan",
-      "note": "Gunakan panduan ini sebagai referensi cepat tentang bagaimana mode chat, persetujuan, memori, [[canon:artifacts]], dan [[canon:moa]] saat ini berperilaku."
-    },
     "projectFolder": {
       "title": "Folder Akar Proyek",
       "description": "Pilih root proyek aktif yang digunakan ADDOM untuk alat file dan perintah shell.",
@@ -196,131 +168,110 @@
     },
     "executionMode": {
       "title": "Modus Eksekusi",
-      "description": "Permukaan sekunder untuk mode [[canon:ask]] / [[canon:autonomy]] / [[canon:full_access]] default yang digunakan dengan mengeksekusi putaran.",
-      "noticeLabel": "[[canon:info]]",
-      "currentDefault": "Default saat ini:",
+      "description": "Setiap utas menyimpan modenya sendiri; ubah melalui pemilih mode di header obrolan.",
       "mode": {
         "ask": "[[canon:ask]]",
         "autonomy": "[[canon:autonomy]]",
         "fullAccess": "[[canon:full_access]]"
       },
       "summary": {
-        "ask": "Eksekusi secara bergantian dilanjutkan secara normal untuk tindakan aman workspace dan jeda ketika langkah-langkah yang lebih berisiko terhadap jaringan, instalasi, atau host memerlukan persetujuan.",
-        "autonomy": "Giliran Execute dapat berjalan di dalam workspace Guardrails tanpa konfirmasi rutin. Blok keras dan tindakan di luar cakupan tetap ditampilkan secara eksplisit.",
-        "fullAccess": "Eksekusi secara otomatis menyetujui alat untuk sesi ini sementara kebijakan tegas yang tegas menolak masih memblokir jalur berbahaya."
+        "ask": "Perubahan proyek dan perintah aman berjalan otomatis. Meminta izin sebelum tindakan berisiko, akses jaringan, atau akses di luar proyek.",
+        "autonomy": "Menjalankan perintah proyek tanpa pertanyaan rutin. Meminta persetujuan saat penggunaan jaringan atau instalasi pertama dalam sesi proyek; akses di luar proyek dan perubahan terlindungi tetap meminta persetujuan.",
+        "fullAccess": "[[canon:full_access]] dapat menjalankan perintah destruktif, melakukan instalasi global, dan meminta akses host dengan hak istimewa tanpa bertanya. Menghapus atau memindahkan di luar proyek selalu meminta persetujuan dalam setiap mode; folder sementara sistem dikecualikan pada [[canon:full_access]]. Lokasi terlindungi dan operasi terlarang tetap diblokir."
       },
-      "notice": "Jalankan bergantian menggunakan default yang disimpan ini. Mode Rencana dan Berpikir menjaga tampilan default yang sama di chat tetapi jangan menjalankan alat secara membabi buta."
-    },
-    "assistantPrompt": {
-      "title": "Custom instructions",
-      "description": "Add persistent guidance to each chat turn.",
-      "placeholder": "Contoh: Lebih suka TypeScript. Jaga agar perubahan kode tetap minimal dan uji terlebih dahulu. Jangan gunakan Tailwind.",
-      "save": "Save instructions"
+      "defaultLabel": "Bawaan untuk utas baru"
     },
     "language": {
       "title": "Bahasa",
-      "description": "Pilih bahasa aplikasi ADDOM hanya untuk permukaan UI perender.",
+      "description": "Pilih bahasa antarmuka ADDOM.",
       "appLanguage": "Bahasa aplikasi",
-      "systemDefaultDescription": "Default sistem mengikuti bahasa OS Anda. Balasan asisten, perilaku [[canon:backend]], perintah, dan teknis tokens tetap dalam bahasa Inggris kanonik.",
-      "savedSetting": "Pengaturan tersimpan",
-      "currentRendererLocale": "Lokal penyaji saat ini",
-      "systemResolvedNotice": "Bahasa sistem Anda saat ini ditetapkan ke {{label}}. Jika lokal tersebut belum dikirimkan, ADDOM akan kembali ke bahasa Inggris.",
+      "systemDefaultDescription": "Default sistem mengikuti bahasa sistem operasi Anda. Jawaban asisten bergantung pada permintaan Anda; keluaran perintah mungkin menggunakan bahasa lain.",
+      "systemResolvedNotice": "Mengikuti sistem Anda: {{label}}.",
       "validationOnlyNotice": "{{label}} adalah lokal validasi. Itu tetap tersembunyi dari pengaturan rilis normal dan hanya boleh diaktifkan selama pemeriksaan pelokalan.",
       "savedOnlyNotice": "{{label}} disimpan, namun ADDOM saat ini hanya mengirimkan string penyaji berbahasa Inggris. UI tetap dalam bahasa Inggris hingga lokal tersebut dikirimkan."
     },
     "apiKeys": {
       "title": "API Keys & Identitas",
-      "description": "Konfigurasikan kredensial dan identitas provider jarak jauh. providers lokal seperti Ollama mungkin tidak memerlukan kunci.",
-      "noProviders": "Tidak ada providers yang tersedia untuk dikonfigurasi.",
-      "cursor": {
-        "accountMethod": "Cursor account",
-        "runtimeReady": "Runtime {{version}} is ready",
-        "runtimeMissing": "Cursor Agent runtime is not installed.",
-        "installRuntime": "Install runtime",
-        "installingRuntime": "Installing runtime",
-        "checkRuntime": "Check runtime",
-        "executionScope": "Composer 2.5 runs in Chat Execute with Full Access.",
-        "accountConnected": "Cursor account connected",
-        "accountDisconnected": "Cursor account not connected",
-        "connect": "Connect account",
-        "disconnect": "Disconnect",
-        "disconnectTitle": "Disconnect Cursor?",
-        "disconnectMessage": "ADDOM will stop using this Cursor account until you reconnect. Your API key and project files are unchanged.",
-        "apiKeyLabel": "Cursor API key",
-        "actionFailed": "Cursor could not complete this action."
-      },
-      "loginErrors": {
-        "callbackPortInUse": "Port panggilan balik login OpenAI lokal sudah digunakan. Coba lagi alur login atau tutup proses konflik dan coba lagi.",
-        "consentDenied": "Langkah persetujuan browser OpenAI dibatalkan atau ditolak. Mulai alur login lagi untuk mencoba lagi.",
-        "callbackNotCompleted": "Proses masuk browser OpenAI tidak menyelesaikan panggilan balik localhost. Coba lagi alur login dan selesaikan persetujuan sebelum kembali ke ADDOM.",
-        "browserOpenFailed": "ADDOM tidak dapat membuka halaman login OpenAI secara otomatis. Gunakan Buka browser lagi atau Salin tautan login.",
-        "missingAuthUrl": "Tautan login OpenAI tidak lagi tersedia. Mulai alur masuk lagi untuk meminta tautan browser baru.",
-        "bridgeProcessExited": "Codex runtime berhenti saat menunggu panggilan balik browser OpenAI. Mulai alur login lagi.",
-        "loginTimedOut": "Alur login OpenAI habis waktunya sebelum panggilan balik browser selesai. Mulai alur login lagi untuk mencoba lagi."
-      },
-      "loginAlerts": {
-        "unavailable": "Login Akun OpenAI Tidak Tersedia",
-        "callbackPortInUse": "Port Panggilan Balik Lokal Sibuk",
-        "consentDenied": "Persetujuan Browser Ditolak",
-        "callbackNotCompleted": "Panggilan Balik Browser Tidak Lengkap",
-        "browserOpenFailed": "Peluncuran Peramban Gagal",
-        "missingAuthUrl": "Tautan Masuk Tidak Tersedia",
-        "bridgeProcessExited": "Codex Runtime Berhenti",
-        "loginTimedOut": "Waktu Masuk Habis"
-      },
+      "description": "Konfigurasikan kredensial dan identitas penyedia jarak jauh. penyedia lokal seperti Ollama mungkin tidak memerlukan kunci.",
+      "noProviders": "Tidak ada penyedia yang dapat dikonfigurasi.",
       "account": {
-        "connected": "Sesi akun OpenAI terhubung.",
-        "waitingForCallback": "Selesaikan proses masuk dan persetujuan di browser, lalu kembali setelah panggilan balik localhost selesai.",
-        "waitingForBrowser": "ADDOM sedang menunggu alur login browser dimulai.",
-        "notCompleted": "Login akun OpenAI belum selesai.",
-        "storedKeyInactive": "API key yang disimpan tetap tersedia tetapi tidak aktif.",
-        "preparingRuntime": "Mempersiapkan Codex runtime",
         "reconnect": "Hubungkan kembali",
-        "continueInBrowser": "Lanjutkan di browser",
-        "openBrowserAgain": "Buka peramban lagi",
-        "copyLoginLink": "Salin tautan masuk",
         "copiedLink": "Tautan disalin"
       },
       "accessMethod": {
-        "label": "Sign in with",
-        "apiKey": "API key",
-        "openAiAccount": "akun OpenAI",
-        "selectedAccount": "Using your OpenAI account.",
-        "selectedApiKey": "Using an API key."
+        "label": "Masuk menggunakan",
+        "apiKey": "Kunci API",
+        "chatgptPlan": "Paket ChatGPT"
       },
       "localProvider": {
-        "label": "provider lokal",
         "downloadTitle": "Unduh {{name}}",
-        "running": "Running - {{count}} model{{suffix}}",
-        "notRunning": "Tidak berjalan"
+        "notRunning": "Tidak berjalan",
+        "modelCount": "Model: {{total}}"
       },
       "removeDialog": {
         "title": "Hapus API Key",
         "message": "Hapus API key untuk {{name}}?",
         "confirm": "Hapus Kunci"
       },
-      "disconnectDialog": {
-        "title": "Putuskan sambungan Akun OpenAI",
-        "message": "Putuskan sambungan sesi akun OpenAI yang disimpan untuk profil ADDOM ini?",
-        "confirm": "Putuskan"
-      },
       "copyFailed": {
-        "title": "Penyalinan Gagal",
-        "message": "ADDOM tidak dapat menyalin link login akun OpenAI ke clipboard."
+        "title": "Penyalinan Gagal"
       },
       "apiKeyInput": {
         "placeholder": "Tempel API key Anda...",
+        "inputLabel": "Kunci API {{name}}",
         "save": "Simpan kunci",
-        "getKeyTitle": "Dapatkan API key dari {{name}}"
+        "saveFor": "Simpan kunci {{name}}",
+        "getKeyTitle": "Dapatkan API key dari {{name}}",
+        "getKey": "Dapatkan kunci"
       },
-      "configured": "Dikonfigurasi",
       "saved": "Disimpan",
       "replaceKey": "Ganti kunci",
-      "recommendedAccount": {
-        "title": "Recommended for OpenAI",
-        "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-        "action": "Use OpenAI account"
-      }
+      "replaceKeyFor": "Ganti kunci {{name}}",
+      "removeKeyFor": "Hapus kunci {{name}}",
+      "status": {
+        "connected": "Terhubung",
+        "notConnected": "Belum terhubung",
+        "signingIn": "Sedang masuk",
+        "keySaved": "Kunci tersimpan",
+        "notSet": "Belum diatur",
+        "running": "Berjalan"
+      },
+      "chatgptPlan": {
+        "addImageKey": "Tambah kunci",
+        "imageKeyMissing": "Dengan paket ChatGPT, pembuatan gambar memerlukan kunci API OpenAI dan ditagihkan ke kunci itu. Obrolan tetap memakai paket Anda.",
+        "imageKeySaved": "Dengan paket ChatGPT, pembuatan gambar ditagihkan ke kunci API OpenAI yang Anda simpan.",
+        "continue": "Lanjutkan dengan ChatGPT",
+        "using": "Menggunakan paket ChatGPT",
+        "switched": "Beralih ke akun ini",
+        "accountMenu": "Akun",
+        "accountMenuLabel": "Akun ChatGPT",
+        "switchTo": "Beralih",
+        "signOutOthers": "Keluar dari akun lain",
+        "signOutOthersTitle": "Keluar dari akun lain",
+        "signOutOthersMessage": "{count, plural, other {Hapus # akun ChatGPT lain dari ADDOM? Akun yang dipakai tetap masuk.}}",
+        "waiting": "Selesaikan proses masuk di browser Anda.",
+        "workspaceHint": "Gunakan ruang kerja yang Anda hubungkan sebelumnya. Untuk akun atau ruang kerja lain, pilih Tambah akun.",
+        "copyLink": "Salin tautan masuk",
+        "copyFailed": "ADDOM tidak dapat menyalin tautan masuk.",
+        "account": "Akun ChatGPT",
+        "signInAgain": "Sesi masuk ini telah berakhir. Masuk lagi untuk terus menggunakan paket Anda.",
+        "addAccount": "Tambah akun",
+        "signOut": "Keluar",
+        "signOutTitle": "Keluar dari ChatGPT",
+        "signOutMessage": "Hapus {{email}} dari ADDOM? Anda dapat masuk lagi kapan saja.",
+        "use": "Gunakan",
+        "welcomeTitle": "Anda menggunakan paket ChatGPT",
+        "welcomeMessage": "Penggunaan yang memenuhi syarat di ADDOM kini memakai paket ChatGPT Anda. Anda dapat mengelolanya di pengaturan ChatGPT.",
+        "welcomeDismiss": "Mengerti"
+      },
+      "keyHintTitle": "Kunci tersimpan",
+      "keyCheck": {
+        "works": "Diatur",
+        "rejected": "Ditolak oleh OpenAI",
+        "unreachable": "Tidak dapat memeriksa"
+      },
+      "usage": "Penggunaan",
+      "usageTitle": "Lihat penggunaan dan biaya di OpenAI"
     },
     "chatTypography": {
       "title": "Teks chat",
@@ -329,29 +280,27 @@
       "globalScaleDescription": "Ini menskalakan token teks chat yang sudah dipetakan secara bersamaan. Nilai bawaan per elemen tetap berada di luar Setelan.",
       "typographyScale": "Skala teks",
       "range": "Rentang {{min}}% hingga {{max}}%",
-      "reset": "Mengatur ulang",
+      "reset": "Atur ulang",
       "notice": "Skala ini berlaku untuk token teks yang sudah dipetakan dan digunakan di pesan pengguna, keluaran orkestrator, agen, aliran eksekusi, serta kartu di sekitar chat."
     },
     "uiScaling": {
-      "description": "Kontrol kepadatan ADDOM shell dan penskalaan teks chat dari satu tempat.",
-      "appShellDensity": "Kepadatan aplikasi shell",
-      "appShellDensityDescription": "Mode [[canon:auto]] mengikuti area pandang efektif setelah penskalaan OS. Mode [[canon:manual]] menyematkan kepadatan shell di seluruh layar.",
-      "effective": "{{percent}}% efektif",
-      "auto": "[[canon:auto]]",
-      "manual": "[[canon:manual]]",
-      "autoModeDescription": "Mode [[canon:auto]] menjaga geometri shell tetap selaras pada pengaturan 1080p dan 4K dengan bereaksi terhadap area pandang CSS yang sebenarnya.",
-      "manualModeDescription": "Mode [[canon:manual]] berguna jika Anda menginginkan kepadatan shell yang tetap, apa pun skala tampilannya.",
-      "shellScale": "Skala Shell",
-      "shellScaleDescription": "Ini menskalakan geometri shell tokens yang digunakan oleh sidebar, laci percakapan, rel [[canon:moa]], dan lebar konten chat.",
-      "chatTypographyScale": "Skala teks",
-      "chatTypographyScaleDescription": "Sesuaikan ukuran teks chat bersama kepadatan shell agar kedua lapisan bisa disetel bersamaan.",
-      "range": "Rentang {{min}}% hingga {{max}}%",
-      "reset": "Mengatur ulang",
-      "notice": "Panel yang ditambatkan tetap selaras karena lebar shell dan rel konten diskalakan dari pengaturan bersama yang sama model dan bukannya diciutkan secara independen."
+      "description": "Perbesar atau perkecil semuanya, pilih seberapa ringkas tata letaknya, dan atur ukuran teks obrolan.",
+      "applicationZoom": "Zoom aplikasi",
+      "applicationZoomDescription": "Perbesar seluruh antarmuka. Gunakan {{modifier}} + tambah, kurang, atau 0 untuk memperbesar, memperkecil, atau mengatur ulang zoom.",
+      "applicationZoomSaveFailed": "Zoom aplikasi tidak dapat disimpan. Coba lagi.",
+      "density": "Kepadatan antarmuka",
+      "densityDescription": "Seberapa banyak ruang yang dipakai bilah samping, panel, dan kolom obrolan. Lebih rendah berarti lebih ringkas.",
+      "matchDisplay": "Sesuaikan dengan layar saya",
+      "matchDisplayOn": "Menyesuaikan ukuran layar dan penskalaan sistem. Saat ini {{percent}}%.",
+      "matchDisplayOff": "Memakai ukuran pilihan Anda di setiap layar.",
+      "chatTypographyScale": "Ukuran teks",
+      "chatTypographyScaleDescription": "Ukuran pesan obrolan dan kotak pesan.",
+      "reset": "Atur ulang",
+      "resetTo": "Setel ulang ke {{percent}}%"
     },
     "commandSafety": {
       "title": "Guardrails & diagnostik",
-      "description": "Hard guardrails stay on in all access modes. [[canon:ask]], [[canon:autonomy]], and [[canon:full_access]] only change when approvals interrupt a turn.",
+      "description": "Batas pengaman mutlak tetap aktif dalam semua mode akses. [[canon:ask]], [[canon:autonomy]], dan [[canon:full_access]] hanya mengubah kapan persetujuan menginterupsi giliran.",
       "common": {
         "unknown": "tidak dikenal"
       },
@@ -359,7 +308,7 @@
         "readFile": "Membaca file",
         "writeFile": "Menulis file",
         "listDirectory": "Daftar direktori",
-        "searchCode": "Kode pencarian",
+        "searchCode": "Cari kode",
         "applyArtifactRevision": "Terapkan revisi artefak",
         "toolOperation": "Pengoperasian alat",
         "projectReadonlyShell": "Jalankan perintah shell proyek hanya-baca",
@@ -372,53 +321,75 @@
       },
       "riskyActionApprovals": {
         "title": "Persetujuan tindakan berisiko",
-        "description": "Pengambilan jaringan berisiko pertama dan pemasangan dependensi proyek dapat diingat untuk proyek aktif selama sesi app ini. Path di luar workspace, tindakan destruktif, pemasangan global, dan host access yang ditingkatkan tetap memerlukan persetujuan eksplisit.",
-        "activeProjectScope": "Cakupan sesi proyek aktif:",
-        "noActiveWorkspace": "Belum ada workspace aktif yang terdeteksi. Tindakan berisiko cakupan sesi memori dimulai setelah root proyek terbuka."
+        "activeProjectScope": "Cakupan sesi proyek aktif",
+        "noActiveWorkspace": "Belum ada workspace aktif yang terdeteksi. Tindakan berisiko cakupan sesi memori dimulai setelah root proyek terbuka.",
+        "everyModeTerm": "Setiap mode",
+        "gitTerm": "Metadata Git",
+        "rules": {
+          "ask": "Meminta persetujuan sebelum setiap tindakan berisiko.",
+          "autonomy": "Mengerjakan pekerjaan rutin proyek sendiri. Meminta persetujuan saat pertama kali muncul langkah jaringan atau instalasi yang berisiko.",
+          "fullAccess": "Menjalankan perintah destruktif, instalasi global, dan langkah host dengan hak tinggi tanpa bertanya.",
+          "everyMode": "Menghapus atau memindahkan apa pun di luar proyek selalu meminta persetujuan ([[canon:full_access]] boleh memakai folder sementara sistem). Lokasi yang dilindungi dan operasi terlarang tetap diblokir.",
+          "git": "Perubahan memerlukan persetujuan di [[canon:ask]] dan [[canon:autonomy]]."
+        }
       },
-      "modeEffect": {
-        "title": "Dampak mode",
-        "description": "[[canon:ask]] berhenti pada tindakan berisiko. [[canon:autonomy]] menjaga pekerjaan rutin workspace tetap berjalan dan hanya menginterupsi pada penggunaan jaringan/instalasi berisiko pertama atau blok Guardrails yang ketat. [[canon:full_access]] menyetujui eksekusi rutin secara otomatis, sementara hasil kebijakan hard-deny yang eksplisit tetap memblokir."
-      }
+      "productionDescription": "Batas pengaman mutlak tetap aktif dalam semua mode izin. Persetujuan hanya mengubah kapan giliran berhenti untuk tindakan berisiko.",
+      "productionTitle": "Batas pengaman"
     },
     "moaAgents": {
-      "title": "Agent roles",
-      "description": "Create and manage the agent roles ADDOM can delegate work to.",
+      "title": "Peran agen",
+      "description": "Asisten ADDOM dapat membuat agennya sendiri untuk suatu tugas; peran tersimpan adalah preset opsional.",
       "roles": {
         "guidance": "Nama peran harus unik. ID peran dihasilkan dan tidak dapat diubah.",
         "idLabel": "pengenal:",
         "writesLabel": "menulis:",
         "templateLabel": "templat:",
         "edit": "Sunting",
-        "delete": "Menghapus",
+        "delete": "Hapus",
         "newRole": "Peran agen baru",
-        "addRole": "+ Tambahkan peran agen",
+        "addRole": "Tambah peran",
+        "providerNotSetUp": "Penyedia belum disiapkan",
         "removeDialog": {
           "title": "Hapus Peran Agen",
           "message": "Hapus peran agen ini?",
           "confirm": "Hapus Peran"
         },
-        "editRoleTitle": "Edit agent role",
-        "addRoleTitle": "Add agent role",
-        "namePlaceholder": "Role name (e.g. Security Reviewer)",
-        "providerPlaceholder": "Select provider...",
-        "modelPlaceholder": "Select model...",
-        "modelIdPlaceholder": "Model ID (e.g. gpt-4o)",
-        "openRouterRoutePlaceholder": "Or enter a custom OpenRouter route ID",
-        "sourceTemplateLabel": "Source template:",
-        "hideAdvancedInstructions": "Hide advanced role instructions",
-        "showAdvancedInstructions": "Advanced role instructions",
-        "instructionsPlaceholder": "Optional instructions for this agent role (max 2000 chars)",
-        "saveChanges": "Save changes",
-        "addRoleAction": "Add role"
+        "namePlaceholder": "Nama peran (mis. Peninjau Keamanan)",
+        "providerPlaceholder": "Pilih penyedia...",
+        "modelPlaceholder": "Pilih model...",
+        "modelIdPlaceholder": "ID model (mis. gpt-4o)",
+        "openRouterRoutePlaceholder": "Atau masukkan ID rute OpenRouter khusus",
+        "instructionsPlaceholder": "Instruksi opsional untuk peran agen ini (maks. 2000 karakter)",
+        "saveChanges": "Simpan perubahan",
+        "addRoleAction": "Tambahkan peran",
+        "canWriteFiles": "Boleh mengubah file",
+        "canWriteFilesDescription": "Perubahannya ditinjau sebelum masuk ke proyek Anda.",
+        "searchModels": "Cari model…",
+        "noModelMatches": "Tidak ada model yang cocok dengan pencarian Anda.",
+        "skills": "Keahlian",
+        "blankRole": "Peran kosong",
+        "effortLabel": "Upaya penalaran",
+        "effortHint": "jika asisten tidak menetapkannya",
+        "effortDefault": "Upaya bawaan",
+        "blankRoleDescription": "Mulai dengan kolom kosong.",
+        "create": "Buat",
+        "starterDescription": "Peran yang sudah terisi dan bisa Anda sesuaikan sebelum ditambahkan.",
+        "effortHintSentence": "Dipakai jika asisten tidak menetapkannya.",
+        "fromTemplate": "Dari templat {{name}}",
+        "instructionsLabel": "Instruksi peran",
+        "instructionsOptional": "Opsional. Ditambahkan ke setiap tugas yang diterima peran ini.",
+        "instructionsSet": "{{count}} karakter",
+        "namePlaceholderShort": "mis. Peninjau Keamanan",
+        "providerNotSetUpHint": "{{name}} belum disiapkan di perangkat ini. Tambahkan kunci atau masuk di Penyedia untuk memilih modelnya.",
+        "removeRole": "Hapus peran"
       },
       "templateGallery": {
         "loading": "Memuat katalog keterampilan...",
         "title": "Katalog Keterampilan",
         "skillCount": "Keterampilan {{count}}",
-        "searchPlaceholder": "Keterampilan pencarian...",
+        "searchPlaceholder": "Cari keterampilan...",
         "clearSearch": "Hapus pencarian keterampilan",
-        "searchResults": "{{count}} hasil{{suffix}} untuk \"{{query}}\"{{categorySuffix}}",
+        "searchResults": "Hasil untuk \"{{query}}\"{{categorySuffix}}: {{total}}",
         "inCategory": "di {{category}}",
         "emptySearch": "Tidak ada keahlian yang cocok dengan pencarian Anda.",
         "canWrite": "Bisa menulis",
@@ -436,51 +407,243 @@
           "devops": "DevOps",
           "testing": "Pengujian",
           "content": "Isi",
-          "web": "jaring",
-          "performance": "Pertunjukan",
+          "web": "Web",
+          "performance": "Kinerja",
           "desktop": "Desktop",
           "general": "Umum"
+        },
+        "skills": {
+          "security-web-owasp": {
+            "label": "Auditor keamanan web OWASP",
+            "description": "Peninjau baca-saja yang berfokus pada OWASP untuk risiko web, renderer, IPC, autentikasi, input, dan paparan data."
+          },
+          "api-security-reviewer": {
+            "label": "Peninjau keamanan API dan IPC",
+            "description": "Peninjau baca-saja untuk kontrak keamanan API, IPC, jembatan preload, alat, dan panggilan ke penyedia."
+          },
+          "react-specialist": {
+            "label": "Spesialis renderer React",
+            "description": "Peninjau React untuk alur state renderer, hook, biaya render, dampak pada aksesibilitas, dan ukuran bundle."
+          },
+          "css-ui-polish": {
+            "label": "Ahli penyempurnaan CSS dan UI",
+            "description": "Spesialis UI untuk tata letak responsif, design token, animasi, overflow, dan konsistensi visual."
+          },
+          "node-backend-reviewer": {
+            "label": "Peninjau runtime Node",
+            "description": "Peninjau Node dan proses main Electron untuk ketepatan asinkron, pembersihan sumber daya, keamanan sistem berkas, dan siklus hidup proses."
+          },
+          "database-reviewer": {
+            "label": "Peninjau SQLite dan integritas data",
+            "description": "Peninjau skema SQLite, migrasi, transaksi, bentuk kueri, dan integritas penyimpanan lokal."
+          },
+          "typescript-strictness": {
+            "label": "Auditor tipe dan kontrak",
+            "description": "Memeriksa kejelasan kontrak TypeScript/JavaScript, batas skema, validasi saat runtime, dan asumsi tipe yang tidak aman."
+          },
+          "error-handling-reviewer": {
+            "label": "Peninjau penanganan galat",
+            "description": "Peninjau batas galat, kejelasan diagnostik, percobaan ulang, kegagalan yang terlihat pengguna, dan galat yang diabaikan."
+          },
+          "refactoring-agent": {
+            "label": "Agen refaktor terarah",
+            "description": "Spesialis refaktor kecil yang mempertahankan perilaku untuk SRP dan keterbacaan; mengusulkan perubahan dan hanya menerapkannya bila agen boleh mengubah berkas."
+          },
+          "dependency-auditor": {
+            "label": "Auditor dependensi",
+            "description": "Peninjau dependensi dari sisi keamanan, ukuran bundle, risiko runtime native, lisensi, dan pemeliharaan paket."
+          },
+          "electron-specialist": {
+            "label": "Spesialis runtime Electron",
+            "description": "Spesialis Electron untuk batas main, preload, dan renderer, IPC yang aman, pengemasan, pembaruan, dan perilaku aplikasi desktop."
+          },
+          "test-coverage-analyst": {
+            "label": "Analis cakupan pengujian",
+            "description": "Menemukan celah pengujian bernilai tinggi dan menulis uji regresi deterministik bila boleh mengubah berkas."
+          },
+          "migration-planner": {
+            "label": "Perencana migrasi",
+            "description": "Merencanakan migrasi framework, dependensi, skema, atau arsitektur beserta dampak, urutan, dan risiko rollback."
+          },
+          "i18n-reviewer": {
+            "label": "Peninjau internasionalisasi",
+            "description": "Memeriksa kunci i18n, placeholder ICU, cakupan bahasa, perilaku pseudo-locale, dan teks UI yang ditulis langsung di kode."
+          },
+          "git-workflow-agent": {
+            "label": "Agen alur kerja Git",
+            "description": "Asisten Git baca-saja untuk merangkum diff, batas commit, nama branch, dan deskripsi PR."
+          },
+          "seo-auditor": {
+            "label": "Auditor SEO dan semantik web",
+            "description": "Auditor SEO dan HTML semantik untuk halaman publik, situs dokumentasi, landing page, dan permukaan yang kaya metadata."
+          },
+          "copywriting-reviewer": {
+            "label": "Peninjau teks UX",
+            "description": "Peninjau penulisan UX untuk teks produk, galat, keadaan kosong, label, tooltip, dan diagnostik yang terlihat pengguna."
+          },
+          "memory-leak-hunter": {
+            "label": "Pemburu kebocoran memori",
+            "description": "Menyelidiki kebocoran pada listener, timer, langganan, cache, stream, observer, dan state Electron yang berumur panjang."
+          },
+          "api-design-reviewer": {
+            "label": "Peninjau desain API dan kontrak",
+            "description": "Peninjau konsistensi, kompatibilitas, dan pengalaman pengembang untuk API IPC, preload, alat, pengaturan, dan modul."
+          },
+          "documentation-writer": {
+            "label": "Penulis dokumentasi",
+            "description": "Menyusun dokumentasi yang akurat dan ringkas, runbook, catatan migrasi, referensi API, dan serah terima implementasi berdasarkan kode."
+          },
+          "ui-ux-reviewer": {
+            "label": "Peninjau UI/UX",
+            "description": "Peninjau UX baca-saja untuk kejelasan alur, hierarki, keadaan interaksi, aksesibilitas, dan kerapian produk."
+          },
+          "vite-build-specialist": {
+            "label": "Spesialis build Vite",
+            "description": "Spesialis build renderer dengan Vite, dev server, aset, plugin, variabel lingkungan, dan kaitannya dengan pengemasan Electron."
+          },
+          "agent-skill-designer": {
+            "label": "Perancang skill agen",
+            "description": "Merancang peran agen yang terfokus, metadata skill, pemicu, kontrak keluaran, dan instruksi delegasi MoA."
+          },
+          "tool-surface-architect": {
+            "label": "Arsitek permukaan alat",
+            "description": "Arsitek untuk pemaparan alat ke agen, katalog kemampuan, status aktivasi, anggaran token, dan kesetaraan antarpenyedia."
+          },
+          "security-reviewer": {
+            "label": "Peninjau keamanan",
+            "description": "Peninjau berbasis bukti untuk kerentanan yang dapat dieksploitasi, asumsi kepercayaan yang tidak aman, kegagalan otorisasi, dan paparan data sensitif."
+          },
+          "correctness-reviewer": {
+            "label": "Peninjau ketepatan",
+            "description": "Peninjau baca-saja untuk cacat logika, invarian yang rusak, kasus tepi, state usang, konkurensi, dan risiko regresi."
+          },
+          "performance-analyst": {
+            "label": "Analis kinerja",
+            "description": "Analis berbasis pengukuran untuk jalur kritis, pertumbuhan memori, kerja berulang, biaya payload, dan hambatan skala."
+          },
+          "test-author": {
+            "label": "Penulis pengujian",
+            "description": "Spesialis uji regresi, kontrak, integrasi, dan batas yang terfokus; menulis pengujian hanya bila agen boleh mengubah berkas."
+          },
+          "docs-dx-writer": {
+            "label": "Penulis dokumentasi dan DX",
+            "description": "Penulis berbasis kode untuk dokumentasi pengembang, catatan migrasi, runbook, penyiapan, dan panduan pemecahan masalah."
+          },
+          "systematic-debugger": {
+            "label": "Debugger sistematis",
+            "description": "Penyelidik akar masalah yang mereproduksi, mengisolasi, mengurutkan hipotesis, memverifikasi bukti, dan memperbaiki cacat yang terkonfirmasi."
+          },
+          "accessibility-auditor": {
+            "label": "Auditor aksesibilitas",
+            "description": "Auditor baca-saja berorientasi WCAG untuk semantik, operasi papan ketik, fokus, pembaca layar, kontras, animasi, dan formulir."
+          },
+          "architecture-reviewer": {
+            "label": "Peninjau arsitektur",
+            "description": "Peninjau baca-saja untuk batas kepemilikan, arah dependensi, keterkaitan, kontrak, dan kepaduan desain jangka panjang."
+          },
+          "codebase-explorer": {
+            "label": "Penjelajah kode",
+            "description": "Pemeta cepat baca-saja yang menemukan kepemilikan, jalur eksekusi, kontrak, pengujian, dan bagian yang kemungkinan berubah tanpa mengusulkan suntingan luas."
+          },
+          "implementation-engineer": {
+            "label": "Insinyur implementasi",
+            "description": "Agen pengerjaan umum untuk fitur dan perbaikan terbatas yang memerlukan kode produksi, pengujian, dan verifikasi menyeluruh."
+          },
+          "release-readiness-reviewer": {
+            "label": "Peninjau kesiapan rilis",
+            "description": "Peninjau gerbang rilis baca-saja untuk cakupan penerimaan, migrasi, pengemasan, peluncuran, rollback, observabilitas, dan risiko operasional."
+          },
+          "product-requirements-analyst": {
+            "label": "Analis kebutuhan produk",
+            "description": "Analis antara produk dan teknik yang mengubah tujuan dan masukan yang berantakan menjadi perilaku yang jelas batasnya, kriteria penerimaan, keadaan, dan keputusan terbuka."
+          },
+          "data-pipeline-engineer": {
+            "label": "Insinyur pipeline data",
+            "description": "Spesialis data untuk penyerapan, transformasi, evolusi skema, idempotensi, silsilah, kualitas, dan pemulihan pada jalur batch atau streaming."
+          },
+          "llm-evaluation-engineer": {
+            "label": "Insinyur evaluasi LLM",
+            "description": "Spesialis evaluasi fitur berbasis model, lintasan agen, perilaku alat, penilai, dataset, dan gerbang regresi."
+          },
+          "multi-agent-coordinator": {
+            "label": "Koordinator multi-agen",
+            "description": "Mengoordinasikan pemecahan pekerjaan kompleks menjadi tugas agen yang tidak tumpang tindih, dengan dependensi, kepemilikan, kondisi berhenti, dan titik integrasi."
+          },
+          "provider-runtime-investigator": {
+            "label": "Penyelidik runtime penyedia",
+            "description": "Penyelidik lintas penyedia untuk autentikasi, kemampuan model, bentuk permintaan, peristiwa streaming, permukaan alat, dan kegagalan kesetaraan."
+          }
         }
       },
       "runtime": {
-        "title": "Agent settings",
-        "description": "Control delegation and capacity without changing your saved roles.",
-        "enabled": "Enable agents",
-        "disabled": "Agent delegation is disabled.",
-        "summary": "{{profile}} capacity · {{count}} active at once",
-        "delegation": "Agent delegation",
-        "delegationEnabled": "ADDOM can delegate work to the roles below.",
-        "delegationDisabled": "Roles stay available to configure while delegation is off.",
-        "profile": "Capacity",
-        "profileDescription": "Sets sensible limits for parallel and nested agents.",
-        "advanced": "Advanced limits",
-        "advancedSummary": "{{count}} active · depth {{depth}}",
-        "fanoutConfirmationThreshold": "Ask before launching more than",
-        "agentsUnit": "agents",
-        "providerOverrides": "Provider overrides",
-        "noProviderOverrides": "No provider-specific limits.",
-        "addProviderOverride": "Add provider override…",
-        "removeOverride": "Remove",
-        "discard": "Discard",
-        "saveChanges": "Save changes",
-        "isolationDescription": "Agent file changes stay isolated until the orchestrator integrates them.",
+        "title": "Pengaturan agen",
+        "description": "Atur delegasi dan kapasitas tanpa mengubah peran yang disimpan.",
+        "enabled": "Aktifkan agen",
+        "disabled": "Delegasi agen dinonaktifkan.",
+        "delegation": "Delegasi agen",
+        "delegationEnabled": "Asisten dapat menyerahkan tugas ke agen.",
+        "delegationDisabled": "Peran tetap dapat diatur saat delegasi dinonaktifkan.",
+        "advanced": "Batas lanjutan",
+        "fanoutConfirmationThreshold": "Minta konfirmasi sebelum meluncurkan lebih dari",
+        "agentsUnit": "agen",
+        "providerOverrides": "Pengaturan khusus penyedia",
+        "noProviderOverrides": "Tidak ada batas khusus penyedia.",
+        "removeOverride": "Hapus",
+        "discard": "Buang",
+        "saveChanges": "Simpan perubahan",
+        "isolationDescription": "Perubahan file oleh agen disimpan terpisah sampai asisten meninjau dan menerapkannya.",
         "limits": {
-          "maxLiveAgents": "Active at once",
-          "maxDepth": "Nesting depth",
-          "maxDescendants": "Agents per run",
-          "maxTotalTokens": "Token budget",
-          "maxCostUsd": "Cost budget",
-          "maxDurationMs": "Time budget"
-        }
-      }
+          "maxDepth": "Kedalaman tingkatan",
+          "maxDescendants": "Agen per permintaan",
+          "maxCostUsd": "Batas biaya per giliran"
+        },
+        "units": {
+          "agents": "agen",
+          "levels": "tingkat",
+          "usd": "USD"
+        },
+        "writeAccess": "Agen boleh mengubah file",
+        "writeAccessDescription": "Asisten menentukan tugas mana yang boleh mengubah file dan meninjau perubahan agen sebelum menerapkannya.",
+        "subagentStep": "Subagen per tugas",
+        "subagentStepDescription": "Berapa banyak subagen yang dapat dimulai agen Anda untuk satu tugas.",
+        "subagentSteps": {
+          "off": "Nonaktif",
+          "plus_1": "+1",
+          "plus_2": "+2",
+          "plus_4": "+4",
+          "plus_8": "+8",
+          "plus_16": "+16",
+          "very_high": "Sangat tinggi"
+        },
+        "agentsPerRequestDescription": "Berapa banyak agen yang dapat diminta asisten dalam satu permintaan. Subagen dapat menambah lebih banyak.",
+        "subagentsEnabled": "Agen boleh memulai subagen",
+        "subagentsEnabledDescription": "Agen dapat menyerahkan sebagian pekerjaan mereka ke subagen.",
+        "liveAgents": "Agen sekaligus",
+        "liveAgentsDescription": "Berapa banyak agen yang dapat bekerja bersamaan, termasuk subagen.",
+        "localModels": {
+          "label": "Model lokal bersamaan",
+          "description": "Agen Ollama dan LM Studio, ditambah satu balasan chat lokal. Yang lain menunggu giliran agar komputer Anda tetap responsif.",
+          "noLimit": "Tanpa batas",
+          "agents": "Dari jumlah ini, agen",
+          "subagents": "Dari jumlah ini, subagen",
+          "splitHint": "Ini hanya membagi “{{total}}”, tidak pernah menambahnya.",
+          "onlyTotal": "Hanya total"
+        },
+        "askBeforeDelegating": "Tanya sebelum mendelegasikan",
+        "askBeforeDelegatingDescription": "Asisten bertanya kepada Anda sebelum memulai agen apa pun.",
+        "addOverrideShort": "Tambah…",
+        "providerOverrideDescription": "Agen sekaligus untuk penyedia ini."
+      },
+      "backToAgents": "Kembali ke Agen",
+      "backToRoles": "Kembali ke peran"
     },
     "openRouterCatalogVisibility": {
       "title": "Visibilitas Katalog OpenRouter",
       "description": "Kontrol keluarga dan rute OpenRouter mana yang muncul di permukaan penjelajahan chat dan [[canon:moa]].",
-      "notAvailable": "OpenRouter tidak tersedia di manifes provider saat ini.",
+      "notAvailable": "OpenRouter tidak tersedia di manifes penyedia saat ini.",
       "loading": "Memuat katalog OpenRouter...",
       "browsingVisibility": "visibilitas penjelajahan OpenRouter",
-      "browsingVisibilityDescription": "Sembunyikan keluarga provider atau rute individual dari penelusuran tanpa menghapus dukungan rute khusus yang eksplisit.",
+      "browsingVisibilityDescription": "Sembunyikan keluarga penyedia atau rute individual dari penelusuran tanpa menghapus dukungan rute khusus yang eksplisit.",
       "counts": {
         "filtered": "{{shown}} ditampilkan, {{enabled}} diaktifkan",
         "default": "{{enabled}} / {{total}} diaktifkan"
@@ -496,7 +659,7 @@
       "quickActions": {
         "showAll": "Tunjukkan semuanya",
         "hideAll": "Sembunyikan semua",
-        "reset": "Mengatur ulang"
+        "reset": "Atur ulang"
       },
       "searchPlaceholder": "Cari namespace OpenRouter atau ID rute",
       "empty": "Tidak ada rute OpenRouter yang cocok dengan pencarian saat ini.",
@@ -511,78 +674,25 @@
       "modelRow": {
         "visibilityAriaLabel": "visibilitas {{label}}"
       },
-      "inlineTitle": "Catalog visibility",
-      "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-      "showInlineAction": "Manage visibility",
-      "hideInlineAction": "Hide controls"
+      "inlineTitle": "Visibilitas katalog",
+      "inlineDescription": "Sembunyikan namespace atau rute OpenRouter saat menelusuri tanpa menghapus kemampuan memasukkan rute secara eksplisit.",
+      "showInlineAction": "Kelola visibilitas",
+      "hideInlineAction": "Sembunyikan kontrol",
+      "backToCatalog": "Kembali ke katalog OpenRouter",
+      "backToProviders": "Kembali ke penyedia",
+      "catalogTitle": "Katalog OpenRouter",
+      "rulesTitle": "Aturan"
     },
     "dataReset": {
       "title": "Reset & Pembersihan Data",
       "description": "Ekspor cadangan percakapan, hapus riwayat tersimpan, atau setel ulang data ADDOM lokal.",
-      "migrationTitle": "Migrasi percakapan Aktif",
-      "migrationDescription": "Ekspor chat aktif Anda langsung ke cadangan JSON portabel, atau pulihkan riwayat secara lokal.",
-      "exportCurrentThread": "Export Current Conversation",
-      "restoreFromJson": "Pulihkan dari JSON",
+      "migrationTitle": "Ekspor dan impor percakapan",
+      "migrationDescription": "Simpan percakapan yang terbuka ke file, atau impor percakapan yang pernah Anda simpan.",
+      "exportNotice": "Ekspor tetap menyimpan sumber dan atribusi. Gunakan sesuai ketentuan penyedia Anda.",
       "noActiveConversation": "Tidak ada percakapan aktif yang dipilih untuk diekspor.",
       "localProfileResetTitle": "Reset Profil Lokal",
-      "localProfileResetDescription": "Hapus API keys provider yang disimpan, atau reset sepenuhnya profile lokal ADDOM. Reset penuh akan menghapus riwayat lokal, models yang tersimpan di cache, lampiran, dan settings yang disimpan, lalu memulai ulang app.",
-      "profile": "Profil:",
-      "providers": "Providers:",
-      "providersStored": "{{count}} disimpan",
-      "memoryIndex": "Indeks memori:",
-      "indexed": "Terindeks",
-      "empty": "Kosong",
-      "settings": "Pengaturan:",
-      "present": "Hadiah",
-      "attachments": "Lampiran:",
-      "cached": "Di-cache",
-      "modelCache": "Tembolok model:",
-      "mounted": "Dipasang",
-      "providerBudget": {
-        "title": "Anggaran Provider yang Adaptif",
-        "description": "Periksa status anggaran provider yang dipelajari dan hapus riwayat anggaran adaptif yang sudah usang tanpa memperlihatkan header atau identitas kredensial provider mentah.",
-        "refresh": "Menyegarkan",
-        "total": "{{count}} dipelajari",
-        "active": "{{count}} aktif",
-        "stale": "{{count}} basi",
-        "expired": "{{count}} kedaluwarsa",
-        "pruneEligible": "{{count}} siap dibersihkan",
-        "lastObserved": "Terakhir diamati: {{value}}",
-        "lastResolved": "Terakhir diselesaikan: {{value}}",
-        "emptyState": "Belum ada profil anggaran provider yang dipelajari yang dicatat untuk profil ini.",
-        "cleanupAction": "Bersihkan anggaran yang dipelajari",
-        "resetAction": "Atur ulang anggaran yang dipelajari",
-        "never": "Tidak pernah",
-        "recent": "Terkini"
-      },
-      "spillover": {
-        "title": "Limpahan Hasil Alat",
-        "description": "Periksa penyimpanan limpahan hasil alat yang masih ada, pangkas entri yang kedaluwarsa, dan bersihkan akar limpahan tanpa memperlihatkan badan keluaran mentah.",
-        "refresh": "Menyegarkan",
-        "files": "File {{count}}",
-        "zeroBytes": "0 B",
-        "bytesValue": "{{count}} {{unit}}",
-        "retentionValue": "File {{files}} / {{bytes}} / {{days}} hari",
-        "sessionCleanupAt": "Pembersihan sesi ini: {{value}}",
-        "sessionCleanupResult": "Pembersihan sesi ini menghapus file {{files}} / {{bytes}}.",
-        "sessionEmptyState": "Belum ada pembersihan limpahan yang dijalankan dalam sesi aplikasi ini.",
-        "emptyState": "Tidak ada file limpahan hasil alat yang bertahan untuk profil ini saat ini.",
-        "cleanupAction": "Pangkas limpahan",
-        "resetAction": "Hapus limpahan",
-        "rootPath": "Akar limpahan: {{path}}",
-        "states": {
-          "none": "Tidak ada status pembersihan sesi",
-          "sessionNone": "Tidak ada pembersihan yang menjalankan sesi ini",
-          "pruned": "Dipangkas",
-          "prunedWithFailures": "Dipangkas dengan kegagalan",
-          "retentionExceeded": "Retensi terlampaui",
-          "prunedRetentionExceeded": "Dipangkas, retensi masih terlampaui",
-          "failed": "Pembersihan gagal",
-          "cleared": "Dibersihkan"
-        }
-      },
+      "localProfileResetDescription": "Hapus riwayat lokal ADDOM, kunci penyedia tersimpan, model dalam cache, lampiran, dan pengaturan, lalu mulai ulang aplikasi.",
       "deleteSavedApiKeys": "Hapus kunci API yang disimpan",
-      "resetLocalProfileAndRestart": "Setel ulang profil lokal & mulai ulang",
       "importFallbackTitle": "percakapan yang diimpor",
       "dialogs": {
         "deleteApiKeys": {
@@ -590,29 +700,9 @@
           "message": "Hapus semua kunci API yang tersimpan dari perangkat ini sekarang? Percakapan, memori, artifacts, dan pengaturan akan tetap ada. Hal ini tidak dapat dibatalkan.",
           "confirm": "Hapus API Keys"
         },
-        "cleanupProviderBudgets": {
-          "title": "Bersihkan Anggaran yang Dipelajari",
-          "message": "Hapus profil anggaran provider yang sudah habis masa berlakunya atau sudah lama tidak digunakan? Profil aktif terkini akan tetap ada.",
-          "confirm": "Pembersihan"
-        },
-        "resetProviderBudgets": {
-          "title": "Atur Ulang Anggaran yang Dipelajari",
-          "message": "Hapus semua profil anggaran provider yang dipelajari dari profil ini? Tindakan ini menghapus riwayat anggaran adaptif hingga observasi baru dicatat.",
-          "confirm": "Atur Ulang Anggaran"
-        },
-        "cleanupToolResultSpillover": {
-          "title": "Limpahan Pangkas",
-          "message": "Pangkas file limpahan hasil alat yang kedaluwarsa atau melebihi anggaran dari profil ini? Dampak buruk terkini yang diperlukan oleh kebijakan retensi saat ini akan tetap ada.",
-          "confirm": "Limpahan Pangkas"
-        },
-        "resetToolResultSpillover": {
-          "title": "Hapus Limpahan",
-          "message": "Hapus semua file limpahan hasil alat yang ada dari profil ini? Hal ini tidak mengubah kebijakan retensi dan tidak dapat dibatalkan.",
-          "confirm": "Hapus Limpahan"
-        },
         "deleteAllLocalData": {
           "title": "Hapus Semua Data Lokal",
-          "message": "Hapus semua data lokal ADDOM untuk profil ini dan mulai ulang? Ini menghapus API keys, percakapan, log memori, Artifacts, sesi proyek, lampiran cache, cache model lokal, dan settings. Ekspor apa pun yang Anda perlukan terlebih dahulu. Tindakan ini tidak dapat dibatalkan.",
+          "message": "Hapus semua data lokal ADDOM untuk profil ini dan mulai ulang? Ini menghapus API keys, percakapan, log memori, Artifacts, sesi proyek, lampiran cache, cache model lokal, dan pengaturan. Ekspor apa pun yang Anda perlukan terlebih dahulu. Tindakan ini tidak dapat dibatalkan.",
           "confirm": "Hapus dan Mulai Ulang"
         }
       },
@@ -620,47 +710,18 @@
         "deleteFailed": {
           "title": "Penghapusan Gagal"
         },
-        "refreshFailed": {
-          "title": "Penyegaran Gagal",
-          "providerBudgetDefaultMessage": "Tidak dapat menyegarkan ringkasan anggaran provider yang dipelajari.",
-          "spilloverDefaultMessage": "Tidak dapat menyegarkan ringkasan limpahan hasil alat."
-        },
         "localDataApiUnavailable": "Data lokal API tidak tersedia.",
         "apiKeysDeleted": {
           "title": "API Keys Dihapus",
           "message": "Kunci API yang disimpan telah dihapus dari perangkat ini."
         },
         "deleteApiKeysFailed": "Gagal menghapus kunci API: {{message}}",
-        "refreshProviderBudgetFailed": "Gagal menyegarkan anggaran provider yang dipelajari: {{message}}",
-        "refreshToolResultSpilloverFailed": "Gagal menyegarkan limpahan hasil alat: {{message}}",
-        "providerBudgetCleanupComplete": {
-          "title": "Pembersihan Selesai",
-          "message": "Menghapus profil anggaran {{count}} yang dipelajari."
-        },
-        "providerBudgetCleanupFailed": "Gagal membersihkan anggaran provider yang dipelajari: {{message}}",
-        "toolResultSpilloverCleanupComplete": {
-          "title": "Pemangkasan Selesai",
-          "message": "Menghapus file limpahan {{count}}."
-        },
-        "toolResultSpilloverCleanupFailed": "Gagal memangkas limpahan hasil alat: {{message}}",
         "resetFailed": {
           "title": "Setel Ulang Gagal"
         },
         "deleteLocalDataFailed": "Gagal menghapus data lokal: {{message}}",
-        "providerBudgetResetComplete": {
-          "title": "Setel Ulang Selesai",
-          "message": "Menghapus profil anggaran {{count}} yang dipelajari."
-        },
-        "providerBudgetResetFailed": "Gagal menyetel ulang anggaran provider yang dipelajari: {{message}}",
-        "toolResultSpilloverResetComplete": {
-          "title": "Limpahan Dibersihkan",
-          "message": "Menghapus file limpahan {{count}}."
-        },
-        "toolResultSpilloverResetFailed": "Gagal menghapus limpahan hasil alat: {{message}}",
         "exportComplete": {
-          "title": "Ekspor Selesai",
-          "copiedMessage": "percakapan diekspor. JSON disalin ke clipboard dan pengunduhan dimulai.",
-          "downloadMessage": "Ekspor percakapan dibuat dan pengunduhan dimulai."
+          "title": "Ekspor Selesai"
         },
         "exportFailed": {
           "title": "Ekspor Gagal",
@@ -678,12 +739,20 @@
         "importFailed": {
           "title": "Impor Gagal",
           "message": "Gagal mengimpor percakapan: {{message}}"
+        },
+        "projectRequired": {
+          "message": "Tidak ada proyek aktif yang dipilih.",
+          "title": "Proyek diperlukan"
+        },
+        "threadRequired": {
+          "message": "Tidak ada percakapan aktif yang dipilih.",
+          "title": "Percakapan diperlukan"
         }
       },
       "exportPreflight": {
-        "kicker": "Ekspor pra-penerbangan",
+        "kicker": "Pemeriksaan sebelum ekspor",
         "title": "Pengingat kepatuhan sebelum ekspor",
-        "description": "Ekspor percakapan bersifat portabel. Jangan gunakan ekspor untuk distilasi terlarang, pengambilan benchmark, atau alur kerja yang melewati kebijakan provider.",
+        "description": "Ekspor percakapan bersifat portabel. Jangan gunakan ekspor untuk distilasi terlarang, pengambilan benchmark, atau alur kerja yang melewati kebijakan penyedia.",
         "preserveCitationsLabel": "Pertahankan kutipan dan metadata atribusi dalam ekspor",
         "preserveCitationsHint": "Direkomendasikan untuk providers/models dengan istilah yang sensitif terhadap atribusi.",
         "strictConfirmLabel": "Saya mengonfirmasi bahwa ekspor ini ditujukan untuk alur kerja yang sesuai persyaratan di sesi ini.",
@@ -693,17 +762,20 @@
       },
       "importThread": {
         "kicker": "Impor percakapan",
-        "title": "Impor percakapan JSON",
-        "description": "Tempelkan payload percakapan yang diekspor sebelumnya untuk mengimpornya ke proyek aktif.",
-        "fieldLabel": "JSON ekspor percakapan",
+        "title": "Impor percakapan",
+        "description": "Pilih file yang diekspor dari ADDOM, atau tempel isinya. Percakapan ditambahkan ke proyek aktif.",
+        "fieldLabel": "Isi file",
         "placeholder": "{\"thread\": {...}, \"events\": [...]}",
         "importing": "Pengimporan...",
         "confirm": "Impor percakapan"
-      }
+      },
+      "deleteApiKeysDescription": "Hapus semua kunci API tersimpan dari perangkat ini. Chat, memori, artefak, dan pengaturan tetap ada.",
+      "deleteShort": "Hapus kunci",
+      "exportShort": "Ekspor",
+      "importShort": "Impor…",
+      "resetShort": "Atur ulang dan mulai ulang"
     },
     "updates": {
-      "title": "Pembaruan",
-      "description": "ADDOM memeriksa pembaruan secara otomatis saat peluncuran. Anda mengontrol kapan pembaruan diunduh dan diinstal.",
       "status": {
         "upToDate": "Terkini",
         "unavailable": "Pembaruan tidak tersedia dalam build ini.",
@@ -721,7 +793,8 @@
       "actions": {
         "checkForUpdates": "Periksa pembaruan",
         "download": "Unduh v{{version}}",
-        "restartAndInstall": "Mulai ulang dan Instal"
+        "restartAndInstall": "Mulai ulang dan Instal",
+        "retryDownload": "Coba unduh lagi"
       },
       "sidebar": {
         "labels": {
@@ -737,40 +810,47 @@
     },
     "about": {
       "title": "Tentang",
-      "tagline": "Asisten pengkodean AI lokal pertama | BYOK | Tidak ada telemetri",
-      "copyright": "Copyright (c) 2026 ADDOM contributors.",
-      "licenseLineOne": "Dilisensikan berdasarkan Lisensi MIT.",
-      "licenseLineTwo": "Lihat LICENSE untuk detail.",
+      "tagline": "Ruang kerja coding AI local-first · Kunci atau akun Anda · Tanpa telemetri pengembang",
+      "copyright": "Hak cipta (c) 2026 JosPMSilva.",
+      "licenseLineOne": "Dilisensikan berdasarkan Mozilla Public License 2.0 (MPL-2.0).",
+      "feedback": "Masukan",
+      "feedbackDescription": "Laporkan bug atau balasan AI yang tidak pantas di GitHub. Laporan bersifat publik, jadi jangan sertakan detail pribadi.",
+      "reportProblem": "Laporkan masalah",
+      "projectLicense": "Lisensi proyek",
+      "correspondingSource": "Kode sumber yang sesuai",
       "openSourceNotices": "Pemberitahuan sumber terbuka",
       "thirdPartyInventory": "Inventaris pihak ketiga",
       "openLegalDocumentError": "Tidak dapat membuka dokumen hukum.",
-      "legalDocumentsUnavailable": "Dokumen hukum tidak tersedia: {{error}}"
+      "legalDocumentsUnavailable": "Dokumen hukum tidak tersedia: {{error}}",
+      "license": "Lisensi",
+      "thirdParty": "Perangkat lunak pihak ketiga",
+      "thirdPartyDescription": "Pemberitahuan dan inventaris lengkap komponen sumber terbuka."
     },
     "openAiKnowledgeBase": {
-      "title": "Project knowledge",
-      "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+      "title": "Pengetahuan proyek",
+      "description": "Berkas lingkup proyek untuk pencarian yang dihosting OpenAI. Pengunggahan dilakukan secara eksplisit, dan berkas yang ditambahkan di sini terpisah dari lampiran obrolan biasa.",
       "notices": {
-        "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-        "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-        "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+        "addApiKey": "Tambahkan kunci API OpenAI untuk mengunggah berkas pengetahuan proyek.",
+        "accountModeUnsupported": "Pengetahuan proyek saat ini memerlukan akses melalui kunci API OpenAI. Alihkan penyedia ke mode kunci API untuk menggunakan panel ini.",
+        "projectRequired": "Buka proyek terlebih dahulu. Pengetahuan proyek dibatasi pada proyek aktif."
       },
       "projectScope": "Ruang lingkup proyek",
       "noActiveProjectSelected": "Tidak ada proyek aktif yang dipilih",
-      "filesLabel": "Uploaded files",
+      "filesLabel": "Berkas yang diunggah",
       "storeLabel": "Toko:",
       "quickSetup": "Pengaturan Cepat",
-      "ready": "Ready",
-      "actionNeeded": "Action needed",
+      "ready": "Siap",
+      "actionNeeded": "Tindakan diperlukan",
       "nextStepLabel": "Langkah selanjutnya:",
       "nextStep": {
         "addApiKey": "Tambahkan OpenAI API key.",
-        "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
+        "switchBackToApiKey": "Alihkan OpenAI ke mode kunci API. Pengetahuan proyek saat ini memerlukan akses kunci API.",
         "openProjectWorkspace": "Buka proyek workspace.",
         "uploadFiles": "Unggah file yang ingin Anda cari.",
-        "createVectorStore": "Prepare project knowledge storage.",
-        "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-        "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-        "readyForRetrieval": "Project knowledge is ready for retrieval."
+        "createVectorStore": "Siapkan penyimpanan pengetahuan proyek.",
+        "attachPendingOne": "Lampirkan {{count}} berkas yang diunggah ke pengetahuan proyek.",
+        "attachPendingOther": "Lampirkan {{count}} berkas yang diunggah ke pengetahuan proyek.",
+        "readyForRetrieval": "Pengetahuan proyek siap untuk pencarian."
       },
       "quickFacts": {
         "key": "Kunci:",
@@ -778,7 +858,7 @@
         "missing": "Hilang",
         "access": "Mengakses:",
         "account": "Akun",
-        "apiKey": "API key",
+        "apiKey": "Kunci API",
         "project": "Proyek:",
         "active": "Aktif",
         "uploads": "Unggahan:",
@@ -786,54 +866,70 @@
       },
       "actions": {
         "refresh": "Menyegarkan",
-        "uploadFiles": "Upload files",
-        "reuseVectorStore": "Refresh project knowledge",
-        "createVectorStore": "Prepare project knowledge",
-        "attachFiles": "Attach files",
-        "attachFilesWithCount": "Attach files ({{count}})",
-        "deleteVectorStore": "Reset project knowledge",
-        "remove": "Menghapus"
+        "uploadFiles": "Unggah berkas",
+        "reuseVectorStore": "Perbarui pengetahuan proyek",
+        "createVectorStore": "Siapkan pengetahuan proyek",
+        "attachFiles": "Lampirkan file",
+        "attachFilesWithCount": "Lampirkan berkas ({{count}})",
+        "deleteVectorStore": "Atur ulang pengetahuan proyek",
+        "remove": "Hapus"
       },
-      "uploadedFilesTitle": "Uploaded files",
-      "pendingAttachLabel": "Needs attach",
-      "emptyFiles": "No project knowledge files uploaded yet.",
+      "uploadedFilesTitle": "Berkas yang diunggah",
+      "pendingAttachLabel": "Perlu dilampirkan",
+      "emptyFiles": "Belum ada berkas pengetahuan proyek yang diunggah.",
       "fileState": {
         "attached": "Terlampir",
-        "uploadedOnly": "Uploaded only"
+        "uploadedOnly": "Hanya diunggah"
       },
-      "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly.",
-      "attachedFilesLabel": "Attached files"
+      "footerNotice": "Berkas yang ditambahkan di sini disimpan untuk pencarian proyek. Lampiran obrolan biasa tetap lokal kecuali Anda menambahkannya secara eksplisit ke Pengetahuan Proyek.",
+      "attachedFilesLabel": "Berkas terlampir",
+      "feedback": {
+        "unavailableTitle": "Pengetahuan proyek tidak tersedia",
+        "apisUnavailable": "API pengetahuan proyek tidak tersedia.",
+        "uploadUnavailable": "API unggah berkas pengetahuan proyek tidak tersedia.",
+        "failedTitle": "Operasi pengetahuan proyek gagal",
+        "refreshFailed": "Gagal memperbarui pengetahuan proyek: {{error}}",
+        "prepareFailed": "Gagal menyiapkan pengetahuan proyek: {{error}}",
+        "uploadFailed": "Gagal mengunggah berkas pengetahuan proyek: {{error}}",
+        "attachFailed": "Gagal melampirkan berkas ke pengetahuan proyek: {{error}}",
+        "removeFailed": "Gagal menghapus berkas pengetahuan proyek: {{error}}",
+        "resetFailed": "Gagal mengatur ulang pengetahuan proyek: {{error}}",
+        "noFilesTitle": "Tidak ada berkas",
+        "removeTitle": "Hapus berkas pengetahuan proyek",
+        "removeMessage": "Hapus berkas ini dari penyimpanan OpenAI dan dari pengetahuan proyek?\n\nBerkas ini juga akan dihapus dari pencarian proyek.",
+        "removeConfirm": "Hapus berkas",
+        "resetMessage": "Atur ulang pengetahuan proyek untuk proyek ini?\n\nBerkas yang telah diunggah tetap berada di penyimpanan OpenAI kecuali Anda menghapusnya satu per satu."
+      }
     },
     "terminal": {
       "title": "Terminal",
-      "description": "Pertahankan default terminal yang konservatif tanpa mengubah tipografi global aplikasi.",
+      "description": "Pilih tampilan terminal dan folder awalnya.",
       "fontSizeLabel": "Ukuran font",
-      "fontSizeDescription": "Ukuran font dasar xterm untuk permukaan terminal baru dan aktif.",
+      "fontSizeDescription": "Ukuran teks dalam terminal baru dan terbuka.",
       "fontFamilyLabel": "Keluarga font",
-      "fontFamilyDescription": "Pilih font terminal yang digunakan oleh xterm.",
-      "scrollbackLabel": "Baris scrollback",
-      "scrollbackDescription": "Berapa banyak riwayat terminal yang disimpan xterm di memori.",
+      "fontFamilyDescription": "Fon yang digunakan di terminal.",
+      "scrollbackLabel": "Baris keluaran tersimpan",
+      "scrollbackDescription": "Jumlah baris keluaran yang disimpan untuk digulir kembali.",
       "scrollbackHint": "baris",
       "defaultShellLabel": "Shell default",
       "defaultShellDescription": "Shell default yang dipakai ketika terminal baru tidak meminta shell tertentu.",
-      "defaultCwdBehaviorLabel": "Perilaku cwd default",
-      "defaultCwdBehaviorDescription": "Pilih dari mana terminal baru dimulai saat tidak ada cwd eksplisit yang diberikan.",
+      "defaultCwdBehaviorLabel": "Folder awal",
+      "defaultCwdBehaviorDescription": "Tempat terminal baru dimulai ketika folder tidak ditentukan.",
       "copyOnSelectionLabel": "Salin saat memilih",
       "copyOnSelectionDescription": "Salin pilihan terminal ke clipboard segera setelah teks dipilih.",
       "pasteConfirmationLabel": "Konfirmasi tempel besar",
       "pasteConfirmationDescription": "Minta konfirmasi untuk tempelan multi-baris ketika mencapai jumlah baris ini.",
-      "zeroDisablesHint": "0 menonaktifkan prompt",
       "cwdBehavior": {
         "project_root": "Akar proyek",
         "editor_folder": "Folder editor",
-        "session_cwd": "cwd sesi saat ini"
+        "session_cwd": "Folder terminal saat ini"
       },
       "fontFamilyOptions": {
         "geist_mono": "Geist Mono",
         "jetbrains_mono": "JetBrains Mono",
         "fira_code": "Fira Code",
         "cascadia_code": "Cascadia Code",
-        "system_mono": "System monospace"
+        "system_mono": "Monospace sistem"
       },
       "shellOptions": {
         "default": "Default sistem",
@@ -845,108 +941,312 @@
         "git_bash": "Git Bash",
         "wsl": "WSL"
       },
-      "advancedDetailsTitle": "Terminal history and paste safety"
+      "advancedDetailsTitle": "Riwayat terminal dan keamanan penempelan",
+      "zeroTurnsOff": "0 mematikannya."
     },
     "appearanceMode": {
-      "description": "Choose a light or dark interface, or follow your system setting.",
-      "mode": "Color theme",
-      "modeDescription": "Updates the entire app, including editors and terminals.",
-      "selected": "Selected {{name}}",
-      "systemResolved": "System currently uses {{name}}.",
+      "description": "Pilih antarmuka terang atau gelap, atau ikuti pengaturan sistem.",
+      "mode": "Tema warna",
+      "modeDescription": "Memperbarui seluruh aplikasi, termasuk editor dan terminal.",
+      "systemResolved": "Sistem saat ini menggunakan {{name}}.",
+      "scheduledResolved": "Sekarang memakai {{name}}.",
+      "schedule": {
+        "label": "Jadwal",
+        "description": "Terang di antara jam ini dan Gelap di sisa hari, mengikuti jam komputer Anda.",
+        "lightAt": "Terang mulai",
+        "darkAt": "Gelap mulai"
+      },
       "modes": {
-        "dark": "Dark",
-        "light": "Light",
-        "system": "System"
+        "dark": "Gelap",
+        "light": "Terang",
+        "system": "Sistem",
+        "scheduled": "Terjadwal"
+      },
+      "contrast": {
+        "label": "Kontras",
+        "description": "Lembut mempersempit perbedaan antarpanel. Tinggi mempertegas batas dan teks sekunder.",
+        "options": {
+          "soft": "Lembut",
+          "standard": "Standar",
+          "high": "Tinggi"
+        }
       }
     },
     "backgroundTone": {
-      "darkOnly": "Workspace tones are available when the resolved theme is Dark.",
-      "description": "Choose a gray workspace tone. Graphite matches the current ADDOM default.",
-      "tone": "Workspace tone",
-      "toneDescription": "Shifts the shared surface, panel, and border stack together.",
-      "selected": "Selected {{name}}",
+      "perModeDescription": "Pilih nuansa ruang kerja. Gelap dan Terang masing-masing mengingat pilihannya sendiri; {{name}} adalah bawaan.",
+      "tone": "Nuansa ruang kerja",
+      "darkTone": "Nuansa tema gelap",
+      "lightTone": "Nuansa tema terang",
+      "toneDescription": "Mengubah permukaan bersama, panel, dan batas secara bersamaan.",
       "tones": {
         "obsidian": "Obsidian",
-        "charcoal": "Charcoal",
-        "graphite": "Graphite",
-        "slate": "Slate",
-        "ash": "Ash"
+        "charcoal": "Arang",
+        "graphite": "Grafit",
+        "slate": "Batu sabak",
+        "ash": "Abu",
+        "smoke": "Asap",
+        "porcelain": "Porselen",
+        "paper": "Kertas",
+        "linen": "Linen",
+        "mist": "Kabut",
+        "stone": "Batu",
+        "pebble": "Kerikil"
       }
+    },
+    "accent": {
+      "description": "Warna untuk pilihan, cincin fokus, tab aktif, dan tombol utama. Setiap opsi menjaga teks tetap terbaca.",
+      "label": "Warna aksen",
+      "hue": "Rona",
+      "options": {
+        "neutral": "Netral",
+        "sage": "Salvia",
+        "amber": "Amber",
+        "clay": "Tanah liat",
+        "iris": "Iris",
+        "teal": "Hijau toska",
+        "custom": "Kustom"
+      }
+    },
+    "syntaxScheme": {
+      "description": "Warna kode di obrolan dan editor. Selaras mengikuti tema, nuansa, dan aksen Anda.",
+      "label": "Skema warna",
+      "hint": "Setiap skema menjaga kode tetap terbaca di latar belakangnya.",
+      "schemes": {
+        "matched": "Selaras",
+        "github": "GitHub",
+        "one": "Atom One"
+      }
+    },
+    "fonts": {
+      "description": "Sistem memakai font sistem operasi Anda. Jika font tidak ada, font berikutnya dipakai.",
+      "uiLabel": "Font antarmuka",
+      "uiHint": "Chat, bilah samping, menu, dan pengaturan. Bawaan adalah font sistem (Segoe UI di Windows).",
+      "codeLabel": "Font kode",
+      "codeHint": "Editor, serta blok kode, kode sebaris, dan perintah di chat.",
+      "default": "Bawaan",
+      "system": "Sistem"
+    },
+    "customColors": {
+      "description": "Sesuaikan warna satu per satu. Warna kustom mengalahkan nuansa, aksen, dan kontras, jadi periksa lencana kontrasnya.",
+      "toneColors": "Warna {{tone}}",
+      "toneHint": "Setiap nada menyimpan warna kustomnya sendiri. Pilih nada lain untuk mengedit warnanya.",
+      "customized": "{count, plural, other {# warna dikustomisasi}}",
+      "keys": {
+        "surface": "Latar belakang",
+        "surfacePanel": "Panel",
+        "surfaceTopBar": "Bilah atas",
+        "surfaceHeader": "Header",
+        "surfaceSidebar": "Daftar proyek",
+        "surfaceSidePanel": "Panel samping",
+        "surfaceBorder": "Batas",
+        "textPrimary": "Teks utama",
+        "textSecondary": "Teks sekunder",
+        "textMuted": "Teks redup",
+        "accent": "Aksen",
+        "success": "Berhasil",
+        "warning": "Peringatan",
+        "danger": "Bahaya"
+      },
+      "contrastHint": "Rasio kontras; 4,5:1 atau lebih terbaca untuk teks (WCAG AA).",
+      "contrastPass": "Terbaca {{ratio}}:1",
+      "contrastLow": "Rendah {{ratio}}:1",
+      "resetColor": "Setel ulang",
+      "resetAll": "Setel ulang semua warna kustom",
+      "undo": "Urungkan",
+      "unreadable": "Dengan warna ini teks akan sulit dibaca (di bawah 3:1), jadi warna ini tidak diterapkan atau disimpan.",
+      "adjustedDark": "Digelapkan ke {{color}} agar teks tetap terbaca di tema gelap.",
+      "adjustedLight": "Diterangkan ke {{color}} agar teks tetap terbaca di tema terang.",
+      "themeFile": "Berkas tema",
+      "themeFileDescription": "Simpan nuansa, aksen, kontras, warna kode, dan warna kustom untuk dibagikan atau dipulihkan nanti. Mode terang/gelap tidak disertakan.",
+      "export": "Ekspor tema…",
+      "import": "Impor tema…",
+      "exportDialogTitle": "Ekspor tema ADDOM",
+      "importDialogTitle": "Impor tema ADDOM",
+      "exported": "Disimpan ke {{path}}",
+      "imported": "{{name}} diterapkan",
+      "errors": {
+        "invalid_json": "Berkas itu bukan JSON yang valid.",
+        "not_a_theme": "Berkas itu bukan tema ADDOM.",
+        "unsupported_version": "Tema itu dibuat dengan versi ADDOM yang lebih baru.",
+        "too_large": "Berkas itu terlalu besar untuk sebuah tema.",
+        "write_failed": "Tema tidak dapat disimpan di sana. Pilih lokasi lain lalu coba lagi.",
+        "read_failed": "Berkas itu tidak dapat dibaca. Pastikan berkas masih ada lalu coba lagi.",
+        "unreadable": "Warna kustom tema itu akan membuat teks sulit dibaca, jadi tema tidak diterapkan.",
+        "failed": "Berkas itu tidak dapat digunakan sebagai tema."
+      },
+      "done": "Selesai",
+      "edit": "Edit warna"
+    },
+    "autoCompact": {
+      "placeholder": "Bawaan",
+      "unit": "token",
+      "invalid": "Masukkan jumlah token dari 4k sampai 2m, misalnya 300k, atau biarkan kosong untuk bawaan.",
+      "saveFailed": "Tidak dapat menyimpan. Coba lagi.",
+      "windowUnknown": "Jendela konteks model ini tidak diketahui, jadi masukkan jumlah token.",
+      "defaultWindow": "Bawaan: memadatkan pada sekitar {{tokens}} token agar tersisa ruang untuk balasan.",
+      "defaultWindowOnly": "Bawaan: seluruh jendela konteks model.",
+      "defaultPriceStep": "Bawaan: sekitar {{tokens}} token, sebelum tingkat harga yang lebih tinggi.",
+      "customHint": "Pesan lama diringkas setelah percakapan mencapai ukuran ini.",
+      "aboveWindow": "{{model}} memadatkan paling lambat di {{max}} token, jadi nilai ini memadatkan di sana.",
+      "sliderLabel": "{{provider}}: padatkan pada persentase jendela konteks ini",
+      "reset": "Gunakan bawaan",
+      "windowSize": "{{model}} memiliki jendela konteks {{window}} token."
+    },
+    "browser": {
+      "title": "Browser",
+      "description": "Browser yang Anda gunakan bersama agen di panel samping.",
+      "searchEngineLabel": "Mesin pencari",
+      "searchEngineDescription": "Teks di bilah alamat yang bukan alamat akan dicari di sini.",
+      "keepCookiesLabel": "Simpan cookie dan data situs",
+      "keepCookiesDescription": "Disimpan per utas agar Anda tetap masuk dan halaman mempertahankan datanya, atau dihapus saat browser utas ditutup. Berlaku saat browser sebuah utas dimulai lagi.",
+      "keepCookiesAlways": "Selalu",
+      "keepCookiesSession": "Selama browser terbuka",
+      "blockedSitesLabel": "Situs yang diblokir",
+      "blockedSitesDescription": "Anda maupun agen tidak dapat membuka situs ini atau subdomainnya.",
+      "blockedSitesInvalid": "Masukkan alamat situs, seperti example.com.",
+      "blockedSitesAdd": "Blokir",
+      "blockedSitesRemove": "Buka blokir {{site}}",
+      "deleteDataLabel": "Data penjelajahan",
+      "deleteDataDescription": "Cookie, data situs, file cache, dan riwayat halaman, di setiap utas.",
+      "deleteDataDone": "Dihapus. Situs akan meminta Anda masuk lagi.",
+      "deleteData": "Hapus…"
     }
   },
   "settings": {
     "categories": {
       "providers": {
-        "description": "Provider connections, model availability, and project knowledge controls when advanced OpenAI hosted tools are enabled."
+        "description": "Koneksi penyedia, ketersediaan model, dan kontrol pengetahuan proyek saat alat lanjutan yang dihosting OpenAI diaktifkan."
       }
     },
     "sections": {
       "providers": {
         "apiKeys": {
-          "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+          "summary": "Simpan kredensial penyedia, gunakan metode masuk OpenAI yang disarankan, dan periksa ketersediaan penyedia lokal."
         },
         "openAiKnowledgeBase": {
-          "title": "Project Knowledge",
-          "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+          "title": "Pengetahuan Proyek",
+          "summary": "Berkas lingkup proyek untuk pencarian OpenAI file_search saat alat yang dihosting diaktifkan dalam konfigurasi lanjutan."
         }
       }
     },
     "blocks": {
       "apiKeys": {
         "accessMethod": {
-          "label": "Sign in with",
-          "selectedAccount": "Using your OpenAI account.",
-          "selectedApiKey": "Using an API key."
+          "label": "Masuk menggunakan"
         },
         "localProvider": {
-          "running": "Running - {{count}} model{{suffix}}"
-        },
-        "recommendedAccount": {
-          "title": "Recommended for OpenAI",
-          "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-          "action": "Use OpenAI account"
+          "running": "Berjalan · model: {{total}}"
         }
       },
       "openRouterCatalogVisibility": {
-        "inlineTitle": "Catalog visibility",
-        "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-        "showInlineAction": "Manage visibility",
-        "hideInlineAction": "Hide controls"
+        "inlineTitle": "Visibilitas katalog",
+        "inlineDescription": "Sembunyikan namespace atau rute OpenRouter saat menelusuri tanpa menghapus kemampuan memasukkan rute secara eksplisit.",
+        "showInlineAction": "Kelola visibilitas",
+        "hideInlineAction": "Sembunyikan kontrol"
       },
       "openAiKnowledgeBase": {
-        "title": "Project knowledge",
-        "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+        "title": "Pengetahuan proyek",
+        "description": "Berkas lingkup proyek untuk pencarian yang dihosting OpenAI. Pengunggahan dilakukan secara eksplisit, dan berkas yang ditambahkan di sini terpisah dari lampiran obrolan biasa.",
         "notices": {
-          "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-          "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-          "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+          "addApiKey": "Tambahkan kunci API OpenAI untuk mengunggah berkas pengetahuan proyek.",
+          "accountModeUnsupported": "Pengetahuan proyek saat ini memerlukan akses melalui kunci API OpenAI. Alihkan penyedia ke mode kunci API untuk menggunakan panel ini.",
+          "projectRequired": "Buka proyek terlebih dahulu. Pengetahuan proyek dibatasi pada proyek aktif."
         },
-        "filesLabel": "Uploaded files",
-        "attachedFilesLabel": "Attached files",
-        "ready": "Ready",
-        "actionNeeded": "Action needed",
-        "pendingAttachLabel": "Needs attach",
+        "filesLabel": "Berkas yang diunggah",
+        "attachedFilesLabel": "Berkas terlampir",
+        "ready": "Siap",
+        "actionNeeded": "Tindakan diperlukan",
+        "pendingAttachLabel": "Perlu dilampirkan",
         "nextStep": {
-          "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
-          "createVectorStore": "Prepare project knowledge storage.",
-          "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-          "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-          "readyForRetrieval": "Project knowledge is ready for retrieval."
+          "switchBackToApiKey": "Alihkan OpenAI ke mode kunci API. Pengetahuan proyek saat ini memerlukan akses kunci API.",
+          "createVectorStore": "Siapkan penyimpanan pengetahuan proyek.",
+          "attachPendingOne": "Lampirkan {{count}} berkas yang diunggah ke pengetahuan proyek.",
+          "attachPendingOther": "Lampirkan {{count}} berkas yang diunggah ke pengetahuan proyek.",
+          "readyForRetrieval": "Pengetahuan proyek siap untuk pencarian."
         },
         "actions": {
-          "uploadFiles": "Upload files",
-          "reuseVectorStore": "Refresh project knowledge",
-          "createVectorStore": "Prepare project knowledge",
-          "attachFiles": "Attach files",
-          "attachFilesWithCount": "Attach files ({{count}})",
-          "deleteVectorStore": "Reset project knowledge"
+          "uploadFiles": "Unggah berkas",
+          "reuseVectorStore": "Perbarui pengetahuan proyek",
+          "createVectorStore": "Siapkan pengetahuan proyek",
+          "attachFiles": "Lampirkan file",
+          "attachFilesWithCount": "Lampirkan berkas ({{count}})",
+          "deleteVectorStore": "Atur ulang pengetahuan proyek"
         },
-        "uploadedFilesTitle": "Uploaded files",
-        "emptyFiles": "No project knowledge files uploaded yet.",
+        "uploadedFilesTitle": "Berkas yang diunggah",
+        "emptyFiles": "Belum ada berkas pengetahuan proyek yang diunggah.",
         "fileState": {
-          "uploadedOnly": "Uploaded only"
+          "uploadedOnly": "Hanya diunggah"
         },
-        "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly."
+        "footerNotice": "Berkas yang ditambahkan di sini disimpan untuk pencarian proyek. Lampiran obrolan biasa tetap lokal kecuali Anda menambahkannya secara eksplisit ke Pengetahuan Proyek."
+      }
+    }
+  },
+  "usageGuide": {
+    "title": "Menggunakan ADDOM",
+    "description": "Panduan singkat tentang proyek, percakapan, dan kontrol sehari-hari.",
+    "guideBlock": {
+      "sectionTitle": "Panduan penggunaan",
+      "sectionDescription": "Panduan singkat tentang proyek, percakapan, dan kontrol sehari-hari.",
+      "openGuide": "Buka panduan"
+    },
+    "sections": {
+      "workspace-basics": {
+        "title": "Proyek dan percakapan",
+        "items": [
+          "Tambahkan folder proyek dengan + di bagian atas daftar proyek, lalu mulai percakapan dengan + di samping proyek. Menu percakapan dapat mengganti nama atau menghapusnya.",
+          "Ikon di kiri atas berpindah antara Percakapan, Editor, Artefak, Memori, dan Pengaturan. Ctrl+Shift+P membuka palet perintah, dan Ctrl+/ menampilkan semua pintasan keyboard."
+        ]
+      },
+      "chat-composer": {
+        "title": "Pesan dan mode",
+        "items": [
+          "Pilih penyedia, model, dan tingkat upaya di bawah kolom pesan. Gunakan Execute untuk bekerja, Plan untuk menyiapkan rencana, atau Thinking untuk menelaah pertanyaan. Plan dan Thinking dapat membaca dan meneliti, tetapi tidak mengubah proyek.",
+          "Tambahkan file atau gambar dengan +. Enter mengirim; Shift+Enter menambah baris. Saat giliran berjalan, Enter menambahkan pesan Anda ke giliran itu dan Tab mengantrekannya untuk sesudahnya.",
+          "Ketik / untuk perintah seperti /compact atau /shortcuts, dan @ untuk menunjuk file proyek."
+        ]
+      },
+      "plans-and-tasks": {
+        "title": "Rencana dan kemajuan",
+        "items": [
+          "Dalam mode Plan, ADDOM menulis rencana yang dapat Anda baca di panel samping, minta direvisi, dan jalankan dengan Terapkan. Rencana disimpan di proyek pada .addom/plans/.",
+          "Selama pekerjaan panjang, model menyimpan daftar tugas beserta catatan di atas kolom pesan. Anda dapat menghentikan giliran kapan saja; Lanjutkan di kolom pesan akan melanjutkannya."
+        ]
+      },
+      "execution-and-terminal": {
+        "title": "Persetujuan dan perintah",
+        "items": [
+          "Pilih Ask, Autonomy, atau Full access dari Izin di header percakapan; pilihan ini hanya berlaku untuk utas saat ini. Ask menjalankan pengeditan proyek dan perintah aman, serta bertanya sebelum tindakan berisiko, akses jaringan, atau apa pun di luar proyek. Autonomy menjalankan perintah proyek tanpa pertanyaan rutin. Full access menjalankan perintah secara langsung dan meminta konfirmasi saat Anda beralih ke mode itu.",
+          "Baca permintaan persisnya di kartu persetujuan sebelum mengizinkannya. Menghapus atau memindahkan file di luar proyek selalu ditanyakan di setiap mode.",
+          "Tampilkan panel di header percakapan membuka panel samping: perubahan, rencana, catatan, perintah, dan agen percakapan, serta Git, terminal, dan halaman browser. Perintah menampilkan output perintah dan dapat menghentikannya."
+        ]
+      },
+      "editor-and-reviews": {
+        "title": "File dan revisi",
+        "items": [
+          "Buka file di Editor dan tekan Ctrl+S untuk menyimpan. Jika file berubah di tempat lain, pilih muat ulang atau timpa.",
+          "Chip cabang di header percakapan membuka Git untuk meninjau, menyiapkan, dan meng-commit. Perubahan di panel samping menunjukkan apa yang diubah sebuah giliran, dan Artefak menyimpan revisi setiap file untuk dibandingkan atau dipulihkan; menghapus riwayat file di sana tidak menghapus file-nya."
+        ]
+      },
+      "memory-and-continuity": {
+        "title": "Instruksi dan konteks",
+        "items": [
+          "Memori › Instruksi berisi aturan Anda: ADDOM.md untuk semua proyek, serta AGENTS.md (dibagikan) dan ADDOM.md (pribadi, tidak masuk Git) milik proyek. Semuanya dikirim di setiap giliran. Sebutkan aturan tetap di percakapan dan ADDOM menyimpannya sambil mengutip kata-kata Anda.",
+          "Cincin di kolom pesan menunjukkan seberapa banyak jendela konteks yang dipakai percakapan. Sebelum penuh, ADDOM merangkum pekerjaan sebelumnya lalu melanjutkan; /compact melakukannya sekarang, dan Pengaturan › Penyedia › Pemadatan otomatis menentukan kapan."
+        ]
+      },
+      "providers-and-agents": {
+        "title": "Penyedia dan agen",
+        "items": [
+          "Di Pengaturan › Penyedia, pilih Lanjutkan dengan ChatGPT untuk memakai paket ChatGPT, atau simpan kunci API untuk penyedia mana pun. Model lokal dari Ollama juga bisa dipakai.",
+          "Model dapat memulai agen pembantu untuk bagian tugas yang terpisah dan menampilkan pekerjaannya di giliran. Peran tersimpan di Pengaturan › Agen menentukan model dan akses pembantu; pilih salah satu dari tombol agen di kolom pesan untuk menyerahkan tugas kepadanya."
+        ]
+      },
+      "settings-and-data": {
+        "title": "Pengaturan dan data",
+        "items": [
+          "Pengaturan mencakup bahasa, tampilan dan font, penyedia, agen, terminal, browser, dan keamanan.",
+          "Di Data, ekspor percakapan yang terbuka atau impor percakapan, hapus kunci API tersimpan, atau atur ulang data lokal ADDOM. Baca konfirmasi sebelum menghapus apa pun."
+        ]
       }
     }
   }

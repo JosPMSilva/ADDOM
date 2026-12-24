@@ -1,44 +1,11 @@
 import {
-  buildProviderTruncationBudget,
+  buildProviderTruncationEffectivePromptBudget,
   buildSafeProviderTruncationOccupancyEstimate,
-  resolveProviderTruncationTriggerTokens,
+  resolvePromptBudgetGateEstimateTokens,
 } from '../../common/chat/provider-truncation-budget-policy.mjs'
-import { resolveAnthropicContextManagementStrategy } from './continuity/automatic-context-management-resolver.mjs'
-
-const CRITICAL_TASK_CEILING_TOOL_NAMES = new Set([
-  'write_file',
-  'edit_file',
-  'rename_file',
-  'delete_file',
-  'apply_patch',
-  'artifacts_apply_to_disk',
-  'artifacts_rollback',
-  'run_command',
-])
-
-const CRITICAL_TASK_FLOOR_TOOL_NAMES = new Set([
-  'read_file',
-  'list_directory',
-  'fetch_page',
-  'browser_action',
-  'run_command',
-])
-
-function normalizeToolName(value = '') {
-  return String(value || '').trim().toLowerCase()
-}
-
-function normalizeReasonCodes(values = []) {
-  const seen = new Set()
-  const out = []
-  for (const value of Array.isArray(values) ? values : []) {
-    const normalized = String(value || '').trim().toLowerCase()
-    if (!normalized || seen.has(normalized)) continue
-    seen.add(normalized)
-    out.push(normalized)
-  }
-  return out
-}
+import { assertCompactionSucceeded } from './continuity/compaction-failure.mjs'
+import { isHistoryExecutionContext } from '../../common/chat/history-execution-context.mjs'
+import { isApplicationNoticeMessage } from '../../common/chat/turn-user-message.mjs'
 
 function normalizePositiveInt(value, fallback = 0) {
   const n = Number(value)
@@ -46,21 +13,43 @@ function normalizePositiveInt(value, fallback = 0) {
   return Math.max(0, Math.round(n))
 }
 
-function formatContributorList(values = []) {
-  const rows = Array.isArray(values) ? values : []
-  return rows
-    .map((row) => {
-      if (!row || typeof row !== 'object') return ''
-      const category = String(row.category || '').trim()
-      const tokens = normalizePositiveInt(row.tokens, 0)
-      if (!category || tokens <= 0) return ''
-      return `${category}=${tokens}`
-    })
-    .filter(Boolean)
-    .join(', ')
+function rowRole(row) {
+  return String(row?.role || '').trim().toLowerCase()
 }
 
-function trimHistoryToPromptBudget(history = [], {
+function rowHasPart(row, type) {
+  return Array.isArray(row?.content) && row.content.some((part) => part?.type === type)
+}
+
+function isToolResultRow(row) {
+  return rowRole(row) === 'tool' || rowHasPart(row, 'tool-result')
+}
+
+// A user request or same-turn steering: not a tool result, and not a notice ADDOM added.
+function isUserRequestRow(row) {
+  return rowRole(row) === 'user' && !isToolResultRow(row) && !isApplicationNoticeMessage(row)
+}
+
+// The oldest removable unit: one message, or an assistant message with tool calls together with
+// the tool results that answer it. Removing only one half leaves a result without its call (or
+// a call without its result), and providers reject the whole request.
+function findOldestRemovableSpan(rows, protectedIndexes) {
+  for (let index = 0; index < rows.length; index += 1) {
+    if (protectedIndexes.has(index) || (rowRole(rows[index]) === 'system' && !isHistoryExecutionContext(rows[index]))) continue
+    let length = 1
+    if (isToolResultRow(rows[index]) || rowHasPart(rows[index], 'tool-call')) {
+      while (index + length < rows.length && isToolResultRow(rows[index + length])) length += 1
+    }
+    while (isHistoryExecutionContext(rows[index + length])
+      && rows[index + length].addomHistory.turnId === rows[index].addomHistory?.turnId) length += 1
+    if ([...protectedIndexes].some(protectedIndex => protectedIndex > index && protectedIndex < index + length)) continue
+    return { index, length }
+  }
+  return null
+}
+
+export function trimHistoryToPromptBudget(history = [], {
+  activeTurnId = '',
   effectivePromptBudgetTokens = 0,
   estimateHistoryTokens = () => 0,
 } = {}) {
@@ -74,21 +63,48 @@ function trimHistoryToPromptBudget(history = [], {
     rows.length > 1
     && buildSafeProviderTruncationOccupancyEstimate(estimateHistoryTokens(rows)) > budgetTokens
   ) {
-    const removableIndex = rows.findIndex((row) => String(row?.role || '').trim().toLowerCase() !== 'system')
-    if (removableIndex < 0) break
-    rows.splice(removableIndex, 1)
-    removedCount += 1
+    // The request the model is working on stays: without it the remaining tool traffic has no task.
+    let latestUserIndex = -1
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      if (isUserRequestRow(rows[index])) {
+        latestUserIndex = index
+        break
+      }
+    }
+    const requestTurnId = activeTurnId || rows[latestUserIndex]?.addomHistory?.turnId
+    const protectedIndexes = new Set(rows.flatMap((row, index) => isUserRequestRow(row)
+      && (index === latestUserIndex || (requestTurnId && row.addomHistory?.turnId === requestTurnId)) ? [index] : []))
+    const span = findOldestRemovableSpan(rows, protectedIndexes)
+    if (!span) break
+    rows.splice(span.index, span.length)
+    removedCount += span.length
   }
   return { history: rows, removedCount }
 }
 
 export function resolvePromptBudgetHardLimitTokens({
   promptBudgetProfile = null,
+  effectivePromptBudget = null,
 } = {}) {
   const profile = promptBudgetProfile && typeof promptBudgetProfile === 'object'
     ? promptBudgetProfile
     : null
-  return normalizePositiveInt(profile?.localPreflightInputCeilingTokens, 0)
+  const limits = [
+    normalizePositiveInt(profile?.localPreflightInputCeilingTokens, 0),
+    normalizePositiveInt(effectivePromptBudget?.effectivePromptBudgetTokens, 0),
+  ].filter((tokens) => tokens > 0)
+  return limits.length > 0 ? Math.min(...limits) : 0
+}
+
+// The one budget the engine plans against and the send gate checks: the engine's input ceiling is
+// the gate's hard limit, and on key routes the gate compares the same raw estimate with it
+// (resolvePromptBudgetGateEstimateTokens).
+export function resolveDispatchContextBudget({ modelContext = {}, promptBudgetProfile = null, effectivePromptBudget = null } = {}) {
+  const budget = effectivePromptBudget || buildProviderTruncationEffectivePromptBudget({
+    modelContextLimitTokens: modelContext?.limitTokens, maxOutputTokens: modelContext?.maxOutputTokens })
+  const hardLimitTokens = resolvePromptBudgetHardLimitTokens({ promptBudgetProfile, effectivePromptBudget: budget })
+  return { modelWindowTokens: modelContext?.limitTokens, outputReserveTokens: budget.outputReserveTokens, inputCeilingTokens: hardLimitTokens,
+    sendGateLimitTokens: hardLimitTokens }
 }
 
 export function createPromptBudgetHardLimitError({
@@ -106,18 +122,10 @@ export function createPromptBudgetHardLimitError({
   const safeEstimate = normalizePositiveInt(safeEstimateTokens, 0)
   const hardLimit = normalizePositiveInt(hardLimitTokens, 0)
   const rawEstimate = normalizePositiveInt(promptEstimateTokens, 0)
-  const contributors = formatContributorList(dominantContributors)
-  const reduction = [
-    'start a fresh thread',
-    'prune or summarize older tool-heavy history',
-    'disable unnecessary tool families',
-    'reduce memory/continuity context',
-  ].join('; ')
   const message = [
-    `Prompt preflight blocked ${target}: safe prompt estimate ${safeEstimate} tokens exceeds hard ceiling ${hardLimit} tokens.`,
-    `Reduce prompt size before retrying: ${reduction}.`,
-    contributors ? `Dominant contributors: ${contributors}.` : '',
-  ].filter(Boolean).join(' ')
+    `This request exceeds the current input budget for ${target} (${safeEstimate} estimated tokens; limit ${hardLimit}).`,
+    'Compact this conversation or send less context, then retry.',
+  ].join(' ')
   const err = new Error(message)
   err.name = 'PromptBudgetHardLimitError'
   err.code = 'prompt_budget_hard_limit_exceeded'
@@ -143,68 +151,10 @@ export function shouldBlockForPromptBudgetHardLimit({
   return hardLimit > 0 && safeEstimate > hardLimit
 }
 
-export function buildProviderTruncationCriticalTaskState({
-  turnToolResults = [],
-  turnReasoningSegments = [],
-} = {}) {
-  const recentToolResults = Array.isArray(turnToolResults)
-    ? turnToolResults.slice(-8)
-    : []
-  const reasoningActive = Array.isArray(turnReasoningSegments)
-    && turnReasoningSegments.some((segment) => String(segment || '').trim())
-  const reasons = []
-  let fileChangeCount = 0
-  let readOnlyActivity = false
-  let writeActivity = false
-
-  for (const result of recentToolResults) {
-    if (!result || typeof result !== 'object') continue
-    if (result.decision && String(result.decision).trim().toLowerCase() !== 'approved') continue
-    if (result.isError === true) continue
-    const toolName = normalizeToolName(result.toolName)
-    const fileChanges = Array.isArray(result.fileChanges)
-      ? result.fileChanges.filter((row) => row && typeof row === 'object' && String(row.filePath || '').trim())
-      : []
-    if (fileChanges.length > 0) {
-      fileChangeCount += fileChanges.length
-      writeActivity = true
-    }
-    if (CRITICAL_TASK_CEILING_TOOL_NAMES.has(toolName)) writeActivity = writeActivity || fileChanges.length > 0
-    if (CRITICAL_TASK_FLOOR_TOOL_NAMES.has(toolName)) readOnlyActivity = true
-  }
-
-  if (fileChangeCount > 0 || writeActivity) {
-    reasons.push(fileChangeCount > 1 ? 'multi_file_edit_in_progress' : 'file_write_in_progress')
-    return {
-      active: true,
-      allowanceLevel: 'ceiling',
-      reasons: normalizeReasonCodes(reasons),
-    }
-  }
-  if (reasoningActive && readOnlyActivity) {
-    reasons.push('code_search_reasoning_in_progress')
-    return {
-      active: true,
-      allowanceLevel: 'floor',
-      reasons: normalizeReasonCodes(reasons),
-    }
-  }
-  if (reasoningActive) {
-    reasons.push('reasoning_in_progress')
-    return {
-      active: true,
-      allowanceLevel: 'floor',
-      reasons: normalizeReasonCodes(reasons),
-    }
-  }
-  return {
-    active: false,
-    allowanceLevel: 'none',
-    reasons: [],
-  }
-}
-
 export async function enforceEffectivePromptBudget({
+  authMethod = 'api_key',
+  configuredTriggerTokens = 0,
+  activeToolDefinitions = {},
   history = [],
   effectivePromptBudget = null,
   estimateHistoryTokens = () => 0,
@@ -228,162 +178,86 @@ export async function enforceEffectivePromptBudget({
     Math.round(Number(promptBudget.effectivePromptBudgetTokens || 0) || 0),
   )
   let promptOccupancyEstimateTokens = Math.max(0, Number(estimateHistoryTokens(history) || 0) || 0)
-  let safePromptOccupancyEstimateTokens = buildSafeProviderTruncationOccupancyEstimate(promptOccupancyEstimateTokens)
+  const gateEstimate = tokens => resolvePromptBudgetGateEstimateTokens(tokens)
+  let safePromptOccupancyEstimateTokens = gateEstimate(promptOccupancyEstimateTokens)
   if (effectivePromptBudgetTokens <= 0 || safePromptOccupancyEstimateTokens <= effectivePromptBudgetTokens) {
     return {
       promptOccupancyEstimateTokens,
       safePromptOccupancyEstimateTokens,
       enforced: false,
       aggressiveCompactionApplied: false,
-      trimmedMessages: 0,
     }
   }
 
-  const aggressiveCompaction = await compactHistoryForContextWindow(history, {
+  const minimumHistory = trimHistoryToPromptBudget(history, {
+    activeTurnId: turnId, effectivePromptBudgetTokens: 1, estimateHistoryTokens,
+  }).history
+  const protectedMinimumFits = gateEstimate(estimateHistoryTokens(minimumHistory)) <= effectivePromptBudgetTokens
+  const aggressiveCompaction = !protectedMinimumFits ? null : await compactHistoryForContextWindow(history, {
+    // The assembler counts schemas in the complete envelope. Reserving them
+    // again here would make an otherwise valid required context falsely fail.
     modelLimit: effectivePromptBudgetTokens,
-    softThreshold: 0.98,
-    hardThreshold: 0.995,
-    targetAfterCompactRatio: 0.82,
-    preserveRecentMessages: 12,
-    minCompactCandidates: 4,
+    configuredTriggerTokens,
+    authMethod,
+    activeToolDefinitions,
+    activeTurnId: turnId,
     providerId,
     model: model ?? '',
     apiKey,
     abortSignal: loop?.abortController?.signal || null,
+    threadId,
   })
-  applyCompactionIfNeeded({
-    compaction: aggressiveCompaction,
-    preparedHistory: Array.isArray(aggressiveCompaction?.history) ? aggressiveCompaction.history : null,
+  assertCompactionSucceeded(aggressiveCompaction)
+  const applyAggressive = compaction => { if (compaction) applyCompactionIfNeeded({
+    compaction,
+    preparedHistory: Array.isArray(compaction?.history) ? compaction.history : null,
     history,
     modelContext,
     send,
     persistTimelineEvent,
     threadId,
     turnId,
-  })
+  }) }
+  applyAggressive(aggressiveCompaction)
   promptOccupancyEstimateTokens = Math.max(0, Number(estimateHistoryTokens(history) || 0) || 0)
-  safePromptOccupancyEstimateTokens = buildSafeProviderTruncationOccupancyEstimate(promptOccupancyEstimateTokens)
-
-  let trimmedMessages = 0
-  if (safePromptOccupancyEstimateTokens > effectivePromptBudgetTokens) {
-    const trimmed = trimHistoryToPromptBudget(history, {
-      effectivePromptBudgetTokens,
-      estimateHistoryTokens,
+  safePromptOccupancyEstimateTokens = gateEstimate(promptOccupancyEstimateTokens)
+  // Gate -> compact -> re-check. The engine counts its own envelope and the gate counts the
+  // dispatched request; when they disagree and the compacted request is still over the gate,
+  // compact once more against a ceiling shrunk by the measured overshoot. A second miss falls
+  // through to the gate's typed block below.
+  let recheckCompaction = null
+  if (aggressiveCompaction?.compacted === true && safePromptOccupancyEstimateTokens > effectivePromptBudgetTokens) {
+    const base = resolveDispatchContextBudget({ modelContext, effectivePromptBudget: promptBudget, authMethod })
+    const shrink = effectivePromptBudgetTokens / safePromptOccupancyEstimateTokens
+    recheckCompaction = await compactHistoryForContextWindow(history, {
+      modelLimit: effectivePromptBudgetTokens, configuredTriggerTokens, authMethod, activeToolDefinitions,
+      activeTurnId: turnId, providerId, model: model ?? '', apiKey, abortSignal: loop?.abortController?.signal || null, threadId,
+      contextBudget: { ...base, inputCeilingTokens: Math.max(1, Math.floor(base.inputCeilingTokens * shrink * 0.95)) },
     })
-    trimmedMessages = Number(trimmed.removedCount || 0) || 0
-    if (trimmedMessages > 0) {
-      history.length = 0
-      history.push(...trimmed.history)
-      persistTimelineEvent('prompt_budget_enforced', {
-        role: 'system',
-        content: `Prompt budget enforcement removed ${trimmedMessages} older message${trimmedMessages === 1 ? '' : 's'} before provider dispatch.`,
-        meta: {
-          threadId,
-          turnId,
-          providerId: String(providerId || '').trim().toLowerCase(),
-          model: String(model || '').trim(),
-          effectivePromptBudgetTokens,
-        },
-      })
-    }
+    assertCompactionSucceeded(recheckCompaction)
+    applyAggressive(recheckCompaction)
     promptOccupancyEstimateTokens = Math.max(0, Number(estimateHistoryTokens(history) || 0) || 0)
-    safePromptOccupancyEstimateTokens = buildSafeProviderTruncationOccupancyEstimate(promptOccupancyEstimateTokens)
+    safePromptOccupancyEstimateTokens = gateEstimate(promptOccupancyEstimateTokens)
   }
+  const lastCompaction = recheckCompaction?.compacted === true ? recheckCompaction : aggressiveCompaction
 
+  // A request still over the gate goes on to the final full-envelope gate, which records its typed block.
   return {
     promptOccupancyEstimateTokens,
     safePromptOccupancyEstimateTokens,
     enforced: true,
     aggressiveCompactionApplied: aggressiveCompaction?.compacted === true,
-    trimmedMessages,
+    compaction: lastCompaction?.compacted === true ? lastCompaction : null,
   }
 }
 
-export function normalizeOpenAICommandTurnOptions(turnOptions = {}) {
+// The /compact command: compact now, and with commandOnly stop after it.
+export function normalizeManualCompactionTurnOptions(turnOptions = {}) {
   const openai = turnOptions?.openai && typeof turnOptions.openai === 'object'
     ? turnOptions.openai
     : {}
-  const thresholdTokens = Number(openai.serverSideCompactionThresholdTokens || 0)
   return {
-    forceManualCompaction: openai.forceManualCompaction === true,
-    forceServerSideCompaction: openai.forceServerSideCompaction === true,
-    serverSideCompactionThresholdTokens: (
-      Number.isFinite(thresholdTokens) && thresholdTokens > 0
-        ? Math.round(thresholdTokens)
-        : 0
-    ),
-    commandOnly: openai.commandOnly === true,
-  }
-}
-
-export function normalizeAnthropicCommandTurnOptions(turnOptions = {}) {
-  const anthropic = turnOptions?.anthropic && typeof turnOptions.anthropic === 'object'
-    ? turnOptions.anthropic
-    : {}
-  const thresholdTokens = Number(anthropic.contextManagementCompactionThresholdTokens || 0)
-  return {
-    forceContextManagementCompaction: anthropic.forceContextManagementCompaction === true,
-    contextManagementCompactionThresholdTokens: (
-      Number.isFinite(thresholdTokens) && thresholdTokens > 0
-        ? Math.round(thresholdTokens)
-        : 0
-    ),
-    contextManagementCompactionInstructions: String(anthropic.contextManagementCompactionInstructions || '').trim().slice(0, 4_000),
-  }
-}
-
-export function resolveAnthropicContextManagementThresholdTokens({
-  commandThresholdTokens = 0,
-  runtimeThresholdTokens = 0,
-  modelContextLimitTokens = 0,
-  softTriggerPercent = 85,
-  criticalTaskState = null,
-} = {}) {
-  const commandThreshold = Math.max(0, Math.round(Number(commandThresholdTokens || 0) || 0))
-  if (commandThreshold > 0) return commandThreshold
-  const runtimeThreshold = Math.max(0, Math.round(Number(runtimeThresholdTokens || 0) || 0))
-  if (runtimeThreshold > 0) return runtimeThreshold
-  const budget = buildProviderTruncationBudget({
-    modelContextLimitTokens,
-    softTriggerPercent,
-  })
-  return resolveProviderTruncationTriggerTokens({
-    budget,
-    criticalTaskState,
-    fallbackTokens: budget.softTriggerTokens,
-  })
-}
-
-export function buildAnthropicProviderRequestContext({
-  providerRuntimeSettings = null,
-  effectiveAnthropicCommandTurnOptions = {},
-  continuityPolicy = null,
-  modelContext = {},
-  providerTruncationCriticalTaskState = null,
-} = {}) {
-  const anthropicRuntimeSettings = providerRuntimeSettings?.anthropic && typeof providerRuntimeSettings.anthropic === 'object'
-    ? providerRuntimeSettings.anthropic
-    : {}
-  const strategy = resolveAnthropicContextManagementStrategy({
-    providerRuntimeSettings,
-    effectiveAnthropicCommandTurnOptions,
-    continuityPolicy,
-    modelContext,
-    criticalTaskState: providerTruncationCriticalTaskState,
-  })
-  const instructions = (
-    effectiveAnthropicCommandTurnOptions.contextManagementCompactionInstructions
-    || String(anthropicRuntimeSettings.contextManagementCompactionInstructions || '').trim()
-  ).slice(0, 4_000)
-  return {
-    anthropic: {
-      useContextManagementCompaction: strategy.enabled === true,
-      contextManagementCompactionThresholdTokens: strategy.enabled === true
-        ? strategy.thresholdTokens
-        : 0,
-      contextManagementCompactionInstructions: strategy.enabled === true
-        ? instructions
-        : '',
-    },
+    requested: openai.forceManualCompaction === true,
+    commandOnly: openai.forceManualCompaction === true && openai.commandOnly === true,
   }
 }

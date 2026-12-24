@@ -1,5 +1,6 @@
 import path from 'node:path'
 
+import { createAddomDataEntryFilter } from './addom-data-paths.mjs'
 import {
   hasHostFileAccess,
   isPathWithinProjectRoot,
@@ -81,19 +82,20 @@ function getUnsafeRegexReason(pattern) {
   return ''
 }
 
-export function buildSafeSearchRegex(pattern, fieldLabel = 'pattern') {
+// A literal search escapes the text; a regex that does not compile is an error the model can
+// correct, never a silent switch to literal matching.
+export function buildSafeSearchRegex(pattern, fieldLabel = 'pattern', { literal = false } = {}) {
   const rawPattern = String(pattern ?? '')
+  if (literal === true) return new RegExp(escapeRegex(rawPattern), 'gi')
+  const unsafeReason = getUnsafeRegexReason(rawPattern)
+  if (unsafeReason) {
+    throw Object.assign(new Error(`Unsafe regex for ${fieldLabel}: ${unsafeReason}. Refine the pattern, or set literal=true to search the text as written.`), { code: 'search_pattern_invalid' })
+  }
   try {
-    const unsafeReason = getUnsafeRegexReason(rawPattern)
-    if (unsafeReason) {
-      throw new Error(`Unsafe regex for ${fieldLabel}: ${unsafeReason}. Refine the pattern or use a simpler literal search.`)
-    }
     return new RegExp(rawPattern, 'gi')
   } catch (error) {
-    if (error instanceof SyntaxError) {
-      return new RegExp(escapeRegex(rawPattern), 'gi')
-    }
-    throw error
+    if (!(error instanceof SyntaxError)) throw error
+    throw Object.assign(new Error(`Invalid JavaScript regex in ${fieldLabel}: ${error.message.replace(/^Invalid regular expression: /, '')}. Correct the pattern, or set literal=true to search the text as written.`), { code: 'search_pattern_invalid' })
   }
 }
 
@@ -203,12 +205,16 @@ async function createGitignoreMatcher(fs, projectRoot) {
 
 export async function createPathFilter(fs, projectRoot, options = {}) {
   const rootPath = String(options?.rootPath || projectRoot || '').trim() || projectRoot
+  // A walk from above ADDOM's data folder never enters it or lists it.
+  const isAddomData = createAddomDataEntryFilter(rootPath, {
+    guard: options?.addomDataGuard, toolName: options?.addomDataToolName,
+  })
   if (hasHostFileAccess(options) && !isPathWithinProjectRoot(projectRoot, rootPath)) {
-    return (_fullPath, entryName) => DEFAULT_IGNORED_NAMES.has(entryName)
+    return (fullPath, entryName) => DEFAULT_IGNORED_NAMES.has(entryName) || isAddomData(fullPath)
   }
   const gitignoreMatch = await createGitignoreMatcher(fs, projectRoot)
   return (fullPath, entryName, isDir) => {
-    if (DEFAULT_IGNORED_NAMES.has(entryName)) return true
+    if (DEFAULT_IGNORED_NAMES.has(entryName) || isAddomData(fullPath)) return true
     const rel = toPosixRel(path.relative(projectRoot, fullPath))
     return gitignoreMatch(rel, isDir)
   }

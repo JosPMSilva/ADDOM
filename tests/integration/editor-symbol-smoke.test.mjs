@@ -20,7 +20,7 @@ before(async () => {
     ssrLoadRendererModule('/components/editor/EditorMarkdownPreviewPane.jsx'),
   ])
   MonacoPane = monacoMod?.MonacoPane || null
-  ChatComposer = composerMod?.default || null
+  ChatComposer = composerMod?.MemoChatComposer || null
   EditorMarkdownPreviewPane = markdownPreviewMod?.default || null
 })
 
@@ -30,7 +30,7 @@ after(async () => {
 
 test('editor and composer shells render in SSR smoke checks', () => {
   assert.equal(typeof MonacoPane, 'function')
-  assert.equal(typeof ChatComposer, 'function')
+  assert.ok(ChatComposer)
   assert.equal(typeof EditorMarkdownPreviewPane, 'function')
 
   const monacoSource = fs.readFileSync(

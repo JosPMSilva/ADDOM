@@ -1,0 +1,2602 @@
+{
+  "pt-BR": {
+    "core:terminal.common.terminal": {
+      "value": "terminal",
+      "reason": "Terminal is the same technical noun in Portuguese."
+    },
+    "core:terminal.common.terminalTitle": {
+      "value": "Terminal",
+      "reason": "Terminal is the same technical noun in Portuguese."
+    },
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "CSS pixel unit attached to the interpolated size."
+    },
+    "core:commandPalette.categories.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same technical noun in Portuguese."
+    },
+    "core:commandPalette.categories.editor": {
+      "value": "Editor",
+      "reason": "Editor is the same technical noun in Portuguese."
+    },
+    "core:costUsage.tokens": {
+      "value": "{{tokens}} tokens",
+      "reason": "Tokens is the established technical unit in Portuguese."
+    },
+    "core:uiLabels.editor": {
+      "value": "Editor",
+      "reason": "Editor is the same technical noun in Portuguese."
+    },
+    "settings:categories.terminal.label": {
+      "value": "Terminal",
+      "reason": "Terminal is the same technical noun in Portuguese."
+    },
+    "settings:sections.general.terminal.title": {
+      "value": "Terminal",
+      "reason": "Terminal is the same technical noun in Portuguese."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.devops": {
+      "value": "DevOps",
+      "reason": "DevOps is the discipline identifier."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "JSON example preserves import schema field names."
+    },
+    "settings:blocks.terminal.title": {
+      "value": "Terminal",
+      "reason": "Terminal is the same technical noun in Portuguese."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Shell product and version name."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Windows Subsystem for Linux identifier."
+    },
+    "settings:blocks.moaAgents.runtime.units.usd": {
+      "value": "USD",
+      "reason": "ISO 4217 currency code, kept as written."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.web": {
+      "value": "Web",
+      "reason": "\"Web\" is the standard term for web development in this language; local words for \"net\" or \"network\" mislead."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:editor.diagnostics.outline.kinds.interface": {
+      "value": "Interface",
+      "reason": "Programming term for a code symbol kind, used as-is in this language."
+    },
+    "core:editor.diagnostics.outline.kinds.enum": {
+      "value": "Enum",
+      "reason": "Programming keyword for a code symbol kind, used as-is by developers."
+    },
+    "settings:blocks.autoCompact.unit": {
+      "value": "tokens",
+      "reason": "Tokens is the standard term in this language."
+    },
+    "core:browserPreview.presets.desktop": {
+      "value": "Desktop",
+      "reason": "Desktop is the usual device-class name in Portuguese interfaces."
+    },
+    "core:browserPreview.presets.tablet": {
+      "value": "Tablet",
+      "reason": "Tablet is the usual device-class name in Portuguese interfaces."
+    },
+    "core:executionStream.compaction.notice.tokens": {
+      "value": "{{before}} → {{after}} tokens",
+      "reason": "\"tokens\" is the standard term in this locale; the rest is placeholders."
+    },
+    "core:chat.controlRail.reasoningEffort.ultra": {
+      "value": "Ultra",
+      "reason": "Ultra is the same intensity label in Portuguese."
+    },
+    "settings:sections.providers.local.title": {
+      "value": "Local",
+      "reason": "Local is identical in Portuguese."
+    },
+    "core:chat.controlRail.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same technical noun in Portuguese."
+    },
+    "core:artifacts.bar.rev": {
+      "value": "Rev {{rev}}",
+      "reason": "Rev is the usual short form of revision in this language."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "core:shortcuts.areas.chat": {
+      "value": "Chat",
+      "reason": "Chat is the same word in Portuguese for this area of the app."
+    },
+    "core:shortcuts.areas.editor": {
+      "value": "Editor",
+      "reason": "Editor is the same word in Portuguese for this area of the app."
+    },
+    "core:shortcuts.areas.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same word in Portuguese for this area of the app."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    },
+    "core:memoryPanel.instructions.tokens": {
+      "value": "tokens",
+      "reason": "Tokens is the standard term in this language."
+    },
+    "core:sourceControl.branch.menu": {
+      "value": "Branches",
+      "reason": "Branches is the standard Git term in Portuguese interfaces."
+    },
+    "core:browserPreview.requests.ok": {
+      "value": "OK",
+      "reason": "OK is the usual label of a confirmation button in this language."
+    },
+    "core:browserPreview.requests.downloads": {
+      "value": "Downloads",
+      "reason": "Downloads is the usual name of this folder and list in this language."
+    },
+    "core:mockupBlock.untitled": {
+      "value": "Mockup",
+      "reason": "Mockup is the usual word in Portuguese software."
+    },
+    "core:mockupBlock.showMockup": {
+      "value": "Mockup",
+      "reason": "Mockup is the usual word in Portuguese software."
+    }
+  },
+  "es": {
+    "core:sourceControl.commit.title": {
+      "value": "Commit",
+      "reason": "Commit is the standard Git operation term in Spanish interfaces."
+    },
+    "core:sourceControl.commit.action": {
+      "value": "Commit",
+      "reason": "Commit is the standard Git operation term in Spanish interfaces."
+    },
+    "core:sourceControl.common.no": {
+      "value": "no",
+      "reason": "No is identical in Spanish."
+    },
+    "core:terminal.common.terminal": {
+      "value": "terminal",
+      "reason": "Terminal is the same technical noun in Spanish."
+    },
+    "core:terminal.common.terminalTitle": {
+      "value": "Terminal",
+      "reason": "Terminal is the same technical noun in Spanish."
+    },
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "CSS pixel unit attached to the interpolated size."
+    },
+    "core:editor.diagnostics.severity.error": {
+      "value": "Error",
+      "reason": "Error is the same technical noun in Spanish."
+    },
+    "core:settings.common.no": {
+      "value": "No",
+      "reason": "No is identical in Spanish."
+    },
+    "core:commandPalette.categories.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same technical noun in Spanish."
+    },
+    "core:commandPalette.categories.editor": {
+      "value": "Editor",
+      "reason": "Editor is the same technical noun in Spanish."
+    },
+    "core:executionStream.bridge.background.errorPrefix": {
+      "value": "Error: {{message}}",
+      "reason": "Error is the same technical noun in Spanish."
+    },
+    "core:costUsage.tokens": {
+      "value": "{{tokens}} tokens",
+      "reason": "Tokens is the established technical unit in Spanish."
+    },
+    "core:uiLabels.editor": {
+      "value": "Editor",
+      "reason": "Editor is the same technical noun in Spanish."
+    },
+    "settings:categories.general.label": {
+      "value": "General",
+      "reason": "General is the same category adjective in Spanish."
+    },
+    "settings:categories.terminal.label": {
+      "value": "Terminal",
+      "reason": "Terminal is the same technical noun in Spanish."
+    },
+    "settings:sections.general.terminal.title": {
+      "value": "Terminal",
+      "reason": "Terminal is the same technical noun in Spanish."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.devops": {
+      "value": "DevOps",
+      "reason": "DevOps is the discipline identifier."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.web": {
+      "value": "Web",
+      "reason": "Web is the standard technical category in Spanish."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.general": {
+      "value": "General",
+      "reason": "General is the same category adjective in Spanish."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "JSON example preserves import schema field names."
+    },
+    "settings:blocks.terminal.title": {
+      "value": "Terminal",
+      "reason": "Terminal is the same technical noun in Spanish."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Shell product and version name."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Windows Subsystem for Linux identifier."
+    },
+    "core:common.no": {
+      "value": "No",
+      "reason": "The Spanish negative response No has the same spelling as English."
+    },
+    "settings:blocks.moaAgents.runtime.units.usd": {
+      "value": "USD",
+      "reason": "ISO 4217 currency code, kept as written."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:editor.diagnostics.outline.kinds.enum": {
+      "value": "Enum",
+      "reason": "Programming keyword for a code symbol kind, used as-is by developers."
+    },
+    "settings:blocks.autoCompact.unit": {
+      "value": "tokens",
+      "reason": "Tokens is the standard term in this language."
+    },
+    "core:executionStream.compaction.notice.tokens": {
+      "value": "{{before}} → {{after}} tokens",
+      "reason": "\"tokens\" is the standard term in this locale; the rest is placeholders."
+    },
+    "core:chat.controlRail.reasoningEffort.ultra": {
+      "value": "Ultra",
+      "reason": "Ultra is the same intensity label in Spanish."
+    },
+    "settings:sections.providers.local.title": {
+      "value": "Local",
+      "reason": "Local is identical in Spanish."
+    },
+    "core:chat.controlRail.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same technical noun in Spanish."
+    },
+    "core:artifacts.bar.rev": {
+      "value": "Rev {{rev}}",
+      "reason": "Rev is the usual short form of revision in this language."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "core:shortcuts.areas.chat": {
+      "value": "Chat",
+      "reason": "Chat is the same word in Spanish for this area of the app."
+    },
+    "core:shortcuts.areas.editor": {
+      "value": "Editor",
+      "reason": "Editor is the same word in Spanish for this area of the app."
+    },
+    "core:shortcuts.areas.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same word in Spanish for this area of the app."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    },
+    "core:memoryPanel.instructions.tokens": {
+      "value": "tokens",
+      "reason": "Tokens is the standard term in this language."
+    }
+  },
+  "fr": {
+    "core:editor.statusBar.indentationMenu": {
+      "value": "Indentation",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:slashCommands.categories.Agents": {
+      "value": "Agents",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:terminal.common.session": {
+      "value": "Session",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:terminal.common.terminal": {
+      "value": "terminal",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:terminal.common.terminalTitle": {
+      "value": "Terminal",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "CSS pixel unit attached to the interpolated size."
+    },
+    "core:artifacts.revisionSource.suggestion": {
+      "value": "suggestion",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:artifacts.suggestionBadge": {
+      "value": "suggestion",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:chat.controlRail.agents": {
+      "value": "Agents",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:chat.controlRail.processingMode.standard": {
+      "value": "Standard",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:chat.runbook.filters.usage": {
+      "value": "Usage",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:chat.runbook.sections.usage": {
+      "value": "Usage",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:chat.fileChanges.actions.fallbackAction": {
+      "value": "Action",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:chat.roleConfirmation.instructions": {
+      "value": "Instructions",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:commandPalette.categories.navigation": {
+      "value": "Navigation",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:commandPalette.categories.terminal": {
+      "value": "Terminal",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:projectEntry.archive.title": {
+      "value": "Archive",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:agentNavigator.title": {
+      "value": "Agents",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:agentConversation.actions.message": {
+      "value": "Message",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:agentStream.title": {
+      "value": "Agents · {{count}}",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:agentTrigger.idle": {
+      "value": "Agents",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:agentQuickMenu.title": {
+      "value": "Agents",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "settings:categories.terminal.label": {
+      "value": "Terminal",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "settings:categories.agents.label": {
+      "value": "Agents",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "settings:sections.general.terminal.title": {
+      "value": "Terminal",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "settings:blocks.backgroundTone.tones.graphite": {
+      "value": "Graphite",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.devops": {
+      "value": "DevOps",
+      "reason": "Discipline identifier."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.performance": {
+      "value": "Performance",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "settings:blocks.moaAgents.runtime.agentsUnit": {
+      "value": "agents",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "settings:blocks.openRouterCatalogVisibility.filters.vision": {
+      "value": "Vision",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "JSON example preserves import schema field names."
+    },
+    "settings:blocks.terminal.title": {
+      "value": "Terminal",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.moaAgents.runtime.units.usd": {
+      "value": "USD",
+      "reason": "ISO 4217 currency code, kept as written."
+    },
+    "settings:blocks.moaAgents.runtime.units.agents": {
+      "value": "agents",
+      "reason": "Agent is spelled the same in French."
+    },
+    "core:backgroundJobs.listeningPorts": {
+      "value": "port {{ports}}",
+      "reason": "Port is the French word for a network port."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.web": {
+      "value": "Web",
+      "reason": "\"Web\" is the standard term for web development in this language; local words for \"net\" or \"network\" mislead."
+    },
+    "settings:sections.general.accent.title": {
+      "value": "Accent",
+      "reason": "French uses the same word for a design accent color."
+    },
+    "settings:blocks.accent.options.iris": {
+      "value": "Iris",
+      "reason": "The flower name iris is spelled the same in French."
+    },
+    "settings:blocks.appearanceMode.contrast.options.standard": {
+      "value": "Standard",
+      "reason": "French uses standard as the adjective for the default option."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "settings:blocks.customColors.keys.accent": {
+      "value": "Accent",
+      "reason": "French uses the same word for a design accent color."
+    },
+    "settings:blocks.customColors.keys.danger": {
+      "value": "Danger",
+      "reason": "French danger is spelled the same as in English."
+    },
+    "core:editor.diagnostics.outline.kinds.interface": {
+      "value": "Interface",
+      "reason": "Programming term for a code symbol kind, used as-is in this language."
+    },
+    "core:editor.diagnostics.outline.kinds.module": {
+      "value": "Module",
+      "reason": "Programming term for a code symbol kind, spelled the same in this language."
+    },
+    "settings:blocks.autoCompact.unit": {
+      "value": "tokens",
+      "reason": "Tokens is the standard term in this language."
+    },
+    "core:chat.controlRail.reasoningEffort.minimal": {
+      "value": "Minimal",
+      "reason": "Minimal is the same adjective in French."
+    },
+    "core:agentReport.suggestion": {
+      "value": "Suggestion",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:markdownAlert.important": {
+      "value": "Important",
+      "reason": "Important is the same word in French."
+    },
+    "core:memoryPanel.history.assistant": {
+      "value": "Assistant",
+      "reason": "Assistant is the same word in French."
+    },
+    "core:chat.controlRail.reasoningEffort.ultra": {
+      "value": "Ultra",
+      "reason": "Ultra is the same intensity label in French."
+    },
+    "settings:sections.providers.local.title": {
+      "value": "Local",
+      "reason": "Local is identical in French."
+    },
+    "core:editor.pdfPreview.pageLabel": {
+      "value": "Page {{page}}",
+      "reason": "Page has the same spelling and meaning in French."
+    },
+    "core:editor.diagnostics.outline.kinds.type": {
+      "value": "Type",
+      "reason": "Standard French programming term for a type symbol."
+    },
+    "core:chat.controlRail.terminal": {
+      "value": "Terminal",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:chat.controlRail.reasoningEffort.chipLabel": {
+      "value": "Effort",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:editor.diagnostics.outline.kinds.import": {
+      "value": "Import",
+      "reason": "Import is the usual French term for a code import."
+    },
+    "core:uiLabels.pages": {
+      "value": "Pages",
+      "reason": "French word for pages, spelled the same as English."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "core:shortcuts.areas.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same word in French for this area of the app."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    },
+    "core:memoryPanel.tabs.instructions": {
+      "value": "Instructions",
+      "reason": "This word or label has the same spelling and meaning in French."
+    },
+    "core:sourceControl.branch.menu": {
+      "value": "Branches",
+      "reason": "Branches is the standard Git term in French interfaces."
+    },
+    "core:browserPreview.requests.ok": {
+      "value": "OK",
+      "reason": "OK is the usual label of a confirmation button in this language."
+    },
+    "core:mockupBlock.showCode": {
+      "value": "Code",
+      "reason": "Code is the usual word in French software."
+    },
+    "core:webSources.title": {
+      "value": "Sources",
+      "reason": "French uses the same word for the pages an answer is based on."
+    }
+  },
+  "de": {
+    "core:gitCommitDetails.committerIdentity": {
+      "value": "Committer: {{name}} <{{email}}>",
+      "reason": "Git committer identity label uses the established German technical term."
+    },
+    "core:sourceControl.commit.title": {
+      "value": "Commit",
+      "reason": "Git operation identifier."
+    },
+    "core:sourceControl.commit.action": {
+      "value": "Commit",
+      "reason": "Git operation identifier."
+    },
+    "core:terminal.common.terminal": {
+      "value": "terminal",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:terminal.common.terminalTitle": {
+      "value": "Terminal",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:terminal.common.status.live": {
+      "value": "Live",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:terminal.viewport.sessionState.live": {
+      "value": "Live",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "CSS pixel unit attached to the interpolated size."
+    },
+    "core:editor.tabBar.aiSelection.tests.label": {
+      "value": "Tests",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:editor.diagnostics.filters.info": {
+      "value": "Info",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:editor.diagnostics.severity.info": {
+      "value": "Info",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:editor.diagnostics.outline.symbolFallback": {
+      "value": "Symbol",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:chat.controlRail.processingMode.standard": {
+      "value": "Standard",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:chat.contextMeter.metrics.limit": {
+      "value": "Limit",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:chat.contextMeter.metrics.drift": {
+      "value": "Drift",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:chat.toolExecution.browserActionWithAction": {
+      "value": "Browser: {{action}}",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:toolApprovalOverlay.production.details": {
+      "value": "Details",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:commandPalette.categories.navigation": {
+      "value": "Navigation",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:commandPalette.categories.chat": {
+      "value": "Chat",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:commandPalette.categories.terminal": {
+      "value": "Terminal",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:commandPalette.categories.editor": {
+      "value": "Editor",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:uiLabels.chat": {
+      "value": "Chat",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "core:uiLabels.editor": {
+      "value": "Editor",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "settings:categories.terminal.label": {
+      "value": "Terminal",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "settings:sections.general.terminal.title": {
+      "value": "Terminal",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "settings:blocks.appearanceMode.modes.system": {
+      "value": "System",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "settings:blocks.backgroundTone.tones.obsidian": {
+      "value": "Obsidian",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "settings:blocks.moaAgents.templateGallery.inCategory": {
+      "value": "in {{category}}",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.devops": {
+      "value": "DevOps",
+      "reason": "Discipline identifier."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.web": {
+      "value": "Web",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.desktop": {
+      "value": "Desktop",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "JSON example preserves import schema field names."
+    },
+    "settings:blocks.terminal.title": {
+      "value": "Terminal",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.moaAgents.runtime.units.usd": {
+      "value": "USD",
+      "reason": "ISO 4217 currency code, kept as written."
+    },
+    "settings:blocks.accent.options.neutral": {
+      "value": "Neutral",
+      "reason": "German adjective neutral is spelled the same as in English."
+    },
+    "settings:blocks.accent.options.iris": {
+      "value": "Iris",
+      "reason": "The flower name Iris is spelled the same in German."
+    },
+    "settings:blocks.appearanceMode.contrast.options.standard": {
+      "value": "Standard",
+      "reason": "German Standard is the usual word for the default option."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:editor.diagnostics.outline.kinds.interface": {
+      "value": "Interface",
+      "reason": "Programming term for a code symbol kind, used as-is in this language."
+    },
+    "core:editor.diagnostics.outline.kinds.enum": {
+      "value": "Enum",
+      "reason": "Programming keyword for a code symbol kind, used as-is by developers."
+    },
+    "core:chat.controlRail.reasoningEffort.minimal": {
+      "value": "Minimal",
+      "reason": "Minimal is the same adjective in German."
+    },
+    "core:browserPreview.presets.desktop": {
+      "value": "Desktop",
+      "reason": "Desktop is the usual device-class name in German interfaces."
+    },
+    "core:browserPreview.presets.laptop": {
+      "value": "Laptop",
+      "reason": "Laptop is the usual device-class name in German interfaces."
+    },
+    "core:browserPreview.presets.tablet": {
+      "value": "Tablet",
+      "reason": "Tablet is the usual device-class name in German interfaces."
+    },
+    "settings:blocks.moaAgents.roles.skills": {
+      "value": "Skills",
+      "reason": "Skills is the established German term in AI tools."
+    },
+    "core:memoryPanel.detail.ariaLabel": {
+      "value": "Details",
+      "reason": "Details is the standard German word for details."
+    },
+    "core:browserPreview.title": {
+      "value": "Browser",
+      "reason": "Browser is the standard German word for a web browser."
+    },
+    "core:browserPreview.toggle": {
+      "value": "Browser",
+      "reason": "Browser is the standard German word for a web browser."
+    },
+    "core:chat.controlRail.reasoningEffort.ultra": {
+      "value": "Ultra",
+      "reason": "Ultra is the same intensity label in German."
+    },
+    "core:chat.controlRail.terminal": {
+      "value": "Terminal",
+      "reason": "This technical word or label has the same spelling and meaning in German."
+    },
+    "settings:blocks.fonts.system": {
+      "value": "System",
+      "reason": "System is the same noun in German."
+    },
+    "core:editor.diagnostics.outline.kinds.import": {
+      "value": "Import",
+      "reason": "Import is the usual German term for a code import."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "settings:categories.browser.label": {
+      "value": "Browser",
+      "reason": "Browser is the standard German word for a web browser."
+    },
+    "settings:blocks.browser.title": {
+      "value": "Browser",
+      "reason": "Browser is the standard German word for a web browser."
+    },
+    "core:shortcuts.areas.app": {
+      "value": "App",
+      "reason": "App is the same word in German for this area of the app."
+    },
+    "core:shortcuts.areas.chat": {
+      "value": "Chat",
+      "reason": "Chat is the same word in German for this area of the app."
+    },
+    "core:shortcuts.areas.browser": {
+      "value": "Browser",
+      "reason": "Browser is the same word in German for this area of the app."
+    },
+    "core:shortcuts.areas.editor": {
+      "value": "Editor",
+      "reason": "Editor is the same word in German for this area of the app."
+    },
+    "core:shortcuts.areas.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same word in German for this area of the app."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    },
+    "core:sourceControl.branch.menu": {
+      "value": "Branches",
+      "reason": "Branches is the standard Git term in German interfaces."
+    },
+    "core:browserPreview.requests.ok": {
+      "value": "OK",
+      "reason": "OK is the usual label of a confirmation button in this language."
+    },
+    "core:browserPreview.requests.downloads": {
+      "value": "Downloads",
+      "reason": "Downloads is the usual name of this folder and list in this language."
+    },
+    "core:mockupBlock.untitled": {
+      "value": "Mockup",
+      "reason": "Mockup is the usual word in German software."
+    },
+    "core:mockupBlock.showCode": {
+      "value": "Code",
+      "reason": "Code is the usual word in German software."
+    },
+    "core:mockupBlock.showMockup": {
+      "value": "Mockup",
+      "reason": "Mockup is the usual word in German software."
+    }
+  },
+  "it": {
+    "core:sourceControl.commit.title": {
+      "value": "Commit",
+      "reason": "Git operation identifier, used unchanged in Italian."
+    },
+    "core:sourceControl.commit.action": {
+      "value": "Commit",
+      "reason": "Git operation identifier, used unchanged in Italian."
+    },
+    "core:terminal.common.shell": {
+      "value": "shell",
+      "reason": "Established command interpreter term in Italian."
+    },
+    "core:terminal.viewport.context.buffer": {
+      "value": "Buffer",
+      "reason": "Established technical term in Italian."
+    },
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "CSS pixel unit attached to an interpolated size."
+    },
+    "core:editor.tabBar.fallbackFileLabel": {
+      "value": "file",
+      "reason": "Established file term in Italian."
+    },
+    "core:chat.controlRail.processingMode.standard": {
+      "value": "Standard",
+      "reason": "Established mode label in Italian."
+    },
+    "core:toolApprovalOverlay.review.file": {
+      "value": "File",
+      "reason": "Established file term in Italian."
+    },
+    "core:toolApprovalOverlay.diff.file": {
+      "value": "file",
+      "reason": "Established file term in Italian."
+    },
+    "core:commandPalette.categories.chat": {
+      "value": "Chat",
+      "reason": "Established chat term in Italian."
+    },
+    "core:executionStream.bridge.providerTool.hook": {
+      "value": "Hook",
+      "reason": "Established runtime hook term."
+    },
+    "core:uiLabels.editor": {
+      "value": "Editor",
+      "reason": "Established editor term in Italian."
+    },
+    "settings:blocks.moaAgents.roles.idLabel": {
+      "value": "id:",
+      "reason": "Technical identifier abbreviation."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.devops": {
+      "value": "DevOps",
+      "reason": "Discipline identifier."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.desktop": {
+      "value": "Desktop",
+      "reason": "Established platform term in Italian."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "JSON example preserves import schema field names."
+    },
+    "settings:blocks.openAiKnowledgeBase.quickFacts.account": {
+      "value": "Account",
+      "reason": "Established account term in Italian."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.shellOptions.cmd": {
+      "value": "Command Prompt",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Shell product or version identifier."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Shell product or version identifier."
+    },
+    "core:common.no": {
+      "value": "No",
+      "reason": "No is the native Italian word for the negative response."
+    },
+    "settings:blocks.moaAgents.runtime.units.usd": {
+      "value": "USD",
+      "reason": "ISO 4217 currency code, kept as written."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.web": {
+      "value": "Web",
+      "reason": "\"Web\" is the standard term for web development in this language; local words for \"net\" or \"network\" mislead."
+    },
+    "settings:blocks.accent.options.iris": {
+      "value": "Iris",
+      "reason": "The flower name iris is spelled the same in Italian."
+    },
+    "settings:blocks.appearanceMode.contrast.options.standard": {
+      "value": "Standard",
+      "reason": "Italian commonly uses standard for the default option."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:editor.diagnostics.outline.kinds.enum": {
+      "value": "Enum",
+      "reason": "Programming keyword for a code symbol kind, used as-is by developers."
+    },
+    "core:executionStream.evidence.input": {
+      "value": "Input",
+      "reason": "Italian interfaces use the English loanwords input/output, as elsewhere in this locale."
+    },
+    "core:executionStream.evidence.output": {
+      "value": "Output",
+      "reason": "Italian interfaces use the English loanwords input/output, as elsewhere in this locale."
+    },
+    "core:executionStream.evidence.outputStream": {
+      "value": "Output ({{stream}})",
+      "reason": "Italian interfaces use the English loanwords input/output, as elsewhere in this locale."
+    },
+    "core:browserPreview.presets.desktop": {
+      "value": "Desktop",
+      "reason": "Desktop is the usual device-class name in Italian interfaces."
+    },
+    "core:browserPreview.presets.tablet": {
+      "value": "Tablet",
+      "reason": "Tablet is the usual device-class name in Italian interfaces."
+    },
+    "core:agentReport.file": {
+      "value": "File",
+      "reason": "This word or label has the same spelling and meaning in Italian."
+    },
+    "core:browserPreview.title": {
+      "value": "Browser",
+      "reason": "Browser is the standard Italian word for a web browser."
+    },
+    "core:browserPreview.toggle": {
+      "value": "Browser",
+      "reason": "Browser is the standard Italian word for a web browser."
+    },
+    "core:chat.controlRail.reasoningEffort.ultra": {
+      "value": "Ultra",
+      "reason": "Ultra is the same intensity label in Italian."
+    },
+    "core:editor.pdfPreview.passwordLabel": {
+      "value": "Password",
+      "reason": "Password is the standard Italian UI term."
+    },
+    "settings:blocks.apiKeys.chatgptPlan.accountMenu": {
+      "value": "Account",
+      "reason": "Account is the usual Italian UI term for a sign-in account."
+    },
+    "core:artifacts.bar.rev": {
+      "value": "Rev {{rev}}",
+      "reason": "Rev is the usual short form of revision in this language."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "settings:categories.browser.label": {
+      "value": "Browser",
+      "reason": "Browser is the standard Italian word for a web browser."
+    },
+    "settings:blocks.browser.title": {
+      "value": "Browser",
+      "reason": "Browser is the standard Italian word for a web browser."
+    },
+    "core:shortcuts.areas.app": {
+      "value": "App",
+      "reason": "App is the same word in Italian for this area of the app."
+    },
+    "core:shortcuts.areas.composer": {
+      "value": "Composer",
+      "reason": "Composer is the same word in Italian for this area of the app."
+    },
+    "core:shortcuts.areas.chat": {
+      "value": "Chat",
+      "reason": "Chat is the same word in Italian for this area of the app."
+    },
+    "core:shortcuts.areas.browser": {
+      "value": "Browser",
+      "reason": "Browser is the same word in Italian for this area of the app."
+    },
+    "core:shortcuts.areas.editor": {
+      "value": "Editor",
+      "reason": "Editor is the same word in Italian for this area of the app."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    },
+    "core:browserPreview.requests.ok": {
+      "value": "OK",
+      "reason": "OK is the usual label of a confirmation button in this language."
+    },
+    "core:mockupBlock.untitled": {
+      "value": "Mockup",
+      "reason": "Mockup is the usual word in Italian software."
+    },
+    "core:mockupBlock.showMockup": {
+      "value": "Mockup",
+      "reason": "Mockup is the usual word in Italian software."
+    }
+  },
+  "nl": {
+    "core:sourceControl.commit.title": {
+      "value": "Commit",
+      "reason": "Git operation name used unchanged in Dutch developer interfaces."
+    },
+    "core:sourceControl.commit.action": {
+      "value": "Commit",
+      "reason": "Git operation name used unchanged in Dutch developer interfaces."
+    },
+    "core:terminal.common.ai": {
+      "value": "AI",
+      "reason": "Established AI abbreviation in Dutch."
+    },
+    "core:terminal.common.shell": {
+      "value": "shell",
+      "reason": "Established shell term in Dutch computing."
+    },
+    "core:terminal.common.terminal": {
+      "value": "terminal",
+      "reason": "Same technical noun in Dutch."
+    },
+    "core:terminal.common.terminalTitle": {
+      "value": "Terminal",
+      "reason": "Same technical noun in Dutch."
+    },
+    "core:terminal.globalIndicator.terminalCount": {
+      "value": "{count, plural, one {# terminal} other {# terminals}}",
+      "reason": "Terminal and its plural have the same spelling and meaning in Dutch."
+    },
+    "core:terminal.viewport.context.buffer": {
+      "value": "Buffer",
+      "reason": "Same technical noun in Dutch."
+    },
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "Interpolated value with CSS pixel unit."
+    },
+    "core:editor.fileTree.projectFallback": {
+      "value": "Project",
+      "reason": "Same noun in Dutch."
+    },
+    "core:artifacts.scope.entireProject": {
+      "value": "Project",
+      "reason": "Same noun in Dutch."
+    },
+    "core:threadDrawer.previewRole.assistant": {
+      "value": "AI",
+      "reason": "Established AI abbreviation in Dutch."
+    },
+    "core:chat.fileChanges.syncStatus.conflict": {
+      "value": "conflict",
+      "reason": "Same noun in Dutch."
+    },
+    "core:chat.writeConflict.conflictBadge": {
+      "value": "conflict",
+      "reason": "Same noun in Dutch."
+    },
+    "core:chat.toolExecution.browserActionWithAction": {
+      "value": "Browser: {{action}}",
+      "reason": "Browser is an established Dutch computing noun."
+    },
+    "core:toolApprovalOverlay.production.details": {
+      "value": "Details",
+      "reason": "Same plural noun in Dutch."
+    },
+    "core:commandPalette.categories.chat": {
+      "value": "Chat",
+      "reason": "Established Dutch computing noun."
+    },
+    "core:commandPalette.categories.terminal": {
+      "value": "Terminal",
+      "reason": "Same technical noun in Dutch."
+    },
+    "core:commandPalette.categories.editor": {
+      "value": "Editor",
+      "reason": "Established Dutch computing noun."
+    },
+    "core:executionStream.bridge.providerTool.hook": {
+      "value": "Hook",
+      "reason": "Technical hook concept used unchanged in Dutch developer interfaces."
+    },
+    "core:projectEntry.recentProjects.fallbackProjectName": {
+      "value": "Project",
+      "reason": "Same noun in Dutch."
+    },
+    "core:agentSetup.architect": {
+      "value": "Architect",
+      "reason": "Same role noun in Dutch."
+    },
+    "core:costUsage.tokens": {
+      "value": "{{tokens}} tokens",
+      "reason": "Established technical token noun with interpolation."
+    },
+    "core:uiLabels.model": {
+      "value": "Model",
+      "reason": "Same noun in Dutch."
+    },
+    "core:chat.roleConfirmation.model": {
+      "value": "Model",
+      "reason": "Same noun in Dutch."
+    },
+    "core:uiLabels.chat": {
+      "value": "Chat",
+      "reason": "Established Dutch computing noun."
+    },
+    "core:uiLabels.editor": {
+      "value": "Editor",
+      "reason": "Established Dutch computing noun."
+    },
+    "settings:categories.terminal.label": {
+      "value": "Terminal",
+      "reason": "Same technical noun in Dutch."
+    },
+    "settings:sections.general.terminal.title": {
+      "value": "Terminal",
+      "reason": "Same technical noun in Dutch."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.devops": {
+      "value": "DevOps",
+      "reason": "Technical discipline name."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.web": {
+      "value": "Web",
+      "reason": "Established Dutch computing noun."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "Literal import JSON field names."
+    },
+    "settings:blocks.terminal.title": {
+      "value": "Terminal",
+      "reason": "Same technical noun in Dutch."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Font family name."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Platform abbreviation."
+    },
+    "settings:blocks.moaAgents.runtime.units.usd": {
+      "value": "USD",
+      "reason": "ISO 4217 currency code, kept as written."
+    },
+    "settings:blocks.moaAgents.runtime.units.agents": {
+      "value": "agents",
+      "reason": "Agent is the same noun in Dutch."
+    },
+    "settings:sections.general.accent.title": {
+      "value": "Accent",
+      "reason": "Dutch uses the same word for a design accent color."
+    },
+    "settings:blocks.accent.options.amber": {
+      "value": "Amber",
+      "reason": "Amber is the standard Dutch word for the resin and its color."
+    },
+    "settings:blocks.accent.options.iris": {
+      "value": "Iris",
+      "reason": "The flower name iris is spelled the same in Dutch."
+    },
+    "settings:blocks.appearanceMode.contrast.label": {
+      "value": "Contrast",
+      "reason": "Dutch contrast is spelled the same as in English."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:editor.diagnostics.outline.kinds.interface": {
+      "value": "Interface",
+      "reason": "Programming term for a code symbol kind, used as-is in this language."
+    },
+    "core:editor.diagnostics.outline.kinds.enum": {
+      "value": "Enum",
+      "reason": "Programming keyword for a code symbol kind, used as-is by developers."
+    },
+    "core:editor.diagnostics.outline.kinds.module": {
+      "value": "Module",
+      "reason": "Programming term for a code symbol kind, spelled the same in this language."
+    },
+    "core:sourceControl.detail.kinds.submodule.title": {
+      "value": "Submodule",
+      "reason": "\"Submodule\" is the same Git term in Dutch."
+    },
+    "settings:blocks.autoCompact.unit": {
+      "value": "tokens",
+      "reason": "Tokens is the standard term in this language."
+    },
+    "core:editor.tabBar.ai": {
+      "value": "AI",
+      "reason": "Established AI abbreviation in Dutch."
+    },
+    "core:sourceControl.entry.status.submodule": {
+      "value": "Submodule",
+      "reason": "Submodule is the established Git term in Dutch."
+    },
+    "core:browserPreview.presets.desktop": {
+      "value": "Desktop",
+      "reason": "Desktop is the usual device-class name in Dutch interfaces."
+    },
+    "core:browserPreview.presets.laptop": {
+      "value": "Laptop",
+      "reason": "Laptop is the usual device-class name in Dutch interfaces."
+    },
+    "core:browserPreview.presets.tablet": {
+      "value": "Tablet",
+      "reason": "Tablet is the usual device-class name in Dutch interfaces."
+    },
+    "core:agentReport.score": {
+      "value": "Score",
+      "reason": "This word or label has the same spelling and meaning in Dutch."
+    },
+    "core:agentReport.scoreNumber": {
+      "value": "Score {number}",
+      "reason": "This word or label has the same spelling and meaning in Dutch."
+    },
+    "core:markdownAlert.tip": {
+      "value": "Tip",
+      "reason": "Tip is the same word in Dutch."
+    },
+    "core:executionStream.compaction.notice.tokens": {
+      "value": "{{before}} → {{after}} tokens",
+      "reason": "\"tokens\" is the standard term in this locale; the rest is placeholders."
+    },
+    "core:memoryPanel.detail.ariaLabel": {
+      "value": "Details",
+      "reason": "Details is the standard Dutch word for details."
+    },
+    "core:browserPreview.title": {
+      "value": "Browser",
+      "reason": "Browser is the standard Dutch word for a web browser."
+    },
+    "core:browserPreview.toggle": {
+      "value": "Browser",
+      "reason": "Browser is the standard Dutch word for a web browser."
+    },
+    "core:chat.controlRail.reasoningEffort.ultra": {
+      "value": "Ultra",
+      "reason": "Ultra is the same intensity label in Dutch."
+    },
+    "settings:sections.providers.accounts.title": {
+      "value": "Accounts",
+      "reason": "Accounts is the standard Dutch plural of account."
+    },
+    "core:editor.diagnostics.outline.kinds.type": {
+      "value": "Type",
+      "reason": "Standard Dutch programming term for a type symbol."
+    },
+    "core:chat.controlRail.terminal": {
+      "value": "Terminal",
+      "reason": "Same technical noun in Dutch."
+    },
+    "settings:blocks.apiKeys.chatgptPlan.accountMenu": {
+      "value": "Account",
+      "reason": "Account is the usual Dutch UI term for a sign-in account."
+    },
+    "core:editor.diagnostics.outline.kinds.import": {
+      "value": "Import",
+      "reason": "Import is the usual Dutch term for a code import."
+    },
+    "core:artifacts.view.inline": {
+      "value": "Inline",
+      "reason": "Inline is the usual term for a one-column diff in Dutch."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "settings:categories.browser.label": {
+      "value": "Browser",
+      "reason": "Browser is the standard Dutch word for a web browser."
+    },
+    "settings:blocks.browser.title": {
+      "value": "Browser",
+      "reason": "Browser is the standard Dutch word for a web browser."
+    },
+    "core:slashCommands.categories.Help": {
+      "value": "Help",
+      "reason": "Help is the same word in Dutch for this area of the app."
+    },
+    "core:shortcuts.areas.app": {
+      "value": "App",
+      "reason": "App is the same word in Dutch for this area of the app."
+    },
+    "core:shortcuts.areas.chat": {
+      "value": "Chat",
+      "reason": "Chat is the same word in Dutch for this area of the app."
+    },
+    "core:shortcuts.areas.browser": {
+      "value": "Browser",
+      "reason": "Browser is the same word in Dutch for this area of the app."
+    },
+    "core:shortcuts.areas.editor": {
+      "value": "Editor",
+      "reason": "Editor is the same word in Dutch for this area of the app."
+    },
+    "core:shortcuts.areas.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same word in Dutch for this area of the app."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    },
+    "core:memoryPanel.instructions.tokens": {
+      "value": "tokens",
+      "reason": "Tokens is the standard term in this language."
+    },
+    "core:sourceControl.branch.menu": {
+      "value": "Branches",
+      "reason": "Branches is the standard Git term in Dutch interfaces."
+    },
+    "core:browserPreview.requests.ok": {
+      "value": "OK",
+      "reason": "OK is the usual label of a confirmation button in this language."
+    },
+    "core:browserPreview.requests.downloads": {
+      "value": "Downloads",
+      "reason": "Downloads is the usual name of this folder and list in this language."
+    },
+    "core:mockupBlock.untitled": {
+      "value": "Mockup",
+      "reason": "Mockup is the usual word in Dutch software."
+    },
+    "core:mockupBlock.showCode": {
+      "value": "Code",
+      "reason": "Code is the usual word in Dutch software."
+    },
+    "core:mockupBlock.showMockup": {
+      "value": "Mockup",
+      "reason": "Mockup is the usual word in Dutch software."
+    }
+  },
+  "id": {
+    "core:chartBlock.showData": {
+      "value": "Data",
+      "reason": "Standard Indonesian word for data."
+    },
+    "core:chartBlock.columnLabel": {
+      "value": "Label",
+      "reason": "Standard Indonesian word for a label."
+    },
+    "core:terminal.common.ai": {
+      "value": "AI",
+      "reason": "Widely used international artificial-intelligence acronym in Indonesian technical UI."
+    },
+    "core:terminal.common.shell": {
+      "value": "shell",
+      "reason": "Established borrowed term for the command shell in Indonesian."
+    },
+    "core:terminal.common.terminal": {
+      "value": "terminal",
+      "reason": "Established technical noun for a command terminal in this locale."
+    },
+    "core:terminal.common.terminalTitle": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "Numeric font-size interpolation followed by the standard CSS pixel unit."
+    },
+    "core:editor.tabBar.fallbackTabLabel": {
+      "value": "tab",
+      "reason": "Established borrowed Indonesian interface noun for a tab."
+    },
+    "core:editor.tabBar.format": {
+      "value": "Format",
+      "reason": "Standard Indonesian noun format has identical spelling."
+    },
+    "core:threadDrawer.previewRole.assistant": {
+      "value": "AI",
+      "reason": "Widely used international artificial-intelligence acronym in Indonesian technical UI."
+    },
+    "core:toolApprovalOverlay.intent.scopeBrowserTarget": {
+      "value": "Target: {{target}}",
+      "reason": "Target is a standard Indonesian noun; the dynamic target interpolation is preserved."
+    },
+    "core:commandPalette.categories.terminal": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "core:commandPalette.categories.editor": {
+      "value": "Editor",
+      "reason": "Standard Indonesian technical noun editor."
+    },
+    "core:executionStream.bridge.providerTool.hook": {
+      "value": "Hook",
+      "reason": "Programming extension-point term hook retains its technical identity."
+    },
+    "core:projectEntry.removeProjectDialog.path": {
+      "value": "Folder: {{path}}",
+      "reason": "Established Indonesian directory noun folder with the path interpolation."
+    },
+    "core:uiLabels.model": {
+      "value": "Model",
+      "reason": "The localized technical noun for a model has the same spelling."
+    },
+    "core:chat.roleConfirmation.model": {
+      "value": "Model",
+      "reason": "The localized technical noun for a model has the same spelling."
+    },
+    "core:uiLabels.editor": {
+      "value": "Editor",
+      "reason": "Standard Indonesian technical noun editor."
+    },
+    "settings:categories.terminal.label": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "settings:categories.dataPrivacy.label": {
+      "value": "Data",
+      "reason": "Standard Indonesian noun data has identical spelling."
+    },
+    "settings:sections.general.terminal.title": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "settings:blocks.backgroundTone.tones.linen": {
+      "value": "Linen",
+      "reason": "Linen is the standard Indonesian word for the linen fabric, spelled the same as in English."
+    },
+    "settings:blocks.backgroundTone.tones.obsidian": {
+      "value": "Obsidian",
+      "reason": "The Indonesian mineral name obsidian has identical spelling."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.devops": {
+      "value": "DevOps",
+      "reason": "Established name of the DevOps discipline and role category."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.desktop": {
+      "value": "Desktop",
+      "reason": "Established borrowed Indonesian term for the desktop role category."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "Machine-readable JSON example; thread and events are schema field names."
+    },
+    "settings:blocks.terminal.title": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.shellOptions.cmd": {
+      "value": "Command Prompt",
+      "reason": "Windows Command Prompt product name."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Microsoft shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Shell product name and minimum major-version selector."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Shell implementation name."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Shell implementation name."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Windows Subsystem for Linux product acronym."
+    },
+    "settings:blocks.moaAgents.runtime.units.usd": {
+      "value": "USD",
+      "reason": "ISO 4217 currency code, kept as written."
+    },
+    "core:backgroundJobs.listeningPorts": {
+      "value": "port {{ports}}",
+      "reason": "Port is the standard Indonesian term for a network port."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.web": {
+      "value": "Web",
+      "reason": "\"Web\" is the standard term for web development in this language; local words for \"net\" or \"network\" mislead."
+    },
+    "settings:blocks.accent.options.amber": {
+      "value": "Amber",
+      "reason": "Amber is the standard Indonesian word for the resin and its color."
+    },
+    "settings:blocks.accent.options.iris": {
+      "value": "Iris",
+      "reason": "The flower name iris is spelled the same in Indonesian."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:editor.diagnostics.outline.kinds.enum": {
+      "value": "Enum",
+      "reason": "Programming keyword for a code symbol kind, used as-is by developers."
+    },
+    "core:chat.controlRail.reasoningEffort.minimal": {
+      "value": "Minimal",
+      "reason": "Minimal is the same adjective in Indonesian."
+    },
+    "core:editor.tabBar.ai": {
+      "value": "AI",
+      "reason": "Widely used international artificial-intelligence acronym in Indonesian technical UI."
+    },
+    "core:browserPreview.presets.desktop": {
+      "value": "Desktop",
+      "reason": "Desktop is the usual device-class name in Indonesian interfaces."
+    },
+    "core:browserPreview.presets.laptop": {
+      "value": "Laptop",
+      "reason": "Laptop is the usual device-class name in Indonesian interfaces."
+    },
+    "core:browserPreview.presets.tablet": {
+      "value": "Tablet",
+      "reason": "Tablet is the usual device-class name in Indonesian interfaces."
+    },
+    "core:agentReport.file": {
+      "value": "File",
+      "reason": "This word or label has the same spelling and meaning in Indonesian."
+    },
+    "core:browserPreview.title": {
+      "value": "Browser",
+      "reason": "Browser is the standard Indonesian word for a web browser."
+    },
+    "core:browserPreview.toggle": {
+      "value": "Browser",
+      "reason": "Browser is the standard Indonesian word for a web browser."
+    },
+    "core:chat.controlRail.reasoningEffort.ultra": {
+      "value": "Ultra",
+      "reason": "Ultra is the same intensity label in Indonesian."
+    },
+    "core:chat.controlRail.terminal": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "core:artifacts.bar.rev": {
+      "value": "Rev {{rev}}",
+      "reason": "Rev is the usual short form of revision in this language."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "settings:categories.browser.label": {
+      "value": "Browser",
+      "reason": "Browser is the standard Indonesian word for a web browser."
+    },
+    "settings:blocks.browser.title": {
+      "value": "Browser",
+      "reason": "Browser is the standard Indonesian word for a web browser."
+    },
+    "core:shortcuts.areas.editor": {
+      "value": "Editor",
+      "reason": "Editor is the same word in Indonesian for this area of the app."
+    },
+    "core:shortcuts.areas.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same word in Indonesian for this area of the app."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    },
+    "core:browserPreview.requests.ok": {
+      "value": "OK",
+      "reason": "OK is the usual label of a confirmation button in this language."
+    },
+    "core:mockupBlock.untitled": {
+      "value": "Mockup",
+      "reason": "Mockup is the usual word in Indonesian software."
+    },
+    "core:mockupBlock.showMockup": {
+      "value": "Mockup",
+      "reason": "Mockup is the usual word in Indonesian software."
+    }
+  },
+  "pl": {
+    "core:terminal.common.terminal": {
+      "value": "terminal",
+      "reason": "Established technical noun for a command terminal in this locale."
+    },
+    "core:terminal.common.terminalTitle": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "Numeric font-size interpolation followed by the standard CSS pixel unit."
+    },
+    "core:editor.diagnostics.outline.symbolFallback": {
+      "value": "Symbol",
+      "reason": "The Polish noun symbol has identical spelling."
+    },
+    "core:chat.contextMeter.metrics.limit": {
+      "value": "Limit",
+      "reason": "The Polish noun limit has identical spelling."
+    },
+    "core:commandPalette.categories.terminal": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "core:projectEntry.removeProjectDialog.path": {
+      "value": "Folder: {{path}}",
+      "reason": "The Polish directory noun folder has identical spelling, with the path interpolation."
+    },
+    "core:agentSetup.tester": {
+      "value": "Tester",
+      "reason": "Standard Polish role noun tester has identical spelling."
+    },
+    "core:uiLabels.model": {
+      "value": "Model",
+      "reason": "The localized technical noun for a model has the same spelling."
+    },
+    "core:chat.roleConfirmation.model": {
+      "value": "Model",
+      "reason": "The localized technical noun for a model has the same spelling."
+    },
+    "settings:categories.terminal.label": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "settings:sections.general.terminal.title": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "settings:blocks.appearanceMode.modes.system": {
+      "value": "System",
+      "reason": "The Polish noun system has identical spelling."
+    },
+    "settings:blocks.moaAgents.roles.idLabel": {
+      "value": "id:",
+      "reason": "Technical identifier abbreviation, followed by label punctuation."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.devops": {
+      "value": "DevOps",
+      "reason": "Established name of the DevOps discipline and role category."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "Machine-readable JSON example; thread and events are schema field names."
+    },
+    "settings:blocks.terminal.title": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Microsoft shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Shell product name and minimum major-version selector."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Shell implementation name."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Shell implementation name."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Windows Subsystem for Linux product acronym."
+    },
+    "settings:blocks.moaAgents.runtime.units.usd": {
+      "value": "USD",
+      "reason": "ISO 4217 currency code, kept as written."
+    },
+    "core:backgroundJobs.listeningPorts": {
+      "value": "port {{ports}}",
+      "reason": "Port is the standard Polish term for a network port."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.web": {
+      "value": "Web",
+      "reason": "\"Web\" is the standard term for web development in this language; local words for \"net\" or \"network\" mislead."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:editor.tabBar.ai": {
+      "value": "AI",
+      "reason": "Established international AI acronym in software interfaces for this locale."
+    },
+    "core:browserPreview.presets.laptop": {
+      "value": "Laptop",
+      "reason": "Laptop is the usual device-class name in Polish interfaces."
+    },
+    "core:browserPreview.presets.tablet": {
+      "value": "Tablet",
+      "reason": "Tablet is the usual device-class name in Polish interfaces."
+    },
+    "core:chat.controlRail.reasoningEffort.ultra": {
+      "value": "Ultra",
+      "reason": "Ultra is the same intensity label in Polish."
+    },
+    "core:chat.controlRail.terminal": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "core:editor.diagnostics.outline.kinds.import": {
+      "value": "Import",
+      "reason": "Import is the usual Polish term for a code import."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "core:shortcuts.areas.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same word in Polish for this area of the app."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    },
+    "core:browserPreview.requests.ok": {
+      "value": "OK",
+      "reason": "OK is the usual label of a confirmation button in this language."
+    }
+  },
+  "tr": {
+    "core:terminal.common.terminal": {
+      "value": "terminal",
+      "reason": "Established technical noun for a command terminal in this locale."
+    },
+    "core:terminal.common.terminalTitle": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "Numeric font-size interpolation followed by the standard CSS pixel unit."
+    },
+    "core:commandPalette.categories.terminal": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "core:uiLabels.model": {
+      "value": "Model",
+      "reason": "The localized technical noun for a model has the same spelling."
+    },
+    "core:chat.roleConfirmation.model": {
+      "value": "Model",
+      "reason": "The localized technical noun for a model has the same spelling."
+    },
+    "settings:categories.terminal.label": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "settings:sections.general.terminal.title": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.devops": {
+      "value": "DevOps",
+      "reason": "Established name of the DevOps discipline and role category."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "Machine-readable JSON example; thread and events are schema field names."
+    },
+    "settings:blocks.terminal.title": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Microsoft shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Shell product name and minimum major-version selector."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Shell implementation name."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Shell implementation name."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Windows Subsystem for Linux product acronym."
+    },
+    "settings:blocks.moaAgents.runtime.units.usd": {
+      "value": "USD",
+      "reason": "ISO 4217 currency code, kept as written."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.web": {
+      "value": "Web",
+      "reason": "\"Web\" is the standard term for web development in this language; local words for \"net\" or \"network\" mislead."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:editor.diagnostics.outline.kinds.enum": {
+      "value": "Enum",
+      "reason": "Programming keyword for a code symbol kind, used as-is by developers."
+    },
+    "core:editor.tabBar.ai": {
+      "value": "AI",
+      "reason": "Established international AI acronym in software interfaces for this locale."
+    },
+    "core:browserPreview.presets.tablet": {
+      "value": "Tablet",
+      "reason": "Tablet is the usual device-class name in Turkish interfaces."
+    },
+    "core:chat.controlRail.reasoningEffort.ultra": {
+      "value": "Ultra",
+      "reason": "Ultra is the same intensity label in Turkish."
+    },
+    "core:chat.controlRail.terminal": {
+      "value": "Terminal",
+      "reason": "Established localized terminal noun, capitalized as a UI label."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "core:shortcuts.areas.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same word in Turkish for this area of the app."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    }
+  },
+  "ja": {
+    "core:terminal.common.ai": {
+      "value": "AI",
+      "reason": "Established AI acronym used as a compact assistant/controller identity."
+    },
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "Pixel unit following an interpolated font size."
+    },
+    "core:threadDrawer.previewRole.assistant": {
+      "value": "AI",
+      "reason": "Established AI acronym used as a compact assistant/controller identity."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.devops": {
+      "value": "DevOps",
+      "reason": "Established DevOps discipline name used as a role-template category."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "Literal JSON import schema example; thread and events are parser field names."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:editor.tabBar.ai": {
+      "value": "AI",
+      "reason": "Established AI acronym used as a compact assistant/controller identity."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    },
+    "core:browserPreview.requests.ok": {
+      "value": "OK",
+      "reason": "OK is the usual label of a confirmation button in this language."
+    }
+  },
+  "ko": {
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "Pixel unit following an interpolated font size."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "Literal JSON import schema example; thread and events are parser field names."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:editor.tabBar.ai": {
+      "value": "AI",
+      "reason": "Established international AI acronym in software interfaces for this locale."
+    },
+    "core:terminal.common.ai": {
+      "value": "AI",
+      "reason": "Established international AI acronym in software interfaces for this locale."
+    },
+    "core:threadDrawer.previewRole.assistant": {
+      "value": "AI",
+      "reason": "Established international AI acronym in software interfaces for this locale."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    }
+  },
+  "zh-CN": {
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "Pixel unit following an interpolated font size."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "Literal JSON import schema example; thread and events are parser field names."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:editor.tabBar.ai": {
+      "value": "AI",
+      "reason": "Established international AI acronym in software interfaces for this locale."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    }
+  },
+  "uk": {
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "Pixel unit following an interpolated font size."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.devops": {
+      "value": "DevOps",
+      "reason": "Established DevOps discipline name used as a role-template category."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "Literal JSON import schema example; thread and events are parser field names."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Official font family name used to identify the installed font."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Official shell or platform identifier used to select the executable."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    },
+    "core:browserPreview.requests.ok": {
+      "value": "OK",
+      "reason": "OK is the usual label of a confirmation button in this language."
+    }
+  },
+  "vi": {
+    "core:terminal.viewport.context.terminalFontSize": {
+      "value": "{{size}}px",
+      "reason": "Numeric font-size interpolation followed by the standard CSS pixel unit."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.devops": {
+      "value": "DevOps",
+      "reason": "Established name of the DevOps discipline and role category."
+    },
+    "settings:blocks.moaAgents.templateGallery.categories.web": {
+      "value": "Web",
+      "reason": "Established borrowed Vietnamese technical term for the web role category."
+    },
+    "settings:blocks.dataReset.importThread.placeholder": {
+      "value": "{\"thread\": {...}, \"events\": [...]}",
+      "reason": "Machine-readable JSON example; thread and events are schema field names."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.geist_mono": {
+      "value": "Geist Mono",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.jetbrains_mono": {
+      "value": "JetBrains Mono",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.fira_code": {
+      "value": "Fira Code",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.fontFamilyOptions.cascadia_code": {
+      "value": "Cascadia Code",
+      "reason": "Font family name; must retain its registered identity."
+    },
+    "settings:blocks.terminal.shellOptions.cmd": {
+      "value": "Command Prompt",
+      "reason": "Windows Command Prompt product name."
+    },
+    "settings:blocks.terminal.shellOptions.powershell": {
+      "value": "Windows PowerShell",
+      "reason": "Microsoft shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.pwsh": {
+      "value": "PowerShell 7+",
+      "reason": "Shell product name and minimum major-version selector."
+    },
+    "settings:blocks.terminal.shellOptions.bash": {
+      "value": "Bash",
+      "reason": "Shell implementation name."
+    },
+    "settings:blocks.terminal.shellOptions.zsh": {
+      "value": "Zsh",
+      "reason": "Shell implementation name."
+    },
+    "settings:blocks.terminal.shellOptions.git_bash": {
+      "value": "Git Bash",
+      "reason": "Shell product name."
+    },
+    "settings:blocks.terminal.shellOptions.wsl": {
+      "value": "WSL",
+      "reason": "Windows Subsystem for Linux product acronym."
+    },
+    "settings:blocks.moaAgents.runtime.units.usd": {
+      "value": "USD",
+      "reason": "ISO 4217 currency code, kept as written."
+    },
+    "settings:blocks.syntaxScheme.schemes.github": {
+      "value": "GitHub",
+      "reason": "Product name of the GitHub color scheme; not translated."
+    },
+    "settings:blocks.syntaxScheme.schemes.one": {
+      "value": "Atom One",
+      "reason": "Proper name of the Atom One color scheme; not translated."
+    },
+    "core:editor.diagnostics.outline.kinds.enum": {
+      "value": "Enum",
+      "reason": "Programming keyword for a code symbol kind, used as-is by developers."
+    },
+    "core:editor.tabBar.ai": {
+      "value": "AI",
+      "reason": "Established international AI acronym in software interfaces for this locale."
+    },
+    "core:panelLauncher.git": {
+      "value": "Git",
+      "reason": "Git is a product name and stays untranslated."
+    },
+    "core:shortcuts.areas.terminal": {
+      "value": "Terminal",
+      "reason": "Terminal is the same word in Vietnamese for this area of the app."
+    },
+    "core:memoryPanel.instructions.order.agents": {
+      "value": "AGENTS.md",
+      "reason": "A file name, the same in every language."
+    },
+    "core:browserPreview.requests.ok": {
+      "value": "OK",
+      "reason": "OK is the usual label of a confirmation button in this language."
+    },
+    "core:mockupBlock.untitled": {
+      "value": "Mockup",
+      "reason": "Mockup is the usual word in Vietnamese software."
+    },
+    "core:mockupBlock.showMockup": {
+      "value": "Mockup",
+      "reason": "Mockup is the usual word in Vietnamese software."
+    }
+  }
+}

@@ -9,7 +9,6 @@ process.env.ADDOM_USER_DATA_PATH = userDataPath
 
 const settingsPath = path.join(userDataPath, 'settings.json')
 const {
-  getEffectiveSettingsDiagnostics,
   getSettings,
   getPersistedSettings,
   setSettingsPatch,
@@ -19,12 +18,17 @@ const NORMAL_SETTINGS_PATHS = Object.freeze([
   'uiLocale',
   'permissionMode',
   'riskyActionPolicy',
-  'chatMode',
-  'systemPromptAppendix',
   'uiScaling.mode',
   'uiScaling.scale',
   'appearance.mode',
+  'appearance.accent',
+  'appearance.accentHue',
+  'appearance.contrast',
+  'appearance.syntax',
+  'appearance.overrides',
+  'appearance.schedule',
   'backgroundTone.tone',
+  'backgroundTone.lightTone',
   'chatTypography.scale',
   'terminal.fontSize',
   'terminal.fontFamily',
@@ -35,25 +39,11 @@ const NORMAL_SETTINGS_PATHS = Object.freeze([
 ])
 
 const ADVANCED_TOML_PATHS = Object.freeze([
-  'memoryCompressionThreshold',
-  'memoryCompressionCooldownMs',
-  'includeGlobalMemoryInContext',
   'commandSafety.installSandboxEnabled',
   'commandSafety.preferredBackend',
   'commandSafety.sandboxNetworkEnforcementMode',
-  'continuityPolicy.providerChainCompactionEnabled',
-  'continuityPolicy.providerTruncationEnabled',
-  'providerRuntimeSettings.openai.useServerSideCompaction',
-  'providerRuntimeSettings.openai.codexAutoThreadCompactionEnabled',
-  'providerRuntimeSettings.openai.codexAutoThreadCompactionTokenLimit',
-  'providerRuntimeSettings.openai.allowPromptCompactionCommands',
-  'providerRuntimeSettings.anthropic.useContextManagementCompaction',
-  'providerRuntimeSettings.anthropic.contextManagementCompactionThresholdTokens',
-  'providerRuntimeSettings.moonshot.remoteToolsEnabled',
   'moaPolicy.agentWriteAccessEnabled',
   'moaPolicy.maxTasksPerDelegation',
-  'moaBudgetPolicy.highCostConfirmTokenThreshold',
-  'moaBudgetPolicy.softUsdWarnThreshold',
   'attachmentTextExtraction.engine',
   'attachmentTextExtraction.maxCharsPerAttachment',
 ])
@@ -62,7 +52,6 @@ const NEVER_TOML_PATHS = Object.freeze([
   'providerAuthSettings.openai.authMethod',
   'providerTermsAcknowledgements',
   'providerRuntimeSettings.openai.remoteDataWarningAcknowledgedAt',
-  'providerRuntimeSettings.moonshot.remoteToolWarningAcknowledgedAt',
 ])
 
 const DEDICATED_STORE_CANDIDATE_PATHS = Object.freeze([
@@ -94,7 +83,7 @@ test.after(() => {
   try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
 })
 
-test('settings production boundary catalog stays explicit and non-overlapping for phase 0', () => {
+test('settings production boundary catalog stays explicit and non-overlapping', () => {
   const settings = getSettings()
   assert.equal(Object.prototype.hasOwnProperty.call(settings, 'moaEnabled'), false)
   const duplicates = collectDuplicates([
@@ -124,7 +113,7 @@ test('settings production boundary keeps auth choices and consent ledgers distin
   const next = await setSettingsPatch({
     providerAuthSettings: {
       openai: {
-        authMethod: 'account',
+        authMethod: 'api_key',
       },
     },
     providerTermsAcknowledgements: {
@@ -136,30 +125,19 @@ test('settings production boundary keeps auth choices and consent ledgers distin
     },
     providerRuntimeSettings: {
       openai: {
-        codexAutoThreadCompactionEnabled: true,
         remoteDataWarningAcknowledgedAt: 5678,
-      },
-      moonshot: {
-        remoteToolsEnabled: true,
-        remoteToolWarningAcknowledgedAt: 1234,
       },
     },
   })
 
-  assert.equal(next.providerAuthSettings.openai.authMethod, 'account')
+  assert.equal(next.providerAuthSettings.openai.authMethod, 'api_key')
   assert.equal(next.providerTermsAcknowledgements.openai.termsVersion, '2026-04-25')
-  assert.equal(next.providerRuntimeSettings.openai.codexAutoThreadCompactionEnabled, true)
   assert.equal(next.providerRuntimeSettings.openai.remoteDataWarningAcknowledgedAt, 5678)
-  assert.equal(next.providerRuntimeSettings.moonshot.remoteToolsEnabled, true)
-  assert.equal(next.providerRuntimeSettings.moonshot.remoteToolWarningAcknowledgedAt, 1234)
 
   const onDisk = JSON.parse(fs.readFileSync(settingsPath, 'utf8'))
-  assert.equal(onDisk.providerAuthSettings.openai.authMethod, 'account')
+  assert.equal(onDisk.providerAuthSettings.openai.authMethod, 'api_key')
   assert.equal(onDisk.providerTermsAcknowledgements.openai.termsVersion, '2026-04-25')
-  assert.equal(onDisk.providerRuntimeSettings.openai.codexAutoThreadCompactionEnabled, true)
   assert.equal(onDisk.providerRuntimeSettings.openai.remoteDataWarningAcknowledgedAt, 5678)
-  assert.equal(onDisk.providerRuntimeSettings.moonshot.remoteToolsEnabled, true)
-  assert.equal(onDisk.providerRuntimeSettings.moonshot.remoteToolWarningAcknowledgedAt, 1234)
 })
 
 test('settings production boundary keeps roles but shadows custom pipelines by default', async () => {
@@ -216,17 +194,17 @@ test('settings production boundary keeps roles but shadows custom pipelines by d
   assert.equal('bearerToken' in onDisk.providerRuntimeSettings.openai.hostedToolConfig.mcp.servers[0], false)
 })
 
-test('advanced.toml overlay changes effective settings without writing back to settings.json', async () => {
+test('advanced.toml owns its values: a save carrying them never stores them in settings.json', async () => {
   await setSettingsPatch({
-    memoryCompressionThreshold: 42,
+    attachmentTextExtraction: { maxCharsPerAttachment: 4200 },
     providerAuthSettings: {
       openai: {
-        authMethod: 'account',
+        authMethod: 'api_key',
       },
     },
     providerRuntimeSettings: {
       openai: {
-        useServerSideCompaction: false,
+        websocketFallbackToStream: false,
         hostedToolConfig: {
           mcp: {
             servers: [{
@@ -243,29 +221,59 @@ test('advanced.toml overlay changes effective settings without writing back to s
   })
 
   fs.writeFileSync(path.join(userDataPath, 'advanced.toml'), `
-[memory]
-compression_threshold = 88
+[attachment_text_extraction]
+max_chars_per_attachment = 8800
 
 [providers.openai.runtime]
-use_server_side_compaction = true
+websocket_fallback_to_stream = true
 `, 'utf8')
 
   const effective = getSettings()
   const persisted = getPersistedSettings()
-  const diagnostics = getEffectiveSettingsDiagnostics()
 
-  assert.equal(effective.memoryCompressionThreshold, 88)
-  assert.equal(effective.providerRuntimeSettings.openai.useServerSideCompaction, true)
-  assert.equal(effective.providerAuthSettings.openai.authMethod, 'account')
+  assert.equal(effective.attachmentTextExtraction.maxCharsPerAttachment, 8800)
+  assert.equal(effective.providerRuntimeSettings.openai.websocketFallbackToStream, true)
+  assert.equal(effective.providerAuthSettings.openai.authMethod, 'api_key')
   assert.equal(effective.providerRuntimeSettings.openai.hostedToolConfig.mcp.servers[0].authSecretRef, 'openai:mcp:overlay_safe_server')
 
-  assert.equal(persisted.memoryCompressionThreshold, 42)
-  assert.equal(persisted.providerRuntimeSettings.openai.useServerSideCompaction, false)
-  assert.equal(diagnostics.advancedOverlayApplied, true)
-  assert.ok(diagnostics.shadowedSettingsJsonPaths.includes('memoryCompressionThreshold'))
-  assert.ok(diagnostics.shadowedSettingsJsonPaths.includes('providerRuntimeSettings.openai.useServerSideCompaction'))
-
+  // settings.json keeps what it owns (auth, MCP servers) and none of the advanced.toml values.
+  assert.equal(persisted.providerAuthSettings.openai.authMethod, 'api_key')
+  assert.equal(persisted.attachmentTextExtraction.maxCharsPerAttachment, 12_000)
   const onDisk = JSON.parse(fs.readFileSync(settingsPath, 'utf8'))
-  assert.equal(onDisk.memoryCompressionThreshold, 42)
-  assert.equal(onDisk.providerRuntimeSettings.openai.useServerSideCompaction, false)
+  assert.equal(onDisk.providerRuntimeSettings.openai.hostedToolConfig.mcp.servers.length, 1)
+  assert.equal(Object.hasOwn(onDisk.attachmentTextExtraction || {}, 'maxCharsPerAttachment'), false)
+  assert.equal(Object.hasOwn(onDisk.providerRuntimeSettings.openai, 'websocketFallbackToStream'), false)
+
+  // Removing the key from advanced.toml returns the default, not a copy a save left behind.
+  fs.writeFileSync(path.join(userDataPath, 'advanced.toml'), '', 'utf8')
+  assert.equal(getSettings().attachmentTextExtraction.maxCharsPerAttachment, 12_000)
+})
+
+test('a Settings save that carries merged advanced.toml values keeps them out of settings.json', async () => {
+  fs.writeFileSync(path.join(userDataPath, 'advanced.toml'), `
+[agents]
+max_duration_ms = 60000
+
+[model_catalog.paused_providers]
+groq = true
+`, 'utf8')
+  const effective = getSettings()
+  assert.equal(effective.agentSettings.limits.maxDurationMs, 60000)
+  assert.equal(effective.modelCatalogVisibility.pausedProviders.groq, true)
+
+  // The renderer saves whole objects it read from the effective settings.
+  await setSettingsPatch({
+    agentSettings: { ...effective.agentSettings, limits: { ...effective.agentSettings.limits, maxCostUsd: 12 } },
+    modelCatalogVisibility: effective.modelCatalogVisibility,
+  })
+  const onDisk = JSON.parse(fs.readFileSync(settingsPath, 'utf8'))
+  assert.equal(onDisk.agentSettings.limits.maxCostUsd, 12)
+  assert.equal(Object.hasOwn(onDisk.agentSettings.limits, 'maxDurationMs'), false)
+  assert.equal(onDisk.modelCatalogVisibility.pausedProviders?.groq, undefined)
+
+  fs.writeFileSync(path.join(userDataPath, 'advanced.toml'), '', 'utf8')
+  const after = getSettings()
+  assert.equal(after.agentSettings.limits.maxDurationMs, 0)
+  assert.equal(after.modelCatalogVisibility.pausedProviders.groq, false)
+  assert.equal(after.agentSettings.limits.maxCostUsd, 12)
 })

@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react'
 import DiffCodeBlock from './DiffCodeBlock.jsx'
-import CodeSnippetBlock from './CodeSnippetBlock.jsx'
+import FencedCodeBlock from './FencedCodeBlock.jsx'
+import MarkdownAlertBlock from '../markdown/MarkdownAlertBlock.jsx'
+import { markdownAlertTypeOf } from '../markdown/remark-github-alerts.mjs'
 import PatchFileGroup from './PatchFileGroup.jsx'
 import RawFallbackBlock from './RawFallbackBlock.jsx'
 import {
@@ -30,6 +32,7 @@ const EXECUTION_FILE_REFERENCE_CANDIDATE_RE = /\.[A-Za-z0-9._-]+(?:#L\d+|:\d+)?/
 const EXECUTION_FILE_REFERENCE_TOKEN_RE = /^(?!\/)(?!\/\/)(?![A-Za-z]:[\\/])(?!https?:\/\/)(?!file:\/\/)(?:[A-Za-z0-9_@()+.-]+[\\/])*[A-Za-z0-9_@()+.-]+\.[A-Za-z0-9._-]+(?:#L\d+|:\d+)?$/i
 const FILE_REFERENCE_BLOCK_CLASS_NAME = 'my-2 break-all rounded-lg border border-surface-border bg-surface-panel-alt px-3 py-2 font-mono text-xs text-info-soft'
 
+// eslint-disable-next-line react-refresh/only-export-components -- private to this helper module, which exports no component; an edit reaches its importers, which hot-swap
 function ChatMarkdownLink({ href, children, className }) {
   const label = reactNodeText(children).trim()
   const urlLike = /^https?:\/\/\S+$/i.test(label)
@@ -105,45 +108,6 @@ function renderMarkdownTableAstNode(node, renderContext = {}, key = 'table-node'
   }
   if (children.length === 1) return React.cloneElement(React.createElement(React.Fragment, { key }), {}, children[0])
   return <React.Fragment key={key}>{children}</React.Fragment>
-}
-
-function renderMarkdownRecordList(tableModel = {}, renderContext = {}) {
-  const rows = Array.isArray(tableModel?.rows) ? tableModel.rows : []
-  if (rows.length === 0) return null
-
-  return (
-    <div className="chat-markdown-record-list">
-      {rows.map((row, rowIndex) => {
-        const cells = Array.isArray(row?.cells) ? row.cells : []
-        const primaryCell = cells[0] || null
-        const detailCells = cells.slice(1)
-        return (
-          <section key={`record-row:${rowIndex}`} className="chat-markdown-record-card">
-            <header className="chat-markdown-record-header">
-              {primaryCell?.headerLabel ? (
-                <div className="chat-markdown-record-eyebrow">{primaryCell.headerLabel}</div>
-              ) : null}
-              <div className="chat-markdown-record-title">
-                {primaryCell
-                  ? renderMarkdownTableAstNodes(primaryCell.children, renderContext, `record-row:${rowIndex}:primary`)
-                  : null}
-              </div>
-            </header>
-            <div className="chat-markdown-record-body">
-              {detailCells.map((cell, cellIndex) => (
-                <div key={`record-row:${rowIndex}:detail:${cellIndex}`} className="chat-markdown-record-field">
-                  <div className="chat-markdown-record-field-label">{cell.headerLabel}</div>
-                  <div className="chat-markdown-record-field-value">
-                    {renderMarkdownTableAstNodes(cell.children, renderContext, `record-row:${rowIndex}:detail:${cellIndex}:content`)}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )
-      })}
-    </div>
-  )
 }
 
 function renderMarkdownReferenceTableCell(cell = {}, renderContext = {}, keyPrefix = 'reference-cell', options = {}) {
@@ -299,7 +263,7 @@ const CHAT_MARKDOWN_COMPONENT_MODE_DEFAULTS = {
     listItemClassName: 'text-chat-text',
     blockquoteClassName: 'my-2 border-l-2 border-accent pl-3 text-text-secondary italic',
     linkClassName: 'text-accent underline hover:text-text-primary',
-    ruleClassName: 'my-3 border-chat-border',
+    ruleClassName: 'my-3 border-surface-border',
     strongClassName: 'font-semibold text-chat-text',
     emphasisClassName: 'italic text-text-secondary',
   },
@@ -323,7 +287,7 @@ const CHAT_MARKDOWN_COMPONENT_MODE_DEFAULTS = {
     listItemClassName: 'text-chat-text',
     blockquoteClassName: 'my-2 border-l-2 border-accent pl-3 text-text-secondary italic',
     linkClassName: 'text-accent underline hover:text-text-primary',
-    ruleClassName: 'my-3 border-chat-border',
+    ruleClassName: 'my-3 border-surface-border',
     strongClassName: 'font-semibold text-chat-text',
     emphasisClassName: 'italic text-text-secondary',
   },
@@ -335,7 +299,7 @@ const CHAT_MARKDOWN_COMPONENT_MODE_DEFAULTS = {
     listItemClassName: 'text-chat-text',
     blockquoteClassName: 'my-2 border-l-2 border-accent pl-3 text-text-secondary italic',
     linkClassName: 'text-accent underline hover:text-text-primary',
-    ruleClassName: 'my-3 border-chat-border',
+    ruleClassName: 'my-3 border-surface-border',
     strongClassName: 'font-semibold text-chat-text',
     emphasisClassName: 'italic text-text-secondary',
   },
@@ -344,27 +308,15 @@ const CHAT_MARKDOWN_COMPONENT_MODE_DEFAULTS = {
 const CHAT_RICH_CONTENT_FEATURE_MODE_DEFAULTS = {
   'assistant-message': {
     allowPatchFileGroups: false,
-    allowDispatchCards: false,
-    allowCouncilCards: false,
-    allowReviewCards: false,
   },
   'execution-stream': {
     allowPatchFileGroups: false,
-    allowDispatchCards: false,
-    allowCouncilCards: false,
-    allowReviewCards: false,
   },
   'agent-task': {
     allowPatchFileGroups: false,
-    allowDispatchCards: false,
-    allowCouncilCards: false,
-    allowReviewCards: false,
   },
   'agent-result': {
     allowPatchFileGroups: false,
-    allowDispatchCards: false,
-    allowCouncilCards: false,
-    allowReviewCards: false,
   },
 }
 
@@ -443,9 +395,21 @@ export function createChatMarkdownComponents({ mode = 'assistant-message', confi
     h1({ children }) { return <h1 className="chat-markdown-heading chat-markdown-heading-1">{children}</h1> },
     h2({ children }) { return <h2 className="chat-markdown-heading chat-markdown-heading-2">{children}</h2> },
     h3({ children }) { return <h3 className="chat-markdown-heading chat-markdown-heading-3">{children}</h3> },
-    blockquote({ children }) { return <blockquote className={blockquoteClassName}>{children}</blockquote> },
+    blockquote({ children, node }) {
+      const alertType = markdownAlertTypeOf(node)
+      if (alertType) return <MarkdownAlertBlock type={alertType}>{children}</MarkdownAlertBlock>
+      return <blockquote className={blockquoteClassName}>{children}</blockquote>
+    },
     a({ href, children }) {
       return <ChatMarkdownLink href={href} className={linkClassName}>{children}</ChatMarkdownLink>
+    },
+    img({ src = '', alt = '' }) {
+      const source = String(src || '').trim()
+      // A project path cannot load in chat, so show what was written instead of a broken image.
+      if (!/^https?:\/\//i.test(source)) {
+        return <code className={inlineCodeClassName} data-chat-markdown-image-reference="true">{`![${alt || ''}](${source})`}</code>
+      }
+      return <img src={source} alt={String(alt || '')} className="my-2 max-h-80 max-w-full rounded-md object-contain" loading="lazy" />
     },
     hr() { return <hr className={ruleClassName} /> },
     table({ children, node }) {
@@ -459,9 +423,6 @@ export function createChatMarkdownComponents({ mode = 'assistant-message', confi
         linkClassName,
         strongClassName,
         emphasisClassName,
-      }
-      if (tableModel.variant === 'record_list') {
-        return renderMarkdownRecordList(tableModel, tableRenderContext)
       }
       if (tableModel.variant === 'reference_table') {
         return renderMarkdownReferenceTable(tableModel, tableRenderContext)
@@ -506,7 +467,7 @@ export function renderMarkdownCodeBlock(children, key = undefined) {
   const language = markdownCodeBlockLanguageFromPreChildren(children)
   const text = markdownCodeBlockTextFromPreChildren(children)
   return (
-    <CodeSnippetBlock
+    <FencedCodeBlock
       key={key}
       text={text}
       language={language}
@@ -531,12 +492,6 @@ function renderRichSegment(segment, idx, {
   markdownComponents = {},
   renderMarkdown = null,
   renderPlainProse = null,
-  renderDispatchConfirmationCard = null,
-  renderCouncilResultCard = null,
-  renderReviewReportCard = null,
-  tryParseDispatchJson = null,
-  tryParseCouncilJson = null,
-  tryParseReviewJson = null,
 }) {
   if (!segment || typeof segment !== 'object') return null
   const key = `${keyPrefix}:${idx}:${String(segment.id || 'segment')}`
@@ -582,36 +537,9 @@ function renderRichSegment(segment, idx, {
     case 'prose_markdown': {
       const segmentText = String(segment.text ?? '')
 
-      if (
-        !isStreaming
-        && resolvedFeaturePolicy.allowDispatchCards
-        && typeof tryParseDispatchJson === 'function'
-        && typeof renderDispatchConfirmationCard === 'function'
-      ) {
-        const dispatchJson = tryParseDispatchJson(segmentText)
-        if (dispatchJson) return renderDispatchConfirmationCard(dispatchJson, key)
-      }
-      if (
-        !isStreaming
-        && resolvedFeaturePolicy.allowCouncilCards
-        && typeof tryParseCouncilJson === 'function'
-        && typeof renderCouncilResultCard === 'function'
-      ) {
-        const councilJson = tryParseCouncilJson(segmentText)
-        if (councilJson) return renderCouncilResultCard(councilJson, key)
-      }
-      if (
-        !isStreaming
-        && resolvedFeaturePolicy.allowReviewCards
-        && typeof tryParseReviewJson === 'function'
-        && typeof renderReviewReportCard === 'function'
-      ) {
-        const reviewJson = tryParseReviewJson(segmentText)
-        if (reviewJson) return renderReviewReportCard(reviewJson, key)
-      }
-
       if (hasDelegationPayload(segmentText)) {
-        // Legacy markers and compact <delegation> XML are suppressed; the Agents surface owns spawn evidence.
+        // Delegation markers in saved replies are not shown; the agents group already says which agents
+        // started.
         const prose = stripDelegationPayloads(segmentText)
         if (!prose) return null
         return messageTextNeedsMarkdownRuntime(prose)
@@ -633,7 +561,7 @@ function renderRichSegment(segment, idx, {
       )
     case 'code_block':
       return (
-        <CodeSnippetBlock
+        <FencedCodeBlock
           key={key}
           text={segment.text}
           language={segment.language || 'text'}

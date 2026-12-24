@@ -30,7 +30,7 @@ export function createAgentMessageBroker({
     const graph = repository.getRunGraph(runId)
     if (!graph) throw new TypeError(`Agent run ${runId} was not found`)
     if (['completed', 'failed', 'cancelled'].includes(graph.run.status)) {
-      return { delivered: false, reason: 'run_terminal' }
+      return { persisted: false, delivered: false, consumed: false, reason: 'run_terminal' }
     }
     const fromNode = requireNode(graph, fromNodeId)
     const toNode = requireNode(graph, toNodeId)
@@ -52,6 +52,7 @@ export function createAgentMessageBroker({
           messageId,
           peerNodeId: toNode.id,
           text: message,
+          persisted: true, delivered: false, consumed: false, deliveryState: 'persisted',
         },
         createdAt,
       },
@@ -68,11 +69,43 @@ export function createAgentMessageBroker({
           messageId,
           peerNodeId: fromNode.id,
           text: message,
+          persisted: true, delivered: false, consumed: false, deliveryState: 'persisted',
         },
         createdAt,
       },
     ])
-    return { delivered: true, messageId }
+    return { persisted: true, delivered: false, consumed: false, deliveryState: 'persisted', messageId }
+  }
+
+  function getDelivery({ runId, messageId }) {
+    const message = repository.getRunGraph(runId)?.transcript.find(segment => segment.kind === 'agent_message_received'
+      && segment.payload.messageId === messageId)
+    if (!message) throw new TypeError(`Agent message ${messageId} was not found`)
+    return { persisted: true, delivered: message.payload.delivered === true, consumed: message.payload.consumed === true,
+      deliveryState: message.payload.deliveryState || 'persisted', messageId,
+      ...(message.payload.reason ? { reason: message.payload.reason } : {}) }
+  }
+
+  function recordDelivery({ runId, targetNodeId, attemptId, messageId, deliveryState, reason = '' }) {
+    const graph = repository.getRunGraph(runId)
+    const message = graph?.transcript.find(segment => segment.kind === 'agent_message_received'
+      && segment.nodeId === targetNodeId && segment.payload.messageId === messageId)
+    if (!message || message.attemptId !== attemptId) throw new TypeError('Agent message delivery must match its target attempt')
+    if (message.payload.consumed === true) return getDelivery({ runId, messageId })
+    const target = requireNode(graph, targetNodeId)
+    eventStore.append({ runId, nodeId: targetNodeId, parentNodeId: target.parentNodeId, attemptId,
+      providerEventId: null, providerCorrelationKey: null,
+      idempotencyKey: `${runId}:message:${messageId}:${deliveryState}`, kind: 'agent_message_delivery',
+      payload: { messageId, peerNodeId: message.payload.peerNodeId, deliveryState, ...(reason ? { reason } : {}) }, createdAt: now() })
+    return getDelivery({ runId, messageId })
+  }
+
+  // A message whose target finished before reading it is closed in the record, so it never looks pending.
+  function recordUndeliverable({ runId, targetNodeId, messageId, reason }) {
+    const message = repository.getRunGraph(runId)?.transcript.find(segment => segment.kind === 'agent_message_received'
+      && segment.nodeId === targetNodeId && segment.payload.messageId === messageId)
+    if (!message) throw new TypeError(`Agent message ${messageId} was not found`)
+    return recordDelivery({ runId, targetNodeId, attemptId: message.attemptId, messageId, deliveryState: 'undeliverable', reason })
   }
 
   function returnChildFinal({ runId, fromNodeId, toNodeId, continuation }) {
@@ -116,5 +149,5 @@ export function createAgentMessageBroker({
     return { delivered: true, messageId, continuation: value }
   }
 
-  return Object.freeze({ returnChildFinal, send })
+  return Object.freeze({ getDelivery, recordDelivery, recordUndeliverable, returnChildFinal, send })
 }

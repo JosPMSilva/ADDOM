@@ -1,16 +1,12 @@
-import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { spawnEditorTool } from './editor-tool-process.mjs'
 
 const LSP_REQUEST_TIMEOUT_MS = 15_000
 const LSP_DIAGNOSTIC_TIMEOUT_MS = 8_000
 
 function cleanString(value = '') {
   return String(value || '').trim()
-}
-
-function shouldUseWindowsShell(command = '') {
-  return process.platform === 'win32' && /\.(cmd|bat)$/i.test(cleanString(command))
 }
 
 function encodeMessage(payload = {}) {
@@ -190,7 +186,7 @@ function createOutlineNodeFromSymbolInformation(item = null, lineMap = null, pat
 export function createPyrightProviderSession(resolution = {}, {
   workspaceRoot = '',
   onFailure = null,
-  spawnProcess = spawn,
+  spawnProcess,
 } = {}) {
   let child = null
   let startPromise = null
@@ -444,13 +440,12 @@ export function createPyrightProviderSession(resolution = {}, {
     startPromise = new Promise((resolve, reject) => {
       let spawnedChild = null
       try {
-        spawnedChild = spawnProcess(resolution.command, Array.isArray(resolution.args) ? resolution.args : [], {
+        spawnedChild = spawnEditorTool(resolution.command, resolution.args, {
           cwd: cleanString(workspaceRoot || resolution.cwd) || undefined,
           env: { ...process.env, ...(resolution.env && typeof resolution.env === 'object' ? resolution.env : {}) },
-          shell: shouldUseWindowsShell(resolution.command),
           stdio: ['pipe', 'pipe', 'pipe'],
           windowsHide: true,
-        })
+        }, spawnProcess)
       } catch (error) {
         startPromise = null
         reject(error)

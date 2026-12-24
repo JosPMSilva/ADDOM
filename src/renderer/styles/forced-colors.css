@@ -1,0 +1,52 @@
+@media (forced-colors: active) {
+  [data-ui='window-control-glyph'] {
+    color: CanvasText;
+  }
+
+  [data-ui='window-control']:hover [data-ui='window-control-glyph'] {
+    color: HighlightText;
+  }
+
+  [data-ui='window-control']:hover {
+    background-color: Highlight;
+    forced-color-adjust: none;
+  }
+
+  [data-ui='chat-mode-toggle'] [role='radio'][aria-checked='true'] {
+    color: HighlightText;
+    background-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    forced-color-adjust: none;
+  }
+
+  [data-agent-row] [data-agent-status] {
+    background-color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+
+  [data-agent-row][aria-selected='true'] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  /* Selected states are drawn with background or accent color, which forced colors removes. */
+  :is(
+    [aria-current]:not([aria-current='false']),
+    [aria-selected='true'],
+    [aria-pressed='true'],
+    [role='radio'][aria-checked='true']
+  ):not(input, option) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* A resize handle shows focus by lighting its line, which forced colours repaint; the system
+     highlight ring marks it instead. */
+  :root [role='separator']:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -1px;
+  }
+}

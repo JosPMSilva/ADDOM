@@ -61,12 +61,9 @@ function resolveNodePtyBindingGroups(repoRoot, { platform = process.platform, ar
   const prebuildRoot = path.join(moduleRoot, 'prebuilds', `${platform}-${arch}`)
   const buildReleaseRoot = path.join(moduleRoot, 'build', 'Release')
 
+  // node-pty 1.2 is ConPTY-only on Windows; winpty's pty.node is no longer shipped.
   if (platform === 'win32') {
     return [
-      [
-        path.join(buildReleaseRoot, 'pty.node'),
-        path.join(prebuildRoot, 'pty.node'),
-      ],
       [
         path.join(buildReleaseRoot, 'conpty.node'),
         path.join(prebuildRoot, 'conpty.node'),
@@ -82,14 +79,12 @@ function resolveNodePtyBindingGroups(repoRoot, { platform = process.platform, ar
     ]
   }
 
-  if (platform === 'darwin') {
-    return [[
-      path.join(buildReleaseRoot, 'pty.node'),
-      path.join(prebuildRoot, 'pty.node'),
-    ]]
-  }
-
-  return [[path.join(buildReleaseRoot, 'pty.node')]]
+  // node-pty loads build/Release first and its shipped prebuild otherwise. Its install skips the
+  // source build when a prebuild exists, as on linux-x64, so only the prebuild is there.
+  return [[
+    path.join(buildReleaseRoot, 'pty.node'),
+    path.join(prebuildRoot, 'pty.node'),
+  ]]
 }
 
 export function readNativeRuntimeMarker(repoRoot = resolveRepoRoot()) {

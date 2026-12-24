@@ -10,18 +10,18 @@ test('preload exposes only the allowlisted Agent Run API on versioned channels',
   for (const method of [
     'list',
     'get',
+    'listSnapshotsForThread',
     'getTranscriptPage',
-    'getEventsPage',
     'getConversation',
     'getConversationTranscriptPage',
     'subscribe',
     'control',
     'followup',
+    'sendTurnMessage',
+    'withdrawTurnMessage',
+    'cancelQueuedFollowup',
     'promoteConversation',
     'retry',
-    'setQueuePaused',
-    'resolveApproval',
-    'decideArtifact',
   ]) {
     assert.equal(typeof api?.[method], 'function', method)
   }

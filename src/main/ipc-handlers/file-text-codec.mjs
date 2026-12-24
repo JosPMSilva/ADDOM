@@ -1,3 +1,5 @@
+import { isUtf8TextBytes } from '../utils/text-file-bytes.mjs'
+
 function hasUtf8Bom(buffer) {
   return buffer.length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf
 }
@@ -74,6 +76,34 @@ export function decodeTextFileBuffer(buffer) {
     encoding: 'utf8',
     content: source.toString('utf8'),
   }
+}
+
+function isStrictUtf16Text(buffer, encoding) {
+  // Only a byte-order mark identifies UTF-16. Without one, NUL bytes mean the file is not text.
+  if (!hasUtf16LeBom(buffer) && !hasUtf16BeBom(buffer)) return false
+  const body = encoding === 'utf16be'
+    ? swapUtf16ByteOrder(hasUtf16BeBom(buffer) ? buffer.subarray(2) : buffer)
+    : (hasUtf16LeBom(buffer) ? buffer.subarray(2) : buffer)
+  try {
+    // Fatal decoding rejects an odd trailing byte and unpaired surrogates.
+    return !new TextDecoder('utf-16le', { fatal: true, ignoreBOM: true }).decode(body).includes('\u0000')
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Decodes a file for text editing only when the decoded text represents every byte: UTF-8 (with or
+ * without BOM) without NUL bytes, or UTF-16 with a BOM and without NUL characters or broken code units. Binary and
+ * other encodings (for example Windows-1252) return { ok: false } instead of replacement characters.
+ */
+export function classifyTextFileBuffer(buffer) {
+  const source = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer || '')
+  const encoding = detectTextEncodingFromBuffer(source)
+  const isText = encoding === 'utf16le' || encoding === 'utf16be'
+    ? isStrictUtf16Text(source, encoding)
+    : isUtf8TextBytes(source)
+  return isText ? { ok: true, ...decodeTextFileBuffer(source) } : { ok: false, encoding }
 }
 
 export function encodeTextFileContent(content = '', encoding = 'utf8') {

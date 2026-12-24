@@ -22,7 +22,7 @@ test('updater accepts only the official public ADDOM GitHub release feed', () =>
   assert.match(source, /process\.windowsStore === true/)
   assert.match(source, /createMicrosoftStoreManagedUpdateSnapshot\(\)/)
   assert.match(source, /isMicrosoftStore \? 'microsoft-store'/)
-  assert.doesNotMatch(source, /ADDOM-AGENTIC|hasPrivateUpdateToken|updater-dev|createDevUpdateSimulator/)
+  assert.doesNotMatch(source, /GH_TOKEN|updater-dev/)
   assert.doesNotMatch(source, /message:\s*err\.message/)
   assert.doesNotMatch(source, /error:\s*err\.message/)
 })

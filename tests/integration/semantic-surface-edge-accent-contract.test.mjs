@@ -7,7 +7,6 @@ const SURFACE_FILES = [
   'src/renderer/components/PanelErrorBoundary.jsx',
   'src/renderer/components/ui/PromptSurface.jsx',
   'src/renderer/components/terminal/TerminalStatusBanner.jsx',
-  'src/renderer/components/ToolApprovalOverlayPolicyPanels.jsx',
   'src/renderer/components/ToolApprovalOverlayDecisionDetails.jsx',
 ]
 

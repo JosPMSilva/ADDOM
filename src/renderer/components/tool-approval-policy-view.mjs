@@ -12,6 +12,7 @@ function normalizePolicyShape(policy = {}) {
     commandClass: String(policy.commandClass || 'unknown_or_high_risk').trim() || 'unknown_or_high_risk',
     shellPreference: String(policy.shellPreference || 'auto').trim() || 'auto',
     resolvedCwd: String(policy.resolvedCwd || '').trim(),
+    cwdOutsideWorkspace: policy.cwdOutsideWorkspace === true,
     pathScope: String(policy.pathScope || 'unknown').trim() || 'unknown',
     pathRefs: {
       hasAbsolutePathRef: !!pathRefs.hasAbsolutePathRef,
@@ -30,6 +31,9 @@ function normalizePolicyShape(policy = {}) {
         : [],
     },
     networkIntent: String(policy.networkIntent || 'unknown').trim() || 'unknown',
+    packageRunner: policy.packageRunner && typeof policy.packageRunner === 'object' && String(policy.packageRunner.packageName || '').trim()
+      ? { runner: String(policy.packageRunner.runner || '').trim(), packageName: String(policy.packageRunner.packageName || '').trim(), fromCache: policy.packageRunner.fromCache === true }
+      : null,
     networkHosts: Array.isArray(policy.networkHosts)
       ? policy.networkHosts.map((v) => String(v || '').trim()).filter(Boolean)
       : [],
@@ -75,26 +79,6 @@ function normalizePolicyShape(policy = {}) {
   }
 }
 
-function badgeToneForProfile(profileHint) {
-  if (profileHint === 'workspace_safe') return 'good'
-  if (profileHint === 'install_sandbox') return 'info'
-  if (profileHint === 'host_full_access') return 'warn'
-  return 'muted'
-}
-
-function badgeToneForCommandClass(commandClass) {
-  if (commandClass === 'project_readonly_shell' || commandClass === 'project_build_test') return 'good'
-  if (commandClass === 'dependency_install_project' || commandClass === 'process_control') return 'info'
-  if (commandClass === 'dependency_install_global_or_system' || commandClass === 'network_fetch_non_install') return 'warn'
-  return 'muted'
-}
-
-function humanizeValue(value = '') {
-  return String(value || '')
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (m) => m.toUpperCase())
-}
-
 function translateRendererText(t, key, defaultValue, values = {}) {
   if (typeof t === 'function') {
     return t(key, { defaultValue, ...values })
@@ -102,202 +86,53 @@ function translateRendererText(t, key, defaultValue, values = {}) {
   return interpolateText(defaultValue, values)
 }
 
+function getLocalServerTargets(pending, policy) {
+  const isLoopback = (host) => host === 'localhost' || host.endsWith('.localhost')
+    || host === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(host)
+  if (policy.executionTarget !== 'host' || !policy.elevationRequired
+    || policy.commandClass !== 'network_fetch_non_install' || policy.pathScope !== 'root_only'
+    || policy.install.isInstallLike || policy.pathRefs.resolvedExternalPaths.length > 0
+    || policy.networkHosts.length === 0 || !policy.networkHosts.every(isLoopback)
+    || policy.riskSignals.some((risk) => !['external_network_intent', 'private_network_target'].includes(risk))) return []
+  const command = pending?.toolInput?.command || pending?.toolInput?.action?.command || ''
+  const targets = []
+  for (const token of String(command).match(/https?:\/\/[^\s"'\x60<>(){}|;]+/gi) || []) {
+    try {
+      const url = new URL(token)
+      if (!isLoopback(url.hostname)) return []
+      targets.push(url.host)
+    } catch { return [] }
+  }
+  return Array.from(new Set(targets))
+}
+
 export function getRunCommandPolicyView(pending, t = null) {
   const toolName = String(pending?.toolName || '').trim().toLowerCase()
   if (toolName !== 'run_command' && toolName !== 'local_shell') return null
   const policy = normalizePolicyShape(pending?.policy)
   if (!policy) return null
-
-  const badges = [
-    {
-      key: 'profile',
-      label: `profile: ${policy.profileHint}`,
-      tone: badgeToneForProfile(policy.profileHint),
-    },
-    {
-      key: 'class',
-      label: humanizeValue(policy.commandClass),
-      tone: badgeToneForCommandClass(policy.commandClass),
-    },
-    {
-      key: 'shell',
-      label: `shell: ${policy.shellPreference}`,
-      tone: 'muted',
-    },
-  ]
-
-  if (policy.install.isInstallLike) {
-    badges.push({
-      key: 'install',
-      label: policy.install.isGlobalOrSystemInstall
-        ? `install: ${policy.install.ecosystem || 'host'} (global/system)`
-        : `install: ${policy.install.ecosystem || 'project'}`,
-      tone: policy.install.isGlobalOrSystemInstall ? 'warn' : 'info',
-    })
-  }
-
-  if (policy.longRunning) {
-    badges.push({ key: 'long_running', label: 'long-running', tone: 'info' })
-  }
-  if (policy.executionTarget) {
-    badges.push({
-      key: 'target',
-      label: `target: ${policy.executionTarget}`,
-      tone: policy.executionTarget === 'install_sandbox' ? 'info' : 'muted',
-    })
-  }
-  if (policy.sandbox.backend) {
-    badges.push({
-      key: 'sandbox_backend',
-      label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.badges.sandboxBackend', '[[canon:sandbox]]: {{backend}}{{suffix}}', {
-        backend: policy.sandbox.backend,
-        suffix: policy.sandbox.available === false
-          ? translateRendererText(t, 'core:toolApprovalPolicy.runCommand.badges.sandboxBackendUnavailable', ' (unavailable)')
-          : '',
-      }),
-      tone: policy.sandbox.available === false ? 'warn' : 'info',
-    })
-  }
-
-  const rows = [
-    { key: 'commandClass', label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.commandClass', 'Command Class'), value: policy.commandClass, mono: true },
-    { key: 'shellPreference', label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.shell', 'Shell'), value: policy.shellPreference, mono: true },
-    { key: 'resolvedCwd', label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.resolvedCwd', 'Resolved cwd'), value: policy.resolvedCwd || translateRendererText(t, 'core:toolApprovalPolicy.common.unresolved', '(unresolved)'), mono: true },
-    { key: 'pathScope', label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.pathScope', 'Path Scope'), value: policy.pathScope, mono: true },
-    { key: 'networkIntent', label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.networkIntent', 'Network Intent'), value: policy.networkIntent, mono: true },
-  ]
-  if (policy.policyDecision) {
-    rows.push({ key: 'policyDecision', label: translateRendererText(t, 'core:toolApprovalPolicy.common.rows.policyDecision', 'Policy Decision'), value: policy.policyDecision, mono: true })
-  }
-  if (policy.policyReasons.length > 0) {
-    rows.push({
-      key: 'policyReasons',
-      label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.policyReasons', 'Decision Reasons'),
-      value: policy.policyReasons.join(', '),
-      mono: true,
-    })
-  }
-  if (policy.executionTarget) {
-    rows.push({ key: 'executionTarget', label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.executionTarget', 'Execution Target'), value: policy.executionTarget, mono: true })
-  }
-  if (policy.sandbox.backend) {
-    rows.push({ key: 'sandboxBackend', label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.sandboxBackend', '[[canon:sandbox]] [[canon:backend]]'), value: policy.sandbox.backend, mono: true })
-  }
-  if (policy.sandbox.compatibilityMode) {
-    rows.push({
-      key: 'sandboxCompatibilityMode',
-      label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.sandboxMode', '[[canon:sandbox]] Mode'),
-      value: policy.sandbox.compatibilityMode,
-      mono: true,
-    })
-  }
-  if (policy.sandbox.compatibilityMode || policy.sandbox.securityBoundary === false) {
-    rows.push({
-      key: 'sandboxSecurityBoundary',
-      label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.securityBoundary', 'Security Boundary'),
-      value: policy.sandbox.securityBoundary ? 'yes' : 'no',
-      mono: true,
-    })
-  }
-  if (policy.sandbox.networkPolicyMode) {
-    rows.push({ key: 'sandboxNetworkMode', label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.sandboxNetwork', '[[canon:sandbox]] Network'), value: policy.sandbox.networkPolicyMode, mono: true })
-  }
-  if (policy.sandbox.networkEnforcementMode) {
-    rows.push({
-      key: 'sandboxNetworkEnforcement',
-      label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.sandboxEgress', '[[canon:sandbox]] Egress'),
-      value: policy.sandbox.networkEnforcementMode,
-      mono: true,
-    })
-  }
-  if (policy.sandbox.strictEgressImplementationMode) {
-    rows.push({
-      key: 'sandboxStrictEgressImpl',
-      label: 'Strict Egress Impl',
-      value: policy.sandbox.strictEgressImplementationMode,
-      mono: true,
-    })
-  }
-  if (policy.sandbox.mountCount > 0 || policy.sandbox.cacheMountCount > 0) {
-    rows.push({
-      key: 'sandboxMounts',
-      label: translateRendererText(t, 'core:toolApprovalPolicy.runCommand.rows.sandboxMounts', '[[canon:sandbox]] Mounts'),
-      value: `mounts=${policy.sandbox.mountCount || 0}, caches=${policy.sandbox.cacheMountCount || 0}`,
-      mono: true,
-    })
-  }
-  if (policy.sandbox.registryAllowlist.length > 0) {
-    rows.push({
-      key: 'sandboxRegistryAllowlist',
-      label: 'Registry Allowlist',
-      value: policy.sandbox.registryAllowlist.join(', '),
-      mono: true,
-    })
-  }
-
-  if (policy.networkHosts.length > 0) {
-    rows.push({
-      key: 'networkHosts',
-      label: 'Network Hosts',
-      value: policy.networkHosts.join(', '),
-      mono: true,
-    })
-  }
-
-  if (policy.install.isInstallLike && policy.install.packagesHint.length > 0) {
-    rows.push({
-      key: 'installPackages',
-      label: 'Install Targets',
-      value: policy.install.packagesHint.join(', '),
-      mono: true,
-    })
-  }
-
-  if (policy.pathRefs.externalPathHints.length > 0) {
-    rows.push({
-      key: 'externalPathHints',
-      label: 'External Path Hints',
-      value: policy.pathRefs.externalPathHints.join(', '),
-      mono: true,
-    })
-  }
-  if (policy.pathRefs.resolvedExternalPaths.length > 0) {
-    rows.push({
-      key: 'resolvedExternalPaths',
-      label: 'Resolved External Paths',
-      value: policy.pathRefs.resolvedExternalPaths.join(', '),
-      mono: true,
-    })
-  }
+  const localServerTargets = getLocalServerTargets(pending, policy)
 
   const warnings = []
-  if (policy.pathRefs.hasAbsolutePathRef) warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.absolutePathRef', 'Absolute path reference detected in command arguments.'))
-  if (policy.pathRefs.hasTraversalRef) warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.pathTraversal', 'Path traversal (`..`) detected in command arguments.'))
+  if (policy.packageRunner?.fromCache) {
+    warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.packageCache', 'Runs {{package}} from the package cache; it is not installed in this project.', { package: policy.packageRunner.packageName }))
+  } else if (policy.packageRunner) {
+    warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.packageDownload', 'May download and run {{package}} from the package registry; it is not installed in this project.', { package: policy.packageRunner.packageName }))
+  }
+  // The card's yellow line names one specific risk, in the same words as Details. An absolute or
+  // `..` path and a command ADDOM has no class for say nothing to check (Details still lists the
+  // unknown command); a path that really leaves the project is resolved and warned about below.
   if (Array.isArray(policy.pathRefs.resolvedExternalPaths) && policy.pathRefs.resolvedExternalPaths.length > 0) {
-    warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.externalPaths', 'Command references resolved path(s) outside the project root.'))
+    warnings.push(translateRendererText(t, 'core:toolApprovalOverlay.plainDetails.reason.outsidePath', 'It uses paths outside the project.'))
   }
-  if (policy.install.isGlobalOrSystemInstall) warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.globalInstall', 'Global/system install detected. This should require explicit elevated host approval.'))
-  if (policy.networkIntent === 'external') warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.externalNetwork', 'External network access appears likely for this command.'))
-  if (policy.commandClass === 'unknown_or_high_risk') warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.lowConfidence', 'Command classifier confidence is low. Review carefully before allowing.'))
-  if (policy.elevationRequired) warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.hostFullAccess', 'This command exceeds workspace_safe policy and needs explicit one-shot host_full_access approval.'))
-  if (policy.sandbox.available === false && policy.executionTarget === 'install_sandbox') {
-    warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.sandboxUnavailable', 'Install [[canon:sandbox]] is unavailable for this dependency install. Running on host should require an explicit fallback action.'))
-  }
-  if (policy.sandbox.networkEnforcementMode === 'strict' && policy.sandbox.strictEgressSupported !== true) {
-    warnings.push(
-      translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.strictEgressUnsupported', 'Strict [[canon:sandbox]] egress mode is requested, but the current [[canon:backend]] preview does not advertise strict runtime enforcement support{{suffix}}.', {
-        suffix: policy.sandbox.strictEgressImplementationMode
-          ? interpolateText(' ([[canon:backend]] mode: {{mode}})', { mode: policy.sandbox.strictEgressImplementationMode })
-          : '',
-      }),
-    )
-  }
-  if (policy.sandbox.requiresCompatibilityApproval && policy.sandbox.compatibilityMode === 'wsl') {
-    warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.wslCompatibility', '[[canon:wsl]] is not a security boundary. This [[canon:sandbox]]-routed install still needs explicit [[canon:wsl]] compatibility approval.'))
+  if (policy.install.isGlobalOrSystemInstall) warnings.push(translateRendererText(t, 'core:toolApprovalOverlay.plainDetails.reason.systemInstall', 'It installs software for the whole system.'))
+  if (policy.networkIntent === 'external' && localServerTargets.length === 0) warnings.push(translateRendererText(t, 'core:toolApprovalOverlay.plainDetails.reason.network', 'It may connect to the internet.'))
+  // A host command's scope line already says it needs host access; the line here is for other targets.
+  if (policy.elevationRequired && policy.executionTarget !== 'host' && localServerTargets.length === 0) warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.hostFullAccess', 'This command reaches outside the project, so ADDOM asks before it runs.'))
+  if (policy.sandbox.available !== false && policy.sandbox.networkEnforcementMode === 'strict' && policy.sandbox.strictEgressSupported !== true) {
+    warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.runCommand.warnings.strictEgressUnsupported', "You asked to block network access during installs, but this setup can't enforce it."))
   }
 
-  const hintCallouts = [...policy.hints]
-  if (policy.sandbox.reason) hintCallouts.push(policy.sandbox.reason)
 
   const actionsVariant = {
     showHostInstallFallback:
@@ -338,10 +173,8 @@ export function getRunCommandPolicyView(pending, t = null) {
 
   return {
     policy,
-    badges,
-    rows,
+    localServerTargets,
     warnings: Array.from(new Set(warnings)),
-    hintCallouts: Array.from(new Set(hintCallouts)),
     actionsVariant,
   }
 }
@@ -381,62 +214,11 @@ function normalizeTerminalPolicyShape(policy = {}) {
   }
 }
 
-function badgeToneForTerminalDecision(policyDecision = '') {
-  if (policyDecision === 'allow') return 'good'
-  if (policyDecision === 'require_elevation') return 'warn'
-  if (policyDecision === 'deny') return 'warn'
-  return 'muted'
-}
-
 export function getTerminalSessionPolicyView(pending) {
   const toolName = String(pending?.toolName || '').trim().toLowerCase()
   if (!toolName.startsWith('terminal_session_')) return null
   const policy = normalizeTerminalPolicyShape(pending?.policy)
   if (!policy) return null
-
-  const badges = [
-    {
-      key: 'action',
-      label: `action: ${policy.action || 'unknown'}`,
-      tone: 'info',
-    },
-    {
-      key: 'decision',
-      label: `decision: ${policy.policyDecision || 'unknown'}`,
-      tone: badgeToneForTerminalDecision(policy.policyDecision),
-    },
-  ]
-  if (policy.profileHint) {
-    badges.push({
-      key: 'profile',
-      label: `profile: ${policy.profileHint}`,
-      tone: policy.hostAccessRequired ? 'warn' : 'muted',
-    })
-  }
-  if (policy.requestedShell || policy.resolvedShell) {
-    badges.push({
-      key: 'shell',
-      label: `shell: ${policy.resolvedShell || policy.requestedShell}`,
-      tone: 'muted',
-    })
-  }
-
-  const rows = [
-    { key: 'action', label: 'Action', value: policy.action || '(unknown)', mono: true },
-    ...(policy.sessionId ? [{ key: 'sessionId', label: 'Session Id', value: policy.sessionId, mono: true }] : []),
-    ...(policy.sessionClass ? [{ key: 'sessionClass', label: 'Session Class', value: policy.sessionClass, mono: true }] : []),
-    ...(policy.sessionScope ? [{ key: 'sessionScope', label: 'Session Scope', value: policy.sessionScope, mono: true }] : []),
-    ...(policy.requestedCwd ? [{ key: 'requestedCwd', label: 'Requested cwd', value: policy.requestedCwd, mono: true }] : []),
-    ...(policy.resolvedCwd ? [{ key: 'resolvedCwd', label: 'Resolved cwd', value: policy.resolvedCwd, mono: true }] : []),
-    ...(policy.requestedShell || policy.resolvedShell
-      ? [{ key: 'shell', label: 'Shell', value: policy.resolvedShell || policy.requestedShell, mono: true }]
-      : []),
-    ...(policy.cols > 0 && policy.rows > 0
-      ? [{ key: 'size', label: 'Size', value: `${policy.cols}x${policy.rows}`, mono: true }]
-      : []),
-    ...(policy.policyDecision ? [{ key: 'policyDecision', label: 'Policy Decision', value: policy.policyDecision, mono: true }] : []),
-    ...(policy.reasons.length > 0 ? [{ key: 'reasons', label: 'Reasons', value: policy.reasons.join(', '), mono: true }] : []),
-  ]
 
   const warnings = []
   if (policy.cwdOutsideWorkspace || policy.hostAccessRequired) {
@@ -451,10 +233,7 @@ export function getTerminalSessionPolicyView(pending) {
 
   return {
     policy,
-    badges,
-    rows,
     warnings: Array.from(new Set(warnings)),
-    hintCallouts: Array.from(new Set(policy.hints)),
     actionsVariant: {
       showHostInstallFallback: false,
       showHostFullAccessApproval: false,
@@ -491,77 +270,24 @@ function normalizeBrowserPolicyShape(policy = {}) {
   }
 }
 
-function badgeToneForBrowserTarget(targetClass = '') {
-  if (targetClass === 'public_network') return 'good'
-  if (targetClass === 'private_network') return 'warn'
-  if (targetClass === 'none') return 'muted'
-  return 'warn'
-}
-
-function badgeToneForBrowserApprovalClass(approvalClass = '') {
-  if (approvalClass.includes('execute_js') || approvalClass === 'browser_recording') return 'warn'
-  if (approvalClass.includes('network')) return 'info'
-  return 'muted'
-}
-
 export function getBrowserActionPolicyView(pending, t = null) {
   const toolName = String(pending?.toolName || '').trim().toLowerCase()
   if (toolName !== 'browser_action') return null
   const policy = normalizeBrowserPolicyShape(pending?.policy)
   if (!policy) return null
 
-  const badges = [
-    {
-      key: 'action',
-      label: translateRendererText(t, 'core:toolApprovalPolicy.browser.badges.action', 'action: {{value}}', { value: policy.action || 'unknown' }),
-      tone: policy.elevated ? 'warn' : 'info',
-    },
-    {
-      key: 'target',
-      label: translateRendererText(t, 'core:toolApprovalPolicy.browser.badges.target', 'target: {{value}}', { value: policy.targetClass || 'blocked' }),
-      tone: badgeToneForBrowserTarget(policy.targetClass),
-    },
-  ]
-  if (policy.approvalClass) {
-    badges.push({
-      key: 'approval',
-      label: humanizeValue(policy.approvalClass),
-      tone: badgeToneForBrowserApprovalClass(policy.approvalClass),
-    })
-  }
-  if (policy.elevated) {
-    badges.push({ key: 'elevated', label: translateRendererText(t, 'core:toolApprovalPolicy.browser.badges.elevated', 'elevated'), tone: 'warn' })
-  }
-
-  const rows = [
-    { key: 'action', label: translateRendererText(t, 'core:toolApprovalPolicy.browser.rows.action', 'Action'), value: policy.action || translateRendererText(t, 'core:toolApprovalPolicy.common.unknown', '(unknown)'), mono: true },
-    { key: 'targetClass', label: translateRendererText(t, 'core:toolApprovalPolicy.browser.rows.targetClass', 'Target Class'), value: policy.targetClass || translateRendererText(t, 'core:toolApprovalPolicy.common.unknown', '(unknown)'), mono: true },
-    { key: 'policyDecision', label: translateRendererText(t, 'core:toolApprovalPolicy.common.rows.policyDecision', 'Policy Decision'), value: policy.policyDecision || translateRendererText(t, 'core:toolApprovalPolicy.common.unknown', '(unknown)'), mono: true },
-    ...(policy.targetOrigin ? [{ key: 'targetOrigin', label: translateRendererText(t, 'core:toolApprovalPolicy.browser.rows.origin', 'Origin'), value: policy.targetOrigin, mono: true }] : []),
-    ...(policy.targetHost ? [{ key: 'targetHost', label: translateRendererText(t, 'core:toolApprovalPolicy.browser.rows.host', 'Host'), value: policy.targetHost, mono: true }] : []),
-    ...(policy.approvalClass ? [{ key: 'approvalClass', label: translateRendererText(t, 'core:toolApprovalPolicy.browser.rows.approvalScope', 'Approval Scope'), value: policy.approvalClass, mono: true }] : []),
-    ...(policy.resolvedAddresses.length > 0
-      ? [{ key: 'resolvedAddresses', label: translateRendererText(t, 'core:toolApprovalPolicy.browser.rows.resolvedAddresses', 'Resolved Addresses'), value: policy.resolvedAddresses.join(', '), mono: true }]
-      : []),
-  ]
-
   const warnings = []
-  if (policy.targetClass === 'private_network') {
-    warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.browser.warnings.privateNetwork', 'This target is on localhost or a private network and uses a separate project-session approval scope.'))
-  }
   if (policy.targetClass === 'blocked') {
-    warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.browser.warnings.blocked', 'This target is blocked because it resolves to an unsafe non-public address class.'))
+    warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.browser.warnings.blocked', "ADDOM blocks this address: it points somewhere on the network that isn't safe to open."))
   }
-  if (policy.elevated) {
-    warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.browser.warnings.elevated', 'This browser action is elevated and should require a dedicated one-time approval scope.'))
+  // Uploads and scripts have their own line on the card; a recording says what it captures.
+  if (policy.approvalClass === 'browser_recording') {
+    warnings.push(translateRendererText(t, 'core:toolApprovalPolicy.browser.warnings.recording', 'Records a video of the browser until the recording stops.'))
   }
 
   return {
     policy,
-    badges,
-    rows,
     warnings: Array.from(new Set(warnings)),
-    hintCallouts: Array.from(new Set(policy.hints)),
     actionsVariant: {
       showHostInstallFallback: false,
       showHostFullAccessApproval: false,
@@ -572,4 +298,55 @@ export function getBrowserActionPolicyView(pending, t = null) {
       disableDefaultAllow: false,
     },
   }
+}
+
+// Actions approved for this one time only: outside deletes and moves, project wipes, publishing,
+// host configuration and data-folder access.
+export function isConfirmOnceApproval(pending) {
+  const policy = pending?.policy && typeof pending.policy === 'object' ? pending.policy : null
+  if (!policy || String(policy.policyDecision || '').trim().toLowerCase() === 'deny') return false
+  return policy.confirmEachTime === true || policy.submittedCommand?.confirmEachTime === true
+}
+
+const CONFIRM_ONCE_REASONS = Object.freeze([
+  ['project_wipe_or_history_rewrite', 'projectWipe'],
+  ['outside_workspace_delete', 'outsideDelete'],
+  ['unresolved_delete_target', 'unresolvedDelete'],
+  ['outward_publish', 'publish'],
+  ['host_configuration_mutation', 'hostConfiguration'],
+  ['process_termination', 'processStop'],
+  ['addom_data_access', 'dataFolder'],
+])
+
+// Which warning an ask-every-time card shows, taken from the policy's own decision reasons.
+export function confirmOnceWarningKind(pending) {
+  const policy = pending?.policy && typeof pending.policy === 'object' ? pending.policy : {}
+  if (policy.type === 'delegation_policy_v1') return 'delegation'
+  if (policy.type === 'repeated_call_v1') return 'repeatedCall'
+  if (policy.type === 'instruction_update_v1') return 'instructionFile'
+  const reasons = new Set([policy.policyReasons, policy.reasons, policy.submittedCommand?.policyReasons, policy.submittedCommand?.reasons]
+    .flatMap((list) => (Array.isArray(list) ? list : []))
+    .map((value) => String(value || '').trim()))
+  const match = CONFIRM_ONCE_REASONS.find(([reason]) => reasons.has(reason))
+  return match ? match[1] : 'generic'
+}
+
+function isPlaywrightConfirmation(pending) {
+  return pending?.policy?.playwrightCommandConfirmation === true
+    || pending?.policy?.submittedCommand?.playwrightCommandConfirmation === true
+}
+
+/**
+ * What an ask-every-time card's decision row says: 'warning' when it names why ADDOM asks (yellow),
+ * 'note' when it only says the answer covers this one action (a Playwright command with no other
+ * reason, or a delegation request), '' when the card is not ask-every-time. A specific reason always
+ * wins over the Playwright note, so a destructive step chained before a Playwright run still warns.
+ */
+export function confirmOnceRowKind(pending) {
+  if (!isConfirmOnceApproval(pending)) return ''
+  const kind = confirmOnceWarningKind(pending)
+  // Routine for these files, not a hazard: the row informs and does not warn.
+  if (kind === 'delegation' || kind === 'instructionFile') return 'note'
+  if (kind === 'generic' && isPlaywrightConfirmation(pending)) return 'note'
+  return 'warning'
 }

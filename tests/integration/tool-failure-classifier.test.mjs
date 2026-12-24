@@ -101,6 +101,22 @@ test('resolveToolFailureDiagnostics distinguishes capability recovery from pre-e
   assert.equal(hiddenTool.failureReasonCode, 'tool_surface_unavailable')
   assert.equal(inspection.failureStage, 'pre_execution_guard')
   assert.equal(inspection.failureReasonCode, 'inspection_required')
+  assert.equal(inspection.failureClass, 'FILE_INSPECTION_REQUIRED')
+})
+
+test('a structured missing inspection stays distinct from an exact-text mismatch', () => {
+  for (const toolName of ['edit_file', 'write_file', 'apply_patch']) {
+    const inspection = resolveToolFailureDiagnostics({
+      toolName, isError: true, result: 'Read this file first.',
+      fileRevisionError: { code: 'file_inspection_required' },
+      toolErrorCode: 'file_inspection_required',
+    })
+    assert.deepEqual(inspection, {
+      failureClass: 'FILE_INSPECTION_REQUIRED', failureStage: 'pre_execution_guard', failureReasonCode: 'file_inspection_required',
+    })
+  }
+  assert.equal(resolveToolFailureDiagnostics({ toolName: 'edit_file', isError: true,
+    result: 'Tool error: old_text not found' }).failureClass, 'EXACT_TEXT_NO_MATCH')
 })
 
 test('resolveToolFailureDiagnostics leaves successful outcomes unclassified', () => {
@@ -113,5 +129,56 @@ test('resolveToolFailureDiagnostics leaves successful outcomes unclassified', ()
     failureClass: '',
     failureStage: '',
     failureReasonCode: '',
+  })
+})
+
+test('find_files missing search roots retain a structured not-found reason only for that condition', () => {
+  assert.deepEqual(resolveToolFailureDiagnostics({
+    toolName: 'find_files', isError: true, result: 'Tool error: Search directory not found: .addom/scratch',
+    toolErrorCode: 'search_directory_not_found',
+  }), {
+    failureClass: '', failureStage: 'execution', failureReasonCode: 'search_directory_not_found',
+  })
+  assert.equal(resolveToolFailureDiagnostics({
+    toolName: 'find_files', isError: true, result: 'Tool error: permission denied', toolErrorCode: 'EACCES',
+  }).failureReasonCode, 'executor_failed')
+})
+
+// A search the model can correct by rewriting its pattern keeps that reason, which the turn summary
+// counts as recovered once a later search succeeds.
+test('a search pattern the tool refused keeps its typed reason', () => {
+  assert.equal(resolveToolFailureDiagnostics({
+    toolName: 'search_code', isError: true, result: 'Tool error: Invalid JavaScript regex in query: Unterminated character class.',
+    toolErrorCode: 'search_pattern_invalid',
+  }).failureReasonCode, 'search_pattern_invalid')
+})
+
+test('non-user pre-approval denials classify as policy blocks rather than user_denied', () => {
+  for (const denyReason of ['artifact_revision_scope_unverified', 'private_network_target', 'managed_plan_storage_reserved']) {
+    const diagnostics = resolveToolFailureDiagnostics({
+      toolName: 'apply_artifact_revision',
+      decision: 'denied',
+      denyReason,
+      isError: true,
+      result: `Tool call blocked by ADDOM before any approval (${denyReason})`,
+    })
+    assert.equal(diagnostics.failureStage, 'policy')
+    assert.equal(diagnostics.failureReasonCode, denyReason)
+  }
+})
+
+test('browser_element_not_found classifies as an execution miss rather than COMMAND_POLICY_BLOCKED', () => {
+  const diagnostics = resolveToolFailureDiagnostics({
+    toolName: 'browser_action',
+    decision: 'denied',
+    denyReason: 'policy_denied',
+    isError: true,
+    toolErrorCode: 'browser_element_not_found',
+    result: 'Browser element not found: browser_action. This tool call did not run.',
+  })
+  assert.deepEqual(diagnostics, {
+    failureClass: '',
+    failureStage: 'execution',
+    failureReasonCode: 'browser_element_not_found',
   })
 })

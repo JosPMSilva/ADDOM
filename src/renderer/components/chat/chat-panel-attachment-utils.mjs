@@ -1,8 +1,14 @@
+import { describeGeneratedImagesForHistory } from '../../../common/chat/generated-image-history-note.mjs'
 import {
+  isPdfAttachment,
+  isSupportedTextExtractionExtension,
+  modelCanReadKeptAttachments,
   supportsNativeFileAttachmentForSelection,
+  supportsNativeFileMediaTypeForSelection,
   supportsNativeImageAttachmentForSelection,
 } from '../../../common/attachments/attachment-support-policy.mjs'
 import { normalizeAssistantPhase } from '../../../common/chat/assistant-phase.mjs'
+import { canInlinePlainTextAttachment } from '../../../common/attachments/plain-text-attachment-policy.mjs'
 
 function normalizeProviderId(value = '') {
   return String(value || '').trim().toLowerCase()
@@ -35,12 +41,7 @@ function parseDataUrlPayload(rawValue = '') {
   }
 }
 
-export function isPdfAttachment(attachment = {}) {
-  const mediaType = normalizeMediaType(attachment?.mediaType || attachment?.mimeType || '')
-  if (mediaType === 'application/pdf' || mediaType === 'application/x-pdf') return true
-  const fileName = String(attachment?.fileName || attachment?.filename || '').trim().toLowerCase()
-  return fileName.endsWith('.pdf')
-}
+export { isPdfAttachment }
 
 export function summarizePendingAttachments(attachments = []) {
   const rows = Array.isArray(attachments) ? attachments : []
@@ -178,13 +179,6 @@ function sanitizeUserHistoryContent(content) {
       if (attachmentPart) out.push(attachmentPart)
       continue
     }
-    if (type === 'file_legacy') {
-      const data = String(part.data || '').trim()
-      const mediaType = normalizeMediaType(part.mediaType || part.mimeType || '', 'application/octet-stream')
-      const filename = String(part.filename || part.fileName || '').trim()
-      if (data) out.push({ type: 'file', data, mediaType, ...(filename ? { filename } : {}) })
-      else if (filename || mediaType) out.push({ type: 'text', text: `[Attachment omitted: ${filename || mediaType || 'file'}]` })
-    }
   }
   return compactUserParts(out)
 }
@@ -206,12 +200,43 @@ function hasMeaningfulHistoryContent(content) {
 }
 
 export function sanitizeHistoryMessageForModel(message = {}) {
+  if (message.backgroundJobNotice && message.addomHistory?.kind === 'application_notice') {
+    return { role: 'user', content: message.content, addomHistory: message.addomHistory }
+  }
   const role = String(message?.role || '').trim()
   if (role !== 'user' && role !== 'assistant') return null
-  const content = role === 'user' ? sanitizeUserHistoryContent(message?.content) : sanitizeAssistantHistoryContent(message?.content)
-  if (!hasMeaningfulHistoryContent(content)) return null
+  const sourceContent = message?.timelineAction ? message.modelContent : message?.content
+  if (message?.timelineAction && !hasMeaningfulHistoryContent(sourceContent)) return null
+  let content = role === 'user' ? sanitizeUserHistoryContent(sourceContent) : sanitizeAssistantHistoryContent(sourceContent)
+  if (role === 'user' && typeof content === 'string' && /^\/compact$/i.test(content.trim())) return null
+  const contextNotes = []
+  if (role === 'assistant') {
+    const status = String(message?.status || '').trim().toLowerCase()
+    if (['background_pending', 'streaming'].includes(status)) return null
+    const failed = ['error', 'failed'].includes(status)
+    if (failed) {
+      content = sanitizeAssistantHistoryContent(message?.partialAssistantText)
+      if (!hasMeaningfulHistoryContent(content)) contextNotes.push('The previous attempt failed before replying. Do not resume its actions unless the user asks.')
+    }
+    if (failed || ['cancelled', 'canceled', 'interrupted'].includes(status)) {
+      contextNotes.push('This reply was interrupted. Recorded tool results determine which actions finished; other actions may have partly run. Do not resume its actions unless the user asks.')
+    }
+    const imageNote = describeGeneratedImagesForHistory(message?.generatedArtifacts)
+    if (imageNote) contextNotes.push(imageNote)
+  }
+  if (!hasMeaningfulHistoryContent(content) && contextNotes.length === 0) return null
   const assistantPhase = role === 'assistant' ? normalizeAssistantPhase(message?.phase) : ''
-  return { role, content, ...(assistantPhase ? { phase: assistantPhase } : {}) }
+  const turnId = String(message.streamMeta?.turnId || message.addomHistory?.turnId || '').trim()
+  const sourceEventId = message.sourceEventId ?? message.addomHistory?.sourceEventId
+  const historyMeta = { ...(turnId ? { turnId } : {}),
+    ...(Number.isSafeInteger(sourceEventId) && sourceEventId > 0 ? { sourceEventId } : {}),
+    ...(contextNotes.length ? { contextNotes } : {}) }
+  return {
+    role,
+    content,
+    ...(Object.keys(historyMeta).length ? { addomHistory: historyMeta } : {}),
+    ...(assistantPhase ? { phase: assistantPhase } : {}),
+  }
 }
 
 export function supportsPdfAttachmentsForSelection({ providerId = '', modelManifest = null } = {}) {
@@ -233,19 +258,29 @@ export function resolveAttachmentCapabilityGates({
   const extractionFallbackReady = attachmentTextExtractionEnabled === true && attachmentTextExtractionRuntimeReady === true
   const imageAttachmentsEnabled = nativeImageAttachmentsEnabled
   const fileAttachmentsEnabled = nativeFileAttachmentsEnabled || extractionFallbackReady
+  const agentCanReadFiles = modelCanReadKeptAttachments(modelManifest)
+  const acceptsFileAttachment = (attachment = {}) => {
+    const mediaType = normalizeMediaType(attachment.mediaType || attachment.mimeType || attachment.type || '')
+    const fileName = String(attachment.fileName || attachment.filename || '')
+    if (supportsNativeFileMediaTypeForSelection({ providerId: normalizedProviderId, modelManifest, mediaType, fileName })) return true
+    if (extractionFallbackReady && isSupportedTextExtractionExtension({ mediaType, fileName })) return true
+    // The main process validates the document and available input room before dispatch.
+    return agentCanReadFiles || (!!normalizedProviderId && isPdfAttachment({ mediaType, fileName }))
+  }
   return {
     nativeImageAttachmentsEnabled,
     nativeFileAttachmentsEnabled,
     extractionFallbackReady,
     imageAttachmentsEnabled,
     fileAttachmentsEnabled,
-    attachmentsEnabled: imageAttachmentsEnabled || fileAttachmentsEnabled,
+    acceptsFileAttachment,
+    attachmentsEnabled: !!normalizedProviderId || imageAttachmentsEnabled || fileAttachmentsEnabled,
   }
 }
 
 export function partitionAttachmentsByCapability(
   attachments = [],
-  { fileAttachmentsEnabled = false, imageAttachmentsEnabled = false } = {},
+  { fileAttachmentsEnabled = false, imageAttachmentsEnabled = false, acceptsFileAttachment = null } = {},
 ) {
   const rows = Array.isArray(attachments) ? attachments : []
   const allowed = []
@@ -258,7 +293,8 @@ export function partitionAttachmentsByCapability(
       blocked.push({ attachment: raw, kind, reason: 'images_disabled' })
       continue
     }
-    if (kind === 'file' && !fileAttachmentsEnabled) {
+    const fileAccepted = acceptsFileAttachment ? acceptsFileAttachment(attachment) : fileAttachmentsEnabled
+    if (kind === 'file' && !fileAccepted && !canInlinePlainTextAttachment(attachment)) {
       blocked.push({ attachment: raw, kind, reason: 'files_disabled' })
       continue
     }

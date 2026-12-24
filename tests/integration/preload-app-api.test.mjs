@@ -22,3 +22,20 @@ test('app preload exposes a narrow second-instance subscription', () => {
   assert.equal(appApi.onSecondInstance(listener), cleanup)
   assert.deepEqual(subscriptions, [['app:second-instance', listener]])
 })
+
+test('app preload exposes a narrow renderer-recovered subscription', () => {
+  const subscriptions = []
+  const listener = () => {}
+  const appApi = createAppApi({
+    invokeVersioned: () => {},
+    sendVersioned: () => {},
+    subVersioned: (...args) => {
+      subscriptions.push(args)
+      return () => {}
+    },
+    requireNonEmptyString: (value) => value,
+  })
+
+  appApi.onRendererRecovered(listener)
+  assert.deepEqual(subscriptions, [['app:renderer-recovered', listener]])
+})

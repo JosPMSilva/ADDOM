@@ -1,8 +1,8 @@
 # ADDOM Documentation
 
-These guides describe the current `0.2.0-beta` release. Start with the setup path, then use the task guides and references for the surface you are working with.
+These guides describe the current `0.3.0-beta` release. Start with the setup path, then use the task guides and references for the surface you are working with.
 
-Localization remains partial in `0.2.0-beta`: supported locales cover the translation-backed application shell and many primary workflows, but some newer or infrequent renderer surfaces still fall back to English. Commands, paths, provider/model IDs, protocols, and support-critical technical tokens remain canonical English.
+Localization remains partial in `0.3.0-beta`: supported locales cover the translation-backed application shell and many primary workflows, but some newer or infrequent renderer surfaces still fall back to English. Commands, paths, provider/model IDs, protocols, and support-critical technical tokens remain canonical English.
 
 ## Start Here
 
@@ -11,7 +11,10 @@ Localization remains partial in `0.2.0-beta`: supported locales cover the transl
 3. [Core Concepts](./core-concepts.md)
 4. [Chat Guide](./chat-guide.md)
 5. [Tools and Approvals](./tools-and-approvals.md)
-6. [Editor Guide](./editor-guide.md)
+6. [Plans Guide](./plans-guide.md)
+7. [Editor Guide](./editor-guide.md)
+8. [Git Guide](./git-guide.md)
+9. [Browser Guide](./browser-guide.md)
 
 ## Workspace Guides
 

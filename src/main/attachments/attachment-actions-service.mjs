@@ -1,8 +1,9 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
+import { ATTACHMENT_TEMP_DIR } from './attachment-temp-cleanup.mjs'
 import { resolveAttachmentActionResource } from './attachment-action-resource.mjs'
+import { ENGLISH_NATIVE_DIALOG_STRINGS } from '../native-dialog-strings.mjs'
 import { copyFileResourceToClipboard } from './attachment-file-clipboard.mjs'
 import {
   createAttachmentApplicationRegistry,
@@ -11,7 +12,6 @@ import {
 } from './attachment-open-with.mjs'
 
 const PUBLIC_ERRORS = new Set([
-  'attachment_materialization_failed',
   'attachment_not_found',
   'attachment_scope_violation',
   'attachment_too_large',
@@ -20,7 +20,6 @@ const PUBLIC_ERRORS = new Set([
   'file_clipboard_failed',
   'file_clipboard_unsupported',
   'image_clipboard_failed',
-  'invalid_attachment_data',
   'open_with_application_unavailable',
   'open_with_failed',
   'reveal_attachment_failed',
@@ -48,14 +47,15 @@ function safeClipboardFileName(fileName = '', mediaType = '') {
 export async function materializeFileClipboardResource(resource = {}, deps = {}) {
   const bytes = Buffer.isBuffer(resource.bytes) ? resource.bytes : null
   if (!bytes?.length) throw new Error('file_clipboard_failed')
-  const root = String(deps.clipboardTempRoot || '').trim()
-    || path.join(os.tmpdir(), 'addom-attachment-clipboard')
+  const root = String(deps.clipboardTempRoot || '').trim() || ATTACHMENT_TEMP_DIR
   const directory = path.join(root, sha256(bytes).slice(0, 20))
   const filePath = path.join(directory, safeClipboardFileName(resource.fileName, resource.mediaType))
   const mkdir = deps.mkdir || fs.mkdir
   const writeFile = deps.writeFile || fs.writeFile
   await mkdir(directory, { recursive: true })
   await writeFile(filePath, bytes, { mode: 0o600 })
+  // Copied again: the cleanup counts its age from now.
+  await fs.utimes(directory, new Date(), new Date()).catch(() => {})
   return filePath
 }
 
@@ -90,10 +90,12 @@ export function createAttachmentActionsService(deps = {}) {
             return { ok: false, error: 'file_clipboard_failed' }
           }
         }
+        // Electron 44 replaced clipboard.writeImage with the async, W3C-style clipboard.write: any image
+        // is decoded and written as PNG, the format other apps paste.
         try {
           const image = deps.nativeImage?.createFromBuffer(resource.bytes)
-          if (!image || image.isEmpty()) return { ok: false, error: 'image_clipboard_failed' }
-          deps.clipboard?.writeImage(image)
+          if (!image || image.isEmpty() || !deps.ClipboardItem) return { ok: false, error: 'image_clipboard_failed' }
+          await deps.clipboard.write([new deps.ClipboardItem({ 'image/png': new Blob([image.toPNG()], { type: 'image/png' }) })])
           return { ok: true }
         } catch {
           return { ok: false, error: 'image_clipboard_failed' }
@@ -116,9 +118,12 @@ export function createAttachmentActionsService(deps = {}) {
       return withResource(descriptor, scope, async (resource) => {
         try {
           const parent = deps.getMainWindow?.()
+          const strings = deps.getDialogStrings?.() || ENGLISH_NATIVE_DIALOG_STRINGS
+          // Without a filter Windows shows Electron's English "All Files (*.*)" label.
           const options = {
-            title: 'Save attachment as',
+            title: strings.attachmentSaveTitle,
             defaultPath: resource.fileName || 'attachment',
+            filters: [{ name: strings.allFilesFilter, extensions: ['*'] }],
           }
           const result = parent
             ? await deps.dialog.showSaveDialog(parent, options)

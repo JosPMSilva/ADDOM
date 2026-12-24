@@ -38,10 +38,11 @@ function loadRows() {
 
 function buildDescription(row = {}) {
   const description = clean(row.description)
-  if (/\buse when\b/i.test(description)) return description
+  if (/\buse (?:when|it to)\b/i.test(description)) return description
   const cue = clean(row.recommendedUseCases?.[0])
   if (!cue) return description
-  return `${description.replace(/[.\s]+$/, '')}. Use when ${cue.charAt(0).toLowerCase()}${cue.slice(1)}.`
+  // Use cases are imperative phrases ("Audit package changes"), so they read as "Use it to …".
+  return `${description.replace(/[.\s]+$/, '')}. Use it to ${cue.charAt(0).toLowerCase()}${cue.slice(1)}.`
 }
 
 function buildSystemPrompt(row = {}) {

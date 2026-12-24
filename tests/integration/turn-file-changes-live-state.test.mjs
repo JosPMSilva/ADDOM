@@ -87,14 +87,14 @@ test('formatLiveUpdatedAgo returns compact age labels', () => {
   assert.equal(formatLiveUpdatedAgo(5000, 75_000), '1m ago')
 })
 
-test('TurnFileChangesCard keys live effects off stable digests and deduplicates latest-file map writes', () => {
-  const source = readSource('src/renderer/components/chat/TurnFileChangesCard.jsx')
+test('the Changes controller keys live effects off stable digests and deduplicates latest-file map writes', () => {
+  const source = readSource('src/renderer/components/chat/use-file-changes-controller.mjs')
 
   assert.match(source, /function latestFilePathMapEqual\(/)
-  assert.match(source, /\}, \[turnId\]\)/)
-  assert.match(source, /\}, \[isLiveTurn, rows\.length\]\)/)
-  assert.match(source, /\}, \[rows, rowsDigest, isLiveTurn\]\)/)
+  assert.match(source, /\}, \[enabled, latestCacheKey, projectFolder, rowsDigest\]\)/)
   assert.doesNotMatch(source, /prefetchedDiffByRevision|runPrefetch/)
-  assert.match(source, /\}, \[projectFolder, rows, rowsDigest\]\)/)
   assert.match(source, /setLatestByFilePath\(\(prev\) => \(latestFilePathMapEqual\(prev, next\) \? prev : next\)\)/)
+  // Open in editor switches to the editor and opens the row's file.
+  assert.match(source, /setActivePanel\('editor'\)/)
+  assert.match(source, /openFile\(projectFolder, filePath, \{ source: 'chat_file_changes' \}\)/)
 })

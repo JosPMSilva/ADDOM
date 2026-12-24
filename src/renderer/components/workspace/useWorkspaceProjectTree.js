@@ -3,21 +3,26 @@ import { useShallow } from 'zustand/react/shallow'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import useWorkspaceStore from '../../store/useWorkspaceStore.js'
 import { requestAppAlert, requestAppConfirm } from '../../store/useAppStore.js'
-import {
-  partitionWorkspaceProjects,
-  resolveInitialExpandedProjectIds,
-} from '../workspace-project-entry-state.mjs'
+import { partitionWorkspaceProjects } from '../workspace-project-entry-state.mjs'
 import {
   DEFAULT_VISIBLE_PROJECT_THREAD_COUNT,
   MAX_PROJECT_THREAD_SEARCH_CONCURRENCY,
   filterWorkspaceProjectTree,
+  keepSameIdSet,
+  pruneRecordToIds,
   resolveArchiveDisclosure,
   resolveArchiveDisclosureToggle,
   resolveProjectThreadLoadState,
   runBoundedProjectThreadLoads,
+  sameThreadLoadState,
 } from './workspace-project-tree-state.mjs'
 import { runOwningThreadMutation } from './workspace-thread-actions.mjs'
 import { prepareWorkspaceDisposalIntent } from './workspace-disposal-intent.mjs'
+import { confirmAndRemoveProject } from './workspace-remove-project.mjs'
+import { backgroundJobsDialogDetails } from './background-job-lines.mjs'
+
+const TEXT_SEARCH_DELAY_MS = 180
+const NO_TEXT_MATCHES = Object.freeze({})
 
 function hasOwn(source, key) {
   return Object.prototype.hasOwnProperty.call(source, key)
@@ -30,6 +35,7 @@ export default function useWorkspaceProjectTree({ enabled = true } = {}) {
     projects,
     activeProjectId,
     threads,
+    threadsProjectId,
     loadingProjects,
     error,
     projectEntryArchivedAtById,
@@ -44,6 +50,7 @@ export default function useWorkspaceProjectTree({ enabled = true } = {}) {
     projects: state.projects,
     activeProjectId: state.activeProjectId,
     threads: state.threads,
+    threadsProjectId: state.threadsProjectId,
     loadingProjects: state.loadingProjects,
     error: state.error,
     projectEntryArchivedAtById: state.projectEntryArchivedAtById,
@@ -55,12 +62,18 @@ export default function useWorkspaceProjectTree({ enabled = true } = {}) {
     deleteThread: state.deleteThread,
   })))
   const [query, setQuery] = useState('')
+  const [textSearch, setTextSearch] = useState({ query: '', matches: NO_TEXT_MATCHES })
   const [archiveExpanded, setArchiveExpanded] = useState(false)
   const [expandedProjectIds, setExpandedProjectIds] = useState(() => new Set())
   const [threadStateByProject, setThreadStateByProject] = useState({})
   const [visibleCountByProject, setVisibleCountByProject] = useState({})
   const [threadActionErrorByKey, setThreadActionErrorByKey] = useState({})
   const expansionInitializedRef = useRef(false)
+  const activeProjectRef = useRef(activeProjectId)
+  activeProjectRef.current = activeProjectId
+  const knownProjectIdsRef = useRef(new Set())
+  // An active project the list does not hold yet opens once the list has it.
+  const pendingExpandRef = useRef('')
   const threadStateRef = useRef({})
   const threadRequestsRef = useRef(new Map())
   const loadQueueRef = useRef(Promise.resolve())
@@ -68,6 +81,7 @@ export default function useWorkspaceProjectTree({ enabled = true } = {}) {
 
   const updateThreadState = useCallback((projectId, nextState) => {
     setThreadStateByProject((current) => {
+      if (sameThreadLoadState(current[projectId], nextState)) return current
       const next = { ...current, [projectId]: nextState }
       threadStateRef.current = next
       return next
@@ -139,23 +153,45 @@ export default function useWorkspaceProjectTree({ enabled = true } = {}) {
   ), [projectEntryArchivedAtById, projectEntryRestoredAtById, projects])
 
   useEffect(() => {
-    if (!enabled || showProjectsLoading || projects.length === 0) return
+    if (!enabled || showProjectsLoading) return
+    // With no projects left none is known, so one opened next waits for the list that holds it.
+    if (projects.length === 0) { knownProjectIdsRef.current = new Set(); return }
     const validIds = new Set(projects.map((project) => project.id))
+    knownProjectIdsRef.current = validIds
+    const pending = validIds.has(pendingExpandRef.current) ? pendingExpandRef.current : ''
+    if (pending) pendingExpandRef.current = ''
     if (!expansionInitializedRef.current) {
       expansionInitializedRef.current = true
-      setExpandedProjectIds(new Set(resolveInitialExpandedProjectIds(recentProjects)))
+      // Only the active project opens at start: each open project loads its thread list.
+      const active = validIds.has(activeProjectRef.current) ? activeProjectRef.current : ''
+      setExpandedProjectIds(new Set([active].filter(Boolean)))
     } else {
-      setExpandedProjectIds((current) => new Set([...current].filter((id) => validIds.has(id))))
+      setExpandedProjectIds((current) => keepSameIdSet(
+        current,
+        new Set([...[...current].filter((id) => validIds.has(id)), pending].filter(Boolean)),
+      ))
     }
     setThreadStateByProject((current) => {
-      const next = Object.fromEntries(Object.entries(current).filter(([id]) => validIds.has(id)))
+      const next = pruneRecordToIds(current, validIds)
       threadStateRef.current = next
       return next
     })
-    setVisibleCountByProject((current) => Object.fromEntries(
-      Object.entries(current).filter(([id]) => validIds.has(id)),
-    ))
-  }, [enabled, projects, recentProjects, showProjectsLoading])
+    setVisibleCountByProject((current) => pruneRecordToIds(current, validIds))
+  }, [enabled, projects, showProjectsLoading])
+
+  // The project that becomes active opens, so its current thread shows; a project opened after the
+  // first load is otherwise collapsed. It runs only on a switch, so a later collapse stays.
+  useEffect(() => {
+    if (!enabled) return
+    // No active project: nothing waits to open, so an earlier one does not open when it shows later.
+    if (!activeProjectId) { pendingExpandRef.current = ''; return }
+    if (!knownProjectIdsRef.current.has(activeProjectId)) {
+      pendingExpandRef.current = activeProjectId
+      return
+    }
+    pendingExpandRef.current = ''
+    setExpandedProjectIds((current) => (current.has(activeProjectId) ? current : new Set([...current, activeProjectId])))
+  }, [activeProjectId, enabled])
 
   useEffect(() => {
     if (!enabled || showProjectsLoading || expandedProjectIds.size === 0) return
@@ -167,30 +203,58 @@ export default function useWorkspaceProjectTree({ enabled = true } = {}) {
     void queueProjectThreadLoads(projects.map((project) => project.id))
   }, [enabled, projects, query, queueProjectThreadLoads, showProjectsLoading])
 
+  // The names filter at once; what was said in the threads follows after a short pause in typing.
+  const trimmedQuery = query.trim()
+  useEffect(() => {
+    if (!enabled || !trimmedQuery) {
+      setTextSearch({ query: '', matches: NO_TEXT_MATCHES })
+      return undefined
+    }
+    let cancelled = false
+    const settle = (rows) => {
+      if (cancelled) return
+      const matches = Object.fromEntries((Array.isArray(rows) ? rows : []).map((row) => [row.threadId, row.excerpt]))
+      setTextSearch({ query: trimmedQuery, matches })
+    }
+    const timer = setTimeout(() => {
+      Promise.resolve(window?.addom?.workspace?.searchThreadText?.(trimmedQuery)).then(settle, () => settle([]))
+    }, TEXT_SEARCH_DELAY_MS)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [enabled, trimmedQuery])
+  const textMatches = textSearch.query === trimmedQuery ? textSearch.matches : NO_TEXT_MATCHES
+
   useEffect(() => {
     const current = threadStateRef.current[activeProjectId]
     if (!enabled || !activeProjectId || !current || current.status === 'loading') return
+    // Only a list loaded for this project may refresh this project's entry; otherwise another
+    // project's threads appear under it and opening one fails with "Thread not found".
+    if (threadsProjectId !== activeProjectId) return
     updateThreadState(activeProjectId, resolveProjectThreadLoadState(threads))
-  }, [activeProjectId, enabled, threads, updateThreadState])
+  }, [activeProjectId, enabled, threads, threadsProjectId, updateThreadState])
 
   const recentResults = useMemo(() => filterWorkspaceProjectTree(
     recentProjects,
     threadStateByProject,
     query,
-  ), [query, recentProjects, threadStateByProject])
+    textMatches,
+  ), [query, recentProjects, textMatches, threadStateByProject])
   const archivedResults = useMemo(() => filterWorkspaceProjectTree(
     archivedProjects,
     threadStateByProject,
     query,
-  ), [archivedProjects, query, threadStateByProject])
+    textMatches,
+  ), [archivedProjects, query, textMatches, threadStateByProject])
   const archiveVisible = resolveArchiveDisclosure(archiveExpanded, query)
   const toggleArchiveExpanded = useCallback(() => {
     setArchiveExpanded((current) => resolveArchiveDisclosureToggle(current, query))
   }, [query])
-  const searchLoading = Boolean(query.trim()) && projects.some((project) => {
+  const searchLoading = Boolean(trimmedQuery) && (textSearch.query !== trimmedQuery || projects.some((project) => {
     const status = threadStateByProject[project.id]?.status
     return !status || status === 'loading'
-  })
+  }))
   const effectiveExpandedProjectIds = useMemo(() => {
     if (!query.trim()) return expandedProjectIds
     const next = new Set(expandedProjectIds)
@@ -260,6 +324,7 @@ export default function useWorkspaceProjectTree({ enabled = true } = {}) {
         defaultValue: 'Delete this thread{{threadTitle}}? Its conversation, attachments, and thread activity will be removed. Project files, Artifacts, and preserved Memory will remain.',
         threadTitle: title ? ` “${title}”` : '',
       }) + activeMessage,
+      ...backgroundJobsDialogDetails(intent.backgroundJobs, t),
       confirmLabel: intent.requiresStop
         ? t('core:workspaceDisposal.stopAndDelete', { defaultValue: intent.confirmLabel })
         : t('core:chat.threadModals.clear.deleteConfirm', { defaultValue: 'Delete thread' }),
@@ -271,9 +336,19 @@ export default function useWorkspaceProjectTree({ enabled = true } = {}) {
       projectId,
       mutate: async () => {
         const result = await deleteThread({
-          projectId, threadId, stopActive: intent.stopActive, reportError: false, throwOnError: true,
+          projectId, threadId, stopActive: intent.stopActive, reportError: false, throwOnError: false,
         })
-        if (!result?.ok) throw new Error('Failed to delete thread.')
+        if (result?.error === 'background_jobs_stop_failed') {
+          await requestAppAlert({
+            title: t('core:workspaceDisposal.threadDeleteStopFailedTitle', { defaultValue: 'Could not delete thread' }),
+            message: t('core:workspaceDisposal.backgroundJobsStopFailed', {
+              defaultValue: 'Some background commands could not be stopped, so nothing was changed.',
+            }),
+            ...backgroundJobsDialogDetails(result.backgroundJobs, t, false),
+          })
+          return null
+        }
+        if (!result?.ok) throw new Error(String(result?.error || 'Failed to delete thread.'))
         return result
       },
       refresh: refreshOwningProjectThreads,
@@ -299,6 +374,7 @@ export default function useWorkspaceProjectTree({ enabled = true } = {}) {
           defaultValue: 'Active work in "{{name}}" will stop before the project moves to Archive.',
           name: project.name,
         }),
+        ...backgroundJobsDialogDetails(intent.backgroundJobs, t),
         confirmLabel: t('core:workspaceDisposal.stopAndArchive', {
           defaultValue: intent.confirmLabel,
         }),
@@ -307,58 +383,24 @@ export default function useWorkspaceProjectTree({ enabled = true } = {}) {
       if (!confirmed) return false
     }
     const result = await archiveProjectById(projectId, { stopActive: intent.stopActive })
+    if (result?.error === 'background_jobs_stop_failed') {
+      await requestAppAlert({
+        title: t('core:projectEntry.archiveProjectDialog.stopFailedTitle', { defaultValue: 'Could not archive project' }),
+        message: t('core:workspaceDisposal.backgroundJobsStopFailed', {
+          defaultValue: 'Some background commands could not be stopped, so nothing was changed.',
+        }),
+        ...backgroundJobsDialogDetails(result.backgroundJobs, t, false),
+      })
+      return false
+    }
     if (!result?.ok) throw new Error(String(result?.error || 'Failed to archive project.'))
     return true
   }, [archiveProjectById, projects, t])
 
-  const removeProject = useCallback(async (projectId) => {
-    const project = projects.find((row) => row.id === projectId)
-    if (!project) return false
-    const intent = await prepareWorkspaceDisposalIntent({
-      workspaceApi: window.addom.workspace,
-      action: 'remove-project',
-      scope: 'project',
-      projectId,
-    })
-    const activeMessage = intent.requiresStop
-      ? `\n\n${t('core:workspaceDisposal.activeMessage', { defaultValue: intent.message })}`
-      : ''
-    const duplicateName = projects.some((row) => row.id !== project.id && row.name === project.name)
-    const pathMessage = duplicateName
-      ? `\n\n${t('core:projectEntry.removeProjectDialog.path', {
-        defaultValue: 'Folder: {{path}}',
-        path: project.path,
-      })}`
-      : ''
-    const confirmed = await requestAppConfirm({
-      title: t('core:projectEntry.removeProjectDialog.title', { defaultValue: 'Remove from ADDOM?' }),
-      message: t('core:projectEntry.removeProjectDialog.message', {
-        defaultValue: '"{{name}}" and all of its ADDOM history, Memory, Artifacts, and recovery data will be removed. Project files are unchanged.',
-        name: project.name,
-      }) + pathMessage + activeMessage,
-      confirmLabel: intent.requiresStop
-        ? t('core:workspaceDisposal.stopAndRemove', { defaultValue: intent.confirmLabel })
-        : t('core:projectEntry.removeProjectDialog.confirm', { defaultValue: 'Remove from ADDOM' }),
-      cancelLabel: t('core:projectEntry.removeProjectDialog.cancel', { defaultValue: 'Cancel' }),
-      tone: 'danger',
-    })
-    if (!confirmed) return false
-    const result = await removeProjectById(projectId, { stopActive: intent.stopActive })
-    if (!result?.ok) {
-      await requestAppAlert({
-        title: t('core:projectEntry.removeProjectDialog.failureTitle', {
-          defaultValue: 'Could not remove from ADDOM',
-        }),
-        message: result?.retryable
-          ? t('core:projectEntry.removeProjectDialog.failureMessage', {
-            defaultValue: 'Nothing was removed from ADDOM. Try again.',
-          })
-          : String(result?.error || 'The project could not be removed.'),
-      })
-      return false
-    }
-    return true
-  }, [projects, removeProjectById, t])
+  const removeProject = useCallback(
+    (projectId) => confirmAndRemoveProject({ projectId, projects, removeProjectById, t }),
+    [projects, removeProjectById, t],
+  )
 
   const restoreProject = useCallback((projectId) => {
     restoreProjectToRecent(projectId)
@@ -366,6 +408,7 @@ export default function useWorkspaceProjectTree({ enabled = true } = {}) {
   }, [restoreProjectToRecent])
 
   return {
+    textMatches,
     projects,
     recentProjects: recentResults,
     archivedProjects: archivedResults,

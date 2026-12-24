@@ -36,8 +36,15 @@ function mergeActiveRunIds(current, run) {
 }
 
 function applyEntityPayload(state, event) {
-  const payload = event.payload && typeof event.payload === 'object' ? event.payload : {}
+  const rawPayload = event.payload && typeof event.payload === 'object' ? event.payload : {}
+  const payload = rawPayload.snapshot?.id && ['run', 'node', 'attempt'].includes(rawPayload.entity)
+    ? { ...rawPayload, [rawPayload.entity]: rawPayload.snapshot } : rawPayload
   const next = { ...state }
+  if (state.runsById[event.runId] && (payload.consumedExtraAgents !== undefined || payload.delegationPolicy)) {
+    next.runsById = { ...next.runsById, [event.runId]: { ...state.runsById[event.runId],
+      ...(payload.consumedExtraAgents !== undefined ? { consumedExtraAgents: payload.consumedExtraAgents } : {}),
+      ...(payload.delegationPolicy ? { delegationPolicy: payload.delegationPolicy } : {}) } }
+  }
   if (payload.run?.id) {
     next.runsById = { ...next.runsById, [payload.run.id]: { ...payload.run } }
     next.runIdsByScope = mergeRunIds(next.runIdsByScope, payload.run)
@@ -45,7 +52,14 @@ function applyEntityPayload(state, event) {
   }
   const nodes = [payload.rootNode, payload.node].filter((row) => row?.id)
   for (const node of nodes) {
-    next.nodesById = { ...next.nodesById, [node.id]: { ...node } }
+    const existing = next.nodesById[node.id]
+    next.nodesById = {
+      ...next.nodesById,
+      [node.id]: {
+        ...node,
+        ...(!node.conversationId && existing?.conversationId ? { conversationId: existing.conversationId } : {}),
+      },
+    }
     if (node.parentNodeId) {
       const key = nodeKey(node.runId, node.parentNodeId)
       next.childIdsByParent = {
@@ -97,7 +111,10 @@ export function createAgentRunState() {
 export function hydrateAgentRunSnapshot(state, snapshot) {
   const normalized = normalizeAgentRunSnapshot(snapshot)
   const runId = normalized.run.id
-  return {
+  const pending = (state.pendingEventsByRun[runId] || [])
+    .filter(event => Number(event.runSequence) > normalized.lastRunSequence)
+    .sort((left, right) => Number(left.runSequence) - Number(right.runSequence))
+  const next = {
     ...state,
     runsById: { ...state.runsById, ...normalized.runsById },
     nodesById: { ...withoutRun(state.nodesById, runId), ...normalized.nodesById },
@@ -133,6 +150,7 @@ export function hydrateAgentRunSnapshot(state, snapshot) {
       Object.entries(state.pendingEventsByRun).filter(([candidate]) => candidate !== runId),
     ),
   }
+  return applyAgentEventBatch(next, pending)
 }
 
 export function applyAgentEventBatch(state, events = []) {
@@ -245,4 +263,41 @@ export function updateAgentRunPresentation(state, input = {}) {
       },
     },
   }
+}
+
+/** Every snapshot of a thread applied in one state change. */
+export function hydrateAgentRunSnapshots(state, snapshots = []) {
+  let next = state
+  for (const snapshot of Array.isArray(snapshots) ? snapshots : []) {
+    if (snapshot?.run?.id) next = hydrateAgentRunSnapshot(next, snapshot)
+  }
+  return next
+}
+
+// Agent runs of threads opened long ago leave memory; they load again when their thread opens.
+// A scope with a run still going is always kept. Presentation (expanded, selected) stays.
+export const AGENT_RUN_SCOPE_LIMIT = 8
+
+const RUN_ROW_MAPS = Object.freeze(['nodesById', 'attemptsById', 'approvalsById', 'artifactsById', 'eventsById'])
+const RUN_PREFIX_MAPS = Object.freeze(['childIdsByParent', 'attemptIdsByNode', 'eventIdsByNode', 'transcriptByNode'])
+const RUN_ID_MAPS = Object.freeze([
+  'runsById', 'approvalIdsByRun', 'artifactIdsByRun', 'workspacesByRun', 'mergeQueueByRun',
+  'lastSequenceByRun', 'nodeSequencesByRun', 'gapByRun', 'pendingEventsByRun',
+])
+
+export function dropColdAgentRunScopes(state, keepScopeKeys = []) {
+  const keep = new Set(keepScopeKeys)
+  const dropScopes = Object.keys(state.runIdsByScope).filter((key) => (
+    !keep.has(key) && !(state.activeRunIdsByScope[key] || []).length
+  ))
+  if (dropScopes.length === 0) return state
+  const dropRuns = new Set(dropScopes.flatMap((key) => state.runIdsByScope[key] || []))
+  const next = { ...state }
+  const keepEntry = (filter) => (map) => Object.fromEntries(Object.entries(map).filter(filter))
+  for (const name of RUN_ROW_MAPS) next[name] = keepEntry(([, row]) => !dropRuns.has(String(row?.runId || '')))(state[name])
+  for (const name of RUN_PREFIX_MAPS) next[name] = keepEntry(([key]) => !dropRuns.has(key.slice(0, key.indexOf(':'))))(state[name])
+  for (const name of RUN_ID_MAPS) next[name] = keepEntry(([runId]) => !dropRuns.has(runId))(state[name])
+  next.runIdsByScope = keepEntry(([key]) => !dropScopes.includes(key))(state.runIdsByScope)
+  next.activeRunIdsByScope = keepEntry(([key]) => !dropScopes.includes(key))(state.activeRunIdsByScope)
+  return next
 }

@@ -12,42 +12,9 @@ test('processing mode defaults to standard and rejects unknown values', () => {
   assert.equal(normalizeProviderProcessingMode('turbo'), 'standard')
 })
 
-test('OpenAI Fast uses the auth-specific API priority or account fast service tier', () => {
-  const supported = resolveProviderProcessingMode({
-    providerId: 'openai',
-    modelId: 'gpt-5.6-sol',
-    authMethod: 'api_key',
-    providerConfigured: true,
-    requestedMode: 'fast',
-  })
-  const account = resolveProviderProcessingMode({
-    providerId: 'openai',
-    modelId: 'gpt-5.6-sol',
-    authMethod: 'account',
-    providerConfigured: true,
-    requestedMode: 'fast',
-  })
-  const codex = resolveProviderProcessingMode({
-    providerId: 'openai',
-    modelId: 'gpt-5.3-codex',
-    authMethod: 'api_key',
-    providerConfigured: true,
-    requestedMode: 'fast',
-  })
-
-  assert.deepEqual(supported.availableModes, ['standard', 'fast'])
-  assert.equal(supported.requestedMode, 'fast')
-  assert.deepEqual(supported.request, { serviceTier: 'priority' })
-  assert.equal(supported.premiumPricing, true)
-  assert.deepEqual(account.availableModes, ['standard', 'fast'])
-  assert.equal(account.requestedMode, 'fast')
-  assert.deepEqual(account.request, { serviceTier: 'fast' })
-  assert.deepEqual(codex.availableModes, ['standard'])
-})
-
-test('GPT-6 Fast preserves auth-specific OpenAI service tiers', () => {
+test('GPT-6 Fast sends the priority service tier on the API key and the ChatGPT plan', () => {
   for (const modelId of ['gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna']) {
-    for (const [authMethod, serviceTier] of [['api_key', 'priority'], ['account', 'fast']]) {
+    for (const [authMethod, serviceTier] of [['api_key', 'priority'], ['chatgpt_plan', 'priority']]) {
       const processing = resolveProviderProcessingMode({
         providerId: 'openai',
         modelId,
@@ -90,39 +57,6 @@ test('Anthropic Fast is available only for qualified Opus API-key requests', () 
   assert.deepEqual(fable.availableModes, ['standard'])
 })
 
-test('Moonshot Fast selects the K2.7 Code HighSpeed route without changing catalog identity', () => {
-  const supported = resolveProviderProcessingMode({
-    providerId: 'moonshot',
-    modelId: 'kimi-k2.7-code',
-    authMethod: 'api_key',
-    providerConfigured: true,
-    requestedMode: 'fast',
-  })
-  const unrelated = resolveProviderProcessingMode({
-    providerId: 'moonshot',
-    modelId: 'kimi-k2.6',
-    authMethod: 'api_key',
-    providerConfigured: true,
-    requestedMode: 'fast',
-  })
-  const kimiK3 = resolveProviderProcessingMode({
-    providerId: 'moonshot',
-    modelId: 'kimi-k3',
-    authMethod: 'api_key',
-    providerConfigured: true,
-    requestedMode: 'fast',
-  })
-
-  assert.equal(supported.modelId, 'kimi-k2.7-code')
-  assert.deepEqual(supported.request, { modelId: 'kimi-k2.7-code-highspeed' })
-  assert.equal(supported.requestedMode, 'fast')
-  assert.deepEqual(unrelated.availableModes, ['standard'])
-  assert.equal(unrelated.requestedMode, 'standard')
-  assert.equal(kimiK3.modelId, 'kimi-k3')
-  assert.deepEqual(kimiK3.availableModes, ['standard'])
-  assert.equal(kimiK3.request, null)
-})
-
 test('returned provider state takes precedence over the requested processing mode', () => {
   const returnedDefault = resolveProviderProcessingMode({
     providerId: 'openai',
@@ -146,3 +80,4 @@ test('returned provider state takes precedence over the requested processing mod
   assert.equal(returnedPriority.returnedMode, 'fast')
   assert.equal(returnedPriority.effectiveMode, 'fast')
 })
+

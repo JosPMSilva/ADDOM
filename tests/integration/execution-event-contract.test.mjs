@@ -22,7 +22,7 @@ test('normalizeExecutionEvent returns only canonical fields', () => {
     state: 'failed',
     detail: 'exit 1',
     sequence: 4,
-    providerId: 'cursor',
+    providerId: 'openai',
     providerPayload: { private: true },
   })
 
@@ -46,7 +46,7 @@ test('normalizeExecutionEvent returns only canonical fields', () => {
   })
 })
 
-test('normalizeExecutionEvent preserves toolInput and output for L2 identity', () => {
+test('normalizeExecutionEvent preserves toolInput and output for the step label', () => {
   const event = normalizeExecutionEvent({
     kind: 'tool_result',
     turnId: 'turn-1',
@@ -197,16 +197,10 @@ test('all curated execution families resolve to declared profiles', () => {
   assert.deepEqual(Object.keys(EXECUTION_CAPABILITY_PROFILES).sort(), [
     'commentary_and_tools',
     'reasoning_and_tools',
-    'reasoning_and_tools_no_answer',
     'tools_only',
   ])
 
-  assert.deepEqual(
-    resolveExecutionCapabilityProfile({ family: 'cursor' }),
-    EXECUTION_CAPABILITY_PROFILES.reasoning_and_tools_no_answer,
-  )
-
-  for (const family of ['openai_account', 'openai_api', 'anthropic', 'gemini', 'cursor', 'generic']) {
+  for (const family of ['openai_account', 'openai_api', 'anthropic', 'gemini', 'generic']) {
     const profile = resolveExecutionCapabilityProfile({ family })
     assert.ok(profile, family)
     assert.equal(typeof profile.reasoning, 'boolean')
@@ -215,10 +209,10 @@ test('all curated execution families resolve to declared profiles', () => {
   }
 })
 
-test('unknown execution families use the conservative tools-only profile', () => {
+test('unknown execution families display available commentary and reasoning alongside tools', () => {
   assert.equal(
     resolveExecutionCapabilityProfile({ family: 'future-provider' }),
-    EXECUTION_CAPABILITY_PROFILES.tools_only,
+    EXECUTION_CAPABILITY_PROFILES.reasoning_and_tools,
   )
 })
 

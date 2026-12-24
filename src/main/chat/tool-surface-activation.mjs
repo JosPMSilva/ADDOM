@@ -8,7 +8,6 @@ import {
 } from './tool-surface-activation-reasons.mjs'
 
 export {
-  TOOL_SURFACE_ACTIVATION_DECAY,
   TOOL_SURFACE_ACTIVATION_REASON,
   TOOL_SURFACE_ACTIVATION_STATE,
 } from './tool-surface-activation-reasons.mjs'

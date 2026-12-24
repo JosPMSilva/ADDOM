@@ -37,27 +37,13 @@ export function resolveToolReliabilityProfile({
   let shellExposure = 'normal'
   let notes = []
 
-  if (surfaceKind === 'openai_codex_local') {
-    profileId = 'codex_local_agentic'
-    reliabilityTier = 'high'
-    patchExposure = 'normal'
-    preferredWritePath = 'apply_patch_or_edit_file'
-    shellExposure = 'normal'
-    notes = ['local_agentic_runtime']
-  } else if (surfaceKind === 'openai_hosted') {
+  if (surfaceKind === 'openai_hosted') {
     profileId = 'openai_hosted_general'
     reliabilityTier = 'standard'
     patchExposure = 'normal'
     preferredWritePath = 'edit_file_or_write_file'
     shellExposure = 'provider_hosted'
     notes = ['hosted_provider_surface']
-  } else if (providerNativeMode === 'remote_tool_bundle') {
-    profileId = 'provider_native_remote_bundle'
-    reliabilityTier = 'standard'
-    patchExposure = 'normal'
-    preferredWritePath = 'edit_file_or_write_file'
-    shellExposure = 'normal'
-    notes = ['provider_native_bundle']
   } else if (providerNativeMode === 'provider_owned_runtime' || surfaceKind === 'perplexity_search') {
     profileId = 'provider_owned_runtime'
     reliabilityTier = 'constrained'

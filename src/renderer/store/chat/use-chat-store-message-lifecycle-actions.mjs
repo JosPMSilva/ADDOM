@@ -1,18 +1,17 @@
 import { pruneDuplicatedFinalReasoningFromLiveExecution } from './live-execution-store.mjs'
 import { buildCanonicalFinalDocument } from '../../../common/chat/final-document-contract.mjs'
+import { REPLY_REFUSED } from '../../../common/chat/refused-reply.mjs'
+import { normalizeDeclinedActions } from '../../../common/chat/declined-actions.mjs'
+import { refreshContextLimitFromError } from './context-limit-refresh.mjs'
+import { normalizeProviderErrorCode, normalizeProviderErrorReasonCode } from '../../../common/chat/provider-error-code.mjs'
 
-const OPENAI_ACCOUNT_TRANSPORT_MODES = new Set([
-  'codex_app_server_chatgpt',
-  'codex_app_server_chatgpt_background',
-])
+// Failures whose streamed text is not kept under the notice.
+const DISCARDED_REPLY_REASONS = new Set(['unsupported_execution_claim', REPLY_REFUSED])
 
 function normalizeLifecycleString(value = '') {
   return String(value || '').trim()
 }
 
-function normalizeLifecycleLower(value = '') {
-  return normalizeLifecycleString(value).toLowerCase()
-}
 
 function buildStreamingStateResetPatch(thread = {}, messageId = '') {
   const targetId = normalizeLifecycleString(messageId)
@@ -27,28 +26,11 @@ function buildStreamingStateResetPatch(thread = {}, messageId = '') {
   return {}
 }
 
-function resolveFinalizedAssistantContent({
-  incomingContent = '',
-  existingContent = '',
-  target = null,
-  meta = {},
-} = {}) {
+function resolveFinalizedAssistantContent({ incomingContent = '', existingContent = '' } = {}) {
   const normalizedIncoming = String(incomingContent ?? '')
   if (normalizedIncoming.trim().length > 0) return normalizedIncoming
-
   const normalizedExisting = String(existingContent ?? '')
-  if (normalizedExisting.trim().length > 0) return normalizedExisting
-
-  const streamMeta = target?.streamMeta && typeof target.streamMeta === 'object'
-    ? target.streamMeta
-    : {}
-  const transportMode = normalizeLifecycleLower(meta?.transportMode || streamMeta?.transportMode)
-  const isOpenAIAccountTurn = OPENAI_ACCOUNT_TRANSPORT_MODES.has(transportMode)
-  if (!isOpenAIAccountTurn) return ''
-
-  // Keep this transport-local: account turns can complete successfully with an
-  // empty final payload, but we still need a non-blank assistant bubble.
-  return 'Completed, but no final answer text was returned.'
+  return normalizedExisting.trim().length > 0 ? normalizedExisting : ''
 }
 
 function buildFinalizedMessageDocument(message = null, meta = {}) {
@@ -73,7 +55,6 @@ export function createMessageLifecycleActions({
   createEmptyLiveExecutionState,
   createEmptyContextUsage,
   createEmptyCostEstimate,
-  createEmptyContinuityStatus,
   resolveStreamingIndexes,
   resolveThreadSessionId,
   resolveTargetThreadIdForMessage,
@@ -113,6 +94,7 @@ export function createMessageLifecycleActions({
     },
 
     finalizeMessage: (id, fullContent, meta = {}) => {
+      const sourceIdentity = Number.isSafeInteger(meta?.sourceEventId) && meta.sourceEventId > 0 ? { sourceEventId: meta.sourceEventId } : {}
       const phase = normalizeAssistantPhase(meta?.phase)
       const requestedThreadId = String(meta?.threadId || '').trim()
       const normalizedQuestionUser = normalizeQuestionUserRequest(meta?.questionUser)
@@ -131,19 +113,17 @@ export function createMessageLifecycleActions({
             const target = messages[messageIndex]
             const incomingContent = String(fullContent ?? '')
             const existingContent = String(target?.content ?? '')
-            const resolvedContent = resolveFinalizedAssistantContent({
-              incomingContent,
-              existingContent,
-              target,
-              meta,
-            })
+            const resolvedContent = resolveFinalizedAssistantContent({ incomingContent, existingContent })
             const updated = {
               ...target,
+              ...sourceIdentity,
+              ...(normalizedQuestionUser ? { questionUser: normalizedQuestionUser } : {}),
               content: resolvedContent,
               status: 'done',
               ...(phase ? { phase } : {}),
               ...(Array.isArray(meta?.providerHistoryParts) ? { providerHistoryParts: meta.providerHistoryParts } : {}),
               ...(Array.isArray(meta?.generatedArtifacts) ? { generatedArtifacts: meta.generatedArtifacts } : {}),
+              ...(normalizeDeclinedActions(meta?.declinedActions) ? { declinedActions: normalizeDeclinedActions(meta.declinedActions) } : {}),
             }
             const canonicalFinalDocument = buildFinalizedMessageDocument(updated, meta)
             if (canonicalFinalDocument) updated.finalDocument = canonicalFinalDocument
@@ -155,6 +135,7 @@ export function createMessageLifecycleActions({
             fallbackMessage = existingMessage || {
               id,
               role: 'assistant',
+              ...sourceIdentity,
               content: fullContent,
               status: 'done',
               ...(phase ? { phase } : {}),
@@ -162,17 +143,21 @@ export function createMessageLifecycleActions({
               reasoningDone: true,
               ...(Array.isArray(meta?.providerHistoryParts) ? { providerHistoryParts: meta.providerHistoryParts } : {}),
               ...(Array.isArray(meta?.generatedArtifacts) ? { generatedArtifacts: meta.generatedArtifacts } : {}),
+              ...(normalizeDeclinedActions(meta?.declinedActions) ? { declinedActions: normalizeDeclinedActions(meta.declinedActions) } : {}),
             }
             if (existingMessage && (
-              phase
+              sourceIdentity.sourceEventId || phase
               || Array.isArray(meta?.providerHistoryParts)
               || Array.isArray(meta?.generatedArtifacts)
+              || normalizeDeclinedActions(meta?.declinedActions)
             )) {
               fallbackMessage = {
                 ...existingMessage,
+                ...sourceIdentity,
                 ...(phase ? { phase } : {}),
                 ...(Array.isArray(meta?.providerHistoryParts) ? { providerHistoryParts: meta.providerHistoryParts } : {}),
                 ...(Array.isArray(meta?.generatedArtifacts) ? { generatedArtifacts: meta.generatedArtifacts } : {}),
+                ...(normalizeDeclinedActions(meta?.declinedActions) ? { declinedActions: normalizeDeclinedActions(meta.declinedActions) } : {}),
               }
             }
             const canonicalFinalDocument = buildFinalizedMessageDocument(fallbackMessage, meta)
@@ -181,7 +166,9 @@ export function createMessageLifecycleActions({
               finalDocument: canonicalFinalDocument,
             }
           }
-          const finalizedMessage = fallbackMessage
+          const finalizedMessage = normalizedQuestionUser
+            ? { ...fallbackMessage, questionUser: normalizedQuestionUser }
+            : fallbackMessage
           const timeline = upsertTimelineMessage(
             thread.timeline,
             id,
@@ -221,7 +208,24 @@ export function createMessageLifecycleActions({
           if (messageIndex >= 0) {
             messages = [...thread.messages]
             const target = messages[messageIndex]
-            const updated = { ...target, content: errorText, status: 'error' }
+            const updated = {
+              ...target, content: errorText, status: 'error',
+              ...(String(options?.turnId || '').trim() ? { streamMeta: { ...target.streamMeta, threadId: requestedThreadId, turnId: String(options.turnId).trim() } } : {}),
+              failureReason: String(options?.failureReason || ''),
+              maxToolRounds: Number(options?.maxToolRounds || 0),
+              ...(options?.leftOutOfHistory === true ? { leftOutOfHistory: true } : {}),
+              ...(options?.contextLimitError ? { contextLimitError: options.contextLimitError } : {}),
+              ...(options?.localPromptBudgetBlock ? { localPromptBudgetBlock: options.localPromptBudgetBlock } : {}),
+              ...(options?.compactionRateLimit ? { compactionRateLimit: options.compactionRateLimit } : {}),
+              ...(options?.compactionFailureReason ? { compactionFailureReason: String(options.compactionFailureReason) } : {}),
+              ...(normalizeProviderErrorCode(options?.providerErrorCode) ? { providerErrorCode: normalizeProviderErrorCode(options.providerErrorCode) } : {}),
+              ...(normalizeProviderErrorReasonCode(options?.providerErrorCode, options?.providerErrorReasonCode)
+                ? { providerErrorReasonCode: normalizeProviderErrorReasonCode(options.providerErrorCode, options.providerErrorReasonCode) } : {}),
+              ...(options?.accountPlanLimitResetHint ? { accountPlanLimitResetHint: String(options.accountPlanLimitResetHint) } : {}),
+              ...(options?.technicalDetails ? { technicalDetails: String(options.technicalDetails) } : {}),
+              partialAssistantText: DISCARDED_REPLY_REASONS.has(options?.failureReason)
+                ? '' : String(options?.partialAssistantText || target?.content || ''),
+            }
             messages[messageIndex] = updated
             fallbackMessage = updated
           }
@@ -231,6 +235,20 @@ export function createMessageLifecycleActions({
               role: 'assistant',
               content: errorText,
               status: 'error',
+              ...(String(options?.turnId || '').trim() ? { streamMeta: { threadId: requestedThreadId, turnId: String(options.turnId).trim() } } : {}),
+              failureReason: String(options?.failureReason || ''),
+              maxToolRounds: Number(options?.maxToolRounds || 0),
+              ...(options?.leftOutOfHistory === true ? { leftOutOfHistory: true } : {}),
+              ...(options?.contextLimitError ? { contextLimitError: options.contextLimitError } : {}),
+              ...(options?.localPromptBudgetBlock ? { localPromptBudgetBlock: options.localPromptBudgetBlock } : {}),
+              ...(options?.compactionRateLimit ? { compactionRateLimit: options.compactionRateLimit } : {}),
+              ...(normalizeProviderErrorCode(options?.providerErrorCode) ? { providerErrorCode: normalizeProviderErrorCode(options.providerErrorCode) } : {}),
+              ...(normalizeProviderErrorReasonCode(options?.providerErrorCode, options?.providerErrorReasonCode)
+                ? { providerErrorReasonCode: normalizeProviderErrorReasonCode(options.providerErrorCode, options.providerErrorReasonCode) } : {}),
+              ...(options?.accountPlanLimitResetHint ? { accountPlanLimitResetHint: String(options.accountPlanLimitResetHint) } : {}),
+              ...(options?.technicalDetails ? { technicalDetails: String(options.technicalDetails) } : {}),
+              partialAssistantText: DISCARDED_REPLY_REASONS.has(options?.failureReason)
+                ? '' : String(options?.partialAssistantText || ''),
             }
           }
           const timeline = upsertTimelineMessage(
@@ -241,6 +259,9 @@ export function createMessageLifecycleActions({
           return {
             messages,
             timeline,
+            ...(options?.contextLimitError ? {
+              contextUsage: refreshContextLimitFromError(thread.contextUsage, options),
+            } : {}),
             ...buildStreamingStateResetPatch(thread, id),
           }
         },
@@ -309,11 +330,9 @@ export function createMessageLifecycleActions({
           liveExecution: createEmptyLiveExecutionState(),
           contextUsage: createEmptyContextUsage(),
           costEstimate: createEmptyCostEstimate(),
-          continuityStatus: createEmptyContinuityStatus(),
           notices: [],
           suppressedNoticeKeys: [],
           pendingQuestionUser: null,
-          providerSwitchHint: null,
           pendingContextPrefix: '',
           agentFanoutConfirmRequest: null,
           writeConflicts: [],

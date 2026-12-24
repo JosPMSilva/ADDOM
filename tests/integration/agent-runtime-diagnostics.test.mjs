@@ -26,7 +26,6 @@ const REQUIRED_KINDS = [
   'workspace_cleanup',
   'merge_conflict',
   'transcript_hydration',
-  'renderer_reconciliation',
 ]
 
 function openDatabase() {
@@ -39,7 +38,7 @@ function openDatabase() {
 test('current schema retains a local content-free agent runtime diagnostic store', () => {
   const db = openDatabase()
   try {
-    assert.equal(SCHEMA_VERSION, 29)
+    assert.equal(SCHEMA_VERSION, 40)
     assert.deepEqual([...AGENT_RUNTIME_DIAGNOSTIC_KINDS].sort(), [...REQUIRED_KINDS].sort())
     assert.ok(db.prepare(`
       SELECT name FROM sqlite_master

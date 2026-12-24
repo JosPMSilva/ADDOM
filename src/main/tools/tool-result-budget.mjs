@@ -1,42 +1,39 @@
 import { persistToolResultSpillover } from './tool-result-spillover.mjs'
+import { appendApprovalWaitNote } from '../chat/approval-wait-note.mjs'
+import { resolveProviderPromptBudgetProfile } from '../chat/provider-prompt-budget-profile.mjs'
+import { compactPlanToolResult } from '../../common/chat/tool-result-display.mjs'
 
 const DEFAULT_TOOL_RESULT_BUDGET_CHARS = 40_000
 const MIN_TOOL_RESULT_BUDGET_CHARS = 1_000
 const ANTHROPIC_STRICT_LOW_VALUE_TOOL_BUDGETS = Object.freeze({
-  list_directory: 2_500,
-  find_files: 2_500,
-  plan_read: 2_500,
-  todo_read: 2_500,
-  search_code: 3_500,
-  grep_file: 3_500,
-  read_file: 4_500,
-  view_file_range: 4_500,
-  fetch_page: 5_000,
-  browser_action: 5_000,
-})
-const ANTHROPIC_MODERATE_LOW_VALUE_TOOL_BUDGETS = Object.freeze({
-  list_directory: 4_000,
-  find_files: 4_000,
-  plan_read: 4_000,
-  todo_read: 4_000,
-  search_code: 6_000,
-  grep_file: 6_000,
-  read_file: 8_000,
-  view_file_range: 8_000,
+  list_directory: 5_000,
+  find_files: 5_000,
+  search_code: 8_000,
+  grep_file: 8_000,
+  read_file: 10_000,
+  file_outline: 8_000,
   fetch_page: 8_000,
   browser_action: 8_000,
 })
-const ANTHROPIC_RELAXED_LOW_VALUE_TOOL_BUDGETS = Object.freeze({
-  list_directory: 6_000,
-  find_files: 6_000,
-  plan_read: 6_000,
-  todo_read: 6_000,
-  search_code: 9_000,
-  grep_file: 9_000,
-  read_file: 12_000,
-  view_file_range: 12_000,
+const ANTHROPIC_MODERATE_LOW_VALUE_TOOL_BUDGETS = Object.freeze({
+  list_directory: 8_000,
+  find_files: 8_000,
+  search_code: 12_000,
+  grep_file: 12_000,
+  read_file: 16_000,
+  file_outline: 12_000,
   fetch_page: 12_000,
   browser_action: 12_000,
+})
+const ANTHROPIC_RELAXED_LOW_VALUE_TOOL_BUDGETS = Object.freeze({
+  list_directory: 16_000,
+  find_files: 16_000,
+  search_code: 24_000,
+  grep_file: 24_000,
+  read_file: 40_000,
+  file_outline: 24_000,
+  fetch_page: 24_000,
+  browser_action: 24_000,
 })
 const ANTHROPIC_LOW_VALUE_TOOL_BUDGETS_BY_MODE = Object.freeze({
   strict: ANTHROPIC_STRICT_LOW_VALUE_TOOL_BUDGETS,
@@ -62,8 +59,10 @@ const COMMAND_LIKE_TOOL_NAMES = new Set([
 
 const SEARCH_LIST_TOOL_NAMES = new Set([
   'read_file',
+  'file_outline',
   'read_tool_result',
-  'view_file_range',
+  'read_source',
+  'search_conversation',
   'search_code',
   'grep_file',
   'find_files',
@@ -71,7 +70,6 @@ const SEARCH_LIST_TOOL_NAMES = new Set([
   'fetch_page',
   'browser_action',
   'plan_read',
-  'todo_read',
 ])
 
 const WRITE_TOOL_NAMES = new Set([
@@ -84,12 +82,16 @@ const WRITE_TOOL_NAMES = new Set([
   'apply_artifact_revision',
   'git_commit',
   'git_checkout_file',
-  'plan_update',
-  'todo_write',
+  'task_list_write',
 ])
 
 function normalizeToolName(value = '') {
   return String(value || '').trim().toLowerCase()
+}
+
+function withoutStateLine({ addomState, ...body }) {
+  void addomState
+  return body
 }
 
 function stringifyResult(value) {
@@ -102,7 +104,7 @@ function stringifyResult(value) {
   }
 }
 
-function resolveBudgetChars(profile = null, explicitBudgetChars = 0) {
+export function resolveToolResultBudgetChars(profile = null, explicitBudgetChars = 0) {
   const requested = Number(explicitBudgetChars || 0)
   const normalizedToolName = normalizeToolName(profile?.toolName || '')
   const normalizedBudgetMode = String(profile?.explorationToolBudgetMode || '').trim().toLowerCase()
@@ -110,7 +112,7 @@ function resolveBudgetChars(profile = null, explicitBudgetChars = 0) {
     String(profile?.family || '').trim().toLowerCase() === 'anthropic'
     || String(profile?.id || '').trim() === 'anthropic_strict'
   )
-    ? (ANTHROPIC_LOW_VALUE_TOOL_BUDGETS_BY_MODE[normalizedBudgetMode] || ANTHROPIC_STRICT_LOW_VALUE_TOOL_BUDGETS)
+    ? (ANTHROPIC_LOW_VALUE_TOOL_BUDGETS_BY_MODE[normalizedBudgetMode] || ANTHROPIC_RELAXED_LOW_VALUE_TOOL_BUDGETS)
     : null
   const anthropicLowValueToolCap = normalizedToolName && anthropicLowValueBudgetMap
     ? Number(anthropicLowValueBudgetMap[normalizedToolName] || 0)
@@ -136,15 +138,39 @@ function resolveBudgetChars(profile = null, explicitBudgetChars = 0) {
   return DEFAULT_TOOL_RESULT_BUDGET_CHARS
 }
 
+// The budget budgetToolResultForModel applies to one tool on one route, resolved the same way, so a
+// tool can size its own output to fit instead of being cut mid-line by the spillover preview.
+export function resolveRouteToolResultBudgetChars({ providerId = '', model = '', toolName = '', promptBudgetProfile = null } = {}) {
+  const profile = promptBudgetProfile && typeof promptBudgetProfile === 'object'
+    ? promptBudgetProfile
+    : resolveProviderPromptBudgetProfile({ providerId, modelId: model })
+  return resolveToolResultBudgetChars({ ...profile, toolName: normalizeToolName(toolName) })
+}
+
 function formatCount(value = 0) {
   return String(Math.max(0, Math.trunc(Number(value || 0) || 0)))
+}
+
+function splitsSurrogatePair(value, index) {
+  const before = value.charCodeAt(index - 1), after = value.charCodeAt(index)
+  return before >= 0xD800 && before <= 0xDBFF && after >= 0xDC00 && after <= 0xDFFF
+}
+
+function safePrefix(value, limit) {
+  const end = Math.min(value.length, Math.max(0, limit))
+  return value.slice(0, splitsSurrogatePair(value, end) ? end - 1 : end)
+}
+
+function safeSuffix(value, limit) {
+  const start = Math.max(0, value.length - Math.max(0, limit))
+  return value.slice(splitsSurrogatePair(value, start) ? start + 1 : start)
 }
 
 function trimToBudget(text = '', budgetChars = DEFAULT_TOOL_RESULT_BUDGET_CHARS) {
   const limit = Math.max(0, Math.trunc(Number(budgetChars || 0) || 0))
   const value = String(text || '')
   if (value.length <= limit) return value
-  return value.slice(0, limit)
+  return safePrefix(value, limit)
 }
 
 function appendRetrievalInstruction(
@@ -152,26 +178,37 @@ function appendRetrievalInstruction(
   handle = '',
   budgetChars = DEFAULT_TOOL_RESULT_BUDGET_CHARS,
   previewDirection = 'head',
+  { headerChars = 0, originalChars = 0, onContinueOffset = () => {} } = {},
 ) {
   const normalizedHandle = String(handle || '').trim()
   if (!normalizedHandle) return trimToBudget(text, budgetChars)
+  const value = String(text || '')
+  if (previewDirection === 'head' && originalChars > 0) {
+    // Name where the shown head ends, so the model continues there instead of re-reading it.
+    const continuation = offset => `\n\n[Full output: ${originalChars} chars. Shown: 0-${offset}. `
+      + `Continue with read_tool_result, handle "${normalizedHandle}", offset ${offset}.]`
+    const keptChars = Math.min(value.length, Math.max(0, budgetChars - continuation(originalChars).length))
+    const kept = safePrefix(value, keptChars)
+    const shownOffset = Array.from(kept.slice(headerChars)).length
+    onContinueOffset(shownOffset)
+    return `${kept}${continuation(shownOffset)}`
+  }
   const instruction = `\n\n[Full output: call read_tool_result with handle "${normalizedHandle}".]`
   const availableTextChars = Math.max(0, budgetChars - instruction.length)
-  const value = String(text || '')
   if (value.length <= availableTextChars) return `${value}${instruction}`
   if (previewDirection === 'tail') {
-    const retentionLine = '\nspillover_retention_exceeded:'
-    const retentionLineStart = value.indexOf(retentionLine)
-    const retentionLineEnd = retentionLineStart >= 0
-      ? value.indexOf('\n', retentionLineStart + retentionLine.length)
+    const lastHeaderLine = '\nspillover_cleanup_deleted_bytes:'
+    const lastHeaderLineStart = value.indexOf(lastHeaderLine)
+    const lastHeaderLineEnd = lastHeaderLineStart >= 0
+      ? value.indexOf('\n', lastHeaderLineStart + lastHeaderLine.length)
       : -1
-    if (retentionLineEnd >= 0) {
-      const header = value.slice(0, retentionLineEnd + 1)
-      const body = value.slice(retentionLineEnd + 1)
+    if (lastHeaderLineEnd >= 0) {
+      const header = value.slice(0, lastHeaderLineEnd + 1)
+      const body = value.slice(lastHeaderLineEnd + 1)
       const bodyChars = Math.max(0, availableTextChars - header.length)
-      return `${header}${body.slice(Math.max(0, body.length - bodyChars))}${instruction}`
+      return `${header}${safeSuffix(body, bodyChars)}${instruction}`
     }
-    return `${value.slice(Math.max(0, value.length - availableTextChars))}${instruction}`
+    return `${safeSuffix(value, availableTextChars)}${instruction}`
   }
   return `${trimToBudget(value, availableTextChars)}${instruction}`
 }
@@ -190,7 +227,6 @@ function buildTruncationHeader({
   spilloverCleanupState = 'none',
   spilloverCleanupDeletedFileCount = 0,
   spilloverCleanupDeletedBytes = 0,
-  spilloverRetentionExceeded = false,
 } = {}) {
   const lines = [
     '[Tool result truncated for model context]',
@@ -207,7 +243,6 @@ function buildTruncationHeader({
     `spillover_cleanup_state: ${spilloverCleanupState || 'none'}`,
     `spillover_cleanup_deleted_files: ${formatCount(spilloverCleanupDeletedFileCount)}`,
     `spillover_cleanup_deleted_bytes: ${formatCount(spilloverCleanupDeletedBytes)}`,
-    `spillover_retention_exceeded: ${spilloverRetentionExceeded === true ? 'true' : 'false'}`,
     '',
   ]
   return lines.join('\n')
@@ -225,7 +260,6 @@ function buildBudgetedPreview(text = '', {
   spilloverCleanupState = 'none',
   spilloverCleanupDeletedFileCount = 0,
   spilloverCleanupDeletedBytes = 0,
-  spilloverRetentionExceeded = false,
 } = {}) {
   const originalChars = String(text || '').length
   let omittedChars = 0
@@ -246,12 +280,11 @@ function buildBudgetedPreview(text = '', {
       spilloverCleanupState,
       spilloverCleanupDeletedFileCount,
       spilloverCleanupDeletedBytes,
-      spilloverRetentionExceeded,
     })
     const previewLimit = Math.max(0, budgetChars - header.length)
     preview = previewDirection === 'tail'
-      ? String(text || '').slice(Math.max(0, originalChars - previewLimit))
-      : String(text || '').slice(0, previewLimit)
+      ? safeSuffix(String(text || ''), previewLimit)
+      : safePrefix(String(text || ''), previewLimit)
     const nextOmittedChars = Math.max(0, originalChars - preview.length)
     if (nextOmittedChars === omittedChars) break
     omittedChars = nextOmittedChars
@@ -259,6 +292,7 @@ function buildBudgetedPreview(text = '', {
   return {
     text: trimToBudget(`${header}${preview}`, budgetChars),
     omittedChars,
+    headerChars: header.length,
   }
 }
 
@@ -323,7 +357,6 @@ function buildMetadata({
   spilloverCleanupState = 'none',
   spilloverCleanupDeletedFileCount = 0,
   spilloverCleanupDeletedBytes = 0,
-  spilloverRetentionExceeded = false,
   spilloverFailureReasons = [],
   spilloverDegraded = false,
   spilloverRetentionPolicy = null,
@@ -346,15 +379,12 @@ function buildMetadata({
     spilloverCleanupState: String(spilloverCleanupState || 'none').trim().toLowerCase(),
     spilloverCleanupDeletedFileCount: Math.max(0, Number(spilloverCleanupDeletedFileCount || 0) || 0),
     spilloverCleanupDeletedBytes: Math.max(0, Number(spilloverCleanupDeletedBytes || 0) || 0),
-    spilloverRetentionExceeded: spilloverRetentionExceeded === true,
     spilloverFailureReasons: Array.isArray(spilloverFailureReasons)
       ? spilloverFailureReasons.map((value) => String(value || '').trim()).filter(Boolean)
       : [],
     spilloverDegraded: spilloverDegraded === true,
     spilloverRetentionPolicy: spilloverRetentionPolicy && typeof spilloverRetentionPolicy === 'object'
       ? {
-        maxFileCount: Math.max(0, Number(spilloverRetentionPolicy.maxFileCount || 0) || 0),
-        maxAggregateBytes: Math.max(0, Number(spilloverRetentionPolicy.maxAggregateBytes || 0) || 0),
         maxAgeMs: Math.max(0, Number(spilloverRetentionPolicy.maxAgeMs || 0) || 0),
       }
       : null,
@@ -366,6 +396,8 @@ export function budgetToolResultForModel({
   model = '',
   toolName = '',
   result = '',
+  approvalWait = null,
+  stateLine = '',
   isError = false,
   decision = '',
   promptBudgetProfile = null,
@@ -373,13 +405,13 @@ export function budgetToolResultForModel({
   fileChange = null,
   fileChanges = [],
   threadId = '',
-  turnId = '',
+  turnId = '', agentRunId = '',
   projectRoot = '',
   userDataPath = '',
 } = {}) {
   const normalizedToolName = normalizeToolName(toolName)
   const profile = promptBudgetProfile && typeof promptBudgetProfile === 'object' ? promptBudgetProfile : null
-  const resolvedBudgetChars = resolveBudgetChars(
+  const resolvedBudgetChars = resolveToolResultBudgetChars(
     profile
       ? {
           ...profile,
@@ -388,13 +420,21 @@ export function budgetToolResultForModel({
       : { toolName: normalizedToolName || toolName },
     budgetChars,
   )
-  const resultText = stringifyResult(result)
+  // A plan tool's state line (addomState on a result, stateLine for an error or refusal string) is a
+  // trailer after the body or its preview, never cut. It goes to the model's copy only.
+  const carriesState = result && typeof result === 'object' && !Array.isArray(result) && typeof result.addomState === 'string'
+  const stateText = (carriesState ? result.addomState : '') || (typeof stateLine === 'string' ? stateLine : '')
+  const stateTrailer = stateText ? `\n${stateText}` : ''
+  const resultBody = compactPlanToolResult(normalizedToolName, carriesState ? withoutStateLine(result) : result)
+  const resultText = stringifyResult(resultBody)
+  const trailer = (typeof result === 'string' ? appendApprovalWaitNote('', approvalWait) : '') + stateTrailer
+  const outputBudgetChars = resolvedBudgetChars - trailer.length
   const originalChars = resultText.length
   const approved = String(decision || 'approved').trim().toLowerCase() === 'approved'
 
-  if (originalChars <= resolvedBudgetChars) {
+  if (originalChars <= outputBudgetChars) {
     return {
-      resultText,
+      resultText: resultText + trailer,
       omittedChars: 0,
       previewDirection: 'none',
       truncationMetadata: buildMetadata({
@@ -403,7 +443,7 @@ export function budgetToolResultForModel({
         toolName: normalizedToolName || toolName,
         profile,
         originalChars,
-        resultChars: originalChars,
+        resultChars: originalChars + trailer.length,
         budgetChars: resolvedBudgetChars,
       }),
     }
@@ -420,7 +460,7 @@ export function budgetToolResultForModel({
     originalChars,
     threadId,
     turnId,
-    projectRoot,
+    projectRoot, agentRunId,
     userDataPath,
   })
   const previewDirection = useWriteMetadataPreview
@@ -439,29 +479,33 @@ export function budgetToolResultForModel({
       model,
       profileId: String(profile?.id || '').trim(),
       previewDirection,
-      budgetChars: resolvedBudgetChars,
+      budgetChars: outputBudgetChars,
       persistence: spillover.persistence,
       spilloverPersistenceState: spillover.spilloverPersistenceState,
       spilloverCleanupState: spillover.spilloverCleanupState,
       spilloverCleanupDeletedFileCount: spillover.spilloverCleanupDeletedFileCount,
       spilloverCleanupDeletedBytes: spillover.spilloverCleanupDeletedBytes,
-      spilloverRetentionExceeded: spillover.spilloverRetentionExceeded,
     })
   const previewText = typeof budgetedPreview === 'string' ? budgetedPreview : budgetedPreview.text
+  // The offset the model is told to continue from; turn-read-progress.mjs states the same one.
+  let continueOffset = null
   const boundedText = appendRetrievalInstruction(
     previewText,
     spillover.persistedOutputHandle,
-    resolvedBudgetChars,
+    outputBudgetChars,
     previewDirection,
+    { headerChars: Number(budgetedPreview?.headerChars) || 0, originalChars: Array.from(String(resultText || '')).length,
+      onContinueOffset: offset => { continueOffset = offset } },
   )
   const omittedChars = typeof budgetedPreview === 'object' && budgetedPreview
     ? Math.max(0, Number(budgetedPreview.omittedChars || 0) || 0)
     : Math.max(0, originalChars - boundedText.length)
 
   return {
-    resultText: boundedText,
+    resultText: boundedText + trailer,
     omittedChars,
     previewDirection,
+    ...(continueOffset === null ? {} : { continueOffset }),
     truncationMetadata: buildMetadata({
       truncated: true,
       providerId,
@@ -469,7 +513,7 @@ export function budgetToolResultForModel({
       toolName: normalizedToolName || toolName,
       profile,
       originalChars,
-      resultChars: boundedText.length,
+      resultChars: boundedText.length + trailer.length,
       omittedChars,
       previewDirection,
       budgetChars: resolvedBudgetChars,
@@ -479,7 +523,6 @@ export function budgetToolResultForModel({
       spilloverCleanupState: spillover.spilloverCleanupState,
       spilloverCleanupDeletedFileCount: spillover.spilloverCleanupDeletedFileCount,
       spilloverCleanupDeletedBytes: spillover.spilloverCleanupDeletedBytes,
-      spilloverRetentionExceeded: spillover.spilloverRetentionExceeded,
       spilloverFailureReasons: spillover.spilloverFailureReasons,
       spilloverDegraded: spillover.spilloverDegraded,
       spilloverRetentionPolicy: spillover.spilloverRetentionPolicy,

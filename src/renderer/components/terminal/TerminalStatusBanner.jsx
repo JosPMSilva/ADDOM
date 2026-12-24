@@ -92,7 +92,8 @@ function formatTerminalHealthMessage(runtimeHealth = null, t) {
     }
   }
 
-  if (status === 'loading' || status === 'idle') {
+  // Deferred: the probe waits for Terminal and starts as soon as it shows.
+  if (status === 'loading' || status === 'idle' || status === 'deferred') {
     return {
       title: t('core:terminal.banner.checkingRuntime', { defaultValue: 'Checking runtime' }),
       detail: t('core:terminal.banner.checkingRuntimeDetail', {

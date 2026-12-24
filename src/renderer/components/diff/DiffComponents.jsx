@@ -1,33 +1,11 @@
 import React from 'react'
 import { useHighlightTheme } from '../chat/highlight-theme-loader.mjs'
+import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import {
   DIFF_HUNK_BACKGROUND,
 } from './diff-hunk-grouping.mjs'
-
-export {
-  DIFF_HUNK_BACKGROUND,
-  DIFF_HUNK_RAIL,
-  DIFF_LINE_RAIL_TRACK,
-  groupConsecutiveDiffHunks,
-} from './diff-hunk-grouping.mjs'
-
-export function formatLineNo(value) {
-  const n = Number(value)
-  return Number.isFinite(n) && n > 0 ? String(Math.trunc(n)) : ''
-}
-
-export function inferLanguage(filePath = '') {
-  const ext = String(filePath || '').trim().replace(/\\/g, '/').split('/').pop()?.split('.')?.pop()?.toLowerCase() || ''
-  const map = {
-    js: 'javascript', jsx: 'javascript', mjs: 'javascript', cjs: 'javascript',
-    ts: 'typescript', tsx: 'typescript', py: 'python', java: 'java', cs: 'csharp',
-    cpp: 'cpp', c: 'c', h: 'c', go: 'go', rs: 'rust', rb: 'ruby', php: 'php',
-    sh: 'bash', zsh: 'bash', ps1: 'powershell', html: 'xml', htm: 'xml', xml: 'xml',
-    css: 'css', scss: 'scss', json: 'json', yaml: 'yaml', yml: 'yaml',
-    md: 'markdown', sql: 'sql', toml: 'ini', ini: 'ini',
-  }
-  return map[ext] || 'text'
-}
+import Icon from '../ui/Icon.jsx'
+import { formatLineNo } from './diff-line-format.mjs'
 
 const LINE_STYLE = Object.freeze({
   added: { bg: DIFF_HUNK_BACKGROUND.added, text: 'text-success-soft', rail: 'bg-success', lineNoColor: 'text-success' },
@@ -47,7 +25,7 @@ const LINE_STYLE = Object.freeze({
  *   - ellipsis → no line number
  *
  * When paintBackground is false, the parent is expected to supply a hunk band.
- * When paintChangeRail is false, the parent is expected to supply DIFF_HUNK_RAIL.
+ * When paintChangeRail is false, the parent paints the change rail.
  */
 export function DiffLine({
   type,
@@ -56,14 +34,20 @@ export function DiffLine({
   text,
   highlightedHtml,
   gridTemplate,
+  // How many unchanged lines an ellipsis row stands for; without it the row shows its own text.
+  unchangedCount = 0,
   expandable,
   onToggleExpand,
   fullRowBackground = false,
   paintBackground = true,
   paintChangeRail = true,
+  // Keeps code off the change rail in the middle track. A view that draws its rail on the
+  // row's left edge instead turns it off.
+  codeInset = true,
   changeLabel = '',
 }) {
   useHighlightTheme(Boolean(highlightedHtml))
+  const { t } = useRendererTranslation(['core'])
   const style = LINE_STYLE[type] ?? { bg: '', text: 'text-text-subtle', rail: '', lineNoColor: 'text-text-secondary' }
   const showRowBackground = paintBackground && Boolean(style.bg)
   const showChangeRail = paintChangeRail && Boolean(style.rail)
@@ -80,6 +64,9 @@ export function DiffLine({
   const lineNo = type === 'removed' ? formatLineNo(oldLine) : formatLineNo(newLine)
 
   if (type === 'ellipsis') {
+    const label = unchangedCount > 0
+      ? t('core:chat.changes.unchangedLines', { defaultValue: '{count, plural, one {# unchanged line} other {# unchanged lines}}', count: unchangedCount })
+      : text
     const interactive = expandable && typeof onToggleExpand === 'function'
     return (
       <span
@@ -103,13 +90,11 @@ export function DiffLine({
         <span className={`inline-flex items-center gap-1 py-0.5 pl-2 leading-5 select-none text-text-secondary ${fullRowBackground || !showRowBackground ? '' : `rounded-sm ${style.bg}`}`}>
           {interactive ? (
             <span className="inline-flex items-center gap-1.5 py-0.5">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="w-3 h-3 shrink-0">
-                <polyline points="4 6 8 10 12 6" />
-              </svg>
-              {text}
+              <Icon name="caret-down" size={12} />
+              {label}
             </span>
           ) : (
-            <span className="py-0.5">{'\u22ee'} {text}</span>
+            <span className="py-0.5">{'\u22ee'} {label}</span>
           )}
         </span>
       </span>
@@ -139,6 +124,7 @@ export function DiffLine({
       />
       <span className={[
         'block py-0.5',
+        codeInset ? 'pl-2' : '',
         fullRowBackground || !showRowBackground ? '' : `rounded-r-sm ${style.bg}`,
       ].filter(Boolean).join(' ')}>
         {changeLabel ? <span className="sr-only">{changeLabel}: </span> : null}

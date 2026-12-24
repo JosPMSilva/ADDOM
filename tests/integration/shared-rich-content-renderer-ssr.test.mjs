@@ -38,6 +38,22 @@ function renderSegmentsHtml(segments = [], options = {}) {
   )
 }
 
+test('live unclosed code fences use the normal code surface and settled malformed fences keep the fallback', () => {
+  const text = 'Script content:\n\n```js\nconst value = 1;'
+  const render = (isStreaming, content = text) => renderToStaticMarkup(React.createElement(AssistantRichContent, {
+    text: content, mode: 'execution-stream', typographyRole: 'exec-reasoning', isStreaming,
+  }))
+  const live = render(true)
+  const closed = render(false, `${text}\n\x60\x60\x60`)
+  assert.match(live, /data-chat-render="code-block"/)
+  assert.match(closed, /data-chat-render="code-block"/)
+  assert.doesNotMatch(live, /raw-fallback|```js/)
+  assert.match(live, /value/)
+  const settled = render(false)
+  assert.match(settled, /border-raw-fallback-border/)
+  assert.match(settled, /```js/)
+})
+
 test('AssistantRichContent suppresses compact delegation XML in assistant-message mode', () => {
   assert.equal(typeof AssistantRichContent, 'function')
   const html = renderToStaticMarkup(

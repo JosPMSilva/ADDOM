@@ -1,7 +1,5 @@
 import { normalizeCompactionLifecycle } from '../../common/chat/compaction-lifecycle.mjs'
-import {
-  resolveOpenAIAccountUsageRefreshTelemetry,
-} from '../api-clients/ai-provider-openai-account-telemetry.mjs'
+import { countSourceConfidence } from './context-count-layers.mjs'
 
 function normalizeId(value = '') {
   return String(value || '').trim()
@@ -47,6 +45,16 @@ function resolveVerifiedOccupancyTokens({
   return null
 }
 
+// The compaction's own estimate of the next request's parts, so the meter can
+// show them before that request is measured.
+function normalizeCompactionBreakdown(value = null) {
+  if (!value || typeof value !== 'object') return null
+  const parts = ['fixedTokens', 'summaryTokens', 'historyTokens'].map((key) => asTokenCountOrNull(value[key]))
+  if (parts.some((part) => part === null) || parts[0] + parts[1] + parts[2] <= 0) return null
+  const [fixedTokens, summaryTokens, historyTokens] = parts
+  return { fixedTokens, summaryTokens, historyTokens }
+}
+
 export function buildCompactionUsageRefreshPayload({
   threadId = '',
   turnId = '',
@@ -55,6 +63,7 @@ export function buildCompactionUsageRefreshPayload({
   remainingContextTokens = null,
   threadOccupancyTokens = null,
   estimatedAfterTokens = null,
+  estimatedAfterBreakdown = null,
   strategy = '',
   scope = '',
   compactionSource = '',
@@ -63,9 +72,10 @@ export function buildCompactionUsageRefreshPayload({
   authMethod = '',
   transportMode = '',
   providerUsageSemantics = '',
-  accountBridgeThreadId = '',
-  accountBridgeTurnId = '',
-  contextCompactionGeneration = 0,
+  providerId = '',
+  modelId = '',
+  countSource = '',
+  countExactness = '',
 } = {}) {
   const lifecycle = normalizeCompactionLifecycle({
     strategy,
@@ -109,10 +119,10 @@ export function buildCompactionUsageRefreshPayload({
         : 'occupancy_unavailable'
     ),
     providerUsageAvailable: false,
-    accountBridgeThreadId: normalizeId(accountBridgeThreadId),
-    accountBridgeTurnId: normalizeId(accountBridgeTurnId),
-    contextCompactionGeneration: Math.max(0, Number(contextCompactionGeneration || 0) || 0),
     ...(limit !== null ? { modelLimit: limit } : {}),
+    // The route lets the next turn's usage lookup find this post-compaction count.
+    ...(normalizeId(providerId) ? { providerId: normalizeId(providerId) } : {}),
+    ...(normalizeId(modelId) ? { modelId: normalizeId(modelId) } : {}),
     ...(normalizeId(authMethod) ? { authMethod: normalizeId(authMethod).toLowerCase() } : {}),
     ...(normalizeId(transportMode) ? { transportMode: normalizeId(transportMode).toLowerCase() } : {}),
   }
@@ -123,7 +133,7 @@ export function buildCompactionUsageRefreshPayload({
       source: 'provider',
       limitProvenance: 'provider_response_meta',
       limitPrecision: 'exact',
-      providerUsageSemantics: providerUsageSemantics || 'openai_account_provider_context',
+      providerUsageSemantics: providerUsageSemantics || 'provider_thread_context',
       providerUsageAvailable: true,
       occupancySource: 'provider_thread_context',
       occupancyConfidence: 'provider_verified',
@@ -154,6 +164,9 @@ export function buildCompactionUsageRefreshPayload({
   }
 
   if (lifecycle.usageRefreshState === 'estimated' && estimatedOccupancy !== null) {
+    // An anchored count (provider-measured request plus estimated changes) is
+    // reported as calibrated, a bare estimate as rough.
+    const confidence = countSource ? countSourceConfidence(countSource, countExactness) : 'rough_estimate'
     return {
       ...payload,
       source: 'estimated',
@@ -165,15 +178,18 @@ export function buildCompactionUsageRefreshPayload({
       threadOccupancyTokens: estimatedOccupancy,
       threadOccupancyAvailable: true,
       threadOccupancySource: 'thread_local_estimate',
-      threadOccupancyConfidence: 'calibrated_estimate',
+      threadOccupancyConfidence: confidence,
       threadOccupancyMethod: 'compaction_estimate',
-      threadOccupancyProvenance: 'calibrated_estimate',
+      threadOccupancyProvenance: confidence,
       estimatedThreadOccupancyTokens: estimatedOccupancy,
       providerVerifiedThreadOccupancyTokens: null,
       occupancySource: 'thread_local_estimate',
-      occupancyConfidence: 'calibrated_estimate',
+      occupancyConfidence: confidence,
       occupancyMethod: 'compaction_estimate',
       providerUsageSemantics: providerUsageSemantics || 'compaction_estimate_only',
+      ...(countSource ? { countSource } : {}),
+      ...(normalizeCompactionBreakdown(estimatedAfterBreakdown)
+        ? { compactionBreakdown: normalizeCompactionBreakdown(estimatedAfterBreakdown) } : {}),
       ...(limit !== null
         ? {
             contextRemainingTokens: Math.max(0, limit - estimatedOccupancy),
@@ -197,43 +213,4 @@ export function buildCompactionUsageRefreshPayload({
     estimatedThreadOccupancyTokens: null,
     providerVerifiedThreadOccupancyTokens: null,
   }
-}
-
-export function buildOpenAIAccountCompactionUsageRefreshPayload({
-  threadId = '',
-  turnId = '',
-  completedTurn = null,
-  latestThreadTokenUsageTelemetry = null,
-  strategy = 'codex_thread_compaction',
-  scope = 'thread_reset',
-  compactionSource = 'provider',
-  status = 'applied',
-  authMethod = 'account',
-  transportMode = 'codex_app_server_chatgpt',
-  accountBridgeThreadId = '',
-  accountBridgeTurnId = '',
-  contextCompactionGeneration = 0,
-} = {}) {
-  const { usage, contextTelemetry } = resolveOpenAIAccountUsageRefreshTelemetry({
-    completedTurn,
-    threadTokenUsageTelemetry: latestThreadTokenUsageTelemetry,
-  })
-  return buildCompactionUsageRefreshPayload({
-    threadId,
-    turnId,
-    usage: usage || {},
-    modelLimit: contextTelemetry?.inputLimitTokens ?? null,
-    remainingContextTokens: contextTelemetry?.remainingContextTokens ?? null,
-    threadOccupancyTokens: contextTelemetry?.threadOccupancyTokens ?? null,
-    strategy,
-    scope,
-    compactionSource,
-    status,
-    authMethod,
-    transportMode,
-    providerUsageSemantics: contextTelemetry?.providerUsageSemantics || '',
-    accountBridgeThreadId,
-    accountBridgeTurnId,
-    contextCompactionGeneration,
-  })
 }

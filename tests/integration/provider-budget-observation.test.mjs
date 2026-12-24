@@ -1,3 +1,4 @@
+import { enableControlledClock as enableClock } from '../helpers/controlled-clock.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -17,10 +18,9 @@ const {
 } = await import('../../src/main/api-clients/ai-provider-adapter-core.mjs')
 const { createProviderCredentialFingerprint } = await import('../../src/main/api-clients/provider-credential-fingerprint.mjs')
 const {
-  clearAllProviderBudgetProfiles,
   getProviderBudgetProfile,
 } = await import('../../src/main/api-clients/provider-budget-store.mjs')
-const { closeDb } = await import('../../src/main/memory/db.mjs')
+const { closeDb, getDb } = await import('../../src/main/memory/db.mjs')
 
 function isNativeDbLoadError(err) {
   const message = String(err?.message || '')
@@ -81,7 +81,7 @@ function createStreamResult({
 
 test.afterEach(() => {
   __resetSharedStreamTextForTests()
-  try { clearAllProviderBudgetProfiles() } catch { /* best-effort cleanup */ }
+  try { getDb().prepare('DELETE FROM provider_budget_profiles').run() } catch { /* best-effort cleanup */ }
 })
 
 test.after(() => {
@@ -204,7 +204,38 @@ test('shared anthropic stream persists success observations from response header
   }
 })
 
+
+const flush = () => new Promise(resolve => setImmediate(resolve))
+async function waitForRetry(notices) {
+  for (let n = 0; notices.length === 0 && n < 100; n++) await flush()
+  assert.equal(notices[0]?.meta?.noticeType, 'provider_retry')
+  await flush()
+}
+function readRetryProfile() {
+  return getProviderBudgetProfile({ providerId: 'anthropic', organizationId: 'org_stream_retry',
+    credentialFingerprint: createProviderCredentialFingerprint('anthropic', 'sk-ant-stream-retry') })
+}
+function startRetryFixture(t, extraOptions = {}) {
+  enableClock(t, 1_000_000)
+  const notices = []
+  let attempts = 0
+  __setSharedStreamTextForTests(async () => {
+    attempts++
+    if (attempts === 1) throw Object.assign(new Error('Rate limit exceeded.'), {
+      statusCode: 429, responseHeaders: { 'anthropic-organization-id': 'org_stream_retry',
+        'anthropic-ratelimit-input-tokens-limit': '30000', 'retry-after': '9' },
+    })
+    return createStreamResult({ text: 'Recovered after retry.' })
+  })
+  const outcome = createSharedStreamWithTools({ adapter: createTestAdapter(), providerId: 'anthropic', apiKey: 'sk-ant-stream-retry',
+    messages: [{ role: 'user', content: 'Hi' }],
+    options: { model: 'claude-sonnet-4-6', onProviderWarning: notice => notices.push(notice), ...extraOptions },
+  }).then(value => ({ value }), error => ({ error }))
+  return { notices, outcome, attempts: () => attempts }
+}
 test('shared anthropic stream persists retryable 429 observations before retry succeeds', async (t) => {
+  enableClock(t, 1_000_000)
+  const notices = []
   try {
     let attempts = 0
     __setSharedStreamTextForTests(async () => {
@@ -222,16 +253,30 @@ test('shared anthropic stream persists retryable 429 observations before retry s
       return createStreamResult({ text: 'Recovered after retry.' })
     })
 
-    const payload = await createSharedStreamWithTools({
+    const pending = createSharedStreamWithTools({
       adapter: createTestAdapter(),
       providerId: 'anthropic',
       apiKey: 'sk-ant-stream-retry',
       messages: [{ role: 'user', content: 'Hi' }],
       options: {
         model: 'claude-sonnet-4-6',
+        onProviderWarning: notice => notices.push(notice),
       },
     })
 
+    await waitForRetry(notices)
+    assert.equal(attempts, 1)
+    assert.equal(notices[0].meta.seconds, 9)
+    assert.equal(notices[0].meta.retryAt, 1_009_000)
+    const beforeRetry = readRetryProfile()
+    assert.equal(beforeRetry?.observationCount, 1, '429 persisted before any retry')
+    assert.equal(beforeRetry?.retryAfterSeconds, 9)
+    t.mock.timers.tick(8999)
+    await flush()
+    assert.equal(attempts, 1, 'no retry one millisecond before Retry-After')
+    t.mock.timers.tick(1)
+    const payload = await pending
+    assert.equal(attempts, 2, 'one retry at the server boundary')
     assert.equal(payload.text, 'Recovered after retry.')
 
     const stored = getProviderBudgetProfile({
@@ -253,4 +298,45 @@ test('shared anthropic stream persists retryable 429 observations before retry s
     }
     throw err
   }
+})
+
+test('Stop during Retry-After cancels the wait and leaves the persisted observation', async t => {
+  const controller = new AbortController()
+  const reason = new Error('Stopped during backoff')
+  const request = startRetryFixture(t, { abortSignal: controller.signal })
+  let settled = false
+  request.outcome.then(() => { settled = true })
+  await waitForRetry(request.notices)
+  t.mock.timers.tick(4000)
+  await flush()
+  assert.equal(request.attempts(), 1)
+  controller.abort(reason)
+  await flush()
+  assert.equal(settled, true, 'Stop must interrupt a pending retry wait immediately')
+  assert.equal((await request.outcome).error, reason)
+  t.mock.timers.tick(10_000)
+  await flush()
+  assert.equal(request.attempts(), 1)
+  assert.equal(readRetryProfile()?.observationCount, 1)
+  assert.equal(readRetryProfile()?.retryAfterSeconds, 9)
+})
+
+test('the request deadline includes backoff and is not renewed for a retry', async t => {
+  const request = startRetryFixture(t, { streamTimeoutMs: 5000 })
+  await waitForRetry(request.notices)
+  let settled = false
+  request.outcome.then(() => { settled = true })
+  t.mock.timers.tick(4999)
+  await flush()
+  assert.equal(settled, false)
+  assert.equal(request.attempts(), 1)
+  t.mock.timers.tick(1)
+  await flush()
+  assert.equal(settled, true, 'the request deadline must interrupt backoff at 5000 ms')
+  const outcome = await request.outcome
+  assert.equal(outcome.error?.name, 'TimeoutError')
+  t.mock.timers.tick(10_000)
+  await flush()
+  assert.equal(request.attempts(), 1)
+  assert.equal(readRetryProfile()?.observationCount, 1)
 })

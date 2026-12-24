@@ -9,6 +9,8 @@ import {
 } from '../../src/main/agents/agent-managed-child-contracts.mjs'
 import { createAgentContextPacket } from '../../src/main/agents/agent-context-packet.mjs'
 import { makeAgentCapabilities, makeAgentPermission } from '../helpers/agent-runtime-fixtures.mjs'
+import { createAgentConversationContinuationRouteResolver } from '../../src/main/agents/agent-conversation-continuation-route.mjs'
+import { resolveAgentProviderRuntimeSettings } from '../../src/main/moa/agent-runtime-provider-runtime.mjs'
 
 const HASH_A = 'a'.repeat(64)
 const HASH_B = 'b'.repeat(64)
@@ -21,9 +23,7 @@ function makeGraph() {
       rootNodeId: 'agent_root',
       budgetSnapshot: {
         maxDurationMs: 60_000,
-        maxTotalTokens: 100_000,
         maxCostUsd: 10,
-        maxToolCalls: 64,
       },
     },
     attempts: [{ id: 'attempt_parent' }],
@@ -51,6 +51,34 @@ function idFactory(prefix) {
   let n = 0
   return (kind = prefix) => `${kind}_${++n}`
 }
+
+test('preset contracts preserve effective reasoning through saved follow-ups', () => {
+  const shared = { openai: { reasoningEffort: 'high' } }
+  for (const [effort, agentDefinition] of [[undefined, undefined], ['low', undefined], [null, undefined],
+    [undefined, { kind: 'preset', label: 'Reviewer', instructions: 'Review carefully.', reasoningEffort: '' }]]) {
+    const role = { id: 'reviewer', name: 'Reviewer', providerId: 'openai', model: 'gpt-5.4',
+      systemPrompt: 'Review carefully.', canWriteFiles: false, reasoningEffort: effort, agentDefinition }
+    const original = resolveAgentProviderRuntimeSettings('openai', shared, role.reasoningEffort)
+    const { node } = createManagedChildContracts({
+      graph: makeGraph(), parent: makeParent(), owner: { attemptId: 'attempt_parent' },
+      task: { task_id: 'review', instruction: 'Review.' }, role, snapshot: makeSnapshot(),
+      background: false, adapterId: 'addom-managed', createdAt: 1000, idFactory: idFactory('id'),
+      agentRuntime: { providerRuntimeSettings: shared },
+    })
+    assert.equal(node.metadata.agentDefinition.reasoningEffort, original.reasoningEffort || null)
+    const resolver = createAgentConversationContinuationRouteResolver({
+      db: { prepare: sql => ({ get: () => sql.includes('agent_node_conversation_bindings')
+        ? { contract_json: JSON.stringify(node) } : { path: '/workspace/project' } }) },
+      getSettings: () => ({ moaRoles: [], providerRuntimeSettings: { openai: { reasoningEffort: 'medium' } } }),
+      getKey: () => 'key', resolveCredentialReadiness: () => ({ ready: true, authMethod: 'api_key', apiKey: 'key' }),
+    })
+    const restored = resolver({ id: 'conversation_01', projectId: 'project_01',
+      providerRoute: { providerId: node.providerId, modelId: node.modelId } })
+    assert.equal(restored.supported, true)
+    const resumed = resolveAgentProviderRuntimeSettings('openai', restored.agentRuntime.providerRuntimeSettings, restored.role.reasoningEffort)
+    assert.equal(resumed.reasoningEffort, original.reasoningEffort)
+  }
+})
 
 test('multiline injected_context packs with Cc-safe label and optional digests', () => {
   const injected = 'File: subagent-test.txt\n\nhello world\nsecond line'
@@ -113,13 +141,6 @@ test('context packets without digests still validate', () => {
       workspaceId: 'workspace_01',
       workspaceMode: 'local_overlay',
       baseRevision: 'sha256:base-a',
-      expiresAt: 1_752_600_100_000,
-    },
-    budgetLease: {
-      leaseId: 'budget_lease_01',
-      tokenLimit: 10_000,
-      costLimitUsd: 1,
-      toolCallLimit: 20,
       expiresAt: 1_752_600_100_000,
     },
     providerRoute: {

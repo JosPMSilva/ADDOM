@@ -2,6 +2,11 @@ import path from 'path'
 import { mapCanonicalRootEventRow } from './root-event-row-mapper.mjs'
 import { projectCanonicalRootEvent } from '../../common/chat/canonical-root-event-projection.mjs'
 import crypto from 'node:crypto'
+import {
+  THREAD_TITLE_MAX_CHARS,
+  clipDisplayText,
+  sanitizeThreadTitleText,
+} from '../../common/chat/thread-title.mjs'
 
 export const MAX_EVENT_CONTENT_CHARS = 24_000
 export const MAX_META_STRING_CHARS = 8_000
@@ -9,7 +14,7 @@ export const MAX_META_DEPTH = 4
 export const MAX_META_KEYS = 80
 export const MAX_META_ITEMS = 120
 export const MAX_EVENTS_PER_THREAD = 1_600
-export const MAX_THREAD_TITLE_CHARS = 200
+export const MAX_THREAD_TITLE_CHARS = THREAD_TITLE_MAX_CHARS
 export const MAX_THREAD_PREVIEW_CHARS = 220
 export const MAX_THREAD_IMPORT_EVENTS = 5_000
 export const MAX_IMPORTED_EVENT_FUTURE_SKEW_MS = 5 * 60 * 1000
@@ -25,6 +30,10 @@ export function genId(prefix = 'id') {
 export function normalizeProjectPath(projectPath) {
   const raw = String(projectPath ?? '').trim()
   if (!raw) throw new Error('Project path is required.')
+  // A relative or drive-relative path (C:folder) would resolve against the app's working directory
+  // and save a project that was never chosen.
+  // eslint-disable-next-line no-control-regex
+  if (!path.isAbsolute(raw) || /[\u0000-\u001f]/.test(raw)) throw new Error('Project path must be a full folder path.')
   return path.resolve(raw)
 }
 
@@ -55,7 +64,7 @@ export function normalizeEventContent(kind = '', content = '') {
 export function normalizeThreadPreviewText(value) {
   const normalized = String(value ?? '').replace(/\s+/g, ' ').trim()
   if (!normalized) return ''
-  return trimString(normalized, MAX_THREAD_PREVIEW_CHARS)
+  return clipDisplayText(normalized, MAX_THREAD_PREVIEW_CHARS)
 }
 
 export function trimMetaValue(value, depth = 0) {
@@ -93,6 +102,9 @@ export function trimMetaValue(value, depth = 0) {
 
 export function safeMetaJson(meta) {
   const normalized = trimMetaValue(meta ?? {}, 0)
+  if (Array.isArray(meta?.providerHistoryParts)) {
+    normalized.providerHistoryParts = meta.providerHistoryParts.slice(0, MAX_META_ITEMS).map((part) => trimMetaValue(part, 2))
+  }
   try {
     return JSON.stringify(normalized)
   } catch {
@@ -124,7 +136,6 @@ export function mapProjectRow(row) {
     lastModel: String(row.last_model || ''),
     activeThreadId: String(row.active_thread_id || ''),
     threadCount: Number(row.thread_count || 0),
-    latestAssistantNote: String(row.latest_assistant_note || ''),
   }
 }
 
@@ -161,7 +172,7 @@ export function mapThreadRow(row) {
   return {
     id: row.id,
     projectId: row.project_id,
-    title: row.title,
+    title: sanitizeThreadTitleText(row.title),
     titleSource: String(row.title_source || 'manual'),
     lastProvider: String(row.last_provider || ''),
     lastModel: String(row.last_model || ''),
@@ -170,6 +181,8 @@ export function mapThreadRow(row) {
     lastViewedAt: Number(row.last_viewed_at || 0),
     archived: !!row.archived,
     lastEventAt: Number(row.last_event_at || 0),
+    // Only the thread list looks it up; other rows leave it out, so merging one keeps the known value.
+    ...(row.latest_user_event_id === undefined ? {} : { hasPrompt: Number(row.latest_user_event_id) > 0 }),
     previewText,
     previewRole,
     origin,
@@ -324,6 +337,16 @@ export function remapAttachmentReferencesInMetaJson(metaJson = '{}', attachmentM
   return safeMetaJson(parsed)
 }
 
+// A canonical event keeps its own copy of the message meta, which the timeline reads, so it is
+// remapped like the compatibility meta.
+export function remapCanonicalAttachmentReferences(canonical = {}, attachmentMapping = {}) {
+  const timeline = canonical?.payload?.timeline
+  const parts = timeline?.meta?.userContentParts
+  if (!Array.isArray(parts) || !Object.keys(attachmentMapping || {}).length) return canonical
+  return { ...canonical, payload: { ...canonical.payload, timeline: { ...timeline,
+    meta: { ...timeline.meta, userContentParts: remapUserContentAttachmentParts(parts, attachmentMapping) } } } }
+}
+
 export function normalizeImportedThreadEvents(payload = {}) {
   const sourceEvents = Array.isArray(payload?.events) ? payload.events : null
   const sourceMessages = Array.isArray(payload?.messages) ? payload.messages : null
@@ -358,8 +381,18 @@ export function normalizeImportedThreadEvents(payload = {}) {
       metaJson: safeMetaJson(row.meta ?? row.meta_json ?? {}),
       createdAt: safeCreatedAt,
       canonical: row.canonical && typeof row.canonical === 'object' ? row.canonical : null,
+      continuityEvidence: row.continuityEvidence && typeof row.continuityEvidence === 'object' ? row.continuityEvidence : null,
     })
   }
 
   return normalized
+}
+
+// The timeline sent to the renderer: the projected event, with only the canonical fields the renderer
+// reads. The full canonical record (its payload repeats the content, meta and delivery payload) stays
+// in the main process.
+export function toRendererTimelineEvent(event) {
+  if (!event?.canonical) return event
+  const { threadId, progressiveKey, lifecycle } = event.canonical
+  return { ...event, canonical: { threadId, progressiveKey, lifecycle } }
 }

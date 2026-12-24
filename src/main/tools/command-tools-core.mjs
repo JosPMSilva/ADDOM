@@ -1,16 +1,29 @@
-﻿import fs from 'fs'
-import path from 'path'
+export { buildShellCandidates } from './command-shell-candidates.mjs'
+import fs from 'fs'
 import { classifyPathAccess, safePath } from './path-guards.mjs'
-import { isLikelyLongRunningCommand, isWindowsPythonHttpServerCommand } from './command-tools-command-classifier.mjs'
+import { detectPackageRunnerDownload } from './command-tools-package-runner.mjs'
+import { isLikelyLongRunningCommand, resolveAutoCommandShell } from './command-tools-command-classifier.mjs'
 import {
   detectPackageManager,
   extractCommandInstallIntent,
   extractCommandNetworkIntent,
   isPrivateNetworkHost,
-  looksLikeUrlToken,
-  tokenizeCommandText,
-  unquoteToken,
+  isLoopbackNetworkHost,
 } from './command-tools-intent-analysis.mjs'
+import { extractCommandPathRefs, isPathWithinRootPath, resolvePathRefForPolicy } from './command-tools-path-refs.mjs'
+import { hasDeleteInvocation, hasInWordCode, hasUnquotedGroup, shellGrammar, splitOutsideQuotes } from './command-tools-statements.mjs'
+import { PIPE_FILTER_PATTERN, SORT_OUTPUT_FILE, onlyPredicateBlocks } from './command-tools-pipe-filters.mjs'
+import { classifyAdditionalReadonlyCheck } from './command-tools-readonly-checks.mjs'
+import { detectPrivilegedHostOperation } from './command-tools-privileged-operations.mjs'
+import { changesGitConfiguration } from './command-tools-git-config.mjs'
+import { classifyGitSafeCommand } from './command-tools-git-safety.mjs'
+import { detectCommandConsentClasses, commandConsentDecision } from './command-tools-consent-classes.mjs'
+import { localModelCommandFacts, LOCAL_MODEL_COMMAND_REFUSAL } from './local-model-command-policy.mjs'
+import { analyzeCommandDataAccess, VAULT_SHELL_REFUSAL_HINT } from './command-tools-data-access.mjs'
+import { resolveShellMutationTrackingPaths } from './shell-mutation-tracking-paths.mjs'
+import { analyzeShellWrites } from './command-tools-shell-writes.mjs'
+import { detectRefusedHostOperation, REFUSED_OPERATION_MESSAGES } from './command-tools-refused-operations.mjs'
+import { analyzeDeleteTargets, detectUnreadableCode } from './command-tools-delete-targets.mjs'
 import { appendOutput, formatSuccessOutput, formatFailureOutput, buildBackgroundFailureHints } from './command-tools-output.mjs'
 import {
   BACKGROUND_STARTUP_GRACE_MS,
@@ -21,11 +34,9 @@ import {
   DEFAULT_COMMAND_TIMEOUT_MS,
   MAX_BACKGROUND_STARTUP_OUTPUT_CHARS,
   MAX_COMMAND_CHAIN_OPERATORS,
-  MAX_COMMAND_LENGTH,
-  MAX_COMMAND_OUTPUT_CHARS,
-  MAX_COMMAND_TIMEOUT_MS,
   normalizeTimeoutMs,
   normalizeCommandPolicyText,
+  normalizeShellPreference,
   shouldTryNextShellCandidate,
   validateCommandPolicy,
   appendBrowserLaunchAdvisory,
@@ -33,8 +44,9 @@ import {
 } from './command-tools-policy.mjs'
 import { createAbortError } from '../utils/abort-error.mjs'
 
-export { isLikelyLongRunningCommand, isWindowsPythonHttpServerCommand, appendOutput, formatSuccessOutput, formatFailureOutput, buildBackgroundFailureHints }
+export { isLikelyLongRunningCommand, appendOutput, formatSuccessOutput, formatFailureOutput, buildBackgroundFailureHints }
 export { createAbortError }
+export { createCommandOutputDecoders } from './command-output-decoder.mjs'
 export {
   BACKGROUND_STARTUP_GRACE_MS,
   buildPermissionFailureHints,
@@ -44,42 +56,25 @@ export {
   DEFAULT_COMMAND_TIMEOUT_MS,
   MAX_BACKGROUND_STARTUP_OUTPUT_CHARS,
   MAX_COMMAND_CHAIN_OPERATORS,
-  MAX_COMMAND_LENGTH,
-  MAX_COMMAND_OUTPUT_CHARS,
-  MAX_COMMAND_TIMEOUT_MS,
   normalizeTimeoutMs,
+  normalizeShellPreference,
   shouldTryNextShellCandidate,
   validateCommandPolicy,
   appendBrowserLaunchAdvisory,
   isWindowsRelativeBrowserLaunchCommand,
 }
 export {
+  extractCommandPathRefs,
   detectPackageManager,
   extractCommandInstallIntent,
   extractCommandNetworkIntent,
   isPrivateNetworkHost,
-  looksLikeUrlToken,
-  tokenizeCommandText,
-  unquoteToken,
 }
-const PRIVILEGED_HOST_OPERATION_PATTERNS = [
-  { pattern: /\b(sudo|runas)\b/i, reason: 'elevation_invocation' },
-  { pattern: /\b(set-executionpolicy|bcdedit|mountvol|diskutil)\b/i, reason: 'host_configuration_change' },
-  { pattern: /\b(netsh|iptables|ufw|route)\b/i, reason: 'network_stack_change' },
-  { pattern: /\b(sc(\.exe)?\s+(create|config|delete|start|stop)|systemctl\s+(start|stop|restart|enable|disable)|service\s+\S+\s+(start|stop|restart))\b/i, reason: 'service_control' },
-  { pattern: /\b(reg\s+(add|import|copy|save|load))\b/i, reason: 'registry_mutation' },
-]
 
 export function truncateInline(value, max = 300) {
   const s = String(value ?? '').replace(/\s+/g, ' ').trim()
   if (!s) return ''
   return s.length > max ? `${s.slice(0, max)}...` : s
-}
-
-export function normalizeShellPreference(shell) {
-  const value = String(shell || 'auto').trim().toLowerCase()
-  const allowed = new Set(['auto', 'powershell', 'cmd', 'bash', 'wsl', 'sh'])
-  return allowed.has(value) ? value : 'auto'
 }
 
 export function normalizeCommandCwd(projectRoot, cwd, options = {}) {
@@ -93,140 +88,66 @@ export function normalizeCommandCwd(projectRoot, cwd, options = {}) {
   return abs
 }
 
-export function buildShellCandidates(shellPreference, { commandText = '', background = false } = {}) {
-  const isWin = process.platform === 'win32'
-  const pwsh = { label: 'pwsh', bin: 'pwsh.exe', args: (command) => ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command] }
-  const powershell = { label: 'powershell', bin: 'powershell.exe', args: (command) => ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command] }
-  const cmd = { label: 'cmd', bin: 'cmd.exe', args: (command) => ['/d', '/s', '/c', command] }
-  const bash = { label: 'bash', bin: 'bash', args: (command) => ['-lc', command] }
-  const sh = { label: 'sh', bin: 'sh', args: (command) => ['-lc', command] }
-  const wsl = { label: 'wsl', bin: 'wsl.exe', args: (command) => ['bash', '-lc', command] }
-  if (isWin) {
-    switch (shellPreference) {
-      case 'powershell': return [pwsh, powershell]
-      case 'cmd': return [cmd]
-      case 'bash': return [bash, wsl]
-      case 'wsl': return [wsl]
-      case 'sh': return [bash]
-      case 'auto':
-      default:
-        if (background && isWindowsPythonHttpServerCommand(commandText)) return [cmd, pwsh, powershell]
-        return [pwsh, powershell, cmd]
-    }
+const SAFE_COMMAND_PATTERNS = Object.freeze({
+  project_build_test: [
+    /^(npm|pnpm|yarn|bun)\s+(run\s+)?(test|build|lint|typecheck)\b/,
+    /^(pytest|python\s+-m\s+pytest|py\s+-m\s+pytest)\b/,
+    /^cargo\s+(test|check|build|clippy)\b/,
+    /^go\s+test\b/,
+    /^node\s+--test\b(?![^\n\r]*\s--watch\b)/,
+    /^(dotnet|msbuild)\s+(test|build)\b/,
+  ],
+  project_readonly_shell: [
+    /^(node|npm|pnpm|yarn|bun|python|python3|py|pip|pip3|git)\s+(-v|--version)\s*$/,
+    /^(dir|ls|pwd|get-location|gci|get-childitem|get-content|gc|cat|type|more|select-string|sls|findstr|where|which)\b/,
+  ],
+  project_mutation: [
+    /^(mkdir|md|new-item|copy|cp|move|mv|rename|ren|touch)\b/,
+    /\b(prettier|eslint)\b[^\n\r]*\s(--write|--fix)\b/,
+  ],
+})
+const SAFE_COMMAND_CLASS_REASONS = Object.freeze({
+  project_build_test: 'build_test_lint_pattern', project_readonly_shell: 'read_only_shell_pattern', project_mutation: 'project_mutation_pattern',
+})
+
+// An output redirection to a file (> out.txt, 2>> err.log); >&2, > $null, > nul and > /dev/null write no file.
+const FILE_OUTPUT_REDIRECT = /(?:^|[^<>&])\d?>>?(?!&)\s*(?!(?:\$null|nul|\/dev\/null)(?:\s|$))[^\s&|;]/i
+
+// The one gate every command in a pipeline passes, the first and each filter after it. Code in a word ($( ),
+// `...`, a PowerShell group) or a script block that does more than compare runs anything: not a known command.
+// A read-only segment whose output goes to a file writes that file, whichever rule found it read-only.
+function safeCommandClass(segment = '', options = {}, { filter = false } = {}) {
+  if (segment.includes('$(')) return ''
+  if (hasInWordCode(segment, shellGrammar(options.shell)) || hasUnquotedGroup(segment, shellGrammar(options.shell))) return ''
+  // After a pipe, where is Where-Object rather than where.exe, and a filter's script block runs code.
+  if (filter && !onlyPredicateBlocks(segment)) return ''
+  const lower = segment.toLowerCase()
+  let commandClass
+  if (filter && PIPE_FILTER_PATTERN.test(lower)) {
+    commandClass = SORT_OUTPUT_FILE.test(segment) ? 'project_mutation' : 'project_readonly_shell'
+  } else {
+    commandClass = classifyAdditionalReadonlyCheck(segment, options)
+      ?? classifyGitSafeCommand(segment, options)
+      ?? (Object.keys(SAFE_COMMAND_PATTERNS).find((name) => SAFE_COMMAND_PATTERNS[name].some((pattern) => pattern.test(lower))) || '')
   }
-  switch (shellPreference) {
-    case 'powershell': return [{ ...pwsh, bin: 'pwsh' }]
-    case 'cmd': return [sh]
-    case 'bash': return [bash]
-    case 'wsl': return [wsl]
-    case 'sh': return [sh]
-    case 'auto':
-    default:
-      return [bash, sh]
-  }
+  return commandClass === 'project_readonly_shell' && FILE_OUTPUT_REDIRECT.test(segment) ? 'project_mutation' : commandClass
 }
 
-function detectPrivilegedHostOperation(commandText = '') {
-  const normalizedCommandText = normalizeCommandPolicyText(commandText)
-  const reasons = []
-  for (const rule of PRIVILEGED_HOST_OPERATION_PATTERNS) {
-    if (rule.pattern.test(normalizedCommandText)) reasons.push(rule.reason)
+// A chain is only as safe as each command in it: one command outside the known classes makes the whole chain
+// unknown, so a safe first command never carries an unknown one past review.
+function classifyCommandChain(raw = '', options = {}) {
+  const found = new Set()
+  const grammar = shellGrammar(options.shell)
+  for (const command of splitOutsideQuotes(raw, grammar, ['&&', '||', ';', '&', '\r\n', '\n']).map((part) => part.trim()).filter(Boolean)) {
+    const [head, ...filters] = splitOutsideQuotes(command, grammar, ['|']).map((part) => part.trim())
+    const classes = [safeCommandClass(head, options), ...filters.map((filter) => safeCommandClass(filter, options, { filter: true }))]
+    if (classes.some((commandClass) => !commandClass)) return ''
+    for (const commandClass of classes) found.add(commandClass)
   }
-  return {
-    detected: reasons.length > 0,
-    reasons: Array.from(new Set(reasons)),
-  }
+  return ['project_build_test', 'project_mutation', 'project_readonly_shell'].find((commandClass) => found.has(commandClass)) || ''
 }
 
-function looksLikePathToken(token) {
-  const value = String(token || '')
-  if (!value) return false
-  if (value.startsWith('-')) return false
-  if (looksLikeUrlToken(value)) return false
-  if (value === '.' || value === '..') return true
-  if (/^[a-zA-Z]:[\\/]/.test(value)) return true
-  if (/^\\\\[^\\]/.test(value)) return true
-  if (/^[.]{1,2}[\\/]/.test(value)) return true
-  if (/[\\/]/.test(value)) return true
-  if (/\.[A-Za-z0-9]{1,8}$/.test(value)) return true
-  return false
-}
-
-function isLikelyCmdSwitchInPowershellAlias(commandText, token, shell) {
-  const selectedShell = String(shell || '').trim().toLowerCase()
-  const cmd = String(commandText || '').trim().toLowerCase()
-  const t = String(token || '').trim().toLowerCase()
-  if (!(selectedShell === 'powershell' || selectedShell === 'pwsh' || selectedShell === 'auto')) return false
-  if (!/^dir\b/.test(cmd)) return false
-  return /^\/[a-z]+$/i.test(t)
-}
-
-function isPathWithinRootPath(targetPath, rootPath) {
-  try {
-    const target = path.resolve(String(targetPath || '.'))
-    const root = path.resolve(String(rootPath || '.'))
-    const rel = path.relative(root, target)
-    return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
-  } catch {
-    return false
-  }
-}
-
-function resolvePathRefForPolicy(rawToken, { projectRoot = '', resolvedCwd = '' } = {}) {
-  const token = String(rawToken || '').trim()
-  if (!token) return ''
-  if (/%userprofile%|\$userprofile|\$home|\$\{home\}/i.test(token)) return ''
-  if (/^[a-zA-Z]:[\\/]/.test(token) || /^\\\\[^\\]/.test(token)) return path.resolve(token)
-  if (/^\//.test(token) && process.platform !== 'win32') return path.resolve(token)
-  const base = resolvedCwd || projectRoot
-  if (!base) return ''
-  return path.resolve(base, token)
-}
-
-export function extractCommandPathRefs(commandText, { shell = 'auto' } = {}) {
-  const raw = String(commandText ?? '').trim()
-  if (!raw) {
-    return {
-      rawRefs: [],
-      hasAbsolutePathRef: false,
-      hasTraversalRef: false,
-      externalPathHints: [],
-    }
-  }
-
-  const rawRefs = []
-  const externalPathHints = new Set()
-  let hasAbsolutePathRef = false
-  let hasTraversalRef = false
-
-  for (const part of tokenizeCommandText(raw)) {
-    const token = unquoteToken(part)
-    if (!token) continue
-    if (isLikelyCmdSwitchInPowershellAlias(raw, token, shell)) continue
-    if (!looksLikePathToken(token)) continue
-    rawRefs.push(token)
-
-    if (/^[a-zA-Z]:[\\/]/.test(token) || /^\\\\[^\\]/.test(token) || (/^\//.test(token) && !/^\/[a-z0-9]+$/i.test(token))) {
-      hasAbsolutePathRef = true
-    }
-    if (token === '..' || token.includes('..\\') || token.includes('../')) {
-      hasTraversalRef = true
-    }
-    if (/%userprofile%|\$userprofile|\$home|\$\{home\}|^[a-zA-Z]:\\users\\|^\/(users|home|etc|usr|var)\b/i.test(token)) {
-      externalPathHints.add(token)
-    }
-  }
-
-  return {
-    rawRefs: Array.from(new Set(rawRefs)).slice(0, 20),
-    hasAbsolutePathRef,
-    hasTraversalRef,
-    externalPathHints: Array.from(externalPathHints).slice(0, 10),
-  }
-}
-
-export function classifyCommandIntent(commandText, { shell = 'auto', background = false } = {}) {
-  void shell
+export function classifyCommandIntent(commandText, { shell = 'auto', background = false, resolvedCwd = '' } = {}) {
   const raw = String(commandText ?? '').trim()
   const lower = raw.toLowerCase()
   const reasons = []
@@ -257,7 +178,7 @@ export function classifyCommandIntent(commandText, { shell = 'auto', background 
     }
   }
 
-  if (/\b(curl|wget)\b/.test(lower) || /\binvoke-webrequest\b/.test(lower) || /\binvoke-restmethod\b/.test(lower) || /\bgit\s+clone\b/.test(lower)) {
+  if (extractCommandNetworkIntent(raw, { shell }).networkIntent !== 'none') {
     reasons.push('network_fetch_detected')
     return {
       commandClass: 'network_fetch_non_install',
@@ -279,42 +200,14 @@ export function classifyCommandIntent(commandText, { shell = 'auto', background 
     }
   }
 
-  if (/^(npm|pnpm|yarn|bun)\s+(run\s+)?(test|build|lint|typecheck)\b/.test(lower)
-      || /^(pytest|python\s+-m\s+pytest|py\s+-m\s+pytest)\b/.test(lower)
-      || /^cargo\s+(test|check|build|clippy)\b/.test(lower)
-      || /^go\s+test\b/.test(lower)
-      || /^(dotnet|msbuild)\s+(test|build)\b/.test(lower)) {
-    reasons.push('build_test_lint_pattern')
+  const chainClass = classifyCommandChain(raw, { shell, resolvedCwd })
+  if (chainClass) {
+    reasons.push(SAFE_COMMAND_CLASS_REASONS[chainClass])
     return {
-      commandClass: 'project_build_test',
+      commandClass: chainClass,
       packageManager,
       longRunning,
-      confidence: 'high',
-      reasons,
-    }
-  }
-
-  if (/^(dir|ls|pwd|get-location|gci|get-childitem|get-content|gc|cat|type|more|rg|findstr|where|which)\b/.test(lower)
-      || /^git\s+(status|diff|log|show|branch)\b/.test(lower)) {
-    reasons.push('read_only_shell_pattern')
-    return {
-      commandClass: 'project_readonly_shell',
-      packageManager,
-      longRunning,
-      confidence: 'medium',
-      reasons,
-    }
-  }
-
-  if (/^(mkdir|md|copy|cp|move|mv|rename|ren|touch)\b/.test(lower)
-      || /\b(prettier|eslint)\b[^\n\r]*\s(--write|--fix)\b/.test(lower)
-      || /^git\s+(apply|checkout|restore)\b/.test(lower)) {
-    reasons.push('project_mutation_pattern')
-    return {
-      commandClass: 'project_mutation',
-      packageManager,
-      longRunning,
-      confidence: 'medium',
+      confidence: chainClass === 'project_build_test' ? 'high' : 'medium',
       reasons,
     }
   }
@@ -338,14 +231,17 @@ export function buildRunCommandPolicySummary(projectRoot, {
   const commandText = String(command || '').trim()
   const requestedCwd = String(cwd ?? '.').trim() || '.'
   const shellPreference = normalizeShellPreference(shell)
-  const commandClass = classifyCommandIntent(commandText, { shell: shellPreference, background })
-  const pathRefs = extractCommandPathRefs(commandText, { shell: shellPreference })
-  const network = extractCommandNetworkIntent(commandText, { shell: shellPreference })
+  // Read the command as the interpreter that will run it (auto sends cmd-only built-ins to cmd).
+  const commandShell = shellPreference === 'auto' && resolveAutoCommandShell(commandText, { background }) === 'cmd' ? 'cmd' : shellPreference
+  const deleteIntent = hasDeleteInvocation(commandText, { shell: commandShell })
+  const pathRefs = extractCommandPathRefs(commandText, { shell: commandShell })
+  let network = extractCommandNetworkIntent(commandText, { shell: shellPreference })
   const install = extractCommandInstallIntent(commandText, { shell: shellPreference })
   const envOverrideKeys = env && typeof env === 'object' && !Array.isArray(env)
     ? Object.keys(env).map((key) => String(key || '').trim()).filter(Boolean)
     : []
-  const privilegedHostOperation = detectPrivilegedHostOperation(commandText)
+  const privilegedHostOperation = detectPrivilegedHostOperation(commandText, { shell: commandShell })
+  const gitConfigurationChange = changesGitConfiguration(commandText, { shell: commandShell })
   const privateNetworkHosts = Array.isArray(network.hostHints)
     ? network.hostHints.filter((host) => isPrivateNetworkHost(host))
     : []
@@ -375,21 +271,51 @@ export function buildRunCommandPolicySummary(projectRoot, {
     riskSignals.push('cwd_resolution_failed')
   }
 
+  const commandClass = classifyCommandIntent(commandText, { shell: commandShell, background, resolvedCwd })
+  const consentClasses = detectCommandConsentClasses(commandText, { shell: commandShell, projectRoot, resolvedCwd })
+  const dataFolderAccess = analyzeCommandDataAccess(commandText, { shell: commandShell, projectRoot, resolvedCwd })
+  const shellTracking = resolveShellMutationTrackingPaths(commandText, { shell: commandShell, projectRoot, resolvedCwd })
+  if (shellTracking.untrackable && !shellTracking.externalTarget && ['project_mutation', 'project_readonly_shell'].includes(commandClass.commandClass)) {
+    commandClass.commandClass = 'unknown_or_high_risk'
+    commandClass.reasons.push('shell_preimage_unavailable')
+  }
+
+  const deleteScope = analyzeDeleteTargets(commandText, {
+    shell: commandShell,
+    projectRoot: String(projectRoot || ''),
+    cwd: resolvedCwd || requestedCwdAbsolute,
+  })
+  const unclearCode = detectUnreadableCode(commandText, { shell: commandShell })
+  const shellWrites = analyzeShellWrites(commandText, { shell: commandShell, projectRoot, resolvedCwd })
+  const refusedHostOperation = detectRefusedHostOperation(normalizeCommandPolicyText(commandText), { shell: commandShell, cwd: resolvedCwd })
+  if (shellWrites.unresolved) unclearCode.push('shell_write_target_uncertain')
+  if (deleteScope.unparsed && !unclearCode.includes('shell_parse_uncertain')) unclearCode.push('shell_parse_uncertain')
+
+  const packageRunner = network.networkIntent === 'none'
+    ? detectPackageRunnerDownload(commandText, { projectRoot, resolvedCwd, shell: commandShell })
+    : null
+  if (packageRunner?.fromCache) {
+    // No registry access, but still code from outside the project: never a remembered grant.
+    riskSignals.push('package_runner_cached')
+    hints.push(`${packageRunner.runner} runs ${packageRunner.packageName} from the package cache; it is not installed in this project.`)
+  } else if (packageRunner) {
+    commandClass.commandClass = 'network_fetch_non_install'
+    commandClass.reasons.push('package_runner_download')
+    network = { ...network, networkIntent: 'registry_only', reasons: [...network.reasons, 'package_runner_download'] }
+    riskSignals.push('package_runner_download')
+    hints.push(`${packageRunner.runner} may download and run ${packageRunner.packageName} from the package registry; it is not installed in this project.`)
+  }
+
   if (projectRoot && Array.isArray(pathRefs.rawRefs) && pathRefs.rawRefs.length > 0) {
     for (const ref of pathRefs.rawRefs) {
       const token = String(ref || '').trim()
       if (!token) continue
-      const resolved = resolvePathRefForPolicy(token, {
+      const resolved = pathRefs.unresolvedRefs?.includes(token) ? '' : resolvePathRefForPolicy(token, {
         projectRoot: String(projectRoot || ''),
         resolvedCwd,
       })
       if (!resolved) {
-        if (
-          /%userprofile%|\$userprofile|\$home|\$\{home\}|^~([\\/]|$)|^\/(users|home|etc|usr|var)\b/i.test(token)
-          || /^[a-zA-Z]:\\users\\|^[a-zA-Z]:\\windows\\|^[a-zA-Z]:\\program files/i.test(token)
-        ) {
-          unresolvedPathRefHints.push(token)
-        }
+        unresolvedPathRefHints.push(token)
         continue
       }
       if (isPathWithinRootPath(resolved, projectRoot)) {
@@ -410,6 +336,8 @@ export function buildRunCommandPolicySummary(projectRoot, {
   if (privateNetworkHosts.length > 0) riskSignals.push('private_network_target')
   if (install.isGlobalOrSystemInstall) riskSignals.push('global_or_system_install')
   if (privilegedHostOperation.detected) riskSignals.push('privileged_host_operation')
+  if (refusedHostOperation.detected) riskSignals.push('prohibited_host_operation')
+  if (gitConfigurationChange || shellWrites.gitMetadataWrite) riskSignals.push('git_metadata_mutation')
   if (commandClass.commandClass === 'unknown_or_high_risk') riskSignals.push('unknown_command_class')
 
   if (envOverrideKeys.length > 0) {
@@ -458,8 +386,10 @@ export function buildRunCommandPolicySummary(projectRoot, {
 
   return {
     type: 'run_command_policy_v1',
+    ...localModelCommandFacts(commandText, { shell: commandShell }),
     profileHint,
     commandClass: commandClass.commandClass,
+    shellOverwriteDetected: shellTracking.overwrites,
     shellPreference,
     requestedCwd,
     requestedCwdAbsolute,
@@ -478,8 +408,23 @@ export function buildRunCommandPolicySummary(projectRoot, {
     },
     networkIntent: network.networkIntent,
     networkHosts: Array.isArray(network.hostHints) ? network.hostHints : [],
+    packageRunner,
     privateNetworkHosts,
     privilegedHostOperation,
+    consentClasses,
+    dataFolderAccess,
+    refusedHostOperation,
+    gitConfigurationChange,
+    gitMetadataWrite: shellWrites.gitMetadataWrite,
+    deleteIntent,
+    deleteScope: {
+      protectedTargets: deleteScope.protectedTargets,
+      outsideTargets: deleteScope.outsideTargets,
+      tempTargets: deleteScope.tempTargets,
+      unresolvedTargets: deleteScope.unresolvedTargets,
+      namedProtected: deleteScope.namedProtected,
+    },
+    unclearCode,
     install: {
       isInstallLike: !!install.isInstallLike,
       isGlobalOrSystemInstall: !!install.isGlobalOrSystemInstall,
@@ -494,6 +439,10 @@ export function buildRunCommandPolicySummary(projectRoot, {
 
 export function evaluateRunCommandPolicyDecision(policySummary, settings = {}) {
   const policy = policySummary && typeof policySummary === 'object' ? policySummary : {}
+  if (settings?.agentDelegationEnabled === false && policy.localModelExecution === true) {
+    return { decision: 'deny', reasons: ['agent_delegation_disabled'], hints: [LOCAL_MODEL_COMMAND_REFUSAL],
+      executionTarget: 'host', elevationRequired: false, denied: true, hardRefusal: true }
+  }
   const commandClass = String(policy.commandClass || 'unknown_or_high_risk').trim() || 'unknown_or_high_risk'
   const normalizedSettings = settings && typeof settings === 'object' ? settings : {}
   const installSandboxEnabled = normalizedSettings.installSandboxEnabled === true
@@ -530,6 +479,9 @@ export function evaluateRunCommandPolicyDecision(policySummary, settings = {}) {
     ? privilegedHostOperation.reasons.map((v) => String(v || '').trim()).filter(Boolean)
     : []
   const privilegedHostOpDetected = privilegedHostOperation.detected === true || privilegedReasons.length > 0
+  const consentClasses = toStringList(policy.consentClasses)
+  const privilegedHardRefusal = privilegedHostOpDetected && (privilegedReasons.length === 0
+    || privilegedReasons.some(reason => !['service_control', 'registry_mutation'].includes(reason)))
   const envOverridesRequested = policy.envOverridesRequested === true
     || (Array.isArray(policy.envOverrideKeys) && policy.envOverrideKeys.length > 0)
   const cwdOutsideWorkspace = policy.cwdOutsideWorkspace === true
@@ -541,6 +493,38 @@ export function evaluateRunCommandPolicyDecision(policySummary, settings = {}) {
   const reasons = []
   const hints = []
   let decision = 'allow'
+
+  if (policy.dataFolderAccess?.vaultAccess === true) {
+    return { decision: 'deny', reasons: ['saved_keys_vault_protected'], hints: [VAULT_SHELL_REFUSAL_HINT],
+      executionTarget: 'host', elevationRequired: false, denied: true, hardRefusal: true }
+  }
+
+  const refusedReasons = toStringList(policy.refusedHostOperation?.reasons)
+  if (refusedReasons.length > 0) {
+    return {
+      decision: 'deny', reasons: ['prohibited_host_operation', ...refusedReasons],
+      hints: [...refusedReasons.map(reason => REFUSED_OPERATION_MESSAGES[reason]).filter(Boolean),
+        'This operation is refused in every permission mode, including Full access.'],
+      executionTarget: 'host', elevationRequired: false, denied: true, hardRefusal: true,
+    }
+  }
+
+  // Drives, profiles, system folders and ADDOM's data are refused in every mode; Full access does not lift it.
+  const protectedTargets = Array.isArray(policy.deleteScope?.protectedTargets) ? policy.deleteScope.protectedTargets : []
+  if (protectedTargets.length > 0) {
+    return {
+      decision: 'deny',
+      reasons: ['protected_place_delete'],
+      hints: [
+        ...protectedTargets.map((target) => `Deleting or moving ${target.path} is refused in every permission mode: it is or holds a protected place (${target.label}).`),
+        'If this is really needed, do it yourself outside ADDOM.',
+      ],
+      executionTarget: 'host',
+      elevationRequired: false,
+      denied: true,
+      hardRefusal: true,
+    }
+  }
 
   if (envOverridesRequested) {
     return {
@@ -562,7 +546,7 @@ export function evaluateRunCommandPolicyDecision(policySummary, settings = {}) {
       denied: true,
     }
   }
-  if (privilegedHostOpDetected && !allowPrivilegedHostOps) {
+  if (privilegedHardRefusal && !allowPrivilegedHostOps) {
     return {
       decision: 'deny',
       reasons: ['privileged_host_operation_hard_denied', ...privilegedReasons],
@@ -572,7 +556,7 @@ export function evaluateRunCommandPolicyDecision(policySummary, settings = {}) {
       denied: true,
     }
   }
-  if (hasPrivateNetworkTargets && !allowPrivateNetworkTargets) {
+  if (privateNetworkHosts.some((host) => !isLoopbackNetworkHost(host)) && !allowPrivateNetworkTargets) {
     return {
       decision: 'deny',
       reasons: ['private_network_target_hard_denied'],
@@ -582,6 +566,18 @@ export function evaluateRunCommandPolicyDecision(policySummary, settings = {}) {
       denied: true,
     }
   }
+
+  // Deleting or moving away an outside place asks each time, Full access included, and is never remembered.
+  // Full access goes by the resolved targets, so the system temp folder runs without asking there.
+  const deleteScope = policy.deleteScope && typeof policy.deleteScope === 'object' ? policy.deleteScope : {}
+  const outsideDeleteTargets = toStringList(deleteScope.outsideTargets)
+  const unresolvedDeleteTargets = toStringList(deleteScope.unresolvedTargets)
+  const namedProtected = toStringList(deleteScope.namedProtected)
+  const tempDeleteTargets = hostFullAccessApproved ? [] : toStringList(deleteScope.tempTargets)
+  const confirmEachTime = outsideDeleteTargets.length > 0 || unresolvedDeleteTargets.length > 0 || tempDeleteTargets.length > 0
+    || namedProtected.length > 0 || (
+    policy.deleteIntent === true && (hasExternalPathRisk || cwdOutsideWorkspace) && !hostFullAccessApproved
+  )
 
   if (hostFullAccessApproved) {
     reasons.push('host_full_access_override')
@@ -623,11 +619,11 @@ export function evaluateRunCommandPolicyDecision(policySummary, settings = {}) {
       hints.push('External network fetch detected. Explicit host_full_access approval is required.')
     }
   } else if (commandClass === 'unknown_or_high_risk') {
-    const confinedUnknownCommand = !hasExternalPathRisk
-      && String(policy.networkIntent || '') !== 'external'
+    const otherwiseConfined = String(policy.networkIntent || '') !== 'external'
       && !hasPrivateNetworkTargets
-      && !privilegedHostOpDetected
-    if (confinedUnknownCommand) {
+      && (!privilegedHostOpDetected || consentClasses.includes('host_configuration_mutation'))
+    // Outside paths alone ask: the external-path and outside-delete checks below raise the prompt.
+    if (otherwiseConfined) {
       decision = 'allow_with_warning'
       reasons.push('unknown_command_class')
       hints.push('Classifier confidence is low. Review command intent before allowing.')
@@ -668,7 +664,8 @@ export function evaluateRunCommandPolicyDecision(policySummary, settings = {}) {
     } else {
       decision = 'require_elevation'
       reasons.push('external_path_access')
-      hints.push('Command references path(s) outside the project root; explicit host_full_access approval is required.')
+      const named = [...new Set([...resolvedExternalPaths, ...unresolvedPathHints, ...externalPathHints])].slice(0, 3)
+      hints.push(`Command references path(s) outside the project root${named.length ? `: ${named.join(', ')}` : ''}; explicit host_full_access approval is required.`)
     }
   }
   if (decision !== 'deny' && hasPrivateNetworkTargets) {
@@ -691,6 +688,53 @@ export function evaluateRunCommandPolicyDecision(policySummary, settings = {}) {
       hints.push('Privileged host operation detected. Explicit host_full_access approval is required.')
     }
   }
+  if (decision !== 'deny' && (policy.gitConfigurationChange === true || policy.gitMetadataWrite === true) && !hostFullAccessApproved) {
+    decision = 'require_elevation'
+    reasons.push('git_metadata_mutation')
+    hints.push('Git metadata changes can install executable helpers and hooks. Review this change before approval.')
+  }
+  if (decision !== 'deny' && policy.packageRunner?.fromCache && !hostFullAccessApproved) {
+    decision = 'require_elevation'
+    reasons.push('package_runner_cached')
+    hints.push('A package cached outside this project still requires approval before running.')
+  }
+  if (decision !== 'deny' && confirmEachTime) {
+    if (!hostFullAccessApproved) decision = 'require_elevation'
+    // Only a target known to be outside (or in the temp folder) is called outside; one ADDOM can
+    // only locate when the command runs, or a protected name, gets its own reason. A delete beside an
+    // outside path or folder has neither: its outside-path reason and the hint below say why it asks.
+    if (outsideDeleteTargets.length > 0 || tempDeleteTargets.length > 0) reasons.push('outside_workspace_delete')
+    else if (unresolvedDeleteTargets.length > 0 || namedProtected.length > 0) reasons.push('unresolved_delete_target')
+    else hints.push('Deletes or moves files in a command that also uses a path or folder outside the project.')
+    if (outsideDeleteTargets.length > 0) hints.push(`Deletes or moves outside the project: ${outsideDeleteTargets.join(', ')}.`)
+    if (unresolvedDeleteTargets.length > 0) {
+      hints.push(`Deletes or moves a target known only when the command runs: ${unresolvedDeleteTargets.join(', ')}.`)
+    }
+    if (tempDeleteTargets.length > 0) {
+      hints.push(`Deletes or moves in the system temp folder: ${tempDeleteTargets.join(', ')}. Full access runs this without asking.`)
+    }
+    if (namedProtected.length > 0) {
+      hints.push(`This command may delete or move files and names a protected place: ${namedProtected.join(', ')}. ADDOM cannot tell what it removes.`)
+    }
+    if (outsideDeleteTargets.length > 0 || unresolvedDeleteTargets.length > 0 || namedProtected.length > 0) {
+      hints.push('This asks every time, in every permission mode.')
+    }
+  }
+  // Fail closed: code that cannot be read before it runs asks instead of running on its own.
+  const unclearCode = toStringList(policy.unclearCode)
+  if (decision !== 'deny' && unclearCode.length > 0 && !hostFullAccessApproved) {
+    decision = 'require_elevation'
+    reasons.push('command_not_understood', ...unclearCode)
+    hints.push('ADDOM cannot read what this command does before it runs (encoded, generated or deeply nested code).')
+  }
+
+  const consent = commandConsentDecision(policy, hostFullAccessApproved)
+  const classConfirmation = consent.reasons.length > 0
+  if (decision !== 'deny' && classConfirmation) {
+    decision = 'require_elevation'
+    reasons.push(...consent.reasons)
+    hints.push(...consent.hints)
+  }
 
   return {
     decision,
@@ -699,5 +743,10 @@ export function evaluateRunCommandPolicyDecision(policySummary, settings = {}) {
     executionTarget: decision === 'route_to_sandbox' ? 'install_sandbox' : 'host',
     elevationRequired: decision === 'require_elevation',
     denied: decision === 'deny',
+    ...((confirmEachTime || classConfirmation) && decision !== 'deny' ? { confirmEachTime: true } : {}),
   }
+}
+
+function toStringList(value) {
+  return Array.isArray(value) ? value.map((item) => String(item || '').trim()).filter(Boolean) : []
 }

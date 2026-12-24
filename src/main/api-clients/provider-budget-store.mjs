@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { normalizeProviderBudgetObservation } from './provider-budget-observation.mjs'
 import { getDb } from '../memory/db.mjs'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -282,52 +283,6 @@ export function cleanupProviderBudgetProfiles({
   }
 }
 
-export function summarizeProviderBudgetProfiles({
-  providerId = '',
-  nowMs = now(),
-} = {}) {
-  const normalizedProviderId = normalizeLowerId(providerId)
-  const profiles = listProviderBudgetProfiles({ providerId: normalizedProviderId })
-  let activeCount = 0
-  let staleCount = 0
-  let expiredCount = 0
-  let pruneEligibleCount = 0
-  let invalidCount = 0
-  let manualOverrideCount = 0
-  let lastObservedAt = 0
-  let lastResolvedAt = 0
-
-  for (const profile of profiles) {
-    const lifecycle = getProviderBudgetProfileLifecycle(profile, { nowMs })
-    if (lifecycle.invalid) {
-      invalidCount += 1
-    } else if (lifecycle.expired) {
-      expiredCount += 1
-    } else if (lifecycle.stale) {
-      staleCount += 1
-    } else {
-      activeCount += 1
-    }
-    if (lifecycle.pruneEligible) pruneEligibleCount += 1
-    if (lifecycle.manualOverridePresent) manualOverrideCount += 1
-    lastObservedAt = Math.max(lastObservedAt, lifecycle.observationTimestamp)
-    lastResolvedAt = Math.max(lastResolvedAt, normalizePositiveInt(profile?.lastResolvedAt))
-  }
-
-  return {
-    providerId: normalizedProviderId,
-    totalCount: profiles.length,
-    activeCount,
-    staleCount,
-    expiredCount,
-    pruneEligibleCount,
-    invalidCount,
-    manualOverrideCount,
-    lastObservedAt,
-    lastResolvedAt,
-  }
-}
-
 export function upsertProviderBudgetObservation(observation = {}) {
   const providerId = normalizeLowerId(observation.providerId)
   const organizationId = normalizeId(observation.organizationId)
@@ -450,42 +405,35 @@ export function upsertProviderBudgetObservation(observation = {}) {
   })
 }
 
-export function resetProviderBudgetProfiles({
+export function persistProviderBudgetObservation({
   providerId = '',
-  organizationId = '',
-  workspaceId = '',
-  credentialFingerprint = '',
+  apiKey = '',
+  modelId = '',
+  observationSource = 'success_response',
+  headers = null,
+  error = null,
+  observedAt = Date.now(),
 } = {}) {
-  const normalizedProviderId = normalizeLowerId(providerId)
-  const normalizedOrganizationId = normalizeId(organizationId)
-  const normalizedWorkspaceId = normalizeId(workspaceId)
-  const normalizedCredentialFingerprint = normalizeId(credentialFingerprint)
-  const where = []
-  const values = []
+  const observation = normalizeProviderBudgetObservation({
+    providerId,
+    apiKey,
+    modelId,
+    observationSource,
+    headers,
+    error,
+    observedAt,
+  })
+  if (!observation) return null
 
-  if (normalizedProviderId) {
-    where.push('provider_id = ?')
-    values.push(normalizedProviderId)
+  try {
+    return upsertProviderBudgetObservation(observation)
+  } catch (persistError) {
+    console.warn('[provider-budget-observation]', {
+      providerId: normalizeLowerId(providerId),
+      modelId: String(modelId || '').trim(),
+      observationSource,
+      error: String(persistError?.message || persistError || '').trim(),
+    })
+    return null
   }
-  if (normalizedOrganizationId) {
-    where.push('organization_id = ?')
-    values.push(normalizedOrganizationId)
-  }
-  if (normalizedWorkspaceId) {
-    where.push('workspace_id = ?')
-    values.push(normalizedWorkspaceId)
-  }
-  if (normalizedCredentialFingerprint) {
-    where.push('credential_fingerprint = ?')
-    values.push(normalizedCredentialFingerprint)
-  }
-
-  const result = where.length > 0
-    ? getDb().prepare(`DELETE FROM provider_budget_profiles WHERE ${where.join(' AND ')}`).run(...values)
-    : getDb().prepare('DELETE FROM provider_budget_profiles').run()
-  return normalizePositiveInt(result?.changes)
-}
-
-export function clearAllProviderBudgetProfiles() {
-  return resetProviderBudgetProfiles()
 }

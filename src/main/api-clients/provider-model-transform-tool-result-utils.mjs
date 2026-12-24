@@ -266,10 +266,6 @@ export function normalizeToolResultMediaMessages(messages = [], options = {}) {
   return (Array.isArray(messages) ? messages : []).map((message) => adaptNormalizedMessage({ message, ...options }))
 }
 
-export function adaptNormalizedToolResultMessage(message = {}, options = {}) {
-  return adaptNormalizedMessage({ message, ...options })
-}
-
 export function adaptNormalizedToolResultMessages(message = {}, options = {}) {
   if (options?.separateToolResultImages !== true) {
     return [adaptNormalizedMessage({ message, ...options })]

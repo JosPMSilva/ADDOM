@@ -50,7 +50,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
     },
     "moonshot": {
       "source": "models.dev",
-      "sourceUrl": "https://platform.moonshot.ai/docs/api/chat",
+      "sourceUrl": "https://platform.kimi.ai/docs/api/chat",
       "sourceFile": "providers/moonshotai/provider.toml",
       "verifiedAt": null,
       "trustLevel": "estimated",
@@ -163,210 +163,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
   },
   "modelsByProviderId": {
     "openai": {
-      "chatgpt-image-latest": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/chatgpt-image-latest.toml",
-        "verifiedAt": "2025-12-16",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "missing",
-            "trustLevel": "unknown",
-            "requiresOverride": false,
-            "reason": "missing_generated_value"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gpt-3.5-turbo": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-3.5-turbo.toml",
-        "verifiedAt": "2023-11-06",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gpt-4": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-4.toml",
-        "verifiedAt": "2024-04-09",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gpt-4-turbo": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-4-turbo.toml",
-        "verifiedAt": "2024-04-09",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "gpt-4.1": {
         "source": "models.dev",
         "sourceUrl": "https://platform.openai.com/docs/models",
@@ -469,113 +265,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "gpt-4.1-nano": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-4.1-nano.toml",
-        "verifiedAt": "2025-04-14",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "gpt-4o": {
         "source": "models.dev",
         "sourceUrl": "https://platform.openai.com/docs/models",
         "sourceFile": "providers/openai/models/gpt-4o.toml",
         "verifiedAt": "2024-08-06",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gpt-4o-2024-05-13": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-4o-2024-05-13.toml",
-        "verifiedAt": "2024-05-13",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -826,108 +520,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "gpt-5-chat-latest": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-5-chat-latest.toml",
-        "verifiedAt": "2025-08-07",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gpt-5-codex": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-5-codex.toml",
-        "verifiedAt": "2025-09-15",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "gpt-5-mini": {
         "source": "models.dev",
         "sourceUrl": "https://platform.openai.com/docs/models",
@@ -1132,316 +724,10 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "gpt-5.1-chat-latest": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-5.1-chat-latest.toml",
-        "verifiedAt": "2025-11-13",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gpt-5.1-codex": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-5.1-codex.toml",
-        "verifiedAt": "2025-11-13",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gpt-5.1-codex-max": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-5.1-codex-max.toml",
-        "verifiedAt": "2025-11-13",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gpt-5.1-codex-mini": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-5.1-codex-mini.toml",
-        "verifiedAt": "2025-11-13",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "gpt-5.2": {
         "source": "models.dev",
         "sourceUrl": "https://platform.openai.com/docs/models",
         "sourceFile": "providers/openai/models/gpt-5.2.toml",
-        "verifiedAt": "2025-12-11",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gpt-5.2-chat-latest": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-5.2-chat-latest.toml",
-        "verifiedAt": "2025-12-11",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gpt-5.2-codex": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-5.2-codex.toml",
         "verifiedAt": "2025-12-11",
         "trustLevel": "estimated",
         "fields": {
@@ -1540,112 +826,10 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "gpt-5.3-chat-latest": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-5.3-chat-latest.toml",
-        "verifiedAt": "2026-03-03",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "gpt-5.3-codex": {
         "source": "models.dev",
         "sourceUrl": "https://platform.openai.com/docs/models",
         "sourceFile": "providers/openai/models/gpt-5.3-codex.toml",
-        "verifiedAt": "2026-02-05",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gpt-5.3-codex-spark": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-5.3-codex-spark.toml",
         "verifiedAt": "2026-02-05",
         "trustLevel": "estimated",
         "fields": {
@@ -2203,19 +1387,19 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "gpt-image-1": {
+      "gpt-6-astra": {
         "source": "models.dev",
         "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-image-1.toml",
-        "verifiedAt": "2025-04-24",
+        "sourceFile": "providers/openai/models/gpt-6-astra.toml",
+        "verifiedAt": "2026-09-04",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
             "fieldPath": "model.pricing",
-            "state": "missing",
-            "trustLevel": "unknown",
+            "state": "generated",
+            "trustLevel": "estimated",
             "requiresOverride": false,
-            "reason": "missing_generated_value"
+            "reason": "generated_from_models_dev"
           },
           "limits": {
             "fieldPath": "model.limits",
@@ -2254,19 +1438,19 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "gpt-image-1-mini": {
+      "gpt-6-astra-healthcare": {
         "source": "models.dev",
         "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-image-1-mini.toml",
-        "verifiedAt": "2025-09-26",
+        "sourceFile": "providers/openai/models/gpt-6-astra-healthcare.toml",
+        "verifiedAt": "2026-11-24",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
             "fieldPath": "model.pricing",
-            "state": "missing",
-            "trustLevel": "unknown",
+            "state": "generated",
+            "trustLevel": "estimated",
             "requiresOverride": false,
-            "reason": "missing_generated_value"
+            "reason": "generated_from_models_dev"
           },
           "limits": {
             "fieldPath": "model.limits",
@@ -2305,19 +1489,580 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "gpt-image-1.5": {
+      "gpt-6-luna": {
         "source": "models.dev",
         "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-image-1.5.toml",
-        "verifiedAt": "2025-11-25",
+        "sourceFile": "providers/openai/models/gpt-6-luna.toml",
+        "verifiedAt": "2026-09-22",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
             "fieldPath": "model.pricing",
-            "state": "missing",
-            "trustLevel": "unknown",
+            "state": "generated",
+            "trustLevel": "estimated",
             "requiresOverride": false,
-            "reason": "missing_generated_value"
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gpt-6-sol": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.openai.com/docs/models",
+        "sourceFile": "providers/openai/models/gpt-6-sol.toml",
+        "verifiedAt": "2026-09-22",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gpt-6.1-sol": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.openai.com/docs/models",
+        "sourceFile": "providers/openai/models/gpt-6.1-sol.toml",
+        "verifiedAt": "2026-09-29",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gpt-6.1-sol-healthcare": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.openai.com/docs/models",
+        "sourceFile": "providers/openai/models/gpt-6.1-sol-healthcare.toml",
+        "verifiedAt": "2026-11-24",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gpt-6.1-terra": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.openai.com/docs/models",
+        "sourceFile": "providers/openai/models/gpt-6.1-terra.toml",
+        "verifiedAt": "2026-10-26",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gpt-6.2-astra": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.openai.com/docs/models",
+        "sourceFile": "providers/openai/models/gpt-6.2-astra.toml",
+        "verifiedAt": "2026-11-17",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gpt-6.2-astra-healthcare": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.openai.com/docs/models",
+        "sourceFile": "providers/openai/models/gpt-6.2-astra-healthcare.toml",
+        "verifiedAt": "2026-11-24",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gpt-6.2-sol": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.openai.com/docs/models",
+        "sourceFile": "providers/openai/models/gpt-6.2-sol.toml",
+        "verifiedAt": "2026-11-17",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gpt-6.2-sol-healthcare": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.openai.com/docs/models",
+        "sourceFile": "providers/openai/models/gpt-6.2-sol-healthcare.toml",
+        "verifiedAt": "2026-11-24",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gpt-6.3-astra": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.openai.com/docs/models",
+        "sourceFile": "providers/openai/models/gpt-6.3-astra.toml",
+        "verifiedAt": "2026-12-11",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gpt-daybreak-blue-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.openai.com/docs/models",
+        "sourceFile": "providers/openai/models/gpt-daybreak-blue-latest.toml",
+        "verifiedAt": "2026-08-07",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gpt-daybreak-red-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.openai.com/docs/models",
+        "sourceFile": "providers/openai/models/gpt-daybreak-red-latest.toml",
+        "verifiedAt": "2026-08-07",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
           },
           "limits": {
             "fieldPath": "model.limits",
@@ -2365,163 +2110,10 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "fields": {
           "pricing": {
             "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
+            "state": "missing",
             "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gpt-realtime-2.1": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/gpt-realtime-2.1.toml",
-        "verifiedAt": "2026-07-06",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
             "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "o1": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/o1.toml",
-        "verifiedAt": "2024-12-05",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "o1-pro": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/o1-pro.toml",
-        "verifiedAt": "2025-03-19",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
+            "reason": "missing_generated_value"
           },
           "limits": {
             "fieldPath": "model.limits",
@@ -2611,215 +2203,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "o3-deep-research": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/o3-deep-research.toml",
-        "verifiedAt": "2024-06-26",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "o3-mini": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/o3-mini.toml",
-        "verifiedAt": "2025-01-29",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "o3-pro": {
         "source": "models.dev",
         "sourceUrl": "https://platform.openai.com/docs/models",
         "sourceFile": "providers/openai/models/o3-pro.toml",
         "verifiedAt": "2025-06-10",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "o4-mini": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/o4-mini.toml",
-        "verifiedAt": "2025-04-16",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "o4-mini-deep-research": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.openai.com/docs/models",
-        "sourceFile": "providers/openai/models/o4-mini-deep-research.toml",
-        "verifiedAt": "2024-06-26",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -3072,6 +2460,108 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "claude-fable-5-1": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.anthropic.com/en/docs/about-claude/models",
+        "sourceFile": "providers/anthropic/models/claude-fable-5-1.toml",
+        "verifiedAt": "2026-09-01",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "claude-fable-5-2": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.anthropic.com/en/docs/about-claude/models",
+        "sourceFile": "providers/anthropic/models/claude-fable-5-2.toml",
+        "verifiedAt": "2026-11-09",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "claude-haiku-4-5": {
         "source": "models.dev",
         "sourceUrl": "https://docs.anthropic.com/en/docs/about-claude/models",
@@ -3174,62 +2664,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "claude-opus-4-1": {
+      "claude-haiku-5-5": {
         "source": "models.dev",
         "sourceUrl": "https://docs.anthropic.com/en/docs/about-claude/models",
-        "sourceFile": "providers/anthropic/models/claude-opus-4-1.toml",
-        "verifiedAt": "2025-08-05",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "claude-opus-4-1-20250805": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.anthropic.com/en/docs/about-claude/models",
-        "sourceFile": "providers/anthropic/models/claude-opus-4-1-20250805.toml",
-        "verifiedAt": "2025-08-05",
+        "sourceFile": "providers/anthropic/models/claude-haiku-5-5.toml",
+        "verifiedAt": "2026-10-07",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -3331,7 +2770,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://docs.anthropic.com/en/docs/about-claude/models",
         "sourceFile": "providers/anthropic/models/claude-opus-4-5-20251101.toml",
-        "verifiedAt": "2025-11-01",
+        "verifiedAt": "2025-11-24",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -3531,11 +2970,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "claude-sonnet-4-5": {
+      "claude-opus-5": {
         "source": "models.dev",
         "sourceUrl": "https://docs.anthropic.com/en/docs/about-claude/models",
-        "sourceFile": "providers/anthropic/models/claude-sonnet-4-5.toml",
-        "verifiedAt": "2025-09-29",
+        "sourceFile": "providers/anthropic/models/claude-opus-5.toml",
+        "verifiedAt": "2026-07-24",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -3582,11 +3021,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "claude-sonnet-4-5-20250929": {
+      "claude-opus-5-5": {
         "source": "models.dev",
         "sourceUrl": "https://docs.anthropic.com/en/docs/about-claude/models",
-        "sourceFile": "providers/anthropic/models/claude-sonnet-4-5-20250929.toml",
-        "verifiedAt": "2025-09-29",
+        "sourceFile": "providers/anthropic/models/claude-opus-5-5.toml",
+        "verifiedAt": "2026-09-22",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -3734,14 +3173,65 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
             "reason": "availability_must_be_resolved_locally"
           }
         }
+      },
+      "claude-sonnet-5-5": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.anthropic.com/en/docs/about-claude/models",
+        "sourceFile": "providers/anthropic/models/claude-sonnet-5-5.toml",
+        "verifiedAt": "2026-09-28",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
       }
     },
     "gemini": {
-      "gemini-2.0-flash": {
+      "deep-research-max-preview-04-2026": {
         "source": "models.dev",
         "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
-        "sourceFile": "providers/google/models/gemini-2.0-flash.toml",
-        "verifiedAt": "2024-12-11",
+        "sourceFile": "providers/google/models/deep-research-max-preview-04-2026.toml",
+        "verifiedAt": "2026-04-21",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -3788,11 +3278,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "gemini-2.0-flash-lite": {
+      "deep-research-preview-04-2026": {
         "source": "models.dev",
         "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
-        "sourceFile": "providers/google/models/gemini-2.0-flash-lite.toml",
-        "verifiedAt": "2024-12-11",
+        "sourceFile": "providers/google/models/deep-research-preview-04-2026.toml",
+        "verifiedAt": "2026-04-21",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -3894,7 +3384,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
         "sourceFile": "providers/google/models/gemini-2.5-flash-image.toml",
-        "verifiedAt": "2025-08-26",
+        "verifiedAt": "2025-10-02",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -3945,7 +3435,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
         "sourceFile": "providers/google/models/gemini-2.5-flash-lite.toml",
-        "verifiedAt": "2025-06-17",
+        "verifiedAt": "2025-07-22",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -4196,11 +3686,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "gemini-3-pro-image-preview": {
+      "gemini-3-pro-image": {
         "source": "models.dev",
         "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
-        "sourceFile": "providers/google/models/gemini-3-pro-image-preview.toml",
-        "verifiedAt": "2025-11-20",
+        "sourceFile": "providers/google/models/gemini-3-pro-image.toml",
+        "verifiedAt": "2026-05-28",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -4247,62 +3737,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "gemini-3-pro-preview": {
+      "gemini-3.1-flash-image": {
         "source": "models.dev",
         "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
-        "sourceFile": "providers/google/models/gemini-3-pro-preview.toml",
-        "verifiedAt": "2025-11-18",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "gemini-3.1-flash-image-preview": {
-        "source": "models.dev",
-        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
-        "sourceFile": "providers/google/models/gemini-3.1-flash-image-preview.toml",
-        "verifiedAt": "2026-02-26",
+        "sourceFile": "providers/google/models/gemini-3.1-flash-image.toml",
+        "verifiedAt": "2026-05-28",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -4400,11 +3839,113 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "gemini-3.1-flash-lite-preview": {
+      "gemini-3.1-flash-lite-image": {
         "source": "models.dev",
         "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
-        "sourceFile": "providers/google/models/gemini-3.1-flash-lite-preview.toml",
-        "verifiedAt": "2026-03-03",
+        "sourceFile": "providers/google/models/gemini-3.1-flash-lite-image.toml",
+        "verifiedAt": "2026-06-30",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gemini-3.1-flash-live-preview": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/gemini-3.1-flash-live-preview.toml",
+        "verifiedAt": "2026-03-26",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gemini-3.1-flash-tts-preview": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/gemini-3.1-flash-tts-preview.toml",
+        "verifiedAt": "2026-04-15",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -4604,11 +4145,521 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "gemini-3.5-flash-lite": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/gemini-3.5-flash-lite.toml",
+        "verifiedAt": "2026-07-21",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gemini-3.5-live-translate-preview": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/gemini-3.5-live-translate-preview.toml",
+        "verifiedAt": "2026-06-09",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gemini-3.6-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/gemini-3.6-flash.toml",
+        "verifiedAt": "2026-07-21",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gemini-3.7-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/gemini-3.7-flash.toml",
+        "verifiedAt": "2026-08-13",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gemini-3.8-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/gemini-3.8-flash.toml",
+        "verifiedAt": "2026-09-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gemini-4-argon": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/gemini-4-argon.toml",
+        "verifiedAt": "2026-10-13",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gemini-4-carbon": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/gemini-4-carbon.toml",
+        "verifiedAt": "2026-11-10",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gemini-4-hydrogen": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/gemini-4-hydrogen.toml",
+        "verifiedAt": "2026-11-12",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gemini-4-neon": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/gemini-4-neon.toml",
+        "verifiedAt": "2026-11-18",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "gemini-embedding-001": {
         "source": "models.dev",
         "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
         "sourceFile": "providers/google/models/gemini-embedding-001.toml",
-        "verifiedAt": "2025-05-20",
+        "verifiedAt": "2025-07-14",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "gemini-embedding-2": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/gemini-embedding-2.toml",
+        "verifiedAt": "2026-04-22",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -4659,7 +4710,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
         "sourceFile": "providers/google/models/gemini-flash-latest.toml",
-        "verifiedAt": "2025-09-25",
+        "verifiedAt": "2026-09-02",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -4710,7 +4761,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
         "sourceFile": "providers/google/models/gemini-flash-lite-latest.toml",
-        "verifiedAt": "2025-09-25",
+        "verifiedAt": "2026-07-21",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -4757,11 +4808,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "gemini-omni-flash-preview": {
+      "gemini-pro-latest": {
         "source": "models.dev",
         "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
-        "sourceFile": "providers/google/models/gemini-omni-flash-preview.toml",
-        "verifiedAt": "2026-06-30",
+        "sourceFile": "providers/google/models/gemini-pro-latest.toml",
+        "verifiedAt": "2026-02-19",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -4817,10 +4868,10 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "fields": {
           "pricing": {
             "fieldPath": "model.pricing",
-            "state": "missing",
-            "trustLevel": "unknown",
+            "state": "generated",
+            "trustLevel": "estimated",
             "requiresOverride": false,
-            "reason": "missing_generated_value"
+            "reason": "generated_from_models_dev"
           },
           "limits": {
             "fieldPath": "model.limits",
@@ -4864,6 +4915,108 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
         "sourceFile": "providers/google/models/gemma-4-31b-it.toml",
         "verifiedAt": "2026-04-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "lyria-3-clip-preview": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/lyria-3-clip-preview.toml",
+        "verifiedAt": "2026-03-25",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "missing",
+            "trustLevel": "unknown",
+            "requiresOverride": false,
+            "reason": "missing_generated_value"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "lyria-3-pro-preview": {
+        "source": "models.dev",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/models",
+        "sourceFile": "providers/google/models/lyria-3-pro-preview.toml",
+        "verifiedAt": "2026-03-25",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -4912,317 +5065,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
       }
     },
     "moonshot": {
-      "kimi-k2-0711-preview": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.moonshot.ai/docs/api/chat",
-        "sourceFile": "providers/moonshotai/models/kimi-k2-0711-preview.toml",
-        "verifiedAt": "2025-07-14",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "kimi-k2-0905-preview": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.moonshot.ai/docs/api/chat",
-        "sourceFile": "providers/moonshotai/models/kimi-k2-0905-preview.toml",
-        "verifiedAt": "2025-09-05",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "kimi-k2-thinking": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.moonshot.ai/docs/api/chat",
-        "sourceFile": "providers/moonshotai/models/kimi-k2-thinking.toml",
-        "verifiedAt": "2025-11-06",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "kimi-k2-thinking-turbo": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.moonshot.ai/docs/api/chat",
-        "sourceFile": "providers/moonshotai/models/kimi-k2-thinking-turbo.toml",
-        "verifiedAt": "2025-11-06",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "kimi-k2-turbo-preview": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.moonshot.ai/docs/api/chat",
-        "sourceFile": "providers/moonshotai/models/kimi-k2-turbo-preview.toml",
-        "verifiedAt": "2025-09-05",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "kimi-k2.5": {
-        "source": "models.dev",
-        "sourceUrl": "https://platform.moonshot.ai/docs/api/chat",
-        "sourceFile": "providers/moonshotai/models/kimi-k2.5.toml",
-        "verifiedAt": "2026-01",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "kimi-k2.6": {
         "source": "models.dev",
-        "sourceUrl": "https://platform.moonshot.ai/docs/api/chat",
+        "sourceUrl": "https://platform.kimi.ai/docs/api/chat",
         "sourceFile": "providers/moonshotai/models/kimi-k2.6.toml",
-        "verifiedAt": "2026-04-21",
+        "verifiedAt": "2026-04-20",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -5271,7 +5118,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
       },
       "kimi-k2.7-code": {
         "source": "models.dev",
-        "sourceUrl": "https://platform.moonshot.ai/docs/api/chat",
+        "sourceUrl": "https://platform.kimi.ai/docs/api/chat",
         "sourceFile": "providers/moonshotai/models/kimi-k2.7-code.toml",
         "verifiedAt": "2026-06-12",
         "trustLevel": "estimated",
@@ -5322,9 +5169,162 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
       },
       "kimi-k2.7-code-highspeed": {
         "source": "models.dev",
-        "sourceUrl": "https://platform.moonshot.ai/docs/api/chat",
+        "sourceUrl": "https://platform.kimi.ai/docs/api/chat",
         "sourceFile": "providers/moonshotai/models/kimi-k2.7-code-highspeed.toml",
         "verifiedAt": "2026-06-12",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "kimi-k3": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.kimi.ai/docs/api/chat",
+        "sourceFile": "providers/moonshotai/models/kimi-k3.toml",
+        "verifiedAt": "2026-07-16",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "kimi-k3.1-pro": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.kimi.ai/docs/api/chat",
+        "sourceFile": "providers/moonshotai/models/kimi-k3.1-pro.toml",
+        "verifiedAt": "2026-10-23",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "kimi-k3.1-pro-highspeed": {
+        "source": "models.dev",
+        "sourceUrl": "https://platform.kimi.ai/docs/api/chat",
+        "sourceFile": "providers/moonshotai/models/kimi-k3.1-pro-highspeed.toml",
+        "verifiedAt": "2026-10-23",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -5628,11 +5628,62 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "grok-build-0.1": {
+      "grok-4.6": {
         "source": "models.dev",
         "sourceUrl": "https://docs.x.ai/docs/models",
-        "sourceFile": "providers/xai/models/grok-build-0.1.toml",
-        "verifiedAt": "2026-04-16",
+        "sourceFile": "providers/xai/models/grok-4.6.toml",
+        "verifiedAt": "2026-08-12",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "grok-4.7": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.x.ai/docs/models",
+        "sourceFile": "providers/xai/models/grok-4.7.toml",
+        "verifiedAt": "2026-09-21",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -5730,57 +5781,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "grok-imagine-image-quality": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.x.ai/docs/models",
-        "sourceFile": "providers/xai/models/grok-imagine-image-quality.toml",
-        "verifiedAt": "2026-04-03",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "missing",
-            "trustLevel": "unknown",
-            "requiresOverride": false,
-            "reason": "missing_generated_value"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "grok-imagine-video": {
         "source": "models.dev",
         "sourceUrl": "https://docs.x.ai/docs/models",
@@ -5831,9 +5831,162 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
             "reason": "availability_must_be_resolved_locally"
           }
         }
+      },
+      "grok-imagine-video-1.5": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.x.ai/docs/models",
+        "sourceFile": "providers/xai/models/grok-imagine-video-1.5.toml",
+        "verifiedAt": "2026-05-30",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "missing",
+            "trustLevel": "unknown",
+            "requiresOverride": false,
+            "reason": "missing_generated_value"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "grok-imagine-video-1.5-lite": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.x.ai/docs/models",
+        "sourceFile": "providers/xai/models/grok-imagine-video-1.5-lite.toml",
+        "verifiedAt": "2026-10-01",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "missing",
+            "trustLevel": "unknown",
+            "requiresOverride": false,
+            "reason": "missing_generated_value"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
       }
     },
     "groq": {
+      "allam-2-7b": {
+        "source": "models.dev",
+        "sourceUrl": "https://console.groq.com/docs/models",
+        "sourceFile": "providers/groq/models/allam-2-7b.toml",
+        "verifiedAt": "2025-01-23",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "canopylabs/orpheus-arabic-saudi": {
         "source": "models.dev",
         "sourceUrl": "https://console.groq.com/docs/models",
@@ -5890,108 +6043,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "sourceUrl": "https://console.groq.com/docs/models",
         "sourceFile": "providers/groq/models/canopylabs/orpheus-v1-english.toml",
         "verifiedAt": "2025-12-19",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "missing",
-            "trustLevel": "unknown",
-            "requiresOverride": false,
-            "reason": "missing_generated_value"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "groq/compound": {
-        "source": "models.dev",
-        "sourceUrl": "https://console.groq.com/docs/models",
-        "sourceFile": "providers/groq/models/groq/compound.toml",
-        "verifiedAt": "2025-09-04",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "missing",
-            "trustLevel": "unknown",
-            "requiresOverride": false,
-            "reason": "missing_generated_value"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "groq/compound-mini": {
-        "source": "models.dev",
-        "sourceUrl": "https://console.groq.com/docs/models",
-        "sourceFile": "providers/groq/models/groq/compound-mini.toml",
-        "verifiedAt": "2025-09-04",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -6140,62 +6191,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "meta-llama/llama-4-scout-17b-16e-instruct": {
-        "source": "models.dev",
-        "sourceUrl": "https://console.groq.com/docs/models",
-        "sourceFile": "providers/groq/models/meta-llama/llama-4-scout-17b-16e-instruct.toml",
-        "verifiedAt": "2025-04-05",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "meta-llama/llama-prompt-guard-2-22m": {
         "source": "models.dev",
         "sourceUrl": "https://console.groq.com/docs/models",
         "sourceFile": "providers/groq/models/meta-llama/llama-prompt-guard-2-22m.toml",
-        "verifiedAt": "2025-05-29",
+        "verifiedAt": "2025-04-29",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -6246,7 +6246,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://console.groq.com/docs/models",
         "sourceFile": "providers/groq/models/meta-llama/llama-prompt-guard-2-86m.toml",
-        "verifiedAt": "2025-05-29",
+        "verifiedAt": "2025-04-29",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -6297,7 +6297,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://console.groq.com/docs/models",
         "sourceFile": "providers/groq/models/openai/gpt-oss-120b.toml",
-        "verifiedAt": "2025-10-21",
+        "verifiedAt": "2025-08-05",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -6348,7 +6348,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://console.groq.com/docs/models",
         "sourceFile": "providers/groq/models/openai/gpt-oss-20b.toml",
-        "verifiedAt": "2025-09-25",
+        "verifiedAt": "2025-08-05",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -6399,7 +6399,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://console.groq.com/docs/models",
         "sourceFile": "providers/groq/models/openai/gpt-oss-safeguard-20b.toml",
-        "verifiedAt": "2026-06-29",
+        "verifiedAt": "2025-10-29",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -6446,11 +6446,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "qwen/qwen3-32b": {
+      "qwen/qwen3.8-27b": {
         "source": "models.dev",
         "sourceUrl": "https://console.groq.com/docs/models",
-        "sourceFile": "providers/groq/models/qwen/qwen3-32b.toml",
-        "verifiedAt": "2025-06-12",
+        "sourceFile": "providers/groq/models/qwen/qwen3.8-27b.toml",
+        "verifiedAt": "2026-08-14",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -6501,7 +6501,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://console.groq.com/docs/models",
         "sourceFile": "providers/groq/models/whisper-large-v3.toml",
-        "verifiedAt": "2025-09-05",
+        "verifiedAt": "2023-11-06",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -6601,6 +6601,57 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
       }
     },
     "mistral": {
+      "codestral-2508": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
+        "sourceFile": "providers/mistral/models/codestral-2508.toml",
+        "verifiedAt": "2025-07-30",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "codestral-latest": {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
@@ -6652,317 +6703,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "devstral-2512": {
+      "deepseek-v4-1-flash-1017": {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/devstral-2512.toml",
-        "verifiedAt": "2025-12-09",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "devstral-latest": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/devstral-latest.toml",
-        "verifiedAt": "2025-12-09",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "devstral-medium-2507": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/devstral-medium-2507.toml",
-        "verifiedAt": "2025-07-10",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "devstral-medium-latest": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/devstral-medium-latest.toml",
-        "verifiedAt": "2025-12-02",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "devstral-small-2505": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/devstral-small-2505.toml",
-        "verifiedAt": "2025-05-07",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "devstral-small-2507": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/devstral-small-2507.toml",
-        "verifiedAt": "2025-07-10",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "labs-devstral-small-2512": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/labs-devstral-small-2512.toml",
-        "verifiedAt": "2025-12-09",
+        "sourceFile": "providers/mistral/models/deepseek-v4-1-flash-1017.toml",
+        "verifiedAt": "2026-10-17",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -7060,11 +6805,113 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "magistral-small": {
+      "ministral-14b-2512": {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/magistral-small.toml",
-        "verifiedAt": "2025-03-17",
+        "sourceFile": "providers/mistral/models/ministral-14b-2512.toml",
+        "verifiedAt": "2025-12-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "ministral-14b-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
+        "sourceFile": "providers/mistral/models/ministral-14b-latest.toml",
+        "verifiedAt": "2025-12-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "ministral-3b-2512": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
+        "sourceFile": "providers/mistral/models/ministral-3b-2512.toml",
+        "verifiedAt": "2025-12-02",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -7115,7 +6962,58 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
         "sourceFile": "providers/mistral/models/ministral-3b-latest.toml",
-        "verifiedAt": "2024-10-04",
+        "verifiedAt": "2025-12-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "ministral-8b-2512": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
+        "sourceFile": "providers/mistral/models/ministral-8b-2512.toml",
+        "verifiedAt": "2025-12-02",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -7166,7 +7064,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
         "sourceFile": "providers/mistral/models/ministral-8b-latest.toml",
-        "verifiedAt": "2024-10-04",
+        "verifiedAt": "2025-12-02",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -7264,57 +7162,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "mistral-large-2411": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/mistral-large-2411.toml",
-        "verifiedAt": "2024-11-18",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "mistral-large-2512": {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
@@ -7366,113 +7213,62 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "mistral-large-4": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
+        "sourceFile": "providers/mistral/models/mistral-large-4.toml",
+        "verifiedAt": "2026-10-05",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "mistral-large-latest": {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
         "sourceFile": "providers/mistral/models/mistral-large-latest.toml",
-        "verifiedAt": "2025-12-02",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "mistral-medium-2505": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/mistral-medium-2505.toml",
-        "verifiedAt": "2025-05-07",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "mistral-medium-2508": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/mistral-medium-2508.toml",
-        "verifiedAt": "2025-08-12",
+        "verifiedAt": "2026-10-05",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -7523,7 +7319,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
         "sourceFile": "providers/mistral/models/mistral-medium-2604.toml",
-        "verifiedAt": "2026-04-29",
+        "verifiedAt": "2026-04-28",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -7574,109 +7370,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
         "sourceFile": "providers/mistral/models/mistral-medium-latest.toml",
-        "verifiedAt": "2026-04-29",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "mistral-nemo": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/mistral-nemo.toml",
-        "verifiedAt": "2024-07-01",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "mistral-small-2506": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/mistral-small-2506.toml",
-        "verifiedAt": "2025-06-20",
+        "verifiedAt": "2026-04-28",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -7825,11 +7519,113 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "open-mistral-7b": {
+      "voxtral-mini-latest": {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/open-mistral-7b.toml",
-        "verifiedAt": "2023-09-27",
+        "sourceFile": "providers/mistral/models/voxtral-mini-latest.toml",
+        "verifiedAt": "2026-02-04",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "missing",
+            "trustLevel": "unknown",
+            "requiresOverride": false,
+            "reason": "missing_generated_value"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "voxtral-mini-tts-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
+        "sourceFile": "providers/mistral/models/voxtral-mini-tts-latest.toml",
+        "verifiedAt": "2026-03-23",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "missing",
+            "trustLevel": "unknown",
+            "requiresOverride": false,
+            "reason": "missing_generated_value"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "voxtral-small-2507": {
+        "source": "models.dev",
+        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
+        "sourceFile": "providers/mistral/models/voxtral-small-2507.toml",
+        "verifiedAt": "2025-07-15",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -7876,11 +7672,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "open-mistral-nemo": {
+      "voxtral-small-latest": {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/open-mistral-nemo.toml",
-        "verifiedAt": "2024-07-01",
+        "sourceFile": "providers/mistral/models/voxtral-small-latest.toml",
+        "verifiedAt": "2025-07-15",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -7927,11 +7723,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "open-mixtral-8x22b": {
+      "zai-glm-5-3": {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/open-mixtral-8x22b.toml",
-        "verifiedAt": "2024-04-17",
+        "sourceFile": "providers/mistral/models/zai-glm-5-3.toml",
+        "verifiedAt": "2026-08-14",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -7978,11 +7774,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "open-mixtral-8x7b": {
+      "zai-glm-5-3-flash": {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/open-mixtral-8x7b.toml",
-        "verifiedAt": "2023-12-11",
+        "sourceFile": "providers/mistral/models/zai-glm-5-3-flash.toml",
+        "verifiedAt": "2026-08-26",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -8029,62 +7825,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "pixtral-12b": {
+      "zai-glm-5-4": {
         "source": "models.dev",
         "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/pixtral-12b.toml",
-        "verifiedAt": "2024-09-01",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "pixtral-large-latest": {
-        "source": "models.dev",
-        "sourceUrl": "https://docs.mistral.ai/getting-started/models/",
-        "sourceFile": "providers/mistral/models/pixtral-large-latest.toml",
-        "verifiedAt": "2024-11-04",
+        "sourceFile": "providers/mistral/models/zai-glm-5-4.toml",
+        "verifiedAt": "2026-11-23",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -8133,62 +7878,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
       }
     },
     "deepseek": {
-      "deepseek-chat": {
+      "deepseek-flash": {
         "source": "models.dev",
         "sourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
-        "sourceFile": "providers/deepseek/models/deepseek-chat.toml",
-        "verifiedAt": "2026-02-28",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "deepseek-reasoner": {
-        "source": "models.dev",
-        "sourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
-        "sourceFile": "providers/deepseek/models/deepseek-reasoner.toml",
-        "verifiedAt": "2026-02-28",
+        "sourceFile": "providers/deepseek/models/deepseek-flash.toml",
+        "verifiedAt": "2026-10-17",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -8239,7 +7933,58 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
         "sourceFile": "providers/deepseek/models/deepseek-v4-flash.toml",
-        "verifiedAt": "2026-04-24",
+        "verifiedAt": "2026-10-17",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "deepseek-v4-flash-vision-exp": {
+        "source": "models.dev",
+        "sourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
+        "sourceFile": "providers/deepseek/models/deepseek-v4-flash-vision-exp.toml",
+        "verifiedAt": "2026-10-17",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -8290,7 +8035,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
         "sourceFile": "providers/deepseek/models/deepseek-v4-pro.toml",
-        "verifiedAt": "2026-04-24",
+        "verifiedAt": "2026-08-22",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -8749,11 +8494,368 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "~deepseek/deepseek-flash-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~deepseek/deepseek-flash-latest.toml",
+        "verifiedAt": "2026-09-14",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "~deepseek/deepseek-flash-latest:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~deepseek/deepseek-flash-latest:tee.toml",
+        "verifiedAt": "2026-09-14",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "~deepseek/deepseek-pro-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~deepseek/deepseek-pro-latest.toml",
+        "verifiedAt": "2026-09-14",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "~deepseek/deepseek-v4-flash-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~deepseek/deepseek-v4-flash-latest.toml",
+        "verifiedAt": "2026-08-01",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "~google/gemini-carbon-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~google/gemini-carbon-latest.toml",
+        "verifiedAt": "2026-11-30",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "~google/gemini-flash-latest": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/~google/gemini-flash-latest.toml",
         "verifiedAt": "2026-04-27",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "~google/gemini-hydrogen-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~google/gemini-hydrogen-latest.toml",
+        "verifiedAt": "2026-11-30",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "~google/gemini-neon-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~google/gemini-neon-latest.toml",
+        "verifiedAt": "2026-11-30",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -8902,11 +9004,113 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "~openai/gpt-latest": {
+      "~moonshotai/kimi-pro-latest": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/~openai/gpt-latest.toml",
-        "verifiedAt": "2026-04-27",
+        "sourceFile": "providers/openrouter/models/~moonshotai/kimi-pro-latest.toml",
+        "verifiedAt": "2026-11-30",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "~openai/gpt-astra-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~openai/gpt-astra-latest.toml",
+        "verifiedAt": "2026-09-11",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "~openai/gpt-luna-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~openai/gpt-luna-latest.toml",
+        "verifiedAt": "2026-09-11",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -9004,6 +9208,108 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "~openai/gpt-sol-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~openai/gpt-sol-latest.toml",
+        "verifiedAt": "2026-09-11",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "~openai/gpt-terra-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~openai/gpt-terra-latest.toml",
+        "verifiedAt": "2026-09-11",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "~x-ai/grok-latest": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
@@ -9055,11 +9361,113 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "ai21/jamba-large-1.7": {
+      "~z-ai/glm-flash-latest": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/ai21/jamba-large-1.7.toml",
-        "verifiedAt": "2025-08-08",
+        "sourceFile": "providers/openrouter/models/~z-ai/glm-flash-latest.toml",
+        "verifiedAt": "2026-08-27",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "~z-ai/glm-flash-latest:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~z-ai/glm-flash-latest:tee.toml",
+        "verifiedAt": "2026-08-27",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "~z-ai/glm-latest": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/~z-ai/glm-latest.toml",
+        "verifiedAt": "2026-08-19",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -9110,7 +9518,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/aion-labs/aion-2.0.toml",
-        "verifiedAt": "2026-02-23",
+        "verifiedAt": "2025-12-21",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -9161,7 +9569,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/aion-labs/aion-3.0.toml",
-        "verifiedAt": "2026-07-07",
+        "verifiedAt": "2026-05-05",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -9212,7 +9620,109 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/aion-labs/aion-3.0-mini.toml",
-        "verifiedAt": "2026-07-07",
+        "verifiedAt": "2026-05-14",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "aion-labs/aion-3.5": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/aion-labs/aion-3.5.toml",
+        "verifiedAt": "2026-09-23",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "aion-labs/aion-3.5-mini": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/aion-labs/aion-3.5-mini.toml",
+        "verifiedAt": "2026-09-23",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -9310,11 +9820,62 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "allenai/olmo-3-32b-think": {
+      "amazon/ergo-1.0": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/allenai/olmo-3-32b-think.toml",
-        "verifiedAt": "2025-11-21",
+        "sourceFile": "providers/openrouter/models/amazon/ergo-1.0.toml",
+        "verifiedAt": "2026-12-01",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "amazon/ergo-1.0:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/amazon/ergo-1.0:tee.toml",
+        "verifiedAt": "2026-12-01",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -9514,164 +10075,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "amazon/nova-premier-v1": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/amazon/nova-premier-v1.toml",
-        "verifiedAt": "2025-10-31",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "amazon/nova-pro-v1": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/amazon/nova-pro-v1.toml",
         "verifiedAt": "2024-12-05",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "anthracite-org/magnum-v4-72b": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/anthracite-org/magnum-v4-72b.toml",
-        "verifiedAt": "2024-10-22",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "anthropic/claude-3-haiku": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/anthropic/claude-3-haiku.toml",
-        "verifiedAt": "2024-03-13",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -9769,6 +10177,108 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "anthropic/claude-fable-5.1": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/anthropic/claude-fable-5.1.toml",
+        "verifiedAt": "2026-09-01",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "anthropic/claude-fable-5.2": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/anthropic/claude-fable-5.2.toml",
+        "verifiedAt": "2026-11-09",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "anthropic/claude-haiku-4.5": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
@@ -9820,11 +10330,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "anthropic/claude-opus-4": {
+      "anthropic/claude-haiku-5.5": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/anthropic/claude-opus-4.toml",
-        "verifiedAt": "2025-05-22",
+        "sourceFile": "providers/openrouter/models/anthropic/claude-haiku-5.5.toml",
+        "verifiedAt": "2026-10-07",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -10075,57 +10585,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "anthropic/claude-opus-4.7-fast": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/anthropic/claude-opus-4.7-fast.toml",
-        "verifiedAt": "2026-05-12",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "anthropic/claude-opus-4.8": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
@@ -10177,11 +10636,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "anthropic/claude-opus-4.8-fast": {
+      "anthropic/claude-opus-5": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/anthropic/claude-opus-4.8-fast.toml",
-        "verifiedAt": "2026-05-27",
+        "sourceFile": "providers/openrouter/models/anthropic/claude-opus-5.toml",
+        "verifiedAt": "2026-07-24",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -10228,11 +10687,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "anthropic/claude-sonnet-4": {
+      "anthropic/claude-opus-5.5": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/anthropic/claude-sonnet-4.toml",
-        "verifiedAt": "2025-05-22",
+        "sourceFile": "providers/openrouter/models/anthropic/claude-opus-5.5.toml",
+        "verifiedAt": "2026-09-22",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -10432,11 +10891,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "arcee-ai/coder-large": {
+      "anthropic/claude-sonnet-5.5": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/arcee-ai/coder-large.toml",
-        "verifiedAt": "2025-05-05",
+        "sourceFile": "providers/openrouter/models/anthropic/claude-sonnet-5.5.toml",
+        "verifiedAt": "2026-09-28",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -10483,11 +10942,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "arcee-ai/trinity-large-thinking": {
+      "baidu/ernie-5.5-flash-preview": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/arcee-ai/trinity-large-thinking.toml",
-        "verifiedAt": "2026-04-01",
+        "sourceFile": "providers/openrouter/models/baidu/ernie-5.5-flash-preview.toml",
+        "verifiedAt": "2026-11-10",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -10534,11 +10993,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "arcee-ai/virtuoso-large": {
+      "baidu/ernie-light-dt-1.0-intl": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/arcee-ai/virtuoso-large.toml",
-        "verifiedAt": "2025-05-05",
+        "sourceFile": "providers/openrouter/models/baidu/ernie-light-dt-1.0-intl.toml",
+        "verifiedAt": "2026-11-10",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -10585,113 +11044,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "baidu/ernie-4.5-vl-424b-a47b": {
+      "bytedance-seed/seed-2-1-turbo": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/baidu/ernie-4.5-vl-424b-a47b.toml",
-        "verifiedAt": "2025-06-30",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "bytedance-seed/seed-1.6": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/bytedance-seed/seed-1.6.toml",
-        "verifiedAt": "2025-12-23",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "bytedance-seed/seed-1.6-flash": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/bytedance-seed/seed-1.6-flash.toml",
-        "verifiedAt": "2025-12-23",
+        "sourceFile": "providers/openrouter/models/bytedance-seed/seed-2-1-turbo.toml",
+        "verifiedAt": "2026-06-23",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -10742,7 +11099,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/bytedance-seed/seed-2.0-lite.toml",
-        "verifiedAt": "2026-03-10",
+        "verifiedAt": "2026-02-14",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -10793,7 +11150,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/bytedance-seed/seed-2.0-mini.toml",
-        "verifiedAt": "2026-02-26",
+        "verifiedAt": "2026-02-14",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -10844,7 +11201,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/bytedance/ui-tars-1.5-7b.toml",
-        "verifiedAt": "2025-07-22",
+        "verifiedAt": "2025-04-16",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -10942,11 +11299,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "cognitivecomputations/dolphin-mistral-24b-venice-edition__58__free": {
+      "cohere/command-a": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/cognitivecomputations/dolphin-mistral-24b-venice-edition__58__free.toml",
-        "verifiedAt": "2025-07-09",
+        "sourceFile": "providers/openrouter/models/cohere/command-a.toml",
+        "verifiedAt": "2025-03-13",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -10993,11 +11350,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "cohere/command-a": {
+      "cohere/command-a-plus": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/cohere/command-a.toml",
-        "verifiedAt": "2025-03-13",
+        "sourceFile": "providers/openrouter/models/cohere/command-a-plus.toml",
+        "verifiedAt": "2026-06-09",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -11150,109 +11507,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/cohere/command-r7b-12-2024.toml",
-        "verifiedAt": "2024-12-02",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "cohere/north-mini-code__58__free": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/cohere/north-mini-code__58__free.toml",
-        "verifiedAt": "2026-06-17",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "deepcogito/cogito-v2.1-671b": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/deepcogito/cogito-v2.1-671b.toml",
-        "verifiedAt": "2025-11-13",
+        "verifiedAt": "2024-12-13",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -11452,113 +11707,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "deepseek/deepseek-r1": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/deepseek/deepseek-r1.toml",
-        "verifiedAt": "2025-05-29",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "deepseek/deepseek-r1-0528": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/deepseek/deepseek-r1-0528.toml",
         "verifiedAt": "2025-05-28",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "deepseek/deepseek-r1-distill-llama-70b": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/deepseek/deepseek-r1-distill-llama-70b.toml",
-        "verifiedAt": "2025-01-23",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -11809,6 +11962,108 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "deepseek/deepseek-v4-flash-0731": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/deepseek/deepseek-v4-flash-0731.toml",
+        "verifiedAt": "2026-07-31",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "deepseek/deepseek-v4-flash-vision-exp": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/deepseek/deepseek-v4-flash-vision-exp.toml",
+        "verifiedAt": "2026-09-01",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "deepseek/deepseek-v4-pro": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
@@ -11860,11 +12115,266 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "google/gemini-2.5-flash": {
+      "deepseek/deepseek-v4-pro-0813": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/google/gemini-2.5-flash.toml",
-        "verifiedAt": "2025-06-17",
+        "sourceFile": "providers/openrouter/models/deepseek/deepseek-v4-pro-0813.toml",
+        "verifiedAt": "2026-08-22",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "deepseek/deepseek-v4.1-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/deepseek/deepseek-v4.1-flash.toml",
+        "verifiedAt": "2026-09-10",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "deepseek/deepseek-v4.1-flash-1017": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/deepseek/deepseek-v4.1-flash-1017.toml",
+        "verifiedAt": "2026-10-17",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "deepseek/deepseek-v4.1-flash-1017:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/deepseek/deepseek-v4.1-flash-1017:tee.toml",
+        "verifiedAt": "2026-10-17",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "elorian/glimpse": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/elorian/glimpse.toml",
+        "verifiedAt": "2026-10-16",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "fireworks/ember-1": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/fireworks/ember-1.toml",
+        "verifiedAt": "2026-09-22",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -11915,7 +12425,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/google/gemini-2.5-flash-image.toml",
-        "verifiedAt": "2025-08-26",
+        "verifiedAt": "2025-10-02",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -11966,58 +12476,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/google/gemini-2.5-flash-lite.toml",
-        "verifiedAt": "2025-06-17",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "google/gemini-2.5-pro": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/google/gemini-2.5-pro.toml",
-        "verifiedAt": "2025-06-17",
+        "verifiedAt": "2025-07-22",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -12069,57 +12528,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/google/gemini-2.5-pro-preview.toml",
         "verifiedAt": "2025-06-05",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "google/gemini-2.5-pro-preview-05-06": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/google/gemini-2.5-pro-preview-05-06.toml",
-        "verifiedAt": "2025-05-07",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -12727,6 +13135,618 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "google/gemini-3.5-flash-lite": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemini-3.5-flash-lite.toml",
+        "verifiedAt": "2026-07-21",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemini-3.6-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemini-3.6-flash.toml",
+        "verifiedAt": "2026-07-21",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemini-3.7-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemini-3.7-flash.toml",
+        "verifiedAt": "2026-08-13",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemini-3.8-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemini-3.8-flash.toml",
+        "verifiedAt": "2026-09-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemini-4-argon": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemini-4-argon.toml",
+        "verifiedAt": "2026-10-13",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemini-4-carbon": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemini-4-carbon.toml",
+        "verifiedAt": "2026-11-10",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemini-4-hydrogen": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemini-4-hydrogen.toml",
+        "verifiedAt": "2026-11-12",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemini-4-neon": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemini-4-neon.toml",
+        "verifiedAt": "2026-11-18",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemini-nano-banana-2.1": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemini-nano-banana-2.1.toml",
+        "verifiedAt": "2026-10-06",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemini-nano-banana-3": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemini-nano-banana-3.toml",
+        "verifiedAt": "2026-12-08",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemini-omni-1.1-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemini-omni-1.1-flash.toml",
+        "verifiedAt": "2026-08-27",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemini-omni-1.2-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemini-omni-1.2-flash.toml",
+        "verifiedAt": "2026-11-05",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "google/gemma-2-27b-it": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
@@ -12782,7 +13802,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/google/gemma-3-12b-it.toml",
-        "verifiedAt": "2025-03-13",
+        "verifiedAt": "2025-03-12",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -12884,58 +13904,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/google/gemma-3-4b-it.toml",
-        "verifiedAt": "2025-03-13",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "google/gemma-3n-e4b-it": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/google/gemma-3n-e4b-it.toml",
-        "verifiedAt": "2025-05-20",
+        "verifiedAt": "2025-03-12",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13033,10 +14002,61 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "google/gemma-4-26b-a4b-it__58__free": {
+      "google/gemma-4-26b-a4b-it:free": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/google/gemma-4-26b-a4b-it__58__free.toml",
+        "sourceFile": "providers/openrouter/models/google/gemma-4-26b-a4b-it:free.toml",
+        "verifiedAt": "2026-04-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemma-4-26b-a4b-it:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemma-4-26b-a4b-it:tee.toml",
         "verifiedAt": "2026-04-02",
         "trustLevel": "estimated",
         "fields": {
@@ -13135,10 +14155,61 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "google/gemma-4-31b-it__58__free": {
+      "google/gemma-4-31b-it:free": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/google/gemma-4-31b-it__58__free.toml",
+        "sourceFile": "providers/openrouter/models/google/gemma-4-31b-it:free.toml",
+        "verifiedAt": "2026-04-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "google/gemma-4-31b-it:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/google/gemma-4-31b-it:tee.toml",
         "verifiedAt": "2026-04-02",
         "trustLevel": "estimated",
         "fields": {
@@ -13190,7 +14261,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/google/lyria-3-clip-preview.toml",
-        "verifiedAt": "2026-03-30",
+        "verifiedAt": "2026-03-25",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13241,7 +14312,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/google/lyria-3-pro-preview.toml",
-        "verifiedAt": "2026-03-30",
+        "verifiedAt": "2026-03-25",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13292,7 +14363,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/gryphe/mythomax-l2-13b.toml",
-        "verifiedAt": "2023-07-02",
+        "verifiedAt": "2023-08-10",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13339,11 +14410,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "ibm-granite/granite-4.0-h-micro": {
+      "ibm-granite/granite-4.2-8b": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/ibm-granite/granite-4.0-h-micro.toml",
-        "verifiedAt": "2025-10-20",
+        "sourceFile": "providers/openrouter/models/ibm-granite/granite-4.2-8b.toml",
+        "verifiedAt": "2026-08-25",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13390,11 +14461,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "ibm-granite/granite-4.1-8b": {
+      "inclusionai/ling-3.0-flash": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/ibm-granite/granite-4.1-8b.toml",
-        "verifiedAt": "2026-04-30",
+        "sourceFile": "providers/openrouter/models/inclusionai/ling-3.0-flash.toml",
+        "verifiedAt": "2026-07-23",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13441,11 +14512,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "inception/mercury-2": {
+      "inclusionai/ling-3.0-flash-vl": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/inception/mercury-2.toml",
-        "verifiedAt": "2026-03-04",
+        "sourceFile": "providers/openrouter/models/inclusionai/ling-3.0-flash-vl.toml",
+        "verifiedAt": "2026-09-10",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13492,11 +14563,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "inclusionai/ling-2.6-1t": {
+      "inclusionai/ling-3.1-flash": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/inclusionai/ling-2.6-1t.toml",
-        "verifiedAt": "2026-04-23",
+        "sourceFile": "providers/openrouter/models/inclusionai/ling-3.1-flash.toml",
+        "verifiedAt": "2026-09-29",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13543,11 +14614,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "inclusionai/ling-2.6-flash": {
+      "inclusionai/ling-3.2-air": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/inclusionai/ling-2.6-flash.toml",
-        "verifiedAt": "2026-04-21",
+        "sourceFile": "providers/openrouter/models/inclusionai/ling-3.2-air.toml",
+        "verifiedAt": "2026-11-24",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13594,11 +14665,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "inclusionai/ring-2.6-1t": {
+      "inclusionai/ling-3.2-flash": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/inclusionai/ring-2.6-1t.toml",
-        "verifiedAt": "2026-05-08",
+        "sourceFile": "providers/openrouter/models/inclusionai/ling-3.2-flash.toml",
+        "verifiedAt": "2026-11-05",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13645,11 +14716,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "inflection/inflection-3-pi": {
+      "inclusionai/lingsante-3.1-air-vl": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/inflection/inflection-3-pi.toml",
-        "verifiedAt": "2024-10-11",
+        "sourceFile": "providers/openrouter/models/inclusionai/lingsante-3.1-air-vl.toml",
+        "verifiedAt": "2026-11-19",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13696,11 +14767,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "inflection/inflection-3-productivity": {
+      "inference-net/schematron-v2-small": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/inflection/inflection-3-productivity.toml",
-        "verifiedAt": "2024-10-11",
+        "sourceFile": "providers/openrouter/models/inference-net/schematron-v2-small.toml",
+        "verifiedAt": "2026-04-16",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13747,11 +14818,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "kwaipilot/kat-coder-pro-v2": {
+      "inference-net/schematron-v2-turbo": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/kwaipilot/kat-coder-pro-v2.toml",
-        "verifiedAt": "2026-03-27",
+        "sourceFile": "providers/openrouter/models/inference-net/schematron-v2-turbo.toml",
+        "verifiedAt": "2026-04-16",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13798,11 +14869,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "liquid/lfm-2.5-1.2b-instruct__58__free": {
+      "kt/midm-k-3.0-pro": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/liquid/lfm-2.5-1.2b-instruct__58__free.toml",
-        "verifiedAt": "2026-01-20",
+        "sourceFile": "providers/openrouter/models/kt/midm-k-3.0-pro.toml",
+        "verifiedAt": "2026-11-05",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13849,11 +14920,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "liquid/lfm-2.5-1.2b-thinking__58__free": {
+      "liquid/lfm-2.5-24b-a2b": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/liquid/lfm-2.5-1.2b-thinking__58__free.toml",
-        "verifiedAt": "2026-01-20",
+        "sourceFile": "providers/openrouter/models/liquid/lfm-2.5-24b-a2b.toml",
+        "verifiedAt": "2026-10-13",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -13900,11 +14971,62 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "mancer/weaver": {
+      "liquid/lfm-3-1.7b": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/mancer/weaver.toml",
-        "verifiedAt": "2023-08-02",
+        "sourceFile": "providers/openrouter/models/liquid/lfm-3-1.7b.toml",
+        "verifiedAt": "2026-10-27",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "liquid/lfm-3-1.7b:free": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/liquid/lfm-3-1.7b:free.toml",
+        "verifiedAt": "2026-10-27",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -14053,108 +15175,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "meta-llama/llama-3.2-11b-vision-instruct": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/meta-llama/llama-3.2-11b-vision-instruct.toml",
-        "verifiedAt": "2024-09-25",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "meta-llama/llama-3.2-1b-instruct": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/meta-llama/llama-3.2-1b-instruct.toml",
-        "verifiedAt": "2024-09-25",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "meta-llama/llama-3.2-3b-instruct": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
@@ -14206,112 +15226,10 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "meta-llama/llama-3.2-3b-instruct__58__free": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/meta-llama/llama-3.2-3b-instruct__58__free.toml",
-        "verifiedAt": "2024-09-25",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "meta-llama/llama-3.3-70b-instruct": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/meta-llama/llama-3.3-70b-instruct.toml",
-        "verifiedAt": "2024-12-06",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "meta-llama/llama-3.3-70b-instruct__58__free": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/meta-llama/llama-3.3-70b-instruct__58__free.toml",
         "verifiedAt": "2024-12-06",
         "trustLevel": "estimated",
         "fields": {
@@ -14465,7 +15383,517 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/meta-llama/llama-guard-4-12b.toml",
-        "verifiedAt": "2025-04-30",
+        "verifiedAt": "2025-04-29",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "meta/muse-ember": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/meta/muse-ember.toml",
+        "verifiedAt": "2026-11-09",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "meta/muse-ember-1.1:free": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/meta/muse-ember-1.1:free.toml",
+        "verifiedAt": "2026-12-08",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "meta/muse-glimmer-30b": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/meta/muse-glimmer-30b.toml",
+        "verifiedAt": "2026-08-10",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "meta/muse-spark-1.1": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/meta/muse-spark-1.1.toml",
+        "verifiedAt": "2026-07-09",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "meta/muse-spark-1.2": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/meta/muse-spark-1.2.toml",
+        "verifiedAt": "2026-08-05",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "meta/muse-spark-1.2-contributor": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/meta/muse-spark-1.2-contributor.toml",
+        "verifiedAt": "2026-08-21",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "meta/muse-spark-1.3": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/meta/muse-spark-1.3.toml",
+        "verifiedAt": "2026-09-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "meta/muse-spark-1.3-contributor": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/meta/muse-spark-1.3-contributor.toml",
+        "verifiedAt": "2026-09-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "meta/muse-spark-open": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/meta/muse-spark-open.toml",
+        "verifiedAt": "2026-10-15",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "meta/muse-wonder": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/meta/muse-wonder.toml",
+        "verifiedAt": "2026-10-12",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -14516,313 +15944,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/microsoft/phi-4.toml",
-        "verifiedAt": "2025-01-10",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "microsoft/wizardlm-2-8x22b": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/microsoft/wizardlm-2-8x22b.toml",
-        "verifiedAt": "2024-04-16",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "minimax/minimax-01": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/minimax/minimax-01.toml",
-        "verifiedAt": "2025-01-15",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "minimax/minimax-m1": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/minimax/minimax-m1.toml",
-        "verifiedAt": "2025-06-17",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "minimax/minimax-m2": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/minimax/minimax-m2.toml",
-        "verifiedAt": "2025-10-27",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "minimax/minimax-m2-her": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/minimax/minimax-m2-her.toml",
-        "verifiedAt": "2026-01-23",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "minimax/minimax-m2.1": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/minimax/minimax-m2.1.toml",
-        "verifiedAt": "2025-12-23",
+        "verifiedAt": "2024-12-12",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -15022,11 +16144,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "mistralai/codestral-2508": {
+      "minimax/minimax-m3.1-flash": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/mistralai/codestral-2508.toml",
-        "verifiedAt": "2025-08-01",
+        "sourceFile": "providers/openrouter/models/minimax/minimax-m3.1-flash.toml",
+        "verifiedAt": "2026-10-19",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -15073,11 +16195,62 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "mistralai/devstral-2512": {
+      "minimax/minimax-m4": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/mistralai/devstral-2512.toml",
-        "verifiedAt": "2025-12-09",
+        "sourceFile": "providers/openrouter/models/minimax/minimax-m4.toml",
+        "verifiedAt": "2026-12-03",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "mistralai/codestral-2508": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/mistralai/codestral-2508.toml",
+        "verifiedAt": "2025-07-30",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -15277,108 +16450,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "mistralai/mistral-large": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/mistralai/mistral-large.toml",
-        "verifiedAt": "2024-02-26",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "mistralai/mistral-large-2407": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/mistralai/mistral-large-2407.toml",
-        "verifiedAt": "2024-11-19",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "mistralai/mistral-large-2512": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
@@ -15430,11 +16501,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "mistralai/mistral-medium-3": {
+      "mistralai/mistral-large-4-0": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/mistralai/mistral-medium-3.toml",
-        "verifiedAt": "2025-05-07",
+        "sourceFile": "providers/openrouter/models/mistralai/mistral-large-4-0.toml",
+        "verifiedAt": "2026-10-05",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -15485,58 +16556,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/mistralai/mistral-medium-3-5.toml",
-        "verifiedAt": "2026-04-30",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "mistralai/mistral-medium-3.1": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/mistralai/mistral-medium-3.1.toml",
-        "verifiedAt": "2025-08-13",
+        "verifiedAt": "2026-04-28",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -15587,58 +16607,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/mistralai/mistral-nemo.toml",
-        "verifiedAt": "2024-07-01",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "mistralai/mistral-saba": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/mistralai/mistral-saba.toml",
-        "verifiedAt": "2025-02-17",
+        "verifiedAt": "2024-07-18",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -15889,11 +16858,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "mistralai/mixtral-8x22b-instruct": {
+      "mistralai/pixtral-large-2502": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/mistralai/mixtral-8x22b-instruct.toml",
-        "verifiedAt": "2024-04-17",
+        "sourceFile": "providers/openrouter/models/mistralai/pixtral-large-2502.toml",
+        "verifiedAt": "2025-04-08",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -15944,160 +16913,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/mistralai/voxtral-small-24b-2507.toml",
-        "verifiedAt": "2025-10-30",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "moonshotai/kimi-k2": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/moonshotai/kimi-k2.toml",
-        "verifiedAt": "2025-07-11",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "moonshotai/kimi-k2-0905": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/moonshotai/kimi-k2-0905.toml",
-        "verifiedAt": "2025-09-04",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "moonshotai/kimi-k2-thinking": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/moonshotai/kimi-k2-thinking.toml",
-        "verifiedAt": "2025-11-06",
+        "verifiedAt": "2025-07-15",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -16148,7 +16964,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/moonshotai/kimi-k2.5.toml",
-        "verifiedAt": "2026-01",
+        "verifiedAt": "2026-01-27",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -16199,7 +17015,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/moonshotai/kimi-k2.6.toml",
-        "verifiedAt": "2026-04-21",
+        "verifiedAt": "2026-04-20",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -16251,6 +17067,108 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/moonshotai/kimi-k2.7-code.toml",
         "verifiedAt": "2026-06-12",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "moonshotai/kimi-k3": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/moonshotai/kimi-k3.toml",
+        "verifiedAt": "2026-07-16",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "moonshotai/kimi-k3.1-pro": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/moonshotai/kimi-k3.1-pro.toml",
+        "verifiedAt": "2026-10-23",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -16399,215 +17317,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "nex-agi/nex-n2-mini": {
+      "motif-technologies/motif-3": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nex-agi/nex-n2-mini.toml",
-        "verifiedAt": "2026-06-24",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "nex-agi/nex-n2-pro": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nex-agi/nex-n2-pro.toml",
-        "verifiedAt": "2026-06-08",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "nousresearch/hermes-3-llama-3.1-405b": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nousresearch/hermes-3-llama-3.1-405b.toml",
-        "verifiedAt": "2024-08-16",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "nousresearch/hermes-3-llama-3.1-405b__58__free": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nousresearch/hermes-3-llama-3.1-405b__58__free.toml",
-        "verifiedAt": "2024-08-16",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "nousresearch/hermes-3-llama-3.1-70b": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nousresearch/hermes-3-llama-3.1-70b.toml",
-        "verifiedAt": "2024-08-18",
+        "sourceFile": "providers/openrouter/models/motif-technologies/motif-3.toml",
+        "verifiedAt": "2026-11-02",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -16705,108 +17419,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "nousresearch/hermes-4-70b": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nousresearch/hermes-4-70b.toml",
-        "verifiedAt": "2025-08-26",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "nvidia/llama-3.3-nemotron-super-49b-v1.5": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nvidia/llama-3.3-nemotron-super-49b-v1.5.toml",
-        "verifiedAt": "2025-07-25",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "nvidia/nemotron-3-nano-30b-a3b": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
@@ -16858,61 +17470,10 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "nvidia/nemotron-3-nano-30b-a3b__58__free": {
+      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nvidia/nemotron-3-nano-30b-a3b__58__free.toml",
-        "verifiedAt": "2025-12-15",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning__58__free": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning__58__free.toml",
+        "sourceFile": "providers/openrouter/models/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free.toml",
         "verifiedAt": "2026-04-28",
         "trustLevel": "estimated",
         "fields": {
@@ -17011,57 +17572,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "nvidia/nemotron-3-super-120b-a12b__58__free": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nvidia/nemotron-3-super-120b-a12b__58__free.toml",
-        "verifiedAt": "2026-03-11",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "nvidia/nemotron-3-ultra-550b-a55b": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
@@ -17113,10 +17623,10 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "nvidia/nemotron-3-ultra-550b-a55b__58__free": {
+      "nvidia/nemotron-3-ultra-550b-a55b:free": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nvidia/nemotron-3-ultra-550b-a55b__58__free.toml",
+        "sourceFile": "providers/openrouter/models/nvidia/nemotron-3-ultra-550b-a55b:free.toml",
         "verifiedAt": "2026-06-04",
         "trustLevel": "estimated",
         "fields": {
@@ -17164,11 +17674,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "nvidia/nemotron-3.5-content-safety__58__free": {
+      "nvidia/nemotron-3.5-lightning": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nvidia/nemotron-3.5-content-safety__58__free.toml",
-        "verifiedAt": "2026-06-04",
+        "sourceFile": "providers/openrouter/models/nvidia/nemotron-3.5-lightning.toml",
+        "verifiedAt": "2026-08-11",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -17215,11 +17725,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "nvidia/nemotron-nano-12b-v2-vl__58__free": {
+      "nvidia/nemotron-3.5-lightning:free": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nvidia/nemotron-nano-12b-v2-vl__58__free.toml",
-        "verifiedAt": "2025-10-28",
+        "sourceFile": "providers/openrouter/models/nvidia/nemotron-3.5-lightning:free.toml",
+        "verifiedAt": "2026-08-11",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -17266,11 +17776,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "nvidia/nemotron-nano-9b-v2__58__free": {
+      "nvidia/nemotron-3.5-super-vl": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/nvidia/nemotron-nano-9b-v2__58__free.toml",
-        "verifiedAt": "2025-08-18",
+        "sourceFile": "providers/openrouter/models/nvidia/nemotron-3.5-super-vl.toml",
+        "verifiedAt": "2026-10-15",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -17317,317 +17827,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "openai/gpt-3.5-turbo": {
+      "nvidia/nemotron-3.5-super-vl:free": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-3.5-turbo.toml",
-        "verifiedAt": "2023-11-06",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-3.5-turbo-0613": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-3.5-turbo-0613.toml",
-        "verifiedAt": "2024-01-25",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-3.5-turbo-16k": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-3.5-turbo-16k.toml",
-        "verifiedAt": "2023-08-28",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-3.5-turbo-instruct": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-3.5-turbo-instruct.toml",
-        "verifiedAt": "2023-09-28",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-4": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-4.toml",
-        "verifiedAt": "2024-04-09",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-4-turbo": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-4-turbo.toml",
-        "verifiedAt": "2024-04-09",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-4-turbo-preview": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-4-turbo-preview.toml",
-        "verifiedAt": "2024-01-25",
+        "sourceFile": "providers/openrouter/models/nvidia/nemotron-3.5-super-vl:free.toml",
+        "verifiedAt": "2026-10-15",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -18133,317 +18337,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "openai/gpt-4o-mini-search-preview": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-4o-mini-search-preview.toml",
-        "verifiedAt": "2025-03-12",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-4o-search-preview": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-4o-search-preview.toml",
-        "verifiedAt": "2025-03-12",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "openai/gpt-5": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/openai/gpt-5.toml",
         "verifiedAt": "2025-08-07",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-5-chat": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-5-chat.toml",
-        "verifiedAt": "2025-08-07",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-5-codex": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-5-codex.toml",
-        "verifiedAt": "2025-09-15",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-5-image": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-5-image.toml",
-        "verifiedAt": "2025-10-14",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-5-image-mini": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-5-image-mini.toml",
-        "verifiedAt": "2025-10-16",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -18592,112 +18490,10 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "openai/gpt-5-pro": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-5-pro.toml",
-        "verifiedAt": "2025-10-06",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "openai/gpt-5.1": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/openai/gpt-5.1.toml",
-        "verifiedAt": "2025-11-13",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-5.1-chat": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-5.1-chat.toml",
         "verifiedAt": "2025-11-13",
         "trustLevel": "estimated",
         "fields": {
@@ -18949,57 +18745,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "openai/gpt-5.2-chat": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-5.2-chat.toml",
-        "verifiedAt": "2025-12-10",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "openai/gpt-5.2-codex": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
@@ -19056,57 +18801,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/openai/gpt-5.2-pro.toml",
         "verifiedAt": "2025-12-11",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-5.3-chat": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-5.3-chat.toml",
-        "verifiedAt": "2026-03-03",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -19867,11 +19561,776 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "openai/gpt-6-astra": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6-astra.toml",
+        "verifiedAt": "2026-09-04",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6-astra-pro": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6-astra-pro.toml",
+        "verifiedAt": "2026-09-04",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6-luna": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6-luna.toml",
+        "verifiedAt": "2026-09-22",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6-luna-pro": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6-luna-pro.toml",
+        "verifiedAt": "2026-09-22",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6-sol": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6-sol.toml",
+        "verifiedAt": "2026-09-22",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6-sol-pro": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6-sol-pro.toml",
+        "verifiedAt": "2026-09-22",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6.1-sol": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6.1-sol.toml",
+        "verifiedAt": "2026-09-29",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6.1-sol-pro": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6.1-sol-pro.toml",
+        "verifiedAt": "2026-09-29",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6.1-terra": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6.1-terra.toml",
+        "verifiedAt": "2026-10-26",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6.1-terra-pro": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6.1-terra-pro.toml",
+        "verifiedAt": "2026-10-26",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6.2-astra": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6.2-astra.toml",
+        "verifiedAt": "2026-11-17",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6.2-astra-pro": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6.2-astra-pro.toml",
+        "verifiedAt": "2026-11-17",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6.2-sol": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6.2-sol.toml",
+        "verifiedAt": "2026-11-17",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6.2-sol-pro": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6.2-sol-pro.toml",
+        "verifiedAt": "2026-11-17",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "openai/gpt-6.3-astra": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/openai/gpt-6.3-astra.toml",
+        "verifiedAt": "2026-12-11",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "openai/gpt-audio": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/openai/gpt-audio.toml",
-        "verifiedAt": "2026-01-19",
+        "verifiedAt": "2025-08-28",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -19922,7 +20381,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/openai/gpt-audio-mini.toml",
-        "verifiedAt": "2026-01-19",
+        "verifiedAt": "2025-10-06",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -20071,112 +20530,10 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "openai/gpt-oss-120b__58__free": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-oss-120b__58__free.toml",
-        "verifiedAt": "2025-08-05",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "openai/gpt-oss-20b": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/openai/gpt-oss-20b.toml",
-        "verifiedAt": "2025-08-05",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/gpt-oss-20b__58__free": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/gpt-oss-20b__58__free.toml",
         "verifiedAt": "2025-08-05",
         "trustLevel": "estimated",
         "fields": {
@@ -20275,572 +20632,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "openai/o1": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/o1.toml",
-        "verifiedAt": "2024-12-05",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/o1-pro": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/o1-pro.toml",
-        "verifiedAt": "2025-03-19",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/o3": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/o3.toml",
-        "verifiedAt": "2025-04-16",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/o3-deep-research": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/o3-deep-research.toml",
-        "verifiedAt": "2024-06-26",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/o3-mini": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/o3-mini.toml",
-        "verifiedAt": "2025-01-29",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/o3-mini-high": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/o3-mini-high.toml",
-        "verifiedAt": "2025-02-12",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/o3-pro": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/o3-pro.toml",
-        "verifiedAt": "2025-06-10",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/o4-mini": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/o4-mini.toml",
-        "verifiedAt": "2025-04-16",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/o4-mini-deep-research": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/o4-mini-deep-research.toml",
-        "verifiedAt": "2024-06-26",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openai/o4-mini-high": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openai/o4-mini-high.toml",
-        "verifiedAt": "2025-04-16",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "openrouter/auto": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/openrouter/auto.toml",
         "verifiedAt": "2023-11-08",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "missing",
-            "trustLevel": "unknown",
-            "requiresOverride": false,
-            "reason": "missing_generated_value"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "openrouter/bodybuilder": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/openrouter/bodybuilder.toml",
-        "verifiedAt": "2025-12-05",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -21040,11 +20836,113 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "particle-ai/particle-1": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/particle-ai/particle-1.toml",
+        "verifiedAt": "2026-10-28",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "perceptron/perceptron-mk1": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/perceptron/perceptron-mk1.toml",
         "verifiedAt": "2026-05-12",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "perceptron/perceptron-mk1.5": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/perceptron/perceptron-mk1.5.toml",
+        "verifiedAt": "2026-09-25",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -21346,11 +21244,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "poolside/laguna-m.1": {
+      "prism-ml/ternary-bonsai-2-27b": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/poolside/laguna-m.1.toml",
-        "verifiedAt": "2026-06-13",
+        "sourceFile": "providers/openrouter/models/prism-ml/ternary-bonsai-2-27b.toml",
+        "verifiedAt": "2026-09-18",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -21397,113 +21295,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "poolside/laguna-m.1__58__free": {
+      "prism-ml/ternary-bonsai-2-9b": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/poolside/laguna-m.1__58__free.toml",
-        "verifiedAt": "2026-06-13",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "poolside/laguna-xs-2.1": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/poolside/laguna-xs-2.1.toml",
-        "verifiedAt": "2026-07-02",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "poolside/laguna-xs-2.1__58__free": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/poolside/laguna-xs-2.1__58__free.toml",
-        "verifiedAt": "2026-07-02",
+        "sourceFile": "providers/openrouter/models/prism-ml/ternary-bonsai-2-9b.toml",
+        "verifiedAt": "2026-10-16",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -21601,62 +21397,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "qwen/qwen-2.5-7b-instruct": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen-2.5-7b-instruct.toml",
-        "verifiedAt": "2024-10-16",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "qwen/qwen-2.5-coder-32b-instruct": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/qwen/qwen-2.5-coder-32b-instruct.toml",
-        "verifiedAt": "2024-11-11",
+        "verifiedAt": "2024-11-12",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -21754,113 +21499,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "qwen/qwen-plus-2025-07-28": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen-plus-2025-07-28.toml",
-        "verifiedAt": "2025-09-08",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen-plus-2025-07-28__58__thinking": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen-plus-2025-07-28__58__thinking.toml",
-        "verifiedAt": "2025-09-08",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "qwen/qwen2.5-vl-72b-instruct": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/qwen/qwen2.5-vl-72b-instruct.toml",
-        "verifiedAt": "2025-02-01",
+        "verifiedAt": "2025-01-26",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -21958,113 +21601,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "qwen/qwen3-235b-a22b": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-235b-a22b.toml",
-        "verifiedAt": "2025-04",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "qwen/qwen3-235b-a22b-2507": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/qwen/qwen3-235b-a22b-2507.toml",
         "verifiedAt": "2025-07-21",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen3-235b-a22b-thinking-2507": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-235b-a22b-thinking-2507.toml",
-        "verifiedAt": "2025-07-25",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -22166,58 +21707,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/qwen/qwen3-30b-a3b-instruct-2507.toml",
-        "verifiedAt": "2025-07-29",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen3-30b-a3b-thinking-2507": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-30b-a3b-thinking-2507.toml",
-        "verifiedAt": "2025-08-28",
+        "verifiedAt": "2025-07-28",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -22268,57 +21758,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/qwen/qwen3-32b.toml",
-        "verifiedAt": "2025-04",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen3-8b": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-8b.toml",
         "verifiedAt": "2025-04-28",
         "trustLevel": "estimated",
         "fields": {
@@ -22370,58 +21809,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/qwen/qwen3-coder.toml",
-        "verifiedAt": "2025-07-23",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen3-coder__58__free": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-coder__58__free.toml",
-        "verifiedAt": "2025-07-23",
+        "verifiedAt": "2025-07-22",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -22472,7 +21860,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/qwen/qwen3-coder-30b-a3b-instruct.toml",
-        "verifiedAt": "2025-04",
+        "verifiedAt": "2025-07-31",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -22574,160 +21962,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/qwen/qwen3-coder-next.toml",
-        "verifiedAt": "2026-02-04",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen3-coder-plus": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-coder-plus.toml",
-        "verifiedAt": "2025-07-23",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen3-max": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-max.toml",
-        "verifiedAt": "2025-09-23",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen3-max-thinking": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-max-thinking.toml",
-        "verifiedAt": "2026-02-09",
+        "verifiedAt": "2026-02-03",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -22778,108 +22013,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/qwen/qwen3-next-80b-a3b-instruct.toml",
-        "verifiedAt": "2025-09",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen3-next-80b-a3b-instruct__58__free": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-next-80b-a3b-instruct__58__free.toml",
-        "verifiedAt": "2025-09",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen3-next-80b-a3b-thinking": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-next-80b-a3b-thinking.toml",
         "verifiedAt": "2025-09",
         "trustLevel": "estimated",
         "fields": {
@@ -22978,164 +22111,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "qwen/qwen3-vl-235b-a22b-thinking": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-vl-235b-a22b-thinking.toml",
-        "verifiedAt": "2025-09-23",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
       "qwen/qwen3-vl-30b-a3b-instruct": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/qwen/qwen3-vl-30b-a3b-instruct.toml",
-        "verifiedAt": "2025-10-06",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen3-vl-30b-a3b-thinking": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-vl-30b-a3b-thinking.toml",
-        "verifiedAt": "2025-10-06",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen3-vl-32b-instruct": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-vl-32b-instruct.toml",
-        "verifiedAt": "2025-10-23",
+        "verifiedAt": "2025-10-04",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -23186,58 +22166,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/qwen/qwen3-vl-8b-instruct.toml",
-        "verifiedAt": "2025-10-14",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "qwen/qwen3-vl-8b-thinking": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3-vl-8b-thinking.toml",
-        "verifiedAt": "2025-10-14",
+        "verifiedAt": "2025-10-15",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -23339,6 +22268,57 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/qwen/qwen3.5-27b.toml",
+        "verifiedAt": "2026-02-23",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "qwen/qwen3.5-27b:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/qwen/qwen3.5-27b:tee.toml",
         "verifiedAt": "2026-02-23",
         "trustLevel": "estimated",
         "fields": {
@@ -23743,6 +22723,57 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "qwen/qwen3.6-27b:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/qwen/qwen3.6-27b:tee.toml",
+        "verifiedAt": "2026-04-22",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "qwen/qwen3.6-35b-a3b": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
@@ -23845,11 +22876,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "qwen/qwen3.6-max-preview": {
+      "qwen/qwen3.6-plus": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3.6-max-preview.toml",
-        "verifiedAt": "2026-04-20",
+        "sourceFile": "providers/openrouter/models/qwen/qwen3.6-plus.toml",
+        "verifiedAt": "2026-04-02",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -23896,11 +22927,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "qwen/qwen3.6-plus": {
+      "qwen/qwen3.7-flash": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/qwen/qwen3.6-plus.toml",
-        "verifiedAt": "2026-04-02",
+        "sourceFile": "providers/openrouter/models/qwen/qwen3.7-flash.toml",
+        "verifiedAt": "2026-07-15",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -24049,11 +23080,674 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "qwen/qwen3.8-2.4t-a95b": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/qwen/qwen3.8-2.4t-a95b.toml",
+        "verifiedAt": "2026-08-12",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "qwen/qwen3.8-27b": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/qwen/qwen3.8-27b.toml",
+        "verifiedAt": "2026-08-14",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "qwen/qwen3.8-27b:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/qwen/qwen3.8-27b:tee.toml",
+        "verifiedAt": "2026-08-14",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "qwen/qwen3.8-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/qwen/qwen3.8-flash.toml",
+        "verifiedAt": "2026-08-26",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "qwen/qwen3.8-max-0902": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/qwen/qwen3.8-max-0902.toml",
+        "verifiedAt": "2026-09-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "qwen/qwen3.8-max-prime": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/qwen/qwen3.8-max-prime.toml",
+        "verifiedAt": "2026-09-23",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "qwen/qwen3.8-omni-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/qwen/qwen3.8-omni-flash.toml",
+        "verifiedAt": "2026-09-17",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "qwen/qwen4-35b-a3b": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/qwen/qwen4-35b-a3b.toml",
+        "verifiedAt": "2026-12-04",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "qwen/qwen4-35b-a3b:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/qwen/qwen4-35b-a3b:tee.toml",
+        "verifiedAt": "2026-12-04",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "qwen/qwen4-max": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/qwen/qwen4-max.toml",
+        "verifiedAt": "2026-11-16",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "radixark/daisyrose-27b": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/radixark/daisyrose-27b.toml",
+        "verifiedAt": "2026-11-18",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "recursive/flint-v1.1:free": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/recursive/flint-v1.1:free.toml",
+        "verifiedAt": "2026-12-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "reflection/beam-1.0-501b-a23b": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/reflection/beam-1.0-501b-a23b.toml",
+        "verifiedAt": "2026-10-16",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "rekaai/reka-edge": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/rekaai/reka-edge.toml",
-        "verifiedAt": "2026-03-20",
+        "verifiedAt": "2026-03-11",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -24104,7 +23798,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/rekaai/reka-flash-3.toml",
-        "verifiedAt": "2025-03-12",
+        "verifiedAt": "2025-03-10",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -24253,11 +23947,215 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "ricursiveai/ripple-65b-preview": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/ricursiveai/ripple-65b-preview.toml",
+        "verifiedAt": "2026-11-04",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "sakana/fugu-max": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/sakana/fugu-max.toml",
+        "verifiedAt": "2026-09-11",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "sakana/fugu-ultra": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/sakana/fugu-ultra.toml",
-        "verifiedAt": "2026-06-24",
+        "verifiedAt": "2026-06-15",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "sakana/fugu-ultra-v2": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/sakana/fugu-ultra-v2.toml",
+        "verifiedAt": "2026-09-11",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "sakana/sakana-namazu": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/sakana/sakana-namazu.toml",
+        "verifiedAt": "2026-08-03",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -24355,11 +24253,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "sao10k/l3.1-70b-hanami-x1": {
+      "scaledown/extract": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/sao10k/l3.1-70b-hanami-x1.toml",
-        "verifiedAt": "2025-01-08",
+        "sourceFile": "providers/openrouter/models/scaledown/extract.toml",
+        "verifiedAt": "2026-10-13",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -24406,11 +24304,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "sao10k/l3.1-euryale-70b": {
+      "scaledown/summarize": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/sao10k/l3.1-euryale-70b.toml",
-        "verifiedAt": "2024-08-28",
+        "sourceFile": "providers/openrouter/models/scaledown/summarize.toml",
+        "verifiedAt": "2026-10-13",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -24457,62 +24355,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "sao10k/l3.3-euryale-70b": {
+      "scaledown/toolcall:free": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/sao10k/l3.3-euryale-70b.toml",
-        "verifiedAt": "2024-12-18",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "stepfun/step-3.5-flash": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/stepfun/step-3.5-flash.toml",
-        "verifiedAt": "2026-02-13",
+        "sourceFile": "providers/openrouter/models/scaledown/toolcall:free.toml",
+        "verifiedAt": "2026-12-01",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -24610,11 +24457,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "tencent/hunyuan-a13b-instruct": {
+      "stepfun/step-5": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/tencent/hunyuan-a13b-instruct.toml",
-        "verifiedAt": "2025-07-08",
+        "sourceFile": "providers/openrouter/models/stepfun/step-5.toml",
+        "verifiedAt": "2026-12-01",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -24661,11 +24508,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "tencent/hy3": {
+      "tencent/hy-mt2-1.8b": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/tencent/hy3.toml",
-        "verifiedAt": "2026-07-06",
+        "sourceFile": "providers/openrouter/models/tencent/hy-mt2-1.8b.toml",
+        "verifiedAt": "2026-05-21",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -24712,11 +24559,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "tencent/hy3__58__free": {
+      "tencent/hy-mt2-30b-a3b": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/tencent/hy3__58__free.toml",
-        "verifiedAt": "2026-07-06",
+        "sourceFile": "providers/openrouter/models/tencent/hy-mt2-30b-a3b.toml",
+        "verifiedAt": "2026-05-21",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -24763,11 +24610,113 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "tencent/hy3-preview": {
+      "tencent/hy-mt2-7b": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/tencent/hy3-preview.toml",
-        "verifiedAt": "2026-04-20",
+        "sourceFile": "providers/openrouter/models/tencent/hy-mt2-7b.toml",
+        "verifiedAt": "2026-05-21",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "tencent/hy4": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/tencent/hy4.toml",
+        "verifiedAt": "2026-11-04",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "tencent/hy4-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/tencent/hy4-flash.toml",
+        "verifiedAt": "2026-11-16",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -24819,57 +24768,6 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/thedrummer/cydonia-24b-v4.1.toml",
         "verifiedAt": "2025-09-27",
-        "trustLevel": "estimated",
-        "fields": {
-          "pricing": {
-            "fieldPath": "model.pricing",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "limits": {
-            "fieldPath": "model.limits",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "reasoning": {
-            "fieldPath": "model.capabilities.reasoning",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "toolCall": {
-            "fieldPath": "model.capabilities.toolCall",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "attachment": {
-            "fieldPath": "model.capabilities.attachment",
-            "state": "generated",
-            "trustLevel": "estimated",
-            "requiresOverride": false,
-            "reason": "generated_from_models_dev"
-          },
-          "availability": {
-            "fieldPath": "model.availability",
-            "state": "placeholder",
-            "trustLevel": "unknown",
-            "requiresOverride": true,
-            "reason": "availability_must_be_resolved_locally"
-          }
-        }
-      },
-      "thedrummer/rocinante-12b": {
-        "source": "models.dev",
-        "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/thedrummer/rocinante-12b.toml",
-        "verifiedAt": "2024-09-30",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -25018,11 +24916,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "undi95/remm-slerp-l2-13b": {
+      "thinkingmachines/inkling": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/undi95/remm-slerp-l2-13b.toml",
-        "verifiedAt": "2023-07-22",
+        "sourceFile": "providers/openrouter/models/thinkingmachines/inkling.toml",
+        "verifiedAt": "2026-07-15",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -25069,11 +24967,368 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "upstage/solar-pro-3": {
+      "thinkingmachines/inkling-2-mini": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/upstage/solar-pro-3.toml",
-        "verifiedAt": "2026-01-27",
+        "sourceFile": "providers/openrouter/models/thinkingmachines/inkling-2-mini.toml",
+        "verifiedAt": "2026-11-20",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "thinkingmachines/inkling-2-mini:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/thinkingmachines/inkling-2-mini:tee.toml",
+        "verifiedAt": "2026-11-20",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "thinkingmachines/inkling-2-small": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/thinkingmachines/inkling-2-small.toml",
+        "verifiedAt": "2026-11-12",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "thinkingmachines/inkling-small": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/thinkingmachines/inkling-small.toml",
+        "verifiedAt": "2026-07-30",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "tngtech/deepseek-r1t2-chimera": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/tngtech/deepseek-r1t2-chimera.toml",
+        "verifiedAt": "2025-07-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "upstage/solar-mini-4-5": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/upstage/solar-mini-4-5.toml",
+        "verifiedAt": "2026-12-03",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "upstage/solar-pro-4-contributor": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/upstage/solar-pro-4-contributor.toml",
+        "verifiedAt": "2026-11-24",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "upstage/solar-pro4": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/upstage/solar-pro4.toml",
+        "verifiedAt": "2026-08-06",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -25124,7 +25379,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/writer/palmyra-x5.toml",
-        "verifiedAt": "2026-01-21",
+        "verifiedAt": "2025-04-28",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -25226,7 +25481,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/x-ai/grok-4.20-multi-agent.toml",
-        "verifiedAt": "2026-03-31",
+        "verifiedAt": "2026-03-09",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -25375,11 +25630,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "x-ai/grok-build-0.1": {
+      "x-ai/grok-4.6": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/x-ai/grok-build-0.1.toml",
-        "verifiedAt": "2026-04-16",
+        "sourceFile": "providers/openrouter/models/x-ai/grok-4.6.toml",
+        "verifiedAt": "2026-08-12",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -25426,11 +25681,11 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "xiaomi/mimo-v2.5": {
+      "x-ai/grok-4.7": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/xiaomi/mimo-v2.5.toml",
-        "verifiedAt": "2026-04-22",
+        "sourceFile": "providers/openrouter/models/x-ai/grok-4.7.toml",
+        "verifiedAt": "2026-09-21",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -25477,11 +25732,164 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
-      "xiaomi/mimo-v2.5-pro": {
+      "xiaomi/mimo-v2.6-flash": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
-        "sourceFile": "providers/openrouter/models/xiaomi/mimo-v2.5-pro.toml",
-        "verifiedAt": "2026-04-22",
+        "sourceFile": "providers/openrouter/models/xiaomi/mimo-v2.6-flash.toml",
+        "verifiedAt": "2026-09-22",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "xiaomi/mimo-v2.6-flash-mopd": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/xiaomi/mimo-v2.6-flash-mopd.toml",
+        "verifiedAt": "2026-09-27",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "xiaomi/mimo-v2.6-pro": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/xiaomi/mimo-v2.6-pro.toml",
+        "verifiedAt": "2026-09-22",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "xiaomi/mimo-v2.6-pro-ultraspeed": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/xiaomi/mimo-v2.6-pro-ultraspeed.toml",
+        "verifiedAt": "2026-09-22",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -25940,7 +26348,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/z-ai/glm-5-turbo.toml",
-        "verifiedAt": "2026-03-16",
+        "verifiedAt": "2026-03-15",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -26038,11 +26446,419 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
           }
         }
       },
+      "z-ai/glm-5.1:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/z-ai/glm-5.1:tee.toml",
+        "verifiedAt": "2026-04-07",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
       "z-ai/glm-5.2": {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/z-ai/glm-5.2.toml",
-        "verifiedAt": "2026-06-13",
+        "verifiedAt": "2026-06-16",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "z-ai/glm-5.3": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/z-ai/glm-5.3.toml",
+        "verifiedAt": "2026-08-14",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "z-ai/glm-5.3-flash": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/z-ai/glm-5.3-flash.toml",
+        "verifiedAt": "2026-08-26",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "z-ai/glm-5.3-flash:tee": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/z-ai/glm-5.3-flash:tee.toml",
+        "verifiedAt": "2026-08-26",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "z-ai/glm-5.3-flashx": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/z-ai/glm-5.3-flashx.toml",
+        "verifiedAt": "2026-09-18",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "z-ai/glm-5.3-flashx-legal": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/z-ai/glm-5.3-flashx-legal.toml",
+        "verifiedAt": "2026-11-02",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "z-ai/glm-5.3-prime": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/z-ai/glm-5.3-prime.toml",
+        "verifiedAt": "2026-09-23",
+        "trustLevel": "estimated",
+        "fields": {
+          "pricing": {
+            "fieldPath": "model.pricing",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "limits": {
+            "fieldPath": "model.limits",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "reasoning": {
+            "fieldPath": "model.capabilities.reasoning",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "toolCall": {
+            "fieldPath": "model.capabilities.toolCall",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "attachment": {
+            "fieldPath": "model.capabilities.attachment",
+            "state": "generated",
+            "trustLevel": "estimated",
+            "requiresOverride": false,
+            "reason": "generated_from_models_dev"
+          },
+          "availability": {
+            "fieldPath": "model.availability",
+            "state": "placeholder",
+            "trustLevel": "unknown",
+            "requiresOverride": true,
+            "reason": "availability_must_be_resolved_locally"
+          }
+        }
+      },
+      "z-ai/glm-5.4": {
+        "source": "models.dev",
+        "sourceUrl": "https://openrouter.ai/models",
+        "sourceFile": "providers/openrouter/models/z-ai/glm-5.4.toml",
+        "verifiedAt": "2026-11-23",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {
@@ -26093,7 +26909,7 @@ export const GENERATED_MODEL_CATALOG_PROVENANCE_MAP = {
         "source": "models.dev",
         "sourceUrl": "https://openrouter.ai/models",
         "sourceFile": "providers/openrouter/models/z-ai/glm-5v-turbo.toml",
-        "verifiedAt": "2026-04-01",
+        "verifiedAt": "2026-04-02",
         "trustLevel": "estimated",
         "fields": {
           "pricing": {

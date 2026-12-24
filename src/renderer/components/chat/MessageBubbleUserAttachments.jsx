@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { splitComposerRoleMentions } from './composer-reference-utils.mjs'
 import { createPortal } from 'react-dom'
 import { DIALOG_Z_ELEVATED } from '../dialog-layering.mjs'
 import ActionButton from '../ui/ActionButton.jsx'
@@ -7,11 +8,15 @@ import Icon from '../ui/Icon.jsx'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import useWorkspaceStore from '../../store/useWorkspaceStore.js'
 import AttachmentActionsMenu from './AttachmentActionsMenu.jsx'
+import AttachmentFileName from './AttachmentFileName.jsx'
+import AttachmentPreviewImage from './AttachmentPreviewImage.jsx'
+import UserMessageCollapse from './UserMessageCollapse.jsx'
 import useAttachmentActions from './use-attachment-actions.js'
+import { useDialogEscapeDismiss } from '../use-dialog-escape-dismiss.mjs'
+import { useDialogFocusTrap } from '../use-dialog-focus-trap.mjs'
 import {
   isImageContentPart,
   isPdfContentPart,
-  resolveFileAttachmentBadgeText,
   resolveImagePartSource,
 } from './message-bubble-render-utils.mjs'
 
@@ -26,10 +31,14 @@ function AttachmentImagePreviewDialog({
   onClose = () => {},
 }) {
   const { t } = useRendererTranslation(['core'])
+  const dialogRef = useRef(null)
+  useDialogFocusTrap(!!previewImage, dialogRef)
+  useDialogEscapeDismiss(!!previewImage, dialogRef, onClose)
   if (!previewImage) return null
   return renderAttachmentModalPortal((
     <div
       className={`absolute inset-0 ${DIALOG_Z_ELEVATED} flex items-center justify-center bg-overlay-scrim-strong p-4`}
+      ref={dialogRef}
       data-chat-render="user-image-preview-modal"
       onClick={onClose}
       role="dialog"
@@ -48,9 +57,9 @@ function AttachmentImagePreviewDialog({
             defaultValue: 'Close image preview',
           })}
         >
-          <Icon name="x" size={13} weight="bold" />
+          <Icon name="x" size={13} />
         </IconButton>
-        <img
+        <AttachmentPreviewImage
           src={previewImage.src}
           alt={previewImage.label || t('core:chat.attachments.image.previewAriaLabel', {
             defaultValue: 'Image preview',
@@ -62,16 +71,20 @@ function AttachmentImagePreviewDialog({
   ))
 }
 
-function AttachmentOpenConfirmDialog({
+export function AttachmentOpenConfirmDialog({
   attachmentOpenConfirm = null,
   onClose = () => {},
   onConfirm = () => {},
 }) {
   const { t } = useRendererTranslation(['core'])
+  const dialogRef = useRef(null)
+  useDialogFocusTrap(!!attachmentOpenConfirm, dialogRef)
+  useDialogEscapeDismiss(!!attachmentOpenConfirm, dialogRef, onClose)
   if (!attachmentOpenConfirm) return null
   return renderAttachmentModalPortal((
     <div
       className={`absolute inset-0 ${DIALOG_Z_ELEVATED} flex items-center justify-center bg-overlay-scrim p-4`}
+      ref={dialogRef}
       data-chat-render="user-file-open-confirm-modal"
       onClick={onClose}
       role="dialog"
@@ -100,7 +113,7 @@ function AttachmentOpenConfirmDialog({
               defaultValue: 'Close file open confirmation',
             })}
           >
-            <Icon name="x" size={13} weight="bold" />
+            <Icon name="x" size={13} />
           </IconButton>
         </div>
         <div className="chat-typo-attachment-modal-body mt-3 text-text-tertiary">
@@ -168,62 +181,13 @@ export default function MessageBubbleUserAttachments({
 
   const openAttachmentFileNow = async (part = {}) => {
     setAttachmentOpenError('')
-    const fileName = String(part?.filename || part?.fileName || '').trim()
-    const attachmentId = String(part?.attachmentId || '').trim()
-    const attachmentApi = typeof window !== 'undefined' ? window?.addom?.attachments : null
-    if (attachmentId && attachmentApi && typeof attachmentApi.open === 'function') {
-      try {
-        const result = await attachmentApi.open(attachmentId)
-        if (result?.ok) return
-        if (!String(part?.data || '').trim()) {
-          setAttachmentOpenError(t('core:chat.attachments.errors.cachedOpenFailed', {
-            defaultValue: 'Unable to open cached attachment file.',
-          }))
-          return
-        }
-      } catch {
-        if (!String(part?.data || '').trim()) {
-          setAttachmentOpenError(t('core:chat.attachments.errors.cachedOpenFailed', {
-            defaultValue: 'Unable to open cached attachment file.',
-          }))
-          return
-        }
-      }
-    }
-
-    const shellApi = typeof window !== 'undefined' ? window?.addom?.shell : null
-    if (!shellApi || typeof shellApi.openAttachmentFile !== 'function') {
-      setAttachmentOpenError(t('core:chat.attachments.errors.unavailable', {
-        defaultValue: 'Attachment open is unavailable in this build.',
-      }))
-      return
-    }
-
-    const mediaType = String(part?.mediaType || part?.mimeType || '').trim().toLowerCase()
-    const data = String(part?.data || '').trim()
-    if (!data) {
-      setAttachmentOpenError(t('core:chat.attachments.errors.historyUnavailable', {
-        defaultValue: 'This attachment cannot be reopened because its data is unavailable in timeline history.',
-      }))
-      return
-    }
-
-    try {
-      const result = await shellApi.openAttachmentFile({
-        data,
-        mediaType,
-        fileName,
+    const result = await window?.addom?.attachments?.open?.(String(part?.attachmentId || '').trim()).catch(() => null)
+    if (result?.ok) return
+    setAttachmentOpenError(String(result?.error || '').startsWith('blocked_')
+      ? t('core:chat.attachments.errors.blockedType', {
+        defaultValue: 'ADDOM does not open programs or scripts. Right-click the file to save it or show it in its folder.',
       })
-      if (!result?.ok) {
-        setAttachmentOpenError(String(result?.error || t('core:chat.attachments.errors.openFailed', {
-          defaultValue: 'Unable to open attachment file.',
-        })))
-      }
-    } catch (error) {
-      setAttachmentOpenError(String(error?.message || t('core:chat.attachments.errors.openFailed', {
-        defaultValue: 'Unable to open attachment file.',
-      })))
-    }
+      : t('core:chat.attachments.errors.cachedOpenFailed', { defaultValue: 'Unable to open cached attachment file.' }))
   }
 
   const handleOpenAttachmentFile = async (part = {}) => {
@@ -249,124 +213,139 @@ export default function MessageBubbleUserAttachments({
     await openAttachmentFileNow(pending.part)
   }
 
+  const indexedParts = parts.map((part, idx) => ({ part, idx }))
+  const textParts = indexedParts.filter(({ part }) => part?.type === 'text')
+  const imageParts = indexedParts.filter(({ part }) => part?.type === 'image')
+  const fileParts = indexedParts.filter(({ part }) => part?.type === 'file')
+  // One image keeps its larger preview; several become a thumbnail grid that opens the same preview.
+  const imageGrid = imageParts.length > 1
+  const renderPart = ({ part, idx }) => {
+    if (part?.type === 'text') {
+      const { text } = splitComposerRoleMentions(part.text)
+      return text ? (
+        <div key={idx}><UserMessageCollapse stateKey={`${messageId}:${idx}`}><span className="whitespace-pre-wrap">{text}</span></UserMessageCollapse></div>
+      ) : null
+    }
+    if (part?.type === 'image') {
+      const src = resolveImagePartSource(part)
+      if (!src && isImageContentPart(part)) {
+        return (
+          <div
+            key={idx}
+            className="chat-typo-user-attachment-meta max-w-xs rounded-md border border-surface-border bg-surface-panel px-3 py-2 text-text-tertiary"
+            data-chat-render="user-image-attachment"
+          >
+            {t('core:chat.attachments.image.unavailable', {
+              defaultValue: 'Image attachment unavailable.',
+            })}
+          </div>
+        )
+      }
+      const imageLabel = String(part?.filename || part?.fileName || '').trim() || t('core:chat.attachments.labels.attachedImage', {
+        defaultValue: 'Attached image',
+      })
+      return (
+        <button
+          key={idx}
+          type="button"
+          onClick={() => setPreviewImage({ src, label: imageLabel })}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            setAttachmentOpenError('')
+            attachmentActions.openMenu(part, event.currentTarget, {
+              x: event.clientX,
+              y: event.clientY,
+            })
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+            event.preventDefault()
+            const rect = event.currentTarget.getBoundingClientRect()
+            attachmentActions.openMenu(part, event.currentTarget, {
+              x: rect.left + 12,
+              y: rect.top + 12,
+            })
+          }}
+          className={`inline-flex self-start rounded-md transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${imageGrid ? 'size-20 shrink-0' : 'max-w-xs'}`}
+          data-chat-render="user-image-attachment"
+          title={t('core:chat.attachments.image.open', {
+            defaultValue: 'Open {{label}}',
+            label: imageLabel,
+          })}
+          aria-label={t('core:chat.attachments.image.open', {
+            defaultValue: 'Open {{label}}',
+            label: imageLabel,
+          })}
+        >
+          <AttachmentPreviewImage
+            src={src}
+            alt={imageLabel}
+            className={imageGrid
+              ? 'block size-full rounded-md border border-surface-border bg-surface-panel object-contain'
+              : 'block max-h-48 max-w-full rounded-md border border-surface-border object-contain'}
+          />
+        </button>
+      )
+    }
+    if (part?.type === 'file') {
+      const fileName = String(part.filename || part.fileName || '').trim()
+      const isPdf = isPdfContentPart(part)
+      const displayName = fileName || t('core:chat.attachments.labels.attachedFile', { defaultValue: 'Attached file' })
+      const openTitle = isPdf
+        ? t('core:chat.attachments.file.openPdfViewer', { defaultValue: 'Open PDF in viewer' })
+        : t('core:chat.attachments.file.openAttachedFile', { defaultValue: 'Open attached file' })
+      const openLabel = isPdf
+        ? t('core:chat.attachments.file.openPdfAttachment', { defaultValue: 'Open PDF attachment' })
+        : t('core:chat.attachments.file.openFileAttachment', { defaultValue: 'Open file attachment' })
+      return (
+        <button
+          key={idx}
+          type="button"
+          onClick={() => handleOpenAttachmentFile(part)}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            setAttachmentOpenError('')
+            attachmentActions.openMenu(part, event.currentTarget, {
+              x: event.clientX,
+              y: event.clientY,
+            })
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+            event.preventDefault()
+            const rect = event.currentTarget.getBoundingClientRect()
+            attachmentActions.openMenu(part, event.currentTarget, {
+              x: rect.left + 12,
+              y: rect.top + 12,
+            })
+          }}
+          className="inline-flex h-7 max-w-[min(15rem,100%)] items-center gap-1.5 self-start rounded-md border border-surface-border bg-surface-panel px-2 text-left text-text-primary transition-colors hover:border-border-hover focus:outline-none focus:ring-1 focus:ring-accent chat-typo-user-attachment-meta"
+          data-chat-render="user-file-attachment"
+          title={`${openTitle}: ${displayName}`}
+          aria-label={`${openLabel}: ${displayName}`}
+        >
+          <Icon name="file-text" size={13} className="shrink-0 text-text-tertiary" aria-hidden="true" />
+          <AttachmentFileName name={displayName} />
+        </button>
+      )
+    }
+    return null
+  }
+
   return (
     <>
-      <div className="flex flex-col gap-2">
-        {parts.map((part, idx) => {
-          if (part?.type === 'text') {
-            const text = String(part.text || '')
-            return text ? (
-              <span key={idx} className="whitespace-pre-wrap">{text}</span>
-            ) : null
-          }
-          if (part?.type === 'image') {
-            const src = resolveImagePartSource(part)
-            if (!src && isImageContentPart(part)) {
-              return (
-                <div
-                  key={idx}
-                  className="chat-typo-user-attachment-meta max-w-xs rounded-md border border-surface-border bg-surface-panel px-3 py-2 text-text-tertiary"
-                  data-chat-render="user-image-attachment"
-                >
-                  {t('core:chat.attachments.image.unavailable', {
-                    defaultValue: 'Image attachment unavailable.',
-                  })}
-                </div>
-              )
-            }
-            const imageLabel = String(part?.filename || part?.fileName || '').trim() || t('core:chat.attachments.labels.attachedImage', {
-              defaultValue: 'Attached image',
-            })
-            return (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setPreviewImage({ src, label: imageLabel })}
-                onContextMenu={(event) => {
-                  event.preventDefault()
-                  setAttachmentOpenError('')
-                  attachmentActions.openMenu(part, event.currentTarget, {
-                    x: event.clientX,
-                    y: event.clientY,
-                  })
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
-                  event.preventDefault()
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  attachmentActions.openMenu(part, event.currentTarget, {
-                    x: rect.left + 12,
-                    y: rect.top + 12,
-                  })
-                }}
-                className="inline-flex max-w-xs rounded-md border border-surface-border bg-surface-panel p-0.5 transition-colors hover:border-border-hover focus:outline-none focus:ring-1 focus:ring-accent"
-                data-chat-render="user-image-attachment"
-                title={t('core:chat.attachments.image.open', {
-                  defaultValue: 'Open {{label}}',
-                  label: imageLabel,
-                })}
-                aria-label={t('core:chat.attachments.image.open', {
-                  defaultValue: 'Open {{label}}',
-                  label: imageLabel,
-                })}
-              >
-                <img
-                  src={src}
-                  alt={imageLabel}
-                  className="max-h-48 max-w-xs rounded border border-surface-border object-contain"
-                />
-              </button>
-            )
-          }
-          if (part?.type === 'file') {
-            const fileName = String(part.filename || part.fileName || '').trim()
-            const isPdf = isPdfContentPart(part)
-            const badgeText = resolveFileAttachmentBadgeText(part)
-            return (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleOpenAttachmentFile(part)}
-                onContextMenu={(event) => {
-                  event.preventDefault()
-                  setAttachmentOpenError('')
-                  attachmentActions.openMenu(part, event.currentTarget, {
-                    x: event.clientX,
-                    y: event.clientY,
-                  })
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
-                  event.preventDefault()
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  attachmentActions.openMenu(part, event.currentTarget, {
-                    x: rect.left + 12,
-                    y: rect.top + 12,
-                  })
-                }}
-                className="max-w-xs rounded-md border border-surface-border bg-surface-panel px-3 py-2 text-left transition-colors hover:border-border-hover focus:outline-none focus:ring-1 focus:ring-accent"
-                data-chat-render="user-file-attachment"
-                title={isPdf
-                  ? t('core:chat.attachments.file.openPdfViewer', { defaultValue: 'Open PDF in viewer' })
-                  : t('core:chat.attachments.file.openAttachedFile', { defaultValue: 'Open attached file' })}
-                aria-label={isPdf
-                  ? t('core:chat.attachments.file.openPdfAttachment', { defaultValue: 'Open PDF attachment' })
-                  : t('core:chat.attachments.file.openFileAttachment', { defaultValue: 'Open file attachment' })}
-              >
-                <div className="font-mono uppercase tracking-wide text-accent-soft chat-typo-user-attachment-badge">{badgeText}</div>
-                <div className="text-text-primary break-all chat-typo-user-attachment-title">
-                  {fileName || t('core:chat.attachments.labels.attachedFile', { defaultValue: 'Attached file' })}
-                </div>
-                <div className="mt-1 text-accent-soft chat-typo-user-attachment-meta">
-                  {isPdf
-                    ? t('core:chat.attachments.file.clickOpenViewer', { defaultValue: 'Click to open in viewer' })
-                    : t('core:chat.attachments.file.clickOpenFile', { defaultValue: 'Click to open file' })}
-                </div>
-              </button>
-            )
-          }
-          return null
-        })}
+      <div className="flex min-w-0 flex-col gap-2">
+        {textParts.map(renderPart)}
+        {imageParts.length > 0 && (
+          <div className={imageGrid ? 'flex flex-wrap gap-1.5' : 'flex'} data-ui="user-message-images">
+            {imageParts.map(renderPart)}
+          </div>
+        )}
+        {fileParts.length > 0 && (
+          <div className="flex min-w-0 flex-wrap gap-1.5" data-ui="user-message-files">
+            {fileParts.map(renderPart)}
+          </div>
+        )}
         {attachmentOpenError && (
           <p className="text-danger-soft chat-typo-user-attachment-meta">{attachmentOpenError}</p>
         )}

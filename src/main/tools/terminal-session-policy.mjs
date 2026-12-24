@@ -2,6 +2,7 @@ import path from 'node:path'
 import { normalizePermissionMode } from '../../common/chat/permission-mode.mjs'
 import { classifyPathAccess } from './path-guards.mjs'
 import { normalizeTerminalSize } from './terminal-session-manager.mjs'
+import { resolveAvailableTerminalShells } from './terminal-session-shell.mjs'
 
 const TERMINAL_SESSION_CREATE_TOOL_NAMES = new Set([
   'terminal_session_open',
@@ -71,6 +72,7 @@ function resolveSessionMetadata(session = null) {
     rows: Number(source.rows || sessionPolicy?.rows || 0) || 0,
     controlOwner: asTrimmedString(source.controlOwner).toLowerCase(),
     hostAccessRequired: sessionPolicy?.hostAccessRequired === true,
+    outsideApprovedForProject: asTrimmedString(sessionPolicy?.outsideApprovedForProject),
     sessionPolicyType: asTrimmedString(sessionPolicy?.type),
     sessionBoundExplicitly: sessionPolicy?.laterWritesStayBoundToSession === true,
   }
@@ -88,6 +90,13 @@ function tryResolveSession(resolveSession, sessionId = '') {
 function isAllowedShell(shellId, platform = process.platform) {
   const allowedShells = platform === 'win32' ? ALLOWED_WINDOWS_SHELLS : ALLOWED_POSIX_SHELLS
   return allowedShells.has(shellId)
+}
+
+export function resolveAvailablePolicyTerminalShellIds({ platform = process.platform, env = process.env, pathExists, availableShells } = {}) {
+  const choices = Array.isArray(availableShells) ? availableShells : resolveAvailableTerminalShells({ platform, env, pathExists })
+  const ids = [...new Set(choices.map((choice) => String(choice?.id || '').trim()).filter((id) => isAllowedShell(id, platform)))]
+  if (ids.includes('default') && !ids.includes('auto')) ids.splice(ids.indexOf('default') + 1, 0, 'auto')
+  return ids
 }
 
 function buildDecision({
@@ -135,6 +144,25 @@ export function isTerminalSessionTool(toolName = '') {
     || TERMINAL_SESSION_REUSE_TOOL_NAMES.has(normalizedToolName)
 }
 
+function isSameFolder(left = '', right = '') {
+  return !!left && !!right && path.relative(left, right) === ''
+}
+
+/**
+ * The user's yes to a terminal outside the project covers that one folder. The opened session keeps
+ * the project it was approved from, so it can be used there again; each command submitted in it is
+ * still judged by the session's own folder and asks.
+ */
+export function approveOutsideTerminalOpen(policy = null, approvedPolicy = null, projectFolder = '') {
+  if (policy?.action !== 'open' || policy.policyDecision !== 'require_elevation') return policy
+  if (approvedPolicy?.action !== 'open' || !isSameFolder(approvedPolicy.resolvedCwd, policy.resolvedCwd)) return policy
+  return {
+    ...policy,
+    ...buildDecision({ policyDecision: 'allow', reasons: ['outside_workspace_cwd_user_approved'], hints: policy.hints }),
+    outsideApprovedForProject: asTrimmedString(projectFolder),
+  }
+}
+
 export function buildTerminalSessionPolicy({
   toolName = '',
   toolInput = {},
@@ -142,6 +170,9 @@ export function buildTerminalSessionPolicy({
   permissionMode = '',
   resolveSession = null,
   actor = 'model',
+  platform = process.platform,
+  env = process.env,
+  pathExists,
 } = {}) {
   const normalizedToolName = asTrimmedString(toolName).toLowerCase()
   if (!isTerminalSessionTool(normalizedToolName)) return null
@@ -218,10 +249,10 @@ export function buildTerminalSessionPolicy({
       policyDecision = 'deny'
       reasons.push('session_locked_by_user_takeover')
       hints.push('This terminal session is currently under user control. The model can see that it exists, but it cannot read or interact with it until it is handed back to AI.')
-    } else if (sessionOutsideWorkspace && mode !== 'full_access') {
+    } else if (sessionOutsideWorkspace && mode !== 'full_access' && !isSameFolder(sessionMeta.outsideApprovedForProject, projectFolder)) {
       policyDecision = 'deny'
       reasons.push('session_outside_workspace')
-      hints.push('Reusing a terminal session outside the active workspace is blocked unless full_access is active for the current turn.')
+      hints.push('Reusing a terminal session outside the active workspace is blocked unless the user approved opening it from this project or full_access is active for the current turn.')
     } else if (isRunningAction && sessionMeta.sessionStatus !== 'running') {
       policyDecision = 'deny'
       reasons.push('session_not_running')
@@ -294,7 +325,9 @@ export function buildTerminalSessionPolicy({
     }
   const cwdOutsideWorkspace = access.escapesProjectRoot === true || access.escapesProjectRootViaSymlink === true
   const envOverridesRequested = input.envOverrideKeys.length > 0
-  const shellAllowed = isAllowedShell(input.shell)
+  const availableShells = resolveAvailablePolicyTerminalShellIds({ platform, env, pathExists })
+  const shellSupported = isAllowedShell(input.shell, platform)
+  const shellAllowed = shellSupported && availableShells.includes(input.shell)
 
   let policyDecision = 'allow'
   const reasons = []
@@ -303,8 +336,8 @@ export function buildTerminalSessionPolicy({
 
   if (!shellAllowed) {
     policyDecision = 'deny'
-    reasons.push('unsupported_terminal_shell')
-    hints.push(`Shell "${input.shell}" is not supported for terminal sessions on this platform.`)
+    reasons.push(shellSupported ? 'terminal_shell_unavailable' : 'unsupported_terminal_shell')
+    hints.push(`Shell "${input.shell}" is ${shellSupported ? 'not available' : 'not supported'} for terminal sessions on this platform. Available interactive shells: ${availableShells.join(', ') || '(none)'}. Choose one of these shells; default selects the runtime default.`)
   }
 
   if (input.sizeError) {
@@ -350,6 +383,7 @@ export function buildTerminalSessionPolicy({
     resolvedCwd: asTrimmedString(access.absolutePath) || path.resolve(input.cwd),
     cwdOutsideWorkspace,
     requestedShell: input.shell,
+    availableShells,
     resolvedShell: shellAllowed ? input.shell : '',
     cols: input.cols,
     rows: input.rows,
@@ -363,13 +397,3 @@ export function buildTerminalSessionPolicy({
   }
 }
 
-export function normalizeTerminalCreatePolicyResult(policy = {}) {
-  const src = policy && typeof policy === 'object' ? policy : {}
-  return {
-    policyDecision: asTrimmedString(src.policyDecision).toLowerCase() || 'deny',
-    executionTarget: 'terminal_session',
-    elevationRequired: src.elevationRequired === true || asTrimmedString(src.policyDecision).toLowerCase() === 'require_elevation',
-    reasons: asStringArray(src.reasons || src.policyReasons),
-    hints: asStringArray(src.hints),
-  }
-}

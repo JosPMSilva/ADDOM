@@ -19,11 +19,6 @@ function normalizeReturnedProviderMode(providerId = '', value = '') {
     if (['default', 'standard', 'auto', 'flex'].includes(returned)) return PROVIDER_PROCESSING_MODE_STANDARD
   }
 
-  if (provider === 'moonshot') {
-    if (returned === 'kimi-k2.7-code-highspeed') return PROVIDER_PROCESSING_MODE_FAST
-    if (returned === 'kimi-k2.7-code') return PROVIDER_PROCESSING_MODE_STANDARD
-  }
-
   if (provider === 'anthropic') {
     if (returned === 'fast') return PROVIDER_PROCESSING_MODE_FAST
     if (returned === 'standard') return PROVIDER_PROCESSING_MODE_STANDARD
@@ -74,7 +69,7 @@ export function resolveProviderProcessingMode({
     returnedMode,
     effectiveMode: returnedMode || effectiveRequestedMode,
     request: effectiveRequestedMode === PROVIDER_PROCESSING_MODE_FAST
-      ? cloneRequest(fastCapability?.requestByAuthMethod?.[normalizedAuthMethod] ?? fastCapability?.request)
+      ? cloneRequest(fastCapability?.request)
       : null,
     premiumPricing: (
       effectiveRequestedMode === PROVIDER_PROCESSING_MODE_FAST

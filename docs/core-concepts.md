@@ -14,23 +14,27 @@ Explains the core objects and flows used across the app so behavior in Chat, Edi
 
 ### Workspace and Project
 - A workspace is your local ADDOM data store.
-- A project is a folder you open and manage in Active Projects.
-- Project-level data is persisted (threads, timeline, memory nodes, artifact revisions).
+- A project is a folder you add and manage in the projects pane.
+- Project-level data is persisted (threads, timeline, artifact revisions).
 
 ### Thread and Turn
 - A thread is a conversation context inside a project.
 - A turn is one user request and all system/tool activity produced to respond to it.
-- Turn activity is persisted and visible in runbook/timeline entries.
+- Turn activity is persisted and visible in the turn’s execution details.
 
-### Timeline and Runbook
-- Timeline stores messages and system/tool events.
-- Runbook groups execution events for transparency.
-- File changes produced during a turn are shown in a dedicated "Files changed" card.
+### Timeline and Execution Details
+- The timeline stores messages and system/tool events.
+- Each turn groups its execution events under a turn header; select it to see every step.
+- **Files changed** under a reply opens the turn's diffs in the **Changes** panel.
+
+### Side Panel
+- The side panel opens beside the chat. It holds a terminal, browser pages, the Git panel, and the
+  thread's changes, plan, notes, commands and agents.
 
 ### Modes
 - `Execute`: assistant can use tools (approval-gated).
-- `Plan`: structured planning without tool execution.
-- `Thinking`: ideation and tradeoff exploration without tool execution.
+- `Plan`: research and a written plan you review and then implement; project changes are blocked.
+- `Thinking`: ideation and tradeoff exploration with read and research tools; project changes are blocked.
 
 ### Tools and Approval
 - Tool calls are never silent.
@@ -39,39 +43,39 @@ Explains the core objects and flows used across the app so behavior in Chat, Edi
 
 ### Artifacts and Revisions
 - AI file writes and isolated agent changes become artifact revisions.
+- AI and agent writes keep the line endings the file already uses (CRLF or LF).
 - You can compare, apply, rollback, and delete revision history.
 
 ### Memory and Continuity
-- Memory stores project knowledge over time (auto logs, summaries, user notes).
+- The Memory page shows the instruction files ADDOM sends and the active thread's history.
 - Continuity packages relevant context into later turns.
-- Compression archives older auto logs while preserving auditability.
 
 ### Agents
-- The root assistant can delegate scoped work to configured agent roles.
-- ADDOM generates the available-role catalog and resolves requested roles before execution.
+- The root assistant can delegate scoped work to helpers it defines, or to roles you saved.
 - Child permissions cannot exceed the root turn's permission ceiling.
 - Agent writes use isolated workspaces and return through a reviewed integration path.
-- Capacity, cost, token, and duration limits protect against unbounded usage.
+- Agent-count, nesting, concurrency and active execution limits bound delegated work.
+- Token usage is reported when available; ADDOM does not promise a hard token spending cap.
 
 ## Step-by-Step Tasks
-1. Open a project from Projects in the main shell.
+1. Add a project with **New project** in the projects pane.
 2. Create or open a thread in Chat.
 3. Send a request in Execute mode.
 4. Approve a tool action when prompted.
-5. Inspect runbook events and file changes.
+5. Inspect the turn’s execution details and file changes.
 6. Review resulting revisions in Artifacts.
 
 ## Common Pitfalls
 ### What Can Go Wrong
 - Confusing project-level state with thread-level state.
-- Expecting Plan/Thinking mode to execute tools.
+- Expecting Plan/Thinking mode to change project files.
 - Assuming staged agent output is already applied to disk.
-- Ignoring runbook and missing why a change happened.
+- Skipping the execution details and missing why a change happened.
 
 ## Related Settings
 - Chat mode.
 - Permission mode and guardrails.
-- Memory compression and continuity policy.
+- Continuity policy.
 - Agent delegation, roles, capacity, and advanced limits.
 
 ## Related References

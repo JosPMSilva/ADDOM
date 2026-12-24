@@ -3,6 +3,7 @@ export function createTurnLifecycle({
   persistTimelineEvent,
   commitTurnState = null,
   commitCancellationTurn = null,
+  touchProjectUsageByThread = () => {},
   loop,
   threadId = '',
   turnId = '',
@@ -31,6 +32,7 @@ export function createTurnLifecycle({
     const baseData = data && typeof data === 'object' ? data : {}
     if (!turnStartedAt) turnStartedAt = Number(baseData.startedAt || 0) || Date.now()
     const startedAt = Number(baseData.startedAt || 0) || turnStartedAt
+    loop.startedAt = startedAt
     const finishedAt = isFinal ? (Number(baseData.finishedAt || 0) || Date.now()) : undefined
     return {
       threadId,
@@ -51,6 +53,9 @@ export function createTurnLifecycle({
 
     const baseData = data && typeof data === 'object' ? data : {}
     const payload = buildTurnStatePayload(normalizedState, baseData)
+    // A window that reloads mid-turn is sent these again (chat:reattachLiveTurns).
+    if (normalizedState === 'started') loop.startedTurnState = payload
+    loop.lastTurnState = payload
     if (typeof commitTurnState === 'function') {
       commitTurnState(normalizedState, payload)
     } else {
@@ -60,12 +65,15 @@ export function createTurnLifecycle({
         meta: payload,
       })
     }
+    if (normalizedState === 'started' && payload.providerId) {
+      touchProjectUsageByThread(threadId, payload.providerId, payload.model || '')
+    }
     if (isFinal) loop.turnStateFinalized = true
     if (typeof commitTurnState !== 'function') send('chat:turn-state', payload)
   }
 
   const sendCancelled = (reason = softStopReason) => {
-    if (loop.cancellationSent) return
+    if (loop.cancellationSent || loop.turnStateFinalized) return
     const normalizedReason = String(reason ?? softStopReason)
     const turnStatePayload = buildTurnStatePayload('cancelled', {
       reason: normalizedReason,

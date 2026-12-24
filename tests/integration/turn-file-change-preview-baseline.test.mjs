@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { resolvePreviewRevisionPair } from '../../src/renderer/components/chat/turn-file-changes.mjs'
+import { collectTurnFileChanges, resolvePreviewRevisionPair } from '../../src/renderer/components/chat/turn-file-changes.mjs'
 
 function readSource(relPath) {
   return fs.readFileSync(path.resolve(relPath), 'utf8')
@@ -58,4 +58,22 @@ test('resolvePreviewRevisionPair treats created baseline as empty before content
   assert.equal(pair.afterContent, 'line\n')
   assert.equal(pair.hasInlineTurnContent, true)
   assert.equal(pair.usesTurnBaseline, true)
+})
+
+test('a renamed file is compared with the text it was renamed with', () => {
+  const renamed = { filePath: 'docs/guide.md', renamedFrom: 'docs/read.md', changeType: 'renamed', newRevId: 'r1', prevRevId: 'older-history' }
+  const only = resolvePreviewRevisionPair(renamed)
+  assert.deepEqual([only.beforeRevId, only.afterRevId, only.usesTurnBaseline], ['r1', 'r1', false])
+  const [row] = collectTurnFileChanges([
+    { type: 'result', toolName: 'rename_file', stepId: 's1', sequence: 1, fileChange: renamed },
+    { type: 'result', toolName: 'edit_file', stepId: 's2', sequence: 2, fileChange: { filePath: 'docs/guide.md', changeType: 'modified', newRevId: 'r2', prevRevId: 'r1' } },
+    { type: 'result', toolName: 'edit_file', stepId: 's3', sequence: 3, fileChange: { filePath: 'docs/guide.md', changeType: 'modified', newRevId: 'r3', prevRevId: 'r2' } },
+  ])
+  const edited = resolvePreviewRevisionPair(row.fileChange)
+  assert.deepEqual([edited.beforeRevId, edited.afterRevId, edited.usesTurnBaseline], ['r1', 'r3', true])
+})
+
+test('a rename that also changed the text keeps the usual baseline', () => {
+  const pair = resolvePreviewRevisionPair({ filePath: 'b.txt', renamedFrom: 'a.txt', changeType: 'renamed', newRevId: 'r1', prevRevId: '', addedLines: 1, removedLines: 1 })
+  assert.equal(pair.beforeRevId, '')
 })

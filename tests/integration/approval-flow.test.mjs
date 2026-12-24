@@ -76,8 +76,10 @@ function installFakeTimers() {
 test('requestApproval resolves approved responses and preserves approval metadata', async () => {
   const ipcMainMock = createIpcMainMock()
   const lifecycle = []
+  const decisions = []
   const requestApproval = createRequestApprovalHandler({
     ipcMainRef: ipcMainMock,
+    recordDecisionFn: decision => decisions.push(decision),
     getToolMetaFn: () => ({ label: 'Run Command' }),
     sendVersionedFn: (sender, channel, payload) => {
       sender.send(channel, payload)
@@ -111,6 +113,9 @@ test('requestApproval resolves approved responses and preserves approval metadat
   })
 
   const outcome = await approvalPromise
+  assert.equal(decisions.length, 1)
+  assert.equal(decisions[0].decision, 'approved')
+  assert.deepEqual(decisions[0].approvalMeta, { trusted: true })
   assert.deepEqual(outcome, {
     decision: 'approved',
     denyReason: '',
@@ -123,6 +128,8 @@ test('requestApproval forwards thread scope and account-native file review paylo
   const requestApproval = createRequestApprovalHandler({
     ipcMainRef: ipcMainMock,
     getToolMetaFn: () => ({ label: 'Review File Changes' }),
+    recordDecisionFn: () => {}, // Payload-only fixture; the thread is not a persisted chat.
+    getThreadLocationFn: (threadId) => (threadId === 'thread_approval_scope' ? { projectId: 'project_b', title: 'Count words' } : null),
     sendVersionedFn: (sender, channel, payload) => {
       sender.send(channel, payload)
     },
@@ -157,6 +164,9 @@ test('requestApproval forwards thread scope and account-native file review paylo
   assert.equal(sender.sent[0].payload.grantRoot, 'C:\\repo')
   assert.equal(sender.sent[0].payload.threadId, 'thread_approval_scope')
   assert.equal(sender.sent[0].payload.turnId, 'turn_approval_scope')
+  // The thread's project and title travel with the request, so a notice can open it from any project.
+  assert.equal(sender.sent[0].payload.threadProjectId, 'project_b')
+  assert.equal(sender.sent[0].payload.threadTitle, 'Count words')
   assert.deepEqual(sender.sent[0].payload.availableDecisions, ['accept', 'acceptForSession', 'decline', 'cancel'])
   assert.equal(sender.sent[0].payload.approvalKind, 'file_change')
 
@@ -169,6 +179,20 @@ test('requestApproval forwards thread scope and account-native file review paylo
     decision: 'approved',
     denyReason: '',
   })
+})
+
+test('a decision persistence failure rejects approval, withdraws the card and removes pending listeners', async () => {
+  const ipc = createIpcMainMock(), sender = createSender(88)
+  const request = createRequestApprovalHandler({ ipcMainRef: ipc, getToolMetaFn: () => ({}),
+    sendVersionedFn: (target, channel, payload) => target.send(channel, payload),
+    toVersionedChannelFn: channel => channel, recordDecisionFn: () => { throw new Error('decision disk unavailable') } })
+  const pending = request(sender, 'disk-failure', 'run_command', { command: 'example' }, '/repo')
+  const rejected = assert.rejects(pending, error => error.code === 'approval_decision_persistence_failed'
+    && error.cause?.message === 'decision disk unavailable')
+  ipc.emit('tool:approval-response:disk-failure', { sender }, { decision: 'approved' })
+  await rejected
+  assert.equal(sender.listenerCount('destroyed'), 0)
+  assert.equal(sender.sent.at(-1).channel, 'tool:approval-withdrawn')
 })
 
 test('requestApproval resolves denied responses with the deny reason', async () => {

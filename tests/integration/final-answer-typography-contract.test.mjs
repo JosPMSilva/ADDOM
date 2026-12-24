@@ -32,15 +32,16 @@ test('final tables are native, lightly separated, horizontally scrollable, and k
   const finalAnswer = read('src/renderer/styles/final-answer-document.css')
   const components = read('src/renderer/components/chat/final-document/final-answer-markdown-components.jsx')
 
-  assert.match(components, /data-final-answer-table-scroll="true" tabIndex=\{0\}/)
-  assert.match(components, /<table className="final-answer-table">/)
+  const table = read('src/renderer/components/chat/final-document/FinalAnswerTable.jsx')
+  assert.match(table, /<table className="final-answer-table">/)
   assert.match(finalAnswer, /\.final-answer-table-scroll \{[\s\S]*overflow-x: auto;/)
   assert.match(finalAnswer, /\.final-answer-table-scroll:focus-visible \{[\s\S]*outline:/)
   assert.match(finalAnswer, /\.final-answer-table \{[\s\S]*border-collapse: collapse;/)
   assert.match(finalAnswer, /\.final-answer-table-cell \{[\s\S]*border-bottom:/)
-  assert.match(finalAnswer, /\.final-answer-table \{[^}]*width:\s*100%[^}]*table-layout:\s*fixed/s)
+  // Columns size to their content, and only links and code may break mid-word.
+  assert.match(finalAnswer, /\.final-answer-table \{[^}]*width:\s*100%[^}]*table-layout:\s*auto/s)
+  assert.match(finalAnswer, /\.final-answer-table :is\(a, code, \.final-answer-inline-code\) \{[^}]*overflow-wrap:\s*anywhere/s)
   assert.match(finalAnswer, /\.final-answer-table-header,[\s\S]*\.final-answer-table-cell \{[^}]*min-width:\s*0/s)
-  assert.match(finalAnswer, /@media\s*\(max-width:\s*700px\)[\s\S]*\.final-answer-table \{[^}]*width:\s*max-content[^}]*table-layout:\s*auto/s)
   assert.doesNotMatch(components, /record_list|reference_table|columnWidths|<colgroup/)
 })
 
@@ -48,7 +49,9 @@ test('code blocks keep the shared accessible code primitive', () => {
   const code = read('src/renderer/components/chat/CodeSnippetBlock.jsx')
   const components = read('src/renderer/components/chat/final-document/final-answer-markdown-components.jsx')
 
-  assert.match(components, /<CodeSnippetBlock text=\{nodeText\(children\)\} language=\{codeLanguage\(children\)\} \/>/)
+  const fenced = read('src/renderer/components/chat/FencedCodeBlock.jsx')
+  assert.match(components, /<FencedCodeBlock text=\{nodeText\(children\)\} language=\{codeLanguage\(children\)\} \/>/)
+  assert.match(fenced, /return <CodeSnippetBlock text=\{text\} language=\{language\} \/>/)
   assert.match(code, /data-chat-code-viewport="true"/)
   assert.match(code, /tabIndex=\{0\}/)
   assert.match(code, /<CopyBlockButton/)

@@ -3,18 +3,11 @@ import useChatStore from './useChatStore.js'
 import useSettingsStore from './useSettingsStore.js'
 import useToolStore from './useToolStore.js'
 import { resolveTerminalLaunchSettings } from '../../common/terminal/terminal-settings.mjs'
-import { createTerminalActionNoticeSetter } from './terminal-store-action-notice.js'
 import {
-  appendOutputState,
-  appendTelemetryEvent,
-  asTrimmedString,
-  CHAT_TERMINAL_COMPACT_MODE,
-  clearUnreadFlagOnSession,
+  appendTelemetryEvent, createSessionEventBatcher, asTrimmedString, CHAT_TERMINAL_COMPACT_MODE, clearUnreadFlagOnSession,
   connectionPromiseBySessionId,
-  DEFAULT_OUTPUT_STATE,
   DEFAULT_VIEWPORT_METRICS,
   disconnectSessionSubscription,
-  getSessionUnreadContext,
   getTerminalApi,
   lastRequestedResizeBySessionId,
   mergeAttachOutput,
@@ -23,22 +16,29 @@ import {
   normalizeViewportMetrics,
   removeSession,
   selectNextActiveSessionId,
-  shouldMarkSessionUnread,
   subscriptionCleanupBySessionId,
   upsertSession,
 } from './terminal-store-shared.js'
+import { reduceSessionEvent } from './terminal-store-session-event-reducer.js'
 
 export function createTerminalSessionActions({ set, get }) {
-  const setActionNotice = createTerminalActionNoticeSetter(set)
+  function collapseEmptyThreadDock(threadId) {
+    const id = asTrimmedString(threadId)
+    if (!id || get().sessions.some((session) => asTrimmedString(session.threadId) === id)) return
+    const pending = useToolStore.getState().getPendingListForThread(id)
+    if (pending.some((approval) => asTrimmedString(approval.toolName).toLowerCase() === 'terminal_session_open')) return
+    const dock = useChatStore.getState().getThreadState(id)?.terminalDock
+    if (dock?.browserOpen && dock.browserSection !== 'current_thread') return
+    useChatStore.getState().setTerminalDockState({ browserOpen: false, selectedTabId: '' }, { threadId: id })
+    useAppStore.getState?.().closeChatCompanionTerminal?.(id)
+  }
 
   return {
     focusChatDock: async ({ threadId = '' } = {}) => {
       const normalizedThreadId = asTrimmedString(threadId || useAppStore.getState?.().activeThreadId)
       if (normalizedThreadId) {
-        useChatStore.getState?.().setTerminalDockState?.({
-          collapsed: false,
-          browserOpen: false,
-        }, { threadId: normalizedThreadId })
+        useChatStore.getState?.().setTerminalDockState?.({ browserOpen: false }, { threadId: normalizedThreadId })
+        useAppStore.getState?.().openChatCompanionTerminal?.(normalizedThreadId)
       }
 
       const threadState = useChatStore.getState?.().getThreadState?.(normalizedThreadId)
@@ -125,6 +125,7 @@ export function createTerminalSessionActions({ set, get }) {
         }),
       }))
       if (activityStatus === 'closed') {
+        collapseEmptyThreadDock(activity.threadId)
         void disconnectSessionSubscription(sessionId)
         void get().refreshArchivedSessions()
       }
@@ -158,81 +159,23 @@ export function createTerminalSessionActions({ set, get }) {
       })
     },
 
-    applySessionEvent: (event = {}) => {
-      const sessionId = asTrimmedString(event.sessionId || event?.session?.id)
-      if (!sessionId) return
-      const normalizedSession = normalizeTerminalSession(event.session)
-      set((state) => {
-        if (event.type === 'closed') {
-          const nextSessions = removeSession(state.sessions, sessionId)
-          const nextOutput = { ...state.rawOutputBySessionId }
-          delete nextOutput[sessionId]
-          lastRequestedResizeBySessionId.delete(sessionId)
-          return {
-            sessions: nextSessions,
-            activeSessionId: selectNextActiveSessionId(nextSessions, state.activeSessionId === sessionId ? '' : state.activeSessionId),
-            rawOutputBySessionId: nextOutput,
-            modelSessionActivity: state.modelSessionActivity?.sessionId === sessionId
-              ? {
-                  ...state.modelSessionActivity,
-                  action: 'close',
-                  panelIntent: 'none',
-                  updatedAt: Date.now(),
-                }
-              : state.modelSessionActivity,
-            actionError: '',
-          }
-        }
-
-        const nextSessions = normalizedSession.id
-          ? upsertSession(state.sessions, {
-              ...normalizedSession,
-              hasUnreadOutput: event.type === 'data'
-                ? shouldMarkSessionUnread(normalizedSession, getSessionUnreadContext(normalizedSession, state.activeSessionId))
-                : (state.sessions.find((entry) => entry.id === normalizedSession.id)?.hasUnreadOutput === true),
-            })
-          : state.sessions
-        const nextOutputBySessionId = { ...state.rawOutputBySessionId }
-
-        if (event.type === 'data') {
-          const previous = nextOutputBySessionId[sessionId]
-          nextOutputBySessionId[sessionId] = appendOutputState(
-            previous,
-            event?.chunk?.data || '',
-            event?.chunk?.sequence,
-          )
-        } else if (!nextOutputBySessionId[sessionId] && normalizedSession.id) {
-          nextOutputBySessionId[normalizedSession.id] = {
-            ...DEFAULT_OUTPUT_STATE,
-            lastSequence: Number(normalizedSession.outputSequence || 0) || 0,
-          }
-        }
-
-        if (normalizedSession.id) {
-          lastRequestedResizeBySessionId.set(normalizedSession.id, {
-            cols: normalizedSession.cols,
-            rows: normalizedSession.rows,
-          })
-        }
-
-        return {
-          sessions: nextSessions,
-          activeSessionId: selectNextActiveSessionId(
-            nextSessions,
-            state.activeArchivedSessionId ? state.activeSessionId : (state.activeSessionId || sessionId),
-          ),
-          rawOutputBySessionId: nextOutputBySessionId,
-          actionError: event.type === 'error'
-            ? asTrimmedString(event.error || 'Terminal session error.')
-            : state.actionError,
-        }
+    // Events that arrive together run as one store update, so the window renders once for them.
+    applySessionEvents: (events = []) => {
+      const list = (Array.isArray(events) ? events : []).filter((event) => asTrimmedString(event?.sessionId || event?.session?.id))
+      if (list.length === 0) return
+      const closed = list.filter((event) => event.type === 'closed').map((event) => {
+        const sessionId = asTrimmedString(event.sessionId || event.session?.id)
+        return { sessionId, threadId: event.session?.threadId || get().sessions.find((session) => session.id === sessionId)?.threadId }
       })
-
-      if (event.type === 'closed') {
+      set((state) => list.reduce((current, event) => ({ ...current, ...reduceSessionEvent(current, event) }), state))
+      for (const { sessionId, threadId } of closed) {
+        collapseEmptyThreadDock(threadId)
         void disconnectSessionSubscription(sessionId)
-        void get().refreshArchivedSessions()
       }
+      if (closed.length > 0) void get().refreshArchivedSessions()
     },
+
+    applySessionEvent: (event = {}) => get().applySessionEvents([event]),
 
     ensureSessionConnected: async (sessionId = '') => {
       const normalizedSessionId = asTrimmedString(sessionId)
@@ -247,41 +190,39 @@ export function createTerminalSessionActions({ set, get }) {
 
       const connectionPromise = (async () => {
         const outputState = get().rawOutputBySessionId[normalizedSessionId]
-        const projectFolder = get().hydratedProjectFolder
-        const permissionMode = get().hydratedPermissionMode
+        const { hydratedProjectFolder: projectFolder } = get()
         const bufferedEvents = []
         let attachComplete = false
         let unsubscribe = null
+        const queueLiveEvent = createSessionEventBatcher((events) => get().applySessionEvents(events))
         try {
-          unsubscribe = await terminalApi.subscribe({
+          const stopSubscription = await terminalApi.subscribe({
             sessionId: normalizedSessionId,
             projectFolder,
-            permissionMode,
           }, (eventPayload = {}) => {
             if (!attachComplete) {
               bufferedEvents.push(eventPayload)
               return
             }
-            get().applySessionEvent(eventPayload)
+            queueLiveEvent(eventPayload)
           })
-          if (typeof unsubscribe === 'function') {
-            subscriptionCleanupBySessionId.set(normalizedSessionId, unsubscribe)
+          unsubscribe = async () => {
+            queueLiveEvent.dispose()
+            if (typeof stopSubscription === 'function') await stopSubscription()
           }
-
+          subscriptionCleanupBySessionId.set(normalizedSessionId, unsubscribe)
           const attachResult = await terminalApi.attachSession(normalizedSessionId, {
             sinceSequence: Number(outputState?.lastSequence || 0) || 0,
             projectFolder,
-            permissionMode,
           })
           if (!attachResult?.ok) {
             throw new Error(asTrimmedString(attachResult?.message || attachResult?.error || 'terminal_session_attach_failed'))
           }
           get().applySessionSnapshot(attachResult)
           attachComplete = true
-          for (const eventPayload of bufferedEvents) {
-            get().applySessionEvent(eventPayload)
-          }
+          get().applySessionEvents(bufferedEvents)
         } catch (error) {
+          queueLiveEvent.dispose()
           if (typeof unsubscribe === 'function') {
             subscriptionCleanupBySessionId.delete(normalizedSessionId)
             try {
@@ -310,7 +251,6 @@ export function createTerminalSessionActions({ set, get }) {
       shell = '',
       launchContext = {},
       sessionTitle = '',
-      permissionMode = '',
       threadId = '',
       preferredSurface = 'chat_dock',
       telemetrySource = 'chat_terminal',
@@ -332,6 +272,7 @@ export function createTerminalSessionActions({ set, get }) {
         set({ actionError: 'Terminal preload API is unavailable.' })
         return null
       }
+      await get().ensureRuntimeProbed?.()
 
       set({ creatingSession: true, actionError: '' })
       try {
@@ -342,7 +283,6 @@ export function createTerminalSessionActions({ set, get }) {
           shell: resolvedLaunchSettings.shell,
           cols: viewportMetrics.cols,
           rows: viewportMetrics.rows,
-          permissionMode,
           threadId: normalizedThreadId,
           preferredSurface: normalizedPreferredSurface,
           sessionTitle: asTrimmedString(sessionTitle),
@@ -377,7 +317,6 @@ export function createTerminalSessionActions({ set, get }) {
       try {
         const result = await terminalApi.renameSession(normalizedSessionId, asTrimmedString(sessionTitle), {
           projectFolder: get().hydratedProjectFolder,
-          permissionMode: get().hydratedPermissionMode,
         })
         if (!result?.ok) {
           throw new Error(asTrimmedString(result?.message || result?.error || 'terminal_session_rename_failed'))
@@ -399,7 +338,6 @@ export function createTerminalSessionActions({ set, get }) {
     duplicateSession: async (sessionId = '', {
       threadId = '',
       projectFolder = '',
-      permissionMode = '',
       telemetrySource = 'chat_terminal_duplicate',
     } = {}) => {
       const normalizedSessionId = asTrimmedString(sessionId || get().activeSessionId)
@@ -408,22 +346,18 @@ export function createTerminalSessionActions({ set, get }) {
       if (!sourceSession?.id) return null
       const nextThreadId = asTrimmedString(threadId || sourceSession.threadId || useAppStore.getState?.().activeThreadId)
       const nextProjectFolder = asTrimmedString(projectFolder || get().hydratedProjectFolder || sourceSession.project)
-      const nextPermissionMode = asTrimmedString(permissionMode || get().hydratedPermissionMode)
       const sessionIdCreated = await get().createSession({
         projectFolder: nextProjectFolder,
         cwd: asTrimmedString(sourceSession.cwd || nextProjectFolder || '.'),
         shell: asTrimmedString(sourceSession.shell || 'default') || 'default',
-        permissionMode: nextPermissionMode,
         threadId: nextThreadId,
         preferredSurface: 'chat_dock',
         telemetrySource,
       })
       if (!sessionIdCreated) return null
       if (nextThreadId) {
-        useChatStore.getState?.().setTerminalDockState?.({
-          collapsed: false,
-          browserOpen: false,
-        }, { threadId: nextThreadId })
+        useChatStore.getState?.().setTerminalDockState?.({ browserOpen: false }, { threadId: nextThreadId })
+        useAppStore.getState?.().openChatCompanionTerminal?.(nextThreadId)
         useChatStore.getState?.().setTerminalDockSelectedTab?.(sessionIdCreated, { threadId: nextThreadId })
       }
       return sessionIdCreated
@@ -447,10 +381,8 @@ export function createTerminalSessionActions({ set, get }) {
       const nextIndex = (currentIndex + offset + threadSessions.length) % threadSessions.length
       const nextSessionId = asTrimmedString(threadSessions[nextIndex]?.id)
       if (!nextSessionId) return ''
-      useChatStore.getState?.().setTerminalDockState?.({
-        collapsed: false,
-        browserOpen: false,
-      }, { threadId: normalizedThreadId })
+      useChatStore.getState?.().setTerminalDockState?.({ browserOpen: false }, { threadId: normalizedThreadId })
+      useAppStore.getState?.().openChatCompanionTerminal?.(normalizedThreadId)
       useChatStore.getState?.().setTerminalDockSelectedTab?.(nextSessionId, { threadId: normalizedThreadId })
       get().setActiveSessionId(nextSessionId)
       await get().requestSessionSurfaceFocus(nextSessionId, surface)
@@ -463,12 +395,11 @@ export function createTerminalSessionActions({ set, get }) {
       projectFolder = '',
       cwd = '',
       launchContext = {},
-      permissionMode = '',
       telemetrySource = 'chat_composer_rail',
     } = {}) => {
       const normalizedThreadId = asTrimmedString(threadId || useAppStore.getState?.().activeThreadId)
       if (!normalizedThreadId) return null
-
+      if ((await get().whenPanelHydrated?.()) === false) return null
       const threadSessions = (Array.isArray(get().sessions) ? get().sessions : [])
         .filter((session) => asTrimmedString(session?.threadId) === normalizedThreadId)
       const pendingApprovals = useToolStore.getState?.().getPendingListForThread?.(normalizedThreadId) || []
@@ -484,12 +415,15 @@ export function createTerminalSessionActions({ set, get }) {
         projectFolder,
         cwd,
         launchContext,
-        permissionMode,
         threadId: normalizedThreadId,
         preferredSurface: 'chat_dock',
         telemetrySource,
       })
-      if (!sessionId) return null
+      // A shell that would not start still opens the panel, whose banner says why.
+      if (!sessionId) {
+        useAppStore.getState?.().openChatCompanionTerminal?.(normalizedThreadId)
+        return null
+      }
 
       useChatStore.getState?.().setTerminalDockSelectedTab?.(sessionId, { threadId: normalizedThreadId })
       return get().focusChatDock({ threadId: normalizedThreadId })
@@ -502,7 +436,6 @@ export function createTerminalSessionActions({ set, get }) {
       shell = '',
       launchContext = {},
       sessionTitle = '',
-      permissionMode = '',
       telemetrySource = 'command_palette',
     } = {}) => {
       const normalizedThreadId = asTrimmedString(threadId || useAppStore.getState?.().activeThreadId)
@@ -514,17 +447,18 @@ export function createTerminalSessionActions({ set, get }) {
         shell,
         launchContext,
         sessionTitle,
-        permissionMode,
         threadId: normalizedThreadId,
         preferredSurface: 'chat_dock',
         telemetrySource,
       })
-      if (!sessionId) return null
+      if (!sessionId) {
+        useAppStore.getState?.().openChatCompanionTerminal?.(normalizedThreadId)
+        return null
+      }
 
-      useChatStore.getState?.().setTerminalDockState?.({
-        collapsed: false,
-        browserOpen: false,
-      }, { threadId: normalizedThreadId })
+      useChatStore.getState?.().setTerminalDockState?.({ browserOpen: false }, { threadId: normalizedThreadId })
+
+      useAppStore.getState?.().openChatCompanionTerminal?.(normalizedThreadId)
       useChatStore.getState?.().setTerminalDockSelectedTab?.(sessionId, { threadId: normalizedThreadId })
       return get().focusChatDock({ threadId: normalizedThreadId })
     },
@@ -536,12 +470,10 @@ export function createTerminalSessionActions({ set, get }) {
       try {
         const result = await terminalApi.writeSession(normalizedSessionId, data, {
           projectFolder: get().hydratedProjectFolder,
-          permissionMode: get().hydratedPermissionMode,
         })
         if (!result?.ok) {
           throw new Error(asTrimmedString(result?.message || result?.error || 'terminal_session_write_failed'))
         }
-        setActionNotice('Input sent to the terminal session.', 'success')
         return true
       } catch (error) {
         set({ actionError: asTrimmedString(error?.message || error || 'Failed to send terminal input.'), actionNotice: null })
@@ -566,7 +498,6 @@ export function createTerminalSessionActions({ set, get }) {
       try {
         const result = await terminalApi.resizeSession(normalizedSessionId, nextMetrics.cols, nextMetrics.rows, {
           projectFolder: get().hydratedProjectFolder,
-          permissionMode: get().hydratedPermissionMode,
         })
         if (!result?.ok) {
           throw new Error(asTrimmedString(result?.message || result?.error || 'terminal_session_resize_failed'))
@@ -596,7 +527,6 @@ export function createTerminalSessionActions({ set, get }) {
       try {
         const result = await terminalApi.closeSession(normalizedSessionId, '', {
           projectFolder: get().hydratedProjectFolder,
-          permissionMode: get().hydratedPermissionMode,
         })
         if (!result?.ok) {
           throw new Error(asTrimmedString(result?.message || result?.error || 'terminal_session_close_failed'))
@@ -656,7 +586,6 @@ export function createTerminalSessionActions({ set, get }) {
         const normalizedSurface = normalizeRuntimeSurfaceKey(surface)
         const result = await terminalApi.focusSessionSurface(normalizedSessionId, normalizedSurface, {
           projectFolder: get().hydratedProjectFolder,
-          permissionMode: get().hydratedPermissionMode,
         })
         if (!result?.ok) {
           throw new Error(asTrimmedString(result?.message || result?.error || 'terminal_session_focus_surface_failed'))
@@ -685,7 +614,6 @@ export function createTerminalSessionActions({ set, get }) {
       try {
         const result = await terminalApi.takeOverSession(normalizedSessionId, {
           projectFolder: get().hydratedProjectFolder,
-          permissionMode: get().hydratedPermissionMode,
         })
         if (!result?.ok) {
           throw new Error(asTrimmedString(result?.message || result?.error || 'terminal_session_takeover_failed'))
@@ -715,7 +643,6 @@ export function createTerminalSessionActions({ set, get }) {
       try {
         const result = await terminalApi.handBackSession(normalizedSessionId, {
           projectFolder: get().hydratedProjectFolder,
-          permissionMode: get().hydratedPermissionMode,
         })
         if (!result?.ok) {
           throw new Error(asTrimmedString(result?.message || result?.error || 'terminal_session_handback_failed'))
@@ -740,7 +667,6 @@ export function createTerminalSessionActions({ set, get }) {
       try {
         const result = await terminalApi.interruptSession(normalizedSessionId, {
           projectFolder: get().hydratedProjectFolder,
-          permissionMode: get().hydratedPermissionMode,
         })
         if (!result?.ok) {
           throw new Error(asTrimmedString(result?.message || result?.error || 'terminal_session_interrupt_failed'))
@@ -765,7 +691,6 @@ export function createTerminalSessionActions({ set, get }) {
       try {
         const result = await terminalApi.terminateSession(normalizedSessionId, {
           projectFolder: get().hydratedProjectFolder,
-          permissionMode: get().hydratedPermissionMode,
         })
         if (!result?.ok) {
           throw new Error(asTrimmedString(result?.message || result?.error || 'terminal_session_terminate_failed'))

@@ -1,6 +1,8 @@
 import { createManagedRuntimeLifecycle } from './agent-managed-runtime-lifecycle.mjs'
 import { createAgentOrphanReaper } from './agent-orphan-reaper.mjs'
 import { recoverAgentRunProjections } from './agent-recovery.mjs'
+import { finalizeInterruptedManagedRuns } from './agent-managed-restart-finalization.mjs'
+import { pruneExpiredAgentProviderDiagnostics } from './agent-event-store.mjs'
 
 export function startManagedRuntimeRecovery({
   db,
@@ -10,6 +12,10 @@ export function startManagedRuntimeRecovery({
   registry,
   runService,
   scheduler,
+  conversationLifecycle,
+  eventStore,
+  draft,
+  conversationRepository,
 } = {}) {
   const orphanReaper = createAgentOrphanReaper({
     scheduler,
@@ -22,7 +28,12 @@ export function startManagedRuntimeRecovery({
     scheduler,
     orphanReaper,
     ensureWorkspaceRecovery,
-    recoverProjections: () => recoverAgentRunProjections(db, { diagnostics }),
+    finalizeInterruptedRuns: () => finalizeInterruptedManagedRuns({
+      db, registry, runService, conversationLifecycle, eventStore, draft, conversationRepository }),
+    recoverProjections: () => {
+      pruneExpiredAgentProviderDiagnostics(db, { now: now() })
+      return recoverAgentRunProjections(db, { diagnostics })
+    },
   })
   void lifecycle.start().catch((error) => {
     console.warn('Managed agent runtime startup recovery failed.', error)

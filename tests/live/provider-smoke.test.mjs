@@ -5,15 +5,13 @@ import {
   createInlineCompletion,
   createStreamWithTools,
 } from '../../src/main/api-clients/ai-provider.mjs'
-import { inferReasoning } from '../../src/main/api-clients/ai-provider-model-utils.mjs'
+import { inferReasoning } from '../../src/common/api-clients/ai-provider-model-utils.mjs'
 import {
   buildLiveSmokeRequest,
   buildLiveSmokeCases,
   createLiveSmokeExecutionContractRecorder,
-  formatLiveSmokeCompactionDiagnostics,
   isLiveSmokeExecutionContractEnabled,
   isLiveSmokeStreamEnabled,
-  resolveLiveSmokeCompactionVisibility,
   resolveLiveSmokeTimeoutMs,
   validateLiveSmokeExecutionContract,
 } from './provider-smoke-helpers.mjs'
@@ -33,22 +31,7 @@ test('opt-in curated provider live smoke suite', async (t) => {
   for (const smokeCase of runnableCases) {
     await t.test(`${smokeCase.providerId}:${smokeCase.modelId}`, async () => {
       const abortSignal = AbortSignal.timeout(timeoutMs)
-      const request = buildLiveSmokeRequest({
-        providerId: smokeCase.providerId,
-        modelId: smokeCase.modelId,
-        env: process.env,
-      })
-      const compactionVisibility = resolveLiveSmokeCompactionVisibility({
-        providerId: smokeCase.providerId,
-        modelId: smokeCase.modelId,
-        providerRuntimeSettings: request.providerRuntimeSettings,
-      })
-      t.diagnostic(formatLiveSmokeCompactionDiagnostics({
-        providerId: smokeCase.providerId,
-        modelId: smokeCase.modelId,
-        transport: 'inline',
-        compaction: compactionVisibility,
-      }))
+      const request = buildLiveSmokeRequest()
       const result = await createInlineCompletion(smokeCase.providerId, smokeCase.apiKey, {
         model: smokeCase.modelId,
         messages: request.messages,
@@ -68,22 +51,7 @@ test('opt-in curated provider live smoke suite', async (t) => {
       let streamedText = ''
       const executionRecorder = createLiveSmokeExecutionContractRecorder()
       const abortSignal = AbortSignal.timeout(timeoutMs)
-      const request = buildLiveSmokeRequest({
-        providerId: smokeCase.providerId,
-        modelId: smokeCase.modelId,
-        env: process.env,
-      })
-      const compactionVisibility = resolveLiveSmokeCompactionVisibility({
-        providerId: smokeCase.providerId,
-        modelId: smokeCase.modelId,
-        providerRuntimeSettings: request.providerRuntimeSettings,
-      })
-      t.diagnostic(formatLiveSmokeCompactionDiagnostics({
-        providerId: smokeCase.providerId,
-        modelId: smokeCase.modelId,
-        transport: 'stream',
-        compaction: compactionVisibility,
-      }))
+      const request = buildLiveSmokeRequest()
       const result = await createStreamWithTools(
         smokeCase.providerId,
         smokeCase.apiKey,
@@ -113,24 +81,6 @@ test('opt-in curated provider live smoke suite', async (t) => {
         })
         t.diagnostic(`execution_contract_events: ${JSON.stringify(events)}`)
         assert.deepEqual(validation.errors, [])
-      }
-      if (
-        result?.providerResponseMeta
-        && typeof result.providerResponseMeta === 'object'
-        && (
-          typeof result.providerResponseMeta.autoCompactionApplied === 'boolean'
-          || (Array.isArray(result.providerResponseMeta.autoCompactionIds) && result.providerResponseMeta.autoCompactionIds.length > 0)
-          || typeof result.providerResponseMeta.appliedContextManagement === 'boolean'
-          || (Array.isArray(result.providerResponseMeta.contextManagementEdits) && result.providerResponseMeta.contextManagementEdits.length > 0)
-        )
-      ) {
-        t.diagnostic(formatLiveSmokeCompactionDiagnostics({
-          providerId: smokeCase.providerId,
-          modelId: smokeCase.modelId,
-          transport: 'stream_response',
-          compaction: compactionVisibility,
-          providerResponseMeta: result.providerResponseMeta,
-        }))
       }
     })
   }

@@ -36,7 +36,13 @@ test('CommandSafetyBlock SSR renders production guardrails without sandbox contr
   const html = renderCommandSafety()
   assert.match(html, /Guardrails/)
   assert.match(html, /Risky-action approvals/i)
-  assert.match(html, /Mode effect/i)
+  assert.doesNotMatch(html, /Mode effect/i)
+  // One line per mode, then the rules that hold in every mode.
+  assert.match(html, /<dt[^>]*>Ask<\/dt>/)
+  assert.match(html, /<dt[^>]*>Every mode<\/dt>/)
+  assert.equal(html.match(/Deleting or moving anything outside the project/g)?.length, 1)
+  // The scope folder sits in a soft pill after its label, in the body font.
+  assert.match(html, /Active project session scope <span data-ui="settings-active-project-scope" class="(?![^"]*font-mono)[^"]*rounded-md bg-text-primary\/\[0\.06\][^"]*">C:\\Users\\example\\Documents\\ADDOM<\/span>/)
   assert.doesNotMatch(html, /Advanced diagnostics/i)
   assert.doesNotMatch(html, /Developer diagnostics/i)
   assert.doesNotMatch(html, /Allow private network targets/i)
@@ -45,24 +51,15 @@ test('CommandSafetyBlock SSR renders production guardrails without sandbox contr
   assert.doesNotMatch(html, /text-warning|bg-warning|rounded-xl|shadow-sm/)
 })
 
-test('ExecutionModeBlock SSR renders the synchronized secondary permission control', () => {
-  assert.equal(typeof ExecutionModeBlock, 'function')
-
-  const html = renderToStaticMarkup(React.createElement(ExecutionModeBlock, {
-    permissionMode: 'autonomy',
-    permissionModeChangePending: true,
-    onPermissionModeChange: () => {},
-  }))
-
-  assert.match(html, /Execution Mode/)
-  assert.match(html, /Current default:\s*<span[^>]*>Autonomy<\/span>/)
-  assert.match(html, /Permission/)
-  assert.match(html, />Autonomy</)
-  assert.match(html, /aria-haspopup="listbox"/)
-  assert.match(html, /data-ui="settings-execution-mode"[^>]*class="[^"]*py-3/)
-  assert.doesNotMatch(html, /aria-pressed=/)
-  assert.match(html, /disabled=""/)
-  assert.doesNotMatch(html, /Saving permission mode.../)
+test('ExecutionModeBlock sets the default mode new threads start in; each thread keeps its own', () => {
+  const html = renderToStaticMarkup(React.createElement(ExecutionModeBlock, { permissionMode: 'autonomy' }))
+  assert.match(html, /Execution mode/)
+  assert.match(html, /Each thread keeps its own mode; change it with the mode picker in the chat header/)
+  // The select beside the label shows and changes the default.
+  assert.match(html, /<label for="settings-execution-mode-default"[^>]*>Default for new threads<\/label>/)
+  assert.match(html, /<select id="settings-execution-mode-default"[^>]*>/)
+  assert.match(html, /<option value="autonomy" selected="">Autonomy<\/option>/)
+  assert.deepEqual([...html.matchAll(/<option value="([a-z_]+)"/g)].map((m) => m[1]), ['ask', 'autonomy', 'full_access'])
 })
 
 test('CommandSafetyBlock SSR keeps advanced internals hidden', () => {

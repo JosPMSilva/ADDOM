@@ -36,7 +36,19 @@ test('AttachedImagePreview renders PDF attachment as file card instead of image'
   assert.doesNotMatch(html, /<img\b/i)
 })
 
-test('AttachedImagePreview keeps image attachments as image thumbnails', () => {
+test('a long attachment name truncates in its middle and keeps its end', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(AttachedImagePreview, {
+      images: [{ id: 'long-1', mediaType: 'application/pdf', fileName: 'quarterly-financial-report-final-v3.pdf' }],
+      onRemove: () => {},
+    }),
+  )
+
+  assert.match(html, /text-ellipsis whitespace-pre">quarterly-financial-report-</)
+  assert.match(html, /shrink-0 whitespace-pre">final-v3\.pdf</)
+})
+
+test('AttachedImagePreview shows image attachments as chips with a thumbnail', () => {
   assert.equal(typeof AttachedImagePreview, 'function')
 
   const html = renderToStaticMarkup(
@@ -51,7 +63,8 @@ test('AttachedImagePreview keeps image attachments as image thumbnails', () => {
     }),
   )
 
-  assert.match(html, /<img\b/i)
+  assert.match(html, /data-ui="attached-image-chip"[\s\S]*<img\b/i)
+  assert.match(html, /diagram\.png/)
   assert.doesNotMatch(html, /data-ui="attached-pdf-preview"/)
 })
 

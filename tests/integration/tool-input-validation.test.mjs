@@ -36,11 +36,13 @@ test('write_file preserves an explicit empty-string write as valid intent', asyn
     const target = path.join(projectRoot, 'fixture.txt')
     await fs.writeFile(target, 'replace me', 'utf8')
 
+    const fileRevisionContext = new Map()
+    await executeTool(projectRoot, 'read_file', { path: 'fixture.txt' }, { fileRevisionContext })
     const result = await executeTool(
       projectRoot,
       'write_file',
       { path: 'fixture.txt', content: '' },
-      { fileSystemHostFullAccess: true },
+      { fileSystemHostFullAccess: true, fileRevisionContext },
     )
 
     assert.match(String(result?.result || ''), /written successfully/i)

@@ -189,41 +189,6 @@ export function attachGeneratedSourceFileProvenance(provenance = {}, sourceFile 
   }
 }
 
-export function listCatalogFieldPolicies() {
-  return [
-    'provider.defaultModel',
-    'model.pricing',
-    'model.limits.context',
-    'model.limits.output',
-    'model.capabilities.reasoning',
-    'model.capabilities.attachment',
-    'model.capabilities.toolCall',
-    'model.availability.status',
-  ]
-    .map((fieldPath) => classifyCatalogFieldPolicy(fieldPath))
-    .filter(Boolean)
-}
-
-export function classifyCatalogFieldPolicy(fieldPath = '') {
-  const policy = getModelCatalogFieldPolicy(fieldPath)
-  if (!policy) return null
-  const resolvedFieldPath = trimString(fieldPath)
-  return {
-    fieldPath: resolvedFieldPath,
-    category: policy.category,
-    minimumTrustLevel: policy.minimumTrustLevel,
-    allowUnknown: policy.allowUnknown,
-  }
-}
-
-export function isCatalogFieldTrustSufficient(fieldPath = '', trustLevel = '') {
-  const policy = classifyCatalogFieldPolicy(fieldPath)
-  if (!policy) return false
-  const normalizedTrustLevel = normalizeTrustLevel(trustLevel)
-  if (normalizedTrustLevel === 'unknown' && policy.allowUnknown) return true
-  return TRUST_LEVEL_RANK[normalizedTrustLevel] >= TRUST_LEVEL_RANK[policy.minimumTrustLevel]
-}
-
 function normalizeOpenRouterLiveReason(reason = '') {
   const normalized = trimString(reason)
   switch (normalized) {

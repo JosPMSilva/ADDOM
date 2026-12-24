@@ -1,11 +1,14 @@
 import test from 'node:test'
+import { summaryHasSections } from '../../src/main/chat/continuity/summary-call.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { applyContinuityCompaction } from '../../src/main/chat/continuity/compaction-engine.mjs'
-import { COMPACTION_HANDOFF_HEADER } from '../../src/main/chat/continuity/compaction-handoff-prompt.mjs'
+import { compactHistoryForContextWindow } from '../../src/main/chat/context-compaction.mjs'
+import { summaryFixtureOptions, installSummaryFixture, resetSummaryFixture } from './context-summary-fixture.mjs'
+test.beforeEach(installSummaryFixture)
+test.afterEach(resetSummaryFixture)
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const FIXTURE_PATH = path.resolve(__dirname, '../fixtures/continuity/compaction-task-fidelity-evals.json')
@@ -40,39 +43,14 @@ for (const fixture of loadFixtures()) {
       })
     }
 
-    const result = await applyContinuityCompaction({
-      history,
+    const result = await compactHistoryForContextWindow(history, {
+      ...summaryFixtureOptions,
       modelLimit: Number(fixture?.modelLimit || 0) || 0,
-      packetText: String(fixture?.packetText || ''),
       providerId: String(fixture?.providerId || ''),
-      turnId: String(fixture?.turnId || ''),
     })
 
     assert.equal(result.compacted, true, fixtureDescription || fixtureId)
-    const handoffRow = (Array.isArray(result.history) ? result.history : [])
-      .find((row) => String(row?.content || '').includes(COMPACTION_HANDOFF_HEADER))
-    assert.ok(handoffRow, `missing ${COMPACTION_HANDOFF_HEADER} for ${fixtureId}`)
-    const handoffText = String(handoffRow?.content || '')
+    assert.ok(summaryHasSections(result.summary))
 
-    const expectations = Array.isArray(fixture?.expectContains) ? fixture.expectContains : []
-    for (const expected of expectations) {
-      const fragment = String(expected || '')
-      if (!fragment) continue
-      assert.ok(
-        handoffText.includes(fragment),
-        `fixture ${fixtureId} missing fragment: ${fragment}`,
-      )
-    }
-
-    const exclusions = Array.isArray(fixture?.expectExcludes) ? fixture.expectExcludes : []
-    for (const excluded of exclusions) {
-      const fragment = String(excluded || '')
-      if (!fragment) continue
-      assert.equal(
-        handoffText.includes(fragment),
-        false,
-        `fixture ${fixtureId} retained obsolete fragment: ${fragment}`,
-      )
-    }
   })
 }

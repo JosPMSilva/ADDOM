@@ -171,7 +171,7 @@ test('evaluateRunCommandPolicyDecision allows one-shot host_full_access override
 
 test('evaluateRunCommandPolicyDecision hard-denies private network targets by default even with host_full_access override', () => {
   const policy = buildRunCommandPolicySummary(process.cwd(), {
-    command: 'curl http://localhost:3000/health',
+    command: 'curl http://192.168.1.4:3000/health',
     cwd: '.',
     shell: 'powershell',
   })

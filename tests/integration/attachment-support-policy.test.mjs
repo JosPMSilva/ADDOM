@@ -44,6 +44,7 @@ test('normalizeAttachmentTextExtractionSettings enforces v1 defaults and clamps'
 
 test('resolveAttachmentExtension and supported-extension checks handle filename + media type', () => {
   assert.equal(resolveAttachmentExtension({ fileName: 'report.PDF' }), '.pdf')
+  assert.equal(isSupportedTextExtractionExtension({ fileName: 'report.PDF' }), false, 'PDF.js owns PDF input independently of MarkItDown')
   assert.equal(resolveAttachmentExtension({ mediaType: 'text/csv' }), '.csv')
   assert.equal(resolveAttachmentExtension({ fileName: 'archive.bin' }), '.bin')
 
@@ -298,6 +299,15 @@ test('native file support becomes media-type aware for locally extracted office 
     }),
     false,
   )
+})
+
+test('a native file part goes out only with a type its provider accepts', () => {
+  const modelAttachmentSupport = resolveModelAttachmentSupport({ supportsPdf: true })
+  for (const providerId of ['openai', 'anthropic', 'gemini', 'mistral', 'openrouter']) {
+    assert.equal(supportsNativeFileMediaTypeForProvider({ providerId, modelAttachmentSupport, mediaType: 'application/pdf', fileName: 'a.pdf' }), true, providerId)
+    assert.equal(supportsNativeFileMediaTypeForProvider({ providerId, modelAttachmentSupport, mediaType: 'application/octet-stream', fileName: 'teste.dxf' }), false, providerId)
+  }
+  assert.equal(supportsNativeFileMediaTypeForProvider({ providerId: 'deepseek', modelAttachmentSupport, mediaType: 'application/pdf', fileName: 'a.pdf' }), false)
 })
 
 test('moonshot keeps native image support while routing files through fallback extraction', () => {

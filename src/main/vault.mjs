@@ -9,6 +9,11 @@
  * Keys are stored as encrypted buffers in a JSON file on disk.
  * The raw API key is NEVER written to disk in plaintext.
  *
+ * safeStorage only offers async calls from Electron 46 on, while key readers stay sync.
+ * unlockVault() decrypts the file into memory at startup; getKey/getSecret read that copy.
+ * The file stays the source of truth: an entry whose ciphertext no longer matches the copy
+ * reads as missing until the next unlock, which a read schedules on its own.
+ *
  * Storage layout (in userData/vault.json):
  *   { "anthropic": "<base64 encrypted buffer>", "openai": "...", ... }
  */
@@ -26,13 +31,18 @@ let vaultFileCache = null
 let vaultFileCacheMtimeMs = null
 let vaultFileCachePath = ''
 let vaultWriteQueue = Promise.resolve()
+// id -> { b64, value }: value is the plain text, or null when it could not be decrypted.
+let plainEntries = new Map()
+let plainEntriesPath = ''
+let refreshQueued = false
+const ENCRYPTION_UNAVAILABLE = 'OS encryption is not available on this system.'
 const SAFE_STORAGE_FALLBACK = Object.freeze({
-  isEncryptionAvailable: () => false,
-  encryptString: () => {
-    throw new Error('OS encryption is not available on this system.')
+  isAsyncEncryptionAvailable: async () => false,
+  encryptStringAsync: async () => {
+    throw new Error(ENCRYPTION_UNAVAILABLE)
   },
-  decryptString: () => {
-    throw new Error('OS encryption is not available on this system.')
+  decryptStringAsync: async () => {
+    throw new Error(ENCRYPTION_UNAVAILABLE)
   },
 })
 
@@ -43,7 +53,7 @@ function resolveElectronSafeStorage() {
       electronModule
       && typeof electronModule === 'object'
       && electronModule.safeStorage
-      && typeof electronModule.safeStorage.isEncryptionAvailable === 'function'
+      && typeof electronModule.safeStorage.isAsyncEncryptionAvailable === 'function'
     ) {
       return electronModule.safeStorage
     }
@@ -179,32 +189,131 @@ function queueVaultWrite(run) {
   return queued
 }
 
+async function encryptionAvailable() {
+  try {
+    return (await safeStorageApi.isAsyncEncryptionAvailable()) === true
+  } catch {
+    return false
+  }
+}
+
+function currentPlainEntries() {
+  const vaultFilePath = getVaultFilePath()
+  if (plainEntriesPath !== vaultFilePath) {
+    plainEntries = new Map()
+    plainEntriesPath = vaultFilePath
+  }
+  return plainEntries
+}
+
+async function decryptEntry(b64) {
+  const decrypted = await safeStorageApi.decryptStringAsync(Buffer.from(b64, 'base64'))
+  const value = typeof decrypted === 'string' ? decrypted : decrypted?.result
+  if (typeof value !== 'string') throw new Error('safeStorage returned no text.')
+  return { value, shouldReEncrypt: decrypted?.shouldReEncrypt === true }
+}
+
+// Runs inside the write queue.
+async function reEncryptEntries(items) {
+  const fresh = []
+  for (const item of items) {
+    try {
+      const encrypted = await safeStorageApi.encryptStringAsync(item.value)
+      fresh.push({ ...item, next: encrypted.toString('base64') })
+    } catch {
+      // The old ciphertext still decrypts; try again on the next unlock.
+    }
+  }
+  if (fresh.length === 0) return
+  const vault = readVaultFile()
+  const entries = currentPlainEntries()
+  let changed = false
+  for (const item of fresh) {
+    if (vault[item.id] !== item.b64) continue
+    vault[item.id] = item.next
+    entries.set(item.id, { b64: item.next, value: item.value })
+    changed = true
+  }
+  if (changed) writeVaultFile(vault)
+}
+
+// Runs inside the write queue.
+async function loadPlainEntries() {
+  refreshQueued = false
+  const vault = readVaultFile()
+  const prior = currentPlainEntries()
+  const available = await encryptionAvailable()
+  const entries = Object.entries(vault).filter(([, b64]) => typeof b64 === 'string' && b64)
+  const reEncrypt = []
+  const resolveEntry = async ([id, b64]) => {
+    const known = prior.get(id)
+    if (known && known.b64 === b64 && known.value !== null) return known
+    if (!available) return { b64, value: null }
+    try {
+      const decrypted = await decryptEntry(b64)
+      if (decrypted.shouldReEncrypt) reEncrypt.push({ id, b64, value: decrypted.value })
+      return { b64, value: decrypted.value }
+    } catch {
+      return { b64, value: null }
+    }
+  }
+  // The first call starts the async encryptor (electronjs.org/docs/latest/api/safe-storage, read
+  // 2026-12-02), so one entry goes first and the rest decrypt together instead of one by one.
+  const resolved = entries.length > 0 ? [await resolveEntry(entries[0])] : []
+  resolved.push(...await Promise.all(entries.slice(1).map(resolveEntry)))
+  const next = new Map(entries.map(([id], index) => [id, resolved[index]]))
+  plainEntries = next
+  plainEntriesPath = getVaultFilePath()
+  if (reEncrypt.length > 0) await reEncryptEntries(reEncrypt)
+}
+
+/**
+ * Decrypts the vault file into memory. Call once at startup, before keys are read; reads
+ * also schedule it when the file changed underneath.
+ */
+export function unlockVault() {
+  return queueVaultWrite(loadPlainEntries)
+}
+
+function scheduleVaultRefresh() {
+  if (refreshQueued) return
+  refreshQueued = true
+  queueVaultWrite(loadPlainEntries).catch(() => {})
+}
+
+function readPlain(id) {
+  if (!id) return null
+  const b64 = readVaultFile()[id]
+  if (typeof b64 !== 'string' || !b64) return null
+  const entry = currentPlainEntries().get(id)
+  if (entry && entry.b64 === b64) return entry.value
+  scheduleVaultRefresh()
+  return null
+}
+
+// Runs inside the write queue.
+async function encryptAndStore(id, plain) {
+  if (!(await encryptionAvailable())) {
+    throw new Error(ENCRYPTION_UNAVAILABLE)
+  }
+  const encrypted = await safeStorageApi.encryptStringAsync(plain)
+  const b64 = encrypted.toString('base64')
+  const vault = readVaultFile()
+  vault[id] = b64
+  writeVaultFile(vault)
+  currentPlainEntries().set(id, { b64, value: plain })
+}
+
 export function setKey(providerId, apiKey) {
   const pid = String(providerId || '').trim()
   const key = String(apiKey || '')
   if (!pid) throw new Error('providerId is required')
   if (!key.trim()) throw new Error('apiKey is required')
-  return queueVaultWrite(() => {
-  if (!safeStorageApi.isEncryptionAvailable()) {
-    throw new Error('OS encryption is not available on this system.')
-  }
-  const encrypted = safeStorageApi.encryptString(key)
-  const vault = readVaultFile()
-  vault[pid] = encrypted.toString('base64')
-  writeVaultFile(vault)
-  })
+  return queueVaultWrite(() => encryptAndStore(pid, key))
 }
 
 export function getKey(providerId) {
-  if (!safeStorageApi.isEncryptionAvailable()) return null
-  const vault = readVaultFile()
-  const b64 = vault[providerId]
-  if (!b64) return null
-  try {
-    return safeStorageApi.decryptString(Buffer.from(b64, 'base64'))
-  } catch {
-    return null
-  }
+  return readPlain(String(providerId || '').trim())
 }
 
 export function deleteKey(providerId) {
@@ -214,6 +323,7 @@ export function deleteKey(providerId) {
     const vault = readVaultFile()
     delete vault[pid]
     writeVaultFile(vault)
+    currentPlainEntries().delete(pid)
   })
 }
 
@@ -223,28 +333,11 @@ export function setSecret(secretId, value) {
   const payload = typeof value === 'string'
     ? value
     : JSON.stringify(value ?? null)
-  return queueVaultWrite(() => {
-    if (!safeStorageApi.isEncryptionAvailable()) {
-      throw new Error('OS encryption is not available on this system.')
-    }
-    const encrypted = safeStorageApi.encryptString(payload)
-    const vault = readVaultFile()
-    vault[id] = encrypted.toString('base64')
-    writeVaultFile(vault)
-  })
+  return queueVaultWrite(() => encryptAndStore(id, payload))
 }
 
 export function getSecret(secretId) {
-  const id = String(secretId || '').trim()
-  if (!id || !safeStorageApi.isEncryptionAvailable()) return null
-  const vault = readVaultFile()
-  const b64 = vault[id]
-  if (!b64) return null
-  try {
-    return safeStorageApi.decryptString(Buffer.from(b64, 'base64'))
-  } catch {
-    return null
-  }
+  return readPlain(String(secretId || '').trim())
 }
 
 export function getSecretJson(secretId) {
@@ -284,4 +377,7 @@ export function __resetVaultStateForTests() {
   vaultFileCacheMtimeMs = null
   vaultFileCachePath = ''
   vaultWriteQueue = Promise.resolve()
+  plainEntries = new Map()
+  plainEntriesPath = ''
+  refreshQueued = false
 }

@@ -1,5 +1,9 @@
 import crypto from 'node:crypto'
+import fs from 'node:fs'
 import { listTimeline } from '../workspace/workspace-store.mjs'
+import { getLatestRevision } from '../memory/artifact-store.mjs'
+import { safePath } from '../tools/path-guards.mjs'
+import { parseRangeViewHeader } from '../tools/file-tools-history-and-find.mjs'
 import { recordGlobalTerminalToolContextTelemetry } from './run-command-policy-telemetry.mjs'
 
 function normalizeText(value = '', maxLength = 400) {
@@ -14,16 +18,47 @@ function buildFileReadFact({ toolName = '', toolInput = {}, result = '' } = {}) 
   const filePath = normalizeText(toolInput?.path || '', 260)
   const content = String(result || '')
   if (!filePath || !content) return null
+  const normalizedName = String(toolName || '').trim()
+  const startLine = Number(toolInput?.start_line || 0)
+  const endLine = Number(toolInput?.end_line || 0)
+  const anchorLine = Number(toolInput?.anchor_line || 0)
+  const startColumn = Number(toolInput?.start_column || 0)
+  const symbol = normalizeText(toolInput?.symbol || '', 160)
+  const isTargetedSlice = (Number.isFinite(startLine) && startLine > 0)
+    || (Number.isFinite(endLine) && endLine > 0)
+    || (Number.isFinite(anchorLine) && anchorLine > 0)
+    || (Number.isFinite(startColumn) && startColumn > 0)
+    || Boolean(symbol)
   const fact = {
     kind: 'file_read',
-    toolName: String(toolName || '').trim(),
+    toolName: normalizedName,
     filePath,
     contentHash: hashText(content),
   }
-  const startLine = Number(toolInput?.start_line || 0)
-  const endLine = Number(toolInput?.end_line || 0)
+  if (isTargetedSlice) {
+    fact.targetedSlice = true
+    const parsedRange = !(Number.isFinite(startColumn) && startColumn > 1) ? parseRangeViewHeader(content) : null
+    if (parsedRange && parsedRange.endLine >= parsedRange.startLine) {
+      const rawLines = content.split('\n')
+      const expectedCount = parsedRange.endLine - parsedRange.startLine + 1
+      const sliceLines = []
+      for (let i = 1; i < rawLines.length && sliceLines.length < expectedCount; i += 1) {
+        const expectedPrefix = `${parsedRange.startLine + sliceLines.length}\t`
+        if (!rawLines[i].startsWith(expectedPrefix)) break
+        sliceLines.push(rawLines[i].slice(expectedPrefix.length))
+      }
+      if (sliceLines.length === expectedCount) {
+        fact.rangeStartLine = parsedRange.startLine
+        fact.rangeEndLine = parsedRange.endLine
+        fact.rangeTotalLines = parsedRange.totalLines
+        fact.sliceHash = hashText(sliceLines.join('\n'))
+      }
+    }
+  }
   if (Number.isFinite(startLine) && startLine > 0) fact.startLine = Math.round(startLine)
   if (Number.isFinite(endLine) && endLine > 0) fact.endLine = Math.round(endLine)
+  if (Number.isFinite(anchorLine) && anchorLine > 0) fact.anchorLine = Math.round(anchorLine)
+  if (symbol) fact.symbol = symbol
   return fact
 }
 
@@ -180,7 +215,7 @@ export function buildToolContextFacts({
   const normalizedToolName = String(toolName || '').trim().toLowerCase()
   const facts = []
 
-  if ((normalizedToolName === 'read_file' || normalizedToolName === 'view_file_range') && isError !== true) {
+  if (normalizedToolName === 'read_file' && isError !== true) {
     const fileReadFact = buildFileReadFact({ toolName: normalizedToolName, toolInput, result })
     if (fileReadFact) facts.push(fileReadFact)
   }
@@ -289,7 +324,7 @@ export function persistToolContextFacts({
   }
 }
 
-export function collectRecentToolContextFacts(threadId = '', { limit = 250 } = {}) {
+export function collectRecentToolContextFacts(threadId = '', { limit = 250, projectFolder = '' } = {}) {
   const rows = listTimeline(threadId, { limit })
   return rows
     .filter((row) => String(row?.kind || '').trim() === 'tool_context_fact')
@@ -298,7 +333,30 @@ export function collectRecentToolContextFacts(threadId = '', { limit = 250 } = {
       const fact = meta.fact && typeof meta.fact === 'object' ? meta.fact : null
       return fact ? { ...fact } : null
     })
-    .filter(Boolean)
+    .filter((fact) => fact && isToolFileFactCurrent(fact, projectFolder))
+}
+
+export function isToolFileFactCurrent(fact, projectFolder = '') {
+  if (!projectFolder || !['file_read', 'file_write'].includes(fact.kind)) return true
+  try {
+    const filePath = safePath(projectFolder, fact.filePath)
+    const stat = fs.statSync(filePath)
+    if (!stat.isFile()) return false
+    if (fact.kind === 'file_write') {
+      const revision = getLatestRevision(projectFolder, fact.filePath)
+      return Boolean(revision && revision.id === fact.newRevisionId && revision.source !== 'ai_suggestion'
+        && stat.size <= 1_048_576 && fs.readFileSync(filePath, 'utf8') === revision.content)
+    }
+    if (fact.sliceHash && fact.rangeStartLine > 0 && fact.rangeEndLine >= fact.rangeStartLine && fact.rangeTotalLines > 0) {
+      if (stat.size > 1_048_576) return false
+      const diskLines = fs.readFileSync(filePath, 'utf8').split('\n')
+      if (diskLines.length > 1 && diskLines[diskLines.length - 1] === '') diskLines.pop()
+      if (diskLines.length !== fact.rangeTotalLines) return false
+      return hashText(diskLines.slice(fact.rangeStartLine - 1, fact.rangeEndLine).join('\n')) === fact.sliceHash
+    }
+    return fact.toolName === 'read_file' && fact.targetedSlice !== true && stat.size <= 1_048_576
+      && hashText(fs.readFileSync(filePath, 'utf8')) === fact.contentHash
+  } catch { return false }
 }
 
 function buildFactKey(fact = {}) {
@@ -340,14 +398,14 @@ function buildFactKey(fact = {}) {
 function summarizeFact(fact = {}) {
   switch (String(fact.kind || '').trim()) {
     case 'file_read':
-      return `read ${fact.filePath}${fact.contentHash ? ` @ ${String(fact.contentHash).slice(0, 12)}` : ''}`
+      return `read ${fact.filePath}`
     case 'file_write': {
       const changeType = normalizeText(fact.changeType, 40)
       const revisionId = normalizeText(fact.newRevisionId, 80)
       return `wrote ${fact.filePath}${changeType ? ` (${changeType})` : ''}${revisionId ? ` rev ${revisionId}` : ''}`
     }
     case 'command_output':
-      return `command ${fact.command}${fact.outputHash ? ` @ ${String(fact.outputHash).slice(0, 12)}` : ''}`
+      return `command ${fact.command}`
     case 'failure_class':
       return `failure ${fact.toolName}${fact.failureClass || fact.failureReasonCode ? ` (${fact.failureClass || fact.failureReasonCode})` : ''}`
     case 'terminal_session': {
@@ -461,6 +519,10 @@ export function buildRecentTerminalSessionInsights(facts = [], { visibleTerminal
   const reusableVisibleSession = reusableRecentSession || visibleSessions.find((session) => (
     normalizeText(session?.access, 80) === 'ai_reusable'
   )) || null
+  // After a restart or a close, the fallback is another session, often a different shell.
+  const recentSessionOpen = Boolean(recentSessionId) && visibleSessions.some((session) => (
+    normalizeText(session?.sessionId, 120) === recentSessionId
+  ))
 
   let loopRisk = ''
   if (recentSessionState?.waitTimeoutsWithoutProgress >= 2) {
@@ -476,6 +538,8 @@ export function buildRecentTerminalSessionInsights(facts = [], { visibleTerminal
     recentOutputSequence: Number(lastTerminalFact?.outputSequence || recentSessionState?.lastOutputSequence || 0) || 0,
     reusableSessionId: normalizeText(reusableVisibleSession?.sessionId, 120),
     reusableSessionReason: normalizeText(reusableVisibleSession?.suggestedUse || '', 200),
+    reusableSessionShell: normalizeText(reusableVisibleSession?.shellKind || reusableVisibleSession?.shell || '', 40),
+    recentSessionOpen,
     loopRisk,
     waitTimeoutsWithoutProgress: Number(recentSessionState?.waitTimeoutsWithoutProgress || 0) || 0,
     repeatedWritesWithoutProgress: Number(recentSessionState?.repeatedWritesWithoutProgress || 0) || 0,

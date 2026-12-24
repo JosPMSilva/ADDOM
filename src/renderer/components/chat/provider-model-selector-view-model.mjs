@@ -1,90 +1,27 @@
+import { providerIsSelectable, providerIsUsable, sortProvidersByAvailability } from '../../../common/api-clients/provider-readiness.mjs'
+export { providerIsSelectable, providerIsUsable } from '../../../common/api-clients/provider-readiness.mjs'
 import {
   getRegistryProvider,
   resolveRegistryModel,
   listRegistryModelsForProvider,
 } from '../../../common/api-clients/model-registry.mjs'
-import { buildProviderModelSelectionList } from '../../../common/api-clients/model-catalog-visibility.mjs'
-import { providerHasCredential } from '../../../common/api-clients/provider-credential-state.mjs'
-import { resolveProviderModelAdapter } from '../../../main/api-clients/provider-model-adapters.mjs'
+import { buildProviderModelSelectionList, formatOpenRouterNamespaceLabel, getOpenRouterNamespace } from '../../../common/api-clients/model-catalog-visibility.mjs'
+import { resolveProviderModelAdapter } from '../../../common/api-clients/provider-model-adapters.mjs'
 
-function mergeModelWithRegistry(providerId = '', model = null, authMethod = 'api_key') {
+function mergeModelWithRegistry(providerId = '', model = null) {
   const modelId = String(model?.id || '').trim()
   if (!providerId || !modelId) return model
   const registryMatch = resolveRegistryModel(providerId, modelId)?.model || null
-  const merged = registryMatch
-    ? {
-        ...registryMatch,
-        ...model,
-      }
-    : model
-  if (String(providerId || '').trim().toLowerCase() !== 'openai' || String(authMethod || '').trim().toLowerCase() !== 'account') {
-    return merged
-  }
-  const adapter = resolveProviderModelAdapter(providerId, modelId, { authMethod })
-  const runtimeSupport = adapter?.openaiRuntimeSupport && typeof adapter.openaiRuntimeSupport === 'object'
-    ? adapter.openaiRuntimeSupport
-    : null
-  if (!runtimeSupport) return merged
-  const delegationBackends = Array.isArray(runtimeSupport.delegationBackends)
-    ? [...runtimeSupport.delegationBackends]
-    : []
-  const supportsDelegatedToolSurface = (
-    runtimeSupport.supportsCollabAgentActivities === true
-    || runtimeSupport.supportsAddomMoaDelegation === true
-    || delegationBackends.length > 0
-  )
-  const supportsProviderNativeRuntime = runtimeSupport.supportsProviderNativeRuntime === true
-  const providerNativeRuntimeMode = String(runtimeSupport.providerNativeRuntimeMode || '').trim().toLowerCase() || 'provider_owned_runtime'
-  const providerNativeRuntimeFamily = String(runtimeSupport.providerNativeRuntimeFamily || '').trim().toLowerCase() || 'openai_codex_app_server'
-  const supportsAnyAccountToolSurface = (
-    supportsProviderNativeRuntime
-    || runtimeSupport.supportsChatToolSurface === true
-    || runtimeSupport.supportsDelegatedToolSurface === true
-    || supportsDelegatedToolSurface
-  )
-  const accountRuntimeStatus = String(runtimeSupport.accountRuntimeStatus || '').trim().toLowerCase() || 'parity'
-  const accountRuntimeMessage = String(runtimeSupport.accountRuntimeMessage || '').trim()
-  return {
-    ...merged,
-    authMethod: 'account',
-    toolSupportMode: supportsAnyAccountToolSurface ? providerNativeRuntimeMode : 'unsupported',
-    toolSurfaceMode: supportsAnyAccountToolSurface ? providerNativeRuntimeMode : 'addom_native',
-    supportsTools: supportsAnyAccountToolSurface,
-    supportsAnyToolSurface: supportsAnyAccountToolSurface,
-    supportsChatToolSurface: runtimeSupport.supportsChatToolSurface === true,
-    supportsDelegatedToolSurface,
-    supportsCollabAgentActivities: runtimeSupport.supportsCollabAgentActivities === true,
-    supportsAddomMoaDelegation: runtimeSupport.supportsAddomMoaDelegation === true,
-    delegationBackends,
-    preferredDelegationBackend: String(runtimeSupport.preferredDelegationBackend || '').trim().toLowerCase() || 'none',
-    accountRuntimeStatus,
-    accountRuntimeMessage,
-    selectable: accountRuntimeStatus !== 'unsupported',
-    unavailableReason: accountRuntimeStatus === 'unsupported'
-      ? (accountRuntimeMessage || `${modelId} is not supported with OpenAI account authentication.`)
-      : '',
-    supportsProviderNativeRuntime,
-    providerNativeRuntimeMode,
-    providerNativeRuntimeFamily,
-    accountCapabilityContract: runtimeSupport.accountCapabilityContract || null,
-    accountCapabilityExceptions: Array.isArray(runtimeSupport.accountCapabilityExceptions)
-      ? [...runtimeSupport.accountCapabilityExceptions]
-      : [],
-  }
+  return registryMatch ? { ...registryMatch, ...model } : model
 }
 
-function mergeModelsWithRegistry(providerId = '', models = [], authMethod = 'api_key') {
+function mergeModelsWithRegistry(providerId = '', models = []) {
   if (!providerId || !Array.isArray(models)) return []
-  const mergedModels = models.map((model) => mergeModelWithRegistry(providerId, model, authMethod))
-  if (String(providerId).trim().toLowerCase() !== 'openai' || String(authMethod).trim().toLowerCase() !== 'account') {
-    return mergedModels
-  }
-  return mergedModels.filter((model) => model?.selectable !== false)
+  return models.map((model) => mergeModelWithRegistry(providerId, model))
 }
 
 function mergeProviderWithRegistry(provider = null) {
   const providerId = String(provider?.id || provider?.providerId || '').trim()
-  const authMethod = String(provider?.authMethod || '').trim().toLowerCase() || 'api_key'
   if (!providerId) return provider
   const registryProvider = getRegistryProvider(providerId)
   if (!registryProvider) return provider
@@ -94,14 +31,37 @@ function mergeProviderWithRegistry(provider = null) {
     ...registryProvider,
     ...provider,
     models: liveModels && liveModels.length > 0
-      ? mergeModelsWithRegistry(providerId, liveModels, authMethod)
-      : mergeModelsWithRegistry(providerId, registryProvider.models, authMethod),
+      ? mergeModelsWithRegistry(providerId, liveModels)
+      : mergeModelsWithRegistry(providerId, registryProvider.models),
   }
 }
 
-export function providerIsSelectable(provider = null) {
-  if (!providerHasCredential(provider)) return false
-  return provider?.providerClass !== 'agent_runtime' || provider?.ready === true
+export function countUsableProviders(providers = []) {
+  return (Array.isArray(providers) ? providers : []).filter((provider) => providerIsUsable(provider)).length
+}
+
+export function resolveModelToolWarning(provider = null, modelId = '', chatMode = '', { toolUseObserved = false } = {}) {
+  if (!provider || !modelId || chatMode !== 'execute') return ''
+  const selectedModel = provider.models?.find((row) => row?.id === modelId) || { id: modelId }
+  const model = mergeModelWithRegistry(provider.id, selectedModel)
+  const supportsTools = model?.supportsAnyToolSurface ?? model?.supportsTools ?? model?.openrouterInferredCapabilities?.supportsTools
+  if (supportsTools === true) return ''
+  if (supportsTools === false) return 'toolsUnavailable'
+  return toolUseObserved ? '' : 'toolsUnverified'
+}
+
+// Why an OpenRouter route cannot be chosen, for the dimmed picker row.
+export function resolveOpenRouterUnavailableReason(entry = null, t = null) {
+  const reason = entry?.chatEligibility?.eligible === false ? String(entry.chatEligibility.reasonCode || '') : ''
+  if (!reason) return ''
+  const translate = (key, defaultValue) => (typeof t === 'function' ? t(key, { defaultValue }) : '') || defaultValue
+  if (reason === 'openrouter_classifier_route') {
+    return translate('core:chat.modelMenu.openrouterClassifierRoute', 'Safety classifier, not a chat model.')
+  }
+  if (reason === 'openrouter_output_metadata_missing') {
+    return translate('core:chat.modelMenu.openrouterOutputUnknown', 'OpenRouter does not list what this model returns.')
+  }
+  return translate('core:chat.modelMenu.openrouterNoTextOutput', 'Does not return plain text replies, so it cannot run chat turns.')
 }
 
 export function buildProviderModelSelectorViewModel({
@@ -110,6 +70,7 @@ export function buildProviderModelSelectorViewModel({
   selectedProvider = '',
   selectedModel = '',
   modelCatalogVisibility = null,
+  toolsOnly = false,
 } = {}) {
   const rows = Array.isArray(providers) ? providers : []
   if (!loaded) {
@@ -123,7 +84,7 @@ export function buildProviderModelSelectorViewModel({
     }
   }
 
-  const configuredProviders = rows.filter((provider) => providerIsSelectable(provider))
+  const configuredProviders = sortProvidersByAvailability(rows.filter((provider) => providerIsSelectable(provider)))
     .map((provider) => mergeProviderWithRegistry(provider))
   const liveProvider = rows.find((p) => p?.id === selectedProvider) || null
   const liveActiveProvider = providerIsSelectable(liveProvider)
@@ -151,47 +112,63 @@ export function buildProviderModelSelectorViewModel({
   const providerModels = Array.isArray(liveActiveProvider?.models) && liveActiveProvider.models.length > 0
     ? liveActiveProvider.models
     : listRegistryModelsForProvider(selectedProvider)
-  const rawActiveModels = mergeModelsWithRegistry(selectedProvider, providerModels, selectedAuthMethod)
+  const rawActiveModels = mergeModelsWithRegistry(selectedProvider, providerModels)
   const selectedModelValue = String(selectedModel || activeProvider?.defaultModel || '').trim()
   const selectedAdapter = resolveProviderModelAdapter(selectedProvider, selectedModelValue, {
     authMethod: selectedAuthMethod,
   })
-  const selectedUnavailableForAuth = (
-    selectedProvider === 'openai'
-    && selectedAuthMethod === 'account'
-    && selectedAdapter?.openaiRuntimeSupport?.accountRuntimeStatus === 'unsupported'
-  )
   const selectedCanonicalModelId = String(selectedAdapter?.adapterModelId || selectedModelValue || '').trim()
-  const activeModels = buildProviderModelSelectionList({
+  const selectionInput = {
     providerId: selectedProvider,
     models: rawActiveModels,
     modelCatalogVisibility,
     selectedModel: selectedCanonicalModelId || selectedModelValue,
-  })
-  const selectedExists = !!selectedCanonicalModelId && rawActiveModels.some((m) => m?.id === selectedCanonicalModelId)
-  const selectedVisible = !!selectedCanonicalModelId && activeModels.some((m) => m?.id === selectedCanonicalModelId)
-  const selectedModelEntry = selectedExists
-    ? rawActiveModels.find((m) => m?.id === selectedCanonicalModelId) || null
+  }
+  const activeModels = buildProviderModelSelectionList({ ...selectionInput, toolsOnly })
+  // Models left out only because they cannot call tools (audio/image generators, batch routes).
+  const toolLessHiddenCount = toolsOnly
+    ? Math.max(0, buildProviderModelSelectionList(selectionInput)
+      .filter((entry) => !/:batch$/i.test(entry.id)).length - activeModels.length)
+    : 0
+  // A live catalog can list only the alias. Select that row without changing the adapter's id.
+  const selectedModelEntry = rawActiveModels.find((m) => m?.id === selectedCanonicalModelId)
+    ?? rawActiveModels.find((m) => m?.id === selectedModelValue)
+  const selectedOptionId = selectedModelEntry?.id || selectedModelValue
+  const selectedVisible = activeModels.some((m) => m?.id === selectedOptionId)
+  // A stored model the catalog hides keeps its catalog name; "Custom" is for ids the catalog does not know.
+  const hiddenCatalogModel = !selectedModelEntry && selectedModel
+    ? resolveRegistryModel(selectedProvider, selectedModel)?.model || null
     : null
-  const modelList = selectedUnavailableForAuth
-    ? activeModels
-    : selectedVisible || !selectedModel
+  const selectionList = selectedVisible || !selectedModel
     ? activeModels
     : (
       selectedModelEntry
         ? [...activeModels, selectedModelEntry]
-        : [...activeModels, { id: selectedModel, label: `Custom: ${selectedModel}`, group: 'Custom' }]
+        : hiddenCatalogModel
+          ? [...activeModels, { id: selectedModel, label: hiddenCatalogModel.label || selectedModel, group: hiddenCatalogModel.group || 'Custom' }]
+          : [...activeModels, { id: selectedModel, label: `Custom: ${selectedModel}`, group: 'Custom' }]
     )
 
+  const modelList = selectedProvider === 'openrouter'
+    ? selectionList.filter((entry) => !/:batch$/i.test(entry.id) || entry.id === selectedOptionId)
+      .map((entry) => ({
+        ...entry,
+        group: formatOpenRouterNamespaceLabel(getOpenRouterNamespace(entry.id)),
+        label: entry.label === entry.id && entry.visibilityCatalogModel?.label
+          ? entry.visibilityCatalogModel.label : entry.label,
+      }))
+    : selectionList
   return {
     loaded: true,
     configuredProviders,
     activeProvider,
     activeModels,
-    selectedExists,
+    selectedExists: Boolean(selectedModelEntry),
+    selectedOptionId,
     selectedAdapterSelection: selectedAdapter.adapterSelection,
     selectedAdapterLabel: selectedAdapter.renderer?.selectedModelLabel || '',
     selectedCanonicalModelId,
     modelList,
+    toolLessHiddenCount,
   }
 }

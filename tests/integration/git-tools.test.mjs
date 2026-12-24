@@ -3,74 +3,19 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
-import {
-  commitGitStaged,
-  discardGitLines,
-  discardGitHunk,
-  getGitFileDiff,
-  getGitRepositoryStatus,
-  gitCheckoutFile,
-  gitCommit,
-  gitDiff,
-  gitLog,
-  gitStatus,
-  restoreGitFile,
-  stageGitAll,
-  stageGitFile,
-  stageGitLines,
-  stageGitHunk,
-  unstageGitAll,
-  unstageGitFile,
-  unstageGitHunk,
-  unstageGitLines,
-} from '../../src/main/tools/git-tools.mjs'
+import { commitGitStaged, getGitFileDiff, getGitRepositoryStatus, gitCheckoutFile, gitCommit, gitDiff, gitLog, gitStatus, restoreGitFile, stageGitFile } from '../../src/main/tools/git-tools.mjs'
 import { toAISDKTools } from '../../src/main/tools/tool-definitions.mjs'
+import { HAS_GIT, runGit, commitFile, commitAll, withTempRepo } from '../helpers/git-tools-fixture.mjs'
 
-function hasGitBinary() {
-  try {
-    execFileSync('git', ['--version'], { stdio: 'ignore' })
-    return true
-  } catch {
-    return false
-  }
-}
 
-const HAS_GIT = hasGitBinary()
+test('repository status shows the effective author and committer before committing', { skip: !HAS_GIT }, async () => {
+  await withTempRepo(async (repoRoot) => {
+    const result = await getGitRepositoryStatus(repoRoot)
+    assert.deepEqual(result.commitIdentity.author, { name: 'ADDOM Test', email: 'test@addom.local' })
+    assert.deepEqual(result.commitIdentity.committer, result.commitIdentity.author)
+  })
+})
 
-function runGit(cwd, args) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8' })
-}
-
-function commitFile(repoRoot, filePath, content, message) {
-  fs.writeFileSync(path.join(repoRoot, filePath), content, 'utf8')
-  runGit(repoRoot, ['add', '--', filePath])
-  runGit(repoRoot, ['commit', '-m', message])
-}
-
-function commitAll(repoRoot, message) {
-  runGit(repoRoot, ['add', '--all'])
-  runGit(repoRoot, ['commit', '-m', message])
-}
-
-function createNumberedFile(lineCount = 14) {
-  return Array.from({ length: lineCount }, (_value, index) => `line ${index + 1}`).join('\n') + '\n'
-}
-
-async function withTempRepo(fn) {
-  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-git-tools-'))
-  try {
-    runGit(repoRoot, ['init'])
-    runGit(repoRoot, ['config', 'user.email', 'test@addom.local'])
-    runGit(repoRoot, ['config', 'user.name', 'ADDOM Test'])
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), 'hello\n', 'utf8')
-    runGit(repoRoot, ['add', '.'])
-    runGit(repoRoot, ['commit', '-m', 'initial commit'])
-    return await fn(repoRoot)
-  } finally {
-    fs.rmSync(repoRoot, { recursive: true, force: true })
-  }
-}
 
 test('toAISDKTools exposes the full git tool catalog in the base tool surface', () => {
   const tools = toAISDKTools('ask', false)
@@ -80,6 +25,7 @@ test('toAISDKTools exposes the full git tool catalog in the base tool surface', 
   assert.equal(Boolean(tools.git_commit), true)
   assert.equal(Boolean(tools.git_checkout_file), true)
 })
+
 
 test('toAISDKTools ignores removed legacy git/file permission gating flags', () => {
   const baseline = toAISDKTools('ask', false)
@@ -100,6 +46,7 @@ test('toAISDKTools ignores removed legacy git/file permission gating flags', () 
   }
 })
 
+
 test('toAISDKTools reserves MoA gating for agent tools without changing git tool exposure', () => {
   const withoutMoa = toAISDKTools('ask', false)
   const withMoa = toAISDKTools('ask', true)
@@ -117,6 +64,7 @@ test('toAISDKTools reserves MoA gating for agent tools without changing git tool
   assert.equal(Boolean(withMoa.agent_catalog), true)
   assert.equal(Boolean(withMoa.apply_artifact_revision), true)
 })
+
 
 test('git repository discovery canonicalizes Windows junction aliases', {
   skip: process.platform !== 'win32' || !HAS_GIT,
@@ -141,6 +89,7 @@ test('git repository discovery canonicalizes Windows junction aliases', {
   })
 })
 
+
 test('gitStatus and gitDiff report working tree changes', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
     fs.writeFileSync(path.join(repoRoot, 'a.txt'), 'hello\nchanged\n', 'utf8')
@@ -154,12 +103,14 @@ test('gitStatus and gitDiff report working tree changes', { skip: !HAS_GIT }, as
   })
 })
 
+
 test('gitLog returns recent commits with one-line format', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
     const log = await gitLog(repoRoot, { max_count: 1 })
     assert.match(String(log), /initial commit/i)
   })
 })
+
 
 test('gitCommit stages selected paths and creates a commit', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
@@ -176,6 +127,28 @@ test('gitCommit stages selected paths and creates a commit', { skip: !HAS_GIT },
   })
 })
 
+
+test('gitCommit never resolves a conflict by staging it', { skip: !HAS_GIT }, async () => {
+  await withTempRepo(async (repoRoot) => {
+    const file = path.join(repoRoot, 'a.txt')
+    runGit(repoRoot, ['checkout', '-q', '-b', 'other'])
+    commitFile(repoRoot, 'a.txt', 'theirs\n', 'theirs')
+    runGit(repoRoot, ['checkout', '-q', '-'])
+    commitFile(repoRoot, 'a.txt', 'ours\n', 'ours')
+    assert.throws(() => runGit(repoRoot, ['merge', 'other']))
+    const unmerged = () => runGit(repoRoot, ['ls-files', '-u']).trim().split('\n').filter(Boolean).length
+
+    await assert.rejects(gitCommit(repoRoot, { message: 'all', add_all: true }), { code: 'unresolved_conflicts', message: /a\.txt/ })
+    await assert.rejects(gitCommit(repoRoot, { message: 'named', paths: ['a.txt'] }), { code: 'conflict_markers_left', message: /a\.txt/ })
+    assert.equal(unmerged(), 3)
+
+    fs.writeFileSync(file, 'both\n')
+    assert.match(await gitCommit(repoRoot, { message: 'merged', paths: ['a.txt'] }), /merged/)
+    assert.equal(unmerged(), 0)
+  })
+})
+
+
 test('gitCheckoutFile restores a file from HEAD', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
     fs.writeFileSync(path.join(repoRoot, 'a.txt'), 'hello\nchanged locally\n', 'utf8')
@@ -186,107 +159,6 @@ test('gitCheckoutFile restores a file from HEAD', { skip: !HAS_GIT }, async () =
   })
 })
 
-test('getGitFileDiff returns structured current-file hunks for unstaged changes', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    commitFile(repoRoot, 'a.txt', createNumberedFile(), 'expand a')
-
-    const modified = createNumberedFile()
-      .replace('line 2\n', 'line 2 changed\n')
-      .replace('line 12\n', '')
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), modified, 'utf8')
-
-    const diff = await getGitFileDiff(repoRoot, { filePath: 'a.txt' })
-    assert.equal(diff.ok, true)
-    assert.equal(diff.status, 'ok')
-    assert.equal(diff.relativePath, 'a.txt')
-    assert.equal(diff.hunkCount, 2)
-    assert.equal(diff.hunks[0].kind, 'modified')
-    assert.equal(diff.hunks[1].kind, 'deleted')
-    assert.match(diff.hunks[0].header, /^@@ -1,5 \+1,5 @@/)
-    assert.match(diff.hunks[0].previewText, /-line 2/)
-    assert.match(diff.hunks[0].patchText, /^diff --git a\/a\.txt b\/a\.txt/m)
-    assert.match(diff.hunks[1].previewText, /-line 12/)
-  })
-})
-
-test('stageGitHunk stages only the selected unstaged hunk', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    commitFile(repoRoot, 'a.txt', createNumberedFile(), 'expand a')
-
-    const modified = createNumberedFile()
-      .replace('line 2\n', 'line 2 changed\n')
-      .replace('line 12\n', '')
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), modified, 'utf8')
-
-    const diff = await getGitFileDiff(repoRoot, { filePath: 'a.txt' })
-    assert.equal(diff.status, 'ok')
-    assert.equal(diff.hunks.length, 2)
-
-    const stageResult = await stageGitHunk(repoRoot, {
-      filePath: 'a.txt',
-      hunkId: diff.hunks[0].id,
-    })
-    assert.equal(stageResult.ok, true)
-
-    const cachedDiff = runGit(repoRoot, ['diff', '--cached', '--', 'a.txt'])
-    const workingDiff = runGit(repoRoot, ['diff', '--', 'a.txt'])
-    assert.match(cachedDiff, /line 2 changed/)
-    assert.doesNotMatch(cachedDiff, /line 12/)
-    assert.match(workingDiff, /-line 12/)
-    assert.doesNotMatch(workingDiff, /line 2 changed/)
-  })
-})
-
-test('discardGitHunk reverses only the selected unstaged hunk in the working tree', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    commitFile(repoRoot, 'a.txt', createNumberedFile(), 'expand a')
-
-    const modified = createNumberedFile()
-      .replace('line 2\n', 'line 2 changed\n')
-      .replace('line 12\n', '')
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), modified, 'utf8')
-
-    const diff = await getGitFileDiff(repoRoot, { filePath: 'a.txt' })
-    assert.equal(diff.status, 'ok')
-
-    const discardResult = await discardGitHunk(repoRoot, {
-      filePath: 'a.txt',
-      hunkId: diff.hunks[1].id,
-    })
-    assert.equal(discardResult.ok, true)
-
-    const content = fs.readFileSync(path.join(repoRoot, 'a.txt'), 'utf8').replace(/\r\n/g, '\n')
-    assert.match(content, /line 12\n/)
-
-    const workingDiff = runGit(repoRoot, ['diff', '--', 'a.txt'])
-    assert.match(workingDiff, /line 2 changed/)
-    assert.doesNotMatch(workingDiff, /line 12/)
-  })
-})
-
-test('stageGitHunk returns stale_hunk when the current-file diff changed after selection', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    commitFile(repoRoot, 'a.txt', createNumberedFile(), 'expand a')
-
-    fs.writeFileSync(
-      path.join(repoRoot, 'a.txt'),
-      createNumberedFile().replace('line 2\n', 'line 2 changed\n'),
-      'utf8',
-    )
-
-    const diff = await getGitFileDiff(repoRoot, { filePath: 'a.txt' })
-    assert.equal(diff.status, 'ok')
-
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), createNumberedFile(), 'utf8')
-
-    const stageResult = await stageGitHunk(repoRoot, {
-      filePath: 'a.txt',
-      hunkId: diff.hunks[0].id,
-    })
-    assert.equal(stageResult.ok, false)
-    assert.equal(stageResult.error, 'stale_hunk')
-  })
-})
 
 test('getGitRepositoryStatus returns repo-wide staged and unstaged file state', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
@@ -315,12 +187,34 @@ test('getGitRepositoryStatus returns repo-wide staged and unstaged file state', 
   })
 })
 
+
+test('getGitRepositoryStatus counts untracked text lines of any size and leaves binary files out', { skip: !HAS_GIT }, async () => {
+  await withTempRepo(async (repoRoot) => {
+    fs.writeFileSync(path.join(repoRoot, 'without-newline.txt'), 'one\ntwo', 'utf8')
+    fs.writeFileSync(path.join(repoRoot, 'crlf.txt'), 'one\r\ntwo\r\n', 'utf8')
+    fs.writeFileSync(path.join(repoRoot, 'empty.txt'), '', 'utf8')
+    fs.writeFileSync(path.join(repoRoot, 'binary.bin'), Buffer.from([65, 0, 10, 66]))
+    fs.writeFileSync(path.join(repoRoot, 'huge.txt'), 'a\n'.repeat(1024 * 1024 + 1), 'utf8')
+    const status = await getGitRepositoryStatus(repoRoot)
+    const entries = new Map(status.entries.map((entry) => [entry.projectRelativePath, entry]))
+    assert.equal(entries.get('without-newline.txt').unstagedAddedLines, 2)
+    assert.equal(entries.get('crlf.txt').unstagedAddedLines, 2)
+    assert.equal(entries.get('empty.txt').unstagedAddedLines, 0)
+    assert.equal(entries.get('binary.bin').unstagedAddedLines, 0)
+    assert.equal(entries.get('binary.bin').isBinary, true)
+    assert.equal(entries.get('huge.txt').unstagedAddedLines, 1024 * 1024 + 1)
+  })
+})
+
+
 test('getGitRepositoryStatus treats untracked files as unstaged only', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
     fs.writeFileSync(path.join(repoRoot, 'new.txt'), 'untracked\n', 'utf8')
 
     const status = await getGitRepositoryStatus(repoRoot)
     const entry = status.entries.find((candidate) => candidate.projectRelativePath === 'new.txt')
+    assert.equal(entry?.unstagedAddedLines, 1)
+    assert.equal(entry?.unstagedDeletedLines, 0)
 
     assert.equal(entry?.isUntracked, true)
     assert.equal(entry?.hasStagedChanges, false)
@@ -330,229 +224,6 @@ test('getGitRepositoryStatus treats untracked files as unstaged only', { skip: !
   })
 })
 
-test('getGitFileDiff returns a new-file diff for untracked files', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    fs.writeFileSync(path.join(repoRoot, 'new.txt'), 'untracked\n', 'utf8')
-
-    const diff = await getGitFileDiff(repoRoot, { filePath: 'new.txt', scope: 'unstaged' })
-
-    assert.equal(diff.ok, true)
-    assert.equal(diff.status, 'ok')
-    assert.equal(diff.scope, 'unstaged')
-    assert.equal(diff.relativePath, 'new.txt')
-    assert.equal(diff.hunkCount, 1)
-    assert.equal(diff.addedLineCount, 1)
-    assert.match(diff.rawDiff, /^--- \/dev\/null$/m)
-    assert.match(diff.rawDiff, /^\+\+\+ b\/new\.txt$/m)
-    assert.match(diff.rawDiff, /^\+untracked$/m)
-  })
-})
-
-test('getGitFileDiff avoids quadratic line-action variants for large untracked files', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    fs.writeFileSync(path.join(repoRoot, 'large-new.txt'), createNumberedFile(604), 'utf8')
-
-    const diff = await getGitFileDiff(repoRoot, { filePath: 'large-new.txt', scope: 'unstaged' })
-
-    assert.equal(diff.ok, true)
-    assert.equal(diff.status, 'ok')
-    assert.equal(diff.hunkCount, 1)
-    assert.equal(diff.hunks[0].segments.length, 1)
-    assert.equal(diff.hunks[0].segments[0].lineActionEligible, true)
-    assert.equal(diff.addedLineCount, 604)
-  })
-})
-
-test('getGitFileDiff separates staged and unstaged scope for the current file', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    commitFile(repoRoot, 'a.txt', createNumberedFile(), 'expand a')
-
-    const modified = createNumberedFile()
-      .replace('line 2\n', 'line 2 staged\n')
-      .replace('line 12\n', '')
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), modified, 'utf8')
-
-    const initialUnstaged = await getGitFileDiff(repoRoot, { filePath: 'a.txt', scope: 'unstaged' })
-    assert.equal(initialUnstaged.status, 'ok')
-    assert.equal(initialUnstaged.hunks.length, 2)
-
-    const stageResult = await stageGitHunk(repoRoot, {
-      filePath: 'a.txt',
-      hunkId: initialUnstaged.hunks[0].id,
-    })
-    assert.equal(stageResult.ok, true)
-
-    const stagedDiff = await getGitFileDiff(repoRoot, { filePath: 'a.txt', scope: 'staged' })
-    const unstagedDiff = await getGitFileDiff(repoRoot, { filePath: 'a.txt', scope: 'unstaged' })
-    assert.equal(stagedDiff.scope, 'staged')
-    assert.equal(unstagedDiff.scope, 'unstaged')
-    assert.equal(stagedDiff.status, 'ok')
-    assert.equal(unstagedDiff.status, 'ok')
-    assert.equal(stagedDiff.contentSource, 'index')
-    assert.match(stagedDiff.previewContent, /line 2 staged/)
-    assert.match(stagedDiff.rawDiff, /line 2 staged/)
-    assert.doesNotMatch(stagedDiff.rawDiff, /line 12/)
-    assert.match(unstagedDiff.rawDiff, /-line 12/)
-    assert.doesNotMatch(unstagedDiff.rawDiff, /line 2 staged/)
-  })
-})
-
-test('unstageGitHunk reverses only the selected staged hunk out of the index', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    commitFile(repoRoot, 'a.txt', createNumberedFile(), 'expand a')
-
-    const modified = createNumberedFile()
-      .replace('line 2\n', 'line 2 staged\n')
-      .replace('line 12\n', '')
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), modified, 'utf8')
-
-    const unstagedDiff = await getGitFileDiff(repoRoot, { filePath: 'a.txt', scope: 'unstaged' })
-    await stageGitHunk(repoRoot, { filePath: 'a.txt', hunkId: unstagedDiff.hunks[0].id })
-
-    const stagedDiff = await getGitFileDiff(repoRoot, { filePath: 'a.txt', scope: 'staged' })
-    const unstageResult = await unstageGitHunk(repoRoot, {
-      filePath: 'a.txt',
-      hunkId: stagedDiff.hunks[0].id,
-    })
-    assert.equal(unstageResult.ok, true)
-
-    const cachedDiff = runGit(repoRoot, ['diff', '--cached', '--', 'a.txt'])
-    const workingDiff = runGit(repoRoot, ['diff', '--', 'a.txt'])
-    assert.equal(cachedDiff.trim(), '')
-    assert.match(workingDiff, /line 2 staged/)
-    assert.match(workingDiff, /-line 12/)
-  })
-})
-
-test('stageGitLines stages only an exact deterministic changed line segment', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    commitFile(repoRoot, 'a.txt', createNumberedFile(), 'expand a')
-
-    const modified = createNumberedFile()
-      .replace('line 2\n', 'line 2 staged\n')
-      .replace('line 3\n', 'line 3 staged\n')
-      .replace('line 12\n', '')
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), modified, 'utf8')
-
-    const diff = await getGitFileDiff(repoRoot, { filePath: 'a.txt', scope: 'unstaged' })
-    const lineSegment = diff.hunks[0]?.segments?.find((segment) => segment?.lineActionEligible)
-    assert.equal(Boolean(lineSegment), true)
-
-    const stageResult = await stageGitLines(repoRoot, {
-      filePath: 'a.txt',
-      hunkId: diff.hunks[0].id,
-      startLine: lineSegment.selectableLineStart,
-      endLine: lineSegment.selectableLineEnd,
-    })
-    assert.equal(stageResult.ok, true)
-
-    const stagedDiff = runGit(repoRoot, ['diff', '--cached', '--', 'a.txt'])
-    const workingDiff = runGit(repoRoot, ['diff', '--', 'a.txt'])
-    assert.match(stagedDiff, /line 2 staged/)
-    assert.match(stagedDiff, /line 3 staged/)
-    assert.doesNotMatch(stagedDiff, /line 12/)
-    assert.match(workingDiff, /-line 12/)
-    assert.doesNotMatch(workingDiff, /line 2 staged/)
-  })
-})
-
-test('discardGitLines reverts only an exact deterministic changed line segment', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    commitFile(repoRoot, 'a.txt', createNumberedFile(), 'expand a')
-
-    const modified = createNumberedFile()
-      .replace('line 2\n', 'line 2 discard\n')
-      .replace('line 3\n', 'line 3 discard\n')
-      .replace('line 12\n', '')
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), modified, 'utf8')
-
-    const diff = await getGitFileDiff(repoRoot, { filePath: 'a.txt', scope: 'unstaged' })
-    const lineSegment = diff.hunks[0]?.segments?.find((segment) => segment?.lineActionEligible)
-    assert.equal(Boolean(lineSegment), true)
-
-    const discardResult = await discardGitLines(repoRoot, {
-      filePath: 'a.txt',
-      hunkId: diff.hunks[0].id,
-      startLine: lineSegment.selectableLineStart,
-      endLine: lineSegment.selectableLineEnd,
-    })
-    assert.equal(discardResult.ok, true)
-
-    const content = fs.readFileSync(path.join(repoRoot, 'a.txt'), 'utf8').replace(/\r\n/g, '\n')
-    assert.match(content, /line 2\nline 3\n/)
-    assert.doesNotMatch(content, /line 2 discard/)
-    const workingDiff = runGit(repoRoot, ['diff', '--', 'a.txt'])
-    assert.match(workingDiff, /-line 12/)
-    assert.doesNotMatch(workingDiff, /line 2 discard/)
-  })
-})
-
-test('unstageGitLines reverses only an exact deterministic staged line segment', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    commitFile(repoRoot, 'a.txt', createNumberedFile(), 'expand a')
-
-    const modified = createNumberedFile()
-      .replace('line 2\n', 'line 2 staged\n')
-      .replace('line 3\n', 'line 3 staged\n')
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), modified, 'utf8')
-
-    const unstagedDiff = await getGitFileDiff(repoRoot, { filePath: 'a.txt', scope: 'unstaged' })
-    const lineSegment = unstagedDiff.hunks[0]?.segments?.find((segment) => segment?.lineActionEligible)
-    await stageGitLines(repoRoot, {
-      filePath: 'a.txt',
-      hunkId: unstagedDiff.hunks[0].id,
-      startLine: lineSegment.selectableLineStart,
-      endLine: lineSegment.selectableLineEnd,
-    })
-
-    const stagedDiff = await getGitFileDiff(repoRoot, { filePath: 'a.txt', scope: 'staged' })
-    const stagedSegment = stagedDiff.hunks[0]?.segments?.find((segment) => segment?.lineActionEligible)
-    const unstageResult = await unstageGitLines(repoRoot, {
-      filePath: 'a.txt',
-      hunkId: stagedDiff.hunks[0].id,
-      startLine: stagedSegment.selectableLineStart,
-      endLine: stagedSegment.selectableLineEnd,
-    })
-    assert.equal(unstageResult.ok, true)
-
-    const cachedDiff = runGit(repoRoot, ['diff', '--cached', '--', 'a.txt'])
-    const workingDiff = runGit(repoRoot, ['diff', '--', 'a.txt'])
-    assert.equal(cachedDiff.trim(), '')
-    assert.match(workingDiff, /line 2 staged/)
-    assert.match(workingDiff, /line 3 staged/)
-  })
-})
-
-test('broader subset patch generation supports deterministic staged subsets inside one changed block', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    commitFile(repoRoot, 'a.txt', createNumberedFile(8), 'expand a')
-
-    const modified = createNumberedFile(8)
-      .replace('line 2\n', 'inserted alpha\ninserted beta\ninserted gamma\nline 2\n')
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), modified, 'utf8')
-
-    const diff = await getGitFileDiff(repoRoot, { filePath: 'a.txt', scope: 'unstaged' })
-    const subsetSegment = diff.hunks[0]?.segments?.find((segment) => (
-      segment?.lineActionEligible
-      && segment.selectableLineStart === segment.selectableLineEnd
-    ))
-    assert.equal(Boolean(subsetSegment), true)
-
-    const stageResult = await stageGitLines(repoRoot, {
-      filePath: 'a.txt',
-      hunkId: diff.hunks[0].id,
-      startLine: subsetSegment.selectableLineStart,
-      endLine: subsetSegment.selectableLineEnd,
-    })
-    assert.equal(stageResult.ok, true)
-
-    const cachedDiff = runGit(repoRoot, ['diff', '--cached', '--', 'a.txt'])
-    const workingDiff = runGit(repoRoot, ['diff', '--', 'a.txt'])
-    assert.match(cachedDiff, /\+inserted /)
-    assert.equal((cachedDiff.match(/\+inserted /g) || []).length, 1)
-    assert.equal((workingDiff.match(/\+inserted /g) || []).length, 2)
-  })
-})
 
 test('getGitRepositoryStatus marks renamed files explicitly', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
@@ -572,6 +243,7 @@ test('getGitRepositoryStatus marks renamed files explicitly', { skip: !HAS_GIT }
   })
 })
 
+
 test('getGitRepositoryStatus marks binary files as unsupported', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
     fs.writeFileSync(path.join(repoRoot, 'image.bin'), Buffer.from([0, 159, 146, 150, 0, 13, 10]))
@@ -589,6 +261,7 @@ test('getGitRepositoryStatus marks binary files as unsupported', { skip: !HAS_GI
     assert.equal(diff.detailKind, 'binary_file')
   })
 })
+
 
 test('getGitRepositoryStatus marks submodule changes as unsupported', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
@@ -622,6 +295,7 @@ test('getGitRepositoryStatus marks submodule changes as unsupported', { skip: !H
   })
 })
 
+
 test('getGitRepositoryStatus marks merge conflicts as unmerged and blocks inline diff actions', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
     const baseBranch = runGit(repoRoot, ['rev-parse', '--abbrev-ref', 'HEAD']).trim()
@@ -651,47 +325,13 @@ test('getGitRepositoryStatus marks merge conflicts as unmerged and blocks inline
     assert.equal(diff.ok, true)
     assert.equal(diff.status, 'detail')
     assert.equal(diff.detailKind, 'merge_conflict')
-    assert.equal(Array.isArray(diff.detail?.unmergedStages), true)
-    assert.equal(diff.detail.unmergedStages.length >= 2, true)
+    // The card reads the working file, markers and all.
+    assert.equal(diff.detail.conflictKind, 'both_modified')
+    assert.equal(diff.detail.binary, false)
+    assert.match(diff.detail.previewContent, /^<<<<<<< /m)
   })
 })
 
-test('getGitFileDiff returns deleted-file preview payloads for staged and unstaged deletes', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    fs.unlinkSync(path.join(repoRoot, 'a.txt'))
-
-    const unstagedDetail = await getGitFileDiff(repoRoot, { filePath: 'a.txt', scope: 'unstaged' })
-    assert.equal(unstagedDetail.ok, true)
-    assert.equal(unstagedDetail.status, 'detail')
-    assert.equal(unstagedDetail.detailKind, 'deleted_file')
-    assert.equal(unstagedDetail.detail?.previewSource, 'index')
-    assert.match(String(unstagedDetail.detail?.previewContent || ''), /hello/)
-
-    runGit(repoRoot, ['add', '--', 'a.txt'])
-    const stagedDetail = await getGitFileDiff(repoRoot, { filePath: 'a.txt', scope: 'staged' })
-    assert.equal(stagedDetail.ok, true)
-    assert.equal(stagedDetail.status, 'detail')
-    assert.equal(stagedDetail.detail?.previewSource, 'head')
-    assert.equal(stagedDetail.detail?.canUnstage, true)
-  })
-})
-
-test('getGitFileDiff resolves deleted nested files after parent directory removal', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    fs.mkdirSync(path.join(repoRoot, 'nested'))
-    fs.writeFileSync(path.join(repoRoot, 'nested', 'deleted.txt'), 'nested content\n', 'utf8')
-    commitAll(repoRoot, 'add nested file')
-
-    fs.rmSync(path.join(repoRoot, 'nested'), { recursive: true, force: true })
-
-    const detail = await getGitFileDiff(repoRoot, { filePath: 'nested/deleted.txt', scope: 'unstaged' })
-    assert.equal(detail.ok, true)
-    assert.equal(detail.status, 'detail')
-    assert.equal(detail.detailKind, 'deleted_file')
-    assert.equal(detail.detail?.previewSource, 'index')
-    assert.match(String(detail.detail?.previewContent || ''), /nested content/)
-  })
-})
 
 test('restoreGitFile restores an unstaged deleted file from the index', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
@@ -705,6 +345,26 @@ test('restoreGitFile restores an unstaged deleted file from the index', { skip: 
     assert.equal(content, 'hello\n')
     const status = runGit(repoRoot, ['status', '--short', '--', 'a.txt'])
     assert.equal(status.trim(), '')
+  })
+})
+
+
+test('restoreGitFile discards an unstaged edit but keeps the staged one, and leaves untracked files alone', { skip: !HAS_GIT }, async () => {
+  await withTempRepo(async (repoRoot) => {
+    const file = path.join(repoRoot, 'a.txt')
+    fs.writeFileSync(file, 'hello\nstaged\n', 'utf8')
+    runGit(repoRoot, ['add', '--', 'a.txt'])
+    fs.writeFileSync(file, 'hello\nstaged\nagent edit\n', 'utf8')
+
+    const result = await restoreGitFile(repoRoot, { filePath: 'a.txt' })
+    assert.equal(result.ok, true)
+    assert.equal(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), 'hello\nstaged\n')
+    assert.equal(runGit(repoRoot, ['status', '--short', '--', 'a.txt']).trim(), 'M  a.txt')
+
+    fs.writeFileSync(path.join(repoRoot, 'new.txt'), 'new\n', 'utf8')
+    const untracked = await restoreGitFile(repoRoot, { filePath: 'new.txt' })
+    assert.equal(untracked.ok, false)
+    assert.equal(fs.existsSync(path.join(repoRoot, 'new.txt')), true)
   })
 })
 
@@ -722,83 +382,6 @@ test('stageGitFile stages one changed file without staging adjacent worktree cha
   })
 })
 
-test('unstageGitFile unstages an ordinary modified file without changing its worktree content', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    const content = 'hello\nmodified\n'
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), content, 'utf8')
-    runGit(repoRoot, ['add', '--', 'a.txt'])
-
-    const result = await unstageGitFile(repoRoot, { filePath: 'a.txt' })
-    assert.equal(result.ok, true)
-    assert.equal(result.action, 'unstage_file')
-    assert.equal(runGit(repoRoot, ['diff', '--cached', '--name-only']).trim(), '')
-    assert.match(runGit(repoRoot, ['diff', '--name-only']), /^a\.txt$/m)
-    assert.equal(fs.readFileSync(path.join(repoRoot, 'a.txt'), 'utf8').replace(/\r\n/g, '\n'), content)
-  })
-})
-
-test('stageGitAll and unstageGitAll mutate only the index for the whole repository', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    const content = 'hello\nmodified\n'
-    fs.writeFileSync(path.join(repoRoot, 'a.txt'), content, 'utf8')
-    fs.writeFileSync(path.join(repoRoot, 'other.txt'), 'other\n', 'utf8')
-
-    const stageResult = await stageGitAll(repoRoot)
-    assert.equal(stageResult.ok, true)
-    assert.equal(stageResult.action, 'stage_all')
-    assert.deepEqual(
-      runGit(repoRoot, ['diff', '--cached', '--name-only']).trim().split(/\r?\n/).sort(),
-      ['a.txt', 'other.txt'],
-    )
-
-    const unstageResult = await unstageGitAll(repoRoot)
-    assert.equal(unstageResult.ok, true)
-    assert.equal(unstageResult.action, 'unstage_all')
-    assert.equal(runGit(repoRoot, ['diff', '--cached', '--name-only']).trim(), '')
-    assert.equal(fs.readFileSync(path.join(repoRoot, 'a.txt'), 'utf8').replace(/\r\n/g, '\n'), content)
-    assert.equal(fs.readFileSync(path.join(repoRoot, 'other.txt'), 'utf8').replace(/\r\n/g, '\n'), 'other\n')
-  })
-})
-
-test('unstageGitFile unstages a staged deletion without restoring the worktree file', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    fs.unlinkSync(path.join(repoRoot, 'a.txt'))
-    runGit(repoRoot, ['add', '--', 'a.txt'])
-
-    const result = await unstageGitFile(repoRoot, { filePath: 'a.txt' })
-    assert.equal(result.ok, true)
-    assert.equal(result.action, 'unstage_deletion')
-
-    const cachedDiff = runGit(repoRoot, ['diff', '--cached', '--', 'a.txt'])
-    const status = runGit(repoRoot, ['status', '--short', '--', 'a.txt'])
-    assert.equal(cachedDiff.trim(), '')
-    assert.match(status, /^ D a\.txt/m)
-    assert.equal(fs.existsSync(path.join(repoRoot, 'a.txt')), false)
-  })
-})
-
-test('unstageGitFile unstages a staged rename only with matching previous path metadata', { skip: !HAS_GIT }, async () => {
-  await withTempRepo(async (repoRoot) => {
-    runGit(repoRoot, ['mv', 'a.txt', 'renamed.txt'])
-
-    const missingMetadata = await unstageGitFile(repoRoot, { filePath: 'renamed.txt' })
-    assert.equal(missingMetadata.ok, false)
-    assert.equal(missingMetadata.error, 'missing_previous_file_path')
-
-    const result = await unstageGitFile(repoRoot, {
-      filePath: 'renamed.txt',
-      previousFilePath: 'a.txt',
-    })
-    assert.equal(result.ok, true)
-    assert.equal(result.action, 'unstage_rename')
-
-    const cachedDiff = runGit(repoRoot, ['diff', '--cached'])
-    const status = runGit(repoRoot, ['status', '--short'])
-    assert.equal(cachedDiff.trim(), '')
-    assert.match(status, /^ D a\.txt/m)
-    assert.match(status, /^\?\? renamed\.txt/m)
-  })
-})
 
 test('commitGitStaged creates a commit from already staged changes only', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
@@ -814,6 +397,7 @@ test('commitGitStaged creates a commit from already staged changes only', { skip
   })
 })
 
+
 test('git tools reject path traversal outside project root', { skip: !HAS_GIT }, async () => {
   await withTempRepo(async (repoRoot) => {
     await assert.rejects(
@@ -824,5 +408,56 @@ test('git tools reject path traversal outside project root', { skip: !HAS_GIT },
       () => gitCheckoutFile(repoRoot, { path: '../outside.txt' }),
       /escapes the project root/i,
     )
+  })
+})
+
+
+test('Git accepts a commit subject with a substantial body', { skip: !HAS_GIT }, async () => {
+  await withTempRepo(async (repoRoot) => {
+    fs.writeFileSync(path.join(repoRoot, 'body.txt'), 'change\n')
+    runGit(repoRoot, ['add', '--', 'body.txt'])
+    const message = `Explain the change\n\n${'Reason and validation details. '.repeat(30)}`.trim()
+    const result = await commitGitStaged(repoRoot, { message })
+    assert.equal(result.ok, true)
+    assert.equal(result.message, message)
+  })
+})
+
+test('git tools outside a repository reply in one line and work once the folder becomes one', { skip: !HAS_GIT }, async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-not-a-repo-'))
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }))
+  try { runGit(folder, ['rev-parse', '--show-toplevel']); t.skip('temp folder sits inside a repository'); return } catch { /* expected */ }
+  fs.writeFileSync(path.join(folder, 'a.txt'), 'one\n', 'utf8')
+
+  for (const call of [
+    () => gitStatus(folder, {}),
+    () => gitDiff(folder, {}),
+    () => gitLog(folder, {}),
+    () => gitCheckoutFile(folder, { path: 'a.txt' }),
+  ]) {
+    await assert.rejects(call, (error) => {
+      assert.match(error.message, /^This project folder is not a git repository/)
+      assert.doesNotMatch(error.message, /Command failed|stderr|fatal:/)
+      return true
+    })
+  }
+
+  runGit(folder, ['init'])
+  assert.match(await gitStatus(folder, {}), /a\.txt/)
+})
+
+test('gitLog lists commits that change no files when asked for the whole repository', { skip: !HAS_GIT }, async () => {
+  await withTempRepo(async (repoRoot) => {
+    runGit(repoRoot, ['commit', '--allow-empty', '-m', 'Empty start'])
+    assert.match(String(await gitLog(repoRoot, { max_count: 3 })), /Empty start/)
+    assert.match(String(await gitLog(repoRoot, { path: '.', max_count: 3 })), /Empty start/)
+  })
+})
+
+test('gitLog lists commits that change no files when asked for the whole repository', { skip: !HAS_GIT }, async () => {
+  await withTempRepo(async (repoRoot) => {
+    runGit(repoRoot, ['commit', '--allow-empty', '-m', 'Empty start'])
+    assert.match(String(await gitLog(repoRoot, { max_count: 3 })), /Empty start/)
+    assert.match(String(await gitLog(repoRoot, { path: '.', max_count: 3 })), /Empty start/)
   })
 })

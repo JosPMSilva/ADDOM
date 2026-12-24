@@ -44,7 +44,7 @@ export default function DiffCodeBlock({
 
   return (
     <div className="group/diff-block my-2 w-full" data-chat-render="diff-block">
-      <div className="flex items-center gap-2 border-b border-chat-border px-1 py-1.5">
+      <div className="flex items-center gap-2 border-b border-surface-border px-1 py-1.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-5">
           <span className="uppercase tracking-wide text-xs font-medium text-text-primary">diff</span>
           {lineCount > 0 ? (

@@ -2,6 +2,8 @@ const SEVERITY_SET = new Set(['security', 'correctness', 'completeness', 'perfor
 const PRIORITY_SET = new Set(['high', 'medium', 'low'])
 const CHANGE_TYPE_SET = new Set(['create', 'update', 'delete', 'move'])
 
+export const WEB_FIGURE_EVIDENCE_GUIDANCE = 'For web research, pair every reported figure with the exact page URL where it was read and the item/variant it describes. If the requested figure was not read, say it was not found; do not approximate it or substitute a search snippet, related item, or another page\'s value. Describe a screenshot as evidence of a figure only when that figure is visible in it.'
+
 export const AGENT_OUTPUT_CONTRACT_TYPES = Object.freeze({
   findings: 'findings',
   recommendations: 'recommendations',
@@ -228,6 +230,7 @@ export function buildAgentOutputContractHint(task = {}) {
     `Return STRICT JSON only with contract type "${contractType}" and shape:`,
     shape,
     'Do not include markdown fences.',
+    WEB_FIGURE_EVIDENCE_GUIDANCE,
   ].join('\n')
 }
 

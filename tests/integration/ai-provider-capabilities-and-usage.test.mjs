@@ -8,7 +8,7 @@ import {
   buildAssistantToolUseMessage,
   shouldIncludeReasoningPartInAssistantToolHistory,
 } from '../../src/main/api-clients/ai-provider.mjs'
-import { resolveOpenAIModelRuntimeSupport } from '../../src/main/api-clients/openai-runtime-types.mjs'
+import { resolveOpenAIModelRuntimeSupport } from '../../src/common/api-clients/openai-runtime-types.mjs'
 import {
   buildUsageResolutionFixture,
   getProviderUsageFixture,
@@ -29,51 +29,6 @@ test('resolveModelCapabilities uses merged catalog defaults for curated models a
   assert.equal(unknown.supportsTools, false)
   assert.equal(unknown.supportsReasoning, false)
   assert.equal(unknown.source, 'unknown')
-})
-
-test('resolveModelCapabilities keeps OpenAI account capability state separate from API-key capability state without drifting the canonical delegation default', async () => {
-  __resetDynamicModelCache()
-
-  const apiKeyCaps = await resolveModelCapabilities('openai', '', 'gpt-5.4', {
-    forceRefresh: true,
-    authMethod: 'api_key',
-  })
-  const accountCaps = await resolveModelCapabilities('openai', '', 'gpt-5.4', {
-    forceRefresh: true,
-    authMethod: 'account',
-  })
-
-  assert.equal(apiKeyCaps.authMethod, 'api_key')
-  assert.equal(apiKeyCaps.supportsChatToolSurface, true)
-  assert.equal(apiKeyCaps.supportsDelegatedToolSurface, true)
-  assert.equal(apiKeyCaps.supportsCollabAgentActivities, false)
-  assert.equal(apiKeyCaps.supportsAddomMoaDelegation, true)
-  assert.deepEqual(apiKeyCaps.delegationBackends, ['addom_moa'])
-  assert.equal(apiKeyCaps.preferredDelegationBackend, 'addom_moa')
-
-  assert.equal(accountCaps.authMethod, 'account')
-  assert.equal(accountCaps.supportsChatToolSurface, true)
-  assert.equal(accountCaps.supportsDelegatedToolSurface, true)
-  assert.equal(accountCaps.supportsCollabAgentActivities, true)
-  assert.equal(accountCaps.supportsAddomMoaDelegation, true)
-  assert.deepEqual(accountCaps.delegationBackends, ['openai_native', 'addom_moa'])
-  assert.equal(accountCaps.preferredDelegationBackend, 'addom_moa')
-  assert.equal(accountCaps.toolSupportMode, 'provider_owned_runtime')
-  assert.equal(accountCaps.toolSurfaceMode, 'provider_owned_runtime')
-  assert.equal(accountCaps.providerNativeRuntimeFamily, 'openai_codex_app_server')
-  assert.equal(accountCaps.providerNativeRuntimeMode, 'provider_owned_runtime')
-  assert.equal(accountCaps.accountRuntimeStatus, 'parity')
-  assert.equal(Array.isArray(accountCaps.accountCapabilityExceptions), true)
-  assert.equal(accountCaps.accountCapabilityExceptions.length, 0)
-  assert.equal(accountCaps.accountCapabilityContract?.capabilities?.approvals?.status, 'parity')
-  assert.equal(accountCaps.accountCapabilityContract?.capabilities?.compaction?.status, 'parity')
-  assert.equal(accountCaps.accountCapabilityContract?.capabilities?.question_user?.status, 'parity')
-
-  const cachedApiKeyCaps = getCachedModelCapabilities('openai', 'gpt-5.4', { authMethod: 'api_key' })
-  const cachedAccountCaps = getCachedModelCapabilities('openai', 'gpt-5.4', { authMethod: 'account' })
-  assert.equal(cachedApiKeyCaps?.authMethod, 'api_key')
-  assert.equal(cachedAccountCaps?.authMethod, 'account')
-  assert.notDeepEqual(cachedApiKeyCaps, cachedAccountCaps)
 })
 
 test('resolveModelCapabilities keeps LM Studio tool support enabled when model metadata omits capabilities', async () => {
@@ -231,37 +186,50 @@ test('resolveResultUsage prefers single-step usage, preserves aggregate totals, 
 })
 
 test('buildProviderOptions emits expected reasoning options by provider/model', () => {
-  const anthropic = __testAiProviderInternals.buildProviderOptions('anthropic', 'claude-sonnet-5')
-  assert.deepEqual(anthropic, { anthropic: { effort: 'high' } })
+  const anthropic = __testAiProviderInternals.buildProviderOptions('anthropic', 'claude-sonnet-5-5')
+  assert.deepEqual(anthropic, { anthropic: { toolStreaming: false, thinking: { type: 'adaptive', display: 'summarized', blockBinding: { prefixMismatchBehavior: 'drop_block' } }, effort: 'high' } })
 
-  const anthropicMax = __testAiProviderInternals.buildProviderOptions('anthropic', 'claude-sonnet-5', {
+  const anthropicMax = __testAiProviderInternals.buildProviderOptions('anthropic', 'claude-sonnet-5-5', {
     reasoningEffort: 'max',
   })
   assert.deepEqual(anthropicMax, {
     anthropic: {
+      toolStreaming: false,
+      thinking: { type: 'adaptive', display: 'summarized', blockBinding: { prefixMismatchBehavior: 'drop_block' } },
       effort: 'max',
     },
   })
 
-  const anthropicHaiku = __testAiProviderInternals.buildProviderOptions('anthropic', 'claude-haiku-4-5', {
+  const anthropicHaikuDefault = __testAiProviderInternals.buildProviderOptions('anthropic', 'claude-haiku-5-5')
+  assert.deepEqual(anthropicHaikuDefault, {
+    anthropic: {
+      toolStreaming: false,
+      thinking: { type: 'adaptive', display: 'summarized', blockBinding: { prefixMismatchBehavior: 'drop_block' } },
+      effort: 'medium',
+    },
+  })
+
+  const anthropicHaiku = __testAiProviderInternals.buildProviderOptions('anthropic', 'claude-haiku-5-5', {
     reasoningEffort: 'high',
   })
   assert.deepEqual(anthropicHaiku, {
     anthropic: {
-      thinking: { type: 'enabled', budgetTokens: 16000 },
+      toolStreaming: false,
+      thinking: { type: 'adaptive', display: 'summarized', blockBinding: { prefixMismatchBehavior: 'drop_block' } },
+      effort: 'high',
     },
   })
 
-  const gemini = __testAiProviderInternals.buildProviderOptions('gemini', 'gemini-2.5-pro')
-  assert.deepEqual(gemini, { google: { thinkingConfig: { includeThoughts: true } } })
+  const gemini = __testAiProviderInternals.buildProviderOptions('gemini', 'gemini-4-carbon')
+  assert.deepEqual(gemini, { google: { thinkingConfig: { includeThoughts: true, thinkingLevel: 'medium' } } })
 
   const grok = __testAiProviderInternals.buildProviderOptions('grok', 'grok-4.3')
-  assert.deepEqual(grok, { xai: { reasoningEffort: 'high' } })
+  assert.deepEqual(grok, { xai: { reasoningEffort: 'high', store: false } })
 
   const grokFast = __testAiProviderInternals.buildProviderOptions('grok', 'grok-4.3', null, {
     variantId: 'fast',
   })
-  assert.deepEqual(grokFast, { xai: { reasoningEffort: 'low' } })
+  assert.deepEqual(grokFast, { xai: { reasoningEffort: 'low', store: false } })
 
   const groq = __testAiProviderInternals.buildProviderOptions('groq', 'qwen/qwen3.6-27b')
   assert.deepEqual(groq, {
@@ -317,6 +285,7 @@ test('buildProviderOptions emits expected reasoning options by provider/model', 
   assert.deepEqual(openaiChat, {
     openai: {
       store: false,
+      reasoningSummary: null,
       promptCacheKey: openaiChat.openai.promptCacheKey,
       promptCacheRetention: 'in_memory',
     },
@@ -327,7 +296,7 @@ test('buildProviderOptions emits expected reasoning options by provider/model', 
   )
   assert.equal(String(openaiChat?.openai?.promptCacheKey || '').length <= 64, true)
 
-  for (const modelId of ['gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']) {
+  for (const modelId of ['gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-6-luna']) {
     const openaiGpt56 = __testAiProviderInternals.buildProviderOptions('openai', modelId, {
       promptCachingEnabled: true,
       promptCacheRetention: 'in_memory',
@@ -343,14 +312,11 @@ test('buildProviderOptions emits expected reasoning options by provider/model', 
       promptCachingEnabled: true,
       promptCacheRetention: '24h',
     })
-    assert.equal(openaiGpt56Extended?.openai?.promptCacheRetention, '24h')
+    assert.equal(openaiGpt56Extended?.openai?.promptCacheRetention, undefined)
   }
 
   const ollamaThinking = __testAiProviderInternals.buildProviderOptions('ollama', 'qwen3:8b')
-  assert.deepEqual(ollamaThinking, { openaiCompatible: { think: true } })
-
-  const moonshot = __testAiProviderInternals.buildProviderOptions('moonshot', 'kimi-k2.6')
-  assert.equal(moonshot, undefined)
+  assert.equal(ollamaThinking, undefined) // No explicit effort: preserve the model's default.
 })
 
 test('buildProviderOptions wires openai continuity fields and file-search include list', () => {
@@ -469,35 +435,8 @@ test('resolveOpenAIModelRuntimeSupport reflects model-specific hosted tools and 
   assert.equal(gpt54.supportsAssistantPhase, true)
 
   const gpt55ApiKey = resolveOpenAIModelRuntimeSupport('gpt-5.5')
-  assert.equal(gpt55ApiKey.accountRuntimeStatus, 'not_applicable')
   assert.equal(gpt55ApiKey.hostedToolSupport.web_search, true)
   assert.equal(gpt55ApiKey.supportsServiceTierPriority, true)
-
-  const gpt55Account = resolveOpenAIModelRuntimeSupport('gpt-5.5', { authMethod: 'account' })
-  assert.deepEqual(gpt55Account.reasoningEffortOptions, ['none', 'low', 'medium', 'high', 'xhigh'])
-  assert.equal(gpt55Account.hostedToolSupport.web_search, true)
-  assert.equal(gpt55Account.hostedToolSupport.code_interpreter, true)
-  assert.equal(gpt55Account.hostedToolSupport.shell, true)
-  assert.equal(gpt55Account.hostedToolSupport.mcp, true)
-  assert.equal(gpt55Account.hostedToolSupport.apply_patch, true)
-  assert.equal(gpt55Account.supportsShellEnvironment, true)
-  assert.equal(gpt55Account.supportsBackgroundMode, true)
-  assert.equal(gpt55Account.supportsAssistantPhase, true)
-
-  const gpt53Codex = resolveOpenAIModelRuntimeSupport('gpt-5.3-codex')
-  assert.deepEqual(gpt53Codex.reasoningEffortOptions, ['low', 'medium', 'high', 'xhigh'])
-  assert.equal(gpt53Codex.supportsTextVerbosity, false)
-  assert.equal(gpt53Codex.supportsPromptCaching, true)
-  assert.equal(gpt53Codex.supportsPromptCache24h, true)
-  assert.equal(gpt53Codex.hostedToolSupport.web_search, false)
-  assert.equal(gpt53Codex.hostedToolSupport.file_search, false)
-  assert.equal(gpt53Codex.hostedToolSupport.code_interpreter, false)
-  assert.equal(gpt53Codex.hostedToolSupport.image_generation, false)
-  assert.equal(gpt53Codex.hostedToolSupport.mcp, false)
-  assert.equal(gpt53Codex.hostedToolSupport.shell, false)
-  assert.equal(gpt53Codex.hostedToolSupport.apply_patch, false)
-  assert.equal(gpt53Codex.supportsBackgroundMode, false)
-  assert.equal(gpt53Codex.supportsAssistantPhase, true)
 
   const gpt52 = resolveOpenAIModelRuntimeSupport('gpt-5.2')
   assert.deepEqual(gpt52.reasoningEffortOptions, [])
@@ -546,26 +485,12 @@ test('buildProviderOptions normalizes prompt cache families for new OpenAI model
     String(gpt55?.openai?.promptCacheKey || ''),
     /^addom:openai:gpt-5\.5:[0-9a-f]{8}:[0-9a-f]{8}:[0-9a-f]{16}$/,
   )
-
-  const gpt53Codex = __testAiProviderInternals.buildProviderOptions('openai', 'gpt-5.3-codex-2026-03-05', {
-    promptCachingEnabled: true,
-  }, {
-    projectId: 'project-6',
-    threadId: 'thread-6',
-    messages: [
-      { role: 'system', content: 'You are ADDOM.' },
-    ],
-  })
-  assert.match(
-    String(gpt53Codex?.openai?.promptCacheKey || ''),
-    /^addom:openai:gpt-5\.3-codex:[0-9a-f]{8}:[0-9a-f]{8}:[0-9a-f]{16}$/,
-  )
 })
 
 test('buildAssistantToolUseMessage preserves reasoning, phase, and tool calls', () => {
   const message = buildAssistantToolUseMessage('Done.', [{
     id: 'call_1',
-    name: 'moonshot_formula__web_search__search',
+    name: 'web_search',
     input: { query: 'test' },
   }], {
     reasoningText: 'Need to search first.',
@@ -581,7 +506,7 @@ test('buildAssistantToolUseMessage preserves reasoning, phase, and tool calls', 
       {
         type: 'tool-call',
         toolCallId: 'call_1',
-        toolName: 'moonshot_formula__web_search__search',
+        toolName: 'web_search',
         input: { query: 'test' },
       },
     ],
@@ -672,7 +597,7 @@ test('normalizeMessagesForProvider strips reasoning parts for openai responses p
         { type: 'text', text: 'Done.' },
       ],
     },
-  ], { modelId: 'gpt-5.3-codex' })
+  ], { modelId: 'gpt-5.4' })
 
   assert.deepEqual(normalized, [
     {
@@ -691,7 +616,7 @@ test('normalizeMessagesForProvider strips reasoning parts for openai responses p
   ])
 })
 
-test('prepareOpenAIContinuationMessages keeps system instructions and only replays the post-assistant delta', () => {
+test('prepareOpenAIContinuationMessages rebuilds new user turns with saved history and stable instructions', () => {
   const reduced = __testAiProviderInternals.prepareOpenAIContinuationMessages([
     { role: 'system', content: 'You are ADDOM.' },
     { role: 'user', content: 'First turn' },
@@ -705,9 +630,11 @@ test('prepareOpenAIContinuationMessages keeps system instructions and only repla
 
   assert.deepEqual(reduced.messages, [
     { role: 'system', content: 'You are ADDOM.' },
+    { role: 'user', content: 'First turn' },
+    { role: 'assistant', content: 'Initial answer' },
     { role: 'user', content: 'Follow-up question' },
   ])
-  assert.equal(reduced.openAIContext.previousResponseId, 'resp_prev')
+  assert.equal(reduced.openAIContext.previousResponseId, '')
 })
 
 test('prepareOpenAIContinuationMessages disables chaining when there is no post-assistant delta', () => {
@@ -751,10 +678,6 @@ test('extractOpenAIResponseMeta reads conversation and cached-token details from
       },
     },
     'gpt-5.2',
-    {
-      autoCompactionApplied: true,
-      autoCompactionIds: ['cmp_auto_1'],
-    },
   )
 
   assert.deepEqual(meta, {
@@ -766,6 +689,8 @@ test('extractOpenAIResponseMeta reads conversation and cached-token details from
     usageTelemetry: {
       inputTokens: 0,
       outputTokens: 0,
+      inputTokensReported: false,
+      outputTokensReported: false,
       reasoningTokens: 0,
       totalTokens: 0,
       cachedInputTokens: 17,
@@ -781,8 +706,6 @@ test('extractOpenAIResponseMeta reads conversation and cached-token details from
     },
     background: false,
     status: 'completed',
-    autoCompactionApplied: true,
-    autoCompactionIds: ['cmp_auto_1'],
   })
 })
 

@@ -1,22 +1,21 @@
 import { useEffect } from 'react'
 import useChatStore from '../store/useChatStore.js'
-import useMemoryStore from '../store/useMemoryStore.js'
 import useAppStore from '../store/useAppStore.js'
 import useTerminalStore from '../store/useTerminalStore.js'
 import useAgentRunStore from '../store/useAgentRunStore.js'
-import { registerAnthropicEventBridgeHandlers } from './chat/chat-event-bridge-anthropic.mjs'
+import useLocalModelStartStore from '../store/useLocalModelStartStore.js'
+import { registerTurnMessageEventBridgeHandlers } from './chat/chat-event-bridge-turn-messages.mjs'
+import { reattachLiveTurnsAfterLoad } from '../store/chat/live-turn-reattach.mjs'
+import useWorkspaceStore from '../store/useWorkspaceStore.js'
 import { registerChatEventBridgeAuxSubscriptions } from './chat/chat-event-bridge-aux-subscriptions.mjs'
 import { handlePlanDocumentReady, handlePlanLifecycleEvent } from './chat/chat-event-bridge-plan.mjs'
 import { registerOpenAIEventBridgeHandlers } from './chat/chat-event-bridge-openai.mjs'
 import { createChatEventBridgeStreamingIndex } from './chat/chat-event-bridge-streaming-index.mjs'
 import { createToolOutputBufferRuntime, flushMatchingToolOutputBuffers } from './chat/chat-event-bridge-tool-output-buffer.mjs'
-import { handleTerminalCollaborationEvent, refreshArchivedSuggestionsForThread } from './chat/chat-event-bridge-terminal-collaboration.mjs'
+import { handleTerminalCollaborationEvent } from './chat/chat-event-bridge-terminal-collaboration.mjs'
 import { registerAgentRunEventBridge } from './chat/chat-event-bridge-agents.mjs'
 import {
-  buildCancelledStreamingMessageContent,
   buildTurnStateActivity,
-  isTerminalMemorySuggestionToolResult,
-  resolveTerminalStreamingNote,
 } from './chat/chat-event-bridge-turn-state.mjs'
 import {
   createStreamRuntime,
@@ -26,9 +25,9 @@ import {
   normalizeAssistantPhase,
 } from '../../common/chat/assistant-phase.mjs'
 import { normalizeQuestionUserRequest } from '../../common/chat/question-user-request.mjs'
-import {
-  resolveAuthoritativeCurrentReasoning,
-} from './chat/chat-event-bridge-reasoning-route.mjs'
+import { useObservedToolModels } from '../store/chat/observed-tool-models.mjs'
+import { compactionRateLimitFromFailure } from './chat/compaction-notice-model.mjs'
+import { finalMessageMetaFromPayload } from './chat/chat-event-bridge-final-message.mjs'
 
 export default function ChatEventBridge() {
   useEffect(() => {
@@ -69,29 +68,6 @@ export default function ChatEventBridge() {
         patch,
         resolvedThreadId ? { threadId: resolvedThreadId } : undefined,
       )
-    }
-    const readPendingQuestionUser = (threadId = '') => {
-      const targetThreadId = normalizeThreadId(threadId)
-      const store = useChatStore.getState()
-      if (!targetThreadId || typeof store.getThreadState !== 'function') {
-        return store.pendingQuestionUser || null
-      }
-      return store.getThreadState(targetThreadId)?.pendingQuestionUser || null
-    }
-    const clearBridgeQuestionUserIfMatching = ({
-      threadId = '',
-      requestId = '',
-      turnId = '',
-    } = {}) => {
-      const targetThreadId = normalizeThreadId(threadId)
-      if (!targetThreadId) return
-      const pending = readPendingQuestionUser(targetThreadId)
-      if (String(pending?.source || '').trim().toLowerCase() !== 'openai_account_bridge') return
-      const normalizedRequestId = String(requestId || '').trim()
-      if (normalizedRequestId && String(pending?.requestId || '').trim() !== normalizedRequestId) return
-      const normalizedTurnId = String(turnId || '').trim()
-      if (normalizedTurnId && String(pending?.turnId || '').trim() !== normalizedTurnId) return
-      useChatStore.getState().clearPendingQuestionUser({ threadId: targetThreadId })
     }
     const readAssistantMessage = (threadId = '', messageId = '') => {
       const targetMessageId = normalizeMessageId(messageId)
@@ -160,16 +136,14 @@ export default function ChatEventBridge() {
       })
     }
     const bridgeTerminalCollaborationEvent = (payload = {}) => handleTerminalCollaborationEvent({
-      payload, normalizeMessageId, normalizeLower, useTerminalStore, useChatStore,
-    })
-    const bridgeRefreshArchivedSuggestionsForThread = ({ threadId = '' } = {}) => refreshArchivedSuggestionsForThread({
-      threadId, useAppStore, useTerminalStore,
+      payload, normalizeMessageId, normalizeLower, useTerminalStore, useChatStore, useAppStore,
     })
     const {
       reasoningStatsByMessageId,
       ensureStreamStarted,
       flushBufferedChannel,
       flushBufferedAllForMessage,
+      replaceBufferedAnswer,
       queueBufferedChannelChunk,
       finalizeStreamStatsForMessage,
       recordReasoningChunkStats,
@@ -188,6 +162,10 @@ export default function ChatEventBridge() {
       const id = ensureStreamingIdForPayload(payload)
       if (threadId && id) bindThreadStreamingMessage(threadId, id)
       if (!id) return
+      if (typeof payload.replaceText === 'string') {
+        replaceBufferedAnswer(id, payload.replaceText, payload)
+        return
+      }
       const phase = normalizeAssistantPhase(payload.phase)
       if (!isBubbleOwnedTextChunk({ phase })) {
         if (payload.flushPending === true) {
@@ -242,22 +220,7 @@ export default function ChatEventBridge() {
         const meta = reasoningStatsByMessageId.get(id)
         if (meta?._deferredMetaSync) clearTimeout(meta._deferredMetaSync)
         reasoningStatsByMessageId.delete(id)
-        useChatStore.getState().finalizeMessage(id, full, {
-          phase: payload.phase,
-          questionUser: payload.questionUser,
-          threadId,
-          providerId: payload.providerId,
-          model: payload.model,
-          authMethod: payload.authMethod,
-          transportMode: payload.transportMode,
-          finalDocument: payload.finalDocument,
-          providerHistoryParts: Array.isArray(payload.providerHistoryParts)
-            ? payload.providerHistoryParts
-            : undefined,
-          generatedArtifacts: Array.isArray(payload.generatedArtifacts)
-            ? payload.generatedArtifacts
-            : undefined,
-        })
+        useChatStore.getState().finalizeMessage(id, full, finalMessageMetaFromPayload(payload, threadId))
         finalizeExecutionStreamCommentary({
           threadId,
           turnId: payload.turnId,
@@ -267,14 +230,12 @@ export default function ChatEventBridge() {
         })
         clearMessageThreadBinding(id)
       }
-      clearBridgeQuestionUserIfMatching({
-        threadId,
-        turnId: payload.turnId,
-      })
     }, 'onDone')
 
-    const unError = safeSub(chatApi.onError, ({ message, threadId, assistantMessageId } = {}) => {
-      const payload = { message, threadId, assistantMessageId }
+    const unError = safeSub(chatApi.onError, (payload = {}) => {
+      const { message, threadId, contextLimitError, partialAssistantText, providerErrorCode, accountPlanLimitResetHint, localPromptBudgetBlock } = payload
+      const providerErrorReasonCode = payload.reasonCode
+      const compactionRateLimit = compactionRateLimitFromFailure(payload.contextCompaction)
       const targetThreadId = normalizeThreadId(threadId)
       const id = resolveTerminalMessageIdForPayload(payload)
       const finalizedAt = Date.now()
@@ -292,13 +253,15 @@ export default function ChatEventBridge() {
         useChatStore.getState().markError(
           id,
           `Error: ${message}`,
-          targetThreadId ? { threadId: targetThreadId } : undefined,
+          { threadId: targetThreadId, turnId: payload.turnId, contextLimitError, partialAssistantText, providerErrorCode, providerErrorReasonCode, accountPlanLimitResetHint, localPromptBudgetBlock, compactionRateLimit,
+            failureReason: payload.reason, leftOutOfHistory: payload.leftOutOfHistory, maxToolRounds: payload.maxToolRounds, compactionFailureReason: payload.contextCompaction?.reason,
+            providerId: payload.providerId, model: payload.model, technicalDetails: payload.technicalDetails },
         )
         const terminalErrorActivity = buildTurnStateActivity('completed', {
           threadId: targetThreadId,
           turnId: payload.turnId,
           status: 'error',
-          reason: `Error: ${message}`,
+          reason: payload.reason || `Error: ${message}`,
           finishedAt: finalizedAt,
         })
         if (terminalErrorActivity) {
@@ -316,10 +279,6 @@ export default function ChatEventBridge() {
         clearMessageThreadBinding(id)
       }
       if (id) reasoningStatsByMessageId.delete(id)
-      clearBridgeQuestionUserIfMatching({
-        threadId: targetThreadId,
-        turnId: payload.turnId,
-      })
     }, 'onError')
 
     const unPending = safeSub(chatApi.onToolsPending, ({ count, threadId, turnId, round, toolNames }) => {
@@ -341,6 +300,7 @@ export default function ChatEventBridge() {
       sequence,
       startedAt,
       toolName,
+      canonicalToolName,
       toolInput,
       runCommandPolicy,
       terminalSession,
@@ -354,6 +314,7 @@ export default function ChatEventBridge() {
         startedAt,
         eventKind: 'tool_executing',
         toolName,
+        canonicalToolName,
         toolInput,
         runCommandPolicy: runCommandPolicy && typeof runCommandPolicy === 'object' ? runCommandPolicy : null,
         terminalSession: terminalSession && typeof terminalSession === 'object' ? terminalSession : null,
@@ -363,10 +324,15 @@ export default function ChatEventBridge() {
     const unResult = safeSub(chatApi.onToolResult, ({
       approvalId,
       toolName,
+      canonicalToolName,
       toolInput,
       result,
+      capturedImageId,
       isError,
       errorSeverity,
+      failureClass,
+      failureStage,
+      failureReasonCode,
       decision,
       denyReason,
       missingDependencySuspected,
@@ -378,6 +344,7 @@ export default function ChatEventBridge() {
       finishedAt,
       durationMs,
       fileChange,
+      fileChanges,
       exitCode,
       stdoutPreview,
       stderrPreview,
@@ -386,14 +353,12 @@ export default function ChatEventBridge() {
       moa,
       terminalSession,
       questionUser,
+      providerId,
+      model,
     }) => {
-      if (isTerminalMemorySuggestionToolResult({
-        toolName,
-        isError,
-        decision,
-      })) {
-        bridgeRefreshArchivedSuggestionsForThread({ threadId })
-        return
+      // A call that ran proves the model uses tools, even when the tool itself failed.
+      if (String(decision || '').trim().toLowerCase() === 'approved') {
+        useObservedToolModels.getState().markToolUse(providerId, model)
       }
       bridgeTerminalCollaborationEvent({
         threadId,
@@ -412,14 +377,20 @@ export default function ChatEventBridge() {
         durationMs,
         eventKind: 'tool_result',
         toolName,
+        canonicalToolName,
         toolInput,
         result,
+        capturedImageId,
         isError,
         errorSeverity: String(errorSeverity || '').trim().toLowerCase(),
+        failureClass,
+        failureStage,
+        failureReasonCode,
         decision,
         denyReason,
         missingDependencySuspected,
         fileChange,
+        fileChanges,
         exitCode,
         stdoutPreview,
         stderrPreview,
@@ -455,27 +426,13 @@ export default function ChatEventBridge() {
       handlePlanLifecycleEvent(payload, planBridgeDeps)
     }, 'onPlanLifecycleEvent')
 
-    const unQuestionUserRequested = safeSub(chatApi.onQuestionUserRequested, (payload = {}) => {
-      const threadId = normalizeThreadId(payload.threadId || payload.questionUser?.threadId)
-      const normalizedQuestionUser = normalizeQuestionUserRequest(payload.questionUser || payload)
-      if (!threadId || !normalizedQuestionUser) return
-      useChatStore.getState().setPendingQuestionUser(
-        normalizedQuestionUser,
-        { threadId },
-      )
-    }, 'onQuestionUserRequested')
-
-    const unQuestionUserCleared = safeSub(chatApi.onQuestionUserCleared, (payload = {}) => {
-      clearBridgeQuestionUserIfMatching({
-        threadId: payload.threadId,
-        requestId: payload.requestId,
-        turnId: payload.turnId,
-      })
-    }, 'onQuestionUserCleared')
-
     const unToolOutput = safeSub(chatApi.onToolOutput, (payload = {}) => {
       queueToolOutputChunk(payload)
     }, 'onToolOutput')
+
+    const unLocalModelStart = safeSub(chatApi.onLocalModelStart, ({ threadId, phase }) => {
+      if (threadId) useLocalModelStartStore.getState().setPhase(threadId, phase)
+    }, 'onLocalModelStart')
 
     const unReasoningChunk = safeSub(chatApi.onReasoningChunk, (payload = {}) => {
       const threadId = normalizeThreadId(payload.threadId)
@@ -491,27 +448,18 @@ export default function ChatEventBridge() {
     }, 'onReasoningChunk')
 
     const unReasoningDone = safeSub(chatApi.onReasoningDone, (payload = {}) => {
-      const { full, current, threadId, turnId, reasoningTokens, providerId, model, reasoningSegment } = payload
+      const { current, threadId, turnId, reasoningTokens, providerId, model, reasoningSegment } = payload
       const targetThreadId = normalizeThreadId(threadId)
       const id = resolveTerminalMessageIdForPayload(payload)
-      const fullText = String(full || '').trim()
-      const currentText = resolveAuthoritativeCurrentReasoning({
-        full,
-        current,
-        hasCurrent: Object.hasOwn(payload, 'current'),
-      })
+      // The payload carries only this round's thought; the store appends it to the turn's reasoning.
+      const currentText = String(current || '').trim()
       const rTokens = Number(reasoningTokens || 0)
 
       if (id) {
         flushBufferedChannel(id, 'reasoning', 'reasoning_done')
-        // finalizeReasoning handles both chunk-streaming and batch providers:
-        // - Chunk-streaming (Anthropic, Gemini, etc.): text already in message via
-        //   appendReasoning; finalizeReasoning only appends if not already present.
-        // - Batch (GPT-5 reasoningSummary): no chunks, finalizeReasoning adopts the
-        //   full text directly. Race-safe: finds the message by ID, not streamingId.
         useChatStore.getState().finalizeReasoning(
           id,
-          fullText,
+          currentText,
           {
             ...(targetThreadId ? { threadId: targetThreadId } : {}),
             authoritative: true,
@@ -520,7 +468,7 @@ export default function ChatEventBridge() {
           },
         )
         const meta = finalizeReasoningStats(id, {
-          finalText: fullText,
+          finalText: currentText,
           reasoningTokens: rTokens,
           providerId,
           model,
@@ -546,7 +494,6 @@ export default function ChatEventBridge() {
       safeSub,
       chatApi,
       useChatStore,
-      useMemoryStore,
     })
 
     const unOpenAISubscriptions = registerOpenAIEventBridgeHandlers({
@@ -556,11 +503,7 @@ export default function ChatEventBridge() {
       setReasoningMetaForMessage,
       flushToolOutputBuffersByStep,
     })
-    const unAnthropicSubscriptions = registerAnthropicEventBridgeHandlers({
-      safeSub,
-      chatApi,
-      useChatStore,
-    })
+    const unTurnMessageSubscriptions = registerTurnMessageEventBridgeHandlers({ safeSub, chatApi, useChatStore })
 
     const unTurnState = safeSub(chatApi.onTurnState, (payload = {}) => {
       const state = String(payload.state || '').trim().toLowerCase()
@@ -594,7 +537,6 @@ export default function ChatEventBridge() {
       if (turnActivity) useChatStore.getState().pushToolActivity(turnActivity)
       // Mark reasoning as fully done when turn ends so the block collapses.
       if (isTerminalState) {
-        bridgeRefreshArchivedSuggestionsForThread({ threadId })
         flushMatchingToolOutputBuffers(toolOutputBuffers, flushToolOutputBuffer, {
           threadId,
           turnId: payload.turnId,
@@ -646,22 +588,17 @@ export default function ChatEventBridge() {
           if (alreadyFinalizedByError) errorFinalizedMessageIds.delete(assistantMsgId)
         }
         if (state === 'cancelled' && idForState) {
-          const note = resolveTerminalStreamingNote(state, payload)
           const targetMessage = readAssistantMessage(threadId, idForState)
           useChatStore.getState().finalizeMessage(
             idForState,
-            buildCancelledStreamingMessageContent(targetMessage?.content, note),
-            threadId ? { threadId } : undefined,
+            String(targetMessage?.content || ''),
+            { threadId, cancelled: true },
           )
         }
-        clearBridgeQuestionUserIfMatching({
-          threadId,
-          turnId: payload.turnId,
-        })
       }
     }, 'onTurnState')
 
-    const unCancelled = safeSub(chatApi.onCancelled, ({ reason, threadId, turnId, assistantMessageId } = {}) => {
+    const unCancelled = safeSub(chatApi.onCancelled, ({ threadId, turnId, assistantMessageId } = {}) => {
       const targetThreadId = normalizeThreadId(threadId)
       const assistantMsgId = normalizeMessageId(assistantMessageId)
       flushMatchingToolOutputBuffers(toolOutputBuffers, flushToolOutputBuffer, {
@@ -685,25 +622,23 @@ export default function ChatEventBridge() {
           threadId: targetThreadId,
         })
       }
-      const stopNote = reason || 'Stop requested. Stopping after current action.'
       if (id) {
         const targetMessage = readAssistantMessage(targetThreadId, id)
         useChatStore.getState().finalizeMessage(
           id,
-          buildCancelledStreamingMessageContent(targetMessage?.content, stopNote),
-          targetThreadId ? { threadId: targetThreadId } : undefined,
+          String(targetMessage?.content || ''),
+          { threadId: targetThreadId, cancelled: true },
         )
       }
-      clearBridgeQuestionUserIfMatching({
-        threadId: targetThreadId,
-        turnId,
-      })
       useChatStore.getState().pushToolActivity({
         type: 'result',
         isError: false,
         decision: 'approved',
         threadId: targetThreadId,
-        label: `Stop requested: ${reason || 'Stopping after current action.'}`,
+        turnId,
+        eventKind: 'turn_cancelled',
+        turnState: 'cancelled',
+        label: '',
       })
       if (id) {
         reasoningStatsByMessageId.delete(id)
@@ -736,8 +671,20 @@ export default function ChatEventBridge() {
       useAppStore,
       useAgentRunStore,
     })
+    // After every listener in this first render is attached (the approval card's too), a reloaded
+    // window picks its live turns up again.
+    const reattachTimer = setTimeout(() => {
+      void reattachLiveTurnsAfterLoad({
+        chatApi,
+        getActiveThreadId: () => useChatStore.getState().activeThreadId,
+        // Loading opens the thread, so only the thread still open loads; another loads when opened.
+        reloadTimeline: (threadId) => (useChatStore.getState().activeThreadId === threadId
+          ? useWorkspaceStore.getState().loadTimeline(threadId) : null),
+      })
+    }, 0)
 
     return () => {
+      clearTimeout(reattachTimer)
       for (const key of toolOutputBuffers.keys()) flushToolOutputBuffer(key)
       clearBuffers()
       unsubStreamingId()
@@ -751,13 +698,12 @@ export default function ChatEventBridge() {
       unResult()
       unPlanDocumentReady()
       unPlanLifecycleEvent()
-      unQuestionUserRequested()
-      unQuestionUserCleared()
+      unLocalModelStart()
       unReasoningChunk()
       unReasoningDone()
       unAuxSubscriptions()
       unOpenAISubscriptions()
-      unAnthropicSubscriptions()
+      unTurnMessageSubscriptions()
       unTurnState()
       unCancelled()
       unAgentFanoutConfirmation()

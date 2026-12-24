@@ -29,6 +29,18 @@ test('project thread visibility reveals cached rows without truncating the cache
   assert.equal(threads.length, 6)
 })
 
+test('project thread visibility keeps rows that need attention past the cutoff', () => {
+  const threads = Array.from({ length: 6 }, (_, index) => ({ id: `t${index + 1}` }))
+  const attention = new Set(['t5'])
+
+  assert.deepEqual(resolveVisibleProjectThreads(threads, 3, (thread) => attention.has(thread.id)), {
+    visible: [threads[0], threads[1], threads[2], threads[4]],
+    total: 6,
+    remaining: 2,
+  })
+  assert.deepEqual(resolveVisibleProjectThreads(threads, 3, () => false).visible, threads.slice(0, 3))
+})
+
 test('thread load settlement keeps complete arrays and never leaves loading state', () => {
   const threads = Array.from({ length: 6 }, (_, index) => ({ id: `t${index + 1}` }))
 
@@ -47,6 +59,14 @@ test('thread load settlement keeps complete arrays and never leaves loading stat
     threads,
     error: 'offline',
   })
+})
+
+test('a thread is listed once it is named or has something in it', () => {
+  const unused = { id: 'unused', titleSource: 'default', lastEventAt: 5, hasPrompt: false }
+  const sent = { id: 'sent', titleSource: 'default', lastEventAt: 5, hasPrompt: true }
+  const named = { id: 'named', titleSource: 'manual', lastEventAt: 0 }
+  assert.deepEqual(resolveProjectThreadLoadState([unused, sent, named]).threads, [sent, named])
+  assert.equal(resolveProjectThreadLoadState([unused]).status, 'empty')
 })
 
 test('search exposes Archive temporarily without changing its saved disclosure', () => {
@@ -104,4 +124,17 @@ test('combined search thread loads never exceed concurrency four and all settle'
   assert.equal(settled.length, ids.length)
   assert.equal(results.length, ids.length)
   assert.equal(results.filter((result) => result.status === 'rejected').length, 1)
+})
+
+test('a refreshed list that says nothing new keeps the sidebar state objects', async () => {
+  const { keepSameIdSet, pruneRecordToIds, sameThreadLoadState } = await import('../../src/renderer/components/workspace/workspace-project-tree-state.mjs')
+  const expanded = new Set(['p1', 'p2'])
+  assert.equal(keepSameIdSet(expanded, new Set(['p2', 'p1'])), expanded)
+  assert.notEqual(keepSameIdSet(expanded, new Set(['p1'])), expanded)
+  const record = { p1: 1, p2: 2 }
+  assert.equal(pruneRecordToIds(record, new Set(['p1', 'p2', 'p3'])), record)
+  assert.deepEqual(pruneRecordToIds(record, new Set(['p1'])), { p1: 1 })
+  const loaded = { status: 'loaded', threads: [{ id: 't1', title: 'A' }] }
+  assert.ok(sameThreadLoadState(loaded, { status: 'loaded', threads: [{ id: 't1', title: 'A' }] }))
+  assert.ok(!sameThreadLoadState(loaded, { status: 'loaded', threads: [{ id: 't1', title: 'B' }] }))
 })

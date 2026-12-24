@@ -6,6 +6,9 @@ import {
   buildFanoutConfirmViewModel,
 } from '../../src/renderer/components/agents/agent-fanout-confirm-view-model.mjs'
 import { buildDelegationBadges } from '../../src/renderer/components/chat/moa-delegation-badges.mjs'
+import { buildMoaHydratedActivity } from '../../src/renderer/store/chat/timeline-hydration-utils.mjs'
+import { createMoaEventEmitter } from '../../src/main/chat/moa-event-persistence.mjs'
+import { buildDelegationMeta } from '../../src/main/moa/delegation-tool-result.mjs'
 
 test('fanout confirm view-model exposes only count-based admission choices', () => {
   const viewModel = buildFanoutConfirmViewModel({
@@ -46,9 +49,6 @@ test('delegation badges include planned-vs-actual tokens and usd badges', () => 
     actualTokens: 900,
     estimatedUsd: 0.1234,
     actualUsd: 0.0678,
-    riskTier: 'high',
-    strategy: 'balanced',
-    pattern: 'review_gate',
     parsedOk: true,
     durationMs: 4200,
     status: 'completed',
@@ -64,10 +64,7 @@ test('delegation badges include planned-vs-actual tokens and usd badges', () => 
   assert.ok(badges.includes('est 1500'))
   assert.ok(badges.includes('act 900'))
   assert.ok(badges.includes('est $0.12'))
-  assert.ok(badges.includes('act $0.07'))
-  assert.ok(badges.includes('high'))
-  assert.ok(badges.includes('balanced'))
-  assert.ok(badges.includes('review_gate'))
+  assert.ok(badges.includes('Estimated cost: $0.07'))
   assert.ok(badges.includes('parsed ok'))
   assert.ok(badges.includes('4s'))
   assert.ok(badges.includes('completed'))
@@ -107,3 +104,40 @@ test('delegation badges fall back to total token badge when actual token count i
   assert.deepEqual(buildDelegationBadges({ isDelegationTool: false, type: 'result' }), [])
 })
 
+test('the plan names its task count, and the row shows the effort the helpers ran at', () => {
+  const persisted = []
+  createMoaEventEmitter({
+    send: () => {},
+    persistTimelineEvent: (kind, options) => persisted.push({ kind, ...options }),
+    activeThreadId: 'thread-1',
+    activeTurnId: 'turn-1',
+    stepId: 'step-1',
+    stepSequence: 1,
+  })('moa:delegation-planned', { plannedTaskCount: 3 })
+  assert.equal(persisted[0]?.content, 'MoA delegation planned (3 tasks).')
+
+  assert.equal(buildMoaHydratedActivity('moa_delegation_planned', { plannedTaskCount: 3 }).label,
+    'MoA plan (3 tasks)')
+  assert.equal(buildMoaHydratedActivity('moa_delegation_planned', { plannedTaskCount: 1 }).label,
+    'MoA plan (1 task)')
+  assert.equal(buildMoaHydratedActivity('moa_delegation_planned', {}).label, 'MoA plan')
+
+  const agents = Array.from({ length: 6 }, (_, index) => ({ taskId: `luna-${index}`, reasoningEffort: 'low' }))
+  const meta = buildDelegationMeta({ agents }, { trimText: (value) => value })
+  assert.equal(meta.reasoningEffort, 'low')
+  const badges = buildDelegationBadges({ isDelegationTool: true, type: 'result', ...meta })
+  assert.ok(badges.includes('effort low'))
+  assert.ok(!badges.includes('medium'))
+
+  const done = buildMoaHydratedActivity('moa_delegation_done', { status: 'completed', results: agents })
+  assert.match(done.detail, /^reasoning_effort: low$/m)
+
+  // Mixed or unset efforts show none rather than a misleading single value.
+  const mixed = buildDelegationMeta({ agents: [{ reasoningEffort: 'low' }, { reasoningEffort: 'high' }] }, { trimText: (value) => value })
+  assert.equal(mixed.reasoningEffort, '')
+  assert.equal(buildDelegationMeta({ agents: [{ reasoningEffort: 'provider_default' }] }, { trimText: (value) => value }).reasoningEffort, '')
+  for (const unknown of [{ reasoningEffort: 'provider_default' }, {}]) {
+    const partlyKnown = buildDelegationMeta({ agents: [{ reasoningEffort: 'low' }, unknown] }, { trimText: (value) => value })
+    assert.equal(partlyKnown.reasoningEffort, '', 'a partially known effort does not describe all helpers')
+  }
+})

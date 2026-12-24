@@ -1,3 +1,4 @@
+import { isProjectFolderMissing } from '../workspace/workspace-project-folder.mjs'
 import { ipcMain } from 'electron'
 import * as vault from '../vault.mjs'
 import {
@@ -15,26 +16,29 @@ import { updateOpenAIContinuationContext, resolveOpenAIContinuationPersistence }
 import { executeOpenAILocalRuntimeTool, isOpenAILocalRuntimeToolName } from '../api-clients/openai-local-runtime-tools.mjs'
 import { executeTool } from '../tools/fs-tools.mjs'
 import { toAISDKTools } from '../tools/tool-definitions.mjs'
+import { terminalSessionToolsListed } from '../chat/tool-surface-selection.mjs'
 import { getSettings } from '../settings.mjs'
-import { normalizeChatMode, resolveTurnTools } from '../chat/turn-mode.mjs'
+import { normalizeChatMode } from '../chat/turn-mode.mjs'
 import { compactHistoryForContextWindow, estimateHistoryTokens } from '../chat/context-compaction.mjs'
 import { buildPreCallContinuityInput } from '../chat/precall-continuity-input.mjs'
 import { resolveWorkspaceProjectPath, touchProjectUsageByThread } from '../workspace/workspace-store.mjs'
-import { normalizePermissionMode } from '../../common/chat/permission-mode.mjs'
-import { normalizeCompressionThreshold, normalizeCompressionCooldownMs, normalizeCompressionMaxPerHour, normalizeCompressionMinNewLogs } from '../chat/memory-config.mjs'
-import { buildMissingDependencyInstallHint } from '../chat/chat-error-hints.mjs'
+import { resolveThreadPermissionMode } from '../chat/thread-permission-mode.mjs'
+import { markWakeTurnOpener } from '../../common/chat/turn-user-message.mjs'
+
+const markIncomingWakeOpener = (rows, timelineAction) => (Array.isArray(rows) && rows.at(-1)?.role === 'user'
+  ? [...rows.slice(0, -1), markWakeTurnOpener(rows.at(-1), timelineAction)] : rows)
+
+import { buildFailureTechnicalDetails, buildMissingDependencyInstallHint } from '../chat/chat-error-hints.mjs'
 import { toToolEventInput, trimText, asTokenCount, extractRunCommandMeta } from '../chat/tool-event-mapper.mjs'
 import { runDelegationToolCall } from '../chat/moa-tool-flow.mjs'
 import { resolveDelegationRuntimeSettings, resolveDelegationTurnPolicy } from '../chat/delegation-turn-policy.mjs'
 import { resolveDelegationTurnContext } from '../chat/delegation-turn-intent.mjs'
 import { createTurnLifecycle } from '../chat/turn-lifecycle.mjs'
 import { requestAgentFanoutConfirmation } from '../chat/fanout-confirmation.mjs'
-import { buildToolRecoveryPrompt } from '../chat/tool-recovery-prompt.mjs'
-import { recordInspectedPathForTurn, shouldBlockEditFileWithoutInspection } from '../chat/edit-file-context-guard.mjs'
 import { buildChatUsagePayload } from '../chat/chat-usage-payload.mjs'
 import { resolveRuntimeToolSurface } from '../chat/runtime-tool-surface.mjs'
 import { runPostTurnTasks } from '../chat/chat-post-turn-tasks.mjs'
-import { runStreamRounds } from '../chat/chat-stream-rounds.mjs'
+import { runStreamRounds } from '../chat/chat-stream-turn-rounds.mjs'
 import { buildLoopKey, createLoopState } from '../chat/chat-turn-state.mjs'
 import { resolveModelCapabilitiesWithTimeout } from '../chat/chat-capability-probe.mjs'
 import { resolveToolWriteArtifactMeta, detectShellWriteArtifactChanges, takeShellWriteSnapshot, getBaseRevisionId } from '../chat/chat-tool-step.mjs'
@@ -45,20 +49,19 @@ import {
   finalizeRoundWithoutTools,
   recordToolStepOutcome,
 } from '../chat/chat-turn-events.mjs'
-import { getCachedTerminalSessionRuntimeHealth } from '../chat/terminal-session-events.mjs'
+import { getCachedTerminalSessionRuntimeHealth, listVisibleTerminalSessionsForChat } from '../chat/terminal-session-events.mjs'
 import { resolveToolApprovalForStep } from '../chat/chat-tool-approval.mjs'
 import { isAbortError, getChatStreamPrereqFailure } from '../chat/chat-stream-guards.mjs'
 import { emitStreamFailure } from '../chat/chat-stream-error-output.mjs'
+import { resolveProviderFailureCode } from '../chat/provider-failure-code.mjs'
+import { sanitizeTextForSecrets } from '../../common/security/secret-sanitization.mjs'
 import { isToolsUnsupportedError } from '../api-clients/ai-provider-stream-utils.mjs'
-import { buildToolWorkflowTelemetryPayload, resolveWorkspaceTrust } from '../chat/chat-runtime-diagnostics.mjs'
-import { resolveProviderModelAdapter } from '../api-clients/provider-model-adapters.mjs'
-import { resolveOpenAIModelRuntimeSupport } from '../api-clients/openai-model-runtime-support.mjs'
-import { resolveOpenAIAuthParityReport } from '../api-clients/openai-account-capability-contract.mjs'
-import { executeProviderNativeToolCall } from '../api-clients/provider-native-tool-runtime.mjs'
+import { resolveWorkspaceTrust } from '../chat/chat-runtime-diagnostics.mjs'
+import { resolveProviderModelAdapter } from '../../common/api-clients/provider-model-adapters.mjs'
+import { closeHelperToolApproval } from '../chat/helper-tool-approval.mjs'
 import { recordRepeatedToolCallBatch } from '../chat/repeated-tool-call-guard.mjs'
-import { resolveOpenAIExecutionAuth } from '../openai-account/openai-execution-auth.mjs'
-import { getOpenAIAccountAuthService } from '../openai-account/openai-account-auth-service.mjs'
-import { resolveLearnedBudgetProfileWithRuntimeDiagnostics, withOpenAIAccountNativeCollaborationMode } from './chat-stream-handler-adaptive-budget.mjs'
+import { resolveOpenAIExecutionAuth } from '../api-clients/openai-execution-auth.mjs'
+import { resolveLearnedBudgetProfileWithRuntimeDiagnostics } from './chat-stream-handler-adaptive-budget.mjs'
 import { buildChatStreamRoundContext } from './chat-stream-handler-round-context.mjs'
 import {
   bumpRuntimeCount,
@@ -68,22 +71,24 @@ import {
   createChatStreamErrorDiagnostics,
   detectTextualApprovalRequestWithoutToolCall,
   extractPrefixedMetaFromResultText,
-  normalizeChatTurnOptions, handleCursorAgentProviderTurn,
+  normalizeChatTurnOptions, recordTurnOpening,
   pushUniqueRuntimeValue,
   resolveEffectiveTurnUserMessage,
   resolvePreviousThreadRuntimeContext,
 } from './chat-stream-handler-helpers.mjs'
-import { createOpenAIAccountDynamicToolExecutor } from './chat-stream-handler-account-tool-executor.mjs'
-import { resolveToolLintTaskAuthorization } from '../chat/tool-call-linter.mjs'
 import { createRuntimeDiagnosticsEmitter } from './chat-stream-handler-runtime-diagnostics.mjs'
 import { failPendingPlanDirectionAction } from './chat-stream-plan-action.mjs'
+import { planActionSettled } from '../chat/plan-lifecycle-event.mjs'
 import { safeDebug } from '../utils/safe-console.mjs'
-const MAX_TOOL_ROUNDS = 40, MAX_CONSECUTIVE_ERROR_ROUNDS = 3, MAX_CONSECUTIVE_IDENTICAL_TOOL_ROUNDS = 3
+import { endBrowserEmulation } from '../tools/browser-emulation.mjs'
+import { getBrowserToolSession } from '../tools/browser-tool.mjs'
+import { withoutEmptyRetriedTurns } from '../chat/retried-turn-history.mjs'
+const MAX_TOOL_ROUNDS = Number.POSITIVE_INFINITY, MAX_CONSECUTIVE_ERROR_ROUNDS = 3, MAX_CONSECUTIVE_IDENTICAL_TOOL_ROUNDS = 3 // Productive turns have no total cap; runaway guards remain.
 export async function handleChatStream(event, payload = {}, runRegistry) {
     const {
       providerId,
       model,
-      messages,
+      messages: incomingMessages,
       projectFolder,
       projectId,
       threadId,
@@ -92,23 +97,17 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
       assistantMessageId,
       turnOptions: rawTurnOptions,
     } = payload
+    // A wake turn opens with ADDOM's notice, not a user request (markWakeTurnOpener).
+    const messages = markIncomingWakeOpener(incomingMessages, rawTurnOptions?.timelineAction)
     const wid = event.sender.id
-    const settings = getSettings()
+    const modeThreadId = String(threadId ?? '').trim()
+    // This thread's mode (its picker writes it; no pick means the default in settings). Every reader of
+    // these settings gets the thread's mode, and approvals read it again at each decision.
+    const permissionMode = resolveThreadPermissionMode(modeThreadId)
+    const settings = { ...getSettings(), permissionMode }
     const mode = normalizeChatMode(payload.mode)
-    const permissionMode = normalizePermissionMode(payload.permissionMode || settings.permissionMode)
-    const { moaRoles, moaPolicy, moaBudgetPolicy, agentSettings } = resolveDelegationRuntimeSettings(settings)
-    const memoryCompressionEnabled = typeof payload.memoryCompressionEnabled === 'boolean'
-      ? payload.memoryCompressionEnabled
-      : settings.memoryCompressionEnabled
-    const memoryCompressionThreshold = normalizeCompressionThreshold(payload.memoryCompressionThreshold, settings.memoryCompressionThreshold)
-    const memoryCompressionCooldownMs = normalizeCompressionCooldownMs(payload.memoryCompressionCooldownMs, settings.memoryCompressionCooldownMs ?? 120_000)
-    const memoryCompressionMaxPerHour = normalizeCompressionMaxPerHour(payload.memoryCompressionMaxPerHour, settings.memoryCompressionMaxPerHour ?? 4)
-    const memoryCompressionMinNewLogs = normalizeCompressionMinNewLogs(payload.memoryCompressionMinNewLogs, settings.memoryCompressionMinNewLogs ?? 12)
-    const includeGlobalMemoryInContext = !!(
-      typeof payload.includeGlobalMemoryInContext === 'boolean'
-        ? payload.includeGlobalMemoryInContext
-        : settings.includeGlobalMemoryInContext
-    )
+    const { moaRoles, moaPolicy, agentSettings } = resolveDelegationRuntimeSettings(settings)
+
     const providerRuntimeSettings = settings.providerRuntimeSettings && typeof settings.providerRuntimeSettings === 'object'
       ? settings.providerRuntimeSettings
       : null
@@ -125,11 +124,9 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
     const turnOptions = normalizeChatTurnOptions(rawTurnOptions)
     const planAction = turnOptions?.planAction || null
     const disableToolsForCommand = turnOptions?.command?.disableTools === true
+    const compactionEnvelopeOnly = turnOptions?.openai?.forceManualCompaction === true && turnOptions.openai.commandOnly === true
+    const disableToolSurfaceForCommand = disableToolsForCommand && !compactionEnvelopeOnly
     const turnStartedAt = Date.now()
-    const persistedPermissionMode = normalizePermissionMode(settings.permissionMode)
-    const requestedPermissionMode = Object.prototype.hasOwnProperty.call(payload, 'permissionMode')
-      ? normalizePermissionMode(payload.permissionMode)
-      : ''
     const previousThreadRuntimeContext = resolvePreviousThreadRuntimeContext(activeThreadId)
     let adapterProfile = resolveProviderModelAdapter(providerId, model ?? '')
     const workspaceDiagnostics = resolveWorkspaceTrust(effectiveProjectFolder, settings.commandSafety)
@@ -143,6 +140,8 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
       providerId,
       model: model ?? '',
       permissionMode,
+      readPermissionMode: () => resolveThreadPermissionMode(modeThreadId),
+      readProviderRuntimeSettings: () => getSettings().providerRuntimeSettings || null,
       abortController: new AbortController(),
     })
     runRegistry.register(loop)
@@ -163,13 +162,14 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
       activeAssistantMessageId,
       activeProjectId, providerId, runtime: String(providerId || ''),
       loop,
-      suppressAssistantFinal: Boolean(planAction),
+      quietFinal: () => planActionSettled(planAction, { projectFolder: effectiveProjectFolder, threadId: activeThreadId }),
     })
     const { sendTurnState, sendCancelled } = createTurnLifecycle({
       send,
       persistTimelineEvent,
       commitTurnState,
       commitCancellationTurn,
+      touchProjectUsageByThread,
       loop,
       threadId: activeThreadId, turnId: activeTurnId,
       mode,
@@ -190,8 +190,6 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
       messages,
       settings,
       permissionMode,
-      persistedPermissionMode,
-      requestedPermissionMode,
       adapterProfile,
       workspaceDiagnostics,
     })
@@ -218,28 +216,45 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
       send,
       persistTimelineEvent,
     })
+    const { sourceHistoryMessages, fallbackUserEntry, userMessage } = resolveEffectiveTurnUserMessage({
+      currentUserMessage,
+      hasExplicitCurrentUserMessage: Object.prototype.hasOwnProperty.call(payload, 'currentUserMessage'),
+      messages: withoutEmptyRetriedTurns(messages, { threadId: activeThreadId, retryOfTurnId: turnOptions.retryOfTurnId }),
+    })
+    const turnOpenerEventId = recordTurnOpening({
+      persistTimelineEvent, messages, userMessage, userEntry: fallbackUserEntry, turnOptions,
+      projectId: activeProjectId, threadId: activeThreadId, turnId: activeTurnId, providerId, model,
+    })
+    // Every tool in a turn works in this folder, so a turn cannot start without it.
+    if (authoritativeProjectFolder && await isProjectFolderMissing(authoritativeProjectFolder)) {
+      throw Object.assign(new Error('project_folder_missing'), {
+        failureReason: 'project_folder_missing',
+        userMessage: 'This project\'s folder is missing. Locate the folder or remove the project.',
+      })
+    }
+    let activeRequestApiKey = ''
     try {
       const normalizedProviderId = String(providerId || '').trim().toLowerCase()
-      if (await handleCursorAgentProviderTurn({ payload, mode, permissionMode, activeTurnId, activeAssistantMessageId, authoritativeProjectFolder, loop, send, persistTimelineEvent, commitFinalTurn, sendTurnState, sendCancelled, runPostTurn: ({ userMessage, assistantText, toolResults }) => runPostTurnTasks({ projectFolder: authoritativeProjectFolder, userMessage, assistantText, turnToolResults: toolResults, mode, memoryCompressionEnabled: false, providerId: 'cursor', model: model ?? '', loop, send, persistTimelineEvent, activeThreadId, activeTurnId, isAbortError }) })) return
       const openAIExecutionAuth = normalizedProviderId === 'openai'
-        ? resolveOpenAIExecutionAuth({ allowAccountRuntime: true })
+        ? resolveOpenAIExecutionAuth()
         : null
-      let effectiveProviderRuntimeSettings = providerRuntimeSettings
-      let openAIAccountCollaborationModeId = ''
+      const effectiveProviderRuntimeSettings = providerRuntimeSettings
       const apiKey = normalizedProviderId === 'openai'
         ? String(openAIExecutionAuth?.apiKey || '')
         : (vault.getKey(providerId) ?? '')
+      activeRequestApiKey = apiKey
       const getProviderRuntimeApiKey = (requestedProviderId = '') => {
         const normalizedRequestedProviderId = String(requestedProviderId || '').trim().toLowerCase()
         if (normalizedRequestedProviderId === 'openai') {
           const openAIAuth = resolveOpenAIExecutionAuth()
-          if (openAIAuth?.authMethod === 'account') return ''
+          // Agents on the ChatGPT plan use the plan token, never a stored API key.
+          if (openAIAuth?.authMethod === 'chatgpt_plan') return String(openAIAuth.apiKey || '')
         }
         return String(vault.getKey(requestedProviderId) ?? '')
       }
       const isLocal = providerId === 'ollama' || providerId === 'lmstudio'
       adapterProfile = resolveProviderModelAdapter(providerId, model ?? '', {
-        apiKeyConfigured: isLocal || !!apiKey || openAIExecutionAuth?.authMethod === 'account',
+        apiKeyConfigured: isLocal || !!apiKey,
         authMethod: openAIExecutionAuth?.authMethod || 'api_key',
       })
       errorDiagnostics.authMethod = String(openAIExecutionAuth?.authMethod || '').trim().toLowerCase()
@@ -259,24 +274,6 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
         : []
       errorDiagnostics.providerNativeRuntimeFamily = String(adapterProfile?.providerNativeRuntime?.family || '').trim().toLowerCase()
       errorDiagnostics.providerNativeRuntimeMode = String(adapterProfile?.providerNativeRuntime?.mode || '').trim().toLowerCase()
-      const openAIAccountRuntimeSettings = (
-        providerRuntimeSettings?.openai
-        && typeof providerRuntimeSettings.openai === 'object'
-      )
-        ? providerRuntimeSettings.openai
-        : {}
-      if (normalizedProviderId === 'openai' && openAIExecutionAuth?.authMethod === 'account') {
-        const accountAutoCompactionTokenLimit = Number(
-          openAIAccountRuntimeSettings.codexAutoThreadCompactionTokenLimit || 0
-        ) || 0
-        errorDiagnostics.accountAutoCompactionEnabled = (
-          openAIAccountRuntimeSettings.codexAutoThreadCompactionEnabled === true
-        )
-        errorDiagnostics.accountAutoCompactionTokenLimit = accountAutoCompactionTokenLimit
-        errorDiagnostics.accountAutoCompactionPromptConfigured = String(
-          openAIAccountRuntimeSettings.codexAutoThreadCompactionInstructions || ''
-        ).trim().length > 0
-      }
       if (normalizedProviderId === 'openai' && openAIExecutionAuth?.ok !== true) {
         pushUniqueRuntimeValue(errorDiagnostics.capabilityBlockReasons, String(openAIExecutionAuth?.blockedReason || 'auth_blocked'))
         errorDiagnostics.surfaceResolutionFailure = String(openAIExecutionAuth?.blockedReason || 'auth_blocked')
@@ -287,7 +284,7 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
           || openAIExecutionAuth?.blockedMessage
           || 'OpenAI authentication is unavailable for this runtime path.',
         )
-        failEarly(errorDiagnostics.failure_message_sanitized)
+        failEarly(errorDiagnostics.failure_message_sanitized, { reason: errorDiagnostics.failure_reason_code })
         return
       }
       const prereqFailure = getChatStreamPrereqFailure({
@@ -319,22 +316,8 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
           || prereqFailure.errorClass
           || '',
         ).trim().toLowerCase()
-        failEarly(prereqFailure.message)
+        failEarly(prereqFailure.message, { reason: prereqFailureReason })
         return
-      }
-      if (normalizedProviderId === 'openai' && openAIExecutionAuth?.authMethod === 'account') {
-        const accountAuthService = getOpenAIAccountAuthService()
-        const persistedOpenAIAccountCollaborationModeId = String(
-          openAIAccountRuntimeSettings.nativeCollaborationModeId || ''
-        ).trim()
-        openAIAccountCollaborationModeId = persistedOpenAIAccountCollaborationModeId
-          || await accountAuthService?.resolveNativeCollaborationModeId?.()
-          || ''
-        effectiveProviderRuntimeSettings = withOpenAIAccountNativeCollaborationMode(
-          providerRuntimeSettings,
-          openAIAccountCollaborationModeId,
-        )
-        errorDiagnostics.nativeCollaborationModeId = String(openAIAccountCollaborationModeId || '').trim()
       }
       const normalizedModelId = String(model || '').trim().toLowerCase()
       if (normalizedProviderId === 'openai' && normalizedModelId === 'computer-use-preview') {
@@ -348,44 +331,32 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
       sendTurnState('started', {
         providerId: String(providerId ?? ''), model: String(model ?? ''), reasoningEffort: requestedReasoningEffort,
       })
-      const hasExplicitCurrentUserMessage = Object.prototype.hasOwnProperty.call(payload, 'currentUserMessage')
-      const {
-        sourceHistoryMessages,
-        fallbackUserEntry,
-        userMessage,
-      } = resolveEffectiveTurnUserMessage({
-        currentUserMessage,
-        hasExplicitCurrentUserMessage,
-        messages,
-      })
       const { orchestratorIntent, delegationSelectionIntent, requestedDelegation } = resolveDelegationTurnContext({
         turnOptions, userMessage, history: sourceHistoryMessages,
       })
-      const toolLintTaskAuthorization = resolveToolLintTaskAuthorization({ userMessage })
       const { exposeTools: delegationAvailable, rejectExplicitRequest } = resolveDelegationTurnPolicy({
         providerId, model: model ?? '', mode,
         requestedDelegation,
         agentsEnabled: settings.agentSettings?.enabled !== false,
       })
       if (rejectExplicitRequest) {
-        const agentsDisabled = settings.agentSettings?.enabled === false
-        const reason = agentsDisabled ? 'agents_disabled' : 'model_delegation_unsupported'
-        const message = agentsDisabled
-          ? 'Agents are disabled in Settings. Enable Agents and retry.'
-          : 'The selected model cannot delegate to Agents. Choose a supported hosted model and retry.'
-        return failEarly(message, { reason })
+        return failEarly('The selected model cannot delegate to Agents. Choose a supported hosted model and retry.',
+          { reason: 'model_delegation_unsupported' })
       }
-      const terminalSessionRuntimeHealth = disableToolsForCommand
+      const terminalSessionRuntimeHealth = disableToolSurfaceForCommand
         ? null
         : await getCachedTerminalSessionRuntimeHealth()
-      const requestedTools = disableToolsForCommand
+      // One tool list for every chat mode; plan and thinking refuse writes per call.
+      const includeTerminalSessionTools = terminalSessionToolsListed(terminalSessionRuntimeHealth)
+      const requestedTools = disableToolSurfaceForCommand
         ? {}
-        : resolveTurnTools(mode, permissionMode, delegationAvailable, toAISDKTools, {
-          includeTerminalSessionTools: terminalSessionRuntimeHealth?.status === 'supported',
+        : toAISDKTools(permissionMode, delegationAvailable, {
+          agentsEnabled: settings.agentSettings?.enabled !== false,
+          taskList: settings.taskListEnabled !== false,
+          includeTerminalSessionTools, terminalSessionRuntimeHealth,
+          // The plan route cannot generate images; with a saved API key ADDOM generates them on that key.
+          imageGeneration: openAIExecutionAuth?.authMethod === 'chatgpt_plan' && !!String(vault.getKey('openai') ?? '').trim(),
         })
-      const openAIAccountDynamicToolCatalog = toAISDKTools(permissionMode, true, {
-        includeTerminalSessionTools: true,
-      })
       const anthropicOrganizationId = String(
         effectiveProviderRuntimeSettings?.anthropic?.organizationId
         || effectiveProviderRuntimeSettings?.organizationId
@@ -413,16 +384,15 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
         mode,
         history: sourceHistoryMessages,
         userMessage,
-        apiKey,
         learnedBudgetProfile,
         addomTools: requestedTools,
-        disableAllTools: disableToolsForCommand,
+        disableAllTools: disableToolSurfaceForCommand,
         providerRuntimeSettings: effectiveProviderRuntimeSettings,
         vectorStoreIds: listOpenAIProjectVectorStoreIds(activeProjectId),
         includeOpenAILocalRuntimeTools: true,
         adapterProfile,
-        abortSignal: loop.abortController.signal,
         terminalSessionRuntimeHealth,
+        terminalSessionsOpen: !disableToolSurfaceForCommand && listVisibleTerminalSessionsForChat({ projectFolder: effectiveProjectFolder, permissionMode, activeThreadId }).length > 0,
       })
       const resolvedToolSurface = runtimeToolSurface.resolvedToolSurface
       openaiHostedToolIds = runtimeToolSurface.openaiHostedToolIds
@@ -437,21 +407,22 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
         errorDiagnostics,
         resolvedToolSurface,
         adaptiveBudgetRuntimeDiagnostics,
-        providerRuntimeSettings,
-        effectiveProviderRuntimeSettings,
-        openAIAccountCollaborationModeId,
       })
       const requestedToolCount = Object.keys(activeToolDefinitions).length
       errorDiagnostics.requestedToolCount = requestedToolCount
-      let modelCapabilities = { supportsTools: null, source: 'unknown' }
-      if (requestedToolCount > 0) {
+      // Ollama discovery invalidates cached capabilities. Manual compaction needs the served window even without a tool call.
+      const ollamaCompact = normalizedProviderId === 'ollama' && turnOptions?.openai?.forceManualCompaction === true
+      let modelCapabilities = (compactionEnvelopeOnly && !ollamaCompact && getCachedModelCapabilities(providerId, model)) || { supportsTools: null, source: 'unknown' }
+      if (ollamaCompact || (!disableToolsForCommand && (requestedToolCount > 0 || ['lmstudio', 'ollama'].includes(normalizedProviderId)))) {
+        const requireTools = !ollamaCompact && requestedToolCount > 0
         try {
           modelCapabilities = await resolveModelCapabilitiesWithTimeout({
             providerId,
             apiKey,
             modelId: model ?? '',
             authMethod: openAIExecutionAuth?.authMethod || 'api_key',
-            failOnProbeError: true,
+            forceRefresh: ollamaCompact,
+            failOnProbeError: requireTools, timeoutMs: requireTools ? 45000 : 3000,
             abortSignal: loop.abortController.signal,
           })
         } catch (capabilityError) {
@@ -466,41 +437,17 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
           errorDiagnostics.failure_message_sanitized = String(capabilityError?.message || 'Capability probe failed.')
           errorDiagnostics.next_action_hint = 'Retry after restoring provider capability probing or choose a model with verified tool support.'
           emitTurnRuntimeDiagnostics()
+          const providerErrorCode = resolveProviderFailureCode(capabilityError, { providerId })
           failEarly(
             `ADDOM could not verify tool support for ${String(providerId || '').trim()}:${String(model || '').trim()}. Tool execution was stopped instead of falling back to estimated capabilities.`,
-            { reason: 'model_capability_probe_failed', errorMeta: { failureReasonCode: 'model_capability_probe_failed' } },
+            { reason: 'model_capability_probe_failed', errorMeta: {
+              failureReasonCode: 'model_capability_probe_failed',
+              ...(providerErrorCode ? { providerErrorCode } : {}),
+              technicalDetails: buildFailureTechnicalDetails(capabilityError, { providerId, model, secrets: [apiKey] }),
+            } },
           )
           return
         }
-      }
-      if (normalizedProviderId === 'openai' && openAIExecutionAuth?.authMethod === 'account') {
-        const accountRuntimeSupport = adapterProfile?.openaiRuntimeSupport && typeof adapterProfile.openaiRuntimeSupport === 'object'
-          ? adapterProfile.openaiRuntimeSupport
-          : resolveOpenAIModelRuntimeSupport(model ?? '', { authMethod: 'account' })
-        const apiKeyRuntimeSupport = resolveOpenAIModelRuntimeSupport(model ?? '', { authMethod: 'api_key' })
-        const parityReport = resolveOpenAIAuthParityReport({
-          modelId: model ?? '',
-          apiKeySupport: apiKeyRuntimeSupport,
-          accountSupport: accountRuntimeSupport,
-          contract: accountRuntimeSupport?.accountCapabilityContract || null,
-        })
-        errorDiagnostics.authMethod = 'account'
-        errorDiagnostics.accountRuntimeStatus = String(accountRuntimeSupport?.accountRuntimeStatus || '').trim().toLowerCase()
-          || 'parity'
-        errorDiagnostics.accountCapabilityExceptionIds = Array.isArray(accountRuntimeSupport?.accountCapabilityExceptions)
-          ? accountRuntimeSupport.accountCapabilityExceptions.map((row) => String(row?.id || '').trim()).filter(Boolean)
-          : []
-        errorDiagnostics.openAIAuthParityStatus = parityReport.status
-        errorDiagnostics.openAIAuthParityCoreSummary = Object.values(parityReport?.capabilities || {})
-          .map((row) => {
-            const capabilityId = String(row?.capabilityId || '').trim()
-            const accountStatus = String(row?.accountStatus || '').trim().toLowerCase()
-            if (!capabilityId || !accountStatus) return ''
-            return `${capabilityId}=${accountStatus}`
-          })
-          .filter(Boolean)
-        errorDiagnostics.openAIAuthParityExceptions = parityReport.registeredExceptions
-        errorDiagnostics.openAIAuthParityMismatches = parityReport.mismatches
       }
       const {
         activeToolNames,
@@ -519,37 +466,6 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
       })
       const history = []
       const turnToolResults = []
-      const openAIAccountDynamicToolExecutor = createOpenAIAccountDynamicToolExecutor({
-        providerId,
-        model: model ?? '',
-        authMethod: openAIExecutionAuth?.authMethod || '',
-        mode,
-        activeToolNames,
-        apiKey,
-        providerRuntimeSettings,
-        runtimeToolSurface,
-        resolvedToolSurface,
-        permissionMode,
-        activeThreadId, activeTurnId, activeAssistantMessageId, turnStartedAt,
-        effectiveProjectFolder,
-        loop,
-        sender: event.sender,
-        wid,
-        settings,
-        moaRoles,
-        moaPolicy,
-        moaBudgetPolicy,
-        agentSettings,
-        orchestratorIntent,
-        delegationSelectionIntent,
-        getProviderRuntimeApiKey,
-        getCachedModelCapabilities,
-        requestFanoutConfirmation,
-        history, turnToolResults, errorDiagnostics,
-        taskAuthorization: toolLintTaskAuthorization,
-        send,
-        persistTimelineEvent,
-      })
       const rawDelegationVisible = activeToolNames.includes('delegate_to_agents')
       const compactDelegationVisible = activeToolNames.includes('delegate_tasks')
       if (rawDelegationVisible) {
@@ -561,22 +477,22 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
         errorDiagnostics.toolWorkflowFetchBrowserCoexposureCount = Number(errorDiagnostics.toolWorkflowFetchBrowserCoexposureCount || 0) + 1
       }
       const roundContext = await buildChatStreamRoundContext({
-        sender: event.sender,
+        listRunningChats: () => runRegistry.list(),
+        turnStartedAt,
+        apiKey,
+        getApiKey: getProviderRuntimeApiKey,
         providerId,
         model: model ?? '',
         mode,
         permissionMode,
         settings,
         sourceHistoryMessages,
-        fallbackUserEntry,
         userMessage,
         resolvedToolSurface,
         tools,
-        openAIAccountDynamicToolCatalog,
         modelSupportsTools,
         modelCapabilities,
         delegationAvailable,
-        includeGlobalMemoryInContext,
         activeProjectId,
         activeThreadId,
         activeTurnId,
@@ -588,11 +504,10 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
         persistTimelineEvent,
         commitFailureTurn,
         openAIExecutionAuth,
-        openAIAccountDynamicToolExecutor,
-        openAIAccountCollaborationModeId,
         adapterProfile,
         loop,
         turnOptions,
+        turnOpenerEventId,
       })
       if (!roundContext.ok) {
         return
@@ -636,9 +551,9 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
         options,
         tools,
         activeToolDefinitions,
+        deferredToolDefinitions: resolvedToolSurface.deferredTools || {},
         moaRoles,
         moaPolicy,
-        moaBudgetPolicy,
         agentSettings,
         modelContext,
         continuityRuntime,
@@ -648,15 +563,9 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
         activeTurnId,
         activeAssistantMessageId,
         openaiHostedToolIds,
-        providerToolExecutionContext: runtimeToolSurface.providerToolExecutionContext,
         toolExecutionMap: resolvedToolSurface.toolExecutionMap,
         assistantFinalPhase,
         assistantCommentaryPhase,
-        memoryCompressionEnabled,
-        memoryCompressionThreshold,
-        memoryCompressionCooldownMs,
-        memoryCompressionMaxPerHour,
-        memoryCompressionMinNewLogs,
         repeatedToolCallState,
         errorDiagnostics,
         turnStartedAt,
@@ -686,7 +595,7 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
           prepareOpenAIBackgroundTurn,
           createOpenAIBackgroundJob,
           finalizeOpenAIBackgroundJob,
-          buildChatUsagePayload,
+          buildChatUsagePayload: (payload) => buildChatUsagePayload({ ...payload, promptRawInputEstimateTokens: errorDiagnostics.promptOccupancyEstimateDiagnostics?.rawTokenEstimate || 0 }),
           emitUsageEvent,
           emitReasoningDone,
           updateOpenAIContinuationContext,
@@ -703,7 +612,6 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
           isAbortError,
           toolBatchHelpers: {
             toToolEventInput,
-            shouldBlockEditFileWithoutInspection,
             recordToolStepOutcome,
             buildToolResultMessage,
             trimText,
@@ -724,10 +632,7 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
             getBaseRevisionId,
             buildMissingDependencyInstallHint,
             isAbortError,
-            executeProviderNativeToolCall,
             extractPrefixedMetaFromResultText,
-            buildToolRecoveryPrompt,
-            recordInspectedPathForTurn,
           },
         },
       })
@@ -740,16 +645,10 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
         persistTimelineEvent,
         send,
       })
-      const toolWorkflowTelemetry = buildToolWorkflowTelemetryPayload(errorDiagnostics, {
-        threadId: activeThreadId,
-        turnId: activeTurnId,
-      })
-      if (toolWorkflowTelemetry) {
-        send('chat:tool-workflow-telemetry', toolWorkflowTelemetry)
-      }
     } catch (outerErr) {
+      const safeErrorMessage = sanitizeTextForSecrets(String(outerErr?.message || ''), [activeRequestApiKey])
       if (_debugThread) {
-        const reason = loop.cancelled ? 'cancelled' : String(outerErr?.message || 'unknown').slice(0, 200)
+        const reason = loop.cancelled ? 'cancelled' : (safeErrorMessage || 'unknown').slice(0, 200)
         safeDebug('[thread-session] run:error', { threadId: activeThreadId, turnId: activeTurnId, loopKey, reason })
       }
       if (loop.cancelled || isAbortError(outerErr)) {
@@ -760,7 +659,7 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
           projectFolder: effectiveProjectFolder,
           threadId: activeThreadId,
           turnId: activeTurnId,
-          error: String(outerErr?.message || 'The provider failed before finalizing the plan direction.'),
+          error: safeErrorMessage || 'The provider failed before finalizing the plan direction.',
           persistTimelineEvent,
           send,
         })
@@ -776,6 +675,7 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
         emitTurnRuntimeDiagnostics()
         emitStreamFailure({
           outerErr,
+          apiKey: activeRequestApiKey,
           providerId,
           model: model ?? '',
           errorDiagnostics,
@@ -790,6 +690,9 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
       if (_debugThread) {
         safeDebug('[thread-session] run:done', { threadId: activeThreadId, turnId: activeTurnId, loopKey, elapsedMs: Date.now() - turnStartedAt })
       }
-      runRegistry.settle(loopKey, loop)
+      void endBrowserEmulation(getBrowserToolSession({ threadId: activeThreadId })).catch(() => {})
+      closeHelperToolApproval(loop, {
+        keepAliveIfAgentsRunning: !loop.cancelled && !loop.abortController?.signal?.aborted,
+      })
     }
 }

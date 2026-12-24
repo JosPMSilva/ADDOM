@@ -1,35 +1,30 @@
 import { OPENROUTER_SUPPORTED_COMPATIBILITY_ENTRIES } from './openrouter-compatibility-data.mjs'
-import { GENERATED_MODEL_CATALOG_SNAPSHOT } from './generated/model-catalog.snapshot.mjs'
 import {
   ANTHROPIC_ADAPTIVE_REASONING_CAPABILITY,
   ANTHROPIC_ADAPTIVE_REASONING_DEFAULT_PROVIDER_OPTIONS,
   ANTHROPIC_ADAPTIVE_REASONING_VARIANTS,
-  ANTHROPIC_DISABLEABLE_REASONING_CAPABILITY,
-  ANTHROPIC_EFFORT_REASONING_DEFAULT_PROVIDER_OPTIONS,
-  ANTHROPIC_EFFORT_REASONING_VARIANTS,
-  ANTHROPIC_MANUAL_REASONING_DEFAULT_PROVIDER_OPTIONS,
-  ANTHROPIC_MANUAL_REASONING_VARIANTS,
-  ANTHROPIC_THINKING_CAPABILITY,
 } from './model-registry-anthropic-reasoning-data.mjs'
 import * as PROVIDER_REFRESH from './model-registry-provider-refresh-data.mjs'
 
 const OPENROUTER_VERIFIED_AT = '2026-09-23'
 const TERMS_VERSION = '2026-02-28'
-const { DELEGATION_CAPABILITY, OPENAI_FAST_PROCESSING_CAPABILITY } = PROVIDER_REFRESH
-const MOONSHOT_FAST_PROCESSING_CAPABILITY = Object.freeze({
-  fast: {
-    authMethods: ['api_key'],
-    request: { modelId: 'kimi-k2.7-code-highspeed' },
-    pricing: 'premium',
-  },
-})
-const MOONSHOT_FORMULA_RUNTIME = Object.freeze({
+const MISTRAL_REASONING_CAPABILITY = Object.freeze({
   supported: true,
-  family: 'moonshot_formula',
-  surfaces: ['formula'],
-  mode: 'remote_tool_bundle',
-  notes: 'Moonshot Formula provider-native tool surface is controlled by Moonshot runtime settings.',
+  providerControls: ['mistral:reasoningEffort'],
 })
+// Leave the default to the provider; both explicit settings are documented.
+const MISTRAL_REASONING_VARIANTS = Object.freeze(['none', 'high'].map((effort) => ({
+  id: effort,
+  label: effort,
+  providerOptions: { mistral: { reasoningEffort: effort } },
+})))
+// Large 4 always reasons; it leaves out none (Mistral's reasoning guide, 2026-12-12).
+const MISTRAL_LARGE_4_REASONING_VARIANTS = Object.freeze(['low', 'high'].map((effort) => ({
+  id: effort,
+  label: effort,
+  providerOptions: { mistral: { reasoningEffort: effort } },
+})))
+const { DELEGATION_CAPABILITY, OPENAI_FAST_PROCESSING_CAPABILITY } = PROVIDER_REFRESH
 const PERPLEXITY_SEARCH_RUNTIME = Object.freeze({
   supported: true,
   family: 'perplexity_search',
@@ -44,20 +39,13 @@ const PERPLEXITY_RESEARCH_RUNTIME = Object.freeze({
   mode: 'provider_owned_runtime',
   notes: 'Perplexity deep research is provider-owned runtime behavior, not an executable provider tool bundle.',
 })
-const GOOGLE_REASONING_DEFAULT_PROVIDER_OPTIONS = Object.freeze({
-  google: {
-    thinkingConfig: {
-      includeThoughts: true,
-    },
-  },
-})
 const GOOGLE_THINKING_LEVEL_CAPABILITY = Object.freeze({
   supported: true,
   providerControls: [
     'google:thinkingConfig.includeThoughts',
     'google:thinkingConfig.thinkingLevel',
   ],
-  notes: 'Gemini 3.x reasoning uses provider-supported thinking levels.',
+  notes: 'Gemini 4 reasoning uses provider-supported thinking levels.',
 })
 function googleThinkingLevelOptions(thinkingLevel) {
   return {
@@ -77,30 +65,37 @@ function googleThinkingLevelVariants(levels, defaultLevel) {
     providerOptions: googleThinkingLevelOptions(level),
   })))
 }
-const GOOGLE_FLASH_35_REASONING_VARIANTS = googleThinkingLevelVariants(
-  ['minimal', 'low', 'medium', 'high'],
-  'medium',
-)
-const GOOGLE_FLASH_38_REASONING_VARIANTS = googleThinkingLevelVariants(
-  ['low', 'medium', 'high'],
-  'medium',
-)
-const GOOGLE_FLASH_LITE_35_REASONING_VARIANTS = googleThinkingLevelVariants(
-  ['minimal', 'low', 'medium', 'high'],
-  'minimal',
-)
-const GOOGLE_PRO_31_REASONING_VARIANTS = googleThinkingLevelVariants(
-  ['low', 'medium', 'high'],
-  'high',
-)
-const GOOGLE_FLASH_LITE_31_REASONING_VARIANTS = googleThinkingLevelVariants(
-  ['minimal', 'low', 'medium', 'high'],
-  'minimal',
-)
-const GOOGLE_25_REASONING_VARIANTS = googleThinkingLevelVariants(
-  ['low', 'medium', 'high'],
-  null,
-)
+// Gemini 4 thinking levels and defaults, from Google's thinking guide (read 2026-12-20).
+// https://aistudio.google.com/docs/thinking
+const GOOGLE_GEMINI_4_REASONING_VARIANTS = googleThinkingLevelVariants(['low', 'medium', 'high'], 'medium')
+const GOOGLE_GEMINI_4_XHIGH_REASONING_VARIANTS = googleThinkingLevelVariants(['low', 'medium', 'high', 'xhigh'], 'high')
+const GOOGLE_GEMINI_HELIUM_REASONING_VARIANTS = googleThinkingLevelVariants(['minimal', 'low', 'medium', 'high', 'xhigh'], 'high')
+// ADDOM streams up to the default synchronous limit of 65,536 tokens.
+// Carbon's 32,768 cap applies to non-streaming calls. Read 2026-12-12 and 2026-12-20.
+// https://aistudio.google.com/docs/models/gemini-4-carbon
+// https://aistudio.google.com/docs/models/gemini-helium
+// https://aistudio.google.com/docs/thinking
+function gemini4Model(id, label, pricing, { xhigh = false, minimal = false, extra = {} } = {}) {
+  const { capabilities: extraCapabilities, ...rest } = extra
+  const variants = minimal
+    ? GOOGLE_GEMINI_HELIUM_REASONING_VARIANTS
+    : (xhigh ? GOOGLE_GEMINI_4_XHIGH_REASONING_VARIANTS : GOOGLE_GEMINI_4_REASONING_VARIANTS)
+  const defaultLevel = (xhigh || minimal) ? 'high' : 'medium'
+  return model(id, label, 'Gemini 4', {
+    authoritativeFields: ['pricing', 'limits'],
+    pricing, vision: true, supportsPdf: true, contextWindowTokens: 1_048_576, maxOutputTokens: 65_536,
+    defaultProviderOptions: googleThinkingLevelOptions(defaultLevel),
+    variants,
+    ...rest,
+    capabilities: {
+      reasoning: GOOGLE_THINKING_LEVEL_CAPABILITY,
+      toolCall: { supported: true },
+      attachment: { supported: true, kinds: ['image', 'pdf'], modalities: ['text', 'image', 'pdf'] },
+      delegation: DELEGATION_CAPABILITY,
+      ...extraCapabilities,
+    },
+  })
+}
 const XAI_REASONING_CAPABILITY = Object.freeze({
   supported: true,
   providerControls: ['xai:reasoningEffort'],
@@ -130,24 +125,6 @@ const XAI_REASONING_VARIANTS = Object.freeze([
         reasoningEffort: 'low',
       },
     },
-  },
-])
-const XAI_MULTI_AGENT_REASONING_CAPABILITY = Object.freeze({
-  supported: true,
-  providerControls: ['xai:reasoningEffort'],
-  notes: 'Reasoning effort controls the multi-agent execution breadth for this model.',
-})
-const XAI_MULTI_AGENT_REASONING_VARIANTS = Object.freeze([
-  {
-    id: 'comprehensive',
-    label: 'Comprehensive',
-    default: true,
-    providerOptions: { xai: { reasoningEffort: 'high' } },
-  },
-  {
-    id: 'focused',
-    label: 'Focused',
-    providerOptions: { xai: { reasoningEffort: 'low' } },
   },
 ])
 const GROQ_REASONING_CAPABILITY = Object.freeze({
@@ -206,34 +183,12 @@ const GROQ_QWEN_REASONING_VARIANTS = Object.freeze([
     providerOptions: { groq: { reasoningEffort: 'none' } },
   },
 ])
-const GENERATED_MODEL_MAP = Object.freeze(
-  Object.fromEntries(
-    (Array.isArray(GENERATED_MODEL_CATALOG_SNAPSHOT) ? GENERATED_MODEL_CATALOG_SNAPSHOT : [])
-      .map((provider) => [
-        String(provider?.providerId || '').trim().toLowerCase(),
-        Object.fromEntries(
-          (Array.isArray(provider?.models) ? provider.models : [])
-            .map((entry) => [String(entry?.id || '').trim(), entry])
-            .filter(([modelId]) => Boolean(modelId)),
-        ),
-      ])
-      .filter(([providerId]) => Boolean(providerId)),
-  ),
-)
-
 function model(id, label, group, extra = {}) {
   return { id, label, group, ...extra }
 }
 
 function cloneJson(value) {
   return JSON.parse(JSON.stringify(value))
-}
-
-function getGeneratedModel(providerId = '', modelId = '') {
-  const normalizedProviderId = String(providerId || '').trim().toLowerCase()
-  const normalizedModelId = String(modelId || '').trim()
-  if (!normalizedProviderId || !normalizedModelId) return null
-  return GENERATED_MODEL_MAP[normalizedProviderId]?.[normalizedModelId] || null
 }
 
 function supportsGeneratedImageInput(model = {}) {
@@ -289,7 +244,7 @@ function buildOpenRouterModelNotes(entry = {}, sourceProvider = {}, sourceModel 
   return notes.join(' ')
 }
 
-function buildOpenRouterProvider(baseProviders = []) {
+function buildOpenRouterProvider(baseProviders, getGeneratedModel) {
   const sourceProviders = Array.isArray(baseProviders) ? baseProviders : []
   const providerMap = new Map(sourceProviders.map((provider) => [String(provider.providerId || '').trim(), provider]))
   const models = []
@@ -324,12 +279,18 @@ function buildOpenRouterProvider(baseProviders = []) {
     const sourceMaxOutputTokens = Number.isFinite(generatedSourceModel?.limits?.output)
       ? Number(generatedSourceModel.limits.output)
       : sourceModel.maxOutputTokens
-    const sourceInputModalities = Array.isArray(generatedSourceModel?.capabilities?.inputModalities)
-      ? [...generatedSourceModel.capabilities.inputModalities]
-      : []
-    const sourceOutputModalities = Array.isArray(generatedSourceModel?.capabilities?.outputModalities)
-      ? [...generatedSourceModel.capabilities.outputModalities]
-      : []
+    // Hand-curated source rows have no generated twin; use their own modalities.
+    // The curated registry lists chat models only, so a curated row without
+    // output data produces text. Routes with no curated source stay unknown.
+    const sourceModalities = (key) => {
+      const generated = generatedSourceModel?.capabilities?.[key]
+      if (Array.isArray(generated) && generated.length > 0) return [...generated]
+      const curated = curatedSourceModel?.capabilities?.[key]
+      if (Array.isArray(curated) && curated.length > 0) return [...curated]
+      return curatedSourceModel && key === 'outputModalities' ? ['text'] : []
+    }
+    const sourceInputModalities = sourceModalities('inputModalities')
+    const sourceOutputModalities = sourceModalities('outputModalities')
     const sourceAttachmentKinds = [
       ...(sourceVision ? ['image'] : []),
       ...(sourceSupportsPdf ? ['pdf'] : []),
@@ -447,30 +408,44 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
   {
     providerId: 'anthropic',
     name: 'Anthropic',
-    defaultModel: 'claude-sonnet-5',
+    defaultModel: 'claude-sonnet-5-6',
     keyHint: 'sk-ant-api03-...',
     keyUrl: 'https://console.anthropic.com/settings/keys',
     termsUrl: 'https://www.anthropic.com/legal/commercial-terms',
     termsVersion: TERMS_VERSION,
     models: [
-      model('claude-sonnet-5', 'Claude Sonnet 5', 'Claude 5', { capabilities: { reasoning: ANTHROPIC_DISABLEABLE_REASONING_CAPABILITY, delegation: DELEGATION_CAPABILITY }, defaultProviderOptions: ANTHROPIC_EFFORT_REASONING_DEFAULT_PROVIDER_OPTIONS, variants: ANTHROPIC_EFFORT_REASONING_VARIANTS }),
-      model('claude-opus-5-5', 'Claude Opus 5.5', 'Claude 5', PROVIDER_REFRESH.ANTHROPIC_OPUS_55_CATALOG_DATA),
-      model('claude-opus-5', 'Claude Opus 5', 'Claude 5', {
+      model('claude-opus-5-6', 'Claude Opus 5.6', 'Claude 5', PROVIDER_REFRESH.ANTHROPIC_OPUS_56_CATALOG_DATA),
+      model('claude-sonnet-5-6', 'Claude Sonnet 5.6', 'Claude 5', PROVIDER_REFRESH.ANTHROPIC_SONNET_56_CATALOG_DATA),
+      model('claude-opus-5-5', 'Claude Opus 5.5', 'Claude 5', {
+        ...PROVIDER_REFRESH.ANTHROPIC_OPUS_55_CATALOG_DATA,
+        aliases: [
+          'claude-opus-5', 'claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6',
+          'claude-opus-4-5', 'claude-opus-4-5-20251101',
+        ],
+      }),
+      model('claude-sonnet-5-5', 'Claude Sonnet 5.5', 'Claude 5', {
+        ...PROVIDER_REFRESH.ANTHROPIC_SONNET_55_CATALOG_DATA,
+        aliases: ['claude-sonnet-5', 'claude-sonnet-4-6', 'claude-sonnet-4-5', 'claude-sonnet-4-5-20250929'],
+      }),
+      // Claude Fable 5.2, from Anthropic's models overview and pricing pages on 2026-12-12: released
+      // 2026-11-09, adaptive thinking always on, 1M context, 128K output. Cache reads are 0.025x input.
+      model('claude-fable-5-2', 'Claude Fable 5.2', 'Claude 5', {
         authoritativeFields: ['limits', 'pricing', 'reasoning', 'attachment', 'release', 'knowledge', 'structuredOutput'],
+        reasoning: true,
         vision: true,
         supportsPdf: true,
         structuredOutput: true,
-        releaseDate: '2026-07-24',
-        lastUpdated: '2026-07-24',
-        knowledge: '2026-05',
+        releaseDate: '2026-11-09',
+        lastUpdated: '2026-12-12',
+        knowledge: '2026-06',
         contextWindowTokens: 1_000_000,
         maxOutputTokens: 128_000,
         pricing: {
-          inputUsdPer1M: 5,
-          outputUsdPer1M: 25,
-          cacheReadUsdPer1M: 0.5,
-          cacheWriteUsdPer1M: 6.25,
-          cacheWrite1hUsdPer1M: 10,
+          inputUsdPer1M: 8,
+          outputUsdPer1M: 40,
+          cacheReadUsdPer1M: 0.2,
+          cacheWriteUsdPer1M: 10,
+          cacheWrite1hUsdPer1M: 16,
           notes: 'Cache write base price is the 5-minute rate; the 1-hour rate is recorded separately.',
         },
         capabilities: {
@@ -480,7 +455,6 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
           toolCall: { supported: true },
           attachment: { supported: true, kinds: ['image', 'pdf'], modalities: ['text', 'image', 'pdf'] },
           delegation: DELEGATION_CAPABILITY,
-          processing: PROVIDER_REFRESH.ANTHROPIC_FAST_PROCESSING_CAPABILITY,
         },
         defaultProviderOptions: ANTHROPIC_ADAPTIVE_REASONING_DEFAULT_PROVIDER_OPTIONS,
         variants: ANTHROPIC_ADAPTIVE_REASONING_VARIANTS,
@@ -488,6 +462,7 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
       model('claude-fable-5-1', 'Claude Fable 5.1', 'Claude 5', {
         aliases: ['claude-fable-5'],
         authoritativeFields: ['limits', 'pricing', 'reasoning', 'attachment', 'release', 'knowledge', 'structuredOutput'],
+        reasoning: true,
         vision: true,
         supportsPdf: true,
         structuredOutput: true,
@@ -515,27 +490,26 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
         defaultProviderOptions: ANTHROPIC_ADAPTIVE_REASONING_DEFAULT_PROVIDER_OPTIONS,
         variants: ANTHROPIC_ADAPTIVE_REASONING_VARIANTS,
       }),
-      model('claude-opus-4-8', 'Claude Opus 4.8', 'Claude 4', {
-        capabilities: {
-          reasoning: ANTHROPIC_ADAPTIVE_REASONING_CAPABILITY,
-          delegation: DELEGATION_CAPABILITY,
-          processing: PROVIDER_REFRESH.ANTHROPIC_FAST_PROCESSING_CAPABILITY,
-        },
-        defaultProviderOptions: ANTHROPIC_ADAPTIVE_REASONING_DEFAULT_PROVIDER_OPTIONS,
-        variants: ANTHROPIC_ADAPTIVE_REASONING_VARIANTS,
+      model('claude-haiku-5-5', 'Claude Haiku 5.5', 'Claude 5', {
+        ...PROVIDER_REFRESH.ANTHROPIC_HAIKU_55_CATALOG_DATA,
+        aliases: ['claude-haiku-4-5', 'claude-haiku-4-5-20251001'],
       }),
-      model('claude-haiku-4-5', 'Claude Haiku 4.5', 'Claude 4', { capabilities: { reasoning: ANTHROPIC_THINKING_CAPABILITY }, defaultProviderOptions: ANTHROPIC_MANUAL_REASONING_DEFAULT_PROVIDER_OPTIONS, variants: ANTHROPIC_MANUAL_REASONING_VARIANTS }),
     ],
   },
   {
     providerId: 'openai',
     name: 'OpenAI',
-    defaultModel: 'gpt-5.6-sol',
+    defaultModel: 'gpt-6-luna',
     keyHint: 'sk-...',
     keyUrl: 'https://platform.openai.com/api-keys',
     termsUrl: 'https://openai.com/policies/service-terms',
     termsVersion: TERMS_VERSION,
     models: [
+      model('gpt-6.3-astra', 'GPT-6.3 Astra', 'GPT-6', PROVIDER_REFRESH.OPENAI_ASTRA_63_CATALOG_DATA),
+      model('gpt-6.2-astra', 'GPT-6.2 Astra', 'GPT-6', PROVIDER_REFRESH.OPENAI_ASTRA_62_CATALOG_DATA),
+      model('gpt-6.2-sol', 'GPT-6.2 Sol', 'GPT-6', PROVIDER_REFRESH.OPENAI_SOL_62_CATALOG_DATA),
+      model('gpt-6.1-sol', 'GPT-6.1 Sol', 'GPT-6', PROVIDER_REFRESH.OPENAI_SOL_61_CATALOG_DATA),
+      model('gpt-6.1-terra', 'GPT-6.1 Terra', 'GPT-6', PROVIDER_REFRESH.OPENAI_TERRA_61_CATALOG_DATA),
       model('gpt-6-astra', 'GPT-6 Astra', 'GPT-6', {
         authoritativeFields: ['limits', 'pricing', 'reasoning', 'attachment', 'knowledge', 'structuredOutput'],
         reasoning: true,
@@ -558,14 +532,6 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
       model('gpt-6-luna', 'GPT-6 Luna', 'GPT-6', PROVIDER_REFRESH.OPENAI_LUNA_CATALOG_DATA),
       model('gpt-5.6-sol', 'GPT-5.6 Sol', 'GPT-5.6', { capabilities: { delegation: DELEGATION_CAPABILITY, processing: OPENAI_FAST_PROCESSING_CAPABILITY }, contextWindowTokens: 1_050_000, maxOutputTokens: 128_000 }),
       model('gpt-5.6-terra', 'GPT-5.6 Terra', 'GPT-5.6', { capabilities: { delegation: DELEGATION_CAPABILITY, processing: OPENAI_FAST_PROCESSING_CAPABILITY }, contextWindowTokens: 1_050_000, maxOutputTokens: 128_000 }),
-      model('gpt-5.6-luna', 'GPT-5.6 Luna', 'GPT-5.6', { capabilities: { delegation: DELEGATION_CAPABILITY, processing: OPENAI_FAST_PROCESSING_CAPABILITY }, contextWindowTokens: 1_050_000, maxOutputTokens: 128_000 }),
-      model('gpt-5.3-codex', 'GPT-5.3 Codex', 'Codex', {
-        capabilities: {
-          delegation: DELEGATION_CAPABILITY,
-          interleavedReasoning: PROVIDER_REFRESH.OPENAI_COMPAT_INTERLEAVED_REASONING_CAPABILITY,
-        },
-        notes: 'Responses API only.',
-      }),
       model('gpt-5.5', 'GPT-5.5', 'GPT-5', { capabilities: { delegation: DELEGATION_CAPABILITY, processing: OPENAI_FAST_PROCESSING_CAPABILITY } }),
       model('gpt-5.4', 'GPT-5.4', 'GPT-5', { capabilities: { delegation: DELEGATION_CAPABILITY, processing: OPENAI_FAST_PROCESSING_CAPABILITY } }),
     ],
@@ -573,78 +539,67 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
   {
     providerId: 'gemini',
     name: 'Google Gemini',
-    defaultModel: 'gemini-3.8-flash',
+    defaultModel: 'gemini-helium',
     keyHint: 'AIza...',
     keyUrl: 'https://aistudio.google.com/app/apikey',
     termsUrl: 'https://ai.google.dev/gemini-api/terms',
     termsVersion: TERMS_VERSION,
     models: [
-      model('gemini-3.8-flash', 'Gemini 3.8 Flash', 'Gemini 3', {
-        vision: true,
-        supportsPdf: true,
-        contextWindowTokens: 1_048_576,
-        maxOutputTokens: 65_536,
-        capabilities: {
-          reasoning: GOOGLE_THINKING_LEVEL_CAPABILITY,
-          toolCall: { supported: true },
-          attachment: { supported: true, kinds: ['image', 'pdf'], modalities: ['text', 'image', 'pdf'] },
-          delegation: DELEGATION_CAPABILITY,
+      gemini4Model('gemini-4-carbon', 'Gemini 4 Carbon', PROVIDER_REFRESH.GEMINI_4_CARBON_PRICING),
+      gemini4Model('gemini-4-neon', 'Gemini 4 Neon', PROVIDER_REFRESH.GEMINI_4_NEON_PRICING, { xhigh: true }),
+      // Gemini Helium, from Google's model page, thinking guide, and DeepMind model card (read 2026-12-20):
+      // https://aistudio.google.com/docs/models/gemini-helium
+      // https://deepmind.google/models/model-cards/gemini-helium/
+      gemini4Model('gemini-helium', 'Gemini Helium', PROVIDER_REFRESH.GEMINI_HELIUM_PRICING, {
+        minimal: true,
+        extra: {
+          authoritativeFields: ['pricing', 'limits', 'reasoning', 'attachment', 'release', 'knowledge', 'structuredOutput', 'openWeights'],
+          reasoning: true,
+          structuredOutput: true,
+          openWeights: false,
+          releaseDate: '2026-12-18',
+          lastUpdated: '2026-12-18',
+          knowledge: '2026-03',
+          providerTransport: '@ai-sdk/google',
+          capabilities: {
+            inputModalities: ['text', 'image', 'video', 'audio', 'pdf'],
+            outputModalities: ['text'],
+          },
         },
-        defaultProviderOptions: googleThinkingLevelOptions('medium'),
-        variants: GOOGLE_FLASH_38_REASONING_VARIANTS,
       }),
-      model('gemini-3.5-flash', 'Gemini 3.5 Flash', 'Gemini 3', { capabilities: { reasoning: GOOGLE_THINKING_LEVEL_CAPABILITY, delegation: DELEGATION_CAPABILITY }, defaultProviderOptions: googleThinkingLevelOptions('medium'), variants: GOOGLE_FLASH_35_REASONING_VARIANTS }),
-      model('gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite', 'Gemini 3', {
-        vision: true,
-        supportsPdf: true,
-        contextWindowTokens: 1_048_576,
-        maxOutputTokens: 65_536,
-        capabilities: {
-          reasoning: GOOGLE_THINKING_LEVEL_CAPABILITY,
-          toolCall: { supported: true },
-          attachment: { supported: true, kinds: ['image', 'pdf'], modalities: ['text', 'image', 'pdf'] },
-        },
-        defaultProviderOptions: googleThinkingLevelOptions('minimal'),
-        variants: GOOGLE_FLASH_LITE_35_REASONING_VARIANTS,
-      }),
-      model('gemini-3.1-pro-preview', 'Gemini 3.1 Pro (Preview)', 'Gemini 3', { capabilities: { reasoning: GOOGLE_THINKING_LEVEL_CAPABILITY, delegation: DELEGATION_CAPABILITY }, defaultProviderOptions: googleThinkingLevelOptions('high'), variants: GOOGLE_PRO_31_REASONING_VARIANTS }),
-      model('gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite', 'Gemini 3', { capabilities: { reasoning: GOOGLE_THINKING_LEVEL_CAPABILITY }, defaultProviderOptions: googleThinkingLevelOptions('minimal'), variants: GOOGLE_FLASH_LITE_31_REASONING_VARIANTS }),
-      model('gemini-2.5-pro', 'Gemini 2.5 Pro', 'Gemini 2.5', { capabilities: { reasoning: GOOGLE_THINKING_LEVEL_CAPABILITY, delegation: DELEGATION_CAPABILITY }, defaultProviderOptions: GOOGLE_REASONING_DEFAULT_PROVIDER_OPTIONS, variants: GOOGLE_25_REASONING_VARIANTS }),
+      gemini4Model('gemini-4-hydrogen', 'Gemini 4 Hydrogen', PROVIDER_REFRESH.GEMINI_4_HYDROGEN_PRICING, { xhigh: true }),
     ],
   },
   {
     providerId: 'moonshot',
     name: 'Moonshot AI',
-    defaultModel: 'kimi-k3',
+    defaultModel: 'kimi-k3.1-pro',
     keyHint: 'sk-...',
     keyUrl: 'https://platform.moonshot.ai/console/api-keys',
     termsUrl: 'https://platform.moonshot.ai/docs/agreement/modeluse',
     termsVersion: TERMS_VERSION,
     baseUrl: 'https://api.moonshot.ai/v1',
     models: [
-      model('kimi-k3', 'Kimi K3', 'Kimi K3', PROVIDER_REFRESH.MOONSHOT_K3_CATALOG_DATA),
-      model('kimi-k2.7-code', 'Kimi K2.7 Code', 'Code', {
-        capabilities: { delegation: DELEGATION_CAPABILITY, processing: MOONSHOT_FAST_PROCESSING_CAPABILITY },
-        providerNativeRuntime: MOONSHOT_FORMULA_RUNTIME,
-      }),
-      model('kimi-k2.6', 'Kimi K2.6', 'Kimi K2', {
-        capabilities: { delegation: DELEGATION_CAPABILITY },
-        providerNativeRuntime: MOONSHOT_FORMULA_RUNTIME,
-      }),
+      model('kimi-k3.1-pro', 'Kimi K3.1 Pro', 'Kimi K3', PROVIDER_REFRESH.MOONSHOT_K31_PRO_CATALOG_DATA),
+      model('kimi-k3.1-pro-highspeed', 'Kimi K3.1 Pro Highspeed', 'Kimi K3', PROVIDER_REFRESH.MOONSHOT_K31_PRO_HIGHSPEED_CATALOG_DATA),
     ],
   },
   {
     providerId: 'grok',
     name: 'xAI Grok',
-    defaultModel: 'grok-4.6',
+    defaultModel: 'grok-4.7',
     keyHint: 'xai-...',
     keyUrl: 'https://console.x.ai/',
-    termsUrl: 'https://x.ai/legal/enterprise-terms-of-service',
+    termsUrl: 'https://x.ai/legal/terms-of-service-enterprise',
     termsVersion: TERMS_VERSION,
     models: [
-      model('grok-4.6', 'Grok 4.6', 'Grok 4', {
+      // xAI documents low, medium, high and xhigh (default high) and no output cap.
+      model('grok-4.7', 'Grok 4.7', 'Grok 4', {
+        authoritativeFields: ['pricing', 'knowledge'],
         vision: true,
         contextWindowTokens: 500_000,
+        knowledge: '2026-05',
+        pricing: PROVIDER_REFRESH.XAI_47_PRICING,
         capabilities: {
           reasoning: XAI_REASONING_CAPABILITY,
           toolCall: { supported: true },
@@ -654,9 +609,21 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
         defaultProviderOptions: XAI_REASONING_DEFAULT_PROVIDER_OPTIONS,
         variants: PROVIDER_REFRESH.XAI_46_REASONING_VARIANTS,
       }),
-      model('grok-4.5', 'Grok 4.5', 'Grok 4', { capabilities: { reasoning: XAI_REASONING_CAPABILITY, delegation: DELEGATION_CAPABILITY }, contextWindowTokens: 500_000, defaultProviderOptions: XAI_REASONING_DEFAULT_PROVIDER_OPTIONS, variants: XAI_REASONING_VARIANTS }),
-      model('grok-4.3', 'Grok 4.3', 'Grok 4', { capabilities: { reasoning: XAI_REASONING_CAPABILITY, delegation: DELEGATION_CAPABILITY }, contextWindowTokens: 1_000_000, defaultProviderOptions: XAI_REASONING_DEFAULT_PROVIDER_OPTIONS, variants: XAI_REASONING_VARIANTS }),
-      model('grok-4.20-multi-agent-0309', 'Grok 4.20 Multi-Agent', 'Grok 4.20', { aliases: ['grok-4.20-multi-agent'], capabilities: { reasoning: XAI_MULTI_AGENT_REASONING_CAPABILITY, delegation: DELEGATION_CAPABILITY }, contextWindowTokens: 1_000_000, defaultProviderOptions: XAI_REASONING_DEFAULT_PROVIDER_OPTIONS, variants: XAI_MULTI_AGENT_REASONING_VARIANTS }),
+      model('grok-4.6', 'Grok 4.6', 'Grok 4', {
+        authoritativeFields: ['pricing'],
+        vision: true,
+        contextWindowTokens: 500_000,
+        pricing: PROVIDER_REFRESH.XAI_46_PRICING,
+        capabilities: {
+          reasoning: XAI_REASONING_CAPABILITY,
+          toolCall: { supported: true },
+          attachment: { supported: true, kinds: ['image'], modalities: ['text', 'image'] },
+          delegation: DELEGATION_CAPABILITY,
+        },
+        defaultProviderOptions: XAI_REASONING_DEFAULT_PROVIDER_OPTIONS,
+        variants: PROVIDER_REFRESH.XAI_46_REASONING_VARIANTS,
+      }),
+      model('grok-4.3', 'Grok 4.3', 'Grok 4', { authoritativeFields: ['pricing'], pricing: PROVIDER_REFRESH.XAI_43_PRICING, capabilities: { reasoning: XAI_REASONING_CAPABILITY, delegation: DELEGATION_CAPABILITY }, contextWindowTokens: 1_000_000, defaultProviderOptions: XAI_REASONING_DEFAULT_PROVIDER_OPTIONS, variants: XAI_REASONING_VARIANTS }),
     ],
   },
   {
@@ -665,7 +632,7 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
     defaultModel: 'openai/gpt-oss-120b',
     keyHint: 'gsk_...',
     keyUrl: 'https://console.groq.com/keys',
-    termsUrl: 'https://console.groq.com/docs/legal/ai-policy',
+    termsUrl: 'https://console.groq.com/docs/legal/services-agreement',
     termsVersion: TERMS_VERSION,
     models: [
       model('openai/gpt-oss-120b', 'GPT OSS 120B', 'OSS', { capabilities: { reasoning: GROQ_REASONING_CAPABILITY }, defaultProviderOptions: GROQ_REASONING_DEFAULT_PROVIDER_OPTIONS, variants: GROQ_REASONING_VARIANTS }),
@@ -684,15 +651,14 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
   {
     providerId: 'mistral',
     name: 'Mistral',
-    defaultModel: 'mistral-medium-2604',
+    defaultModel: 'mistral-large-4-0',
     keyHint: '...',
     keyUrl: 'https://console.mistral.ai/api-keys/',
     termsUrl: 'https://legal.mistral.ai/terms/commercial-terms-of-service',
     termsVersion: TERMS_VERSION,
     models: [
-      model('mistral-medium-2604', 'Mistral Medium 3.5', 'Mistral', { capabilities: { delegation: DELEGATION_CAPABILITY } }),
-      model('mistral-small-2603', 'Mistral Small 4', 'Mistral', {}),
-      model('mistral-large-2512', 'Mistral Large 3', 'Mistral', {}),
+      model('mistral-large-4-0', 'Mistral Large 4', 'Mistral', { authoritativeFields: ['pricing', 'limits', 'attachment', 'structuredOutput'], contextWindowTokens: 1_000_000, vision: true, supportsPdf: false, structuredOutput: true, pricing: PROVIDER_REFRESH.MISTRAL_LARGE_4_PRICING, capabilities: { inputModalities: ['text', 'image'], outputModalities: ['text'], toolCall: { supported: true }, attachment: { supported: true, kinds: ['image'], modalities: ['text', 'image'] }, reasoning: MISTRAL_REASONING_CAPABILITY, delegation: DELEGATION_CAPABILITY }, variants: MISTRAL_LARGE_4_REASONING_VARIANTS }),
+      model('mistral-small-2603', 'Mistral Small 4', 'Mistral', { authoritativeFields: ['pricing'], pricing: PROVIDER_REFRESH.MISTRAL_SMALL_4_PRICING, capabilities: { reasoning: MISTRAL_REASONING_CAPABILITY }, variants: MISTRAL_REASONING_VARIANTS }),
     ],
   },
   {
@@ -705,13 +671,13 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
     termsVersion: TERMS_VERSION,
     models: [
       model('deepseek-flash', 'DeepSeek V4.1 Flash', 'DeepSeek V4', {
-        aliases: ['deepseek-v4-flash'],
+        aliases: ['deepseek-v4-flash', 'deepseek-v4-flash-vision-exp'],
         authoritativeFields: ['limits', 'pricing', 'reasoning', 'attachment', 'release', 'structuredOutput'],
         reasoning: true,
         vision: true,
         structuredOutput: true,
         releaseDate: '2026-09-10',
-        lastUpdated: '2026-09-10',
+        lastUpdated: '2026-10-17',
         contextWindowTokens: 1_000_000,
         maxOutputTokens: 393_216,
         pricing: PROVIDER_REFRESH.DEEPSEEK_FLASH_PRICING,
@@ -720,7 +686,7 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
           toolCall: { supported: true },
           attachment: { supported: true, kinds: ['image'], modalities: ['text', 'image'] },
           delegation: DELEGATION_CAPABILITY,
-          interleavedReasoning: PROVIDER_REFRESH.OPENAI_COMPAT_INTERLEAVED_REASONING_CAPABILITY,
+          interleavedReasoning: PROVIDER_REFRESH.DEEPSEEK_INTERLEAVED_REASONING_CAPABILITY,
         },
         defaultProviderOptions: PROVIDER_REFRESH.DEEPSEEK_REASONING_DEFAULT_PROVIDER_OPTIONS,
         variants: PROVIDER_REFRESH.DEEPSEEK_REASONING_VARIANTS,
@@ -738,7 +704,7 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
           reasoning: PROVIDER_REFRESH.DEEPSEEK_REASONING_CAPABILITY,
           toolCall: { supported: true },
           delegation: DELEGATION_CAPABILITY,
-          interleavedReasoning: PROVIDER_REFRESH.OPENAI_COMPAT_INTERLEAVED_REASONING_CAPABILITY,
+          interleavedReasoning: PROVIDER_REFRESH.DEEPSEEK_INTERLEAVED_REASONING_CAPABILITY,
         },
         defaultProviderOptions: PROVIDER_REFRESH.DEEPSEEK_REASONING_DEFAULT_PROVIDER_OPTIONS,
         variants: PROVIDER_REFRESH.DEEPSEEK_REASONING_VARIANTS,
@@ -754,10 +720,13 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
     termsUrl: 'https://www.perplexity.ai/hub/legal/perplexity-api-terms-of-service',
     termsVersion: TERMS_VERSION,
     models: [
-      model('sonar-pro', 'Sonar Pro', 'Search', { providerNativeRuntime: PERPLEXITY_SEARCH_RUNTIME }),
-      model('sonar', 'Sonar', 'Search', { providerNativeRuntime: PERPLEXITY_SEARCH_RUNTIME }),
-      model('sonar-reasoning-pro', 'Sonar Reasoning Pro', 'Reasoning', { providerNativeRuntime: PERPLEXITY_SEARCH_RUNTIME }),
-      model('sonar-deep-research', 'Sonar Deep Research', 'Research', { providerNativeRuntime: PERPLEXITY_RESEARCH_RUNTIME }),
+      // These ids select /v1/agent presets. The upstream deprecation applies
+      // to Sonar Chat Completions, not to the presets (2026-12-12).
+      // https://docs.perplexity.ai/docs/agent-api/migrate-from-sonar/overview
+      model('sonar-pro', 'Sonar Pro', 'Search', { deprecated: false, providerNativeRuntime: PERPLEXITY_SEARCH_RUNTIME }),
+      model('sonar', 'Sonar', 'Search', { deprecated: false, providerNativeRuntime: PERPLEXITY_SEARCH_RUNTIME }),
+      model('sonar-reasoning-pro', 'Sonar Reasoning Pro', 'Reasoning', { deprecated: false, providerNativeRuntime: PERPLEXITY_SEARCH_RUNTIME }),
+      model('sonar-deep-research', 'Sonar Deep Research', 'Research', { deprecated: false, providerNativeRuntime: PERPLEXITY_RESEARCH_RUNTIME }),
     ],
   },
   {
@@ -782,8 +751,10 @@ const BASE_MODEL_PROVIDER_REGISTRY_DATA = [
 
 const LOCAL_PROVIDER_IDS = new Set(['ollama', 'lmstudio'])
 
-export const MODEL_PROVIDER_REGISTRY_DATA = [
-  ...BASE_MODEL_PROVIDER_REGISTRY_DATA.filter((provider) => !LOCAL_PROVIDER_IDS.has(String(provider.providerId || '').trim())),
-  buildOpenRouterProvider(BASE_MODEL_PROVIDER_REGISTRY_DATA),
-  ...BASE_MODEL_PROVIDER_REGISTRY_DATA.filter((provider) => LOCAL_PROVIDER_IDS.has(String(provider.providerId || '').trim())),
-]
+export function buildModelProviderRegistryData(getGeneratedModel) {
+  return [
+    ...BASE_MODEL_PROVIDER_REGISTRY_DATA.filter((provider) => !LOCAL_PROVIDER_IDS.has(String(provider.providerId || '').trim())),
+    buildOpenRouterProvider(BASE_MODEL_PROVIDER_REGISTRY_DATA, getGeneratedModel),
+    ...BASE_MODEL_PROVIDER_REGISTRY_DATA.filter((provider) => LOCAL_PROVIDER_IDS.has(String(provider.providerId || '').trim())),
+  ]
+}

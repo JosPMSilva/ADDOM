@@ -9,7 +9,7 @@ function readSource(relPath) {
 
 test('workspace shell exposes Git only as a Chat companion', () => {
   const appSource = readSource('src/renderer/App.jsx')
-  const sidebarSource = readSource('src/renderer/components/Sidebar.jsx')
+  const sidebarSource = readSource('src/renderer/components/app-pages.mjs')
   const loaderSource = readSource('src/renderer/workspace-panel-loaders.mjs')
   const appStoreSource = readSource('src/renderer/store/useAppStore.js')
 
@@ -23,8 +23,6 @@ test('workspace shell exposes Git only as a Chat companion', () => {
   assert.doesNotMatch(sidebarSource, /'source-control': loadSourceControlPanel/)
 
   assert.match(loaderSource, /export const loadSourceControlPanel = \(\) => import\('\.\/components\/SourceControlPanel\.jsx'\)/)
-  const criticalLoader = loaderSource.match(/preloadCriticalWorkspacePanelChunks\(\)[\s\S]*?\n\}/)?.[0] || ''
-  assert.doesNotMatch(criticalLoader, /loadSourceControlPanel\(\)/)
 
   assert.doesNotMatch(appStoreSource, /'source-control'/)
 })
@@ -34,81 +32,109 @@ test('Source Control panel stays wired to the dedicated store helpers', () => {
   const partsSource = readSource('src/renderer/components/source-control-panel-parts.jsx')
   const storeSource = readSource('src/renderer/store/useSourceControlStore.js')
 
-  assert.match(panelSource, /useSourceControlStore/)
-  assert.match(panelSource, /groupSourceControlEntries/)
-  assert.match(panelSource, /navigateEntry/)
-  assert.match(panelSource, /commitStaged/)
-  assert.match(panelSource, /setEntryStaged/)
-  assert.match(panelSource, /setAllStaged/)
-  assert.match(panelSource, /CommitComposer/)
-  assert.match(panelSource, /BranchSummary/)
-  assert.match(panelSource, /DetailCard/)
-  assert.match(panelSource, /ListToolbar/)
-  assert.match(panelSource, /scope="unstaged"/)
-  assert.match(panelSource, /scope="staged"/)
-  assert.match(partsSource, /DetailActions/)
-  assert.match(partsSource, /Search changed files/)
-  assert.match(partsSource, /describeSourceControlEntryForScope/)
-  assert.match(partsSource, /getSourceControlEntryLineStats/)
-  assert.match(partsSource, /Restore file/)
-  assert.match(partsSource, /Unstage deletion/)
-  assert.match(partsSource, /Unstage rename/)
-  assert.match(partsSource, /const hasStagedEntries = groupedEntries\.staged\.length > 0/)
-  assert.match(partsSource, /Stage files to enable commit authoring/)
-  assert.match(partsSource, /Stage file/)
-  assert.match(partsSource, /Unstage file/)
-  assert.match(partsSource, /Stage all/)
-  assert.match(partsSource, /Unstage all/)
-  assert.match(partsSource, /onIndexAction/)
-  assert.match(partsSource, /entry\?\.isConflicted/)
+  for (const name of ['useSourceControlStore', 'groupSourceControlEntries', 'openEntryInEditor', 'restoreEntryFile', 'commitStaged', 'setEntryStaged', 'setAllStaged', 'CommitComposer', 'BranchSummary', 'ListToolbar', 'GitSection', 'GitFileRow']) {
+    assert.match(panelSource, new RegExp(name))
+  }
+  for (const text of ['Search changed files', 'describeSourceControlEntryForScope', 'getSourceControlEntryLineStats', 'loadSourceControlFileDiff', 'Restore file', 'Unstage deletion', 'Unstage rename', 'Stage files to commit them', 'Stage file', 'Unstage file', 'Stage all', 'Unstage all']) {
+    assert.ok(partsSource.includes(text), text)
+  }
+  assert.match(partsSource, /const hasStagedEntries = stagedCount > 0/)
 
-  assert.match(storeSource, /getRepositoryStatus/)
-  assert.match(storeSource, /setTabGitScope/)
-  assert.match(storeSource, /commitStaged/)
-  assert.match(storeSource, /restoreSelectedDetailFile/)
-  assert.match(storeSource, /unstageSelectedDetailFile/)
-  assert.match(storeSource, /setEntryStaged/)
-  assert.match(storeSource, /setAllStaged/)
-  assert.match(storeSource, /loadEntryDetail/)
+  for (const name of ['getRepositoryStatus', 'setTabGitScope', 'commitStaged', 'setEntryStaged', 'setAllStaged', 'restoreEntryFile', 'loadSourceControlFileDiff']) {
+    assert.match(storeSource, new RegExp(name))
+  }
   assert.match(storeSource, /setActivePanel\('editor'\)/)
-  assert.match(storeSource, /resolveSourceControlNavigation/)
 })
 
-test('Source Control panel uses one companion list with drill-in detail', () => {
+test('the Git list has four sections whose rows open in place as cards, built from the Changes rows', () => {
   const panelSource = readSource('src/renderer/components/SourceControlPanel.jsx')
   const partsSource = readSource('src/renderer/components/source-control-panel-parts.jsx')
 
   assert.match(panelSource, /data-source-control-layout="git-companion"/)
-  assert.match(panelSource, /data-source-control-view=\{detailOpen \? 'detail' : 'list'\}/)
   assert.match(panelSource, /onClose/)
-  assert.match(panelSource, /clearSelectedDetail/)
   assert.doesNotMatch(panelSource, /data-source-control-region="review-pane"/)
-  assert.doesNotMatch(panelSource, /<ReviewEmptyState/)
+  // Conflicts, Staged, Changed and Untracked, in that order, each a GitSection of GitFileRows.
+  const order = ['conflicted', 'staged', 'unstaged', 'untracked'].map((section) => panelSource.indexOf(`['${section}', t(`))
+  assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), String(order))
+  assert.match(panelSource, /core:sourceControl\.groups\.changed/)
+  // Several files stay open at once, keyed by section and path.
+  assert.match(panelSource, /const \[openKeys, setOpenKeys\] = useState\(\(\) => new Set\(\)\)/)
+  assert.match(panelSource, /keepFolder=\{sharedNames\.has\(/)
+  // The list is the Changes width container, so folders and badges drop at the same width.
+  assert.match(panelSource, /className="@container\/changes [^"]*" data-ui="source-control-list"/)
 
+  // Search and filter ride in the branch row, so the commit box is the first block below it
+  // and the tools show only on a long list.
+  const branchIndex = panelSource.indexOf('<BranchSummary')
   const toolbarIndex = panelSource.indexOf('<ListToolbar')
   const commitIndex = panelSource.indexOf('<CommitComposer')
-  assert.ok(toolbarIndex >= 0)
-  assert.ok(commitIndex > toolbarIndex)
+  assert.ok(branchIndex >= 0 && branchIndex < toolbarIndex && toolbarIndex < commitIndex)
+  assert.match(panelSource, /tools=\{showToolbar \? \(/)
+  assert.match(panelSource, /const showToolbar = changedCount > SOURCE_CONTROL_TOOLBAR_MIN/)
+  assert.match(panelSource, /const searching = showToolbar && \(searchOpen \|\| Boolean\(searchValue\)\)/)
+  assert.doesNotMatch(partsSource, /data-ui="source-control-toolbar"[^>]*border-b|border-b[^"]*"[^>]*data-ui="source-control-toolbar"/)
+  assert.doesNotMatch(partsSource, /data-ui="source-control-commit" className="[^"]*border-b/)
+
+  // Rows: the Changes row head and lane, and a card when open.
+  assert.match(partsSource, /<FileRowHead/)
+  assert.match(partsSource, /<FileRowLane/)
+  assert.match(partsSource, /\[\[data-ui=source-control-file\]\+&\]:mt-2 \$\{OPEN_CARD_SURFACE\}/)
+  assert.match(partsSource, /\{open \? \(\s*<GitFileBody/)
+  // A deleted file has nothing to open; a conflict never stages: its outer slot only marks it resolved.
+  assert.match(partsSource, /primary=\{deleted \? null : undefined\}/)
+  assert.match(partsSource, /const stageButton = conflicted \? resolveButton/)
+  assert.match(partsSource, /outer=\{stageButton\}/)
+  // The operation in progress reads above the list.
+  assert.ok(panelSource.indexOf('<MergeLine') > 0 && panelSource.indexOf('<MergeLine') < panelSource.indexOf('data-ui="source-control-list"'))
+  // Each section stages only its own files.
+  assert.match(partsSource, /const only = section === 'untracked' \? 'untracked' : 'tracked'/)
 
   assert.match(partsSource, /aria-label=\{t\('core:sourceControl\.refresh'/)
-  assert.match(partsSource, /CompanionDetailHeader/)
-  assert.match(partsSource, /aria-pressed=\{active\}/)
-  assert.doesNotMatch(partsSource, /w-full rounded-lg border px-3 py-2 text-left/)
+  assert.match(partsSource, /data-ui="source-control-filter-trigger"/)
+  assert.match(partsSource, /aria-haspopup="menu"/)
+  assert.match(partsSource, /role="menuitemradio"/)
+  assert.match(partsSource, /title=\{repoRoot \|\| undefined\}/)
+  assert.match(partsSource, /\{hasStagedEntries && !loading \? \(/)
   assert.doesNotMatch(partsSource, /bg-danger-bg/)
-  assert.doesNotMatch(panelSource, /max-h-\[58%\]/)
 })
 
-test('larger Git branch surfaces share the size-tuned SVG without changing Memory metadata', () => {
+test('Git branch surfaces share the one git-branch icon', () => {
   const headerSource = readSource('src/renderer/components/chat/ChatPanelHeaderBar.jsx')
   const partsSource = readSource('src/renderer/components/source-control-panel-parts.jsx')
-  const memorySource = readSource('src/renderer/components/memory/MemoryPanelLeafComponents.jsx')
-  const iconSource = readSource('src/renderer/components/ui/GitBranchIcon.jsx')
 
-  assert.match(headerSource, /import GitBranchIcon from '\.\.\/ui\/GitBranchIcon\.jsx'/)
-  assert.match(headerSource, /<GitBranchIcon className="h-3\.5 w-3\.5 shrink-0" \/>/)
-  assert.match(partsSource, /import GitBranchIcon from '\.\/ui\/GitBranchIcon\.jsx'/)
-  assert.match(partsSource, /<GitBranchIcon className="h-\[15px\] w-\[15px\] text-text-tertiary" \/>/)
-  assert.match(memorySource, /<Icon name="git-branch" size=\{10\} \/>/)
-  assert.match(iconSource, /<path d="M4 4\.5v7" \/>/)
-  assert.match(iconSource, /<path d="M12 4\.5v\.75A2\.75 2\.75 0 0 1 9\.25 8H4" \/>/)
+  assert.match(headerSource, /<Icon name="git-branch" size=\{14\} \/>/)
+  assert.match(partsSource, /<Icon name="git-branch" size=\{15\} className="shrink-0 text-text-tertiary" \/>/)
+  assert.doesNotMatch(headerSource + partsSource, /GitBranchIcon/)
+})
+
+test('the open Git panel follows changes quietly, skips checks while hidden, and notices a repository appearing', () => {
+  const panel = fs.readFileSync(path.resolve('src/renderer/components/SourceControlPanel.jsx'), 'utf8')
+  assert.match(panel, /refreshStatus\(projectFolder, \{ quiet: true \}\)/)
+  assert.match(panel, /rootRef\.current\.offsetParent === null\) return/)
+  // The panel follows the shared summary (one check per folder with the header chip), not its own poll.
+  assert.match(panel, /const headerStatus = useGitHeaderStatus\(projectFolder\)/)
+  assert.doesNotMatch(panel, /setInterval\(/)
+  assert.match(panel, /: 'unavailable'/)
+})
+
+test('every side panel list fades under its top section once it scrolls, through one component', () => {
+  const styles = readSource('src/renderer/styles/globals-runtime.css')
+  // The fade follows its scroller's scroll state: hidden at the top, shown once there is content above.
+  assert.match(styles, /\[data-scroll-fade-root\] \{\s*container-type: scroll-state;/)
+  assert.match(styles, /\[data-scroll-top-fade\] \{\s*opacity: 0;/)
+  assert.match(styles, /@container scroll-state\(scrollable: top\) \{\s*\[data-scroll-top-fade\] \{\s*opacity: 1;/)
+  assert.doesNotMatch(styles, /animation: scroll-top-fade/)
+  // The Changes list is also a width container, and keeps both.
+  assert.match(styles, /\[data-ui="changes-list"\],\s*\[data-ui="source-control-list"\] \{\s*container-type: inline-size scroll-state;/)
+  // Each fade cancels its scroller's padding, so it meets the top edge and spans the width.
+  const uses = {
+    'src/renderer/components/SourceControlPanel.jsx': '<ScrollTopFade inset="-top-1 -ml-2 -mr-0.5" layer="z-[3]" />',
+    'src/renderer/components/chat/ChangesCompanionView.jsx': 'inset="-top-1 -mx-3" layer="z-[3]" />',
+    'src/renderer/components/chat/DocumentCompanionView.jsx': '<ScrollTopFade inset="-top-5 -mx-5" />',
+    'src/renderer/components/chat/BackgroundJobsCompanionView.jsx': '<ScrollTopFade />',
+    'src/renderer/components/agents/AgentNavigatorPanel.jsx': '<ScrollTopFade inset="top-0 -mx-1" />',
+    'src/renderer/components/agents/AgentConversationView.jsx': '<ScrollTopFade inset="-top-3 -mx-1.5" />',
+    'src/renderer/components/chat/NotesCompanionView.jsx': '<ScrollTopFade inset="-top-3 -mx-4" />',
+  }
+  for (const [file, use] of Object.entries(uses)) assert.ok(readSource(file).includes(use), file)
 })

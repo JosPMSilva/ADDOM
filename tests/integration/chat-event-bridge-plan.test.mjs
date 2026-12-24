@@ -8,14 +8,11 @@ import {
 
 function createStores(activeThreadId = '') {
   const openedPlans = []
-  const readyPlans = []
   return {
     openedPlans,
-    readyPlans,
     useChatStore: {
       getState: () => ({
         setPendingPlanDirection: () => {},
-        setPlanDocumentReady: (plan) => readyPlans.push(plan),
       }),
     },
     useAppStore: {
@@ -27,7 +24,7 @@ function createStores(activeThreadId = '') {
   }
 }
 
-test('a background thread plan is recorded but does not replace the active thread companion', () => {
+test('a background thread plan does not replace the active thread companion', () => {
   const stores = createStores('thread_active')
   const plan = {
     projectRoot: 'C:/workspace/project',
@@ -37,7 +34,6 @@ test('a background thread plan is recorded but does not replace the active threa
 
   handlePlanDocumentReady(plan, stores)
 
-  assert.deepEqual(stores.readyPlans, [plan])
   assert.deepEqual(stores.openedPlans, [])
 })
 
@@ -56,6 +52,8 @@ test('the active thread plan opens its own companion', () => {
     projectRoot: 'C:/workspace/project',
     threadId: 'thread_active',
     planId: 'plan_active',
+    // It waits in the side panel and never leaves the screen the user is on.
+    background: true,
   }])
 })
 

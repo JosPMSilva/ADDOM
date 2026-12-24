@@ -1,5 +1,6 @@
 import fs from 'node:fs'
-import { toFile } from 'openai'
+import { lazyRequire } from '../utils/lazy-require.mjs'
+const loadOpenAI = lazyRequire('openai')
 
 export function createOpenAIAssetRemoteOperations({
   constants = {},
@@ -52,7 +53,7 @@ export function createOpenAIAssetRemoteOperations({
   }
 
   async function uploadViaFilesApi(client, descriptor) {
-    const file = await toFile(
+    const file = await loadOpenAI().toFile(
       await fs.promises.readFile(descriptor.path),
       descriptor.fileName,
       { type: descriptor.mimeType },
@@ -80,7 +81,7 @@ export function createOpenAIAssetRemoteOperations({
         const buffer = Buffer.allocUnsafe(chunkSize)
         const { bytesRead } = await handle.read(buffer, 0, chunkSize, offset)
         if (bytesRead <= 0) break
-        const partFile = await toFile(
+        const partFile = await loadOpenAI().toFile(
           buffer.subarray(0, bytesRead),
           `${descriptor.fileName}.part-${partIds.length + 1}`,
           { type: descriptor.mimeType },

@@ -1,4 +1,8 @@
-﻿import { spawn } from 'child_process'
+import { createPowerShellErrorStreamDecoder, powerShellFailure } from './powershell-shell-facts.mjs'
+import { spawnCommandProcess as spawn } from './command-process.mjs'
+import { createEscapeState, fromFirstFullLine, stripEscapes } from '../../common/terminal/terminal-escape-text.mjs'
+import { windowsBackgroundJobLaunch } from './windows-background-job.mjs'
+import { runForegroundCommandInJob } from './windows-foreground-job-supervisor.mjs'
 import {
   DEFAULT_COMMAND_TIMEOUT_MS,
   MAX_BACKGROUND_STARTUP_OUTPUT_CHARS,
@@ -6,6 +10,7 @@ import {
   normalizeTimeoutMs,
   createAbortError,
   createCommandEnv,
+  createCommandOutputDecoders,
   validateCommandPolicy,
   isLikelyLongRunningCommand,
   buildPermissionFailureHints,
@@ -26,8 +31,15 @@ import {
 import {
   killProcessTreeByPid,
   registerBackgroundJob,
+  registerForegroundLeftoverJob,
+  appendBackgroundJobOutput,
+  markBackgroundJobStarted,
   stopBackgroundCommand,
 } from './command-tools-background.mjs'
+import { formatForegroundLeftoverNote } from './foreground-leftover-job.mjs'
+import { startForegroundCommand } from './foreground-command-registry.mjs'
+import { COMMAND_EXIT_OUTPUT_DRAIN_GRACE_MS } from './command-tools-policy.mjs'
+import { formatBackgroundQuickExitReport } from './background-command-quick-exit.mjs'
 import { runCommandInInstallSandbox } from './command-tools-sandbox.mjs'
 import {
   recordGlobalRunCommandPolicyTelemetryEvent,
@@ -36,6 +48,8 @@ import {
 import { normalizeRunCommandPolicyDecisionResult } from '../chat/run-command-policy-contract.mjs'
 
 const TRUSTED_COMMAND_SAFETY_OVERRIDE = Symbol('trustedCommandSafetyOverride')
+const OUTPUT_STILL_OPEN_NOTE = 'Note: the command finished, but a process it started is still running and kept its output open. '
+  + 'Output written after this point is not captured.'
 const MAX_LIVE_OUTPUT_CHUNK_CHARS = 2000
 
 function hasPrivilegedCommandSafetyOverride(input = null) {
@@ -76,24 +90,30 @@ function appendHintsToError(err, hints = []) {
   return new Error(`${baseMessage}${hintBlock}`)
 }
 
-function normalizeLiveOutputChunk(chunk) {
-  const text = Buffer.isBuffer(chunk)
+function normalizeLiveOutputChunk(chunk, escapeState) {
+  const decoded = Buffer.isBuffer(chunk)
     ? chunk.toString('utf8')
     : String(chunk ?? '')
+  // Consume escapes before cutting: dropping an OSC terminator can make the
+  // renderer hide even the retained failure line. Each stream keeps its own state.
+  const text = stripEscapes(escapeState, decoded)
   if (!text) return { text: '', truncated: false }
   if (text.length <= MAX_LIVE_OUTPUT_CHUNK_CHARS) {
     return { text, truncated: false }
   }
+  // Keep both ends: the end of a chunk is often what matters (a failure after a long line).
+  const half = MAX_LIVE_OUTPUT_CHUNK_CHARS / 2
+  const tail = fromFirstFullLine(text.slice(-half))
   return {
-    text: `${text.slice(0, MAX_LIVE_OUTPUT_CHUNK_CHARS)}...[chunk truncated]`,
+    text: `${text.slice(0, half)}...[chunk truncated]\n${tail}`,
     truncated: true,
   }
 }
 
-function emitLiveOutputChunk(onOutputChunk, stream, chunk) {
+function emitLiveOutputChunk(onOutputChunk, stream, chunk, escapeStates) {
   if (typeof onOutputChunk !== 'function') return
   const normalizedStream = String(stream || '').trim().toLowerCase() === 'stderr' ? 'stderr' : 'stdout'
-  const payload = normalizeLiveOutputChunk(chunk)
+  const payload = normalizeLiveOutputChunk(chunk, escapeStates[normalizedStream])
   if (!payload.text) return
   try {
     onOutputChunk({
@@ -128,8 +148,9 @@ function normalizeCommandSafetyOptions(input = {}) {
     return v === 'strict' ? 'strict' : 'best_effort'
   }
   return {
+    agentDelegationEnabled: src.agentDelegationEnabled !== false,
     installSandboxEnabled: src.installSandboxEnabled === true,
-    preferredBackend: String(src.preferredBackend || src.installSandboxBackend || 'auto').trim() || 'auto',
+    preferredBackend: String(src.preferredBackend || 'auto').trim() || 'auto',
     sandboxNetworkEnforcementMode: normalizeNetworkEnforcementMode(
       src.sandboxNetworkEnforcementMode ?? src.networkEnforcementMode ?? src.installSandboxNetworkEnforcement ?? 'strict',
     ),
@@ -178,9 +199,22 @@ async function runWithCandidate(candidate, {
   projectRoot,
   shellPreference,
   background = false,
+  wakeOnExit = false,
   expectedPersistent = false,
   onOutputChunk = null,
+  threadId = '',
+  foregroundCall = null,
+  call = null,
 }) {
+  const outputDecoders = await createCommandOutputDecoders(candidate.label)
+  const shellErrors = !background && ['pwsh', 'powershell'].includes(candidate.label) ? createPowerShellErrorStreamDecoder() : null
+  const stderrDecoder = outputDecoders.stderr
+  if (shellErrors) outputDecoders.stderr = {
+    write: bytes => shellErrors.write(stderrDecoder.write(bytes)),
+    end: () => shellErrors.write(stderrDecoder.end()) + shellErrors.end(),
+  }
+  const liveEscapeStates = { stdout: createEscapeState(), stderr: createEscapeState() }
+  if (signal?.aborted) throw createAbortError(`Command cancelled (${candidate.label}).`)
   const killChild = (child, force = false) => {
     if (!child || child.exitCode !== null || child.killed) return
     const pid = Number(child.pid || 0)
@@ -197,14 +231,21 @@ async function runWithCandidate(candidate, {
       let startupHandle = null
       const startupStdout = { text: '', truncated: false }
       const startupStderr = { text: '', truncated: false }
-      const child = spawn(candidate.bin, candidate.args(command), {
+      const windowsVerbatimArguments = process.platform === 'win32' && candidate.label === 'cmd'
+      const launch = process.platform === 'win32'
+        ? windowsBackgroundJobLaunch(candidate.bin, candidate.args(command), { cwd, windowsVerbatimArguments, waitForWindowedPrograms: ['pwsh', 'powershell'].includes(candidate.label) })
+        : { bin: candidate.bin, args: candidate.args(command) }
+      const child = spawn(launch.bin, launch.args, {
         cwd,
+        // The independent holder must survive Leave running. It creates a hidden
+        // console for the actual shell, including Windows PowerShell.
         detached: true,
         windowsHide: true,
+        windowsVerbatimArguments: false,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: createCommandEnv(),
+        env: { ...createCommandEnv(), ...launch.env },
       })
-      const job = registerBackgroundJob({ child, projectRoot, command, cwd, shell: shellPreference })
+      const job = registerBackgroundJob({ child, projectRoot, command, cwd, shell: shellPreference, threadId, wakeOnExit, ...(call || {}) })
       const finish = (handler) => {
         if (settled) return
         settled = true
@@ -213,24 +254,35 @@ async function runWithCandidate(candidate, {
         handler()
       }
       const onAbort = () => {
-        stopBackgroundCommand(job.id, { reason: 'Cancelled before background startup completed.', force: true }).catch(() => {})
+        if (child.pid) stopBackgroundCommand(job.id, { reason: 'Cancelled before background startup completed.', force: true }).catch(() => {})
+        else child.kill('SIGKILL')
         finish(() => reject(createAbortError(`Background command cancelled (${candidate.label}).`)))
       }
       if (signal?.aborted) return onAbort()
       if (signal) signal.addEventListener('abort', onAbort, { once: true })
       const onStartupStdout = (chunk) => {
-        appendOutput(startupStdout, chunk, MAX_BACKGROUND_STARTUP_OUTPUT_CHARS)
-        emitLiveOutputChunk(onOutputChunk, 'stdout', chunk)
+        const text = outputDecoders.stdout.write(chunk)
+        appendOutput(startupStdout, text, MAX_BACKGROUND_STARTUP_OUTPUT_CHARS)
+        appendBackgroundJobOutput(job.id, 'stdout', text)
+        emitLiveOutputChunk(onOutputChunk, 'stdout', text, liveEscapeStates)
       }
       const onStartupStderr = (chunk) => {
-        appendOutput(startupStderr, chunk, MAX_BACKGROUND_STARTUP_OUTPUT_CHARS)
-        emitLiveOutputChunk(onOutputChunk, 'stderr', chunk)
+        const text = outputDecoders.stderr.write(chunk)
+        appendOutput(startupStderr, text, MAX_BACKGROUND_STARTUP_OUTPUT_CHARS)
+        appendBackgroundJobOutput(job.id, 'stderr', text)
+        emitLiveOutputChunk(onOutputChunk, 'stderr', text, liveEscapeStates)
       }
       child.stdout?.on('data', onStartupStdout)
       child.stderr?.on('data', onStartupStderr)
       child.on('error', (err) => finish(() => reject(err)))
       child.on('close', (code, closeSignal) => {
         if (settled) return
+        for (const [stream, state] of [['stdout', startupStdout], ['stderr', startupStderr]]) {
+          const tail = outputDecoders[stream].end()
+          appendOutput(state, tail, MAX_BACKGROUND_STARTUP_OUTPUT_CHARS)
+          appendBackgroundJobOutput(job.id, stream, tail, { flush: true })
+          emitLiveOutputChunk(onOutputChunk, stream, tail, liveEscapeStates)
+        }
         const output = formatFailureOutput(startupStdout, startupStderr)
         const outputBlock = output && output !== 'No output captured.' ? `\n\n${output}` : ''
         const permissionHints = buildPermissionFailureHints({ command, output })
@@ -243,24 +295,147 @@ async function runWithCandidate(candidate, {
               `Background command exited before startup completed (${candidate.label}). It did not stay running.${outputBlock}${hintBlock}`,
             )))
           }
-          return finish(() => resolve(`Background command completed quickly (${candidate.label}).`))
+          return finish(() => resolve(formatBackgroundQuickExitReport({
+            label: candidate.label, code, stdout: startupStdout, stderr: startupStderr,
+          })))
         }
         const sig = closeSignal ? `, signal ${closeSignal}` : ''
-        finish(() => reject(new Error(`Background command exited with code ${code}${sig} (${candidate.label}).${outputBlock}${hintBlock}`)))
+        finish(() => resolve(`Background command exited with code ${code}${sig} (${candidate.label}).${outputBlock}${hintBlock}`))
       })
-      startupHandle = setTimeout(() => {
+      const scheduleStartup = () => {
         if (settled) return
-        try {
-          child.stdout?.removeListener('data', onStartupStdout)
-          child.stderr?.removeListener('data', onStartupStderr)
-          child.stdout?.resume()
-          child.stderr?.resume()
-        } catch {
-          /* best-effort transition to detached background streaming */
-        }
-        try { child.unref() } catch { /* best-effort detach from parent event loop */ }
-        finish(() => resolve(`Background command started [job ${job.id}] (${candidate.label}, pid ${child.pid ?? 'unknown'}).`))
-      }, BACKGROUND_STARTUP_GRACE_MS)
+        startupHandle = setTimeout(async () => {
+          // Capture durable ownership before reporting that a background job is ready; its
+          // program name and ports are filled in afterwards.
+          await (job.ownershipReady ?? job.identityPromise)
+          if (settled) return
+          if (job.stopRequested || job.status !== 'running') {
+            return finish(() => resolve(`Background command stopped before startup completed [job ${job.id}] (${candidate.label}).`))
+          }
+          try {
+            child.stdout?.removeListener('data', onStartupStdout)
+            child.stderr?.removeListener('data', onStartupStderr)
+            // After startup the output goes only to the job's tail for the background jobs panel.
+            for (const stream of ['stdout', 'stderr']) {
+              const pipe = child[stream]
+              if (!pipe) continue
+              const flush = () => appendBackgroundJobOutput(job.id, stream, outputDecoders[stream].end(), { flush: true })
+              // A pipe error with no listener would throw in the main process.
+              pipe.on('error', () => {})
+              if (pipe.readableEnded) {
+                flush()
+                continue
+              }
+              pipe.on('data', (chunk) => appendBackgroundJobOutput(job.id, stream, outputDecoders[stream].write(chunk)))
+              pipe.once('end', flush)
+            }
+          } catch {
+            /* best-effort transition to detached background streaming */
+          }
+          try { child.unref() } catch { /* best-effort detach from parent event loop */ }
+          if (!markBackgroundJobStarted(job.id)) {
+            return finish(() => resolve(`Background command stopped before startup completed [job ${job.id}] (${candidate.label}).`))
+          }
+          const startedLine = `Background command started [job ${job.id}] (${candidate.label}, pid ${child.pid ?? 'unknown'}).`
+          finish(() => resolve(wakeOnExit
+            ? `${startedLine} ADDOM will notify you when it finishes (and wake your next turn if you pause now). Do not poll or sleep in a loop; continue independent work, call list_background_commands with wait true if this turn needs the result, or end your turn to wait.`
+            : startedLine))
+        }, BACKGROUND_STARTUP_GRACE_MS)
+      }
+      if (child.pid) scheduleStartup()
+      else child.once('spawn', scheduleStartup)
+    })
+  }
+
+  const settleForegroundOutcome = ({ code, signalName = null, aborted = false, timedOut = false, outputStillOpen = false, leftoverNote = '', stdoutState, stderrState }) => {
+    for (const [stream, state] of [['stdout', stdoutState], ['stderr', stderrState]]) {
+      const tail = outputDecoders[stream].end()
+      appendOutput(state, tail)
+      emitLiveOutputChunk(onOutputChunk, stream, tail, liveEscapeStates)
+    }
+    if (aborted) throw createAbortError(`Command cancelled (${candidate.label}).`)
+    if (timedOut) {
+      const output = formatFailureOutput(stdoutState, stderrState)
+      throw new Error(`Command timed out after ${timeoutMs} ms (${candidate.label}).\n\n${output}`)
+    }
+    const shellFailure = powerShellFailure(code, shellErrors?.hasErrors, formatFailureOutput(stdoutState, stderrState), candidate.label)
+    if (shellFailure && code === 0) {
+      if (leftoverNote) shellFailure.message = `${shellFailure.message}\n\n${leftoverNote}`
+      throw shellFailure
+    }
+    if (code === 0) {
+      const output = formatSuccessOutput(stdoutState, stderrState)
+      const note = leftoverNote || (outputStillOpen ? OUTPUT_STILL_OPEN_NOTE : '')
+      return note ? `${output}\n\n${note}` : output
+    }
+    const output = formatFailureOutput(stdoutState, stderrState)
+    const permissionHints = buildPermissionFailureHints({ command, output })
+    const shellHints = buildShellDialectHints(command, { shell: candidate.label, stderr: output })
+    const hints = [...permissionHints, ...shellHints]
+    const hintBlock = hints.length > 0 ? `\n\nHints:\n- ${hints.join('\n- ')}` : ''
+    const signalInfo = signalName ? `, signal ${signalName}` : ''
+    const noteBlock = leftoverNote ? `\n\n${leftoverNote}` : ''
+    return `Command exited with code ${code}${signalInfo} (${candidate.label}).\n\n${output}${hintBlock}${noteBlock}`
+  }
+
+  if (process.platform === 'win32') {
+    const stdoutState = { text: '', truncated: false }
+    const stderrState = { text: '', truncated: false }
+    const outcome = await runForegroundCommandInJob({
+      bin: candidate.bin,
+      args: candidate.args(command, { structuredErrors: Boolean(shellErrors) }),
+      cwd,
+      env: createCommandEnv(),
+      windowsVerbatimArguments: candidate.label === 'cmd',
+      timeoutMs,
+      signal,
+      drainGraceMs: COMMAND_EXIT_OUTPUT_DRAIN_GRACE_MS,
+      keepLeftoverJob: true,
+      waitForWindowedPrograms: ['pwsh', 'powershell'].includes(candidate.label),
+      onStdout: (chunk) => {
+        const text = outputDecoders.stdout.write(chunk)
+        appendOutput(stdoutState, text)
+        emitLiveOutputChunk(onOutputChunk, 'stdout', text, liveEscapeStates)
+      },
+      onStderr: (chunk) => {
+        const text = outputDecoders.stderr.write(chunk)
+        appendOutput(stderrState, text)
+        emitLiveOutputChunk(onOutputChunk, 'stderr', text, liveEscapeStates)
+      },
+    })
+    let leftoverNote = ''
+    if (!outcome.aborted && !outcome.timedOut && outcome.jobToken && outcome.leftoverMembers?.length > 0) {
+      // The command's output is in its tool result; the job row points there instead of copying it.
+      const leftoverJob = await registerForegroundLeftoverJob({
+        jobToken: outcome.jobToken,
+        members: outcome.leftoverMembers,
+        projectRoot,
+        command,
+        cwd,
+        shell: shellPreference,
+        threadId,
+        toolCallId: foregroundCall?.toolCallId || '',
+        turnId: foregroundCall?.turnId || '',
+        reason: foregroundCall?.reason || '',
+      })
+      if (leftoverJob) {
+        leftoverNote = formatForegroundLeftoverNote({
+          jobId: leftoverJob.id,
+          members: outcome.leftoverMembers,
+          outputStillOpen: outcome.outputStillOpen,
+        })
+      }
+    }
+    const exitNote = (outcome.unreportedExits || []).map((row) => `Note: ${row.program} exited with code ${row.exitCode}.`).join('\n')
+    if (exitNote) leftoverNote = leftoverNote ? `${exitNote}\n${leftoverNote}` : exitNote
+    return settleForegroundOutcome({
+      code: outcome.exitCode,
+      aborted: outcome.aborted,
+      timedOut: outcome.timedOut,
+      outputStillOpen: outcome.outputStillOpen,
+      leftoverNote,
+      stdoutState,
+      stderrState,
     })
   }
 
@@ -271,9 +446,10 @@ async function runWithCandidate(candidate, {
     let aborted = false
     let settled = false
     let timeoutHandle = null
-    const child = spawn(candidate.bin, candidate.args(command), {
+    const child = spawn(candidate.bin, candidate.args(command, { structuredErrors: Boolean(shellErrors) }), {
       cwd,
       windowsHide: true,
+      windowsVerbatimArguments: false,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: createCommandEnv(),
     })
@@ -299,28 +475,37 @@ async function runWithCandidate(candidate, {
       setTimeout(() => killChild(child, true), 1500)
     }, timeoutMs)
     child.stdout.on('data', (chunk) => {
-      appendOutput(stdoutState, chunk)
-      emitLiveOutputChunk(onOutputChunk, 'stdout', chunk)
+      const text = outputDecoders.stdout.write(chunk)
+      appendOutput(stdoutState, text)
+      emitLiveOutputChunk(onOutputChunk, 'stdout', text, liveEscapeStates)
     })
     child.stderr.on('data', (chunk) => {
-      appendOutput(stderrState, chunk)
-      emitLiveOutputChunk(onOutputChunk, 'stderr', chunk)
+      const text = outputDecoders.stderr.write(chunk)
+      appendOutput(stderrState, text)
+      emitLiveOutputChunk(onOutputChunk, 'stderr', text, liveEscapeStates)
     })
     child.on('error', (err) => finish(() => reject(err)))
-    child.on('close', (code, signalName) => {
+    const settle = (code, signalName, { outputStillOpen = false } = {}) => {
       finish(() => {
-        if (aborted) return reject(createAbortError(`Command cancelled (${candidate.label}).`))
-        if (timedOut) {
-          const output = formatFailureOutput(stdoutState, stderrState)
-          return reject(new Error(`Command timed out after ${timeoutMs} ms (${candidate.label}).\n\n${output}`))
+        try {
+          resolve(settleForegroundOutcome({ code, signalName, aborted, timedOut, outputStillOpen, stdoutState, stderrState }))
+        } catch (err) {
+          reject(err)
         }
-        if (code === 0) return resolve(formatSuccessOutput(stdoutState, stderrState))
-        const output = formatFailureOutput(stdoutState, stderrState)
-        const permissionHints = buildPermissionFailureHints({ command, output })
-        const hintBlock = permissionHints.length > 0 ? `\n\nHints:\n- ${permissionHints.join('\n- ')}` : ''
-        const signalInfo = signalName ? `, signal ${signalName}` : ''
-        reject(new Error(`Command failed with exit code ${code}${signalInfo} (${candidate.label}).\n\n${output}${hintBlock}`))
       })
+    }
+    child.on('close', (code, signalName) => settle(code, signalName))
+    // A process the command leaves running inherits the output pipes and keeps them open, so
+    // 'close' never arrives. Once the shell itself has exited, wait briefly for remaining output
+    // and then finish; otherwise the command, its timeout and its cancellation would all hang.
+    child.on('exit', (code, signalName) => {
+      const drainHandle = setTimeout(() => {
+        if (settled) return
+        try { child.stdout?.destroy() } catch { /* best-effort release of an inherited pipe */ }
+        try { child.stderr?.destroy() } catch { /* best-effort release of an inherited pipe */ }
+        settle(code, signalName, { outputStillOpen: true })
+      }, COMMAND_EXIT_OUTPUT_DRAIN_GRACE_MS)
+      drainHandle.unref?.()
     })
   })
 }
@@ -333,7 +518,9 @@ export async function runCommand(projectRoot, {
   workdir,
   env,
   background = false,
-} = {}, { signal, commandSafety, commandSafetyOverride, installSandboxAdapter, runWithCandidateImpl, onOutputChunk = null } = {}) {
+  wake_on_exit = false,
+  reason = '',
+} = {}, { signal, commandSafety, commandSafetyOverride, installSandboxAdapter, runWithCandidateImpl, onOutputChunk = null, threadId = '', turnId = '', toolCallId = '' } = {}) {
   const commandText = String(command || '').trim()
   const requestedCwd = String(cwd || workdir || '.')
   const commandSafetyOptions = mergeCommandSafetyOptions(commandSafety, commandSafetyOverride)
@@ -341,7 +528,7 @@ export async function runCommand(projectRoot, {
   const hostFullAccessApproved = !!commandSafetyOverride?.hostFullAccessApproved
     || !!commandSafetyOverride?.allowHostFullAccessForThisCommand
   const wslCompatibilityApproved = !!commandSafetyOverride?.wslCompatibilityApproved
-  validateCommandPolicy(commandText, commandSafetyOptions)
+  validateCommandPolicy(commandText, { ...commandSafetyOptions, shell })
   if (isWindowsRelativeBrowserLaunchCommand(commandText)) {
     throw new Error(
       'Relative browser file launch is blocked on Windows to avoid false-success opens. ' +
@@ -352,19 +539,20 @@ export async function runCommand(projectRoot, {
   }
   const timeoutMs = normalizeTimeoutMs(timeout_ms)
   const shellPreference = normalizeShellPreference(shell)
+  const wakeOnExit = wake_on_exit === true
+  const runInBackground = !!background || wakeOnExit
+  const expectedPersistent = runInBackground && !wakeOnExit && isLikelyLongRunningCommand(commandText)
   const policySummary = buildRunCommandPolicySummary(projectRoot, {
     command: commandText,
     cwd: requestedCwd,
     shell: shellPreference,
     env,
-    background,
+    background: runInBackground,
   })
   const policyDecision = normalizeRunCommandPolicyDecisionResult(
     evaluateRunCommandPolicyDecision(policySummary, commandSafetyOptions),
   )
   const phase2InstallRoutingActive = commandSafetyOptions.installSandboxEnabled === true
-  const runInBackground = !!background
-  const expectedPersistent = runInBackground && isLikelyLongRunningCommand(commandText)
   const runWithCandidateFn = typeof runWithCandidateImpl === 'function' ? runWithCandidateImpl : runWithCandidate
   let commandCwd = ''
   const resolveCommandCwd = () => {
@@ -374,10 +562,28 @@ export async function runCommand(projectRoot, {
     })
     return commandCwd
   }
-  const runHostCommand = async ({
+  // A foreground command from a chat tool call shows in the Commands panel while it runs.
+  // The call that ran the command: a foreground run lists it live, a background job keeps it for its title.
+  const call = { toolCallId: String(toolCallId || '').trim(), turnId: String(turnId || '').trim(), reason: String(reason || '').trim() }
+  const foregroundCall = runInBackground ? null : call
+  // A running foreground command is listed in the Commands panel, on the host or in the install sandbox.
+  const startLiveCommand = () => (foregroundCall ? startForegroundCommand({ threadId, turnId, toolCallId, projectRoot, command: commandText, reason, cwd: requestedCwd, shell: shellPreference }) : null)
+  const runHostCommand = async (options = {}) => {
+    const liveEntry = startLiveCommand()
+    const forwardOutputChunk = liveEntry
+      ? (payload) => { liveEntry.append(payload?.stream, payload?.chunk); if (typeof onOutputChunk === 'function') onOutputChunk(payload) }
+      : onOutputChunk
+    try {
+      return await runHostCandidates({ ...options, forwardOutputChunk })
+    } finally {
+      liveEntry?.finish()
+    }
+  }
+  const runHostCandidates = async ({
     fallbackReason = '',
     fallbackBackend = '',
     fallbackBackendReason = '',
+    forwardOutputChunk = onOutputChunk,
   } = {}) => {
     const candidates = buildShellCandidates(shellPreference, { commandText, background: runInBackground })
     if (!runInBackground && isLikelyLongRunningCommand(commandText)) {
@@ -395,8 +601,12 @@ export async function runCommand(projectRoot, {
           projectRoot,
           shellPreference,
           background: runInBackground,
+          wakeOnExit,
           expectedPersistent,
-          onOutputChunk,
+          onOutputChunk: forwardOutputChunk,
+          threadId,
+          foregroundCall,
+          call,
         })
         const normalizedOutput = appendBrowserLaunchAdvisory(commandText, output)
         if (!fallbackReason) return normalizedOutput
@@ -425,11 +635,10 @@ export async function runCommand(projectRoot, {
           resolvedError = appendHintsToError(lastError, shellHints)
           lastError = resolvedError
         }
-        if (resolvedError?.code === 'ENOENT' || /ENOENT/.test(String(resolvedError?.message || ''))) {
+        if (shouldTryNextShellCandidate({ err })) {
           missingShellCount += 1
           continue
         }
-        if (shouldTryNextShellCandidate({ shellPreference, runInBackground, commandText, err: resolvedError })) continue
         throw resolvedError
       }
     }
@@ -488,13 +697,15 @@ export async function runCommand(projectRoot, {
       executionTarget: policyDecision.executionTarget,
       preferredBackend: commandSafetyOptions.preferredBackend,
     })
+    // A fallback to the host lists the command again under the same id, which replaces this entry.
+    const sandboxEntry = startLiveCommand()
     try {
       return await runCommandInInstallSandbox(projectRoot, {
         command,
         timeout_ms,
         shell,
         cwd,
-        background,
+        background: runInBackground,
       }, {
         signal,
         commandSafety: commandSafetyOptions,
@@ -551,6 +762,8 @@ export async function runCommand(projectRoot, {
         ...(Array.isArray(policySummary?.hints) ? policySummary.hints : []),
       ]
       throw appendHintsToError(err, hints)
+    } finally {
+      sandboxEntry?.finish()
     }
   }
   return await runHostCommand()

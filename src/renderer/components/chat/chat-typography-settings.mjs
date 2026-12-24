@@ -39,14 +39,15 @@ export function applyChatTypographySettings(rawSettings) {
 
   if (scale === 1) return
 
+  // Read every base value before writing any: a read after a root write forces a
+  // full style recalculation, once per token (seconds on a large page).
   const computedStyles = window.getComputedStyle(document.documentElement)
-
+  const updates = []
   for (const key of CHAT_TYPOGRAPHY_TOKEN_KEYS) {
     const cssVarName = chatTypographyKeyToCssVar(key)
     const baseValue = computedStyles.getPropertyValue(cssVarName).trim()
     const scaledValue = scaleAbsoluteTypographyValue(baseValue, scale)
-    if (scaledValue && scaledValue !== baseValue) {
-      rootStyle.setProperty(cssVarName, scaledValue)
-    }
+    if (scaledValue && scaledValue !== baseValue) updates.push([cssVarName, scaledValue])
   }
+  for (const [cssVarName, scaledValue] of updates) rootStyle.setProperty(cssVarName, scaledValue)
 }

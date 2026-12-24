@@ -18,15 +18,25 @@ If the application is accepted, this page and each signed release will state:
 
 ## Release provenance
 
-- Release packages are built from the public
-  [ADDOM repository](https://github.com/JosPMSilva/ADDOM) using GitHub-hosted
-  runners and workflows stored in that repository.
+- Release packages are built on GitHub-hosted runners, with the workflows stored
+  in the [ADDOM repository](https://github.com/JosPMSilva/ADDOM), from a commit
+  that is public there before anyone can download the package. The Microsoft
+  Store package may be built and sent for certification before that commit is
+  published.
 - Signing will apply only to artifacts produced by the approved GitHub Actions
   workflow from the approved source branch or release tag.
 - A signing request requires manual approval. A signature will never be applied
   to an independently supplied local binary.
 - Published release notes identify the source commit and disclose platform
   support, release maturity, and known limitations.
+- Build the release from the exact commit named in its packaged Corresponding
+  source notice. Before distributing the binary, verify
+  that the immutable source and archive links work without authentication and
+  include LICENSE, NOTICE, and the build instructions.
+- A clean private checkout is not proof that its source is publicly available.
+  Rebuild the release if rebasing, replaying, or curating the public source
+  changes its commit ID. Do not distribute a package whose source notice says
+  Development build.
 
 ## Project roles
 

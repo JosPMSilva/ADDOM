@@ -23,12 +23,12 @@ const {
 
 function createMockSafeStorage() {
   return {
-    isEncryptionAvailable: () => true,
-    encryptString: (raw = '') => Buffer.from(`enc:${String(raw || '')}`, 'utf8'),
-    decryptString: (buffer) => {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (raw = '') => Buffer.from(`enc:${String(raw || '')}`, 'utf8'),
+    decryptStringAsync: async (buffer) => {
       const text = Buffer.isBuffer(buffer) ? buffer.toString('utf8') : String(buffer || '')
       if (!text.startsWith('enc:')) throw new Error('decrypt_failed')
-      return text.slice(4)
+      return { result: text.slice(4), shouldReEncrypt: false }
     },
   }
 }
@@ -63,8 +63,6 @@ test('resolveLocalDataSummary reports owned local profile data without exposing 
   ensureFile(path.join(userDataPath, 'settings-security-audit.json'), '{}')
   ensureFile(path.join(userDataPath, 'memory.db'), 'sqlite')
   ensureFile(path.join(userDataPath, 'attachment-cache', 'projects', 'project-1', 'cached.txt'), 'cached')
-  ensureFile(path.join(userDataPath, 'models', 'weights.bin'), 'weights')
-  ensureFile(path.join(userDataPath, 'openai-account', 'session-summary.json'), '{"hasSession":true}')
   ensureFile(path.join(tempAttachmentPath, 'temp.pdf'), 'temp')
 
   const summary = resolveLocalDataSummary({ tempAttachmentPath })
@@ -76,8 +74,6 @@ test('resolveLocalDataSummary reports owned local profile data without exposing 
   assert.equal(summary.workspaceDataPresent, true)
   assert.equal(summary.settingsPresent, true)
   assert.equal(summary.attachmentCachePresent, true)
-  assert.equal(summary.modelCachePresent, true)
-  assert.equal(summary.openAIAccountDataPresent, true)
   assert.equal('apiKey' in summary, false)
 })
 
@@ -93,7 +89,6 @@ test('deleteAllApiKeys removes vault file and temp files only', async () => {
     await setKey('openai', 'sk-openai')
     ensureFile(staleTempPath, '{}')
     ensureFile(path.join(activeUserDataPath, 'settings.json'), '{}')
-    ensureFile(path.join(activeUserDataPath, 'openai-account', 'session-summary.json'), '{"hasSession":true}')
     ensureFile(path.join(legacyUserDataPath, 'vault.json'), '{"openai":"legacy"}')
     ensureFile(path.join(legacyUserDataPath, 'settings.json'), '{}')
 
@@ -103,7 +98,6 @@ test('deleteAllApiKeys removes vault file and temp files only', async () => {
     assert.equal(fs.existsSync(path.join(activeUserDataPath, 'vault.json')), false)
     assert.equal(fs.existsSync(staleTempPath), false)
     assert.equal(fs.existsSync(path.join(activeUserDataPath, 'settings.json')), true)
-    assert.equal(fs.existsSync(path.join(activeUserDataPath, 'openai-account', 'session-summary.json')), true)
     assert.equal(fs.existsSync(path.join(legacyUserDataPath, 'vault.json')), false)
     assert.equal(fs.existsSync(path.join(legacyUserDataPath, 'settings.json')), true)
   } finally {
@@ -119,13 +113,18 @@ test('resetCurrentProfileAndRestart removes owned local data, clears browser sto
   ensureFile(path.join(userDataPath, 'memory.db'), 'sqlite')
   ensureFile(path.join(userDataPath, 'memory.db-wal'), 'wal')
   ensureFile(path.join(userDataPath, 'memory.db-shm'), 'shm')
-  ensureFile(path.join(userDataPath, 'migration-backups', 'memory-v23-before-v24.db'), 'backup')
   ensureFile(path.join(userDataPath, 'attachment-cache', 'projects', 'project-1', 'cached.txt'), 'cached')
-  ensureFile(path.join(userDataPath, 'models', 'weights.bin'), 'weights')
-  ensureFile(path.join(userDataPath, 'openai-account', 'session-summary.json'), '{"hasSession":true}')
-  ensureFile(path.join(userDataPath, 'openai-account', 'logs', 'bridge.log'), 'sensitive')
   ensureFile(path.join(tempAttachmentPath, 'temp.pdf'), 'temp')
   ensureFile(path.join(siblingPath, 'keep.txt'), 'keep')
+  // Everything else ADDOM keeps in the profile goes too, including folders it adds later.
+  ensureFile(path.join(userDataPath, 'openai-account', 'auth.json'), '{"fake":true}')
+  ensureFile(path.join(userDataPath, 'advanced.toml'), '# fake')
+  ensureFile(path.join(userDataPath, 'browser-tabs.json'), '{}')
+  ensureFile(path.join(userDataPath, 'managed-plans', 'p.md'), 'plan')
+  ensureFile(path.join(userDataPath, 'a-folder-added-later', 'x.json'), '{}')
+  // Chromium's own entries stay; the session clears their data.
+  ensureFile(path.join(userDataPath, 'Local State'), '{}')
+  ensureFile(path.join(userDataPath, 'GPUCache', 'data_0'), 'gpu')
 
   const sessionCalls = []
   const appCalls = []
@@ -159,12 +158,15 @@ test('resetCurrentProfileAndRestart removes owned local data, clears browser sto
   assert.equal(fs.existsSync(path.join(userDataPath, 'memory.db')), false)
   assert.equal(fs.existsSync(path.join(userDataPath, 'memory.db-wal')), false)
   assert.equal(fs.existsSync(path.join(userDataPath, 'memory.db-shm')), false)
-  assert.equal(fs.existsSync(path.join(userDataPath, 'migration-backups')), false)
   assert.equal(fs.existsSync(path.join(userDataPath, 'attachment-cache')), false)
   assert.equal(fs.existsSync(path.join(userDataPath, 'models')), false)
-  assert.equal(fs.existsSync(path.join(userDataPath, 'openai-account')), false)
   assert.equal(fs.existsSync(tempAttachmentPath), false)
   assert.equal(fs.existsSync(path.join(siblingPath, 'keep.txt')), true)
+  for (const gone of ['openai-account', 'advanced.toml', 'browser-tabs.json', 'managed-plans', 'a-folder-added-later']) {
+    assert.equal(fs.existsSync(path.join(userDataPath, gone)), false, gone)
+  }
+  assert.equal(fs.existsSync(path.join(userDataPath, 'Local State')), true)
+  assert.equal(fs.existsSync(path.join(userDataPath, 'GPUCache', 'data_0')), true)
 
   assert.deepEqual(
     sessionCalls.map((entry) => entry.fn),
@@ -174,4 +176,19 @@ test('resetCurrentProfileAndRestart removes owned local data, clears browser sto
     { fn: 'relaunch' },
     { fn: 'exit', code: 0 },
   ])
+})
+
+test('profile reset preserves data and does not restart when editor quit consent is cancelled or fails', async () => {
+  const canary = path.join(userDataPath, 'settings.json')
+  ensureFile(canary, 'preserve me')
+  for (const beforeReset of [async () => false, async () => { throw new Error('consent failed') }]) {
+    let restarts = 0, clears = 0
+    const result = await resetCurrentProfileAndRestart({ beforeReset, tempAttachmentPath,
+      electronSession: { clearStorageData: async () => clears++ },
+      appOverride: { relaunch: () => restarts++, exit: () => restarts++ },
+    })
+    assert.equal(result.ok, false)
+    assert.equal(fs.readFileSync(canary, 'utf8'), 'preserve me')
+    assert.equal(restarts, 0); assert.equal(clears, 0)
+  }
 })

@@ -11,20 +11,19 @@ import {
   addPlanReviewChange,
   answerPlanDirectionQuestion,
   approvePlan,
+  changePlanDirection,
   beginPlanReviewRevision,
   failPlanReviewRevision,
   implementManagedPlan,
+  keepCurrentPlan,
   removePlanReviewChange,
   failPlanDirectionSynthesis,
   finalizePlanDirectionSynthesis,
   savePlanDirection,
   retryPlanDirectionSynthesis,
   selectPlanAuthoringProfile,
-  replacePlanTasks,
-  updatePlanTask,
   writeManagedPlanDocument,
 } from '../../src/main/chat/plan-runtime-state.mjs'
-import { migrateLegacyRendererPlanState } from '../../src/main/chat/plan-runtime-legacy-migration.mjs'
 import {
   buildActivePlanAuthoringPrompt,
   buildActivePlanDecisionPrompt,
@@ -34,6 +33,13 @@ import { planDirectionUpdate } from '../../src/main/tools/todo-tools.mjs'
 
 function createPlanStorage() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'addom-plan-state-'))
+}
+
+// Written plans are also saved in their project, so tests that write one use a throwaway project folder.
+function createPlanProject(t) {
+  const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-plan-project-'))
+  t.after(() => fs.rmSync(projectRoot, { recursive: true, force: true }))
+  return projectRoot
 }
 
 function findStoredPlanRecord(userDataPath) {
@@ -63,6 +69,67 @@ function createReviewReadyPlan({ userDataPath, projectRoot, threadId }) {
     expected_revision: selected.plan.revision,
   }, { threadId, userDataPath })
 }
+
+test('an approved plan refuses direction changes and preserves its accepted revision', (t) => {
+  const userDataPath = createPlanStorage()
+  t.after(() => fs.rmSync(userDataPath, { recursive: true, force: true }))
+  const projectRoot = createPlanProject(t)
+  const options = { userDataPath, threadId: 'approved-direction' }
+  const ready = createReviewReadyPlan({ ...options, projectRoot })
+  const approved = implementManagedPlan(projectRoot, { expected_revision: ready.plan.revision }, options).plan
+
+  assert.throws(() => changePlanDirection(projectRoot, {
+    feedback: 'Replace the accepted scope.',
+    expected_revision: approved.revision,
+    expected_direction_revision: approved.direction.revision,
+  }, options), /approved plan is immutable/i)
+  assert.deepEqual(readPlanState(projectRoot, options).plan, approved)
+
+  const replacement = savePlanDirection(projectRoot, {
+    summary: 'A separately reviewed replacement.', expected_revision: approved.revision,
+  }, options).plan
+  const historicalOptions = { ...options, planId: approved.planId }
+  const historical = readPlanState(projectRoot, historicalOptions).plan
+  assert.throws(() => changePlanDirection(projectRoot, {
+    feedback: 'Reopen the old direction.', expected_revision: historical.revision,
+    expected_direction_revision: historical.direction.revision,
+  }, historicalOptions), /superseded plan is immutable/i)
+  assert.deepEqual(readPlanState(projectRoot, historicalOptions).plan, historical)
+  assert.equal(readPlanState(projectRoot, options).plan.planId, replacement.planId)
+})
+
+test('a stopped plan draft can take another plan type or a new direction before Plan.md exists', (t) => {
+  const userDataPath = createPlanStorage()
+  t.after(() => fs.rmSync(userDataPath, { recursive: true, force: true }))
+  const projectRoot = process.cwd()
+  const threadId = 'stopped-plan-draft'
+  const direction = savePlanDirection(projectRoot, { summary: 'Add CSV output.', expected_revision: 0 }, { threadId, userDataPath })
+  const misclicked = selectPlanAuthoringProfile(projectRoot, {
+    selected_profile: 'technical_design',
+    expected_revision: direction.plan.revision,
+    expected_direction_revision: direction.plan.direction.revision,
+  }, { threadId, userDataPath })
+  assert.equal(misclicked.plan.lifecycle, 'drafting')
+  assert.equal(misclicked.plan.document, null)
+
+  const reselected = selectPlanAuthoringProfile(projectRoot, {
+    selected_profile: 'implementation',
+    expected_revision: misclicked.plan.revision,
+    expected_direction_revision: misclicked.plan.direction.revision,
+  }, { threadId, userDataPath })
+  assert.equal(reselected.plan.lifecycle, 'drafting')
+  assert.equal(reselected.plan.profile.selectedProfile, 'implementation')
+  assert.equal(reselected.draftingContext.selectedProfile.id, 'implementation')
+
+  const changed = changePlanDirection(projectRoot, {
+    feedback: 'Write JSON instead.',
+    expected_revision: reselected.plan.revision,
+    expected_direction_revision: reselected.plan.direction.revision,
+  }, { threadId, userDataPath })
+  assert.equal(changed.plan.lifecycle, 'awaiting_decision')
+  assert.equal(changed.plan.direction.stage, 'synthesizing')
+  assert.equal(changed.plan.direction.revision, reselected.plan.direction.revision + 1)
+})
 
 test('plan direction preserves a complete summary without a silent storage cutoff', () => {
   const userDataPath = createPlanStorage()
@@ -118,102 +185,11 @@ test('plan tools ignore model-supplied storage scope and use runtime-owned scope
   assert.equal(fs.existsSync(path.join(modelSuppliedUserDataPath, 'managed-plans')), false)
 })
 
-test('replacePlanTasks creates a durable revisioned plan state', () => {
-  const userDataPath = createPlanStorage()
-  const result = replacePlanTasks(process.cwd(), [
-    { id: 'task_1', content: 'Inspect planning surface', status: 'completed' },
-    { id: 'task_2', content: 'Introduce runtime plan state', status: 'in_progress' },
-  ], {
-    threadId: 'phase3-plan-state-1',
-    userDataPath,
-    expectedRevision: 0,
-  })
-
-  assert.equal(result.plan.revision, 1)
-  assert.equal(typeof result.plan.updatedAt, 'string')
-  assert.deepEqual(result.plan.tasks, [
-    { id: 'task_1', content: 'Inspect planning surface', status: 'completed' },
-    { id: 'task_2', content: 'Introduce runtime plan state', status: 'in_progress' },
-  ])
-  assert.equal(result.summary, '2 tasks (0 pending, 1 in progress, 1 completed)')
-  assert.ok(result.plan.planId)
-  assert.equal(result.plan.lifecycle, 'drafting')
-  assert.deepEqual(
-    readPlanState(process.cwd(), { threadId: 'phase3-plan-state-1', userDataPath }).plan.tasks,
-    result.plan.tasks,
-  )
-})
-
-test('updatePlanTask updates an existing task without replacing the entire plan', () => {
-  const userDataPath = createPlanStorage()
-  replacePlanTasks(process.cwd(), [
-    { id: 'task_1', content: 'Inspect planning surface', status: 'pending' },
-    { id: 'task_2', content: 'Introduce runtime plan state', status: 'in_progress' },
-  ], {
-    threadId: 'phase3-plan-state-2',
-    userDataPath,
-    expectedRevision: 0,
-  })
-
-  const updated = updatePlanTask(process.cwd(), {
-    task_id: 'task_2',
-    status: 'completed',
-    notes: 'Contract locked.',
-  }, {
-    threadId: 'phase3-plan-state-2',
-    userDataPath,
-    expectedRevision: 1,
-  })
-
-  assert.equal(updated.plan.revision, 2)
-  assert.deepEqual(updated.task, {
-    id: 'task_2',
-    content: 'Introduce runtime plan state',
-    status: 'completed',
-    notes: 'Contract locked.',
-  })
-
-  const next = readPlanState(process.cwd(), {
-    threadId: 'phase3-plan-state-2',
-    userDataPath,
-  })
-  assert.deepEqual(next.plan.tasks, [
-    { id: 'task_1', content: 'Inspect planning surface', status: 'pending' },
-    { id: 'task_2', content: 'Introduce runtime plan state', status: 'completed', notes: 'Contract locked.' },
-  ])
-})
-
-test('updatePlanTask requires content when creating a new task', () => {
-  const userDataPath = createPlanStorage()
-  assert.throws(() => updatePlanTask(process.cwd(), {
-    task_id: 'task_new',
-    status: 'pending',
-  }, {
-    threadId: 'phase3-plan-state-3',
-    userDataPath,
-    expectedRevision: 0,
-  }), /requires content when creating a new task/i)
-})
-
 test('plan state remains isolated by explicit scope key', () => {
   const userDataPath = createPlanStorage()
-  replacePlanTasks(process.cwd(), [
-    { id: 'task_1', content: 'Role A task', status: 'in_progress' },
-  ], {
-    threadId: 'phase3-shared-thread',
-    todoScopeKey: 'moa:role-a',
-    userDataPath,
-    expectedRevision: 0,
-  })
-
-  replacePlanTasks(process.cwd(), [
-    { id: 'task_1', content: 'Role B task', status: 'pending' },
-  ], {
-    threadId: 'phase3-shared-thread',
-    todoScopeKey: 'moa:role-b',
-    userDataPath,
-    expectedRevision: 0,
-  })
+  for (const [key, summary] of [['moa:role-a', 'Role A plan'], ['moa:role-b', 'Role B plan']]) {
+    savePlanDirection(process.cwd(), { summary, expected_revision: 0 }, { threadId: 'phase3-shared-thread', todoScopeKey: key, userDataPath })
+  }
 
   const roleA = readPlanState(process.cwd(), {
     threadId: 'phase3-shared-thread',
@@ -226,27 +202,65 @@ test('plan state remains isolated by explicit scope key', () => {
     userDataPath,
   })
 
-  assert.deepEqual(roleA.plan.tasks, [
-    { id: 'task_1', content: 'Role A task', status: 'in_progress' },
-  ])
-  assert.deepEqual(roleB.plan.tasks, [
-    { id: 'task_1', content: 'Role B task', status: 'pending' },
-  ])
+  assert.equal(roleA.plan.direction.summary, 'Role A plan')
+  assert.equal(roleB.plan.direction.summary, 'Role B plan')
+})
+
+test('a document with no Steps section is saved as written, and the plan holds no steps until Execute writes its list', (t) => {
+  const userDataPath = createPlanStorage()
+  t.after(() => fs.rmSync(userDataPath, { recursive: true, force: true }))
+  const projectRoot = createPlanProject(t)
+  const options = { threadId: 'steps-optional', userDataPath }
+  const direction = savePlanDirection(projectRoot, { summary: 'Design the export.', expected_revision: 0 }, options)
+  const selected = selectPlanAuthoringProfile(projectRoot, {
+    selected_profile: 'technical_design',
+    expected_revision: direction.plan.revision,
+    expected_direction_revision: direction.plan.direction.revision,
+  }, options)
+  const design = writeManagedPlanDocument(projectRoot, { content: '# Design\n\n## Contracts\n\nRows are CSV.', expected_revision: selected.plan.revision }, options)
+  assert.equal(design.document.content, '# Design\n\n## Contracts\n\nRows are CSV.')
+  assert.deepEqual(design.plan.tasks, [])
+})
+
+test('the plan document keeps the Steps its author wrote, and edits to them are saved as written', (t) => {
+  const userDataPath = createPlanStorage()
+  t.after(() => fs.rmSync(userDataPath, { recursive: true, force: true }))
+  const projectRoot = createPlanProject(t)
+  const options = { threadId: 'authored-steps', userDataPath, allowReadyForReviewRevision: true }
+  const direction = savePlanDirection(projectRoot, { summary: 'Add CSV output.', expected_revision: 0 }, options)
+  const selected = selectPlanAuthoringProfile(projectRoot, {
+    selected_profile: 'implementation',
+    expected_revision: direction.plan.revision,
+    expected_direction_revision: direction.plan.direction.revision,
+  }, options)
+  const written = '# CSV output\n\n## Steps\n\n- Parse the flag\n- Write the rows\n\n## Risks\n\nFew.'
+  const ready = writeManagedPlanDocument(projectRoot, { content: written, expected_revision: selected.plan.revision }, options)
+  assert.equal(ready.document.content, written)
+  assert.deepEqual(ready.plan.tasks, [])
+  const edited = writeManagedPlanDocument(projectRoot, {
+    edits: [{ old_text: '- Write the rows', new_text: '- Write the rows\n- Document the flag' }],
+    expected_revision: ready.plan.revision,
+  }, options)
+  assert.equal(edited.document.content, written.replace('- Write the rows', '- Write the rows\n- Document the flag'))
+  assert.equal(readManagedPlanDocument(projectRoot, options).content.includes('- Document the flag'), true)
 })
 
 test('managed plan documents require an accepted direction and profile', () => {
   const userDataPath = createPlanStorage()
   const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-plan-project-'))
-  const initial = updatePlanTask(projectRoot, {
-    task_id: 'task_1', content: 'Draft the plan', status: 'in_progress', expected_revision: 0,
-  }, { threadId: 'plan-document-thread', userDataPath })
-
+  const options = { threadId: 'plan-document-thread', userDataPath }
+  assert.throws(() => writeManagedPlanDocument(projectRoot, { content: '# Bypassed plan', expected_revision: 0 }, options),
+    /Set a plan direction before writing its document/)
+  const direction = savePlanDirection(projectRoot, {
+    summary: 'Plan a change.', expected_revision: 0,
+    questions: [{ id: 'scope', prompt: 'Which scope?' }],
+  }, options)
   assert.throws(() => writeManagedPlanDocument(projectRoot, {
-    content: '# Bypassed plan', expected_revision: initial.plan.revision,
-  }, { threadId: 'plan-document-thread', userDataPath }), /accepted plan direction/i)
+    content: '# Bypassed plan', expected_revision: direction.plan.revision,
+  }, options), /accepted (plan )?direction/i)
 })
 
-test('managed plan documents reject stale revisions and remain outside the project worktree', () => {
+test('managed plan documents reject stale revisions and keep their authoritative copy outside the project', () => {
   const userDataPath = createPlanStorage()
   const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-plan-project-'))
   const direction = savePlanDirection(projectRoot, {
@@ -266,7 +280,10 @@ test('managed plan documents reject stale revisions and remain outside the proje
   assert.equal(ready.plan.lifecycle, 'ready_for_review')
   assert.equal(ready.plan.revision, 3)
   assert.ok(ready.plan.document?.filePath)
+  assert.ok(path.relative(projectRoot, ready.plan.document.filePath).startsWith('..'), 'managed file outside the project')
   assert.equal(fs.existsSync(path.join(projectRoot, 'plans')), false)
+  const projectCopy = path.join(projectRoot, ...ready.plan.document.projectCopyPath.split('/'))
+  assert.equal(fs.readFileSync(projectCopy, 'utf8'), '# Canonical plan\n\nReview this plan.\n')
   const storedRecordPath = findStoredPlanRecord(userDataPath)
   const storedRecord = JSON.parse(fs.readFileSync(storedRecordPath, 'utf8'))
   storedRecord.document.filePath = path.join(projectRoot, 'escaped-plan.md')
@@ -279,6 +296,7 @@ test('managed plan documents reject stale revisions and remain outside the proje
   assert.throws(() => writeManagedPlanDocument(projectRoot, {
     content: '# stale', expected_revision: selected.plan.revision,
   }, { threadId: 'plan-document-thread', userDataPath }), /stale plan revision/i)
+  assert.equal(fs.readFileSync(projectCopy, 'utf8'), '# Canonical plan\n\nReview this plan.\n')
 })
 
 test('managed plan review changes persist, batch into one revision action, and clear only after a successful rewrite', () => {
@@ -325,6 +343,11 @@ test('managed plan review changes persist, batch into one revision action, and c
   assert.equal(submitted.action.kind, 'revise_plan')
   assert.equal(submitted.action.expectedRevision, submitted.plan.revision)
   assert.equal(submitted.action.requestId, submitted.plan.review.submission.requestId)
+  // The comments travel with the action, so the thread can show them after the plan changes.
+  assert.deepEqual(submitted.action.reviewNotes, [
+    { instruction: 'Explain the failure boundary.', excerpt: 'Preserve this paragraph.' },
+    { instruction: 'Add the expected verification evidence.', excerpt: 'Preserve this paragraph.' },
+  ])
 
   const revised = writeManagedPlanDocument(projectRoot, {
     content: '# Plan\n\n## Reliability\n\nExplain the boundary and verification evidence.',
@@ -332,6 +355,12 @@ test('managed plan review changes persist, batch into one revision action, and c
   }, { threadId, userDataPath })
   assert.equal(revised.plan.lifecycle, 'ready_for_review')
   assert.deepEqual(revised.plan.review.pendingChanges, [])
+  // The copy saved in the project follows the revision made from the review changes.
+  assert.equal(revised.plan.document.projectCopyPath, ready.plan.document.projectCopyPath)
+  assert.equal(
+    fs.readFileSync(path.join(projectRoot, ...revised.plan.document.projectCopyPath.split('/')), 'utf8'),
+    '# Plan\n\n## Reliability\n\nExplain the boundary and verification evidence.\n',
+  )
   assert.equal(revised.plan.review.submission, null)
 })
 
@@ -423,37 +452,17 @@ test('Implement atomically accepts the exact visible plan revision and rejects p
   }, { threadId, userDataPath })
 
   assert.equal(accepted.plan.lifecycle, 'approved')
+  // The project copy's path goes with the handoff, so a compacted build can read the plan back.
+  assert.match(accepted.plan.document.projectCopyPath, /^\.addom\/plans\/.+\.md$/)
   assert.deepEqual(accepted.handoff, {
     planId: accepted.plan.planId,
     revision: removed.plan.revision,
     threadId,
+    planPath: accepted.plan.document.projectCopyPath,
   })
   assert.throws(() => implementManagedPlan(projectRoot, {
     expected_revision: removed.plan.revision,
   }, { threadId, userDataPath }), /stale plan revision/i)
-})
-
-test('legacy approved plans with pending annotations recover as reviewable plans', () => {
-  const userDataPath = createPlanStorage()
-  const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-plan-review-'))
-  const threadId = 'legacy-approved-plan-review'
-  const ready = createReviewReadyPlan({ userDataPath, projectRoot, threadId })
-  const annotated = addPlanReviewChange(projectRoot, {
-    expected_revision: ready.plan.revision,
-    block_id: 'paragraph-18',
-    block_kind: 'paragraph',
-    block_text: 'Preserve this paragraph.',
-    instruction: 'Clarify this paragraph.',
-  }, { threadId, userDataPath })
-  const recordPath = findStoredPlanRecord(userDataPath)
-  const stored = JSON.parse(fs.readFileSync(recordPath, 'utf8'))
-  stored.lifecycle = 'approved'
-  fs.writeFileSync(recordPath, `${JSON.stringify(stored, null, 2)}\n`, 'utf8')
-
-  const recovered = readPlanState(projectRoot, { threadId, userDataPath }).plan
-
-  assert.equal(recovered.lifecycle, 'ready_for_review')
-  assert.equal(recovered.review.pendingChanges.length, annotated.plan.review.pendingChanges.length)
 })
 
 test('an interrupted managed-plan document commit recovers the document and record together', () => {
@@ -523,10 +532,6 @@ test('starting a new direction after approval supersedes the prior plan without 
   const approved = approvePlan(projectRoot, {
     expected_revision: ready.plan.revision,
   }, { threadId, userDataPath })
-
-  assert.throws(() => updatePlanTask(projectRoot, {
-    task_id: 'late_edit', content: 'Mutate the approved plan', expected_revision: approved.plan.revision,
-  }, { threadId, userDataPath }), /approved plan is immutable/i)
 
   const replacement = savePlanDirection(projectRoot, {
     summary: 'Create a replacement plan.', expected_revision: approved.plan.revision,
@@ -730,7 +735,6 @@ test('direction synthesis is revision-bound, rejects omitted answers, and gates 
     expected_revision: answered.plan.revision,
     expected_direction_revision: answered.plan.direction.revision,
     expected_answer_revision: answered.plan.direction.answerRevision,
-    request_id: answered.action.requestId,
   }, { threadId, userDataPath }), /incorporate every answered direction question/i)
 
   const finalized = finalizePlanDirectionSynthesis(process.cwd(), {
@@ -741,7 +745,6 @@ test('direction synthesis is revision-bound, rejects omitted answers, and gates 
     expected_revision: answered.plan.revision,
     expected_direction_revision: answered.plan.direction.revision,
     expected_answer_revision: answered.plan.direction.answerRevision,
-    request_id: answered.action.requestId,
   }, { threadId, userDataPath })
   assert.equal(finalized.plan.direction.stage, 'review')
   assert.equal(finalized.plan.direction.summary, 'Implement the complete direction lifecycle with durable revision checks.')
@@ -784,7 +787,6 @@ test('direction synthesis may append one genuinely new question before review', 
     expected_revision: answered.plan.revision,
     expected_direction_revision: answered.plan.direction.revision,
     expected_answer_revision: answered.plan.direction.answerRevision,
-    request_id: answered.plan.direction.synthesis.requestId,
   }, options), /new question/i)
 
   const followUp = finalizePlanDirectionSynthesis(process.cwd(), {
@@ -802,7 +804,6 @@ test('direction synthesis may append one genuinely new question before review', 
     expected_revision: answered.plan.revision,
     expected_direction_revision: answered.plan.direction.revision,
     expected_answer_revision: answered.plan.direction.answerRevision,
-    request_id: answered.plan.direction.synthesis.requestId,
   }, options)
 
   assert.equal(followUp.plan.direction.stage, 'collecting_answers')
@@ -836,6 +837,12 @@ test('failed direction synthesis retains input and retry is idempotent by reques
     expected_revision: failed.plan.revision,
     expected_direction_revision: failed.plan.direction.revision,
   }, { threadId, userDataPath })
+  assert.throws(() => finalizePlanDirectionSynthesis(process.cwd(), {
+    summary: 'A late reply to the first request.', incorporated_answer_ids: ['scope'],
+    expected_revision: answered.plan.revision,
+    expected_direction_revision: answered.plan.direction.revision,
+    expected_answer_revision: answered.plan.direction.answerRevision,
+  }, { threadId, userDataPath }), /stale/i)
   const repeated = retryPlanDirectionSynthesis(process.cwd(), {
     expected_revision: retry.plan.revision,
     expected_direction_revision: retry.plan.direction.revision,
@@ -843,6 +850,95 @@ test('failed direction synthesis retains input and retry is idempotent by reques
   assert.equal(retry.plan.direction.synthesis.status, 'pending')
   assert.equal(repeated.plan.revision, retry.plan.revision)
   assert.equal(repeated.action.requestId, retry.action.requestId)
+})
+
+test('keeping the current plan after a failed direction update puts it back under review unchanged', (t) => {
+  const userDataPath = createPlanStorage()
+  t.after(() => fs.rmSync(userDataPath, { recursive: true, force: true }))
+  const projectRoot = createPlanProject(t)
+  const options = { threadId: 'keep-current-plan', userDataPath }
+  const ready = createReviewReadyPlan({ ...options, projectRoot }).plan
+  const text = readManagedPlanDocument(projectRoot, options).content
+  const revisions = (plan) => ({ expected_revision: plan.revision, expected_direction_revision: plan.direction.revision })
+  const change = (plan, feedback) => changePlanDirection(projectRoot, { feedback, ...revisions(plan) }, options)
+  const changed = change(ready, 'Draw the chart the way I see it.')
+  const failed = failPlanDirectionSynthesis(projectRoot, { request_id: changed.action.requestId }, options).plan
+
+  assert.throws(() => implementManagedPlan(projectRoot, { expected_revision: failed.revision }, options), /ready for review/i)
+  assert.throws(() => keepCurrentPlan(projectRoot, revisions(changed.plan), options), /stale/i)
+  const kept = keepCurrentPlan(projectRoot, revisions(failed), options).plan
+  assert.equal(kept.lifecycle, 'ready_for_review')
+  assert.equal(kept.direction.stage, 'review')
+  assert.equal(kept.direction.summary, ready.direction.summary)
+  assert.deepEqual(kept.direction.feedback, ready.direction.feedback)
+  assert.equal(kept.profile.directionRevision, kept.direction.revision)
+  assert.equal(readManagedPlanDocument(projectRoot, options).content, text)
+
+  // A stopped update never failed on record; it can be given up too, and its late reply is refused.
+  const stopped = change(kept, 'Another change.').plan
+  const keptAgain = keepCurrentPlan(projectRoot, revisions(stopped), options).plan
+  assert.throws(() => finalizePlanDirectionSynthesis(projectRoot, {
+    summary: 'Late.', incorporated_answer_ids: [], ...revisions(stopped), expected_answer_revision: stopped.direction.answerRevision,
+  }, options), /awaiting finalization/i)
+  assert.equal(implementManagedPlan(projectRoot, { expected_revision: keptAgain.revision }, options).plan.lifecycle, 'approved')
+})
+
+test('the written plan comes back with its own direction and type after changes that worked', (t) => {
+  const userDataPath = createPlanStorage()
+  t.after(() => fs.rmSync(userDataPath, { recursive: true, force: true }))
+  const projectRoot = createPlanProject(t)
+  const options = { threadId: 'keep-after-change', userDataPath }
+  const ready = createReviewReadyPlan({ ...options, projectRoot }).plan
+  const text = readManagedPlanDocument(projectRoot, options).content
+  const revisions = (plan) => ({ expected_revision: plan.revision, expected_direction_revision: plan.direction.revision })
+  const changeTo = (plan, summary) => {
+    const asked = changePlanDirection(projectRoot, { feedback: `Towards ${summary}`, ...revisions(plan) }, options).plan
+    return finalizePlanDirectionSynthesis(projectRoot, {
+      summary, incorporated_answer_ids: [], recommended_plan_profile: 'technical_design', recommendation_rationale: 'It fits.',
+      ...revisions(asked), expected_answer_revision: asked.direction.answerRevision,
+    }, options).plan
+  }
+  const assertWrittenPlan = (plan) => {
+    assert.equal(plan.lifecycle, 'ready_for_review')
+    assert.equal(plan.direction.summary, ready.direction.summary)
+    assert.deepEqual(plan.direction.feedback, ready.direction.feedback)
+    assert.equal(plan.profile.selectedProfile, ready.profile.selectedProfile)
+    assert.equal(plan.profile.directionRevision, plan.direction.revision)
+    assert.equal(readManagedPlanDocument(projectRoot, options).content, text)
+  }
+
+  // Two changes in a row still lead back to the plan as it was written.
+  const second = changeTo(changeTo(ready, 'First change.'), 'Second change.')
+  assert.throws(() => implementManagedPlan(projectRoot, { expected_revision: second.revision }, options), /ready for review/i)
+  const kept = keepCurrentPlan(projectRoot, revisions(second), options).plan
+  assertWrittenPlan(kept)
+  assert.throws(() => keepCurrentPlan(projectRoot, revisions(kept), options), /no change to give up/i)
+
+  // So does a new draft that stopped before it was written.
+  const drafting = selectPlanAuthoringProfile(projectRoot, {
+    selected_profile: 'technical_design', ...revisions(changeTo(kept, 'Third change.')),
+  }, options).plan
+  const keptAgain = keepCurrentPlan(projectRoot, revisions(drafting), options).plan
+  assertWrittenPlan(keptAgain)
+
+  // Once the new plan is written it is the current one.
+  const next = selectPlanAuthoringProfile(projectRoot, {
+    selected_profile: 'technical_design', ...revisions(changeTo(keptAgain, 'Final change.')),
+  }, options).plan
+  const written = writeManagedPlanDocument(projectRoot, { content: '# Plan\n\nThe new one.', expected_revision: next.revision }, options).plan
+  assert.equal(written.direction.summary, 'Final change.')
+  assert.throws(() => keepCurrentPlan(projectRoot, revisions(written), options), /no change to give up/i)
+  assert.equal(implementManagedPlan(projectRoot, { expected_revision: written.revision }, options).plan.lifecycle, 'approved')
+})
+
+test('there is no current plan to keep before one is written', (t) => {
+  const userDataPath = createPlanStorage()
+  t.after(() => fs.rmSync(userDataPath, { recursive: true, force: true }))
+  const options = { threadId: 'nothing-to-keep', userDataPath }
+  const plan = savePlanDirection(process.cwd(), { summary: 'Direction only.', expected_revision: 0 }, options).plan
+  assert.throws(() => keepCurrentPlan(process.cwd(), {
+    expected_revision: plan.revision, expected_direction_revision: plan.direction.revision,
+  }, options), /no written plan/i)
 })
 
 test('pending direction prompt binds typed answers, feedback, and exact revisions to Plan turns', () => {
@@ -897,7 +993,7 @@ test('typed Plan actions produce revision-bound synthesis and drafting prompts',
     },
   })
   assert.match(synthesisPrompt, /plan_direction_finalize/)
-  assert.match(synthesisPrompt, new RegExp(answered.action.requestId))
+  assert.ok(!synthesisPrompt.includes(answered.action.requestId), 'the model is never asked to copy the long request id')
   assert.match(synthesisPrompt, /scope: The durable Plan lifecycle\./)
 
   const finalized = finalizePlanDirectionSynthesis(process.cwd(), {
@@ -905,7 +1001,6 @@ test('typed Plan actions produce revision-bound synthesis and drafting prompts',
     expected_revision: answered.plan.revision,
     expected_direction_revision: answered.plan.direction.revision,
     expected_answer_revision: answered.plan.direction.answerRevision,
-    request_id: answered.action.requestId,
   }, { threadId, userDataPath })
   const selected = selectPlanAuthoringProfile(process.cwd(), {
     selected_profile: 'implementation', expected_revision: finalized.plan.revision,
@@ -951,33 +1046,29 @@ test('typed managed plan revision prompt batches durable annotations against the
   assert.match(prompt, /Target block: paragraph \(paragraph-42\)/)
   assert.match(prompt, /Block text: Preserve this paragraph\./)
   assert.match(prompt, /Current managed Plan\.md:/)
-  assert.match(prompt, /call plan_document_write exactly once/i)
+  assert.match(prompt, /in exactly one plan_document_write call with exact edits/i)
 })
 
-test('legacy renderer plan state migrates once without overwriting the managed authority', () => {
+test('a plan revised by edits changes only the targeted text', (t) => {
   const userDataPath = createPlanStorage()
-  const options = { threadId: 'legacy-plan-migration', userDataPath }
-  const legacy = {
-    canonicalPlan: {
-      messageId: 'legacy_message',
-      summary: 'Preserve the accepted provider direction.',
-      selectedOptionId: 'openai_first',
-      questions: [{ id: 'scope', text: 'Which provider leads?' }],
-      options: [{ id: 'openai_first', title: 'OpenAI first' }],
-    },
-    answeredQuestions: { scope: 'OpenAI account auth.' },
-  }
-
-  const first = migrateLegacyRendererPlanState(process.cwd(), legacy, options)
-  assert.equal(first.migrated, true)
-  assert.equal(first.plan.lifecycle, 'awaiting_decision')
-  assert.match(first.plan.direction.summary, /OpenAI first/)
-  assert.deepEqual(first.plan.direction.questions[0]?.answer, {
-    kind: 'custom', optionId: '', text: 'OpenAI account auth.',
-  })
-
-  const second = migrateLegacyRendererPlanState(process.cwd(), legacy, options)
-  assert.equal(second.migrated, false)
-  assert.equal(second.reason, 'already_migrated')
-  assert.equal(second.plan.revision, first.plan.revision)
+  t.after(() => fs.rmSync(userDataPath, { recursive: true, force: true }))
+  const projectRoot = createPlanProject(t)
+  const threadId = 'plan-document-edits'
+  const options = { threadId, userDataPath, allowReadyForReviewRevision: true }
+  const ready = createReviewReadyPlan({ userDataPath, projectRoot, threadId })
+  const edited = writeManagedPlanDocument(projectRoot, {
+    edits: [{ old_text: 'Preserve this paragraph.', new_text: 'Preserve this revised paragraph.' }],
+    expected_revision: ready.plan.revision,
+  }, options)
+  assert.equal(edited.document.content, ready.document.content.replace('this paragraph', 'this revised paragraph'))
+  assert.equal(edited.plan.revision, ready.plan.revision + 1)
+  assert.throws(() => writeManagedPlanDocument(projectRoot, {
+    edits: [{ old_text: 'Text that is gone.', new_text: 'x' }],
+    expected_revision: edited.plan.revision,
+  }, options), /was not found/)
+  assert.throws(() => writeManagedPlanDocument(projectRoot, {
+    content: '# Other', edits: [{ old_text: 'Preserve', new_text: 'x' }],
+    expected_revision: edited.plan.revision,
+  }, options), /content or edits, not both/)
+  assert.equal(readManagedPlanDocument(projectRoot, { threadId, userDataPath }).revision, edited.plan.revision, 'a refused edit writes nothing')
 })

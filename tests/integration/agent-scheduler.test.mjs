@@ -17,7 +17,6 @@ const EMPTY_ADMISSION_SNAPSHOT = Object.freeze({
   queuedCount: 0,
   recentSpawnCount: 0,
   nodeAttemptCount: 0,
-  reservedTokens: 0,
   reservedCostUsd: 0,
   reservedToolCalls: 0,
   runCreatedAt: 1_000,
@@ -26,7 +25,7 @@ const EMPTY_ADMISSION_SNAPSHOT = Object.freeze({
 test('current schema retains durable scheduler ownership alongside mailbox delivery leases', () => {
   const db = createSchedulerDatabase()
   try {
-    assert.equal(SCHEMA_VERSION, 29)
+    assert.equal(SCHEMA_VERSION, 40)
     const tables = new Set(db.prepare(`
       SELECT name FROM sqlite_master WHERE type = 'table'
     `).all().map((row) => row.name))
@@ -48,9 +47,7 @@ test('resource governor rejects every structural, rate, budget, and duration lim
     ['max_queued_nodes', { snapshot: { queuedCount: 12 } }],
     ['spawn_rate', { snapshot: { recentSpawnCount: 12 } }],
     ['max_attempts', { snapshot: { nodeAttemptCount: 3 } }],
-    ['token_budget', { entry: { ...baseEntry, tokenReservation: 101 }, snapshot: { reservedTokens: 9_900 } }],
-    ['cost_budget', { entry: { ...baseEntry, costReservationUsd: 0.5 }, snapshot: { reservedCostUsd: 24.75 } }],
-    ['tool_budget', { entry: { ...baseEntry, toolCallReservation: 2 }, snapshot: { reservedToolCalls: 99 } }],
+    ['cost_budget', { snapshot: { spentCostUsd: 25 } }],
     ['duration_budget', { now: 61_001 }],
   ]
 
@@ -63,6 +60,18 @@ test('resource governor rejects every structural, rate, budget, and duration lim
     })
     assert.deepEqual(result, { admitted: false, reason }, reason)
   }
+  assert.deepEqual(governor.evaluateAdmission({
+    entry: baseEntry,
+    limits: { ...TEST_POLICY_LIMITS, maxDurationMs: 0 },
+    snapshot: EMPTY_ADMISSION_SNAPSHOT,
+    now: 10_000_000,
+  }), { admitted: true, reason: null }, 'a run with no time limit is admitted at any age')
+  assert.deepEqual(governor.evaluateAdmission({
+    entry: baseEntry,
+    limits: { ...TEST_POLICY_LIMITS, maxCostUsd: 0 },
+    snapshot: { ...EMPTY_ADMISSION_SNAPSHOT, spentCostUsd: 5 },
+    now: 2_000,
+  }), { admitted: true, reason: null }, 'a cost limit of 0 means no limit')
 })
 
 test('root orchestrator fanout is bounded by run descendants instead of nested-parent fanout', () => {

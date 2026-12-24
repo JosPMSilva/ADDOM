@@ -26,6 +26,9 @@ const {
   statCachedAttachment,
   resolveCachedAttachmentFilePath,
   getAttachmentCacheRoot,
+  stageAttachmentFromBytes,
+  readCachedAttachmentBase64,
+  exportCachedAttachmentsByIds,
 } = await import('../../src/main/attachments/attachment-cache.mjs')
 const {
   stageAttachmentFromLocalFile,
@@ -70,6 +73,36 @@ test.after(() => {
   try { fs.rmSync(projectPathA, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
   try { fs.rmSync(projectPathB, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
   try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
+})
+
+test('each attachment is stored under its plain name, also when two share it', async () => {
+  const stored = []
+  for (const [fileName, name] of [['Report: 1.pdf', 'Report_ 1.pdf'], ['Report: 1.pdf', 'Report_ 1.pdf'], ['con.pdf', '_con.pdf']]) {
+    const scope = { projectId: 'names', threadId: 'names' }
+    const staged = await stageAttachmentFromBytes({ ...scope, fileName, mediaType: 'application/pdf', bytes: Buffer.from(`pdf ${stored.length}`) })
+    const { absolutePath } = await resolveCachedAttachmentFilePath(staged.descriptor.attachmentId, scope)
+    assert.equal(path.basename(absolutePath), name)
+    stored.push(absolutePath)
+  }
+  assert.equal(new Set(stored).size, 3)
+})
+
+test('corrupted cached bytes are rejected and duplicate staging creates a verified copy', async () => {
+  const opened = registerProject(projectPathA)
+  const scope = { projectId: opened.project.id, threadId: opened.activeThread.id }
+  const request = { ...scope, turnId: 'integrity-turn', mediaType: 'text/plain', bytes: Buffer.from('AAAA') }
+  const staged = await stageAttachmentFromBytes(request)
+  const id = staged.descriptor.attachmentId
+  const originalPath = (await resolveCachedAttachmentFilePath(id, scope)).absolutePath
+  await fs.promises.writeFile(originalPath, 'BBBB')
+  assert.equal((await readCachedAttachmentBase64(id, scope)).error, 'attachment_integrity_mismatch')
+  assert.equal((await resolveCachedAttachmentFilePath(id, scope)).error, 'attachment_integrity_mismatch')
+  assert.deepEqual(await exportCachedAttachmentsByIds(scope.threadId, [id]), [])
+  const restaged = await stageAttachmentFromBytes(request)
+  assert.equal(restaged.ok, true)
+  assert.notEqual(restaged.descriptor.attachmentId, id)
+  assert.equal((await readCachedAttachmentBase64(restaged.descriptor.attachmentId, scope)).base64, Buffer.from('AAAA').toString('base64'))
+  assert.equal((await stageAttachmentFromBytes(request)).descriptor.attachmentId, restaged.descriptor.attachmentId)
 })
 
 test('attachment lifecycle covers stage/stat/hydrate/export/import with remapped IDs', { concurrency: false }, async (t) => {
@@ -127,6 +160,7 @@ test('attachment lifecycle covers stage/stat/hydrate/export/import with remapped
     }])
     assert.equal(Array.isArray(hydrated[0]?.content), true)
     assert.equal(hydrated[0].content[0].type, 'image')
+    assert.equal(hydrated[0].content[0].filename, 'screen.png')
     assert.ok(String(hydrated[0].content[0].image || '').length > 0)
     assert.equal(hydrated[0].content[1].type, 'file')
     assert.ok(String(hydrated[0].content[1].data || '').length > 0)

@@ -1,7 +1,51 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createChatRunRegistry } from '../../src/main/chat/chat-run-registry.mjs'
+import { createLoopState } from '../../src/main/chat/chat-turn-state.mjs'
+import { hasActiveToolResultScopes, isToolResultScopeActive } from '../../src/main/tools/tool-result-active-scopes.mjs'
 
 const entrypoint = await import('../../src/main/ipc-handlers/chat-stream-entrypoint.mjs').catch(() => ({}))
+
+for (const order of [['old', 'new'], ['new', 'old']]) {
+  test(`replaced runs settle and release scopes through their own stream owner: ${order.join(' first, then ')}`, async () => {
+    const registry = createChatRunRegistry({ hasTerminal: () => true })
+    const releases = {}, runs = {}, handlers = {}
+    const start = (name) => entrypoint.runChatStreamWithFailureBoundary({
+      event: { sender: { id: 7 } }, payload: { threadId: 'replacement-thread', turnId: name }, runRegistry: registry,
+      handleStream: async (_event, payload) => {
+        runs[name] = registry.register(createLoopState({ loopKey: '7:replacement-thread',
+          activeThreadId: payload.threadId, activeTurnId: payload.turnId, abortController: new AbortController() }))
+        await new Promise(resolve => { releases[name] = resolve })
+      },
+    })
+    handlers.old = start('old')
+    handlers.new = start('new')
+    try {
+      assert.equal(runs.old.abortController.signal.aborted, true)
+      assert.equal(isToolResultScopeActive(runs.old), true)
+      assert.equal(isToolResultScopeActive(runs.new), true)
+      const [first, second] = order
+      releases[first]()
+      await handlers[first]
+      assert.equal(runs[first].settled, true)
+      assert.equal(isToolResultScopeActive(runs[first]), false)
+      assert.equal(runs[second].settled, false)
+      assert.equal(isToolResultScopeActive(runs[second]), true)
+      assert.equal(registry.activeLoops.get(runs.new.loopKey), first === 'old' ? runs.new : undefined)
+      assert.deepEqual(registry.select(), [runs[second]])
+      releases[second]()
+      await handlers[second]
+      await Promise.all([runs.old.settledPromise, runs.new.settledPromise])
+      assert.deepEqual(registry.select(), [])
+      assert.equal(registry.activeLoops.size, 0)
+      assert.equal(hasActiveToolResultScopes(), false)
+    } finally {
+      releases.old(); releases.new()
+      await Promise.all(Object.values(handlers))
+      for (const run of Object.values(runs)) registry.settle(run.loopKey, run)
+    }
+  })
+}
 
 test('chat stream entrypoint converts setup exceptions into a canonical failed turn and settles an orphaned run', async () => {
   assert.equal(typeof entrypoint.runChatStreamWithFailureBoundary, 'function')
@@ -35,6 +79,8 @@ test('chat stream entrypoint converts setup exceptions into a canonical failed t
   assert.equal(committed[0].message, 'ADDOM could not start this turn. Please try again.')
   assert.match(committed[0].reason, /chat_stream_setup_failure.*delivery setup exploded/i)
   assert.equal(committed[0].errorMeta.failureStage, 'stream_setup')
+  assert.equal(committed[0].errorMeta.reason, 'stream_setup_failed')
+  assert.match(committed[0].errorMeta.technicalDetails, /delivery setup exploded/)
   assert.deepEqual(settled, [{ loopKey: '7:thread-1', activeRun: run }])
 })
 

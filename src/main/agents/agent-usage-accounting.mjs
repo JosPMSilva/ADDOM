@@ -1,4 +1,5 @@
 import { validateAgentUsage } from '../../common/agents/agent-usage.mjs'
+import { groupUsageBreakdown, usageBreakdown } from '../../common/chat/usage-breakdown.mjs'
 
 function emptyUsage(scope) {
   return {
@@ -18,6 +19,14 @@ function round(value) {
 }
 
 function addUsage(left, right, scope) {
+  const measured = [left, right].filter((value) => typeof value.costAvailable === 'boolean')
+  const included = measured.length > 0 && measured.every((value) => value.costBasis === 'included_in_plan')
+  const local = measured.length > 0 && measured.every((value) => value.costBasis === 'local_no_charge')
+  const partial = measured.some(
+    (value) =>
+      value.costBasis === 'partial_reported_tokens' ||
+      (value.costAvailable === false && value.costBasis !== 'included_in_plan'),
+  )
   return {
     scope,
     inputTokens: left.inputTokens + right.inputTokens,
@@ -26,15 +35,19 @@ function addUsage(left, right, scope) {
     reasoningTokens: left.reasoningTokens + right.reasoningTokens,
     totalTokens: left.totalTokens + right.totalTokens,
     costUsd: round(left.costUsd + right.costUsd),
+    breakdown: groupUsageBreakdown([...(left.breakdown || []), ...(right.breakdown || [])]),
+    ...(measured.length
+      ? {
+          costAvailable: measured.some((value) => value.costAvailable),
+          costBasis: included ? 'included_in_plan' : local ? 'local_no_charge' : partial ? 'partial_reported_tokens' : 'reported_tokens',
+          authMethod: included ? 'chatgpt_plan' : '',
+        }
+      : {}),
     rawProviderUsage: null,
   }
 }
 
-export function calculateAgentUsageRollups({
-  nodes = [],
-  attempts = [],
-  rootNodeId,
-} = {}) {
+export function calculateAgentUsageRollups({ nodes = [], attempts = [], rootNodeId } = {}) {
   const nodeById = new Map(nodes.map((node) => [node.id, node]))
   if (!nodeById.has(rootNodeId)) throw new TypeError(`Usage root node ${rootNodeId} was not found`)
   const children = new Map(nodes.map((node) => [node.id, []]))
@@ -45,19 +58,29 @@ export function calculateAgentUsageRollups({
     }
     children.get(node.parentNodeId).push(node.id)
   }
-  const local = new Map(nodes.map((node) => [node.id, {
-    exclusive: emptyUsage('exclusive'),
-    inclusive: emptyUsage('inclusive'),
-    unknown: emptyUsage('unknown_scope'),
-    hasInclusiveProviderUsage: false,
-  }]))
+  const local = new Map(
+    nodes.map((node) => [
+      node.id,
+      {
+        exclusive: emptyUsage('exclusive'),
+        inclusive: emptyUsage('inclusive'),
+        unknown: emptyUsage('unknown_scope'),
+        hasInclusiveProviderUsage: false,
+      },
+    ]),
+  )
   const rawProviderUsage = []
   for (const attempt of attempts) {
     if (attempt.usage == null) continue
     if (!local.has(attempt.nodeId)) {
       throw new TypeError(`Usage attempt ${attempt.id} has an unknown node`)
     }
-    const usage = validateAgentUsage(attempt.usage)
+    const validated = validateAgentUsage(attempt.usage)
+    const node = nodeById.get(attempt.nodeId)
+    const usage = { ...validated, breakdown: usageBreakdown(validated, {
+      agentId: node.id, agentLabel: node.metadata?.agentDefinition?.label || node.roleLabel || node.label || '',
+      providerId: node.providerId, modelId: node.modelId,
+    }) }
     const bucket = local.get(attempt.nodeId)
     if (usage.scope === 'exclusive') {
       bucket.exclusive = addUsage(bucket.exclusive, usage, 'exclusive')

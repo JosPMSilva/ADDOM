@@ -1,5 +1,3 @@
-export const MAX_TIMELINE_ITEMS = 4000
-
 export function now() {
   return Date.now()
 }
@@ -35,17 +33,10 @@ export function toTimelineTool(activity) {
   }
 }
 
-export function trimTimeline(items, maxItems = MAX_TIMELINE_ITEMS) {
-  if (!Array.isArray(items)) return []
-  return items.length > maxItems
-    ? items.slice(items.length - maxItems)
-    : items
-}
-
 export function upsertTimelineMessage(timeline, messageId, messageBuilder) {
   const id = String(messageId ?? '').trim()
   if (!id || typeof messageBuilder !== 'function') {
-    return trimTimeline(Array.isArray(timeline) ? timeline : [])
+    return Array.isArray(timeline) ? timeline : []
   }
 
   const rows = Array.isArray(timeline) ? timeline : []
@@ -56,9 +47,9 @@ export function upsertTimelineMessage(timeline, messageId, messageBuilder) {
 
   const nextMessage = messageBuilder(existingEntry?.message ?? null)
   if (!nextMessage || typeof nextMessage !== 'object') {
-    return trimTimeline(rows.filter((item) => !(
+    return rows.filter((item) => !(
       item?.kind === 'message' && item?.message?.id === id
-    )))
+    ))
   }
 
   const nextEntry = {
@@ -68,7 +59,7 @@ export function upsertTimelineMessage(timeline, messageId, messageBuilder) {
     message: nextMessage,
   }
 
-  if (existingIndex < 0) return trimTimeline([...rows, nextEntry])
+  if (existingIndex < 0) return [...rows, nextEntry]
 
   const nextRows = []
   for (let index = 0; index < rows.length; index += 1) {
@@ -79,7 +70,7 @@ export function upsertTimelineMessage(timeline, messageId, messageBuilder) {
     }
     nextRows.push(item)
   }
-  return trimTimeline(nextRows)
+  return nextRows
 }
 
 export function resolveStreamingIndexes(state, id) {

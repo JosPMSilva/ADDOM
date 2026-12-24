@@ -1,11 +1,11 @@
-import { buildSafeProviderTruncationOccupancyEstimate } from '../../common/chat/provider-truncation-budget-policy.mjs'
-import { listTimeline } from '../workspace/workspace-store.mjs'
+import { resolvePromptBudgetGateEstimateTokens } from '../../common/chat/provider-truncation-budget-policy.mjs'
+import { getDb } from '../memory/db.mjs'
+import { mapEventRow } from '../workspace/workspace-store-utils.mjs'
 import {
   applyAdaptiveBudgetDiagnosticsState,
   buildAdaptiveBudgetUserExplanation,
 } from './chat-runtime-diagnostics.mjs'
 import { estimateDispatchedPromptOccupancy } from './context-occupancy-estimator.mjs'
-import { applyMemoryContextBudgetToHistory } from './memory-context-budget.mjs'
 import { buildPromptBudgetDiagnosticSnapshot } from './provider-prompt-budget-profile.mjs'
 import {
   createPromptBudgetHardLimitError,
@@ -13,28 +13,25 @@ import {
   resolvePromptBudgetHardLimitTokens,
   shouldBlockForPromptBudgetHardLimit,
 } from './chat-stream-precall-budget.mjs'
-import {
-  injectCompactionImminentAwareness,
-  injectProviderChainResumedAfterHandoff,
-  resolveCarryForwardSource,
-} from './chat-stream-precall-compaction-helpers.mjs'
-import { pruneOldToolResultHistory } from './tool-result-history-pruning.mjs'
 import { commitProjectedTimelineEvent } from './canonical-root-event-writer.mjs'
 
 function normalizeId(value = '') {
   return String(value || '').trim()
 }
 
-export function resolveLatestPersistedContextUsage(threadId = '') {
+export function resolveLatestPersistedContextUsage(threadId = '', { providerId = '', model = '' } = {}) {
   const normalizedThreadId = normalizeId(threadId)
   if (!normalizedThreadId) return null
   try {
-    const rows = listTimeline(normalizedThreadId, { limit: 250 })
-    for (let index = rows.length - 1; index >= 0; index -= 1) {
-      const row = rows[index]
-      if (String(row?.kind || '').trim() !== 'chat_usage') continue
+    const rows = getDb().prepare("SELECT * FROM chat_events WHERE thread_id = ? AND kind = 'chat_usage' ORDER BY event_id DESC")
+      .iterate(normalizedThreadId)
+    for (const stored of rows) {
+      const row = mapEventRow(stored)
       const meta = row?.meta && typeof row.meta === 'object' ? row.meta : null
       if (!meta) continue
+      if (meta.spendOnly === true) continue
+      if (providerId && meta.providerId !== providerId) continue
+      if (model && (meta.modelId || meta.model) !== model) continue
       return meta
     }
   } catch {
@@ -68,6 +65,9 @@ export function emitAdaptiveBudgetUserNote({
 }
 
 export async function applyPreCallHistoryConditioning({
+  authMethod = 'api_key',
+  requestContext = null,
+  providerRuntimeSettings = null,
   history = [],
   compaction = null,
   preparedHistory = null,
@@ -76,25 +76,18 @@ export async function applyPreCallHistoryConditioning({
   persistTimelineEvent = () => {},
   activeThreadId = '',
   activeTurnId = '',
-  continuityPacketPayload = null,
   errorDiagnostics = {},
   resolvedPromptBudgetProfile = null,
   providerId = '',
   model = '',
-  effectiveCompactionStrategyMode = '',
-  providerChainCompactionAppliedAutomatic = false,
-  continuityInput = null,
-  preCallOccupancyEstimateTokens = 0,
   activeToolDefinitions = {},
+  countAnchor = null,
   effectivePromptBudget = {},
   estimateHistoryTokens,
   compactHistoryForContextWindow,
   applyCompactionIfNeeded,
   apiKey = '',
   loop = null,
-  selectedCompactionMode = '',
-  compactionEventPhase = '',
-  canonicalHandoffUsed = null,
 } = {}) {
   applyCompactionIfNeeded({
     compaction,
@@ -107,152 +100,28 @@ export async function applyPreCallHistoryConditioning({
     turnId: activeTurnId,
   })
 
-  const shouldTightenMemoryForContinuity = (
-    continuityPacketPayload
-    && Number(errorDiagnostics.memoryContextNodeCount || 0) > 0
-    && (
-      String(resolvedPromptBudgetProfile?.strictness || '').trim().toLowerCase() === 'strict'
-      || errorDiagnostics.continuityPacketBudgetReductionApplied === true
-    )
-  )
-  const memoryContextBudgetReduction = shouldTightenMemoryForContinuity
-    ? applyMemoryContextBudgetToHistory(history, {
-      maxNodes: Number(
-        resolvedPromptBudgetProfile?.memoryTightMaxNodes
-        || resolvedPromptBudgetProfile?.memoryMaxNodes
-        || errorDiagnostics.memoryContextNodeCount
-        || 0
-      ) || 0,
-      maxTokens: Number(
-        resolvedPromptBudgetProfile?.memoryTightBudgetTokens
-        || resolvedPromptBudgetProfile?.memoryBudgetTokens
-        || errorDiagnostics.memoryContextEstimatedTokens
-        || 0
-      ) || 0,
-    })
-    : null
-  if (memoryContextBudgetReduction?.diagnostics?.applied === true && Array.isArray(memoryContextBudgetReduction.history)) {
-    history.length = 0
-    history.push(...memoryContextBudgetReduction.history)
-    persistTimelineEvent('memory_context_budget_reduced', {
-      role: 'system',
-      content: `Memory context reduced from ${Number(memoryContextBudgetReduction.diagnostics.originalNodeCount || 0) || 0} nodes to ${Number(memoryContextBudgetReduction.diagnostics.reducedNodeCount || 0) || 0} before provider dispatch.`,
-      meta: {
-        threadId: activeThreadId,
-        turnId: activeTurnId,
-        providerId: String(providerId || '').trim().toLowerCase(),
-        model: String(model || '').trim(),
-        ...memoryContextBudgetReduction.diagnostics,
-      },
-    })
-  }
-  if (memoryContextBudgetReduction?.diagnostics) {
-    errorDiagnostics.memoryContextBudgetReductionApplied = memoryContextBudgetReduction.diagnostics.applied === true
-    errorDiagnostics.memoryContextBudgetReductionReasons = [
-      ...(memoryContextBudgetReduction.diagnostics.reducedByNodes ? ['tight_node_cap'] : []),
-      ...(memoryContextBudgetReduction.diagnostics.reducedByTokens ? ['tight_token_cap'] : []),
-    ]
-    errorDiagnostics.memoryContextNodeCount = Number(
-      memoryContextBudgetReduction.diagnostics.reducedNodeCount
-      || errorDiagnostics.memoryContextNodeCount
-      || 0
-    ) || 0
-    errorDiagnostics.memoryContextEstimatedTokens = Number(
-      memoryContextBudgetReduction.diagnostics.reducedTokens
-      || errorDiagnostics.memoryContextEstimatedTokens
-      || 0
-    ) || 0
-  }
+  const promptBudgetHardLimitTokens = resolvePromptBudgetHardLimitTokens({ promptBudgetProfile: resolvedPromptBudgetProfile, effectivePromptBudget })
 
-  const toolResultHistoryPruning = pruneOldToolResultHistory({
-    history,
-    promptBudgetProfile: resolvedPromptBudgetProfile,
+  // The count of the request as dispatched (Turn State included), anchored to
+  // the route's last measured request; one checkpoint apart, the estimate.
+  const estimateDispatch = (rows) => estimateDispatchedPromptOccupancy({
+    history: rows, activeToolDefinitions, providerId, model, authMethod, countAnchor, providerRuntimeSettings,
+    threadId: activeThreadId, requestContext, outputReserveTokens: effectivePromptBudget.outputReserveTokens,
   })
-  const toolResultHistoryPruningDiagnostics = toolResultHistoryPruning?.diagnostics || {}
-  if (toolResultHistoryPruningDiagnostics.applied === true && Array.isArray(toolResultHistoryPruning.history)) {
-    history.length = 0
-    history.push(...toolResultHistoryPruning.history)
-    persistTimelineEvent('tool_result_history_pruned', {
-      role: 'system',
-      content: `Old tool result history pruning replaced ${Number(toolResultHistoryPruningDiagnostics.prunedCount || 0) || 0} result${Number(toolResultHistoryPruningDiagnostics.prunedCount || 0) === 1 ? '' : 's'} before provider dispatch.`,
-      meta: {
-        threadId: activeThreadId,
-        turnId: activeTurnId,
-        providerId: String(providerId || '').trim().toLowerCase(),
-        model: String(model || '').trim(),
-        ...toolResultHistoryPruningDiagnostics,
-      },
-    })
-  }
-  errorDiagnostics.toolResultHistoryPruningApplied = toolResultHistoryPruningDiagnostics.applied === true
-  errorDiagnostics.toolResultHistoryPrunedCount = Number(toolResultHistoryPruningDiagnostics.prunedCount || 0) || 0
-  errorDiagnostics.toolResultHistoryProtectedCriticalCount = Number(toolResultHistoryPruningDiagnostics.protectedCriticalCount || 0) || 0
-  errorDiagnostics.toolResultHistoryProtectedByRecentBudgetCount = Number(toolResultHistoryPruningDiagnostics.protectedByRecentBudgetCount || 0) || 0
-  errorDiagnostics.toolResultHistoryPrunedChars = Number(toolResultHistoryPruningDiagnostics.prunedToolResultChars || 0) || 0
-  errorDiagnostics.toolResultHistoryEstimatedSavedTokens = Number(toolResultHistoryPruningDiagnostics.estimatedSavedToolResultTokens || 0) || 0
-
+  // Condition the same full request that the final gate checks, against the tightest known ceiling.
   const promptBudgetGuard = await enforceEffectivePromptBudget({
+    authMethod,
+    configuredTriggerTokens: providerRuntimeSettings?.[providerId]?.autoCompactTokenLimit || 0,
+    activeToolDefinitions,
     history,
-    effectivePromptBudget,
-    estimateHistoryTokens,
+    effectivePromptBudget: { ...effectivePromptBudget, effectivePromptBudgetTokens: promptBudgetHardLimitTokens },
+    estimateHistoryTokens: (rows) => estimateDispatch(rows).tokenEstimate,
     compactHistoryForContextWindow,
     applyCompactionIfNeeded,
-    modelContext,
-    providerId,
-    model,
-    apiKey,
-    loop,
-    send,
-    persistTimelineEvent,
+    modelContext, providerId, model, apiKey, loop, send, persistTimelineEvent,
     threadId: activeThreadId,
     turnId: activeTurnId,
   })
-
-  let nextCanonicalHandoffUsed = canonicalHandoffUsed
-  if (providerChainCompactionAppliedAutomatic) {
-    injectProviderChainResumedAfterHandoff({
-      history,
-      continuityInput,
-      selectedStrategyMode: effectiveCompactionStrategyMode,
-      compactionEventType: 'provider_chain_compaction',
-      providerId: String(providerId || '').trim().toLowerCase(),
-      threadId: activeThreadId,
-      turnId: activeTurnId,
-      persistTimelineEvent,
-    })
-    injectCompactionImminentAwareness({
-      history,
-      continuityInput,
-      selectedStrategyMode: effectiveCompactionStrategyMode,
-      occurred: true,
-      type: 'provider_chain_compaction',
-      phase: 'resumed_after',
-      source: 'provider',
-      confidence: 'explicit',
-      providerId: String(providerId || '').trim().toLowerCase(),
-      threadId: activeThreadId,
-      turnId: activeTurnId,
-      preCallOccupancyEstimateTokens,
-      modelLimitTokens: Number(modelContext?.limitTokens || 0) || 0,
-      note: 'Provider chain compaction applied; continue from compacted chain.',
-      persistTimelineEvent,
-    })
-    nextCanonicalHandoffUsed = true
-  }
-
-  const resolvedCarryForwardSource = resolveCarryForwardSource({
-    history,
-    packetPayload: continuityPacketPayload,
-    compactionPayload: compaction,
-  })
-  const nextCarryForwardSource = resolvedCarryForwardSource === 'none' ? '' : resolvedCarryForwardSource
-  const canonicalFromCarryForwardSource = (
-    nextCarryForwardSource === 'both'
-    || nextCarryForwardSource === 'compaction_handoff_only'
-  )
-  if (compactionEventPhase === 'resumed_after' || nextCarryForwardSource) {
-    nextCanonicalHandoffUsed = canonicalFromCarryForwardSource
-  }
 
   const promptOccupancyEstimateTokens = Number(
     promptBudgetGuard.promptOccupancyEstimateTokens || estimateHistoryTokens(history),
@@ -260,19 +129,11 @@ export async function applyPreCallHistoryConditioning({
   const promptBudgetGuardSafePromptOccupancyEstimateTokens = Number(
     promptBudgetGuard.safePromptOccupancyEstimateTokens || 0,
   ) || 0
-  const dispatchedPromptOccupancyEstimate = estimateDispatchedPromptOccupancy({
-    history,
-    activeToolDefinitions,
-    providerId,
-    model,
-    outputReserveTokens: effectivePromptBudget.outputReserveTokens,
-  })
+  const dispatchedPromptOccupancyEstimate = estimateDispatch(history)
   const effectivePromptOccupancyEstimateTokens = Number(
     dispatchedPromptOccupancyEstimate.tokenEstimate || promptOccupancyEstimateTokens,
   ) || 0
-  const safePromptOccupancyEstimateTokens = buildSafeProviderTruncationOccupancyEstimate(
-    effectivePromptOccupancyEstimateTokens,
-  )
+  const safePromptOccupancyEstimateTokens = resolvePromptBudgetGateEstimateTokens(effectivePromptOccupancyEstimateTokens)
   const guardedPromptOccupancyEstimateTokens = Math.max(
     promptOccupancyEstimateTokens,
     effectivePromptOccupancyEstimateTokens,
@@ -291,9 +152,6 @@ export async function applyPreCallHistoryConditioning({
   const promptBudgetDominantContributors = Array.isArray(promptOccupancyEstimateDiagnostics?.dominantContributors)
     ? promptOccupancyEstimateDiagnostics.dominantContributors
     : []
-  const promptBudgetHardLimitTokens = resolvePromptBudgetHardLimitTokens({
-    promptBudgetProfile: resolvedPromptBudgetProfile,
-  })
   const promptBudgetHardLimitExceeded = shouldBlockForPromptBudgetHardLimit({
     safeEstimateTokens: guardedSafePromptOccupancyEstimateTokens,
     hardLimitTokens: promptBudgetHardLimitTokens,
@@ -313,12 +171,9 @@ export async function applyPreCallHistoryConditioning({
   errorDiagnostics.promptBudgetHardLimitExceeded = promptBudgetHardLimitExceeded
   errorDiagnostics.promptBudgetGuardApplied = promptBudgetGuard.enforced === true
   errorDiagnostics.promptBudgetAggressiveCompactionApplied = promptBudgetGuard.aggressiveCompactionApplied === true
-  errorDiagnostics.promptBudgetTrimmedMessages = Number(promptBudgetGuard.trimmedMessages || 0) || 0
   errorDiagnostics.preflightBudgetAction = promptBudgetHardLimitExceeded
     ? 'blocked'
-    : (promptBudgetGuard.enforced === true
-        ? 'compacted_history'
-        : (toolResultHistoryPruningDiagnostics.applied === true ? 'pruned_old_tool_results' : 'none'))
+    : (promptBudgetGuard.enforced === true ? 'compacted_history' : 'none')
   errorDiagnostics.historyMessageCount = Array.isArray(history) ? history.length : errorDiagnostics.historyMessageCount
 
   if (promptBudgetHardLimitExceeded) {
@@ -339,9 +194,6 @@ export async function applyPreCallHistoryConditioning({
         promptBudgetDominantContributors,
         promptBudgetGuardApplied: promptBudgetGuard.enforced === true,
         promptBudgetAggressiveCompactionApplied: promptBudgetGuard.aggressiveCompactionApplied === true,
-        promptBudgetTrimmedMessages: Number(promptBudgetGuard.trimmedMessages || 0) || 0,
-        toolResultHistoryPruningApplied: toolResultHistoryPruningDiagnostics.applied === true,
-        toolResultHistoryPrunedCount: Number(toolResultHistoryPruningDiagnostics.prunedCount || 0) || 0,
       },
     })
     throw createPromptBudgetHardLimitError({
@@ -356,8 +208,6 @@ export async function applyPreCallHistoryConditioning({
   }
 
   return {
-    carryForwardSource: nextCarryForwardSource,
-    canonicalHandoffUsed: nextCanonicalHandoffUsed,
     promptOccupancyEstimateTokens: effectivePromptOccupancyEstimateTokens,
     promptOccupancyEstimateConfidence: String(
       dispatchedPromptOccupancyEstimate.occupancyConfidence || 'rough_estimate'
@@ -365,6 +215,6 @@ export async function applyPreCallHistoryConditioning({
     promptOccupancyEstimateMethod: String(
       dispatchedPromptOccupancyEstimate.occupancyMethod || 'history_estimate'
     ),
-    selectedCompactionMode: String(selectedCompactionMode || ''),
+    promptBudgetCompaction: promptBudgetGuard.compaction || null,
   }
 }

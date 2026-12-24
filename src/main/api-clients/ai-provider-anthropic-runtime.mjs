@@ -1,4 +1,3 @@
-import { normalizeUsage } from './ai-provider-stream-utils.mjs'
 import { resolveProviderProcessingMode } from '../../common/api-clients/provider-processing-mode.mjs'
 
 export const ANTHROPIC_FAST_MODE_BETA = 'fast-mode-2026-02-01'
@@ -34,8 +33,8 @@ function readAnthropicReasoningMetadata(source = null) {
   if (!anthropic) return null
   const signature = trimString(anthropic.signature)
   const redactedData = trimString(anthropic.redactedData)
-  if (signature) return { signature }
-  if (redactedData) return { redactedData }
+  if (signature) return { signature: anthropic.signature }
+  if (redactedData) return { redactedData: anthropic.redactedData }
   return null
 }
 
@@ -54,76 +53,37 @@ function normalizeAnthropicReasoningHistoryPart(part = null) {
   }
 }
 
-function normalizeAnthropicAppliedEdits(contextManagement = null) {
-  const appliedEdits = Array.isArray(contextManagement?.appliedEdits)
-    ? contextManagement.appliedEdits
-    : []
-  return appliedEdits
-    .map((edit) => String(edit?.type || '').trim())
-    .filter(Boolean)
-}
-
 export function extractAnthropicReasoningHistoryParts(reasoningParts = []) {
   return (Array.isArray(reasoningParts) ? reasoningParts : [])
     .map((part) => normalizeAnthropicReasoningHistoryPart(part))
     .filter(Boolean)
 }
 
-export function extractAnthropicResponseMeta(providerMetadata = null, response = null, fallbackModelId = '', rawStreamMeta = null) {
+// Pings arrive while a thinking block that is not displayed runs, and are the only sign of life then.
+// Opus 5.6 and Sonnet 5.6 send their summary after the reasoning ends, and empty thinking deltas
+// until then. platform.claude.com/docs/en/build-with-claude/streaming, read 2026-12-21.
+export function createAnthropicRawStreamMetaCollector() {
+  return {
+    isProgressChunk(rawValue) {
+      const type = String(rawValue?.type || '')
+      return type === 'ping'
+        || (type === 'content_block_start' && /thinking$/.test(String(rawValue?.content_block?.type || '')))
+        || (type === 'content_block_delta' && /^(signature|thinking)_delta$/.test(String(rawValue?.delta?.type || '')))
+    },
+  }
+}
+
+export function extractAnthropicResponseMeta(providerMetadata = null, response = null, fallbackModelId = '') {
   const anthropicMetadata = providerMetadata?.anthropic && typeof providerMetadata.anthropic === 'object'
     ? providerMetadata.anthropic
     : {}
-  const contextManagement = anthropicMetadata?.contextManagement && typeof anthropicMetadata.contextManagement === 'object'
-    ? anthropicMetadata.contextManagement
-    : null
-  const appliedEdits = normalizeAnthropicAppliedEdits(contextManagement)
-  const iterations = Array.isArray(anthropicMetadata?.iterations)
-    ? anthropicMetadata.iterations
-      .map((iteration) => {
-        const type = String(iteration?.type || '').trim().toLowerCase()
-        if (!type) return null
-        return {
-          type,
-          inputTokens: Number(iteration?.inputTokens || 0) || 0,
-          outputTokens: Number(iteration?.outputTokens || 0) || 0,
-        }
-      })
-      .filter(Boolean)
-    : []
-  const compactionApplied = appliedEdits.includes('compact_20260112')
-  const compactionSummaryDetected = rawStreamMeta?.compactionSummaryDetected === true
-  const contextManagementApplied = appliedEdits.length > 0
-  const usageTelemetry = normalizeUsage(
-    anthropicMetadata?.usage
-    || anthropicMetadata?.rawUsage
-    || response?.usage
-    || null,
-  )
+  const modelId = String(response?.modelId || response?.model || fallbackModelId || '').trim()
   const processingMode = resolveProviderProcessingMode({
     providerId: 'anthropic',
-    modelId: String(response?.modelId || response?.model || fallbackModelId || '').trim(),
+    modelId,
     authMethod: 'api_key',
     providerConfigured: true,
     returnedProviderMode: anthropicMetadata?.usage?.speed || anthropicMetadata?.speed,
   }).returnedMode
-
-  if (!contextManagementApplied && !compactionSummaryDetected && iterations.length === 0 && !processingMode) {
-    return null
-  }
-
-  return {
-    providerId: 'anthropic',
-    modelId: String(response?.modelId || response?.model || fallbackModelId || '').trim(),
-    contextManagementApplied,
-    contextManagementAppliedEdits: appliedEdits,
-    compactionApplied,
-    compactionSummaryDetected,
-    ...(processingMode ? { processingMode } : {}),
-    usageSemantics: {
-      currentTurnInputMayExcludeCompaction: iterations.length > 0,
-      billedTotalsDerivedFromIterations: iterations.length > 0,
-    },
-    ...(usageTelemetry ? { usageTelemetry } : {}),
-    usageIterations: iterations,
-  }
+  return processingMode ? { providerId: 'anthropic', modelId, processingMode } : null
 }

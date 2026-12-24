@@ -43,12 +43,20 @@ test('parses @role mention syntax (single and fanout) for root agent orchestrati
   assert.equal(single?.tasks?.[0]?.agentRoleId, 'role_sec_1')
   assert.equal(single?.instruction, 'audit auth flow')
 
-  const fanout = parseDirectAgentCommand('@{Security Reviewer} @{Performance Analyst} review this file', ROLES)
+  const fanout = parseDirectAgentCommand('@role_sec_1 @role_perf_1 review this file', ROLES)
   assert.equal(fanout?.ok, true)
   assert.equal(fanout?.route, 'orchestrated_fanout')
   assert.equal(fanout?.tasks?.length, 2)
   assert.equal(fanout?.tasks?.[0]?.agentRoleId, 'role_sec_1')
   assert.equal(fanout?.tasks?.[1]?.agentRoleId, 'role_perf_1')
+})
+
+test('brace syntax is literal, including leading role names and a suffix after an explicit ID command', () => {
+  for (const text of ['@{Security Reviewer} review', '@{a=1}', 'HEAD@{1}', '@types/node']) {
+    assert.equal(isDirectAgentCommandText(text), false)
+    assert.equal(parseDirectAgentCommand(text, ROLES), null)
+  }
+  assert.equal(parseDirectAgentCommand('@role_sec_1 @{Performance Analyst} literal', ROLES).instruction, '@{Performance Analyst} literal')
 })
 
 test('returns actionable error for unknown roles', () => {

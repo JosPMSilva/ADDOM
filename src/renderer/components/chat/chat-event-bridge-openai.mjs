@@ -1,28 +1,12 @@
-import { buildCompactionUserFacingLines } from '../../../common/chat/compaction-diagnostics.mjs'
+import { outputLimitMetadata, isOutputLimitStop } from '../../../common/chat/output-limit-stop.mjs'
 import {
   buildOpenAIProviderToolInputSummaryActivity as buildProviderToolInputSummaryActivity,
   resolveProviderToolInputActivityId,
 } from './provider-tool-input-summary.mjs'
-import { buildOpenAIAccountNativeActivityRows as buildNativeActivityRows } from './chat-event-bridge-openai-native-activity.mjs'
 import { buildProviderToolOutputActivity } from './chat-event-bridge-openai-tool-output.mjs'
 
 function normalizeId(value = '') {
   return String(value || '').trim()
-}
-
-function resolveOpenAICompactionActivityId(payload = {}) {
-  const explicitId = normalizeId(payload?.activityId)
-  if (explicitId) return explicitId
-  const threadId = normalizeId(payload?.threadId)
-  const turnId = normalizeId(payload?.turnId)
-  const mode = normalizeId(payload?.mode).toLowerCase() || 'automatic'
-  const compactionEventType = normalizeId(payload?.compactionEventType).toLowerCase()
-    || normalizeId(payload?.selectedCompactionMode).toLowerCase()
-    || 'provider_compaction'
-  if (threadId && turnId) return `openai_compaction:${threadId}:${turnId}:${mode}:${compactionEventType}`
-  if (turnId) return `openai_compaction:${turnId}:${mode}:${compactionEventType}`
-  if (threadId) return `openai_compaction:${threadId}:${mode}:${compactionEventType}`
-  return `openai_compaction:${mode}:${compactionEventType}`
 }
 
 import i18n from '../../i18n/init.mjs'
@@ -49,10 +33,6 @@ function translateOpenAIEventText(key, defaultValue, options = {}) {
   return interpolateOpenAIEventText(defaultValue, safeOptions)
 }
 
-function isCodexThreadCompaction(payload = {}) {
-  return normalizeId(payload?.selectedCompactionMode).toLowerCase() === 'codex_thread_compaction'
-    || normalizeId(payload?.compactionEventType).toLowerCase() === 'codex_thread_compaction'
-}
 
 function resolveStoreState(useChatStore) {
   if (!useChatStore || typeof useChatStore.getState !== 'function') return null
@@ -66,10 +46,6 @@ function normalizeProviderToolStatusType(payload = {}) {
 function normalizeProviderToolName(payload = {}, fallback = 'tool') {
   const value = String(payload?.toolName || '').trim()
   return value || fallback
-}
-
-export function buildOpenAIAccountNativeActivityRows(payload = {}) {
-  return buildNativeActivityRows(payload, translateOpenAIEventText)
 }
 
 export function buildOpenAISourceUrlActivity(payload = {}) {
@@ -121,8 +97,9 @@ export function buildOpenAISourceDocumentActivity(payload = {}) {
 
 export function buildOpenAIProviderToolStatusActivity(payload = {}) {
   const toolName = String(payload?.toolName || '').trim()
-  const statusType = String(payload?.type || '').trim().toLowerCase()
-  const activityKind = normalizeId(payload?.activityKind)
+  const statusType = String(payload?.type || payload?.status || '').trim().toLowerCase()
+  const agentName = String(payload?.agentName || '').trim()
+  const emittedAt = Number(payload?.emittedAt || 0) || 0
   const toolCallId = normalizeId(payload?.toolCallId)
   const turnId = normalizeId(payload?.turnId)
   const stableId = toolCallId && turnId ? `provider_tool:${turnId}:${toolCallId}` : ''
@@ -136,33 +113,10 @@ export function buildOpenAIProviderToolStatusActivity(payload = {}) {
     providerId: payload?.providerId,
     model: payload?.model,
     toolName,
+    ...(agentName ? { agentName } : {}),
+    ...(emittedAt > 0 ? { createdAt: emittedAt, updatedAt: emittedAt, startedAt: emittedAt, finishedAt: emittedAt } : {}),
     ...(toolCallId ? { stepId: toolCallId } : {}),
-    label: activityKind === 'openai_account_model_reroute'
-      ? translateOpenAIEventText(
-        'core:executionStream.bridge.providerTool.modelRerouted',
-        'Model rerouted',
-      )
-      : activityKind === 'openai_account_config_warning'
-      ? translateOpenAIEventText(
-        'core:executionStream.bridge.providerTool.configWarning',
-        'Configuration warning',
-      )
-      : activityKind === 'openai_account_hook'
-      ? translateOpenAIEventText(
-        'core:executionStream.bridge.providerTool.hook',
-        'Hook',
-      )
-      : activityKind === 'openai_account_auto_approval_review'
-      ? translateOpenAIEventText(
-        'core:executionStream.bridge.providerTool.autoApprovalReview',
-        'Automatic approval review',
-      )
-      : activityKind === 'openai_account_turn_error'
-      ? translateOpenAIEventText(
-        'core:executionStream.bridge.providerTool.providerError',
-        'Provider error',
-      )
-      : statusType === 'completed'
+    label: statusType === 'completed'
       ? translateOpenAIEventText(
         'core:executionStream.bridge.providerTool.output',
         'Provider tool output: {{toolName}}',
@@ -206,10 +160,6 @@ export function buildOpenAIContinuityStatusActivity(payload = {}) {
   const configuredTransportMode = normalizeId(payload?.configuredTransportMode)
   const transportSelectionReason = normalizeId(payload?.transportSelectionReason)
   const websocketReuseMode = normalizeId(payload?.websocketReuseMode)
-  const compactionStrategy = normalizeId(payload?.compactionStrategy)
-  const effectiveCompactionTransport = normalizeId(payload?.effectiveCompactionTransport)
-  const accountDelegationBackend = normalizeId(payload?.accountDelegationBackend).toLowerCase()
-  const accountCollaborationModeId = normalizeId(payload?.accountCollaborationModeId)
   const reconnectAttempt = Number(payload?.websocketReconnectAttempt || 0) || 0
   const reconnectMaxAttempts = Number(payload?.websocketReconnectMaxAttempts || 0) || 0
   const reconnectReason = normalizeId(payload?.websocketReconnectReason)
@@ -218,14 +168,6 @@ export function buildOpenAIContinuityStatusActivity(payload = {}) {
   const websocketBypassReason = normalizeId(payload?.websocketBypassReason)
   const websocketStoredResponseRecoveryAttempted = payload?.websocketStoredResponseRecoveryAttempted === true
   const websocketRecoveredFromStoredResponse = payload?.websocketRecoveredFromStoredResponse === true
-  const nativeActivityRows = buildOpenAIAccountNativeActivityRows(payload)
-  const nativeActivityKinds = nativeActivityRows
-    .map((row) => String(row.eventKind || '').replace('openai_account_native_', ''))
-  const nativeCommands = payload?.accountNativeActivity?.commandExecution
-  if (
-    !nativeActivityKinds.includes('command_execution')
-    && (nativeCommands?.itemIds?.length > 0 || nativeCommands?.commands?.length > 0)
-  ) nativeActivityKinds.push('command_execution')
   const hostedToolIds = Array.isArray(payload?.hostedToolIds)
     ? payload.hostedToolIds.map((value) => normalizeId(value)).filter(Boolean)
     : null
@@ -251,8 +193,6 @@ export function buildOpenAIContinuityStatusActivity(payload = {}) {
       transportMode ? `transport_mode: ${transportMode}` : '',
       configuredTransportMode ? `configured_transport_mode: ${configuredTransportMode}` : '',
       transportSelectionReason ? `transport_selection_reason: ${transportSelectionReason}` : '',
-      accountDelegationBackend ? `delegation_backend: ${accountDelegationBackend}` : '',
-      accountCollaborationModeId ? `native_collaboration_mode: ${accountCollaborationModeId}` : '',
       websocketReuseMode ? `websocket_reuse_mode: ${websocketReuseMode}` : '',
       typeof payload?.websocketPooledConnection === 'boolean'
         ? `websocket_pooled_connection: ${payload.websocketPooledConnection ? 'true' : 'false'}`
@@ -269,19 +209,7 @@ export function buildOpenAIContinuityStatusActivity(payload = {}) {
       websocketStoredResponseRecoveryAttempted ? 'websocket_stored_response_recovery_attempted: true' : '',
       websocketRecoveredFromStoredResponse ? 'websocket_recovered_from_stored_response: true' : '',
       payload?.promptCachingEnabled === true ? 'prompt_cache: enabled' : 'prompt_cache: disabled',
-      compactionStrategy ? `compaction_strategy: ${compactionStrategy}` : '',
-      effectiveCompactionTransport ? `effective_compaction_transport: ${effectiveCompactionTransport}` : '',
-      ...buildCompactionUserFacingLines(payload),
-      typeof payload?.serverSideCompactionEnabled === 'boolean'
-        ? `server_side_compaction: ${payload.serverSideCompactionEnabled ? 'enabled' : 'disabled'}`
-        : '',
-      Number(payload?.serverSideCompactionThresholdTokens || 0) > 0
-        ? `server_side_threshold_tokens: ${Number(payload.serverSideCompactionThresholdTokens)}`
-        : '',
       serviceTier ? `service_tier: ${serviceTier}` : '',
-      nativeActivityKinds.length > 0
-        ? `native_items: ${nativeActivityKinds.join(', ')}`
-        : '',
       Array.isArray(hostedToolIds) ? `hosted_tools: ${hostedToolIds.join(', ') || 'none'}` : '',
     ].filter(Boolean).join('\n'),
   }
@@ -327,11 +255,6 @@ export function buildOpenAIWebSocketReconnectActivity(payload = {}) {
       'Reconnected after retry {{attempt}}/{{maxAttempts}}',
       { attempt, maxAttempts: maxAttempts || attempt || 1 },
     )
-  } else if (status === 'bypassed') {
-    label = translateOpenAIEventText(
-      'core:executionStream.bridge.websocket.bypassed',
-      'Using the standard OpenAI transport for this turn',
-    )
   } else if (status === 'fallback') {
     type = 'warning'
     label = translateOpenAIEventText(
@@ -370,68 +293,6 @@ export function buildOpenAIWebSocketReconnectActivity(payload = {}) {
   }
 }
 
-export function buildOpenAICompactionEventActivity(payload = {}) {
-  const status = normalizeId(payload?.status).toLowerCase()
-  const mode = normalizeId(payload?.mode).toLowerCase()
-  const requested = status === 'requested'
-  const running = status === 'running'
-  const reason = normalizeId(payload?.reason)
-  const applied = status === 'applied'
-  const codexThreadCompaction = isCodexThreadCompaction(payload)
-  const milestoneDetail = codexThreadCompaction
-    ? translateOpenAIEventText(
-      'core:executionStream.compaction.milestoneDetail.codexThreadCompaction',
-      'Codex account thread compaction',
-    )
-    : (mode === 'automatic'
-      ? translateOpenAIEventText(
-        'core:executionStream.compaction.milestoneDetail.providerServerSide',
-        'OpenAI server-side compaction',
-      )
-      : translateOpenAIEventText(
-        'core:executionStream.compaction.milestoneDetail.manualServerSide',
-        'OpenAI manual server-side compaction',
-      ))
-
-  return {
-    id: resolveOpenAICompactionActivityId(payload),
-    coalesce: true,
-    type: requested || running || applied ? 'info' : 'warning',
-    threadId: payload?.threadId,
-    turnId: payload?.turnId,
-    status,
-    eventKind: 'openai_compaction_event',
-    providerId: payload?.providerId,
-    model: payload?.model,
-    accountBridgeThreadId: normalizeId(payload?.accountBridgeThreadId),
-    accountBridgeTurnId: normalizeId(payload?.accountBridgeTurnId),
-    contextCompactionGeneration: Math.max(0, Number(payload?.contextCompactionGeneration || 0) || 0),
-    label: requested
-      ? translateOpenAIEventText('core:executionStream.compaction.requested', 'Compacting context')
-      : running
-      ? translateOpenAIEventText('core:executionStream.compaction.running', 'Compacting context')
-      : applied
-      ? translateOpenAIEventText('core:executionStream.compaction.applied', 'OpenAI compaction applied')
-      : translateOpenAIEventText('core:executionStream.compaction.failed', 'OpenAI compaction failed'),
-    detail: [
-      mode ? `mode: ${mode}` : '',
-      ...buildCompactionUserFacingLines(payload),
-      (!(requested || running) && reason) ? `reason: ${reason}` : '',
-    ].filter(Boolean).join('\n'),
-    compactionMilestone: applied,
-    compactionMilestoneTitle: applied
-      ? translateOpenAIEventText(
-        'core:executionStream.compaction.milestoneTitle',
-        'Context compacted before the next turn',
-      )
-      : '',
-    compactionMilestoneDetail: applied
-      ? milestoneDetail
-      : '',
-    compactionMilestoneTone: applied ? 'provider' : '',
-  }
-}
-
 export function buildOpenAIBackgroundQueuedActivity(payload = {}) {
   return {
     type: 'info',
@@ -451,12 +312,14 @@ export function buildOpenAIBackgroundQueuedActivity(payload = {}) {
 }
 
 export function buildOpenAIBackgroundCompletedActivity(payload = {}) {
+  const limitMeta = outputLimitMetadata(payload.stopReason)
   return {
     type: 'info',
+    ...(limitMeta.reason ? { ...limitMeta, turnState: 'completed', turnStatus: 'error' } : {}),
     threadId: normalizeId(payload?.threadId),
     turnId: normalizeId(payload?.turnId),
     eventKind: 'background_response_completed',
-    label: translateOpenAIEventText(
+    label: limitMeta.reason ? translateOpenAIEventText('core:executionStream.status.outputLimitReached', 'Output limit reached') : translateOpenAIEventText(
       'core:executionStream.bridge.background.completed',
       'OpenAI background response completed',
     ),
@@ -464,7 +327,7 @@ export function buildOpenAIBackgroundCompletedActivity(payload = {}) {
       payload?.jobId ? `job_id: ${String(payload.jobId)}` : '',
       payload?.responseId ? `response_id: ${String(payload.responseId)}` : '',
       payload?.model ? `model: ${String(payload.model)}` : '',
-      Number(payload?.usage?.totalTokens || 0) > 0 ? `total_tokens: ${Number(payload.usage.totalTokens)}` : '',
+      Number(payload?.usage?.totalTokens ?? payload?.totalTokens ?? 0) > 0 ? `total_tokens: ${Number(payload?.usage?.totalTokens ?? payload.totalTokens)}` : '',
     ].filter(Boolean).join('\n'),
   }
 }
@@ -619,15 +482,7 @@ export function registerOpenAIEventBridgeHandlers({
     state?.recordReturnedProcessingMode?.(payload?.serviceTier, { threadId: normalizeId(payload?.threadId), providerId: 'openai' })
     syncAssistantStreamMetaFromPayload(state, payload)
     state?.pushToolActivity?.(buildOpenAIContinuityStatusActivity(payload))
-    for (const row of buildOpenAIAccountNativeActivityRows(payload)) {
-      state?.pushToolActivity?.(row)
-    }
   }, 'onOpenAIContinuityStatus')
-
-  const unOpenAICompactionEvent = safeSub(chatApi.onOpenAICompactionEvent, (payload = {}) => {
-    const state = resolveStoreState(useChatStore)
-    state?.pushToolActivity?.(buildOpenAICompactionEventActivity(payload))
-  }, 'onOpenAICompactionEvent')
 
   const unOpenAIWebSocketReconnect = safeSub(chatApi.onOpenAIWebSocketReconnect, (payload = {}) => {
     const state = resolveStoreState(useChatStore)
@@ -685,14 +540,16 @@ export function registerOpenAIEventBridgeHandlers({
       }
       state?.finalizeMessage?.(
         messageId,
-        fullText || translateOpenAIEventText(
+        fullText || (isOutputLimitStop(payload.stopReason) ? '' : translateOpenAIEventText(
           'core:executionStream.bridge.background.noTextOutput',
           'OpenAI background response completed with no text output.',
-        ),
+        )),
         {
           phase: payload?.phase,
           threadId,
           finalDocument: payload?.finalDocument,
+          sourceEventId: payload?.sourceEventId,
+          ...(Array.isArray(payload?.providerHistoryParts) ? { providerHistoryParts: payload.providerHistoryParts } : {}),
         },
       )
     }
@@ -736,7 +593,6 @@ export function registerOpenAIEventBridgeHandlers({
     unProviderToolStatus()
     unProviderToolOutput()
     unOpenAIContinuityStatus()
-    unOpenAICompactionEvent()
     unOpenAIWebSocketReconnect()
     unBackgroundResponseQueued()
     unBackgroundResponseCompleted()

@@ -9,12 +9,21 @@ export function createReasoningPhaseRuntime({
   send = () => {},
   onProviderToolStatus = () => {},
   onProviderToolOutput = () => {},
+  segmentCursor = null,
 } = {}) {
   const normalizedProviderId = String(providerId || '').trim().toLowerCase()
   let currentBuffer = ''
   let currentCommentaryBuffer = ''
+  // Segment numbers belong to the turn: each round and each provider tool boundary inside a round takes
+  // the next one, so no two thoughts of a turn share a number. A round never starts below round - 1.
+  const cursor = segmentCursor && typeof segmentCursor === 'object' ? segmentCursor : { next: 0 }
+  const claimSegment = (floor = 0) => {
+    const claimed = Math.max(floor, Number(cursor.next) || 0)
+    cursor.next = claimed + 1
+    return claimed
+  }
   let segment = SEGMENTED_PROVIDERS.has(normalizedProviderId)
-    ? Math.max(0, Number(round || 0) - 1)
+    ? claimSegment(Math.max(0, Number(round || 0) - 1))
     : null
   const observedToolCalls = new Set()
   let anonymousBoundarySequence = 0
@@ -45,7 +54,7 @@ export function createReasoningPhaseRuntime({
         model: String(model ?? ''), emittedAt: Date.now(),
       })
     }
-    segment = Math.max(0, Number(segment) || 0) + 1
+    segment = claimSegment()
     currentBuffer = ''
     currentCommentaryBuffer = ''
   }

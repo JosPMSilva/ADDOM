@@ -4,25 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { resolveAgentStreamIdleTimeoutMs, resolveAgentStreamTimeoutMs } from '../../src/main/moa/agent-runtime.mjs'
-
-test('MoA agent stream timeout is bounded below the remaining delegation budget', () => {
-  const timeoutMs = resolveAgentStreamTimeoutMs({
-    delegationDeadlineAt: Date.now() + 40_000,
-  })
-
-  assert.equal(timeoutMs > 0, true)
-  assert.equal(timeoutMs <= 35_000, true)
-  assert.equal(timeoutMs >= 5_000, true)
-})
-
-test('MoA agent stream timeout falls back to minimum guard when delegation deadline is nearly exhausted', () => {
-  const timeoutMs = resolveAgentStreamTimeoutMs({
-    delegationDeadlineAt: Date.now() + 1_000,
-  })
-
-  assert.equal(timeoutMs, 5_000)
-})
+import { resolveAgentStreamIdleTimeoutMs } from '../../src/main/moa/agent-runtime.mjs'
 
 test('MoA agent idle timeout is more lenient for local providers', () => {
   const remoteTimeoutMs = resolveAgentStreamIdleTimeoutMs('openai', {
@@ -49,7 +31,7 @@ test('shared stream runtime treats provider tool-stream events as real progress'
   )
   assert.match(
     source,
-    /if \(eventCollector\.handleChunk\(chunk\)\) \{\s*emittedAnyChunk = true\s*staleMonitor\.markProgress\(\)\s*\}/,
+    /if \(eventCollector\.handleChunk\(chunk\)\) \{\s*if \(trace\.isRunaway\(chunk\)\) staleMonitor\.expire\(createProviderStreamRunawayError\(\{ providerId \}\)\)\s*else if \(trace\.countsAsProgress\(chunk\)\) noteProgress\(\)\s*\}/,
   )
 })
 

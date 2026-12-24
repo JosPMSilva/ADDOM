@@ -1,21 +1,38 @@
+import { stripVTControlCharacters } from 'node:util'
 import {
   asTrimmedString,
   createTerminalSessionError,
 } from './terminal-session-manager-normalizers.mjs'
 
-const ESC = String.fromCharCode(0x1b)
-const BEL = String.fromCharCode(0x07)
-const CSI = String.fromCharCode(0x9b)
+export function appendTerminalOutputBuffer(session, data, { maxBufferChars, now }) {
+  const chunk = String(data ?? '')
+  if (!chunk) return null
+  session.outputSequence += 1
+  const entry = { sequence: session.outputSequence, data: chunk, at: now(), cols: session.cols, rows: session.rows }
+  session.outputBuffer.push(entry)
+  session.outputChars += chunk.length
+  session.updatedAt = entry.at
 
-const OSC_SEQUENCE = new RegExp(`${ESC}\\][^${BEL}]*(?:${BEL}|${ESC}\\\\)`, 'g')
-const ANSI_SEQUENCE = new RegExp(`[${ESC}${CSI}]\\[[0-?]*[ -/]*[@-~]`, 'g')
-const SINGLE_ESCAPE_SEQUENCE = new RegExp(`[${ESC}${CSI}][()#][0-2A-ORZcf-nqry=><]`, 'g')
+  while (session.outputChars > maxBufferChars && session.outputBuffer.length > 1) {
+    const removed = session.outputBuffer.shift()
+    session.outputChars -= String(removed?.data || '').length
+    session.outputTruncated = true
+  }
+  if (session.outputChars > maxBufferChars && session.outputBuffer.length === 1) {
+    const onlyEntry = session.outputBuffer[0]
+    const trimmedChunk = String(onlyEntry?.data || '').slice(-maxBufferChars)
+    onlyEntry.data = trimmedChunk
+    session.outputChars = trimmedChunk.length
+    session.outputTruncated = true
+  }
+  return entry
+}
 
 export function stripTerminalAnsi(value = '') {
-  return String(value || '')
-    .replace(OSC_SEQUENCE, '')
-    .replace(ANSI_SEQUENCE, '')
-    .replace(SINGLE_ESCAPE_SEQUENCE, '')
+  const plain = stripVTControlCharacters(String(value || ''))
+  // A bounded capture may stop partway through a control sequence.
+  const esc = String.fromCharCode(0x1b), csi = String.fromCharCode(0x9b)
+  return plain.replace(new RegExp(`(?:${esc}\\[[0-?]*[ -/]*|${csi}[0-?]*[ -/]*|${esc}\\][^${esc}]*|${esc})$`), '')
 }
 
 export function createTerminalOutputMatcher({

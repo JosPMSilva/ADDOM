@@ -95,7 +95,8 @@ test('provider model selector strips normalized OpenRouter namespace prefixes in
     modelMenuOpenOverride: true,
   })
 
-  assert.match(html, />ibm granite</)
+  // One family: no header, the family names the list.
+  assert.match(html, /role="listbox" aria-label="IBM Granite"/)
   assert.match(html, />granite-3\.3-8b-instruct</)
   assert.doesNotMatch(html, />ibm-granite\/granite-3\.3-8b-instruct</)
 })
@@ -132,10 +133,10 @@ test('provider model selector strips provider namespace variants inside OpenRout
     modelMenuOpenOverride: true,
   })
 
-  assert.match(mistralHtml, />Mistral</)
+  assert.match(mistralHtml, /role="listbox" aria-label="Mistral"/)
   assert.match(mistralHtml, />mistral-small-3\.2-24b-instruct</)
   assert.doesNotMatch(mistralHtml, />mistralai\/mistral-small-3\.2-24b-instruct</)
-  assert.match(metaHtml, />Meta</)
+  assert.match(metaHtml, /role="listbox" aria-label="Meta Llama"/)
   assert.match(metaHtml, />llama-3\.3-70b-instruct</)
   assert.doesNotMatch(metaHtml, />meta-llama\/llama-3\.3-70b-instruct</)
 })
@@ -172,62 +173,17 @@ test('provider model selector shows provider runtime badge for selected native-r
   assert.match(html, /title="Uses provider-native runtime semantics/)
 })
 
-test('provider model selector shows remote bundle badge for selected remote-bundle models', () => {
-  const html = renderSelector({
-    providers: [{
-      id: 'moonshot',
-      name: 'Moonshot',
-      hasKey: true,
-      defaultModel: 'kimi-k2.6',
-      models: [],
-    }],
-    selectedProvider: 'moonshot',
-    selectedModel: 'kimi-k2.6',
-  })
-
-  assert.match(html, /title="Uses provider-managed remote tool-bundle semantics/)
-})
-
-test('provider model selector does not render OpenAI account rate limits inline', () => {
-  const html = renderSelector({
-    providers: [{
-      id: 'openai',
-      name: 'OpenAI',
-      hasKey: false,
-      hasCredential: true,
-      authMethod: 'account',
-      defaultModel: 'gpt-5.3-codex',
-      models: [],
-    }],
-    selectedProvider: 'openai',
-    selectedModel: 'gpt-5.3-codex',
-    openAIAccountSession: {
-      hasSession: true,
-      rateLimitSummary: {
-        rateLimits: {
-          limitId: 'codex',
-          primary: { usedPercent: 48, windowDurationMins: 300, resetsAt: 1_774_452_203 },
-          secondary: { usedPercent: 70, windowDurationMins: 10080, resetsAt: 1_774_892_121 },
-        },
-      },
-    },
-  })
-
-  assert.doesNotMatch(html, />Rate Limits</)
-  assert.doesNotMatch(html, />Limits</)
-})
-
 test('provider model selector renders a top model-menu panel when supplied', () => {
   const html = renderSelector({
     providers: [{
       id: 'anthropic',
       name: 'Anthropic',
       hasKey: true,
-      defaultModel: 'claude-haiku-4-5',
+      defaultModel: 'claude-haiku-5-5',
       models: [],
     }],
     selectedProvider: 'anthropic',
-    selectedModel: 'claude-haiku-4-5',
+    selectedModel: 'claude-haiku-5-5',
     modelMenuOpenOverride: true,
     modelMenuTopContent: React.createElement('div', { 'data-ui': 'selector-top-slot' }, 'Extended thinking'),
   })
@@ -243,11 +199,11 @@ test('provider model selector top model-menu panel can keep help copy in hover m
       id: 'anthropic',
       name: 'Anthropic',
       hasKey: true,
-      defaultModel: 'claude-haiku-4-5',
+      defaultModel: 'claude-haiku-5-5',
       models: [],
     }],
     selectedProvider: 'anthropic',
-    selectedModel: 'claude-haiku-4-5',
+    selectedModel: 'claude-haiku-5-5',
     modelMenuOpenOverride: true,
     modelMenuTopContent: React.createElement(
       'div',
@@ -266,18 +222,18 @@ test('provider model selector sizes its triggers to the active labels instead of
       id: 'openai',
       name: 'OpenAI',
       hasKey: true,
-      defaultModel: 'gpt-5.6-luna',
-      models: [{ id: 'gpt-5.6-luna', label: 'GPT-5.6 Luna' }],
+      defaultModel: 'gpt-6-luna',
+      models: [{ id: 'gpt-6-luna', label: 'GPT-6 Luna' }],
     }],
     selectedProvider: 'openai',
-    selectedModel: 'gpt-5.6-luna',
+    selectedModel: 'gpt-6-luna',
   })
 
   assert.match(html, /data-ui="provider-model-selector-provider-trigger"/)
   assert.match(html, /data-ui="provider-model-selector-model-trigger"/)
   assert.match(html, /max-w-\[9rem\]/)
   assert.match(html, /max-w-\[12rem\]/)
-  assert.match(html, /border-l border-surface-border\/20/)
+  assert.doesNotMatch(html, /border-l border-surface-border\/20/)
   assert.doesNotMatch(html, /min-w-\[10rem\]/)
 })
 
@@ -303,8 +259,8 @@ test('provider model selector opens the selected model group before rendering th
   assert.match(source, /setExpandedGroup\(selectedModelGroup\)/)
 
   const headerSource = readSource('src/renderer/components/chat/ChatHeaderControls.jsx')
-  assert.match(headerSource, /const selectedCanonicalModelId = selectorVm\.selectedCanonicalModelId/)
-  assert.match(headerSource, /String\(selectedCanonicalModelId \|\| selectedModel \|\| activeProvider\?\.defaultModel/)
+  assert.match(headerSource, /const selectedModelValue = selectorVm\.selectedOptionId/)
+  assert.match(headerSource, /selectedModelValue=\{selectedModelValue\}/)
 })
 
 test('provider model selector exposes runtime detail as hover metadata in model rows', () => {
@@ -332,4 +288,36 @@ test('provider model selector exposes runtime detail as hover metadata in model 
   assert.match(html, /Provider runtime/)
   assert.match(html, /title="runtime-model - Uses provider-native runtime semantics/)
   assert.doesNotMatch(html, /border-accent\/30 bg-accent\/10 text-accent-soft/)
+})
+
+test('provider runtime badges and tooltips follow the interface language', async () => {
+  const { initializeRendererI18n, syncRendererUiLocale } = await ssrLoadRendererModule('/i18n/init.mjs')
+  try {
+    await initializeRendererI18n({ uiLocale: 'pt-BR' })
+    await syncRendererUiLocale('pt-BR')
+    for (const [mode, label] of [['native', 'Execução do provedor']]) {
+      const html = renderSelector({ providers: [{
+        id: 'fixture', name: 'Fixture', hasKey: true, defaultModel: 'runtime-model', models: [{
+          id: 'runtime-model', label: 'runtime-model', supportsProviderNativeRuntime: true,
+          providerNativeRuntimeMode: mode, providerNativeRuntimeFamily: 'fixture-runtime',
+        }],
+      }], selectedProvider: 'fixture', selectedModel: 'runtime-model', modelMenuOpenOverride: true })
+      assert.ok(html.includes(label), mode)
+      assert.match(html, /Usa .*provedor/)
+      assert.doesNotMatch(html, /Provider runtime|Uses provider-/)
+    }
+  } finally { await syncRendererUiLocale('en') }
+})
+
+test('model menu context counts use the interface number format', async () => {
+  const { initializeRendererI18n, syncRendererUiLocale } = await ssrLoadRendererModule('/i18n/init.mjs')
+  try {
+    await initializeRendererI18n({ uiLocale: 'pt-BR' })
+    await syncRendererUiLocale('pt-BR')
+    const html = renderSelector({ providers: [{ id: 'fixture', name: 'Fixture', hasKey: true, defaultModel: 'm',
+      models: [{ id: 'm', label: 'm', contextWindowTokens: 258400 }],
+    }], selectedProvider: 'fixture', selectedModel: 'm', modelMenuOpenOverride: true })
+    assert.match(html, /Contexto: 258\.400 tokens/)
+    assert.doesNotMatch(html, /Contexto: 258400/)
+  } finally { await syncRendererUiLocale('en') }
 })

@@ -129,12 +129,12 @@ test('vault:getModelCapabilities coerces missing vault keys to an empty string',
 test('vault:getModelCapabilities surfaces Moonshot reasoning defaults from the curated registry', async () => {
   const result = await __testVaultHandlerInternals.resolveVaultGetModelCapabilitiesResponse({
     providerId: 'moonshot',
-    modelId: 'kimi-k2.6',
+    modelId: 'kimi-k3.1-pro',
     forceRefresh: true,
   })
 
   assert.equal(result.providerId, 'moonshot')
-  assert.equal(result.modelId, 'kimi-k2.6')
+  assert.equal(result.modelId, 'kimi-k3.1-pro')
   assert.equal(result.supportsTools, true)
   assert.equal(result.supportsAnyToolSurface, true)
   assert.equal(result.supportsReasoning, true)
@@ -186,19 +186,30 @@ test('vault:getModelCapabilities uses cached openrouter live metadata for dynami
       normalizeOpenRouterLiveModelRow({
         id: 'vendor/live-only-route',
         supported_parameters: ['tools', 'tool_choice'],
+        architecture: { output_modalities: ['text'] },
       }),
     ],
   })
 
-  const result = await __testVaultHandlerInternals.resolveVaultGetModelCapabilitiesResponse({
-    providerId: 'openrouter',
-    modelId: 'vendor/live-only-route',
-    forceRefresh: true,
-  }, {
-    getKey() {
-      return 'sk-or-v1-live'
-    },
-  })
+  // The refresh cannot reach OpenRouter, so the cached live row must answer.
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (url, init) => (String(url).startsWith('https://openrouter.ai/api/v1/models')
+    ? Promise.reject(new Error('offline'))
+    : originalFetch(url, init))
+  let result
+  try {
+    result = await __testVaultHandlerInternals.resolveVaultGetModelCapabilitiesResponse({
+      providerId: 'openrouter',
+      modelId: 'vendor/live-only-route',
+      forceRefresh: true,
+    }, {
+      getKey() {
+        return 'sk-or-v1-live'
+      },
+    })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
 
   assert.equal(result.providerId, 'openrouter')
   assert.equal(result.modelId, 'vendor/live-only-route')

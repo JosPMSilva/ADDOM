@@ -11,9 +11,11 @@ import {
   collectRecentToolContextFacts,
   persistToolContextFacts,
   summarizeToolContextFacts,
+  isToolFileFactCurrent,
 } from '../../src/main/chat/tool-context-facts.mjs'
 import { closeDb } from '../../src/main/memory/db.mjs'
 import { appendEvents, createThread, registerProject } from '../../src/main/workspace/workspace-store.mjs'
+import { recordWrite } from '../../src/main/memory/artifact-store.mjs'
 
 const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-tool-context-facts-'))
 const projectPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-tool-context-project-'))
@@ -32,6 +34,26 @@ test.after(() => {
   try { closeDb() } catch { /* best-effort test cleanup */ }
   try { fs.rmSync(projectPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
   try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
+})
+
+test('current tool facts exclude edits undone, renamed, deleted or changed outside ADDOM without erasing history', () => {
+  const filePath = 'current.txt'
+  const disk = path.join(projectPath, filePath)
+  fs.writeFileSync(disk, 'AI version')
+  const { newRevId } = recordWrite({ project: projectPath, filePath, newContent: 'AI version', prevContent: 'baseline', source: 'ai' })
+  const fact = { kind: 'file_write', toolName: 'write_file', filePath, newRevisionId: newRevId }
+  assert.equal(isToolFileFactCurrent(fact, projectPath), true)
+  fs.writeFileSync(disk, 'external edit')
+  assert.equal(isToolFileFactCurrent(fact, projectPath), false)
+  fs.writeFileSync(disk, 'baseline')
+  recordWrite({ project: projectPath, filePath, newContent: 'baseline', prevContent: 'AI version', source: 'manual_rollback' })
+  assert.equal(isToolFileFactCurrent(fact, projectPath), false)
+  const readFact = buildToolContextFacts({ toolName: 'read_file', toolInput: { path: filePath }, result: 'baseline' })[0]
+  assert.equal(isToolFileFactCurrent(readFact, projectPath), true)
+  fs.renameSync(disk, path.join(projectPath, 'renamed.txt'))
+  assert.equal(isToolFileFactCurrent(readFact, projectPath), false)
+  assert.equal(isToolFileFactCurrent(fact, projectPath), false)
+  assert.equal(fact.newRevisionId, newRevId)
 })
 
 test('buildToolContextFacts records deterministic read, write, command, and failure facts', () => {
@@ -311,6 +333,8 @@ test('tool context fact helpers build bounded brief and handoff summaries', () =
     recentOutputSequence: 12,
     reusableSessionId: 'term_1',
     reusableSessionReason: 'reuse this session for the ongoing interactive workflow',
+    reusableSessionShell: '',
+    recentSessionOpen: true,
     loopRisk: 'wait_timeout_streak',
     waitTimeoutsWithoutProgress: 2,
     repeatedWritesWithoutProgress: 0,

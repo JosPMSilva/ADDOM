@@ -1,3 +1,4 @@
+import { openAIInputCapTokens } from '../api-clients/openai-input-cap.mjs'
 export const DEFAULT_PROVIDER_TRUNCATION_SOFT_TRIGGER_PERCENT = 85
 export const MIN_PROVIDER_TRUNCATION_SOFT_TRIGGER_PERCENT = 1
 export const MAX_PROVIDER_TRUNCATION_SOFT_TRIGGER_PERCENT = 100
@@ -173,6 +174,41 @@ export function buildSafeProviderTruncationOccupancyEstimate(
     0,
     Math.round((baseTokens * normalizedMultiplier) + overheadTokens),
   )
+}
+
+// The number the send gate compares with its hard limit. On key routes it is the same raw estimate the compaction engine plans with, so the
+// trigger (85 % of the limit) always comes before the gate. A provider that counts more than the
+// estimate says so with a "too long" reply, and the round compacts and retries once.
+export function resolvePromptBudgetGateEstimateTokens(estimateTokens = 0) {
+  return Math.max(0, Math.round(Number(estimateTokens || 0) || 0))
+}
+
+// Routes that may cut an over-long prompt without an error, so no "too long" reply starts the
+// retry. Ollama's OpenAI-compatible endpoint has truncated a prompt longer than the loaded context
+// and only logged it. On these routes the x 1.15 + 512 margin stays, applied to the budget rather
+// than to the estimate: the engine, its trigger and the gate all plan against the smaller number,
+// so compaction still comes before the gate. raw <= (U - 512) / 1.15 is the same test as raw x 1.15
+// + 512 <= U.
+export const SILENT_TRUNCATION_PROVIDER_IDS = Object.freeze(['ollama'])
+// The send gate after each provider's own input rules: the silent-truncation margin above, and
+// OpenAI's input cap for the model and route (openai-input-cap.mjs). Every place that plans
+// against the gate (chat, worker, meter, Settings) goes through here.
+export function applyProviderInputLimits(budget = {}, { providerId = '', model = '', authMethod = 'api_key' } = {}) {
+  const base = budget && typeof budget === 'object' ? budget : {}
+  const provider = String(providerId || '').trim().toLowerCase()
+  const tokens = normalizePositiveInt(base.effectivePromptBudgetTokens, 0)
+  if (tokens <= 0) return base
+  if (provider === 'openai') {
+    // OpenAI's cap is an exact input limit, so it is the gate whenever the window less the output
+    // reserve holds it: no extra safety reserve below it (the plan backend accepts up to 872k).
+    // A smaller window keeps its own budget.
+    const cap = openAIInputCapTokens(model, authMethod)
+    const room = normalizePositiveInt(base.limitTokens, 0) - normalizePositiveInt(base.outputReserveTokens, 0)
+    return tokens > cap || room >= cap ? { ...base, inputCapApplied: true, effectivePromptBudgetTokens: cap } : base
+  }
+  if (!SILENT_TRUNCATION_PROVIDER_IDS.includes(provider)) return base
+  return { ...base, silentTruncationMarginApplied: true, effectivePromptBudgetTokens: Math.max(1, Math.floor(
+    (tokens - DEFAULT_PROVIDER_TRUNCATION_FIXED_OVERHEAD_TOKENS) / DEFAULT_PROVIDER_TRUNCATION_ESTIMATE_SAFETY_MULTIPLIER)) }
 }
 
 export function resolveProviderTruncationTriggerTokens({

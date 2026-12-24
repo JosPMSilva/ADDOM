@@ -7,14 +7,11 @@ import path from 'node:path'
 const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-terminal-archive-store-'))
 process.env.ADDOM_USER_DATA_PATH = userDataPath
 
-const { getDb, closeDb } = await import('../../src/main/memory/db.mjs')
-const { SCHEMA_VERSION } = await import('../../src/main/memory/db-migrations.mjs')
+const { closeDb } = await import('../../src/main/memory/db.mjs')
 const {
   archiveTerminalSession,
   getTerminalSessionArchiveBySessionId,
   listTerminalSessionArchives,
-  updateTerminalSessionArchiveCandidate,
-  linkTerminalSessionArchiveMemoryNode,
 } = await import('../../src/main/terminal/terminal-session-archive-store.mjs')
 
 function isNativeDbLoadError(err) {
@@ -64,67 +61,7 @@ test.after(() => {
   try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
 })
 
-test('terminal archive schema migrates on clean and upgrade paths', async (t) => {
-  try {
-    const db = getDb()
-    const tableRow = db.prepare(`
-      SELECT name
-      FROM sqlite_master
-      WHERE type = 'table' AND name = 'terminal_session_archive'
-    `).get()
-    assert.equal(tableRow?.name, 'terminal_session_archive')
-    assert.equal(Number(db.pragma('user_version', { simple: true }) || 0), SCHEMA_VERSION)
-
-    closeDb()
-
-    const dbPath = path.join(userDataPath, 'memory.db')
-    const { default: Database } = await import('better-sqlite3')
-    const legacyDb = new Database(dbPath)
-    legacyDb.exec('DROP TABLE IF EXISTS terminal_session_archive')
-    legacyDb.pragma('user_version = 11')
-    legacyDb.close()
-
-    const migrated = getDb()
-    const migratedRow = migrated.prepare(`
-      SELECT name
-      FROM sqlite_master
-      WHERE type = 'table' AND name = 'terminal_session_archive'
-    `).get()
-    assert.equal(migratedRow?.name, 'terminal_session_archive')
-    assert.equal(Number(migrated.pragma('user_version', { simple: true }) || 0), SCHEMA_VERSION)
-
-    closeDb()
-
-    const partialDb = new Database(dbPath)
-    partialDb.exec('DROP TABLE IF EXISTS terminal_session_archive')
-    partialDb.exec(`
-      CREATE TABLE terminal_session_archive (
-        id TEXT PRIMARY KEY,
-        session_id TEXT NOT NULL DEFAULT ''
-      )
-    `)
-    partialDb.pragma('user_version = 12')
-    partialDb.close()
-
-    const repaired = getDb()
-    const repairedColumns = repaired.prepare(`PRAGMA table_info('terminal_session_archive')`).all()
-    const repairedColumnNames = new Set(repairedColumns.map((column) => String(column.name || '')))
-    assert.equal(repairedColumnNames.has('output_tail'), true)
-    assert.equal(repairedColumnNames.has('session_title'), true)
-    assert.equal(repairedColumnNames.has('failure_reason'), true)
-    assert.equal(repairedColumnNames.has('metadata_json'), true)
-    assert.equal(repairedColumnNames.has('memory_candidate_status'), true)
-    assert.equal(Number(repaired.pragma('user_version', { simple: true }) || 0), SCHEMA_VERSION)
-  } catch (err) {
-    if (isNativeDbLoadError(err)) {
-      t.skip('better-sqlite3 native binding is unavailable for this Node runtime')
-      return
-    }
-    throw err
-  }
-})
-
-test('terminal archive store supports archive, list, suggestion updates, link, and idempotent re-archive', (t) => {
+test('terminal archive store supports archive, list and idempotent re-archive', (t) => {
   try {
     const snapshot = buildArchiveSnapshot({ sessionId: 'term_archive_store_1' })
     const archived = archiveTerminalSession(snapshot, {
@@ -147,27 +84,12 @@ test('terminal archive store supports archive, list, suggestion updates, link, a
     assert.equal(listed.length, 1)
     assert.equal(listed[0]?.sessionId, 'term_archive_store_1')
 
-    const pending = updateTerminalSessionArchiveCandidate('term_archive_store_1', {
-      status: 'pending',
-      summary: 'Remember the fixed install flow.',
-      reason: 'This workflow is reusable for the workspace.',
-    })
-    assert.equal(pending.memoryCandidateStatus, 'pending')
-    assert.equal(pending.memoryCandidateSummary, 'Remember the fixed install flow.')
-
-    const linked = linkTerminalSessionArchiveMemoryNode('term_archive_store_1', {
-      memoryNodeId: 'memory_node_1',
-    })
-    assert.equal(linked.memoryCandidateStatus, 'accepted')
-    assert.equal(linked.memoryNodeId, 'memory_node_1')
-
     const reArchived = archiveTerminalSession({
       ...snapshot,
       sessionTitle: 'Updated title should not create duplicates',
       closeReason: 'close_after_exit',
     })
-    assert.equal(reArchived.memoryCandidateStatus, 'accepted')
-    assert.equal(reArchived.memoryNodeId, 'memory_node_1')
+    assert.equal(reArchived.sessionId, 'term_archive_store_1')
 
     const rowsAfterRearchive = listTerminalSessionArchives('project-a')
     assert.equal(rowsAfterRearchive.length, 1)

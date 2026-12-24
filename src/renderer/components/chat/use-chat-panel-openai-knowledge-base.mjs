@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import useSettingsStore from '../../store/useSettingsStore.js'
 import {
   providerHasCredential,
-  providerUsesOpenAIAccountAuth,
+  providerUsesOpenAIPlanAuth,
 } from '../../../common/api-clients/provider-credential-state.mjs'
 
 export function useChatPanelOpenAIKnowledgeBase({
@@ -21,7 +21,7 @@ export function useChatPanelOpenAIKnowledgeBase({
       const providerId = String(provider?.id || '').trim().toLowerCase()
       return providerId === 'openai'
         && providerHasCredential(provider)
-        && !providerUsesOpenAIAccountAuth(provider)
+        && !providerUsesOpenAIPlanAuth(provider)
     }),
     [providers],
   )

@@ -48,18 +48,37 @@ test('Gemini schema normalization keeps scalar nullable fields representable via
 })
 
 test('Gemini schema normalization expands required-only anyOf object branches into explicit object schemas', () => {
-  const tools = toAISDKTools('ask', true)
-  const normalized = normalizeGeminiToolSchemas(tools)
-  const taskItem = normalized.delegate_tasks?.inputSchema?.jsonSchema?.properties?.tasks?.items
+  const normalized = __testGeminiToolSchemaNormalization.normalizeGeminiJsonSchema({
+    type: 'object',
+    properties: {
+      instruction: { type: 'string' },
+      context: { type: 'string' },
+      paths: { type: 'array', items: { type: 'string' } },
+    },
+    required: ['instruction'],
+    anyOf: [{ required: ['context'] }, { required: ['paths'] }],
+  })
 
-  assert.equal(Array.isArray(taskItem?.anyOf), true)
-  for (const branch of taskItem.anyOf) {
+  assert.equal(normalized.anyOf?.length, 2)
+  for (const [index, propertyName] of ['context', 'paths'].entries()) {
+    const branch = normalized.anyOf[index]
     assert.equal(branch?.type, 'object')
-    assert.equal(branch?.additionalProperties, false)
-    assert.equal(Array.isArray(branch?.required), true)
-    assert.deepEqual(branch.required, Object.keys(taskItem.properties))
-    assert.deepEqual(Object.keys(branch.properties), Object.keys(taskItem.properties))
+    assert.deepEqual(branch.required, [propertyName])
+    assert.deepEqual(Object.keys(branch.properties), [propertyName])
   }
+})
+
+test('delegate_tasks reaches Gemini without alternatives, and ADDOM still requires context or paths', async () => {
+  const normalized = normalizeGeminiToolSchemas(toAISDKTools('ask', true))
+  const inputSchema = normalized.delegate_tasks?.inputSchema
+  const taskItem = inputSchema?.jsonSchema?.properties?.tasks?.items
+
+  assert.equal(taskItem?.type, 'object')
+  assert.equal(Object.hasOwn(taskItem, 'anyOf'), false)
+  assert.ok(taskItem.properties.context && taskItem.properties.paths)
+  const refused = await inputSchema.validate({ tasks: [{ instruction: 'Review the parser.' }] })
+  assert.equal(refused.success, false)
+  assert.match(refused.error.message, /tasks\.0 needs context, paths or helper_id/)
 })
 
 test('Gemini schema normalization preserves canonical input validation', async () => {

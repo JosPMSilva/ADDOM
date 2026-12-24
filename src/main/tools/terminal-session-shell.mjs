@@ -2,8 +2,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { asTrimmedString, createTerminalSessionError } from './terminal-session-manager-normalizers.mjs'
+import { trackTerminalProcess } from './terminal-process-exit.mjs'
 
 const requireForRuntime = createRequire(import.meta.url)
+
+// A Microsoft Store install puts pwsh.exe on PATH as an app execution alias: a link that stat
+// cannot follow, so existsSync reports it missing although it starts like any program.
+export function executablePathExists(candidate = '', { fsImpl = fs } = {}) {
+  if (fsImpl.existsSync(candidate)) return true
+  try {
+    return fsImpl.lstatSync(candidate).isSymbolicLink()
+  } catch {
+    return false
+  }
+}
 
 function getPathEnv(env = process.env) {
   return asTrimmedString(env?.PATH || env?.Path || env?.path)
@@ -25,10 +37,10 @@ function executableCandidates(command = '', { platform = process.platform, env =
     .map((ext) => `${normalizedCommand}${ext.startsWith('.') ? ext : `.${ext}`}`)
 }
 
-function findExecutableOnPath(command = '', {
+export function findExecutableOnPath(command = '', {
   platform = process.platform,
   env = process.env,
-  pathExists = fs.existsSync,
+  pathExists = executablePathExists,
 } = {}) {
   const pathValue = getPathEnv(env)
   if (!pathValue) return ''
@@ -46,7 +58,7 @@ function findExecutableOnPath(command = '', {
   return ''
 }
 
-function findFirstExisting(paths = [], { pathExists = fs.existsSync } = {}) {
+function findFirstExisting(paths = [], { pathExists = executablePathExists } = {}) {
   return paths.map((entry) => asTrimmedString(entry)).find((entry) => entry && pathExists(entry)) || ''
 }
 
@@ -67,10 +79,10 @@ function windowsKnownPathCandidates(relativePath = '', {
     .map((root) => pathModule.join(root, relativePath))
 }
 
-function resolveWindowsGitBashPath({
+export function resolveWindowsGitBashPath({
   platform = process.platform,
   env = process.env,
-  pathExists = fs.existsSync,
+  pathExists = executablePathExists,
 } = {}) {
   if (platform !== 'win32') return ''
   const pathModule = getPlatformPath(platform)
@@ -86,7 +98,7 @@ function resolveWindowsGitBashPath({
 }
 
 function resolveWindowsWslPath(options = {}) {
-  const { platform = process.platform, env = process.env, pathExists = fs.existsSync } = options
+  const { platform = process.platform, env = process.env, pathExists = executablePathExists } = options
   if (platform !== 'win32') return ''
   const pathModule = getPlatformPath(platform)
   return findFirstExisting([
@@ -106,7 +118,7 @@ function createShellChoice(id, shellKind, file = '') {
 export function resolveAvailableTerminalShells({
   platform = process.platform,
   env = process.env,
-  pathExists = fs.existsSync,
+  pathExists = executablePathExists,
 } = {}) {
   const normalizedPlatform = asTrimmedString(platform).toLowerCase()
   const choices = []
@@ -151,11 +163,13 @@ export function resolveAvailableTerminalShells({
   return choices
 }
 
-function createUnavailableShellError(shell, platform) {
+function createUnavailableShellError(shell, platform, options = {}, unsupported = false) {
+  const availableShells = resolveAvailableTerminalShells({ ...options, platform }).map((choice) => choice.id)
+  if (availableShells.includes('default')) availableShells.splice(availableShells.indexOf('default') + 1, 0, 'auto')
   return createTerminalSessionError(
-    'terminal_session_shell_unavailable',
-    `Shell "${shell}" is not available on ${platform}.`,
-    { shell, platform },
+    unsupported ? 'terminal_session_unsupported_shell' : 'terminal_session_shell_unavailable',
+    `Shell "${shell}" is ${unsupported ? 'not supported' : 'not available'} on ${platform}. Available interactive shells: ${availableShells.join(', ')}. Use default or choose one of the available shells.`,
+    { shell, platform, availableShells },
   )
 }
 
@@ -163,7 +177,7 @@ export function resolveTerminalShellLaunch({
   platform = process.platform,
   env = process.env,
   shell = 'default',
-  pathExists = fs.existsSync,
+  pathExists = executablePathExists,
 } = {}) {
   const requestedShell = asTrimmedString(shell).toLowerCase() || 'default'
 
@@ -194,7 +208,7 @@ export function resolveTerminalShellLaunch({
     }
     if (requestedShell === 'git-bash') {
       const gitBashPath = resolveWindowsGitBashPath({ platform, env, pathExists })
-      if (!gitBashPath) throw createUnavailableShellError(requestedShell, platform)
+      if (!gitBashPath) throw createUnavailableShellError(requestedShell, platform, { env, pathExists })
       return {
         shellId: 'git-bash',
         shellKind: 'bash',
@@ -204,7 +218,7 @@ export function resolveTerminalShellLaunch({
     }
     if (requestedShell === 'wsl') {
       const wslPath = resolveWindowsWslPath({ platform, env, pathExists })
-      if (!wslPath) throw createUnavailableShellError(requestedShell, platform)
+      if (!wslPath) throw createUnavailableShellError(requestedShell, platform, { env, pathExists })
       return {
         shellId: 'wsl',
         shellKind: 'wsl',
@@ -212,11 +226,7 @@ export function resolveTerminalShellLaunch({
         args: [],
       }
     }
-    throw createTerminalSessionError(
-      'terminal_session_unsupported_shell',
-      `Shell "${requestedShell}" is not supported on ${platform}.`,
-      { shell: requestedShell, platform },
-    )
+    throw createUnavailableShellError(requestedShell, platform, { env, pathExists }, true)
   }
 
   if (requestedShell === 'default' || requestedShell === 'auto') {
@@ -260,14 +270,10 @@ export function resolveTerminalShellLaunch({
       args: ['-NoLogo'],
     }
   }
-  throw createTerminalSessionError(
-    'terminal_session_unsupported_shell',
-    `Shell "${requestedShell}" is not supported on ${platform}.`,
-    { shell: requestedShell, platform },
-  )
+  throw createUnavailableShellError(requestedShell, platform, { env, pathExists }, true)
 }
 
 export function defaultSpawnTerminal({ file, args, options }) {
   const nodePty = requireForRuntime('node-pty')
-  return nodePty.spawn(file, args, options)
+  return trackTerminalProcess(nodePty.spawn(file, args, options))
 }

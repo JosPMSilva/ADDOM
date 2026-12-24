@@ -1,20 +1,31 @@
 import {
-  buildAttachmentCapabilityNoticeMessage,
   normalizeStagedAttachmentDescriptor,
   readFileAsDataUrl,
 } from './chat-panel-composer-action-utils.mjs'
-import { partitionAttachmentsByCapability } from './chat-panel-helpers.mjs'
+import {
+  browserImageCodec,
+  buildAttachmentRejectionNotice,
+  buildAttachmentResizeNotice,
+  screenAttachmentCandidates,
+} from './chat-attachment-intake.mjs'
+import { resolveRegistryModel } from '../../../common/api-clients/model-registry.mjs'
+import { MAX_ATTACHMENT_STAGE_BATCH_SIZE } from '../../../common/attachments/attachment-support-policy.mjs'
 
 export async function stageComposerAttachmentFiles({
   activeProjectId = '',
   activeThreadId = '',
   fileAttachmentsEnabled = false,
   imageAttachmentsEnabled = false,
+  acceptsFileAttachment = null,
   files = [],
   pushNotice = () => {},
   selectedModel = '',
   selectedProvider = '',
   setAttachedImages = () => {},
+  existingImageCount = 0,
+  imageCodec = browserImageCodec,
+  isCurrent = () => true,
+  t,
 } = {}) {
   const entries = Array.from(files || []).filter((file) => file && typeof file === 'object')
   if (entries.length === 0) return
@@ -31,30 +42,30 @@ export async function stageComposerAttachmentFiles({
       file,
       mediaType,
       fileName,
+      sizeBytes: file.size,
       kind: mediaType.startsWith('image/') || imageByExtension ? 'image' : 'file',
     }
   })
 
-  const partitioned = partitionAttachmentsByCapability(candidateEntries, {
+  const screened = await screenAttachmentCandidates(candidateEntries, {
     fileAttachmentsEnabled,
     imageAttachmentsEnabled,
+    acceptsFileAttachment,
+    providerId: selectedProvider,
+    existingImageCount,
+    imageCodec,
   })
-  const allowedEntries = partitioned.allowed
-    .map((entry) => (entry && typeof entry === 'object' ? entry : null))
-    .filter(Boolean)
-
-  if (partitioned.blocked.length > 0) {
-    const providerLabel = String(selectedProvider || 'selected provider')
-    const modelLabel = String(selectedModel || 'selected model')
-    pushNotice({
-      type: 'warning',
-      text: buildAttachmentCapabilityNoticeMessage({
-        blocked: partitioned.blocked,
-        providerLabel,
-        modelLabel,
-      }),
-      threadId: activeThreadId,
-    })
+  if (!isCurrent()) return []
+  const allowedEntries = screened.allowed
+  if (screened.rejected.length > 0 || screened.resized.length > 0) {
+    const route = resolveRegistryModel(selectedProvider, selectedModel)
+    const modelLabel = route?.model?.label || selectedModel || route?.providerName || selectedProvider
+    if (screened.rejected.length > 0) {
+      pushNotice({ type: 'warning', text: buildAttachmentRejectionNotice({ rejected: screened.rejected, modelLabel, t }), threadId: activeThreadId })
+    }
+    if (screened.resized.length > 0) {
+      pushNotice({ type: 'info', text: buildAttachmentResizeNotice({ resized: screened.resized, modelLabel, t }), threadId: activeThreadId })
+    }
   }
   if (allowedEntries.length === 0) return
 
@@ -77,29 +88,28 @@ export async function stageComposerAttachmentFiles({
     })
   }
   if (payloads.length === 0) return
+  if (!isCurrent()) return []
 
-  const attachmentApi = typeof window !== 'undefined' ? window?.addom?.attachments : null
-  if (!attachmentApi || typeof attachmentApi.stage !== 'function') {
-    const fallbackRows = payloads.map((entry) => ({
-      id: crypto.randomUUID(),
-      kind: String(entry.kind || '').trim().toLowerCase() === 'image' ? 'image' : 'file',
-      mediaType: String(entry.mediaType || '').trim() || 'application/octet-stream',
-      fileName: String(entry.fileName || '').trim(),
-      dataUrl: String(entry.dataUrl || ''),
-    }))
-    setAttachedImages((prev) => [...prev, ...fallbackRows])
-    return
-  }
-
+  const attachmentApi = window.addom.attachments
+  // The send check needs to know which files were confirmed as text at selection.
+  const confirmedTextNames = new Set(allowedEntries.filter((entry) => entry.inlineTextValid === true).map((entry) => entry.fileName))
+  const rows = []
+  const reportStagingFailure = () => pushNotice({ type: 'warning', text: t('core:composerReferences.attachError'), threadId: activeThreadId })
   try {
-    const staged = await attachmentApi.stage(projectId, threadId, payloads)
-    const rows = Array.isArray(staged?.attachments)
-      ? staged.attachments.map(normalizeStagedAttachmentDescriptor).filter((entry) => entry && entry.id)
-      : []
-    if (rows.length > 0) {
-      setAttachedImages((prev) => [...prev, ...rows])
+    for (let start = 0; start < payloads.length; start += MAX_ATTACHMENT_STAGE_BATCH_SIZE) {
+      if (!isCurrent()) return []
+      const staged = await attachmentApi.stage(projectId, threadId, payloads.slice(start, start + MAX_ATTACHMENT_STAGE_BATCH_SIZE))
+      if (!isCurrent()) return []
+      const batchRows = Array.isArray(staged?.attachments)
+        ? staged.attachments.map(normalizeStagedAttachmentDescriptor).filter(entry => entry && entry.id)
+          .map((entry) => (confirmedTextNames.has(entry.fileName) ? { ...entry, inlineTextValid: true } : entry)) : []
+      rows.push(...batchRows)
+      if (batchRows.length) setAttachedImages(prev => [...prev, ...batchRows])
+      if (staged?.errors?.length || !batchRows.length) reportStagingFailure()
     }
+    return rows
   } catch {
-    // Ignore stage failures; user can retry attachment selection.
+    if (isCurrent()) reportStagingFailure()
+    return rows
   }
 }

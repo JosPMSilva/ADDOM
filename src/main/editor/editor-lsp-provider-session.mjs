@@ -1,6 +1,6 @@
-import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { spawnEditorTool } from './editor-tool-process.mjs'
 import {
   applyTextEdits,
   buildWorkspaceEditResult,
@@ -18,23 +18,25 @@ import {
   normalizeHoverContents,
   normalizeWorkspaceFolders,
   parseContentLength,
-  shouldUseWindowsShell,
   toLspPosition,
 } from './editor-lsp-provider-session-helpers.mjs'
 
 const LSP_REQUEST_TIMEOUT_MS = 15_000
 const LSP_FORMATTING_TIMEOUT_MS = 20_000
 const LSP_CODE_ACTION_TIMEOUT_MS = 20_000
+// How long a diagnostics request waits for the server to publish results for the latest text.
+const LSP_DIAGNOSTICS_WAIT_MS = 2_500
 
 export function createLspProviderSession(resolution = {}, {
   providerLabel = 'language server',
   workspaceRoot = '',
   onFailure = null,
-  spawnProcess = spawn,
+  spawnProcess,
   getLanguageId = () => 'plaintext',
   buildInitializeParams = null,
   configurationSettings = {},
   requestTimeoutMs = LSP_REQUEST_TIMEOUT_MS,
+  diagnosticsWaitMs = LSP_DIAGNOSTICS_WAIT_MS,
 } = {}) {
   let child = null
   let startPromise = null
@@ -43,6 +45,11 @@ export function createLspProviderSession(resolution = {}, {
   let nextRequestId = 1
   const pendingRequests = new Map()
   const documents = new Map()
+  // Pushed diagnostics (textDocument/publishDiagnostics), tagged with the document sync they answer.
+  const diagnosticsByUri = new Map()
+  const diagnosticWaiters = new Set()
+  let serverCapabilities = {}
+  let documentSyncSeq = 0
 
   function formatProviderError(action = 'request') {
     return `${providerLabel} ${action} failed.`
@@ -128,7 +135,36 @@ export function createLspProviderSession(resolution = {}, {
       const messageType = Number(payload?.params?.type || 0) || 0
       const message = cleanString(payload?.params?.message)
       if (messageType <= 2 && message) reportFailure(message)
+      return
     }
+    if (method === 'textDocument/publishDiagnostics') {
+      const uri = cleanString(payload?.params?.uri)
+      if (!uri) return
+      diagnosticsByUri.set(uri, {
+        syncSeq: documents.get(uri)?.syncSeq || 0,
+        diagnostics: Array.isArray(payload?.params?.diagnostics) ? payload.params.diagnostics : [],
+      })
+      for (const waiter of [...diagnosticWaiters]) waiter()
+    }
+  }
+
+  // Resolves once diagnostics for the document's latest sync arrive, or after the wait.
+  function waitForPublishedDiagnostics(uri = '', syncSeq = 0) {
+    const isFresh = () => {
+      const entry = diagnosticsByUri.get(uri)
+      return !!entry && entry.syncSeq >= syncSeq
+    }
+    if (isFresh()) return Promise.resolve()
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer)
+        diagnosticWaiters.delete(check)
+        resolve()
+      }
+      const check = () => { if (isFresh() || !child) done() }
+      const timer = setTimeout(done, Math.max(0, Number(diagnosticsWaitMs) || 0))
+      diagnosticWaiters.add(check)
+    })
   }
 
   function processStdoutChunk(chunk) {
@@ -208,13 +244,12 @@ export function createLspProviderSession(resolution = {}, {
     startPromise = new Promise((resolve, reject) => {
       let spawnedChild = null
       try {
-        spawnedChild = spawnProcess(resolution.command, Array.isArray(resolution.args) ? resolution.args : [], {
+        spawnedChild = spawnEditorTool(resolution.command, resolution.args, {
           cwd: cleanString(resolution.cwd || workspaceRoot) || undefined,
           env: { ...process.env, ...(resolution.env && typeof resolution.env === 'object' ? resolution.env : {}) },
-          shell: shouldUseWindowsShell(resolution.command),
           stdio: ['pipe', 'pipe', 'pipe'],
           windowsHide: true,
-        })
+        }, spawnProcess)
       } catch (error) {
         startPromise = null
         reject(error)
@@ -250,7 +285,10 @@ export function createLspProviderSession(resolution = {}, {
               defaultParams,
             })
             : defaultParams
-          await requestWithChild(spawnedChild, 'initialize', initializeParams)
+          const initializeResult = await requestWithChild(spawnedChild, 'initialize', initializeParams)
+          serverCapabilities = initializeResult?.capabilities && typeof initializeResult.capabilities === 'object'
+            ? initializeResult.capabilities
+            : {}
           await notifyWithChild(spawnedChild, 'initialized', {})
           await notifyWithChild(spawnedChild, 'workspace/didChangeConfiguration', { settings: configurationSettings })
           settled = true
@@ -297,6 +335,7 @@ export function createLspProviderSession(resolution = {}, {
           absoluteFilePath: cleanString(document.absoluteFilePath),
           version: nextVersion,
           content: nextContent,
+          syncSeq: ++documentSyncSeq,
         })
         await notifyWithChild(activeChild, 'textDocument/didOpen', {
           textDocument: {
@@ -309,6 +348,7 @@ export function createLspProviderSession(resolution = {}, {
       } else if (existing.content !== nextContent || existing.version !== nextVersion) {
         existing.version = nextVersion
         existing.content = nextContent
+        existing.syncSeq = ++documentSyncSeq
         await notifyWithChild(activeChild, 'textDocument/didChange', {
           textDocument: {
             uri: documentUri,
@@ -353,6 +393,7 @@ export function createLspProviderSession(resolution = {}, {
         },
       })
       documents.delete(documentUri)
+      diagnosticsByUri.delete(documentUri)
     })
   }
 
@@ -368,6 +409,30 @@ export function createLspProviderSession(resolution = {}, {
       range: fromLspRange(hover?.range),
       contents: normalizeHoverContents(hover),
     }
+  }
+
+  /**
+   * Diagnostics for the document's current text: pulled when the server supports
+   * textDocument/diagnostic, otherwise the ones it pushes after each change.
+   * Returns null when the server has not reported on this file yet.
+   */
+  async function requestDiagnostics(document = null) {
+    const activeChild = await start()
+    const documentUri = await updateDocument(document)
+    if (!documentUri) return []
+    if (serverCapabilities.diagnosticProvider) {
+      try {
+        const body = await requestWithChild(activeChild, 'textDocument/diagnostic', {
+          textDocument: { uri: documentUri },
+        })
+        if (body?.kind === 'full' && Array.isArray(body.items)) return body.items
+      } catch {
+        // Fall back to pushed diagnostics.
+      }
+    }
+    await waitForPublishedDiagnostics(documentUri, documents.get(documentUri)?.syncSeq || 0)
+    const published = diagnosticsByUri.get(documentUri)
+    return published ? published.diagnostics : null
   }
 
   async function requestDefinition(document = null, lineNumber = 1, column = 1) {
@@ -474,6 +539,22 @@ export function createLspProviderSession(resolution = {}, {
       const editResult = buildWorkspaceEditResult(workspaceEdit, document)
       if (!editResult) continue
 
+      if (editResult.unsupported || action.disabled) {
+        // Listed so the refusal is visible, but carries no edit, so nothing can apply part of it.
+        actions.push({
+          id: `code-action-${index}-${cleanString(action.title || action.kind || 'action').replace(/\s+/g, '-').toLowerCase()}`,
+          title: cleanString(action.title) || 'Code action',
+          kind: normalizeCodeActionKind(action.kind),
+          isPreferred: false,
+          disabled: {
+            reason: editResult.unsupported
+              ? 'This fix changes several files or project resources, which the editor cannot apply safely yet.'
+              : cleanString(action.disabled?.reason) || 'This fix is not available.',
+          },
+        })
+        continue
+      }
+
       actions.push({
         id: `code-action-${index}-${cleanString(action.title || action.kind || 'action').replace(/\s+/g, '-').toLowerCase()}`,
         title: cleanString(action.title) || 'Apply code action',
@@ -492,6 +573,9 @@ export function createLspProviderSession(resolution = {}, {
     rejectAllPending(`${providerLabel} stopped.`)
     buffer = Buffer.alloc(0)
     documents.clear()
+    diagnosticsByUri.clear()
+    serverCapabilities = {}
+    for (const waiter of [...diagnosticWaiters]) waiter()
     const activeChild = child
     child = null
     startPromise = null
@@ -514,6 +598,7 @@ export function createLspProviderSession(resolution = {}, {
     saveDocument,
     closeDocument,
     requestHover,
+    requestDiagnostics,
     requestDefinition,
     requestReferences,
     requestSymbols,

@@ -5,14 +5,22 @@ function normalizeSearchValue(value) {
   return String(value || '').trim().toLowerCase()
 }
 
-export function resolveVisibleProjectThreads(threads = [], visibleCount) {
+// Threads past the cutoff still show when they need attention, so the project's status mark always points at a visible row.
+export function resolveVisibleProjectThreads(threads = [], visibleCount, needsAttention = null) {
   const cachedThreads = Array.isArray(threads) ? threads : []
   const count = Number.isFinite(Number(visibleCount))
     ? Math.max(0, Math.floor(Number(visibleCount)))
     : DEFAULT_VISIBLE_PROJECT_THREAD_COUNT
   const total = cachedThreads.length
-  const visible = cachedThreads.slice(0, Math.min(count, total))
+  const visible = typeof needsAttention === 'function'
+    ? cachedThreads.filter((thread, index) => index < count || needsAttention(thread))
+    : cachedThreads.slice(0, Math.min(count, total))
   return { visible, total, remaining: Math.max(0, total - visible.length) }
+}
+
+// A project's unused thread holds the composer's draft; it is listed once it is named or a prompt is sent.
+export function isUnusedThread(thread) {
+  return thread?.titleSource === 'default' && thread.hasPrompt !== true
 }
 
 export function resolveProjectThreadLoadState(rows, error, cachedRows = []) {
@@ -23,7 +31,7 @@ export function resolveProjectThreadLoadState(rows, error, cachedRows = []) {
       error: String(error?.message || error || 'Failed to load threads.'),
     }
   }
-  const threads = Array.isArray(rows) ? rows : []
+  const threads = (Array.isArray(rows) ? rows : []).filter((thread) => !isUnusedThread(thread))
   return {
     status: threads.length > 0 ? 'loaded' : 'empty',
     threads,
@@ -39,7 +47,8 @@ export function resolveArchiveDisclosureToggle(archiveExpanded, query = '') {
   return String(query || '').trim() ? Boolean(archiveExpanded) : !archiveExpanded
 }
 
-export function filterWorkspaceProjectTree(projects = [], threadStateByProject = {}, query = '') {
+// `textMatches` maps a thread id to the excerpt of a message that contains the query. Name matches come first.
+export function filterWorkspaceProjectTree(projects = [], threadStateByProject = {}, query = '', textMatches = {}) {
   const needle = normalizeSearchValue(query)
   if (!needle) {
     return projects.map((project) => ({ project, matchingThreads: [] }))
@@ -55,9 +64,11 @@ export function filterWorkspaceProjectTree(projects = [], threadStateByProject =
     const threads = Array.isArray(threadStateByProject?.[project?.id]?.threads)
       ? threadStateByProject[project.id].threads
       : []
-    const matchingThreads = threads.filter((thread) => (
-      normalizeSearchValue(thread?.title).includes(needle)
-    ))
+    const nameMatches = (thread) => normalizeSearchValue(thread?.title).includes(needle)
+    const matchingThreads = [
+      ...threads.filter(nameMatches),
+      ...threads.filter((thread) => !nameMatches(thread) && textMatches[thread?.id]),
+    ]
     return projectHaystack.includes(needle) || matchingThreads.length > 0
       ? [{ project, matchingThreads }]
       : []
@@ -91,4 +102,67 @@ export async function runBoundedProjectThreadLoads(
 
   await Promise.all(Array.from({ length: workerCount }, () => worker()))
   return results
+}
+
+function pathSegments(value) {
+  return String(value || '').replace(/[\\]/g, '/').split('/').map((part) => part.trim()).filter(Boolean)
+}
+
+/**
+ * Projects whose names collide in the list ("app" in two places) get the name of their parent
+ * folder so the rows can be told apart; unique names get nothing. Returns a map of project id to
+ * suffix. If the parent folder names collide as well, more of the path is added until they differ.
+ */
+export function resolveProjectNameSuffixes(projects = []) {
+  const groups = new Map()
+  for (const project of Array.isArray(projects) ? projects : []) {
+    const name = String(project?.name || '').trim()
+    if (!name || !project?.id) continue
+    const key = name.toLowerCase()
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(project)
+  }
+  const suffixes = new Map()
+  for (const group of groups.values()) {
+    if (group.length < 2) continue
+    const parents = group.map((project) => pathSegments(project.path).slice(0, -1))
+    const longest = Math.max(...parents.map((segments) => segments.length), 1)
+    let depth = 1
+    const suffixAt = (segments, at) => segments.slice(-at).join('/')
+    while (depth < Math.min(longest, 4)
+      && new Set(parents.map((segments) => suffixAt(segments, depth).toLowerCase())).size < group.length) depth += 1
+    group.forEach((project, index) => {
+      const suffix = suffixAt(parents[index], depth)
+      if (suffix) suffixes.set(project.id, suffix)
+    })
+  }
+  return suffixes
+}
+
+// Sidebar state keeps its identity when a refreshed list says nothing new: a new Set or object
+// re-renders the tree and, for the open projects, queues their thread lists again.
+export function keepSameIdSet(current, next) {
+  if (current instanceof Set && current.size === next.size && [...next].every((id) => current.has(id))) return current
+  return next
+}
+
+export function pruneRecordToIds(current, validIds) {
+  const keys = Object.keys(current || {})
+  if (keys.every((id) => validIds.has(id))) return current
+  return Object.fromEntries(keys.filter((id) => validIds.has(id)).map((id) => [id, current[id]]))
+}
+
+function shallowEqualRow(a, b) {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]))
+}
+
+export function sameThreadLoadState(a, b) {
+  if (a === b) return true
+  if (!a || !b || a.status !== b.status || a.error !== b.error) return false
+  const rowsA = Array.isArray(a.threads) ? a.threads : []
+  const rowsB = Array.isArray(b.threads) ? b.threads : []
+  return rowsA.length === rowsB.length && rowsA.every((row, index) => shallowEqualRow(row, rowsB[index]))
 }

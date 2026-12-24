@@ -6,8 +6,24 @@ import {
   normalizeLiveExecutionId as normalizeId,
   normalizeLiveExecutionNumber as normalizeNumber,
 } from './live-execution-store-normalizers.mjs'
+import { turnList, turnMap } from './live-execution-draft.mjs'
 
 const MAX_LIVE_TURNS = 64
+
+// A stop or an app quit ends the turn; outcomes of its sub-steps that arrive later (a delegation
+// cancelled because the app was quitting) must not replace that ending.
+const LOCKED_TURN_ENDINGS = new Set(['cancelled', 'interrupted'])
+
+export function updateTurnStatus(turn, status = '', updatedAt = 0) {
+  const normalized = String(status || '').trim().toLowerCase()
+  if (!normalized) return
+  // Only the turn's own ending locks it; a delegation's provisional "cancelled" does not.
+  const ending = turn.finalEnding && LOCKED_TURN_ENDINGS.has(turn.terminalState) ? turn.terminalState
+    : turn.status === 'interrupted' ? 'interrupted' : ''
+  if (ending && normalized !== ending) return
+  turn.status = normalized
+  turn.updatedAt = normalizeNumber(updatedAt, turn.updatedAt || Date.now())
+}
 
 function createTurnBucket(turnId, {
   threadId = '',
@@ -24,7 +40,6 @@ function createTurnBucket(turnId, {
     sessionOrder: [],
     sessionsById: {},
     nextReasoningSeq: 1,
-    collapsedReasoningText: '',
     collapsedReasoningCount: 0,
     collapsedReasoningBlocks: [],
   }
@@ -33,12 +48,11 @@ function createTurnBucket(turnId, {
 function cloneTurnBucket(turn) {
   return {
     ...turn,
-    eventOrder: Array.isArray(turn?.eventOrder) ? [...turn.eventOrder] : [],
-    eventsById: turn?.eventsById && typeof turn.eventsById === 'object' ? { ...turn.eventsById } : {},
-    sessionOrder: Array.isArray(turn?.sessionOrder) ? [...turn.sessionOrder] : [],
-    sessionsById: turn?.sessionsById && typeof turn.sessionsById === 'object' ? { ...turn.sessionsById } : {},
+    eventOrder: turnList(turn?.eventOrder),
+    eventsById: turnMap(turn?.eventsById),
+    sessionOrder: turnList(turn?.sessionOrder),
+    sessionsById: turnMap(turn?.sessionsById),
     nextReasoningSeq: Math.max(0, Number(turn?.nextReasoningSeq || 0) || 0),
-    collapsedReasoningText: String(turn?.collapsedReasoningText || ''),
     collapsedReasoningCount: Math.max(0, Number(turn?.collapsedReasoningCount || 0) || 0),
     collapsedReasoningBlocks: getCollapsedReasoningBlocks(turn),
   }

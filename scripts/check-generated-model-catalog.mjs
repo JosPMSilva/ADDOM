@@ -51,6 +51,11 @@ async function main() {
         path.join(temporaryRoot, 'model-catalog.provenance-map.mjs'),
         path.join(GENERATED_ROOT, 'model-catalog.provenance-map.mjs'),
       ),
+      // Overrides feed the merged catalog, so an edited override shows up here until it is regenerated.
+      requireEqualFile(
+        path.join(temporaryRoot, 'model-catalog.merged.mjs'),
+        path.join(GENERATED_ROOT, 'model-catalog.merged.mjs'),
+      ),
     ])
     for (const logo of Object.values(source.providerLogos)) {
       const logoPath = path.resolve(GENERATED_ROOT, String(logo?.path || ''))

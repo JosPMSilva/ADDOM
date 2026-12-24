@@ -1,14 +1,13 @@
-import { MAX_TIMELINE_ITEMS, now, resolveStreamingIndexes } from './activity-builders.mjs'
+import { now, resolveStreamingIndexes } from './activity-builders.mjs'
 import { canonicalizeRegistryModelSelection } from '../../../common/api-clients/model-registry.mjs'
 import { buildCanonicalFinalDocument } from '../../../common/chat/final-document-contract.mjs'
 import {
   createEmptyContextUsage,
-  createEmptyContinuityStatus,
   createEmptyCostEstimate,
   normalizeContextUsagePayload,
-  reduceAccountContextUsageSnapshot,
 } from './usage-normalizers.mjs'
 import { normalizeAssistantPhase } from '../../../common/chat/assistant-phase.mjs'
+import { updateThreadSpend } from '../../../common/chat/thread-spend.mjs'
 
 function normalizePersistedReasoningText(value) {
   if (typeof value === 'string') return value
@@ -89,12 +88,9 @@ export function appendCappedItem(list, item, max = Infinity) {
   return next
 }
 
-export function appendTrimmedTimelineRow(timeline, row) {
+export function appendTimelineRow(timeline, row) {
   const next = Array.isArray(timeline) ? timeline.slice() : []
   next.push(row)
-  if (next.length > MAX_TIMELINE_ITEMS) {
-    next.splice(0, next.length - MAX_TIMELINE_ITEMS)
-  }
   return next
 }
 
@@ -126,75 +122,16 @@ export function canonicalizeSelectedModel(providerId, modelId) {
   }
 }
 
-function normalizeSelectionPair(providerId, modelId) {
-  return {
-    provider: String(providerId || '').trim(),
-    model: String(modelId || '').trim(),
-  }
-}
-
 export function normalizePendingContextPrefixPayload(input) {
   if (input && typeof input === 'object' && !Array.isArray(input)) {
     const text = String(input.text ?? '').trim()
     if (!text) return ''
-    const kindValue = String(input.kind || '').trim().toLowerCase()
-    const kind = kindValue === 'editor_selection_prelude'
-      ? 'editor_selection_prelude'
-      : 'provider_switch_context'
-    return { kind, text }
+    return { kind: 'editor_selection_prelude', text }
   }
 
   const text = String(input ?? '').trim()
   if (!text) return ''
-  return { kind: 'provider_switch_context', text }
-}
-
-export function buildProviderSwitchHint({
-  existingHint,
-  hasConversation,
-  currentProvider,
-  currentModel,
-  nextProvider,
-  nextModel,
-}) {
-  if (!hasConversation) return null
-
-  const current = normalizeSelectionPair(currentProvider, currentModel)
-  const next = normalizeSelectionPair(nextProvider, nextModel)
-  const existing = existingHint && typeof existingHint === 'object'
-    ? {
-      fromProvider: String(existingHint.fromProvider || '').trim(),
-      fromModel: String(existingHint.fromModel || '').trim(),
-      createdAt: Number(existingHint.createdAt) || 0,
-    }
-    : null
-
-  const baseline = {
-    provider: existing?.fromProvider || current.provider,
-    model: existing?.fromModel || current.model,
-  }
-
-  if (!next.provider) return existingHint || null
-
-  const revertedToBaseline = (
-    baseline.provider === next.provider
-    && baseline.model === next.model
-  )
-  if (revertedToBaseline) return null
-
-  const changedFromBaseline = (
-    baseline.provider !== next.provider
-    || baseline.model !== next.model
-  )
-  if (!changedFromBaseline) return existingHint || null
-
-  return {
-    fromProvider: baseline.provider,
-    fromModel: baseline.model,
-    toProvider: next.provider,
-    toModel: next.model,
-    createdAt: existing?.createdAt || now(),
-  }
+  return { kind: 'editor_selection_prelude', text }
 }
 
 export function normalizeStreamMetaPatch(prev, patch) {
@@ -329,7 +266,6 @@ export function updateMessageAndTimelineById(state, id, updater, preferStreaming
 
 export function createUsageContinuityActions({
   set,
-  get,
   resolveThreadSessionId,
   updateThreadSessionState,
 }) {
@@ -353,104 +289,6 @@ export function createUsageContinuityActions({
   }
 
   return {
-    recordContinuityStatus: (payload = {}) => {
-      if (hasThreadRouting) {
-        set((s) => {
-          const threadId = resolveTargetThreadId(s, payload.threadId)
-          const current = readThreadField(s, threadId, 'continuityStatus', createEmptyContinuityStatus)
-          return updateThreadSessionState(s, threadId, () => ({
-            continuityStatus: {
-              ...current,
-              threadId: String(payload.threadId || threadId || current.threadId || ''),
-              turnId: String(payload.turnId || current.turnId || ''),
-              enabled: payload.enabled !== false,
-              architecture: String(payload.architecture || current.architecture || 'hybrid_tiered'),
-              profile: String(payload.profile || current.profile || 'balanced'),
-              scope: String(payload.scope || current.scope || 'thread_project'),
-              phase: String(payload.phase || current.phase || ''),
-              tokenBudget: Number(payload.tokenBudget || current.tokenBudget || 0) || 0,
-              packetTokens: Number(payload.packetTokens || current.packetTokens || 0) || 0,
-              driftRisk: String(payload.driftRisk || current.driftRisk || 'low'),
-              sourceRefCount: Number(payload.sourceRefCount || current.sourceRefCount || 0) || 0,
-              removedMessages: Number(payload.removedMessages || current.removedMessages || 0) || 0,
-              estimatedBeforeTokens: Number(payload.estimatedBeforeTokens || current.estimatedBeforeTokens || 0) || 0,
-              estimatedAfterTokens: Number(payload.estimatedAfterTokens || current.estimatedAfterTokens || 0) || 0,
-              packetId: String(payload.packetId || current.packetId || ''),
-              updatedAt: now(),
-            },
-          }))
-        })
-        return
-      }
-      const current = get().continuityStatus || createEmptyContinuityStatus()
-      set({
-        continuityStatus: {
-          ...current,
-          threadId: String(payload.threadId || current.threadId || ''),
-          turnId: String(payload.turnId || current.turnId || ''),
-          enabled: payload.enabled !== false,
-          architecture: String(payload.architecture || current.architecture || 'hybrid_tiered'),
-          profile: String(payload.profile || current.profile || 'balanced'),
-          scope: String(payload.scope || current.scope || 'thread_project'),
-          phase: String(payload.phase || current.phase || ''),
-          tokenBudget: Number(payload.tokenBudget || current.tokenBudget || 0) || 0,
-          packetTokens: Number(payload.packetTokens || current.packetTokens || 0) || 0,
-          driftRisk: String(payload.driftRisk || current.driftRisk || 'low'),
-          sourceRefCount: Number(payload.sourceRefCount || current.sourceRefCount || 0) || 0,
-          removedMessages: Number(payload.removedMessages || current.removedMessages || 0) || 0,
-          estimatedBeforeTokens: Number(payload.estimatedBeforeTokens || current.estimatedBeforeTokens || 0) || 0,
-          estimatedAfterTokens: Number(payload.estimatedAfterTokens || current.estimatedAfterTokens || 0) || 0,
-          packetId: String(payload.packetId || current.packetId || ''),
-          updatedAt: now(),
-        },
-      })
-    },
-
-    recordContinuityPacket: (payload = {}) => {
-      if (hasThreadRouting) {
-        set((s) => {
-          const threadId = resolveTargetThreadId(s, payload.threadId)
-          const current = readThreadField(s, threadId, 'continuityStatus', createEmptyContinuityStatus)
-          return updateThreadSessionState(s, threadId, () => ({
-            continuityStatus: {
-              ...current,
-              threadId: String(payload.threadId || threadId || current.threadId || ''),
-              turnId: String(payload.turnId || current.turnId || ''),
-              profile: String(payload.profile || current.profile || 'balanced'),
-              tokenBudget: Number(payload.tokenBudget || current.tokenBudget || 0) || 0,
-              packetTokens: Number(payload.packetTokens || current.packetTokens || 0) || 0,
-              sourceRefCount: Number(payload.sourceRefCount || current.sourceRefCount || 0) || 0,
-              driftRisk: String(payload.driftRisk || current.driftRisk || 'low'),
-              packetId: String(payload.packetId || current.packetId || ''),
-              estimatedBeforeTokens: Number(payload.estimatedBeforeTokens || current.estimatedBeforeTokens || 0) || 0,
-              estimatedAfterTokens: Number(payload.estimatedAfterTokens || current.estimatedAfterTokens || 0) || 0,
-              phase: 'packet_built',
-              updatedAt: now(),
-            },
-          }))
-        })
-        return
-      }
-      const current = get().continuityStatus || createEmptyContinuityStatus()
-      set({
-        continuityStatus: {
-          ...current,
-          threadId: String(payload.threadId || current.threadId || ''),
-          turnId: String(payload.turnId || current.turnId || ''),
-          profile: String(payload.profile || current.profile || 'balanced'),
-          tokenBudget: Number(payload.tokenBudget || current.tokenBudget || 0) || 0,
-          packetTokens: Number(payload.packetTokens || current.packetTokens || 0) || 0,
-          sourceRefCount: Number(payload.sourceRefCount || current.sourceRefCount || 0) || 0,
-          driftRisk: String(payload.driftRisk || current.driftRisk || 'low'),
-          packetId: String(payload.packetId || current.packetId || ''),
-          estimatedBeforeTokens: Number(payload.estimatedBeforeTokens || current.estimatedBeforeTokens || 0) || 0,
-          estimatedAfterTokens: Number(payload.estimatedAfterTokens || current.estimatedAfterTokens || 0) || 0,
-          phase: 'packet_built',
-          updatedAt: now(),
-        },
-      })
-    },
-
     recordUsage: (payload = {}) => {
       const usage = payload?.usage && typeof payload.usage === 'object' ? payload.usage : {}
       const inputTokens = Number(usage.inputTokens || 0)
@@ -488,7 +326,8 @@ export function createUsageContinuityActions({
           fallbackUpdatedAt: now(),
         })
         const currentUsage = readThreadField(s, threadId, 'contextUsage', createEmptyContextUsage)
-        const nextUsage = reduceAccountContextUsageSnapshot(currentUsage, normalizedUsage)
+        const nextUsage = { ...(payload.spendOnly === true ? currentUsage : normalizedUsage),
+          threadSpend: updateThreadSpend(currentUsage?.threadSpend, payload) }
         const nextTotals = {
           inputTokens: nextUsage.rollingInputTokens,
           outputTokens: nextUsage.rollingOutputTokens,
@@ -527,10 +366,11 @@ export function createUsageContinuityActions({
               providerId: String(payload.providerId || '').trim(),
               model: String(payload.model || '').trim(),
               mode: String(payload.mode || 'execute').trim() || 'execute',
+              authMethod: String(payload.authMethod || ''),
               estimatedInputTokens,
               estimatedOutputTokens,
               estimatedTotalTokens,
-              estimatedUsd: Number.isFinite(Number(payload.estimatedUsd))
+              estimatedUsd: payload.estimatedUsd != null && Number.isFinite(Number(payload.estimatedUsd))
                 ? Number(payload.estimatedUsd)
                 : null,
               usdAvailable: !!payload.usdAvailable,
@@ -552,10 +392,11 @@ export function createUsageContinuityActions({
           providerId: String(payload.providerId || '').trim(),
           model: String(payload.model || '').trim(),
           mode: String(payload.mode || 'execute').trim() || 'execute',
+          authMethod: String(payload.authMethod || ''),
           estimatedInputTokens,
           estimatedOutputTokens,
           estimatedTotalTokens,
-          estimatedUsd: Number.isFinite(Number(payload.estimatedUsd))
+          estimatedUsd: payload.estimatedUsd != null && Number.isFinite(Number(payload.estimatedUsd))
             ? Number(payload.estimatedUsd)
             : null,
           usdAvailable: !!payload.usdAvailable,

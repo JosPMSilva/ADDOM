@@ -106,5 +106,20 @@ export function createAgentControllerRegistry() {
     return { cancelledAttemptIds, unsupportedAttemptIds }
   }
 
-  return Object.freeze({ cancel, get, list, register, select, unregister })
+  // Aborts the live controllers of attempts a caller already selected by durable lineage, for the case
+  // where a finished intermediate ancestor left the in-memory parent chain broken.
+  function cancelAttempts(attemptIds, { reason = 'cancelled' } = {}) {
+    const cancelledAttemptIds = []
+    for (const attemptId of attemptIds || []) {
+      const entry = entries.get(attemptId)
+      if (!entry || !entry.supportsCancellation) continue
+      entry.controller.abort(reason)
+      entry.onCancel?.(reason)
+      entries.delete(attemptId)
+      cancelledAttemptIds.push(attemptId)
+    }
+    return cancelledAttemptIds
+  }
+
+  return Object.freeze({ cancel, cancelAttempts, get, list, register, select, unregister })
 }

@@ -81,7 +81,9 @@ export async function applyAttachmentFallbackPhase({
         message: genericCardMessage,
         reason: failureReason,
         errorMeta: {
+          reason: 'attachment_unreadable',
           failureReasonCode: 'attachment_extraction_failed',
+          technicalDetails: extractionFailureMessage,
         },
       })
     } else {

@@ -49,6 +49,14 @@ export function createManagedRuntimeShutdown({
           attemptId: workspace.attemptId,
           status: 'interrupted',
         })
+        // Executions that outlived the timeout may still be writing: keep their files for recovery.
+        if (settlement.timedOut) {
+          workspaceManager.markInterrupted({
+            workspaceId: workspace.id,
+            reason: 'shutdown_timeout_execution_still_running',
+          })
+          continue
+        }
         if (terminal && terminal.status !== 'reviewable') {
           await workspaceCleanup.cleanupWorkspace(terminal.id)
         }

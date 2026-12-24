@@ -10,8 +10,9 @@ let shouldSubmitQuestionAnswer = null
 
 before(async () => {
   const mod = await ssrLoadRendererModule('/components/chat/QuestionUserCard.jsx')
+  const keys = await ssrLoadRendererModule('/components/chat/question-answer-keys.mjs')
   QuestionUserCard = mod?.default || null
-  shouldSubmitQuestionAnswer = mod?.shouldSubmitQuestionAnswer || null
+  shouldSubmitQuestionAnswer = keys?.shouldSubmitQuestionAnswer || null
 })
 
 after(async () => {
@@ -38,21 +39,26 @@ test('QuestionUserCard calm chrome: no badge cluster, quiet options, ink well, S
   assert.match(html, /Which package manager/)
 
   assert.doesNotMatch(html, /Clarification Needed/)
-  assert.doesNotMatch(html, /Waiting On You/)
+  assert.doesNotMatch(html, /Waiting for you/i)
   assert.doesNotMatch(html, /border-success-border bg-success-bg/)
   assert.doesNotMatch(html, /Send a quick answer here/)
 
   assert.match(html, /Recommended/)
   assert.match(html, /data-ui="chat-question-user-option"/)
   assert.match(html, /aria-pressed="true"/)
-  assert.doesNotMatch(html, /data-ui="chat-question-user-answer"/)
+  assert.match(html, /data-ui="chat-question-user-answer"/)
   assert.match(html, /data-ui="chat-question-user-submit"/)
   assert.match(html, /data-ui="approval-shortcut-enter"/)
   assert.match(html, /Send(?! Answer)/)
-  assert.match(html, /bg-accent-hover/)
+  // Send takes the quiet Allow fill and sits beside the answer box, below the options.
+  assert.doesNotMatch(html, /bg-accent-hover/)
+  const sendClass = html.match(/class="([^"]*)" title="Send answer \(Enter\)"/)?.[1] || ''
+  assert.match(sendClass, /bg-text-primary\/8/)
+  assert.doesNotMatch(sendClass, /bg-transparent|muted-strong/)
+  assert.ok(html.lastIndexOf('data-ui="chat-question-user-option"') < html.indexOf('data-ui="chat-question-user-submit"'))
   // Short header stays compact; body/options use regular 12px weight.
   assert.match(html, /text-xs font-medium leading-tight text-text-primary/)
-  assert.match(html, /text-xs font-normal leading-5 text-text-secondary/)
+  assert.match(html, /text-xs font-normal leading-\[1\.125rem\] text-text-secondary/)
   assert.match(html, /text-xs font-normal text-text-primary/)
 })
 
@@ -70,21 +76,24 @@ test('QuestionUserCard question-only prompt uses body weight, not a bold display
   assert.match(html, /Posso criar um ficheiro/)
   assert.doesNotMatch(html, /<h2/)
   assert.doesNotMatch(html, /font-semibold/)
-  assert.match(html, /text-xs font-normal leading-5 text-text-primary/)
+  assert.match(html, /text-xs font-normal leading-\[1\.125rem\] text-text-primary/)
   assert.match(html, /Sim, cria/)
 })
 
-test('QuestionUserCard reveals freeform input for an Other option', () => {
+test('QuestionUserCard offers a typed answer whatever the options are called', () => {
   const html = renderToStaticMarkup(React.createElement(QuestionUserCard, {
     request: {
-      question: 'Which route should I use?',
+      question: 'How should the import resolve conflicts?',
       options: [
-        { id: 'other', label: 'Other route', recommended: true },
+        { id: 'custom', label: 'Custom rules', recommended: true },
       ],
     },
   }))
 
   assert.match(html, /data-ui="chat-question-user-answer"/)
+  // Send moves to the answer box, which starts as tall as Send and grows with the text.
+  assert.equal(html.split('data-ui="chat-question-user-submit"').length, 2)
+  assert.match(html, /rows="1"[^>]*class="[^"]*min-h-6 [^"]*field-sizing-content/)
 })
 
 test('QuestionUserCard does not submit Enter while an IME composition is active', () => {

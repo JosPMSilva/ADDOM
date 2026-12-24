@@ -10,7 +10,6 @@ function createAgentRunsApi(deps) {
     asTrimmedString,
     asPlainObject,
     asString,
-    asBoolean,
     asOptionalRoundedNumber,
   } = deps
   const subscribers = new Map()
@@ -75,12 +74,9 @@ function createAgentRunsApi(deps) {
       'agent-runs:get',
       scope(input, ['runId', 'reconciliationReason']),
     ),
+    listSnapshotsForThread: (input = {}) => invokeVersioned('agent-runs:list-snapshots-for-thread', page(input)),
     getTranscriptPage: (input = {}) => invokeVersioned(
       'agent-runs:transcript-page',
-      page(input, ['runId', 'nodeId']),
-    ),
-    getEventsPage: (input = {}) => invokeVersioned(
-      'agent-runs:events-page',
       page(input, ['runId', 'nodeId']),
     ),
     getConversation: (input = {}) => invokeVersioned(
@@ -107,6 +103,28 @@ function createAgentRunsApi(deps) {
         text: asString(source.text).trim().slice(0, 200_000),
       })
     },
+    sendTurnMessage: (input = {}) => {
+      const source = asPlainObject(input)
+      return invokeVersioned('agent-runs:send-turn-message', {
+        ...scope(source, ['runId', 'nodeId']),
+        clientMessageId: asTrimmedString(source.clientMessageId),
+        text: asString(source.text).trim().slice(0, 200_000),
+      })
+    },
+    withdrawTurnMessage: (input = {}) => {
+      const source = asPlainObject(input)
+      return invokeVersioned('agent-runs:withdraw-turn-message', {
+        ...scope(source, ['runId', 'nodeId']),
+        clientMessageId: asTrimmedString(source.clientMessageId),
+      })
+    },
+    cancelQueuedFollowup: (input = {}) => {
+      const source = asPlainObject(input)
+      return invokeVersioned('agent-runs:cancel-queued-followup', {
+        ...scope(source, ['runId', 'nodeId']),
+        turnId: asTrimmedString(source.turnId),
+      })
+    },
     promoteConversation: (input = {}) => invokeVersioned(
       'agent-runs:promote-conversation',
       scope(input, ['runId', 'nodeId']),
@@ -115,30 +133,6 @@ function createAgentRunsApi(deps) {
       'agent-runs:retry',
       scope(input, ['runId', 'nodeId']),
     ),
-    setQueuePaused: (input = {}) => {
-      const source = asPlainObject(input)
-      return invokeVersioned('agent-runs:queue', {
-        ...scope(source),
-        paused: asBoolean(source.paused),
-      })
-    },
-    resolveApproval: (input = {}) => {
-      const source = asPlainObject(input)
-      return invokeVersioned('agent-runs:approval', {
-        ...scope(source, ['runId', 'approvalId']),
-        outcome: asTrimmedString(source.outcome),
-        resolutionScope: asTrimmedString(source.resolutionScope),
-        expiresAt: asOptionalRoundedNumber(source.expiresAt),
-        reason: asString(source.reason).trim().slice(0, 1_000),
-      })
-    },
-    decideArtifact: (input = {}) => {
-      const source = asPlainObject(input)
-      return invokeVersioned('agent-runs:artifact-action', {
-        ...scope(source, ['runId', 'artifactId']),
-        operation: asTrimmedString(source.operation),
-      })
-    },
   }
 }
 
@@ -146,31 +140,10 @@ module.exports = { createAgentRunsApi }
 
 },
 "./preload-agents-api.cjs": function(module, exports) {
-function createAgentsApi(deps) {
-  const {
-    invokeVersioned,
-    sendVersioned,
-    subVersioned,
-    asTrimmedString,
-    asString,
-    asPlainObject,
-    asBoolean,
-  } = deps
+function createAgentsApi({ invokeVersioned, sendVersioned, subVersioned }) {
 
   return {
     listRoleTemplates: () => invokeVersioned('agents:list-role-templates'),
-    createRole: (payload = {}) => {
-      const source = asPlainObject(payload)
-      return invokeVersioned('agents:create-role', {
-        name: asTrimmedString(source.name),
-        systemPrompt: asString(source.systemPrompt).slice(0, 2000),
-        providerId: asTrimmedString(source.providerId),
-        model: asTrimmedString(source.model),
-        canWriteFiles: asBoolean(source.canWriteFiles),
-        templateId: asTrimmedString(source.templateId),
-        templateLabel: asTrimmedString(source.templateLabel),
-      })
-    },
     onFanoutConfirmRequest: (cb) => subVersioned('agents:fanout-confirm-request', cb),
     respondFanoutConfirm: (requestId, decision) => sendVersioned('agents:fanout-confirm-response', {
       requestId: String(requestId || ''),
@@ -192,7 +165,6 @@ function createArtifactsApi(deps) {
     asTrimmedString,
     asPlainObject,
     asStringArray,
-    asOptionalRoundedNumber,
   } = deps
 
   return {
@@ -204,21 +176,15 @@ function createArtifactsApi(deps) {
       project: asTrimmedString(project),
       filePath: asTrimmedString(filePath),
     }),
-    getRevision: (id) => invokeVersioned('artifacts:getRevision', { id: asTrimmedString(id) }),
-    reviewContext: (project, opts = {}) => {
-      const source = asPlainObject(opts)
-      return invokeVersioned('artifacts:review-context', {
-        project: asTrimmedString(project),
-        filePaths: asStringArray(source.filePaths),
-        limit: asOptionalRoundedNumber(source.limit),
-        includeRevisions: typeof source.includeRevisions === 'boolean'
-          ? source.includeRevisions
-          : undefined,
-        revisionsPerFile: asOptionalRoundedNumber(source.revisionsPerFile),
-        fromRev: asOptionalRoundedNumber(source.fromRev),
-        toRev: asOptionalRoundedNumber(source.toRev),
-      })
-    },
+    getRevision: (id, project = '', filePath = '') => invokeVersioned('artifacts:getRevision', {
+      id: asTrimmedString(id),
+      project: asTrimmedString(project),
+      filePath: asTrimmedString(filePath),
+    }),
+    changedOnDisk: (project, filePath) => invokeVersioned('artifacts:changedOnDisk', {
+      project: asTrimmedString(project),
+      filePath: asTrimmedString(filePath),
+    }),
     getLatestForFiles: (project, filePaths = []) => invokeVersioned('artifacts:getLatestForFiles', {
       project: asTrimmedString(project),
       filePaths: asStringArray(filePaths),
@@ -280,26 +246,181 @@ module.exports = {
 }
 
 },
-"./preload-chat-api.cjs": function(module, exports) {
-const MAX_INLINE_ATTACHMENT_ACTION_DATA_LENGTH = 28 * 1024 * 1024
+"./preload-browser-preview-api.cjs": function(module, exports) {
+const PREVIEW_EVENT_CHANNELS = [
+  'browser-preview:frame',
+  'browser-preview:state',
+  'browser-preview:show',
+  'browser-preview:snapshot',
+  'browser-preview:focus-address',
+  'browser-preview:stop-turn',
+]
+const SURFACE_MODES = new Set(['live', 'capturing', 'covered', 'hidden'])
+const INPUT_TYPES = new Set(['mouse-move', 'mouse-down', 'mouse-up', 'wheel', 'key-down', 'key-up', 'release-keys', 'text'])
 
+function createBrowserPreviewApi(deps) {
+  const { invokeVersioned, sendVersioned, subVersioned, asTrimmedString, asPlainObject } = deps
+
+  // One bridge listener per channel fans out to every preview view, so many views never hit
+  // the per-channel subscription limit.
+  const listeners = new Map(PREVIEW_EVENT_CHANNELS.map((channel) => [channel, new Set()]))
+  const cleanups = new Map()
+
+  function subscribe(channel, cb) {
+    if (typeof cb !== 'function') throw new TypeError('callback must be a function')
+    const set = listeners.get(channel)
+    set.add(cb)
+    if (!cleanups.has(channel)) {
+      cleanups.set(channel, subVersioned(channel, (payload) => {
+        for (const listener of [...set]) listener(payload)
+      }))
+    }
+    return () => {
+      set.delete(cb)
+      if (set.size > 0) return
+      cleanups.get(channel)?.()
+      cleanups.delete(channel)
+    }
+  }
+
+  const finite = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0)
+  const display = (value) => {
+    const source = asPlainObject(value)
+    return { width: finite(source.width), height: finite(source.height), scale: finite(source.scale) || 1 }
+  }
+
+  return {
+    attach: (threadId, size) => invokeVersioned('browser-preview:attach', {
+      threadId: asTrimmedString(threadId),
+      display: display(size),
+    }),
+    detach: (threadId) => invokeVersioned('browser-preview:detach', { threadId: asTrimmedString(threadId) }),
+    clearData: () => invokeVersioned('browser-preview:clear-data', {}),
+    editContext: threadId => invokeVersioned('browser-preview:edit-context', { threadId: asTrimmedString(threadId) }),
+    edit: (threadId, contextId, action, text = '') => invokeVersioned('browser-preview:edit', {
+      threadId: asTrimmedString(threadId), contextId: asTrimmedString(contextId), action: asTrimmedString(action),
+      text: typeof text === 'string' ? text : '',
+    }),
+    open: (threadId, url) => invokeVersioned('browser-preview:open', {
+      threadId: asTrimmedString(threadId),
+      url: asTrimmedString(url).slice(0, 4096),
+    }),
+    history: (threadId, action) => invokeVersioned('browser-preview:history', {
+      threadId: asTrimmedString(threadId),
+      action: asTrimmedString(action),
+    }),
+    tab: (threadId, action, tabId = 0, index = 0) => invokeVersioned('browser-preview:tab', {
+      threadId: asTrimmedString(threadId),
+      action: asTrimmedString(action),
+      tabId: Number.isSafeInteger(Number(tabId)) ? Math.max(0, Number(tabId)) : 0,
+      index: Number.isSafeInteger(Number(index)) ? Math.max(0, Number(index)) : 0,
+    }),
+    answerRequest: (threadId, action, requestId, text) => invokeVersioned('browser-preview:request', {
+      threadId: asTrimmedString(threadId),
+      action: asTrimmedString(action),
+      requestId: Number.isSafeInteger(requestId) ? Math.max(0, requestId) : 0,
+      ...(typeof text === 'string' ? { text: text.slice(0, 10000) } : {}),
+    }),
+    openFile: (threadId, projectRoot = '', filePath = '') => invokeVersioned('browser-preview:open-file', {
+      threadId: asTrimmedString(threadId),
+      projectRoot: typeof projectRoot === 'string' ? projectRoot.trim().slice(0, 4096) : '',
+      ...(typeof filePath === 'string' && filePath.trim() ? { filePath: filePath.trim().slice(0, 4096) } : {}),
+    }),
+    openMockup: (threadId, html = '') => invokeVersioned('browser-preview:open-mockup', {
+      threadId: asTrimmedString(threadId),
+      html: typeof html === 'string' ? html : '',
+    }),
+    capture: (threadId) => invokeVersioned('browser-preview:capture', { threadId: asTrimmedString(threadId) }),
+    saveScreenshot: (threadId, projectRoot = '') => invokeVersioned('browser-preview:save-screenshot', {
+      threadId: asTrimmedString(threadId),
+      projectRoot: typeof projectRoot === 'string' ? projectRoot.trim().slice(0, 4096) : '',
+    }),
+    setViewport: (threadId, viewport = {}) => {
+      const source = asPlainObject(viewport)
+      return invokeVersioned('browser-preview:viewport', {
+        threadId: asTrimmedString(threadId),
+        preset: asTrimmedString(source.preset),
+        width: finite(source.width),
+        height: finite(source.height),
+      })
+    },
+    setDisplay: (threadId, size) => sendVersioned('browser-preview:display', {
+      threadId: asTrimmedString(threadId),
+      ...display(size),
+    }),
+    input: (threadId, event = {}) => {
+      const source = asPlainObject(event)
+      const type = asTrimmedString(source.type)
+      if (!INPUT_TYPES.has(type)) return
+      sendVersioned('browser-preview:input', {
+        threadId: asTrimmedString(threadId),
+        event: {
+          type,
+          x: finite(source.x),
+          y: finite(source.y),
+          button: asTrimmedString(source.button),
+          clickCount: finite(source.clickCount),
+          deltaX: finite(source.deltaX),
+          deltaY: finite(source.deltaY),
+          key: typeof source.key === 'string' ? source.key.slice(0, 32) : '',
+          text: typeof source.text === 'string' ? source.text.slice(0, 10000) : '',
+        },
+      })
+    },
+    ackFrame: (threadId) => sendVersioned('browser-preview:frame-ack', { threadId: asTrimmedString(threadId) }),
+    setSurface: (threadId, surface = {}) => {
+      const source = asPlainObject(surface)
+      const mode = asTrimmedString(source.mode)
+      sendVersioned('browser-preview:surface', {
+        threadId: asTrimmedString(threadId),
+        x: finite(source.x),
+        y: finite(source.y),
+        width: finite(source.width),
+        height: finite(source.height),
+        mode: SURFACE_MODES.has(mode) ? mode : 'hidden',
+        generation: Math.max(0, Math.trunc(finite(source.generation))),
+      })
+    },
+    setControl: (threadId, look = null) => {
+      const source = asPlainObject(look)
+      const colors = asPlainObject(source.colors)
+      sendVersioned('browser-preview:control', {
+        threadId: asTrimmedString(threadId),
+        look: look ? {
+          message: asTrimmedString(source.message),
+          stop: asTrimmedString(source.stop),
+          zoom: finite(source.zoom),
+          colors: Object.fromEntries(['surface', 'text', 'border', 'hover'].map((name) => [name, asTrimmedString(colors[name])])),
+        } : null,
+      })
+    },
+    focusPage: (threadId) => sendVersioned('browser-preview:focus', { threadId: asTrimmedString(threadId) }),
+    onFrame: (cb) => subscribe('browser-preview:frame', cb),
+    onState: (cb) => subscribe('browser-preview:state', cb),
+    onShow: (cb) => subscribe('browser-preview:show', cb),
+    onSnapshot: (cb) => subscribe('browser-preview:snapshot', cb),
+    onFocusAddress: (cb) => subscribe('browser-preview:focus-address', cb),
+    onStopTurn: (cb) => subscribe('browser-preview:stop-turn', cb),
+  }
+}
+
+module.exports = {
+  createBrowserPreviewApi,
+}
+
+},
+"./preload-chat-api.cjs": function(module, exports) {
 function normalizeAttachmentActionDescriptor(attachment = {}) {
   const source = attachment && typeof attachment === 'object' ? attachment : {}
   const descriptor = {}
-  const addString = (key, value, { trim = true } = {}) => {
-    const normalized = typeof value === 'string' ? (trim ? value.trim() : value) : ''
+  const addString = (key, value) => {
+    const normalized = typeof value === 'string' ? value.trim() : ''
     if (normalized) descriptor[key] = normalized
   }
   addString('attachmentId', source.attachmentId)
   addString('kind', source.kind || source.type)
   addString('mediaType', source.mediaType || source.mimeType)
   addString('fileName', source.fileName || source.filename)
-  const inlineData = typeof (source.data || source.dataUrl || source.image) === 'string'
-    ? (source.data || source.dataUrl || source.image)
-    : ''
-  if (inlineData && inlineData.length <= MAX_INLINE_ATTACHMENT_ACTION_DATA_LENGTH) {
-    descriptor.data = inlineData
-  }
   return descriptor
 }
 
@@ -365,6 +486,7 @@ function createVaultApi({ invokeVersioned }) {
         providerId: String(providerId || ''),
         forceRefresh: !!forceRefresh,
       }),
+    getLocalProviders: () => invokeVersioned('vault:getLocalProviders', {}),
     getModelCapabilities: (providerId, modelId, forceRefresh = false) =>
       invokeVersioned('vault:getModelCapabilities', {
         providerId: String(providerId || ''),
@@ -373,6 +495,7 @@ function createVaultApi({ invokeVersioned }) {
       }),
     setKey: (id, key) => invokeVersioned('vault:setKey', { providerId: id, apiKey: key }),
     deleteKey: (id) => invokeVersioned('vault:deleteKey', { providerId: id }),
+    checkKey: (id, force = false) => invokeVersioned('vault:checkKey', { providerId: id, force: !!force }),
   }
 }
 
@@ -394,10 +517,7 @@ function createChatApi(deps) {
       model,
       messages,
       projectFolder,
-      permissionMode = 'ask',
       mode = 'execute',
-      memoryCompressionEnabled = true,
-      memoryCompressionThreshold = 50,
       projectId = '',
       threadId = '',
       turnId = '',
@@ -409,10 +529,7 @@ function createChatApi(deps) {
       model,
       messages,
       projectFolder,
-      permissionMode,
       mode,
-      memoryCompressionEnabled,
-      memoryCompressionThreshold,
       projectId,
       threadId,
       turnId,
@@ -426,31 +543,59 @@ function createChatApi(deps) {
       threadId: asTrimmedString(threadId),
       turnId: asTrimmedString(turnId),
     }),
-    getPendingQuestionUser: (threadId = '', requestId = '') => invokeVersioned('chat:getPendingQuestionUser', {
-      threadId: asTrimmedString(threadId),
-      requestId: asTrimmedString(requestId),
-    }),
-    respondQuestionUser: (payload = {}) => {
+    sendTurnMessage: (payload = {}) => {
       const source = asPlainObject(payload)
-      return invokeVersioned('chat:respondQuestionUser', {
+      const rawAttachments = Array.isArray(source.attachments) ? source.attachments : []
+      const attachments = rawAttachments
+        .filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
+        .slice(0, 16)
+        .map((entry) => ({
+          id: asTrimmedString(entry.id),
+          ...(asTrimmedString(entry.attachmentId) ? { attachmentId: asTrimmedString(entry.attachmentId) } : {}),
+          kind: asTrimmedString(entry.kind || entry.type),
+          mediaType: asTrimmedString(entry.mediaType || entry.mimeType),
+          ...(asTrimmedString(entry.fileName || entry.filename) ? { fileName: asTrimmedString(entry.fileName || entry.filename) } : {}),
+          ...(asTrimmedString(entry.previewUrl) ? { previewUrl: asTrimmedString(entry.previewUrl) } : {}),
+          ...(entry.inlineTextValid === true ? { inlineTextValid: true } : {}),
+          ...(!asTrimmedString(entry.attachmentId) && asString(entry.dataUrl) ? { dataUrl: asString(entry.dataUrl) } : {}),
+        }))
+      return invokeVersioned('chat:sendTurnMessage', {
         threadId: asTrimmedString(source.threadId),
-        requestId: asTrimmedString(source.requestId),
-        answer: asString(source.answer),
-        selectedOptionId: asTrimmedString(source.selectedOptionId),
-        cancel: source.cancel === true,
+        turnId: asTrimmedString(source.turnId),
+        clientMessageId: asTrimmedString(source.clientMessageId),
+        text: asString(source.text),
+        ...(attachments.length > 0 ? { attachments } : {}),
       })
     },
-    getPendingMcpElicitation: (threadId = '') => invokeVersioned('chat:getPendingMcpElicitation', {
-      threadId: asTrimmedString(threadId),
-    }),
-    respondMcpElicitation: (payload = {}) => {
+    withdrawTurnMessage: (payload = {}) => {
       const source = asPlainObject(payload)
-      return invokeVersioned('chat:respondMcpElicitation', {
+      return invokeVersioned('chat:withdrawTurnMessage', {
         threadId: asTrimmedString(source.threadId),
-        action: asTrimmedString(source.action),
-        content: asPlainObject(source.content),
+        turnId: asTrimmedString(source.turnId),
+        clientMessageId: asTrimmedString(source.clientMessageId),
       })
     },
+    loadTurnMessageQueue: () => invokeVersioned('chat:loadTurnMessageQueue', {}),
+    reattachLiveTurns: (payload = {}) => invokeVersioned('chat:reattachLiveTurns', {
+      threadId: asTrimmedString(asPlainObject(payload).threadId),
+    }),
+    getBackgroundHelperSnapshot: () => invokeVersioned('chat:backgroundHelperSnapshot', {}),
+    stopWakeBackgroundCommands: (threadId) => invokeVersioned('chat:stopWakeBackgroundCommands', {
+      threadId: asTrimmedString(threadId),
+    }),
+    getTaskList: (payload = {}) => invokeVersioned('chat:getTaskList', {
+      threadId: asTrimmedString(payload?.threadId),
+      projectFolder: asTrimmedString(payload?.projectFolder),
+    }),
+    removeTaskNotes: (payload = {}) => invokeVersioned('chat:removeTaskNotes', {
+      threadId: asTrimmedString(payload?.threadId),
+      projectFolder: asTrimmedString(payload?.projectFolder),
+      text: asTrimmedString(payload?.text),
+      all: payload?.all === true,
+    }),
+    saveTurnMessageQueue: (payload = {}) => invokeVersioned('chat:saveTurnMessageQueue', {
+      threads: asPlainObject(asPlainObject(payload).threads),
+    }),
     logComplianceEvent: (payload = {}) => {
       const source = asPlainObject(payload)
       sendVersioned('chat:compliance-event', {
@@ -484,7 +629,7 @@ function createChatApi(deps) {
     onToolResult: (cb) => subVersioned('chat:tool-result', cb),
     onPlanDocumentReady: (cb) => subVersioned('chat:plan-document-ready', cb),
     onPlanLifecycleEvent: (cb) => subVersioned('chat:plan-lifecycle-event', cb),
-    onMemoryInjected: (cb) => subVersioned('memory:context-injected', cb),
+    onLocalModelStart: (cb) => subVersioned('chat:local-model-start', cb),
     onReasoningChunk: (cb) => subVersioned('chat:reasoning-chunk', cb),
     onReasoningDone: (cb) => subVersioned('chat:reasoning-done', cb),
     onCancelled: (cb) => subVersioned('chat:cancelled', cb),
@@ -494,70 +639,38 @@ function createChatApi(deps) {
     onProviderToolOutput: (cb) => subVersioned('chat:provider-tool-output', cb),
     onProviderToolStatus: (cb) => subVersioned('chat:provider-tool-status', cb),
     onRuntimeDiagnostics: (cb) => subVersioned('chat:runtime-diagnostics', cb),
-    onToolWorkflowTelemetry: (cb) => subVersioned('chat:tool-workflow-telemetry', cb),
     onCostEstimate: (cb) => subVersioned('chat:cost-estimate', cb),
     onPromptComposition: (cb) => subVersioned('chat:prompt-composition', cb),
     onTurnState: (cb) => subVersioned('chat:turn-state', cb),
+    onTurnUserMessage: (cb) => subVersioned('chat:turn-user-message', cb),
     onFileChange: (cb) => subVersioned('chat:file-change', cb),
     onArtifactTracking: (cb) => subVersioned('chat:artifact-tracking', cb),
     onWriteConflict: (cb) => subVersioned('chat:write-conflict', cb),
-    onMemoryCompressed: (cb) => subVersioned('chat:memory-compressed', cb),
     onContextCompacted: (cb) => subVersioned('chat:context-compacted', cb),
-    onContinuityStatus: (cb) => subVersioned('chat:continuity-status', cb),
-    onContinuityPacket: (cb) => subVersioned('chat:continuity-packet', cb),
     onOpenAIContinuityStatus: (cb) => subVersioned('chat:openai-continuity-status', cb),
-    onOpenAICompactionEvent: (cb) => subVersioned('chat:openai-compaction-event', cb),
-    onAnthropicCompactionEvent: (cb) => subVersioned('chat:anthropic-compaction-event', cb),
     onOpenAIWebSocketReconnect: (cb) => subVersioned('chat:openai-websocket-reconnect', cb),
     onBackgroundResponseQueued: (cb) => subVersioned('chat:background-response-queued', cb),
     onBackgroundResponseCompleted: (cb) => subVersioned('chat:background-response-completed', cb),
     onBackgroundResponseFailed: (cb) => subVersioned('chat:background-response-failed', cb),
-    onQuestionUserRequested: (cb) => subVersioned('chat:question-user-requested', cb),
-    onQuestionUserCleared: (cb) => subVersioned('chat:question-user-cleared', cb),
-    onMcpElicitationRequested: (cb) => subVersioned('chat:mcp-elicitation-requested', cb),
-    onMcpElicitationCleared: (cb) => subVersioned('chat:mcp-elicitation-cleared', cb),
     onApprovalCountdown: (cb) => subVersioned('chat:approval-countdown', cb),
     onApprovalTimeout: (cb) => subVersioned('chat:approval-timeout', cb),
-    onCompressionState: (cb) => subVersioned('chat:compression-state', cb),
     onComplianceEvent: (cb) => subVersioned('chat:compliance-event', cb),
     onNotice: (cb) => subVersioned('chat:notice', cb),
+    onBackgroundJobEnded: (cb) => subVersioned('chat:background-job-ended', cb),
+    onBackgroundHelpersRunning: (cb) => subVersioned('chat:background-helpers-running', cb),
+    onBackgroundCommandsRunning: (cb) => subVersioned('chat:background-commands-running', cb),
   }
 }
 
-function createOpenAIAccountApi({ invokeOpenAIAccountVersioned, subVersioned, asTrimmedString }) {
+// "Continue with ChatGPT" (plan usage). Tokens stay in the main process.
+function createOpenAIPlanApi({ invokeVersioned, subVersioned, asTrimmedString }) {
   return {
-    getState: () => invokeOpenAIAccountVersioned('openai-account:get-state'),
-    refreshState: () => invokeOpenAIAccountVersioned('openai-account:refresh-state'),
-    prepareRuntime: (options = {}) => invokeOpenAIAccountVersioned('openai-account:prepare-runtime', {
-      force: options?.force === true,
-    }),
-    checkRuntimeUpdate: () => invokeOpenAIAccountVersioned('openai-account:check-runtime-update'),
-    installRuntimeUpdate: () => invokeOpenAIAccountVersioned('openai-account:install-runtime-update'),
-    startLogin: () => invokeOpenAIAccountVersioned('openai-account:start-login'),
-    reopenLoginBrowser: (loginId) => invokeOpenAIAccountVersioned('openai-account:reopen-login-browser', {
-      loginId: asTrimmedString(loginId),
-    }),
-    cancelLogin: (loginId) => invokeOpenAIAccountVersioned('openai-account:cancel-login', {
-      loginId: asTrimmedString(loginId),
-    }),
-    disconnect: () => invokeOpenAIAccountVersioned('openai-account:disconnect'),
-    onSessionUpdated: (cb) => subVersioned('openai-account:session-updated', cb),
-    onLoginUpdated: (cb) => subVersioned('openai-account:login-updated', cb),
-    onStorageUpdated: (cb) => subVersioned('openai-account:storage-updated', cb),
-  }
-}
-
-function createCursorAgentApi({ invokeVersioned }) {
-  return {
-    getState: (options = {}) => invokeVersioned('cursor-agent:get-state', {
-      forceRefresh: options?.forceRefresh !== false,
-    }),
-    prepareRuntime: () => invokeVersioned('cursor-agent:prepare-runtime'),
-    checkRuntimeUpdate: () => invokeVersioned('cursor-agent:check-runtime-update'),
-    installRuntimeUpdate: () => invokeVersioned('cursor-agent:install-runtime-update'),
-    startLogin: () => invokeVersioned('cursor-agent:start-login'),
-    cancelLogin: () => invokeVersioned('cursor-agent:cancel-login'),
-    logout: () => invokeVersioned('cursor-agent:logout'),
+    getState: () => invokeVersioned('openai-plan:get-state'),
+    startLogin: (mode = 'reconnect') => invokeVersioned('openai-plan:start-login', { mode: mode === 'add' ? 'add' : 'reconnect' }),
+    cancelLogin: (loginId) => invokeVersioned('openai-plan:cancel-login', { loginId: asTrimmedString(loginId) }),
+    useAccount: (accountId) => invokeVersioned('openai-plan:use-account', { accountId: asTrimmedString(accountId) }),
+    signOut: (accountId) => invokeVersioned('openai-plan:sign-out', { accountId: asTrimmedString(accountId) }),
+    onStateUpdated: (cb) => subVersioned('openai-plan:state-updated', cb),
   }
 }
 
@@ -565,8 +678,7 @@ module.exports = {
   createAttachmentsApi,
   createVaultApi,
   createChatApi,
-  createOpenAIAccountApi,
-  createCursorAgentApi,
+  createOpenAIPlanApi,
 }
 
 },
@@ -574,12 +686,27 @@ module.exports = {
 function createFileApi({ invokeVersioned, subVersioned }) {
   return {
     listTree: (project) => invokeVersioned('file:listTree', { project }),
+    listDirectory: (project, dirPath) => invokeVersioned('file:listDirectory', { project, dirPath }),
+    findProjectFiles: (project, query = '') => invokeVersioned('file:findProjectFiles', { project, query }),
+    searchProjectText: (project, query) => invokeVersioned('file:searchProjectText', { project, query }),
+    // The composer's "@" picker: ranked project files and folders, ignored files left out.
+    // filesOnly: files without folders, for the editor's quick open.
+    suggestReferences: (project, query = '', options = {}) => invokeVersioned('file:suggestReferences', {
+      project, query, filesOnly: options?.filesOnly === true,
+    }),
+    mutateEntry: (project, { action, filePath, newPath } = {}) => invokeVersioned('file:mutateEntry', {
+      project, action, filePath, ...(newPath === undefined ? {} : { newPath }),
+    }),
     readFile: (project, filePath) => invokeVersioned('file:readFile', { project, filePath }),
-    saveFile: (project, filePath, content, encoding = '') => invokeVersioned('file:saveFile', {
+    readAttachment: (project, filePath) => invokeVersioned('file:readAttachment', { project, filePath }),
+    openExternal: (project, filePath) => invokeVersioned('file:openExternal', { project, filePath }),
+    revealEntry: (project, filePath) => invokeVersioned('file:revealEntry', { project, filePath }),
+    saveFile: (project, filePath, content, encoding = '', expectedDiskRevision = '') => invokeVersioned('file:saveFile', {
       project,
       filePath,
       content,
       encoding,
+      expectedDiskRevision,
     }),
     onTreeChanged: (cb) => subVersioned('file:tree-changed', cb),
     onExternalChange: (cb) => subVersioned('file:external-change', cb),
@@ -607,10 +734,6 @@ function createEditorApi({ invokeVersioned, asPlainObject }) {
       'editor:request-inline-completion',
       { ...asPlainObject(payload) },
     ),
-    logInlineCompletionTelemetry: (payload = {}) => invokeVersioned(
-      'editor:log-inline-completion-telemetry',
-      { ...asPlainObject(payload) },
-    ),
   }
 }
 
@@ -622,7 +745,7 @@ module.exports = {
 },
 "./preload-git-api.cjs": function(module, exports) {
 function createGitApi(deps) {
-  const { invokeVersioned, asTrimmedString, asOptionalRoundedNumber } = deps
+  const { invokeVersioned, asTrimmedString, asOptionalRoundedNumber, asStringArray } = deps
   return {
     getHeaderStatus: (projectFolder) => invokeVersioned('git:getHeaderStatus', {
       projectFolder: String(projectFolder || '').trim(),
@@ -664,8 +787,45 @@ function createGitApi(deps) {
       filePath: asTrimmedString(filePath),
       previousFilePath: asTrimmedString(payload?.previousFilePath || payload?.previousPath),
     }),
-    stageAll: (projectFolder) => invokeVersioned('git:stageAll', {
+    keepConflictSide: (projectFolder, filePath, payload = {}) => invokeVersioned('git:keepConflictSide', {
       projectFolder: asTrimmedString(projectFolder),
+      filePath: asTrimmedString(filePath),
+      index: Number.isInteger(payload?.index) ? payload.index : -1,
+      choice: asTrimmedString(payload?.choice),
+      hash: asTrimmedString(payload?.hash),
+    }),
+    markResolved: (projectFolder, filePath, payload = {}) => invokeVersioned('git:markResolved', {
+      projectFolder: asTrimmedString(projectFolder),
+      filePath: asTrimmedString(filePath),
+      choice: asTrimmedString(payload?.choice),
+      force: payload?.force === true,
+      stamp: asTrimmedString(payload?.stamp),
+    }),
+    listBranches: (projectFolder) => invokeVersioned('git:listBranches', {
+      projectFolder: asTrimmedString(projectFolder),
+    }),
+    switchBranch: (projectFolder, name) => invokeVersioned('git:switchBranch', {
+      projectFolder: asTrimmedString(projectFolder),
+      name: typeof name === 'string' ? name : '',
+    }),
+    createBranch: (projectFolder, name) => invokeVersioned('git:createBranch', {
+      projectFolder: asTrimmedString(projectFolder),
+      name: asTrimmedString(name),
+    }),
+    finishOperation: (projectFolder, action, payload = {}) => invokeVersioned('git:finishOperation', {
+      projectFolder: asTrimmedString(projectFolder),
+      action: asTrimmedString(action),
+      operationId: asTrimmedString(payload?.operationId),
+      stashId: asTrimmedString(payload?.stashId),
+    }),
+    stageAll: (projectFolder, payload = {}) => invokeVersioned('git:stageAll', {
+      projectFolder: asTrimmedString(projectFolder),
+      only: asTrimmedString(payload?.only),
+    }),
+    setFilesStaged: (projectFolder, files = [], staged = true) => invokeVersioned('git:setFilesStaged', {
+      projectFolder: asTrimmedString(projectFolder),
+      files: asStringArray(files),
+      staged: staged === true,
     }),
     unstageAll: (projectFolder) => invokeVersioned('git:unstageAll', {
       projectFolder: asTrimmedString(projectFolder),
@@ -691,9 +851,10 @@ function createGitApi(deps) {
       startLine: asOptionalRoundedNumber(payload?.startLine),
       endLine: asOptionalRoundedNumber(payload?.endLine),
     }),
-    commitStaged: (projectFolder, message) => invokeVersioned('git:commitStaged', {
+    commitStaged: (projectFolder, message, payload = {}) => invokeVersioned('git:commitStaged', {
       projectFolder: asTrimmedString(projectFolder),
       message: asTrimmedString(message),
+      branch: asTrimmedString(payload?.branch),
     }),
   }
 }
@@ -737,80 +898,9 @@ function createSkillsApi({ invokeVersioned, asTrimmedString, asPlainObject }) {
   }
 }
 
-function createPipelineApi({ invokeVersioned, asTrimmedString, asPlainObject }) {
+function createPipelineApi({ invokeVersioned }) {
   return {
     list: () => invokeVersioned('pipeline:list', {}),
-    get: (pipelineId) => invokeVersioned('pipeline:get', { pipelineId: asTrimmedString(pipelineId) }),
-    start: (payload = {}) => {
-      const source = asPlainObject(payload)
-      return invokeVersioned('pipeline:start', {
-        pipelineId: asTrimmedString(source.pipelineId || source.id),
-        projectFolder: asTrimmedString(source.projectFolder),
-        initialContext: asTrimmedString(source.initialContext || source.context),
-        pipeline: source.pipeline || undefined,
-        threadId: asTrimmedString(source.threadId),
-        turnId: asTrimmedString(source.turnId),
-        stepId: asTrimmedString(source.stepId),
-      })
-    },
-    execute: (payload = {}) => {
-      const source = asPlainObject(payload)
-      return invokeVersioned('pipeline:execute', {
-        pipelineId: asTrimmedString(source.pipelineId || source.id),
-        projectFolder: asTrimmedString(source.projectFolder),
-        initialContext: asTrimmedString(source.initialContext || source.context),
-        pipeline: source.pipeline || undefined,
-      })
-    },
-    getStatus: (executionId) => invokeVersioned('pipeline:get-status', { executionId: asTrimmedString(executionId) }),
-    abort: (executionId) => invokeVersioned('pipeline:abort', { executionId: asTrimmedString(executionId) }),
-    save: (pipeline) => invokeVersioned('pipeline:save', { pipeline: asPlainObject(pipeline) }),
-    delete: (pipelineId) => invokeVersioned('pipeline:delete', { pipelineId: asTrimmedString(pipelineId) }),
-  }
-}
-
-function createCouncilApi({ invokeVersioned, asTrimmedString, asPlainObject }) {
-  return {
-    execute: (payload = {}) => {
-      const source = asPlainObject(payload)
-      return invokeVersioned('council:execute', {
-        instruction: asTrimmedString(source.instruction),
-        projectFolder: asTrimmedString(source.projectFolder),
-        councilRoleIds: Array.isArray(source.councilRoleIds)
-          ? source.councilRoleIds.map(asTrimmedString).filter(Boolean)
-          : undefined,
-        maxMembers: source.maxMembers || undefined,
-      })
-    },
-    start: (payload = {}) => {
-      const source = asPlainObject(payload)
-      return invokeVersioned('council:start', {
-        instruction: asTrimmedString(source.instruction),
-        projectFolder: asTrimmedString(source.projectFolder),
-        councilRoleIds: Array.isArray(source.councilRoleIds)
-          ? source.councilRoleIds.map(asTrimmedString).filter(Boolean)
-          : undefined,
-        maxMembers: source.maxMembers || undefined,
-        threadId: asTrimmedString(source.threadId),
-        turnId: asTrimmedString(source.turnId),
-        stepId: asTrimmedString(source.stepId),
-      })
-    },
-    getStatus: (executionId) => invokeVersioned('council:get-status', { executionId: asTrimmedString(executionId) }),
-    abort: (executionId) => invokeVersioned('council:abort', { executionId: asTrimmedString(executionId) }),
-  }
-}
-
-function createAgentMemoryApi({ invokeVersioned, asTrimmedString }) {
-  return {
-    list: (projectFolder) => invokeVersioned('agentMemory:list', { projectFolder: asTrimmedString(projectFolder) }),
-    clear: (projectFolder, roleId) => invokeVersioned('agentMemory:clear', {
-      projectFolder: asTrimmedString(projectFolder),
-      roleId: asTrimmedString(roleId),
-    }),
-    clearAll: (projectFolder) => invokeVersioned('agentMemory:clearAll', {
-      projectFolder: asTrimmedString(projectFolder),
-    }),
   }
 }
 
@@ -843,8 +933,6 @@ module.exports = {
   createGitApi,
   createSkillsApi,
   createPipelineApi,
-  createCouncilApi,
-  createAgentMemoryApi,
   createOpenAIAssetsApi,
   createOpenAIMcpApi,
 }
@@ -854,23 +942,35 @@ module.exports = {
 function createAppApi({ invokeVersioned, sendVersioned, subVersioned, requireNonEmptyString }) {
   return {
     openLegalDocument: (documentId) => invokeVersioned('app:openLegalDocument', requireNonEmptyString(documentId, 'documentId')),
+    onPrepareQuit: (cb) => subVersioned('app:prepare-quit', cb),
+    replyQuitDecision: (requestId, decision = {}) => sendVersioned('app:quit-decision', { requestId, allow: decision.allow === true, needsAttention: decision.needsAttention === true }),
     startupReady: () => sendVersioned('app:startup-ready'),
     onSecondInstance: (cb) => subVersioned('app:second-instance', cb),
+    onRendererRecovered: (cb) => subVersioned('app:renderer-recovered', cb),
   }
 }
 
-function createWindowApi({ sendVersioned }) {
+function createWindowApi({ invokeVersioned, sendVersioned, subVersioned }) {
   return {
     minimize: () => sendVersioned('window:minimize'),
     maximize: () => sendVersioned('window:maximize'),
+    isMaximized: () => invokeVersioned('window:is-maximized'),
+    onMaximizedChange: (cb) => subVersioned('window:maximized-changed', cb),
     close: () => sendVersioned('window:close'),
+    notify: ({ id, title, body } = {}) => sendVersioned('window:notify', { id, title, body }),
+    dismissNotification: (id) => sendVersioned('window:dismiss-notification', { id }),
+    onNotificationClick: (cb) => subVersioned('window:notification-clicked', cb),
   }
 }
 
 function createDialogApi({ invokeVersioned }) {
   return {
-    openFolder: () => invokeVersioned('dialog:openFolder'),
-    openFiles: () => invokeVersioned('dialog:openFiles'),
+    openFolder: (options = {}) => invokeVersioned('dialog:openFolder', {
+      title: typeof options?.title === 'string' ? options.title.trim().slice(0, 120) : '',
+    }),
+    openFiles: (options = {}) => invokeVersioned('dialog:openFiles', {
+      title: typeof options?.title === 'string' ? options.title.trim().slice(0, 120) : '',
+    }),
   }
 }
 
@@ -878,9 +978,8 @@ function createShellApi(deps) {
   const { invokeVersioned, requireNonEmptyString, normalizeHttpUrl } = deps
   return {
     openPath: (p) => invokeVersioned('shell:openPath', requireNonEmptyString(p, 'path')),
-    showOpenContainingFolderMenu: (p) => invokeVersioned('shell:showOpenContainingFolderMenu', requireNonEmptyString(p, 'path')),
     openExternal: (url) => invokeVersioned('shell:openExternal', normalizeHttpUrl(url)),
-    openAttachmentFile: (payload) => invokeVersioned('shell:openAttachmentFile', payload || {}),
+    openProjectPage: (p) => invokeVersioned('shell:openProjectPage', requireNonEmptyString(p, 'path')),
   }
 }
 
@@ -919,39 +1018,24 @@ function createSettingsApi({ invokeVersioned, subVersioned }) {
     setProviderAuthMethod: (providerId, authMethod) => invokeVersioned('provider-auth:set-method', { providerId, authMethod }),
     setProviderRuntimeSettings: (providerId, runtimeSettings) => invokeVersioned('provider-runtime-settings:set', { providerId, runtimeSettings }),
     setMoaRoles: (moaRoles) => invokeVersioned('moa-roles:set', { moaRoles: Array.isArray(moaRoles) ? moaRoles : [] }),
-    onUpdated: (cb) => subVersioned('settings:updated', cb),
-    getAdvancedConfigDiagnostics: () => invokeVersioned('advanced-config:get-diagnostics'),
-    reloadAdvancedConfig: () => invokeVersioned('advanced-config:reload'),
-    getAdvancedConfigSecurityWarning: () => invokeVersioned('advanced-config:security-warning'),
-    getEffectiveSourceDiagnostics: () => invokeVersioned('settings:get-effective-source-diagnostics'),
-    detectInstallSandboxBackend: (commandSafety = null) => invokeVersioned('settings:detect-install-sandbox-backend', {
-      ...(commandSafety && typeof commandSafety === 'object' ? { commandSafety } : {}),
+    setMoaAgentLimits: (limits) => invokeVersioned('moa-agent-limits:set', limits && typeof limits === 'object' ? limits : {}),
+    exportTheme: (name = '', options = {}) => invokeVersioned('settings:export-theme', {
+      name: String(name || ''),
+      title: String(options?.title || ''),
     }),
-    getCommandSafetyTelemetry: () => invokeVersioned('settings:get-command-safety-telemetry'),
-    clearCommandSafetyTelemetry: () => invokeVersioned('settings:clear-command-safety-telemetry'),
-    getInlineCompletionTelemetry: () => invokeVersioned('settings:get-inline-completion-telemetry'),
-    clearInlineCompletionTelemetry: () => invokeVersioned('settings:clear-inline-completion-telemetry'),
-    onSecurityWarning: (cb) => subVersioned('settings:security-warning', cb),
+    importTheme: (options = {}) => invokeVersioned('settings:import-theme', { title: String(options?.title || '') }),
+    onUpdated: (cb) => subVersioned('settings:updated', cb),
+    takeStartupNotices: () => invokeVersioned('startup-notices:take'),
+    openNoticeFile: (source) => invokeVersioned('startup-notices:open-file', { source: String(source || '') }),
+    acceptSecurityChange: (source) => invokeVersioned('startup-notices:accept-security', { source: String(source || '') }),
   }
 }
 
 function createLocalDataApi({ invokeVersioned }) {
   return {
     getSummary: () => invokeVersioned('local-data:get-summary'),
-    getProviderBudgetSummary: () => invokeVersioned('local-data:get-provider-budget-summary'),
-    cleanupProviderBudgetProfiles: () => invokeVersioned('local-data:cleanup-provider-budget-profiles'),
-    resetProviderBudgetProfiles: () => invokeVersioned('local-data:reset-provider-budget-profiles'),
-    getToolResultSpilloverSummary: () => invokeVersioned('local-data:get-tool-result-spillover-summary'),
-    cleanupToolResultSpillover: () => invokeVersioned('local-data:cleanup-tool-result-spillover'),
-    resetToolResultSpillover: () => invokeVersioned('local-data:reset-tool-result-spillover'),
     deleteApiKeys: () => invokeVersioned('local-data:delete-api-keys'),
     resetAllAndRestart: () => invokeVersioned('local-data:reset-all-and-restart'),
-  }
-}
-
-function createSystemApi({ invokeVersioned }) {
-  return {
-    getGitUserName: () => invokeVersioned('system:getGitUserName'),
   }
 }
 
@@ -964,13 +1048,18 @@ module.exports = {
   createUpdaterApi,
   createSettingsApi,
   createLocalDataApi,
-  createSystemApi,
 }
 
 },
 "./preload-normalizers.cjs": function(module, exports) {
 const APP_VERSION_ARG_PREFIX = '--addom-app-version='
 const INITIAL_APPEARANCE_ARG_PREFIX = '--addom-initial-appearance='
+const INITIAL_BACKGROUND_TONE_ARG_PREFIX = '--addom-initial-background-tone='
+// Dark and light tone ids; the renderer re-validates against the presets.
+const INITIAL_BACKGROUND_TONES = new Set([
+  'obsidian', 'charcoal', 'graphite', 'slate', 'ash', 'smoke',
+  'porcelain', 'paper', 'linen', 'mist', 'stone', 'pebble',
+])
 
 function readVersionFromProcessArgs() {
   const argv = Array.isArray(process?.argv) ? process.argv : []
@@ -988,7 +1077,7 @@ function resolveAppVersion() {
   if (envVersion) return envVersion
   const argvVersion = readVersionFromProcessArgs()
   if (argvVersion) return argvVersion
-  return '0.2.0-beta'
+  return '0.3.0-beta'
 }
 
 function resolveInitialAppearance() {
@@ -1000,6 +1089,17 @@ function resolveInitialAppearance() {
     if (appearance === 'light' || appearance === 'dark') return appearance
   }
   return 'dark'
+}
+
+function resolveInitialBackgroundTone() {
+  const argv = Array.isArray(process?.argv) ? process.argv : []
+  for (const entry of argv) {
+    const value = String(entry || '')
+    if (!value.startsWith(INITIAL_BACKGROUND_TONE_ARG_PREFIX)) continue
+    const tone = value.slice(INITIAL_BACKGROUND_TONE_ARG_PREFIX.length).trim().toLowerCase()
+    if (INITIAL_BACKGROUND_TONES.has(tone)) return tone
+  }
+  return ''
 }
 
 function asTrimmedString(value) {
@@ -1018,10 +1118,6 @@ function notifyRendererOption(options = {}) {
   return asPlainObject(options).notifyRenderer === false ? { notifyRenderer: false } : {}
 }
 
-function hasOwn(value, key) {
-  return Object.prototype.hasOwnProperty.call(value, key)
-}
-
 function isPlainObject(value) {
   return value && typeof value === 'object' && !Array.isArray(value)
 }
@@ -1036,68 +1132,11 @@ function asOptionalRoundedNumber(value) {
   return Math.round(n)
 }
 
-function asOptionalNumber(value) {
-  const n = Number(value)
-  if (!Number.isFinite(n)) return undefined
-  return n
-}
-
 function asStringArray(value) {
   if (!Array.isArray(value)) return []
   return value
     .map((entry) => asTrimmedString(entry))
     .filter(Boolean)
-}
-
-function normalizeMemoryListPayload(projectOrPayload, opts = {}) {
-  const source = isPlainObject(projectOrPayload)
-    ? asPlainObject(projectOrPayload)
-    : { ...asPlainObject(opts), project: projectOrPayload }
-  const nextPayload = {
-    project: asTrimmedString(source.project),
-    includeCompressed: asBoolean(source.includeCompressed),
-    includeDeletedThreads: asBoolean(source.includeDeletedThreads),
-    includeGlobal: asBoolean(source.includeGlobal),
-    globalOnly: asBoolean(source.globalOnly),
-    scope: asTrimmedString(source.scope || source.scopeFilter).toLowerCase(),
-    threadId: asTrimmedString(source.threadId),
-  }
-  if (hasOwn(source, 'includeProject')) nextPayload.includeProject = asBoolean(source.includeProject)
-  return nextPayload
-}
-
-function normalizeMemorySearchPayload(projectOrPayload, queryOrPayload, opts = {}) {
-  const source = isPlainObject(projectOrPayload)
-    ? asPlainObject(projectOrPayload)
-    : { ...asPlainObject(opts), project: projectOrPayload, query: queryOrPayload }
-  const nextPayload = {
-    project: asTrimmedString(source.project),
-    query: asString(source.query),
-    topK: asOptionalRoundedNumber(source.topK),
-    threshold: asOptionalNumber(source.threshold),
-    includeCompressed: asBoolean(source.includeCompressed),
-    includeDeletedThreads: asBoolean(source.includeDeletedThreads),
-    includeGlobal: asBoolean(source.includeGlobal),
-    scope: asTrimmedString(source.scope || source.scopeFilter).toLowerCase(),
-    threadId: asTrimmedString(source.threadId),
-  }
-  if (hasOwn(source, 'includeProject')) nextPayload.includeProject = asBoolean(source.includeProject)
-  return nextPayload
-}
-
-function normalizeMemoryScopeMutationPayload(idOrPayload, options = {}) {
-  const source = isPlainObject(idOrPayload)
-    ? asPlainObject(idOrPayload)
-    : { ...asPlainObject(options), id: idOrPayload }
-  const nextPayload = {
-    id: asTrimmedString(source.id),
-  }
-  if (hasOwn(source, 'targetScope')) nextPayload.targetScope = asTrimmedString(source.targetScope).toLowerCase()
-  if (hasOwn(source, 'project')) nextPayload.project = asTrimmedString(source.project)
-  if (hasOwn(source, 'threadId')) nextPayload.threadId = asTrimmedString(source.threadId)
-  if (hasOwn(source, 'originThreadId')) nextPayload.originThreadId = asTrimmedString(source.originThreadId)
-  if (hasOwn(source, 'supersededBy')) nextPayload.supersededBy = asTrimmedString(source.supersededBy)
-  return nextPayload
 }
 
 function sanitizeOpenAIAssetPayload(value) {
@@ -1110,35 +1149,15 @@ function sanitizeOpenAIAssetPayload(value) {
 function normalizeChatTurnOptions(value) {
   const source = asPlainObject(value)
   const openai = asPlainObject(source.openai)
-  const anthropic = asPlainObject(source.anthropic)
   const command = asPlainObject(source.command)
   const nextOpenAI = {}
-  const nextAnthropic = {}
   const nextCommand = {}
   const requiredAgentDelegation = normalizeRequiredAgentDelegation(source.requiredAgentDelegation)
   const processingMode = asTrimmedString(source.processingMode).toLowerCase()
   const planAction = normalizePlanAction(source.planAction)
 
   if (openai.forceManualCompaction === true) nextOpenAI.forceManualCompaction = true
-  if (openai.forceServerSideCompaction === true) nextOpenAI.forceServerSideCompaction = true
   if (openai.commandOnly === true) nextOpenAI.commandOnly = true
-
-  const thresholdTokens = asOptionalRoundedNumber(openai.serverSideCompactionThresholdTokens)
-  if (Number.isFinite(thresholdTokens) && thresholdTokens > 0) {
-    nextOpenAI.serverSideCompactionThresholdTokens = thresholdTokens
-  }
-
-  if (anthropic.forceContextManagementCompaction === true) nextAnthropic.forceContextManagementCompaction = true
-
-  const anthropicThresholdTokens = asOptionalRoundedNumber(anthropic.contextManagementCompactionThresholdTokens)
-  if (Number.isFinite(anthropicThresholdTokens) && anthropicThresholdTokens > 0) {
-    nextAnthropic.contextManagementCompactionThresholdTokens = anthropicThresholdTokens
-  }
-
-  const anthropicInstructions = asTrimmedString(anthropic.contextManagementCompactionInstructions)
-  if (anthropicInstructions) {
-    nextAnthropic.contextManagementCompactionInstructions = anthropicInstructions.slice(0, 4000)
-  }
 
   if (command.disableTools === true) nextCommand.disableTools = true
 
@@ -1147,11 +1166,31 @@ function normalizeChatTurnOptions(value) {
     nextTurnOptions.processingMode = processingMode
   }
   if (Object.keys(nextOpenAI).length > 0) nextTurnOptions.openai = nextOpenAI
-  if (Object.keys(nextAnthropic).length > 0) nextTurnOptions.anthropic = nextAnthropic
   if (Object.keys(nextCommand).length > 0) nextTurnOptions.command = nextCommand
   if (requiredAgentDelegation) nextTurnOptions.requiredAgentDelegation = requiredAgentDelegation
   if (planAction) nextTurnOptions.planAction = planAction
+  const requiredCommand = normalizeRequiredCommand(source.requiredCommand)
+  if (requiredCommand) nextTurnOptions.requiredCommand = requiredCommand
+  const timelineAction = asTrimmedString(source.timelineAction).toLowerCase()
+  if (['synthesize_direction', 'draft_plan', 'revise_plan', 'implement_plan', 'terminate_plan', 'helpers_finished', 'command_finished', 'continue_helpers'].includes(timelineAction)) nextTurnOptions.timelineAction = timelineAction
+  const retryOfTurnId = asTrimmedString(source.retryOfTurnId).slice(0, 160)
+  if (retryOfTurnId) nextTurnOptions.retryOfTurnId = retryOfTurnId
   return nextTurnOptions
+}
+
+// Same limits as src/main/chat/required-command-input.mjs.
+function normalizeRequiredCommand(value) {
+  const source = asPlainObject(value)
+  const kind = asTrimmedString(source.kind).toLowerCase()
+  if (kind === 'pipeline') {
+    const pipelineId = asTrimmedString(source.pipelineId).slice(0, 120)
+    return pipelineId ? { kind, pipelineId, context: asTrimmedString(source.context).slice(0, 4000) } : null
+  }
+  if (kind === 'council') {
+    const instruction = asTrimmedString(source.instruction).slice(0, 12000)
+    return instruction ? { kind, instruction } : null
+  }
+  return null
 }
 
 function normalizePlanAction(value) {
@@ -1166,6 +1205,8 @@ function normalizePlanAction(value) {
   if (!planId || !Number.isInteger(expectedRevision) || !Number.isInteger(expectedDirectionRevision)) return null
   if (kind === 'synthesize_direction' && (!requestId || !Number.isInteger(expectedAnswerRevision))) return null
   if (kind === 'revise_plan' && !requestId) return null
+  // A Revise plan sends its review comments, a Change direction the words that asked for it.
+  const reviewNotes = kind === 'revise_plan' || kind === 'synthesize_direction' ? normalizeReviewNotes(source.reviewNotes) : []
   return {
     kind,
     planId,
@@ -1173,7 +1214,24 @@ function normalizePlanAction(value) {
     expectedRevision,
     expectedDirectionRevision,
     ...(Number.isInteger(expectedAnswerRevision) ? { expectedAnswerRevision } : {}),
+    ...(reviewNotes.length > 0 ? { reviewNotes } : {}),
   }
+}
+
+// Same bounds as normalizeTimelineReviewNotes (src/common/chat/timeline-user-action.mjs).
+function clipReviewNoteText(value, maxLength) {
+  const normalized = asTrimmedString(value).replace(/\s+/g, ' ')
+  return normalized.length > maxLength ? `${normalized.slice(0, maxLength - 1).trimEnd()}\u2026` : normalized
+}
+
+function normalizeReviewNotes(value) {
+  return (Array.isArray(value) ? value : [])
+    .map((note) => ({
+      instruction: clipReviewNoteText(asPlainObject(note).instruction, 400),
+      excerpt: clipReviewNoteText(asPlainObject(note).excerpt ?? asPlainObject(note).blockText, 80),
+    }))
+    .filter((note) => note.instruction)
+    .slice(0, 20)
 }
 
 function normalizeRequiredAgentDelegation(value) {
@@ -1257,19 +1315,15 @@ module.exports = {
   readVersionFromProcessArgs,
   resolveAppVersion,
   resolveInitialAppearance,
+  resolveInitialBackgroundTone,
   asTrimmedString,
   asString,
   asPlainObject,
   notifyRendererOption,
-  hasOwn,
   isPlainObject,
   asBoolean,
   asOptionalRoundedNumber,
-  asOptionalNumber,
   asStringArray,
-  normalizeMemoryListPayload,
-  normalizeMemorySearchPayload,
-  normalizeMemoryScopeMutationPayload,
   sanitizeOpenAIAssetPayload,
   normalizeChatTurnOptions,
   requireNonEmptyString,
@@ -1318,7 +1372,6 @@ function createTerminalApi(deps) {
     const response = await invokeVersioned('terminal:session:subscribe', {
       sessionId: asTrimmedString(source.sessionId),
       projectFolder: asTrimmedString(source.projectFolder || source.projectRoot),
-      permissionMode: asTrimmedString(source.permissionMode),
     })
     const subscriptionId = asTrimmedString(response?.subscriptionId)
     if (!subscriptionId) {
@@ -1344,28 +1397,17 @@ function createTerminalApi(deps) {
       shell: asTrimmedString(payload.shell || 'default'),
       cols: asOptionalRoundedNumber(payload.cols),
       rows: asOptionalRoundedNumber(payload.rows),
-      permissionMode: asTrimmedString(payload.permissionMode),
       threadId: asTrimmedString(payload.threadId),
       preferredSurface: asTrimmedString(payload.preferredSurface),
       sessionTitle: asTrimmedString(payload.sessionTitle || payload.title),
     }),
     listSessions: (options = {}) => invokeVersioned('terminal:session:list', {
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
     }),
     attachSession: (sessionId, options = {}) => invokeVersioned('terminal:session:attach', {
       sessionId: asTrimmedString(sessionId),
       sinceSequence: asOptionalRoundedNumber(options?.sinceSequence),
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
-    }),
-    readSessionSnapshot: (sessionId, options = {}) => invokeVersioned('terminal:session:read-snapshot', {
-      sessionId: asTrimmedString(sessionId),
-      sinceSequence: asOptionalRoundedNumber(options?.sinceSequence),
-      maxChars: asOptionalRoundedNumber(options?.maxChars),
-      mode: asTrimmedString(options?.mode),
-      projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
     }),
     publishVisibleSnapshot: (sessionId, payload = {}) => invokeVersioned('terminal:session:publish-visible-snapshot', {
       sessionId: asTrimmedString(sessionId),
@@ -1376,70 +1418,55 @@ function createTerminalApi(deps) {
       surface: asTrimmedString(payload?.surface),
       available: asBoolean(payload?.available),
       projectFolder: asTrimmedString(payload?.projectFolder || payload?.projectRoot),
-      permissionMode: asTrimmedString(payload?.permissionMode),
     }),
     writeSession: (sessionId, data, options = {}) => invokeVersioned('terminal:session:write', {
       sessionId: asTrimmedString(sessionId),
       data: asString(data),
       ...(options?.submit === true ? { submit: true } : {}),
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
     }),
     resizeSession: (sessionId, cols, rows, options = {}) => invokeVersioned('terminal:session:resize', {
       sessionId: asTrimmedString(sessionId),
       cols: asOptionalRoundedNumber(cols),
       rows: asOptionalRoundedNumber(rows),
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
-    }),
-    signalSession: (sessionId, signal, options = {}) => invokeVersioned('terminal:session:signal', {
-      sessionId: asTrimmedString(sessionId),
-      signal: asTrimmedString(signal),
-      projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
     }),
     interruptSession: (sessionId, options = {}) => invokeVersioned('terminal:session:interrupt', {
       sessionId: asTrimmedString(sessionId),
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
     }),
     closeSession: (sessionId, signal = '', options = {}) => invokeVersioned('terminal:session:close', {
       sessionId: asTrimmedString(sessionId),
       signal: asTrimmedString(signal),
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
     }),
     terminateSession: (sessionId, options = {}) => invokeVersioned('terminal:session:terminate', {
       sessionId: asTrimmedString(sessionId),
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
     }),
     renameSession: (sessionId, sessionTitle = '', options = {}) => invokeVersioned('terminal:session:rename', {
       sessionId: asTrimmedString(sessionId),
       sessionTitle: asTrimmedString(sessionTitle),
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
     }),
     takeOverSession: (sessionId, options = {}) => invokeVersioned('terminal:session:takeover', {
       sessionId: asTrimmedString(sessionId),
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
     }),
     handBackSession: (sessionId, options = {}) => invokeVersioned('terminal:session:handback', {
       sessionId: asTrimmedString(sessionId),
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
     }),
     focusSessionSurface: (sessionId, surface, options = {}) => invokeVersioned('terminal:session:focus-surface', {
       sessionId: asTrimmedString(sessionId),
       surface: asTrimmedString(surface),
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      permissionMode: asTrimmedString(options?.permissionMode),
     }),
     listArchivedSessions: (options = {}) => invokeVersioned('terminal:archive:list', {
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
       threadId: asTrimmedString(options?.threadId),
       limit: asOptionalRoundedNumber(options?.limit),
+      includeOutputTail: options?.includeOutputTail !== false,
     }),
     getArchivedSession: (sessionId, options = {}) => invokeVersioned('terminal:archive:get', {
       sessionId: asTrimmedString(sessionId),
@@ -1448,20 +1475,6 @@ function createTerminalApi(deps) {
     deleteArchivedSession: (sessionId, options = {}) => invokeVersioned('terminal:archive:delete', {
       sessionId: asTrimmedString(sessionId),
       projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-    }),
-    dismissArchivedSessionSuggestion: (sessionId, options = {}) => invokeVersioned('terminal:archive:dismiss-suggestion', {
-      sessionId: asTrimmedString(sessionId),
-      projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-    }),
-    acceptArchivedSessionSuggestion: (sessionId, options = {}) => invokeVersioned('terminal:archive:accept-suggestion', {
-      sessionId: asTrimmedString(sessionId),
-      projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      targetScope: asTrimmedString(options?.targetScope).toLowerCase(),
-    }),
-    saveArchivedSessionToMemory: (sessionId, options = {}) => invokeVersioned('terminal:archive:save-to-memory', {
-      sessionId: asTrimmedString(sessionId),
-      projectFolder: asTrimmedString(options?.projectFolder || options?.projectRoot),
-      targetScope: asTrimmedString(options?.targetScope).toLowerCase(),
     }),
     subscribe: (options = {}, cb) => subscribeTerminalSession(options, cb),
   }
@@ -1502,9 +1515,13 @@ function createWorkspaceApi(deps) {
     listThreads: (projectId) => invokeVersioned('workspace:list-threads', {
       projectId: asTrimmedString(projectId),
     }),
+    searchThreadText: (query) => invokeVersioned('workspace:search-thread-text', {
+      query: asString(query),
+    }),
     createThread: (projectId, title = '', options = {}) => invokeVersioned('workspace:create-thread', {
       projectId: asTrimmedString(projectId),
       title: asString(title),
+      ...(asPlainObject(options).titleSource === 'manual' ? { titleSource: 'manual' } : {}),
       ...notifyRendererOption(options),
     }),
     autoTitleThread: (projectId, threadId, prompt = '') => invokeVersioned('workspace:auto-title-thread', {
@@ -1521,6 +1538,18 @@ function createWorkspaceApi(deps) {
       threadId: asTrimmedString(threadId),
       acknowledgedAt: asOptionalRoundedNumber(acknowledgedAt),
     }),
+    getThreadPermissionMode: (threadId) => invokeVersioned('workspace:get-thread-permission-mode', {
+      threadId: asTrimmedString(threadId),
+    }),
+    setThreadPermissionMode: (threadId, permissionMode) => invokeVersioned('workspace:set-thread-permission-mode', {
+      threadId: asTrimmedString(threadId),
+      permissionMode: asTrimmedString(permissionMode),
+    }),
+    setThreadRoute: (threadId, provider, model) => invokeVersioned('workspace:set-thread-route', {
+      threadId: asTrimmedString(threadId),
+      provider: asTrimmedString(provider),
+      model: asTrimmedString(model),
+    }),
     renameThread: (projectId, threadId, title) => invokeVersioned('workspace:rename-thread', {
       projectId: asTrimmedString(projectId),
       threadId: asTrimmedString(threadId),
@@ -1534,17 +1563,15 @@ function createWorkspaceApi(deps) {
         afterEventId: asOptionalRoundedNumber(source.afterEventId),
       })
     },
-    importLegacyTranscript: (threadId, messages = []) => invokeVersioned('workspace:import-legacy-transcript', {
-      threadId: asTrimmedString(threadId),
-      messages: Array.isArray(messages) ? messages : [],
-    }),
     exportThread: (threadId, options = {}) => invokeVersioned('workspace:export-thread', {
       threadId: asTrimmedString(threadId),
       options: { ...asPlainObject(options) },
     }),
-    importThread: (projectId, payload = {}) => invokeVersioned('workspace:import-thread', {
+    chooseThreadImport: (title = '') => invokeVersioned('workspace:choose-thread-import', { title: asTrimmedString(title) }),
+    importThread: (projectId, payload = {}, options = {}) => invokeVersioned('workspace:import-thread', {
       projectId: asTrimmedString(projectId),
       payload: { ...asPlainObject(payload) },
+      ...(options.importedTitle ? { importedTitle: asTrimmedString(options.importedTitle) } : {}),
     }),
     getDisposalImpact: (payload = {}) => {
       const source = asPlainObject(payload)
@@ -1570,6 +1597,11 @@ function createWorkspaceApi(deps) {
     removeProject: (projectId, options = {}) => invokeVersioned('workspace:remove-project', {
       projectId: asTrimmedString(projectId),
       stopActive: asBoolean(asPlainObject(options).stopActive),
+    }),
+    projectFolderStatus: () => invokeVersioned('workspace:project-folder-status', {}),
+    locateProject: (projectId, options = {}) => invokeVersioned('workspace:locate-project', {
+      projectId: asTrimmedString(projectId),
+      title: asTrimmedString(asPlainObject(options).title).slice(0, 120),
     }),
   }
 }
@@ -1643,6 +1675,10 @@ function createDocumentsApi({ invokeVersioned, asTrimmedString, asPlainObject })
       planId: asTrimmedString(planId),
       expectedRevision: Number.isInteger(expectedRevision) ? expectedRevision : -1,
     }),
+    terminatePlan: ({ projectRoot, threadId } = {}) => invokeVersioned('documents:terminate-plan', {
+      projectRoot: asTrimmedString(projectRoot),
+      threadId: asTrimmedString(threadId),
+    }),
     implementManagedPlan: ({ projectRoot, threadId, planId, expectedRevision } = {}) => invokeVersioned('documents:implement-managed-plan', {
       projectRoot: asTrimmedString(projectRoot),
       threadId: asTrimmedString(threadId),
@@ -1673,6 +1709,13 @@ function createDocumentsApi({ invokeVersioned, asTrimmedString, asPlainObject })
       expectedRevision: Number.isInteger(expectedRevision) ? expectedRevision : -1,
       expectedDirectionRevision: Number.isInteger(expectedDirectionRevision) ? expectedDirectionRevision : -1,
     }),
+    keepCurrentPlan: ({ projectRoot, threadId, planId, expectedRevision, expectedDirectionRevision } = {}) => invokeVersioned('documents:keep-current-plan', {
+      projectRoot: asTrimmedString(projectRoot),
+      threadId: asTrimmedString(threadId),
+      planId: asTrimmedString(planId),
+      expectedRevision: Number.isInteger(expectedRevision) ? expectedRevision : -1,
+      expectedDirectionRevision: Number.isInteger(expectedDirectionRevision) ? expectedDirectionRevision : -1,
+    }),
       selectPlanAuthoringProfile: ({ projectRoot, threadId, planId, selectedProfile, expectedRevision, expectedDirectionRevision } = {}) => invokeVersioned('documents:select-plan-authoring-profile', {
       projectRoot: asTrimmedString(projectRoot),
       threadId: asTrimmedString(threadId),
@@ -1681,21 +1724,31 @@ function createDocumentsApi({ invokeVersioned, asTrimmedString, asPlainObject })
       expectedRevision: Number.isInteger(expectedRevision) ? expectedRevision : -1,
         expectedDirectionRevision: Number.isInteger(expectedDirectionRevision) ? expectedDirectionRevision : -1,
       }),
-      migrateLegacyPlanState: ({ projectRoot, threadId, legacyState } = {}) => invokeVersioned('documents:migrate-legacy-plan-state', {
-        projectRoot: asTrimmedString(projectRoot),
-        threadId: asTrimmedString(threadId),
-        legacyState: legacyState && typeof legacyState === 'object' ? legacyState : null,
-      }),
     }
 }
 
 function createProcessesApi({ invokeVersioned, asTrimmedString }) {
   return {
-    listBackground: (project) => invokeVersioned('processes:list-background', {
+    listBackground: (project, options) => invokeVersioned('processes:list-background', {
       project: asTrimmedString(project),
+      includeFinished: options?.includeFinished === true,
+      statusOnly: options?.statusOnly === true,
+    }),
+    readBackgroundOutput: (id) => invokeVersioned('processes:read-background-output', {
+      id: asTrimmedString(id),
+    }),
+    listCommands: (threadIds) => invokeVersioned('processes:list-commands', {
+      threadIds: (Array.isArray(threadIds) ? threadIds : []).map(asTrimmedString).filter(Boolean),
+    }),
+    clearFinished: (threadIds, options) => invokeVersioned('processes:clear-finished', {
+      threadIds: (Array.isArray(threadIds) ? threadIds : []).map(asTrimmedString).filter(Boolean),
+      all: options?.all === true,
     }),
     stopBackground: (id) => invokeVersioned('processes:stop-background', {
       id: asTrimmedString(id),
+    }),
+    stopBackgroundCommands: (ids) => invokeVersioned('processes:stop-background-commands', {
+      ids: (Array.isArray(ids) ? ids : []).map(asTrimmedString).filter(Boolean),
     }),
     stopAllBackground: (project) => invokeVersioned('processes:stop-all-background', {
       project: asTrimmedString(project),
@@ -1706,6 +1759,7 @@ function createProcessesApi({ invokeVersioned, asTrimmedString }) {
 function createToolApi({ sendVersioned, subVersioned }) {
   return {
     onApprovalRequest: (cb) => subVersioned('tool:approval-request', cb),
+    onApprovalWithdrawn: (cb) => subVersioned('tool:approval-withdrawn', cb),
     respond: (approvalId, decision, responseChannel = '', denyReason = '', approvalMeta = null) => {
       const payload = {
         id: approvalId,
@@ -1713,127 +1767,35 @@ function createToolApi({ sendVersioned, subVersioned }) {
         denyReason,
         ...(approvalMeta && typeof approvalMeta === 'object' ? { approvalMeta } : {}),
       }
-      if (responseChannel) {
-        const channel = String(responseChannel || '').trim()
-        if (!/^tool:approval-response:[a-z0-9_-]+$/i.test(channel)) {
-          console.warn(`[preload] Rejected invalid tool approval response channel: "${channel}"`)
-          return false
-        }
-        sendVersioned(channel, payload)
-        return true
+      const channel = String(responseChannel || '').trim()
+      if (!/^tool:approval-response:[a-z0-9_:-]{1,300}$/i.test(channel)) {
+        console.warn(`[preload] Rejected invalid tool approval response channel: "${channel}"`)
+        return false
       }
-      sendVersioned('tool:approval-response', payload)
+      sendVersioned(channel, payload)
       return true
     },
   }
 }
 
-function createMemoryApi(deps) {
-  const {
-    invokeVersioned,
-    subVersioned,
-    asTrimmedString,
-    asString,
-    asPlainObject,
-    hasOwn,
-    asBoolean,
-    asOptionalRoundedNumber,
-    asOptionalNumber,
-    asStringArray,
-    normalizeMemoryListPayload,
-    normalizeMemorySearchPayload,
-    normalizeMemoryScopeMutationPayload,
-    normalizeHttpUrl,
-  } = deps
-
+// The user's instruction files for the Memory panel. Only ids and the selected route cross: main
+// resolves the folders from its own project record.
+function createInstructionsApi({ invokeVersioned, subVersioned, asTrimmedString }) {
+  const scope = (payload = {}) => ({ projectId: asTrimmedString(payload.projectId), threadId: asTrimmedString(payload.threadId) })
   return {
-    list: (projectOrPayload, opts = {}) => invokeVersioned(
-      'memory:list',
-      normalizeMemoryListPayload(projectOrPayload, opts),
-    ),
-    search: (projectOrPayload, queryOrPayload, opts = {}) => invokeVersioned(
-      'memory:search',
-      normalizeMemorySearchPayload(projectOrPayload, queryOrPayload, opts),
-    ),
-    add: (payload = {}) => {
-      const source = asPlainObject(payload)
-      const nextPayload = {
-        project: asTrimmedString(source.project),
-        topic: asString(source.topic),
-        content: asString(source.content),
-        tags: asStringArray(source.tags),
-        isGlobal: asBoolean(source.isGlobal),
-      }
-      if (hasOwn(source, 'source')) nextPayload.source = asTrimmedString(source.source)
-      if (hasOwn(source, 'dataPolicy')) nextPayload.dataPolicy = asTrimmedString(source.dataPolicy)
-      if (hasOwn(source, 'scope')) nextPayload.scope = asTrimmedString(source.scope).toLowerCase()
-      if (hasOwn(source, 'threadId')) nextPayload.threadId = asTrimmedString(source.threadId)
-      if (hasOwn(source, 'originThreadId')) nextPayload.originThreadId = asTrimmedString(source.originThreadId)
-      if (hasOwn(source, 'durability')) nextPayload.durability = asTrimmedString(source.durability).toLowerCase()
-      if (hasOwn(source, 'confidence')) {
-        const confidence = asOptionalNumber(source.confidence)
-        if (confidence !== undefined) nextPayload.confidence = confidence
-      }
-      return invokeVersioned('memory:add', nextPayload)
-    },
-    previewUrl: (project, url, opts = {}) => {
-      const source = asPlainObject(opts)
-      return invokeVersioned('memory:preview-url', {
-        project: asTrimmedString(project),
-        url: normalizeHttpUrl(url),
-        maxChars: asOptionalRoundedNumber(source.maxChars),
-      })
-    },
-    ingestUrl: (project, url, opts = {}) => {
-      const source = asPlainObject(opts)
-      return invokeVersioned('memory:ingest-url', {
-        project: asTrimmedString(project),
-        url: normalizeHttpUrl(url),
-        topic: asString(source.topic),
-        maxChars: asOptionalRoundedNumber(source.maxChars),
-      })
-    },
-    update: (id, fields = {}) => {
-      const source = asPlainObject(fields)
-      const nextPayload = { id: asTrimmedString(id) }
-      if (hasOwn(source, 'topic')) nextPayload.topic = asString(source.topic)
-      if (hasOwn(source, 'content')) nextPayload.content = asString(source.content)
-      if (hasOwn(source, 'tags')) nextPayload.tags = asStringArray(source.tags)
-      if (typeof source.pinned === 'boolean') nextPayload.pinned = source.pinned
-      if (hasOwn(source, 'dataPolicy')) nextPayload.dataPolicy = asTrimmedString(source.dataPolicy)
-      return invokeVersioned('memory:update', nextPayload)
-    },
-    delete: (id, force) => invokeVersioned('memory:delete', {
-      id: asTrimmedString(id),
-      force: asBoolean(force),
+    read: (payload = {}) => invokeVersioned('instructions:read', {
+      ...scope(payload),
+      providerId: asTrimmedString(payload.providerId),
+      model: asTrimmedString(payload.model),
+      authMethod: asTrimmedString(payload.authMethod),
     }),
-    clear: (project, all = false) => invokeVersioned('memory:clear', {
-      project: asTrimmedString(project),
-      all: asBoolean(all),
+    save: (payload = {}) => invokeVersioned('instructions:save', {
+      ...scope(payload),
+      key: asTrimmedString(payload.key),
+      content: typeof payload.content === 'string' ? payload.content : '',
+      expectedRevision: asTrimmedString(payload.expectedRevision),
     }),
-    pin: (id, pinned) => invokeVersioned('memory:pin', {
-      id: asTrimmedString(id),
-      pinned: asBoolean(pinned),
-    }),
-    promote: (idOrPayload, options = {}) => invokeVersioned(
-      'memory:promote',
-      normalizeMemoryScopeMutationPayload(idOrPayload, options),
-    ),
-    demote: (idOrPayload, options = {}) => invokeVersioned(
-      'memory:demote',
-      normalizeMemoryScopeMutationPayload(idOrPayload, options),
-    ),
-    invalidate: (idOrPayload, options = {}) => invokeVersioned(
-      'memory:invalidate',
-      normalizeMemoryScopeMutationPayload(idOrPayload, options),
-    ),
-    embedderStatus: () => invokeVersioned('memory:embedder-status'),
-    exportProjectJson: (project, options = {}) => invokeVersioned('memory:export-project-json', {
-      project: asTrimmedString(project),
-      includeGlobal: asBoolean(options?.includeGlobal),
-    }),
-    onUpdated: (cb) => subVersioned('memory:updated', cb),
-    onEmbedderStatus: (cb) => subVersioned('memory:embedder-status', cb),
+    onUpdated: (cb) => subVersioned('instructions:updated', cb),
   }
 }
 
@@ -1842,7 +1804,7 @@ module.exports = {
   createDocumentsApi,
   createProcessesApi,
   createToolApi,
-  createMemoryApi,
+  createInstructionsApi,
 }
 
 }
@@ -1862,18 +1824,14 @@ const { contextBridge, ipcRenderer } = electron
 const {
   resolveAppVersion,
   resolveInitialAppearance,
+  resolveInitialBackgroundTone,
   asTrimmedString,
   asString,
   asPlainObject,
   notifyRendererOption,
-  hasOwn,
   asBoolean,
   asOptionalRoundedNumber,
-  asOptionalNumber,
   asStringArray,
-  normalizeMemoryListPayload,
-  normalizeMemorySearchPayload,
-  normalizeMemoryScopeMutationPayload,
   sanitizeOpenAIAssetPayload,
   normalizeChatTurnOptions,
   requireNonEmptyString,
@@ -1885,15 +1843,14 @@ const {
   createAttachmentsApi,
   createVaultApi,
   createChatApi,
-  createOpenAIAccountApi,
-  createCursorAgentApi,
+  createOpenAIPlanApi,
 } = __preloadRequire("./preload-chat-api.cjs")
 const {
   createWorkspaceApi,
   createDocumentsApi,
   createProcessesApi,
   createToolApi,
-  createMemoryApi,
+  createInstructionsApi,
 } = __preloadRequire("./preload-workspace-api.cjs")
 const { createFileApi, createEditorApi } = __preloadRequire("./preload-editor-api.cjs")
 const {
@@ -1905,20 +1862,18 @@ const {
   createUpdaterApi,
   createSettingsApi,
   createLocalDataApi,
-  createSystemApi,
 } = __preloadRequire("./preload-misc-apis.cjs")
 const {
   createGitApi,
   createSkillsApi,
   createPipelineApi,
-  createCouncilApi,
-  createAgentMemoryApi,
   createOpenAIAssetsApi,
   createOpenAIMcpApi,
 } = __preloadRequire("./preload-git-api.cjs")
 const { createAgentsApi } = __preloadRequire("./preload-agents-api.cjs")
 const { createArtifactsApi } = __preloadRequire("./preload-artifacts-api.cjs")
 const { createAgentRunsApi } = __preloadRequire("./preload-agent-runs-api.cjs")
+const { createBrowserPreviewApi } = __preloadRequire("./preload-browser-preview-api.cjs")
 
 const IPC_API_VERSION = 'v1'
 const MAX_SUBSCRIPTIONS_PER_CHANNEL = 10
@@ -1927,6 +1882,7 @@ const warnedSubscriptionLimitChannels = new Set()
 
 const APP_VERSION = resolveAppVersion()
 const INITIAL_APPEARANCE = resolveInitialAppearance()
+const INITIAL_BACKGROUND_TONE = resolveInitialBackgroundTone()
 
 function toVersionedChannel(channel) {
   const raw = String(channel || '').trim()
@@ -1951,34 +1907,25 @@ function subVersioned(channel, cb) {
   return sub(toVersionedChannel(channel), cb)
 }
 
-async function invokeOpenAIAccountVersioned(channel, payload) {
-  return invokeVersioned(channel, payload)
-}
-
 /*
 Source contract anchors kept in the composition root for source-level integration tests:
 openLegalDocument: (documentId) => invokeVersioned('app:openLegalDocument'
 getProviderModels: (providerId, forceRefresh = false) =>
 invokeVersioned('vault:getProviderModels'
 onArtifactTracking: (cb) => subVersioned('chat:artifact-tracking', cb)
-saveFile: (project, filePath, content, encoding = '')
+saveFile: (project, filePath, content, encoding = '', expectedDiskRevision = '')
 onTreeChanged: (cb) => subVersioned('file:tree-changed', cb)
 refreshRuntime: (payload = {}) => invokeVersioned(
 'editor:service:refresh-runtime'
-Rejected invalid tool approval response channel
-return false
-sendVersioned(channel, payload)
-return true
-sendVersioned('tool:approval-response', payload)
-return true
 */
 
 contextBridge.exposeInMainWorld('addom', {
   _version: APP_VERSION,
   _initialAppearance: INITIAL_APPEARANCE,
+  _initialBackgroundTone: INITIAL_BACKGROUND_TONE,
   _ipcVersion: IPC_API_VERSION,
   app: createAppApi({ invokeVersioned, sendVersioned, subVersioned, requireNonEmptyString }),
-  window: createWindowApi({ sendVersioned }),
+  window: createWindowApi({ invokeVersioned, sendVersioned, subVersioned }),
   dialog: createDialogApi({ invokeVersioned }),
   shell: createShellApi({ invokeVersioned, requireNonEmptyString, normalizeHttpUrl }),
   clipboard: createClipboardApi({ invokeVersioned, asString }),
@@ -2016,62 +1963,29 @@ contextBridge.exposeInMainWorld('addom', {
   documents: createDocumentsApi({ invokeVersioned, asTrimmedString, asPlainObject }),
   processes: createProcessesApi({ invokeVersioned, asTrimmedString }),
   tool: createToolApi({ sendVersioned, subVersioned }),
-  memory: createMemoryApi({
-    invokeVersioned,
-    subVersioned,
-    asTrimmedString,
-    asString,
-    asPlainObject,
-    hasOwn,
-    asBoolean,
-    asOptionalRoundedNumber,
-    asOptionalNumber,
-    asStringArray,
-    normalizeMemoryListPayload,
-    normalizeMemorySearchPayload,
-    normalizeMemoryScopeMutationPayload,
-    normalizeHttpUrl,
-  }),
+  instructions: createInstructionsApi({ invokeVersioned, subVersioned, asTrimmedString }),
   file: createFileApi({ invokeVersioned, subVersioned }),
   editor: createEditorApi({ invokeVersioned, asPlainObject }),
   updater: createUpdaterApi({ invokeVersioned, subVersioned, normalizeUpdateInstallPreflight }),
   settings: createSettingsApi({ invokeVersioned, subVersioned }),
   localData: createLocalDataApi({ invokeVersioned }),
-  openaiAccount: createOpenAIAccountApi({
-    invokeOpenAIAccountVersioned,
-    subVersioned,
-    asTrimmedString,
-  }),
-  cursorAgent: createCursorAgentApi({ invokeVersioned }),
-  system: createSystemApi({ invokeVersioned }),
-  git: createGitApi({ invokeVersioned, asTrimmedString, asOptionalRoundedNumber }),
+  openaiPlan: createOpenAIPlanApi({ invokeVersioned, subVersioned, asTrimmedString }),
+  git: createGitApi({ invokeVersioned, asTrimmedString, asOptionalRoundedNumber, asStringArray }),
   skills: createSkillsApi({ invokeVersioned, asTrimmedString, asPlainObject }),
-  pipeline: createPipelineApi({ invokeVersioned, asTrimmedString, asPlainObject }),
-  council: createCouncilApi({ invokeVersioned, asTrimmedString, asPlainObject }),
-  agentMemory: createAgentMemoryApi({ invokeVersioned, asTrimmedString }),
+  pipeline: createPipelineApi({ invokeVersioned }),
   openaiAssets: createOpenAIAssetsApi({
     invokeVersioned,
     asTrimmedString,
     sanitizeOpenAIAssetPayload,
   }),
   openaiMcp: createOpenAIMcpApi({ invokeVersioned, asTrimmedString, asPlainObject }),
-  agents: createAgentsApi({
-    invokeVersioned,
-    sendVersioned,
-    subVersioned,
-    asTrimmedString,
-    asString,
-    asPlainObject,
-    asBoolean,
-    asOptionalRoundedNumber,
-  }),
+  agents: createAgentsApi({ invokeVersioned, sendVersioned, subVersioned }),
   artifacts: createArtifactsApi({
     invokeVersioned,
     subVersioned,
     asTrimmedString,
     asPlainObject,
     asStringArray,
-    asOptionalRoundedNumber,
   }),
   agentRuns: createAgentRunsApi({
     invokeVersioned,
@@ -2079,8 +1993,14 @@ contextBridge.exposeInMainWorld('addom', {
     asTrimmedString,
     asPlainObject,
     asString,
-    asBoolean,
     asOptionalRoundedNumber,
+  }),
+  browserPreview: createBrowserPreviewApi({
+    invokeVersioned,
+    sendVersioned,
+    subVersioned,
+    asTrimmedString,
+    asPlainObject,
   }),
 })
 

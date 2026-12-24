@@ -1,7 +1,16 @@
+import { resolveAnthropicOutputBudget } from './provider-output-budget.mjs'
 import { createProviderCredentialFingerprint } from '../api-clients/provider-credential-fingerprint.mjs'
+import { resolveRegistryModel } from '../../common/api-clients/model-registry.mjs'
 
 const ANTHROPIC_DEFAULT_MAX_OUTPUT_TOKENS = 16_000
-const MAX_ADAPTIVE_PREFLIGHT_TOKENS = 180_000
+// A per-request input ceiling never exceeds the model's window. The fallback
+// applies only when the window is unknown.
+const FALLBACK_MAX_PREFLIGHT_TOKENS = 180_000
+const MAX_OVERRIDE_TOKENS = 10_000_000
+const maxPreflightTokens = (profile = null) => {
+  const window = Math.floor(Number(profile?.modelWindowTokens) || 0)
+  return window > 0 ? window : FALLBACK_MAX_PREFLIGHT_TOKENS
+}
 const DAY_MS = 24 * 60 * 60 * 1000
 const LEARNED_BUDGET_PROFILE_STALE_AFTER_MS = 7 * DAY_MS
 const LEARNED_BUDGET_PROFILE_EXPIRE_AFTER_MS = 30 * DAY_MS
@@ -9,20 +18,14 @@ const ADAPTIVE_EXPLORATION_OVERRIDES = Object.freeze({
   strict: Object.freeze({
     explorationToolBudgetMode: 'strict',
     perToolOutputPreviewChars: 32_000,
-    perTurnToolResultBudgetChars: 64_000,
-    oldToolResultProtectChars: 24_000,
   }),
   moderate: Object.freeze({
     explorationToolBudgetMode: 'moderate',
     perToolOutputPreviewChars: 40_000,
-    perTurnToolResultBudgetChars: 80_000,
-    oldToolResultProtectChars: 32_000,
   }),
   relaxed: Object.freeze({
     explorationToolBudgetMode: 'relaxed',
     perToolOutputPreviewChars: 50_000,
-    perTurnToolResultBudgetChars: 100_000,
-    oldToolResultProtectChars: 40_000,
   }),
 })
 
@@ -32,20 +35,15 @@ const PROFILE_DEFINITIONS = Object.freeze({
     family: 'anthropic',
     strictness: 'strict',
     defaultMaxOutputTokens: ANTHROPIC_DEFAULT_MAX_OUTPUT_TOKENS,
-    explorationToolBudgetMode: 'strict',
-    toolSchemaBudgetTokens: 12_000,
-    perToolOutputPreviewChars: 32_000,
-    perTurnToolResultBudgetChars: 64_000,
-    oldToolResultProtectChars: 24_000,
-    oldToolResultMinPruneChars: 1_000,
-    oldToolResultPrune: 'aggressive',
-    memoryBudgetTokens: 4_000,
-    memoryTightBudgetTokens: 1_600,
-    memoryMaxNodes: 6,
-    memoryTightMaxNodes: 3,
+    // Default to relaxed tool-result budgets; throttle down only when low-TPM headers are observed.
+    explorationToolBudgetMode: 'relaxed',
+    toolSchemaBudgetTokens: 16_000,
+    perToolOutputPreviewChars: 40_000,
     continuityBudgetTokens: 4_000,
     continuityTightBudgetTokens: 2_500,
-    localPreflightInputCeilingTokens: 24_000,
+    // A missing rate-limit observation is not evidence of a 24k input limit.
+    // The model window remains binding until headers or a manual ceiling provide one.
+    localPreflightInputCeilingTokens: null,
     providerContextManagement: true,
   }),
   openai_moderate: Object.freeze({
@@ -56,14 +54,6 @@ const PROFILE_DEFINITIONS = Object.freeze({
     explorationToolBudgetMode: 'moderate',
     toolSchemaBudgetTokens: 24_000,
     perToolOutputPreviewChars: 50_000,
-    perTurnToolResultBudgetChars: 100_000,
-    oldToolResultProtectChars: 40_000,
-    oldToolResultMinPruneChars: 1_000,
-    oldToolResultPrune: 'moderate',
-    memoryBudgetTokens: 8_000,
-    memoryTightBudgetTokens: 5_000,
-    memoryMaxNodes: 8,
-    memoryTightMaxNodes: 6,
     continuityBudgetTokens: 8_000,
     continuityTightBudgetTokens: 6_000,
     localPreflightInputCeilingTokens: null,
@@ -77,14 +67,6 @@ const PROFILE_DEFINITIONS = Object.freeze({
     explorationToolBudgetMode: 'moderate',
     toolSchemaBudgetTokens: 16_000,
     perToolOutputPreviewChars: 40_000,
-    perTurnToolResultBudgetChars: 80_000,
-    oldToolResultProtectChars: 32_000,
-    oldToolResultMinPruneChars: 1_000,
-    oldToolResultPrune: 'moderate',
-    memoryBudgetTokens: 6_000,
-    memoryTightBudgetTokens: 3_600,
-    memoryMaxNodes: 7,
-    memoryTightMaxNodes: 5,
     continuityBudgetTokens: 6_000,
     continuityTightBudgetTokens: 4_500,
     localPreflightInputCeilingTokens: null,
@@ -98,14 +80,6 @@ const PROFILE_DEFINITIONS = Object.freeze({
     explorationToolBudgetMode: 'moderate',
     toolSchemaBudgetTokens: 24_000,
     perToolOutputPreviewChars: 50_000,
-    perTurnToolResultBudgetChars: 100_000,
-    oldToolResultProtectChars: 50_000,
-    oldToolResultMinPruneChars: 1_000,
-    oldToolResultPrune: 'moderate',
-    memoryBudgetTokens: 8_000,
-    memoryTightBudgetTokens: 5_000,
-    memoryMaxNodes: 8,
-    memoryTightMaxNodes: 6,
     continuityBudgetTokens: 8_000,
     continuityTightBudgetTokens: 6_000,
     localPreflightInputCeilingTokens: null,
@@ -198,10 +172,6 @@ function applyRuntimeOverrides(profile = {}, runtimeSettings = null) {
     0,
     { min: 1_000 },
   )
-  const oldToolResultPruningEnabled = normalizeBoolean(
-    scopedRuntimeSettings?.oldToolResultPruningEnabled,
-    true,
-  )
   const promptPreflightHardGuardEnabled = normalizeBoolean(
     scopedRuntimeSettings?.promptPreflightHardGuardEnabled,
     true,
@@ -209,7 +179,7 @@ function applyRuntimeOverrides(profile = {}, runtimeSettings = null) {
   const adaptiveInputCeilingOverrideTokens = normalizeNonNegativeInt(
     scopedRuntimeSettings?.adaptiveInputCeilingOverrideTokens,
     0,
-    { max: MAX_ADAPTIVE_PREFLIGHT_TOKENS },
+    { max: maxPreflightTokens(profile) },
   )
   const adaptiveExplorationModeOverride = normalizeAdaptiveExplorationMode(
     scopedRuntimeSettings?.adaptiveExplorationModeOverride,
@@ -229,16 +199,6 @@ function applyRuntimeOverrides(profile = {}, runtimeSettings = null) {
     profile?.perToolOutputPreviewChars,
     { min: 1_000 },
   )
-  const resolvedAdaptivePerTurnToolResultBudgetChars = normalizePositiveInt(
-    adaptiveExplorationOverrides?.perTurnToolResultBudgetChars,
-    profile?.perTurnToolResultBudgetChars,
-    { min: 1_000 },
-  )
-  const resolvedAdaptiveOldToolResultProtectChars = normalizePositiveInt(
-    adaptiveExplorationOverrides?.oldToolResultProtectChars,
-    profile?.oldToolResultProtectChars,
-    { min: 1_000 },
-  )
   const resolvedLocalPreflightInputCeilingTokens = promptPreflightHardGuardEnabled === false
     ? null
     : (
@@ -251,7 +211,7 @@ function applyRuntimeOverrides(profile = {}, runtimeSettings = null) {
     : normalizeNonNegativeInt(
       resolvedLocalPreflightInputCeilingTokens,
       profile?.adaptiveBudgetPreflightCeilingTokens,
-      { max: MAX_ADAPTIVE_PREFLIGHT_TOKENS },
+      { max: maxPreflightTokens(profile) },
     )
 
   return {
@@ -263,16 +223,6 @@ function applyRuntimeOverrides(profile = {}, runtimeSettings = null) {
     perToolOutputPreviewChars: toolResultBudgetCharsOverride > 0
       ? toolResultBudgetCharsOverride
       : resolvedAdaptivePerToolOutputPreviewChars,
-    perTurnToolResultBudgetChars: toolResultBudgetCharsOverride > 0
-      ? toolResultBudgetCharsOverride
-      : resolvedAdaptivePerTurnToolResultBudgetChars,
-    oldToolResultProtectChars: toolResultBudgetCharsOverride > 0
-      ? toolResultBudgetCharsOverride
-      : resolvedAdaptiveOldToolResultProtectChars,
-    oldToolResultPrune: oldToolResultPruningEnabled === false
-      ? 'disabled'
-      : profile.oldToolResultPrune,
-    oldToolResultPruningEnabled,
     promptPreflightHardGuardEnabled,
     localPreflightInputCeilingTokens: resolvedLocalPreflightInputCeilingTokens,
     adaptiveBudgetPreflightCeilingTokens: resolvedAdaptivePreflightCeilingTokens,
@@ -312,7 +262,7 @@ function normalizeAdaptiveConfidence(value = '') {
 
 function resolveExplorationToolBudgetMode({ inputTpmLimit = 0 } = {}) {
   const inputTpm = normalizeNonNegativeInt(inputTpmLimit, 0)
-  if (inputTpm <= 0) return 'strict'
+  if (inputTpm <= 0) return 'relaxed'
   if (inputTpm <= 30_000) return 'strict'
   if (inputTpm <= 80_000) return 'moderate'
   return 'relaxed'
@@ -352,14 +302,16 @@ function resolveAdaptiveBudgetResolutionReason({
   return capacityTier ? `observed_${capacityTier}_capacity` : 'observed_unknown_capacity'
 }
 
-function deriveAdaptivePreflightInputCeilingTokens({ inputTpmLimit = 0, fallback = 0 } = {}) {
+// Cache reads do not count toward Anthropic's input rate limit, so 0.55 of it
+// is a conservative ceiling for one request's whole input.
+function deriveAdaptivePreflightInputCeilingTokens({ inputTpmLimit = 0, fallback = 0, max = FALLBACK_MAX_PREFLIGHT_TOKENS } = {}) {
   const inputTpm = normalizeNonNegativeInt(inputTpmLimit, 0, { max: 10_000_000 })
-  if (inputTpm <= 0) return normalizeNonNegativeInt(fallback, 0, { max: MAX_ADAPTIVE_PREFLIGHT_TOKENS })
-  if (inputTpm <= 30_000) return 20_000
-  if (inputTpm <= 80_000) return 48_000
-  if (inputTpm <= 200_000) return 100_000
+  if (inputTpm <= 0) return normalizeNonNegativeInt(fallback, 0, { max })
+  if (inputTpm <= 30_000) return Math.min(max, 20_000)
+  if (inputTpm <= 80_000) return Math.min(max, 48_000)
+  if (inputTpm <= 200_000) return Math.min(max, 100_000)
   return Math.min(
-    MAX_ADAPTIVE_PREFLIGHT_TOKENS,
+    max,
     Math.max(20_000, Math.floor(inputTpm * 0.55)),
   )
 }
@@ -372,7 +324,7 @@ function resolveManualOverride(record = null) {
   const localPreflightInputCeilingTokens = normalizeNonNegativeInt(
     manualOverride.localPreflightInputCeilingTokens,
     0,
-    { max: MAX_ADAPTIVE_PREFLIGHT_TOKENS },
+    { max: MAX_OVERRIDE_TOKENS },
   )
   const explorationToolBudgetMode = String(manualOverride.explorationToolBudgetMode || '').trim().toLowerCase()
   return {
@@ -397,7 +349,7 @@ function hasMeaningfulAdaptiveBudgetSignal({
   if (normalizeNonNegativeInt(outputTpmLimit, 0, { max: 10_000_000 }) > 0) return true
   if (normalizeNonNegativeInt(requestsPerMinuteLimit, 0, { max: 100_000 }) > 0) return true
   return !!(
-    normalizeNonNegativeInt(manualOverride?.localPreflightInputCeilingTokens, 0, { max: MAX_ADAPTIVE_PREFLIGHT_TOKENS }) > 0
+    normalizeNonNegativeInt(manualOverride?.localPreflightInputCeilingTokens, 0, { max: MAX_OVERRIDE_TOKENS }) > 0
     || normalizeAdaptiveExplorationMode(manualOverride?.explorationToolBudgetMode)
   )
 }
@@ -449,7 +401,7 @@ function applyLearnedBudgetProfile(profile = {}, learnedBudgetProfile = null) {
     adaptiveBudgetPreflightCeilingTokens: normalizeNonNegativeInt(
       profile?.localPreflightInputCeilingTokens,
       0,
-      { max: MAX_ADAPTIVE_PREFLIGHT_TOKENS },
+      { max: maxPreflightTokens(profile) },
     ),
     adaptiveBudgetRuntimeOverrideApplied: false,
     adaptiveBudgetRuntimeOverrideSource: '',
@@ -498,10 +450,11 @@ function applyLearnedBudgetProfile(profile = {}, learnedBudgetProfile = null) {
     }
   }
   const derivedCeiling = manualOverride.localPreflightInputCeilingTokens > 0
-    ? manualOverride.localPreflightInputCeilingTokens
+    ? Math.min(manualOverride.localPreflightInputCeilingTokens, maxPreflightTokens(profile))
     : deriveAdaptivePreflightInputCeilingTokens({
       inputTpmLimit,
       fallback: profile?.localPreflightInputCeilingTokens,
+      max: maxPreflightTokens(profile),
     })
   const derivedMode = manualOverride.explorationToolBudgetMode
     || resolveExplorationToolBudgetMode({ inputTpmLimit })
@@ -655,9 +608,14 @@ export function resolveProviderPromptBudgetProfile({
   const baseProfile = PROFILE_DEFINITIONS[resolveProfileId({ providerId })]
     || PROFILE_DEFINITIONS.generic_remote
   const normalizedProviderId = normalizeProviderId(providerId)
+  const modelWindowTokens = Math.floor(Number(resolveRegistryModel(normalizedProviderId, String(modelId || '').trim())
+    ?.model?.contextWindowTokens) || 0)
   const adaptiveProfile = applyLearnedBudgetProfile({
     ...baseProfile,
+    ...(normalizedProviderId === 'anthropic'
+      ? { defaultMaxOutputTokens: resolveAnthropicOutputBudget({ modelId, runtimeSettings, requestContext }) } : {}),
     providerId: normalizedProviderId,
+    ...(modelWindowTokens > 0 ? { modelWindowTokens } : {}),
   }, learnedBudgetProfile || requestContext?.learnedBudgetProfile || null)
   const profile = applyRuntimeOverrides(adaptiveProfile, runtimeSettings)
 
@@ -705,7 +663,7 @@ export function buildPromptBudgetDiagnosticSnapshot(promptBudgetProfile = null) 
     ? normalizeNonNegativeInt(
       profile.localPreflightInputCeilingTokens,
       0,
-      { max: MAX_ADAPTIVE_PREFLIGHT_TOKENS },
+      { max: maxPreflightTokens(profile) },
     )
     : 0
   const adaptiveBudgetSource = normalizeLearnedBudgetSource(profile.adaptiveBudgetSource)
@@ -756,7 +714,7 @@ export function buildPromptBudgetDiagnosticSnapshot(promptBudgetProfile = null) 
       ? String(profile.adaptiveBudgetRuntimeOverrideSource || '').trim().toLowerCase()
       : '',
     adaptiveBudgetRuntimeOverrideCeilingTokens: family === 'anthropic' && adaptiveBudgetRuntimeOverrideApplied
-      ? normalizeNonNegativeInt(profile.adaptiveBudgetRuntimeOverrideCeilingTokens, 0, { max: MAX_ADAPTIVE_PREFLIGHT_TOKENS })
+      ? normalizeNonNegativeInt(profile.adaptiveBudgetRuntimeOverrideCeilingTokens, 0, { max: maxPreflightTokens(profile) })
       : 0,
     adaptiveBudgetRuntimeOverrideExplorationMode: family === 'anthropic' && adaptiveBudgetRuntimeOverrideApplied
       ? normalizeAdaptiveExplorationMode(profile.adaptiveBudgetRuntimeOverrideExplorationMode)

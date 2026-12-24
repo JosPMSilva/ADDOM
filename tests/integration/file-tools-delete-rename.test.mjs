@@ -120,16 +120,28 @@ test('editFile rejects ambiguous old_text matches with actionable guidance', asy
   })
 })
 
-test('editFile reports line-ending mismatch hints when old_text only matches after CRLF normalization', async () => {
+test('editFile matches LF old_text in a CRLF file and keeps the file in CRLF', async () => {
+  await withTempProject(async (projectRoot) => {
+    writeRaw(projectRoot, 'src/windows-style.txt', 'line one\r\nline two\r\n')
+    await editFile(projectRoot, {
+      path: 'src/windows-style.txt',
+      old_text: 'line one\nline two\n',
+      new_text: 'updated\n',
+    })
+    assert.equal(fs.readFileSync(path.join(projectRoot, 'src/windows-style.txt'), 'utf8'), 'updated\r\n')
+  })
+})
+
+test('editFile still explains a line-ending mismatch it cannot resolve', async () => {
   await withTempProject(async (projectRoot) => {
     writeRaw(projectRoot, 'src/windows-style.txt', 'line one\r\nline two\r\n')
     await assert.rejects(
       () => editFile(projectRoot, {
         path: 'src/windows-style.txt',
-        old_text: 'line one\nline two\n',
+        old_text: 'line one\r\nline two\n',
         new_text: 'updated\n',
       }),
-      /old_text not found|line-ending mismatch|file uses CRLF/i,
+      /line-ending mismatch/i,
     )
   })
 })

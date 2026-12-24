@@ -1,31 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import {
-  normalizePermissionMode,
-  resolvePermissionModeFromLegacySettings,
-} from '../../src/common/chat/permission-mode.mjs'
+import { normalizePermissionMode } from '../../src/common/chat/permission-mode.mjs'
 
-test('normalizePermissionMode accepts full_access and legacy full aliases', () => {
+test('normalizePermissionMode accepts the three modes and falls back for anything else', () => {
   assert.equal(normalizePermissionMode('full_access'), 'full_access')
-  assert.equal(normalizePermissionMode('full_permissions'), 'full_access')
-  assert.equal(normalizePermissionMode('full'), 'full_access')
+  assert.equal(normalizePermissionMode('autonomy'), 'autonomy')
+  assert.equal(normalizePermissionMode('ask'), 'ask')
   assert.equal(normalizePermissionMode('unknown_mode', 'full_access'), 'full_access')
-})
-
-test('resolvePermissionModeFromLegacySettings maps legacy full_permissions without restrictions to full_access', () => {
-  assert.equal(resolvePermissionModeFromLegacySettings({
-    commandSafety: {
-      commandAccessMode: 'full_permissions',
-    },
-  }), 'full_access')
-})
-
-test('resolvePermissionModeFromLegacySettings keeps ask when legacy restrictions are explicit', () => {
-  assert.equal(resolvePermissionModeFromLegacySettings({
-    commandSafety: {
-      commandAccessMode: 'full_permissions',
-    },
-    webBrowsingEnabled: false,
-  }), 'ask')
+  assert.equal(normalizePermissionMode('unknown_mode'), 'ask')
 })

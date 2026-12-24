@@ -3,6 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { resolveAvailableTerminalShells } from './terminal-session-shell.mjs'
+import { createStartupQueryResponder, usesBundledConpty } from './terminal-startup-query.mjs'
+import { trackTerminalProcess } from './terminal-process-exit.mjs'
 
 const requireForRuntime = createRequire(import.meta.url)
 
@@ -93,15 +95,9 @@ function resolveNodePtyArtifactChecks(moduleRoot = '', { platform = process.plat
   const prebuildRoot = path.join(moduleRoot, 'prebuilds', `${platform}-${arch}`)
   const buildReleaseRoot = path.join(moduleRoot, 'build', 'Release')
 
+  // node-pty 1.2 is ConPTY-only on Windows; winpty's pty.node is no longer shipped.
   if (platform === 'win32') {
     return [
-      {
-        id: 'pty_node',
-        candidates: [
-          path.join(buildReleaseRoot, 'pty.node'),
-          path.join(prebuildRoot, 'pty.node'),
-        ],
-      },
       {
         id: 'conpty_node',
         candidates: [
@@ -294,21 +290,26 @@ export async function runNodePtyHealthCheck(
     cleanupFns.push(() => clearTimeout(timeoutHandle))
 
     try {
-      terminal = nodePty.spawn(command.shell, command.args, {
+      terminal = trackTerminalProcess(nodePty.spawn(command.shell, command.args, {
         name: 'xterm-256color',
         cols: 80,
         rows: 24,
         cwd: probeCwd,
         env: { ...env },
         ...(platform === 'win32' ? { useConpty: true, useConptyDll: true } : {}),
-      })
+      }), platform)
     } catch (error) {
       clearTimeout(timeoutHandle)
       reject(error)
       return
     }
 
+    const startupQuery = createStartupQueryResponder({
+      enabled: usesBundledConpty(platform),
+      write: (reply) => terminal?.write?.(reply),
+    })
     cleanupFns.push(attachTerminalDataListener(terminal, (chunk) => {
+      startupQuery.handleOutput(chunk)
       output += String(chunk || '')
       scheduleSuccess()
     }))
@@ -428,9 +429,29 @@ export async function probeTerminalSessionRuntimeHealth({
   }
 }
 
+// The probe spawns a shell through ConPTY. Its answer holds for the life of the process, so the
+// first caller (the terminal panel) pays for it once; a failed probe is tried again next time.
+let cachedRuntimeHealth = null
+
+export function getProcessTerminalRuntimeHealth({ probe = probeTerminalSessionRuntimeHealth } = {}) {
+  if (!cachedRuntimeHealth) {
+    const pending = Promise.resolve().then(() => probe())
+    cachedRuntimeHealth = pending
+    pending.then((result) => {
+      if (result?.status === 'failed' && cachedRuntimeHealth === pending) cachedRuntimeHealth = null
+    }, () => {
+      if (cachedRuntimeHealth === pending) cachedRuntimeHealth = null
+    })
+  }
+  return cachedRuntimeHealth
+}
+
+export function __resetProcessTerminalRuntimeHealthForTests() {
+  cachedRuntimeHealth = null
+}
+
 export {
   DEFAULT_ROLLOUT_POLICY as TERMINAL_SESSION_DEFAULT_ROLLOUT_POLICY,
-  DEFAULT_TIMEOUT_MS as TERMINAL_RUNTIME_HEALTH_TIMEOUT_MS,
   DISABLE_ENV_NAME as TERMINAL_SESSION_DISABLE_ENV_NAME,
   ROLLOUT_ENV_NAME as TERMINAL_SESSION_ROLLOUT_ENV_NAME,
 }

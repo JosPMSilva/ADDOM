@@ -3,6 +3,9 @@ import React from 'react'
 import Icon from '../ui/Icon.jsx'
 import useTerminalStore from '../../store/useTerminalStore.js'
 import { useTerminalOutputActions } from '../terminal/use-terminal-output-actions.mjs'
+import { getTerminalShortcutLabels } from '../terminal/terminal-keymap.mjs'
+import { POPUP_MENU, usePopupKeyboard } from '../ui/popup-keyboard.mjs'
+import { resolveTerminalMenuPlacement } from './terminal-menu-placement.mjs'
 
 const MENU_ITEM_BASE_CLASS = [
   'group/menuitem relative flex h-7 w-full items-center rounded-md px-2 text-left text-[11px] font-medium',
@@ -25,7 +28,7 @@ const TOOLBAR_GHOST_CLASS = [
 ].join(' ')
 
 const TOOLBAR_PRIMARY_CLASS = [
-  'inline-flex h-7 items-center justify-center rounded-md bg-surface-panel-muted-strong px-2.5',
+  'inline-flex h-6 items-center justify-center rounded-md bg-surface-panel-muted-strong px-2.5',
   'text-xs font-medium text-text-primary transition-colors hover:bg-surface-panel-alt',
 ].join(' ')
 
@@ -34,35 +37,89 @@ const TOOLBAR_ICON_CLASS = [
   'transition-colors hover:bg-surface-panel-alt hover:text-text-primary',
 ].join(' ')
 
+function TerminalControlHint({ description, children }) {
+  const [open, setOpen] = React.useState(false)
+  const [offset, setOffset] = React.useState(0)
+  const anchorRef = React.useRef(null)
+  const tooltipRef = React.useRef(null)
+  const id = React.useId()
+  React.useLayoutEffect(() => {
+    if (!open || !description) return undefined
+    const position = () => {
+      const right = anchorRef.current?.getBoundingClientRect().right || 0
+      const width = tooltipRef.current?.getBoundingClientRect().width || 0
+      const left = Math.min(Math.max(right - width, 16), window.innerWidth - width - 16)
+      setOffset(left - (right - width))
+    }
+    const dismiss = (event) => { if (event.key === 'Escape') setOpen(false) }
+    position()
+    window.addEventListener('resize', position)
+    document.addEventListener('keydown', dismiss)
+    return () => {
+      window.removeEventListener('resize', position)
+      document.removeEventListener('keydown', dismiss)
+    }
+  }, [open, description])
+  return (
+    <div
+      ref={anchorRef}
+      className="relative"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}
+      onKeyDown={(event) => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false) } }}
+    >
+      {React.cloneElement(children, { 'aria-describedby': description ? id : undefined })}
+      {description && (
+        <div ref={tooltipRef} id={id} role="tooltip" style={{ transform: `translateX(${offset}px)` }} className={[
+          'absolute right-0 top-full z-30 w-max max-w-[min(18rem,calc(100vw-2rem))] pt-1.5',
+          open ? '' : 'hidden',
+        ].join(' ')}>
+          <div className="rounded-lg border border-divider bg-surface-panel-alt px-2.5 py-1.5 text-left text-xs leading-snug text-text-primary shadow-md">
+            {description}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// A menu holds only menu items and separators (APG Menu). While the rename field is open inside
+// the actions popup, the popup is a plain group and its items are plain buttons.
+const MenuItemRoleContext = React.createContext('menuitem')
+
+// "Ctrl+Shift+W" → "Control+Shift+W" for aria-keyshortcuts.
+function toAriaKeyShortcut(label = '') {
+  return String(label || '').split('+').map((part) => ({ Ctrl: 'Control', Cmd: 'Meta' }[part] || part)).join('+')
+}
+
+// A menu row: its label and, where the action has one, its shortcut at the right edge.
 function TerminalMenuItem({
   label = '',
-  hint = '',
+  shortcut = '',
   tone = 'default',
+  title = '',
   ...buttonProps
 }) {
+  const role = React.useContext(MenuItemRoleContext)
   const resolvedLabel = String(label || '').trim()
-  const resolvedHint = String(hint || '').trim()
+  const resolvedShortcut = String(shortcut || '').trim()
   return (
     <button
       type="button"
-      role="menuitem"
-      aria-label={resolvedHint ? `${resolvedLabel}. ${resolvedHint}` : resolvedLabel}
-      title={resolvedHint || resolvedLabel}
+      role={role || undefined}
+      data-terminal-menu-item=""
+      tabIndex={-1}
+      aria-keyshortcuts={resolvedShortcut ? toAriaKeyShortcut(resolvedShortcut) : undefined}
+      title={title || undefined}
       className={tone === 'danger' ? MENU_ITEM_DANGER_CLASS : MENU_ITEM_BASE_CLASS}
       {...buttonProps}
     >
-      <span className="truncate">{resolvedLabel}</span>
-      {resolvedHint ? (
-        <span
-          aria-hidden="true"
-          className={[
-            'pointer-events-none absolute right-1.5 top-1/2 max-w-[9.5rem] -translate-y-1/2 truncate rounded border px-1.5 py-0.5 text-[10px] font-normal leading-none opacity-0 shadow-[0_8px_18px_rgb(var(--theme-shadow-rgb)_/_0.24)] transition-opacity',
-            tone === 'danger'
-              ? 'border-danger-border bg-surface-panel text-danger-soft group-hover/menuitem:opacity-100 group-focus-visible/menuitem:opacity-100'
-              : 'border-surface-border bg-surface text-text-muted group-hover/menuitem:opacity-100 group-focus-visible/menuitem:opacity-100',
-          ].join(' ')}
-        >
-          {resolvedHint}
+      <span className="min-w-0 flex-1 truncate">{resolvedLabel}</span>
+      {resolvedShortcut ? (
+        <span aria-hidden="true" className="ml-4 shrink-0 text-[10px] font-normal text-text-tertiary">
+          {resolvedShortcut}
         </span>
       ) : null}
     </button>
@@ -77,8 +134,8 @@ export default function ChatTerminalDockToolbar({
   activeThreadId = '',
   browserOpen = false,
   canExplainControlState = false,
-  collapsed = false,
   controlDetailMessage = '',
+  hasThreadSession = false,
   labels = {},
   pendingTakeover = false,
   priority = 'running',
@@ -86,12 +143,12 @@ export default function ChatTerminalDockToolbar({
   selectedSession = null,
   showCompactSessionChrome = false,
   showHandBackAction = false,
+  sessionOpenedByUser = false,
   showTakeOverAction = false,
   stateLabel = '',
   onCloseSession = null,
   onConfirmTakeover = null,
   onDuplicateSession = null,
-  onHideTerminal = null,
   onHandBackSession = null,
   onInterruptSession = null,
   onOpenTerminal = null,
@@ -102,25 +159,26 @@ export default function ChatTerminalDockToolbar({
   onRenameSession = null,
   onTerminateSession = null,
   onToggleBrowser = null,
-  onToggleCollapsed = null,
   shellChoices = [],
 }) {
   const [utilityMenuOpen, setUtilityMenuOpen] = React.useState(false)
-  const [controlPopoverOpen, setControlPopoverOpen] = React.useState(false)
+  const [utilityMenuPlacement, setUtilityMenuPlacement] = React.useState({ upward: false, maxHeight: 0 })
   const [renameEditorOpen, setRenameEditorOpen] = React.useState(false)
   const [renameDraftTitle, setRenameDraftTitle] = React.useState('')
   const utilityMenuRef = React.useRef(null)
-  const controlPopoverRef = React.useRef(null)
+  const utilityTriggerRef = React.useRef(null)
+  const utilityPopupRef = React.useRef(null)
   const selectedSessionId = String(selectedSession?.id || '').trim()
+  const platform = typeof navigator === 'undefined' ? '' : (navigator.userAgentData?.platform || navigator.platform)
+  const closeShortcut = getTerminalShortcutLabels(platform).closeTerminal
+  const newTerminalShortcut = getTerminalShortcutLabels(platform).newTerminal
   const selectedRawOutput = useTerminalStore((state) => (
     selectedSessionId ? String(state.rawOutputBySessionId?.[selectedSessionId]?.rawOutput || '') : ''
   ))
   const terminalOutputActions = useTerminalOutputActions({
     session: selectedSession,
     rawOutput: selectedRawOutput,
-    projectFolder,
   })
-  const controlPopoverId = selectedSession?.id ? `chat-terminal-dock-state-${selectedSession.id}` : 'chat-terminal-dock-state'
   const renameInputId = selectedSession?.id ? `chat-terminal-rename-${selectedSession.id}` : 'chat-terminal-rename'
 
   React.useEffect(() => {
@@ -128,60 +186,57 @@ export default function ChatTerminalDockToolbar({
     setRenameDraftTitle('')
   }, [selectedSession?.id])
 
+  // An outside press closes the menu and leaves focus where the press put it.
   React.useEffect(() => {
     if (!utilityMenuOpen) return undefined
     const handlePointerDown = (event) => {
       if (utilityMenuRef.current?.contains?.(event.target)) return
       setUtilityMenuOpen(false)
     }
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') setUtilityMenuOpen(false)
-    }
     document.addEventListener('pointerdown', handlePointerDown, true)
-    document.addEventListener('keydown', handleKeyDown, true)
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown, true)
-      document.removeEventListener('keydown', handleKeyDown, true)
     }
   }, [utilityMenuOpen])
 
-  React.useEffect(() => {
-    if (!controlPopoverOpen) return undefined
-    const handlePointerDown = (event) => {
-      if (controlPopoverRef.current?.contains?.(event.target)) return
-      setControlPopoverOpen(false)
-    }
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') setControlPopoverOpen(false)
-    }
-    document.addEventListener('pointerdown', handlePointerDown, true)
-    document.addEventListener('keydown', handleKeyDown, true)
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown, true)
-      document.removeEventListener('keydown', handleKeyDown, true)
-    }
-  }, [controlPopoverOpen])
+  const closeUtilityMenu = React.useCallback((returnFocus = false) => {
+    setUtilityMenuOpen(false)
+    if (returnFocus) utilityTriggerRef.current?.focus?.()
+  }, [])
+  const utilityMenuKeyboard = usePopupKeyboard({
+    open: utilityMenuOpen,
+    kind: POPUP_MENU,
+    popupRef: utilityPopupRef,
+    triggerRef: utilityTriggerRef,
+    onClose: closeUtilityMenu,
+  })
 
   const handleBeginRename = React.useCallback(() => {
     setRenameDraftTitle(String(selectedSession?.sessionTitle || ''))
     setRenameEditorOpen(true)
   }, [selectedSession?.sessionTitle])
 
+  // Cancelling goes back to the Rename item, so the menu keeps focus.
   const handleCancelRename = React.useCallback(() => {
     setRenameEditorOpen(false)
     setRenameDraftTitle('')
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => utilityPopupRef.current?.querySelector('[data-terminal-menu-rename]')?.focus?.())
+    }
   }, [])
 
   const handleRenameSubmit = React.useCallback((event) => {
     event.preventDefault()
     void onRenameSession?.(renameDraftTitle)
     setRenameEditorOpen(false)
-    setUtilityMenuOpen(false)
-  }, [onRenameSession, renameDraftTitle])
+    closeUtilityMenu(true)
+  }, [closeUtilityMenu, onRenameSession, renameDraftTitle])
 
+  // Escape in the field cancels the rename only, not the whole menu.
   const handleRenameKeyDown = React.useCallback((event) => {
     if (event.key !== 'Escape') return
     event.preventDefault()
+    event.stopPropagation()
     handleCancelRename()
   }, [handleCancelRename])
 
@@ -194,24 +249,24 @@ export default function ChatTerminalDockToolbar({
     : (priority === 'ended' ? 'text-text-tertiary' : 'text-text-secondary')
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-1">
+    <div className="flex shrink-0 flex-wrap items-center">
       <button
         type="button"
         onClick={() => void onOpenTerminal?.()}
         disabled={!activeThreadId || !projectFolder}
-        className={TOOLBAR_GHOST_CLASS}
+        className={`group/new-terminal ${TOOLBAR_ICON_CLASS} disabled:cursor-not-allowed disabled:opacity-40`}
+        aria-label={hasThreadSession ? labels.newTerminal : labels.openTerminal}
+        title={`${hasThreadSession ? labels.newTerminal : labels.openTerminal} (${newTerminalShortcut})`}
+        data-ui="terminal-dock-new-terminal"
       >
-        {labels.openTerminal}
+        {/* A terminal glyph says what it makes; on hover or keyboard focus it turns into the plus that makes one. */}
+        <span className="grid place-items-center [&>*]:[grid-area:1/1]">
+          <Icon name="terminal-window" size={14} aria-hidden="true" className="group-enabled/new-terminal:group-hover/new-terminal:invisible group-focus-visible/new-terminal:invisible" />
+          <Icon name="plus" size={14} aria-hidden="true" className="invisible group-enabled/new-terminal:group-hover/new-terminal:visible group-focus-visible/new-terminal:visible" />
+        </span>
       </button>
-      {browserOpen ? (
-        <button
-          type="button"
-          onClick={() => onToggleBrowser?.(false)}
-          className={TOOLBAR_GHOST_CLASS}
-        >
-          {labels.backToDock}
-        </button>
-      ) : !showCompactSessionChrome ? (
+      {/* The open browser goes back through the arrow beside its title. */}
+      {browserOpen ? null : !showCompactSessionChrome ? (
         <button
           type="button"
           onClick={() => onToggleBrowser?.(true)}
@@ -221,75 +276,45 @@ export default function ChatTerminalDockToolbar({
         </button>
       ) : (
         <>
-          {showHandBackAction ? (
-            <>
-              <div className="relative" ref={controlPopoverRef}>
-                <span
-                  role={canExplainControlState ? 'button' : undefined}
-                  tabIndex={canExplainControlState ? 0 : undefined}
-                  onMouseEnter={() => canExplainControlState && setControlPopoverOpen(true)}
-                  onMouseLeave={() => setControlPopoverOpen(false)}
-                  onFocus={() => canExplainControlState && setControlPopoverOpen(true)}
-                  onBlur={() => setControlPopoverOpen(false)}
-                  onClick={() => {
-                    if (!canExplainControlState) return
-                    setControlPopoverOpen((open) => !open)
-                  }}
-                  onKeyDown={(event) => {
-                    if (!canExplainControlState) return
-                    if (event.key !== 'Enter' && event.key !== ' ') return
-                    event.preventDefault()
-                    setControlPopoverOpen((open) => !open)
-                  }}
-                  aria-describedby={controlPopoverOpen && canExplainControlState ? controlPopoverId : undefined}
-                  title={canExplainControlState ? controlDetailMessage : undefined}
-                  className={[TOOLBAR_PRIMARY_CLASS, canExplainControlState ? 'cursor-help' : 'cursor-default'].join(' ')}
-                >
-                  {stateLabel || labels.userTakeover}
-                </span>
-                {controlPopoverOpen && canExplainControlState && (
-                  <div
-                    id={controlPopoverId}
-                    role="tooltip"
-                    className="pointer-events-none absolute right-0 top-[calc(100%+0.5rem)] z-30 max-w-[18rem] rounded-lg bg-surface-panel px-3 py-2 text-left text-xs text-text-secondary shadow-[0_18px_40px_rgb(var(--theme-shadow-rgb)_/_0.28)]"
-                  >
-                    {controlDetailMessage}
-                  </div>
-                )}
-              </div>
+          {/* Who controls the shell is one icon: a person while it is yours, a robot while the AI
+              has it. Its name says the state and the change a click makes. */}
+          {showHandBackAction && !sessionOpenedByUser ? (
+            <TerminalControlHint description={[canExplainControlState ? controlDetailMessage : '', labels.letAiUseShellDescription].filter(Boolean).join(' ')}>
               <button
                 type="button"
                 onClick={() => void onHandBackSession?.(selectedSession?.id)}
-                className={TOOLBAR_GHOST_CLASS}
+                className={TOOLBAR_ICON_CLASS}
+                aria-label={`${sessionOpenedByUser ? labels.yourShell : (stateLabel || labels.userTakeover)}: ${sessionOpenedByUser ? labels.letAiUseShell : labels.handBackToAi}`}
+                data-ui="terminal-dock-control-toggle"
+                data-control-owner="user"
               >
-                {labels.handBackToAi}
+                <Icon name="user" size={14} aria-hidden="true" />
               </button>
-            </>
+            </TerminalControlHint>
           ) : showTakeOverAction ? (
-            <div className="relative" ref={controlPopoverRef}>
-              <button
-                type="button"
-                onMouseEnter={() => canExplainControlState && setControlPopoverOpen(true)}
-                onMouseLeave={() => setControlPopoverOpen(false)}
-                onFocus={() => canExplainControlState && setControlPopoverOpen(true)}
-                onBlur={() => setControlPopoverOpen(false)}
-                onClick={() => void onConfirmTakeover?.()}
-                aria-describedby={controlPopoverOpen && canExplainControlState ? controlPopoverId : undefined}
-                title={canExplainControlState ? controlDetailMessage : undefined}
-                className={TOOLBAR_PRIMARY_CLASS}
-              >
-                {pendingTakeover ? labels.confirmTakeover : labels.takeOver}
-              </button>
-              {controlPopoverOpen && canExplainControlState && (
-                <div
-                  id={controlPopoverId}
-                  role="tooltip"
-                  className="pointer-events-none absolute right-0 top-[calc(100%+0.5rem)] z-30 max-w-[18rem] rounded-lg bg-surface-panel px-3 py-2 text-left text-xs text-text-secondary shadow-[0_18px_40px_rgb(var(--theme-shadow-rgb)_/_0.28)]"
+            <TerminalControlHint description={canExplainControlState ? controlDetailMessage : ''}>
+              {/* A take-over waiting for confirmation keeps its words: it needs an answer. */}
+              {pendingTakeover ? (
+                <button
+                  type="button"
+                  onClick={() => void onConfirmTakeover?.()}
+                  className={TOOLBAR_PRIMARY_CLASS}
                 >
-                  {controlDetailMessage}
-                </div>
+                  {labels.confirmTakeover}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void onConfirmTakeover?.()}
+                  className={TOOLBAR_ICON_CLASS}
+                  aria-label={`${stateLabel || labels.aiControlling}: ${labels.takeOver}`}
+                  data-ui="terminal-dock-control-toggle"
+                  data-control-owner="model"
+                >
+                  <Icon name="robot" size={14} aria-hidden="true" />
+                </button>
               )}
-            </div>
+            </TerminalControlHint>
           ) : showQuietStateChip ? (
             <span
               className={['inline-flex h-7 items-center px-1 text-[11px] font-medium', quietStateTone].join(' ')}
@@ -300,48 +325,58 @@ export default function ChatTerminalDockToolbar({
           ) : null}
         </>
       )}
-      {browserOpen && (
+      {/* The browser keeps one actions menu, on the selected session; a second one here read as a duplicate. */}
+      {!browserOpen && <div className="relative" ref={utilityMenuRef}>
         <button
+          ref={utilityTriggerRef}
           type="button"
-          onClick={() => onToggleCollapsed?.(!collapsed)}
-          className={TOOLBAR_ICON_CLASS}
-          aria-label={collapsed ? labels.expandBrowser : labels.collapseBrowser}
-          title={collapsed ? labels.expand : labels.collapse}
-        >
-          <Icon
-            name={collapsed ? 'chevron-up' : 'chevron-down'}
-            className="text-[16px]"
-          />
-        </button>
-      )}
-      <div className="relative" ref={utilityMenuRef}>
-        <button
-          type="button"
-          onClick={() => setUtilityMenuOpen((open) => !open)}
+          onClick={() => {
+            const area = utilityMenuRef.current?.closest?.('[data-companion-view-key]')?.getBoundingClientRect?.()
+            setUtilityMenuPlacement(resolveTerminalMenuPlacement(
+              utilityMenuRef.current?.getBoundingClientRect?.(),
+              area || { top: 0, bottom: typeof window === 'undefined' ? 0 : window.innerHeight },
+            ))
+            setUtilityMenuOpen((open) => !open)
+          }}
           className={TOOLBAR_ICON_CLASS}
           aria-haspopup="menu"
           aria-expanded={utilityMenuOpen ? 'true' : 'false'}
           aria-label={labels.openTerminalActions}
           title={labels.openTerminalActions}
         >
-          <Icon name="dots-three-vertical" className="text-[16px]" />
+          <Icon name="dots-three-vertical" size={14} />
         </button>
         {utilityMenuOpen && (
           <div
-            role="menu"
+            // While the rename field is open the popup is a group of buttons and a form, since a
+            // menu holds only menu items (APG Menu); it is a menu again once the field closes.
+            role={renameEditorOpen ? 'group' : 'menu'}
             aria-label={labels.terminalDockActions}
-            className="absolute bottom-[calc(100%+0.25rem)] right-0 z-30 max-h-[50vh] min-w-[12.5rem] overflow-y-auto rounded-lg border border-surface-border bg-surface-panel p-1 shadow-[0_14px_32px_rgb(var(--theme-shadow-rgb)_/_0.26)]"
+            data-menu-placement={utilityMenuPlacement.upward ? 'up' : 'down'}
+            style={utilityMenuPlacement.maxHeight > 0 ? { maxHeight: `${utilityMenuPlacement.maxHeight}px` } : undefined}
+            className={`absolute ${utilityMenuPlacement.upward ? 'bottom-[calc(100%+0.25rem)]' : 'top-[calc(100%+0.25rem)]'} right-0 z-30 max-h-[50vh] w-max min-w-[8rem] max-w-[min(20rem,calc(100vw-16px))] overflow-y-auto rounded-lg border border-surface-border bg-surface-panel p-1 shadow-[0_14px_32px_rgb(var(--theme-shadow-rgb)_/_0.26)]`}
+            ref={utilityPopupRef}
+            {...utilityMenuKeyboard}
+            // A chosen action closes the menu: focus goes back to its button first, so a
+            // confirmation that follows returns there too. Rename stays in the menu.
+            onClickCapture={(event) => {
+              const item = event.target.closest?.('[data-terminal-menu-item]')
+              if (item && !item.hasAttribute('data-terminal-menu-rename')) utilityTriggerRef.current?.focus?.()
+            }}
           >
+            <MenuItemRoleContext.Provider value={renameEditorOpen ? '' : 'menuitem'}>
             <TerminalMenuItem
-              label={browserOpen ? labels.closeBrowser : labels.browseSessions}
-              hint={labels.browserSubtitle}
-              onClick={() => onToggleBrowser?.()}
+              label={labels.browseSessions}
+              onClick={() => {
+                setUtilityMenuOpen(false)
+                onToggleBrowser?.()
+              }}
             />
-            {!browserOpen && selectedSession && (
+            {selectedSession && (
               <>
                 <TerminalMenuItem
                   label={labels.renameSession}
-                  hint={labels.editTitle}
+                  data-terminal-menu-rename=""
                   onClick={() => {
                     handleBeginRename()
                   }}
@@ -349,7 +384,7 @@ export default function ChatTerminalDockToolbar({
                 {renameEditorOpen && (
                   <form
                     aria-label={labels.renamePrompt}
-                    className="my-1 rounded-md border border-surface-border/40 bg-surface p-1.5"
+                    className="my-1 rounded-md border border-divider bg-surface p-1.5"
                     onSubmit={handleRenameSubmit}
                     onKeyDown={handleRenameKeyDown}
                     role="form"
@@ -362,7 +397,7 @@ export default function ChatTerminalDockToolbar({
                       onChange={(event) => setRenameDraftTitle(event.target.value)}
                       autoFocus
                       placeholder={selectedSession.id}
-                      className="h-7 w-full rounded border border-surface-border/50 bg-surface-base px-2 text-[11px] text-text-primary outline-none transition-colors placeholder:text-text-tertiary focus:border-accent/60"
+                      className="h-7 w-full rounded border border-divider bg-surface-base px-2 text-[11px] text-text-primary outline-none transition-colors placeholder:text-text-tertiary focus:border-accent/60"
                     />
                     <div className="mt-2 flex justify-end gap-2">
                       <button
@@ -374,7 +409,7 @@ export default function ChatTerminalDockToolbar({
                       </button>
                       <button
                         type="submit"
-                        className="rounded bg-accent px-2 py-1 text-[11px] text-surface-base hover:bg-accent-soft"
+                        className="rounded bg-primary-fill px-2 py-1 text-[11px] text-on-primary hover:bg-primary-fill-hover"
                       >
                         {labels.save}
                       </button>
@@ -383,15 +418,23 @@ export default function ChatTerminalDockToolbar({
                 )}
                 <TerminalMenuItem
                   label={labels.duplicateSession}
-                  hint={labels.sameCwdShell}
                   onClick={() => {
                     setUtilityMenuOpen(false)
                     void onDuplicateSession?.()
                   }}
                 />
+                {showHandBackAction && sessionOpenedByUser ? (
+                  <TerminalMenuItem
+                    label={labels.letAiUseShell}
+                    onClick={() => {
+                      setUtilityMenuOpen(false)
+                      void onHandBackSession?.(selectedSession?.id)
+                    }}
+                  />
+                ) : null}
+                <TerminalMenuSeparator />
                 <TerminalMenuItem
                   label={labels.sendOutputToChat}
-                  hint={labels.prefillComposer}
                   onClick={() => {
                     setUtilityMenuOpen(false)
                     terminalOutputActions.sendOutputToChat()
@@ -400,7 +443,6 @@ export default function ChatTerminalDockToolbar({
                 />
                 <TerminalMenuItem
                   label={labels.explainLastError}
-                  hint={labels.recentOutput}
                   onClick={() => {
                     setUtilityMenuOpen(false)
                     terminalOutputActions.explainLastError()
@@ -409,55 +451,27 @@ export default function ChatTerminalDockToolbar({
                 />
                 <TerminalMenuItem
                   label={labels.summarizeSession}
-                  hint={labels.boundedOutput}
                   onClick={() => {
                     setUtilityMenuOpen(false)
                     terminalOutputActions.summarizeSession()
                   }}
                   disabled={!selectedRawOutput}
                 />
-                <TerminalMenuItem
-                  label={labels.saveSnapshotToMemory}
-                  hint={labels.threadMemory}
-                  onClick={() => {
-                    setUtilityMenuOpen(false)
-                    void terminalOutputActions.saveSnapshotToMemory()
-                  }}
-                  disabled={!selectedRawOutput || terminalOutputActions.memoryPending}
-                />
-                <TerminalMenuSeparator />
-                <TerminalMenuItem
-                  label={labels.newFromCurrentCwd}
-                  hint={labels.currentCwd}
-                  onClick={() => {
-                    setUtilityMenuOpen(false)
-                    void onOpenTerminalAtSessionCwd?.()
-                  }}
-                  disabled={!onOpenTerminalAtSessionCwd}
-                />
-                <TerminalMenuItem
-                  label={labels.interrupt}
-                  hint={labels.stopInput}
-                  onClick={() => {
-                    setUtilityMenuOpen(false)
-                    void onInterruptSession?.(selectedSession.id)
-                  }}
-                  disabled={selectedSession?.interruptCapability !== true}
-                />
-                <TerminalMenuItem
-                  label={labels.closeSession}
-                  hint={labels.archiveSession}
-                  onClick={() => {
-                    setUtilityMenuOpen(false)
-                    void onCloseSession?.()
-                  }}
-                  disabled={selectedSession?.closeCapability !== true}
-                />
               </>
+            )}
+            <TerminalMenuSeparator />
+            {selectedSession && (
+              <TerminalMenuItem
+                label={labels.newFromCurrentCwd}
+                onClick={() => {
+                  setUtilityMenuOpen(false)
+                  void onOpenTerminalAtSessionCwd?.()
+                }}
+                disabled={!onOpenTerminalAtSessionCwd}
+              />
             )}
             <TerminalMenuItem
               label={labels.newAtProjectRoot}
-              hint={labels.defaultShell}
               onClick={() => {
                 setUtilityMenuOpen(false)
                 void onOpenTerminalAtProjectRoot?.()
@@ -467,7 +481,6 @@ export default function ChatTerminalDockToolbar({
             {onOpenTerminalAtEditorCwd && (
               <TerminalMenuItem
                 label={labels.newFromEditorCwd}
-                hint={labels.editorFolder}
                 onClick={() => {
                   setUtilityMenuOpen(false)
                   void onOpenTerminalAtEditorCwd?.()
@@ -476,12 +489,10 @@ export default function ChatTerminalDockToolbar({
             )}
             {shellChoices.length > 1 && (
               <>
-                <TerminalMenuSeparator />
                 {shellChoices.filter((shell) => shell !== 'default').map((shell) => (
                   <TerminalMenuItem
                     key={shell}
                     label={`${labels.newWithShell}: ${shell}`}
-                    hint={shell}
                     onClick={() => {
                       setUtilityMenuOpen(false)
                       void onOpenTerminalWithShell?.(shell)
@@ -491,30 +502,44 @@ export default function ChatTerminalDockToolbar({
                 ))}
               </>
             )}
-            {!browserOpen && selectedSession && (
-              <TerminalMenuItem
-                label={labels.forceTerminate}
-                hint={labels.killProcess}
-                tone="danger"
-                onClick={() => {
-                  setUtilityMenuOpen(false)
-                  void onTerminateSession?.()
-                }}
-                disabled={selectedSession?.terminateCapability !== true}
-              />
+            {/* Stop, close, and terminate stay last and apart from routine actions. */}
+            {selectedSession && (
+              <>
+                <TerminalMenuSeparator />
+                <TerminalMenuItem
+                  label={labels.interrupt}
+                  shortcut="Ctrl+C"
+                  onClick={() => {
+                    setUtilityMenuOpen(false)
+                    void onInterruptSession?.(selectedSession.id)
+                  }}
+                  disabled={selectedSession?.interruptCapability !== true}
+                />
+                <TerminalMenuItem
+                  label={labels.closeSession}
+                  shortcut={closeShortcut}
+                  title={labels.archiveSession}
+                  onClick={() => {
+                    setUtilityMenuOpen(false)
+                    void onCloseSession?.()
+                  }}
+                  disabled={selectedSession?.closeCapability !== true}
+                />
+                <TerminalMenuItem
+                  label={labels.forceTerminate}
+                  tone="danger"
+                  onClick={() => {
+                    setUtilityMenuOpen(false)
+                    void onTerminateSession?.()
+                  }}
+                  disabled={selectedSession?.terminateCapability !== true}
+                />
+              </>
             )}
+            </MenuItemRoleContext.Provider>
           </div>
         )}
-      </div>
-      <button
-        type="button"
-        onClick={() => onHideTerminal?.()}
-        className={TOOLBAR_ICON_CLASS}
-        aria-label={labels.hideTerminal}
-        title={labels.hideTerminal}
-      >
-        <Icon name="x" className="text-[15px]" />
-      </button>
+      </div>}
     </div>
   )
 }

@@ -2,6 +2,7 @@ import React, { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRendererTranslation } from '../i18n/use-renderer-translation.mjs'
 import { MenuRow, MenuSurface } from './ui/MenuSurface.jsx'
+import { POPUP_MENU, usePopupKeyboard } from './ui/popup-keyboard.mjs'
 import { resolveProjectMenuPosition } from './workspace-project-entry-state.mjs'
 
 const MENU_WIDTH = 176
@@ -28,6 +29,17 @@ export default function ProjectEntryActionsMenu({
     localMenuRef.current = node
     if (menuRef && typeof menuRef === 'object') menuRef.current = node
   }, [menuRef])
+  // Up/Down/Home/End and typeahead move between actions; Escape and Tab close the menu and
+  // return focus to its button. Remove opens a confirmation over the menu, so focus leaving
+  // the menu does not close it.
+  const menuKeyboard = usePopupKeyboard({
+    open: Boolean(anchorElement),
+    kind: POPUP_MENU,
+    popupRef: localMenuRef,
+    focusOnOpen: false,
+    closeOnFocusOut: false,
+    onClose: (returnFocus) => onClose?.(returnFocus),
+  })
 
   useLayoutEffect(() => {
     if (!anchorElement || typeof window === 'undefined') return undefined
@@ -75,8 +87,9 @@ export default function ProjectEntryActionsMenu({
         defaultValue: 'Project actions for {{name}}',
         name: project.name,
       })}
-      className="fixed z-[120] isolate w-44 bg-surface-panel"
+      className="fixed z-[120] isolate w-max min-w-[8rem] max-w-[min(20rem,calc(100vw-16px))] bg-surface-panel"
       data-ui="project-entry-actions-menu"
+      {...menuKeyboard}
       style={{
         left: `${position.left}px`,
         top: `${position.top}px`,
@@ -85,6 +98,7 @@ export default function ProjectEntryActionsMenu({
     >
       <MenuRow
         role="menuitem"
+        tabIndex={-1}
         className="text-[11px]"
         onClick={() => {
           onCreateThread?.(project.id)
@@ -95,6 +109,7 @@ export default function ProjectEntryActionsMenu({
       </MenuRow>
       <MenuRow
         role="menuitem"
+        tabIndex={-1}
         className="text-[11px]"
         onClick={() => {
           window.addom?.shell?.openPath?.(project.path)
@@ -104,16 +119,16 @@ export default function ProjectEntryActionsMenu({
         {t('core:projectEntry.projectActions.openFolder', { defaultValue: 'Open folder' })}
       </MenuRow>
       {archived ? (
-        <MenuRow role="menuitem" className="text-[11px]" onClick={() => onRestore?.(project.id)}>
+        <MenuRow role="menuitem" tabIndex={-1} className="text-[11px]" onClick={() => onRestore?.(project.id)}>
           {t('core:projectEntry.projectActions.restoreToRecent', { defaultValue: 'Restore to Recent' })}
         </MenuRow>
       ) : (
-        <MenuRow role="menuitem" className="text-[11px]" onClick={() => onArchive?.(project.id)}>
+        <MenuRow role="menuitem" tabIndex={-1} className="text-[11px]" onClick={() => onArchive?.(project.id)}>
           {t('core:projectEntry.projectActions.archiveProject', { defaultValue: 'Archive project' })}
         </MenuRow>
       )}
       <div role="separator" className="my-1 border-t border-surface-border" />
-      <MenuRow role="menuitem" danger className="text-[11px]" onClick={() => void onRemove?.(project.id)}>
+      <MenuRow role="menuitem" tabIndex={-1} danger className="text-[11px]" onClick={() => void onRemove?.(project.id)}>
         {t('core:projectEntry.projectActions.removeProject', { defaultValue: 'Remove from ADDOM' })}
       </MenuRow>
     </MenuSurface>,

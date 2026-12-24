@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { assertApplicationWorkStartAllowed } from '../application-work-quiescence.mjs'
@@ -10,19 +11,11 @@ import {
   DEFAULT_TERMINAL_SESSION_WAIT_FOR_OUTPUT_TIMEOUT_MS,
 } from './terminal-session-manager-constants.mjs'
 export {
-  MIN_TERMINAL_COLS,
-  MIN_TERMINAL_ROWS,
-  MAX_TERMINAL_COLS,
-  MAX_TERMINAL_ROWS,
-  DEFAULT_TERMINAL_SESSION_MAX_BUFFER_CHARS,
   DEFAULT_TERMINAL_SESSION_READ_SNAPSHOT_MAX_CHARS,
   MAX_TERMINAL_SESSION_READ_SNAPSHOT_MAX_CHARS,
   DEFAULT_TERMINAL_SESSION_READ_SNAPSHOT_PREVIEW_MAX_CHARS,
-  DEFAULT_TERMINAL_SESSION_READ_SNAPSHOT_MODE,
   DEFAULT_TERMINAL_SESSION_WAIT_FOR_OUTPUT_TIMEOUT_MS,
   MAX_TERMINAL_SESSION_WAIT_FOR_OUTPUT_TIMEOUT_MS,
-  DEFAULT_TERMINAL_EXITED_SESSION_REAP_MS,
-  DEFAULT_TERMINAL_CLOSE_FALLBACK_MS,
 } from './terminal-session-manager-constants.mjs'
 import {
   asTrimmedString, createTerminalSessionError,
@@ -34,10 +27,12 @@ import {
 export { normalizeTerminalSize } from './terminal-session-manager-normalizers.mjs'
 import { defaultSpawnTerminal, resolveTerminalShellLaunch } from './terminal-session-shell.mjs'
 export { resolveAvailableTerminalShells, resolveTerminalShellLaunch } from './terminal-session-shell.mjs'
-import { createTerminalOutputMatcher } from './terminal-session-output-text.mjs'
-import { buildTerminalWritePayload, markSessionIdleFromOutputBuffer, markSessionIdleFromVisibleSnapshot } from './terminal-session-command-state.mjs'
+import { appendTerminalOutputBuffer, createTerminalOutputMatcher } from './terminal-session-output-text.mjs'
+import { buildTerminalWritePayload, recordFirstSubmittedCommand, writeTerminalReply, markSessionIdleFromOutputBuffer, markSessionIdleFromVisibleSnapshot } from './terminal-session-command-state.mjs'
+import { createTerminalWaitCapture, recordModelSubmit } from './terminal-session-wait-scope.mjs'
 import { createSanitizedChildProcessEnv } from './process-environment-policy.mjs'
 import { attachTerminalDataListener, attachTerminalErrorListener, attachTerminalExitListener } from './terminal-session-listeners.mjs'
+import { createStartupQueryResponder, usesBundledConpty } from './terminal-startup-query.mjs'
 import {
   buildClosedSessionArchiveSnapshot,
   createOutputSnapshot,
@@ -126,34 +121,9 @@ export function createTerminalSessionManager({
   }
 
   function appendOutput(session, data) {
-    const chunk = String(data ?? '')
-    if (!chunk) return null
-    session.outputSequence += 1
-    const entry = {
-      sequence: session.outputSequence,
-      data: chunk,
-      at: now(),
-    }
-    session.outputBuffer.push(entry)
-    session.outputChars += chunk.length
-    session.updatedAt = entry.at
-
-    while (session.outputChars > effectiveMaxBufferChars && session.outputBuffer.length > 1) {
-      const removed = session.outputBuffer.shift()
-      session.outputChars -= String(removed?.data || '').length
-      session.outputTruncated = true
-    }
-
-    if (session.outputChars > effectiveMaxBufferChars && session.outputBuffer.length === 1) {
-      const onlyEntry = session.outputBuffer[0]
-      const trimmedChunk = String(onlyEntry?.data || '').slice(-effectiveMaxBufferChars)
-      onlyEntry.data = trimmedChunk
-      session.outputChars = trimmedChunk.length
-      session.outputTruncated = true
-    }
-
+    const entry = appendTerminalOutputBuffer(session, data, { maxBufferChars: effectiveMaxBufferChars, now })
+    if (!entry) return null
     markSessionIdleFromOutputBuffer(session)
-
     return entry
   }
 
@@ -226,14 +196,11 @@ export function createTerminalSessionManager({
 
   function attachSessionLifecycle(session) {
     session.cleanupFns.push(attachTerminalDataListener(session.terminal, (data) => {
+      session.startupQuery?.handleOutput(data)
       const entry = appendOutput(session, data)
       if (!entry) return
-      emit({
-        type: 'data',
-        sessionId: session.id,
-        session: toPublicSession(session),
-        chunk: entry,
-      })
+      // The public session is built when the frame is sent, so joined output frames build it once.
+      emit({ type: 'data', sessionId: session.id, chunk: entry, get session() { return toPublicSession(session) } })
     }))
     session.cleanupFns.push(attachTerminalExitListener(session.terminal, ({ exitCode, signal } = {}) => {
       if (session.status === 'closed') return
@@ -312,6 +279,12 @@ export function createTerminalSessionManager({
       )
     }
 
+    // A shell started in a missing folder ends at once, so the caller would report a terminal that is not there.
+    const folder = path.resolve(String(cwd || process.cwd()))
+    if (!fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
+      throw createTerminalSessionError('terminal_session_folder_not_found', `Terminal not opened. Folder not found: ${folder}`)
+    }
+
     const size = normalizeTerminalSize({ cols, rows })
     const shellLaunch = resolveTerminalShellLaunch({ platform, env, shell })
     const sessionId = asTrimmedString(generateSessionId())
@@ -330,7 +303,7 @@ export function createTerminalSessionManager({
         name: 'xterm-256color',
         cols: size.cols,
         rows: size.rows,
-        cwd: path.resolve(String(cwd || process.cwd())),
+        cwd: folder,
         env: createSanitizedChildProcessEnv(env),
         ...(platform === 'win32' ? { useConpty: true, useConptyDll: true } : {}),
       },
@@ -347,7 +320,7 @@ export function createTerminalSessionManager({
       shell: shellLaunch.shellId,
       shellKind: shellLaunch.shellKind,
       windowsPtyBuildNumber: platform === 'win32' ? Math.max(0, Math.trunc(Number(windowsPtyBuildNumber) || 0)) : 0,
-      cwd: path.resolve(String(cwd || process.cwd())),
+      cwd: folder,
       cols: size.cols,
       rows: size.rows,
       status: 'running',
@@ -378,7 +351,9 @@ export function createTerminalSessionManager({
       reapTimer: null,
       closeFallbackTimer: null,
       visibleSnapshot: null,
+      startupQuery: null,
     }
+    session.startupQuery = createStartupQueryResponder({ enabled: usesBundledConpty(platform), write: (reply) => session.terminal?.write?.(reply), now })
 
     sessions.set(session.id, session)
     attachSessionLifecycle(session)
@@ -426,7 +401,7 @@ export function createTerminalSessionManager({
   function waitForOutput(sessionId, {
     pattern = '',
     text = '',
-    sinceSequence = 0,
+    sinceSequence,
     timeoutMs = DEFAULT_TERMINAL_SESSION_WAIT_FOR_OUTPUT_TIMEOUT_MS,
     maxChars,
     mode = 'plain_text_tail',
@@ -435,17 +410,12 @@ export function createTerminalSessionManager({
     const matcher = createTerminalOutputMatcher({ pattern, text })
     const normalizedMode = normalizeReadSnapshotMode(mode || 'plain_text_tail')
     const effectiveTimeoutMs = normalizeWaitForOutputTimeoutMs(timeoutMs)
-    const captureSnapshot = () => createReadSnapshot(session, {
-      sinceSequence,
-      maxChars,
-      mode: normalizedMode,
-      capturedAt: now(),
-    })
+    const { capture: captureSnapshot, matchAfterSequence, dispose: disposeCapture } = createTerminalWaitCapture(session, { sinceSequence, maxChars, mode: normalizedMode, matcher, now })
     const buildResult = ({
       matched = false,
       timedOut = false,
       reason = '',
-      snapshot = captureSnapshot(),
+      snapshot,
     } = {}) => ({
       sessionId: session.id,
       session: toPublicSession(session),
@@ -458,20 +428,12 @@ export function createTerminalSessionManager({
         text: matcher.text,
         timeoutMs: effectiveTimeoutMs,
         sinceSequence: Number(sinceSequence || 0) || 0,
+        matchAfterSequence,
       },
       output: snapshot.output,
     })
 
-    const initialSnapshot = captureSnapshot()
-    if (matcher.matches(initialSnapshot.output.text)) {
-      return Promise.resolve(buildResult({
-        matched: true,
-        reason: 'matched',
-        snapshot: initialSnapshot,
-      }))
-    }
-
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       let settled = false
       let waitTimerId = null
       let unsubscribe = null
@@ -484,15 +446,15 @@ export function createTerminalSessionManager({
         resolve(buildResult(payload))
       }
 
-      const listener = (event = {}) => {
+      const inspect = async (event = {}) => {
         if (asTrimmedString(event?.sessionId) !== session.id) return
         const eventType = asTrimmedString(event?.type).toLowerCase()
-        if (eventType !== 'data' && eventType !== 'exit' && eventType !== 'closed') return
-        const snapshot = captureSnapshot()
-        if (matcher.matches(snapshot.output.text)) {
+        if (eventType !== 'data' && eventType !== 'exit' && eventType !== 'closed' && eventType !== 'initial') return
+        const { snapshot, matched } = await captureSnapshot({ final: eventType === 'exit' || eventType === 'closed' })
+        if (matched) {
           finish({
             matched: true,
-            reason: eventType === 'data' ? 'matched' : 'matched_before_session_end',
+            reason: eventType === 'data' || eventType === 'initial' ? 'matched' : 'matched_before_session_end',
             snapshot,
           })
           return
@@ -506,20 +468,29 @@ export function createTerminalSessionManager({
           })
         }
       }
+      const fail = (error) => {
+        if (settled) return
+        settled = true
+        if (unsubscribe) unsubscribe()
+        if (waitTimerId) clearTimer(waitTimerId)
+        reject(error)
+      }
+      const listener = (event) => { void inspect(event).catch(fail) }
       listeners.add(listener)
       unsubscribe = () => {
         listeners.delete(listener)
+        disposeCapture()
       }
 
       waitTimerId = setTimer(() => {
-        const snapshot = captureSnapshot()
-        finish({
+        void Promise.resolve(captureSnapshot({ final: true })).then(({ snapshot }) => finish({
           matched: false,
           timedOut: true,
           reason: 'timeout',
           snapshot,
-        })
+        })).catch(fail)
       }, effectiveTimeoutMs)
+      listener({ type: 'initial', sessionId: session.id })
     })
   }
 
@@ -559,9 +530,25 @@ export function createTerminalSessionManager({
         { sessionId: session.id },
       )
     }
+    if (writeTerminalReply(session, text, { actor: normalizedActor, submit })) return toPublicSession(session)
     const { payload, submitted } = buildTerminalWritePayload(session, text, { submit, platform })
     session.terminal.write(payload)
+    recordFirstSubmittedCommand(session, text, submitted)
+    recordModelSubmit(session, text, { actor: normalizedActor, submitted })
     if (submitted) session.commandState = 'running'
+    // Text the model typed without pressing Enter is still on the command
+    // line, so the next submission is judged together with it.
+    if (normalizedActor !== 'model' || submitted) {
+      session.pendingModelInput = ''
+    } else {
+      const lineBreakIndex = Math.max(text.lastIndexOf('\r'), text.lastIndexOf('\n'))
+      const typed = lineBreakIndex >= 0
+        ? text.slice(lineBreakIndex + 1)
+        : `${session.pendingModelInput || ''}${text}`
+      // Retain the whole line for approval when Enter arrives; dropping its
+      // prefix can make a dangerous command appear to be a safe suffix.
+      session.pendingModelInput = typed
+    }
     session.pendingAiControlRequest = false
     session.updatedAt = now()
     emit({
@@ -594,6 +581,9 @@ export function createTerminalSessionManager({
   function signalSession(sessionId, { signal = '' } = {}) {
     const session = ensureSession(sessionId, { allowExited: false })
     const normalizedSignal = asTrimmedString(signal).toUpperCase() || 'SIGTERM'
+    session.pendingModelInput = ''
+    session.pendingCommandLabel = ''
+    session.pendingCommandLabelInvalid = false
     if (platform === 'win32' && normalizedSignal === 'SIGINT') {
       session.terminal.write('\u0003')
     } else if (platform === 'win32') {
@@ -677,6 +667,7 @@ export function createTerminalSessionManager({
     const nextOwner = asTrimmedString(controlOwner).toLowerCase() === 'user' ? 'user' : 'model'
     session.controlOwner = nextOwner
     session.aiWriteBlocked = nextOwner === 'user'
+    session.pendingModelInput = ''
     session.pendingAiControlRequest = false
     session.updatedAt = now()
     emit({
@@ -761,6 +752,9 @@ export function createTerminalSessionManager({
     listSessions,
     getSession(sessionId, options = {}) {
       return toPublicSession(ensureSession(sessionId, options))
+    },
+    getPendingModelInput(sessionId) {
+      return String(sessions.get(asTrimmedString(sessionId))?.pendingModelInput || '')
     },
     attachSession,
     readSessionSnapshot,

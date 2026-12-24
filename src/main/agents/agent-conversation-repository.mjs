@@ -5,13 +5,17 @@ import {
   validateAgentPromotionSnapshot,
   validateAgentTurn,
 } from '../../common/agents/agent-conversation-contract.mjs'
-
-const MIGRATION_EXPECTATION = Object.freeze({
-  fromSchemaVersion: 23,
-  toSchemaVersion: 27,
-  backupRequired: true,
-  rollback: 'restore_backup_with_prior_binary',
-})
+import { createWorkerContextSources } from '../chat/continuity/worker-context-sources.mjs'
+import {
+  projectConversation,
+  projectMailbox,
+  projectMessage,
+  projectTurn,
+} from './agent-conversation-projections.mjs'
+import {
+  allocateThreadShortId,
+  createAgentConversationShortIdLookup,
+} from './agent-conversation-short-ids.mjs'
 
 function parseJson(value) {
   return JSON.parse(String(value || '{}'))
@@ -36,79 +40,6 @@ function assertCompatibleIdempotentValue(existing, requested, label) {
   const left = JSON.stringify(comparable(existing, ['id', 'createdAt']))
   const right = JSON.stringify(comparable(requested, ['id', 'createdAt']))
   if (left !== right) throw new TypeError(`${label} idempotency key was reused with a different payload`)
-}
-
-function projectConversation(value) {
-  return {
-    schemaVersion: 1,
-    id: value.id,
-    projectId: value.projectId,
-    rootThreadId: value.rootThreadId,
-    parentConversationId: value.parentConversationId,
-    creatorTurnId: value.creatorTurnId,
-    ownerKind: value.ownerKind,
-    ownerId: value.ownerId,
-    createdByKind: value.createdByKind,
-    createdById: value.createdById,
-    roleId: value.roleId,
-    providerRoute: { ...value.providerRoute },
-    scope: value.scope,
-    status: value.status,
-    createdAt: value.createdAt,
-    updatedAt: value.updatedAt,
-  }
-}
-
-function projectTurn(value) {
-  return {
-    schemaVersion: 1,
-    id: value.id,
-    conversationId: value.conversationId,
-    sequence: value.sequence,
-    authorKind: value.authorKind,
-    authorId: value.authorId,
-    sourceTurnId: value.sourceTurnId,
-    requestedAction: value.requestedAction,
-    status: value.status,
-    finalMessageId: value.finalMessageId,
-    createdAt: value.createdAt,
-    startedAt: value.startedAt,
-    finishedAt: value.finishedAt,
-  }
-}
-
-function projectMessage(value) {
-  return {
-    schemaVersion: 1,
-    id: value.id,
-    conversationId: value.conversationId,
-    turnId: value.turnId,
-    sequence: value.sequence,
-    kind: value.kind,
-    authorKind: value.authorKind,
-    authorId: value.authorId,
-    sourceConversationId: value.sourceConversationId,
-    sourceTurnId: value.sourceTurnId,
-    contentParts: value.contentParts.map((part) => ({ ...part })),
-    createdAt: value.createdAt,
-  }
-}
-
-function projectMailbox(value) {
-  return {
-    schemaVersion: 1,
-    id: value.id,
-    messageId: value.messageId,
-    conversationId: value.conversationId,
-    targetTurnId: value.targetTurnId,
-    authorKind: value.authorKind,
-    authorId: value.authorId,
-    enqueueSequence: value.enqueueSequence,
-    deliveryState: value.deliveryState,
-    deliveryAttempts: value.deliveryAttempts,
-    createdAt: value.createdAt,
-    deliveredAt: value.deliveredAt,
-  }
 }
 
 const ACTIVE_TURN_STATUSES = new Set(['queued', 'running', 'waiting'])
@@ -162,20 +93,23 @@ export function createAgentConversationRepository(db) {
   if (!db) throw new TypeError('db is required')
 
   function createConversation(input, { nodeId } = {}) {
-    const value = validateAgentConversation(input)
+    const validatedInput = validateAgentConversation(input)
     if (!nodeId) throw new TypeError('nodeId is required when creating an agent conversation')
     return db.transaction(() => {
       const node = readNodeScope(db, nodeId)
       if (!node) throw new TypeError(`Agent node ${nodeId} was not found`)
-      assertConversationMatchesNodeScope(value, node)
+      assertConversationMatchesNodeScope(validatedInput, node)
       if (node.conversation_id) throw new TypeError(`Agent node ${nodeId} is already bound to a conversation`)
-      if (value.parentConversationId) {
-        const parent = readContract(db, 'agent_conversations', value.parentConversationId)
-        if (!parent) throw new TypeError(`Parent conversation ${value.parentConversationId} was not found`)
-        if (parent.projectId !== value.projectId || parent.rootThreadId !== value.rootThreadId) {
+      if (validatedInput.parentConversationId) {
+        const parent = readContract(db, 'agent_conversations', validatedInput.parentConversationId)
+        if (!parent) throw new TypeError(`Parent conversation ${validatedInput.parentConversationId} was not found`)
+        if (parent.projectId !== validatedInput.projectId || parent.rootThreadId !== validatedInput.rootThreadId) {
           throw new TypeError('Parent conversation does not match the child conversation scope')
         }
       }
+      const value = validatedInput.shortId
+        ? validatedInput
+        : validateAgentConversation({ ...validatedInput, shortId: allocateThreadShortId(db, validatedInput.rootThreadId) })
       db.prepare(`
         INSERT INTO agent_conversations (
           id, project_id, root_thread_id, parent_conversation_id, creator_turn_id,
@@ -290,7 +224,7 @@ export function createAgentConversationRepository(db) {
     })()
   }
 
-  function enqueueInbound({ turn, message, mailbox }) {
+  function enqueueInbound({ turn, message, mailbox }, { rejectIfBusy = false } = {}) {
     const turnValue = validateAgentTurn(turn)
     const messageValue = validateAgentMessage(message)
     const mailboxValue = validateAgentMailboxEntry(mailbox)
@@ -299,6 +233,21 @@ export function createAgentConversationRepository(db) {
       throw new TypeError('Inbound turn, message, and mailbox identities must match')
     }
     return db.transaction(() => {
+      if (rejectIfBusy) {
+        const activeTurn = db.prepare(`
+          SELECT id FROM agent_turns
+          WHERE conversation_id = ? AND status IN ('pending', 'queued', 'running', 'waiting')
+          LIMIT 1
+        `).get(turnValue.conversationId)
+        const pendingMailbox = db.prepare(`
+          SELECT id FROM agent_mailbox_entries
+          WHERE conversation_id = ? AND delivery_state IN ('queued', 'leased')
+          LIMIT 1
+        `).get(turnValue.conversationId)
+        if (activeTurn || pendingMailbox) {
+          return { busy: true, inserted: false, turn: null, message: null, mailbox: null }
+        }
+      }
       const existing = db.prepare(`
         SELECT contract_json FROM agent_turns WHERE conversation_id = ? AND idempotency_key = ?
       `).get(turnValue.conversationId, turnValue.idempotencyKey)
@@ -448,6 +397,48 @@ export function createAgentConversationRepository(db) {
     })()
   }
 
+  function cancelQueuedMailboxTurn({ conversationId, turnId, cancelledAt = Date.now() } = {}) {
+    return db.transaction(() => {
+      const turn = readTurn(db, turnId)
+      if (!turn || turn.conversationId !== conversationId) return { cancelled: false, reason: 'not_found' }
+      if (turn.status !== 'pending') return { cancelled: false, reason: 'already_started' }
+      const mailboxRow = db.prepare(`
+        SELECT id FROM agent_mailbox_entries
+        WHERE conversation_id = ? AND target_turn_id = ? AND delivery_state = 'queued'
+        LIMIT 1
+      `).get(conversationId, turnId)
+      if (!mailboxRow) return { cancelled: false, reason: 'already_claimed' }
+      const mailbox = readMailbox(db, mailboxRow.id)
+      if (!mailbox || mailbox.deliveryState !== 'queued') return { cancelled: false, reason: 'already_claimed' }
+      const cancelledMailbox = validateAgentMailboxEntry({
+        ...mailbox,
+        deliveryState: 'cancelled',
+        deliveredAt: null,
+        deliveryLeaseId: null,
+        deliveryLeaseExpiresAt: null,
+      })
+      db.prepare(`
+        UPDATE agent_mailbox_entries
+        SET delivery_state = ?, delivery_lease_id = NULL, delivery_lease_expires_at = NULL, contract_json = ?
+        WHERE id = ? AND delivery_state = 'queued'
+      `).run(cancelledMailbox.deliveryState, JSON.stringify(cancelledMailbox), cancelledMailbox.id)
+      const cancelledTurn = transitionTurn({
+        conversationId,
+        turnId,
+        status: 'cancelled',
+        now: Math.max(cancelledAt, turn.createdAt),
+      })
+      const messageRow = db.prepare('SELECT contract_json FROM agent_messages WHERE id = ?').get(mailbox.messageId)
+      const message = messageRow ? validateAgentMessage(parseJson(messageRow.contract_json)) : null
+      const text = (message?.contentParts || [])
+        .filter((part) => part?.kind === 'markdown' || part?.kind === 'text' || part?.kind === 'citation')
+        .map((part) => String(part.text || ''))
+        .join('\n')
+        .trim()
+      return { cancelled: true, turnId: cancelledTurn.id, mailboxId: cancelledMailbox.id, text }
+    })()
+  }
+
   function recoverExpiredMailboxLeases({ now = Date.now() } = {}) {
     return db.transaction(() => db.prepare(`
       SELECT id FROM agent_mailbox_entries
@@ -498,7 +489,8 @@ export function createAgentConversationRepository(db) {
     })()
   }
 
-  function appendFinalForAttempt({ attemptId, text, createdAt = Date.now() } = {}) {
+  function appendFinalForAttempt({ attemptId, text, status = 'completed', createdAt = Date.now() } = {}) {
+    if (!['completed', 'failed'].includes(status)) throw new TypeError('A final agent report must be completed or failed')
     const binding = db.prepare(`
       SELECT bindings.conversation_id, bindings.turn_id, attempts.node_id
       FROM agent_attempt_turn_bindings AS bindings
@@ -527,7 +519,7 @@ export function createAgentConversationRepository(db) {
             contentParts: [{
               kind: 'markdown',
               text: typeof text === 'string' && text.trim()
-                ? text.trim()
+                ? text
                 : 'Agent completed without a prose summary.',
             }],
             createdAt,
@@ -535,7 +527,7 @@ export function createAgentConversationRepository(db) {
       const turn = transitionTurn({
         conversationId: binding.conversation_id,
         turnId: binding.turn_id,
-        status: 'completed',
+        status,
         finalMessageId: message.id,
         now: createdAt,
       })
@@ -586,6 +578,12 @@ export function createAgentConversationRepository(db) {
       db.prepare(`UPDATE agent_conversations SET status = ?, contract_json = ?, updated_at = ? WHERE id = ?`).run(
         completed.status, JSON.stringify(completed), completed.updatedAt, completed.id,
       )
+      const ownerId = `agent-context:${binding.conversationId}`
+      if (db.prepare("SELECT 1 FROM continuity_context_owners WHERE id=? AND kind='agent'").get(ownerId)
+        && !db.prepare(`SELECT 1 FROM continuity_event_sources WHERE thread_id=? AND json_extract(source_json,'$.turnId')=?
+          AND json_extract(source_json,'$.kind') IN ('turn_completed','turn_cancelled','turn_interrupted') LIMIT 1`).get(ownerId, binding.turnId)) {
+        createWorkerContextSources({ ownerId, turnId: binding.turnId, db }).finish({ status })
+      }
       return { conversation: completed, turn }
     })()
   }
@@ -694,6 +692,19 @@ export function createAgentConversationRepository(db) {
     }
   }
 
+  // The permission level ('read_only', 'read_write', …) of the conversation's latest run, as its
+  // node recorded it; '' when the conversation never ran.
+  function getLatestPermissionLevel(conversationId) {
+    const row = db.prepare(`
+      SELECT nodes.contract_json FROM agent_attempt_turn_bindings AS bindings
+      INNER JOIN agent_attempts AS attempts ON attempts.id = bindings.attempt_id
+      INNER JOIN agent_nodes AS nodes ON nodes.id = attempts.node_id
+      WHERE bindings.conversation_id = ?
+      ORDER BY bindings.created_at DESC, attempts.attempt_number DESC LIMIT 1
+    `).get(conversationId)
+    return String(parseJson(row?.contract_json)?.permissionSnapshot?.level || '')
+  }
+
   function getConversationProjection(conversationId) {
     const conversation = readContract(db, 'agent_conversations', conversationId)
     if (!conversation) return null
@@ -734,12 +745,14 @@ export function createAgentConversationRepository(db) {
     commitMailboxClaim,
     commitMailboxClaimWithinTransaction,
     failMailboxClaim,
+    cancelQueuedMailboxTurn,
     recoverExpiredMailboxLeases,
     transitionTurn,
     transitionTurnForAttempt,
     getConversationProjection,
+    getLatestPermissionLevel,
     getConversationBindingForNode,
     getTurnBindingForAttempt,
-    getMigrationExpectation: () => ({ ...MIGRATION_EXPECTATION }),
+    ...createAgentConversationShortIdLookup(db),
   })
 }

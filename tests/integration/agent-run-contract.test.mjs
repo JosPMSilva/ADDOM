@@ -4,7 +4,6 @@ import assert from 'node:assert/strict'
 import { validateAgentRun } from '../../src/common/agents/agent-run-contract.mjs'
 import { validateAgentNode } from '../../src/common/agents/agent-node-contract.mjs'
 import { validateAgentAttempt } from '../../src/common/agents/agent-attempt-contract.mjs'
-import { validateAgentDelegationRequest } from '../../src/common/agents/agent-delegation-contract.mjs'
 import { validateAgentArtifact } from '../../src/common/agents/agent-artifact-contract.mjs'
 import {
   assertAgentStatusTransition,
@@ -445,24 +444,7 @@ test('cancellation scopes have deterministic background-descendant behavior', ()
   assert.throws(() => resolveAgentCancellationSemantics('maybe'), /scope/i)
 })
 
-test('delegation and artifact contracts bind lineage, capability, permission, and workspace provenance', () => {
-  const delegation = validateAgentDelegationRequest({
-    schemaVersion: 1,
-    id: 'spawn_01',
-    runId: 'run_01',
-    parentNodeId: 'agent_root',
-    parentAttemptId: 'attempt_root_1',
-    taskId: 'task_child',
-    taskSummary: 'Inspect the renderer',
-    roleId: 'reviewer',
-    providerId: 'cursor',
-    modelId: 'composer-2.5',
-    capabilitySnapshot: capability({ maxDepthHint: 2 }),
-    permissionSnapshot: permission('read_only', ['read']),
-    workspaceMode: 'local_shared_read',
-    background: true,
-    createdAt: TS,
-  })
+test('artifact contracts validate workspace provenance', () => {
   const artifact = validateAgentArtifact({
     schemaVersion: 1,
     id: 'artifact_01',
@@ -489,9 +471,9 @@ test('delegation and artifact contracts bind lineage, capability, permission, an
     metadata: { staged: true },
   })
 
-  assert.equal(delegation.providerId, 'cursor')
   assert.equal(artifact.workspaceMode, 'local_overlay')
-  assert.throws(() => validateAgentDelegationRequest({ ...delegation, parentNodeId: '' }), /parentNodeId/i)
+  assert.equal(validateAgentArtifact({ ...artifact, baseExists: false }).baseExists, false)
+  assert.throws(() => validateAgentArtifact({ ...artifact, baseExists: 'false' }), /baseExists.*boolean/i)
   assert.throws(() => validateAgentArtifact({ ...artifact, path: 'C:\\private\\absolute.txt' }), /relative/i)
   assert.throws(() => validateAgentArtifact({ ...artifact, baseRevision: '' }), /baseRevision/i)
   assert.throws(() => validateAgentArtifact({

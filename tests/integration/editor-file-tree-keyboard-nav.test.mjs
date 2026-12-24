@@ -138,7 +138,7 @@ test('ArrowRight expands folders and ArrowLeft collapses or returns to parent', 
   )
 })
 
-test('Enter toggles folders and opens text files only', () => {
+test('Enter toggles folders and opens files, binary ones included', () => {
   assert.deepEqual(
     resolveFileTreeKeyboardNavigation({
       tree: treeFixture,
@@ -165,13 +165,17 @@ test('Enter toggles folders and opens text files only', () => {
     },
   )
 
-  assert.equal(
+  // Images open in the preview; other binary files open a card with the system-app action.
+  assert.deepEqual(
     resolveFileTreeKeyboardNavigation({
       tree: treeFixture,
       expandedDirs: new Set(['src']),
       focusedPath: 'src/logo.png',
       key: 'Enter',
     }),
-    null,
+    {
+      focusPath: 'src/logo.png',
+      action: { type: 'openFile', path: 'src/logo.png' },
+    },
   )
 })

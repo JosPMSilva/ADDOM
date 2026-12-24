@@ -1,4 +1,6 @@
 import { formatToolResultForDisplay } from '../../../common/chat/tool-result-display.mjs'
+import { compactionKey } from '../../../common/chat/execution-event-contract.mjs'
+import { delegationAgentCountFields } from '../../../common/chat/delegation-completion.mjs'
 import {
   extractToolIdentityDetail,
   isPlaceholderToolInputDetail,
@@ -44,16 +46,12 @@ function isTransportEventKind(eventKind = '') {
     || eventKind === 'turn_completed'
     || eventKind === 'turn_cancelled'
     || eventKind === 'turn_interrupted'
+    || eventKind === 'compaction_wait'
   )
 }
 
 function isCompactionEventKind(eventKind = '') {
-  return (
-    eventKind === 'context_compacted'
-    || eventKind === 'continuity_compaction_applied'
-    || eventKind === 'openai_compaction_event'
-    || eventKind === 'compression_state'
-  )
+  return eventKind === 'context_compacted'
 }
 
 export function mapActivityToLiveKind(activity = {}) {
@@ -99,6 +97,7 @@ export function mapActivityToStatus(activity = {}, liveKind = '', turn = null) {
     }
     if (type === 'turn' || liveKind === 'transport') return 'active'
   }
+  if (decision === 'cancelled') return 'cancelled'
   if (decision === 'denied') return 'denied'
   if (liveKind === 'compaction') {
     if (activityStatus === 'requested' || activityStatus === 'running') return 'active'
@@ -113,24 +112,68 @@ export function mapActivityToStatus(activity = {}, liveKind = '', turn = null) {
 
 export function resolveMoaDelegationTerminalStatus(activity = {}) {
   const normalized = String(activity?.moa?.status || activity?.status || '').trim().toLowerCase()
-  if (!normalized || normalized === 'completed' || normalized === 'done' || normalized === 'ok') {
+  if (!normalized || normalized === 'completed' || normalized === 'done' || normalized === 'ok'
+    || normalized === 'running') {
     return 'done'
   }
   if (normalized === 'cancelled') return 'cancelled'
   return 'error'
 }
 
-function resolveCanonicalToolKind(activity = {}) {
+function isAttachmentSourceRead(activity = {}) {
+  const input = activity?.toolInput && typeof activity.toolInput === 'object' ? activity.toolInput : {}
+  const args = input?.args && typeof input.args === 'object' ? input.args : input
+  return String(args?.source_id || '').trim().startsWith('attachment:')
+}
+
+export function resolveCanonicalToolKind(activity = {}) {
   const toolName = String(activity?.toolName || '').trim().toLowerCase()
   if (!toolName) return 'tool'
+  if (['git_status', 'git_diff', 'git_log', 'git_commit'].includes(toolName)) return toolName
+  if (toolName === 'git_checkout_file') return 'git_restore'
+  if (toolName === 'rename_file') return 'file_rename'
+  if (toolName === 'rollback_file') return 'file_rollback'
+  if (toolName === 'save_attachment') return 'file_save_attachment'
+  if (toolName === 'show_file') return 'file_show'
+  if (toolName === 'image_generation' || toolName === 'generate_image') return 'image_generate'
+  // Looking up the available roles starts nothing, so it is not counted as an agent run.
+  if (toolName === 'agent_catalog') return 'agent_catalog'
+  // Agent collaboration tools say what they did instead of a generic "Ran agent" or "Ran tool".
+  if (toolName === 'spawn_agent') return 'agent_start'
+  if (toolName === 'wait_agent' || toolName === 'wait_agents') return 'agent_wait'
+  // A message or follow-up goes to an agent that already exists; listing only checks on them.
+  if (toolName === 'send_message' || toolName === 'followup_agent') return 'agent_message'
+  if (toolName === 'agent_message_received') return 'agent_message_received'
+  if (toolName === 'interrupt_agent') return 'agent_stop'
+  // Applying a change an agent proposed is what puts its work in the project.
+  if (toolName === 'apply_artifact_revision') return 'agent_change'
+  if (toolName === 'list_agents') return 'agent_list'
   if (toolName === 'command_summary') return 'command_summary'
+  // The task list is the model's own record, not a project file, so it never counts as a written file.
+  if (toolName === 'task_list_write') return 'task_list'
+  // The recall tools read the conversation's own record, not project files.
+  if (toolName === 'search_conversation') return 'conversation_search'
+  // Reading an attached file (a PDF's pages, an image) is a file read; other sources are reopened.
+  if (toolName === 'read_source') return isAttachmentSourceRead(activity) ? 'file_read' : 'conversation_read'
+  // Looking up which tools to load reads nothing in the project; its query is tool ids, not words.
+  if (/^tool_search/.test(toolName) || toolName === 'chart_guide' || toolName === 'mockup_guide') return 'tool_lookup'
   if (/command|shell|terminal|exec|bash|run_terminal|^shell$/.test(toolName)) return 'command'
   if (/delete/.test(toolName)) return 'file_delete'
   if (/edit|patch|rename|str_replace|search_replace|apply_patch/.test(toolName)) return 'file_edit'
-  if (/write|create_file|create_directory|write_to_file/.test(toolName)) return 'file_write'
-  if (/^read$|read_file|view_file|list_directory|list_dir|read_/.test(toolName)) return 'file_read'
+  // A new folder holds no content yet, so it is not counted as a written file ("Wrote notes").
+  if (toolName === 'create_directory') return 'folder_create'
+  if (/write|create_file|write_to_file/.test(toolName)) return 'file_write'
+  // A folder listing reads no file, so it is not counted as one ("Read 1 file").
+  if (toolName === 'list_directory' || toolName === 'list_dir') return 'file_list'
+  // Outlining inspects a file's symbol skeleton without reading its full contents, so it is not counted as a file read.
+  if (toolName === 'file_outline') return 'file_outline'
+  if (/^read$|read_file|view_file|read_/.test(toolName)) return 'file_read'
+  // A web search names a query, not a page, so it is not counted as a fetched page.
+  if (toolName === 'web_search') return 'web_search'
   if (/fetch_page|web_|http_/.test(toolName)) return 'web'
   if (/search|find_files|grep_file|grep|glob/.test(toolName)) return 'search'
+  // Reading the plan (or the planning guide) changes nothing, so it is not shown as a plan update.
+  if (toolName === 'plan_read' || toolName === 'planning_skill_read') return 'plan_read'
   if (/plan/.test(toolName)) return 'plan'
   if (/browser/.test(toolName)) return 'browser'
   if (/delegate|agent/.test(toolName)) return 'agent'
@@ -163,7 +206,7 @@ function resolveCanonicalInputDetail(activity = {}) {
       args.path || args.filePath || args.file_path || args.targetFile || args.target_file || args.from || args.to || '',
     ).trim()
   }
-  if (toolKind === 'search' || toolKind === 'web') {
+  if (toolKind === 'search' || toolKind === 'web' || toolKind === 'web_search' || toolKind === 'conversation_search') {
     return String(args.query || args.url || args.pattern || args.glob || args.globPattern || '').trim()
   }
   return ''
@@ -178,19 +221,46 @@ function resolveCanonicalTerminalState(activity = {}) {
   return 'succeeded'
 }
 
+const DELEGATION_APPROVAL_TOOL_NAME = 'delegation_request'
+
+function resolveTerminalSessionAction(toolName = '') {
+  const normalized = String(toolName || '').trim().toLowerCase()
+  return normalized.startsWith('terminal_session_') ? normalized.slice('terminal_session_'.length) : ''
+}
+
+const COMPACTION_PHASE_BY_STATUS = Object.freeze({ running: 'running', ended: 'summarized', skipped: 'skipped', applied: 'applied' })
+
+// The compaction row's lifecycle, each phase its own event so none is taken for a repeat.
+function mapCompactionActivity(activity = {}, { turnId, emittedAt }) {
+  const phase = COMPACTION_PHASE_BY_STATUS[String(activity?.status || '').trim().toLowerCase()]
+  if (!phase) return []
+  const result = activity?.compactionResult && typeof activity.compactionResult === 'object' ? activity.compactionResult : null
+  const key = phase === 'applied' ? compactionKey({ turnId, ...result }) : ''
+  if (phase === 'applied' && !key) return []
+  const at = normalizeNumber(activity?.updatedAt, emittedAt)
+  return [{ kind: 'compaction', turnId, threadId: normalizeId(activity?.threadId), emittedAt: at,
+    eventId: `compaction:${turnId}:${phase}:${key || at}`,
+    compaction: { phase, ...(key ? { key } : {}), ...(phase === 'applied' && result ? { result } : {}) } }]
+}
+
 export function mapActivityToCanonicalExecutionEvents(activity = {}) {
   const turnId = normalizeId(activity?.turnId)
   if (!turnId) return []
   const eventKind = resolveActivityEventKind(activity)
   const liveKind = mapActivityToLiveKind(activity)
   const sessionId = resolveActivitySessionId(activity)
+  const startedAt = normalizeNumber(activity?.startedAt, 0)
   const emittedAt = normalizeNumber(
-    activity?.finishedAt || activity?.updatedAt || activity?.createdAt || activity?.startedAt,
+    liveKind === 'tool_start'
+      ? (activity?.startedAt || activity?.updatedAt || activity?.createdAt)
+      : (activity?.finishedAt || activity?.updatedAt || activity?.createdAt || activity?.startedAt),
     Date.now(),
   )
+  const terminalAction = resolveTerminalSessionAction(activity?.toolName)
   const base = {
     turnId,
     threadId: normalizeId(activity?.threadId),
+    ...(terminalAction ? { terminalAction } : {}),
     eventId: (() => {
       const activityId = normalizeId(activity?.id)
       const lifecycleKind = eventKind || liveKind
@@ -204,17 +274,22 @@ export function mapActivityToCanonicalExecutionEvents(activity = {}) {
     })(),
     sessionId,
     toolKind: resolveCanonicalToolKind(activity),
+    toolName: String(activity.canonicalToolName || activity.toolName || '').trim().toLowerCase(),
     detail: resolveCanonicalInputDetail(activity),
     sequence: Number(activity?.sequence || 0) || 0,
     emittedAt,
+    ...(startedAt > 0 ? { startedAt } : {}),
     ...(String(activity?.providerId || '').trim()
       ? { providerId: String(activity.providerId).trim().toLowerCase() }
       : {}),
   }
 
+  if (eventKind === 'context_compacted') return mapCompactionActivity(activity, { turnId, emittedAt })
+
   if (eventKind === 'provider_tool_status') {
     if (!sessionId) return []
     const status = String(activity?.status || '').trim().toLowerCase()
+    const agentName = String(activity?.agentName || '').trim()
     const toolInput = activity?.toolInput && typeof activity.toolInput === 'object'
       ? activity.toolInput
       : null
@@ -222,6 +297,7 @@ export function mapActivityToCanonicalExecutionEvents(activity = {}) {
       ...base,
       kind: 'tool_started',
       state: status === 'completed' ? 'succeeded' : 'active',
+      ...(agentName ? { agentName } : {}),
       ...(toolInput ? { toolInput } : {}),
     }]
   }
@@ -243,6 +319,8 @@ export function mapActivityToCanonicalExecutionEvents(activity = {}) {
       kind: 'turn_state',
       state: status === 'done' ? 'succeeded' : (status === 'cancelled' ? 'cancelled' : 'failed'),
       terminal: true,
+      // The turn usually continues after a delegation; its own end replaces this one.
+      provisional: true,
     }]
   }
   if (liveKind === 'reasoning') {
@@ -260,8 +338,24 @@ export function mapActivityToCanonicalExecutionEvents(activity = {}) {
   if (liveKind === 'file_change') {
     return [{ ...base, kind: 'file_change', state: 'succeeded' }]
   }
+  // The card before agents start belongs to the agent step already shown: it marks that step as
+  // waiting and never renames it or, on a timeout, settles it; the delegation's own result does.
+  if (sessionId && base.toolName === DELEGATION_APPROVAL_TOOL_NAME
+    && (eventKind === 'approval_countdown' || eventKind === 'approval_timeout')) {
+    return [{ ...base, toolKind: '', toolName: '', detail: '', kind: 'tool_started', state: 'active', ...(eventKind === 'approval_countdown' ? { awaitingApproval: true } : {}) }]
+  }
   if (sessionId && (liveKind === 'tool_start' || liveKind === 'tool_progress')) {
-    return [{ ...base, kind: 'tool_started', state: 'active' }]
+    const toolInput = activity?.toolInput && typeof activity.toolInput === 'object'
+      ? activity.toolInput
+      : null
+    // An open approval is not a running step; the row says it waits for the user.
+    return [{
+      ...base,
+      kind: 'tool_started',
+      state: 'active',
+      ...(toolInput ? { toolInput } : {}),
+      ...(eventKind === 'approval_countdown' ? { awaitingApproval: true } : {}),
+    }]
   }
   if (sessionId && (liveKind === 'tool_result' || liveKind === 'error')) {
     const resultDetail = formatToolResultForDisplay(String(activity?.toolName || ''), activity?.result)
@@ -270,7 +364,22 @@ export function mapActivityToCanonicalExecutionEvents(activity = {}) {
       ? activity.toolInput
       : null
     const rawOutput = activity?.output
+    const delegationId = normalizeId(activity?.moa?.delegationId)
+    const agentRunIds = [
+      normalizeId(activity?.moa?.agentRunId),
+      ...(Array.isArray(activity?.moa?.agentRunIds) ? activity.moa.agentRunIds.map(normalizeId) : []),
+      ...(Array.isArray(activity?.moa?.agents) ? activity.moa.agents.map((agent) => normalizeId(agent?.managedRunId)) : []),
+    ].filter((value, index, all) => value && all.indexOf(value) === index)
     const outputMeta = {
+      ...(activity?.failureClass ? { failureClass: activity.failureClass } : {}),
+      ...(activity?.failureStage ? { failureStage: activity.failureStage } : {}),
+      ...(activity?.failureReasonCode ? { failureReasonCode: activity.failureReasonCode } : {}),
+      ...(activity?.capturedImageId ? { capturedImageId: String(activity.capturedImageId) } : {}),
+      createdFilePaths: [activity?.fileChange, ...(Array.isArray(activity?.fileChanges) ? activity.fileChanges : [])]
+        .filter(change => change?.changeType === 'created').map(change => change.filePath),
+      ...delegationAgentCountFields(activity?.moa),
+      ...(delegationId ? { delegationId } : {}),
+      ...(agentRunIds.length > 0 ? { agentRunIds } : {}),
       ...(rawOutput && typeof rawOutput === 'object' && !Array.isArray(rawOutput) ? rawOutput : {}),
       ...(activity?.exitCode !== null
         && activity?.exitCode !== undefined
@@ -284,12 +393,15 @@ export function mapActivityToCanonicalExecutionEvents(activity = {}) {
         && Number.isFinite(Number(activity.durationMs))
         ? { durationMs: Number(activity.durationMs) }
         : {}),
+      ...(Number(activity?.approvalWaitMs) > 0 ? { approvalWaitMs: Number(activity.approvalWaitMs) } : {}),
     }
     return [{
       ...base,
       kind: 'tool_result',
-      state: activity?.isError === true || liveKind === 'error' ? 'failed' : 'succeeded',
-      // Keep provider JSON/output text for L3; L2 identity is derived separately.
+      state: activity?.decision === 'cancelled' ? 'cancelled'
+        : activity?.isError === true || liveKind === 'error' || activity?.decision === 'denied' ? 'failed' : 'succeeded',
+      ...(activity?.decision === 'denied' ? { denyReason: String(activity.denyReason || 'denied') } : {}),
+      // Keep the provider's JSON or output text for the step's details; its label is derived separately.
       detail: rawDetail || resultDetail || base.detail,
       ...(toolInput ? { toolInput } : {}),
       ...(Object.keys(outputMeta).length > 0

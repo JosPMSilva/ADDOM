@@ -28,7 +28,7 @@ function getTerminalBaseDisabledReason({ workspaceActive = false, activeThreadId
   return ''
 }
 
-function terminalSessionIsRunning(session = null) {
+export function terminalSessionIsRunning(session = null) {
   if (!session) return false
   if (session?.approvalState === 'denied') return false
   if (asTrimmedString(session?.failureReason)) return false
@@ -48,7 +48,7 @@ export function resolveTerminalActionStates({
   projectFolder = '',
   selectedSession = null,
   hasTerminalDockTarget = false,
-  terminalDockCollapsed = false,
+  terminalShown = false,
 } = {}) {
   const baseDisabledReason = getTerminalBaseDisabledReason({ workspaceActive, activeThreadId, projectFolder })
   const sessionDisabledReason = baseDisabledReason || getMissingOrStoppedSessionReason(selectedSession)
@@ -83,7 +83,7 @@ export function resolveTerminalActionStates({
       baseDisabledReason || (!selectedSessionId ? 'No terminal session selected' : 'Terminal cannot be closed'),
     ),
     hide: terminalActionState(
-      !baseDisabledReason && hasDockTarget && terminalDockCollapsed !== true,
+      !baseDisabledReason && hasDockTarget && terminalShown === true,
       baseDisabledReason || 'No terminal dock open',
     ),
     terminate: terminalActionState(
@@ -102,12 +102,12 @@ function resolveDockLabels(labels = {}) {
     failed: asTrimmedString(labels?.failed) || 'Failed',
     closing: asTrimmedString(labels?.closing) || 'Closing',
     ended: asTrimmedString(labels?.ended) || 'Ended',
-    userTakeover: asTrimmedString(labels?.userTakeover) || 'User takeover',
+    userTakeover: asTrimmedString(labels?.userTakeover) || 'You are in control',
     aiWaiting: asTrimmedString(labels?.aiWaiting) || 'AI waiting',
     aiControlling: asTrimmedString(labels?.aiControlling) || 'AI controlling',
     running: asTrimmedString(labels?.running) || 'Running',
-    currentThread: asTrimmedString(labels?.currentThread) || 'Current Thread',
-    otherLive: asTrimmedString(labels?.otherLive) || 'Other Live',
+    currentThread: asTrimmedString(labels?.currentThread) || 'This thread',
+    otherLive: asTrimmedString(labels?.otherLive) || 'Other threads',
     history: asTrimmedString(labels?.history) || 'History',
   }
 }
@@ -119,21 +119,19 @@ export function getPathTail(value = '') {
   return parts[parts.length - 1] || normalized
 }
 
+// A shell is named by what tells it apart: its title once renamed, else its shell ("cmd",
+// "pwsh"), numbered when several share it. Its folder shows beside it in the shell menu.
 export function getSessionTabLabel(session = null, { labels = {} } = {}) {
   const dockLabels = resolveDockLabels(labels)
   const explicitTitle = asTrimmedString(session?.sessionTitle)
   if (explicitTitle) return explicitTitle
-  const tail = getPathTail(session?.cwd)
   const shell = asTrimmedString(session?.shellKind || session?.shell)
-  if (tail && shell) return `${tail} (${shell})`
-  return tail || shell || asTrimmedString(session?.id) || dockLabels.terminal
+  return shell || getPathTail(session?.cwd) || dockLabels.terminal
 }
 
-export function getPendingTabLabel(approval = null, { labels = {} } = {}) {
-  const dockLabels = resolveDockLabels(labels)
-  const tail = getPathTail(approval?.toolInput?.cwd || approval?.policy?.resolvedCwd)
-  if (tail) return `${tail} (${dockLabels.approvalSuffix})`
-  return dockLabels.approval
+// The same check as the menu's Close session; pending approvals have no session to close.
+export function canCloseDockTab(tab = null) {
+  return tab?.kind === 'session' && Boolean(tab.session?.id) && tab.session?.closeCapability === true
 }
 
 export function getShortApprovalLabel(approval = null) {
@@ -147,14 +145,38 @@ export function buildDisambiguatedTabLabel(baseLabel = '', item = null, duplicat
   if (duplicateCount <= 1) return normalizedBaseLabel
 
   const explicitDisambiguator = asTrimmedString(item?.session?.labelDisambiguator)
-  if (explicitDisambiguator) return `${normalizedBaseLabel} - ${explicitDisambiguator}`
+  if (explicitDisambiguator) return `${normalizedBaseLabel} ${explicitDisambiguator}`
 
   if (item?.kind === 'pending') {
     const approvalSuffix = getShortApprovalLabel(item?.approval)
-    if (approvalSuffix) return `${normalizedBaseLabel} - ${approvalSuffix}`
+    if (approvalSuffix) return `${normalizedBaseLabel} ${approvalSuffix}`
   }
 
-  return `${normalizedBaseLabel} - ${duplicateIndex + 1}`
+  const tabNumber = Number(item?.tabNumber || 0)
+  return `${normalizedBaseLabel} ${tabNumber > 0 ? tabNumber : duplicateIndex + 1}`
+}
+
+// A tab keeps the number it got when it opened, so opening or closing another shell never
+// renames it; a new tab takes the number after the highest one still open with its label.
+export function assignDockTabNumbers(previousNumbers = new Map(), tabs = [], { labels = {} } = {}) {
+  const dockLabels = resolveDockLabels(labels)
+  const baseOf = (tab) => asTrimmedString(tab?.baseLabel) || dockLabels.terminal
+  const nextNumbers = new Map()
+  const highestByBase = new Map()
+  for (const tab of tabs) {
+    const previous = previousNumbers.get(tab.key)
+    if (!previous || previous.base !== baseOf(tab)) continue
+    nextNumbers.set(tab.key, previous)
+    highestByBase.set(previous.base, Math.max(Number(highestByBase.get(previous.base) || 0), previous.number))
+  }
+  for (const tab of tabs) {
+    if (nextNumbers.has(tab.key)) continue
+    const base = baseOf(tab)
+    const number = Number(highestByBase.get(base) || 0) + 1
+    highestByBase.set(base, number)
+    nextNumbers.set(tab.key, { base, number })
+  }
+  return nextNumbers
 }
 
 export function getTabPriority(item = null) {
@@ -188,23 +210,37 @@ export function getTabStateLabel(item = null, { labels = {} } = {}) {
   return dockLabels.running
 }
 
-export function getPriorityClasses(priority = 'running') {
-  if (priority === 'approval') return 'border-warning-border/60 bg-warning-bg/12 text-warning-soft'
-  if (priority === 'failed') return 'border-danger/50 bg-danger/12 text-danger-soft'
-  if (priority === 'waiting') return 'border-accent/45 bg-accent/12 text-accent-soft'
-  if (priority === 'controlled') return 'border-accent/45 bg-accent/12 text-accent-soft'
-  if (priority === 'ended') return 'border-surface-border/70 bg-surface-panel/60 text-text-secondary'
-  if (priority === 'unread') return 'border-surface-border/80 bg-surface-panel/70 text-text-primary'
-  return 'border-success-border/40 bg-success-bg/10 text-success-soft'
-}
-
-export function getPriorityIcon(priority = 'running') {
-  if (priority === 'approval') return 'warning-circle'
-  if (priority === 'failed') return 'warning'
-  if (priority === 'waiting') return 'clock'
-  if (priority === 'controlled') return 'robot'
-  if (priority === 'ended') return 'check-circle'
-  return 'play'
+/** Threads other than the open one that have terminals, with how many and what they need. */
+export function collectOtherThreadTerminals({ activeThreadId = '', pendingByThreadId = {}, sessions = [], threads = [] } = {}) {
+  const currentThreadId = asTrimmedString(activeThreadId)
+  const rows = new Map()
+  const rowFor = (threadId) => {
+    if (!rows.has(threadId)) rows.set(threadId, { threadId, count: 0, state: '' })
+    return rows.get(threadId)
+  }
+  for (const session of Array.isArray(sessions) ? sessions : []) {
+    const threadId = asTrimmedString(session?.threadId)
+    if (!threadId || threadId === currentThreadId) continue
+    const row = rowFor(threadId)
+    row.count += 1
+    if (asTrimmedString(session?.failureReason)) row.state = 'failed'
+    else if (session?.pendingAiControlRequest === true && row.state !== 'failed') row.state = 'waiting'
+    // An open shell is not a running command: only one the app knows about says so.
+    else if (session?.isRunningCommand === true && !row.state) row.state = 'running'
+  }
+  for (const [threadId, approvals] of Object.entries(pendingByThreadId || {})) {
+    if (threadId === currentThreadId) continue
+    const pendingCount = (Array.isArray(approvals) ? approvals : [])
+      .filter((approval) => asTrimmedString(approval?.toolName).toLowerCase() === 'terminal_session_open').length
+    if (pendingCount <= 0) continue
+    const row = rowFor(threadId)
+    row.count += pendingCount
+    row.state = 'approval'
+  }
+  return [...rows.values()].map((row) => ({
+    ...row,
+    title: (Array.isArray(threads) ? threads : []).find((thread) => asTrimmedString(thread?.id) === row.threadId)?.title || row.threadId,
+  }))
 }
 
 export function getSelectedTabDetail(tab = null) {
@@ -231,28 +267,6 @@ export function getBrowserSectionLabel(section = '', { labels = {} } = {}) {
 
 export function getArchivePriority(session = null) {
   return asTrimmedString(session?.failureReason) ? 'failed' : 'ended'
-}
-
-export function hasArchivedMemorySummary(session = null) {
-  return asTrimmedString(session?.memoryCandidateSummary).length > 0
-}
-
-export function hasSavedArchivedMemory(session = null) {
-  return (
-    asTrimmedString(session?.memoryCandidateStatus).toLowerCase() === 'accepted'
-    && asTrimmedString(session?.memoryNodeId).length > 0
-  )
-}
-
-export function getArchiveSaveActionState(session = null, pending = false) {
-  if (pending) return { disabled: true, saved: false, missing: false }
-  if (hasSavedArchivedMemory(session)) return { disabled: true, saved: true, missing: false }
-  if (!hasArchivedMemorySummary(session)) return { disabled: true, saved: false, missing: true }
-  return { disabled: false, saved: false, missing: false }
-}
-
-export function getDockTabDomId(tabId = '') {
-  return `chat-terminal-dock-tab-${asTrimmedString(tabId).replace(/[^a-z0-9_-]+/gi, '-') || 'unknown'}`
 }
 
 export function getDockPanelDomId(tabId = '') {

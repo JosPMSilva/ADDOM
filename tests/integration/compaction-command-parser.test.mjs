@@ -28,32 +28,3 @@ test('parses /compact :: prompt as manual compaction plus forwarded prompt', () 
   assert.equal(parsed?.turnOptions?.openai?.forceManualCompaction, true)
   assert.equal(parsed?.turnOptions?.openai?.commandOnly, undefined)
 })
-
-test('parses /compact-threshold command with a token override', () => {
-  const parsed = parseCompactionCommand('/compact-threshold 180000 :: continue with the task')
-  assert.equal(parsed?.ok, true)
-  assert.equal(parsed?.prompt, 'continue with the task')
-  assert.equal(parsed?.turnOptions?.openai?.forceServerSideCompaction, true)
-  assert.equal(parsed?.turnOptions?.openai?.serverSideCompactionThresholdTokens, 180000)
-})
-
-test('parses /compact-threshold for Anthropic as a provider-scoped context-management override', () => {
-  const parsed = parseCompactionCommand('/compact-threshold 80000 :: continue with the task', {
-    providerId: 'anthropic',
-  })
-  assert.equal(parsed?.ok, true)
-  assert.equal(parsed?.prompt, 'continue with the task')
-  assert.equal(parsed?.turnOptions?.anthropic?.forceContextManagementCompaction, true)
-  assert.equal(parsed?.turnOptions?.anthropic?.contextManagementCompactionThresholdTokens, 80000)
-  assert.equal(parsed?.turnOptions?.openai, undefined)
-})
-
-test('returns actionable errors for malformed threshold commands', () => {
-  const missingSyntax = parseCompactionCommand('/compact-threshold')
-  assert.equal(missingSyntax?.ok, false)
-  assert.equal(missingSyntax?.error, 'invalid_syntax')
-
-  const invalidThreshold = parseCompactionCommand('/compact-threshold abc :: continue')
-  assert.equal(invalidThreshold?.ok, false)
-  assert.equal(invalidThreshold?.error, 'invalid_threshold')
-})

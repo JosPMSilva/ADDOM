@@ -1,17 +1,13 @@
 ﻿import { ipcMain } from 'electron'
-import { appendEvent } from '../workspace/workspace-store.mjs'
-import {
-  getOpenAIAccountPendingQuestionUserRequest,
-  respondToOpenAIAccountQuestionUserRequest,
-} from '../api-clients/ai-provider-openai-account.mjs'
-import {
-  getOpenAIAccountPendingMcpElicitation,
-  respondToOpenAIAccountPendingMcpElicitation,
-} from '../api-clients/ai-provider-openai-account-elicitation-pending.mjs'
+import { appendEvent, getTurnEnding } from '../workspace/workspace-store.mjs'
 import { registerChatCancelHandler } from '../chat/chat-cancel-handler.mjs'
+import { registerChatTurnMessageHandlers } from '../chat/chat-turn-message-handler.mjs'
+import { reattachLiveTurns } from '../chat/chat-live-turn-reattach.mjs'
 import { createChatRunRegistry } from '../chat/chat-run-registry.mjs'
 import { trimText } from '../chat/tool-event-mapper.mjs'
 import { handleVersioned, onVersioned } from '../ipc/ipc-versioning.mjs'
+import { readTaskListWithEarlierNotes, removeTaskNotes } from '../chat/task-list-state.mjs'
+import { getSettings } from '../settings.mjs'
 import { handleChatStream } from './chat-stream-handler.mjs'
 import { runChatStreamWithFailureBoundary } from './chat-stream-entrypoint.mjs'
 
@@ -80,35 +76,6 @@ export function registerChatHandlers({ runRegistry = null } = {}) {
       handleStream: (event, payload, registry) => handleChatStream(event, payload, registry),
     })
   })
-  handleVersioned(ipcMain, 'chat:getPendingQuestionUser', async (_event, payload = {}) => (
-    getOpenAIAccountPendingQuestionUserRequest({
-      threadId: String(payload?.threadId || ''),
-      requestId: String(payload?.requestId || ''),
-    })
-  ))
-  handleVersioned(ipcMain, 'chat:respondQuestionUser', async (_event, payload = {}) => (
-    respondToOpenAIAccountQuestionUserRequest({
-      threadId: String(payload?.threadId || ''),
-      requestId: String(payload?.requestId || ''),
-      answer: String(payload?.answer || ''),
-      selectedOptionId: String(payload?.selectedOptionId || ''),
-      cancel: payload?.cancel === true,
-    })
-  ))
-  handleVersioned(ipcMain, 'chat:getPendingMcpElicitation', async (event, payload = {}) => (
-    getOpenAIAccountPendingMcpElicitation({
-      threadId: String(payload?.threadId || ''),
-      senderId: Number(event?.sender?.id || 0),
-    })
-  ))
-  handleVersioned(ipcMain, 'chat:respondMcpElicitation', async (event, payload = {}) => (
-    respondToOpenAIAccountPendingMcpElicitation({
-      threadId: String(payload?.threadId || ''),
-      senderId: Number(event?.sender?.id || 0),
-      action: String(payload?.action || ''),
-      content: payload?.content && typeof payload.content === 'object' ? payload.content : null,
-    })
-  ))
   onVersioned(ipcMain, 'chat:compliance-event', (_event, payload = {}) => {
     const normalized = normalizeComplianceNoticePayload(payload)
     if (!normalized) return
@@ -118,6 +85,29 @@ export function registerChatHandlers({ runRegistry = null } = {}) {
       // Non-fatal compliance telemetry event.
     }
   })
-  registerChatCancelHandler({ ipcMain, runRegistry: registry, appendEvent })
+  registerChatCancelHandler({ ipcMain, runRegistry: registry, appendEvent, readTurnEnding: getTurnEnding })
+  registerChatTurnMessageHandlers({ ipcMain, runRegistry: registry })
+  handleVersioned(ipcMain, 'chat:reattachLiveTurns', async (event, payload = {}) => reattachLiveTurns({
+    sender: event.sender, runRegistry: registry, threadId: String(payload?.threadId || ''),
+  }))
+  // The thread's open task list and notes for the dock and the Notes view (null when there are none or the switch
+  // is off), and the notes the model replaced, which only the Notes view shows.
+  handleVersioned(ipcMain, 'chat:getTaskList', async (_event, payload = {}) => {
+    const threadId = String(payload?.threadId || '').trim()
+    const projectFolder = String(payload?.projectFolder || '').trim()
+    if (!threadId || !projectFolder || getSettings().taskListEnabled === false) return { taskList: null, earlierNotes: [] }
+    try {
+      return readTaskListWithEarlierNotes(projectFolder, { threadId })
+    } catch { return { taskList: null, earlierNotes: [] } }
+  })
+  // The user deletes one note (by its text) or clears them all from the Notes view.
+  handleVersioned(ipcMain, 'chat:removeTaskNotes', async (_event, payload = {}) => {
+    const threadId = String(payload?.threadId || '').trim()
+    const projectFolder = String(payload?.projectFolder || '').trim()
+    if (!threadId || !projectFolder || getSettings().taskListEnabled === false) return { taskList: null }
+    try {
+      return { taskList: removeTaskNotes(projectFolder, { text: payload?.text, all: payload?.all === true }, { threadId }) }
+    } catch { return { taskList: null } }
+  })
   return registry
 }

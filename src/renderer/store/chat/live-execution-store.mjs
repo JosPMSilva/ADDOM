@@ -3,19 +3,16 @@ import {
   buildReasoningActivity,
   getReasoningEventIds,
   hasLiveReasoningHistory,
-  isReasoningSectionHeading,
-  isCompleteReasoningSectionHeading,
+  appendReasoningChunk,
   mergeReasoningChunks,
   pruneTrailingDuplicateReasoningEvents,
-  shouldDropOpenRouterAnswerReasoningChunk,
   shouldStartNewReasoningBlock,
-  splitSmashedReasoningHeadingProse,
-  trimTurnBucket,
 } from './live-execution-store-reasoning.mjs'
 import {
   ensureTurnBucket,
   finalizeStateWithTurn,
   resolveNextReasoningSequence,
+  updateTurnStatus,
 } from './live-execution-store-state.mjs'
 import { allowsReasoningChunk } from '../../../common/chat/reasoning-phase-boundary.mjs'
 import { resolveLiveExecutionReasoningIdentity } from './live-execution-reasoning-identity.mjs'
@@ -112,11 +109,34 @@ function ensureSession(turn, sessionId, meta = {}) {
   return session
 }
 
+const EVENT_KIND_PRIORITY = Object.freeze({
+  transport: 1,
+  tool_start: 2,
+  tool_progress: 3,
+  reasoning: 4,
+  compaction: 5,
+  file_change: 6,
+  usage: 7,
+  tool_output: 8,
+  tool_result: 9,
+  warning: 10,
+  error: 11,
+})
+
+// Time, then sequence, then kind. Equal events keep their current order.
+const turnEventSortKey = (event) => [normalizeNumber(event?.createdAt, 0), Number(event?.sequence || event?.activity?.sequence || 0) || 0,
+  EVENT_KIND_PRIORITY[String(event?.kind || '').trim().toLowerCase()] || 99]
+function compareTurnEvents(left, right) {
+  const [a, b] = [turnEventSortKey(left), turnEventSortKey(right)]
+  return (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2])
+}
+
 function upsertTurnEvent(turn, event) {
   const eventId = normalizeId(event?.id)
   if (!eventId) return
   const existing = turn.eventsById[eventId]
-  if (!turn.eventOrder.includes(eventId)) turn.eventOrder.push(eventId)
+  const previousLastId = turn.eventOrder[turn.eventOrder.length - 1]
+  if (!existing && !turn.eventOrder.includes(eventId)) turn.eventOrder.push(eventId)
   turn.eventsById[eventId] = existing
     ? {
         ...existing,
@@ -131,44 +151,14 @@ function upsertTurnEvent(turn, event) {
         createdAt: normalizeNumber(event.createdAt, Date.now()),
         updatedAt: normalizeNumber(event.updatedAt, Date.now()),
       }
-  const existingOrder = new Map(turn.eventOrder.map((id, index) => [id, index]))
-  turn.eventOrder.sort((leftId, rightId) => {
-    const left = turn.eventsById[leftId]
-    const right = turn.eventsById[rightId]
-    const leftCreatedAt = normalizeNumber(left?.createdAt, 0)
-    const rightCreatedAt = normalizeNumber(right?.createdAt, 0)
-    if (leftCreatedAt !== rightCreatedAt) return leftCreatedAt - rightCreatedAt
-    const leftSequence = Number(left?.sequence || left?.activity?.sequence || 0) || 0
-    const rightSequence = Number(right?.sequence || right?.activity?.sequence || 0) || 0
-    if (leftSequence !== rightSequence) return leftSequence - rightSequence
-    const leftKind = String(left?.kind || '').trim().toLowerCase()
-    const rightKind = String(right?.kind || '').trim().toLowerCase()
-    const kindPriority = {
-      transport: 1,
-      tool_start: 2,
-      tool_progress: 3,
-      reasoning: 4,
-      compaction: 5,
-      file_change: 6,
-      usage: 7,
-      tool_output: 8,
-      tool_result: 9,
-      warning: 10,
-      error: 11,
-    }
-    const leftPriority = kindPriority[leftKind] || 99
-    const rightPriority = kindPriority[rightKind] || 99
-    if (leftPriority !== rightPriority) return leftPriority - rightPriority
-    return (existingOrder.get(leftId) ?? Number.MAX_SAFE_INTEGER)
-      - (existingOrder.get(rightId) ?? Number.MAX_SAFE_INTEGER)
-  })
-}
-
-function updateTurnStatus(turn, status = '', updatedAt = 0) {
-  const normalized = String(status || '').trim().toLowerCase()
-  if (!normalized) return
-  turn.status = normalized
-  turn.updatedAt = normalizeNumber(updatedAt, turn.updatedAt || Date.now())
+  // A new event that sorts at or after the last one is already in place: skip the full sort. So is an update
+  // (a streamed delta) that keeps the three keys the order is sorted by.
+  const stored = turn.eventsById[eventId]
+  if (existing && compareTurnEvents(existing, stored) === 0) return
+  if (!existing && previousLastId && compareTurnEvents(turn.eventsById[previousLastId], stored) <= 0) return
+  if (!existing && !previousLastId) return
+  // Array.prototype.sort is stable, so equal events keep their current order.
+  turn.eventOrder.sort((leftId, rightId) => compareTurnEvents(turn.eventsById[leftId], turn.eventsById[rightId]))
 }
 
 export function createEmptyLiveExecutionState() {
@@ -265,7 +255,7 @@ export function upsertLiveExecutionActivity(state = createEmptyLiveExecutionStat
     nextState = reduceCanonicalExecutionEvent(nextState, canonicalEvent)
   }
   if (canonicalEvents.length === 0) {
-    const finalizedTurn = trimTurnBucket(turn)
+    const finalizedTurn = nextState?.turnsById?.[turn.turnId] || turn
     if (
       currentTurn
       && Array.isArray(state?.turnOrder)
@@ -320,10 +310,8 @@ export function appendLiveExecutionReasoningEvent(state = createEmptyLiveExecuti
   const normalizedChunk = String(chunk || '')
   if (!allowsReasoningChunk(normalizedChunk)) return state
   const eventAt = normalizeNumber(emittedAt || streamMeta?.lastChunkAt || reasoningMeta?.lastChunkAt, Date.now())
-  const smashed = splitSmashedReasoningHeadingProse(normalizedChunk)
-  // Keep the thinking title only when a provider glues final-answer prose onto it
-  // in one reasoning chunk (common OpenRouter Codex smash).
-  const detail = smashed?.heading || normalizedChunk
+  // A chunk is shown whole: a flush can hold a summary title and the first words after it.
+  const detail = normalizedChunk
   const normalizedThreadId = normalizeId(threadId || streamMeta?.threadId)
   const turn = ensureTurnBucket(state, normalizedTurnId, {
     threadId: normalizedThreadId,
@@ -353,43 +341,6 @@ export function appendLiveExecutionReasoningEvent(state = createEmptyLiveExecuti
         && normalizeId(candidate?.messageId) === resolvedMessageId
     }) || ''
   const lastEvent = lastEventId ? turn.eventsById[lastEventId] : null
-  const hasPriorReasoningEvent = orderedEventIds.some((eventId) => {
-    const event = turn.eventsById[eventId]
-    return event?.kind === 'reasoning' && event?.archived !== true
-  })
-  const previousIsCompletedHeading = (
-    !!lastEvent
-    && (
-      isCompleteReasoningSectionHeading(String(lastEvent?.detail || '').trim())
-      || (
-        lastEvent?.startsWithHeading === true
-        && isCompleteReasoningSectionHeading(String(lastEvent?.detail || '').trim())
-      )
-    )
-  )
-  // OpenRouter: drop final-answer prose that arrives after a sealed thinking title.
-  if (
-    normalizedProviderId === 'openrouter'
-    && normalizedReasoningRole !== 'commentary'
-    && hasPriorReasoningEvent
-    && shouldDropOpenRouterAnswerReasoningChunk({
-      chunk: detail,
-      previousEvent: lastEvent,
-      smashed,
-    })
-  ) {
-    return state
-  }
-  // Non-OpenRouter: still drop obvious answer openers glued onto an active title.
-  if (
-    previousIsCompletedHeading
-    && !forceNewBlock
-    && !isReasoningSectionHeading(detail)
-    && !smashed
-    && /^(Done\s*[—–-]|I(?:'|’)?ll\b|Here(?:'|’)?s\b)/i.test(String(detail || '').trim())
-  ) {
-    return state
-  }
   const canAppendToExistingBlock = (
     !forceNewBlock
     && lastEvent
@@ -398,13 +349,12 @@ export function appendLiveExecutionReasoningEvent(state = createEmptyLiveExecuti
     && lastEvent?.reasoningBlock === true
     && String(lastEvent?.status || '').trim().toLowerCase() === 'active'
     && normalizeId(lastEvent?.messageId) === resolvedMessageId
-    && (normalizedReasoningRole === 'commentary' || !shouldStartNewReasoningBlock(lastEvent, detail))
+    && (normalizedReasoningRole === 'commentary' || !shouldStartNewReasoningBlock(lastEvent))
   )
   if (canAppendToExistingBlock) {
-    const chunks = Array.isArray(lastEvent?.reasoningChunks) ? [...lastEvent.reasoningChunks, detail] : [String(lastEvent?.detail || ''), detail]
-    const mergedDetail = mergeReasoningChunks(chunks, {
-      startsWithHeading: lastEvent?.startsWithHeading === true,
-    })
+    // The event's detail is its chunks merged so far: the new chunk is appended to it.
+    const mergedDetail = appendReasoningChunk(mergeReasoningChunks([String(lastEvent?.detail || '')]), detail)
+    const chunks = [mergedDetail]
     const displayState = buildReasoningDisplayState(mergedDetail, { terminal: false })
     upsertTurnEvent(turn, {
       ...lastEvent,
@@ -472,8 +422,7 @@ export function replaceLatestLiveExecutionReasoningSnapshot(state = createEmptyL
   const normalizedTurnId = normalizeId(turnId || streamMeta?.turnId)
   const rawSnapshot = String(detail || '')
   if (!normalizedTurnId || !rawSnapshot.trim()) return state
-  const smashed = splitSmashedReasoningHeadingProse(rawSnapshot)
-  const snapshot = smashed?.heading || rawSnapshot
+  const snapshot = rawSnapshot
   const eventAt = normalizeNumber(emittedAt || streamMeta?.lastChunkAt || reasoningMeta?.lastChunkAt, Date.now())
   const turn = ensureTurnBucket(state, normalizedTurnId, {
     threadId: normalizeId(threadId || streamMeta?.threadId),
@@ -519,7 +468,6 @@ export function replaceLatestLiveExecutionReasoningSnapshot(state = createEmptyL
     reasoningRole: String(reasoningRole || event.reasoningRole || 'reasoning').trim().toLowerCase(),
     detail: snapshot,
     reasoningChunks: [snapshot],
-    startsWithHeading: isReasoningSectionHeading(snapshot),
     stableDetail: String(displayState?.stableDetail || ''),
     pendingTail: String(displayState?.pendingTail || ''),
     hasPendingTail: displayState?.hasPendingTail === true,
@@ -551,7 +499,8 @@ export function replaceLatestLiveExecutionReasoningSnapshot(state = createEmptyL
       },
     }
     const itemId = `reasoning:${canonicalId}`
-    if (!turn.itemOrder.includes(itemId)) turn.itemOrder.push(itemId)
+    const existingOrder = Array.isArray(turn.itemOrder) ? turn.itemOrder : []
+    if (!existingOrder.includes(itemId)) turn.itemOrder = [...existingOrder, itemId]
   }
   turn.updatedAt = Math.max(Number(turn.updatedAt || 0), eventAt)
   return finalizeStateWithTurn(state, turn)
@@ -567,19 +516,25 @@ export function patchLiveExecutionReasoningMetadata(state = createEmptyLiveExecu
 } = {}) {
   const normalizedTurnId = normalizeId(turnId || streamMeta?.turnId)
   if (!normalizedTurnId) return state
+  const existingTurn = state?.turnsById?.[normalizedTurnId]
+  if (!existingTurn) return state
+  const activeEventIds = getReasoningEventIds(existingTurn, {
+    turnId: normalizedTurnId,
+    messageId,
+    reasoningRole,
+  }).filter((eventId) => String(existingTurn.eventsById?.[eventId]?.status || '').trim() === 'active')
+  const completedAt = Number(streamMeta?.completedAt || 0) || 0
+  const needsCompletionTimestamp = activeEventIds.length === 0
+    && completedAt > (Number(existingTurn.updatedAt || 0) || 0)
+    && !Number(existingTurn.completedAt || 0)
+  if (activeEventIds.length === 0 && !needsCompletionTimestamp) return state
   const turn = ensureTurnBucket(state, normalizedTurnId, {
     threadId: normalizeId(threadId || streamMeta?.threadId),
     createdAt: normalizeNumber(streamMeta?.startedAt || reasoningMeta?.firstChunkAt, Date.now()),
   })
   if (!turn) return state
-  const eventIds = getReasoningEventIds(turn, {
-    turnId: normalizedTurnId,
-    messageId,
-    reasoningRole,
-  })
-  if (eventIds.length === 0) return state
   const updatedAt = normalizeNumber(streamMeta?.lastChunkAt || reasoningMeta?.lastChunkAt || streamMeta?.completedAt, turn.updatedAt || Date.now())
-  for (const eventId of eventIds) {
+  for (const eventId of activeEventIds) {
     const event = turn.eventsById[eventId]
     if (!event || String(event.status || '').trim() !== 'active') continue
     turn.eventsById[eventId] = {
@@ -674,11 +629,13 @@ export function appendLiveExecutionToolOutput(state = createEmptyLiveExecutionSt
   session.status = String(status || 'active').trim().toLowerCase() || 'active'
 
   const previousOutput = stripTrailingTruncationMarker(session.output?.[normalizedStream]?.text || '')
+  const outputOrdinal = (Number(session.output?.[normalizedStream]?.ordinal) || 0) + 1
   const nextOutput = clampText(`${previousOutput}${delta}`, MAX_LIVE_OUTPUT_CHARS)
   session.output[normalizedStream] = {
     text: nextOutput.text,
     truncated: nextOutput.truncated,
     updatedAt: eventAt,
+    ordinal: outputOrdinal,
   }
 
   upsertTurnEvent(turn, {
@@ -704,7 +661,7 @@ export function appendLiveExecutionToolOutput(state = createEmptyLiveExecutionSt
     kind: 'tool_output',
     threadId: normalizeId(threadId),
     turnId: normalizedTurnId,
-    eventId: `tool_output:${normalizedTurnId}:${normalizedStepId}:${normalizedStream}:${eventAt}:${Number(sequence || 0) || 0}:${previousOutput.length}`,
+    eventId: `tool_output:${normalizedTurnId}:${normalizedStepId}:${normalizedStream}:${eventAt}:${Number(sequence || 0) || 0}:${outputOrdinal}`,
     sessionId,
     toolKind: /command|shell|terminal|exec/i.test(normalizedToolName) ? 'command' : (normalizedToolName || 'tool'),
     state: 'active',

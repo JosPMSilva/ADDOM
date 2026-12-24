@@ -1,6 +1,6 @@
 # ADDOM Privacy Policy
 
-Last updated: September 24, 2026
+Last updated: December 18, 2026
 
 ADDOM is a local-first desktop coding workspace. This policy explains what
 information ADDOM stores, when information may leave the device, and which
@@ -40,6 +40,11 @@ For example:
 - A remote AI provider may receive prompts, selected project context,
   attachments, tool results, and conversation history needed to answer a
   request.
+- ADDOM automatically includes the contents of applicable instruction files
+  in chat and helper requests. These include the global `ADDOM.md` in the
+  app's data folder and the project's `AGENTS.md` and `ADDOM.md`. A helper
+  can use a different provider from the chat. Git exclusions do not prevent
+  this sharing. Review these files in **Memory > Instructions**.
 - Hosted provider tools, MCP servers, account-authentication services, and
   other configured integrations may receive the information required for the
   requested operation.
@@ -48,6 +53,18 @@ For example:
 - Update checks in a GitHub-distributed build contact ADDOM's official GitHub
   release source. Microsoft Store builds rely on Microsoft Store for delivery
   and updates.
+- **Continue with ChatGPT** opens a browser to sign in with OpenAI. ADDOM
+  stores the resulting account tokens in the local credential vault and
+  uses them to make requests directly to OpenAI.
+- The browser tool normally uses ADDOM's own built-in browser. When it needs
+  a separate browser (for example, to record a video) and neither Chrome nor
+  Edge is installed, Playwright's installer downloads its Chromium build once
+  from Microsoft's download servers into the app's data folder.
+- When the agent browses, fetches a page, or searches the web, the websites
+  it opens and the search engine it uses receive those requests, including
+  the search terms and the usual browser information such as your IP
+  address. A provider's own hosted web search runs on the provider's side
+  under its terms.
 
 These providers and services process information under their own terms and
 privacy policies. The ADDOM developer does not control their retention,
@@ -80,9 +97,15 @@ thread export, API-key deletion, project-history deletion, and a full local
 profile reset. A full reset removes ADDOM data from the active local profile;
 it does not delete your project files or data retained by an external provider.
 
-Uninstalling ADDOM may not remove every file in the local application profile.
-Use the in-app reset before uninstalling if you want ADDOM to remove the active
-profile data it manages.
+Uninstalling ADDOM deletes its local data, including conversations, saved file
+revisions, settings, and API keys. The GitHub uninstaller has an option to keep
+local history and settings, but still deletes API keys. For Microsoft Store
+installations, Windows removes the app's data with the package. Your project
+files are not deleted. To keep a conversation, open it and export it in
+**Settings > Data** before uninstalling.
+
+Use the in-app reset if you want to delete ADDOM's local data without
+uninstalling. Files you exported or saved elsewhere are not removed.
 
 ## Changes To This Policy
 

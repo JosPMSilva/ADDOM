@@ -78,7 +78,7 @@ test('preflight failure envelope preserves requested role identity and its task-
     errors: [{
       code: 'role_not_found',
       taskId: 'task_1',
-      message: 'Role "Database Designer" is not configured in Settings > Subagents.',
+      message: 'Role "Database Designer" is not configured in Settings > Agents.',
     }],
   })
 
@@ -86,10 +86,10 @@ test('preflight failure envelope preserves requested role identity and its task-
   assert.equal(envelope.agents[0]?.roleKey, '')
   assert.equal(envelope.agents[0]?.requestedRoleKey, 'database_designer')
   assert.equal(envelope.agents[0]?.requestedRole, 'Database Designer')
-  assert.match(String(envelope.agents[0]?.error || ''), /not configured in Settings > Subagents/i)
+  assert.match(String(envelope.agents[0]?.error || ''), /not configured in Settings > Agents/i)
   assert.match(String(envelope.text || ''), /<delegation state="preflight_failed">/)
   assert.match(String(envelope.text || ''), /Database Designer|database_designer/)
   assert.doesNotMatch(String(envelope.text || ''), /AGENT DELEGATION RESULTS/)
   assert.match(String(envelope.debugText || ''), /Database Designer/i)
-  assert.match(String(envelope.debugText || ''), /not configured in Settings > Subagents/i)
+  assert.match(String(envelope.debugText || ''), /not configured in Settings > Agents/i)
 })

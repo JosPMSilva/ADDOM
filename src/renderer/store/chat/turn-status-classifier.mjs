@@ -1,10 +1,6 @@
-const NON_FATAL_ERROR_EVENT_KINDS = new Set([
-  'continuity_drift_detected',
-  'continuity_invariant_violated',
-])
-
 const NON_FATAL_DENY_REASONS = new Set([
   'cancelled',
+  'network_denied_for_turn',
   'timeout',
   'user_denied',
 ])
@@ -42,15 +38,12 @@ export function collectTurnCompletionSignals(entries = []) {
     if (type !== 'result') continue
     if (activity.isError !== true) continue
 
-    const eventKind = String(activity.eventKind || '').trim().toLowerCase()
     const severity = String(activity.errorSeverity || '').trim().toLowerCase()
     if (severity === 'warning') {
       hasWarning = true
       continue
     }
-    if (!NON_FATAL_ERROR_EVENT_KINDS.has(eventKind)) {
-      hasFatalError = true
-    }
+    hasFatalError = true
   }
 
   return {

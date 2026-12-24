@@ -1,9 +1,22 @@
 @import "tailwindcss" source("../");
-@import "./phosphor/style.css";
 @import "./chat-typography-tokens.css";
 @import "./chat-typography-map.css";
 @import "./globals-foundation.css";
 @import "./globals-runtime.css";
+@import "./changes-diff.css";
+@import "./settings-range.css";
+@import "./settings-select.css";
 @import "./chat-prose.css";
 @import "./final-answer-document.css";
+@import "./chart-palette.css";
+@import "./chart-block.css";
+@import "./mockup-block.css";
 @import "./chat-turn-shell.css";
+@import "./theme-regions.css";
+@import "./forced-colors.css";
+
+/* Translations hold no class names; scanning them rebuilt this sheet on every locale edit. */
+@source not "../i18n/locales";
+
+/* `dark:` follows the app theme, not the OS: the two differ when a user picks Light or Dark. */
+@custom-variant dark (&:where([data-app-theme="dark"], [data-app-theme="dark"] *));

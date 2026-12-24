@@ -104,7 +104,7 @@ function renderDock(sessions, terminalDock = {}) {
   }))
 }
 
-test('chat terminal dock calm chrome: tonal shell without header divider or pill action chrome', () => {
+test('chat terminal dock calm chrome: base-surface shell without pill action chrome', () => {
   assert.equal(typeof ChatTerminalDock, 'function')
   const html = renderDock([{
     id: 'term_calm_1',
@@ -122,12 +122,13 @@ test('chat terminal dock calm chrome: tonal shell without header divider or pill
   }])
 
   assert.match(html, /data-ui="chat-terminal-dock"/)
-  assert.match(html, /class="[^"]*bg-surface-panel(?!-alt)[^"]*"[^>]*data-ui="chat-terminal-dock"/)
-  assert.doesNotMatch(html, /class="[^"]*bg-surface-panel-alt[^"]*"[^>]*data-ui="chat-terminal-dock"/)
+  // The dock sits on the base surface like every other side panel, so its header matches theirs.
+  assert.match(html, /class="[^"]*bg-surface(?!-)[^"]*"[^>]*data-ui="chat-terminal-dock"/)
+  assert.doesNotMatch(html, /class="[^"]*bg-surface-panel[^"]*"[^>]*data-ui="chat-terminal-dock"/)
   assert.doesNotMatch(html, /border-t border-surface-border/)
   assert.doesNotMatch(html, /border-b border-surface-border/)
-  assert.match(html, /Take over/)
-  assert.match(html, /bg-surface-panel-muted-strong/)
+  // Who controls the shell is one icon button; its name says the state and what a click does.
+  assert.match(html, /aria-label="AI controlling: Take over"[^>]*data-ui="terminal-dock-control-toggle" data-control-owner="model"/)
   assert.doesNotMatch(html, /uppercase tracking-\[0\.12em\]/)
   assert.doesNotMatch(html, /rounded-full border border-surface-border\/60/)
 })
@@ -148,11 +149,33 @@ test('chat terminal dock calm chrome: user takeover uses graphite status + ghost
     hasUnreadOutput: false,
   }])
 
-  assert.match(html, /User takeover/)
-  assert.match(html, /Hand back to AI/)
-  assert.match(html, /bg-surface-panel-muted-strong/)
+  assert.match(html, /aria-label="You are in control: Hand back to AI"[^>]*data-ui="terminal-dock-control-toggle" data-control-owner="user"/)
+  assert.match(html, /Takeover active\. Keyboard input now goes to this session\./)
   assert.doesNotMatch(html, /border-accent\/40 bg-accent\/10/)
   assert.doesNotMatch(html, /uppercase tracking-\[0\.12em\]/)
+})
+
+test('chat terminal dock calm chrome: a shell the user opened is not presented as a takeover and shows no control icon', () => {
+  const html = renderDock([{
+    id: 'term_user_opened',
+    threadId: 'thread_1',
+    cwd: 'C:\\repo',
+    shellKind: 'cmd',
+    openedBy: 'user',
+    controlOwner: 'user',
+    takeoverState: 'user_takeover',
+    lifecycleState: 'running',
+    status: 'running',
+    interruptCapability: true,
+    closeCapability: true,
+    terminateCapability: true,
+    hasUnreadOutput: false,
+  }])
+
+  // A shell the user opened shows no control icon; letting the AI use it waits in the shell menu.
+  assert.doesNotMatch(html, /data-ui="terminal-dock-control-toggle"/)
+  assert.doesNotMatch(html, /Takeover active/)
+  assert.doesNotMatch(html, /Hand back to AI/)
 })
 
 test('chat terminal dock calm chrome: last-action notice is quiet left-lead metadata', () => {
@@ -180,7 +203,7 @@ test('chat terminal dock calm chrome: last-action notice is quiet left-lead meta
   assert.doesNotMatch(html, /uppercase tracking-\[0\.12em\]/)
 })
 
-test('chat terminal dock calm chrome: multi-session tabs use quiet rectangular chrome', () => {
+test('chat terminal dock calm chrome: several shells use a quiet rectangular picker', () => {
   const html = renderDock([
     {
       id: 'term_calm_a',
@@ -208,9 +231,7 @@ test('chat terminal dock calm chrome: multi-session tabs use quiet rectangular c
     },
   ])
 
-  assert.match(html, /role="tablist"/)
-  assert.match(html, /api \(pwsh\)/)
-  assert.match(html, /web \(bash\)/)
+  // Several shells sit behind one quiet picker named after the shown shell.
+  assert.match(html, /class="[^"]*rounded-md[^"]*"[^>]*data-ui="terminal-dock-shell-picker-trigger"><span class="min-w-0 truncate">pwsh<\/span>/)
   assert.doesNotMatch(html, /rounded-full border px-3 py-1\.5/)
-  assert.match(html, /rounded-md/)
 })

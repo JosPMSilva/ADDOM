@@ -56,7 +56,7 @@ const VERBOSE_PROFILE_ROLES = [{
   id: 'role_vulnerability_verbose',
   name: 'Security Vulnerability Analyzer',
   providerId: 'openai',
-  model: 'gpt-5.6-luna',
+  model: 'gpt-6-luna',
   systemPrompt: 'Analyze repository files and evidence for security vulnerabilities and unsafe dependencies.',
   canWriteFiles: false,
 }, {
@@ -79,6 +79,10 @@ function catalogFor(roles = ROLES) {
     moaRoles: roles,
     moaPolicy: POLICY,
     resolveReadiness: () => ({ ready: true, toolSupportMode: 'native_tools' }),
+    // This fixture models an available server with these models actually installed;
+    // static local-provider defaults cannot establish runtime readiness.
+    providerManifest: [{ id: 'ollama', localAvailable: true,
+      models: roles.filter(role => role.providerId === 'ollama').map(role => ({ id: role.model, supportsTools: true })) }],
   })
 }
 
@@ -188,61 +192,6 @@ test('semantic routing assigns a distinct runtime role to every task', () => {
   )
 })
 
-test('a user-requested repeated named role expands one template into one parallel task per sample', () => {
-  const result = resolveDelegationRequest({
-    tasks: [{ specialty: 'security', instruction: 'Perform an independent security review.' }],
-  }, {
-    catalog: catalogFor(),
-    moaRoles: ROLES,
-    moaPolicy: POLICY,
-    userRequest: 'Run two independent reviews using the same Security Reviewer role twice.',
-  })
-
-  assert.equal(result.ok, true)
-  assert.deepEqual(
-    result.tasks.map((task) => task.agent_role_key),
-    ['security_reviewer', 'security_reviewer'],
-  )
-})
-
-test('a user-named role is authoritative and model role pins cannot substitute another role', () => {
-  const result = resolveDelegationRequest({
-    tasks: [{
-      agent_role_key: 'security_reviewer',
-      instruction: 'Review package.json for documentation quality.',
-      access: 'staged_write',
-    }],
-  }, {
-    catalog: catalogFor(),
-    moaRoles: ROLES,
-    moaPolicy: POLICY,
-    userRequest: 'Use exactly the configured Docs Writer role once.',
-  })
-
-  assert.equal(result.ok, true)
-  assert.deepEqual(result.tasks.map((task) => task.agent_role_key), ['docs_writer'])
-  assert.deepEqual(result.tasks[0].constraints, ['staged_write'])
-})
-
-test('a user-named configured-but-unavailable role is reported distinctly', () => {
-  const catalog = catalogFor()
-  catalog.roles = catalog.roles.map((role) => role.key === 'docs_writer'
-    ? { ...role, status: 'unavailable', readiness_reason: 'missing_api_key' }
-    : role)
-  const result = resolveDelegationRequest({
-    tasks: [{ instruction: 'Review the docs.' }],
-  }, {
-    catalog,
-    moaRoles: ROLES,
-    moaPolicy: POLICY,
-    userRequest: 'Use the Docs Writer role.',
-  })
-
-  assert.equal(result.ok, false)
-  assert.equal(result.errors[0].code, 'role_unavailable')
-  assert.equal(result.errors[0].reason, 'missing_api_key')
-})
-
 test('model role pins are advisory and cannot cross-wire semantic task assignments', () => {
   const result = resolveDelegationRequest({
     tasks: [{
@@ -342,37 +291,45 @@ test('an instruction-only task receives runtime-owned workspace context before p
   assert.match(result.tasks[0].injected_context, /scope.*instruction/i)
 })
 
-test('duplicate model instruction and context still receive runtime-owned workspace context', () => {
-  const result = resolveDelegationRequest({
-    tasks: [{
-      instruction: 'Review package.json for documentation quality.',
-      context: 'Review package.json for documentation quality.',
-    }],
-  }, {
-    catalog: catalogFor(),
-    moaRoles: ROLES,
-    moaPolicy: POLICY,
-    userRequest: 'Use exactly the Docs Writer role once.',
+test('more model-routed tasks than ready roles are shared out instead of refused', () => {
+  const result = resolveDelegationRequest({ tasks: [
+    { instruction: 'Review authentication security.' },
+    { instruction: 'Review authorization security.' },
+    { instruction: 'Review session security.' },
+    { instruction: 'Review architecture boundaries and maintainability.' },
+  ] }, {
+    catalog: catalogFor(ROLES.slice(0, 2)), moaRoles: ROLES.slice(0, 2), moaPolicy: POLICY, userRequest: 'Get these reviewed in parallel.',
   })
+  assert.equal(result.ok, true, JSON.stringify(result.errors))
+  assert.equal(result.tasks.length, 4)
+  assert.equal(result.tasks.filter((task) => task.agent_role_key === 'security_reviewer').length >= 2, true)
+})
+
+test('preset effective access follows preset canWriteFiles and moaPolicy.agentWriteAccessEnabled', () => {
+  const result = resolveDelegationRequest({
+    tasks: [
+      { instruction: 'Write migration guides and update README docs.' },
+      { instruction: 'Review the security of the auth module.' },
+    ],
+  }, { catalog: catalogFor(), moaRoles: ROLES, moaPolicy: POLICY })
 
   assert.equal(result.ok, true)
   assert.equal(result.tasks[0].agent_role_key, 'docs_writer')
-  assert.match(result.tasks[0].injected_context, /scope.*instruction/i)
-})
+  assert.deepEqual(result.tasks[0].constraints, ['staged_write'])
+  assert.equal(result.tasks[1].agent_role_key, 'security_reviewer')
+  assert.deepEqual(result.tasks[1].constraints, ['read_only'])
 
-test('an empty task array compiles the bounded current user request instead of surfacing model variance', () => {
-  const result = resolveDelegationRequest({ tasks: [] }, {
-    catalog: catalogFor(),
+  const disabledPolicy = { ...POLICY, agentWriteAccessEnabled: false }
+  const disabledCatalog = buildAgentCatalogSnapshot({
     moaRoles: ROLES,
-    moaPolicy: POLICY,
-    userRequest: 'Run the same Security Reviewer role twice to inspect package.json read-only.',
+    moaPolicy: disabledPolicy,
+    resolveReadiness: () => ({ ready: true, toolSupportMode: 'native_tools' }),
+    providerManifest: [{ id: 'ollama', localAvailable: true,
+      models: ROLES.filter(role => role.providerId === 'ollama').map(role => ({ id: role.model, supportsTools: true })) }],
   })
-
-  assert.equal(result.ok, true)
-  assert.equal(result.tasks.length, 2)
-  assert.deepEqual(result.tasks.map((task) => task.agent_role_key), [
-    'security_reviewer',
-    'security_reviewer',
-  ])
-  assert.ok(result.tasks.every((task) => /package\.json/i.test(task.instruction)))
+  const readOnlyResult = resolveDelegationRequest({
+    tasks: [{ instruction: 'Write migration guides and update README docs.' }],
+  }, { catalog: disabledCatalog, moaRoles: ROLES, moaPolicy: disabledPolicy })
+  assert.equal(readOnlyResult.ok, true)
+  assert.deepEqual(readOnlyResult.tasks[0].constraints, ['read_only'])
 })

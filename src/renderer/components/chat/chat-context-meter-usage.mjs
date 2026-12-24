@@ -1,63 +1,5 @@
-function applyAccountThreadEstimateUsageSemantics(contextUsage = {}) {
-  const effectiveOccupancyTokens = Number.isFinite(Number(contextUsage?.effectiveOccupancyTokens))
-    ? Number(contextUsage.effectiveOccupancyTokens)
-    : (Number.isFinite(Number(contextUsage?.contextOccupancyTokens))
-      ? Number(contextUsage.contextOccupancyTokens)
-      : 0)
-  const hasExplicitOccupancy = (
-    Number.isFinite(Number(contextUsage?.effectiveOccupancyTokens))
-    || Number.isFinite(Number(contextUsage?.contextOccupancyTokens))
-  )
-  const occupancyAvailable = typeof contextUsage?.occupancyAvailable === 'boolean'
-    ? contextUsage.occupancyAvailable
-    : hasExplicitOccupancy
-  return {
-    ...contextUsage,
-    latestMeasuredTurnTokens: Number.isFinite(Number(contextUsage?.latestMeasuredTurnTokens))
-      ? Number(contextUsage.latestMeasuredTurnTokens)
-      : (Number.isFinite(Number(contextUsage?.totalTokens)) ? Number(contextUsage.totalTokens) : 0),
-    sessionSpendTokens: Number.isFinite(Number(contextUsage?.sessionSpendTokens))
-      ? Number(contextUsage.sessionSpendTokens)
-      : (Number.isFinite(Number(contextUsage?.rollingTotalTokens)) ? Number(contextUsage.rollingTotalTokens) : 0),
-    threadOccupancyTokens: Number.isFinite(Number(contextUsage?.threadOccupancyTokens))
-      ? Number(contextUsage.threadOccupancyTokens)
-      : effectiveOccupancyTokens,
-    threadOccupancyAvailable: typeof contextUsage?.threadOccupancyAvailable === 'boolean'
-      ? contextUsage.threadOccupancyAvailable
-      : occupancyAvailable,
-    threadOccupancySource: String(contextUsage?.threadOccupancySource || contextUsage?.occupancySource || 'thread_local_estimate'),
-    threadOccupancyConfidence: String(contextUsage?.threadOccupancyConfidence || contextUsage?.occupancyConfidence || 'rough_estimate'),
-    threadOccupancyMethod: String(contextUsage?.threadOccupancyMethod || contextUsage?.occupancyMethod || 'thread_local_estimate'),
-    threadOccupancyProvenance: String(contextUsage?.threadOccupancyProvenance || 'rough_estimate'),
-    estimatedThreadOccupancyTokens: Number.isFinite(Number(contextUsage?.estimatedThreadOccupancyTokens))
-      ? Number(contextUsage.estimatedThreadOccupancyTokens)
-      : effectiveOccupancyTokens,
-    providerVerifiedThreadOccupancyTokens: Number.isFinite(Number(contextUsage?.providerVerifiedThreadOccupancyTokens))
-      ? Number(contextUsage.providerVerifiedThreadOccupancyTokens)
-      : null,
-    contextOccupancyTokens: effectiveOccupancyTokens,
-    effectiveOccupancyTokens,
-    estimatedOccupancyTokens: Number.isFinite(Number(contextUsage?.estimatedOccupancyTokens))
-      ? Number(contextUsage.estimatedOccupancyTokens)
-      : effectiveOccupancyTokens,
-    source: 'account_thread_local_estimate',
-    limitProvenance: 'account_thread_local_estimate',
-    limitPrecision: 'estimated',
-    occupancySource: 'thread_local_estimate',
-    occupancyConfidence: 'rough_estimate',
-    occupancyMethod: String(contextUsage?.occupancyMethod || 'thread_local_estimate'),
-    occupancyAvailable,
-    usagePlane: 'thread_context',
-    providerUsageAvailable: contextUsage?.providerUsageAvailable === true ? true : false,
-    authMethod: String(contextUsage?.authMethod || 'account'),
-  }
-}
-
-function hasProviderBackedAccountOccupancy(contextUsage = {}) {
-  if (Number.isFinite(Number(contextUsage?.providerOccupancyTokens))) return true
-  const occupancySource = String(contextUsage?.occupancySource || '').trim().toLowerCase()
-  return occupancySource === 'provider_thread_context'
-}
+import { applySelectedContextMeterRoute } from './context-meter-selected-route.mjs'
+import { localWindowEstimateContradicted, UNVERIFIED_LOCAL_CONTEXT } from '../../../common/chat/local-context-window.mjs'
 
 function shouldEnableEmptyThreadContextLeftFallback(contextUsage = {}, { threadIsEmpty = false } = {}) {
   if (threadIsEmpty !== true) return false
@@ -84,34 +26,41 @@ export function providerSupportsContextMeter(provider = null) {
 }
 
 export function buildContextMeterUsage(contextUsage = {}, activeModelManifest = null, options = {}) {
-  const accountThreadEstimate = options?.accountThreadEstimate === true
-    && !hasProviderBackedAccountOccupancy(contextUsage)
+  contextUsage = applySelectedContextMeterRoute(contextUsage, activeModelManifest, options)
+  const localSource = `${options.selectedProviderId}_live`
+  if (['lmstudio', 'ollama'].includes(options.selectedProviderId)
+    && activeModelManifest?.contextWindowSource === localSource
+    && contextUsage.source !== 'provider_reported'
+    && Number(activeModelManifest.contextWindowLastVerified) >= Number(contextUsage.limitLastVerified || 0)) {
+    const limit = Number(activeModelManifest.contextWindowTokens || activeModelManifest.contextWindow)
+    const remaining = Math.max(0, limit - Number(contextUsage.threadOccupancyTokens ?? contextUsage.contextOccupancyTokens ?? 0))
+    contextUsage = { ...contextUsage, modelLimit: limit, source: localSource, limitProvenance: localSource,
+      limitPrecision: 'exact', limitLastVerified: String(activeModelManifest.contextWindowLastVerified),
+      contextRemainingTokens: remaining, remainingTokens: remaining }
+  }
+  if (localWindowEstimateContradicted(contextUsage)) {
+    contextUsage = { ...contextUsage, modelLimit: 0, source: UNVERIFIED_LOCAL_CONTEXT,
+      limitProvenance: UNVERIFIED_LOCAL_CONTEXT, limitPrecision: 'estimated' }
+  }
+  // Neither a disproven estimate nor a cold model's unknown window may be restored from a stale list.
+  if (contextUsage.source === UNVERIFIED_LOCAL_CONTEXT) return contextUsage
   const existingLimit = Number(contextUsage?.modelLimit || 0)
   if (existingLimit > 0) {
-    const usageWithSemantics = accountThreadEstimate
-      ? applyAccountThreadEstimateUsageSemantics(contextUsage)
-      : contextUsage
-    return applyEmptyThreadContextLeftFallback(usageWithSemantics, options)
+    return applyEmptyThreadContextLeftFallback(contextUsage, options)
   }
 
-  const fallbackLimit = Number(
-    activeModelManifest?.contextWindowTokens
-    || activeModelManifest?.contextWindow
-    || 0,
-  )
+  const fallbackLimit = Number(activeModelManifest?.contextWindowTokens || activeModelManifest?.contextWindow || 0)
   if (fallbackLimit <= 0) return contextUsage
 
-  const fallbackProvenance = accountThreadEstimate
-    ? 'account_thread_local_estimate'
-    : String(
-      activeModelManifest?.contextWindowProvenance
-      || activeModelManifest?.contextWindowSource
-      || contextUsage?.limitProvenance
-      || contextUsage?.source
-      || 'estimated',
-    )
+  const fallbackProvenance = String(
+    activeModelManifest?.contextWindowProvenance
+    || activeModelManifest?.contextWindowSource
+    || contextUsage?.limitProvenance
+    || contextUsage?.source
+    || 'estimated',
+  )
   const fallbackPrecision = String(
-    (accountThreadEstimate ? 'estimated' : activeModelManifest?.contextWindowPrecision)
+    activeModelManifest?.contextWindowPrecision
     || contextUsage?.limitPrecision
     || (
       fallbackProvenance === 'provider' || fallbackProvenance === 'exact'
@@ -171,12 +120,11 @@ export function buildContextMeterUsage(contextUsage = {}, activeModelManifest = 
       : contextUsage?.estimatedOccupancyTokens,
     contextRemainingTokens: fallbackRemainingTokens,
     remainingTokens: fallbackRemainingTokens,
-    source: String(accountThreadEstimate ? 'account_thread_local_estimate' : (activeModelManifest?.contextWindowSource || contextUsage?.source || 'estimated')),
+    source: String(activeModelManifest?.contextWindowSource || contextUsage?.source || 'estimated'),
     limitProvenance: fallbackProvenance,
     limitPrecision: fallbackPrecision,
-    limitLastVerified: String(activeModelManifest?.contextWindowVerifiedAt || contextUsage?.limitLastVerified || ''),
+    limitLastVerified: String(activeModelManifest?.contextWindowLastVerified || activeModelManifest?.contextWindowVerifiedAt || contextUsage?.limitLastVerified || ''),
     occupancyAvailable,
   }
-  const usageWithSemantics = accountThreadEstimate ? applyAccountThreadEstimateUsageSemantics(nextUsage) : nextUsage
-  return applyEmptyThreadContextLeftFallback(usageWithSemantics, options)
+  return applyEmptyThreadContextLeftFallback(nextUsage, options)
 }

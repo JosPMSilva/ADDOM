@@ -1,9 +1,15 @@
+import { applyOpenAIPromptCacheWrites, applyOpenAITurnInstructions } from './openai-turn-instructions.mjs'
+import { recordOpenAIRequestManifest } from './openai-request-manifest.mjs'
 import { createOpenAI } from '@ai-sdk/openai'
-import { createSharedInlineCompletion, createSharedStreamWithTools } from './ai-provider-adapter-core.mjs'
+import { getOpenAIPlanAuthService } from '../openai-plan/openai-plan-auth-service.mjs'
+import { createOpenAIPlanFetch } from '../openai-plan/openai-plan-fetch.mjs'
+import { replayNativeToolHistory } from '../chat/native-tool-capture.mjs'
+import { createSharedInlineCompletion, createSharedStreamWithTools, prepareDispatchRequest } from './ai-provider-adapter-core.mjs'
 import { resolveProviderCapabilities } from './ai-provider-capability-probes.mjs'
 import {
   createOpenAIRawStreamMetaCollector,
   extractOpenAIResponseMeta,
+  extractOpenAIReasoningHistoryParts,
   isIgnorableOpenAIProviderWarning,
   normalizeCallWarningText,
   prepareOpenAIBackgroundTurnPayload,
@@ -12,23 +18,67 @@ import {
 } from './ai-provider-openai-runtime.mjs'
 import { createExperimentalOpenAIResponsesWebSocketStream } from './experimental/openai-websocket/openai-websocket-runtime.mjs'
 import { prepareOpenAIResponsesWebSocketRequest } from './experimental/openai-websocket/openai-websocket-request-builder.mjs'
-import { createOpenAIAccountStreamPayload } from './ai-provider-openai-account.mjs'
 import {
   classifyOpenAIWebSocketRecovery,
   OPENAI_WEBSOCKET_RECONNECT_MAX_ATTEMPTS,
 } from './experimental/openai-websocket/openai-websocket-reconnect-policy.mjs'
-import { applyOpenAIServerSideCompactionTransportShim } from './openai-server-side-compaction.mjs'
+import { applyOpenAIMcpDeferLoading } from './openai-tool-search.mjs'
 import { resolveProviderModelTransform } from './provider-model-transform.mjs'
 import {
   normalizeOpenAIProviderRuntimeSettings,
   resolveOpenAIBaseUrl,
   resolveOpenAIModelRuntimeSupport,
-} from './openai-runtime-types.mjs'
+} from '../../common/api-clients/openai-runtime-types.mjs'
 import { resolveOpenAIAssistantPhase } from '../chat/assistant-phase-policy.mjs'
+import { measureDispatchEnvelope } from '../chat/dispatch-envelope-snapshot.mjs'
+import { publicDispatchEnvelope } from '../chat/dispatch-envelope-events.mjs'
 
 let openAILegacyStreamFactoryForTests = null
 
-function createOpenAIFetchWithServerSideCompactionShim(baseFetch = globalThis.fetch) {
+// A request authenticated with a ChatGPT plan token goes through the plan fetch (see openai-plan-fetch.mjs).
+function isOpenAIPlanToken(apiKey = '') {
+  return !!apiKey && getOpenAIPlanAuthService().ownsAccessToken(apiKey)
+}
+
+// The WebSocket transport sends the request the stream path would, so it is
+// measured through the same preparation as a pending dispatch: its manifest
+// and tools then match what the next count compares. A round that continues a
+// stored response chain sends only its delta and is provider-owned; a new
+// turn sends ADDOM's history.
+function measureWebSocketDispatch(preparation = null, messages = [], options = {}) {
+  if (!preparation?.eligible) return { envelope: null, recorded: Promise.resolve() }
+  const requestContext = options.requestContext && typeof options.requestContext === 'object' ? options.requestContext : {}
+  const openai = preparation.providerOptions?.openai || {}
+  let dispatch = null
+  try {
+    dispatch = prepareDispatchRequest({ providerId: 'openai', model: preparation.modelId, messages, tools: options.tools || {},
+      requestContext, providerRuntimeSettings: options.providerRuntimeSettings })
+  } catch {
+    dispatch = null
+  }
+  if (!dispatch) return { envelope: null, recorded: Promise.resolve() }
+  const envelope = measureDispatchEnvelope({ messages: dispatch.messages, tools: dispatch.tools, prepared: true,
+    providerId: 'openai', model: dispatch.model, authMethod: 'api_key',
+    threadId: options.contextOwner?.threadId || requestContext.threadId || '',
+    turnId: options.contextOwner?.turnId || requestContext.turnId || '', round: options.contextRound || 0,
+    ownerKind: ['agent', 'background'].includes(options.contextOrigin) ? 'agent' : 'chat',
+    providerOwned: !!(openai.previousResponseId || openai.conversation),
+    inputLimitTokens: options.contextBudget?.inputCeilingTokens || 0,
+    outputReserveTokens: preparation.maxOutputTokens || 0 })
+  // Recorded alongside the stream, which opens without waiting for it.
+  return { envelope, recorded: Promise.resolve(options.onDispatchEnvelope?.(envelope)) }
+}
+
+// The WebSocket create body is the request as sent, so its diagnostics read from it.
+const withDispatchEnvelope = (payload, envelope, sentBody = null) => payload && typeof payload === 'object'
+  ? { ...payload, providerResponseMeta: { ...(payload.providerResponseMeta && typeof payload.providerResponseMeta === 'object'
+    ? payload.providerResponseMeta : {}), ...(envelope ? { dispatchEnvelope: publicDispatchEnvelope(envelope) } : {}),
+    previousResponseIdSent: String(sentBody?.previous_response_id || '').trim(),
+    hostedToolIdsSent: (Array.isArray(sentBody?.tools) ? sentBody.tools : []).map(tool => String(tool?.type || ''))
+      .filter(type => type && type !== 'function') } }
+  : payload
+
+function createOpenAIRequestFetch(baseFetch = globalThis.fetch, openAIContext = {}) {
   return async (input, init = {}) => {
     if (typeof baseFetch !== 'function') {
       throw new Error('Fetch is unavailable for the OpenAI provider.')
@@ -48,7 +98,8 @@ function createOpenAIFetchWithServerSideCompactionShim(baseFetch = globalThis.fe
       return baseFetch(input, init)
     }
 
-    const nextBody = applyOpenAIServerSideCompactionTransportShim(parsedBody)
+    const nextBody = applyOpenAIMcpDeferLoading(applyOpenAIPromptCacheWrites(applyOpenAITurnInstructions(parsedBody, openAIContext), openAIContext))
+    recordOpenAIRequestManifest(nextBody, 'http')
     if (nextBody === parsedBody) {
       return baseFetch(input, init)
     }
@@ -228,7 +279,15 @@ function normalizeOpenAIChunkPhase(chunkPayload, {
     transportMode,
     activityKind,
   })
-  return normalizedPhase ? { chunk, phase: normalizedPhase } : chunk
+  const boundaryBefore = source?.boundaryBefore === true
+  if (normalizedPhase || boundaryBefore) {
+    return {
+      chunk,
+      ...(normalizedPhase ? { phase: normalizedPhase } : {}),
+      ...(boundaryBefore ? { boundaryBefore: true } : {}),
+    }
+  }
+  return chunk
 }
 
 function wrapOpenAIChunkHandler(onChunk, phaseOptions = {}) {
@@ -246,11 +305,18 @@ const openaiProviderAdapter = {
   isIgnorableWarning: isIgnorableOpenAIProviderWarning,
   toStreamChunkError: toOpenAIStreamChunkError,
   extractResponseMeta: extractOpenAIResponseMeta,
-  buildModel({ apiKey, modelId }) {
+  extractReasoningHistoryParts: extractOpenAIReasoningHistoryParts,
+  // The route a credential belongs to; the request's model profile (efforts, tiers, tools) follows it.
+  resolveAuthMethod(apiKey = '') {
+    return isOpenAIPlanToken(apiKey) ? 'chatgpt_plan' : 'api_key'
+  },
+  buildModel({ apiKey, modelId, requestContext, fetchImpl = null }) {
+    const baseFetch = fetchImpl || globalThis.fetch
+    const transportFetch = isOpenAIPlanToken(apiKey) ? createOpenAIPlanFetch(baseFetch) : baseFetch
     return createOpenAI({
       apiKey,
       baseURL: resolveOpenAIBaseUrl(),
-      fetch: createOpenAIFetchWithServerSideCompactionShim(globalThis.fetch),
+      fetch: createOpenAIRequestFetch(transportFetch, requestContext?.openai),
     })(modelId)
   },
   buildProviderOptions({ modelId, runtimeSettings, requestContext, adapterProfile }) {
@@ -278,10 +344,11 @@ const openaiProviderAdapter = {
       adapterProfile,
     }).normalizeMessages({ messages })
   },
-  prepareContinuationMessages({ messages, requestContext }) {
-    return prepareOpenAIContinuationMessages(messages, requestContext)
+  prepareContinuationMessages({ messages, requestContext, modelId, authMethod }) {
+    return prepareOpenAIContinuationMessages(replayNativeToolHistory(messages, { providerId: 'openai', model: modelId, authMethod }), requestContext)
   },
   async prepareBackgroundTurn({
+    maxOutputTokens = null,
     apiKey,
     modelId,
     originalMessages,
@@ -296,6 +363,7 @@ const openaiProviderAdapter = {
     abortSignal,
   }) {
     return prepareOpenAIBackgroundTurnPayload({
+      maxOutputTokens,
       apiKey,
       modelId,
       originalMessages,
@@ -314,27 +382,11 @@ const openaiProviderAdapter = {
   },
   async createStreamWithTools(args) {
     const options = args?.options && typeof args.options === 'object' ? args.options : {}
-    const authContext = options?.openAIExecutionAuthContext && typeof options.openAIExecutionAuthContext === 'object'
-      ? options.openAIExecutionAuthContext
-      : null
-    if (String(authContext?.authMethod || '').trim().toLowerCase() === 'account') {
-      return createOpenAIAccountStreamPayload({
-        messages: args?.messages,
-        options,
-        onChunk: args?.onChunk,
-        onReasoning: args?.onReasoning,
-        onProviderToolStatus: args?.options?.onProviderToolStatus,
-        onProviderToolOutput: args?.options?.onProviderToolOutput,
-        onProviderToolOutputChunk: args?.options?.onProviderToolOutputChunk,
-        onProviderToolBoundary: args?.options?.onProviderToolBoundary,
-        onContextUsageUpdate: args?.options?.onContextUsageUpdate,
-        onCompactionEvent: args?.options?.onCompactionEvent,
-        onCollaborationEvent: args?.options?.onCollaborationEvent,
-        onProviderWarning: args?.options?.onProviderWarning,
-      })
-    }
     const requestedModelId = args?.options?.model || args?.modelId
-    const runtimeSettings = normalizeOpenAIProviderRuntimeSettings(options.providerRuntimeSettings || {})
+    // The plan route is HTTP streaming only.
+    const runtimeSettings = isOpenAIPlanToken(args?.apiKey)
+      ? withOpenAITransportMode(normalizeOpenAIProviderRuntimeSettings(options.providerRuntimeSettings || {}), 'responses_stream')
+      : normalizeOpenAIProviderRuntimeSettings(options.providerRuntimeSettings || {})
     const transportDecision = resolveOpenAITransportDecision({
       modelId: requestedModelId,
       runtimeSettings,
@@ -363,11 +415,17 @@ const openaiProviderAdapter = {
         },
         adapter: openaiProviderAdapter,
       })
-      return attachOpenAITransportDecisionMeta(fallbackPayload, {
+      const streamPayload = attachOpenAITransportDecisionMeta(fallbackPayload, {
         configuredTransportMode: transportDecision.configuredTransportMode,
         transportSelectionReason: transportDecision.transportSelectionReason,
         transportMode: 'responses_stream',
       })
+      // Usage and the context meter name the route the request took. The plan answers
+      // service_tier "default" even when Fast ran (live 2026-11-11: priority 10.7/11.2 s vs default
+      // 15.5/14.2 s on gpt-6-sol), so its tier is left out rather than reported wrong.
+      return isOpenAIPlanToken(args?.apiKey) && streamPayload && typeof streamPayload === 'object'
+        ? { ...streamPayload, providerResponseMeta: { ...(streamPayload.providerResponseMeta || {}), authMethod: 'chatgpt_plan', serviceTier: '' } }
+        : streamPayload
     }
 
     const requestPreparation = prepareOpenAIResponsesWebSocketRequest({
@@ -376,6 +434,7 @@ const openaiProviderAdapter = {
         ...options,
         providerRuntimeSettings: withOpenAITransportMode(runtimeSettings, 'responses_websocket_experimental'),
       },
+      record: true,
     })
     if (!requestPreparation.eligible) {
       const transportSelectionReason = (
@@ -383,11 +442,9 @@ const openaiProviderAdapter = {
           ? 'auto_ineligible_request_shape'
           : transportDecision.transportSelectionReason
       )
+      // Choosing the standard stream for a request shape the WebSocket cannot carry is routine, not a
+      // transport event: the choice and its reason travel in the response meta below.
       if (allowLegacyFallback) {
-        emitOpenAIWebSocketTransportStatus(options, {
-          status: 'bypassed',
-          reason: String(requestPreparation.reason || 'unknown_reason'),
-        })
         const fallbackPayload = await createOpenAILegacyStreamPayload({
           ...args,
           onChunk: wrapOpenAIChunkHandler(args?.onChunk, {
@@ -420,7 +477,8 @@ const openaiProviderAdapter = {
     }
 
     try {
-      const payload = await createExperimentalOpenAIResponsesWebSocketStream({
+      const dispatch = measureWebSocketDispatch(requestPreparation, args?.messages, options)
+      const payload = withDispatchEnvelope(await createExperimentalOpenAIResponsesWebSocketStream({
         ...args,
         onChunk: wrapOpenAIChunkHandler(args?.onChunk, {
           modelId: args?.options?.model || args?.modelId,
@@ -433,7 +491,8 @@ const openaiProviderAdapter = {
           providerRuntimeSettings: withOpenAITransportMode(runtimeSettings, 'responses_websocket_experimental'),
         },
         requestPreparation,
-      })
+      }), dispatch.envelope, requestPreparation.createBody)
+      await dispatch.recorded
       return attachOpenAITransportDecisionMeta(payload, {
         configuredTransportMode: transportDecision.configuredTransportMode,
         transportSelectionReason: transportDecision.transportSelectionReason,
@@ -447,7 +506,15 @@ const openaiProviderAdapter = {
         abortSignal: options?.abortSignal,
       })
       if (recovery.action === 'fresh_chain_retry') {
-        const payload = await createExperimentalOpenAIResponsesWebSocketStream({
+        // The retry drops the chain and resends the whole history, so it is
+        // measured again as the request it now is.
+        const retryOptions = createOpenAIWebSocketChainResetRetryOptions({
+          ...options,
+          providerRuntimeSettings: withOpenAITransportMode(runtimeSettings, 'responses_websocket_experimental'),
+        })
+        const retryPreparation = prepareOpenAIResponsesWebSocketRequest({ messages: args?.messages, options: retryOptions, record: true })
+        const dispatch = measureWebSocketDispatch(retryPreparation, args?.messages, retryOptions)
+        const payload = withDispatchEnvelope(await createExperimentalOpenAIResponsesWebSocketStream({
           ...args,
           onChunk: wrapOpenAIChunkHandler(args?.onChunk, {
             modelId: args?.options?.model || args?.modelId,
@@ -455,12 +522,10 @@ const openaiProviderAdapter = {
             transportMode: 'responses_websocket_experimental',
             activityKind: 'response.output_text.delta',
           }),
-          options: createOpenAIWebSocketChainResetRetryOptions({
-            ...options,
-            providerRuntimeSettings: withOpenAITransportMode(runtimeSettings, 'responses_websocket_experimental'),
-          }),
-          requestPreparation: null,
-        })
+          options: retryOptions,
+          requestPreparation: retryPreparation.eligible ? retryPreparation : null,
+        }), dispatch.envelope, retryPreparation.eligible ? retryPreparation.createBody : null)
+        await dispatch.recorded
         return attachOpenAITransportDecisionMeta(payload, {
           configuredTransportMode: transportDecision.configuredTransportMode,
           transportSelectionReason: transportDecision.transportSelectionReason,

@@ -123,17 +123,17 @@ test('normalizeCatalogModelEntry preserves tiered pricing metadata', () => {
 
 test('normalizeCatalogModelEntry preserves explicit provider-native runtime metadata separately from generic tool support', () => {
   const normalized = normalizeCatalogModelEntry({
-    id: 'moonshot-kimi-formula',
-    label: 'Moonshot Kimi Formula',
-    group: 'Moonshot',
+    id: 'sonar-search',
+    label: 'Sonar Search',
+    group: 'Perplexity',
     capabilities: {
       toolCall: { supported: true, mode: 'function_calling' },
       providerNativeRuntime: {
         supported: true,
-        family: 'moonshot_formula',
-        surfaces: ['formula', 'search'],
+        family: 'perplexity_search',
+        surfaces: ['search'],
         mode: 'provider_owned_runtime',
-        notes: 'Formula ownership is model-specific.',
+        notes: 'Search ownership is model-specific.',
       },
     },
   })
@@ -141,10 +141,10 @@ test('normalizeCatalogModelEntry preserves explicit provider-native runtime meta
   assert.equal(normalized.capabilities.toolCall.supported, true)
   assert.deepEqual(normalized.capabilities.providerNativeRuntime, {
     supported: true,
-    family: 'moonshot_formula',
-    surfaces: ['formula', 'search'],
+    family: 'perplexity_search',
+    surfaces: ['search'],
     mode: 'provider_owned_runtime',
-    notes: 'Formula ownership is model-specific.',
+    notes: 'Search ownership is model-specific.',
   })
 })
 

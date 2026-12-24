@@ -3,6 +3,28 @@ import assert from 'node:assert/strict'
 
 import { createChatRunRegistry } from '../../src/main/chat/chat-run-registry.mjs'
 import { createLoopState } from '../../src/main/chat/chat-turn-state.mjs'
+import { createTurnLifecycle } from '../../src/main/chat/turn-lifecycle.mjs'
+
+test('normal quit preserves interruption when the aborted provider later reports cancellation', async () => {
+  const events = []
+  const registry = createChatRunRegistry({ appendEvent: (_thread, event) => events.push(event),
+    hasTerminal: () => events.some(event => ['turn_completed', 'turn_cancelled', 'turn_interrupted'].includes(event.kind)) })
+  const run = createRun({ loopKey: 'quit', projectId: 'project', threadId: 'thread', turnId: 'turn' })
+  registry.register(run)
+  const lifecycle = createTurnLifecycle({
+    loop: run, threadId: run.threadId, turnId: run.turnId,
+    send: () => {}, persistTimelineEvent: (kind, event) => events.push({ ...event, kind }),
+  })
+  lifecycle.sendTurnState('started', { startedAt: Date.now() - 30_000 })
+  run.abortController.signal.addEventListener('abort', () => {
+    lifecycle.sendCancelled(run.cancelReason)
+    registry.settle(run.loopKey, run)
+  })
+  await registry.interruptAndWait()
+  assert.deepEqual(events.map((event) => event.kind), ['turn_started', 'turn_interrupted'])
+  assert.equal(run.abortController.signal.reason, 'application_quit')
+  assert.ok(events[1].meta.finishedAt - events[1].meta.startedAt >= 30_000)
+})
 
 function createRun({
   loopKey,
@@ -176,4 +198,22 @@ test('settling an older replaced run never removes its replacement', async () =>
 
   assert.deepEqual(registry.list().map((run) => run.turnId), ['turn-new'])
   assert.equal(await oldRun.settledPromise, undefined)
+})
+
+test('shutdown still waits for a replaced owner after its replacement settles', async () => {
+  const registry = createChatRunRegistry({ hasTerminal: () => true, settleTimeoutMs: 5 })
+  const oldRun = createRun({ loopKey: 'replaced', threadId: 'thread', turnId: 'old' })
+  const replacement = createRun({ loopKey: 'replaced', threadId: 'thread', turnId: 'new' })
+  registry.register(oldRun)
+  registry.register(replacement)
+  registry.settle(replacement.loopKey, replacement)
+  try {
+    assert.deepEqual(registry.list(), [])
+    const result = await registry.interruptAndWait()
+    assert.equal(result.ok, false)
+    assert.equal(result.matched, 1)
+    assert.equal(result.timedOut, 1)
+    assert.equal(oldRun.settled, false)
+  } finally { registry.settle(oldRun.loopKey, oldRun) }
+  assert.deepEqual(registry.select(), [])
 })

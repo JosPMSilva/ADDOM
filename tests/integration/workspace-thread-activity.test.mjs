@@ -6,7 +6,7 @@ import {
   createUseWorkspaceThreadActivity,
   createWorkspaceThreadActivitySource,
 } from '../../src/renderer/components/workspace/useWorkspaceThreadActivity.js'
-import { resolveWorkspaceThreadActivity } from '../../src/renderer/components/workspace/workspace-thread-activity-state.mjs'
+import { resolveWorkspaceThreadActivity, runningThreadsKey } from '../../src/renderer/components/workspace/workspace-thread-activity-state.mjs'
 import {
   summarizeWorkspaceRailActivity,
 } from '../../src/renderer/components/workspace/workspace-rail-activity-summary.mjs'
@@ -86,10 +86,30 @@ test('activity remains owned by an inactive-project thread until its ID is no lo
   consumer.dispose()
 })
 
+function createPendingApprovals(initial = []) {
+  const ids = new Set(initial)
+  const listeners = new Set()
+  return {
+    getPendingApprovalThreadIds: () => new Set(ids),
+    subscribePendingApprovals: (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    set(threadId, pending) {
+      if (pending) ids.add(threadId)
+      else ids.delete(threadId)
+      for (const listener of listeners) listener()
+    },
+  }
+}
+
 test('activity values normalize approval, blocked, error, and completion events', () => {
   const chat = createChatApi()
+  const approvals = createPendingApprovals()
   const source = createWorkspaceThreadActivitySource({
     getChatApi: () => chat.api,
+    getPendingApprovalThreadIds: approvals.getPendingApprovalThreadIds,
+    subscribePendingApprovals: approvals.subscribePendingApprovals,
     now: () => 20_000,
     setInterval: () => 1,
     clearInterval: () => {},
@@ -98,20 +118,21 @@ test('activity values normalize approval, blocked, error, and completion events'
   const unsubscribe = source.subscribe(() => {})
 
   chat.emit('onApprovalCountdown', { threadId: 'approval', phase: 'start' })
+  approvals.set('approval', true)
   chat.emit('onWriteConflict', { threadId: 'blocked' })
   chat.emit('onApprovalTimeout', { threadId: 'failed' })
   chat.emit('onTurnState', { threadId: 'done', state: 'started' })
   chat.emit('onDone', { threadId: 'done' })
 
   assert.deepEqual(source.getSnapshot(), {
-    approval: 'needs_input',
+    approval: 'needs_approval',
     blocked: 'blocked',
     failed: 'active',
     done: 'completed',
   })
   assert.deepEqual(new Set(Object.values(source.getSnapshot())), new Set([
     'completed',
-    'needs_input',
+    'needs_approval',
     'blocked',
     'active',
   ]))
@@ -120,11 +141,80 @@ test('activity values normalize approval, blocked, error, and completion events'
   consumer.dispose()
 })
 
+test('a finished turn is marked completed only when its end was not seen', () => {
+  for (const withTurnState of [true, false]) {
+    const chat = createChatApi()
+    const source = createWorkspaceThreadActivitySource({ getChatApi: () => chat.api, setInterval: () => 1, clearInterval: () => {} })
+    const consumer = source.createConsumer(['t1', 't2'])
+    const unsubscribe = source.subscribe(() => {})
+    const start = () => chat.emit('onTurnState', { threadId: 't1', state: 'started' })
+    const end = (between = () => {}) => {
+      if (withTurnState) chat.emit('onTurnState', { threadId: 't1', state: 'completed' })
+      if (withTurnState) between()
+      chat.emit('onDone', { threadId: 't1' })
+    }
+
+    // Watched to the end on the thread's first turn, then left.
+    consumer.setForegroundThreadId('t1')
+    start(); end()
+    consumer.setForegroundThreadId('t2')
+    assert.equal(source.getSnapshot().t1, 'idle')
+
+    // Opened before, but left while the next turn runs: the end is news.
+    consumer.setForegroundThreadId('t1')
+    start()
+    consumer.setForegroundThreadId('t2')
+    end()
+    assert.equal(source.getSnapshot().t1, 'completed')
+    consumer.setForegroundThreadId('t1')
+    consumer.setForegroundThreadId('t2')
+    assert.equal(source.getSnapshot().t1, 'idle', 'opening it clears the mark')
+
+    if (withTurnState) {
+      consumer.setForegroundThreadId('t1')
+      start(); end(() => consumer.setForegroundThreadId('t2'))
+      assert.equal(source.getSnapshot().t1, 'idle', 'left between the two end events')
+    }
+    unsubscribe()
+    consumer.dispose()
+  }
+})
+
+test('an answered approval returns the thread to active while the approved tool still runs', () => {
+  const chat = createChatApi()
+  const approvals = createPendingApprovals()
+  const source = createWorkspaceThreadActivitySource({
+    getChatApi: () => chat.api,
+    getPendingApprovalThreadIds: approvals.getPendingApprovalThreadIds,
+    subscribePendingApprovals: approvals.subscribePendingApprovals,
+    now: () => 25_000,
+    setInterval: () => 1,
+    clearInterval: () => {},
+  })
+  const consumer = source.createConsumer(['long-command'])
+  const unsubscribe = source.subscribe(() => {})
+
+  chat.emit('onTurnState', { threadId: 'long-command', state: 'started' })
+  chat.emit('onApprovalCountdown', { threadId: 'long-command', phase: 'start' })
+  approvals.set('long-command', true)
+  assert.equal(source.getSnapshot()['long-command'], 'needs_approval')
+
+  // The user answers; the command keeps running and its tool result arrives much later.
+  approvals.set('long-command', false)
+  assert.equal(source.getSnapshot()['long-command'], 'active')
+
+  unsubscribe()
+  consumer.dispose()
+})
+
 test('tool failures remain turn-local while the owning turn is still running', () => {
   let nowMs = 30_000
   const chat = createChatApi()
+  const approvals = createPendingApprovals()
   const source = createWorkspaceThreadActivitySource({
     getChatApi: () => chat.api,
+    getPendingApprovalThreadIds: approvals.getPendingApprovalThreadIds,
+    subscribePendingApprovals: approvals.subscribePendingApprovals,
     now: () => nowMs,
     setInterval: () => 1,
     clearInterval: () => {},
@@ -161,6 +251,9 @@ test('activity precedence merges persisted state with live questions and foregro
     live: { hasPendingQuestion: true, hasBlockedConflict: true, hasError: true, isRunning: true },
   }), 'needs_input')
   assert.equal(resolveWorkspaceThreadActivity({
+    live: { hasPendingApproval: true, hasPendingQuestion: true, isRunning: true },
+  }), 'needs_approval')
+  assert.equal(resolveWorkspaceThreadActivity({
     live: { hasBlockedConflict: true, hasError: true, isRunning: true },
   }), 'blocked')
   assert.equal(resolveWorkspaceThreadActivity({
@@ -191,29 +284,6 @@ test('collapsed rail summary reports the count for the highest-priority hidden s
     five: 'idle',
   }), { activity: 'needs_input', count: 2 })
   assert.deepEqual(summarizeWorkspaceRailActivity({ one: 'idle' }), { activity: 'idle', count: 0 })
-})
-
-test('question request remains owned by its hidden thread until cleared', () => {
-  const chat = createChatApi()
-  const source = createWorkspaceThreadActivitySource({
-    getChatApi: () => chat.api,
-    now: () => 40_000,
-    setInterval: () => 1,
-    clearInterval: () => {},
-  })
-  const consumer = source.createConsumer(['foreground', 'hidden'])
-  consumer.setForegroundThreadId('foreground')
-  const unsubscribe = source.subscribe(() => {})
-
-  chat.emit('onQuestionUserRequested', { threadId: 'hidden', turnId: 'turn-hidden' })
-  assert.equal(source.getSnapshot().hidden, 'needs_input')
-  assert.equal(source.getSnapshot().foreground, 'idle')
-
-  chat.emit('onQuestionUserCleared', { threadId: 'hidden', turnId: 'turn-hidden' })
-  assert.equal(source.getSnapshot().hidden, 'active')
-
-  unsubscribe()
-  consumer.dispose()
 })
 
 function createNullHostContainer() {
@@ -360,45 +430,6 @@ test('owning-cache refresh failure attaches an error and always releases the men
   assert.equal(canDismissWorkspaceThreadMenu(pending), true)
 })
 
-test('two mounted consumers share one bridge registration and cleanup after the last subscriber', () => {
-  const chat = createChatApi()
-  let intervalStarts = 0
-  let intervalStops = 0
-  const source = createWorkspaceThreadActivitySource({
-    getChatApi: () => chat.api,
-    setInterval: () => {
-      intervalStarts += 1
-      return intervalStarts
-    },
-    clearInterval: () => {
-      intervalStops += 1
-    },
-  })
-  const drawer = source.createConsumer(['t1'])
-  const tree = source.createConsumer(['t1', 't2'])
-  const unsubscribeDrawer = source.subscribe(() => {})
-  const unsubscribeTree = source.subscribe(() => {})
-
-  for (const count of chat.subscribeCalls.values()) assert.equal(count, 1)
-  assert.equal(intervalStarts, 1)
-
-  unsubscribeDrawer()
-  for (const count of chat.unsubscribeCalls.values()) assert.equal(count, 0)
-
-  unsubscribeTree()
-  for (const count of chat.unsubscribeCalls.values()) assert.equal(count, 1)
-  assert.equal(intervalStops, 1)
-
-  // Strict Mode remount registers one fresh effective subscription set.
-  const unsubscribeRemount = source.subscribe(() => {})
-  for (const count of chat.subscribeCalls.values()) assert.equal(count, 2)
-  unsubscribeRemount()
-  for (const count of chat.unsubscribeCalls.values()) assert.equal(count, 2)
-
-  drawer.dispose()
-  tree.dispose()
-})
-
 test('workspace thread row and menu expose dense accessible explicit-owner contracts', () => {
   const rowSource = fs.readFileSync(
     new URL('../../src/renderer/components/workspace/WorkspaceThreadRow.jsx', import.meta.url),
@@ -426,17 +457,55 @@ test('workspace thread row and menu expose dense accessible explicit-owner contr
   assert.match(rowSource, /aria-expanded=\{menuOpen\}/)
   assert.match(rowSource, /activityLabel/)
   assert.match(menuSource, /createPortal/)
-  assert.match(menuSource, /role="menu"/)
+  assert.match(menuSource, /role=\{renaming \? 'group' : 'menu'\}/)
   assert.match(menuSource, /role="menuitem"/)
   assert.match(menuSource, /requestAnimationFrame/)
-  assert.match(menuSource, /event\.key === 'Escape'/)
+  assert.match(menuSource, /usePopupKeyboard\(/)
   assert.match(menuSource, /data-ui="workspace-thread-rename-input"/)
   assert.match(menuSource, /data-focus-origin=\{renameFocusOrigin\}/)
-  assert.match(menuSource, /focus-visible:outline-none/)
   assert.match(menuSource, /bg-surface-panel-alt/)
   assert.match(runtimeStyles, /\[data-ui="workspace-thread-rename-input"\]\[data-focus-origin="pointer"\]:focus-visible/)
   assert.match(treeSource, /useWorkspaceThreadActivity/)
   assert.match(controllerSource, /reportError: false, throwOnError: true/)
   assert.match(controllerSource, /loadProjectThreads\(projectId, \{ force: true \}\)/)
   assert.doesNotMatch(`${rowSource}\n${menuSource}\n${treeSource}\n${controllerSource}`, /\.(?:cancel|stop|abort)\s*\(/)
+})
+
+test('the running-threads key changes only when a turn starts or ends', () => {
+  const running = runningThreadsKey({ b: 'active', a: 'active', c: 'completed', d: 'idle' })
+  assert.equal(running, 'a|b')
+  assert.equal(runningThreadsKey({ a: 'active', b: 'active', c: 'idle', d: 'needs_approval' }), running)
+  assert.equal(runningThreadsKey({ a: 'active', b: 'completed' }), 'a')
+  assert.equal(runningThreadsKey({}), '')
+  // The project list reloads on that change, so a turn moves its project's time and place.
+  const source = fs.readFileSync('src/renderer/components/workspace/WorkspaceProjectTree.jsx', 'utf8')
+  assert.match(source, /runningThreadsKey\(activityByThreadId\)[\s\S]*loadProjects\(\{ quiet: true \}\)/)
+})
+
+test('streamed chunks within the heartbeat interval that change nothing do not recompute activity', () => {
+  const chat = createChatApi()
+  let passes = 0
+  let nowMs = 30_000
+  const source = createWorkspaceThreadActivitySource({
+    getChatApi: () => chat.api,
+    getPendingApprovalThreadIds: () => { passes += 1; return new Set() },
+    subscribePendingApprovals: () => () => {},
+    now: () => nowMs,
+    setInterval: () => 1,
+    clearInterval: () => {},
+  })
+  const consumer = source.createConsumer(['busy'])
+  const unsubscribe = source.subscribe(() => {})
+  chat.emit('onTurnState', { threadId: 'busy', state: 'started' })
+  const afterStart = passes
+  for (let index = 0; index < 50; index += 1) chat.emit('onChunk', { threadId: 'busy' })
+  assert.equal(passes, afterStart, 'unchanged chunks inside the interval do no pass')
+  chat.emit('onToolResult', { threadId: 'busy', denyReason: 'conflict' })
+  assert.equal(passes, afterStart + 1, 'a chunk that changes a field still applies')
+  assert.equal(source.getSnapshot().busy, 'blocked')
+  nowMs += 2_500
+  chat.emit('onChunk', { threadId: 'busy' })
+  assert.equal(passes, afterStart + 2, 'the heartbeat itself still lands once per interval')
+  unsubscribe()
+  consumer.dispose()
 })

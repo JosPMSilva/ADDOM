@@ -15,7 +15,6 @@ const manifest = JSON.parse(fs.readFileSync(path.join(fixtureRoot, 'manifest.jso
 const providerMatrix = [
   { providerId: 'openai', modelId: 'gpt-5.4' },
   { providerId: 'openai', modelId: 'gpt-5.3-codex' },
-  { providerId: 'cursor', modelId: 'composer-2.5' },
   { providerId: 'openrouter', modelId: 'anthropic/claude-sonnet-5' },
 ]
 const locales = ['en', 'de', 'ja', 'en-XA']

@@ -8,10 +8,9 @@ import {
 import {
   resolveAssistantPhaseForTurn,
   resolveOpenAIAssistantPhase,
-  resolveOpenAIAccountAssistantPhase,
 } from '../../src/main/chat/assistant-phase-policy.mjs'
 
-test('resolveOpenAIAssistantPhase normalizes equivalent unphased OpenAI stream activity to commentary across auth transports', () => {
+test('resolveOpenAIAssistantPhase normalizes equivalent unphased OpenAI stream activity to commentary across transports', () => {
   assert.equal(resolveOpenAIAssistantPhase({
     modelId: 'gpt-5.4',
     transportMode: 'responses_stream',
@@ -24,13 +23,6 @@ test('resolveOpenAIAssistantPhase normalizes equivalent unphased OpenAI stream a
     transportMode: 'responses_websocket_experimental',
     authMethod: 'api_key',
     activityKind: 'response.output_text.delta',
-  }), ASSISTANT_PHASE_COMMENTARY)
-
-  assert.equal(resolveOpenAIAssistantPhase({
-    modelId: 'gpt-5.4',
-    transportMode: 'codex_app_server_chatgpt',
-    authMethod: 'account',
-    activityKind: 'item/agentMessage/delta',
   }), ASSISTANT_PHASE_COMMENTARY)
 })
 
@@ -57,15 +49,6 @@ test('resolveOpenAIAssistantPhase preserves explicit phase and keeps unsupported
     authMethod: 'api_key',
     activityKind: 'text-delta',
   }), '')
-})
-
-test('resolveOpenAIAccountAssistantPhase remains a compatible wrapper around the shared OpenAI phase policy', () => {
-  assert.equal(resolveOpenAIAccountAssistantPhase({
-    modelId: 'gpt-5.4',
-    transportMode: 'codex_app_server_chatgpt',
-    authMethod: 'account',
-    activityKind: 'item/agentMessage/delta',
-  }), ASSISTANT_PHASE_COMMENTARY)
 })
 
 test('resolveAssistantPhaseForTurn remains provider-scoped', () => {

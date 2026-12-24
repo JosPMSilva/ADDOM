@@ -1,4 +1,6 @@
-export const PROGRESSIVE_EXECUTION_PERSIST_INTERVAL_MS = 250
+// Each write rewrites the stored row with the whole text so far; a restored turn keeps at most one
+// second less than the window showed, and phase changes and the end of the step write at once.
+export const PROGRESSIVE_EXECUTION_PERSIST_INTERVAL_MS = 1_000
 
 function executionProgressiveKey(kind, round, reasoningSegment = null) {
   const prefix = kind === 'execution_reasoning_chunk' ? 'execution_reasoning' : 'execution_commentary'

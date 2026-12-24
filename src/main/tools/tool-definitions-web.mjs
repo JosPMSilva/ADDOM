@@ -1,19 +1,20 @@
-/** Extracted tool schemas. */
+export const BROWSER_CONSENT_GUIDANCE = 'For cookie/consent dialogs, choose Reject or Necessary only when available. If neither option exists, ask the user before accepting cookies or consent; never choose Accept all on your own.'
+const BROWSER_READ_GUIDANCE = ' Use read_text for page text; execute_js may require additional approval.'
 
 export const WEB_AND_COMMAND_TOOLS = [
 {
     name: 'fetch_page',
-    description: 'Fetch a public HTTP/HTTPS page and return readable text. Use this for documentation or fresh web context. For blocked direct fetches (401/403/429/503 or challenge pages), do not loop direct retries in the same turn; use robots.txt and text-mirror routes for fallback evidence. Private IPs and localhost are blocked.',
+    description: 'Fetch a public HTTP/HTTPS page and return readable text. Use this for documentation or fresh web context. For blocked direct fetches (401/403/429/503 or challenge pages), do not loop direct retries in the same turn and do not route through third-party reader or mirror services; report the page as blocked. Private IPs and localhost are blocked.',
     parameters: {
       type: 'object',
       properties: {
         url: {
           type: 'string',
-          description: 'The full URL to fetch, e.g. "https://example.com/docs".',
+          description: 'The full URL.',
         },
         reason: {
           type: 'string',
-          description: 'Brief explanation of why you need this URL and what fallback role it serves (direct probe, robots, mirror, or corroboration).',
+          description: 'Why you need this URL.',
         },
       },
       required: ['url', 'reason'],
@@ -21,105 +22,169 @@ export const WEB_AND_COMMAND_TOOLS = [
   },
   {
     name: 'browser_action',
-    description: 'ADDOM-native browser automation. Control a real browser for pages that require JavaScript rendering, interaction, screenshots, accessibility trees, local dev-session inspection, or UI diagnostics. Prefer inspect/find_elements/list_options before guessing selectors or using execute_js. Use console_messages/network_errors for recent page errors and failed requests. Use this directly for browser UI work; do not install screenshot/browser packages or run external browser CLI workflows to get browser automation. Prefer fetch_page for static public docs. Launch/close are lightweight. Navigation and interaction approvals are handled by ADDOM runtime policy.',
+    description: 'A real browser built into ADDOM, for JavaScript pages, interaction, screenshots and UI diagnostics. Never install browser packages or run browser CLIs. Prefer inspect/find_elements/list_options over guessing selectors; console_messages/network_errors show page errors. The page shows in the browser panel beside the chat, with up to 10 tabs, shared with the user. The browser skill (addom://skills/browser/SKILL.md) covers screenshots, tabs and project files. Offered in every mode; runtime enforces read-only modes. Delegated helpers do not get it. ' + BROWSER_CONSENT_GUIDANCE + BROWSER_READ_GUIDANCE,
     parameters: {
       type: 'object',
       properties: {
+        // Some providers make the model write every field, in this order: the ones an action needs come first,
+        // so it reaches them before a long run of unused options.
         action: {
           type: 'string',
-          description: 'The browser action to perform.',
+          description: 'Inputs by action: navigate:url; find_elements:query; type/hover/wait_for:selector; click/double_click/right_click:selector or x,y; drag:selector or x,y, plus to_selector or to_x,to_y; answer_dialog/answer_download:accept; emulate:color_scheme or offline; type also needs text (empty string clears); fill_form:fields, to fill many at once; press:key, with selector to focus that element first; upload_file:path; open_file:path; execute_js:code; switch_tab:tab; select_option:selector plus value or label. Example: {"action":"wait_for","selector":"main"}. Other options are action-specific; omit unrelated fields.',
           enum: [
-            'launch', 'inspect', 'find_elements', 'list_options', 'console_messages', 'network_errors',
+            'launch', 'set_viewport', 'emulate', 'inspect', 'find_elements', 'list_options', 'console_messages', 'network_errors',
             'navigate', 'screenshot', 'execute_js',
-            'click', 'type', 'read_text', 'close',
+            'click', 'double_click', 'right_click', 'drag', 'answer_dialog', 'answer_download', 'type', 'fill_form', 'press', 'upload_file', 'read_text', 'close',
             'scroll', 'wait_for', 'get_page_info', 'select_option', 'hover',
             'start_recording', 'stop_recording', 'accessibility_tree',
+            'list_tabs', 'new_tab', 'switch_tab', 'close_tab', 'open_file',
           ],
         },
         url: {
           type: 'string',
-          description: 'URL to navigate to when action is "navigate".',
+        },
+        tab: {
+          type: 'integer',
+          description: 'Tab number from list_tabs, for switch_tab and close_tab (close_tab without it closes the tab in use). Page actions given it act on that tab.',
+          minimum: 1,
         },
         selector: {
           type: 'string',
-          description: 'CSS selector for element interaction actions, inspect scoping, find_elements selector mode, or list_options select targets.',
+          description: 'CSS selector for element actions, screenshot, inspect, find_elements or list_options. upload_file: input[type="file"]; optional if the page has one or just asked. find_elements with mode="text" finds one.',
+        },
+        code: {
+          type: 'string',
+        },
+        text: {
+          type: 'string',
+          description: 'type: replaces the field. answer_dialog: a prompt\'s answer.',
+        },
+        fields: {
+          type: 'array',
+          description: 'The fields of one form, each with a selector, or x and y in a PDF. Omit text to tick a box or option.',
+          items: {
+            type: 'object',
+            properties: { selector: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, text: { type: 'string' } },
+          },
+        },
+        key: {
+          type: 'string',
+          description: 'press: one real key or combination, like "Enter" or "ControlOrMeta+Shift+K". Without selector: the focused element. Ctrl+N, Ctrl+T or Ctrl+W never reach the page.',
+          maxLength: 32,
+        },
+        value: {
+          type: 'string',
+        },
+        label: {
+          type: 'string',
         },
         query: {
           type: 'string',
-          description: 'Search text for "find_elements". Matches visible element text, role, label/name, placeholder, title, value, or selector depending on mode.',
+          description: 'find_elements: what to find.',
+        },
+        path: {
+          type: 'string',
+          minLength: 1,
+          description: 'One project file; files outside the project are blocked. open_file: dot files and folders never open. upload_file: the file to select; the page gets its contents and may send it at once, so it needs approval.',
+        },
+        accept: { type: 'boolean', description: 'true: OK, or save to Downloads.' },
+        x: { type: 'number', description: 'CSS pixels of the visible page, for maps and canvases.' },
+        y: { type: 'number' },
+        to_selector: { type: 'string' },
+        to_x: { type: 'number' },
+        to_y: { type: 'number' },
+        color_scheme: { type: 'string', enum: ['dark', 'light', 'auto'] },
+        offline: { type: 'boolean' },
+        download_id: { type: 'integer' },
+        region: {
+          type: 'object',
+          description: 'screenshot: part of the visible page, in CSS pixels.',
+          properties: { x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' } },
+          required: ['x', 'y', 'width', 'height'],
+        },
+        full_page: {
+          type: 'boolean',
+          description: 'screenshot: the whole page; long pages reach you scaled down.',
+        },
+        print: { type: 'string', enum: ['A4', 'Letter'], description: 'screenshot: the whole page as printed.' },
+        print_page: { type: 'integer' },
+        capture_after_ms: { type: 'integer', description: 'With an input action (click, press, select_option…): also a screenshot this long after, mid-animation.' },
+        name: {
+          type: 'string',
+          description: 'start_recording: a short file name, like "checkout-flow".',
+          maxLength: 60,
         },
         mode: {
           type: 'string',
-          description: 'Search mode for "find_elements". Use "auto" unless you know the fact type.',
+          description: 'find_elements.',
           enum: ['auto', 'text', 'role', 'label', 'name', 'placeholder', 'title', 'selector'],
           default: 'auto',
         },
         limit: {
           type: 'integer',
-          description: 'Maximum rows returned for inspect, find_elements, list_options, console_messages, or network_errors. inspect/list_options/diagnostics cap at 100; find_elements caps at 50.',
+          description: 'Max rows (find_elements: up to 50).',
           default: 50,
           minimum: 1,
           maximum: 100,
         },
         level: {
           type: 'string',
-          description: 'Optional console level filter for "console_messages". Use "error" to include page errors.',
+          description: 'console_messages: "error" includes page errors.',
           enum: ['debug', 'info', 'log', 'warning', 'error', 'pageerror'],
         },
         status: {
           type: 'integer',
-          description: 'Optional exact HTTP status filter for "network_errors", such as 404 or 500.',
+          description: 'network_errors: exact HTTP status.',
           minimum: 100,
           maximum: 599,
         },
         type: {
           type: 'string',
-          description: 'Optional resource type filter for "network_errors", such as document, fetch, xhr, script, or image.',
+          description: 'network_errors: resource type, like fetch or script.',
         },
         include_hidden: {
           type: 'boolean',
-          description: 'Include hidden elements for inspect or find_elements.',
+          description: 'inspect, find_elements.',
           default: false,
         },
         element_index: {
           type: 'integer',
-          description: 'Element index returned by inspect/find_elements when using list_options without a selector.',
-        },
-        text: {
-          type: 'string',
-          description: 'Text to type when action is "type".',
-        },
-        code: {
-          type: 'string',
-          description: 'JavaScript code to execute in the active page when action is "execute_js".',
+          description: 'Index from inspect/find_elements, for list_options without a selector.',
         },
         headless: {
           type: 'boolean',
-          description: 'Launch browser in headless mode. Only used with "launch".',
+          description: 'launch: keep the page out of the panel.',
           default: false,
+        },
+        preset: {
+          type: 'string',
+          description: 'Page size for "set_viewport": fit (follows the browser panel\'s size), desktop 1440x900, laptop 1280x800, tablet 768x1024 or phone 390x844; or width and height.',
+          enum: ['fit', 'desktop', 'laptop', 'tablet', 'phone'],
+        },
+        width: {
+          type: 'integer',
+          description: 'set_viewport: CSS pixels.',
+          minimum: 240,
+          maximum: 3840,
+        },
+        height: {
+          type: 'integer',
+          minimum: 240,
+          maximum: 3840,
         },
         direction: {
           type: 'string',
-          description: 'Scroll direction for "scroll".',
           enum: ['up', 'down'],
           default: 'down',
         },
         amount: {
           type: 'integer',
-          description: 'Scroll amount in pixels for "scroll".',
+          description: 'scroll: pixels.',
           default: 500,
-        },
-        value: {
-          type: 'string',
-          description: 'Option value for "select_option".',
-        },
-        label: {
-          type: 'string',
-          description: 'Option label for "select_option".',
         },
         timeout_ms: {
           type: 'integer',
-          description: 'Timeout in milliseconds for "wait_for" (default 5000, max 30000).',
+          description: 'wait_for only.',
           default: 5000,
           minimum: 1000,
           maximum: 30000,
@@ -130,23 +195,28 @@ export const WEB_AND_COMMAND_TOOLS = [
   },
   {
     name: 'run_command',
-    description: 'Execute a shell command in the project root or an optional subdirectory. Use it for builds, tests, scripts, and project-local installs. Adapt syntax to the runtime context instead of asking for the OS. Set background=true for long-running servers or watchers. For missing dependencies, run install commands according to active permission mode and runtime policy rather than writing textual approval requests. Prefer project-local installs over global or system-wide changes. If runtime policy blocks or reroutes the command, follow that result instead of trying a bypass.',
+    description: 'Execute a shell command in the project root or subdirectory for builds, tests, scripts, and project-local installs. Adapt syntax to the runtime context. Set background=true for noninteractive servers or watchers; use terminal_session_open when a visible terminal or interactive input is needed. Set wake_on_exit=true for long finite commands (suites, builds, installs) to detach and wake you on exit instead of polling. Run installs under active permission mode instead of writing textual approval requests; follow if runtime policy blocks or reroutes.',
     parameters: {
       type: 'object',
       properties: {
+        reason: {
+          type: 'string',
+          description: 'Optional short explanation of why this command is needed.',
+          maxLength: 1000,
+        },
         command: {
           type: 'string',
           description: 'The shell command to execute, e.g. "npm install", "npm test", or "python -m pytest".',
         },
         timeout_ms: {
           type: 'number',
-          description: 'Optional timeout in milliseconds. Defaults to 300000 (5 minutes).',
-          default: 300000,
+          description: 'Optional timeout in milliseconds. Defaults to 180000 (3 minutes).',
+          default: 180000,
         },
         shell: {
           type: 'string',
-          description: 'Optional shell preference: auto, powershell, cmd, bash, wsl, or sh.',
-          enum: ['auto', 'powershell', 'cmd', 'bash', 'wsl', 'sh'],
+          description: 'Optional shell preference: auto, powershell (pwsh is the same), cmd, bash, wsl, or sh.',
+          enum: ['auto', 'powershell', 'pwsh', 'cmd', 'bash', 'wsl', 'sh'],
           default: 'auto',
         },
         cwd: {
@@ -154,18 +224,41 @@ export const WEB_AND_COMMAND_TOOLS = [
           description: 'Optional working directory relative to project root (e.g. "frontend" or "packages/api").',
           default: '.',
         },
-        workdir: {
-          type: 'string',
-          description: 'Compatibility alias for `cwd`. Optional working directory relative to project root.',
-          default: '.',
-        },
         background: {
           type: 'boolean',
-          description: 'If true, starts the command detached and returns immediately. Use for long-running servers/watchers.',
+          description: 'If true, starts detached and returns immediately. Use for persistent servers/watchers.',
+          default: false,
+        },
+        wake_on_exit: {
+          type: 'boolean',
+          description: 'For long finite commands (suites, builds, installs): implies background=true and wakes you with exit status and output tail on exit, even if you pause your turn. Not for persistent servers.',
           default: false,
         },
       },
       required: ['command'],
     },
-  }
+  },
+  {
+    name: 'list_background_commands',
+    description: 'List ADDOM-managed background commands for this project (job IDs, command, cwd, shell, thread, status). Pass include_finished for recent ended jobs (last 10 per thread). Pass job_id for output tail (max 8,000 chars, untrusted data) and since cursor for incremental output. Pass wait=true (with optional wait_seconds) to wait without polling until job_id or this chat\'s wake_on_exit commands settle. ADDOM notifies you when jobs end (and wakes you for wake_on_exit jobs), except jobs from before restart.',
+    parameters: {
+      type: 'object',
+      properties: {
+        job_id: { type: 'string', minLength: 1, description: 'Registered background job ID whose recent output to return, such as bg-123456789-1.' },
+        include_finished: { type: 'boolean', description: 'Also list recently ended jobs (the last 10 per thread).' },
+        since: { type: 'integer', minimum: 0, description: 'With job_id: cursor from an earlier read; returns only new output.' },
+        wait: { type: 'boolean', description: 'Wait until job_id (or this chat\'s wake_on_exit commands) finishes, up to wait_seconds.' },
+        wait_seconds: { type: 'integer', minimum: 1, maximum: 600, description: 'Max wait in seconds when wait=true (default 180, max 600).' },
+      },
+    },
+  },
+  {
+    name: 'stop_background_command',
+    description: 'Stop a registered ADDOM-managed background command and its process tree in the current project. Available only in Execute mode. Use a job ID returned by list_background_commands or a prior run_command background result. Accepts no arbitrary PID; cannot stop another project\'s jobs.',
+    parameters: {
+      type: 'object',
+      properties: { job_id: { type: 'string', minLength: 1, description: 'Registered background job ID, such as bg-123456789-1.' } },
+      required: ['job_id'],
+    },
+  },
 ]

@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 
@@ -546,6 +547,62 @@ export function resolveJdtlsRuntime(projectFolder = '', filePath = '') {
     id: 'jdtls',
     workspaceRoot,
     message: 'jdtls was not found in this project or on PATH.',
+  })
+}
+
+// Toolchain installers put these servers in their own bin folders, which are often not on PATH.
+const TOOLCHAIN_LSP_COMMANDS = Object.freeze({
+  'rust-analyzer': {
+    command: 'rust-analyzer',
+    toolchainDirs: (env, home) => [env.CARGO_HOME && path.join(env.CARGO_HOME, 'bin'), home && path.join(home, '.cargo', 'bin')],
+  },
+  gopls: {
+    command: 'gopls',
+    toolchainDirs: (env, home) => [
+      env.GOBIN,
+      ...cleanString(env.GOPATH).split(path.delimiter).filter(Boolean).map((dir) => path.join(dir, 'bin')),
+      home && path.join(home, 'go', 'bin'),
+    ],
+  },
+})
+
+function findToolchainCommand(command = '', dirs = []) {
+  for (const dir of dirs.map((entry) => cleanString(entry)).filter(Boolean)) {
+    const candidatePath = path.join(dir, command)
+    if (process.platform === 'win32') {
+      const executable = resolveSiblingWindowsCommand(candidatePath)
+      if (executable) return executable
+    } else if (fileExists(candidatePath)) {
+      return candidatePath
+    }
+  }
+  return ''
+}
+
+export function resolveToolchainLspRuntime(providerId = '', projectFolder = '', filePath = '', {
+  env = process.env,
+  homeDir = os.homedir(),
+  resolveSystemCommandFn = resolveSystemCommand,
+} = {}) {
+  const spec = TOOLCHAIN_LSP_COMMANDS[cleanString(providerId)]
+  const workspaceRoot = normalizeWorkspaceRoot(projectFolder)
+  if (!spec) return createMissingResolution({ id: providerId, workspaceRoot, message: `${providerId} is not supported.` })
+  const searchDirs = buildDocumentSearchDirectories(workspaceRoot, filePath)
+  const projectLocalCommand = findProjectLocalCommand(searchDirs, [path.join('bin', spec.command), path.join('.bin', spec.command)])
+  const found = projectLocalCommand
+    ? { source: 'project-local', path: projectLocalCommand }
+    : { source: 'system-installed', path: resolveSystemCommandFn(spec.command) || findToolchainCommand(spec.command, spec.toolchainDirs(env || {}, homeDir)) }
+  if (!found.path) {
+    return createMissingResolution({ id: providerId, workspaceRoot, message: `${spec.command} was not found in this project or on PATH.` })
+  }
+  return createCommandResolution({
+    id: providerId,
+    source: found.source,
+    workspaceRoot,
+    command: found.path,
+    args: [],
+    executablePath: found.path,
+    message: `Using the ${found.source === 'project-local' ? 'project-local' : 'system-installed'} ${spec.command} runtime.`,
   })
 }
 

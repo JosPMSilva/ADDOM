@@ -1,21 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { resolveProviderModelAdapter } from '../../src/main/api-clients/provider-model-adapters.mjs'
+import { resolveProviderModelAdapter } from '../../src/common/api-clients/provider-model-adapters.mjs'
 import { resolveToolReliabilityProfile } from '../../src/main/chat/tool-reliability-profile.mjs'
-
-test('reliability profile marks Codex-local surfaces as high-confidence agentic runtimes', () => {
-  const profile = resolveToolReliabilityProfile({
-    providerId: 'openai',
-    modelId: 'gpt-5.3-codex',
-    adapterProfile: resolveProviderModelAdapter('openai', 'gpt-5.3-codex'),
-    toolSurfaceKind: 'openai_codex_local',
-  })
-
-  assert.equal(profile.profileId, 'codex_local_agentic')
-  assert.equal(profile.reliabilityTier, 'high')
-  assert.equal(profile.patchExposure, 'normal')
-})
 
 test('reliability profile marks hosted OpenAI surfaces as patch-capable curated runtimes', () => {
   const profile = resolveToolReliabilityProfile({
@@ -44,7 +31,7 @@ test('reliability profile marks provider-owned runtimes as constrained', () => {
   assert.equal(profile.shellExposure, 'not_available')
 })
 
-test('reliability profile keeps non-Codex ADDOM-native surfaces on safer write paths', () => {
+test('reliability profile keeps ADDOM\'s own tool routes on safer write paths', () => {
   const curated = resolveToolReliabilityProfile({
     providerId: 'anthropic',
     modelId: 'claude-sonnet-4-6',

@@ -1,3 +1,5 @@
+import { nativeCaptureRoute } from '../chat/native-tool-capture.mjs'
+
 const REDACTED_REASONING = '[REDACTED]'
 
 function normalizeDetailType(value = '') {
@@ -68,4 +70,38 @@ export function extractOpenRouterReasoningFromRawChunk(rawValue = null) {
   }
 
   return extractTextFromOpenRouterReasoningDetails(source.reasoning_details)
+}
+
+/**
+ * The reasoning part a raw chunk belongs to. A streamed `reasoning_details` entry is split over
+ * several chunks that share its `index`, so a new type or index starts a new part.
+ */
+export function openRouterReasoningPartKey(rawValue = null) {
+  const choice = Array.isArray(rawValue?.choices) ? rawValue.choices[0] : null
+  const source = choice?.delta || choice?.message
+  const details = Array.isArray(source?.reasoning_details) ? source.reasoning_details : []
+  const entry = details.find((detail) => detail && typeof detail === 'object' && !isEncryptedReasoningDetail(detail))
+  if (!entry) return ''
+  return `${normalizeDetailType(entry.type)}:${Number(entry.index ?? 0) || 0}`
+}
+
+// Keep replay evidence separate from the visible reasoning lane. Entries are
+// opaque ordered wire values, including repeated indices and encrypted data.
+export function createOpenRouterRawStreamMetaCollector({ modelId, requestContext = {} } = {}) {
+  const route = nativeCaptureRoute({ providerId: 'openrouter', modelId, authMethod: requestContext.authMethod })
+  const details = []
+  let text = ''
+  return {
+    handleRawChunk(rawValue) {
+      const choice = rawValue?.choices?.[0]
+      const source = choice?.delta || choice?.message
+      if (!source) return
+      if (Array.isArray(source.reasoning_details)) details.push(...structuredClone(source.reasoning_details))
+      text += extractOpenRouterReasoningFromRawChunk(rawValue) || String(source.reasoning_content ?? source.reasoning ?? '')
+    },
+    buildHistoryParts() {
+      return details.length ? [{ type: 'reasoning', text,
+        providerOptions: { openrouter: { route, reasoningDetails: structuredClone(details) } } }] : []
+    },
+  }
 }

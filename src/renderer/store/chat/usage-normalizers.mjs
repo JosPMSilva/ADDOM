@@ -1,5 +1,4 @@
 import { normalizeCompactionLifecycle } from '../../../common/chat/compaction-lifecycle.mjs'
-export { reduceAccountContextUsageSnapshot } from '../../../common/chat/account-context-usage-state.mjs'
 
 function asFiniteNumber(value, fallback = 0) {
   const n = Number(value)
@@ -12,6 +11,7 @@ function asTokenCount(value, fallback = 0) {
 }
 
 function asOptionalTokenCount(value) {
+  if (value == null || value === '') return null
   const n = Number(value)
   return Number.isFinite(n) && n >= 0 ? Math.max(0, Math.round(n)) : null
 }
@@ -180,6 +180,17 @@ function resolveOccupancyPlane(payload = {}) {
   }
 }
 
+// Estimated split of one dispatched request, from ADDOM's dispatch envelope,
+// or of the next request right after a compaction. It belongs to that request
+// only, so a payload without it carries none.
+function normalizeContextBreakdown(value = null) {
+  if (!value || typeof value !== 'object') return null
+  const parts = ['fixedTokens', 'summaryTokens', 'historyTokens'].map((key) => asOptionalTokenCount(value[key]))
+  if (parts.some((part) => part === null) || parts[0] + parts[1] + parts[2] <= 0) return null
+  const [fixedTokens, summaryTokens, historyTokens] = parts
+  return { fixedTokens, summaryTokens, historyTokens }
+}
+
 export function normalizeContextUsagePayload(payload = {}, {
   currentTotals = null,
   fallbackThreadId = '',
@@ -258,6 +269,8 @@ export function normalizeContextUsagePayload(payload = {}, {
   return {
     threadId: normalizeText(payload.threadId, normalizeText(fallbackThreadId)),
     turnId: normalizeText(payload.turnId, normalizeText(fallbackTurnId)),
+    ...(payload.providerId ? { providerId: normalizeText(payload.providerId) } : {}),
+    ...(payload.modelId ? { modelId: normalizeText(payload.modelId) } : {}),
     inputTokens,
     outputTokens,
     reasoningTokens,
@@ -294,9 +307,11 @@ export function normalizeContextUsagePayload(payload = {}, {
     providerUsageSemantics: occupancy.providerUsageSemantics,
     usagePlane: normalizeText(payload.usagePlane, 'thread_context'),
     providerUsageAvailable,
-    accountBridgeThreadId: normalizeText(payload.accountBridgeThreadId),
-    accountBridgeTurnId: normalizeText(payload.accountBridgeTurnId),
+    ...(payload.providerSessionBoundary === true ? { providerSessionBoundary: true } : {}),
     contextCompactionGeneration: asTokenCount(payload.contextCompactionGeneration, 0),
+    contextBreakdown: normalizeContextBreakdown(payload.dispatchEnvelope?.scope === 'full_request'
+      ? payload.dispatchEnvelope.breakdown
+      : (occupancy.occupancyMethod === 'compaction_estimate' ? payload.compactionBreakdown : null)),
     contextUsageAnomaly: normalizeText(payload.contextUsageAnomaly),
     contextUsageMonotonicAdjusted: payload.contextUsageMonotonicAdjusted === true,
     providerInputTokens: asOptionalTokenCount(payload.providerInputTokens),
@@ -360,8 +375,6 @@ export function createEmptyContextUsage() {
     providerUsageSemantics: 'estimate_only',
     usagePlane: 'thread_context',
     providerUsageAvailable: false,
-    accountBridgeThreadId: '',
-    accountBridgeTurnId: '',
     contextCompactionGeneration: 0,
     contextUsageAnomaly: '',
     contextUsageMonotonicAdjusted: false,
@@ -407,23 +420,3 @@ export function createEmptyCostEstimate() {
   }
 }
 
-export function createEmptyContinuityStatus() {
-  return {
-    threadId: '',
-    turnId: '',
-    enabled: false,
-    architecture: 'hybrid_tiered',
-    profile: 'balanced',
-    scope: 'thread_project',
-    phase: '',
-    tokenBudget: 0,
-    packetTokens: 0,
-    driftRisk: 'low',
-    sourceRefCount: 0,
-    removedMessages: 0,
-    estimatedBeforeTokens: 0,
-    estimatedAfterTokens: 0,
-    packetId: '',
-    updatedAt: 0,
-  }
-}

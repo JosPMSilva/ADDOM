@@ -6,18 +6,302 @@
   margin-bottom: 1.75rem;
 }
 
+/* Timeline rows contain their margins (flow-root) so measured heights match the layout. The answer's
+   actions row and the 0.5rem row gap add to this, so a turn ends with more space than it has inside. */
+[data-chat-timeline-block] > [data-turn-shell='true'] {
+  margin-bottom: 0.5rem;
+}
+
+/* A reply belongs to the message above it: the message's own actions row is the only space between
+   them, so this takes back the row gap. The reply starts where that row ends and never covers it. */
+[data-chat-timeline-block] > [data-turn-shell='true'][data-turn-shell-lane='user'] {
+  margin-bottom: -0.5rem;
+}
+
+/* A row with nothing to show (a hidden tool row, the user lane of a turn ADDOM started) takes no
+   space and no row gap, as the virtual layout already counts it. */
+[data-chat-timeline-block]:empty {
+  margin-block: 0;
+}
+
 [data-turn-shell='true'] > [data-turn-shell-slot='execution'] + [data-turn-shell-slot='answer'] {
   margin-top: 0.5rem;
 }
 
-[data-turn-shell='true'] > [data-turn-shell-slot='answer'] + [data-turn-shell-slot='files'],
 [data-turn-shell='true'] > [data-turn-shell-slot='execution'] + [data-turn-shell-slot='files'] {
   margin-top: 1.25rem;
 }
 
-[data-turn-shell-slot='files'][data-turn-shell-files-pulse='true'] {
-  outline: 1px solid color-mix(in srgb, var(--color-border-strong) 55%, transparent);
-  outline-offset: 2px;
-  border-radius: 0.5rem;
-  transition: outline-color 200ms ease;
+/* The answer's actions row already spaces it from the file card, which stays attached to the answer. */
+[data-turn-shell='true'] > [data-turn-shell-slot='answer'] + [data-turn-shell-slot='files'] {
+  margin-top: 0.25rem;
+}
+
+/* Under an execution header the turn body is indented to line up with the header status text. */
+[data-turn-shell='true'][data-turn-shell-indent='true'] > :not([data-turn-shell-slot='execution']) {
+  margin-left: 0.75rem;
+}
+
+[data-turn-shell='true'][data-turn-shell-indent='true'] > [data-turn-shell-slot='files'] {
+  margin-left: 0;
+}
+
+[data-ui='message-actions'] button {
+  min-width: 24px;
+  min-height: 24px;
+  font-size: 0.75rem;
+}
+
+/* Keep actions visible on touch; opacity preserves keyboard access on desktop. */
+@media (hover: hover) and (pointer: fine) {
+  [data-ui='chat-message'] [data-ui='message-actions'] {
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+
+  [data-ui='chat-message']:hover [data-ui='message-actions'],
+  [data-ui='chat-message']:focus-within [data-ui='message-actions'] {
+    opacity: 1;
+  }
+
+  /* A failure's technical details wait for the pointer or the keyboard; open, their button stays. */
+  [data-ui='turn-notice-details-toggle'][aria-expanded='false'] {
+    opacity: 0;
+  }
+
+  [data-live-execution-stream-root]:hover [data-ui='turn-notice-details-toggle'],
+  [data-ui='chat-message']:hover [data-ui='turn-notice-details-toggle'],
+  [data-ui='turn-notice-details-toggle']:focus-visible {
+    opacity: 1;
+  }
+
+  /* Retry after a failed or stopped reply, and an open turn details panel, stay in view. */
+  [data-ui='chat-message'] [data-ui='message-actions'][data-retry-visible='true'],
+  [data-ui='chat-message'] [data-ui='message-actions'][data-details-open='true'] {
+    opacity: 1;
+  }
+}
+
+.chat-typo-user-body,
+.chat-typo-user-body code,
+.chat-typo-user-body pre {
+  font-variant-ligatures: none;
+  font-feature-settings: 'liga' 0, 'calt' 0;
+}
+
+@container (width < 20rem) {
+  [data-ui='chat-composer-status-line'] :is([data-ui='provider-model-selector-model-trigger'], [data-ui='chat-composer-reasoning-effort']) {
+    padding-inline: 0.25rem;
+  }
+}
+
+/* Task dock above the composer (ComposerTaskDock.jsx). One column with the composer: its text
+   starts at the composer's text inset. The list opens below the line, so the line rides up with
+   the dock's top edge and never moves sideways; the composer never moves. Hover or focus on the
+   closed dock peeks at the first task (keyboard focus only, not a clicked button); a collapse turns
+   the peek off until the pointer is outside the dock. */
+.composer-task-dock {
+  --task-dock-inset: 1rem;
+  --task-dock-ease: cubic-bezier(0.2, 0, 0, 1);
+  margin-bottom: 0.25rem;
+  border-radius: 0.625rem;
+  transition: background-color 160ms ease;
+}
+.composer-task-dock[data-has-tasks='true'] { cursor: pointer; }
+.composer-task-dock-head {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 1.875rem;
+  align-items: center;
+  gap: 0.125rem 0.5rem;
+  padding-inline: var(--task-dock-inset) calc(var(--task-dock-inset) - 0.375rem);
+}
+.composer-task-dock-toggle {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: 0.375rem;
+  padding-block: 0.25rem;
+  text-align: left;
+  cursor: pointer;
+}
+.composer-task-dock-toggle:focus-visible { outline: none; }
+.composer-task-dock[data-toggle-focus-visible='true'] {
+  box-shadow: 0 0 0 2px rgb(var(--theme-accent-rgb) / 0.45);
+}
+/* Keep the shortcuts together. They can move below the current task in a split pane. */
+.composer-task-dock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.composer-task-dock-notes {
+  display: flex;
+  min-height: 1.625rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 0.375rem;
+  padding: 0.125rem 0.375rem;
+}
+.composer-task-dock-notes:hover { background-color: rgb(var(--theme-surface-border-rgb) / 0.35); }
+.composer-task-dock-notes .tabular-nums { font-weight: 500; color: var(--color-text-secondary); }
+.composer-task-dock[data-open='true'] { background-color: rgb(var(--theme-surface-panel-rgb) / 0.45); }
+.composer-task-dock-notes:focus-visible { outline: 2px solid rgb(var(--theme-accent-rgb) / 0.45); outline-offset: 1px; }
+.composer-task-dock-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms var(--task-dock-ease);
+}
+.composer-task-dock-inner {
+  min-height: 0;
+  overflow: hidden;
+  transition: min-height 180ms var(--task-dock-ease);
+}
+.composer-task-dock-list {
+  max-height: 40vh;
+  overflow: auto;
+  padding: 0.1875rem var(--task-dock-inset) 0.5rem;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+/* Peek: the closed dock, hovered (data-hover, tracked in JS; :hover goes stale while the dock
+   resizes under the pointer) or keyboard-focused, but not through the notes count. */
+.composer-task-dock[data-has-tasks='true'][data-open='false']:not([data-peek='off']):is([data-hover='true'], [data-toggle-focus-visible='true']) {
+  background-color: rgb(var(--theme-surface-panel-rgb) / 0.45);
+}
+.composer-task-dock[data-has-tasks='true'][data-open='false']:not([data-peek='off']):is([data-hover='true'], [data-toggle-focus-visible='true']) .composer-task-dock-inner {
+  min-height: 0.8125rem;
+}
+.composer-task-dock[data-has-tasks='true'][data-open='false']:not([data-peek='off']):is([data-hover='true'], [data-toggle-focus-visible='true']) .composer-task-dock-list {
+  opacity: 0.7;
+  /* A mask reads only alpha: the keyword paints nothing. Both stops are lengths inside the 0.8125rem
+     the peek shows: a percentage is of the whole list, which put the fade below the cut. */
+  mask-image: linear-gradient(black 0.25rem, transparent 0.8125rem);
+}
+/* Open, the line's status icon and current task fade out (the rows show them); closing brings them
+   back as the list folds. Opacity only, so nothing on the line moves. */
+.composer-task-dock-status,
+.composer-task-dock-current { transition: opacity 180ms ease 60ms; }
+/* The line's icon slot is as wide as a row's mark (14px) and ends a row's gap (0.5rem) from the text,
+   so "Tasks n/m" starts where the task text starts and the icons share a centre. */
+.composer-task-dock-status {
+  width: 14px;
+  justify-content: center;
+  margin-right: calc(0.5rem - 0.375rem);
+}
+.composer-task-dock[data-open='true'] :is(.composer-task-dock-status, .composer-task-dock-current) {
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.composer-task-dock[data-open='true'] .composer-task-dock-wrap { grid-template-rows: 1fr; }
+.composer-task-dock[data-open='true'] .composer-task-dock-list { opacity: 1; transition: opacity 180ms ease 60ms; }
+@media (prefers-reduced-motion: reduce) {
+  .composer-task-dock,
+  .composer-task-dock * { transition: none !important; }
+}
+
+/* Entry animations fill backwards only: an opacity or transform animation that keeps its end frame
+   keeps every row a stacking context, and a row's tooltip then paints under the next row. */
+
+/* A turn just sent: its block comes down out of the prompt. */
+@keyframes addom-turn-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.addom-turn-enter {
+  animation: addom-turn-enter 160ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+/* The live block's steps open under the header, and each new step eases in. */
+@keyframes addom-row-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.addom-stream-body-enter,
+[data-ui="canonical-execution-stream"][data-live="true"] > * {
+  animation: addom-row-enter 220ms ease-out backwards;
+}
+
+/* Waiting for the first step: a soft band runs along the header's lower edge. */
+@keyframes addom-wait-bar {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.addom-wait-bar {
+  position: absolute;
+  right: 12px;
+  bottom: 0;
+  left: 12px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.addom-wait-bar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(90deg,
+      transparent,
+      rgb(var(--theme-text-secondary-rgb) / 0.9),
+      transparent);
+  animation: addom-wait-bar 1.4s ease-in-out infinite;
+}
+
+/* Reduced motion: fades only, and the band holds still. */
+@keyframes addom-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .addom-turn-enter,
+  .addom-stream-body-enter,
+  [data-ui="canonical-execution-stream"][data-live="true"] > * {
+    animation: addom-fade-in 160ms ease-out backwards;
+  }
+
+  .addom-wait-bar::before {
+    width: 100%;
+    animation: none;
+    background: rgb(var(--theme-text-secondary-rgb) / 0.25);
+  }
 }

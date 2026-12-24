@@ -36,12 +36,12 @@ function createRegistry({ runs = [], settleResult = null } = {}) {
   }
 }
 
-test('disposal impact reports only active runs inside the requested scope', () => {
+test('disposal impact reports only active runs inside the requested scope', async () => {
   const registry = createRegistry({
     runs: [PROJECT_A_RUN, { ...PROJECT_A_RUN, projectId: 'project-b', threadId: 'thread-b' }],
   })
 
-  assert.deepEqual(getWorkspaceDisposalImpact({
+  assert.deepEqual(await getWorkspaceDisposalImpact({
     runRegistry: registry,
     scope: 'project',
     projectId: 'project-a',
@@ -49,6 +49,7 @@ test('disposal impact reports only active runs inside the requested scope', () =
     ok: true,
     requiresStop: true,
     activeRuns: [PROJECT_A_RUN],
+    backgroundJobs: [],
   })
 })
 
@@ -68,6 +69,7 @@ test('active work blocks mutation until stop is explicitly authorized', async ()
     ok: false,
     error: 'active_work_requires_stop',
     activeRuns: [PROJECT_A_RUN],
+    backgroundJobs: [],
   })
   assert.equal(mutationCalls, 0)
   assert.equal(registry.calls.some(([name]) => name === 'cancelAndWait'), false)
@@ -114,7 +116,7 @@ test('reversible workspace settlement stops scoped work without a mutation', asy
     stopActive: true,
   })
 
-  assert.deepEqual(result, { ok: true, activeRuns: [PROJECT_A_RUN] })
+  assert.deepEqual(result, { ok: true, activeRuns: [PROJECT_A_RUN], backgroundJobs: [] })
   assert.deepEqual(registry.calls.find(([name]) => name === 'cancelAndWait')[1], { projectId: 'project-a' })
 })
 
@@ -170,6 +172,7 @@ test('settlement timeout preserves workspace data', async () => {
     ok: false,
     error: 'active_work_settlement_timeout',
     activeRuns: [PROJECT_A_RUN],
+    backgroundJobs: [],
   })
   assert.equal(mutationCalls, 0)
 })
@@ -199,6 +202,7 @@ test('workspace IPC exposes structured preflight and blocks cleanup before datab
     ok: false,
     error: 'active_work_requires_stop',
     activeRuns: [PROJECT_A_RUN],
+    backgroundJobs: [],
   })
   assert.deepEqual(disposed, [])
 })
@@ -219,7 +223,7 @@ test('workspace IPC exposes non-mutating active-work settlement for project arch
     stopActive: true,
   })
 
-  assert.deepEqual(result, { ok: true, activeRuns: [PROJECT_A_RUN] })
+  assert.deepEqual(result, { ok: true, activeRuns: [PROJECT_A_RUN], backgroundJobs: [] })
   assert.equal(registry.calls.some(([name]) => name === 'cancelAndWait'), true)
 })
 
@@ -257,6 +261,7 @@ test('renderer disposal intent switches to one focused stop action only when nee
     requiresStop: true,
     confirmLabel: 'Stop and delete',
     message: 'Active work in this thread will stop before deletion.',
+    backgroundJobs: [],
   })
 
   const prepared = await prepareWorkspaceDisposalIntent({

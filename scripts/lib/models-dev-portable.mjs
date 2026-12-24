@@ -1,8 +1,28 @@
-import { readdir, readFile } from 'node:fs/promises'
+// Reads a Windows-portable export of the models.dev repository.
+//
+// models.dev model files use schema 2 (`schema = 2`, since 2026-10-19). ADDOM's
+// catalog generator reads the flat v1 model shape that models.dev publishes in
+// its v1 API, so this loader translates every file the way upstream's own
+// reader does (packages/core/src/translate.ts and generate.ts in
+// https://github.com/anomalyco/models.dev), keeping only the fields ADDOM uses.
+// TOML is parsed with smol-toml (TOML 1.0; README of 1.9.1, read 2026-12-12):
+// integers come back as numbers; tables are null-prototype objects (seen live).
+
+import { access, readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
+
+import { parse as parseToml } from 'smol-toml'
 
 function trimString(value = '') {
   return String(value || '').trim()
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function withoutUndefined(value = {}) {
+  return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined))
 }
 
 export const MODELS_DEV_PROVIDER_ID_MAP = Object.freeze({
@@ -16,208 +36,371 @@ export function mapModelsDevProviderId(upstreamProviderId = '') {
   return MODELS_DEV_PROVIDER_ID_MAP[normalized] || normalized
 }
 
-function escapeJsonControlChars(value = '') {
-  return Array.from(String(value || ''), (char) => {
-    const code = char.charCodeAt(0)
-    if (code > 0x1f) return char
-    switch (char) {
-      case '\b': return '\\b'
-      case '\f': return '\\f'
-      case '\n': return '\\n'
-      case '\r': return '\\r'
-      case '\t': return '\\t'
-      default: return `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`
-    }
-  }).join('')
+// Upstream file names may hold characters Windows forbids (model ids such as
+// `deepseek/deepseek-r1:free`). The export writes each one as `__<code>__`;
+// the loader turns them back so ids and source paths match upstream.
+const WINDOWS_INVALID_NAME_CHARS = /[<>:"\\|?*]/g
+const PORTABLE_ESCAPE = /__(60|62|58|34|92|124|63|42)__/g
+
+export function toPortablePathSegment(segment = '') {
+  return String(segment).replace(WINDOWS_INVALID_NAME_CHARS, (char) => `__${char.charCodeAt(0)}__`)
 }
 
-function parsePortableTomlValue(rawValue = '') {
-  const value = trimString(rawValue)
-  if (!value) return null
-  if (value === 'true') return true
-  if (value === 'false') return false
-  if (value.startsWith('"') && value.endsWith('"')) {
-    return JSON.parse(escapeJsonControlChars(value))
-  }
-  if (value.startsWith('[') && value.endsWith(']')) {
-    if (/^\[\s*\{/.test(value)) {
-      return Array.from(value.matchAll(/\{([^{}]*)\}/g), (match) => (
-        parsePortableTomlAssignments(match[1])
-      ))
-    }
-    return JSON.parse(escapeJsonControlChars(value.replace(/,\s*]/g, ']')))
-  }
-  if (/^-?[0-9][0-9_]*(\.[0-9_]+)?$/.test(value)) {
-    return Number(value.replace(/_/g, ''))
-  }
-  return value
-}
-
-function parsePortableTomlAssignments(source = '') {
-  const assignmentPattern = /([A-Za-z0-9_]+)\s*=\s*("(?:\\.|[^"])*"|\[(?:[^\]]*)\]|true|false|-?[0-9][0-9_]*(?:\.[0-9_]+)?)/g
-  const out = {}
-  let match
-  while ((match = assignmentPattern.exec(source)) !== null) {
-    out[match[1]] = parsePortableTomlValue(match[2])
-  }
-  return out
-}
-
-function setNestedTomlSection(target = {}, sectionName = '', sectionValue = {}) {
-  const pathParts = trimString(sectionName)
-    .split('.')
-    .map((part) => trimString(part))
-    .filter(Boolean)
-
-  if (pathParts.length === 0) return target
-
-  let cursor = target
-  for (let index = 0; index < pathParts.length; index += 1) {
-    const part = pathParts[index]
-    const isLeaf = index === pathParts.length - 1
-    if (isLeaf) {
-      const existing = cursor[part] && typeof cursor[part] === 'object' && !Array.isArray(cursor[part])
-        ? cursor[part]
-        : {}
-      cursor[part] = {
-        ...existing,
-        ...sectionValue,
-      }
-      continue
-    }
-    if (!cursor[part] || typeof cursor[part] !== 'object' || Array.isArray(cursor[part])) {
-      cursor[part] = {}
-    }
-    cursor = cursor[part]
-  }
-
-  return target
+export function fromPortablePathSegment(segment = '') {
+  return String(segment).replace(PORTABLE_ESCAPE, (_match, code) => String.fromCharCode(Number(code)))
 }
 
 export function parsePortableToml(contents = '') {
-  const source = String(contents || '').trim()
-  if (!source) return {}
-
-  const sectionPattern = /\[([A-Za-z0-9_.]+)\]/g
-  const sections = []
-  let match
-  while ((match = sectionPattern.exec(source)) !== null) {
-    sections.push({
-      name: match[1],
-      start: match.index,
-      end: sectionPattern.lastIndex,
-    })
-  }
-
-  const topLevelEnd = sections[0]?.start ?? source.length
-  const result = parsePortableTomlAssignments(source.slice(0, topLevelEnd))
-
-  for (let index = 0; index < sections.length; index += 1) {
-    const section = sections[index]
-    const nextStart = sections[index + 1]?.start ?? source.length
-    const sectionSource = source.slice(section.end, nextStart)
-    setNestedTomlSection(result, section.name, parsePortableTomlAssignments(sectionSource))
-  }
-
-  return result
+  return parseToml(String(contents || ''))
 }
 
 export async function readPortableTomlFile(filePath) {
-  const contents = await readFile(filePath, 'utf8')
-  return parsePortableToml(contents)
+  return parsePortableToml(await readFile(filePath, 'utf8'))
 }
 
-export async function listPortableModelsDevProviders(vendorRoot) {
-  const entries = await readdir(vendorRoot, { withFileTypes: true })
-  return entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort((left, right) => left.localeCompare(right))
+async function pathExists(target) {
+  try {
+    await access(target)
+    return true
+  } catch {
+    return false
+  }
 }
 
-async function listPortableModelFiles(modelsRoot, currentPath = modelsRoot) {
-  const entries = await readdir(currentPath, { withFileTypes: true })
-  const files = []
+// --- schema 2 -> v1 translation (upstream translate.ts) ---------------------
 
-  for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
-    const nextPath = path.join(currentPath, entry.name)
-    if (entry.isDirectory()) {
-      files.push(...await listPortableModelFiles(modelsRoot, nextPath))
-      continue
+export function toV1Modality(modality = '') {
+  if (modality === 'application/pdf') return 'pdf'
+  if (['decision', 'embedding', 'reranking'].includes(modality)) return 'text'
+  const base = String(modality).split('/')[0]
+  if (['text', 'image', 'audio', 'video'].includes(base)) return base
+  throw new Error(`No v1 modality for "${modality}"`)
+}
+
+function toV1Modalities(modalities = []) {
+  return [...new Set((Array.isArray(modalities) ? modalities : []).map(toV1Modality))]
+}
+
+function translateLimit(limit) {
+  if (!isRecord(limit)) return undefined
+  return withoutUndefined({ context: limit.context, input: limit.input, output: limit.output })
+}
+
+function translateModalities(modalities) {
+  if (!isRecord(modalities)) return { modalities: undefined, attachment: undefined }
+  const input = toV1Modalities(modalities.input)
+  return {
+    modalities: { input, output: toV1Modalities(modalities.output) },
+    attachment: input.some((modality) => modality !== 'text'),
+  }
+}
+
+function assertSchemaV2(toml, filePath) {
+  if (toml?.schema !== 2) {
+    throw new Error(`models.dev model file is not schema 2: ${filePath}`)
+  }
+}
+
+// A lab model (`models/<lab>/<model>.toml`) as the v1 fields a provider model
+// inherits through `base_model`. Benchmarks, license, links and weights are not
+// inherited upstream, so they are left out here.
+export function labModelToV1(toml = {}, filePath = '') {
+  assertSchemaV2(toml, filePath)
+  const capabilities = isRecord(toml.capabilities) ? toml.capabilities : {}
+  const { modalities, attachment } = translateModalities(toml.modalities)
+  return withoutUndefined({
+    type: toml.type,
+    name: toml.name,
+    family: toml.family,
+    attachment,
+    reasoning: capabilities.reasoning?.supported,
+    tool_call: capabilities.tools?.supported,
+    knowledge: toml.knowledge,
+    release_date: toml.release_date,
+    last_updated: toml.last_updated ?? toml.release_date,
+    modalities,
+    open_weights: toml.open_weights,
+    limit: translateLimit(toml.limit),
+  })
+}
+
+function firstPrice(write) {
+  return isRecord(write) ? Object.values(write)[0] : write
+}
+
+function cacheWrite(cache) {
+  if (!isRecord(cache)) return undefined
+  return firstPrice(cache.write) ?? firstPrice(cache.explicit?.write)
+}
+
+function isContextOnlyCondition(override) {
+  return Object.keys(override?.when || {}).every((key) => key === 'context')
+}
+
+// v1 prices are per text token and vary only by context size. Media-only,
+// per-character, service-tier and region prices have no v1 form.
+export function costV2ToV1(cost) {
+  if (!isRecord(cost)) return undefined
+  const input = cost.text?.input
+  const output = cost.text?.output
+  if (input === undefined && output === undefined) return undefined
+  const perToken = (unit) => unit === undefined || unit === 'token'
+  if (output === undefined || !perToken(input?.unit) || !perToken(output.unit)) return undefined
+  if (input === undefined) throw new Error('v1 cost needs text input and output prices')
+
+  const contextTiers = new Map()
+  const tier = (when) => {
+    const keys = Object.keys(when)
+    const context = keys.length === 1 ? when.context : undefined
+    const size = context?.gt ?? context?.gte
+    if (typeof size !== 'number') {
+      throw new Error(`v1 cost tiers only support { context: { gt | gte } }, got ${JSON.stringify(when)}`)
     }
-    if (!entry.isFile()) continue
-    if (!entry.name.toLowerCase().endsWith('.toml')) continue
-    files.push(nextPath)
+    // v1 loses the distinction. Keep it for ADDOM's inclusive token bounds.
+    const inclusive = context.gt === undefined
+    const minimum = inclusive ? size : size + 1
+    let entry = contextTiers.get(minimum)
+    if (entry === undefined) {
+      entry = { tier: { type: 'context', size, ...(inclusive ? { inclusive } : {}) }, input: input.price, output: output.price }
+      contextTiers.set(minimum, entry)
+    }
+    return entry
+  }
+  for (const override of (input.overrides ?? []).filter(isContextOnlyCondition)) {
+    Object.assign(tier(override.when), withoutUndefined({
+      input: override.price,
+      cache_read: override.cache?.read,
+      cache_write: cacheWrite(override.cache),
+    }))
+  }
+  for (const override of (output.overrides ?? []).filter(isContextOnlyCondition)) {
+    Object.assign(tier(override.when), withoutUndefined({
+      output: override.price,
+      reasoning: override.reasoning,
+    }))
   }
 
-  return files
+  const tiers = [...contextTiers.values()]
+  return withoutUndefined({
+    input: input.price,
+    output: output.price,
+    reasoning: output.reasoning,
+    cache_read: input.cache?.read,
+    cache_write: cacheWrite(input.cache),
+    input_audio: perToken(cost.audio?.input?.unit) ? cost.audio?.input?.price : undefined,
+    output_audio: perToken(cost.audio?.output?.unit) ? cost.audio?.output?.price : undefined,
+    tiers: tiers.length > 0 ? tiers : undefined,
+  })
 }
 
-function mergePortableToml(baseValue, overrideValue) {
-  const baseIsObject = baseValue && typeof baseValue === 'object' && !Array.isArray(baseValue)
-  const overrideIsObject = overrideValue && typeof overrideValue === 'object' && !Array.isArray(overrideValue)
-  if (!baseIsObject || !overrideIsObject) return overrideValue
+// v1 carries one API per model: the first `[api.<protocol>]` table. Its
+// reasoning field requirement becomes v1 `interleaved`.
+function translateInterleaved(api) {
+  const first = Object.values(isRecord(api) ? api : {})[0]
+  if (!isRecord(first)) return undefined
+  const field = first.compatibility?.reasoning_field
+  return field !== undefined ? { field } : first.legacy_interleaved
+}
 
+// A provider model (`providers/<p>/models/<model>.toml`) as v1 fields, before
+// its `base_model` is applied.
+export function providerModelToV1(toml = {}, filePath = '') {
+  assertSchemaV2(toml, filePath)
+  const capabilities = isRecord(toml.capabilities) ? toml.capabilities : {}
+  const { modalities, attachment } = translateModalities(toml.modalities)
+  return withoutUndefined({
+    base_model: toml.base_model,
+    base_model_omit: toml.base_model_omit,
+    type: toml.type,
+    name: toml.name,
+    family: toml.family,
+    attachment,
+    reasoning: capabilities.reasoning?.supported,
+    tool_call: capabilities.tools?.supported,
+    structured_output: capabilities.structured_output,
+    knowledge: toml.knowledge,
+    release_date: toml.release_date,
+    last_updated: toml.last_updated ?? toml.release_date,
+    modalities,
+    open_weights: toml.open_weights,
+    limit: translateLimit(toml.limit),
+    status: toml.status,
+    cost: costV2ToV1(toml.cost),
+    interleaved: translateInterleaved(toml.api),
+  })
+}
+
+// --- base_model inheritance (upstream generate.ts) ---------------------------
+
+// Objects merge key by key; arrays and scalars from the override replace the base.
+export function mergeModelFields(baseValue, overrideValue) {
+  if (!isRecord(baseValue) || !isRecord(overrideValue)) return overrideValue
   const merged = { ...baseValue }
   for (const [key, value] of Object.entries(overrideValue)) {
-    merged[key] = key in merged ? mergePortableToml(merged[key], value) : value
+    merged[key] = key in merged ? mergeModelFields(merged[key], value) : value
   }
   return merged
 }
 
-function omitPortableTomlPath(target, fieldPath = '') {
-  const parts = trimString(fieldPath).split('.').filter(Boolean)
-  if (parts.length === 0) return
-  let cursor = target
-  for (const part of parts.slice(0, -1)) {
-    if (!cursor?.[part] || typeof cursor[part] !== 'object' || Array.isArray(cursor[part])) return
-    cursor = cursor[part]
+// Removes each dotted path, then any parent object the removal left empty.
+export function omitModelFields(target, fieldPaths = []) {
+  for (const fieldPath of fieldPaths) {
+    const parts = String(fieldPath).split('.')
+    const parents = []
+    let current = target
+    let reachable = true
+    for (const part of parts.slice(0, -1)) {
+      if (!isRecord(current[part])) {
+        reachable = false
+        break
+      }
+      parents.push({ value: current, key: part })
+      current = current[part]
+    }
+    const last = parts.at(-1)
+    if (!reachable || last === undefined || !(last in current)) continue
+    delete current[last]
+    for (let index = parents.length - 1; index >= 0; index -= 1) {
+      const parent = parents[index]
+      const value = parent.value[parent.key]
+      if (!isRecord(value) || Object.keys(value).length > 0) break
+      delete parent.value[parent.key]
+    }
   }
-  delete cursor[parts.at(-1)]
+  return target
 }
 
-async function resolvePortableBaseModel(vendorRoot, providerModel) {
-  const baseModelId = trimString(providerModel?.base_model)
-  if (!baseModelId) return providerModel
-
-  const baseModelPath = path.join(path.resolve(vendorRoot, '..', 'models'), ...baseModelId.split('/')) + '.toml'
-  const baseModel = await readPortableTomlFile(baseModelPath)
-  for (const fieldPath of Array.isArray(providerModel.base_model_omit) ? providerModel.base_model_omit : []) {
-    omitPortableTomlPath(baseModel, fieldPath)
-  }
-
-  const resolved = mergePortableToml(baseModel, providerModel)
-  delete resolved.base_model
-  delete resolved.base_model_omit
-  return resolved
+function withoutPriceKey(cost, key) {
+  if (!isRecord(cost)) return cost
+  const rest = { ...cost }
+  delete rest[key]
+  if (Array.isArray(rest.tiers)) rest.tiers = rest.tiers.map((tier) => withoutPriceKey(tier, key))
+  return rest
 }
 
+// v1 has no reasoning price on a model that does not reason.
+function withoutReasoningCostWhenNotReasoning(model) {
+  if (model.reasoning !== false || model.cost === undefined) return model
+  return { ...model, cost: withoutPriceKey(model.cost, 'reasoning') }
+}
+
+export function resolveBaseModel(providerModel, baseModel, baseModelId = '') {
+  if (!baseModel) throw new Error(`Unable to resolve base_model: ${baseModelId}`)
+  const overrides = { ...providerModel }
+  const omit = overrides.base_model_omit
+  delete overrides.base_model
+  delete overrides.base_model_omit
+  const merged = structuredClone(mergeModelFields(baseModel, overrides))
+  omitModelFields(merged, Array.isArray(omit) ? omit : [])
+  return merged
+}
+
+// --- portable tree reader ----------------------------------------------------
+
+export const CURATED_PROVIDER_ORDER = Object.freeze([
+  'openai',
+  'anthropic',
+  'google',
+  'moonshotai',
+  'xai',
+  'groq',
+  'mistral',
+  'deepseek',
+  'perplexity',
+  'openrouter',
+])
+
+export async function listCuratedModelsDevProviders(vendorRoot) {
+  const entries = await readdir(vendorRoot, { withFileTypes: true })
+  const available = new Set(entries.filter(entry => entry.isDirectory()).map(entry => entry.name))
+  return CURATED_PROVIDER_ORDER.filter(id => available.has(id))
+}
+
+async function listPortableModelFiles(currentPath) {
+  const entries = await readdir(currentPath, { withFileTypes: true })
+  const files = []
+  for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
+    const nextPath = path.join(currentPath, entry.name)
+    if (entry.isDirectory()) {
+      files.push(...await listPortableModelFiles(nextPath))
+      continue
+    }
+    if (entry.isFile() && entry.name.toLowerCase().endsWith('.toml')) files.push(nextPath)
+  }
+  return files
+}
+
+function relativeModelId(modelsPath, filePath) {
+  return path.relative(modelsPath, filePath)
+    .split(path.sep)
+    .map(fromPortablePathSegment)
+    .join('/')
+    .replace(/\.toml$/i, '')
+}
+
+async function readLabModel(labModelsRoot, modelId, labModelCache) {
+  const filePath = path.join(labModelsRoot, ...modelId.split('/').map(toPortablePathSegment)) + '.toml'
+  if (!labModelCache.has(filePath)) {
+    if (!await pathExists(filePath)) return null
+    labModelCache.set(filePath, await readPortableTomlFile(filePath))
+  }
+  return labModelCache.get(filePath)
+}
+
+// Loads one provider directory as v1 data. A provider.toml with `[v1_alias]`
+// has no models of its own (upstream serves another provider's models under
+// its id); it is returned with `v1Alias` set and no models.
 export async function loadPortableModelsDevProvider(vendorRoot, upstreamProviderId) {
   const providerPath = path.join(vendorRoot, upstreamProviderId)
-  const providerToml = await readPortableTomlFile(path.join(providerPath, 'provider.toml'))
+  const providerFile = path.join(providerPath, 'provider.toml')
+  // `opencodeai` (the OpenCode package of the default API) is v2-only upstream.
+  const providerToml = { ...await readPortableTomlFile(providerFile) }
+  const v1Alias = providerToml.v1_alias
+  delete providerToml.v1_alias
+  delete providerToml.opencodeai
   const modelsPath = path.join(providerPath, 'models')
-  const modelFiles = await listPortableModelFiles(modelsPath)
+  const labModelsRoot = path.resolve(vendorRoot, '..', 'models')
+  const base = {
+    upstreamProviderId,
+    providerId: mapModelsDevProviderId(upstreamProviderId),
+    sourcePath: providerPath,
+    provider: { ...providerToml, __sourceFile: providerFile },
+  }
+
+  if (v1Alias !== undefined) {
+    return { ...base, v1Alias: trimString(v1Alias?.provider), models: [] }
+  }
+  if (!await pathExists(modelsPath)) {
+    throw new Error(`models.dev provider "${upstreamProviderId}" has no models directory`)
+  }
 
   const models = []
-  for (const filePath of modelFiles) {
-    const parsed = await readPortableTomlFile(filePath)
-    const relativeModelPath = path.relative(modelsPath, filePath).replace(/\\/g, '/')
-    const resolved = await resolvePortableBaseModel(vendorRoot, parsed)
+  const skippedChatIds = []
+  const labModelCache = new Map()
+  for (const filePath of await listPortableModelFiles(modelsPath)) {
+    const toml = await readPortableTomlFile(filePath)
+    const id = relativeModelId(modelsPath, filePath)
+    const lab = toml.base_model && (toml.v2_only !== true || !toml.type)
+      ? await readLabModel(labModelsRoot, toml.base_model, labModelCache)
+      : null
+    if (toml.v2_only === true) {
+      // Upstream defaults to chat. Inspect only the type, since other v2 fields
+      // (including modalities and costs) may have no v1 representation.
+      if ((toml.type ?? lab?.type ?? 'chat') === 'chat') skippedChatIds.push(id)
+      continue
+    }
+    let model = providerModelToV1(toml, filePath)
+    if (model.base_model !== undefined) {
+      model = resolveBaseModel(model, lab && labModelToV1(lab, model.base_model), model.base_model)
+    }
+    // models.dev's default v1 view leaves decision models out (packages/core/src/filter.ts).
+    if (model.type === 'decision') continue
     models.push({
-      id: relativeModelPath.replace(/\.toml$/i, ''),
-      ...resolved,
+      id,
+      ...withoutReasoningCostWhenNotReasoning(model),
       __sourceFile: filePath,
     })
   }
 
-  return {
-    upstreamProviderId,
-    providerId: mapModelsDevProviderId(upstreamProviderId),
-    sourcePath: providerPath,
-    provider: {
-      ...providerToml,
-      __sourceFile: path.join(providerPath, 'provider.toml'),
-    },
-    models,
-  }
+  return { ...base, models, skippedChatIds }
 }

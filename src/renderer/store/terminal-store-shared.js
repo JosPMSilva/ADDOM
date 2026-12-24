@@ -1,5 +1,6 @@
 import useAppStore from './useAppStore.js'
 import useChatStore from './useChatStore.js'
+import { isChatCompanionTerminalShown } from '../components/chat/chat-companion-state.mjs'
 
 export const TERMINAL_CLIENT_BUFFER_LIMIT = 120_000
 export const DEFAULT_VIEWPORT_METRICS = Object.freeze({ cols: 120, rows: 32 })
@@ -17,10 +18,15 @@ export const DEFAULT_RUNTIME_HEALTH = Object.freeze({
   status: 'idle',
   reason: 'not_loaded',
 })
+// endOffset counts every character received in this epoch, including trimmed ones, so a view can
+// tell exactly what is new once the kept tail starts rolling. The epoch changes when the stored
+// text is replaced instead of extended.
 export const DEFAULT_OUTPUT_STATE = Object.freeze({
   rawOutput: '',
   lastSequence: 0,
   truncated: false,
+  endOffset: 0,
+  epoch: 0,
 })
 export const DEFAULT_MODEL_SESSION_ACTIVITY = Object.freeze({
   sessionId: '',
@@ -63,10 +69,6 @@ export function createInitialTerminalStoreState() {
     sessionsPending: false,
     archivedSessionsPending: false,
     actionNotice: null,
-    threadSuggestionArchivesByThreadId: {},
-    threadSuggestionArchivesPendingByThreadId: {},
-    liveMemoryActionPendingBySessionId: {},
-    archiveMemoryActionPendingBySessionId: {},
     archiveDeletePendingBySessionId: {},
     creatingSession: false,
     actionError: '',
@@ -83,6 +85,7 @@ export function createInitialTerminalStoreState() {
     telemetryEvents: [],
     hydratedProjectFolder: '',
     hydratedPermissionMode: '',
+    primedForReconcile: false,
   }
 }
 
@@ -217,6 +220,8 @@ export function normalizeTerminalArchiveSession(session = null) {
           sequence: Number(entry?.sequence || 0) || 0,
           at: Number(entry?.at || 0) || 0,
           data: String(entry?.data || ''),
+          cols: Number(entry?.cols || 0) || 0,
+          rows: Number(entry?.rows || 0) || 0,
         }))
       : [],
     outputTruncated: source.outputTruncated === true,
@@ -228,10 +233,6 @@ export function normalizeTerminalArchiveSession(session = null) {
     metadata: source.metadata && typeof source.metadata === 'object'
       ? { ...source.metadata }
       : null,
-    memoryCandidateStatus: asTrimmedString(source.memoryCandidateStatus || 'none').toLowerCase() || 'none',
-    memoryCandidateSummary: asTrimmedString(source.memoryCandidateSummary),
-    memoryCandidateReason: asTrimmedString(source.memoryCandidateReason),
-    memoryNodeId: asTrimmedString(source.memoryNodeId),
     archived: true,
   }
 }
@@ -309,48 +310,15 @@ export function removeArchivedSession(archivedSessions = [], sessionId = '') {
     : []
 }
 
-export function removeThreadSuggestionArchiveBySessionId(map = {}, sessionId = '') {
-  const normalizedSessionId = asTrimmedString(sessionId)
-  const sourceMap = map && typeof map === 'object' ? map : {}
-  if (!normalizedSessionId) return sourceMap
-  const next = {}
-  for (const [threadId, archives] of Object.entries(sourceMap)) {
-    const remaining = removeArchivedSession(archives, normalizedSessionId)
-    if (remaining.length > 0) next[threadId] = remaining
-  }
-  return next
-}
-
-export function upsertThreadSuggestionArchives(map = {}, archive = null) {
-  const normalizedArchive = normalizeTerminalArchiveSession(archive)
-  const threadId = asTrimmedString(normalizedArchive.threadId)
-  if (!threadId) return map && typeof map === 'object' ? map : {}
-  const sourceMap = map && typeof map === 'object' ? map : {}
-  return {
-    ...sourceMap,
-    [threadId]: upsertArchivedSession(sourceMap[threadId], normalizedArchive),
-  }
-}
-
 export function findArchivedSessionBySessionId({
   archivedSessions = [],
-  threadSuggestionArchivesByThreadId = {},
   sessionId = '',
 } = {}) {
   const normalizedSessionId = asTrimmedString(sessionId)
   if (!normalizedSessionId) return null
-  const panelMatch = (Array.isArray(archivedSessions) ? archivedSessions : [])
+  const match = (Array.isArray(archivedSessions) ? archivedSessions : [])
     .find((entry) => asTrimmedString(entry?.sessionId) === normalizedSessionId)
-  if (panelMatch) return normalizeTerminalArchiveSession(panelMatch)
-  const byThread = threadSuggestionArchivesByThreadId && typeof threadSuggestionArchivesByThreadId === 'object'
-    ? threadSuggestionArchivesByThreadId
-    : {}
-  for (const archives of Object.values(byThread)) {
-    const match = (Array.isArray(archives) ? archives : [])
-      .find((entry) => asTrimmedString(entry?.sessionId) === normalizedSessionId)
-    if (match) return normalizeTerminalArchiveSession(match)
-  }
-  return null
+  return match ? normalizeTerminalArchiveSession(match) : null
 }
 
 export function normalizeExpandedArchiveSessionIds(value) {
@@ -437,6 +405,7 @@ export function shouldMarkSessionUnread(session = null, {
   activeSessionId = '',
   activeThreadId = '',
   activePanel = '',
+  terminalShown = false,
   terminalDock = null,
 } = {}) {
   const sessionId = asTrimmedString(session?.id)
@@ -446,7 +415,7 @@ export function shouldMarkSessionUnread(session = null, {
   const selectedTabId = asTrimmedString(terminalDock?.selectedTabId)
   if (sessionThreadId !== asTrimmedString(activeThreadId)) return true
   if (asTrimmedString(activePanel).toLowerCase() !== 'chat') return true
-  if (terminalDock?.collapsed === true) return true
+  if (terminalShown !== true) return true
   if (selectedTabId) return selectedTabId !== sessionId
   return asTrimmedString(activeSessionId) !== sessionId
 }
@@ -458,6 +427,7 @@ export function getSessionUnreadContext(session = null, activeSessionId = '') {
       activeSessionId,
       activeThreadId: '',
       activePanel: '',
+      terminalShown: false,
       terminalDock: null,
     }
   }
@@ -470,6 +440,7 @@ export function getSessionUnreadContext(session = null, activeSessionId = '') {
     activeSessionId,
     activeThreadId: asTrimmedString(appState.activeThreadId),
     activePanel: asTrimmedString(appState.activePanel),
+    terminalShown: isChatCompanionTerminalShown(appState, sessionThreadId),
     terminalDock: threadState?.terminalDock && typeof threadState.terminalDock === 'object'
       ? threadState.terminalDock
       : null,
@@ -537,6 +508,31 @@ export function filterOutputStateByVisibleSessions(rawOutputBySessionId = {}, se
   return nextOutputBySessionId
 }
 
+// A flood sends events faster than the window renders; the ones that queue up while it is
+// busy are applied together, in one store update, so React renders once for them, not once per chunk.
+export function createSessionEventBatcher(applyEvents) {
+  const pending = []
+  let flushTimer = null
+  let disposed = false
+  const flush = () => {
+    flushTimer = null
+    const events = pending.splice(0)
+    if (!disposed && events.length > 0) applyEvents(events)
+  }
+  const queueEvent = (eventPayload) => {
+    if (disposed) return
+    pending.push(eventPayload)
+    if (flushTimer === null) flushTimer = setTimeout(flush, 0)
+  }
+  queueEvent.dispose = () => {
+    disposed = true
+    if (flushTimer !== null) clearTimeout(flushTimer)
+    flushTimer = null
+    pending.length = 0
+  }
+  return queueEvent
+}
+
 export function appendOutputState(previousState = null, chunk = '', sequence = undefined) {
   const previous = previousState && typeof previousState === 'object'
     ? previousState
@@ -545,13 +541,16 @@ export function appendOutputState(previousState = null, chunk = '', sequence = u
   if (Number.isFinite(nextSequence) && nextSequence > 0 && nextSequence <= Number(previous.lastSequence || 0)) {
     return previous
   }
-  const trimmed = trimRawOutput(`${previous.rawOutput || ''}${String(chunk || '')}`)
+  const chunkText = String(chunk || '')
+  const trimmed = trimRawOutput(`${previous.rawOutput || ''}${chunkText}`)
   return {
     rawOutput: trimmed.rawOutput,
     lastSequence: Number.isFinite(nextSequence) && nextSequence > 0
       ? nextSequence
       : Number(previous.lastSequence || 0) || 0,
     truncated: previous.truncated === true || trimmed.truncated,
+    endOffset: (Number(previous.endOffset) || 0) + chunkText.length,
+    epoch: Number(previous.epoch) || 0,
   }
 }
 
@@ -572,16 +571,19 @@ export function mergeAttachOutput(previousState = null, output = null) {
     previousLastSequence <= 0
     || hasSequenceGap
   )
-  const relevantChunks = source.truncated === true
+  const relevantChunks = shouldReplaceFromSnapshot
     ? chunks
     : chunks.filter((entry) => Number(entry?.sequence || 0) > previousLastSequence)
   const chunkText = relevantChunks.map((entry) => String(entry?.data || '')).join('')
   const baseText = shouldReplaceFromSnapshot ? '' : previous.rawOutput
   const trimmed = trimRawOutput(`${baseText}${chunkText}`)
+  const previousEpoch = Number(previous.epoch) || 0
   return {
     rawOutput: trimmed.rawOutput,
     lastSequence: nextSequence,
     truncated: previous.truncated === true || source.truncated === true || trimmed.truncated,
+    endOffset: shouldReplaceFromSnapshot ? chunkText.length : (Number(previous.endOffset) || 0) + chunkText.length,
+    epoch: shouldReplaceFromSnapshot ? previousEpoch + 1 : previousEpoch,
   }
 }
 

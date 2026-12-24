@@ -1,17 +1,3 @@
-export function resolveTerminalStreamingNote(turnState = '', payload = {}) {
-  const normalizedState = String(turnState || '').trim().toLowerCase()
-  if (normalizedState !== 'cancelled') return ''
-  return String(payload?.reason || '').trim() || 'Stop requested. Stopping after current action.'
-}
-
-export function isTerminalMemorySuggestionToolResult(payload = {}) {
-  return (
-    String(payload?.toolName || '').trim().toLowerCase() === 'terminal_memory_suggest'
-    && payload?.isError !== true
-    && String(payload?.decision || '').trim().toLowerCase() === 'approved'
-  )
-}
-
 export function turnStateEventKind(state = '') {
   const normalized = String(state || '').trim().toLowerCase()
   if (normalized === 'started') return 'turn_started'
@@ -48,23 +34,17 @@ export function buildTurnStateActivity(state = '', payload = {}) {
     type: normalizedState === 'stale' ? 'warning' : 'turn',
     threadId: String(payload?.threadId || ''),
     turnId,
+    ...(String(payload?.providerId || '').trim() ? { providerId: String(payload.providerId).trim() } : {}),
+    ...(String(payload?.model || '').trim() ? { model: String(payload.model).trim() } : {}),
+    ...(Number(payload?.startedAt || 0) > 0 ? { startedAt: Number(payload.startedAt) } : {}),
     eventKind: turnStateEventKind(normalizedState),
     turnState: normalizedState,
     turnStatus: String(payload?.status || '').trim().toLowerCase(),
+    reason,
+    ...(typeof payload.noActionsRan === 'boolean' ? { noActionsRan: payload.noActionsRan } : {}),
     label: turnStateLabel(normalizedState, payload),
     detail: reason ? `reason: ${reason}` : '',
     createdAt: Number(payload?.createdAt || payload?.startedAt || payload?.finishedAt || 0) || Date.now(),
     updatedAt: Number(payload?.finishedAt || payload?.updatedAt || payload?.createdAt || payload?.startedAt || 0) || Date.now(),
   }
-}
-
-export function buildCancelledStreamingMessageContent(content = '', note = '') {
-  const normalizedContent = String(content ?? '')
-  const normalizedNote = String(note || '').trim()
-  if (!normalizedNote) return normalizedContent
-  const bracketedNote = `[${normalizedNote}]`
-  if (normalizedContent.trimEnd().endsWith(bracketedNote)) return normalizedContent
-  return normalizedContent.trim().length > 0
-    ? `${normalizedContent}\n\n${bracketedNote}`
-    : bracketedNote
 }

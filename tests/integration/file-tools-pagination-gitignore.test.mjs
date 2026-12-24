@@ -64,7 +64,7 @@ test('listDirectory respects .gitignore and supports depth/pagination', async ()
 test('listDirectory returns explicit output for empty directories', async () => {
   await withTempProject(async (projectRoot) => {
     const rootListing = await listDirectory(projectRoot, { path: '.' })
-    assert.equal(rootListing, 'Directory is empty.')
+    assert.equal(rootListing, '0 entries: 0 folders, 0 files.\nDirectory is empty.')
 
     const pagedListing = await listDirectory(projectRoot, { path: '.', depth: 2, limit: 10 })
     assert.match(pagedListing, /Showing 0 entries from offset 0/)
@@ -130,5 +130,85 @@ test('grepFile rejects potentially catastrophic regex patterns', async () => {
       () => grepFile(projectRoot, { path: 'src/sample.js', pattern: '(a+)+$' }),
       /Unsafe regex for pattern/i,
     )
+  })
+})
+
+test('searchCode searches extensionless build files and selects them by name', async () => {
+  await withTempProject(async (projectRoot) => {
+    write(projectRoot, 'Dockerfile', 'FROM needle\n')
+    write(projectRoot, 'Makefile', 'build: needle\n')
+    write(projectRoot, 'code.js', 'const needle = 1\n')
+    write(projectRoot, 'config/production.env', 'NEEDLE_URL=needle\n')
+
+    const output = normalizeSlashes(await searchCode(projectRoot, { query: 'needle' }))
+    assert.match(output, /Dockerfile:1: FROM needle/)
+    assert.match(output, /Makefile:1: build: needle/)
+    assert.match(output, /code\.js:1:/)
+    assert.match(output, /config\/production\.env:1: NEEDLE_URL=needle/)
+
+    const byName = normalizeSlashes(await searchCode(projectRoot, { query: 'needle', file_extensions: ['Dockerfile'] }))
+    assert.match(byName, /Dockerfile:1:/)
+    assert.doesNotMatch(byName, /code\.js/)
+  })
+})
+
+test('searchCode refuses a file path and names grep_file for it', async () => {
+  await withTempProject(async (projectRoot) => {
+    write(projectRoot, 'code.js', 'const needle = 1\n')
+    await assert.rejects(
+      () => searchCode(projectRoot, { query: 'needle', path: 'code.js' }),
+      /search_code needs a directory; "code\.js" is a file\. Use grep_file with path="code\.js"\./,
+    )
+  })
+})
+
+test('searchCode reports its scope and skipped files when nothing matches', async () => {
+  await withTempProject(async (projectRoot) => {
+    write(projectRoot, 'src/small.js', 'nothing here\n')
+    fs.writeFileSync(path.join(projectRoot, 'src/latin1.js'), Buffer.from([0x6E, 0x65, 0x65, 0x64, 0x6C, 0x65, 0xE9, 0x0A]))
+
+    const output = await searchCode(projectRoot, { query: 'needle' })
+    assert.match(output, /^No matches found for: needle/)
+    assert.match(output, /Searched: recognized source, config and build files in the project; ignored paths and hidden \(dot\) entries are not searched\./)
+    assert.match(output, /Skipped: 1 file not UTF-8 text\./)
+  })
+})
+
+test('searchCode continuation keeps the extension filter and literal mode', async () => {
+  await withTempProject(async (projectRoot) => {
+    for (let i = 0; i < 3; i += 1) write(projectRoot, `src/f${i}.ts`, 'a.b\n')
+    write(projectRoot, 'src/other.js', 'a.b\n')
+
+    const first = await searchCode(projectRoot, { query: 'a.b', file_extensions: ['.ts'], literal: true, limit: 2 })
+    const hint = JSON.parse(first.match(/Re-run search_code with (\{.*\})\]/)[1])
+    assert.deepEqual(hint.file_extensions, ['.ts'])
+    assert.equal(hint.literal, true)
+    assert.equal(hint.offset, 2)
+  })
+})
+
+test('searchCode and grepFile match literally on request and reject an invalid regex', async () => {
+  await withTempProject(async (projectRoot) => {
+    write(projectRoot, 'src/a.js', 'fooxbar\nfoo.bar\nlist[foo\n')
+
+    const asRegex = normalizeSlashes(await searchCode(projectRoot, { query: 'foo.bar' }))
+    assert.match(asRegex, /a\.js:1: fooxbar/)
+    const asLiteral = normalizeSlashes(await searchCode(projectRoot, { query: 'foo.bar', literal: true }))
+    assert.doesNotMatch(asLiteral, /a\.js:1:/)
+    assert.match(asLiteral, /a\.js:2: foo\.bar/)
+
+    await assert.rejects(
+      () => searchCode(projectRoot, { query: '[foo' }),
+      /Invalid JavaScript regex in query: .*set literal=true to search the text as written\./,
+    )
+    assert.match(await searchCode(projectRoot, { query: '[foo', literal: true }), /a\.js:3: list\[foo/)
+
+    await assert.rejects(
+      () => grepFile(projectRoot, { path: 'src/a.js', pattern: '[foo' }),
+      /Invalid JavaScript regex in pattern/,
+    )
+    const grepLiteral = await grepFile(projectRoot, { path: 'src/a.js', pattern: 'foo.bar', literal: true })
+    assert.match(grepLiteral, /^1 match\(es\)/)
+    assert.match(grepLiteral, /> 2\tfoo\.bar/)
   })
 })

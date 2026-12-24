@@ -20,7 +20,8 @@ test('opt-in packaged browser runtime smoke suite', async (t) => {
     if (run.stdout) t.diagnostic(`packaged_browser_smoke_stdout:\n${run.stdout}`)
     if (run.stderr) t.diagnostic(`packaged_browser_smoke_stderr:\n${run.stderr}`)
 
-    assert.equal(run.exitCode, 0, run.stderr || run.stdout)
+    // The smoke writes its own error into the result, which says more than the process output.
+    assert.equal(run.exitCode, 0, JSON.stringify(run.result, null, 2) || run.stderr || run.stdout)
     assert.equal(run.result?.ok, true, JSON.stringify(run.result, null, 2))
     assert.equal(run.result?.preload?.hasAddom, true)
     assert.equal(run.result?.preload?.hasLocalData, true)
@@ -31,10 +32,9 @@ test('opt-in packaged browser runtime smoke suite', async (t) => {
       true,
       JSON.stringify(run.result, null, 2),
     )
-    assert.equal(run.result?.firstLaunch?.installed, true, JSON.stringify(run.result, null, 2))
-    assert.equal(Array.isArray(run.result?.secondLaunch?.installEvents), true)
-    assert.equal(run.result.secondLaunch.installEvents.length, 0, JSON.stringify(run.result, null, 2))
-    assert.equal(Boolean(String(run.result?.cachedExecutablePath || '').trim()), true)
+    assert.deepEqual(run.result?.chromiumFoldersAfter, run.result?.chromiumFoldersBefore, JSON.stringify(run.result, null, 2))
+    assert.equal(run.result?.recording?.bytes > 0, true, JSON.stringify(run.result, null, 2))
+    assert.equal(run.result?.ffmpegFolders?.length > 0, true, JSON.stringify(run.result, null, 2))
   } finally {
     await cleanupPackagedBrowserSmokeRun(run)
   }

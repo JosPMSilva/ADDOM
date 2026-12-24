@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
+import { resolveReleasePackageMatrix } from '../../scripts/release-package-matrix.mjs'
 
 import {
   resolveElectronBuilderArgs,
@@ -49,7 +50,7 @@ test('release build scripts route multi-target packaging through the host-aware 
   const packageJson = readPackageJson()
   const scripts = packageJson.scripts || {}
   const extraResourceSources = (packageJson.build?.extraResources || []).map((entry) => String(entry?.from || ''))
-  const exportModelsScript = fs.readFileSync(path.join(ROOT, 'scripts', 'export-models-dev-portable.ps1'), 'utf8')
+  const exportModelsScript = fs.readFileSync(path.join(ROOT, 'scripts', 'export-models-dev-portable.mjs'), 'utf8')
   const syncModelsScript = fs.readFileSync(path.join(ROOT, 'scripts', 'sync-models-dev-repo.ps1'), 'utf8')
   const ensureNativeRuntimeScript = fs.readFileSync(path.join(ROOT, 'scripts', 'ensure-native-runtime.mjs'), 'utf8')
   const builderConfigSource = fs.readFileSync(path.join(ROOT, 'electron-builder.config.cjs'), 'utf8')
@@ -57,7 +58,7 @@ test('release build scripts route multi-target packaging through the host-aware 
   const preCommitHookSource = fs.readFileSync(path.join(ROOT, '.githooks', 'pre-commit'), 'utf8')
   const ciWorkflowSource = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci-cross-platform.yml'), 'utf8')
 
-  assert.equal(packageJson.version, '0.2.0-beta')
+  assert.equal(packageJson.version, '0.3.0-beta')
   assert.deepEqual(packageJson.engines, { node: '>=24' })
   assert.equal(String(scripts['native:node'] || ''), 'node scripts/ensure-native-runtime.mjs node')
   assert.equal(String(scripts['native:electron'] || ''), 'node scripts/ensure-native-runtime.mjs electron')
@@ -87,11 +88,11 @@ test('release build scripts route multi-target packaging through the host-aware 
   )
   assert.equal(
     String(scripts['check:renderer'] || ''),
-    'npm run check:renderer-syntax && node --test tests/integration/chat-event-bridge-openai.test.mjs tests/integration/agent-run-event-bridge.test.mjs tests/integration/chat-event-bridge-stream-runtime.test.mjs tests/integration/chat-event-bridge-tool-output-buffer.test.mjs tests/integration/chat-panel-header-permission-mode-ui.test.mjs tests/integration/chat-panel-timeline-wiring-contract.test.mjs tests/integration/question-user-composer-card-contract.test.mjs tests/integration/openai-account-rate-limit-refresh-contract.test.mjs tests/integration/write-conflict-card-hydration-ui.test.mjs',
+    'npm run check:renderer-syntax && node --test tests/integration/chat-event-bridge-openai.test.mjs tests/integration/agent-run-event-bridge.test.mjs tests/integration/chat-event-bridge-stream-runtime.test.mjs tests/integration/chat-event-bridge-tool-output-buffer.test.mjs tests/integration/chat-panel-header-permission-mode-ui.test.mjs tests/integration/chat-panel-timeline-wiring-contract.test.mjs tests/integration/question-user-composer-card-contract.test.mjs tests/integration/write-conflict-card-hydration-ui.test.mjs',
   )
   assert.equal(String(scripts['check:json-syntax'] || ''), 'node scripts/check-json-syntax.mjs')
   assert.equal(String(scripts['check:powershell-syntax'] || ''), 'node scripts/check-powershell-syntax.mjs')
-  assert.equal(String(scripts['check:eslint'] || ''), 'eslint --max-warnings=0 src scripts tests')
+  assert.equal(String(scripts['check:eslint'] || ''), 'npm run check:source-encoding && eslint --max-warnings=0 src scripts tests')
   assert.equal(String(scripts.dev || ''), 'node scripts/with-native-runtime.mjs electron -- npm run dev:raw')
   assert.equal(String(scripts['dev:electron'] || ''), 'node scripts/with-native-runtime.mjs electron -- npm run dev:electron:raw')
   assert.equal(String(scripts['dev:raw'] || ''), 'concurrently "npm run dev:vite" "npm run dev:electron:raw"')
@@ -108,7 +109,8 @@ test('release build scripts route multi-target packaging through the host-aware 
   assert.equal(String(scripts['build:runtime-assets'] || '').includes('check:renderer'), false)
   assert.equal(String(scripts['build:runtime-assets'] || '').includes('check:eslint'), false)
   assert.match(ciWorkflowSource, /actions\/setup-node@[a-f0-9]{40} # v7/)
-  assert.match(ciWorkflowSource, /Reject high-severity dependency advisories[\s\S]*npm audit --audit-level=high/)
+  assert.match(ciWorkflowSource, /Reject high-severity dependency advisories[\s\S]*npm run check:audit/)
+  assert.equal(scripts['check:audit'], 'node scripts/check-shipped-audit.mjs')
   assert.match(String(scripts['build:win'] || ''), /npm run test:live-smoke:packaged/)
   assert.match(String(scripts['build:win'] || ''), /node scripts\/clean-package-output\.mjs github/)
   assert.match(String(scripts['build:store:win'] || ''), /node scripts\/clean-package-output\.mjs microsoft-store/)
@@ -184,12 +186,10 @@ test('release build scripts route multi-target packaging through the host-aware 
     fs.readFileSync(path.join(ROOT, 'scripts', 'run-electron-builder-host-check.mjs'), 'utf8'),
     /shell:\s*true/,
   )
-  assert.match(exportModelsScript, /\[CmdletBinding\(\)\]/)
-  assert.match(exportModelsScript, /\$repoRoot = Split-Path -Parent \$PSScriptRoot/)
-  assert.match(exportModelsScript, /Join-Path \$repoRoot '\.cache\\models\.dev\.git'/)
-  assert.match(exportModelsScript, /Join-Path \$repoRoot '\.cache\\models\.dev-portable'/)
-  assert.doesNotMatch(exportModelsScript, /C:\\Users\\example\\Documents\\ADDOM/)
-  assert.match(syncModelsScript, /-MirrorPath \$mirror -OutputPath \$portableExport/)
+  assert.match(exportModelsScript, /path\.join\(REPOSITORY_ROOT, '\.cache', 'models\.dev\.git'\)/)
+  assert.match(exportModelsScript, /path\.join\(REPOSITORY_ROOT, '\.cache', 'models\.dev-portable'\)/)
+  assert.match(syncModelsScript, /export-models-dev-portable\.mjs/)
+  assert.match(syncModelsScript, /--mirror \$mirror --output \$portableExport/)
   assert.match(syncModelsScript, /refresh-model-catalog-source\.mjs/)
   assert.match(syncModelsScript, /catalog:accept:refresh/)
   assert.doesNotMatch(syncModelsScript, /generate-model-catalog\.mjs/)
@@ -225,7 +225,8 @@ test('release build scripts route multi-target packaging through the host-aware 
   assert.doesNotMatch(ciWorkflowSource, /actions\/upload-artifact/)
   assert.match(ciWorkflowSource, /- name: Verify compiled app[\s\S]*node scripts\/check-ci-package-output\.mjs/)
   const ciBuilderCommands = ciWorkflowSource.match(/electron-builder [^\r\n]+/g) || []
-  assert.equal(ciBuilderCommands.length, 3)
+  assert.equal(ciBuilderCommands.length, 1)
+  assert.match(ciBuilderCommands[0], /--win /)
   for (const command of ciBuilderCommands) {
     assert.match(command, /--publish never(?:\s|$)/)
   }
@@ -240,18 +241,20 @@ test('manual release artifact workflow packages native targets without publishin
   assert.match(workflowSource, /workflow_dispatch:/)
   assert.doesNotMatch(workflowSource, /\n\s+push:/)
   assert.match(workflowSource, /permissions:\s*\n\s+contents: read/)
-  assert.match(workflowSource, /os: windows-latest[\s\S]*target: --win[\s\S]*arch: --x64/)
-  assert.match(workflowSource, /os: ubuntu-latest[\s\S]*target: --linux[\s\S]*arch: --x64/)
-  assert.match(workflowSource, /os: macos-15-intel[\s\S]*target: --mac[\s\S]*arch: --x64/)
-  assert.match(workflowSource, /os: macos-15[\s\S]*target: --mac[\s\S]*arch: --arm64/)
-  assert.match(workflowSource, /os: macos-15-intel[\s\S]*package_arch: x64/)
-  assert.match(workflowSource, /os: macos-15[\s\S]*package_arch: arm64/)
+  const targets = resolveReleasePackageMatrix(true).include
+  assert.deepEqual(targets.map(({ os, target, arch }) => [os, target, arch]), [
+    ['windows-latest', '--win', '--x64'], ['ubuntu-latest', '--linux', '--x64'],
+    ['macos-15-intel', '--mac', '--x64'], ['macos-15', '--mac', '--arm64'],
+  ])
+  assert.deepEqual(targets.slice(2).map(({ package_arch }) => package_arch), ['x64', 'arm64'])
+  assert.match(workflowSource, /node scripts\/release-package-matrix.mjs/)
+  assert.match(workflowSource, /fromJSON\(needs\.select-platforms\.outputs\.matrix\)/)
   assert.match(workflowSource, /ADDOM_PACKAGE_ARCH: \$\{\{ matrix\.package_arch \}\}/)
-  assert.match(workflowSource, /os: windows-latest[\s\S]*update_provider: github/)
+  assert.equal(targets[0].update_provider, 'github')
   assert.match(workflowSource, /ADDOM_UPDATE_PROVIDER: \$\{\{ matrix\.update_provider \}\}/)
   assert.equal((workflowSource.match(/ADDOM_UPDATE_PROVIDER: \$\{\{ matrix\.update_provider \}\}/g) || []).length, 2)
-  assert.match(workflowSource, /dist-electron\/latest\.yml/)
-  assert.doesNotMatch(workflowSource, /dist-electron\/latest-linux\.yml/)
+  assert.match(targets[0].artifact_path, /dist-electron\/latest\.yml/)
+  assert.ok(targets.every(({ artifact_path }) => !artifact_path.includes('latest-linux.yml')))
   assert.equal((workflowSource.match(/actions\/upload-artifact@[a-f0-9]{40} # v7/g) || []).length, 1)
   assert.match(workflowSource, /if-no-files-found: error/)
   assert.match(workflowSource, /retention-days: 30/)
@@ -420,6 +423,7 @@ test('release freeze keeps build:dir semantics unchanged and owns the Windows-on
     [
       'npm run check:public-docs',
       'npm run check:release-reproducibility',
+      'npm run check:source-notice',
       'npm run native:electron',
       'npm run test:integration',
       'npm run build:dir',
@@ -431,9 +435,25 @@ test('release freeze keeps build:dir semantics unchanged and owns the Windows-on
     [
       'npm run check:public-docs',
       'npm run check:release-reproducibility',
+      'npm run check:source-notice',
       'npm run native:electron',
       'npm run test:integration',
       'npm run build:dir',
     ],
   )
+})
+
+test('the audit gate covers bundled renderer packages and Electron, not packaging tools', async () => {
+  const { shippedAdvisories, shippedPackageNames } = await import('../../scripts/check-shipped-audit.mjs')
+  const shipped = shippedPackageNames()
+  for (const name of ['electron', 'dompurify', 'mermaid', 'monaco-editor', 'react']) assert.ok(shipped.has(name), name)
+  for (const name of ['tar', 'app-builder-lib', 'electron-builder']) assert.equal(shipped.has(name), false, name)
+  const audit = {
+    vulnerabilities: {
+      dompurify: { severity: 'high', via: [{ title: 'bypass', url: 'https://example.test/a' }] },
+      tar: { severity: 'high', via: [{ title: 'hang', url: 'https://example.test/b' }] },
+      i18next: { severity: 'moderate', via: [] },
+    },
+  }
+  assert.deepEqual(shippedAdvisories(audit, shipped).map((item) => item.name), ['dompurify'])
 })

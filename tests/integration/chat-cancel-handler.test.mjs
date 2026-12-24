@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events'
 
 import { registerChatCancelHandler } from '../../src/main/chat/chat-cancel-handler.mjs'
 import { createChatRunRegistry } from '../../src/main/chat/chat-run-registry.mjs'
+import { attachTurnUserMessageConsumer, setTurnUserMessageLiveDelivery, submitTurnUserMessage } from '../../src/main/chat/chat-turn-user-messages.mjs'
 
 function createIpcMainMock() {
   const emitter = new EventEmitter()
@@ -76,6 +77,41 @@ test('chat cancel aborts the active loop, emits cancellation events, and appends
   assert.equal(appendCalls[1].event.kind, 'chat_cancelled')
 })
 
+test('Stop aborts immediately but settles dispatched steering before returning messages through a terminal event', async () => {
+  const ipcMain = createIpcMainMock()
+  const runRegistry = createChatRunRegistry({ settleTimeoutMs: 1 })
+  const appendCalls = []
+  const sender = createSender(43)
+  const ordering = []
+  let acknowledge
+  registerChatCancelHandler({ ipcMain, runRegistry, appendEvent: (_threadId, event) => appendCalls.push(event) })
+  const loop = registerLoop(runRegistry, sender, {
+    abortController: new AbortController(), threadId: 'thread-steer', turnId: 'turn-steer',
+  })
+  const originalSend = sender.send
+  sender.send = (channel, payload) => { ordering.push(channel); originalSend(channel, payload) }
+  attachTurnUserMessageConsumer(loop, (message) => ordering.push(`consumed:${message.clientMessageId}`))
+  setTurnUserMessageLiveDelivery(loop, async () => new Promise((resolve) => { acknowledge = resolve }))
+  const steering = submitTurnUserMessage(loop, { clientMessageId: 'steer', text: 'change the plan' })
+  await submitTurnUserMessage(loop, { clientMessageId: 'unread', text: 'later' })
+  const payload = { threadId: loop.threadId, turnId: loop.turnId }
+  ipcMain.emit('v1:chat:cancel', { sender }, payload)
+  ipcMain.emit('v1:chat:cancel', { sender }, payload)
+  try {
+    assert.equal(loop.abortController.signal.aborted, true)
+    assert.equal(loop.turnUserMessages.closed, true)
+    assert.deepEqual(sender.sent, [], 'the queue must not return an accepted message before acknowledgement')
+  } finally {
+    acknowledge()
+    await steering
+    await new Promise(setImmediate)
+    runRegistry.settle(loop.loopKey, loop)
+  }
+  assert.deepEqual(ordering, ['consumed:steer', 'v1:chat:cancelled', 'v1:chat:turn-state'])
+  assert.equal(appendCalls.length, 2)
+  assert.equal(loop.cancellationSent, true)
+})
+
 test('chat cancel is a no-op when no active loop exists for the sender', () => {
   const ipcMain = createIpcMainMock()
   const runRegistry = createChatRunRegistry({ settleTimeoutMs: 1 })
@@ -120,6 +156,57 @@ test('chat cancel finalizes stale restored turns when no active loop exists', ()
   assert.equal(appendCalls[0].event.kind, 'turn_cancelled')
   assert.equal(appendCalls[0].event.turnId, 'turn-stale')
   assert.equal(appendCalls[1].event.kind, 'chat_cancelled')
+})
+
+test('a stop for a turn that already stopped or was interrupted settles the window and writes nothing', () => {
+  for (const ending of ['cancelled', 'interrupted']) {
+    const ipcMain = createIpcMainMock()
+    const runRegistry = createChatRunRegistry({ settleTimeoutMs: 1 })
+    const sender = createSender(80)
+    const appendCalls = []
+    registerChatCancelHandler({
+      ipcMain,
+      runRegistry,
+      appendEvent: (threadId, event) => appendCalls.push({ threadId, event }),
+      readTurnEnding: (threadId, turnId) => (threadId === 'thread-ended' && turnId === 'turn-ended' ? ending : ''),
+    })
+    ipcMain.emit('v1:chat:cancel', { sender }, { threadId: 'thread-ended', turnId: 'turn-ended' })
+    assert.deepEqual(sender.sent.map((row) => row.channel), ['v1:chat:cancelled', 'v1:chat:turn-state'], ending)
+    assert.equal(appendCalls.length, 0, ending)
+  }
+})
+
+test('a stop for a turn that completed reports it completed and writes nothing', () => {
+  const ipcMain = createIpcMainMock()
+  const runRegistry = createChatRunRegistry({ settleTimeoutMs: 1 })
+  const sender = createSender(81)
+  const appendCalls = []
+  registerChatCancelHandler({
+    ipcMain,
+    runRegistry,
+    appendEvent: (threadId, event) => appendCalls.push({ threadId, event }),
+    readTurnEnding: () => 'completed',
+  })
+  ipcMain.emit('v1:chat:cancel', { sender }, { threadId: 'thread-done', turnId: 'turn-done' })
+  assert.deepEqual(sender.sent.map((row) => row.channel), ['v1:chat:turn-state'])
+  assert.equal(sender.sent[0].payload.state, 'completed')
+  assert.equal(appendCalls.length, 0)
+})
+
+test('a second stop for a restored turn finds the first one stored and writes nothing more', () => {
+  const ipcMain = createIpcMainMock()
+  const runRegistry = createChatRunRegistry({ settleTimeoutMs: 1 })
+  const sender = createSender(82)
+  const appendCalls = []
+  registerChatCancelHandler({
+    ipcMain,
+    runRegistry,
+    appendEvent: (threadId, event) => appendCalls.push({ threadId, event }),
+    readTurnEnding: (threadId, turnId) => (appendCalls.some((row) => row.event.turnId === turnId && row.event.kind === 'turn_cancelled') ? 'cancelled' : ''),
+  })
+  ipcMain.emit('v1:chat:cancel', { sender }, { threadId: 'thread-restored', turnId: 'turn-restored' })
+  ipcMain.emit('v1:chat:cancel', { sender }, { threadId: 'thread-restored', turnId: 'turn-restored' })
+  assert.deepEqual(appendCalls.map((row) => row.event.kind), ['turn_cancelled', 'chat_cancelled'])
 })
 
 test('chat cancel does not duplicate notifications or timeline events on repeated cancel requests', () => {

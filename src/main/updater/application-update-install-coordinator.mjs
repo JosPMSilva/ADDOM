@@ -24,7 +24,7 @@ export function createApplicationUpdateInstallCoordinator({
       }
 
       await onQuiesced?.()
-      await prepareForExit()
+      if (await prepareForExit() === false) return { ok: false, code: 'quit_cancelled' }
       const result = await install()
       keepQuiescing = true
       return result

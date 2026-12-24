@@ -3,12 +3,12 @@ import {
   createTextComposerBlock,
   normalizeComposerBlocks,
 } from './composer-segments.mjs'
-import { highlightCode, canHighlightLanguage } from './composer-highlight.mjs'
-import { shouldHighlightBlockText } from './code-block-rendering.mjs'
 
+// Each block is a chip of its own, so two text chips never merge.
 const NORMALIZE_COMPOSER_BLOCK_OPTIONS = Object.freeze({
   ensureTextSegment: false,
   ensureTrailingTextSegment: false,
+  mergeAdjacentText: false,
 })
 
 export function normalizeComposerBlockSnapshot(blocks = []) {
@@ -24,6 +24,7 @@ function areComposerBlocksEquivalent(left, right) {
   if (!left || !right) return false
   if (String(left.id || '').trim() !== String(right.id || '').trim()) return false
   if (String(left.type || '').trim() !== String(right.type || '').trim()) return false
+  if (String(left.label || '') !== String(right.label || '')) return false
   if (left.type === 'code') {
     return (
       String(left.language || 'plaintext') === String(right.language || 'plaintext')
@@ -82,13 +83,6 @@ export function removeComposerBlockPreservingIdentity(blocks = [], blockId) {
   const targetId = String(blockId || '').trim()
   const nextBlocks = source.filter((block) => !composerBlockMatchesId(block, targetId))
   return nextBlocks.length === source.length ? source : nextBlocks
-}
-
-export function deriveCodeBlockHighlightHtml(code = '', language = 'plaintext') {
-  const normalizedCode = String(code || '')
-  const normalizedLanguage = String(language || 'plaintext')
-  const eligible = shouldHighlightBlockText(normalizedCode) && canHighlightLanguage(normalizedLanguage)
-  return eligible ? highlightCode(normalizedCode, normalizedLanguage) : null
 }
 
 export {

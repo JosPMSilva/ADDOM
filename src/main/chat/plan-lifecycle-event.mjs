@@ -1,4 +1,5 @@
 import { commitProjectedTimelineEvent } from './canonical-root-event-writer.mjs'
+import { readPlanState } from './plan-runtime-state.mjs'
 
 const PLAN_LIFECYCLE_EVENT_CHANNELS = Object.freeze({
   plan_document_ready: 'chat:plan-document-ready',
@@ -26,6 +27,8 @@ export function buildPlanLifecycleProjection(result, stepMeta = {}, fallbackThre
         planId: String(rawDocument.planId || event.planId || plan.planId || '').trim(),
         filePath: String(rawDocument.filePath || '').trim(),
         revision: Number(rawDocument.revision || event.revision || plan.revision || 0) || 0,
+        // The ledger keeps the written text, so a compacted context can carry the plan's steps.
+        ...(kind === 'plan_document_ready' && typeof rawDocument.content === 'string' ? { text: rawDocument.content } : {}),
       }
     : null
   const payload = {
@@ -68,4 +71,30 @@ export function commitPlanLifecycleProjection({
     payload: projection.payload,
   })
   return projection
+}
+
+// A typed plan action is transcript-quiet: its prompt asks for no user-facing answer, the plan card
+// is the review surface, and any closing text is dropped. That holds only once the action settled:
+// its lifecycle tool moved the plan on (the direction finalized, the draft or the revision written).
+// A turn that ends before that commits like any turn, so its text is kept, or a blank end is the
+// no-output error, never a quiet "completed".
+export function planActionSettled(planAction = null, { projectFolder = '', threadId = '' } = {}) {
+  if (!planAction?.planId) return false
+  let plan
+  try {
+    plan = readPlanState(projectFolder, { threadId, planId: planAction.planId }).plan
+  } catch {
+    return false
+  }
+  if (plan?.planId !== planAction.planId) return false
+  if (planAction.kind === 'draft_plan') return plan.lifecycle !== 'drafting'
+  if (planAction.kind === 'revise_plan') {
+    const submission = plan.review?.submission
+    return !(plan.lifecycle === 'revising' && submission?.status === 'pending' && submission.requestId === planAction.requestId)
+  }
+  if (planAction.kind === 'synthesize_direction') {
+    const synthesis = plan.direction?.synthesis
+    return !(plan.direction?.stage === 'synthesizing' && synthesis?.status === 'pending' && synthesis.requestId === planAction.requestId)
+  }
+  return false
 }

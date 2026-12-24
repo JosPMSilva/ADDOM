@@ -197,6 +197,16 @@ function normalizeProvenance(value = {}, model = {}) {
   }
 }
 
+// Time-of-day price windows: [startHour, endHour) pairs in UTC, 0-24.
+function normalizeUtcHourWindows(value) {
+  if (!Array.isArray(value)) return null
+  const windows = value
+    .filter((pair) => Array.isArray(pair) && pair.length === 2 && pair.every((hour) => Number.isFinite(hour) && hour >= 0 && hour <= 24))
+    .filter(([start, end]) => start < end)
+    .map(([start, end]) => [Number(start), Number(end)])
+  return windows.length > 0 ? windows : null
+}
+
 function normalizePricing(pricing = null) {
   if (!pricing || typeof pricing !== 'object' || Array.isArray(pricing)) return null
   const normalized = {}
@@ -210,6 +220,14 @@ function normalizePricing(pricing = null) {
         if (!normalizedTier.id) return null
         if (Number.isFinite(tier.minPromptTokens)) normalizedTier.minPromptTokens = normalizePositiveInteger(tier.minPromptTokens)
         if (Number.isFinite(tier.maxPromptTokens)) normalizedTier.maxPromptTokens = normalizePositiveInteger(tier.maxPromptTokens)
+        for (const key of ['effectiveFrom', 'effectiveUntil']) {
+          const date = trimString(tier[key])
+          if (date && Number.isFinite(Date.parse(date))) normalizedTier[key] = date
+        }
+        for (const key of ['utcWeekdayHours', 'outsideUtcWeekdayHours']) {
+          const windows = normalizeUtcHourWindows(tier[key])
+          if (windows) normalizedTier[key] = windows
+        }
         for (const [key, value] of Object.entries(tier)) {
           if (['id', 'minPromptTokens', 'maxPromptTokens', 'notes'].includes(key)) continue
           if (!Number.isFinite(value)) continue
@@ -255,23 +273,13 @@ function normalizeProcessingCapability(value = null) {
   const request = fast.request && typeof fast.request === 'object' && !Array.isArray(fast.request)
     ? { ...fast.request }
     : null
-  const requestByAuthMethod = fast.requestByAuthMethod
-    && typeof fast.requestByAuthMethod === 'object'
-    && !Array.isArray(fast.requestByAuthMethod)
-    ? Object.fromEntries(
-        Object.entries(fast.requestByAuthMethod)
-          .filter(([, entry]) => entry && typeof entry === 'object' && !Array.isArray(entry))
-          .map(([authMethod, entry]) => [trimString(authMethod).toLowerCase(), { ...entry }])
-          .filter(([authMethod]) => Boolean(authMethod)),
-      )
-    : null
-  if (!request && !requestByAuthMethod) return null
+  if (!request) return null
   return {
     fast: {
       authMethods: uniqueStrings(fast.authMethods, { lowercase: true }),
-      ...(request ? { request } : {}),
-      ...(requestByAuthMethod ? { requestByAuthMethod } : {}),
+      request,
       pricing: trimString(fast.pricing).toLowerCase() || null,
+      tokenPricing: normalizePricing(fast.tokenPricing),
     },
   }
 }

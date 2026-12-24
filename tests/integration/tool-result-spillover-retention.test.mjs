@@ -5,14 +5,13 @@ import os from 'node:os'
 import path from 'node:path'
 
 import {
-  cleanupToolResultSpillover,
   persistToolResultSpillover,
   pruneToolResultSpillover,
   readToolResultSpillover,
-  resetToolResultSpillover,
+  retrieveToolResultSpillover,
   resolveToolResultSpilloverRoot,
-  summarizeToolResultSpillover,
 } from '../../src/main/tools/tool-result-spillover.mjs'
+import { createChatRunRegistry } from '../../src/main/chat/chat-run-registry.mjs'
 
 function createTempUserDataPath() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'addom-tool-result-spillover-'))
@@ -27,7 +26,7 @@ function writeSpilloverFixture(filePath, size = 120) {
   fs.writeFileSync(filePath, JSON.stringify(payload), 'utf8')
 }
 
-test('pruneToolResultSpillover removes expired and overflow spillover files without touching paths outside the spillover root', () => {
+test('pruneToolResultSpillover removes files by age only, never by count or size, and never outside the spillover root', () => {
   const userDataPath = createTempUserDataPath()
   const spilloverRoot = resolveToolResultSpilloverRoot(userDataPath)
   const outsidePath = path.join(userDataPath, 'outside.json')
@@ -37,33 +36,22 @@ test('pruneToolResultSpillover removes expired and overflow spillover files with
   fs.writeFileSync(outsidePath, '{"outside":true}', 'utf8')
 
   const expiredPath = path.join(spilloverRoot, 'expired.json')
-  const overflowPath = path.join(spilloverRoot, 'overflow.json')
-  const newestPath = path.join(spilloverRoot, 'newest.json')
+  const recentPaths = Array.from({ length: 80 }, (_, i) => path.join(spilloverRoot, `recent-${i}.json`))
   writeSpilloverFixture(expiredPath, 180)
-  writeSpilloverFixture(overflowPath, 180)
-  writeSpilloverFixture(newestPath, 180)
   fs.utimesSync(expiredPath, new Date(now - 10_000), new Date(now - 10_000))
-  fs.utimesSync(overflowPath, new Date(now - 5_000), new Date(now - 5_000))
-  fs.utimesSync(newestPath, new Date(now - 500), new Date(now - 500))
+  // More files and bytes than any count or size cap would keep: all recent, all kept.
+  for (const recent of recentPaths) {
+    writeSpilloverFixture(recent, 300_000)
+    fs.utimesSync(recent, new Date(now - 500), new Date(now - 500))
+  }
 
-  const cleanup = pruneToolResultSpillover({
-    userDataPath,
-    now,
-    projectedAdditionalFiles: 1,
-    projectedAdditionalBytes: 1,
-    retentionPolicy: {
-      maxFileCount: 2,
-      maxAggregateBytes: 10_000,
-      maxAgeMs: 1_000,
-    },
-  })
+  const cleanup = pruneToolResultSpillover({ userDataPath, now, retentionPolicy: { maxAgeMs: 1_000 } })
 
   assert.equal(cleanup.applied, true)
   assert.equal(cleanup.cleanupState, 'pruned')
-  assert.equal(cleanup.deletedFileCount, 2)
+  assert.equal(cleanup.deletedFileCount, 1)
   assert.ok(!fs.existsSync(expiredPath))
-  assert.ok(!fs.existsSync(overflowPath))
-  assert.ok(fs.existsSync(newestPath))
+  assert.ok(recentPaths.every(recent => fs.existsSync(recent)))
   assert.ok(fs.existsSync(outsidePath))
 
   fs.rmSync(userDataPath, { recursive: true, force: true })
@@ -105,179 +93,109 @@ test('persistToolResultSpillover stays non-fatal when cleanup scanning degrades 
   }
 })
 
-test('persistToolResultSpillover keeps the freshly written file even when it alone exceeds the retention budget', () => {
+test('retention protects concurrent active chat turns until they settle', () => {
   const userDataPath = createTempUserDataPath()
-
+  const registry = createChatRunRegistry({ assertWorkStartAllowed: () => {}, hasTerminal: () => true })
+  const firstRun = { loopKey: 'one', threadId: 'thread-a', turnId: 'turn-a' }
+  const secondRun = { loopKey: 'two', threadId: 'thread-b', turnId: 'turn-b' }
+  registry.register(firstRun)
+  registry.register(secondRun)
   try {
-    const result = persistToolResultSpillover({
-      providerId: 'anthropic',
-      model: 'claude-sonnet-4-6',
-      toolName: 'run_command',
-      resultText: 'stdout:\n' + 'x'.repeat(4_000),
-      originalChars: 4_008,
-      userDataPath,
-      retentionPolicy: {
-        maxFileCount: 1,
-        maxAggregateBytes: 64,
-        maxAgeMs: 7 * 24 * 60 * 60 * 1000,
-      },
-    })
-    const persisted = readToolResultSpillover(result.persistedOutputPath)
-
-    assert.equal(result.persistence, 'enabled')
-    assert.equal(result.spilloverPersistenceState, 'persisted')
-    assert.ok(result.persistedOutputPath)
-    assert.equal(fs.existsSync(result.persistedOutputPath), true)
-    assert.equal(persisted?.output?.startsWith('stdout:\n'), true)
-  } finally {
-    fs.rmSync(userDataPath, { recursive: true, force: true })
-  }
-})
-
-test('persistToolResultSpillover preserves all oversized spillovers from the active turn', () => {
-  const userDataPath = createTempUserDataPath()
-
-  try {
-    const first = persistToolResultSpillover({
-      providerId: 'anthropic',
-      model: 'claude-sonnet-4-6',
-      toolName: 'apply_patch',
-      resultText: 'first:\n' + 'x'.repeat(4_000),
-      originalChars: 4_007,
-      userDataPath,
-      threadId: 'thread_1',
-      turnId: 'turn_1',
-      retentionPolicy: {
-        maxFileCount: 1,
-        maxAggregateBytes: 64,
-        maxAgeMs: 7 * 24 * 60 * 60 * 1000,
-      },
-    })
-    const second = persistToolResultSpillover({
-      providerId: 'anthropic',
-      model: 'claude-sonnet-4-6',
-      toolName: 'edit_file',
-      resultText: 'second:\n' + 'y'.repeat(4_000),
-      originalChars: 4_008,
-      userDataPath,
-      threadId: 'thread_1',
-      turnId: 'turn_1',
-      retentionPolicy: {
-        maxFileCount: 1,
-        maxAggregateBytes: 64,
-        maxAgeMs: 7 * 24 * 60 * 60 * 1000,
-      },
-    })
-
-    assert.equal(first.persistence, 'enabled')
-    assert.equal(second.persistence, 'enabled')
-    assert.equal(second.spilloverRetentionExceeded, true)
-    assert.equal(second.spilloverCleanupState, 'retention_exceeded')
+    const options = { userDataPath, projectRoot: 'fixture', resultText: 'output' }
+    const first = persistToolResultSpillover({ ...options, threadId: firstRun.threadId, turnId: firstRun.turnId })
+    const second = persistToolResultSpillover({ ...options, threadId: secondRun.threadId, turnId: secondRun.turnId })
     assert.equal(fs.existsSync(first.persistedOutputPath), true)
     assert.equal(fs.existsSync(second.persistedOutputPath), true)
-    assert.equal(readToolResultSpillover(first.persistedOutputPath)?.output?.startsWith('first:\n'), true)
-    assert.equal(readToolResultSpillover(second.persistedOutputPath)?.output?.startsWith('second:\n'), true)
+    const retrieval = retrieveToolResultSpillover({ userDataPath, projectRoot: 'fixture',
+      threadId: firstRun.threadId, turnId: firstRun.turnId, handle: first.persistedOutputHandle,
+      retentionPolicy: { maxAgeMs: 1 }, now: Date.now() + 10_000 })
+    assert.equal(retrieval.ok, true)
+    // Both files are past their age; only a settled turn's file goes.
+    const expired = { userDataPath, retentionPolicy: { maxAgeMs: 1 }, now: Date.now() + 10_000 }
+    pruneToolResultSpillover(expired)
+    assert.equal(fs.existsSync(first.persistedOutputPath), true)
+    registry.settle(firstRun.loopKey, firstRun)
+    pruneToolResultSpillover(expired)
+    assert.equal(fs.existsSync(first.persistedOutputPath), false)
+    assert.equal(fs.existsSync(second.persistedOutputPath), true)
   } finally {
+    registry.settle(firstRun.loopKey, firstRun)
+    registry.settle(secondRun.loopKey, secondRun)
     fs.rmSync(userDataPath, { recursive: true, force: true })
   }
 })
 
-test('summarizeToolResultSpillover reports aggregate state and retention policy without exposing raw output', () => {
+test('a write prunes its root at most once an hour', () => {
   const userDataPath = createTempUserDataPath()
-
-  try {
-    persistToolResultSpillover({
-      providerId: 'anthropic',
-      model: 'claude-sonnet-4-6',
-      toolName: 'run_command',
-      resultText: 'stdout:\n' + 'x'.repeat(2_000),
-      originalChars: 2_008,
-      userDataPath,
-    })
-    persistToolResultSpillover({
-      providerId: 'openai',
-      model: 'gpt-5.4',
-      toolName: 'read_file',
-      resultText: 'body:\n' + 'y'.repeat(1_000),
-      originalChars: 1_006,
-      userDataPath,
-    })
-
-    const summary = summarizeToolResultSpillover({ userDataPath })
-
-    assert.equal(summary.rootPath, resolveToolResultSpilloverRoot(userDataPath))
-    assert.equal(summary.fileCount, 2)
-    assert.ok(summary.totalBytes > 0)
-    assert.deepEqual(summary.retentionPolicy, {
-      maxFileCount: 64,
-      maxAggregateBytes: 20 * 1024 * 1024,
-      maxAgeMs: 7 * 24 * 60 * 60 * 1000,
-    })
-    assert.equal(summary.sessionCleanupRecorded, true)
-    assert.equal(typeof summary.sessionCleanupState, 'string')
-    assert.equal(summary.latestOutputPreview, undefined)
-  } finally {
-    fs.rmSync(userDataPath, { recursive: true, force: true })
-  }
-})
-
-test('cleanupToolResultSpillover prunes retained spillover files and returns refreshed summary', () => {
-  const userDataPath = createTempUserDataPath()
-  const spilloverRoot = resolveToolResultSpilloverRoot(userDataPath)
+  const root = resolveToolResultSpilloverRoot(userDataPath)
+  fs.mkdirSync(root, { recursive: true })
   const now = Date.now()
-
+  const writeAt = (at) => persistToolResultSpillover({ userDataPath, resultText: 'output', now: at,
+    retentionPolicy: { maxAgeMs: 1_000 } })
+  const addExpired = (name) => {
+    const file = path.join(root, name)
+    writeSpilloverFixture(file)
+    fs.utimesSync(file, new Date(now - 60_000), new Date(now - 60_000))
+    return file
+  }
   try {
-    fs.mkdirSync(spilloverRoot, { recursive: true })
-    const expiredPath = path.join(spilloverRoot, 'expired.json')
-    const newestPath = path.join(spilloverRoot, 'newest.json')
-    writeSpilloverFixture(expiredPath, 180)
-    writeSpilloverFixture(newestPath, 180)
-    fs.utimesSync(expiredPath, new Date(now - 10_000), new Date(now - 10_000))
-    fs.utimesSync(newestPath, new Date(now - 500), new Date(now - 500))
-
-    const result = cleanupToolResultSpillover({
-      userDataPath,
-      now,
-      retentionPolicy: {
-        maxFileCount: 4,
-        maxAggregateBytes: 10_000,
-        maxAgeMs: 1_000,
-      },
-    })
-
-    assert.equal(result.ok, true)
-    assert.equal(result.deletedCount, 1)
-    assert.ok(!fs.existsSync(expiredPath))
-    assert.ok(fs.existsSync(newestPath))
-    assert.equal(result.summary.fileCount, 1)
-    assert.equal(result.summary.sessionCleanupRecorded, true)
-    assert.equal(result.summary.sessionCleanupState, 'pruned')
+    const first = addExpired('first.json')
+    assert.equal(writeAt(now).spilloverCleanupDeletedFileCount, 1)
+    assert.equal(fs.existsSync(first), false)
+    const second = addExpired('second.json')
+    const quiet = writeAt(now + 30 * 60_000)
+    assert.deepEqual([quiet.spilloverCleanupState, quiet.spilloverCleanupDeletedFileCount], ['none', 0])
+    assert.equal(fs.existsSync(second), true, 'no prune within the hour')
+    assert.equal(writeAt(now + 61 * 60_000).spilloverCleanupState, 'pruned')
+    assert.equal(fs.existsSync(second), false)
   } finally {
     fs.rmSync(userDataPath, { recursive: true, force: true })
   }
 })
 
-test('resetToolResultSpillover clears only spillover files under the spillover root', () => {
+function persistWithShortAge(userDataPath) {
+  return persistToolResultSpillover({
+    providerId: 'anthropic', model: 'claude-sonnet-4-6', toolName: 'run_command',
+    resultText: 'stdout:\n' + 'x'.repeat(4_000), originalChars: 4_008, userDataPath,
+    threadId: 'thread_1', turnId: 'turn_1',
+    retentionPolicy: { maxAgeMs: 1_000 },
+  })
+}
+
+test('a spillover file that is not JSON is cleaned up like any expired file, even for the writing turn', () => {
   const userDataPath = createTempUserDataPath()
-  const spilloverRoot = resolveToolResultSpilloverRoot(userDataPath)
-  const outsidePath = path.join(userDataPath, 'outside.json')
-
+  const root = resolveToolResultSpilloverRoot(userDataPath)
+  fs.mkdirSync(root, { recursive: true })
+  const junk = path.join(root, 'junk.json')
+  fs.writeFileSync(junk, '{not json', 'utf8')
+  const old = new Date(Date.now() - 60_000)
+  fs.utimesSync(junk, old, old)
   try {
-    fs.mkdirSync(spilloverRoot, { recursive: true })
-    fs.writeFileSync(outsidePath, '{"outside":true}', 'utf8')
-    writeSpilloverFixture(path.join(spilloverRoot, 'first.json'), 180)
-    writeSpilloverFixture(path.join(spilloverRoot, 'second.json'), 220)
-
-    const result = resetToolResultSpillover({ userDataPath })
-
-    assert.equal(result.ok, true)
-    assert.equal(result.deletedCount, 2)
-    assert.equal(result.summary.fileCount, 0)
-    assert.equal(result.summary.sessionCleanupRecorded, true)
-    assert.equal(fs.existsSync(outsidePath), true)
-    assert.equal(fs.existsSync(path.join(spilloverRoot, 'first.json')), false)
-    assert.equal(fs.existsSync(path.join(spilloverRoot, 'second.json')), false)
+    persistWithShortAge(userDataPath)
+    assert.equal(fs.existsSync(junk), false)
   } finally {
+    fs.rmSync(userDataPath, { recursive: true, force: true })
+  }
+})
+
+test('a spillover file that cannot be read right now is kept, not deleted', () => {
+  const userDataPath = createTempUserDataPath()
+  const root = resolveToolResultSpilloverRoot(userDataPath)
+  fs.mkdirSync(root, { recursive: true })
+  const busy = path.join(root, 'busy.json')
+  writeSpilloverFixture(busy)
+  const old = new Date(Date.now() - 60_000)
+  fs.utimesSync(busy, old, old)
+  const originalRead = fs.readFileSync
+  fs.readFileSync = (target, ...rest) => {
+    if (String(target) === busy) throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+    return originalRead.call(fs, target, ...rest)
+  }
+  try {
+    persistWithShortAge(userDataPath)
+    assert.equal(fs.existsSync(busy), true)
+  } finally {
+    fs.readFileSync = originalRead
     fs.rmSync(userDataPath, { recursive: true, force: true })
   }
 })

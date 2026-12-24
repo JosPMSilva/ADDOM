@@ -4,10 +4,12 @@ import PermissionRow from './PermissionRow.jsx'
 import FieldRow from '../ui/FieldRow.jsx'
 import Icon from '../ui/Icon.jsx'
 import { useSettingsTranslator } from './settings-panel-ui-utils.mjs'
+import { SETTINGS_SELECT } from './settings-controls.mjs'
+import useTerminalStore from '../../store/useTerminalStore.js'
 import {
   DEFAULT_TERMINAL_SETTINGS,
   TERMINAL_DEFAULT_CWD_BEHAVIOR_OPTIONS,
-  TERMINAL_DEFAULT_SHELL_OPTIONS,
+  availableTerminalShellOptions,
   TERMINAL_FONT_FAMILY_OPTIONS,
   normalizeTerminalSettings,
 } from '../../../common/terminal/terminal-settings.mjs'
@@ -23,7 +25,7 @@ function LabeledSelect({
       id={id}
       value={value}
       onChange={(event) => onChange?.(event.target.value)}
-      className="w-full rounded-md border border-surface-border bg-surface px-2.5 py-1.5 text-[13px] text-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/20"
+      className={SETTINGS_SELECT}
     >
       {options.map((option) => (
         <option key={option.value} value={option.value}>{option.label}</option>
@@ -32,10 +34,11 @@ function LabeledSelect({
   )
 }
 
-function NumberField({
+// A number with its unit inside the same 28px box.
+export function NumberField({
   id,
   value,
-  hint = '',
+  unit = '',
   onCommit,
 }) {
   const [draftValue, setDraftValue] = React.useState(String(value ?? ''))
@@ -45,7 +48,7 @@ function NumberField({
   }, [value])
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex h-7 items-center rounded-md border border-surface-border bg-surface transition-colors focus-within:border-accent/60 focus-within:ring-1 focus-within:ring-accent/20">
       <input
         id={id}
         type="number"
@@ -55,9 +58,9 @@ function NumberField({
         onKeyDown={(event) => {
           if (event.key === 'Enter') onCommit?.(draftValue)
         }}
-        className="w-24 rounded-md border border-surface-border bg-surface px-2.5 py-1.5 text-[13px] text-text-primary outline-none focus:border-accent focus:ring-1 focus:ring-accent/20"
+        className="h-full w-16 bg-transparent px-2 text-right text-[13px] tabular-nums text-text-primary outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
       />
-      {hint ? <span className="text-[12px] text-text-tertiary">{hint}</span> : null}
+      {unit ? <span className="min-w-[3.25rem] pr-2 text-[12px] text-text-muted">{unit}</span> : null}
     </div>
   )
 }
@@ -72,10 +75,21 @@ export default function SettingsTerminalBlock({
     value,
     label: t(`settings:blocks.terminal.fontFamilyOptions.${value}`, { defaultValue: value }),
   })), [t])
-  const shellOptions = React.useMemo(() => TERMINAL_DEFAULT_SHELL_OPTIONS.map((value) => ({
+  const storedShells = useTerminalStore((state) => state.runtimeHealth?.availableShells)
+  const [probedShells, setProbedShells] = React.useState(null)
+  const availableShells = storedShells?.length ? storedShells : probedShells
+  React.useEffect(() => {
+    if (storedShells?.length || typeof window === 'undefined') return undefined
+    let cancelled = false
+    Promise.resolve(window.addom?.terminal?.getRuntimeHealth?.())
+      .then((health) => { if (!cancelled && Array.isArray(health?.availableShells)) setProbedShells(health.availableShells) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [storedShells])
+  const shellOptions = React.useMemo(() => availableTerminalShellOptions(availableShells, settings.defaultShell).map((value) => ({
     value,
     label: t(`settings:blocks.terminal.shellOptions.${value.replace(/-/g, '_')}`, { defaultValue: value }),
-  })), [t])
+  })), [availableShells, settings.defaultShell, t])
   const cwdBehaviorOptions = React.useMemo(() => TERMINAL_DEFAULT_CWD_BEHAVIOR_OPTIONS.map((value) => ({
     value,
     label: t(`settings:blocks.terminal.cwdBehavior.${value}`, { defaultValue: value }),
@@ -83,28 +97,28 @@ export default function SettingsTerminalBlock({
 
   return (
     <SettingsSection
-      title={<><Icon name="terminal-window" className="text-accent" size={18} weight="fill" /> {t('settings:blocks.terminal.title', { defaultValue: 'Terminal' })}</>}
+      title={<><Icon name="terminal-window" className="text-accent" size={18} /> {t('settings:blocks.terminal.title', { defaultValue: 'Terminal' })}</>}
       description={t('settings:blocks.terminal.description', {
-        defaultValue: 'Persist conservative terminal defaults without changing the global app text scale.',
+        defaultValue: 'Choose how terminals look and where they start.',
       })}
     >
-      <div className="mt-1" data-ui="settings-terminal-preferences">
+      <div className="contents" data-ui="settings-terminal-preferences">
         <FieldRow
           htmlFor="settings-terminal-font-size"
           label={t('settings:blocks.terminal.fontSizeLabel', { defaultValue: 'Font size' })}
-          description={t('settings:blocks.terminal.fontSizeDescription', { defaultValue: 'Base xterm font size for new and active terminal surfaces.' })}
+          description={t('settings:blocks.terminal.fontSizeDescription', { defaultValue: 'Text size in new and open terminals.' })}
         >
           <NumberField
             id="settings-terminal-font-size"
             value={settings.fontSize}
-            hint="px"
+            unit="px"
             onCommit={(value) => onChange({ fontSize: value })}
           />
         </FieldRow>
         <FieldRow
           htmlFor="settings-terminal-font-family"
           label={t('settings:blocks.terminal.fontFamilyLabel', { defaultValue: 'Font family' })}
-          description={t('settings:blocks.terminal.fontFamilyDescription', { defaultValue: 'Choose the terminal font preset used by xterm.' })}
+          description={t('settings:blocks.terminal.fontFamilyDescription', { defaultValue: 'Font used in the terminal.' })}
         >
           <LabeledSelect
             id="settings-terminal-font-family"
@@ -127,8 +141,8 @@ export default function SettingsTerminalBlock({
         </FieldRow>
         <FieldRow
           htmlFor="settings-terminal-cwd-behavior"
-          label={t('settings:blocks.terminal.defaultCwdBehaviorLabel', { defaultValue: 'Default cwd behavior' })}
-          description={t('settings:blocks.terminal.defaultCwdBehaviorDescription', { defaultValue: 'Choose where new terminals start when no explicit cwd is provided.' })}
+          label={t('settings:blocks.terminal.defaultCwdBehaviorLabel', { defaultValue: 'Starting folder' })}
+          description={t('settings:blocks.terminal.defaultCwdBehaviorDescription', { defaultValue: 'Where a new terminal starts when no folder is specified.' })}
         >
           <LabeledSelect
             id="settings-terminal-cwd-behavior"
@@ -146,25 +160,25 @@ export default function SettingsTerminalBlock({
 
         <FieldRow
           htmlFor="settings-terminal-scrollback"
-          label={t('settings:blocks.terminal.scrollbackLabel', { defaultValue: 'Scrollback lines' })}
-          description={t('settings:blocks.terminal.scrollbackDescription', { defaultValue: 'How much terminal history xterm keeps in memory.' })}
+          label={t('settings:blocks.terminal.scrollbackLabel', { defaultValue: 'Saved output lines' })}
+          description={t('settings:blocks.terminal.scrollbackDescription', { defaultValue: 'Number of output lines kept for scrolling back.' })}
         >
             <NumberField
               id="settings-terminal-scrollback"
               value={settings.scrollback}
-              hint={t('settings:blocks.terminal.scrollbackHint', { defaultValue: 'lines' })}
+              unit={t('settings:blocks.terminal.scrollbackHint', { defaultValue: 'lines' })}
               onCommit={(value) => onChange({ scrollback: value })}
             />
         </FieldRow>
         <FieldRow
           htmlFor="settings-terminal-paste-threshold"
           label={t('settings:blocks.terminal.pasteConfirmationLabel', { defaultValue: 'Large paste confirmation' })}
-          description={t('settings:blocks.terminal.pasteConfirmationDescription', { defaultValue: 'Confirm multi-line pastes once they reach this many lines.' })}
+          description={`${t('settings:blocks.terminal.pasteConfirmationDescription', { defaultValue: 'Confirm multi-line pastes once they reach this many lines.' })} ${t('settings:blocks.terminal.zeroTurnsOff', { defaultValue: '0 turns it off.' })}`}
         >
             <NumberField
               id="settings-terminal-paste-threshold"
               value={settings.pasteConfirmationLineThreshold}
-              hint={t('settings:blocks.terminal.zeroDisablesHint', { defaultValue: '0 disables the prompt' })}
+              unit={t('settings:blocks.terminal.scrollbackHint', { defaultValue: 'lines' })}
               onCommit={(value) => onChange({ pasteConfirmationLineThreshold: value })}
             />
         </FieldRow>

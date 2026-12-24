@@ -57,18 +57,16 @@ export function createToolOutputBufferRuntime({ useChatStore } = {}) {
     if (buffer.outputOmitted === true) {
       segments[0].chunk = `${OMITTED_OUTPUT_MARKER}${segments[0].chunk}`
     }
-    for (const segment of segments) {
-      useChatStore.getState().appendLiveExecutionToolOutput({
-        threadId: buffer.threadId,
-        turnId: buffer.turnId,
-        stepId: buffer.stepId,
-        sequence: segment.sequence,
-        toolName: buffer.toolName,
-        stream: segment.stream,
-        chunk: segment.chunk,
-        emittedAt: segment.emittedAt || Date.now(),
-      })
-    }
+    useChatStore.getState().appendLiveExecutionToolOutputs(buffer.threadId, segments.map((segment) => ({
+      threadId: buffer.threadId,
+      turnId: buffer.turnId,
+      stepId: buffer.stepId,
+      sequence: segment.sequence,
+      toolName: buffer.toolName,
+      stream: segment.stream,
+      chunk: segment.chunk,
+      emittedAt: segment.emittedAt || Date.now(),
+    })))
   }
 
   const flushToolOutputBuffersByStep = ({ turnId = '', stepId = '' } = {}) => {
@@ -116,7 +114,3 @@ export function createToolOutputBufferRuntime({ useChatStore } = {}) {
   return { toolOutputBuffers, flushToolOutputBuffer, flushToolOutputBuffersByStep, queueToolOutputChunk }
 }
 
-export const __testToolOutputBuffer = Object.freeze({
-  MAX_PENDING_TOOL_OUTPUT_CHARS,
-  MAX_PENDING_TOOL_OUTPUT_SEGMENTS,
-})

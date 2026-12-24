@@ -1,4 +1,5 @@
 import { normalizeRequestedTools, normalizeRole } from './openai-websocket-request-content-utils.mjs'
+import { normalizeOpenAIToolSchemas } from '../../openai-tool-schema-normalization.mjs'
 
 export function serializeStructuredValue(value) {
   if (typeof value === 'string') return value
@@ -9,11 +10,36 @@ export function serializeStructuredValue(value) {
   }
 }
 
+const dataUrl = (mediaType, data) => /^data:/i.test(data) ? data : `data:${mediaType};base64,${data}`
+
+// One part of a tool result's content list as a Responses input item. Media
+// becomes an image or a file the model can see; as JSON text, a screenshot's
+// base64 would reach the model as hundreds of thousands of unreadable tokens.
+function toolResultContentItem(part = {}) {
+  const type = normalizeRole(part?.type)
+  const mediaType = String(part?.mediaType || part?.mimeType || '').trim().toLowerCase()
+  const data = String(part?.data ?? '').trim()
+  if (type === 'text') return { type: 'input_text', text: String(part.text ?? '') }
+  if ((type === 'media' || type === 'image-data') && data && mediaType.startsWith('image/')) {
+    return { type: 'input_image', image_url: dataUrl(mediaType, data) }
+  }
+  if (type === 'image-url' && String(part?.url || '').trim()) return { type: 'input_image', image_url: String(part.url).trim() }
+  if ((type === 'media' || type === 'file-data') && data) {
+    return { type: 'input_file', filename: String(part?.filename || 'data'), file_data: dataUrl(mediaType || 'application/octet-stream', data) }
+  }
+  return { type: 'input_text', text: serializeStructuredValue(part) }
+}
+
+const isMediaPart = part => ['media', 'image-data', 'image-url', 'file-data'].includes(normalizeRole(part?.type))
+
 export function serializeToolResultOutput(output = null) {
   const payload = output && typeof output === 'object' ? output : {}
   const type = normalizeRole(payload.type)
   if (type === 'text' || type === 'error-text') {
     return String(payload.value ?? '')
+  }
+  if (type === 'content' && Array.isArray(payload.value) && payload.value.some(isMediaPart)) {
+    return payload.value.map(toolResultContentItem)
   }
   if (Object.prototype.hasOwnProperty.call(payload, 'value')) {
     return serializeStructuredValue(payload.value)
@@ -236,7 +262,9 @@ function mapOpenAIProviderTool(definition = {}) {
 
 export function normalizeRequestedToolDefinitions(tools = {}) {
   const rows = []
-  for (const [toolName, rawDefinition] of Object.entries(normalizeRequestedTools(tools))) {
+  // The tool key of each row, for tool_choice.allowed_tools.
+  const names = []
+  for (const [toolName, rawDefinition] of Object.entries(normalizeOpenAIToolSchemas(normalizeRequestedTools(tools)))) {
     const definition = rawDefinition && typeof rawDefinition === 'object' ? rawDefinition : {}
     const name = String(toolName || '').trim()
     if (!name) {
@@ -248,6 +276,7 @@ export function normalizeRequestedToolDefinitions(tools = {}) {
         return { ok: false, tools: [], reason: mappedProviderTool.reason }
       }
       rows.push(mappedProviderTool.tool)
+      names.push(name)
       continue
     }
     const parameters = definition?.inputSchema?.jsonSchema
@@ -258,11 +287,13 @@ export function normalizeRequestedToolDefinitions(tools = {}) {
       type: 'function',
       name,
       parameters,
-      strict: true,
+      // As on the stream: only schemas the normalizer sealed go strict; open ones (call_tool) stay non-strict.
+      strict: definition.strict === true,
       ...(String(definition.description || '').trim()
         ? { description: String(definition.description || '').trim() }
         : {}),
     })
+    names.push(name)
   }
-  return { ok: true, tools: rows, reason: '' }
+  return { ok: true, tools: rows, names, reason: '' }
 }

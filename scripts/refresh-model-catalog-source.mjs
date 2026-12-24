@@ -109,7 +109,7 @@ function listSection(label, values) {
   ]
 }
 
-function renderReport({ commit, tree, changes }) {
+function renderReport({ commit, tree, changes, skippedChatIds }) {
   return [
     '# models.dev Catalog Refresh Candidate',
     '',
@@ -122,6 +122,7 @@ function renderReport({ commit, tree, changes }) {
     '',
     ...listSection('Providers added', changes.providersAdded),
     ...listSection('Providers removed', changes.providersRemoved),
+    ...listSection('Chat models excluded by upstream v2_only', skippedChatIds),
     ...listSection('Models added', changes.modelsAdded),
     ...listSection('Models removed', changes.modelsRemoved),
     ...listSection('Pricing changed', changes.pricingChanged),
@@ -181,7 +182,10 @@ async function main() {
     output: generatedSnapshot,
   })
   const changes = semanticChanges(previousCatalog, catalog)
-  const report = renderReport({ commit, tree, changes })
+  const skippedChatIds = Object.values(sourceData)
+    .flatMap(provider => provider.skippedChatIds.map(id => `${provider.id}/${id}`)).sort()
+  const report = renderReport({ commit, tree, changes, skippedChatIds })
+  if (skippedChatIds.length) console.warn(`Review ${skippedChatIds.length} v2_only chat models in the refresh report.`)
   await writeFile(path.join(options.output, 'refresh-report.md'), report, 'utf8')
   console.log(`Catalog refresh candidate: ${options.output}`)
   console.log(`Review report: ${path.join(options.output, 'refresh-report.md')}`)

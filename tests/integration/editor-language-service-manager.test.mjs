@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { __testEditorLanguageServiceManagerInternals } from '../../src/main/editor/editor-language-service-manager.mjs'
+import { __testEditorLintWorkerInternals } from '../../src/main/ipc-handlers/editor-lint-worker.mjs'
 import {
   __testEditorFormatInternals,
   detectNearestClangCompileContext,
@@ -2619,7 +2620,12 @@ test('editor language-service manager keeps JS files syntax-only when no project
 })
 
 test('editor language-service manager lets project-configured ESLint own JS diagnostics and code actions', async () => {
-  const manager = __testEditorLanguageServiceManagerInternals.createEditorLanguageServiceManager()
+  // Real ESLint with the project's own config, run in this process: a worker thread would load ESLint
+  // cold and trip its 15 s request timeout (and the retry) whenever the machine is busy.
+  const manager = __testEditorLanguageServiceManagerInternals.createEditorLanguageServiceManager({
+    lintTextViaWorker: (payload) => __testEditorLintWorkerInternals.lintTextWithEngine(payload),
+    fixTextViaWorker: (payload) => __testEditorLintWorkerInternals.fixTextWithEngine(payload),
+  })
   const projectRoot = makeTempProject()
   writeFile(projectRoot, 'eslint.config.mjs', [
     'export default [',

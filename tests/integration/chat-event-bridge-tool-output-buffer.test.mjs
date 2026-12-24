@@ -5,20 +5,14 @@ import { closeViteSsrLoader, ssrLoadRendererModule } from '../helpers/vite-ssr-l
 
 let flushMatchingToolOutputBuffers = null
 let createToolOutputBufferRuntime = null
-let resolveTerminalStreamingNote = null
-let isTerminalMemorySuggestionToolResult = null
 let buildTurnStateActivity = null
-let buildCancelledStreamingMessageContent = null
 
 before(async () => {
   const bufferMod = await ssrLoadRendererModule('/components/chat/chat-event-bridge-tool-output-buffer.mjs')
   const turnMod = await ssrLoadRendererModule('/components/chat/chat-event-bridge-turn-state.mjs')
   flushMatchingToolOutputBuffers = bufferMod?.flushMatchingToolOutputBuffers || null
   createToolOutputBufferRuntime = bufferMod?.createToolOutputBufferRuntime || null
-  resolveTerminalStreamingNote = turnMod?.resolveTerminalStreamingNote || null
-  isTerminalMemorySuggestionToolResult = turnMod?.isTerminalMemorySuggestionToolResult || null
   buildTurnStateActivity = turnMod?.buildTurnStateActivity || null
-  buildCancelledStreamingMessageContent = turnMod?.buildCancelledStreamingMessageContent || null
 })
 
 after(async () => {
@@ -84,10 +78,11 @@ test('flushMatchingToolOutputBuffers can target one step without touching siblin
 
 test('tool output buffering preserves stdout and stderr chronology within one flush interval', () => {
   const appended = []
+  const storeUpdates = []
   const runtime = createToolOutputBufferRuntime({
     useChatStore: {
       getState: () => ({
-        appendLiveExecutionToolOutput: (payload) => appended.push(payload),
+        appendLiveExecutionToolOutputs: (threadId, payloads) => { storeUpdates.push(threadId); appended.push(...payloads) },
       }),
     },
   })
@@ -102,14 +97,16 @@ test('tool output buffering preserves stdout and stderr chronology within one fl
     { stream: 'stderr', chunk: 'B', sequence: 2 },
     { stream: 'stdout', chunk: 'C', sequence: 3 },
   ])
+  assert.equal(storeUpdates.length, 1, 'interleaved stdout and stderr land in one store update')
 })
 
 test('tool output buffering keeps burst callbacks bounded until the scheduled flush', () => {
   const appended = []
+  const storeUpdates = []
   const runtime = createToolOutputBufferRuntime({
     useChatStore: {
       getState: () => ({
-        appendLiveExecutionToolOutput: (payload) => appended.push(payload),
+        appendLiveExecutionToolOutputs: (threadId, payloads) => { storeUpdates.push(threadId); appended.push(...payloads) },
       }),
     },
   })
@@ -128,54 +125,9 @@ test('tool output buffering keeps burst callbacks bounded until the scheduled fl
   assert.equal(appended.length, 0)
   runtime.flushToolOutputBuffersByStep({ turnId: 'turn-burst', stepId: 'step-burst' })
   assert.ok(appended.length <= 2)
+  assert.equal(storeUpdates.length, 1)
   assert.ok(appended.reduce((total, payload) => total + payload.chunk.length, 0) <= 66_000)
   assert.match(appended.at(-1).chunk, /2000:/)
-})
-
-test('resolveTerminalStreamingNote keeps cancelled turns readable without affecting successful completions', () => {
-  assert.equal(typeof resolveTerminalStreamingNote, 'function')
-  assert.equal(
-    resolveTerminalStreamingNote('cancelled', { reason: 'User stopped the run.' }),
-    'User stopped the run.',
-  )
-  assert.equal(
-    resolveTerminalStreamingNote('cancelled', {}),
-    'Stop requested. Stopping after current action.',
-  )
-  assert.equal(
-    resolveTerminalStreamingNote('completed', { reason: 'ignored' }),
-    '',
-  )
-})
-
-test('buildCancelledStreamingMessageContent does not duplicate an existing stop note', () => {
-  assert.equal(typeof buildCancelledStreamingMessageContent, 'function')
-  const stopNote = 'Stop requested. Stopping after current action.'
-  const content = `Partial output.\n\n[${stopNote}]`
-
-  assert.equal(
-    buildCancelledStreamingMessageContent(content, stopNote),
-    content,
-  )
-})
-
-test('isTerminalMemorySuggestionToolResult only marks approved structured terminal suggestion results', () => {
-  assert.equal(typeof isTerminalMemorySuggestionToolResult, 'function')
-  assert.equal(isTerminalMemorySuggestionToolResult({
-    toolName: 'terminal_memory_suggest',
-    decision: 'approved',
-    isError: false,
-  }), true)
-  assert.equal(isTerminalMemorySuggestionToolResult({
-    toolName: 'terminal_memory_suggest',
-    decision: 'denied',
-    isError: false,
-  }), false)
-  assert.equal(isTerminalMemorySuggestionToolResult({
-    toolName: 'question_user',
-    decision: 'approved',
-    isError: false,
-  }), false)
 })
 
 test('buildTurnStateActivity preserves terminal error completions as explicit turn events', () => {
@@ -195,6 +147,7 @@ test('buildTurnStateActivity preserves terminal error completions as explicit tu
     eventKind: 'turn_completed',
     turnState: 'completed',
     turnStatus: 'error',
+    reason: 'Error: boom',
     label: 'Turn completed (error)',
     detail: 'reason: Error: boom',
     createdAt: 150,

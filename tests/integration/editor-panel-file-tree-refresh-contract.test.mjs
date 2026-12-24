@@ -36,8 +36,9 @@ test('editor panel refreshes runtime availability on focus and tree changes', ()
   )
   assert.match(
     editorPanelSource,
-    /window\.addom\.file\.onTreeChanged[\s\S]*const filePath = String\(payload\.filePath \|\| ''\)\.trim\(\)[\s\S]*const source = String\(payload\.source \|\| ''\)\.trim\(\)\.toLowerCase\(\)[\s\S]*source === 'editor-save'[\s\S]*reloadTab\(projectFolder,\s*filePath,\s*\{\s*force:\s*true\s*\}\)/,
+    /window\.addom\.file\.onTreeChanged[\s\S]*planEditorSaveReload\(payload, projectFolder\)[\s\S]*reloadTab\(projectFolder,\s*plan\.filePath,\s*plan\.options\)/,
   )
+  assert.doesNotMatch(editorPanelSource, /force:\s*true/)
   assert.match(
     editorPanelSource,
     /window\.addEventListener\('focus', handleWindowFocus\)/,

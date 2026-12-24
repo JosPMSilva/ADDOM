@@ -1,5 +1,9 @@
 import { createOpenAICompatibleProviderAdapter } from './ai-provider-openai-compatible-core.mjs'
-import { extractOpenRouterReasoningFromRawChunk } from './ai-provider-openrouter-reasoning.mjs'
+import {
+  createOpenRouterRawStreamMetaCollector,
+  extractOpenRouterReasoningFromRawChunk,
+  openRouterReasoningPartKey,
+} from './ai-provider-openrouter-reasoning.mjs'
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
 const OPENROUTER_APP_TITLE = 'ADDOM'
@@ -24,5 +28,8 @@ const openrouterProviderAdapter = createOpenAICompatibleProviderAdapter({
   includeRawChunks: true,
   extractReasoningFromRawChunk: extractOpenRouterReasoningFromRawChunk,
 })
+
+openrouterProviderAdapter.createRawStreamMetaCollector = createOpenRouterRawStreamMetaCollector
+openrouterProviderAdapter.reasoningPartKeyFromRawChunk = openRouterReasoningPartKey
 
 export default openrouterProviderAdapter

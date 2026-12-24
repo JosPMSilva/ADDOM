@@ -1,5 +1,7 @@
+import { discardBackgroundHelpers } from '../chat/background-helper-runs.mjs'
 const ACTIVE_WORK_REQUIRES_STOP = 'active_work_requires_stop'
 const ACTIVE_WORK_SETTLEMENT_TIMEOUT = 'active_work_settlement_timeout'
+const BACKGROUND_JOBS_STOP_FAILED = 'background_jobs_stop_failed'
 
 function normalizeId(value) {
   return String(value ?? '').trim()
@@ -25,8 +27,15 @@ export function resolveWorkspaceDisposalFilter({
   throw new Error('scope must be thread, project, or workspace')
 }
 
-export function getWorkspaceDisposalImpact({
+async function listScopedBackgroundJobs(backgroundJobs, filter) {
+  if (typeof backgroundJobs?.list !== 'function') return []
+  const rows = await backgroundJobs.list(filter)
+  return Array.isArray(rows) ? rows : []
+}
+
+export async function getWorkspaceDisposalImpact({
   runRegistry,
+  backgroundJobs = null,
   scope,
   projectId,
   threadId,
@@ -35,15 +44,18 @@ export function getWorkspaceDisposalImpact({
   const activeRuns = typeof runRegistry?.list === 'function'
     ? runRegistry.list(filter)
     : []
+  const runningJobs = await listScopedBackgroundJobs(backgroundJobs, filter)
   return {
     ok: true,
-    requiresStop: activeRuns.length > 0,
+    requiresStop: activeRuns.length > 0 || runningJobs.length > 0,
     activeRuns,
+    backgroundJobs: runningJobs,
   }
 }
 
 export async function disposeWorkspaceScope({
   runRegistry,
+  backgroundJobs = null,
   scope,
   projectId,
   threadId,
@@ -53,6 +65,7 @@ export async function disposeWorkspaceScope({
   if (typeof mutate !== 'function') throw new Error('mutate is required')
   const settlement = await settleWorkspaceScope({
     runRegistry,
+    backgroundJobs,
     scope,
     projectId,
     threadId,
@@ -64,6 +77,7 @@ export async function disposeWorkspaceScope({
 
 export async function settleWorkspaceScope({
   runRegistry,
+  backgroundJobs = null,
   scope,
   projectId,
   threadId,
@@ -73,9 +87,11 @@ export async function settleWorkspaceScope({
   const activeRuns = typeof runRegistry?.list === 'function'
     ? runRegistry.list(filter)
     : []
-  if (activeRuns.length > 0 && stopActive !== true) {
-    return { ok: false, error: ACTIVE_WORK_REQUIRES_STOP, activeRuns }
+  const runningJobs = await listScopedBackgroundJobs(backgroundJobs, filter)
+  if ((activeRuns.length > 0 || runningJobs.length > 0) && stopActive !== true) {
+    return { ok: false, error: ACTIVE_WORK_REQUIRES_STOP, activeRuns, backgroundJobs: runningJobs }
   }
+  await discardBackgroundHelpers(filter)
   if (activeRuns.length > 0) {
     const settlement = await runRegistry.cancelAndWait(filter, {
       reason: 'Stopped before changing workspace availability.',
@@ -85,8 +101,25 @@ export async function settleWorkspaceScope({
         ok: false,
         error: ACTIVE_WORK_SETTLEMENT_TIMEOUT,
         activeRuns: Array.isArray(settlement?.runs) ? settlement.runs : activeRuns,
+        backgroundJobs: runningJobs,
       }
     }
   }
-  return { ok: true, activeRuns }
+  // Runs settle first so a stopping agent cannot start another job afterwards.
+  if (stopActive === true && typeof backgroundJobs?.stopAll === 'function') {
+    const stopped = await backgroundJobs.stopAll(filter, {
+      reason: 'Stopped before changing workspace availability.',
+    })
+    const remaining = Array.isArray(stopped?.remaining) ? stopped.remaining : []
+    if (!stopped?.ok || remaining.length > 0) {
+      return {
+        ok: false,
+        error: BACKGROUND_JOBS_STOP_FAILED,
+        retryable: true,
+        activeRuns: [],
+        backgroundJobs: remaining,
+      }
+    }
+  }
+  return { ok: true, activeRuns, backgroundJobs: runningJobs }
 }

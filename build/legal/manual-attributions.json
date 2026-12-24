@@ -1,20 +1,84 @@
 {
   "items": [
     {
-      "id": "vendored:phosphor",
-      "name": "Phosphor Icons",
-      "version": "2024",
+      "id": "vendored:ollama-provider-logo",
+      "name": "Ollama provider logo",
+      "version": "bundled asset",
       "classification": "vendored_asset",
       "sourceType": "vendored",
       "shipped": true,
       "license": "MIT",
-      "repository": "https://github.com/phosphor-icons/core",
-      "homepage": "https://phosphoricons.com/",
-      "licenseFile": "third_party/licenses/phosphor/MIT.txt",
+      "repository": "https://github.com/ollama/ollama",
+      "licenseFile": "third_party/licenses/ollama/MIT.txt",
       "sourcePaths": [
-        "src/renderer/styles/phosphor"
+        "src/renderer/assets/provider-logos/ollama.svg"
       ],
-      "notes": "Vendored Phosphor runtime font and generated stylesheet assets redistributed with ADDOM."
+      "inlineNoticeText": "The Ollama logo file is docs/ollama-logo.svg from github.com/ollama/ollama, MIT licensed; its copyright and permission notice are retained. ADDOM's copy draws in the current text colour instead of black. Ollama and its logo are trademarks of Ollama; the MIT license grants no trademark rights. The logo is shown only to identify the provider; no endorsement is implied.",
+      "notes": "Copied from https://github.com/ollama/ollama/blob/main/docs/ollama-logo.svg with fill=black changed to fill=currentColor. ollama.com/terms section 7 (August 2026) grants no branding rights without permission; the owner chose on 2026-12-14 to keep the logo and ask later."
+    },
+    {
+      "id": "vendored:lmstudio-provider-logo",
+      "name": "LM Studio provider logo",
+      "version": "bundled official black and white outline icons",
+      "classification": "provider_brand_asset",
+      "sourceType": "vendored",
+      "shipped": true,
+      "license": "Brand usage terms; excluded from MPL-2.0",
+      "homepage": "https://lmstudio.ai/brand",
+      "sourcePaths": [
+        "src/renderer/assets/provider-logos/lmstudio.svg",
+        "src/renderer/assets/provider-logos/lmstudio-dark.svg"
+      ],
+      "inlineNoticeText": "LM Studio and its logo belong to Element Labs, Inc. The official black and white outline icons are used unchanged only to identify the provider under https://lmstudio.ai/brand. They are not covered by this project's license; no endorsement is implied.",
+      "notes": "Official outline icon variants supplied from https://lmstudio.ai/brand. Select the appropriate original for the theme; do not recolour, mask or filter either mark."
+    },
+    {
+      "id": "vendored:lucide",
+      "name": "Lucide icons",
+      "version": "1.87.0",
+      "classification": "vendored_asset",
+      "sourceType": "vendored",
+      "shipped": true,
+      "license": "ISC AND MIT",
+      "repository": "https://github.com/lucide-icons/lucide",
+      "homepage": "https://lucide.dev/",
+      "licenseFile": "third_party/licenses/lucide/ISC.txt",
+      "sourcePaths": [
+        "src/renderer/components/ui/icon-registry.mjs"
+      ],
+      "notes": "Path data of the Lucide icons ADDOM uses, copied into the line icon registry and drawn at a 2px stroke."
+    },
+    {
+      "id": "vendored:catppuccin-icons",
+      "name": "Catppuccin Icons",
+      "version": "@iconify-json/catppuccin 1.2.17",
+      "classification": "vendored_asset",
+      "sourceType": "vendored",
+      "shipped": true,
+      "license": "MIT",
+      "repository": "https://github.com/catppuccin/vscode-icons",
+      "licenseFile": "third_party/licenses/catppuccin/MIT.txt",
+      "sourcePaths": [
+        "src/renderer/components/editor/file-type-icon-data.mjs",
+        "src/renderer/styles/file-type-icons.css"
+      ],
+      "notes": "File-type icons for the editor tree, with the Catppuccin Macchiato and Latte palettes."
+    },
+    {
+      "id": "vendored:tabler-icons",
+      "name": "Tabler Icons",
+      "version": "3.55.0",
+      "classification": "vendored_asset",
+      "sourceType": "vendored",
+      "shipped": true,
+      "license": "MIT",
+      "repository": "https://github.com/tabler/tabler-icons",
+      "homepage": "https://tabler.io/icons",
+      "licenseFile": "third_party/licenses/tabler/MIT.txt",
+      "sourcePaths": [
+        "src/renderer/components/ui/icon-registry.mjs"
+      ],
+      "notes": "Path data of selected Tabler icons, copied into the line icon registry and drawn at a 2px stroke."
     },
     {
       "id": "vendored:models-dev",
@@ -84,6 +148,146 @@
       "notes": "Bundled monospace UI font redistributed with ADDOM."
     },
     {
+      "id": "vendored:ibm-plex-sans-font",
+      "name": "IBM Plex Sans",
+      "version": "vendored snapshot",
+      "classification": "vendored_asset",
+      "sourceType": "vendored",
+      "shipped": true,
+      "license": "SIL OFL 1.1",
+      "repository": "https://github.com/IBM/plex",
+      "licenseFile": "third_party/licenses/ibm-plex/OFL.txt",
+      "sourcePaths": [
+        "src/renderer/styles/fonts/IBMPlexSans-Variable.woff2",
+        "src/renderer/styles/globals.css"
+      ],
+      "notes": "Bundled UI font redistributed unmodified with ADDOM."
+    },
+    {
+      "id": "vendored:source-sans-3-font",
+      "name": "Source Sans 3",
+      "version": "vendored snapshot",
+      "classification": "vendored_asset",
+      "sourceType": "vendored",
+      "shipped": true,
+      "license": "SIL OFL 1.1",
+      "repository": "https://github.com/adobe-fonts/source-sans",
+      "licenseFile": "third_party/licenses/source-sans/OFL.txt",
+      "sourcePaths": [
+        "src/renderer/styles/fonts/SourceSans3-Variable.woff2",
+        "src/renderer/styles/globals.css"
+      ],
+      "notes": "Bundled UI font redistributed unmodified with ADDOM."
+    },
+    {
+      "id": "vendored:atkinson-hyperlegible-next-font",
+      "name": "Atkinson Hyperlegible Next",
+      "version": "vendored snapshot",
+      "classification": "vendored_asset",
+      "sourceType": "vendored",
+      "shipped": true,
+      "license": "SIL OFL 1.1",
+      "repository": "https://github.com/googlefonts/atkinson-hyperlegible-next",
+      "licenseFile": "third_party/licenses/atkinson-hyperlegible-next/OFL.txt",
+      "sourcePaths": [
+        "src/renderer/styles/fonts/AtkinsonHyperlegibleNext-Variable.woff2",
+        "src/renderer/styles/globals.css"
+      ],
+      "notes": "Bundled UI font redistributed unmodified with ADDOM."
+    },
+    {
+      "id": "vendored:figtree-font",
+      "name": "Figtree",
+      "version": "vendored snapshot",
+      "classification": "vendored_asset",
+      "sourceType": "vendored",
+      "shipped": true,
+      "license": "SIL OFL 1.1",
+      "repository": "https://github.com/erikdkennedy/figtree",
+      "licenseFile": "third_party/licenses/figtree/OFL.txt",
+      "sourcePaths": [
+        "src/renderer/styles/fonts/Figtree-Variable.woff2",
+        "src/renderer/styles/globals.css"
+      ],
+      "notes": "Bundled UI font redistributed unmodified with ADDOM."
+    },
+    {
+      "id": "bundled:pdfjs",
+      "name": "PDF.js",
+      "versionSourcePackage": "pdfjs-dist",
+      "classification": "bundled_runtime",
+      "sourceType": "bundled_runtime",
+      "shipped": true,
+      "license": "Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MIT AND CC0-1.0",
+      "repository": "https://github.com/mozilla/pdf.js",
+      "homepage": "https://mozilla.github.io/pdf.js/",
+      "licenseFile": "node_modules/pdfjs-dist/LICENSE",
+      "licenseFiles": [
+        "node_modules/pdfjs-dist/LICENSE",
+        "node_modules/pdfjs-dist/cmaps/LICENSE",
+        "node_modules/pdfjs-dist/iccs/LICENSE",
+        "node_modules/pdfjs-dist/standard_fonts/LICENSE_FOXIT",
+        "node_modules/pdfjs-dist/wasm/LICENSE_JBIG2",
+        "node_modules/pdfjs-dist/wasm/LICENSE_OPENJPEG",
+        "node_modules/pdfjs-dist/wasm/LICENSE_PDFJS_JBIG2",
+        "node_modules/pdfjs-dist/wasm/LICENSE_PDFJS_OPENJPEG",
+        "node_modules/pdfjs-dist/wasm/LICENSE_PDFJS_QCMS",
+        "node_modules/pdfjs-dist/wasm/LICENSE_QCMS"
+      ],
+      "sourcePaths": [
+        "src/main/attachments/pdf-text-worker.mjs",
+        "src/renderer/components/editor/pdf/editor-pdf-runtime.mjs",
+        "src/renderer/styles/pdf-text-layer.css"
+      ],
+      "notes": "Bundled into the renderer for the editor's PDF preview and shipped in node_modules for the main process, which reads attached PDFs, with its Adobe CMaps, Foxit standard fonts, ICC profile and JBIG2/OpenJPEG/qcms decoders. The QuickJS scripting engine and sandbox and the GPL Liberation fonts are excluded from both; a post-pack check fails the build if they appear."
+    },
+    {
+      "id": "bundled:skia",
+      "name": "Skia (via @napi-rs/canvas prebuilt binaries)",
+      "version": "google/skia 37e919d (chrome/m158), @napi-rs/canvas 1.1.0",
+      "classification": "bundled_runtime",
+      "sourceType": "bundled_runtime",
+      "shipped": true,
+      "license": "BSD-3-Clause",
+      "repository": "https://skia.googlesource.com/skia",
+      "homepage": "https://skia.org/",
+      "licenseFile": "third_party/licenses/skia/LICENSE",
+      "noticeFiles": [
+        "third_party/licenses/napi-rs-canvas/THIRD-PARTY-NOTICES.txt"
+      ],
+      "licenseFiles": [
+        "third_party/licenses/skia/LICENSE"
+      ],
+      "sourcePaths": [
+        "node_modules/@napi-rs"
+      ],
+      "notes": "Skia and the native libraries and Rust crates built into the @napi-rs/canvas binary, listed from the SBOM the canvas project ships with it."
+    },
+    {
+      "id": "bundled:sharp-libvips",
+      "name": "libvips (via sharp prebuilt binaries)",
+      "version": "1.3.4 (libvips 8.18.7)",
+      "classification": "bundled_runtime",
+      "sourceType": "bundled_runtime",
+      "shipped": true,
+      "license": "LGPL-3.0-or-later",
+      "repository": "https://github.com/lovell/sharp-libvips",
+      "homepage": "https://www.libvips.org/",
+      "licenseFile": "third_party/licenses/libvips/LGPL-3.0.txt",
+      "noticeFiles": [
+        "third_party/licenses/libvips/THIRD-PARTY-NOTICES.txt"
+      ],
+      "licenseFiles": [
+        "third_party/licenses/libvips/LGPL-3.0.txt",
+        "third_party/licenses/libvips/GPL-3.0.txt"
+      ],
+      "sourcePaths": [
+        "node_modules/@img"
+      ],
+      "inlineNoticeText": "ADDOM uses sharp (Apache-2.0), which dynamically loads prebuilt libvips shared libraries distributed under the GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later). In packaged Electron builds, node_modules/@img/** is unpacked outside app.asar (asarUnpack) so users can inspect or replace the dynamically linked libvips libraries in accordance with LGPL-3.0 Section 4. The libraries combined into those binaries, their licences and versions, and the pinned source (sharp-libvips v1.3.4 build recipes) are listed in the libvips component notice below.",
+      "notes": "Dynamically linked LGPL-3.0-or-later native shared library unpacked outside app.asar via asarUnpack."
+    },
+    {
       "id": "bundled:electron-runtime",
       "name": "Electron Runtime",
       "versionSourcePackage": "electron",
@@ -131,8 +335,49 @@
       "license": "Multiple (bundled browser payload)",
       "repository": "https://github.com/microsoft/playwright",
       "homepage": "https://playwright.dev/",
-      "inlineNoticeText": "ADDOM no longer ships a Playwright-managed browser runtime by default. If Chromium is installed on demand into user data at runtime, preserve the upstream browser licenses and notices that accompany that payload for that local installation flow.",
+      "inlineNoticeText": "When the browser tool needs a separate browser (for example, to record a video) and neither Chrome nor Edge is installed, Playwright's own installer downloads its Chromium build once from Microsoft's CDN into ADDOM's user data. Chromium carries its own licenses and notices, installed with it. ADDOM does not ship or modify it.",
       "notes": "This entry documents the optional runtime-installed browser payload used for first-use browser automation. It is not part of the default packaged distribution."
     }
-  ]
+  ],
+  "projectAuthored": [
+    {
+      "id": "synthetic-final-answers",
+      "name": "Synthetic long final-answer fixture reviews",
+      "license": "MPL-2.0",
+      "sourcePaths": [
+        "scripts/generate-synthetic-final-answer-fixtures.mjs",
+        "tests/fixtures/cross-provider-final-answer/long-answers"
+      ],
+      "noticeFile": "NOTICE",
+      "notes": "Original fictional reviews with synthetic identifiers and deterministic hashes; replaces captured response text and provenance."
+    }
+  ],
+  "notShippedPackages": {
+    "elkjs": {
+      "reason": "mermaid imports only elkjs/lib/elk.bundled.js, which vite.config.js aliases to src/renderer/components/markdown/mermaid-elk-unavailable.mjs; mermaid is a devDependency, so node_modules/elkjs is not packaged either.",
+      "absentSignature": "org.eclipse.elk"
+    }
+  },
+  "reviewedPackageLicenses": {
+    "khroma@2.1.0": {
+      "license": "MIT",
+      "evidence": "node_modules/khroma/license is the MIT License text (Copyright (c) 2019-present Fabio Spampinato, Andrew Maney); package.json has no license field."
+    }
+  },
+  "reviewedDynamicLgplPackages": {
+    "@img/sharp-libvips-darwin-arm64@1.3.4": { "license": "LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-libvips-darwin-x64@1.3.4": { "license": "LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-libvips-linux-arm@1.3.4": { "license": "LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-libvips-linux-arm64@1.3.4": { "license": "LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-libvips-linux-ppc64@1.3.4": { "license": "LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-libvips-linux-riscv64@1.3.4": { "license": "LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-libvips-linux-s390x@1.3.4": { "license": "LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-libvips-linux-x64@1.3.4": { "license": "LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-libvips-linuxmusl-arm64@1.3.4": { "license": "LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-libvips-linuxmusl-x64@1.3.4": { "license": "LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-wasm32@0.35.5": { "license": "Apache-2.0 AND LGPL-3.0-or-later AND MIT", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-win32-arm64@0.35.5": { "license": "Apache-2.0 AND LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-win32-ia32@0.35.5": { "license": "Apache-2.0 AND LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" },
+    "@img/sharp-win32-x64@0.35.5": { "license": "Apache-2.0 AND LGPL-3.0-or-later", "manualItemId": "bundled:sharp-libvips" }
+  }
 }

@@ -10,7 +10,7 @@ const EXPLORATION_TOOL_NAMES = new Set([
   'list_directory',
   'search_code',
   'read_file',
-  'view_file_range',
+  'file_outline',
   'grep_file',
   'find_files',
   'plan_read',

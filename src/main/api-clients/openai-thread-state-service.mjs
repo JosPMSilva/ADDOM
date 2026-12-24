@@ -26,52 +26,6 @@ function parseJson(value = '{}') {
   }
 }
 
-function normalizePendingProviderTruncationResume(value = null) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const compactionIds = Array.isArray(value.compactionIds)
-    ? value.compactionIds
-      .map((entry) => normalizeId(entry))
-      .filter(Boolean)
-      .slice(0, 12)
-    : []
-  const detectedAt = Number(value.detectedAt || 0) || 0
-  const normalized = {
-    eventType: normalizeId(value.eventType) || 'provider_truncation',
-    eventPhase: normalizeId(value.eventPhase) || 'resumed_after',
-    source: normalizeId(value.source) || 'provider',
-    confidence: normalizeId(value.confidence) || 'explicit',
-    providerId: normalizeId(value.providerId) || 'openai',
-    turnId: normalizeId(value.turnId),
-    responseId: normalizeId(value.responseId),
-    compactionIds,
-    ...(detectedAt > 0 ? { detectedAt } : {}),
-  }
-  return normalized
-}
-
-function normalizeLatestCodexThreadCompaction(value = null) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const compactionIds = Array.isArray(value.compactionIds)
-    ? value.compactionIds
-      .map((entry) => normalizeId(entry))
-      .filter(Boolean)
-      .slice(0, 12)
-    : []
-  const detectedAt = Number(value.detectedAt || 0) || 0
-  const normalized = {
-    eventType: normalizeId(value.eventType) || 'codex_thread_compaction',
-    eventPhase: normalizeId(value.eventPhase) || 'applied',
-    source: normalizeId(value.source) || 'provider',
-    confidence: normalizeId(value.confidence) || 'explicit',
-    providerId: normalizeId(value.providerId) || 'openai',
-    turnId: normalizeId(value.turnId),
-    responseId: normalizeId(value.responseId),
-    compactionIds,
-    ...(detectedAt > 0 ? { detectedAt } : {}),
-  }
-  return normalized
-}
-
 function mapThreadStateRow(row = null) {
   if (!row || typeof row !== 'object') return null
   return {
@@ -85,7 +39,6 @@ function mapThreadStateRow(row = null) {
     toolsetHash: normalizeId(row.toolset_hash),
     systemPromptHash: normalizeId(row.system_prompt_hash),
     continuitySignature: normalizeId(row.continuity_signature),
-    lastCompactionId: normalizeId(row.last_compaction_id),
     chainValid: Number(row.chain_valid || 0) === 1,
     chainInvalidReason: normalizeId(row.chain_invalid_reason),
     continuityEpoch: Math.max(1, Number(row.continuity_epoch || 1) || 1),
@@ -115,7 +68,6 @@ export function getOpenAIThreadState(threadId = '') {
       toolset_hash,
       system_prompt_hash,
       continuity_signature,
-      last_compaction_id,
       chain_valid,
       chain_invalid_reason,
       continuity_epoch,
@@ -143,7 +95,6 @@ export function upsertOpenAIThreadState({
   toolsetHash = '',
   systemPromptHash = '',
   continuitySignature = '',
-  lastCompactionId = '',
   chainValid = true,
   chainInvalidReason = '',
   continuityEpoch = 1,
@@ -179,7 +130,6 @@ export function upsertOpenAIThreadState({
       toolset_hash,
       system_prompt_hash,
       continuity_signature,
-      last_compaction_id,
       chain_valid,
       chain_invalid_reason,
       continuity_epoch,
@@ -190,7 +140,7 @@ export function upsertOpenAIThreadState({
       created_at,
       updated_at,
       last_used_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(thread_id) DO UPDATE SET
       project_id = excluded.project_id,
       provider_id = excluded.provider_id,
@@ -201,7 +151,6 @@ export function upsertOpenAIThreadState({
       toolset_hash = excluded.toolset_hash,
       system_prompt_hash = excluded.system_prompt_hash,
       continuity_signature = excluded.continuity_signature,
-      last_compaction_id = excluded.last_compaction_id,
       chain_valid = excluded.chain_valid,
       chain_invalid_reason = excluded.chain_invalid_reason,
       continuity_epoch = excluded.continuity_epoch,
@@ -222,7 +171,6 @@ export function upsertOpenAIThreadState({
     effectiveToolsetHash,
     effectiveSystemPromptHash,
     normalizeId(continuitySignature),
-    normalizeId(lastCompactionId),
     chainValid === false ? 0 : 1,
     normalizeId(chainInvalidReason),
     Math.max(1, Number(continuityEpoch || existing?.continuityEpoch || 1) || 1),
@@ -254,22 +202,6 @@ export function invalidateOpenAIThreadState(threadId = '', reason = 'chain_inval
     WHERE thread_id = ?
   `).run(normalizeId(reason), now(), now(), normalizedThreadId)
   return getOpenAIThreadState(normalizedThreadId)
-}
-
-export function clearOpenAIThreadStateForThread(threadId = '') {
-  const normalizedThreadId = normalizeId(threadId)
-  if (!normalizedThreadId) return false
-  const db = getDb()
-  const result = db.prepare('DELETE FROM openai_thread_state WHERE thread_id = ?').run(normalizedThreadId)
-  return Number(result?.changes || 0) > 0
-}
-
-export function clearOpenAIThreadStateForProject(projectId = '') {
-  const normalizedProjectId = normalizeId(projectId)
-  if (!normalizedProjectId) return 0
-  const db = getDb()
-  const result = db.prepare('DELETE FROM openai_thread_state WHERE project_id = ?').run(normalizedProjectId)
-  return Number(result?.changes || 0) > 0
 }
 
 export function clearAllOpenAIThreadState() {
@@ -381,27 +313,12 @@ export function resolveOpenAIThreadContinuation({
     state,
     chainValid: true,
     invalidReason: '',
-    previousResponseId: usePreviousResponseId === true ? normalizeId(state.lastResponseId) : '',
+    // Only a response OpenAI stored can be continued; the plan route stores none.
+    previousResponseId: usePreviousResponseId === true && state.storeEnabled === true ? normalizeId(state.lastResponseId) : '',
     conversationId: useConversationState === true ? normalizeId(state.conversationId) : '',
-    manualCompactedWindow: Array.isArray(state?.metadata?.pendingManualCompactedWindow)
-      ? state.metadata.pendingManualCompactedWindow
-      : [],
-    resetChainFromCompactedWindow: state?.metadata?.resetChainFromCompaction === true,
-    pendingProviderTruncationResume: normalizePendingProviderTruncationResume(
-      state?.metadata?.pendingProviderTruncationResume,
-    ),
-    accountBridgeThreadId: normalizeId(state?.metadata?.accountBridgeThreadId),
-    accountBridgeProjectFolder: normalizeId(state?.metadata?.accountBridgeProjectFolder),
-    accountDynamicToolSignature: normalizeId(state?.metadata?.accountDynamicToolSignature),
-    accountDelegationBackend: normalizeId(state?.metadata?.accountDelegationBackend).toLowerCase(),
-    accountCollaborationModeId: normalizeId(state?.metadata?.accountCollaborationModeId),
-    accountContextCompactionGeneration: Math.max(0, Number(state?.metadata?.accountContextCompactionGeneration || 0) || 0),
     continuityEpoch: Math.max(1, Number(state?.continuityEpoch || 1) || 1),
     continuityReducerVersion: normalizeId(state?.continuityReducerVersion),
     modeSignature: normalizeId(state?.modeSignature),
     modelSignature: normalizeId(state?.modelSignature),
-    latestCodexThreadCompaction: normalizeLatestCodexThreadCompaction(
-      state?.metadata?.latestCodexThreadCompaction,
-    ),
   }
 }

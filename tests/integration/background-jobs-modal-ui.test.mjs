@@ -8,8 +8,8 @@ import { closeViteSsrLoader, ssrLoadRendererModule } from '../helpers/vite-ssr-l
 let BackgroundJobsModal = null
 
 before(async () => {
-  const mod = await ssrLoadRendererModule('/components/chat/BackgroundJobsModal.jsx')
-  BackgroundJobsModal = mod?.default || null
+  const mod = await ssrLoadRendererModule('/components/chat/BackgroundJobsCompanionView.jsx')
+  BackgroundJobsModal = mod?.BackgroundJobsPanelBody || null
 })
 
 after(async () => {
@@ -41,6 +41,8 @@ test('background jobs modal renders OpenAI and command rows with normalized stat
         startedAt: 1,
       },
     ],
+    activeThreadId: 'thread_b',
+    threads: [{ id: 'thread_a', title: 'Auth refactor' }, { id: 'thread_b', title: 'Current' }],
     loading: false,
     error: '',
     lastUpdated: 1,
@@ -51,12 +53,37 @@ test('background jobs modal renders OpenAI and command rows with normalized stat
     onClose: () => {},
   }))
 
-  assert.match(html, /Background Jobs/)
-  assert.match(html, /Task/)
-  assert.match(html, /status: Cancel requested/)
+  assert.match(html, /Commands/)
+  // Each job is one row with its command and a quiet meta line; there is no table or refresh button.
+  assert.doesNotMatch(html, /<table|>Refresh</)
+  assert.match(html, />Cancel requested</)
   assert.match(html, /gpt-5\.2/)
-  assert.match(html, /thread: thread_a/)
+  // Neither job belongs to the active thread; active jobs from other threads auto-open with their labels and no scope tabs.
+  assert.doesNotMatch(html, /data-background-jobs-scope=/)
+  assert.match(html, /aria-expanded="true"[^>]*data-ui="background-jobs-other-threads-toggle"/)
+  assert.match(html, /Running in other threads/)
+  assert.match(html, /title="Auth refactor">Auth refactor</)
+  assert.match(html, /title="No thread recorded">No thread recorded</)
   assert.match(html, /response: resp_123/)
   assert.match(html, /npm run build/)
-  assert.match(html, /cwd: C:\/repo/)
+  assert.match(html, /title="[^"]*C:\/repo[^"]*"/)
+  // Process details are in the command's tooltip, not on the row.
+  assert.match(html, /title="[^"]*PID 1234"/)
+  assert.doesNotMatch(html, />PID 1234</)
+  assert.match(html, /title="[^"]*pwsh[^"]*"/)
+})
+
+test('recovered job task and stop approval display program and observed ports', async () => {
+  const input = { job_id: 'bg-123-1', job: { recovered: true, program: 'node', ports: [3000, 9000] } }
+  const html = renderToStaticMarkup(React.createElement(BackgroundJobsModal, {
+    jobs: [{ id: input.job_id, kind: 'command', ...input.job, command: 'Recovered background command', startedAt: 1 }],
+    onClose: () => {},
+  }))
+  assert.match(html, /Recovered: node · port 3000, 9000/)
+  assert.doesNotMatch(html, /Recovered background command/)
+  const { ApprovalIntentSummary } = await ssrLoadRendererModule('/components/ToolApprovalOverlayDecisionDetails.jsx')
+  const approval = renderToStaticMarkup(React.createElement(ApprovalIntentSummary, {
+    toolName: 'stop_background_command', toolInput: input,
+  }))
+  assert.match(approval, /bg-123-1 — Recovered: node · port 3000, 9000/)
 })

@@ -1,6 +1,8 @@
 import { finalizeReasoningMeta, nextReasoningMetaOnChunk } from './reasoning-delivery-mode.mjs'
+import { isReasoningPhaseBoundary } from '../../../common/chat/reasoning-phase-boundary.mjs'
 import {
   ASSISTANT_PHASE_COMMENTARY,
+  ASSISTANT_PHASE_FINAL_ANSWER,
   normalizeAssistantPhase,
 } from '../../../common/chat/assistant-phase.mjs'
 
@@ -195,8 +197,33 @@ export function createStreamRuntime({
       else stats.textFlushCount += 1
     }
 
+    const streamMetaPatch = {
+      ...(stats
+        ? {
+          startedAt: stats.startedAt || undefined,
+          threadId: stats.threadId || undefined,
+          turnId: stats.turnId || undefined,
+          providerId: stats.providerId || undefined,
+          model: stats.model || undefined,
+          firstTextChunkAt: stats.firstTextChunkAt || undefined,
+          firstReasoningChunkAt: stats.firstReasoningChunkAt || undefined,
+          lastChunkAt: stats.lastChunkAt || undefined,
+          lastFlushAt: stats.lastFlushAt || undefined,
+          textChunkCount: stats.textChunkCount,
+          reasoningChunkCount: stats.reasoningChunkCount,
+          textCharsStreamed: stats.textCharsStreamed,
+          reasoningCharsStreamed: stats.reasoningCharsStreamed,
+          textFlushCount: stats.textFlushCount,
+          reasoningFlushCount: stats.reasoningFlushCount,
+          ...(stats.reasoningSegment != null ? { reasoningSegment: stats.reasoningSegment } : {}),
+          // The provider labelled this text the final answer, so it is drawn as one at once.
+          ...(stats.finalAnswerPhase ? { finalAnswerPhase: true } : {}),
+        }
+        : {}),
+    }
     if (isReasoning) {
       useChatStore.getState().appendReasoning(targetId, delta, {
+        streamMeta: streamMetaPatch,
         threadId: String(stats?.threadId || '').trim(),
         emittedAt: sourceEmittedAt,
         ...(stats?.reasoningSegment != null ? { reasoningSegment: stats.reasoningSegment } : {}),
@@ -225,31 +252,12 @@ export function createStreamRuntime({
     } else {
       useChatStore.getState().appendChunk(targetId, delta, {
         threadId: String(stats?.threadId || '').trim(),
+        streamMeta: streamMetaPatch,
       })
     }
+    // Commentary and a reasoning phase boundary do not carry the figures with them.
+    if (isExecutionText || (isReasoning && isReasoningPhaseBoundary(delta))) setStreamMetaPatchForMessage(targetId, streamMetaPatch)
 
-    setStreamMetaPatchForMessage(targetId, {
-      ...(stats
-        ? {
-          startedAt: stats.startedAt || undefined,
-          threadId: stats.threadId || undefined,
-          turnId: stats.turnId || undefined,
-          providerId: stats.providerId || undefined,
-          model: stats.model || undefined,
-          firstTextChunkAt: stats.firstTextChunkAt || undefined,
-          firstReasoningChunkAt: stats.firstReasoningChunkAt || undefined,
-          lastChunkAt: stats.lastChunkAt || undefined,
-          lastFlushAt: stats.lastFlushAt || undefined,
-          textChunkCount: stats.textChunkCount,
-          reasoningChunkCount: stats.reasoningChunkCount,
-          textCharsStreamed: stats.textCharsStreamed,
-          reasoningCharsStreamed: stats.reasoningCharsStreamed,
-          textFlushCount: stats.textFlushCount,
-          reasoningFlushCount: stats.reasoningFlushCount,
-          ...(stats.reasoningSegment != null ? { reasoningSegment: stats.reasoningSegment } : {}),
-        }
-        : {}),
-    })
     if (dev && reason === 'immediate') {
       console.debug('[ChatEventBridge] stream_flush_immediate', {
         messageId: targetId,
@@ -266,6 +274,11 @@ export function createStreamRuntime({
     flushBufferedChannel(targetId, 'text', reason)
     flushBufferedChannel(targetId, 'execution', reason)
     flushBufferedChannel(targetId, 'reasoning', reason)
+  }
+
+  const replaceBufferedAnswer = (id, text = '', meta = {}) => {
+    flushBufferedChannel(id, 'text', 'text_classification')
+    useChatStore.getState().appendChunk(id, String(text), { threadId: meta.threadId, replace: true })
   }
 
   const scheduleBufferedChannelFlush = (id, channel) => {
@@ -310,17 +323,17 @@ export function createStreamRuntime({
       ? Math.max(0, Number(meta.reasoningSegment) || 0)
       : null
     const existingStats = getOrCreateStreamStats(targetId)
-    if (
-      (isReasoning || isExecutionText)
-      && incomingReasoningSegment != null
-      && existingStats?.reasoningSegment != null
-      && existingStats.reasoningSegment !== incomingReasoningSegment
-    ) {
-      flushBufferedChannel(
-        targetId,
-        isReasoning ? 'reasoning' : 'execution',
-        isReasoning ? 'reasoning_segment_boundary' : 'commentary_segment_boundary',
-      )
+    const incomingRound = meta?.round != null ? Math.max(0, Number(meta.round) || 0) : null
+    // A flush is stamped with the stream's current step, so text still buffered from an earlier step
+    // is flushed before a chunk on either channel moves the step on. A background window slows the
+    // flush timer, and the next step's reasoning can arrive before the last commentary is flushed.
+    const stepChanged = (isReasoning || isExecutionText) && (
+      (incomingReasoningSegment != null && existingStats?.reasoningSegment != null
+        && existingStats.reasoningSegment !== incomingReasoningSegment)
+      || (incomingRound != null && existingStats?.round != null && existingStats.round !== incomingRound))
+    if (stepChanged) {
+      flushBufferedChannel(targetId, 'reasoning', 'reasoning_segment_boundary')
+      flushBufferedChannel(targetId, 'execution', 'commentary_segment_boundary')
     }
     const stats = ensureStreamStarted(targetId, meta) || getOrCreateStreamStats(targetId)
     const eventTs = Number(meta?.emittedAt || 0) || Date.now()
@@ -340,6 +353,7 @@ export function createStreamRuntime({
         stats.textChunkCount += 1
         stats.textCharsStreamed += delta.length
         if (!stats.firstTextChunkAt) stats.firstTextChunkAt = eventTs
+        if (!isExecutionText && normalizeAssistantPhase(meta?.phase) === ASSISTANT_PHASE_FINAL_ANSWER) stats.finalAnswerPhase = true
       }
     }
     const buffer = getOrCreateChannelBuffer(
@@ -515,6 +529,7 @@ export function createStreamRuntime({
     ensureStreamStarted,
     flushBufferedChannel,
     flushBufferedAllForMessage,
+    replaceBufferedAnswer,
     queueBufferedChannelChunk,
     finalizeStreamStatsForMessage,
     recordReasoningChunkStats,

@@ -1,48 +1,50 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 JosPMSilva
 import React from 'react'
 import SettingsSection from './SettingsSection.jsx'
 import Icon from '../ui/Icon.jsx'
-import SettingsUpdateSection from './SettingsUpdateSection.jsx'
-import SettingsSubagentsManager from './SettingsSubagentsManager.jsx'
-import SettingsSubagentsSummary from './SettingsSubagentsSummary.jsx'
+import SettingsUpdateSection, { UpdateStatusText } from './SettingsUpdateSection.jsx'
+import FieldRow from '../ui/FieldRow.jsx'
+import { getLocalizedInstructionsGuideBlock } from '../../content/instructions-catalog-i18n.mjs'
+import { useRendererFormattingLocale } from '../../i18n/use-formatting-locale.mjs'
+import { SETTINGS_BUTTON } from './settings-controls.mjs'
+import MoaAgentsSection from './MoaAgentsSection.jsx'
+import AgentPolicySettings from './AgentPolicySettings.jsx'
 import { useSettingsTranslator } from './settings-panel-ui-utils.mjs'
 
-export function MoaAgentsBlock({ view = 'summary', onManage = () => {}, onClose = () => {}, ...props }) {
-  if (view === 'manager') {
-    return <SettingsSubagentsManager {...props} onClose={onClose} />
-  }
+const REPORT_PROBLEM_URL = 'https://github.com/JosPMSilva/ADDOM/issues/new'
 
+// Settings → Agents: how agents work (switches, sliders, Advanced limits).
+export function AgentPolicyBlock({ agentSettings, setAgentSettings, providers }) {
   return (
-    <SettingsSubagentsSummary
-      roleCount={Array.isArray(props.moaRoles) ? props.moaRoles.length : 0}
-      agentSettings={props.agentSettings}
-      onManage={onManage}
-    />
+    <div data-ui="settings-agent-policy">
+      <AgentPolicySettings agentSettings={agentSettings} setAgentSettings={setAgentSettings} providers={providers} />
+    </div>
   )
 }
 
-export function UpdatesBlock({ updateStatus, updateInfo, updatePct, onCheckUpdate, onDownloadUpdate, onInstallUpdate }) {
-  const t = useSettingsTranslator(['settings', 'core'])
+// Settings → Agent roles: the roster, set apart from the controls above it.
+export function AgentRolesBlock(props) {
   return (
-    <SettingsSection
-      title={<><Icon name="arrows-clockwise" className="text-accent" size={18} weight="fill" /> {t('settings:blocks.updates.title', { defaultValue: 'Updates' })}</>}
-      description={t('settings:blocks.updates.description', {
-        defaultValue: 'ADDOM checks for updates automatically on launch. You control when updates are downloaded and installed.',
-      })}
-    >
-      <SettingsUpdateSection
-        status={updateStatus}
-        info={updateInfo}
-        pct={updatePct}
-        onCheck={onCheckUpdate}
-        onDownload={onDownloadUpdate}
-        onInstall={onInstallUpdate}
-      />
-    </SettingsSection>
+    <div data-ui="settings-subagents">
+      <MoaAgentsSection {...props} />
+    </div>
   )
 }
 
-export function AboutBlock({ version }) {
+// Settings → General → About: the version with its update state, the guide, reporting a problem, and the legal documents.
+export function AboutBlock({
+  version,
+  updateStatus = null,
+  updateInfo = null,
+  updatePct = 0,
+  onCheckUpdate,
+  onDownloadUpdate,
+  onInstallUpdate,
+  onOpenInstructions,
+}) {
   const t = useSettingsTranslator(['settings', 'core'])
+  const guideCopy = getLocalizedInstructionsGuideBlock(useRendererFormattingLocale())
   const [legalError, setLegalError] = React.useState('')
   const openLegalDocumentError = t('settings:blocks.about.openLegalDocumentError', {
     defaultValue: 'Unable to open legal document.',
@@ -59,41 +61,60 @@ export function AboutBlock({ version }) {
       setLegalError(String(error?.message || error || openLegalDocumentError))
     }
   }, [openLegalDocumentError])
+  const legalButton = (documentId, label) => (
+    <button type="button" onClick={() => { handleOpenLegalDocument(documentId) }} className={SETTINGS_BUTTON}>
+      {label}
+    </button>
+  )
 
   return (
-    <SettingsSection title={<><Icon name="info" className="text-accent" size={18} weight="fill" /> {t('settings:blocks.about.title', { defaultValue: 'About' })}</>} description="">
-      <div data-ui="settings-about" className="flex flex-col gap-3 py-3 text-xs text-text-muted font-mono">
-        <span>ADDOM v{version || 'unknown'}</span>
-        <span>{t('settings:blocks.about.tagline', { defaultValue: 'Local-first AI coding assistant | BYOK | No telemetry' })}</span>
-        <span className="mt-1 text-text-tertiary">{t('settings:blocks.about.copyright', { defaultValue: 'Copyright (c) 2026 ADDOM contributors.' })}</span>
-        <span>{t('settings:blocks.about.licenseLineOne', { defaultValue: 'Licensed under the MIT License.' })}</span>
-        <span>{t('settings:blocks.about.licenseLineTwo', { defaultValue: 'See LICENSE for details.' })}</span>
-
-        <div className="flex flex-wrap gap-2 pt-2">
-          <button
-            type="button"
-            onClick={() => { handleOpenLegalDocument('third-party-notices') }}
-            className="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-panel text-text-secondary hover:bg-surface-panel-alt hover:text-text-primary transition-colors"
-          >
-            {t('settings:blocks.about.openSourceNotices', { defaultValue: 'Open source notices' })}
-          </button>
-          <button
-            type="button"
-            onClick={() => { handleOpenLegalDocument('oss-inventory') }}
-            className="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-panel text-text-secondary hover:bg-surface-panel-alt hover:text-text-primary transition-colors"
-          >
-            {t('settings:blocks.about.thirdPartyInventory', { defaultValue: 'Third-party inventory' })}
-          </button>
-        </div>
-
-        {legalError ? (
-          <span className="text-[11px] text-danger-soft">
-            {t('settings:blocks.about.legalDocumentsUnavailable', {
-              defaultValue: 'Legal documents unavailable: {{error}}',
-              error: legalError,
-            })}
-          </span>
+    <SettingsSection title={<><Icon name="info" className="text-accent" size={18} /> {t('settings:blocks.about.title', { defaultValue: 'About' })}</>} description="">
+      <div data-ui="settings-about" className="contents">
+        <FieldRow
+          label={`ADDOM v${version || 'unknown'}`}
+          description={t('settings:blocks.about.tagline', { defaultValue: 'Local-first AI coding workspace · Your keys or accounts · No developer telemetry' })}
+          status={<UpdateStatusText status={updateStatus} info={updateInfo} pct={updatePct} t={t} />}
+        >
+          <SettingsUpdateSection
+            status={updateStatus}
+            info={updateInfo}
+            pct={updatePct}
+            onCheck={onCheckUpdate}
+            onDownload={onDownloadUpdate}
+            onInstall={onInstallUpdate}
+          />
+        </FieldRow>
+        {onOpenInstructions ? (
+          <FieldRow label={guideCopy?.sectionTitle} description={guideCopy?.sectionDescription}>
+            <button type="button" onClick={onOpenInstructions} className={SETTINGS_BUTTON} data-ui="settings-usage-guide">
+              {guideCopy?.openGuide}
+            </button>
+          </FieldRow>
         ) : null}
+        <FieldRow
+          label={t('settings:blocks.about.feedback', { defaultValue: 'Feedback' })}
+          description={t('settings:blocks.about.feedbackDescription', { defaultValue: 'Report a bug or an inappropriate AI reply on GitHub. Reports are public, so leave out private details.' })}
+        >
+          <button type="button" onClick={() => { void window.addom?.shell?.openExternal?.(REPORT_PROBLEM_URL) }} className={SETTINGS_BUTTON} data-ui="settings-report-problem">
+            {t('settings:blocks.about.reportProblem', { defaultValue: 'Report a problem' })}
+          </button>
+        </FieldRow>
+        <FieldRow
+          label={t('settings:blocks.about.license', { defaultValue: 'License' })}
+          description={`${t('settings:blocks.about.copyright', { defaultValue: 'Copyright (c) 2026 JosPMSilva.' })} ${t('settings:blocks.about.licenseLineOne', { defaultValue: 'Licensed under the Mozilla Public License 2.0 (MPL-2.0).' })}`}
+        >
+          {legalButton('project-license', t('settings:blocks.about.projectLicense', { defaultValue: 'Project license' }))}
+          {legalButton('project-source', t('settings:blocks.about.correspondingSource', { defaultValue: 'Corresponding source' }))}
+        </FieldRow>
+        <FieldRow
+          label={t('settings:blocks.about.thirdParty', { defaultValue: 'Third-party software' })}
+          description={legalError
+            ? t('settings:blocks.about.legalDocumentsUnavailable', { defaultValue: 'Legal documents unavailable: {{error}}', error: legalError })
+            : t('settings:blocks.about.thirdPartyDescription', { defaultValue: 'Notices and the full inventory of open source components.' })}
+        >
+          {legalButton('third-party-notices', t('settings:blocks.about.openSourceNotices', { defaultValue: 'Open source notices' }))}
+          {legalButton('oss-inventory', t('settings:blocks.about.thirdPartyInventory', { defaultValue: 'Third-party inventory' }))}
+        </FieldRow>
       </div>
     </SettingsSection>
   )

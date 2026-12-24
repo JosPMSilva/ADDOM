@@ -1,3 +1,5 @@
+import { canonicalManagedUsage, clipAgentError } from './agent-managed-runtime-values.mjs'
+
 export async function failOrRetryManagedAttempt({
   runService,
   result,
@@ -19,7 +21,7 @@ export async function failOrRetryManagedAttempt({
     } catch (error) {
       runService.failAttempt({
         attemptId: attempt.id,
-        errorSummary: `Retry workspace preparation failed: ${String(error?.message || error)}`,
+        errorSummary: clipAgentError(`Retry workspace preparation failed: ${String(error?.message || error)}`),
         errorCode: 'AGENT_RETRY_WORKSPACE_FAILED',
         retryable: false,
       })
@@ -29,9 +31,12 @@ export async function failOrRetryManagedAttempt({
   }
   runService.failAttempt({
     attemptId: attempt.id,
-    errorSummary: String(result.summary || result.errorCode || 'Agent failed.'),
+    // A partial report can be long; the event keeps a bounded summary (the full report travels in the result).
+    errorSummary: clipAgentError(String(result.summary || result.errorCode || ''), 'Agent failed.'),
     errorCode: result.errorCode || 'AGENT_FAILED',
+    stopReason: result.partial === true ? result.stopReason : undefined,
     retryable,
+    usage: canonicalManagedUsage(result.usage),
   })
   if (!retryable) {
     onTerminalFailure?.(attempt.id)
@@ -43,11 +48,6 @@ export async function failOrRetryManagedAttempt({
     nodeId: attempt.nodeId,
     attemptId: preparedRetry?.attemptId,
     workspaceLease: preparedRetry?.workspaceLease,
-    reservations: {
-      tokenReservation: 1,
-      costReservationUsd: 0,
-      toolCallReservation: 1,
-    },
     createOwnership: createRetryOwnership
       ? () => createRetryOwnership(preparedRetry?.attemptId)
       : null,
@@ -63,7 +63,7 @@ export async function failOrRetryManagedAttempt({
     } catch (error) {
       runService.failAttempt({
         attemptId: admission.attemptId,
-        errorSummary: `Retry workspace activation failed: ${String(error?.message || error)}`,
+        errorSummary: clipAgentError(`Retry workspace activation failed: ${String(error?.message || error)}`),
         errorCode: 'AGENT_RETRY_WORKSPACE_FAILED',
         retryable: false,
       })

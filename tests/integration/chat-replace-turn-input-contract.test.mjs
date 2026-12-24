@@ -27,7 +27,7 @@ test('ChatPanel stop path scopes optimistic cancellation to the active turn/mess
 
   assert.match(source, /cancel\(targetThreadId,\s*targetTurnId\)/)
   assert.match(source, /if \(targetThreadId && targetMessageId\) \{\s*const currentContent = String\(streamingMessage\?\.content \|\| ''\)/)
-  assert.match(source, /finalizeMessage\(targetMessageId,\s*nextContent,\s*\{ threadId: targetThreadId \}\)/)
+  assert.match(source, /finalizeMessage\(targetMessageId,\s*currentContent,\s*\{ threadId: targetThreadId, cancelled: true \}\)/)
   assert.doesNotMatch(source, /cancelStreaming\(/)
 })
 
@@ -63,15 +63,6 @@ test('ChatPanel stop path can cancel a restored active live-execution turn witho
   assert.equal(activityCalls[0]?.turnState, 'cancelled')
   assert.equal(activityCalls[0]?.turnId, turnId)
 })
-
-function buildCancelledStreamingMessageContent(content = '', note = '') {
-  const normalizedContent = String(content ?? '')
-  const normalizedNote = String(note || '').trim()
-  if (!normalizedNote) return normalizedContent
-  return normalizedContent.trim().length > 0
-    ? `${normalizedContent}\n\n[${normalizedNote}]`
-    : `[${normalizedNote}]`
-}
 
 function createMemoryLocalStorage() {
   const map = new Map()
@@ -174,7 +165,7 @@ test('replacement-turn cancellation resolves and finalizes the superseded placeh
     const oldMessage = chatStore.getState().getThreadState(threadId).messages.find((message) => message?.id === oldMessageId)
     chatStore.getState().finalizeMessage(
       resolvedCancelledMessageId,
-      buildCancelledStreamingMessageContent(oldMessage?.content, 'Stop requested. Stopping after current action.'),
+      String(oldMessage?.content || ''),
       { threadId },
     )
     streamingIndex.clearMessageThreadBinding(oldMessageId)
@@ -186,10 +177,40 @@ test('replacement-turn cancellation resolves and finalizes the superseded placeh
     assert.equal(nextThread.streamingId, newMessageId)
     assert.equal(streamingIndex.getStreamingId(threadId), newMessageId)
     assert.equal(String(nextOldMessage?.status || ''), 'done')
-    assert.match(String(nextOldMessage?.content || ''), /\[Stop requested\. Stopping after current action\.\]/)
+    assert.equal(String(nextOldMessage?.content || ''), 'Old partial output')
     assert.equal(String(nextNewMessage?.status || ''), 'streaming')
     assert.equal(String(nextNewMessage?.content || ''), 'New replacement output')
 
     streamingIndex.unsubStreamingId?.()
+  })
+})
+
+test('cancelling an empty account response does not invent a completed-answer fallback', async () => {
+  await withChatStores(async ({ chatStore }) => {
+    const api = chatStore.getState()
+    api.setActiveThread('thread-cancel')
+    const id = api.addAssistantPlaceholder({ threadId: 'thread-cancel' })
+    api.markStreamStarted(id, {
+      threadId: 'thread-cancel', turnId: 'turn-cancel', transportMode: 'account_transport',
+    })
+    api.finalizeMessage(id, '', { threadId: 'thread-cancel', cancelled: true })
+    assert.equal(chatStore.getState().messages.find((message) => message.id === id).content, '')
+    assert.equal(chatStore.getState().streamingId, null)
+  })
+})
+
+test('an action-started turn cannot borrow the previous response placeholder', async () => {
+  await withChatStores(async ({ chatStore, appStore }) => {
+    const api = chatStore.getState()
+    api.setActiveThread('thread-action')
+    appStore.getState().setActiveThreadId('thread-action')
+    const id = api.addAssistantPlaceholder({ threadId: 'thread-action' })
+    api.markStreamStarted(id, { threadId: 'thread-action', turnId: 'prior-turn' })
+    const index = createChatEventBridgeStreamingIndex({ useChatStore: chatStore, useAppStore: appStore })
+    const payload = { threadId: 'thread-action', turnId: 'action-turn', assistantMessageId: '' }
+    assert.equal(index.ensureStreamingIdForPayload(payload), null)
+    assert.equal(index.resolveTerminalMessageIdForPayload(payload), null)
+    assert.equal(index.getStreamingId('thread-action'), id)
+    index.unsubStreamingId()
   })
 })

@@ -1,26 +1,50 @@
+import { latestTurnOutputLimitReason } from '../../../common/chat/output-limit-stop.mjs'
 import React from 'react'
-import { useShallow } from 'zustand/react/shallow'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
-import ChatComposer from './ChatComposer.jsx'
+import { MemoChatComposer as ChatComposer } from './ChatComposer.jsx'
+import ComposerLocalCommandNotice from './ComposerLocalCommandNotice.jsx'
 import { MemoChatComposerControlRail as ChatComposerControlRail } from './ChatComposerControlRail.jsx'
 import ConversationComposerFoundation, {
   ConversationComposerInputSurface,
 } from './ConversationComposerFoundation.jsx'
-import { ChatModeFooterTip } from './ChatModeControls.jsx'
 import QuestionUserCard from './QuestionUserCard.jsx'
 import PlanDirectionCard from './PlanDirectionCard.jsx'
-import McpElicitationCardHost from './McpElicitationCardHost.jsx'
-import useMoaPipelineProgress from '../../hooks/use-moa-pipeline-progress.mjs'
-import useMoaCouncilProgress from '../../hooks/use-moa-council-progress.mjs'
+import { ToolApprovalInlineCard } from '../ToolApprovalOverlay.jsx'
 import { resolveQuestionUserCardDisabled } from './chat-panel-helpers.mjs'
-import ChatTerminalDock from './ChatTerminalDock.jsx'
 import useChatStore from '../../store/useChatStore.js'
+import { selectThreadSessionField } from '../../store/chat/thread-session-store-utils.mjs'
 import useAppStore from '../../store/useAppStore.js'
-import { resolveCursorExecutionCorrection } from './cursor-agent-renderer-capabilities.mjs'
+import { resolveModelToolWarning } from './provider-model-selector-view-model.mjs'
+import { useHasObservedToolUse } from '../../store/chat/observed-tool-models.mjs'
+import ChatTurnMessageQueue from './ChatTurnMessageQueue.jsx'
+import ChatHelperWakeNotice from './ChatHelperWakeNotice.jsx'
+import ComposerTaskDock from './ComposerTaskDock.jsx'
+import useThreadWaitingOnUser from './useThreadWaitingOnUser.js'
+import ChatComposerSendButton from './ChatComposerSendButton.jsx'
+import ProjectFolderMissingNotice from './ProjectFolderMissingNotice.jsx'
+import { useEscapeStop } from './use-escape-stop.mjs'
+import ComposerStatusLine from './ComposerStatusLine.jsx'
+import ChatNoticeStack from './ChatNoticeStack.jsx'
+import { resolveComposerStatus } from './composer-status.mjs'
+import useWorkspaceStore from '../../store/useWorkspaceStore.js'
+import { selectFolderMissing, selectThreadNotLoaded } from '../../store/workspace-turn-gates.mjs'
+import { findManagedPlanCompanionView, isPlanInProgress } from './chat-companion-plan.mjs'
+import { shareThreadRead } from './thread-read-share.mjs'
+import { planActionErrorText } from './document-companion-errors.mjs'
+import { planDirectionAnswerNotes } from './plan-direction-card-state.mjs'
 
-export default function ChatPanelComposerArea({
+/** The plan when the direction card has something to show for it, else null. */
+function cardPlan(plan = null) {
+  return plan?.direction && ['awaiting_decision', 'drafting', 'ready_for_review'].includes(plan.lifecycle) ? plan : null
+}
+
+function ChatPanelComposerArea({
   onComposerPaste,
   onComposerDrop,
+  notices = [],
+  onDismissNotice,
+  onSuppressNoticeForSession,
+  onNoticeAction,
   attachmentsEnabled,
   fileAttachmentsEnabled,
   imageAttachmentsEnabled,
@@ -39,20 +63,26 @@ export default function ChatPanelComposerArea({
   refreshing,
   onProviderChange,
   onModelChange,
-  onRefreshProviders,
   onComplianceNotice,
   contextUsage,
   threads,
   onThreadSelect,
   onCreateThread,
   onRenameThread,
-  onOpenJobsModal,
+  onOpenBackgroundJobs,
   commandPaletteEvent = null,
-  timelineLength,
+  timelineLength = 0,
+  hasConversation: explicitHasConversation = undefined,
   composerInputRef,
   composerBlocks,
   composerBlocksSyncVersion,
   composerDraftText,
+  composerRoleTargets,
+  composerCommandError = '',
+  onClearComposerCommandError,
+  localCommandNotice = null,
+  onDismissLocalCommandNotice,
+  turnMessageQueue = null,
   composerDraftSyncVersion,
   onComposerDraftTextChange,
   onComposerBlocksChange,
@@ -78,45 +108,71 @@ export default function ChatPanelComposerArea({
   openAIKnowledgeBaseStateByAttachmentId = {},
   openAIKnowledgeBaseBusyAttachmentIds = [],
   onAddToOpenAIKnowledgeBase = () => { },
-  permissionMode = '',
-  permissionModeChangePending = false,
-  onPermissionModeChange = () => {},
   onPlanLifecycleAction = () => {},
 }) {
   const { t } = useRendererTranslation(['core'])
+  const hasConversation = explicitHasConversation ?? (timelineLength > 0)
   const [agentMenuOpen, setAgentMenuOpen] = React.useState(false)
+  const streamingSendTakesTurnMessages = turnMessageQueue?.supportsTurnMessages !== false
+  const sendDisabled = disabled || !canSend
+  // Escape in the composer stops a running turn on its second press: while the composer has text
+  // the one button there is Send. An open picker or composer menu takes the Escape instead.
+  const { armed: stopArmed, handleKeyDown: handleEscapeStop } = useEscapeStop({ active: Boolean(isStreaming), scopeKey: activeThreadId, onStop })
+  const stopHint = stopArmed ? t('core:chat.turnMessages.escapeAgain', { defaultValue: 'Press Esc again to stop' }) : ''
+  // The box keeps its own text while you type, so what it holds is read at the key press.
+  const [stopPressedOverDraft, setStopPressedOverDraft] = React.useState(false)
+  const handleComposerKeyDown = React.useCallback((event, meta) => {
+    const blocked = Boolean(event.target?.closest?.('[data-ui="chat-composer-shell"]')?.querySelector?.('[aria-expanded="true"]'))
+    if (handleEscapeStop(event, { blocked })) setStopPressedOverDraft(Boolean(String(event.target?.value || '').trim()))
+    else onComposerKeyDown?.(event, meta)
+  }, [handleEscapeStop, onComposerKeyDown])
+  const trailingControls = React.useMemo(() => (
+    <ChatComposerSendButton
+      isStreaming={isStreaming}
+      sendDisabled={sendDisabled}
+      onSend={onSend}
+      onStop={onStop}
+      streamingSendTakesTurnMessages={streamingSendTakesTurnMessages}
+      t={t}
+    />
+  ), [isStreaming, onSend, onStop, sendDisabled, streamingSendTakesTurnMessages, t])
   const [planDirectionError, setPlanDirectionError] = React.useState('')
-  const {
-    terminalDockBrowserOpen,
-    terminalDockBrowserSelectionSessionId,
-    terminalDockCollapsed,
-    terminalDockSelectedTabId,
-  } = useChatStore(useShallow((state) => {
-    const terminalDock = state.getThreadState(activeThreadId)?.terminalDock || {}
-    return {
-      terminalDockBrowserOpen: terminalDock?.browserOpen === true,
-      terminalDockBrowserSelectionSessionId: String(terminalDock?.browserSelectionSessionId || '').trim(),
-      terminalDockCollapsed: terminalDock?.collapsed === true,
-      terminalDockSelectedTabId: String(terminalDock?.selectedTabId || '').trim(),
-    }
-  }))
-  const setTerminalDockState = useChatStore((state) => state.setTerminalDockState)
+  const turnWaitingOnUser = useThreadWaitingOnUser(activeThreadId)
   const pendingPlanDirection = useChatStore((state) => state.pendingPlanDirection)
-  const planDocumentReady = useChatStore((state) => state.planDocumentReady)
+  const [directionFeedbackOpen, setDirectionFeedbackOpen] = React.useState(false)
+  // A string from one field of the thread, not the whole thread snapshot on every store update.
+  const draftStopReason = useChatStore((state) => latestTurnOutputLimitReason(selectThreadSessionField(state, activeThreadId, 'liveExecution')))
   const setPendingPlanDirection = useChatStore((state) => state.setPendingPlanDirection)
-  const legacyPlanStateMigrationCandidate = useChatStore((state) => state.legacyPlanStateMigrationCandidate)
-  const clearLegacyPlanStateMigrationCandidate = useChatStore((state) => state.clearLegacyPlanStateMigrationCandidate)
   const chatMode = useChatStore((state) => state.chatMode)
-  const setChatMode = useChatStore((state) => state.setChatMode)
-  const pipelineProgress = useMoaPipelineProgress()
-  const councilProgress = useMoaCouncilProgress()
+  const toolUseObserved = useHasObservedToolUse(selectedProvider, selectedModel)
+  // A thread still loading, or that failed to, takes no answer yet: answers start turns, as a send does.
+  const threadNotLoaded = useWorkspaceStore(selectThreadNotLoaded)
+  // The open plan reads its state again, so its actions, such as Implement, match the saved plan.
+  const refreshOpenPlan = React.useCallback((planId) => {
+    const app = useAppStore.getState()
+    if (!findManagedPlanCompanionView(app.chatCompanionViews, activeThreadId, planId)) return
+    void app.openDocumentCompanion?.({
+      sourceKind: 'managed_plan', projectRoot: projectFolder, threadId: activeThreadId, planId, background: true,
+    })
+  }, [activeThreadId, projectFolder])
+  // As in the plan view: when an action fails because the plan moved on, the card shows the saved plan and says so.
+  const reportPlanDirectionError = React.useCallback(async (error, fallback) => {
+    const fresh = await Promise.resolve(window?.addom?.documents?.readPlanState?.({ projectRoot: projectFolder, threadId: activeThreadId })).catch(() => null)
+    const shown = selectThreadSessionField(useChatStore.getState(), activeThreadId, 'pendingPlanDirection')
+    const moved = Boolean(fresh?.plan) && (fresh.plan.planId !== shown?.planId || fresh.plan.revision !== shown?.revision)
+    if (moved) {
+      setPendingPlanDirection(cardPlan(fresh.plan), { threadId: activeThreadId })
+      if (fresh.plan.document) refreshOpenPlan(fresh.plan.planId)
+    }
+    setPlanDirectionError(moved ? t('core:companionDock.document.planChanged') : planActionErrorText(error, fallback))
+  }, [activeThreadId, projectFolder, refreshOpenPlan, setPendingPlanDirection, t])
   const answerPlanDirection = React.useCallback(async (questionId, answer) => {
     const plan = pendingPlanDirection
-    if (!plan?.planId || !plan?.project || !activeThreadId) return
+    if (!plan?.planId || !projectFolder || !activeThreadId) return
     setPlanDirectionError('')
     try {
       const result = await window?.addom?.documents?.answerPlanDirection?.({
-        projectRoot: plan.project, threadId: activeThreadId, planId: plan.planId, questionId, answer,
+        projectRoot: projectFolder, threadId: activeThreadId, planId: plan.planId, questionId, answer,
         expectedRevision: plan.revision, expectedDirectionRevision: plan.direction?.revision,
       })
       if (!result?.plan) throw new Error(t('core:chat.planDirection.errors.answerSave'))
@@ -127,44 +183,48 @@ export default function ChatPanelComposerArea({
           kind: 'synthesize_direction',
           planId: result.plan.planId,
           expectedRevision: result.plan.revision,
+          reviewNotes: planDirectionAnswerNotes(plan.direction, result.plan.direction),
         })
         if (!started) throw new Error(t('core:chat.planDirection.errors.answerSave'))
       }
     } catch (error) {
-      setPlanDirectionError(String(error?.message || t('core:chat.planDirection.errors.answerSave')))
+      await reportPlanDirectionError(error, t('core:chat.planDirection.errors.answerSave'))
     }
-  }, [activeThreadId, onPlanLifecycleAction, pendingPlanDirection, setPendingPlanDirection, t])
+  }, [activeThreadId, onPlanLifecycleAction, pendingPlanDirection, projectFolder, reportPlanDirectionError, setPendingPlanDirection, t])
   const changePlanDirection = React.useCallback(async (feedback) => {
     const plan = pendingPlanDirection
-    if (!plan?.planId || !plan?.project || !activeThreadId) return false
+    if (!plan?.planId || !projectFolder || !activeThreadId) return false
     setPlanDirectionError('')
     try {
       const result = await window?.addom?.documents?.changePlanDirection?.({
-        projectRoot: plan.project, threadId: activeThreadId, planId: plan.planId, feedback,
+        projectRoot: projectFolder, threadId: activeThreadId, planId: plan.planId, feedback,
         expectedRevision: plan.revision, expectedDirectionRevision: plan.direction?.revision,
       })
       if (!result?.plan || !result?.action) throw new Error(t('core:chat.planDirection.errors.changeFailed'))
       setPendingPlanDirection(result.plan, { threadId: activeThreadId })
+      refreshOpenPlan(result.plan.planId)
       const started = onPlanLifecycleAction({
         ...result.action,
         kind: 'synthesize_direction',
         planId: result.plan.planId,
         expectedRevision: result.plan.revision,
+        // The thread keeps what was asked, as the user's own words.
+        reviewNotes: [{ instruction: feedback }],
       })
       if (!started) throw new Error(t('core:chat.planDirection.errors.changeFailed'))
       return true
     } catch (error) {
-      setPlanDirectionError(String(error?.message || t('core:chat.planDirection.errors.changeFailed')))
+      await reportPlanDirectionError(error, t('core:chat.planDirection.errors.changeFailed'))
       return false
     }
-  }, [activeThreadId, onPlanLifecycleAction, pendingPlanDirection, setPendingPlanDirection, t])
+  }, [activeThreadId, onPlanLifecycleAction, pendingPlanDirection, projectFolder, refreshOpenPlan, reportPlanDirectionError, setPendingPlanDirection, t])
   const retryPlanDirection = React.useCallback(async () => {
     const plan = pendingPlanDirection
-    if (!plan?.planId || !plan?.project || !activeThreadId) return
+    if (!plan?.planId || !projectFolder || !activeThreadId) return
     setPlanDirectionError('')
     try {
       const result = await window?.addom?.documents?.retryPlanDirection?.({
-        projectRoot: plan.project, threadId: activeThreadId, planId: plan.planId,
+        projectRoot: projectFolder, threadId: activeThreadId, planId: plan.planId,
         expectedRevision: plan.revision, expectedDirectionRevision: plan.direction?.revision,
       })
       if (!result?.plan || !result?.action) throw new Error(t('core:chat.planDirection.errors.retryFailed'))
@@ -177,9 +237,25 @@ export default function ChatPanelComposerArea({
       })
       if (!started) throw new Error(t('core:chat.planDirection.errors.retryFailed'))
     } catch (error) {
-      setPlanDirectionError(String(error?.message || t('core:chat.planDirection.errors.retryFailed')))
+      await reportPlanDirectionError(error, t('core:chat.planDirection.errors.retryFailed'))
     }
-  }, [activeThreadId, onPlanLifecycleAction, pendingPlanDirection, setPendingPlanDirection, t])
+  }, [activeThreadId, onPlanLifecycleAction, pendingPlanDirection, projectFolder, reportPlanDirectionError, setPendingPlanDirection, t])
+  const keepCurrentPlan = React.useCallback(async () => {
+    const plan = pendingPlanDirection
+    if (!plan?.planId || !projectFolder || !activeThreadId) return
+    setPlanDirectionError('')
+    try {
+      const result = await window?.addom?.documents?.keepCurrentPlan?.({
+        projectRoot: projectFolder, threadId: activeThreadId, planId: plan.planId,
+        expectedRevision: plan.revision, expectedDirectionRevision: plan.direction?.revision,
+      })
+      if (!result?.plan) throw new Error(t('core:chat.planDirection.errors.keepFailed'))
+      setPendingPlanDirection(result.plan, { threadId: activeThreadId })
+      refreshOpenPlan(plan.planId)
+    } catch (error) {
+      await reportPlanDirectionError(error, t('core:chat.planDirection.errors.keepFailed'))
+    }
+  }, [activeThreadId, pendingPlanDirection, projectFolder, refreshOpenPlan, reportPlanDirectionError, setPendingPlanDirection, t])
   const retryPlanDraft = React.useCallback(() => {
     const plan = pendingPlanDirection
     if (!plan?.planId || !plan?.direction?.revision) return
@@ -194,11 +270,11 @@ export default function ChatPanelComposerArea({
   }, [onPlanLifecycleAction, pendingPlanDirection, t])
   const selectPlanProfile = React.useCallback(async (selectedProfile) => {
     const plan = pendingPlanDirection
-    if (!plan?.planId || !plan?.project || !activeThreadId) return
+    if (!plan?.planId || !projectFolder || !activeThreadId) return
     setPlanDirectionError('')
     try {
       const result = await window?.addom?.documents?.selectPlanAuthoringProfile?.({
-        projectRoot: plan.project, threadId: activeThreadId, planId: plan.planId, selectedProfile,
+        projectRoot: projectFolder, threadId: activeThreadId, planId: plan.planId, selectedProfile,
         expectedRevision: plan.revision, expectedDirectionRevision: plan.direction?.revision,
       })
       if (!result?.plan) throw new Error(t('core:chat.planDirection.errors.profileUnavailable'))
@@ -211,91 +287,46 @@ export default function ChatPanelComposerArea({
       })
       if (!started) throw new Error(t('core:chat.planDirection.errors.profileUnavailable'))
     } catch (error) {
-      setPlanDirectionError(String(error?.message || t('core:chat.planDirection.errors.profileUnavailable')))
+      await reportPlanDirectionError(error, t('core:chat.planDirection.errors.profileUnavailable'))
     }
-  }, [activeThreadId, onPlanLifecycleAction, pendingPlanDirection, setPendingPlanDirection, t])
+  }, [activeThreadId, onPlanLifecycleAction, pendingPlanDirection, projectFolder, reportPlanDirectionError, setPendingPlanDirection, t])
+  // The saved plan is read after the thread's history: that history can hold an older revision.
   React.useEffect(() => {
-    if (!activeThreadId || !projectFolder) return undefined
+    if (!activeThreadId || !projectFolder || threadNotLoaded) return undefined
     let active = true
     void (async () => {
       try {
-        if (legacyPlanStateMigrationCandidate) {
-          await window?.addom?.documents?.migrateLegacyPlanState?.({
+        const documentsApi = window?.addom?.documents
+        const result = typeof documentsApi?.readPlanState === 'function'
+          ? await shareThreadRead('plan-state', `${projectFolder}\n${activeThreadId}`, () => documentsApi.readPlanState({
             projectRoot: projectFolder,
             threadId: activeThreadId,
-            legacyState: legacyPlanStateMigrationCandidate,
-          })
-          if (active) clearLegacyPlanStateMigrationCandidate()
-        }
-        const result = await window?.addom?.documents?.readPlanState?.({
-          projectRoot: projectFolder,
-          threadId: activeThreadId,
-        })
+          }))
+          : null
         const plan = result?.plan
-        if (!active || !plan?.planId) return
-        if (plan.direction && (plan.lifecycle === 'awaiting_decision' || plan.lifecycle === 'drafting')) {
-          setPendingPlanDirection(plan, { threadId: activeThreadId })
-        } else {
+        if (!active) return
+        // A plan this folder no longer has, as after Locate moved the project, leaves no card behind.
+        if (!plan?.planId) {
           setPendingPlanDirection(null, { threadId: activeThreadId })
+          return
         }
-        if (plan.document && (plan.lifecycle === 'ready_for_review' || plan.lifecycle === 'revising' || plan.lifecycle === 'approved')) {
-          void useAppStore.getState().openDocumentCompanion?.({
-            sourceKind: 'managed_plan', projectRoot: plan.project, threadId: plan.threadId, planId: plan.planId,
-          })
+        setPendingPlanDirection(cardPlan(plan), { threadId: activeThreadId })
+        // The live plan-ready event opens a new plan itself; opening the thread shows it only while
+        // it is under review or under way, never from the thread's replayed history.
+        if (isPlanInProgress(plan)) {
+          const app = useAppStore.getState()
+          if (!findManagedPlanCompanionView(app.chatCompanionViews, plan.threadId, plan.planId)) {
+            void app.openDocumentCompanion?.({
+              sourceKind: 'managed_plan', projectRoot: projectFolder, threadId: plan.threadId, planId: plan.planId, background: true,
+            })
+          }
         }
       } catch {
         // A missing bridge or inactive stored plan must not interrupt the composer.
       }
     })()
     return () => { active = false }
-  }, [
-    activeThreadId, clearLegacyPlanStateMigrationCandidate, legacyPlanStateMigrationCandidate,
-    projectFolder, setPendingPlanDirection,
-  ])
-  React.useEffect(() => {
-    if (
-      !planDocumentReady?.planId
-      || !planDocumentReady?.projectRoot
-      || String(planDocumentReady.threadId || '').trim() !== String(activeThreadId || '').trim()
-    ) return
-    void useAppStore.getState().openDocumentCompanion?.({
-      sourceKind: 'managed_plan',
-      projectRoot: planDocumentReady.projectRoot,
-      threadId: planDocumentReady.threadId,
-      planId: planDocumentReady.planId,
-    })
-  }, [activeThreadId, planDocumentReady])
-  const handleToggleTerminalDock = React.useCallback(() => {
-    if (!activeThreadId) return
-    if (terminalDockCollapsed === true) {
-      const hasDockTarget = Boolean(
-        terminalDockSelectedTabId
-        || terminalDockBrowserOpen
-        || terminalDockBrowserSelectionSessionId,
-      )
-      setTerminalDockState(
-        hasDockTarget
-          ? { collapsed: false }
-          : {
-              collapsed: false,
-              browserOpen: true,
-              browserSection: 'current_thread',
-            },
-        { threadId: activeThreadId },
-      )
-      return
-    }
-    setTerminalDockState({
-      collapsed: true,
-    }, { threadId: activeThreadId })
-  }, [
-    activeThreadId,
-    setTerminalDockState,
-    terminalDockBrowserOpen,
-    terminalDockBrowserSelectionSessionId,
-    terminalDockCollapsed,
-    terminalDockSelectedTabId,
-  ])
+  }, [activeThreadId, projectFolder, setPendingPlanDirection, threadNotLoaded])
   const attachButtonTitle = (
     fileAttachmentsEnabled && !imageAttachmentsEnabled
       ? t('core:chat.controlRail.attach.filesImagesDisabled', {
@@ -305,184 +336,47 @@ export default function ChatPanelComposerArea({
         ? t('core:chat.controlRail.attach.images', { defaultValue: 'Attach images' })
         : t('core:chat.controlRail.attach.files', { defaultValue: 'Attach files' }))
   )
-  const attachDisabled = !attachmentsEnabled || disabled || isStreaming
+  const activeProjectId = useWorkspaceStore((state) => state.activeProjectId)
+  const folderMissing = useWorkspaceStore(selectFolderMissing)
+  const answersBlocked = folderMissing || threadNotLoaded
+  const attachDisabled = !attachmentsEnabled || disabled
   const selectedProviderRow = providers.find((provider) => provider?.id === selectedProvider) || null
-  const cursorCorrection = resolveCursorExecutionCorrection(selectedProviderRow, {
-    chatMode,
-    permissionMode,
+  const modelToolWarning = loaded ? resolveModelToolWarning(selectedProviderRow, selectedModel, chatMode, { toolUseObserved }) : ''
+  const composerStatus = resolveComposerStatus({
+    folderMissing,
+    providersLoaded: loaded,
+    configuredProvidersCount,
+    hasConversation,
+    selectedProvider,
+    activeThreadId,
+    selectedModelMissing,
+    modelToolWarning,
+    imagesDisabled: fileAttachmentsEnabled && !imageAttachmentsEnabled,
   })
-  const cursorExecutionBlocked = cursorCorrection.requiresExecuteMode
-    || cursorCorrection.requiresFullAccess
-  const handleUseExecuteMode = React.useCallback(() => {
-    setChatMode('execute')
-    window.addom?.settings?.set?.({ chatMode: 'execute' }).catch(() => {})
-  }, [setChatMode])
   return (
     <ConversationComposerFoundation variant="root">
       <div
-        className="shrink-0 px-4 pb-4 bg-transparent pointer-events-none"
+        className="shrink-0 px-4 pb-2 bg-transparent pointer-events-none"
         onPaste={onComposerPaste}
         onDrop={onComposerDrop}
         onDragOver={(e) => { if (attachmentsEnabled) e.preventDefault() }}
       >
         <div className="mx-auto w-full" style={{ maxWidth: 'var(--app-chat-composer-max-width)' }}>
-      {!selectedProvider && configuredProvidersCount > 0 && (
-        <p className="text-warning text-xs mb-2 text-center">{t('core:chat.composerArea.selectProvider', { defaultValue: 'Select a provider below to start chatting.' })}</p>
-      )}
-
-      {selectedProvider && !activeThreadId && (
-        <p className="text-warning text-xs mb-2 text-center">{t('core:chat.composerArea.selectThread', { defaultValue: 'Select or create a thread before sending messages.' })}</p>
-      )}
-
-      {selectedModelMissing && (
-        <p className="text-warning text-xs mb-2 text-center">
-          {t('core:chat.composerArea.selectedModelMissing', { defaultValue: 'Selected model may be unavailable. Refresh curated models from the actions menu.' })}
-        </p>
-      )}
-
-      {configuredProvidersCount === 0 && (
-        <p className="text-text-muted text-xs mb-2 text-center">{t('core:chat.composerArea.addApiKey', { defaultValue: 'Add an API key in Settings to start.' })}</p>
-      )}
-
-      {cursorExecutionBlocked ? (
-        <div className="pointer-events-auto mb-2 flex items-center justify-center gap-2 text-[11px] text-text-secondary" data-ui="cursor-execution-correction">
-          <span>Cursor runs only in Execute mode with Full Access.</span>
-          {cursorCorrection.requiresExecuteMode ? (
-            <button
-              type="button"
-              onClick={handleUseExecuteMode}
-              className="rounded-md bg-surface-panel px-2 py-1 font-medium text-text-primary transition-colors hover:bg-surface-panel-alt"
-            >
-              Use Execute
-            </button>
-          ) : null}
-          {cursorCorrection.requiresFullAccess ? (
-            <button
-              type="button"
-              disabled={permissionModeChangePending}
-              onClick={() => onPermissionModeChange('full_access')}
-              className="rounded-md bg-surface-panel px-2 py-1 font-medium text-text-primary transition-colors hover:bg-surface-panel-alt disabled:opacity-45"
-            >
-              {t('core:chat.cursor.useFullAccess', { defaultValue: 'Use Full Access' })}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {fileAttachmentsEnabled && !imageAttachmentsEnabled && (
-        <p className="text-text-secondary text-xs mb-2 text-center">
-          {t('core:chat.composerArea.imagesDisabled', { defaultValue: 'Images are disabled for this model. File attachments remain enabled.' })}
-        </p>
-      )}
-
-      {/* Pipeline progress indicator */}
-      {pipelineProgress.active && (
-        <div className="mx-auto mb-2 w-full pointer-events-auto" style={{ maxWidth: 'var(--app-chat-composer-max-width)' }}>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-accent/30 bg-surface-panel/60 backdrop-blur-sm">
-            <span
-              aria-hidden="true"
-              className="inline-flex h-2 w-2 shrink-0 rounded-full bg-accent"
-            />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-text-secondary truncate">
-                  {pipelineProgress.status === 'step_running'
-                    ? t('core:chat.composerArea.pipeline.stepRunning', {
-                      defaultValue: 'Step {{currentStep}}/{{totalSteps}}: {{stepName}}',
-                      currentStep: pipelineProgress.currentStep,
-                      totalSteps: pipelineProgress.totalSteps,
-                      stepName: pipelineProgress.stepName,
-                    })
-                    : pipelineProgress.status === 'completed'
-                      ? t('core:chat.composerArea.pipeline.completed', { defaultValue: 'Pipeline complete' })
-                      : pipelineProgress.status === 'failed'
-                        ? t('core:chat.composerArea.pipeline.failedAt', {
-                          defaultValue: 'Pipeline failed at {{stepName}}',
-                          stepName: pipelineProgress.stepName,
-                        })
-                        : pipelineProgress.status === 'aborted'
-                          ? t('core:chat.composerArea.pipeline.cancelled', { defaultValue: 'Pipeline cancelled' })
-                          : t('core:chat.composerArea.pipeline.starting', {
-                            defaultValue: 'Starting pipeline ({{totalSteps}} steps)...',
-                            totalSteps: pipelineProgress.totalSteps,
-                          })
-                  }
-                </span>
-                {pipelineProgress.pipelineName && (
-                  <span className="text-[10px] text-text-tertiary ml-2 shrink-0">{pipelineProgress.pipelineName}</span>
-                )}
-                {pipelineProgress.executionId && pipelineProgress.status !== 'completed' && pipelineProgress.status !== 'failed' && pipelineProgress.status !== 'aborted' && (
-                  <button
-                    type="button"
-                    onClick={() => { window.addom?.pipeline?.abort?.(pipelineProgress.executionId).catch?.(() => {}) }}
-                    className="ml-2 shrink-0 rounded-md border border-surface-border px-2 py-0.5 text-[10px] text-text-secondary hover:text-text-primary hover:border-border-hover transition-colors"
-                  >
-                    {t('core:common.cancel', { defaultValue: 'Cancel' })}
-                  </button>
-                )}
-              </div>
-              {pipelineProgress.totalSteps > 0 && (
-                <div className="mt-1 h-1 rounded-full bg-surface-border/50 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-accent transition-all duration-500 ease-out"
-                    style={{ width: `${Math.round((pipelineProgress.currentStep / pipelineProgress.totalSteps) * 100)}%` }}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {councilProgress.active && (
-        <div className="mx-auto mb-2 w-full pointer-events-auto" style={{ maxWidth: 'var(--app-chat-composer-max-width)' }}>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-warning/30 bg-surface-panel/60 backdrop-blur-sm">
-            <span
-              aria-hidden="true"
-              className="inline-flex h-2 w-2 shrink-0 rounded-full bg-warning"
-            />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-text-secondary truncate">
-                  {councilProgress.status === 'completed'
-                    ? t('core:chat.composerArea.council.completed', {
-                      defaultValue: 'Council complete ({{successCount}}/{{memberCount}} successful)',
-                      successCount: councilProgress.successCount,
-                      memberCount: councilProgress.memberCount,
-                    })
-                    : councilProgress.status === 'failed'
-                      ? t('core:chat.composerArea.council.failed', { defaultValue: 'Council failed' })
-                      : councilProgress.status === 'aborted'
-                        ? t('core:chat.composerArea.council.cancelled', { defaultValue: 'Council cancelled' })
-                        : t('core:chat.composerArea.council.running', {
-                          defaultValue: 'Council running ({{memberCount}} member{{suffix}})...',
-                          memberCount: councilProgress.memberCount || '?',
-                          suffix: (councilProgress.memberCount || 0) === 1 ? '' : 's',
-                        })}
-                </span>
-                {councilProgress.executionId && councilProgress.status !== 'completed' && councilProgress.status !== 'failed' && councilProgress.status !== 'aborted' && (
-                  <button
-                    type="button"
-                    onClick={() => { window.addom?.council?.abort?.(councilProgress.executionId).catch?.(() => {}) }}
-                    className="ml-2 shrink-0 rounded-md border border-surface-border px-2 py-0.5 text-[10px] text-text-secondary hover:text-text-primary hover:border-border-hover transition-colors"
-                  >
-                    {t('core:common.cancel', { defaultValue: 'Cancel' })}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <div className="pointer-events-auto">
+        <ChatNoticeStack notices={notices} onDismissNotice={onDismissNotice} onNoticeAction={onNoticeAction} onSuppressNoticeForSession={onSuppressNoticeForSession} />
+      </div>
+      <ComposerStatusLine status={composerStatus} />
 
       <div className="w-full pointer-events-auto">
-        <McpElicitationCardHost activeThreadId={activeThreadId} />
+        <ComposerLocalCommandNotice notice={localCommandNotice} onDismiss={onDismissLocalCommandNotice} />
+        <ChatTurnMessageQueue queue={turnMessageQueue} waitingOnUser={turnWaitingOnUser} />
+        <ChatHelperWakeNotice threadId={activeThreadId} isStreaming={isStreaming} />
+        <ToolApprovalInlineCard threadId={activeThreadId} />
         {pendingQuestionUser && (
           <QuestionUserCard
             request={pendingQuestionUser}
             disabled={resolveQuestionUserCardDisabled({
-              request: pendingQuestionUser,
-              disabled,
+              disabled: disabled || answersBlocked,
               isStreaming,
             })}
             onSubmitAnswer={onSubmitQuestionUserAnswer}
@@ -491,26 +385,41 @@ export default function ChatPanelComposerArea({
         {pendingPlanDirection ? <PlanDirectionCard
           key={`${activeThreadId}:${pendingPlanDirection.planId}`}
           plan={pendingPlanDirection}
-          disabled={disabled || isStreaming}
+          draftStopReason={draftStopReason}
+          disabled={disabled || isStreaming || answersBlocked}
           error={planDirectionError}
           onAnswer={answerPlanDirection}
           onCreatePlan={selectPlanProfile}
           onChangeDirection={changePlanDirection}
           onRetry={retryPlanDirection}
+          onKeepPlan={keepCurrentPlan}
           onRetryDraft={retryPlanDraft}
+          onOpenPlan={() => void useAppStore.getState().openDocumentCompanion?.({
+            sourceKind: 'managed_plan', projectRoot: projectFolder, threadId: activeThreadId, planId: pendingPlanDirection.planId,
+          })}
+          onFeedbackOpenChange={setDirectionFeedbackOpen}
         /> : null}
+        {/* The thread's task list and notes count, in the composer's column. */}
+        <ComposerTaskDock threadId={activeThreadId || ''} projectFolder={projectFolder || ''} refreshKey={isStreaming ? 'running' : 'idle'} running={Boolean(isStreaming)} />
         {/* Composer card — fully rounded, glassmorphic background */}
+        {/* While Change direction is open its box stands in for the composer (kept mounted, so the draft stays). */}
+        {folderMissing ? <ProjectFolderMissingNotice projectId={activeProjectId} /> : null}
+        <div className={folderMissing || (pendingPlanDirection && directionFeedbackOpen) ? 'hidden' : 'contents'}>
         <ConversationComposerInputSurface data-ui="chat-composer-stack-shell">
+          {composerCommandError && <p id="chat-composer-command-error" role="alert" className="px-3 pt-2 text-xs text-danger" data-ui="composer-command-error">{composerCommandError}</p>}
           <ChatComposer
+            composerCommandError={composerCommandError}
+            onClearComposerCommandError={onClearComposerCommandError}
             composerInputRef={composerInputRef}
             composerBlocks={composerBlocks}
             composerBlocksSyncVersion={composerBlocksSyncVersion}
             composerDraftText={composerDraftText}
+            composerRoleTargets={composerRoleTargets}
             composerDraftSyncVersion={composerDraftSyncVersion}
             onDraftTextChange={onComposerDraftTextChange}
             onBlocksChange={onComposerBlocksChange}
-            onKeyDown={onComposerKeyDown}
-            placeholder={composerPlaceholder}
+            onKeyDown={handleComposerKeyDown}
+            placeholder={stopHint || composerPlaceholder}
             disabled={disabled}
             isStreaming={isStreaming}
             agentQuickActionsEnabled={agentQuickActionsEnabled}
@@ -533,11 +442,15 @@ export default function ChatPanelComposerArea({
             selectedProvider={selectedProvider}
             selectedModel={selectedModel}
             projectFolder={projectFolder}
+            referenceScopeKey={activeThreadId}
             inlineCompletionEnabled={inlineCompletionEnabled}
+            trailingControls={trailingControls}
           />
         </ConversationComposerInputSurface>
+        </div>
 
-        {/* Rail — sits outside the opaque card so backdrop-blur blurs the timeline behind it */}
+        {/* Mode, model and effort, then agents, more actions and the context meter. */}
+        <div className={folderMissing ? 'hidden' : 'contents'}>
         <ChatComposerControlRail
           providers={providers}
           loaded={loaded}
@@ -545,46 +458,35 @@ export default function ChatPanelComposerArea({
           selectedProvider={selectedProvider}
           selectedModel={selectedModel}
           modelCatalogVisibility={modelCatalogVisibility}
+          hideModelsWithoutTools={chatMode === 'execute'}
           activeThreadId={activeThreadId}
           activeThreadIsEmpty={activeThreadIsEmpty}
           activeThreadContextFallbackMode={activeThreadContextFallbackMode}
-          hasConversation={timelineLength > 0}
+          hasConversation={hasConversation}
           onComplianceNotice={onComplianceNotice}
           onProviderChange={onProviderChange}
           onModelChange={onModelChange}
-          onRefreshProviders={onRefreshProviders}
           contextUsage={contextUsage}
-          disabled={disabled}
           isStreaming={isStreaming}
-          canSend={canSend && !cursorExecutionBlocked}
+          stopHint={stopHint}
+          stopHintVisible={stopPressedOverDraft}
           agentQuickActionsEnabled={agentQuickActionsEnabled}
           agentMenuOpen={agentMenuOpen}
           onAgentMenuOpenChange={setAgentMenuOpen}
-          onSend={onSend}
-          onStop={onStop}
           threads={threads}
           onThreadSelect={onThreadSelect}
           onCreateThread={onCreateThread}
           onRenameThread={onRenameThread}
-          onOpenJobsModal={onOpenJobsModal}
-          commandPaletteEvent={commandPaletteEvent}
-          terminalButtonEnabled={Boolean(activeThreadId && projectFolder)}
-          terminalButtonActive={terminalDockCollapsed !== true}
-          onToggleTerminalDock={handleToggleTerminalDock}
-        />
-        <ChatModeFooterTip />
-      </div>
-      </div>
-
-      <div className="pointer-events-auto px-3 py-1">
-        <ChatTerminalDock
-          activeThreadId={activeThreadId}
-          projectFolder={projectFolder}
-          permissionMode={permissionMode}
+          onOpenBackgroundJobs={onOpenBackgroundJobs}
           commandPaletteEvent={commandPaletteEvent}
         />
+        </div>
+      </div>
       </div>
     </div>
     </ConversationComposerFoundation>
   )
 }
+
+// Memoized: it re-renders only when its props change (React memo, compared with Object.is).
+export default React.memo(ChatPanelComposerArea)

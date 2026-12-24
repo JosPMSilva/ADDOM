@@ -222,8 +222,11 @@ function handleWorkerMessage(message = {}) {
     pending.resolve(message.result)
     return
   }
-  noteWorkerFailure(message?.error || 'file_tools_worker_error', { signature: pending.signature })
-  pending.reject(new Error(String(message?.error || 'file_tools_worker_error')))
+  const error = new Error(String(message?.error || 'file_tools_worker_error'))
+  // A typed tool error is the tool's answer for this input, not a worker fault.
+  if (typeof message?.code === 'string' && message.code) error.code = message.code
+  else noteWorkerFailure(message?.error || 'file_tools_worker_error', { signature: pending.signature })
+  pending.reject(error)
 }
 
 function ensureWorker() {
@@ -250,7 +253,7 @@ function ensureWorker() {
   return worker
 }
 
-function invokeWorker(toolName, projectRoot, toolInput = {}, { signature = '' } = {}) {
+function invokeWorker(toolName, projectRoot, toolInput = {}, { signature = '', options = {} } = {}) {
   return new Promise((resolve, reject) => {
     let worker
     try {
@@ -277,6 +280,7 @@ function invokeWorker(toolName, projectRoot, toolInput = {}, { signature = '' } 
         toolName,
         projectRoot,
         toolInput: toolInput && typeof toolInput === 'object' ? toolInput : {},
+        options,
       })
     } catch (error) {
       const pending = clearPending(id)
@@ -290,7 +294,7 @@ export function isWorkerTool(toolName) {
   return WORKER_TOOL_NAMES.has(String(toolName || '').trim())
 }
 
-export async function runFileToolInWorker(toolName, projectRoot, toolInput = {}) {
+export async function runFileToolInWorker(toolName, projectRoot, toolInput = {}, options = {}) {
   const name = String(toolName || '').trim()
   if (!WORKER_TOOL_NAMES.has(name)) {
     throw new Error(`Tool is not configured for worker execution: ${name}`)
@@ -300,7 +304,7 @@ export async function runFileToolInWorker(toolName, projectRoot, toolInput = {})
   if (quarantine.isQuarantined) {
     throw createInputQuarantineError(quarantine.signature, quarantine.reason, quarantine.remainingMs)
   }
-  return invokeWorker(name, projectRoot, toolInput, { signature })
+  return invokeWorker(name, projectRoot, toolInput, { signature, options })
 }
 
 export function disposeFileToolWorker() {

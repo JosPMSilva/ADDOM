@@ -1,5 +1,14 @@
 import { replaceActiveLoop } from './chat-turn-state.mjs'
 import { assertApplicationWorkStartAllowed } from '../application-work-quiescence.mjs'
+import { closeTurnUserMessageInbox } from './chat-turn-user-messages.mjs'
+import { getDb } from '../memory/db.mjs'
+import { retainToolResultScope } from '../tools/tool-result-active-scopes.mjs'
+
+function hasDurableTerminal(threadId, turnId) {
+  return Boolean(getDb().prepare(`SELECT 1 FROM continuity_event_sources WHERE thread_id=?
+    AND json_extract(source_json,'$.turnId')=? AND json_extract(source_json,'$.kind')
+    IN ('turn_completed','turn_cancelled','turn_interrupted') LIMIT 1`).get(threadId, turnId))
+}
 
 const DEFAULT_SETTLE_TIMEOUT_MS = 5_000
 
@@ -54,18 +63,22 @@ async function waitForSettlement(runs, timeoutMs) {
 
 export function createChatRunRegistry({
   appendEvent = () => {},
+  hasTerminal = hasDurableTerminal,
   settleTimeoutMs = DEFAULT_SETTLE_TIMEOUT_MS,
   assertWorkStartAllowed = assertApplicationWorkStartAllowed,
 } = {}) {
   const activeLoops = new Map()
+  const unsettledRuns = new Set()
+  const releaseScopes = new WeakMap()
 
   const selectRuns = (filter = {}) => {
     const normalizedFilter = normalizeFilter(filter)
-    return [...activeLoops.values()].filter((run) => matchesFilter(run, normalizedFilter))
+    return [...unsettledRuns].filter((run) => matchesFilter(run, normalizedFilter))
   }
 
   const cancelAndWait = async (filter = {}, {
     reason = 'Stopped by user.',
+    abortReason = null,
     onCancel = null,
   } = {}) => {
     const runs = selectRuns(filter)
@@ -75,7 +88,7 @@ export function createChatRunRegistry({
       run.cancelled = true
       run.cancelReason = String(resolvedReason || 'Stopped by user.')
       try { onCancel?.(run) } catch { /* cancellation presentation is non-fatal */ }
-      try { run.abortController?.abort() } catch { /* best-effort abort propagation */ }
+      try { run.abortController?.abort(abortReason || run.cancelReason) } catch { /* best-effort abort propagation */ }
     }
     const settlement = await waitForSettlement(runs, settleTimeoutMs)
     return {
@@ -93,11 +106,24 @@ export function createChatRunRegistry({
       if (!String(run.loopKey || '').trim()) throw new Error('chat run loopKey is required')
       assertWorkStartAllowed()
       ensureSettlement(run)
+      if (!releaseScopes.has(run)) releaseScopes.set(run, retainToolResultScope(run))
+      // Replaced owners remain selectable until their own finalizer settles them.
+      unsettledRuns.add(run)
       replaceActiveLoop(activeLoops, run.loopKey, run)
       return run
     },
     settle(loopKey, run) {
       if (!run || typeof run !== 'object') return false
+      if (run.threadId && run.turnId) {
+        if (!hasTerminal(run.threadId, run.turnId)) appendEvent(run.threadId, {
+          turnId: run.turnId, kind: 'turn_interrupted', role: 'system', content: '',
+          meta: { status: 'interrupted', reason: 'run_settled_without_terminal' } })
+        run.turnStateFinalized = true
+      }
+      closeTurnUserMessageInbox(run)
+      releaseScopes.get(run)?.()
+      releaseScopes.delete(run)
+      unsettledRuns.delete(run)
       if (activeLoops.get(loopKey) === run) activeLoops.delete(loopKey)
       if (run.settled !== true) {
         run.settled = true
@@ -109,14 +135,18 @@ export function createChatRunRegistry({
       return selectRuns(filter)
     },
     list(filter = {}) {
-      return selectRuns(filter).map(toPublicRun)
+      const normalizedFilter = normalizeFilter(filter)
+      return [...activeLoops.values()].filter(run => matchesFilter(run, normalizedFilter)).map(toPublicRun)
     },
     cancelAndWait,
     async interruptAndWait(filter = {}, { reason = 'Application quit.' } = {}) {
       return await cancelAndWait(filter, {
         reason,
+        abortReason: 'application_quit',
         onCancel: (run) => {
           if (run.turnStateFinalized || !run.threadId) return
+          const finishedAt = Date.now()
+          const startedAt = Number(run.startedAt) || finishedAt
           appendEvent(run.threadId, {
             turnId: run.turnId,
             kind: 'turn_interrupted',
@@ -126,6 +156,9 @@ export function createChatRunRegistry({
               state: 'interrupted',
               status: 'interrupted',
               reason: 'application_quit',
+              startedAt,
+              finishedAt,
+              durationMs: Math.max(0, finishedAt - startedAt),
             },
           })
           run.turnStateFinalized = true

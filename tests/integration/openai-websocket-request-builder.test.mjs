@@ -1,27 +1,40 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { COMPACTION_MODES } from '../../src/main/chat/continuity/compaction-mode-contract.mjs'
 import {
   buildOpenAIResponsesWebSocketCreateBody,
   prepareOpenAIResponsesWebSocketRequest,
   resolveOpenAIResponsesWebSocketEligibility,
 } from '../../src/main/api-clients/experimental/openai-websocket/openai-websocket-request-builder.mjs'
 import { buildOpenAIHostedToolBundle } from '../../src/main/api-clients/openai-hosted-tools-runtime.mjs'
+import { toAISDKTools } from '../../src/main/tools/tool-definitions.mjs'
 
-test('openai websocket request builder prepares continuity fields and omits unsupported transport truncation', () => {
+test('OpenAI websocket dispatch seals optional canonical fields for strict function tools', () => {
+  const source = toAISDKTools('ask', false)
+  const prepared = buildOpenAIResponsesWebSocketCreateBody({
+    messages: [{ role: 'user', content: 'Read the project.' }],
+    tools: { list_directory: source.list_directory },
+    modelId: 'gpt-5.4',
+  })
+  assert.equal(prepared.ok, true)
+  const wireTool = prepared.body.tools[0]
+  assert.equal(wireTool.strict, true)
+  assert.deepEqual(wireTool.parameters.required, Object.keys(wireTool.parameters.properties))
+  assert.deepEqual(wireTool.parameters.properties.path.type, ['string', 'null'])
+  assert.equal(source.list_directory.inputSchema.jsonSchema.required.includes('depth'), false)
+})
+
+test('openai websocket request builder prepares continuity fields', () => {
   const prepared = prepareOpenAIResponsesWebSocketRequest({
     messages: [
       { role: 'system', content: 'You are ADDOM.' },
       { role: 'assistant', content: 'Previous answer.', phase: 'commentary' },
-      { role: 'user', content: 'Continue the work.' },
+      { role: 'tool', content: [{ type: 'tool-result', toolCallId: 'fixture-call', toolName: 'read_file', output: { type: 'text', value: 'File content.' } }] },
     ],
     options: {
       model: 'gpt-5.4',
       providerRuntimeSettings: {
         transportMode: 'responses_websocket_experimental',
-        useServerSideCompaction: true,
-        serverSideCompactionThresholdTokens: 180_000,
       },
       requestContext: {
         projectId: 'project-websocket',
@@ -41,9 +54,9 @@ test('openai websocket request builder prepares continuity fields and omits unsu
   assert.equal(prepared.createBody.previous_response_id, 'resp_prev_1')
   assert.equal(prepared.createBody.prompt_cache_retention, 'in_memory')
   assert.equal(prepared.createBody.context_management, undefined)
-  assert.equal(prepared.createBody.input.length, 2)
-  assert.equal(prepared.createBody.input[0].role, 'system')
-  assert.equal(prepared.createBody.input[1].role, 'user')
+  assert.equal(prepared.createBody.input.length, 1)
+  assert.equal(prepared.createBody.instructions, undefined)
+  assert.equal(prepared.createBody.input[0].type, 'function_call_output')
 })
 
 test('openai websocket request builder carries transform-resolved max output tokens into the create body', () => {
@@ -102,8 +115,10 @@ test('openai websocket request builder derives a documented warmup request when 
   })
 
   assert.equal(prepared.eligible, true)
+  assert.equal(prepared.warmupBody?.instructions, undefined)
+  assert.equal(prepared.createBody.instructions, undefined)
   assert.deepEqual(prepared.warmupBody?.input, [
-    { type: 'message', role: 'system', content: 'You are ADDOM.' },
+    { type: 'message', role: 'developer', content: 'You are ADDOM.' },
     { type: 'message', role: 'developer', content: 'Be concise.' },
   ])
   assert.equal(prepared.warmupBody?.generate, false)
@@ -367,6 +382,7 @@ test('openai websocket request builder emits custom tools and converts tool-call
     description: 'Reads a file.',
     parameters: {
       type: 'object',
+      additionalProperties: false,
       properties: {
         path: { type: 'string' },
       },
@@ -529,6 +545,7 @@ test('openai websocket request builder keeps developer attachment history as rea
   })
 
   assert.equal(payload.ok, true)
+  assert.equal(payload.body.instructions, undefined)
   assert.deepEqual(payload.body.input, [{
     type: 'message',
     role: 'developer',
@@ -578,74 +595,6 @@ test('openai websocket eligibility stays disabled when background mode is enable
     eligible: false,
     reason: 'background_mode_enabled',
   })
-})
-
-test('openai websocket request builder still rejects manual responses.compact without a compacted window', () => {
-  const prepared = prepareOpenAIResponsesWebSocketRequest({
-    messages: [{ role: 'user', content: 'Continue.' }],
-    options: {
-      model: 'gpt-5.4',
-      providerRuntimeSettings: {
-        transportMode: 'responses_websocket_experimental',
-      },
-      requestContext: {
-        openai: {
-          store: true,
-          previousResponseId: 'resp_prev_1',
-          compaction: {
-            requestedMode: COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION,
-            selectedMode: COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION,
-          },
-        },
-      },
-    },
-  })
-
-  assert.equal(prepared.eligible, false)
-  assert.equal(prepared.reason, 'manual_compaction_unsupported')
-})
-
-test('openai websocket request builder starts a fresh chain from a compacted window and appends only new delta input', () => {
-  const prepared = prepareOpenAIResponsesWebSocketRequest({
-    messages: [
-      { role: 'system', content: 'You are ADDOM.' },
-      { role: 'assistant', content: 'Previous answer.', phase: 'commentary' },
-      { role: 'user', content: 'Continue from the compacted chain.' },
-    ],
-    options: {
-      model: 'gpt-5.4',
-      providerRuntimeSettings: {
-        transportMode: 'responses_websocket_experimental',
-      },
-      requestContext: {
-        openai: {
-          store: true,
-          compaction: {
-            requestedMode: COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION,
-            selectedMode: COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION,
-          },
-          resetChainFromCompactedWindow: true,
-          manualCompactedWindow: [
-            { type: 'message', id: 'msg_prev_1' },
-            { type: 'compaction', id: 'cmp_prev_1', encrypted_content: 'enc_prev_1' },
-          ],
-        },
-      },
-    },
-  })
-
-  assert.equal(prepared.eligible, true)
-  assert.equal(Object.prototype.hasOwnProperty.call(prepared.createBody, 'previous_response_id'), false)
-  assert.equal(Object.prototype.hasOwnProperty.call(prepared.createBody, 'conversation'), false)
-  assert.deepEqual(prepared.createBody.input, [
-    { type: 'message', id: 'msg_prev_1' },
-    { type: 'compaction', id: 'cmp_prev_1', encrypted_content: 'enc_prev_1' },
-    {
-      type: 'message',
-      role: 'user',
-      content: 'Continue from the compacted chain.',
-    },
-  ])
 })
 
 test('openai websocket create-body builder rejects unsupported content shapes', () => {
@@ -713,4 +662,38 @@ test('openai websocket create-body builder normalizes raw assistant alias parts 
       output: JSON.stringify({ ok: true }),
     },
   ])
+})
+
+test('a screenshot in a tool result reaches the model as an image, not as base64 text', async () => {
+  const { buildToolResultMessage } = await import('../../src/main/api-clients/ai-provider.mjs')
+  const data = 'QUJD'.repeat(4000)
+  const prepared = prepareOpenAIResponsesWebSocketRequest({
+    messages: [
+      { role: 'user', content: 'Check the page.' },
+      { role: 'assistant', content: [{ type: 'tool-call', toolCallId: 'shot-1', toolName: 'browser_action', input: { action: 'screenshot' } }] },
+      buildToolResultMessage('shot-1', 'browser_action', 'Screenshot taken.', false, { toolResultMedia: { type: 'image', data, mediaType: 'image/jpeg' } }),
+    ],
+    options: { model: 'gpt-6-luna', providerRuntimeSettings: { transportMode: 'responses_websocket_experimental' } },
+  })
+  assert.equal(prepared.eligible, true, prepared.reason)
+  const output = prepared.createBody.input.find(item => item.type === 'function_call_output').output
+  assert.deepEqual(output, [
+    { type: 'input_text', text: 'Screenshot taken.' },
+    { type: 'input_image', image_url: `data:image/jpeg;base64,${data}` },
+  ])
+  // A text-only result keeps its plain string form.
+  const plain = buildOpenAIResponsesWebSocketCreateBody({ modelId: 'gpt-6-luna', messagesNormalized: true, messages: [
+    { role: 'tool', content: [{ type: 'tool-result', toolCallId: 'read-1', toolName: 'read_file', output: { type: 'text', value: 'File content.' } }] }] })
+  assert.equal(plain.body.input[0].output, 'File content.')
+})
+
+test('openai websocket create body sends tool choice none with the same tool list', () => {
+  const source = toAISDKTools('ask', false)
+  const input = { messages: [{ role: 'user', content: 'Read the project.' }], tools: { list_directory: source.list_directory }, modelId: 'gpt-5.4' }
+  const working = buildOpenAIResponsesWebSocketCreateBody(input)
+  const final = buildOpenAIResponsesWebSocketCreateBody({ ...input, toolChoice: 'none' })
+  assert.equal(final.ok, true)
+  assert.deepEqual(final.body.tools, working.body.tools)
+  assert.equal(final.body.tool_choice, 'none')
+  assert.equal('tool_choice' in working.body, false)
 })

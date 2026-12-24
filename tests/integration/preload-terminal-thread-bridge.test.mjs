@@ -29,7 +29,6 @@ test('preload terminal createSession forwards threadId and preferredSurface on t
       shell: 'default',
       cols: 90,
       rows: 30,
-      permissionMode: 'ask',
       threadId: 'thread_terminal',
       preferredSurface: 'chat_dock',
       sessionTitle: 'Build logs',

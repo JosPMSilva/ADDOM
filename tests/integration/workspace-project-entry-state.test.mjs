@@ -2,15 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  DEFAULT_EXPANDED_PROJECT_LIMIT,
   RECENT_PROJECT_LIMIT,
   normalizeProjectArchiveOverrides,
   normalizeProjectRestorePriorities,
   partitionWorkspaceProjects,
+  withSessionRanks,
   pruneProjectArchiveOverrides,
   pruneProjectRestorePriorities,
   resolveProjectMenuPosition,
-  resolveInitialExpandedProjectIds,
 } from '../../src/renderer/components/workspace-project-entry-state.mjs'
 
 function buildProjects(count) {
@@ -104,16 +103,6 @@ test('archive overrides normalize positive timestamps and prune missing projects
   }), { kept: 120 })
 })
 
-test('initial expansion includes only the first ten recent projects', () => {
-  const projects = buildProjects(20)
-
-  assert.equal(DEFAULT_EXPANDED_PROJECT_LIMIT, 10)
-  assert.deepEqual(
-    resolveInitialExpandedProjectIds(projects),
-    projects.slice(0, 10).map((row) => row.id),
-  )
-})
-
 test('project action menu stays within the viewport and flips above its anchor when needed', () => {
   assert.deepEqual(resolveProjectMenuPosition({
     left: 290,
@@ -132,4 +121,22 @@ test('project action menu stays within the viewport and flips above its anchor w
     left: 136,
     top: 324,
   })
+})
+
+test('projects keep their place while the app runs, and a project added later goes on top', () => {
+  const ranks = new Map()
+  const first = withSessionRanks([
+    { id: 'a', lastWorkedAt: 300 },
+    { id: 'b', lastWorkedAt: 200 },
+  ], ranks, 1000)
+  assert.deepEqual(partitionWorkspaceProjects(first, {}).recentProjects.map((project) => project.id), ['a', 'b'])
+  // Working in b (or answering its approval) bumps its last-worked time; the list does not move.
+  const later = withSessionRanks([
+    { id: 'b', lastWorkedAt: 900 },
+    { id: 'a', lastWorkedAt: 300 },
+    { id: 'c', lastWorkedAt: 0 },
+  ], ranks, 2000)
+  assert.deepEqual(partitionWorkspaceProjects(later, {}).recentProjects.map((project) => project.id), ['c', 'a', 'b'])
+  // Restoring a project is the user's own move, and still lifts it.
+  assert.deepEqual(partitionWorkspaceProjects(later, { b: 3000 }).recentProjects.map((project) => project.id), ['b', 'c', 'a'])
 })

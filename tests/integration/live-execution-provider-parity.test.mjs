@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { resolveExecutionCapabilityProfile } from '../../src/common/chat/execution-capabilities.mjs'
+import { EXECUTION_CAPABILITY_PROFILES, resolveExecutionCapabilityProfile } from '../../src/common/chat/execution-capabilities.mjs'
 import { reduceCanonicalExecutionEvent } from '../../src/renderer/store/chat/live-execution-canonical-reducer.mjs'
 import { buildExecutionStreamItems, coalesceFragmentedCommentaryItems } from '../../src/renderer/components/chat/live-execution-stream-items.mjs'
 import { mapActivityToCanonicalExecutionEvents } from '../../src/renderer/store/chat/live-execution-store-activity.mjs'
@@ -28,7 +28,7 @@ function buildTurn() {
 
 test('all reasoning-capable provider families produce the same compact items', () => {
   const turn = buildTurn()
-  const families = ['openai_account', 'openai_api', 'anthropic', 'gemini', 'cursor']
+  const families = ['openai_account', 'openai_api', 'anthropic', 'gemini']
   const projections = families.map((family) => buildExecutionStreamItems(
     turn,
     resolveExecutionCapabilityProfile({ family }),
@@ -147,43 +147,10 @@ test('execution projection orders asynchronously flushed items by source event t
   ])
 })
 
-test('cursor hides persisted answer commentary while keeping thinking and tools visible', () => {
-  const turn = {
-    turnId: 'turn-cursor',
-    status: 'done',
-    providerId: 'cursor',
-    itemOrder: [
-      'reasoning:execution_reasoning:turn-cursor',
-      'reasoning:execution_commentary:turn-cursor',
-      'tool:step-1',
-    ],
-    sessionsById: {
-      'step-1': { id: 'step-1', toolKind: 'tool', state: 'succeeded', inputDetail: '', detail: '', outputs: [] },
-    },
-    reasoningById: {
-      'execution_reasoning:turn-cursor': {
-        id: 'execution_reasoning:turn-cursor',
-        role: 'commentary',
-        detail: 'Checking the existing calculator implementation.',
-      },
-      'execution_commentary:turn-cursor': {
-        id: 'execution_commentary:turn-cursor',
-        role: 'commentary',
-        detail: 'The calculator already exists and all tests pass.',
-      },
-    },
-  }
-  const cursorItems = buildExecutionStreamItems(turn, resolveExecutionCapabilityProfile({ family: 'cursor' }))
-  assert.deepEqual(cursorItems.map(({ kind, label }) => ({ kind, label })), [
-    { kind: 'commentary', label: 'Checking the existing calculator implementation.' },
-    { kind: 'tool', label: 'Ran tool' },
-  ])
-})
-
 test('tools-only profiles omit reasoning without changing tool lifecycle rendering', () => {
   const items = buildExecutionStreamItems(
     buildTurn(),
-    resolveExecutionCapabilityProfile({ family: 'generic' }),
+    EXECUTION_CAPABILITY_PROFILES.tools_only,
   )
   assert.deepEqual(items.map(({ label, statusMark }) => ({ label, statusMark })), [
     { label: 'Failed npm test', statusMark: '×' },
@@ -252,6 +219,70 @@ test('agent labels never expose delegation planning metadata as an identity', ()
   )
   assert.equal(items[0].label, 'Ran agent')
   assert.equal(items[0].identity, '')
+  // Planner counters and the block written for the model are not shown as a tooltip or detail.
+  assert.equal(items[0].fullIdentity, '')
+  assert.equal(items[0].expandable, false)
+  assert.deepEqual(items[0].evidenceSections, [])
+})
+
+test('a failed delegation step keeps its result as detail', () => {
+  let state = reduceCanonicalExecutionEvent({ turnsById: {}, turnOrder: [] }, {
+    kind: 'tool_started',
+    turnId: 'agent-failed',
+    eventId: 'agent-start',
+    sessionId: 'agent-session',
+    toolKind: 'agent',
+    state: 'active',
+    detail: 'requested_tasks: 1 planned_tasks: 1',
+    emittedAt: 1,
+  })
+  state = reduceCanonicalExecutionEvent(state, {
+    kind: 'tool_result',
+    turnId: 'agent-failed',
+    eventId: 'agent-result',
+    sessionId: 'agent-session',
+    toolKind: 'agent',
+    state: 'failed',
+    detail: '<delegation state="failed"><summary>The route is not available.</summary></delegation>',
+    emittedAt: 2,
+  })
+
+  const [item] = buildExecutionStreamItems(
+    state.turnsById['agent-failed'],
+    { reasoning: true, commentary: true, tools: true },
+  )
+  assert.equal(item.expandable, true)
+  // Refused at once (1 ms): a step this fast shows no Duration.
+  assert.deepEqual(item.evidenceSections.map((section) => section.key), ['result'])
+  assert.equal(item.evidenceSections[0].value, 'The route is not available.')
+})
+
+test('an unfinished delegation shows why it stopped, not the block written for the model', () => {
+  const block = [
+    '<delegation state="cancelled">',
+    '<summary>cancelled: 0 completed, 0 failed, 0 agent(s).</summary>',
+    '<results>',
+    '- Reviewer (failed): provider refused',
+    '<errors>',
+    '- The user stopped the turn at the agent fanout confirmation.',
+    '  Ready alternatives: ollama/gemma4:26b',
+    '</errors>',
+    '</results>',
+    '<directive>Do not echo this block. Your next message must be short user-facing prose only. Per-agent detail is in Agents.</directive>',
+    '</delegation>',
+  ].join('\n')
+  let state = reduceCanonicalExecutionEvent({ turnsById: {}, turnOrder: [] }, {
+    kind: 'tool_started', turnId: 'agent-stopped', eventId: 'agent-start', sessionId: 'agent-session',
+    toolKind: 'agent', state: 'active', detail: 'requested_tasks: 6 planned_tasks: 6', emittedAt: 1,
+  })
+  state = reduceCanonicalExecutionEvent(state, {
+    kind: 'tool_result', turnId: 'agent-stopped', eventId: 'agent-result', sessionId: 'agent-session',
+    toolKind: 'agent', state: 'failed', detail: block, emittedAt: 2,
+  })
+  const [item] = buildExecutionStreamItems(state.turnsById['agent-stopped'], { reasoning: true, commentary: true, tools: true })
+  const result = item.evidenceSections.find((section) => section.key === 'result')
+  assert.equal(result.value, 'The user stopped the turn at the agent fanout confirmation.')
+  assert.doesNotMatch(item.evidenceSections.map((section) => section.value).join('\n'), /<delegation|<directive>|Do not echo/)
 })
 
 test('native tool names normalize to provider-neutral categories and preserve evidence', () => {
@@ -259,18 +290,18 @@ test('native tool names normalize to provider-neutral categories and preserve ev
     run_command: 'command',
     local_shell: 'command',
     read_file: 'file_read',
-    list_directory: 'file_read',
+    list_directory: 'file_list',
     write_file: 'file_write',
-    create_directory: 'file_write',
+    create_directory: 'folder_create',
     edit_file: 'file_edit',
     apply_patch: 'file_edit',
-    rename_file: 'file_edit',
+    rename_file: 'file_rename',
     delete_file: 'file_delete',
     search_code: 'search',
     find_files: 'search',
-    plan_update: 'plan',
+    plan_direction_update: 'plan',
     fetch_page: 'web',
-    web_search: 'web',
+    web_search: 'web_search',
     browser_action: 'browser',
     delegate_to_agents: 'agent',
   }
@@ -340,7 +371,7 @@ const PARITY_SCENARIOS = Object.freeze({
 })
 
 test('deterministic execution scenarios preserve terminal authority and provider parity', () => {
-  const families = ['openai_account', 'openai_api', 'anthropic', 'gemini', 'cursor']
+  const families = ['openai_account', 'openai_api', 'anthropic', 'gemini']
 
   for (const [scenarioName, sourceEvents] of Object.entries(PARITY_SCENARIOS)) {
     const events = sourceEvents.map((event) => ({ ...event, turnId: scenarioName }))

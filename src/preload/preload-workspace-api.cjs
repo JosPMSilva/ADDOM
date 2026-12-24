@@ -27,9 +27,13 @@ function createWorkspaceApi(deps) {
     listThreads: (projectId) => invokeVersioned('workspace:list-threads', {
       projectId: asTrimmedString(projectId),
     }),
+    searchThreadText: (query) => invokeVersioned('workspace:search-thread-text', {
+      query: asString(query),
+    }),
     createThread: (projectId, title = '', options = {}) => invokeVersioned('workspace:create-thread', {
       projectId: asTrimmedString(projectId),
       title: asString(title),
+      ...(asPlainObject(options).titleSource === 'manual' ? { titleSource: 'manual' } : {}),
       ...notifyRendererOption(options),
     }),
     autoTitleThread: (projectId, threadId, prompt = '') => invokeVersioned('workspace:auto-title-thread', {
@@ -46,6 +50,18 @@ function createWorkspaceApi(deps) {
       threadId: asTrimmedString(threadId),
       acknowledgedAt: asOptionalRoundedNumber(acknowledgedAt),
     }),
+    getThreadPermissionMode: (threadId) => invokeVersioned('workspace:get-thread-permission-mode', {
+      threadId: asTrimmedString(threadId),
+    }),
+    setThreadPermissionMode: (threadId, permissionMode) => invokeVersioned('workspace:set-thread-permission-mode', {
+      threadId: asTrimmedString(threadId),
+      permissionMode: asTrimmedString(permissionMode),
+    }),
+    setThreadRoute: (threadId, provider, model) => invokeVersioned('workspace:set-thread-route', {
+      threadId: asTrimmedString(threadId),
+      provider: asTrimmedString(provider),
+      model: asTrimmedString(model),
+    }),
     renameThread: (projectId, threadId, title) => invokeVersioned('workspace:rename-thread', {
       projectId: asTrimmedString(projectId),
       threadId: asTrimmedString(threadId),
@@ -59,17 +75,15 @@ function createWorkspaceApi(deps) {
         afterEventId: asOptionalRoundedNumber(source.afterEventId),
       })
     },
-    importLegacyTranscript: (threadId, messages = []) => invokeVersioned('workspace:import-legacy-transcript', {
-      threadId: asTrimmedString(threadId),
-      messages: Array.isArray(messages) ? messages : [],
-    }),
     exportThread: (threadId, options = {}) => invokeVersioned('workspace:export-thread', {
       threadId: asTrimmedString(threadId),
       options: { ...asPlainObject(options) },
     }),
-    importThread: (projectId, payload = {}) => invokeVersioned('workspace:import-thread', {
+    chooseThreadImport: (title = '') => invokeVersioned('workspace:choose-thread-import', { title: asTrimmedString(title) }),
+    importThread: (projectId, payload = {}, options = {}) => invokeVersioned('workspace:import-thread', {
       projectId: asTrimmedString(projectId),
       payload: { ...asPlainObject(payload) },
+      ...(options.importedTitle ? { importedTitle: asTrimmedString(options.importedTitle) } : {}),
     }),
     getDisposalImpact: (payload = {}) => {
       const source = asPlainObject(payload)
@@ -95,6 +109,11 @@ function createWorkspaceApi(deps) {
     removeProject: (projectId, options = {}) => invokeVersioned('workspace:remove-project', {
       projectId: asTrimmedString(projectId),
       stopActive: asBoolean(asPlainObject(options).stopActive),
+    }),
+    projectFolderStatus: () => invokeVersioned('workspace:project-folder-status', {}),
+    locateProject: (projectId, options = {}) => invokeVersioned('workspace:locate-project', {
+      projectId: asTrimmedString(projectId),
+      title: asTrimmedString(asPlainObject(options).title).slice(0, 120),
     }),
   }
 }
@@ -168,6 +187,10 @@ function createDocumentsApi({ invokeVersioned, asTrimmedString, asPlainObject })
       planId: asTrimmedString(planId),
       expectedRevision: Number.isInteger(expectedRevision) ? expectedRevision : -1,
     }),
+    terminatePlan: ({ projectRoot, threadId } = {}) => invokeVersioned('documents:terminate-plan', {
+      projectRoot: asTrimmedString(projectRoot),
+      threadId: asTrimmedString(threadId),
+    }),
     implementManagedPlan: ({ projectRoot, threadId, planId, expectedRevision } = {}) => invokeVersioned('documents:implement-managed-plan', {
       projectRoot: asTrimmedString(projectRoot),
       threadId: asTrimmedString(threadId),
@@ -198,6 +221,13 @@ function createDocumentsApi({ invokeVersioned, asTrimmedString, asPlainObject })
       expectedRevision: Number.isInteger(expectedRevision) ? expectedRevision : -1,
       expectedDirectionRevision: Number.isInteger(expectedDirectionRevision) ? expectedDirectionRevision : -1,
     }),
+    keepCurrentPlan: ({ projectRoot, threadId, planId, expectedRevision, expectedDirectionRevision } = {}) => invokeVersioned('documents:keep-current-plan', {
+      projectRoot: asTrimmedString(projectRoot),
+      threadId: asTrimmedString(threadId),
+      planId: asTrimmedString(planId),
+      expectedRevision: Number.isInteger(expectedRevision) ? expectedRevision : -1,
+      expectedDirectionRevision: Number.isInteger(expectedDirectionRevision) ? expectedDirectionRevision : -1,
+    }),
       selectPlanAuthoringProfile: ({ projectRoot, threadId, planId, selectedProfile, expectedRevision, expectedDirectionRevision } = {}) => invokeVersioned('documents:select-plan-authoring-profile', {
       projectRoot: asTrimmedString(projectRoot),
       threadId: asTrimmedString(threadId),
@@ -206,21 +236,31 @@ function createDocumentsApi({ invokeVersioned, asTrimmedString, asPlainObject })
       expectedRevision: Number.isInteger(expectedRevision) ? expectedRevision : -1,
         expectedDirectionRevision: Number.isInteger(expectedDirectionRevision) ? expectedDirectionRevision : -1,
       }),
-      migrateLegacyPlanState: ({ projectRoot, threadId, legacyState } = {}) => invokeVersioned('documents:migrate-legacy-plan-state', {
-        projectRoot: asTrimmedString(projectRoot),
-        threadId: asTrimmedString(threadId),
-        legacyState: legacyState && typeof legacyState === 'object' ? legacyState : null,
-      }),
     }
 }
 
 function createProcessesApi({ invokeVersioned, asTrimmedString }) {
   return {
-    listBackground: (project) => invokeVersioned('processes:list-background', {
+    listBackground: (project, options) => invokeVersioned('processes:list-background', {
       project: asTrimmedString(project),
+      includeFinished: options?.includeFinished === true,
+      statusOnly: options?.statusOnly === true,
+    }),
+    readBackgroundOutput: (id) => invokeVersioned('processes:read-background-output', {
+      id: asTrimmedString(id),
+    }),
+    listCommands: (threadIds) => invokeVersioned('processes:list-commands', {
+      threadIds: (Array.isArray(threadIds) ? threadIds : []).map(asTrimmedString).filter(Boolean),
+    }),
+    clearFinished: (threadIds, options) => invokeVersioned('processes:clear-finished', {
+      threadIds: (Array.isArray(threadIds) ? threadIds : []).map(asTrimmedString).filter(Boolean),
+      all: options?.all === true,
     }),
     stopBackground: (id) => invokeVersioned('processes:stop-background', {
       id: asTrimmedString(id),
+    }),
+    stopBackgroundCommands: (ids) => invokeVersioned('processes:stop-background-commands', {
+      ids: (Array.isArray(ids) ? ids : []).map(asTrimmedString).filter(Boolean),
     }),
     stopAllBackground: (project) => invokeVersioned('processes:stop-all-background', {
       project: asTrimmedString(project),
@@ -231,6 +271,7 @@ function createProcessesApi({ invokeVersioned, asTrimmedString }) {
 function createToolApi({ sendVersioned, subVersioned }) {
   return {
     onApprovalRequest: (cb) => subVersioned('tool:approval-request', cb),
+    onApprovalWithdrawn: (cb) => subVersioned('tool:approval-withdrawn', cb),
     respond: (approvalId, decision, responseChannel = '', denyReason = '', approvalMeta = null) => {
       const payload = {
         id: approvalId,
@@ -238,127 +279,35 @@ function createToolApi({ sendVersioned, subVersioned }) {
         denyReason,
         ...(approvalMeta && typeof approvalMeta === 'object' ? { approvalMeta } : {}),
       }
-      if (responseChannel) {
-        const channel = String(responseChannel || '').trim()
-        if (!/^tool:approval-response:[a-z0-9_-]+$/i.test(channel)) {
-          console.warn(`[preload] Rejected invalid tool approval response channel: "${channel}"`)
-          return false
-        }
-        sendVersioned(channel, payload)
-        return true
+      const channel = String(responseChannel || '').trim()
+      if (!/^tool:approval-response:[a-z0-9_:-]{1,300}$/i.test(channel)) {
+        console.warn(`[preload] Rejected invalid tool approval response channel: "${channel}"`)
+        return false
       }
-      sendVersioned('tool:approval-response', payload)
+      sendVersioned(channel, payload)
       return true
     },
   }
 }
 
-function createMemoryApi(deps) {
-  const {
-    invokeVersioned,
-    subVersioned,
-    asTrimmedString,
-    asString,
-    asPlainObject,
-    hasOwn,
-    asBoolean,
-    asOptionalRoundedNumber,
-    asOptionalNumber,
-    asStringArray,
-    normalizeMemoryListPayload,
-    normalizeMemorySearchPayload,
-    normalizeMemoryScopeMutationPayload,
-    normalizeHttpUrl,
-  } = deps
-
+// The user's instruction files for the Memory panel. Only ids and the selected route cross: main
+// resolves the folders from its own project record.
+function createInstructionsApi({ invokeVersioned, subVersioned, asTrimmedString }) {
+  const scope = (payload = {}) => ({ projectId: asTrimmedString(payload.projectId), threadId: asTrimmedString(payload.threadId) })
   return {
-    list: (projectOrPayload, opts = {}) => invokeVersioned(
-      'memory:list',
-      normalizeMemoryListPayload(projectOrPayload, opts),
-    ),
-    search: (projectOrPayload, queryOrPayload, opts = {}) => invokeVersioned(
-      'memory:search',
-      normalizeMemorySearchPayload(projectOrPayload, queryOrPayload, opts),
-    ),
-    add: (payload = {}) => {
-      const source = asPlainObject(payload)
-      const nextPayload = {
-        project: asTrimmedString(source.project),
-        topic: asString(source.topic),
-        content: asString(source.content),
-        tags: asStringArray(source.tags),
-        isGlobal: asBoolean(source.isGlobal),
-      }
-      if (hasOwn(source, 'source')) nextPayload.source = asTrimmedString(source.source)
-      if (hasOwn(source, 'dataPolicy')) nextPayload.dataPolicy = asTrimmedString(source.dataPolicy)
-      if (hasOwn(source, 'scope')) nextPayload.scope = asTrimmedString(source.scope).toLowerCase()
-      if (hasOwn(source, 'threadId')) nextPayload.threadId = asTrimmedString(source.threadId)
-      if (hasOwn(source, 'originThreadId')) nextPayload.originThreadId = asTrimmedString(source.originThreadId)
-      if (hasOwn(source, 'durability')) nextPayload.durability = asTrimmedString(source.durability).toLowerCase()
-      if (hasOwn(source, 'confidence')) {
-        const confidence = asOptionalNumber(source.confidence)
-        if (confidence !== undefined) nextPayload.confidence = confidence
-      }
-      return invokeVersioned('memory:add', nextPayload)
-    },
-    previewUrl: (project, url, opts = {}) => {
-      const source = asPlainObject(opts)
-      return invokeVersioned('memory:preview-url', {
-        project: asTrimmedString(project),
-        url: normalizeHttpUrl(url),
-        maxChars: asOptionalRoundedNumber(source.maxChars),
-      })
-    },
-    ingestUrl: (project, url, opts = {}) => {
-      const source = asPlainObject(opts)
-      return invokeVersioned('memory:ingest-url', {
-        project: asTrimmedString(project),
-        url: normalizeHttpUrl(url),
-        topic: asString(source.topic),
-        maxChars: asOptionalRoundedNumber(source.maxChars),
-      })
-    },
-    update: (id, fields = {}) => {
-      const source = asPlainObject(fields)
-      const nextPayload = { id: asTrimmedString(id) }
-      if (hasOwn(source, 'topic')) nextPayload.topic = asString(source.topic)
-      if (hasOwn(source, 'content')) nextPayload.content = asString(source.content)
-      if (hasOwn(source, 'tags')) nextPayload.tags = asStringArray(source.tags)
-      if (typeof source.pinned === 'boolean') nextPayload.pinned = source.pinned
-      if (hasOwn(source, 'dataPolicy')) nextPayload.dataPolicy = asTrimmedString(source.dataPolicy)
-      return invokeVersioned('memory:update', nextPayload)
-    },
-    delete: (id, force) => invokeVersioned('memory:delete', {
-      id: asTrimmedString(id),
-      force: asBoolean(force),
+    read: (payload = {}) => invokeVersioned('instructions:read', {
+      ...scope(payload),
+      providerId: asTrimmedString(payload.providerId),
+      model: asTrimmedString(payload.model),
+      authMethod: asTrimmedString(payload.authMethod),
     }),
-    clear: (project, all = false) => invokeVersioned('memory:clear', {
-      project: asTrimmedString(project),
-      all: asBoolean(all),
+    save: (payload = {}) => invokeVersioned('instructions:save', {
+      ...scope(payload),
+      key: asTrimmedString(payload.key),
+      content: typeof payload.content === 'string' ? payload.content : '',
+      expectedRevision: asTrimmedString(payload.expectedRevision),
     }),
-    pin: (id, pinned) => invokeVersioned('memory:pin', {
-      id: asTrimmedString(id),
-      pinned: asBoolean(pinned),
-    }),
-    promote: (idOrPayload, options = {}) => invokeVersioned(
-      'memory:promote',
-      normalizeMemoryScopeMutationPayload(idOrPayload, options),
-    ),
-    demote: (idOrPayload, options = {}) => invokeVersioned(
-      'memory:demote',
-      normalizeMemoryScopeMutationPayload(idOrPayload, options),
-    ),
-    invalidate: (idOrPayload, options = {}) => invokeVersioned(
-      'memory:invalidate',
-      normalizeMemoryScopeMutationPayload(idOrPayload, options),
-    ),
-    embedderStatus: () => invokeVersioned('memory:embedder-status'),
-    exportProjectJson: (project, options = {}) => invokeVersioned('memory:export-project-json', {
-      project: asTrimmedString(project),
-      includeGlobal: asBoolean(options?.includeGlobal),
-    }),
-    onUpdated: (cb) => subVersioned('memory:updated', cb),
-    onEmbedderStatus: (cb) => subVersioned('memory:embedder-status', cb),
+    onUpdated: (cb) => subVersioned('instructions:updated', cb),
   }
 }
 
@@ -367,5 +316,5 @@ module.exports = {
   createDocumentsApi,
   createProcessesApi,
   createToolApi,
-  createMemoryApi,
+  createInstructionsApi,
 }

@@ -11,30 +11,9 @@ const SECURITY_PATHS = Object.freeze([
   'commandSafety.sandboxNetworkEnforcementMode',
   'commandSafety.registryAllowlist',
   'commandSafety.cacheDirs',
-  'continuityPolicy.providerChainCompactionEnabled',
-  'continuityPolicy.providerTruncationEnabled',
-  'continuityPolicy.providerCompactionAllowlist',
-  'providerRuntimeSettings.anthropic.useContextManagementCompaction',
-  'providerRuntimeSettings.anthropic.contextManagementCompactionThresholdTokens',
-  'providerRuntimeSettings.moonshot.remoteToolsEnabled',
-  'providerRuntimeSettings.moonshot.enabledFormulaUris',
   'providerRuntimeSettings.openai.enabledHostedTools',
   'providerRuntimeSettings.openai.hostedToolsEnabled',
-  'providerRuntimeSettings.openai.useServerSideCompaction',
-  'providerRuntimeSettings.openai.useResponseCompaction',
-  'providerRuntimeSettings.openai.providerTruncationSoftTriggerPercent',
-  'providerRuntimeSettings.openai.codexAutoThreadCompactionEnabled',
-  'providerRuntimeSettings.openai.allowPromptCompactionCommands',
-  'providerRuntimeSettings.openai.allowPromptCompactionThresholdOverride',
   'providerRuntimeSettings.openai.webSearchApproximateLocationEnabled',
-  'agentSettings.enabled',
-  'agentSettings.defaultProfile',
-  'agentSettings.fanoutConfirmationThreshold',
-  'agentSettings.limits.maxLiveAgents',
-  'agentSettings.limits.maxDepth',
-  'agentSettings.limits.maxDescendants',
-  'agentSettings.limits.maxTotalTokens',
-  'agentSettings.limits.maxCostUsd',
   'agentSettings.limits.maxDurationMs',
 ])
 
@@ -220,6 +199,14 @@ export function observeAdvancedConfigSecurity(overlay = {}, { valid = true } = {
     securityHash: currentHash,
     securityFields: cloneJsonSafe(currentSecurity),
   }
+}
+
+/** Takes the security values advanced.toml now sets as the expected ones, so they stop raising a warning. */
+export function acceptCurrentAdvancedConfigSecurity() {
+  if (!lastAdvancedSecuritySnapshot) return
+  writeAdvancedConfigSecurityAudit(lastAdvancedSecuritySnapshot, lastAdvancedSecurityHash)
+  lastAdvancedSecurityWarningFingerprint = ''
+  pendingAdvancedConfigSecurityWarning = null
 }
 
 export function consumePendingAdvancedConfigSecurityWarning() {

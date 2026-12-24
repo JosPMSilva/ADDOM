@@ -1,5 +1,6 @@
 import { formatRelativeTime } from '../../i18n/formatters.mjs'
-import { countLineDelta } from '../../../main/chat/diff-math.mjs'
+import { countLineDelta } from '../../../common/chat/diff-math.mjs'
+import { pickTurnNetFields } from '../../../common/chat/file-change-turn-net.mjs'
 
 const FILE_TOOL_NAMES = new Set(['write_file', 'edit_file', 'delete_file', 'rename_file', 'apply_artifact_revision'])
 const IGNORED_FILE_CHANGE_SEGMENTS = new Set(['node_modules'])
@@ -122,7 +123,8 @@ export function buildPreviewRowsFromUnifiedDiff(
           kind: 'ellipsis',
           oldLine: null,
           newLine: null,
-          text: `${omittedLines} unmodified lines`,
+          text: `${omittedLines} unchanged lines`,
+          omittedCount: omittedLines,
         })) break
       }
       sawHunk = true
@@ -262,6 +264,7 @@ export function normalizeFileChange(fileChange = {}, { defaultSource = '' } = {}
       ?? '',
     ),
     source: String(fileChange.source || defaultSource || '').trim().toLowerCase(),
+    ...pickTurnNetFields(fileChange),
     diffText,
     prevContent: readOptionalContent(
       fileChange.prevContent,
@@ -362,7 +365,6 @@ function rowPriority(row = {}) {
   if (eventKind === 'file_change') score += 100
   if (eventKind === 'provider_tool_output' && toolName === 'file_change') score += 80
   if (FILE_TOOL_NAMES.has(toolName)) score += 70
-  if (eventKind.startsWith('openai_account_native_')) score += 30
   if (String(row?.type || '').trim().toLowerCase() === 'file_change') score += 10
   if (String(fileChange.newRevId || '').trim()) score += 10
   if (String(fileChange.prevRevId || '').trim()) score += 10
@@ -374,14 +376,13 @@ function rowPriority(row = {}) {
 }
 
 function shouldReplaceRow(existing = {}, candidate = {}) {
-  const existingSource = String(existing?.fileChange?.source || '').trim().toLowerCase()
-  const candidateSource = String(candidate?.fileChange?.source || '').trim().toLowerCase()
-  if (existingSource === 'cursor_agent' && candidateSource === 'cursor_agent') {
-    const cursorSequenceDelta = Number(candidate.sequence || 0) - Number(existing.sequence || 0)
-    if (cursorSequenceDelta !== 0) return cursorSequenceDelta > 0
-
-    const cursorCreatedAtDelta = Number(candidate.createdAt || 0) - Number(existing.createdAt || 0)
-    if (cursorCreatedAtDelta !== 0) return cursorCreatedAtDelta > 0
+  // Two tracked writes to one file: the later revision carries the turn's net change, whichever
+  // tool made it (a provider's own edit has no ADDOM step sequence to order it by).
+  const existingRev = Number(existing?.fileChange?.rev || 0) || 0
+  const candidateRev = Number(candidate?.fileChange?.rev || 0) || 0
+  if (existing?.eventKind === 'file_change' && candidate?.eventKind === 'file_change'
+    && existingRev > 0 && candidateRev > 0 && existingRev !== candidateRev) {
+    return candidateRev > existingRev
   }
 
   const priorityDelta = rowPriority(candidate) - rowPriority(existing)
@@ -419,6 +420,14 @@ export function readDisplayedLineTotals(fileChange = {}) {
  * Resolve the before/after revision pair for turn-scoped preview.
  * Prefers the turn baseline so multi-write turns match displayed +/− totals.
  */
+function keptText(fc) {
+  return Number(fc.addedLines || 0) === 0 && Number(fc.removedLines || 0) === 0
+}
+
+function turnRenamedRevIdOf(first) {
+  return String(first.turnRenamedRevId || (first.changeType === 'renamed' && keptText(first) ? first.newRevId : '') || '').trim()
+}
+
 export function resolvePreviewRevisionPair(fileChange = {}) {
   const fc = fileChange && typeof fileChange === 'object' ? fileChange : {}
   const afterRevId = String(fc.newRevId || '').trim()
@@ -427,14 +436,18 @@ export function resolvePreviewRevisionPair(fileChange = {}) {
   const turnBaselinePrevRevId = String(fc.turnBaselinePrevRevId || '').trim()
 
   // Created-in-turn files start from empty content even if later writes have a prevRevId.
+  // A rename that kept the text starts from that text, not from older history under its new path. A rename
+  // that also changed the text has no such revision, so it keeps the usual baseline.
+  const renamedRevId = String(fc.turnRenamedRevId || (fc.changeType === 'renamed' && keptText(fc) ? afterRevId : '')).trim()
   const beforeRevId = (
     turnBaselineChangeType === 'created'
       ? ''
-      : (turnBaselinePrevRevId || lastWritePrevRevId)
+      : (renamedRevId || turnBaselinePrevRevId || lastWritePrevRevId)
   )
   const usesTurnBaseline = Boolean(
     turnBaselineChangeType === 'created'
-    || (turnBaselinePrevRevId && turnBaselinePrevRevId !== lastWritePrevRevId),
+    || (renamedRevId && renamedRevId !== afterRevId)
+    || (!renamedRevId && turnBaselinePrevRevId && turnBaselinePrevRevId !== lastWritePrevRevId),
   )
 
   const baselineContent = readOptionalContent(
@@ -479,6 +492,10 @@ function applyTurnNetMetadata(existing = null, candidate = {}) {
   const candidateFc = candidate?.fileChange || {}
   const existingFc = existing?.fileChange || {}
   const hasExisting = !!existing
+  const sameRevision = candidateFc.newRevId && candidateFc.newRevId === existingFc.newRevId
+  const sameStep = (!candidateFc.newRevId || !existingFc.newRevId)
+    && candidate.stepId && candidate.stepId === existing?.stepId
+  const duplicateMutation = hasExisting && (sameRevision || sameStep)
 
   // Preserve the first write's baseline. Do not adopt a later write's prevRevId
   // when the turn started as a create (empty prev) or when baseline is already set.
@@ -500,12 +517,14 @@ function applyTurnNetMetadata(existing = null, candidate = {}) {
     hasExisting
       ? Number(existingFc.turnNetAddedLines ?? existingFc.addedLines ?? 0) || 0
       : Number(candidateFc.addedLines ?? 0) || 0
-  ) + (hasExisting ? Number(candidateFc.addedLines ?? 0) || 0 : 0)
+  ) + (hasExisting ? (Number(candidateFc.addedLines ?? 0) || 0)
+    - (duplicateMutation ? Number(existingFc.addedLines ?? 0) || 0 : 0) : 0)
   const accumulatedRemoved = (
     hasExisting
       ? Number(existingFc.turnNetRemovedLines ?? existingFc.removedLines ?? 0) || 0
       : Number(candidateFc.removedLines ?? 0) || 0
-  ) + (hasExisting ? Number(candidateFc.removedLines ?? 0) || 0 : 0)
+  ) + (hasExisting ? (Number(candidateFc.removedLines ?? 0) || 0)
+    - (duplicateMutation ? Number(existingFc.removedLines ?? 0) || 0 : 0) : 0)
 
   const latestChangeType = String(candidateFc.changeType || existingFc.changeType || '').trim()
   const latestContent = readOptionalContent(candidateFc.newContent)
@@ -517,8 +536,19 @@ function applyTurnNetMetadata(existing = null, candidate = {}) {
     turnBaselineChangeType === 'created'
     && latestChangeType === 'deleted'
   )
-  if (createdThenDeleted) {
+  if (candidateFc.turnNetFromBaseline === true) {
+    // The main process measured this restore against the file before the turn.
+    turnNetAddedLines = Number(candidateFc.turnNetAddedLines || 0) || 0
+    turnNetRemovedLines = Number(candidateFc.turnNetRemovedLines || 0) || 0
+  } else if (createdThenDeleted) {
     turnNetAddedLines = 0
+    turnNetRemovedLines = 0
+  } else if (turnBaselineChangeType === 'created' && latestChangeType !== 'deleted') {
+    // A file the turn created has no earlier lines to remove: later edits in
+    // the same turn only change how many lines the new file ends up with.
+    turnNetAddedLines = latestContent !== null
+      ? countLineDelta('', latestContent).addedLines
+      : Math.max(0, accumulatedAdded - accumulatedRemoved)
     turnNetRemovedLines = 0
   } else if (turnBaselineContent !== null && latestContent !== null) {
     const delta = countLineDelta(
@@ -537,6 +567,7 @@ function applyTurnNetMetadata(existing = null, candidate = {}) {
     ...candidateFc,
     turnBaselinePrevRevId,
     turnBaselineChangeType,
+    ...(turnRenamedRevIdOf(hasExisting ? existingFc : candidateFc) ? { turnRenamedRevId: turnRenamedRevIdOf(hasExisting ? existingFc : candidateFc) } : {}),
     ...(turnBaselineContent !== null ? {
       turnBaselineContent,
       turnBaselinePrevContent: turnBaselineContent,
@@ -557,8 +588,10 @@ function isFileActivity(activity = {}) {
   const type = String(activity.type || '').trim()
   const eventKind = String(activity.eventKind || '').trim()
   const toolName = String(activity.toolName || '').trim()
-  const decision = String(activity.decision || '').trim()
+  const decision = String(activity.decision || '').trim().toLowerCase()
   const isError = !!activity.isError
+  const status = String(activity.status || '').trim().toLowerCase()
+  if (isError || decision === 'denied' || ['failed', 'error', 'denied'].includes(status)) return false
   if (type === 'file_change' || eventKind === 'file_change') return true
   if (Array.isArray(activity.fileChanges) && activity.fileChanges.length > 0) return true
   if (activity.fileChange && typeof activity.fileChange === 'object') return true
@@ -609,7 +642,14 @@ export function collectTurnFileChanges(activities = [], { includeStaged = false 
     }
   }
 
-  return Array.from(filesByKey.values()).sort((a, b) => {
+  // Keep the restored mutation until merging is finished, then omit only proven
+  // unchanged existing files. Zero line counts alone cannot prove byte equality.
+  return Array.from(filesByKey.values()).filter(({ fileChange: fc }) => !(
+    fc.turnNetUnchanged === true
+    && !['created', 'renamed', 'deleted'].includes(fc.turnBaselineChangeType)
+    && !fc.renamedFrom
+    && ['edited', 'modified', 'applied', 'rolled_back'].includes(fc.changeType)
+  )).sort((a, b) => {
     const seqDelta = Number(a.sequence || 0) - Number(b.sequence || 0)
     if (seqDelta !== 0) return seqDelta
     const tsDelta = Number(a.createdAt || 0) - Number(b.createdAt || 0)

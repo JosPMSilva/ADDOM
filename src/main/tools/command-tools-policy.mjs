@@ -1,33 +1,34 @@
-import { isLikelyLongRunningCommand } from './command-tools-command-classifier.mjs'
 import { createSanitizedChildProcessEnv } from './process-environment-policy.mjs'
+import { detectRefusedHostOperation, REFUSED_OPERATION_MESSAGES } from './command-tools-refused-operations.mjs'
 
-export const DEFAULT_COMMAND_TIMEOUT_MS = 300_000
+// Stay well inside Anthropic/Gemini's 5-minute prompt-cache TTL so a hung foreground command fails
+// before evicting a warm cache. Callers can still pass explicit timeout_ms or wake_on_exit: true.
+export const DEFAULT_COMMAND_TIMEOUT_MS = 180_000
 export const MAX_COMMAND_TIMEOUT_MS = 3_600_000
-export const MAX_COMMAND_OUTPUT_CHARS = 200_000
 export const MAX_BACKGROUND_STARTUP_OUTPUT_CHARS = 12_000
 export const MAX_COMMAND_LENGTH = 4000
 export const BACKGROUND_STARTUP_GRACE_MS = 1_200
+export const COMMAND_EXIT_OUTPUT_DRAIN_GRACE_MS = 1_500
 export const MAX_COMMAND_CHAIN_OPERATORS = 24
 
 // SECURITY: This blocklist is defense-in-depth only. Approval flow and execution
 // profile gating remain the primary protection layers for risky commands.
 const BLOCKED_COMMAND_PATTERNS = [
   { pattern: /\brm\s+-rf\s+\/(\s|$)/i, reason: 'Refusing destructive root delete commands.' },
-  { pattern: /\brm\s+-rf\s+~(\s|$|[\\/])/i, reason: 'Refusing destructive delete commands targeting the home directory.' },
-  { pattern: /\brm\s+-rf\s+(\$home|\$\{home\}|\$userprofile|\$env:userprofile|%userprofile%)(\s|$|[\\/])/i, reason: 'Refusing destructive delete commands targeting user-home paths.' },
-  { pattern: /\brm\s+-rf\s+([a-z]:\\|\\\\)(\s|$)/i, reason: 'Refusing destructive absolute delete commands.', allowWithHostFullAccess: true },
+  { pattern: /\brm\s+-rf\s+~[\\/]?(\s|$)/i, reason: 'Refusing destructive delete commands targeting the home directory.' },
+  { pattern: /\brm\s+-rf\s+~[\\/]/i, reason: 'Refusing destructive delete commands targeting the home directory.', allowWithHostFullAccess: true },
+  { pattern: /\brm\s+-rf\s+(\$home|\$\{home\}|\$userprofile|\$env:userprofile|%userprofile%)[\\/]?(\s|$)/i, reason: 'Refusing destructive delete commands targeting user-home paths.' },
+  { pattern: /\brm\s+-rf\s+(\$home|\$\{home\}|\$userprofile|\$env:userprofile|%userprofile%)[\\/]/i, reason: 'Refusing destructive delete commands targeting user-home paths.', allowWithHostFullAccess: true },
+  { pattern: /\brm\s+-rf\s+([a-z]:\\|\\\\)(\s|$)/i, reason: 'Refusing destructive drive root delete commands.' },
   { pattern: /\brm\s+-rf\s+[a-z]:\\users\\[^\\\s]+/i, reason: 'Refusing destructive delete commands targeting user profile directories.', allowWithHostFullAccess: true },
   { pattern: /`[^`\r\n]*\brm\s+-rf\b[^`\r\n]*`/i, reason: 'Refusing backtick-escaped destructive delete commands.' },
   { pattern: /\$\([^)\r\n]*\brm\s+-rf\b[^)\r\n]*\)/i, reason: 'Refusing subshell-escaped destructive delete commands.' },
-  { pattern: /\b(remove-item|ri)\b(?=[^\n\r]*\s-(recurse|r)\b)(?=[^\n\r]*\s-(force|fo)\b)[^\n\r]*?["']?(~|\$home\b|\$env:userprofile\b|%userprofile%)["']?([\\/]|(\s|$))/i, reason: 'Refusing destructive PowerShell delete commands targeting the home directory.' },
+  { pattern: /\b(remove-item|ri)\b(?=[^\n\r]*\s-(recurse|r)\b)(?=[^\n\r]*\s-(force|fo)\b)[^\n\r]*?["']?(~|\$home\b|\$env:userprofile\b|%userprofile%)["']?[\\/]?["']?(\s|$)/i, reason: 'Refusing destructive PowerShell delete commands targeting the home directory.' },
+  { pattern: /\b(remove-item|ri)\b(?=[^\n\r]*\s-(recurse|r)\b)(?=[^\n\r]*\s-(force|fo)\b)[^\n\r]*?["']?(~|\$home\b|\$env:userprofile\b|%userprofile%)["']?[\\/]/i, reason: 'Refusing destructive PowerShell delete commands targeting the home directory.', allowWithHostFullAccess: true },
   { pattern: /\b(remove-item|ri)\b(?=[^\n\r]*\s-(recurse|r)\b)(?=[^\n\r]*\s-(force|fo)\b)[^\n\r]*?["']?([a-z]:\\|\\\\)/i, reason: 'Refusing destructive PowerShell absolute delete commands.', allowWithHostFullAccess: true },
   { pattern: /\b(remove-item|ri)\b(?=[^\n\r]*\s-(recurse|r)\b)(?=[^\n\r]*\s-(force|fo)\b)[^\n\r]*?["']?[a-z]:\\users\\[^\\\s"']+/i, reason: 'Refusing destructive PowerShell delete commands targeting user profile directories.', allowWithHostFullAccess: true },
-  { pattern: /\b(del|erase)\b[^\n\r]*\s\/(s|q|f|a)\b/i, reason: 'Refusing destructive Windows delete commands.' },
   { pattern: /\b(del|erase)\b[^\n\r]*\s\/(s|q|f|a)\b[^\n\r]*\b(c:\\users\\|%userprofile%)/i, reason: 'Refusing destructive Windows delete commands targeting user-home paths.', allowWithHostFullAccess: true },
   { pattern: /\brd\b[^\n\r]*\s\/(s|q)\b[^\n\r]*\b(c:\\users\\|%userprofile%|\\users\\)/i, reason: 'Refusing destructive directory removal commands targeting user-home paths.', allowWithHostFullAccess: true },
-  { pattern: /\b(format(?:\.com|\.exe)?(?!-)|diskpart|mkfs(?:\.[a-z0-9_]+)?)\b/i, reason: 'Refusing disk formatting commands.' },
-  { pattern: /\b(shutdown|reboot|halt|poweroff)\b/i, reason: 'Refusing host shutdown/reboot commands.' },
-  { pattern: /\breg\s+delete\b/i, reason: 'Refusing Windows registry delete commands.' },
   { pattern: /\b(curl|wget)\b[^\n\r]*\|\s*(bash|sh|pwsh|powershell)\b/i, reason: 'Refusing remote script pipe-to-shell commands.' },
 ]
 
@@ -39,6 +40,13 @@ export function normalizeCommandPolicyText(commandText) {
     // Best-effort only.
   }
   return normalized.replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+}
+
+export function normalizeShellPreference(shell) {
+  const value = String(shell || 'auto').trim().toLowerCase()
+  // Results name the interpreter that ran ("pwsh"), so a model often asks for it by that name.
+  if (value === 'pwsh') return 'powershell'
+  return new Set(['auto', 'powershell', 'cmd', 'bash', 'wsl', 'sh']).has(value) ? value : 'auto'
 }
 
 function maskQuotedCommandSegments(commandText) {
@@ -107,10 +115,19 @@ export function normalizeTimeoutMs(timeoutMs) {
   return Math.max(1_000, Math.min(MAX_COMMAND_TIMEOUT_MS, Math.round(n)))
 }
 
+// Without this, Git in a helper checkout reports a file past 260 characters as deleted.
+export function gitLongPathsEnv(env = {}, platform = process.platform) {
+  if (platform !== 'win32') return {}
+  const count = env.GIT_CONFIG_COUNT ? Number(env.GIT_CONFIG_COUNT) : 0
+  if (!Number.isInteger(count) || count < 0) return {}
+  return { GIT_CONFIG_COUNT: String(count + 1), [`GIT_CONFIG_KEY_${count}`]: 'core.longpaths', [`GIT_CONFIG_VALUE_${count}`]: 'true' }
+}
+
 export function createCommandEnv() {
   const filtered = createSanitizedChildProcessEnv(process.env)
   return {
     ...filtered,
+    ...gitLongPathsEnv(filtered),
     CI: filtered.CI || '1',
     DEBIAN_FRONTEND: filtered.DEBIAN_FRONTEND || 'noninteractive',
     PIP_DISABLE_PIP_VERSION_CHECK: filtered.PIP_DISABLE_PIP_VERSION_CHECK || '1',
@@ -126,6 +143,8 @@ export function validateCommandPolicy(commandText, settings = {}) {
   const hostFullAccessApproved = normalizedSettings.allowHostFullAccessForThisCommand === true
     || normalizedSettings.hostFullAccessApproved === true
   validateCommandComplexity(normalizedCommandText)
+  const refused = detectRefusedHostOperation(normalizedCommandText, { shell: normalizedSettings.shell || 'auto' })
+  if (refused.detected) throw new Error(REFUSED_OPERATION_MESSAGES[refused.reasons[0]])
   for (const rule of BLOCKED_COMMAND_PATTERNS) {
     if (rule.allowWithHostFullAccess === true && hostFullAccessApproved) continue
     if (rule.pattern.test(normalizedCommandText)) throw new Error(rule.reason)
@@ -169,28 +188,15 @@ Or default browser:
 \`Start-Process -FilePath (Resolve-Path .\\index.html).Path\``
 }
 
-export function shouldTryNextShellCandidate({ shellPreference, runInBackground, commandText, err }) {
-  if (shellPreference !== 'auto') return false
-  const msg = String(err?.message ?? '').toLowerCase()
-  if (!msg) return false
-  if (
-    msg.includes('command not found')
-    || msg.includes('is not recognized as an internal or external command')
-    || msg.includes('is not recognized as the name of a cmdlet')
-    || msg.includes('no usable shell found')
-    || msg.includes('enoent')
-  ) {
-    return true
-  }
-  if (runInBackground && isLikelyLongRunningCommand(commandText)) {
-    if (
-      msg.includes('background command exited')
-      || msg.includes('did not stay running')
-      || msg.includes('this shell may not have node/npm in path')
-      || msg.includes('this shell may also miss python in path')
-    ) return true
-  }
-  return false
+// True only when the shell program itself could not be started (spawn ENOENT), never for a command that ran.
+export function isShellSpawnFailure(err) {
+  return err?.code === 'ENOENT' && /^spawn\b/.test(String(err?.syscall || ''))
+}
+
+// Only a missing shell moves on. A command that started may have run partly, and another shell would read the
+// text differently from what was approved; the model can ask for that shell itself.
+export function shouldTryNextShellCandidate({ err } = {}) {
+  return isShellSpawnFailure(err)
 }
 
 export function classifyShellDialectMistake(commandText, { shell = 'auto', stderr = '' } = {}) {
@@ -208,6 +214,12 @@ export function classifyShellDialectMistake(commandText, { shell = 'auto', stder
         code: 'powershell_dir_slash_a',
         hint: 'PowerShell `dir` uses named switches. Try `Get-ChildItem -Force` (or `dir -Force`) instead of `dir /a`.',
       }
+    }
+  }
+  if (shellLooksPowerShell && /is not recognized as (?:the|a) name of a cmdlet/i.test(err)) {
+    return {
+      code: 'powershell_command_not_recognized',
+      hint: 'This command ran in PowerShell, which did not recognize it. If it is a cmd command, run it again with shell set to "cmd".',
     }
   }
 

@@ -37,6 +37,7 @@ export function applyFanoutDecision({
   decision = FANOUT_CONFIRMATION_DECISIONS.launchAll,
   tasks = [],
   threshold = 5,
+  alreadyStarted = 0,
 } = {}) {
   const rows = Array.isArray(tasks) ? tasks : []
   const normalizedDecision = normalizeDecision(decision)
@@ -50,7 +51,8 @@ export function applyFanoutDecision({
     }
   }
   const admittedTasks = normalizedDecision === FANOUT_CONFIRMATION_DECISIONS.limit
-    ? rows.slice(0, normalizedThreshold)
+    // The threshold is for the whole request: agents earlier calls started already count toward it.
+    ? rows.slice(0, Math.max(0, normalizedThreshold - Math.max(0, Math.trunc(Number(alreadyStarted)) || 0)))
     : rows
   return {
     decision: normalizedDecision,
@@ -75,8 +77,7 @@ export function requestAgentFanoutConfirmation({
       5_000,
       Math.min(14_400_000, Number(requestPayload?.timeoutMs || 1_800_000)),
     )
-    const channel = 'agents:fanout-confirm-response'
-    const versionedChannel = toVersionedChannel(channel)
+    const channel = toVersionedChannel('agents:fanout-confirm-response')
     let settled = false
     let timer = null
 
@@ -85,9 +86,6 @@ export function requestAgentFanoutConfirmation({
       settled = true
       if (timer) clearTimeout(timer)
       ipcMain.removeListener(channel, onResponse)
-      if (versionedChannel && versionedChannel !== channel) {
-        ipcMain.removeListener(versionedChannel, onResponse)
-      }
       abortSignal?.removeEventListener?.('abort', onAbort)
       resolve({ decision: normalizeDecision(decision) })
     }
@@ -100,9 +98,6 @@ export function requestAgentFanoutConfirmation({
     }
 
     ipcMain.on(channel, onResponse)
-    if (versionedChannel && versionedChannel !== channel) {
-      ipcMain.on(versionedChannel, onResponse)
-    }
     abortSignal?.addEventListener?.('abort', onAbort, { once: true })
     send('agents:fanout-confirm-request', {
       ...requestPayload,

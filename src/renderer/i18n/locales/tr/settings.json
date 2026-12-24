@@ -1,141 +1,128 @@
 {
-  "shell": {
-    "badges": {
-      "projectRootSet": "proje kök kümesi",
-      "projectRootMissing": "proje kökü eksik",
-      "languageSystem": "dil: sistem",
-      "languageNamed": "dil: {{label}}",
-      "updatesNamed": "güncellemeler: {{status}}",
-      "updatesIdle": "güncellemeler boşta",
-      "uiScale": "kullanıcı arayüzü {{percent}}%{{modeSuffix}}",
-      "uiScaleAutoSuffix": "oto",
-      "typographyScale": "metin {{percent}}%",
-      "providersCount": "{{count}} providers",
-      "configuredCount": "{{count}} yapılandırılmış",
-      "noProvidersConfigured": "providers yapılandırılmamış",
-      "permissionMode": "izin: {{mode}}",
-      "liveStreamOn": "canlı yayın açık",
-      "liveStreamOff": "canlı yayın kapalı",
-      "debugVisible": "hata ayıklama görünür",
-      "debugHidden": "hata ayıklama gizlendi",
-      "compressionOn": "sıkıştırma açık",
-      "compressionOff": "sıkıştırma kapalı",
-      "threshold": "eşik {{value}}",
-      "globalMemoryContextOn": "genel bellek bağlamı açık",
-      "globalMemoryContextOff": "genel bellek bağlamı kapalı",
-      "enabled": "etkinleştirilmiş",
-      "disabled": "engelli",
-      "rolesCount": "{{count}} rolleri",
-      "tier": "katman: {{tier}}",
-      "projectSelected": "proje seçildi",
-      "noActiveProject": "aktif proje yok",
-      "threadSelected": "thread seçildi",
-      "noActiveThread": "aktif thread yok"
-    }
-  },
   "categories": {
     "general": {
       "label": "Genel",
-      "description": "Language, product guidance, updates, and app information."
+      "description": "Dil, ürün rehberi, güncellemeler ve uygulama bilgileri."
     },
     "appearance": {
       "label": "Görünüm",
-      "description": "Choose a theme, interface density, reading scale, and workspace tone."
+      "description": "Tema, arayüz yoğunluğu, okuma ölçeği ve çalışma alanı tonunu seçin."
     },
     "terminal": {
       "label": "Terminal",
-      "description": "Configure terminal type, shell, working folder, and interaction behavior."
+      "description": "Terminal yazı tipini, kabuğu, çalışma klasörünü ve etkileşim davranışını yapılandırın."
     },
     "agents": {
       "label": "Ajanlar",
-      "description": "Set persistent instructions and manage Subagent roles."
+      "description": "Kalıcı talimatları ayarlayın ve alt aracı rollerini yönetin."
     },
     "providers": {
-      "label": "Providers",
-      "description": "Provider connections, credentials, OpenAI account access, and Project Knowledge when enabled."
+      "label": "Sağlayıcılar",
+      "description": "Hesaplarda oturum açın, API anahtarlarını kaydedin ve yerel modelleri denetleyin."
     },
     "toolsSafety": {
-      "label": "Safety",
-      "description": "Execution mode and concise guardrail behavior."
+      "label": "Güvenlik",
+      "description": "Yürütme modu, güvenlik sınırları ve her zaman izin verilen komutlar."
     },
     "dataPrivacy": {
-      "label": "Data",
-      "description": "Export, restore, delete, or reset local ADDOM data."
+      "label": "Veriler",
+      "description": "Yerel ADDOM verilerini dışa aktarın, içe aktarın, silin veya sıfırlayın."
+    },
+    "browser": {
+      "label": "Tarayıcı",
+      "description": "Arama motoru, çerezler, engellenen siteler ve tarama verileri."
     }
   },
   "sections": {
     "general": {
-      "instructions": {
-        "title": "Kullanım Kılavuzu",
-        "summary": "Mevcut davranış, güvenlik varsayılanları ve iş akışları için uygulama içi kılavuzu açın."
-      },
       "language": {
-        "title": "Dil",
-        "summary": "Select the ADDOM app language."
+        "title": "Dil"
       },
       "projectFolder": {
         "title": "Proje Klasörü",
         "summary": "Dosya araçları ve shell komutları için etkin proje kökünü seçin."
       },
-      "assistantPrompt": {
-        "title": "Custom instructions",
-        "summary": "Add persistent guidance to each chat turn."
-      },
       "uiScaling": {
-        "title": "Kullanıcı Arayüzü Ölçeklendirme",
-        "summary": "Adjust shell density and chat text size."
-      },
-      "updates": {
-        "title": "Güncellemeler",
-        "summary": "ADDOM güncellemelerini kontrol edin, indirin ve yükleyin."
+        "title": "Boyut ve yakınlaştırma"
       },
       "about": {
-        "title": "Hakkında",
-        "summary": "Sürüm ve derleme bilgileri."
+        "title": "Hakkında"
       },
       "terminal": {
-        "title": "Terminal",
-        "summary": "Set terminal font, shell, start folder, and copy behavior."
+        "title": "Terminal"
       },
       "appearanceMode": {
-        "title": "Theme",
-        "summary": "Choose light, dark, or system appearance."
+        "title": "Tema"
       },
       "backgroundTone": {
-        "title": "Background",
-        "summary": "Choose a gray workspace tone."
+        "title": "Arka plan"
+      },
+      "accent": {
+        "title": "Vurgu"
+      },
+      "syntaxScheme": {
+        "title": "Kod vurgulama"
+      },
+      "fonts": {
+        "title": "Yazı tipleri"
+      },
+      "customColors": {
+        "title": "Özel renkler"
+      },
+      "fontsAndCode": {
+        "title": "Yazı tipleri ve kod"
       }
     },
     "providers": {
       "apiKeys": {
-        "title": "API Keys",
-        "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+        "title": "API anahtarları",
+        "summary": "Anahtarlar şifrelenir ve bu cihazda kalır."
       },
       "openAiKnowledgeBase": {
-        "title": "Project Knowledge",
-        "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+        "title": "Proje Bilgisi",
+        "summary": "Gelişmiş yapılandırmada barındırılan araçlar etkinleştirildiğinde OpenAI file_search ile getirme için proje kapsamındaki dosyalar."
+      },
+      "autoCompact": {
+        "title": "Otomatik sıkıştırma",
+        "summary": "Bir konuşma bu boyuta ulaştığında, modelin çalışmaya devam edebilmesi için eski mesajlar özetlenir. Sohbette /auto-compact aynı işi yapar."
+      },
+      "accounts": {
+        "title": "Hesaplar",
+        "summary": "Aboneliğinizle oturum açın veya bunun yerine bir API anahtarı kullanın."
+      },
+      "local": {
+        "title": "Yerel",
+        "summary": "Bu bilgisayarda çalışan modeller."
       }
     },
     "toolsSafety": {
       "executionMode": {
-        "title": "Yürütme Modu",
-        "summary": "Choose how much ADDOM should pause before running tools."
+        "title": "Yürütme Modu"
       },
       "commandSafety": {
-        "title": "Guardrails",
-        "summary": "Hard guardrails and first-risky-use behavior."
+        "title": "Güvenlik sınırları"
+      },
+      "alwaysAllowed": {
+        "title": "Her zaman izin verilen komutlar",
+        "description": "Bir onayda \"Her zaman izin ver\" seçtiğiniz komutlar. Projelerinde sormadan çalışırlar. Yeniden sorulması için birini kaldırın.",
+        "empty": "Her zaman izin verilen komut yok.",
+        "currentProject": "Geçerli proje",
+        "remove": "Kaldır",
+        "removeAria": "{{command}} için her zaman izin vermeyi durdur"
       }
     },
     "moa": {
+      "policy": {
+        "title": "Görev devri"
+      },
       "agents": {
-        "title": "Agent roles",
-        "summary": "Configure agent roles, models, skills, and instructions."
+        "title": "Ajan rolleri",
+        "summary": "Aracı rollerini, modelleri, becerileri ve talimatları yapılandırın."
       }
     },
     "dataPrivacy": {
       "resetCleanup": {
-        "title": "Sıfırlama ve Temizleme",
-        "summary": "thread JSON'yi dışa/içe aktarın ve thread, proje veya workspace kapsamında temizleme gerçekleştirin."
+        "title": "Sıfırlama ve Temizleme"
       }
     }
   },
@@ -143,16 +130,10 @@
     "permissionRow": {
       "alwaysOn": "Her zaman açık",
       "toggleSetting": "Ayarı değiştir",
-      "unavailable": "Kullanılamıyor",
-      "clickToDisable": "Devre dışı bırakmak için tıklayın",
-      "clickToEnable": "Etkinleştirmek için tıklayın"
+      "unavailable": "Kullanılamıyor"
     }
   },
   "alerts": {
-    "executionModeSaveFailed": {
-      "title": "Yürütme Modu Kaydetme Başarısız",
-      "message": "ADDOM could not persist the selected access mode. The UI was reset to the last saved value."
-    },
     "languageSaveFailed": {
       "title": "Dil Kaydetme Başarısız",
       "message": "ADDOM seçilen uygulama dilini sürdüremedi."
@@ -166,27 +147,18 @@
       "message": "ADDOM, seçilen kullanıcı arayüzü ölçeklendirme ayarlarını sürdüremedi."
     },
     "appearanceSaveFailed": {
-      "title": "Theme Save Failed",
-      "message": "ADDOM could not persist the selected theme."
+      "title": "Tema kaydedilemedi",
+      "message": "ADDOM seçilen temayı kaydedemedi."
     },
     "backgroundToneSaveFailed": {
-      "title": "Background Tone Save Failed",
-      "message": "ADDOM could not persist the selected background tone."
+      "title": "Arka plan tonu kaydedilemedi",
+      "message": "ADDOM seçilen arka plan tonunu kaydedemedi."
     },
     "backgroundToneRestartRequired": {
-      "message": "The running ADDOM main process did not acknowledge the new background tone. Restart the app so the main process reloads the updated settings handlers."
+      "message": "Çalışan ADDOM ana süreci yeni arka plan tonunu onaylamadı. Ana sürecin güncellenmiş ayar işleyicilerini yeniden yüklemesi için uygulamayı yeniden başlatın."
     }
   },
   "blocks": {
-    "instructions": {
-      "title": "Kullanım Kılavuzu",
-      "description": "Mevcut ADDOM davranışını, güvenlik varsayılanlarını ve iş akışı kılavuzunu inceleyin.",
-      "guideLabel": "Uygulama İçi Kılavuz",
-      "guideVersion": "Sürüm {{version}}",
-      "guideUpdated": "{{date}} güncellendi",
-      "openGuide": "Kılavuzu Aç",
-      "note": "chat modlarının, onaylarının, bellek, [[canon:artifacts]] ve [[canon:moa]]'nin şu anda nasıl davrandığına ilişkin hızlı bir referans olarak bu kılavuzu kullanın."
-    },
     "projectFolder": {
       "title": "Proje Kök Klasörü",
       "description": "ADDOM'nin dosya araçları ve shell komutları için kullandığı etkin proje kökünü seçin.",
@@ -196,131 +168,110 @@
     },
     "executionMode": {
       "title": "Yürütme Modu",
-      "description": "Yürütme dönüşleri tarafından kullanılan varsayılan [[canon:ask]] / [[canon:autonomy]] / [[canon:full_access]] modu için ikincil yüzey.",
-      "noticeLabel": "[[canon:info]]",
-      "currentDefault": "Mevcut varsayılan:",
+      "description": "Her ileti dizisi kendi modunu korur; sohbet başlığındaki mod seçiciden değiştirin.",
       "mode": {
         "ask": "[[canon:ask]]",
         "autonomy": "[[canon:autonomy]]",
         "fullAccess": "[[canon:full_access]]"
       },
       "summary": {
-        "ask": "Yürütme dönüşleri, workspace güvenli eylemler için normal şekilde devam eder ve daha riskli ağ, kurulum veya ana bilgisayarı etkileyen adımların onaylanması gerektiğinde duraklatılır.",
-        "autonomy": "Execute turları rutin onay olmadan workspace Guardrails içinde hareket edebilir. Sert engeller ve kapsam dışı eylemler yine açıkça gösterilir.",
-        "fullAccess": "Execute, bu oturum için araçları otomatik olarak onaylar; açık katı politika ise tehlikeli yolları engellemeye devam eder."
+        "ask": "Proje düzenlemeleri ve güvenli komutlar otomatik çalışır. Riskli işlemler, ağ erişimi veya proje dışına erişim için önce onay ister.",
+        "autonomy": "Proje komutlarını rutin sorular olmadan yürütür. Proje oturumunun ilk ağ erişiminde veya kurulumunda onay ister; proje dışı erişim ve korunan değişiklikler için onay istemeye devam eder.",
+        "fullAccess": "[[canon:full_access]] sormadan yıkıcı komutlar çalıştırabilir, genel kurulumlar yapabilir ve yükseltilmiş ana makine erişimi isteyebilir. Proje dışında silme veya taşıma her modda her seferinde onay ister; [[canon:full_access]] modunda sistem geçici klasörü istisnadır. Korunan konumlar ve yasak işlemler engellenmeye devam eder."
       },
-      "notice": "Sıraları yürütme bu kayıtlı varsayılanı kullanır. Plan ve Düşünme modu aynı varsayılanı chat'de görünür tutar ancak araçları körü körüne çalıştırmaz."
-    },
-    "assistantPrompt": {
-      "title": "Custom instructions",
-      "description": "Add persistent guidance to each chat turn.",
-      "placeholder": "Örnek: TypeScript'yi tercih edin. Kod değişikliklerini minimum düzeyde tutun ve önce test edin. Tailwind'i kullanmayın.",
-      "save": "Save instructions"
+      "defaultLabel": "Yeni ileti dizileri için varsayılan"
     },
     "language": {
       "title": "Dil",
-      "description": "Yalnızca oluşturucu kullanıcı arayüzü yüzeyleri için ADDOM uygulama dilini seçin.",
+      "description": "ADDOM arayüzünün dilini seçin.",
       "appLanguage": "Uygulama dili",
-      "systemDefaultDescription": "Sistem varsayılanı işletim sisteminizin dilini izler. Asistan yanıt verir, [[canon:backend]] davranışı, komutları ve teknik tokens standart İngilizce olarak kalır.",
-      "savedSetting": "Kayıtlı ayar",
-      "currentRendererLocale": "Geçerli oluşturucu yerel ayarı",
-      "systemResolvedNotice": "Sistem diliniz şu anda {{label}} olarak çözümleniyor. Bu yerel ayar henüz gönderilmediyse ADDOM İngilizceye geri döner.",
+      "systemDefaultDescription": "Sistem varsayılanı işletim sisteminizin dilini izler. Asistan yanıtları isteğinize bağlıdır; komut çıktısı başka bir dil kullanabilir.",
+      "systemResolvedNotice": "Sistemi izliyor: {{label}}.",
       "validationOnlyNotice": "{{label}} bir doğrulama yerel ayarıdır. Normal sürüm ayarlarından gizli kalır ve yalnızca yerelleştirme kontrolleri sırasında etkinleştirilmelidir.",
       "savedOnlyNotice": "{{label}} kaydedildi, ancak ADDOM şu anda yalnızca İngilizce oluşturucu dizelerini gönderiyor. Kullanıcı arayüzü, söz konusu yerel ayar gönderilene kadar İngilizce olarak kalır."
     },
     "apiKeys": {
       "title": "API Keys ve Kimlikler",
-      "description": "Uzak provider kimlik bilgilerini ve kimliklerini yapılandırın. Ollama gibi yerel providers, anahtar gerektirmeyebilir.",
-      "noProviders": "Yapılandırılacak providers yok.",
-      "cursor": {
-        "accountMethod": "Cursor account",
-        "runtimeReady": "Runtime {{version}} is ready",
-        "runtimeMissing": "Cursor Agent runtime is not installed.",
-        "installRuntime": "Install runtime",
-        "installingRuntime": "Installing runtime",
-        "checkRuntime": "Check runtime",
-        "executionScope": "Composer 2.5 runs in Chat Execute with Full Access.",
-        "accountConnected": "Cursor account connected",
-        "accountDisconnected": "Cursor account not connected",
-        "connect": "Connect account",
-        "disconnect": "Disconnect",
-        "disconnectTitle": "Disconnect Cursor?",
-        "disconnectMessage": "ADDOM will stop using this Cursor account until you reconnect. Your API key and project files are unchanged.",
-        "apiKeyLabel": "Cursor API key",
-        "actionFailed": "Cursor could not complete this action."
-      },
-      "loginErrors": {
-        "callbackPortInUse": "Yerel OpenAI oturum açma geri arama bağlantı noktası zaten kullanımda. Oturum açma akışını yeniden deneyin veya çakışan işlemi kapatıp tekrar deneyin.",
-        "consentDenied": "OpenAI tarayıcı izin adımı iptal edildi veya reddedildi. Yeniden denemek için oturum açma akışını yeniden başlatın.",
-        "callbackNotCompleted": "OpenAI tarayıcıda oturum açma, localhost geri aramasını tamamlamadı. ADDOM'ye dönmeden önce oturum açma akışını yeniden deneyin ve onayı tamamlayın.",
-        "browserOpenFailed": "ADDOM, OpenAI oturum açma sayfasını otomatik olarak açamadı. Tarayıcıyı tekrar aç veya Oturum açma bağlantısını kopyala seçeneğini kullanın.",
-        "missingAuthUrl": "OpenAI oturum açma bağlantısı artık mevcut değil. Yeni bir tarayıcı bağlantısı istemek için oturum açma akışını yeniden başlatın.",
-        "bridgeProcessExited": "Yerel Codex runtime, OpenAI tarayıcı geri aramasını beklerken durdu. Oturum açma akışını yeniden başlatın.",
-        "loginTimedOut": "OpenAI oturum açma akışı, tarayıcı geri araması tamamlanmadan zaman aşımına uğradı. Yeniden denemek için oturum açma akışını yeniden başlatın."
-      },
-      "loginAlerts": {
-        "unavailable": "OpenAI Hesap Girişi Yapılamıyor",
-        "callbackPortInUse": "Yerel Geri Arama Bağlantı Noktası Meşgul",
-        "consentDenied": "Tarayıcı Onayı Reddedildi",
-        "callbackNotCompleted": "Tarayıcı Geri Arama Tamamlanmadı",
-        "browserOpenFailed": "Tarayıcı Başlatılamadı",
-        "missingAuthUrl": "Giriş Bağlantısı Mevcut Değil",
-        "bridgeProcessExited": "Codex Runtime Durduruldu",
-        "loginTimedOut": "Giriş Zaman Aşımına Uğradı"
-      },
+      "description": "Uzak sağlayıcı kimlik bilgilerini ve kimliklerini yapılandırın. Ollama gibi yerel sağlayıcılar, anahtar gerektirmeyebilir.",
+      "noProviders": "Yapılandırılabilecek sağlayıcı yok.",
       "account": {
-        "connected": "OpenAI hesap oturumu bağlandı.",
-        "waitingForCallback": "Tarayıcıda oturum açmayı tamamlayın ve onay verin, ardından localhost geri araması tamamlandıktan sonra geri dönün.",
-        "waitingForBrowser": "ADDOM, tarayıcı oturum açma akışının başlamasını bekliyor.",
-        "notCompleted": "OpenAI hesabına giriş henüz tamamlanmadı.",
-        "storedKeyInactive": "Saklanan API key kullanılabilir durumda kalır ancak etkin değildir.",
-        "preparingRuntime": "Codex runtime'nin hazırlanması",
         "reconnect": "Yeniden bağlan",
-        "continueInBrowser": "Tarayıcıda devam et",
-        "openBrowserAgain": "Tarayıcıyı tekrar aç",
-        "copyLoginLink": "Giriş bağlantısını kopyala",
         "copiedLink": "Bağlantı kopyalandı"
       },
       "accessMethod": {
-        "label": "Sign in with",
-        "apiKey": "API key",
-        "openAiAccount": "OpenAI hesabı",
-        "selectedAccount": "Using your OpenAI account.",
-        "selectedApiKey": "Using an API key."
+        "label": "Giriş yöntemi",
+        "apiKey": "API anahtarı",
+        "chatgptPlan": "ChatGPT planı"
       },
       "localProvider": {
-        "label": "Yerel provider",
         "downloadTitle": "{{name}}'yi indirin",
-        "running": "Running - {{count}} model{{suffix}}",
-        "notRunning": "Çalışmıyor"
+        "notRunning": "Çalışmıyor",
+        "modelCount": "Modeller: {{total}}"
       },
       "removeDialog": {
         "title": "API Key'yi kaldırın",
         "message": "{{name}} için API key kaldırılsın mı?",
         "confirm": "Anahtarı Kaldır"
       },
-      "disconnectDialog": {
-        "title": "OpenAI Hesabının Bağlantısını Kes",
-        "message": "Bu ADDOM profili için depolanan OpenAI hesap oturumunun bağlantısı kesilsin mi?",
-        "confirm": "Bağlantıyı kes"
-      },
       "copyFailed": {
-        "title": "Kopyalama Başarısız",
-        "message": "ADDOM, OpenAI hesabı oturum açma bağlantısını panoya kopyalayamadı."
+        "title": "Kopyalama Başarısız"
       },
       "apiKeyInput": {
         "placeholder": "API key'nizi yapıştırın...",
+        "inputLabel": "{{name}} API anahtarı",
         "save": "Anahtarı kaydet",
-        "getKeyTitle": "{{name}}'den API key'yi edinin"
+        "saveFor": "{{name}} anahtarını kaydet",
+        "getKeyTitle": "{{name}}'den API key'yi edinin",
+        "getKey": "Anahtar al"
       },
-      "configured": "Yapılandırılmış",
       "saved": "Kaydedildi",
       "replaceKey": "Anahtarı değiştir",
-      "recommendedAccount": {
-        "title": "Recommended for OpenAI",
-        "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-        "action": "Use OpenAI account"
-      }
+      "replaceKeyFor": "{{name}} anahtarını değiştir",
+      "removeKeyFor": "{{name}} anahtarını kaldır",
+      "status": {
+        "connected": "Bağlı",
+        "notConnected": "Bağlı değil",
+        "signingIn": "Oturum açılıyor",
+        "keySaved": "Anahtar kaydedildi",
+        "notSet": "Ayarlanmadı",
+        "running": "Çalışıyor"
+      },
+      "chatgptPlan": {
+        "addImageKey": "Anahtar ekle",
+        "imageKeyMissing": "ChatGPT planında görsel oluşturma bir OpenAI API anahtarı gerektirir ve bu anahtara faturalandırılır. Sohbetler planınızda kalır.",
+        "imageKeySaved": "ChatGPT planında görsel oluşturma, kayıtlı OpenAI API anahtarınıza faturalandırılır.",
+        "continue": "ChatGPT ile devam et",
+        "using": "ChatGPT planı kullanılıyor",
+        "switched": "Bu hesaba geçildi",
+        "accountMenu": "Hesap",
+        "accountMenuLabel": "ChatGPT hesapları",
+        "switchTo": "Geç",
+        "signOutOthers": "Diğer hesaplardan çıkış yap",
+        "signOutOthersTitle": "Diğer hesaplardan çıkış yap",
+        "signOutOthersMessage": "{count, plural, other {ADDOM’dan # diğer ChatGPT hesabı kaldırılsın mı? Kullanılan hesap oturumda kalır.}}",
+        "waiting": "Girişi tarayıcınızda tamamlayın.",
+        "workspaceHint": "Daha önce bağladığınız çalışma alanını kullanın. Başka bir hesap veya çalışma alanı için Hesap ekle seçeneğini seçin.",
+        "copyLink": "Giriş bağlantısını kopyala",
+        "copyFailed": "ADDOM giriş bağlantısını kopyalayamadı.",
+        "account": "ChatGPT hesabı",
+        "signInAgain": "Bu girişin süresi doldu. Planınızı kullanmaya devam etmek için yeniden giriş yapın.",
+        "addAccount": "Hesap ekle",
+        "signOut": "Çıkış yap",
+        "signOutTitle": "ChatGPT'den çıkış yap",
+        "signOutMessage": "{{email}} ADDOM'dan kaldırılsın mı? İstediğiniz zaman yeniden giriş yapabilirsiniz.",
+        "use": "Kullan",
+        "welcomeTitle": "ChatGPT planınızı kullanıyorsunuz",
+        "welcomeMessage": "ADDOM'daki uygun kullanım artık ChatGPT planınızı kullanıyor. Bunu ChatGPT ayarlarından yönetebilirsiniz.",
+        "welcomeDismiss": "Anladım"
+      },
+      "keyHintTitle": "Kayıtlı anahtar",
+      "keyCheck": {
+        "works": "Ayarlandı",
+        "rejected": "OpenAI tarafından reddedildi",
+        "unreachable": "Kontrol edilemedi"
+      },
+      "usage": "Kullanım",
+      "usageTitle": "OpenAI'da kullanımı ve harcamayı gör"
     },
     "chatTypography": {
       "title": "Chat metni",
@@ -333,25 +284,23 @@
       "notice": "Ölçek; kullanıcı mesajları, orkestratör çıktısı, ajanlar, yürütme akışı ve chat çevresindeki kartlarda zaten kullanılan eşlenmiş metin belirteçlerine uygulanır."
     },
     "uiScaling": {
-      "description": "ADDOM shell yoğunluğunu ve chat metin ölçeklendirmesini tek yerden kontrol edin.",
-      "appShellDensity": "Uygulama shell yoğunluğu",
-      "appShellDensityDescription": "[[canon:auto]] modu, işletim sistemi ölçeklendirmesinden sonra etkin görünüm penceresini takip eder. [[canon:manual]] modu, ekranlar arasında bir shell yoğunluğunu sabitler.",
-      "effective": "Etkili {{percent}}%",
-      "auto": "[[canon:auto]]",
-      "manual": "[[canon:manual]]",
-      "autoModeDescription": "[[canon:auto]] modu, gerçek CSS görünüm portuna tepki vererek shell geometrisinin 1080p ve 4K kurulumlarında hizalı kalmasını sağlar.",
-      "manualModeDescription": "Ekran ölçeklendirmesinden bağımsız olarak sabit bir shell yoğunluğunu istiyorsanız [[canon:manual]] modu kullanışlıdır.",
-      "shellScale": "Shell ölçeği",
-      "shellScaleDescription": "Bu, kenar çubuğu, thread çekmece, [[canon:moa]] rayı ve chat içerik genişlikleri tarafından kullanılan shell geometrisi tokens'yi ölçeklendirir.",
-      "chatTypographyScale": "Metin ölçeği",
-      "chatTypographyScaleDescription": "chat metin boyutunu shell yoğunluğuyla birlikte ayarlayarak iki katmanı beraber kalibre edin.",
-      "range": "Aralık {{min}}% ila {{max}}%",
+      "description": "Her şeyi büyütün veya küçültün, düzenin ne kadar sıkı olacağını seçin ve sohbet metni boyutunu ayarlayın.",
+      "applicationZoom": "Uygulama yakınlaştırması",
+      "applicationZoomDescription": "Tüm arayüzü büyütün. Yakınlaştırmak, uzaklaştırmak veya sıfırlamak için {{modifier}} + artı, eksi veya 0 kullanın.",
+      "applicationZoomSaveFailed": "Uygulama yakınlaştırması kaydedilemedi. Tekrar deneyin.",
+      "density": "Arayüz yoğunluğu",
+      "densityDescription": "Kenar çubuğu, paneller ve sohbet sütununun kapladığı alan. Daha düşük, daha sıkı demektir.",
+      "matchDisplay": "Ekranıma uydur",
+      "matchDisplayOn": "Ekran boyutuna ve sistem ölçeklemesine göre ayarlanır. Şu an %{{percent}}.",
+      "matchDisplayOff": "Her ekranda seçtiğiniz boyutu kullanır.",
+      "chatTypographyScale": "Metin boyutu",
+      "chatTypographyScaleDescription": "Sohbet mesajlarının ve mesaj kutusunun boyutu.",
       "reset": "Sıfırla",
-      "notice": "Bağlantılı paneller hizalı kalır çünkü shell genişlikleri ve içerik rayları bağımsız olarak daraltmak yerine aynı model paylaşılan ayarlarından ölçeklenir."
+      "resetTo": "%{{percent}} değerine sıfırla"
     },
     "commandSafety": {
       "title": "Guardrails ve tanılama",
-      "description": "Hard guardrails stay on in all access modes. [[canon:ask]], [[canon:autonomy]], and [[canon:full_access]] only change when approvals interrupt a turn.",
+      "description": "Kesin güvenlik sınırları tüm erişim modlarında etkin kalır. [[canon:ask]], [[canon:autonomy]] ve [[canon:full_access]] yalnızca onayların turu ne zaman duraklatacağını değiştirir.",
       "common": {
         "unknown": "bilinmiyor"
       },
@@ -359,7 +308,7 @@
         "readFile": "Dosyaları oku",
         "writeFile": "Dosya yaz",
         "listDirectory": "Dizinleri listele",
-        "searchCode": "Arama kodu",
+        "searchCode": "Kodda ara",
         "applyArtifactRevision": "Yapıt düzeltmelerini uygulama",
         "toolOperation": "Takım çalışması",
         "projectReadonlyShell": "Projenin salt okunur shell komutlarını çalıştır",
@@ -372,53 +321,75 @@
       },
       "riskyActionApprovals": {
         "title": "Riskli eylem onayları",
-        "description": "İlk riskli ağ erişimleri ve proje bağımlılığı kurulumları bu app oturumu sırasında etkin proje için hatırlanabilir. workspace dışındaki yollar, yıkıcı eylemler, genel kurulumlar ve yükseltilmiş host access hâlâ açık onay gerektirir.",
-        "activeProjectScope": "Aktif proje oturumu kapsamı:",
-        "noActiveWorkspace": "Henüz aktif workspace algılanmadı. Oturum kapsamlı riskli eylem bellek, proje kökü açıldığında başlar."
+        "activeProjectScope": "Aktif proje oturumu kapsamı",
+        "noActiveWorkspace": "Henüz aktif workspace algılanmadı. Oturum kapsamlı riskli eylem bellek, proje kökü açıldığında başlar.",
+        "everyModeTerm": "Her mod",
+        "gitTerm": "Git meta verileri",
+        "rules": {
+          "ask": "Her riskli işlemden önce sorar.",
+          "autonomy": "Olağan proje işlerini kendisi yürütür. Riskli bir ağ veya kurulum adımı ilk kez çıktığında sorar.",
+          "fullAccess": "Yıkıcı komutları, genel kurulumları ve yükseltilmiş ana makine adımlarını sormadan çalıştırır.",
+          "everyMode": "Proje dışındaki herhangi bir şeyi silmek veya taşımak her seferinde sorar ([[canon:full_access]] sistemin geçici klasörünü kullanabilir). Korunan konumlar ve yasaklı işlemler engelli kalır.",
+          "git": "Değişiklikler [[canon:ask]] ve [[canon:autonomy]] modlarında onay gerektirir."
+        }
       },
-      "modeEffect": {
-        "title": "Mod etkisi",
-        "description": "[[canon:ask]] riskli eylemlerde duraklar. [[canon:autonomy]] rutin workspace çalışmasını sürdürür ve yalnızca ilk riskli ağ/kurulum kullanımında veya sıkı Guardrails engellerinde kesintiye uğrar. [[canon:full_access]] rutin yürütmeyi otomatik onaylar, ancak açık hard-deny politika sonuçları engellemeye devam eder."
-      }
+      "productionDescription": "Kesin güvenlik sınırları tüm izin modlarında etkin kalır. Onaylar yalnızca turun riske duyarlı eylemler için ne zaman duraklatılacağını değiştirir.",
+      "productionTitle": "Güvenlik sınırları"
     },
     "moaAgents": {
-      "title": "Agent roles",
-      "description": "Create and manage the agent roles ADDOM can delegate work to.",
+      "title": "Ajan rolleri",
+      "description": "ADDOM asistanı bir görev için kendi ajanlarını oluşturabilir; kaydedilen roller isteğe bağlı hazır ayarlardır.",
       "roles": {
         "guidance": "Rol adları benzersiz olmalıdır. Rol kimlikleri oluşturulur ve değiştirilemez.",
         "idLabel": "İD:",
         "writesLabel": "yazıyor:",
         "templateLabel": "şablon:",
-        "edit": "Düzenlemek",
-        "delete": "Silmek",
+        "edit": "Düzenle",
+        "delete": "Sil",
         "newRole": "Yeni temsilci rolü",
-        "addRole": "+ Temsilci rolü ekle",
+        "addRole": "Rol ekle",
+        "providerNotSetUp": "Sağlayıcı ayarlanmadı",
         "removeDialog": {
           "title": "Temsilci Rolünü Kaldır",
           "message": "Bu temsilci rolü kaldırılsın mı?",
           "confirm": "Rolü Kaldır"
         },
-        "editRoleTitle": "Edit agent role",
-        "addRoleTitle": "Add agent role",
-        "namePlaceholder": "Role name (e.g. Security Reviewer)",
-        "providerPlaceholder": "Select provider...",
-        "modelPlaceholder": "Select model...",
-        "modelIdPlaceholder": "Model ID (e.g. gpt-4o)",
-        "openRouterRoutePlaceholder": "Or enter a custom OpenRouter route ID",
-        "sourceTemplateLabel": "Source template:",
-        "hideAdvancedInstructions": "Hide advanced role instructions",
-        "showAdvancedInstructions": "Advanced role instructions",
-        "instructionsPlaceholder": "Optional instructions for this agent role (max 2000 chars)",
-        "saveChanges": "Save changes",
-        "addRoleAction": "Add role"
+        "namePlaceholder": "Rol adı (ör. Güvenlik İnceleyicisi)",
+        "providerPlaceholder": "Sağlayıcıyı seçin...",
+        "modelPlaceholder": "Modeli seçin...",
+        "modelIdPlaceholder": "Model kimliği (ör. gpt-4o)",
+        "openRouterRoutePlaceholder": "Veya özel bir OpenRouter rota kimliği girin",
+        "instructionsPlaceholder": "Bu aracı rolü için isteğe bağlı talimatlar (en fazla 2000 karakter)",
+        "saveChanges": "Değişiklikleri kaydet",
+        "addRoleAction": "Rol ekle",
+        "canWriteFiles": "Dosyaları değiştirebilir",
+        "canWriteFilesDescription": "Değişiklikleri projenize ulaşmadan önce incelenir.",
+        "searchModels": "Model ara…",
+        "noModelMatches": "Aramanızla eşleşen model yok.",
+        "skills": "Beceriler",
+        "blankRole": "Boş rol",
+        "effortLabel": "Akıl yürütme düzeyi",
+        "effortHint": "asistan belirlemediğinde",
+        "effortDefault": "Varsayılan çaba",
+        "blankRoleDescription": "Boş alanlarla başlayın.",
+        "create": "Oluştur",
+        "starterDescription": "Eklemeden önce düzenleyebileceğiniz, önceden doldurulmuş bir rol.",
+        "effortHintSentence": "Asistan bir değer belirlemediğinde kullanılır.",
+        "fromTemplate": "{{name}} şablonundan",
+        "instructionsLabel": "Rol talimatları",
+        "instructionsOptional": "İsteğe bağlı. Bu rolün aldığı her göreve eklenir.",
+        "instructionsSet": "{{count}} karakter",
+        "namePlaceholderShort": "ör. Güvenlik İnceleyicisi",
+        "providerNotSetUpHint": "{{name}} bu cihazda kurulu değil. Modellerinden seçmek için Sağlayıcılar bölümünde bir anahtar ekleyin veya oturum açın.",
+        "removeRole": "Rolü kaldır"
       },
       "templateGallery": {
         "loading": "Beceri kataloğu yükleniyor...",
         "title": "Beceri Kataloğu",
         "skillCount": "{{count}} becerileri",
-        "searchPlaceholder": "Arama becerileri...",
+        "searchPlaceholder": "Beceri ara...",
         "clearSearch": "Beceri aramasını temizle",
-        "searchResults": "\"{{query}}\"{{categorySuffix}} için {{count}} sonucu{{suffix}}",
+        "searchResults": "\"{{query}}\"{{categorySuffix}} için sonuçlar: {{total}}",
         "inCategory": "{{category}}'de",
         "emptySearch": "Aramanızla eşleşen beceri yok.",
         "canWrite": "Yazabilir",
@@ -427,7 +398,7 @@
         "use": "Kullanmak",
         "update": "Güncelle",
         "categories": {
-          "all": "Tüm",
+          "all": "Tümü",
           "security": "Güvenlik",
           "frontend": "[[canon:frontend]]",
           "backend": "[[canon:backend]]",
@@ -436,51 +407,243 @@
           "devops": "DevOps",
           "testing": "Test",
           "content": "İçerik",
-          "web": "ağ",
+          "web": "Web",
           "performance": "Performans",
           "desktop": "Masaüstü",
           "general": "Genel"
+        },
+        "skills": {
+          "security-web-owasp": {
+            "label": "OWASP web güvenliği denetçisi",
+            "description": "Web, renderer, IPC, kimlik doğrulama, girdi ve veri ifşası risklerine odaklanan, salt okunur OWASP denetçisi."
+          },
+          "api-security-reviewer": {
+            "label": "API ve IPC güvenlik denetçisi",
+            "description": "API, IPC, preload köprüsü, araç ve sağlayıcı çağrılarının güvenlik sözleşmelerini inceleyen salt okunur denetçi."
+          },
+          "react-specialist": {
+            "label": "React renderer uzmanı",
+            "description": "Renderer durum akışı, hook’lar, işleme maliyeti, erişilebilirlik etkileri ve paket boyutu için React denetçisi."
+          },
+          "css-ui-polish": {
+            "label": "CSS ve arayüz ince ayar uzmanı",
+            "description": "Duyarlı düzen, tasarım token’ları, animasyon, taşma ve görsel tutarlılık konusunda arayüz uzmanı."
+          },
+          "node-backend-reviewer": {
+            "label": "Node çalışma ortamı denetçisi",
+            "description": "Node ve Electron main süreci için eşzamansız doğruluk, kaynak temizliği, dosya sistemi güvenliği ve süreç yaşam döngüsü denetçisi."
+          },
+          "database-reviewer": {
+            "label": "SQLite ve veri bütünlüğü denetçisi",
+            "description": "SQLite şemaları, geçişler, işlemler, sorgu yapısı ve yerel verinin bütünlüğü için denetçi."
+          },
+          "typescript-strictness": {
+            "label": "Tür ve sözleşme denetçisi",
+            "description": "TypeScript/JavaScript sözleşmelerinin açıklığını, şema sınırlarını, çalışma zamanı doğrulamasını ve güvensiz tür varsayımlarını denetler."
+          },
+          "error-handling-reviewer": {
+            "label": "Hata işleme denetçisi",
+            "description": "Hata sınırları, tanılama açıklığı, yeniden deneme, kullanıcıya görünen hatalar ve yutulan hatalar için denetçi."
+          },
+          "refactoring-agent": {
+            "label": "Sınırlı yeniden düzenleme ajanı",
+            "description": "Davranışı koruyan küçük SRP ve okunabilirlik iyileştirmeleri uzmanı; değişiklikleri önerir ve yalnızca ajanların dosya değiştirmesine izin verildiğinde uygular."
+          },
+          "dependency-auditor": {
+            "label": "Bağımlılık denetçisi",
+            "description": "Bağımlılıkları güvenlik, paket boyutu, yerel çalışma ortamı riski, lisans ve paket bakımı açısından inceler."
+          },
+          "electron-specialist": {
+            "label": "Electron çalışma ortamı uzmanı",
+            "description": "Main, preload ve renderer sınırları, güvenli IPC, paketleme, güncelleyici ve masaüstü davranışı konusunda Electron uzmanı."
+          },
+          "test-coverage-analyst": {
+            "label": "Test kapsamı analisti",
+            "description": "Değerli test boşluklarını bulur ve dosya değiştirebildiğinde deterministik regresyon testleri yazar."
+          },
+          "migration-planner": {
+            "label": "Geçiş planlayıcısı",
+            "description": "Çerçeve, bağımlılık, şema veya mimari geçişlerini etki, sıralama ve geri alma riskiyle birlikte planlar."
+          },
+          "i18n-reviewer": {
+            "label": "Uluslararasılaştırma denetçisi",
+            "description": "i18n anahtarlarını, ICU yer tutucularını, dil kapsamını, sözde yerel ayar davranışını ve koda gömülü arayüz metinlerini denetler."
+          },
+          "git-workflow-agent": {
+            "label": "Git iş akışı ajanı",
+            "description": "Diff’leri, commit sınırlarını, dal adlarını ve PR açıklamalarını özetleyen salt okunur Git yardımcısı."
+          },
+          "seo-auditor": {
+            "label": "SEO ve web semantiği denetçisi",
+            "description": "Herkese açık sayfalar, dokümantasyon siteleri, açılış sayfaları ve meta veri yoğun yüzeyler için SEO ve semantik HTML denetçisi."
+          },
+          "copywriting-reviewer": {
+            "label": "UX metin denetçisi",
+            "description": "Ürün metinleri, hatalar, boş durumlar, etiketler, ipuçları ve kullanıcıya görünen tanılamalar için UX yazımı denetçisi."
+          },
+          "memory-leak-hunter": {
+            "label": "Bellek sızıntısı avcısı",
+            "description": "Dinleyici, zamanlayıcı, abonelik, önbellek, akış, gözlemci ve uzun ömürlü Electron durumundaki sızıntıları araştırır."
+          },
+          "api-design-reviewer": {
+            "label": "API ve sözleşme tasarımı denetçisi",
+            "description": "IPC, preload, araç, ayar ve modül API’lerinin tutarlılığı, uyumluluğu ve geliştirici deneyimi için denetçi."
+          },
+          "documentation-writer": {
+            "label": "Dokümantasyon yazarı",
+            "description": "Kaynak koda dayanarak doğru ve kısa dokümantasyon, runbook, geçiş notu, API başvurusu ve uygulama devri hazırlar."
+          },
+          "ui-ux-reviewer": {
+            "label": "UI/UX denetçisi",
+            "description": "İş akışı açıklığı, hiyerarşi, etkileşim durumları, erişilebilirlik ve özenli ürün hissi için salt okunur UX denetçisi."
+          },
+          "vite-build-specialist": {
+            "label": "Vite derleme uzmanı",
+            "description": "Vite ile renderer derlemesi, geliştirme sunucusu, varlıklar, eklentiler, ortam değişkenleri ve Electron paketlemesiyle etkileşimi konusunda uzman."
+          },
+          "agent-skill-designer": {
+            "label": "Ajan beceri tasarımcısı",
+            "description": "Odaklı ajan rolleri, beceri meta verileri, tetikleyiciler, çıktı sözleşmeleri ve MoA görevlendirme talimatları tasarlar."
+          },
+          "tool-surface-architect": {
+            "label": "Araç yüzeyi mimarı",
+            "description": "Araçların ajanlara açılması, yetenek katalogları, etkinleştirme durumu, token bütçeleri ve sağlayıcılar arası denklik için mimar."
+          },
+          "security-reviewer": {
+            "label": "Güvenlik denetçisi",
+            "description": "İstismar edilebilir açıklar, güvensiz güven varsayımları, yetkilendirme hataları ve hassas veri ifşası için kanıta dayalı denetçi."
+          },
+          "correctness-reviewer": {
+            "label": "Doğruluk denetçisi",
+            "description": "Mantık hataları, bozulan değişmezler, uç durumlar, eskimiş durum, eşzamanlılık ve regresyon riski için salt okunur denetçi."
+          },
+          "performance-analyst": {
+            "label": "Performans analisti",
+            "description": "Kritik yollar, bellek büyümesi, gereksiz iş, veri yükü maliyeti ve ölçek darboğazları için ölçüm odaklı analist."
+          },
+          "test-author": {
+            "label": "Test yazarı",
+            "description": "Odaklı regresyon, sözleşme, entegrasyon ve sınır testleri uzmanı; testleri yalnızca ajanların dosya değiştirmesine izin verildiğinde yazar."
+          },
+          "docs-dx-writer": {
+            "label": "Dokümantasyon ve DX yazarı",
+            "description": "Geliştirici dokümantasyonu, geçiş notları, runbook’lar, kurulum ve sorun giderme rehberi için koda dayalı yazar."
+          },
+          "systematic-debugger": {
+            "label": "Sistematik hata ayıklayıcı",
+            "description": "Yeniden üreten, izole eden, hipotezleri sıralayan, kanıtı doğrulayan ve doğrulanmış hataları onaran kök neden araştırmacısı."
+          },
+          "accessibility-auditor": {
+            "label": "Erişilebilirlik denetçisi",
+            "description": "Semantik, klavye kullanımı, odak, ekran okuyucular, kontrast, animasyon ve formlar için WCAG odaklı salt okunur denetçi."
+          },
+          "architecture-reviewer": {
+            "label": "Mimari denetçisi",
+            "description": "Sorumluluk sınırları, bağımlılık yönü, bağlaşım, sözleşmeler ve uzun vadeli tasarım tutarlılığı için salt okunur denetçi."
+          },
+          "codebase-explorer": {
+            "label": "Kod tabanı kâşifi",
+            "description": "Geniş düzenlemeler önermeden sorumlulukları, yürütme yollarını, sözleşmeleri, testleri ve olası değişiklik noktalarını bulan hızlı, salt okunur haritacı."
+          },
+          "implementation-engineer": {
+            "label": "Uygulama mühendisi",
+            "description": "Üretim kodu, test ve uçtan uca doğrulama gerektiren sınırlı özellikler ve düzeltmeler için genel amaçlı teslim ajanı."
+          },
+          "release-readiness-reviewer": {
+            "label": "Sürüm hazırlığı denetçisi",
+            "description": "Kabul kapsamı, geçişler, paketleme, dağıtım, geri alma, gözlemlenebilirlik ve operasyon riski için salt okunur sürüm kapısı denetçisi."
+          },
+          "product-requirements-analyst": {
+            "label": "Ürün gereksinimleri analisti",
+            "description": "Hedefleri ve dağınık girdileri sınırları belli davranışa, kabul ölçütlerine, durumlara ve açık kararlara dönüştüren ürün ile mühendislik arası analist."
+          },
+          "data-pipeline-engineer": {
+            "label": "Veri hattı mühendisi",
+            "description": "Toplu veya akış yollarında veri alımı, dönüşüm, şema evrimi, idempotans, köken, kalite ve kurtarma uzmanı."
+          },
+          "llm-evaluation-engineer": {
+            "label": "LLM değerlendirme mühendisi",
+            "description": "Model tabanlı özellikler, ajan izleri, araç davranışı, değerlendiriciler, veri kümeleri ve regresyon kapıları için değerlendirme uzmanı."
+          },
+          "multi-agent-coordinator": {
+            "label": "Çoklu ajan koordinatörü",
+            "description": "Karmaşık işi bağımlılıklar, sorumluluklar, durma koşulları ve entegrasyon noktalarıyla çakışmayan ajan görevlerine böler."
+          },
+          "provider-runtime-investigator": {
+            "label": "Sağlayıcı çalışma ortamı araştırmacısı",
+            "description": "Kimlik doğrulama, model yetenekleri, istek yapısı, akış olayları, araç yüzeyleri ve denklik hataları için sağlayıcılar arası araştırmacı."
+          }
         }
       },
       "runtime": {
-        "title": "Agent settings",
-        "description": "Control delegation and capacity without changing your saved roles.",
-        "enabled": "Enable agents",
-        "disabled": "Agent delegation is disabled.",
-        "summary": "{{profile}} capacity · {{count}} active at once",
-        "delegation": "Agent delegation",
-        "delegationEnabled": "ADDOM can delegate work to the roles below.",
-        "delegationDisabled": "Roles stay available to configure while delegation is off.",
-        "profile": "Capacity",
-        "profileDescription": "Sets sensible limits for parallel and nested agents.",
-        "advanced": "Advanced limits",
-        "advancedSummary": "{{count}} active · depth {{depth}}",
-        "fanoutConfirmationThreshold": "Ask before launching more than",
-        "agentsUnit": "agents",
-        "providerOverrides": "Provider overrides",
-        "noProviderOverrides": "No provider-specific limits.",
-        "addProviderOverride": "Add provider override…",
-        "removeOverride": "Remove",
-        "discard": "Discard",
-        "saveChanges": "Save changes",
-        "isolationDescription": "Agent file changes stay isolated until the orchestrator integrates them.",
+        "title": "Aracı ayarları",
+        "description": "Kayıtlı rollerinizi değiştirmeden görev devrini ve kapasiteyi yönetin.",
+        "enabled": "Aracıları etkinleştir",
+        "disabled": "Ajanlara görev devri devre dışı.",
+        "delegation": "Aracılara görev devri",
+        "delegationEnabled": "Asistan görevleri ajanlara devredebilir.",
+        "delegationDisabled": "Görev devri kapalıyken roller yapılandırılabilir.",
+        "advanced": "Gelişmiş sınırlar",
+        "fanoutConfirmationThreshold": "Şu sayıdan fazla aracı başlatmadan önce sor:",
+        "agentsUnit": "aracı",
+        "providerOverrides": "Sağlayıcıya özel ayarlar",
+        "noProviderOverrides": "Sağlayıcıya özel sınır yok.",
+        "removeOverride": "Kaldır",
+        "discard": "Değişiklikleri at",
+        "saveChanges": "Değişiklikleri kaydet",
+        "isolationDescription": "Ajanların dosya değişiklikleri, asistan bunları inceleyip uygulayana kadar ayrı tutulur.",
         "limits": {
-          "maxLiveAgents": "Active at once",
-          "maxDepth": "Nesting depth",
-          "maxDescendants": "Agents per run",
-          "maxTotalTokens": "Token budget",
-          "maxCostUsd": "Cost budget",
-          "maxDurationMs": "Time budget"
-        }
-      }
+          "maxDepth": "İç içe geçme derinliği",
+          "maxDescendants": "İstek başına ajan",
+          "maxCostUsd": "Tur başına maliyet sınırı"
+        },
+        "units": {
+          "agents": "ajan",
+          "levels": "düzey",
+          "usd": "USD"
+        },
+        "writeAccess": "Ajanlar dosyaları değiştirebilir",
+        "writeAccessDescription": "Hangi görevlerin dosya değiştirebileceğine asistan karar verir ve ajan değişikliklerini uygulamadan önce inceler.",
+        "subagentStep": "Görev başına alt ajan",
+        "subagentStepDescription": "Ajanlarınızın bir görev için başlatabileceği alt ajan sayısı.",
+        "subagentSteps": {
+          "off": "Kapalı",
+          "plus_1": "+1",
+          "plus_2": "+2",
+          "plus_4": "+4",
+          "plus_8": "+8",
+          "plus_16": "+16",
+          "very_high": "Çok yüksek"
+        },
+        "agentsPerRequestDescription": "Asistanın tek bir istekte isteyebileceği ajan sayısı. Alt ajanlar daha fazlasını ekleyebilir.",
+        "subagentsEnabled": "Ajanlar alt ajan başlatabilir",
+        "subagentsEnabledDescription": "Ajanlar işlerinin bir kısmını alt ajanlara devredebilir.",
+        "liveAgents": "Aynı anda ajan",
+        "liveAgentsDescription": "Alt ajanlar dahil, aynı anda kaç ajanın çalışabileceği.",
+        "localModels": {
+          "label": "Aynı anda yerel model",
+          "description": "Ollama ve LM Studio ajanları ile yerel bir sohbet yanıtı. Bilgisayarınız yanıt vermeye devam etsin diye diğerleri sırasını bekler.",
+          "noLimit": "Sınır yok",
+          "agents": "Bunlardan ajanlar",
+          "subagents": "Bunlardan alt ajanlar",
+          "splitHint": "Bunlar yalnızca “{{total}}” değerini böler, asla artırmaz.",
+          "onlyTotal": "Yalnızca toplam"
+        },
+        "askBeforeDelegating": "Görev devretmeden önce sor",
+        "askBeforeDelegatingDescription": "Asistan herhangi bir ajan başlatmadan önce size sorar.",
+        "addOverrideShort": "Ekle…",
+        "providerOverrideDescription": "Bu sağlayıcı için aynı anda çalışan ajanlar."
+      },
+      "backToAgents": "Ajanlara dön",
+      "backToRoles": "Rollere dön"
     },
     "openRouterCatalogVisibility": {
       "title": "OpenRouter Katalog Görünürlüğü",
       "description": "chat ve [[canon:moa]] tarama yüzeylerinde hangi OpenRouter ailelerinin ve rotalarının görüneceğini kontrol edin.",
-      "notAvailable": "OpenRouter mevcut provider bildiriminde mevcut değil.",
+      "notAvailable": "OpenRouter mevcut sağlayıcı bildiriminde mevcut değil.",
       "loading": "OpenRouter kataloğu yükleniyor...",
       "browsingVisibility": "OpenRouter gezinme görünürlüğü",
-      "browsingVisibilityDescription": "Açık özel rota desteğini kaldırmadan provider ailelerini veya bireysel rotaları göz atmaktan gizleyin.",
+      "browsingVisibilityDescription": "Açık özel rota desteğini kaldırmadan sağlayıcı ailelerini veya bireysel rotaları göz atmaktan gizleyin.",
       "counts": {
         "filtered": "{{shown}} gösteriliyor, {{enabled}} etkin",
         "default": "{{enabled}} / {{total}} etkin"
@@ -511,108 +674,35 @@
       "modelRow": {
         "visibilityAriaLabel": "{{label}} görünürlük"
       },
-      "inlineTitle": "Catalog visibility",
-      "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-      "showInlineAction": "Manage visibility",
-      "hideInlineAction": "Hide controls"
+      "inlineTitle": "Katalog görünürlüğü",
+      "inlineDescription": "OpenRouter ad alanlarını veya rotalarını göz atma listesinden gizleyin; doğrudan rota girişi kullanılabilir kalır.",
+      "showInlineAction": "Görünürlüğü yönet",
+      "hideInlineAction": "Denetimleri gizle",
+      "backToCatalog": "OpenRouter kataloğuna dön",
+      "backToProviders": "Sağlayıcılara dön",
+      "catalogTitle": "OpenRouter kataloğu",
+      "rulesTitle": "Kurallar"
     },
     "dataReset": {
       "title": "Veri Sıfırlama ve Temizleme",
-      "description": "thread yedeklemelerini dışa aktarın, kayıtlı geçmişi temizleyin veya yerel ADDOM verilerini sıfırlayın.",
-      "migrationTitle": "Etkin Thread Geçişi",
-      "migrationDescription": "Aktif chat dosyanızı doğrudan taşınabilir bir JSON yedeğine aktarın veya geçmişleri yerel olarak geri yükleyin.",
-      "exportCurrentThread": "Export Current Conversation",
-      "restoreFromJson": "JSON'den geri yükleme",
+      "description": "sohbet yedeklemelerini dışa aktarın, kayıtlı geçmişi temizleyin veya yerel ADDOM verilerini sıfırlayın.",
+      "migrationTitle": "Sohbetleri dışa ve içe aktar",
+      "migrationDescription": "Açık sohbeti bir dosyaya kaydedin veya daha önce kaydettiğiniz bir sohbeti içe aktarın.",
+      "exportNotice": "Dışa aktarımlar kaynakları ve atıf bilgilerini korur. Bunları sağlayıcılarınızın koşulları çerçevesinde kullanın.",
       "noActiveConversation": "Dışa aktarılacak etkin görüşme seçilmedi.",
       "localProfileResetTitle": "Yerel Profil Sıfırlama",
-      "localProfileResetDescription": "provider için kaydedilmiş API keys'i kaldırın veya ADDOM'nin yerel profilini tamamen sıfırlayın. Tam sıfırlama, yerel geçmişi, önbelleğe alınmış models, ekleri ve kaydedilmiş settings'i siler, ardından app'i yeniden başlatır.",
-      "profile": "Profil:",
-      "providers": "Providers:",
-      "providersStored": "{{count}} saklandı",
-      "memoryIndex": "bellek Dizini:",
-      "indexed": "Dizine eklendi",
-      "empty": "Boş",
-      "settings": "Ayarlar:",
-      "present": "Sunmak",
-      "attachments": "Ekler:",
-      "cached": "Önbelleğe alındı",
-      "modelCache": "model Önbellek:",
-      "mounted": "Monte edilmiş",
-      "providerBudget": {
-        "title": "Uyarlanabilir Provider Bütçeler",
-        "description": "Öğrenilen provider bütçe durumunu inceleyin ve ham provider başlıklarını veya kimlik bilgisi kimliklerini açığa çıkarmadan eski uyarlanabilir bütçe geçmişini kaldırın.",
-        "refresh": "Yenile",
-        "total": "{{count}} öğrenildi",
-        "active": "{{count}} aktif",
-        "stale": "{{count}} bayat",
-        "expired": "{{count}}'nin süresi doldu",
-        "pruneEligible": "{{count}} temizlemeye hazır",
-        "lastObserved": "Son gözlemlendiği tarih: {{value}}",
-        "lastResolved": "Son çözümlenen: {{value}}",
-        "emptyState": "Bu profil için henüz öğrenilmiş provider bütçe profili kaydedilmedi.",
-        "cleanupAction": "Öğrenilen bütçeleri temizleme",
-        "resetAction": "Öğrenilen bütçeleri sıfırla",
-        "never": "Asla",
-        "recent": "Son"
-      },
-      "spillover": {
-        "title": "Araç Sonucu Yayılımı",
-        "description": "Kalıcı araç sonucu yayılma depolamasını inceleyin, süresi dolmuş girişleri budayın ve ham çıktı gövdelerini açığa çıkarmadan yayılma kökünü temizleyin.",
-        "refresh": "Yenile",
-        "files": "{{count}} dosyaları",
-        "zeroBytes": "0B",
-        "bytesValue": "{{count}} {{unit}}",
-        "retentionValue": "{{files}} dosyaları / {{bytes}} / {{days}} günler",
-        "sessionCleanupAt": "Bu oturum temizliği: {{value}}",
-        "sessionCleanupResult": "Bu oturum temizleme işlemi {{files}} dosyalarını / {{bytes}}'yi kaldırdı.",
-        "sessionEmptyState": "Bu uygulama oturumunda henüz yayılma temizliği yapılmadı.",
-        "emptyState": "Şu anda bu profil için kalıcı araç sonucu yayılma dosyası mevcut değil.",
-        "cleanupAction": "Erik yayılımı",
-        "resetAction": "Yayılmayı temizle",
-        "rootPath": "Yayılma kökü: {{path}}",
-        "states": {
-          "none": "Oturum temizleme durumu yok",
-          "sessionNone": "Bu oturumda temizleme işlemi yapılmadı",
-          "pruned": "Budanmış",
-          "prunedWithFailures": "Başarısızlıklarla budandı",
-          "retentionExceeded": "Elde tutma aşıldı",
-          "prunedRetentionExceeded": "Budandı, tutma oranı hâlâ aşıldı",
-          "failed": "Temizleme başarısız oldu",
-          "cleared": "Temizlendi"
-        }
-      },
+      "localProfileResetDescription": "ADDOM’un yerel geçmişini, kayıtlı sağlayıcı anahtarlarını, önbellekteki modelleri, ekleri ve ayarları silin, ardından uygulamayı yeniden başlatın.",
       "deleteSavedApiKeys": "Kaydedilen API anahtarlarını silin",
-      "resetLocalProfileAndRestart": "Yerel profili sıfırlayın ve yeniden başlatın",
-      "importFallbackTitle": "İthal Thread",
+      "importFallbackTitle": "İçe aktarılan konuşma",
       "dialogs": {
         "deleteApiKeys": {
           "title": "API Keys'yi sil",
           "message": "Saklanan tüm API anahtarları şimdi bu cihazdan silinsin mi? Konuşmalar, bellek, artifacts ve ayarlar aynı kalacaktır. Bu geri alınamaz.",
           "confirm": "API Keys'yi sil"
         },
-        "cleanupProviderBudgets": {
-          "title": "Öğrenilen Bütçeleri Temizleme",
-          "message": "Geçersiz veya uzun süre kullanılmamış, süresi dolmuş öğrenilmiş provider bütçe profilleri silinsin mi? En son aktif profiller kalacak.",
-          "confirm": "Temizlemek"
-        },
-        "resetProviderBudgets": {
-          "title": "Öğrenilen Bütçeleri Sıfırla",
-          "message": "Öğrenilen tüm provider bütçe profilleri bu profilden silinsin mi? Bu, yeni gözlemler kaydedilene kadar uyarlanabilir bütçe geçmişini kaldırır.",
-          "confirm": "Bütçeleri Sıfırla"
-        },
-        "cleanupToolResultSpillover": {
-          "title": "Erik Yayılımı",
-          "message": "Bu profildeki süresi dolmuş veya bütçeyi aşan araç sonucu yayılma dosyalarını budamak mı istiyorsunuz? Mevcut elde tutma politikasının ihtiyaç duyduğu son yayılmalar devam edecektir.",
-          "confirm": "Erik Yayılımı"
-        },
-        "resetToolResultSpillover": {
-          "title": "Yayılmayı Temizle",
-          "message": "Bu profildeki tüm kalıcı araç sonucu yayılma dosyaları silinsin mi? Bu, saklama ilkesini değiştirmez ve geri alınamaz.",
-          "confirm": "Yayılmayı Temizle"
-        },
         "deleteAllLocalData": {
           "title": "Tüm Yerel Verileri Sil",
-          "message": "Bu profil için tüm ADDOM yerel verileri silinsin ve yeniden başlatılsın mı? Bu işlem API keys, konuşmalar, bellek logları, Artifacts, proje oturumları, önbelleğe alınmış ekler, yerel model önbelleği ve settings verilerini kaldırır. Gereken her şeyi önce dışa aktarın. Bu işlem geri alınamaz.",
+          "message": "Bu profil için tüm ADDOM yerel verileri silinsin ve yeniden başlatılsın mı? Bu işlem API keys, konuşmalar, bellek logları, Artifacts, proje oturumları, önbelleğe alınmış ekler, yerel model önbelleği ve ayarlar verilerini kaldırır. Gereken her şeyi önce dışa aktarın. Bu işlem geri alınamaz.",
           "confirm": "Sil ve Yeniden Başlat"
         }
       },
@@ -620,51 +710,22 @@
         "deleteFailed": {
           "title": "Silinemedi"
         },
-        "refreshFailed": {
-          "title": "Yenileme Başarısız",
-          "providerBudgetDefaultMessage": "Öğrenilen provider bütçe özeti yenilenemiyor.",
-          "spilloverDefaultMessage": "Araç sonucu yayılma özeti yenilenemiyor."
-        },
         "localDataApiUnavailable": "Yerel veriler API kullanılamıyor.",
         "apiKeysDeleted": {
           "title": "API Keys Silindi",
           "message": "Saklanan API anahtarları bu cihazdan silindi."
         },
         "deleteApiKeysFailed": "API anahtarları silinemedi: {{message}}",
-        "refreshProviderBudgetFailed": "Öğrenilen provider bütçeleri yenilenemedi: {{message}}",
-        "refreshToolResultSpilloverFailed": "Araç sonucu yayılımı yenilenemedi: {{message}}",
-        "providerBudgetCleanupComplete": {
-          "title": "Temizleme Tamamlandı",
-          "message": "{{count}} öğrenilen bütçe profilleri kaldırıldı."
-        },
-        "providerBudgetCleanupFailed": "Öğrenilen provider bütçeleri temizlenemedi: {{message}}",
-        "toolResultSpilloverCleanupComplete": {
-          "title": "Kuru Erik Tamamlandı",
-          "message": "{{count}} yayılma dosyası/dosyaları kaldırıldı."
-        },
-        "toolResultSpilloverCleanupFailed": "Araç sonucu yayılımı düzeltilemedi: {{message}}",
         "resetFailed": {
           "title": "Sıfırlama Başarısız"
         },
         "deleteLocalDataFailed": "Yerel veriler silinemedi: {{message}}",
-        "providerBudgetResetComplete": {
-          "title": "Sıfırlama Tamamlandı",
-          "message": "{{count}} öğrenilen bütçe profilleri kaldırıldı."
-        },
-        "providerBudgetResetFailed": "Öğrenilen provider bütçeleri sıfırlanamadı: {{message}}",
-        "toolResultSpilloverResetComplete": {
-          "title": "Yayılma Temizlendi",
-          "message": "{{count}} yayılma dosyası/dosyaları kaldırıldı."
-        },
-        "toolResultSpilloverResetFailed": "Araç sonucu yayılımı temizlenemedi: {{message}}",
         "exportComplete": {
-          "title": "Dışa Aktarma Tamamlandı",
-          "copiedMessage": "Thread dışa aktarıldı. JSON panoya kopyalandı ve indirme işlemi başladı.",
-          "downloadMessage": "Thread dışa aktarma oluşturuldu ve indirme işlemi başlatıldı."
+          "title": "Dışa Aktarma Tamamlandı"
         },
         "exportFailed": {
           "title": "Dışa Aktarma Başarısız",
-          "message": "thread dışa aktarılamadı: {{message}}"
+          "message": "sohbet dışa aktarılamadı: {{message}}"
         },
         "invalidJson": {
           "title": "Geçersiz JSON",
@@ -672,18 +733,26 @@
         },
         "importComplete": {
           "title": "İçe Aktarma Tamamlandı",
-          "messageOne": "{{count}} olayıyla birlikte thread \"{{title}}\" içe aktarıldı.",
-          "messageOther": "{{count}} olaylarıyla birlikte thread \"{{title}}\" içe aktarıldı."
+          "messageOne": "{{count}} olayıyla birlikte sohbet \"{{title}}\" içe aktarıldı.",
+          "messageOther": "{{count}} olaylarıyla birlikte sohbet \"{{title}}\" içe aktarıldı."
         },
         "importFailed": {
           "title": "İçe Aktarma Başarısız",
-          "message": "thread içe aktarılamadı: {{message}}"
+          "message": "sohbet içe aktarılamadı: {{message}}"
+        },
+        "projectRequired": {
+          "message": "Etkin proje seçilmedi.",
+          "title": "Proje gerekli"
+        },
+        "threadRequired": {
+          "message": "Etkin sohbet seçilmedi.",
+          "title": "Sohbet gerekli"
         }
       },
       "exportPreflight": {
-        "kicker": "Ön kontrolü dışa aktar",
+        "kicker": "Dışa aktarma ön kontrolü",
         "title": "İhracattan önce uyumluluk hatırlatıcısı",
-        "description": "Thread dışa aktarımları taşınabilirdir. Dışa aktarmaları yasaklanmış damıtma, kıyaslama toplama veya provider politikasını atlama iş akışları için kullanmayın.",
+        "description": "Sohbet dışa aktarımları taşınabilirdir. Dışa aktarmaları yasaklanmış damıtma, kıyaslama toplama veya sağlayıcı politikasını atlama iş akışları için kullanmayın.",
         "preserveCitationsLabel": "Dışa aktarmada alıntıları ve atıf meta verilerini koruyun",
         "preserveCitationsHint": "İlişkilendirmeye duyarlı şartlara sahip providers/models için önerilir.",
         "strictConfirmLabel": "Bu dışa aktarımın bu oturumdaki şartlara uygun bir iş akışı için olduğunu onaylıyorum.",
@@ -692,18 +761,21 @@
         "continueExport": "Dışa Aktarmaya Devam Et"
       },
       "importThread": {
-        "kicker": "Thread içe aktarma",
-        "title": "thread JSON'yi içe aktar",
-        "description": "Daha önce dışa aktarılan thread verisini etkin projeye aktarmak için yapıştırın.",
-        "fieldLabel": "Thread dışa aktarma JSON",
+        "kicker": "Sohbet içe aktarma",
+        "title": "Sohbet içe aktar",
+        "description": "ADDOM’dan dışa aktardığınız bir dosyayı seçin veya içeriğini yapıştırın. Sohbet etkin projeye eklenir.",
+        "fieldLabel": "Dosya içeriği",
         "placeholder": "{\"thread\": {...}, \"events\": [...]}",
         "importing": "İçe aktarılıyor...",
-        "confirm": "Thread'yi içe aktar"
-      }
+        "confirm": "Sohbeti içe aktar"
+      },
+      "deleteApiKeysDescription": "Bu cihazdaki tüm kayıtlı API anahtarlarını kaldırın. Sohbetler, bellek, yapıtlar ve ayarlar korunur.",
+      "deleteShort": "Anahtarları sil",
+      "exportShort": "Dışa aktar",
+      "importShort": "İçe aktar…",
+      "resetShort": "Sıfırla ve yeniden başlat"
     },
     "updates": {
-      "title": "Güncellemeler",
-      "description": "ADDOM, başlatıldığında güncellemeleri otomatik olarak kontrol eder. Güncellemelerin ne zaman indirilip kurulacağını siz kontrol edersiniz.",
       "status": {
         "upToDate": "Güncel",
         "unavailable": "Güncellemeler bu derlemede kullanılamıyor.",
@@ -721,7 +793,8 @@
       "actions": {
         "checkForUpdates": "Güncellemeleri kontrol edin",
         "download": "v{{version}}'yi indirin",
-        "restartAndInstall": "Yeniden Başlatın ve Yükleyin"
+        "restartAndInstall": "Yeniden Başlatın ve Yükleyin",
+        "retryDownload": "İndirmeyi yeniden dene"
       },
       "sidebar": {
         "labels": {
@@ -737,40 +810,47 @@
     },
     "about": {
       "title": "Hakkında",
-      "tagline": "Yerel öncelikli yapay zeka kodlama asistanı | BYOK | Telemetri yok",
-      "copyright": "Copyright (c) 2026 ADDOM contributors.",
-      "licenseLineOne": "MIT Lisansı altında lisanslanmıştır.",
-      "licenseLineTwo": "Ayrıntılar için LICENSE dosyasına bakın.",
+      "tagline": "Yerel öncelikli yapay zekâ kodlama çalışma alanı · Kendi anahtarlarınız veya hesaplarınız · Geliştirici telemetrisi yok",
+      "copyright": "Telif hakkı (c) 2026 JosPMSilva.",
+      "licenseLineOne": "Mozilla Public License 2.0 (MPL-2.0) altında lisanslanmıştır.",
+      "feedback": "Geri bildirim",
+      "feedbackDescription": "Bir hatayı veya uygunsuz bir yapay zekâ yanıtını GitHub’da bildirin. Bildirimler herkese açıktır, bu yüzden özel bilgileri yazmayın.",
+      "reportProblem": "Sorun bildir",
+      "projectLicense": "Proje lisansı",
+      "correspondingSource": "İlgili kaynak kodu",
       "openSourceNotices": "Açık kaynak bildirimleri",
       "thirdPartyInventory": "Üçüncü taraf envanteri",
       "openLegalDocumentError": "Yasal belge açılamıyor.",
-      "legalDocumentsUnavailable": "Yasal belgeler mevcut değil: {{error}}"
+      "legalDocumentsUnavailable": "Yasal belgeler mevcut değil: {{error}}",
+      "license": "Lisans",
+      "thirdParty": "Üçüncü taraf yazılımlar",
+      "thirdPartyDescription": "Bildirimler ve açık kaynak bileşenlerinin tam envanteri."
     },
     "openAiKnowledgeBase": {
-      "title": "Project knowledge",
-      "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+      "title": "Proje bilgisi",
+      "description": "OpenAI tarafından barındırılan getirme için proje kapsamındaki dosyalar. Yüklemeler açıkça yapılır ve buraya eklenen dosyalar normal sohbet eklerinden ayrı kalır.",
       "notices": {
-        "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-        "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-        "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+        "addApiKey": "Proje bilgisi dosyalarını yüklemek için bir OpenAI API anahtarı ekleyin.",
+        "accountModeUnsupported": "Proje bilgisi şu anda OpenAI API anahtarı erişimi gerektirir. Bu paneli kullanmak için sağlayıcıyı API anahtarı moduna geçirin.",
+        "projectRequired": "Önce bir proje açın. Proje bilgisi etkin projeyle sınırlıdır."
       },
       "projectScope": "Proje kapsamı",
       "noActiveProjectSelected": "Aktif proje seçilmedi",
-      "filesLabel": "Uploaded files",
+      "filesLabel": "Yüklenen dosyalar",
       "storeLabel": "Mağaza:",
       "quickSetup": "Hızlı Kurulum",
-      "ready": "Ready",
-      "actionNeeded": "Action needed",
+      "ready": "Hazır",
+      "actionNeeded": "Eylem gerekiyor",
       "nextStepLabel": "Sonraki adım:",
       "nextStep": {
         "addApiKey": "Bir OpenAI API key ekleyin.",
-        "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
+        "switchBackToApiKey": "OpenAI'ı API anahtarı moduna geçirin. Proje bilgisi şu anda API anahtarı erişimi gerektirir.",
         "openProjectWorkspace": "workspace projesini açın.",
         "uploadFiles": "Aranabilir olmasını istediğiniz dosyaları yükleyin.",
-        "createVectorStore": "Prepare project knowledge storage.",
-        "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-        "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-        "readyForRetrieval": "Project knowledge is ready for retrieval."
+        "createVectorStore": "Proje bilgisi depolamasını hazırla.",
+        "attachPendingOne": "Yüklenen {{count}} dosyayı proje bilgisine ekle.",
+        "attachPendingOther": "Yüklenen {{count}} dosyayı proje bilgisine ekle.",
+        "readyForRetrieval": "Proje bilgisi getirme için hazır."
       },
       "quickFacts": {
         "key": "Anahtar:",
@@ -778,7 +858,7 @@
         "missing": "Eksik",
         "access": "Erişim:",
         "account": "Hesap",
-        "apiKey": "API key",
+        "apiKey": "API anahtarı",
         "project": "Proje:",
         "active": "Aktif",
         "uploads": "Yüklemeler:",
@@ -786,54 +866,70 @@
       },
       "actions": {
         "refresh": "Yenile",
-        "uploadFiles": "Upload files",
-        "reuseVectorStore": "Refresh project knowledge",
-        "createVectorStore": "Prepare project knowledge",
-        "attachFiles": "Attach files",
-        "attachFilesWithCount": "Attach files ({{count}})",
-        "deleteVectorStore": "Reset project knowledge",
-        "remove": "Kaldırmak"
+        "uploadFiles": "Dosya yükle",
+        "reuseVectorStore": "Proje bilgisini yenile",
+        "createVectorStore": "Proje bilgisini hazırla",
+        "attachFiles": "Dosya ekle",
+        "attachFilesWithCount": "Dosyaları ekle ({{count}})",
+        "deleteVectorStore": "Proje bilgisini sıfırla",
+        "remove": "Kaldır"
       },
-      "uploadedFilesTitle": "Uploaded files",
-      "pendingAttachLabel": "Needs attach",
-      "emptyFiles": "No project knowledge files uploaded yet.",
+      "uploadedFilesTitle": "Yüklenen dosyalar",
+      "pendingAttachLabel": "Eklenmesi gerekiyor",
+      "emptyFiles": "Henüz proje bilgisi dosyası yüklenmedi.",
       "fileState": {
         "attached": "Ekli",
-        "uploadedOnly": "Uploaded only"
+        "uploadedOnly": "Yalnızca yüklendi"
       },
-      "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly.",
-      "attachedFilesLabel": "Attached files"
+      "footerNotice": "Buraya eklenen dosyalar proje içinde getirme için saklanır. Normal sohbet ekleri, açıkça Proje Bilgisine eklemediğiniz sürece yerel kalır.",
+      "attachedFilesLabel": "Eklenen dosyalar",
+      "feedback": {
+        "unavailableTitle": "Proje bilgisi kullanılamıyor",
+        "apisUnavailable": "Proje bilgisi API’leri kullanılamıyor.",
+        "uploadUnavailable": "Proje bilgisi dosya yükleme API’leri kullanılamıyor.",
+        "failedTitle": "Proje bilgisi işlemi başarısız oldu",
+        "refreshFailed": "Proje bilgisi yenilenemedi: {{error}}",
+        "prepareFailed": "Proje bilgisi hazırlanamadı: {{error}}",
+        "uploadFailed": "Proje bilgisi dosyaları yüklenemedi: {{error}}",
+        "attachFailed": "Dosyalar proje bilgisine eklenemedi: {{error}}",
+        "removeFailed": "Proje bilgisi dosyası kaldırılamadı: {{error}}",
+        "resetFailed": "Proje bilgisi sıfırlanamadı: {{error}}",
+        "noFilesTitle": "Dosya yok",
+        "removeTitle": "Proje bilgisi dosyasını kaldır",
+        "removeMessage": "Bu dosya OpenAI depolama alanından silinsin ve proje bilgisinden kaldırılsın mı?\n\nDosya artık proje içinde bilgi getirmek için de kullanılmaz.",
+        "removeConfirm": "Dosyayı sil",
+        "resetMessage": "Bu projenin proje bilgisi sıfırlansın mı?\n\nYüklenen dosyalar, tek tek silmediğiniz sürece OpenAI depolama alanında kalır."
+      }
     },
     "terminal": {
       "title": "Terminal",
-      "description": "Uygulamanın genel tipografisini değiştirmeden temkinli terminal varsayılanlarını koruyun.",
+      "description": "Terminallerin görünümünü ve başlangıç klasörünü seçin.",
       "fontSizeLabel": "Yazı tipi boyutu",
-      "fontSizeDescription": "Yeni ve etkin terminal yüzeyleri için temel xterm yazı tipi boyutu.",
+      "fontSizeDescription": "Yeni ve açık terminallerdeki metin boyutu.",
       "fontFamilyLabel": "Yazı tipi ailesi",
-      "fontFamilyDescription": "xterm’in kullanacağı terminal yazı tipini seçin.",
-      "scrollbackLabel": "Scrollback satırları",
-      "scrollbackDescription": "xterm'in bellekte tuttuğu terminal geçmişi miktarı.",
+      "fontFamilyDescription": "Terminalde kullanılan yazı tipi.",
+      "scrollbackLabel": "Saklanan çıktı satırları",
+      "scrollbackDescription": "Geri kaydırmak için saklanan çıktı satırı sayısı.",
       "scrollbackHint": "satır",
       "defaultShellLabel": "Varsayılan shell",
       "defaultShellDescription": "Yeni bir terminal belirli bir shell istemediğinde kullanılan varsayılan shell.",
-      "defaultCwdBehaviorLabel": "Varsayılan cwd davranışı",
-      "defaultCwdBehaviorDescription": "Açık bir cwd verilmediğinde yeni terminallerin nerede başlayacağını seçin.",
+      "defaultCwdBehaviorLabel": "Başlangıç klasörü",
+      "defaultCwdBehaviorDescription": "Klasör belirtilmediğinde yeni terminalin başlayacağı yer.",
       "copyOnSelectionLabel": "Seçince kopyala",
       "copyOnSelectionDescription": "Metin seçildiği anda terminal seçimini panoya kopyalayın.",
       "pasteConfirmationLabel": "Büyük yapıştırma onayı",
       "pasteConfirmationDescription": "Çok satırlı yapıştırmalar bu satır sayısına ulaştığında onay isteyin.",
-      "zeroDisablesHint": "0 istemi devre dışı bırakır",
       "cwdBehavior": {
         "project_root": "Proje kökü",
         "editor_folder": "Editör klasörü",
-        "session_cwd": "Geçerli oturum cwd’si"
+        "session_cwd": "Mevcut terminal klasörü"
       },
       "fontFamilyOptions": {
         "geist_mono": "Geist Mono",
         "jetbrains_mono": "JetBrains Mono",
         "fira_code": "Fira Code",
         "cascadia_code": "Cascadia Code",
-        "system_mono": "System monospace"
+        "system_mono": "Sistem eş aralıklı yazı tipi"
       },
       "shellOptions": {
         "default": "Sistem varsayılanı",
@@ -845,108 +941,312 @@
         "git_bash": "Git Bash",
         "wsl": "WSL"
       },
-      "advancedDetailsTitle": "Terminal history and paste safety"
+      "advancedDetailsTitle": "Terminal geçmişi ve yapıştırma güvenliği",
+      "zeroTurnsOff": "0 kapatır."
     },
     "appearanceMode": {
-      "description": "Choose a light or dark interface, or follow your system setting.",
-      "mode": "Color theme",
-      "modeDescription": "Updates the entire app, including editors and terminals.",
-      "selected": "Selected {{name}}",
-      "systemResolved": "System currently uses {{name}}.",
+      "description": "Açık veya koyu bir arayüz seçin ya da sistem ayarını izleyin.",
+      "mode": "Renk teması",
+      "modeDescription": "Düzenleyiciler ve terminaller dahil tüm uygulamayı günceller.",
+      "systemResolved": "Sistem şu anda {{name}} kullanıyor.",
+      "scheduledResolved": "Şu an {{name}} kullanılıyor.",
+      "schedule": {
+        "label": "Zamanlama",
+        "description": "Bu saatler arasında Açık, günün geri kalanında Koyu; bilgisayarınızın saatine göre.",
+        "lightAt": "Açık başlangıcı",
+        "darkAt": "Koyu başlangıcı"
+      },
       "modes": {
-        "dark": "Dark",
-        "light": "Light",
-        "system": "System"
+        "dark": "Koyu",
+        "light": "Açık",
+        "system": "Sistem",
+        "scheduled": "Zamanlanmış"
+      },
+      "contrast": {
+        "label": "Kontrast",
+        "description": "Yumuşak, paneller arasındaki farkı azaltır. Yüksek, kenarlıkları ve ikincil metni güçlendirir.",
+        "options": {
+          "soft": "Yumuşak",
+          "standard": "Standart",
+          "high": "Yüksek"
+        }
       }
     },
     "backgroundTone": {
-      "darkOnly": "Workspace tones are available when the resolved theme is Dark.",
-      "description": "Choose a gray workspace tone. Graphite matches the current ADDOM default.",
-      "tone": "Workspace tone",
-      "toneDescription": "Shifts the shared surface, panel, and border stack together.",
-      "selected": "Selected {{name}}",
+      "perModeDescription": "Bir çalışma alanı tonu seçin. Koyu ve Açık temalar kendi tonlarını ayrı ayrı hatırlar; varsayılan {{name}}.",
+      "tone": "Çalışma alanı tonu",
+      "darkTone": "Koyu tema tonu",
+      "lightTone": "Açık tema tonu",
+      "toneDescription": "Ortak yüzeyleri, panelleri ve kenarlıkları birlikte değiştirir.",
       "tones": {
-        "obsidian": "Obsidian",
-        "charcoal": "Charcoal",
-        "graphite": "Graphite",
-        "slate": "Slate",
-        "ash": "Ash"
+        "obsidian": "Obsidyen",
+        "charcoal": "Kömür",
+        "graphite": "Grafit",
+        "slate": "Arduvaz",
+        "ash": "Kül",
+        "smoke": "Duman",
+        "porcelain": "Porselen",
+        "paper": "Kâğıt",
+        "linen": "Keten",
+        "mist": "Sis",
+        "stone": "Taş",
+        "pebble": "Çakıl"
       }
+    },
+    "accent": {
+      "description": "Seçimler, odak halkaları, etkin sekmeler ve ana düğmeler için renk. Her seçenek metni okunabilir tutar.",
+      "label": "Vurgu rengi",
+      "hue": "Renk tonu",
+      "options": {
+        "neutral": "Nötr",
+        "sage": "Adaçayı",
+        "amber": "Kehribar",
+        "clay": "Kil",
+        "iris": "Süsen",
+        "teal": "Camgöbeği",
+        "custom": "Özel"
+      }
+    },
+    "syntaxScheme": {
+      "description": "Sohbetteki ve düzenleyicideki kod renkleri. Uyumlu; temanızı, tonunuzu ve vurgu renginizi izler.",
+      "label": "Renk şeması",
+      "hint": "Her şema kodu kendi arka planında okunur tutar.",
+      "schemes": {
+        "matched": "Uyumlu",
+        "github": "GitHub",
+        "one": "Atom One"
+      }
+    },
+    "fonts": {
+      "description": "Sistem, işletim sisteminizin yazı tiplerini kullanır. Bir yazı tipi yoksa sıradaki kullanılır.",
+      "uiLabel": "Arayüz yazı tipi",
+      "uiHint": "Sohbet, kenar çubuğu, menüler ve ayarlar. Varsayılan, sistem yazı tipidir (Windows’ta Segoe UI).",
+      "codeLabel": "Kod yazı tipi",
+      "codeHint": "Düzenleyici ile sohbetteki kod blokları, satır içi kod ve komutlar.",
+      "default": "Varsayılan",
+      "system": "Sistem"
+    },
+    "customColors": {
+      "description": "Renkleri tek tek ince ayarlayın. Özel renkler ton, vurgu ve kontrasttan önceliklidir; kontrast rozetlerini kontrol edin.",
+      "toneColors": "{{tone}} renkleri",
+      "toneHint": "Her ton kendi özel renklerini saklar. Renklerini düzenlemek için başka bir ton seçin.",
+      "customized": "{count, plural, other {# renk özelleştirildi}}",
+      "keys": {
+        "surface": "Arka plan",
+        "surfacePanel": "Paneller",
+        "surfaceTopBar": "Üst çubuk",
+        "surfaceHeader": "Başlıklar",
+        "surfaceSidebar": "Proje listesi",
+        "surfaceSidePanel": "Yan panel",
+        "surfaceBorder": "Kenarlıklar",
+        "textPrimary": "Ana metin",
+        "textSecondary": "İkincil metin",
+        "textMuted": "Soluk metin",
+        "accent": "Vurgu",
+        "success": "Başarılı",
+        "warning": "Uyarı",
+        "danger": "Tehlike"
+      },
+      "contrastHint": "Kontrast oranı; 4,5:1 ve üzeri metin için okunabilir (WCAG AA).",
+      "contrastPass": "Okunur {{ratio}}:1",
+      "contrastLow": "Düşük {{ratio}}:1",
+      "resetColor": "Sıfırla",
+      "resetAll": "Tüm özel renkleri sıfırla",
+      "undo": "Geri al",
+      "unreadable": "Bu renklerle metin zor okunur (3:1'in altında), bu yüzden uygulanmaz ve kaydedilmez.",
+      "adjustedDark": "Koyu temada metin okunabilir kalsın diye {{color}} rengine koyulaştırıldı.",
+      "adjustedLight": "Açık temada metin okunabilir kalsın diye {{color}} rengine açıldı.",
+      "themeFile": "Tema dosyası",
+      "themeFileDescription": "Tonlarınızı, vurgu renginizi, kontrastı, kod renklerini ve özel renkleri paylaşmak ya da daha sonra geri yüklemek için kaydedin. Açık/koyu mod dahil değildir.",
+      "export": "Temayı dışa aktar…",
+      "import": "Tema içe aktar…",
+      "exportDialogTitle": "ADDOM temasını dışa aktar",
+      "importDialogTitle": "ADDOM teması içe aktar",
+      "exported": "{{path}} konumuna kaydedildi",
+      "imported": "{{name}} uygulandı",
+      "errors": {
+        "invalid_json": "Bu dosya geçerli bir JSON değil.",
+        "not_a_theme": "Bu dosya bir ADDOM teması değil.",
+        "unsupported_version": "Bu tema ADDOM'un daha yeni bir sürümüyle oluşturulmuş.",
+        "too_large": "Bu dosya bir tema için çok büyük.",
+        "write_failed": "Tema oraya kaydedilemedi. Başka bir konum seçip yeniden deneyin.",
+        "read_failed": "Bu dosya okunamadı. Dosyanın hâlâ var olduğunu kontrol edip yeniden deneyin.",
+        "unreadable": "Bu temanın özel renkleri metni zor okunur hâle getirirdi, bu yüzden uygulanmadı.",
+        "failed": "Bu dosya tema olarak kullanılamadı."
+      },
+      "done": "Bitti",
+      "edit": "Renkleri düzenle"
+    },
+    "autoCompact": {
+      "placeholder": "Varsayılan",
+      "unit": "token",
+      "invalid": "4k ile 2m arasında bir token sayısı girin (ör. 300k) veya varsayılan için boş bırakın.",
+      "saveFailed": "Kaydedilemedi. Tekrar deneyin.",
+      "windowUnknown": "Bu modelin bağlam penceresi bilinmiyor, bu yüzden bir token sayısı girin.",
+      "defaultWindow": "Varsayılan: yanıtlara yer bırakmak için yaklaşık {{tokens}} tokende sıkıştırır.",
+      "defaultWindowOnly": "Varsayılan: modelin tüm bağlam penceresi.",
+      "defaultPriceStep": "Varsayılan: yaklaşık {{tokens}} token, daha yüksek fiyat kademesinden önce.",
+      "customHint": "Konuşma bu boyuta ulaştığında eski mesajlar özetlenir.",
+      "aboveWindow": "{{model}} en geç {{max}} tokende sıkıştırır, bu yüzden bu değer orada sıkıştırır.",
+      "sliderLabel": "{{provider}}: bağlam penceresinin bu yüzdesinde sıkıştır",
+      "reset": "Varsayılanı kullan",
+      "windowSize": "{{model}} modelinin bağlam penceresi {{window}} token."
+    },
+    "browser": {
+      "title": "Tarayıcı",
+      "description": "Yan panelde sizin ve ajanın paylaştığı tarayıcı.",
+      "searchEngineLabel": "Arama motoru",
+      "searchEngineDescription": "Adres çubuğuna yazılan ve adres olmayan metinler burada aranır.",
+      "keepCookiesLabel": "Çerezleri ve site verilerini sakla",
+      "keepCookiesDescription": "Oturumunuz açık kalsın ve sayfalar kaydettiklerini korusun diye her konu için saklanır ya da konunun tarayıcısı kapanınca silinir. Bir konunun tarayıcısı bir sonraki açılışında geçerli olur.",
+      "keepCookiesAlways": "Her zaman",
+      "keepCookiesSession": "Tarayıcı açıkken",
+      "blockedSitesLabel": "Engellenen siteler",
+      "blockedSitesDescription": "Ne siz ne de ajan bu siteleri ya da alt alan adlarını açabilir.",
+      "blockedSitesInvalid": "example.com gibi bir site adresi girin.",
+      "blockedSitesAdd": "Engelle",
+      "blockedSitesRemove": "{{site}} engelini kaldır",
+      "deleteDataLabel": "Tarama verileri",
+      "deleteDataDescription": "Her konudaki çerezler, site verileri, önbelleğe alınmış dosyalar ve sayfa geçmişi.",
+      "deleteDataDone": "Silindi. Siteler yeniden oturum açmanızı isteyecek.",
+      "deleteData": "Sil…"
     }
   },
   "settings": {
     "categories": {
       "providers": {
-        "description": "Provider connections, model availability, and project knowledge controls when advanced OpenAI hosted tools are enabled."
+        "description": "Gelişmiş OpenAI barındırılan araçları etkinleştirildiğinde sağlayıcı bağlantıları, model kullanılabilirliği ve proje bilgisi denetimleri."
       }
     },
     "sections": {
       "providers": {
         "apiKeys": {
-          "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+          "summary": "Sağlayıcı kimlik bilgilerini kaydedin, önerilen OpenAI giriş yöntemini kullanın ve yerel sağlayıcıların kullanılabilirliğini inceleyin."
         },
         "openAiKnowledgeBase": {
-          "title": "Project Knowledge",
-          "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+          "title": "Proje Bilgisi",
+          "summary": "Gelişmiş yapılandırmada barındırılan araçlar etkinleştirildiğinde OpenAI file_search ile getirme için proje kapsamındaki dosyalar."
         }
       }
     },
     "blocks": {
       "apiKeys": {
         "accessMethod": {
-          "label": "Sign in with",
-          "selectedAccount": "Using your OpenAI account.",
-          "selectedApiKey": "Using an API key."
+          "label": "Giriş yöntemi"
         },
         "localProvider": {
-          "running": "Running - {{count}} model{{suffix}}"
-        },
-        "recommendedAccount": {
-          "title": "Recommended for OpenAI",
-          "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-          "action": "Use OpenAI account"
+          "running": "Çalışıyor · model sayısı: {{total}}"
         }
       },
       "openRouterCatalogVisibility": {
-        "inlineTitle": "Catalog visibility",
-        "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-        "showInlineAction": "Manage visibility",
-        "hideInlineAction": "Hide controls"
+        "inlineTitle": "Katalog görünürlüğü",
+        "inlineDescription": "OpenRouter ad alanlarını veya rotalarını göz atma listesinden gizleyin; doğrudan rota girişi kullanılabilir kalır.",
+        "showInlineAction": "Görünürlüğü yönet",
+        "hideInlineAction": "Denetimleri gizle"
       },
       "openAiKnowledgeBase": {
-        "title": "Project knowledge",
-        "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+        "title": "Proje bilgisi",
+        "description": "OpenAI tarafından barındırılan getirme için proje kapsamındaki dosyalar. Yüklemeler açıkça yapılır ve buraya eklenen dosyalar normal sohbet eklerinden ayrı kalır.",
         "notices": {
-          "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-          "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-          "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+          "addApiKey": "Proje bilgisi dosyalarını yüklemek için bir OpenAI API anahtarı ekleyin.",
+          "accountModeUnsupported": "Proje bilgisi şu anda OpenAI API anahtarı erişimi gerektirir. Bu paneli kullanmak için sağlayıcıyı API anahtarı moduna geçirin.",
+          "projectRequired": "Önce bir proje açın. Proje bilgisi etkin projeyle sınırlıdır."
         },
-        "filesLabel": "Uploaded files",
-        "attachedFilesLabel": "Attached files",
-        "ready": "Ready",
-        "actionNeeded": "Action needed",
-        "pendingAttachLabel": "Needs attach",
+        "filesLabel": "Yüklenen dosyalar",
+        "attachedFilesLabel": "Eklenen dosyalar",
+        "ready": "Hazır",
+        "actionNeeded": "Eylem gerekiyor",
+        "pendingAttachLabel": "Eklenmesi gerekiyor",
         "nextStep": {
-          "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
-          "createVectorStore": "Prepare project knowledge storage.",
-          "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-          "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-          "readyForRetrieval": "Project knowledge is ready for retrieval."
+          "switchBackToApiKey": "OpenAI'ı API anahtarı moduna geçirin. Proje bilgisi şu anda API anahtarı erişimi gerektirir.",
+          "createVectorStore": "Proje bilgisi depolamasını hazırla.",
+          "attachPendingOne": "Yüklenen {{count}} dosyayı proje bilgisine ekle.",
+          "attachPendingOther": "Yüklenen {{count}} dosyayı proje bilgisine ekle.",
+          "readyForRetrieval": "Proje bilgisi getirme için hazır."
         },
         "actions": {
-          "uploadFiles": "Upload files",
-          "reuseVectorStore": "Refresh project knowledge",
-          "createVectorStore": "Prepare project knowledge",
-          "attachFiles": "Attach files",
-          "attachFilesWithCount": "Attach files ({{count}})",
-          "deleteVectorStore": "Reset project knowledge"
+          "uploadFiles": "Dosya yükle",
+          "reuseVectorStore": "Proje bilgisini yenile",
+          "createVectorStore": "Proje bilgisini hazırla",
+          "attachFiles": "Dosya ekle",
+          "attachFilesWithCount": "Dosyaları ekle ({{count}})",
+          "deleteVectorStore": "Proje bilgisini sıfırla"
         },
-        "uploadedFilesTitle": "Uploaded files",
-        "emptyFiles": "No project knowledge files uploaded yet.",
+        "uploadedFilesTitle": "Yüklenen dosyalar",
+        "emptyFiles": "Henüz proje bilgisi dosyası yüklenmedi.",
         "fileState": {
-          "uploadedOnly": "Uploaded only"
+          "uploadedOnly": "Yalnızca yüklendi"
         },
-        "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly."
+        "footerNotice": "Buraya eklenen dosyalar proje içinde getirme için saklanır. Normal sohbet ekleri, açıkça Proje Bilgisine eklemediğiniz sürece yerel kalır."
+      }
+    }
+  },
+  "usageGuide": {
+    "title": "ADDOM kullanımı",
+    "description": "Projeler, sohbetler ve günlük kontroller için kısa bir rehber.",
+    "guideBlock": {
+      "sectionTitle": "Kullanım kılavuzu",
+      "sectionDescription": "Projeler, sohbetler ve günlük kontroller için kısa bir rehber.",
+      "openGuide": "Kılavuzu aç"
+    },
+    "sections": {
+      "workspace-basics": {
+        "title": "Projeler ve sohbetler",
+        "items": [
+          "Proje listesinin üstündeki + ile bir proje klasörü ekleyin, bir projenin yanındaki + ile sohbet başlatın. Sohbetin menüsünden adını değiştirebilir veya silebilirsiniz.",
+          "Sol üstteki simgeler Sohbet, Düzenleyici, Üretilen dosyalar, Bellek ve Ayarlar arasında geçiş yapar. Ctrl+Shift+P komut paletini açar, Ctrl+/ tüm klavye kısayollarını listeler."
+        ]
+      },
+      "chat-composer": {
+        "title": "Mesajlar ve modlar",
+        "items": [
+          "Mesaj alanının altında sağlayıcıyı, modeli ve düşünme düzeyini seçin. İş için Execute, plan hazırlamak için Plan, bir soruyu incelemek için Thinking kullanın. Plan ve Thinking okuyup araştırabilir ama projeyi değiştirmez.",
+          "+ ile dosya veya görsel ekleyin. Enter gönderir; Shift+Enter satır ekler. Bir tur sürerken Enter mesajınızı o tura ekler, Tab ise sonrası için sıraya koyar.",
+          "/compact veya /shortcuts gibi komutlar için / yazın, bir proje dosyasını göstermek için @ yazın."
+        ]
+      },
+      "plans-and-tasks": {
+        "title": "Planlar ve ilerleme",
+        "items": [
+          "Plan modunda ADDOM bir plan yazar; bunu yan panelde okuyabilir, düzeltilmesini isteyebilir ve Uygula ile çalıştırabilirsiniz. Planlar projede .addom/plans/ altına kaydedilir.",
+          "Uzun işlerde model, mesaj alanının üstünde notlu bir görev listesi tutar. Bir turu istediğiniz an durdurabilirsiniz; “Mesaj alanında devam et” turu sürdürür."
+        ]
+      },
+      "execution-and-terminal": {
+        "title": "Onaylar ve komutlar",
+        "items": [
+          "Sohbet başlığındaki İzin bölümünden Ask, Autonomy veya Full access seçin; seçim yalnızca geçerli ileti dizisine uygulanır. Ask proje düzenlemelerini ve güvenli komutları çalıştırır; riskli işlemlerden, ağ erişiminden veya proje dışındaki her şeyden önce sorar. Autonomy proje komutlarını rutin sorular olmadan çalıştırır. Full access komutları doğrudan çalıştırır ve geçiş yaparken onay ister.",
+          "Bir onay kartındaki isteğin tam metnini okuduktan sonra izin verin. Proje dışındaki dosyaları silmek veya taşımak her modda sorulur.",
+          "Sohbet başlığındaki Paneli göster yan paneli açar: sohbetin değişiklikleri, planı, notları, komutları ve ajanlarının yanında Git, terminaller ve tarayıcı sayfaları. Komutlar, bir komutun çıktısını gösterir ve onu durdurabilir."
+        ]
+      },
+      "editor-and-reviews": {
+        "title": "Dosyalar ve sürümler",
+        "items": [
+          "Düzenleyicide bir dosya açın ve kaydetmek için Ctrl+S'ye basın. Dosya başka yerde değiştiyse yeniden yüklemeyi veya üzerine yazmayı seçin.",
+          "Sohbet başlığındaki dal çipi, değişiklikleri incelemek, hazırlamak ve commit etmek için Git'i açar. Yan paneldeki Değişiklikler bir turun neyi değiştirdiğini gösterir; Üretilen dosyalar ise her dosyanın sürümlerini karşılaştırmak veya geri yüklemek için saklar. Orada bir dosyanın geçmişini silmek dosyayı silmez."
+        ]
+      },
+      "memory-and-continuity": {
+        "title": "Talimatlar ve bağlam",
+        "items": [
+          "Bellek › Talimatlar kurallarınızı tutar: tüm projeler için ADDOM.md, ayrıca projenin AGENTS.md (paylaşılan) ve ADDOM.md (özel, Git dışında tutulan) dosyaları. Bunlar her turda gönderilir. Sohbette kalıcı bir kural söylerseniz ADDOM onu sözlerinizi alıntılayarak kaydeder.",
+          "Mesaj alanındaki halka, sohbetin bağlam penceresinin ne kadarını kullandığını gösterir. Dolmadan önce ADDOM önceki işi özetler ve devam eder; /compact bunu hemen yapar, Ayarlar › Sağlayıcılar › Otomatik sıkıştırma ise ne zaman yapılacağını belirler."
+        ]
+      },
+      "providers-and-agents": {
+        "title": "Sağlayıcılar ve ajanlar",
+        "items": [
+          "Ayarlar › Sağlayıcılar bölümünde ChatGPT aboneliğini kullanmak için ChatGPT ile devam et'i seçin ya da herhangi bir sağlayıcı için API anahtarı kaydedin. Ollama'daki yerel modeller de çalışır.",
+          "Model, bir görevin ayrı bölümleri için yardımcı ajanlar başlatabilir ve onların çalışmasını turda gösterir. Ayarlar › Ajanlar'daki kayıtlı roller bir yardımcının modelini ve erişimini belirler; görev vermek için mesaj alanındaki ajan düğmesinden birini seçin."
+        ]
+      },
+      "settings-and-data": {
+        "title": "Ayarlar ve veriler",
+        "items": [
+          "Ayarlar; dil, görünüm ve yazı tipleri, sağlayıcılar, ajanlar, terminal, tarayıcı ve güvenliği kapsar.",
+          "Veriler bölümünde açık sohbeti dışa aktarın veya bir sohbet içe aktarın, kayıtlı API anahtarlarını silin ya da ADDOM'un yerel verilerini sıfırlayın. Bir şeyi silmeden önce onay metnini okuyun."
+        ]
       }
     }
   }

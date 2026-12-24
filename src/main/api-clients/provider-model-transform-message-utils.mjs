@@ -5,11 +5,9 @@ import {
 import { normalizeStructuredContentParts } from './provider-model-transform-normalization-utils.mjs'
 
 export {
-  flattenContentPartsToString,
   flattenUserContentPartsToString,
 } from './provider-model-transform-content-utils.mjs'
 export {
-  adaptNormalizedToolResultMessage,
   adaptNormalizedToolResultMessages,
   normalizeToolResultMediaMessages,
 } from './provider-model-transform-tool-result-utils.mjs'
@@ -20,7 +18,6 @@ export {
   normalizeToolCallIdsForProvider,
 } from './provider-model-transform-normalization-utils.mjs'
 export {
-  annotateAnthropicPromptCacheControl,
   filterAnthropicEmptyMessageParts,
   replayInterleavedReasoningMessage,
   resolveInterleavedReasoningReplayTarget,

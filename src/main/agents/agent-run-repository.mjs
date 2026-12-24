@@ -1,4 +1,5 @@
-import { readAgentRunEvents, readAgentRunEventsPage } from './agent-event-log.mjs'
+import { readAgentRunEvents } from './agent-event-log.mjs'
+import { readTurnHelperSpendUsd } from './agent-turn-spend.mjs'
 
 function parseJson(value, fallback = null) {
   try {
@@ -13,6 +14,22 @@ function parseContractRows(rows) {
 }
 
 export function createAgentRunRepository(db) {
+  const findProviderEventScope = db.prepare(`
+    SELECT nodes.parent_node_id, attempts.contract_json AS attempt_json
+    FROM agent_nodes AS nodes
+    JOIN agent_attempts AS attempts ON attempts.node_id = nodes.id AND attempts.run_id = nodes.run_id
+    WHERE nodes.run_id = ? AND nodes.id = ? AND attempts.id = ?
+  `)
+
+  function getProviderEventScope(runId, nodeId, attemptId) {
+    const row = findProviderEventScope.get(runId, nodeId, attemptId)
+    if (!row) throw new TypeError('Provider event is outside the owning run/node/attempt scope')
+    return {
+      parentNodeId: row.parent_node_id,
+      providerCorrelationKey: parseJson(row.attempt_json, {})?.providerCorrelationKey || null,
+    }
+  }
+
   function getApproval(approvalId) {
     const row = db.prepare(`
       SELECT projection_json FROM agent_approval_projections WHERE approval_id = ?
@@ -22,10 +39,6 @@ export function createAgentRunRepository(db) {
 
   function listEvents(runId) {
     return readAgentRunEvents(db, runId)
-  }
-
-  function listEventsPage(runId, options = {}) {
-    return readAgentRunEventsPage(db, runId, options)
   }
 
   function readRunRow(runId) {
@@ -166,11 +179,12 @@ export function createAgentRunRepository(db) {
   }
 
   return Object.freeze({
+    getTurnHelperSpendUsd: (runId) => readTurnHelperSpendUsd(db, runId),
+    getProviderEventScope,
     getApproval,
     getLastRunSequence,
     getRunGraph,
     getRunProjectionGraph,
     listEvents,
-    listEventsPage,
   })
 }

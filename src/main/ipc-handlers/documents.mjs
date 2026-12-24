@@ -9,15 +9,15 @@ import {
   answerPlanDirectionQuestion,
   beginPlanReviewRevision,
   changePlanDirection,
-  implementManagedPlan,
   readPlanState,
   readManagedPlanDocument,
   removePlanReviewChange,
+  keepCurrentPlan,
   retryPlanDirectionSynthesis,
   selectPlanAuthoringProfile,
 } from '../chat/plan-runtime-state.mjs'
-import { migrateLegacyRendererPlanState } from '../chat/plan-runtime-legacy-migration.mjs'
 import { revealManagedPlan, saveManagedPlanCopy } from '../documents/managed-plan-file-actions.mjs'
+import { describeDroppedPlan, dropThreadPlan, implementThreadPlan } from '../chat/plan-drop.mjs'
 
 const { ipcMain, shell, dialog, BrowserWindow } = electron
 
@@ -47,6 +47,7 @@ export function registerDocumentHandlers({
     readManagedPlanDocument(String(payload?.projectRoot || ''), {
       threadId: String(payload?.threadId || ''),
       planId: String(payload?.planId || ''),
+      withPrevious: true,
     })
   ))
   handleVersioned(ipcMainImpl, 'documents:read-plan-state', (_event, payload = {}) => (
@@ -85,8 +86,14 @@ export function registerDocumentHandlers({
       planId: String(payload?.planId || ''),
     })
   ))
+  // Terminate plan in the side panel: the turn is already stopped; the plan leaves the thread, its files stay.
+  handleVersioned(ipcMainImpl, 'documents:terminate-plan', (_event, payload = {}) => {
+    const dropped = dropThreadPlan(String(payload?.projectRoot || ''), { threadId: String(payload?.threadId || '') })
+    const plan = dropped?.plan || null
+    return { ok: true, plan, note: describeDroppedPlan(plan, { by: 'user', taskListCleared: dropped?.taskListCleared ?? true }) }
+  })
   handleVersioned(ipcMainImpl, 'documents:implement-managed-plan', (_event, payload = {}) => (
-    implementManagedPlan(String(payload?.projectRoot || ''), {
+    implementThreadPlan(String(payload?.projectRoot || ''), {
       expected_revision: Number(payload?.expectedRevision),
     }, {
       threadId: String(payload?.threadId || ''),
@@ -123,6 +130,15 @@ export function registerDocumentHandlers({
       planId: String(payload?.planId || ''),
     })
   ))
+  handleVersioned(ipcMainImpl, 'documents:keep-current-plan', (_event, payload = {}) => (
+    keepCurrentPlan(String(payload?.projectRoot || ''), {
+      expected_revision: Number(payload?.expectedRevision),
+      expected_direction_revision: Number(payload?.expectedDirectionRevision),
+    }, {
+      threadId: String(payload?.threadId || ''),
+      planId: String(payload?.planId || ''),
+    })
+  ))
   handleVersioned(ipcMainImpl, 'documents:select-plan-authoring-profile', (_event, payload = {}) => {
     const result = selectPlanAuthoringProfile(String(payload?.projectRoot || ''), {
       selected_profile: String(payload?.selectedProfile || ''),
@@ -134,9 +150,4 @@ export function registerDocumentHandlers({
     })
     return { plan: result.plan, event: result.event }
   })
-  handleVersioned(ipcMainImpl, 'documents:migrate-legacy-plan-state', (_event, payload = {}) => (
-    migrateLegacyRendererPlanState(String(payload?.projectRoot || ''), payload?.legacyState, {
-      threadId: String(payload?.threadId || ''),
-    })
-  ))
 }

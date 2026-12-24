@@ -5,7 +5,6 @@ function createArtifactsApi(deps) {
     asTrimmedString,
     asPlainObject,
     asStringArray,
-    asOptionalRoundedNumber,
   } = deps
 
   return {
@@ -17,21 +16,15 @@ function createArtifactsApi(deps) {
       project: asTrimmedString(project),
       filePath: asTrimmedString(filePath),
     }),
-    getRevision: (id) => invokeVersioned('artifacts:getRevision', { id: asTrimmedString(id) }),
-    reviewContext: (project, opts = {}) => {
-      const source = asPlainObject(opts)
-      return invokeVersioned('artifacts:review-context', {
-        project: asTrimmedString(project),
-        filePaths: asStringArray(source.filePaths),
-        limit: asOptionalRoundedNumber(source.limit),
-        includeRevisions: typeof source.includeRevisions === 'boolean'
-          ? source.includeRevisions
-          : undefined,
-        revisionsPerFile: asOptionalRoundedNumber(source.revisionsPerFile),
-        fromRev: asOptionalRoundedNumber(source.fromRev),
-        toRev: asOptionalRoundedNumber(source.toRev),
-      })
-    },
+    getRevision: (id, project = '', filePath = '') => invokeVersioned('artifacts:getRevision', {
+      id: asTrimmedString(id),
+      project: asTrimmedString(project),
+      filePath: asTrimmedString(filePath),
+    }),
+    changedOnDisk: (project, filePath) => invokeVersioned('artifacts:changedOnDisk', {
+      project: asTrimmedString(project),
+      filePath: asTrimmedString(filePath),
+    }),
     getLatestForFiles: (project, filePaths = []) => invokeVersioned('artifacts:getLatestForFiles', {
       project: asTrimmedString(project),
       filePaths: asStringArray(filePaths),

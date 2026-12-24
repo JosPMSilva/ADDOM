@@ -9,7 +9,6 @@ test('EditorPanel derives active tab render state from subscribed tabs instead o
     'utf8',
   )
 
-  assert.doesNotMatch(source, /getTabsSnapshot:\s*s\.getTabsSnapshot/)
   assert.doesNotMatch(source, /getTabSnapshot:\s*s\.getTabSnapshot/)
   assert.match(source, /const tabSnapshots = tabs\.map\(\(tab\) => \(\{ \.\.\.tab, dirty: !!tab\.dirty \}\)\)/)
   assert.match(source, /const activeTabBase = activeTab \? \(tabs\.find\(\(tab\) => tab\.id === activeTab\) \?\? null\) : null/)

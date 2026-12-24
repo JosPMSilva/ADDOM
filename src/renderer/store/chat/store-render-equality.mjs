@@ -35,10 +35,8 @@ function section(value = '') {
 }
 
 export function terminalDockStatesEqual(left = {}, right = {}) {
-  return (left?.collapsed === true) === (right?.collapsed === true)
-    && String(left?.selectedTabId || '').trim() === String(right?.selectedTabId || '').trim()
+  return String(left?.selectedTabId || '').trim() === String(right?.selectedTabId || '').trim()
     && (left?.browserOpen === true) === (right?.browserOpen === true)
     && section(left?.browserSection) === section(right?.browserSection)
     && String(left?.browserSelectionSessionId || '').trim() === String(right?.browserSelectionSessionId || '').trim()
-    && Number(left?.height || 0) === Number(right?.height || 0)
 }

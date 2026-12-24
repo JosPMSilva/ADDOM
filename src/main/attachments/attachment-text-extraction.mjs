@@ -5,6 +5,7 @@ import { getAttachmentCacheRoot } from './attachment-cache.mjs'
 import {
   ATTACHMENT_TEXT_EXTRACTION_SETTINGS_SECTION_ID,
   isImageMediaType,
+  isPdfAttachment,
   isSupportedTextExtractionExtension,
   normalizeAttachmentTextExtractionSettings,
   resolveAttachmentExtension,
@@ -295,7 +296,7 @@ function shouldFallbackFilePart({
   part = {},
 } = {}) {
   const type = safeTrim(part?.type || '').toLowerCase()
-  if (type !== 'file') return false
+  if (type !== 'file' || isPdfAttachment(part)) return false
   return !supportsNativeFileMediaTypeForProvider({
     providerId,
     modelAttachmentSupport,

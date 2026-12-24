@@ -51,7 +51,6 @@ export function createApplicationUpdateActivityMonitor({
   listManagedApprovals = () => [],
   listOpenAIBackgroundJobs = () => [],
   listBackgroundCommands = () => [],
-  listTrackedCursorAgentPids = () => [],
   listTerminalSessions = () => [],
   now = Date.now,
   maxRendererPreflightAgeMs = 5_000,
@@ -76,7 +75,6 @@ export function createApplicationUpdateActivityMonitor({
         listManagedApprovals(),
         listOpenAIBackgroundJobs(),
         listBackgroundCommands(),
-        listTrackedCursorAgentPids(),
         listTerminalSessions(),
       ])
     } catch {
@@ -98,7 +96,6 @@ export function createApplicationUpdateActivityMonitor({
       managedApprovals,
       openAIBackgroundJobs,
       backgroundCommands,
-      trackedCursorAgentPids,
       terminalSessions,
     ] = activity
 
@@ -106,7 +103,6 @@ export function createApplicationUpdateActivityMonitor({
       + managedRuns.filter(isActiveWork).length
       + openAIBackgroundJobs.filter(isActiveWork).length
       + backgroundCommands.filter(isActiveWork).length
-      + trackedCursorAgentPids.length
     const pendingApprovalCount = managedApprovals.filter(isPendingApproval).length
     const activeTerminalCount = terminalSessions.filter(isActiveTerminal).length
     const blockers = []

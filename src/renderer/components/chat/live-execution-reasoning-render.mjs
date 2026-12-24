@@ -1,4 +1,8 @@
 const STREAM_FILE_EXTENSION = '(?:js|mjs|cjs|ts|tsx|jsx|md|json|toml|css|scss|html)'
+const STREAM_BROKEN_FILE_EXTENSION_RE = new RegExp(`\\b([A-Za-z]{2,})\\n+(\\.(?:${STREAM_FILE_EXTENSION}))\\b`, 'g')
+const CODE_BLOCK_PLACEHOLDER_PREFIX = '__ADDOM_REASONING_CODE_BLOCK_'
+const CODE_BLOCK_PLACEHOLDER_RE = /__ADDOM_REASONING_CODE_BLOCK_(\d+)__/g
+
 function repairKnownStreamBrokenTokens(text = '') {
   return String(text || '')
     .replace(/\r\n?/g, '\n')
@@ -6,20 +10,16 @@ function repairKnownStreamBrokenTokens(text = '') {
     .replace(/\b(Java)\n+(Script)\b/g, '$1$2')
     .replace(/\b(Saa)\n+(S)\b/g, '$1$2')
     .replace(/\b(Node|Next|Express|React)\n+(\.js)\b/g, '$1$2')
-    .replace(new RegExp(`\\b([A-Za-z]{2,})\\n+(\\.(?:${STREAM_FILE_EXTENSION}))\\b`, 'g'), '$1$2')
+    .replace(STREAM_BROKEN_FILE_EXTENSION_RE, '$1$2')
 }
 
 function repairStreamBrokenWordsInParagraph(text = '') {
-  let value = repairKnownStreamBrokenTokens(text)
-
-  value = value
+  return String(text || '')
     .replace(/([.!?])([A-Z][a-z]+)/g, '$1 $2')
     // Insert missing sentence spaces, but never split file extensions (Next.js, index.mjs).
     .replace(/([a-z])([!?])([A-Za-z])/g, '$1$2 $3')
     .replace(/([a-z])(\.)(?![a-z]{1,8}\b)([A-Za-z])/g, '$1$2 $3')
     .replace(/([A-Za-z0-9])\n{1,}(\?)/g, '$1$2')
-
-  return value
 }
 
 function repairStreamBrokenWords(text = '') {
@@ -47,7 +47,8 @@ function normalizeReasoningCodeBlocks(text = '') {
       const shouldBlockRender = content.includes('\n')
         || /[{}[\]]/.test(content)
       if (!shouldBlockRender) {
-        return `\`${content}\``
+        // A span holding a backtick needs the double delimiters (CommonMark drops one padding space).
+        return content.includes('`') ? `\`\` ${content} \`\`` : `\`${content}\``
       }
       return `\n\n\`\`\`text\n${content}\n\`\`\`\n\n`
     })
@@ -58,23 +59,67 @@ function normalizeReasoningCodeBlocks(text = '') {
     })
 }
 
-function preserveFencedCodeBlocks(text = '') {
-  const blocks = []
-  const content = String(text || '').replace(/```[^\n]*\n[\s\S]*?(?:```|$)/g, (match) => {
-    const token = `__ADDOM_REASONING_CODE_BLOCK_${blocks.length}__`
-    blocks.push(match)
-    return token
-  })
-  return { content, blocks }
+function resolvePlaceholderPrefix(source) {
+  let prefix = CODE_BLOCK_PLACEHOLDER_PREFIX
+  let nonce = 0
+  while (source.includes(prefix)) {
+    nonce += 1
+    prefix = `${CODE_BLOCK_PLACEHOLDER_PREFIX}${nonce}_`
+  }
+  return prefix
 }
 
-function restoreFencedCodeBlocks(text = '', blocks = []) {
-  let content = String(text || '')
-  for (const [index, block] of (Array.isArray(blocks) ? blocks : []).entries()) {
-    const token = `__ADDOM_REASONING_CODE_BLOCK_${index}__`
-    content = content.replaceAll(token, block)
+// Fenced blocks, inline code spans and URLs skip the text repairs: those add sentence spaces after dots
+// (`tool.completed` would read `tool. completed`), strip rule lines, escape or join `**`.
+function preserveCodeBlocks(text = '') {
+  const source = String(text || '')
+  const prefix = resolvePlaceholderPrefix(source)
+  const blocks = []
+  const keep = (match) => {
+    const token = `${prefix}${blocks.length}__`
+    blocks.push(match)
+    return token
   }
-  return content
+  const content = source
+    .replace(/```[^\n]*\n[\s\S]*?(?:```|$)/g, keep)
+    .replace(/``[^\n]+?``/g, keep)
+    .replace(/`[^`\n]+`/g, keep)
+    .replace(/https?:\/\/[^\s`<>)\]]+/g, keep)
+  return { content, blocks, prefix }
+}
+
+function restoreCodeBlocks(text = '', blocks = [], prefix = CODE_BLOCK_PLACEHOLDER_PREFIX) {
+  const content = String(text || '')
+  if (!Array.isArray(blocks) || blocks.length === 0) return content
+  if (!content.includes(prefix)) return content
+  const placeholderRe = prefix === CODE_BLOCK_PLACEHOLDER_PREFIX
+    ? CODE_BLOCK_PLACEHOLDER_RE
+    : new RegExp(`${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)__`, 'g')
+  // Preserve reverse-stage expansion semantics in O(N): a placeholder captured in an earlier stage
+  // (e.g. inline code) can appear inside a later block (e.g. an adjacent URL), so block[i] only
+  // expands placeholders with index < i, preventing self-expansion or cross-overwriting.
+  const resolved = new Array(blocks.length)
+  const resolveBlock = (index) => {
+    if (resolved[index] !== undefined) return resolved[index]
+    const raw = blocks[index]
+    if (raw === undefined) return undefined
+    const value = raw.includes(prefix)
+      ? raw.replace(placeholderRe, (full, nestedStr) => {
+        const nestedIndex = Number(nestedStr)
+        if (!Number.isInteger(nestedIndex) || nestedIndex < 0 || nestedIndex >= index) return full
+        const nested = resolveBlock(nestedIndex)
+        return nested === undefined ? full : nested
+      })
+      : raw
+    resolved[index] = value
+    return value
+  }
+  return content.replace(placeholderRe, (full, idxStr) => {
+    const index = Number(idxStr)
+    if (!Number.isInteger(index) || index < 0 || index >= blocks.length) return full
+    const block = resolveBlock(index)
+    return block === undefined ? full : block
+  })
 }
 
 function repairSplitMarkdownBold(text = '') {
@@ -97,7 +142,13 @@ function normalizeDuplicateTextKey(text = '') {
 
 function dedupePlainSentenceBeforeDuplicateBold(text = '') {
   const value = String(text || '')
-  const match = value.match(/^([\s\S]*?[.!?])(?:\s*\n+\s*|\s+|\s*)\*\*([\s\S]+?)\*\*\s*$/)
+  // Avoid backtracking over long multi-paragraph reasoning when the text does not end with `**`
+  // or is far longer than a duplicated heading pair.
+  const trimmed = value.trimEnd()
+  if (trimmed.length > 1000 || !trimmed.endsWith('**')) return value
+  const boldStart = trimmed.lastIndexOf('**', trimmed.length - 3)
+  if (boldStart <= 0) return value
+  const match = value.match(/^([\s\S]*?[.!?])\s*\*\*([\s\S]+?)\*\*\s*$/)
   if (!match) return value
   const plain = match[1].replace(/\s*\n+\s*/g, ' ').replace(/\*\*/g, '').trim()
   const boldInner = match[2].replace(/\s*\n+\s*/g, ' ').replace(/\s+/g, ' ').replace(/\s+\./g, '.').trim()
@@ -117,23 +168,22 @@ function escapeMarkdownEmphasisNearQuotes(text = '') {
 
 function normalizeReasoningText(text = '') {
   const withNormalizedCodeBlocks = normalizeReasoningCodeBlocks(text)
-  const { content, blocks } = preserveFencedCodeBlocks(withNormalizedCodeBlocks)
+  const { content, blocks, prefix } = preserveCodeBlocks(withNormalizedCodeBlocks)
 
-  const repaired = restoreFencedCodeBlocks(
-    repairStreamBrokenWords(content),
-    blocks,
-  )
-    .replace(/\r\n?/g, '\n')
+  // Every repair runs while the code is set aside; only the duplicate check needs the restored text,
+  // as two copies of one span hold different placeholders.
+  const repaired = repairStreamBrokenWords(content)
     .replace(/\n{2,}---\n{2,}/g, '\n\n')
     .replace(/^\s*[-*_]{3,}\s*$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 
   return dedupePlainSentenceBeforeDuplicateBold(
-    repairSplitMarkdownBold(escapeMarkdownEmphasisNearQuotes(repaired)),
+    restoreCodeBlocks(repairSplitMarkdownBold(escapeMarkdownEmphasisNearQuotes(repaired)), blocks, prefix),
   ).trim()
 }
 
 export function normalizeReasoningPreview(text = '') {
   return normalizeReasoningText(text)
 }
+

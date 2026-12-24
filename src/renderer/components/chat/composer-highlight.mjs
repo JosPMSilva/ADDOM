@@ -3,21 +3,11 @@
  *
  * Shared syntax-highlighting helpers used by both CodeSnippetBlock (read-only
  * rendered output) and the ChatComposer code-block editor (live textarea overlay).
- *
- * Keeps hljs import in one place so the bundle only loads it once.
  */
-import hljs from 'highlight.js/lib/common'
+import hljs, { AUTO_DETECT_LANGUAGES, ensureHighlightLanguage } from '../../syntax/highlighter.mjs'
 
-/**
- * Returns true when hljs knows the given language alias.
- * Always returns false for falsy / 'plaintext' values so callers can skip the
- * highlight pass cheaply.
- */
-export function canHighlightLanguage(language) {
-  const lang = String(language || '').trim().toLowerCase()
-  if (!lang || lang === 'plaintext' || lang === 'text') return false
-  return Boolean(hljs.getLanguage(lang))
-}
+// Views that highlight call this so a block shown before a grammar loaded is highlighted after.
+export { useHighlightLanguagesVersion } from '../../syntax/highlight-languages.mjs'
 
 /**
  * Returns an hljs-highlighted HTML string for `content` in `language`.
@@ -33,10 +23,10 @@ export function highlightCode(content, language) {
   if (!text) return ''
   const preferred = String(language || '').trim().toLowerCase()
   try {
-    if (preferred && hljs.getLanguage(preferred)) {
+    if (preferred && ensureHighlightLanguage(preferred)) {
       return hljs.highlight(text, { language: preferred, ignoreIllegals: true }).value
     }
-    return hljs.highlightAuto(text).value
+    return hljs.highlightAuto(text, AUTO_DETECT_LANGUAGES).value
   } catch {
     return ''
   }

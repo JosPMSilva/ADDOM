@@ -64,6 +64,8 @@ export function buildProviderToolOutputActivity(payload = {}, translate = (_key,
     ),
     detail: String(detail).slice(0, 2200),
     isError,
+    ...(payload.decision || output?.decision ? { decision: payload.decision || output.decision,
+      denyReason: payload.denyReason || output?.denyReason || '' } : {}),
     ...(Number.isFinite(commandOutput?.exitCode) ? { exitCode: commandOutput.exitCode } : {}),
     ...(Number.isFinite(commandOutput?.durationMs) ? { durationMs: commandOutput.durationMs } : {}),
     ...(normalizedFileChanges.length > 0

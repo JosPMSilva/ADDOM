@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { peekTimelineView } from './timeline-view-cache.mjs'
 
 const CHAT_TIMELINE_NEAR_BOTTOM_THRESHOLD_PX = 40
 const CHAT_TIMELINE_UPWARD_INTENT_PX = 8
+// A control inside the timeline that grows or shrinks a row on the reader's
+// request sends this first: the reader is reading there, so the timeline stops
+// following the bottom instead of jumping to the latest reply.
+export const TIMELINE_HOLD_POSITION_EVENT = 'addom-timeline-hold-position'
 
 export function resolveTimelineFollowState({
   previousScrollTop = 0,
@@ -9,7 +14,10 @@ export function resolveTimelineFollowState({
   distanceToBottom = Number.POSITIVE_INFINITY,
   thresholdPx = CHAT_TIMELINE_NEAR_BOTTOM_THRESHOLD_PX,
   upwardIntentPx = CHAT_TIMELINE_UPWARD_INTENT_PX,
+  layoutChanged = false,
+  wasNearBottom = false,
 } = {}) {
+  if (layoutChanged && wasNearBottom) return { nearBottom: true, showJumpToLatest: false }
   const movedUp = Number(currentScrollTop || 0) < (
     Number(previousScrollTop || 0) - Number(upwardIntentPx || 0)
   )
@@ -26,18 +34,42 @@ export function resolveTimelineFollowState({
   }
 }
 
+// New content, or a viewport that changed height (a draft shrinking in the composer below makes it
+// taller), can pull scrollTop back with no input from the reader; neither is the reader scrolling up.
+export function hasTimelineLayoutChanged({
+  scrollHeight = 0,
+  clientHeight = 0,
+  previousScrollHeight = 0,
+  previousClientHeight = 0,
+} = {}) {
+  return scrollHeight !== previousScrollHeight || clientHeight !== previousClientHeight
+}
+
+// Wheel, key and touch intent opts out of follow only when the timeline can
+// move up. A thread that fits its viewport has nowhere to scroll back to, and
+// no scroll event would follow to clear the jump button again.
+export function hasTimelineScrollback({ scrollTop = 0 } = {}) {
+  return Number(scrollTop || 0) > 0
+}
+
 export function resolveTimelineViewportResizeFollowAction({
   wasNearBottom = false,
   previousClientHeight = 0,
   nextClientHeight = 0,
+  distanceToBottom = Number.POSITIVE_INFINITY,
 } = {}) {
   const previousHeight = Math.max(0, Number(previousClientHeight || 0))
   const nextHeight = Math.max(0, Number(nextClientHeight || 0))
+  // A taller viewport can show the whole thread without moving scrollTop, so
+  // no scroll event reports that the bottom is now in view.
+  const settleAtBottom = Number(distanceToBottom) <= 1
   return {
-    shouldScroll: !!wasNearBottom
+    shouldScroll: !settleAtBottom
+      && !!wasNearBottom
       && previousHeight > 0
       && nextHeight > 0
       && previousHeight !== nextHeight,
+    settleAtBottom,
   }
 }
 
@@ -50,9 +82,9 @@ export function resolveTimelineGrowthFollowAction({
 } = {}) {
   const normalizedDistance = Number(distanceToBottom || 0)
   const nearBottom = !!wasNearBottom || normalizedDistance <= Number(thresholdPx || 0)
-  const grew = Number(nextScrollHeight || 0) > Number(previousScrollHeight || 0)
+  const changed = Number(nextScrollHeight || 0) !== Number(previousScrollHeight || 0)
   return {
-    shouldScroll: grew && nearBottom,
+    shouldScroll: changed && nearBottom,
     nearBottom,
     showJumpToLatest: !nearBottom,
   }
@@ -82,25 +114,75 @@ export function buildTimelineAutoScrollSignal({
   ].join('|')
 }
 
+const NO_PENDING_FOLLOW = Object.freeze({ signal: false, smooth: false, growth: false })
+
+/**
+ * One follow frame for everything that asks to keep the bottom in view: a new timeline signal
+ * (`signal`, smooth when a stream just ended) and content growth seen by the resize observer
+ * (`growth`). All layout values are read before the one scroll write, and the scroll position
+ * the write lands on is computed, not read back, so the frame forces no second layout.
+ * A smooth scroll records where it starts: its own scroll events then read as downward moves.
+ */
+export function planTimelineFollowFrame({
+  pending = NO_PENDING_FOLLOW,
+  wasNearBottom = false,
+  previousScrollHeight = 0,
+  scrollHeight = 0,
+  clientHeight = 0,
+  scrollTop = 0,
+  thresholdPx = CHAT_TIMELINE_NEAR_BOTTOM_THRESHOLD_PX,
+} = {}) {
+  const top = Math.max(0, Number(scrollTop || 0))
+  const height = Math.max(0, Number(scrollHeight || 0))
+  const viewport = Math.max(0, Number(clientHeight || 0))
+  const distanceToBottom = Math.max(0, Math.ceil(height - viewport - top))
+  const followSignal = !!pending.signal && !!wasNearBottom && (distanceToBottom > 1 || !!pending.smooth)
+  const growth = pending.growth
+    ? resolveTimelineGrowthFollowAction({ wasNearBottom, previousScrollHeight, nextScrollHeight: height, distanceToBottom, thresholdPx })
+    : null
+  if (followSignal || growth?.shouldScroll) {
+    const smooth = followSignal && !!pending.smooth
+    return {
+      scroll: smooth ? 'smooth' : 'auto',
+      nearBottom: true,
+      showJumpToLatest: false,
+      observedScrollTop: smooth ? top : Math.max(0, height - viewport),
+    }
+  }
+  const nearBottom = growth ? growth.nearBottom : distanceToBottom <= Number(thresholdPx || 0)
+  return { scroll: null, nearBottom, showJumpToLatest: !nearBottom, observedScrollTop: top }
+}
+
+export function shouldFollowNewUserMessage({ previousMessageId = '', nextMessageId = '', threadChanged = false } = {}) {
+  return !threadChanged && !!nextMessageId && nextMessageId !== previousMessageId
+}
+
 export function useChatPanelBottomAnchor({
   activeThreadId,
   timeline,
   messages,
   streamingId,
   timelineScrollRef,
+  // Whether the timeline follows its end. The caller owns it so the timeline's virtual window
+  // can be built for the end from the same flag.
+  followingRef = null,
 }) {
   const [showJumpToLatest, setShowJumpToLatest] = useState(false)
-  const timelineAutoScrollRafRef = useRef(0)
-  const timelineContentAutoScrollRafRef = useRef(0)
+  const followFrameRef = useRef(0)
+  const followPendingRef = useRef({ ...NO_PENDING_FOLLOW })
   const timelineViewportResizeRafRef = useRef(0)
   const timelineViewportSettleRafRef = useRef(0)
   const timelineViewportFollowPendingRef = useRef(false)
   const timelineClientHeightRef = useRef(0)
   const timelineScrollHeightRef = useRef(0)
-  const timelineNearBottomRef = useRef(true)
+  const ownFollowingRef = useRef(true)
+  const timelineNearBottomRef = followingRef || ownFollowingRef
   const timelineWasStreamingRef = useRef(!!streamingId)
-  const lastThreadIdRef = useRef(activeThreadId)
+  const lastThreadIdRef = useRef(null)
+  const lastUserMessageIdRef = useRef('')
   const lastObservedScrollTopRef = useRef(0)
+  const lastObservedScrollHeightRef = useRef(0)
+  const lastObservedClientHeightRef = useRef(0)
   const showJumpToLatestRef = useRef(false)
 
   useEffect(() => {
@@ -124,7 +206,55 @@ export function useChatPanelBottomAnchor({
     timelineNearBottomRef.current = isNearBottom
     syncShowJumpToLatest(!isNearBottom)
     return isNearBottom
-  }, [getTimelineDistanceToBottom, syncShowJumpToLatest])
+  }, [getTimelineDistanceToBottom, syncShowJumpToLatest, timelineNearBottomRef])
+
+  const cancelFollowFrame = useCallback(() => {
+    if (followFrameRef.current) window.cancelAnimationFrame(followFrameRef.current)
+    followFrameRef.current = 0
+    followPendingRef.current = { ...NO_PENDING_FOLLOW }
+  }, [])
+
+  const cancelViewportSettleFrame = useCallback(() => {
+    if (timelineViewportSettleRafRef.current) window.cancelAnimationFrame(timelineViewportSettleRafRef.current)
+    timelineViewportSettleRafRef.current = 0
+  }, [])
+
+  const runFollowFrame = useCallback(() => {
+    followFrameRef.current = 0
+    const pending = followPendingRef.current
+    followPendingRef.current = { ...NO_PENDING_FOLLOW }
+    const timelineNode = timelineScrollRef.current
+    if (!timelineNode) return
+    const scrollHeight = Math.max(0, Math.ceil(Number(timelineNode.scrollHeight) || 0))
+    const clientHeight = Number(timelineNode.clientHeight) || 0
+    const plan = planTimelineFollowFrame({
+      pending,
+      wasNearBottom: timelineNearBottomRef.current,
+      previousScrollHeight: timelineScrollHeightRef.current,
+      scrollHeight,
+      clientHeight,
+      scrollTop: Number(timelineNode.scrollTop) || 0,
+    })
+    timelineScrollHeightRef.current = scrollHeight
+    if (plan.scroll) timelineNode.scrollTo({ top: scrollHeight, behavior: plan.scroll })
+    lastObservedScrollTopRef.current = plan.observedScrollTop
+    // Heights read for this frame become the observed layout, so a later upward scroll is not taken
+    // for a layout change that happened without a scroll event.
+    lastObservedScrollHeightRef.current = scrollHeight
+    lastObservedClientHeightRef.current = clientHeight
+    timelineNearBottomRef.current = plan.nearBottom
+    syncShowJumpToLatest(plan.showJumpToLatest)
+  }, [syncShowJumpToLatest, timelineNearBottomRef, timelineScrollRef])
+
+  // Signals and content growth share one frame: at most one layout read and one scroll per frame.
+  const scheduleFollowFrame = useCallback((kind, smooth = false) => {
+    const pending = followPendingRef.current
+    pending[kind] = true
+    if (smooth) pending.smooth = true
+    if (!followFrameRef.current) followFrameRef.current = window.requestAnimationFrame(runFollowFrame)
+  }, [runFollowFrame])
+
+  useEffect(() => cancelFollowFrame, [cancelFollowFrame])
 
   useEffect(() => {
     const timelineNode = timelineScrollRef.current
@@ -133,7 +263,15 @@ export function useChatPanelBottomAnchor({
     const updateNearBottom = () => {
       const currentScrollTop = Math.max(0, Number(timelineNode.scrollTop || 0))
       const distanceToBottom = getTimelineDistanceToBottom(timelineNode)
-      const movedUp = currentScrollTop < (
+      const layoutChanged = hasTimelineLayoutChanged({
+        scrollHeight: timelineNode.scrollHeight,
+        clientHeight: timelineNode.clientHeight,
+        previousScrollHeight: lastObservedScrollHeightRef.current,
+        previousClientHeight: lastObservedClientHeightRef.current,
+      })
+      lastObservedScrollHeightRef.current = timelineNode.scrollHeight
+      lastObservedClientHeightRef.current = timelineNode.clientHeight
+      const movedUp = !layoutChanged && currentScrollTop < (
         lastObservedScrollTopRef.current - CHAT_TIMELINE_UPWARD_INTENT_PX
       )
       if (timelineViewportFollowPendingRef.current && !movedUp) {
@@ -151,11 +289,10 @@ export function useChatPanelBottomAnchor({
         previousScrollTop: lastObservedScrollTopRef.current,
         currentScrollTop,
         distanceToBottom,
+        layoutChanged,
+        wasNearBottom: timelineNearBottomRef.current,
       })
-      if (movedUp && timelineAutoScrollRafRef.current) {
-        window.cancelAnimationFrame(timelineAutoScrollRafRef.current)
-        timelineAutoScrollRafRef.current = 0
-      }
+      if (movedUp) cancelFollowFrame()
       const didChange = (
         timelineNearBottomRef.current !== nearBottom
         || showJumpToLatestRef.current !== nextShowJumpToLatest
@@ -168,37 +305,77 @@ export function useChatPanelBottomAnchor({
     }
 
     lastObservedScrollTopRef.current = Math.max(0, Number(timelineNode.scrollTop || 0))
+    lastObservedScrollHeightRef.current = timelineNode.scrollHeight
+    lastObservedClientHeightRef.current = timelineNode.clientHeight
     updateNearBottom()
+    // Row remeasurement can clamp scrollTop upward without user input. Record
+    // deliberate scrollback before a simultaneous layout change can mask it.
+    const optOutOfFollow = () => {
+      if (!hasTimelineScrollback({ scrollTop: timelineNode.scrollTop })) return
+      timelineNearBottomRef.current = false
+      timelineViewportFollowPendingRef.current = false
+      syncShowJumpToLatest(true)
+      cancelFollowFrame()
+      cancelViewportSettleFrame()
+    }
+    const holdPosition = () => {
+      timelineNearBottomRef.current = false
+      timelineViewportFollowPendingRef.current = false
+      cancelFollowFrame()
+      cancelViewportSettleFrame()
+    }
+    const onWheel = (event) => { if (event.deltaY < 0) optOutOfFollow() }
+    const onKeyDown = (event) => {
+      if (!event.defaultPrevented && (['ArrowUp', 'PageUp', 'Home'].includes(event.key) || (event.key === ' ' && event.shiftKey))) optOutOfFollow()
+    }
+    const onPointerDown = (event) => {
+      const contentRight = timelineNode.getBoundingClientRect().left + timelineNode.clientWidth
+      if (event.target === timelineNode && event.clientX >= contentRight) optOutOfFollow()
+    }
+    let touchY = 0
+    const onTouchStart = (event) => { touchY = Number(event.touches[0]?.clientY || 0) }
+    const onTouchMove = (event) => {
+      const nextY = Number(event.touches[0]?.clientY || 0)
+      if (nextY > touchY + CHAT_TIMELINE_UPWARD_INTENT_PX) optOutOfFollow()
+      touchY = nextY
+    }
     timelineNode.addEventListener('scroll', updateNearBottom, { passive: true })
+    timelineNode.addEventListener('wheel', onWheel, { passive: true })
+    timelineNode.addEventListener(TIMELINE_HOLD_POSITION_EVENT, holdPosition)
+    timelineNode.addEventListener('keydown', onKeyDown)
+    timelineNode.addEventListener('pointerdown', onPointerDown)
+    timelineNode.addEventListener('touchstart', onTouchStart, { passive: true })
+    timelineNode.addEventListener('touchmove', onTouchMove, { passive: true })
     return () => {
       timelineNode.removeEventListener('scroll', updateNearBottom)
+      timelineNode.removeEventListener('wheel', onWheel)
+      timelineNode.removeEventListener(TIMELINE_HOLD_POSITION_EVENT, holdPosition)
+      timelineNode.removeEventListener('keydown', onKeyDown)
+      timelineNode.removeEventListener('pointerdown', onPointerDown)
+      timelineNode.removeEventListener('touchstart', onTouchStart)
+      timelineNode.removeEventListener('touchmove', onTouchMove)
     }
-  }, [activeThreadId, getTimelineDistanceToBottom, syncShowJumpToLatest, timelineScrollRef])
+  }, [activeThreadId, cancelFollowFrame, cancelViewportSettleFrame, getTimelineDistanceToBottom, syncShowJumpToLatest, timelineNearBottomRef, timelineScrollRef])
 
   const handleJumpToLatest = useCallback((forceInstant = false) => {
     const timelineNode = timelineScrollRef.current
     if (!timelineNode) return
 
-    let isDistant = false
-    const shouldForceInstant = forceInstant === true
+    const scrollHeight = Number(timelineNode.scrollHeight) || 0
+    const clientHeight = Number(timelineNode.clientHeight) || 0
+    const scrollTop = Math.max(0, Number(timelineNode.scrollTop) || 0)
+    // 2500px roughly equals 3-4 average length messages.
+    // If we are further than this, smooth scrolling takes too long and thrashes rendering.
+    const instant = forceInstant === true || scrollHeight - clientHeight - scrollTop > 2500
 
-    if (!shouldForceInstant) {
-      const distance = getTimelineDistanceToBottom(timelineNode)
-      // 2500px roughly equals 3-4 average length messages.
-      // If we are further than this, smooth scrolling takes too long and thrashes rendering.
-      if (distance > 2500) {
-        isDistant = true
-      }
-    }
-
-    timelineNode.scrollTo({
-      top: timelineNode.scrollHeight,
-      behavior: shouldForceInstant || isDistant ? 'auto' : 'smooth',
-    })
-    lastObservedScrollTopRef.current = Math.max(0, Number(timelineNode.scrollHeight || 0))
+    timelineNode.scrollTo({ top: scrollHeight, behavior: instant ? 'auto' : 'smooth' })
+    // Where the scroll lands (instant) or starts (smooth), without reading layout back.
+    lastObservedScrollTopRef.current = instant ? Math.max(0, scrollHeight - clientHeight) : scrollTop
+    lastObservedScrollHeightRef.current = scrollHeight
+    lastObservedClientHeightRef.current = clientHeight
     timelineNearBottomRef.current = true
     syncShowJumpToLatest(false)
-  }, [timelineScrollRef, getTimelineDistanceToBottom, syncShowJumpToLatest])
+  }, [timelineScrollRef, syncShowJumpToLatest, timelineNearBottomRef])
 
   const autoScrollSignal = useMemo(() => buildTimelineAutoScrollSignal({
     timeline,
@@ -211,11 +388,33 @@ export function useChatPanelBottomAnchor({
   ])
 
   useEffect(() => {
+    const nextUserMessageId = String(messages?.findLast((message) => message?.role === 'user')?.id || '')
+    const followNewPrompt = shouldFollowNewUserMessage({
+      previousMessageId: lastUserMessageIdRef.current,
+      nextMessageId: nextUserMessageId,
+      threadChanged: activeThreadId !== lastThreadIdRef.current,
+    })
+    lastUserMessageIdRef.current = nextUserMessageId
     if (activeThreadId !== lastThreadIdRef.current) {
       lastThreadIdRef.current = activeThreadId
-      requestAnimationFrame(() => handleJumpToLatest(true))
+      // A thread left scrolled back reopens where it was (the timeline restores the position);
+      // any other opens at its latest reply.
+      const leftView = peekTimelineView(activeThreadId)
+      if (leftView && !leftView.atBottom) {
+        timelineNearBottomRef.current = false
+        lastObservedScrollTopRef.current = leftView.scrollTop
+        syncShowJumpToLatest(true)
+      } else {
+        // Following from now on, before any frame: the new timeline builds its window for the end.
+        timelineNearBottomRef.current = true
+        requestAnimationFrame(() => handleJumpToLatest(true))
+      }
+    } else if (followNewPrompt) {
+      // Sending opts back into follow mode; subsequent deliberate scrollback
+      // still opts out through the existing wheel/keyboard/scroll handlers.
+      handleJumpToLatest(true)
     }
-  }, [activeThreadId, handleJumpToLatest])
+  }, [activeThreadId, messages, handleJumpToLatest, syncShowJumpToLatest, timelineNearBottomRef])
 
   useEffect(() => {
     const timelineNode = timelineScrollRef.current
@@ -225,35 +424,13 @@ export function useChatPanelBottomAnchor({
     const streamingJustFinished = timelineWasStreamingRef.current && !isStreamingNow
     timelineWasStreamingRef.current = isStreamingNow
     if (!timelineNearBottomRef.current) return undefined
-
-    if (timelineAutoScrollRafRef.current) {
-      window.cancelAnimationFrame(timelineAutoScrollRafRef.current)
-      timelineAutoScrollRafRef.current = 0
-    }
-
-    timelineAutoScrollRafRef.current = window.requestAnimationFrame(() => {
-      timelineAutoScrollRafRef.current = 0
-      if (getTimelineDistanceToBottom(timelineNode) > 1 || streamingJustFinished) {
-        timelineNode.scrollTo({
-          top: timelineNode.scrollHeight,
-          behavior: streamingJustFinished ? 'smooth' : 'auto',
-        })
-      }
-      lastObservedScrollTopRef.current = Math.max(0, Number(timelineNode.scrollTop || timelineNode.scrollHeight || 0))
-      syncTimelineFollowStateFromNode(timelineNode)
-    })
-
-    return () => {
-      if (timelineAutoScrollRafRef.current) {
-        window.cancelAnimationFrame(timelineAutoScrollRafRef.current)
-        timelineAutoScrollRafRef.current = 0
-      }
-    }
+    scheduleFollowFrame('signal', streamingJustFinished)
+    return undefined
   }, [
+    timelineNearBottomRef,
     autoScrollSignal,
-    getTimelineDistanceToBottom,
+    scheduleFollowFrame,
     streamingId,
-    syncTimelineFollowStateFromNode,
     timelineScrollRef,
   ])
 
@@ -285,31 +462,7 @@ export function useChatPanelBottomAnchor({
     }
 
     const scheduleContentFollow = () => {
-      if (disposed || timelineContentAutoScrollRafRef.current) return
-      timelineContentAutoScrollRafRef.current = window.requestAnimationFrame(() => {
-        timelineContentAutoScrollRafRef.current = 0
-        if (disposed) return
-
-        const previousScrollHeight = timelineScrollHeightRef.current
-        const nextScrollHeight = readScrollHeight()
-        timelineScrollHeightRef.current = nextScrollHeight
-
-        const action = resolveTimelineGrowthFollowAction({
-          wasNearBottom: timelineNearBottomRef.current,
-          previousScrollHeight,
-          nextScrollHeight,
-          distanceToBottom: getTimelineDistanceToBottom(timelineNode),
-        })
-
-        timelineNearBottomRef.current = action.nearBottom
-        syncShowJumpToLatest(action.showJumpToLatest)
-
-        if (!action.shouldScroll) return
-
-        timelineNode.scrollTo({ top: timelineNode.scrollHeight, behavior: 'auto' })
-        lastObservedScrollTopRef.current = Math.max(0, Number(timelineNode.scrollTop || timelineNode.scrollHeight || 0))
-        syncTimelineFollowStateFromNode(timelineNode)
-      })
+      if (!disposed) scheduleFollowFrame('growth')
     }
 
     timelineScrollHeightRef.current = readScrollHeight()
@@ -319,33 +472,25 @@ export function useChatPanelBottomAnchor({
       observeDirectChildren()
     }
 
+    // Growth inside a child resizes that child, which the ResizeObserver reports. This observer only
+    // notices children coming and going, so a streamed character does not wake it.
     if (typeof MutationObserver === 'function') {
       mutationObserver = new MutationObserver(() => {
         observeDirectChildren()
         scheduleContentFollow()
       })
-      mutationObserver.observe(timelineNode, {
-        childList: true,
-        characterData: true,
-        subtree: true,
-      })
+      mutationObserver.observe(timelineNode, { childList: true })
     }
 
     return () => {
       disposed = true
-      if (timelineContentAutoScrollRafRef.current) {
-        window.cancelAnimationFrame(timelineContentAutoScrollRafRef.current)
-        timelineContentAutoScrollRafRef.current = 0
-      }
       if (mutationObserver) mutationObserver.disconnect()
       if (resizeObserver) resizeObserver.disconnect()
       observedChildren.clear()
     }
   }, [
     activeThreadId,
-    getTimelineDistanceToBottom,
-    syncShowJumpToLatest,
-    syncTimelineFollowStateFromNode,
+    scheduleFollowFrame,
     timelineScrollRef,
   ])
 
@@ -356,20 +501,33 @@ export function useChatPanelBottomAnchor({
     let disposed = false
     const readClientHeight = () => Math.max(0, Math.ceil(Number(timelineNode.clientHeight) || 0))
 
+    // Scrolls to the end and records where it lands from values read before the write.
+    const scrollToEnd = () => {
+      const scrollHeight = Number(timelineNode.scrollHeight) || 0
+      const clientHeight = Number(timelineNode.clientHeight) || 0
+      timelineNode.scrollTo({ top: scrollHeight, behavior: 'auto' })
+      lastObservedScrollTopRef.current = Math.max(0, scrollHeight - clientHeight)
+    }
+
     const applyViewportResize = () => {
       const previousClientHeight = timelineClientHeightRef.current
       const nextClientHeight = readClientHeight()
       timelineClientHeightRef.current = nextClientHeight
+      lastObservedClientHeightRef.current = nextClientHeight
       const action = resolveTimelineViewportResizeFollowAction({
         wasNearBottom: timelineNearBottomRef.current || timelineViewportFollowPendingRef.current,
         previousClientHeight,
         nextClientHeight,
+        distanceToBottom: getTimelineDistanceToBottom(timelineNode),
       })
-      if (!action.shouldScroll || getTimelineDistanceToBottom(timelineNode) <= 1) return
+      if (action.settleAtBottom) {
+        syncTimelineFollowStateFromNode(timelineNode)
+        return
+      }
+      if (!action.shouldScroll) return
 
       timelineViewportFollowPendingRef.current = true
-      timelineNode.scrollTo({ top: timelineNode.scrollHeight, behavior: 'auto' })
-      lastObservedScrollTopRef.current = Math.max(0, Number(timelineNode.scrollTop || 0))
+      scrollToEnd()
       if (timelineViewportSettleRafRef.current) {
         window.cancelAnimationFrame(timelineViewportSettleRafRef.current)
       }
@@ -377,10 +535,11 @@ export function useChatPanelBottomAnchor({
         timelineViewportSettleRafRef.current = window.requestAnimationFrame(() => {
           timelineViewportSettleRafRef.current = 0
           if (disposed || !timelineViewportFollowPendingRef.current) return
-          timelineNode.scrollTo({ top: timelineNode.scrollHeight, behavior: 'auto' })
-          lastObservedScrollTopRef.current = Math.max(0, Number(timelineNode.scrollTop || 0))
+          scrollToEnd()
           timelineViewportFollowPendingRef.current = false
-          syncTimelineFollowStateFromNode(timelineNode)
+          // Landed at the end: no need to read the distance back.
+          timelineNearBottomRef.current = true
+          syncShowJumpToLatest(false)
         })
       })
     }
@@ -429,8 +588,10 @@ export function useChatPanelBottomAnchor({
       timelineViewportFollowPendingRef.current = false
     }
   }, [
+    timelineNearBottomRef,
     activeThreadId,
     getTimelineDistanceToBottom,
+    syncShowJumpToLatest,
     syncTimelineFollowStateFromNode,
     timelineScrollRef,
   ])

@@ -40,12 +40,12 @@ test('attachment action IPC exposes scoped versioned handlers without accepting 
   assert.equal(handlers.has('v1:attachments:copy'), true)
   assert.deepEqual(calls[0], [
     'copy',
-    { attachmentId: 'att_1', data: '', fileName: 'notes.txt', mediaType: '', kind: 'file' },
+    { attachmentId: 'att_1', fileName: 'notes.txt', mediaType: '', kind: 'file' },
     { projectId: 'project_1', threadId: 'thread_1' },
   ])
   assert.deepEqual(calls[4], [
     'openWith',
-    { attachmentId: 'att_1', data: '', fileName: 'notes.txt', mediaType: '', kind: 'file' },
+    { attachmentId: 'att_1', fileName: 'notes.txt', mediaType: '', kind: 'file' },
     'app_cursor',
     { projectId: 'project_1', threadId: 'thread_1' },
   ])

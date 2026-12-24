@@ -11,16 +11,15 @@ const { getDb, closeDb } = await import('../../src/main/memory/db.mjs')
 const { SCHEMA_VERSION } = await import('../../src/main/memory/db-migrations.mjs')
 const {
   cleanupProviderBudgetProfiles,
-  clearAllProviderBudgetProfiles,
   getProviderBudgetProfile,
-  resetProviderBudgetProfiles,
-  summarizeProviderBudgetProfiles,
   touchProviderBudgetProfileResolution,
   upsertProviderBudgetObservation,
 } = await import('../../src/main/api-clients/provider-budget-store.mjs')
 const {
   resolveLearnedProviderBudgetProfile,
 } = await import('../../src/main/chat/provider-prompt-budget-profile.mjs')
+
+const clearProfiles = () => getDb().prepare('DELETE FROM provider_budget_profiles').run()
 
 function isNativeDbLoadError(err) {
   const message = String(err?.message || '')
@@ -41,7 +40,7 @@ test('provider budget store migrates schema and merges repeated observations per
     const db = getDb()
     assert.equal(Number(db.pragma('user_version', { simple: true }) || 0), SCHEMA_VERSION)
 
-    clearAllProviderBudgetProfiles()
+    clearProfiles()
 
     const first = upsertProviderBudgetObservation({
       providerId: 'anthropic',
@@ -114,7 +113,7 @@ test('provider budget store migrates schema and merges repeated observations per
 
 test('learned budget resolution skips expired rows and cleanup preserves recently resolved scoped rows', async (t) => {
   try {
-    clearAllProviderBudgetProfiles()
+    clearProfiles()
     const nowMs = Date.UTC(2026, 3, 16, 12, 0, 0)
     const expiredObservedAt = nowMs - (120 * 24 * 60 * 60 * 1000)
 
@@ -193,157 +192,9 @@ test('learned budget resolution skips expired rows and cleanup preserves recentl
   }
 })
 
-test('provider budget reset can target one scoped identity without clearing sibling rows', async (t) => {
-  try {
-    clearAllProviderBudgetProfiles()
-
-    upsertProviderBudgetObservation({
-      providerId: 'anthropic',
-      organizationId: 'org_reset',
-      workspaceId: 'ws_one',
-      credentialFingerprint: 'sha256:reset',
-      observationSource: 'success_response',
-      modelId: 'claude-sonnet-4-6',
-      observedAt: 1_000,
-      inputTpmLimit: 30_000,
-      rawHeaders: {
-        'anthropic-organization-id': 'org_reset',
-        'anthropic-workspace-id': 'ws_one',
-        'anthropic-ratelimit-input-tokens-limit': '30000',
-      },
-    })
-    upsertProviderBudgetObservation({
-      providerId: 'anthropic',
-      organizationId: 'org_reset',
-      workspaceId: 'ws_two',
-      credentialFingerprint: 'sha256:reset',
-      observationSource: 'success_response',
-      modelId: 'claude-sonnet-4-6',
-      observedAt: 2_000,
-      inputTpmLimit: 80_000,
-      rawHeaders: {
-        'anthropic-organization-id': 'org_reset',
-        'anthropic-workspace-id': 'ws_two',
-        'anthropic-ratelimit-input-tokens-limit': '80000',
-      },
-    })
-
-    assert.equal(resetProviderBudgetProfiles({
-      providerId: 'anthropic',
-      organizationId: 'org_reset',
-      workspaceId: 'ws_one',
-      credentialFingerprint: 'sha256:reset',
-    }), 1)
-
-    assert.equal(getProviderBudgetProfile({
-      providerId: 'anthropic',
-      organizationId: 'org_reset',
-      workspaceId: 'ws_one',
-      credentialFingerprint: 'sha256:reset',
-    }), null)
-    assert.equal(getProviderBudgetProfile({
-      providerId: 'anthropic',
-      organizationId: 'org_reset',
-      workspaceId: 'ws_two',
-      credentialFingerprint: 'sha256:reset',
-    })?.inputTpmLimit, 80_000)
-  } catch (err) {
-    if (isNativeDbLoadError(err)) {
-      t.skip('better-sqlite3 native binding is unavailable for this Node runtime')
-      return
-    }
-    throw err
-  }
-})
-
-test('provider budget summary stays renderer-safe while surfacing lifecycle counts and timestamps', async (t) => {
-  try {
-    clearAllProviderBudgetProfiles()
-    const nowMs = Date.UTC(2026, 3, 17, 12, 0, 0)
-    const staleObservedAt = nowMs - (10 * 24 * 60 * 60 * 1000)
-    const expiredObservedAt = nowMs - (45 * 24 * 60 * 60 * 1000)
-
-    const activeProfile = upsertProviderBudgetObservation({
-      providerId: 'anthropic',
-      organizationId: 'org_live',
-      workspaceId: 'ws_live',
-      credentialFingerprint: 'sha256:live',
-      observationSource: 'success_response',
-      modelId: 'claude-sonnet-4-6',
-      observedAt: nowMs - (2 * 60 * 60 * 1000),
-      inputTpmLimit: 40_000,
-      rawHeaders: {
-        'anthropic-organization-id': 'org_live',
-        'anthropic-workspace-id': 'ws_live',
-        'anthropic-ratelimit-input-tokens-limit': '40000',
-      },
-    })
-    upsertProviderBudgetObservation({
-      providerId: 'anthropic',
-      organizationId: 'org_stale',
-      workspaceId: 'ws_stale',
-      credentialFingerprint: 'sha256:stale',
-      observationSource: 'success_response',
-      modelId: 'claude-sonnet-4-6',
-      observedAt: staleObservedAt,
-      inputTpmLimit: 30_000,
-      rawHeaders: {
-        'anthropic-organization-id': 'org_stale',
-        'anthropic-workspace-id': 'ws_stale',
-        'anthropic-ratelimit-input-tokens-limit': '30000',
-      },
-    })
-    upsertProviderBudgetObservation({
-      providerId: 'anthropic',
-      organizationId: 'org_expired',
-      workspaceId: 'ws_expired',
-      credentialFingerprint: 'sha256:expired',
-      observationSource: 'success_response',
-      modelId: 'claude-sonnet-4-6',
-      observedAt: expiredObservedAt,
-      inputTpmLimit: 20_000,
-      rawHeaders: {
-        'anthropic-organization-id': 'org_expired',
-        'anthropic-workspace-id': 'ws_expired',
-        'anthropic-ratelimit-input-tokens-limit': '20000',
-      },
-    })
-
-    assert.equal(touchProviderBudgetProfileResolution(activeProfile, {
-      resolvedAt: nowMs - (30 * 60 * 1000),
-    }), 1)
-
-    const summary = summarizeProviderBudgetProfiles({
-      providerId: 'anthropic',
-      nowMs,
-    })
-
-    assert.deepEqual(summary, {
-      providerId: 'anthropic',
-      totalCount: 3,
-      activeCount: 1,
-      staleCount: 1,
-      expiredCount: 1,
-      pruneEligibleCount: 0,
-      invalidCount: 0,
-      manualOverrideCount: 0,
-      lastObservedAt: nowMs - (2 * 60 * 60 * 1000),
-      lastResolvedAt: nowMs - (30 * 60 * 1000),
-    })
-    assert.equal('credentialFingerprint' in summary, false)
-    assert.equal('lastResponseHeaders' in summary, false)
-  } catch (err) {
-    if (isNativeDbLoadError(err)) {
-      t.skip('better-sqlite3 native binding is unavailable for this Node runtime')
-      return
-    }
-    throw err
-  }
-})
-
 test('learned budget profile does not borrow another scoped row when credential scope is ambiguous', async (t) => {
   try {
-    clearAllProviderBudgetProfiles()
+    clearProfiles()
 
     upsertProviderBudgetObservation({
       providerId: 'anthropic',
@@ -391,7 +242,7 @@ test('learned budget profile does not borrow another scoped row when credential 
 
 test('learned budget profile returns the exact scoped row when org/workspace are provided', async (t) => {
   try {
-    clearAllProviderBudgetProfiles()
+    clearProfiles()
     const recentObservedAtTwo = Date.now() - (60 * 60 * 1000)
     const recentObservedAtOne = recentObservedAtTwo - (24 * 60 * 60 * 1000)
 

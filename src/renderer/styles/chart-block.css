@@ -1,0 +1,330 @@
+.chart-card {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-surface-border) 50%, transparent);
+  border-radius: 6px;
+  background: var(--color-surface-raised);
+}
+
+.chart-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.chart-title {
+  color: var(--color-text-primary);
+  font-size: var(--chat-prose-body-size);
+  line-height: 1.35;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.chart-subtitle,
+.chart-note {
+  color: var(--color-text-secondary);
+  font-size: var(--chat-code-label-size);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.chart-note {
+  margin: 0;
+}
+
+.chart-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.chart-body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--chat-code-label-size);
+}
+
+.chart-plot {
+  position: relative;
+  border-radius: 3px;
+  outline: none;
+  touch-action: pan-y;
+}
+
+.chart-plot:focus-visible {
+  outline: 2px solid var(--color-accent, currentColor);
+  outline-offset: 2px;
+}
+
+.chart-plot svg {
+  display: block;
+  overflow: visible;
+}
+
+.chart-plot text {
+  font-size: var(--chat-code-label-size);
+  font-family: inherit;
+}
+
+.chart-grid {
+  stroke: var(--color-surface-border);
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart-baseline {
+  stroke: var(--color-text-subtle);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart-guide {
+  stroke: var(--color-text-subtle);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart-hover-band {
+  fill: var(--color-text-primary);
+  fill-opacity: 0.06;
+}
+
+.chart-tick,
+.chart-category,
+.chart-axis-title {
+  fill: var(--color-text-secondary);
+}
+
+.chart-tick {
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-direct-label {
+  fill: var(--color-text-primary);
+}
+
+.chart-dot {
+  stroke: var(--color-surface-raised);
+  stroke-width: 2;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+}
+
+.chart-legend li {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-legend-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 4px 16px;
+}
+
+.chart-legend-value {
+  margin-left: auto;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-legend-share {
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 2px;
+}
+
+.chart-tooltip {
+  position: absolute;
+  z-index: 5;
+  width: max-content;
+  max-width: min(220px, 100%);
+  padding: 6px 8px;
+  border: 1px solid var(--color-surface-border);
+  border-radius: 6px;
+  background: var(--color-surface-panel);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--color-overlay-scrim) 30%, transparent);
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.chart-tooltip-title {
+  margin-bottom: 2px;
+  color: var(--color-text-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-tooltip-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chart-tooltip-value {
+  margin-left: auto;
+  padding-left: 10px;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chart-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+
+.chart-stat {
+  min-width: 0;
+}
+
+.chart-stat dt {
+  color: var(--color-text-secondary);
+  font-size: var(--chat-code-label-size);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.chart-stat dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.chart-stat-value {
+  color: var(--color-text-primary);
+  font-size: calc(var(--chat-prose-body-size) * 1.45);
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.chart-stat-change {
+  color: var(--color-text-secondary);
+  font-size: var(--chat-code-label-size);
+  line-height: 1.35;
+}
+
+.chart-placeholder {
+  display: flex;
+  width: 100%;
+  margin: 14px 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--color-surface-border) 50%, transparent);
+  border-radius: 6px;
+  background: var(--color-surface-raised);
+  color: var(--color-text-subtle);
+  font-size: var(--chat-code-label-size);
+}
+
+.chart-placeholder-in-card {
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+
+.chart-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.chart-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  color: var(--color-text-primary);
+  font-size: var(--chat-code-label-size);
+  line-height: 1.4;
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-surface-border) 55%, transparent);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.chart-table thead th {
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.chart-table tbody th {
+  font-weight: 400;
+}
+
+.chart-table th[data-numeric='true'],
+.chart-table td[data-numeric='true'] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  .chart-mark,
+  .chart-dot,
+  .chart-pattern {
+    forced-color-adjust: none;
+  }
+
+  .chart-mark {
+    fill: var(--chart-pattern, CanvasText);
+    stroke: CanvasText;
+    stroke-width: 1;
+  }
+
+  .chart-swatch {
+    width: 12px;
+    height: 12px;
+  }
+
+  .chart-line {
+    stroke: CanvasText;
+  }
+
+  .chart-dot {
+    fill: var(--chart-pattern, CanvasText);
+    stroke: CanvasText;
+  }
+
+  .chart-grid,
+  .chart-baseline,
+  .chart-guide {
+    stroke: GrayText;
+  }
+
+  .chart-plot text {
+    fill: CanvasText;
+  }
+}

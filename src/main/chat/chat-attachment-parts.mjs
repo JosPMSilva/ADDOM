@@ -1,7 +1,8 @@
 import { trimText } from './tool-event-mapper.mjs'
 import { readCachedAttachmentBase64 } from '../attachments/attachment-cache.mjs'
+import { archivedToolImage } from './tool-message-capture.mjs'
+import { inlinePlainTextAttachment } from './plain-text-attachment.mjs'
 
-const MAX_TIMELINE_USER_PARTS = 16
 const MAX_TIMELINE_TEXT_PART_CHARS = 6_000
 const MAX_TIMELINE_IMAGE_INLINE_BASE64_CHARS = 7_000
 const TIMELINE_IMAGE_CHUNK_BASE64_CHARS = 6_000
@@ -81,9 +82,11 @@ function createTimelineImagePart(part = {}) {
     : (chunkedImage.length > 0 ? { imageChunks: chunkedImage } : {})
   if (!imagePayload.image && !imagePayload.imageChunks) return null
 
+  const fileName = String(part?.filename || part?.fileName || '').trim()
   return {
     type: 'image',
     mediaType,
+    ...(fileName ? { filename: fileName } : {}),
     ...imagePayload,
   }
 }
@@ -98,6 +101,7 @@ function createTimelineFilePart(part = {}) {
       type: 'file',
       attachmentId,
       kind: 'file',
+      ...(part.pdfText ? { pdfText: part.pdfText } : {}),
       ...(mediaType ? { mediaType } : {}),
       ...(filename ? { filename } : {}),
       ...(previewUrl ? { previewUrl } : {}),
@@ -141,7 +145,6 @@ export function buildPersistedUserContentParts(rawContent) {
   if (!Array.isArray(rawContent)) return []
   const parts = []
   for (const part of rawContent) {
-    if (parts.length >= MAX_TIMELINE_USER_PARTS) break
     const type = String(part?.type || '').trim().toLowerCase()
     if (type === 'text') {
       const textPart = createTimelineTextPart(part)
@@ -205,6 +208,7 @@ async function hydrateUserContentPartForModel(part = {}, attachmentReadCache = n
       resolvedKind === 'image' ? 'image/png' : 'application/octet-stream',
     )
     if (resolvedKind === 'image') {
+      const filename = String(readResult.fileName || source.filename || source.fileName || '').trim()
       const localPath = String(readResult.absolutePath || '').trim()
       if (preferLocalImagePaths && localPath) {
         return {
@@ -216,6 +220,7 @@ async function hydrateUserContentPartForModel(part = {}, attachmentReadCache = n
       return {
         type: 'image',
         mediaType: resolvedMediaType,
+        ...(filename ? { filename } : {}),
         image: String(readResult.base64 || ''),
       }
     }
@@ -229,7 +234,8 @@ async function hydrateUserContentPartForModel(part = {}, attachmentReadCache = n
   }
 
   if (type === 'image') {
-    const parsedImage = parseAttachmentDataPayload(source.image || '')
+    const rawInline = source.image || (Array.isArray(source.imageChunks) ? source.imageChunks.join('') : '')
+    const parsedImage = parseAttachmentDataPayload(rawInline)
     const mediaType = normalizeAttachmentMediaType(
       source.mediaType || source.mimeType || parsedImage.mediaType || '',
       'image/png',
@@ -239,11 +245,13 @@ async function hydrateUserContentPartForModel(part = {}, attachmentReadCache = n
     return {
       type: 'image',
       mediaType,
+      ...(source.filename || source.fileName ? { filename: String(source.filename || source.fileName) } : {}),
       image: base64,
     }
   }
 
-  const parsedData = parseAttachmentDataPayload(source.data || '')
+  const rawFileData = source.data || (Array.isArray(source.dataChunks) ? source.dataChunks.join('') : '')
+  const parsedData = parseAttachmentDataPayload(rawFileData)
   const mediaType = normalizeAttachmentMediaType(
     source.mediaType || source.mimeType || parsedData.mediaType || '',
     'application/octet-stream',
@@ -261,24 +269,100 @@ async function hydrateUserContentPartForModel(part = {}, attachmentReadCache = n
   }
 }
 
-export async function hydrateHistoryAttachmentsForModel(messages = [], {
+export function partNeedsAttachmentHydration(part) {
+  if (!part || typeof part !== 'object') return false
+  return Boolean(
+    normalizeAttachmentId(part.attachmentId || '')
+    || (Array.isArray(part.imageChunks) && part.imageChunks.length > 0)
+    || (Array.isArray(part.dataChunks) && part.dataChunks.length > 0),
+  )
+}
+
+export function messagesNeedAttachmentHydration(messages = []) {
+  return Array.isArray(messages) && messages.some((row) => (
+    String(row?.role || '').trim() === 'user'
+    && Array.isArray(row.content)
+    && row.content.some(partNeedsAttachmentHydration)
+  ))
+}
+
+// Hydrates only parts that still hold an unexpanded attachment reference or chunked payload,
+// leaving unrelated user rows, long text parts, and part metadata untouched.
+export async function hydratePendingAttachmentsForModel(messages = [], {
   preferLocalImagePaths = false,
+  inlineTextFiles = true,
 } = {}) {
   const rows = Array.isArray(messages) ? messages : []
   const attachmentReadCache = new Map()
   const hydratedRows = []
   for (const message of rows) {
     const role = String(message?.role || '').trim()
+    if (role !== 'user' || !Array.isArray(message?.content) || !message.content.some(partNeedsAttachmentHydration)) {
+      hydratedRows.push(message)
+      continue
+    }
+    const nextParts = []
+    for (const part of message.content) {
+      if (!partNeedsAttachmentHydration(part)) {
+        nextParts.push(part)
+        continue
+      }
+      const hydrated = await hydrateUserContentPartForModel(part, attachmentReadCache, {
+        preferLocalImagePaths,
+      })
+      if (hydrated) nextParts.push(inlineTextFiles && hydrated.type === 'file' ? inlinePlainTextAttachment(hydrated) : hydrated)
+    }
+    hydratedRows.push({ ...message, content: nextParts })
+  }
+  return hydratedRows
+}
+
+// A tool result's image is saved beside the history, not in it. Later turns send it again exactly
+// as the first request did: a request that adds or drops an image is no longer the cached prefix.
+async function restoreToolResultImages(message, attachmentReadCache) {
+  const content = []
+  for (const part of message.content) {
+    const saved = archivedToolImage(part)
+    if (!saved) { content.push(part); continue }
+    const id = saved.image.attachmentId
+    if (!attachmentReadCache.has(id)) attachmentReadCache.set(id, await readCachedAttachmentBase64(id))
+    const read = attachmentReadCache.get(id)
+    content.push(read?.ok && read.base64 ? { ...part, output: { type: 'content', value: [
+      { type: 'text', text: saved.text },
+      { type: 'media', data: String(read.base64), mediaType: String(saved.image.mediaType || read.mediaType) },
+    ] } } : part)
+  }
+  return { ...message, content }
+}
+
+export async function hydrateHistoryAttachmentsForModel(messages = [], {
+  preferLocalImagePaths = false,
+  inlineTextFiles = true,
+  deferFile = null,
+} = {}) {
+  const rows = Array.isArray(messages) ? messages : []
+  const attachmentReadCache = new Map()
+  const hydratedRows = []
+  for (const message of rows) {
+    const role = String(message?.role || '').trim()
+    if (role === 'tool' && Array.isArray(message.content) && message.content.some(archivedToolImage)) {
+      hydratedRows.push(await restoreToolResultImages(message, attachmentReadCache))
+      continue
+    }
     if (role !== 'user' || !Array.isArray(message?.content)) {
       hydratedRows.push(message)
       continue
     }
     const nextParts = []
     for (const part of message.content) {
+      if (part?.type === 'file' && deferFile?.(part)) {
+        nextParts.push(part)
+        continue
+      }
       const hydrated = await hydrateUserContentPartForModel(part, attachmentReadCache, {
         preferLocalImagePaths,
       })
-      if (hydrated) nextParts.push(hydrated)
+      if (hydrated) nextParts.push(inlineTextFiles && hydrated.type === 'file' ? inlinePlainTextAttachment(hydrated) : hydrated)
     }
     if (nextParts.length === 0) {
       hydratedRows.push({ ...message, content: '' })

@@ -1,6 +1,5 @@
 import { executeTool } from '../tools/fs-tools.mjs'
 import {
-  executeApplyPatchOperation,
   resolveApplyPatchPreview,
 } from '../tools/apply-patch-core.mjs'
 
@@ -91,17 +90,15 @@ async function executeOpenAIApplyPatch({
   toolInput = {},
   signal = undefined,
   fileSystemHostFullAccess = false,
+  fileRevisionContext,
 } = {}) {
-  const execResult = await executeApplyPatchOperation({
-    projectRoot,
-    toolInput,
-    signal,
-    fileSystemHostFullAccess,
+  const execResult = await executeTool(projectRoot, 'apply_patch', toolInput, {
+    signal, fileSystemHostFullAccess, fileRevisionContext,
   })
   return {
     result: {
       status: 'completed',
-      output: String(execResult?.message || ''),
+      output: String(execResult?.result || ''),
     },
     isError: false,
     writeArtifactTool: {
@@ -124,6 +121,7 @@ export async function executeOpenAILocalRuntimeTool({
   commandSafety = null,
   commandSafetyOverride = null,
   fileSystemHostFullAccess = false,
+  fileRevisionContext,
   onOutputChunk = null,
 } = {}) {
   const normalizedToolName = String(toolName || '').trim().toLowerCase()
@@ -143,6 +141,7 @@ export async function executeOpenAILocalRuntimeTool({
       toolInput,
       signal,
       fileSystemHostFullAccess,
+      fileRevisionContext,
     })
   }
   throw new Error(`Unsupported OpenAI local runtime tool: ${normalizedToolName || 'unknown'}`)

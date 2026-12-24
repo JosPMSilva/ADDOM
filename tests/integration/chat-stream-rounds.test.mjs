@@ -58,9 +58,7 @@ test('runToolCallBatchForRound preserves the resolved prompt budget profile for 
       getBaseRevisionId: () => '',
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
-      executeProviderNativeToolCall: async () => ({}),
       extractPrefixedMetaFromResultText: () => '',
-      buildToolRecoveryPrompt: () => '',
       recordInspectedPathForTurn: () => {},
     },
   })

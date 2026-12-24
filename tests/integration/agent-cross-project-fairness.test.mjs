@@ -107,10 +107,10 @@ test('a saturated provider does not block an eligible entry from another provide
   }
 })
 
-test('OpenAI, Anthropic, OpenRouter, and Cursor entries share the managed scheduler without provider branching', () => {
+test('entries from different providers share the managed scheduler without provider branching', () => {
   const db = createSchedulerDatabase()
   try {
-    const providerIds = ['openai-account', 'anthropic', 'openrouter', 'cursor']
+    const providerIds = ['openai-account', 'anthropic', 'openrouter', 'google']
     const governor = createAgentResourceGovernor({
       maxGlobalLiveAgents: 4,
       maxProviderLiveAgents: Object.fromEntries(providerIds.map((providerId) => [providerId, 1])),

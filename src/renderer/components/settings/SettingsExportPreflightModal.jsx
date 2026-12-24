@@ -49,7 +49,7 @@ export default function SettingsExportPreflightModal({
           footer={footer}
         >
           <div className="flex flex-col">
-            <label className="flex cursor-pointer items-start gap-2 border-b border-surface-border/55 py-2.5">
+            <label className="flex cursor-pointer items-start gap-2 border-b border-surface-border py-2.5">
               <input type="checkbox" checked={Boolean(preserveCitations)} onChange={(event) => onTogglePreserveCitations(Boolean(event.target.checked))} className="mt-0.5 accent-accent" />
               <span className="text-xs text-text-secondary">
                 {t('settings:blocks.dataReset.exportPreflight.preserveCitationsLabel', {

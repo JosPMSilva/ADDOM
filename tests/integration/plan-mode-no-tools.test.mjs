@@ -2,8 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   normalizeChatMode,
-  resolveTurnTools,
-  buildModeSystemPrompt,
+  describeModeToolCeiling,
   resolveModeCapability,
 } from '../../src/main/chat/turn-mode.mjs'
 
@@ -14,27 +13,13 @@ test('chat mode normalization accepts thinking and defaults unknown to execute',
   assert.equal(normalizeChatMode('unknown'), 'execute')
 })
 
-test('Thinking and Plan expose only their canonical capability ceilings', () => {
-  const tools = resolveTurnTools('thinking', 'full_access', true, () => ({
-    read_file: { description: 'read', inputSchema: {} },
-    fetch_page: { description: 'web', inputSchema: {} },
-    question_user: { description: 'question', inputSchema: {} },
-    plan_read: { description: 'plan read', inputSchema: {} },
-    plan_update: { description: 'plan update', inputSchema: {} },
-    write_file: { description: 'write', inputSchema: {} },
-    run_command: { description: 'command', inputSchema: {} },
-  }))
-  assert.deepEqual(Object.keys(tools).sort(), ['fetch_page', 'plan_read', 'question_user', 'read_file'])
-
-  const planTools = resolveTurnTools('plan', 'full_access', true, () => ({
-    ...tools,
-    plan_update: { description: 'plan update', inputSchema: {} },
-    plan_document_write: { description: 'plan document', inputSchema: {} },
-    write_file: { description: 'write', inputSchema: {} },
-  }))
-  assert.deepEqual(Object.keys(planTools).sort(), [
-    'fetch_page', 'plan_document_write', 'plan_read', 'plan_update', 'question_user', 'read_file',
-  ])
+test('Thinking and Plan allow only their canonical capability ceilings', () => {
+  const names = ['fetch_page', 'plan_document_write', 'plan_read', 'question_user', 'read_file', 'run_command', 'write_file']
+  const allowed = mode => names.filter(name => resolveModeCapability(name, mode).allowed)
+  assert.deepEqual(allowed('thinking'), ['fetch_page', 'plan_read', 'question_user', 'read_file'])
+  assert.deepEqual(allowed('plan'), ['fetch_page', 'plan_document_write', 'plan_read', 'question_user', 'read_file'])
+  // The plan workflow, plan state included, runs only in Plan; Execute records progress with task_list_write.
+  assert.deepEqual(allowed('execute'), names.filter(name => !name.startsWith('plan_')))
 })
 
 test('canonical capability policy defaults unknown tools to denied outside Execute', () => {
@@ -42,8 +27,8 @@ test('canonical capability policy defaults unknown tools to denied outside Execu
     ['thinking', 'read_file', true],
     ['thinking', 'webSearch', true],
     ['thinking', 'imageView', true],
-    ['thinking', 'plan_update', false],
-    ['plan', 'plan_update', true],
+    ['thinking', 'plan_direction_update', false],
+    ['plan', 'plan_direction_update', true],
     ['plan', 'plan_document_write', true],
     ['plan', 'fileChange', false],
     ['plan', 'commandExecution', false],
@@ -58,37 +43,14 @@ test('canonical capability policy defaults unknown tools to denied outside Execu
   }
 })
 
-test('execute mode delegates to tools factory with permission mode', () => {
-  let receivedPermissionMode = null
-  let receivedDelegationAvailability = null
-  const tools = resolveTurnTools('execute', 'autonomy', true, (permissionMode, delegationAvailable) => {
-    receivedPermissionMode = permissionMode
-    receivedDelegationAvailability = delegationAvailable
-    return {
-      read_file: { description: 'read', inputSchema: {} },
-    }
-  })
-
-  assert.equal(receivedPermissionMode, 'autonomy')
-  assert.equal(receivedDelegationAvailability, true)
-  assert.ok(tools.read_file)
-})
-
-test('mode prompt appends plan/thinking prompts only in matching modes', () => {
-  const base = 'BASE'
-  const planPrompt = 'PLAN'
-  const thinkingPrompt = 'THINKING'
-
-  assert.equal(
-    buildModeSystemPrompt(base, { plan: planPrompt, thinking: thinkingPrompt }, 'plan'),
-    'BASE\n\nPLAN',
-  )
-  assert.equal(
-    buildModeSystemPrompt(base, { plan: planPrompt, thinking: thinkingPrompt }, 'thinking'),
-    'BASE\n\nTHINKING',
-  )
-  assert.equal(
-    buildModeSystemPrompt(base, { plan: planPrompt, thinking: thinkingPrompt }, 'execute'),
-    'BASE',
-  )
+test('the stated tool ceiling names only tools the mode allows', () => {
+  assert.equal(describeModeToolCeiling('execute'), '')
+  for (const mode of ['plan', 'thinking']) {
+    const named = describeModeToolCeiling(mode).match(/\b[a-z]+(?:_[a-z]+)+\b/g)
+    assert.ok(named.includes('list_background_commands'), mode)
+    for (const toolName of named) assert.equal(resolveModeCapability(toolName, mode).allowed, true, `${mode}: ${toolName}`)
+  }
+  assert.match(describeModeToolCeiling('plan'), /plan_document_write/)
+  assert.match(describeModeToolCeiling('plan'), /update_instructions/)
+  assert.doesNotMatch(describeModeToolCeiling('thinking'), /plan_direction_update|plan_document_write|update_instructions/)
 })

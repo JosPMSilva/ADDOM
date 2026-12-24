@@ -1,4 +1,5 @@
 import React from 'react'
+import Icon from '../ui/Icon.jsx'
 
 function asNonNegativeInteger(value = 0) {
   const numeric = Number(value)
@@ -12,10 +13,7 @@ function getSearchStatusLabel(result = {}, labels = {}) {
   const current = Number.isFinite(resultIndex) && resultIndex >= 0
     ? resultIndex + 1
     : 1
-  const template = labels.searchResultCount || '{{current}}/{{total}}'
-  return template
-    .replace('{{current}}', String(current))
-    .replace('{{total}}', String(resultCount))
+  return labels.searchResultCount?.(current, resultCount) || `${current}/${resultCount}`
 }
 
 export default function TerminalSearchBar({
@@ -44,6 +42,7 @@ export default function TerminalSearchBar({
       data-ui="terminal-search-bar"
       onMouseDown={stopPointerPropagation}
       onPointerDown={stopPointerPropagation}
+      onContextMenu={stopPointerPropagation}
     >
       <input
         ref={inputRef}
@@ -79,9 +78,7 @@ export default function TerminalSearchBar({
         aria-label={labels.searchPrevious || 'Previous match'}
         title={labels.searchPrevious || 'Previous match'}
       >
-        <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5">
-          <path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Icon name="caret-up" size={14} />
       </button>
       <button
         type="button"
@@ -90,9 +87,7 @@ export default function TerminalSearchBar({
         aria-label={labels.searchNext || 'Next match'}
         title={labels.searchNext || 'Next match'}
       >
-        <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5">
-          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Icon name="caret-down" size={14} />
       </button>
       <button
         type="button"
@@ -101,9 +96,7 @@ export default function TerminalSearchBar({
         aria-label={labels.searchClose || 'Close search'}
         title={labels.searchClose || 'Close search'}
       >
-        <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5">
-          <path d="M5 5l6 6M11 5l-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
+        <Icon name="x" size={14} />
       </button>
     </div>
   )

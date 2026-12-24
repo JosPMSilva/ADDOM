@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import {
-  calculateAgentUsageRollups,
-} from '../../src/main/agents/agent-usage-accounting.mjs'
+import { calculateAgentUsageRollups } from '../../src/main/agents/agent-usage-accounting.mjs'
 import {
   addUsage as addLegacyUsage,
   createUsage as createLegacyUsage,
@@ -119,4 +117,53 @@ test('legacy MoA aggregation preserves scoped provenance and excludes unknown to
     reasoningTokens: 0,
     totalTokens: 0,
   })
+})
+
+test('measured usage preserves priced API spending alongside account usage and unknown prices', () => {
+  const total = createLegacyUsage()
+  for (const usage of [
+    { costUsd: 0, costAvailable: false, costBasis: 'included_in_plan', authMethod: 'account' },
+    { costUsd: 0.02, costAvailable: true, costBasis: 'reported_tokens', authMethod: 'api_key' },
+    { costUsd: 0, costAvailable: false, costBasis: 'unavailable', authMethod: 'api_key' },
+    { costUsd: 0.03, costAvailable: true, costBasis: 'reported_tokens', authMethod: 'api_key' },
+  ])
+    addLegacyUsage(total, { ...usage, inputTokens: 10, outputTokens: 5, totalTokens: 15 })
+  assert.equal(total.costUsd, 0.05)
+  assert.equal(total.costAvailable, true)
+  assert.equal(total.costBasis, 'partial_reported_tokens')
+  assert.notEqual(total.authMethod, 'account')
+})
+
+test('nested measured rollups retain partial pricing after adding another priced attempt', () => {
+  const nodes = [makeAgentNode({ id: 'agent_root' }), makeAgentNode({ id: 'agent_a', parentNodeId: 'agent_root' })]
+  const attempts = [false, true, true].map((costAvailable, index) =>
+    makeAgentAttempt('agent_a', {
+      id: `attempt_agent_a_${index + 1}`,
+      attemptNumber: index + 1,
+      usage: makeAgentUsage('exclusive', {
+        costAvailable,
+        costUsd: costAvailable ? 0.01 : 0,
+        costBasis: costAvailable ? 'reported_tokens' : 'unavailable',
+        authMethod: 'api_key',
+      }),
+    }),
+  )
+  const { run } = calculateAgentUsageRollups({ nodes, attempts, rootNodeId: 'agent_root' })
+  assert.equal(run.inclusive.costAvailable, true)
+  assert.equal(run.inclusive.costUsd, 0.02)
+  assert.equal(run.inclusive.costBasis, 'partial_reported_tokens')
+})
+
+test('local agent rollups retain no-charge provenance until mixed with a paid route', () => {
+  const usage = { inputTokens: 10, outputTokens: 5, totalTokens: 15, costUsd: 0, costAvailable: true, costBasis: 'local_no_charge' }
+  const total = createLegacyUsage()
+  addLegacyUsage(total, usage)
+  addLegacyUsage(total, usage)
+  assert.equal(total.costBasis, 'local_no_charge')
+  const nodes = [makeAgentNode({ id: 'agent_root' })]
+  const attempts = [makeAgentAttempt('agent_root', { usage: makeAgentUsage('exclusive', usage) })]
+  assert.equal(calculateAgentUsageRollups({ nodes, attempts, rootNodeId: 'agent_root' }).run.inclusive.costBasis, 'local_no_charge')
+  addLegacyUsage(total, { ...usage, costUsd: 0.01, costBasis: 'reported_tokens' })
+  assert.equal(total.costBasis, 'reported_tokens')
+  assert.equal(total.costUsd, 0.01)
 })

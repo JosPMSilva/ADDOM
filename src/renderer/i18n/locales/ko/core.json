@@ -1,8 +1,119 @@
 {
+  "slashCommands": {
+    "descriptions": {
+      "compact": "이 대화를 요약합니다.",
+      "agent": "저장된 에이전트 하나에 작업을 맡깁니다.",
+      "agents": "저장된 에이전트 여러 개에 작업을 맡깁니다.",
+      "pipeline": "저장된 워크플로를 나열하거나 실행합니다.",
+      "council": "여러 모델의 답변을 비교합니다.",
+      "review": "코드 검토를 실행합니다.",
+      "auto-compact": "이 공급자가 대화를 압축하는 시점을 설정합니다.",
+      "shortcuts": "키보드 단축키를 보여 줍니다."
+    },
+    "categories": {
+      "Context": "컨텍스트",
+      "Agents": "에이전트",
+      "Automation": "자동화",
+      "Review": "검토",
+      "Help": "도움말"
+    },
+    "menu": "슬래시 명령",
+    "invalidCompact": "/compact 또는 /compact :: <prompt>를 사용하세요.",
+    "pipelineSteps": "{{total}}단계",
+    "localCommandBusy": "이 명령을 사용하기 전에 활성 턴이 끝날 때까지 기다리세요.",
+    "autoCompact": {
+      "unsupported": "/auto-compact를 사용하기 전에 공급자를 선택하세요.",
+      "invalid": "설정하려면 /auto-compact 300k, 기본값으로 되돌리려면 /auto-compact off, 확인하려면 /auto-compact를 사용하세요.",
+      "showDefault": "{{provider}}은(는) 기본 시점에 압축합니다.",
+      "show": "{{provider}}은(는) {{tokens}} 토큰에서 압축합니다.",
+      "showAboveWindow": "{{provider}}은(는) {{tokens}} 토큰으로 설정되어 있지만, 이 모델은 늦어도 {{max}}에서 압축하므로 그 지점에서 압축합니다.",
+      "aboveWindow": "{{tokens}}은(는) 이 모델의 최대값({{max}} 토큰)을 넘습니다. 컨텍스트 창의 나머지는 응답과 다음 턴을 위해 남겨 둡니다. {{max}} 이하로 선택하세요.",
+      "saveFailed": "자동 압축 설정을 저장할 수 없습니다. 다시 시도하세요.",
+      "cleared": "{{provider}}이(가) 기본 압축 시점으로 돌아갔습니다.",
+      "saved": "{{provider}}은(는) 다음 라운드부터 {{tokens}} 토큰에서 압축합니다.",
+      "savedPending": "{{provider}}은(는) {{tokens}} 토큰에서 압축합니다. 이 모델의 컨텍스트 창을 아직 알 수 없으며, 이 값은 창보다 작을 때만 적용됩니다.",
+      "showPending": "{{provider}}은(는) {{tokens}} 토큰으로 설정되어 있습니다. 이 모델의 컨텍스트 창을 아직 알 수 없으며, 이 값은 창보다 작을 때만 적용됩니다."
+    }
+  },
+  "messageActions": {
+    "copy": "복사",
+    "copied": "복사됨",
+    "copyFailed": "복사 실패",
+    "edit": "새 메시지로 편집",
+    "retry": "다시 시도",
+    "retryHint": "이 요청을 처음부터 다시 실행합니다",
+    "replaceTitle": "현재 초안을 바꿀까요?",
+    "replaceDescription": "현재 초안과 첨부 파일이 이 메시지로 바뀝니다. 보내기 전에 확인하세요.",
+    "replace": "초안 바꾸기",
+    "selectionActions": "선택한 텍스트",
+    "addToComposer": "메시지 입력란에 추가"
+  },
+  "webSources": {
+    "title": "출처",
+    "opened": "열어 본 페이지",
+    "found": "검색 결과"
+  },
+  "editorBrowser": {
+    "quickOpen": "빠른 열기 ({{shortcut}})",
+    "searchProject": "프로젝트 검색 ({{shortcut}})",
+    "newFile": "새 파일",
+    "newFolder": "새 폴더",
+    "rename": "이름 변경",
+    "delete": "삭제",
+    "open": "열기",
+    "revealInExplorer": "파일 탐색기에서 보기",
+    "copyPath": "경로 복사",
+    "copyRelativePath": "상대 경로 복사",
+    "fileActions": "파일 작업",
+    "filePath": "프로젝트 내부 경로",
+    "query": "검색",
+    "scope": "종속성과 생성된 폴더는 제외됩니다. 텍스트 검색은 바이너리와 2 MB 초과 파일을 건너뜁니다.",
+    "resultsLimit": "일부 결과가 생략되었습니다. 검색 범위를 좁히세요.",
+    "noResults": "결과가 없습니다.",
+    "unsavedWarning": "영향받는 탭의 저장하지 않은 편집은 버려집니다.",
+    "failed": "파일 작업을 완료하지 못했습니다. 프로젝트 경로를 확인하고 존재하지 않는 대상을 사용하세요.",
+    "confirmPermanentDelete": "{{filePath}}을(를) 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다.",
+    "confirmRename": "{{filePath}}의 이름을 {{newPath}}(으)로 변경할까요?"
+  },
+  "gitCommitDetails": {
+    "localScope": "로컬 스테이징, 커밋, 브랜치. pull과 push는 이 패널 밖에서 관리합니다.",
+    "authorIdentity": "작성자: {{name}} <{{email}}>",
+    "committerIdentity": "커밋 실행자: {{name}} <{{email}}>",
+    "missingIdentity": "Git 신원 정보를 사용할 수 없습니다. 커밋 전에 Git 이름과 이메일을 설정하세요."
+  },
+  "systemLanguage": "시스템 기본값",
+  "providerAvailability": "사용 불가",
+  "planProgress": {
+    "title": "구현 진행 상황",
+    "steps": "{{total}}개 단계 중 {{completed}}개 완료",
+    "unrecorded": "구현이 승인되었습니다. 진행 상황이 아직 기록되지 않았습니다.",
+    "running": "진행 중"
+  },
+  "planProfileDescriptions": {
+    "implementation": "순서가 있는 코드 변경 및 검증.",
+    "technicalDesign": "아키텍처, 계약 및 절충점.",
+    "investigation": "질문, 증거 및 결정 기준.",
+    "deepImplementation": "의존성, 마이그레이션, 배포 및 테스트 계층."
+  },
+  "artifactReview": {
+    "editor": "사용자 (편집기)",
+    "change": "변경",
+    "rollbackTitle": "리비전을 복원할까요?",
+    "rollbackMessage": "리비전 {{rev}}을 {{filePath}}에 복원할까요? 디스크의 현재 파일을 바꿉니다. 편집기의 저장하지 않은 변경은 포함되지 않습니다.",
+    "restore": "리비전 복원"
+  },
+  "threadTransfer": {
+    "saved": "대화 내보내기를 저장했습니다.",
+    "chooseFile": "파일 선택…",
+    "importedTitle": "{{title}} (가져옴)"
+  },
   "app": {
     "singleInstanceNotice": {
       "message": "ADDOM이 이미 열려 있습니다. 기존 창으로 전환했습니다.",
       "dismiss": "알림 닫기"
+    },
+    "rendererRecoveredNotice": {
+      "message": "디스플레이 충돌 후 ADDOM이 창을 다시 불러왔습니다."
     },
     "workspacePanelSkeleton": {
       "ariaLabel": "{{panelLabel}} 로드 중",
@@ -15,12 +126,12 @@
     },
     "leaveWorkspace": {
       "title": "저장되지 않은 변경사항",
-      "message": "You have unsaved files. Choose how to proceed before switching projects.",
+      "message": "저장하지 않은 파일이 있습니다. 프로젝트를 전환하기 전에 처리 방법을 선택하세요.",
       "noUnsavedFiles": "저장되지 않은 파일이 없습니다.",
       "cancel": "취소",
-      "discardAndLeave": "Discard & Switch",
+      "discardAndLeave": "버리고 전환",
       "saving": "저장 중...",
-      "saveAllAndLeave": "Save All & Switch"
+      "saveAllAndLeave": "모두 저장하고 전환"
     },
     "confirmDialog": {
       "messageFallback": "계속하시겠습니까?",
@@ -35,15 +146,27 @@
       "memory": "Memory 패널",
       "settings": "설정 패널",
       "agents": "에이전트 패널",
-      "projectEntry": "Project entry"
+      "projectEntry": "프로젝트 목록"
     }
   },
   "companionDock": {
-    "resize": "컴패니언 크기 조정",
-    "views": "컴패니언 보기",
+    "resize": "패널 크기 조정",
+    "views": "열린 패널",
     "restoreSplit": "분할 보기 복원",
-    "focus": "컴패니언에 집중",
-    "close": "컴패니언 보기 닫기",
+    "focus": "패널 확장",
+    "backToChat": "채팅으로 돌아가기",
+    "viewsBottom": "열린 패널, 아래",
+    "moveToTop": "위로 이동",
+    "moveToBottom": "아래로 이동",
+    "tabActions": "패널 탭 작업",
+    "morePanels": "패널 더 보기 ({{number}})",
+    "hiddenPanels": "숨겨진 패널",
+    "resizeAreas": "위아래 패널 크기 조정",
+    "resizeAreasHint": "드래그하여 크기를 조정합니다. 두 번 클릭하면 초기화됩니다.",
+    "releaseToExpand": "놓으면 확장됩니다",
+    "resizeBrowserHint": "드래그하여 크기를 조정합니다. 두 번 클릭하면 확장됩니다.",
+    "dropBelow": "여기에 놓으면 아래에 표시됩니다",
+    "dropHere": "여기에 놓으면 여기로 이동합니다",
     "document": {
       "search": "문서 검색",
       "missing": "이 문서는 더 이상 존재하지 않습니다.",
@@ -56,140 +179,291 @@
       "savedCopy": "사본 저장됨: {{path}}",
       "saveCopyFailed": "사본을 저장하지 못했습니다. 다른 위치를 선택하고 다시 시도하세요.",
       "stalePlan": "계획이 변경되었습니다. 사본을 저장하기 전에 다시 불러오세요.",
+      "planChanged": "이 보기가 열려 있는 동안 계획이 변경되었습니다. 이제 최신 버전을 표시합니다. 확인한 후 다시 시도하세요.",
       "openInEditor": "편집기에서 열기",
       "reveal": "파일 탐색기에 표시",
       "reload": "문서 다시 불러오기",
       "loading": "문서 불러오는 중…",
       "retry": "다시 시도",
-        "implementPlan": "Implement",
-        "changePlaceholder": "Describe the change…",
-        "resizeChangeEditor": "Resize change editor",
-        "addChange": "Add change",
-        "annotateChange": "Annotate change",
-        "reviewHint": "Hover a paragraph to suggest a change.",
-        "changeCount": "{{count}} changes",
-        "undoLastChange": "Undo latest change",
-        "submitChanges": "Submit changes",
-        "pendingChanges": "Pending plan changes",
-        "removeChange": "Remove change"
+      "implementPlan": "구현",
+      "terminatePlan": "계획 종료",
+      "changePlaceholder": "변경 사항 설명…",
+      "resizeChangeEditor": "변경 편집기 크기 조절",
+      "addChange": "변경 추가",
+      "annotateChange": "변경에 주석 달기",
+      "revisionChanged": "{count, plural, one {이 버전에서 #곳이 변경되었으며 아래에 표시됩니다.} other {이 버전에서 #곳이 변경되었으며 아래에 표시됩니다.}}",
+      "revisionRemoved": "{count, plural, one {#곳이 삭제되었습니다.} other {#곳이 삭제되었습니다.}}",
+      "showRemovedText": "삭제된 텍스트 표시",
+      "hideRemovedText": "삭제된 텍스트 숨기기",
+      "reviewHint": "문단에 마우스를 올려 변경을 제안하세요.",
+      "planCopyBehind": "이 리비전은 프로젝트 사본에 저장되지 않았습니다.",
+      "changeCount": "{count, plural, one {변경 #개} other {변경 #개}}",
+      "undoLastChange": "최근 변경 취소",
+      "submitChanges": "변경 제출",
+      "pendingChanges": "대기 중인 계획 변경",
+      "removeChange": "변경 삭제"
     }
   },
   "startup": {
     "bootstrapFailure": {
-      "eyebrow": "Startup failed",
-      "title": "ADDOM could not finish starting.",
-      "messageFallback": "Renderer bootstrap failed",
-      "reload": "Reload app"
+      "eyebrow": "시작 실패",
+      "title": "ADDOM을 시작하지 못했습니다.",
+      "messageFallback": "렌더러 초기화 실패",
+      "reload": "앱 새로고침"
     }
   },
   "sourceControl": {
     "openProject": "프로젝트 폴더를 열어 변경 사항을 검사하세요.",
     "navigationFailed": "Source Control에서 선택한 파일을 열 수 없습니다.",
-    "refresh": "새로 고치다",
+    "refresh": "새로 고침",
     "loading": "변경사항 로드 중...",
     "noRepo": "이 workspace는 git 저장소 내부에 없습니다.",
-    "clean": "일하는 나무가 깨끗합니다.",
+    "clean": "변경 사항 없음",
+    "cleanDetail": "이 프로젝트의 모든 내용이 커밋되었습니다.",
     "emptyFilter": "현재 필터와 일치하는 파일이 없습니다.",
     "filters": {
       "all": "모두",
-      "staged": "Staged",
-      "unstaged": "Unstaged",
+      "staged": "스테이징됨",
       "conflicted": "충돌",
-      "untracked": "추적되지 않음"
+      "untracked": "추적되지 않음",
+      "menuLabel": "변경 사항 필터"
     },
     "search": {
       "label": "변경된 파일 검색",
-      "placeholder": "변경된 파일 검색"
+      "placeholder": "변경된 파일 검색",
+      "close": "검색 닫기"
     },
     "groups": {
-      "staged": "Staged",
-      "unstaged": "Unstaged"
+      "staged": "스테이징됨",
+      "changed": "변경됨"
     },
     "actions": {
       "stageFile": "파일 스테이징",
       "unstageFile": "파일 스테이징 해제",
+      "discardFile": "변경 사항 취소",
       "stageAll": "모두 스테이징",
       "unstageAll": "모두 스테이징 해제"
     },
+    "discard": {
+      "title": "변경 사항을 취소할까요?",
+      "message": "{{path}}이(가) 마지막으로 스테이징되었거나 커밋된 버전으로 돌아갑니다. 스테이징되지 않은 변경 사항은 사라지며 복구할 수 없습니다."
+    },
     "summary": {
       "title": "변경 사항",
-      "branch": "Branch: {{branch}}",
+      "branch": "브랜치: {{branch}}",
       "repoState": "{{repoRoot}}",
       "chips": {
-        "staged": "Staged",
-        "unstaged": "Unstaged",
+        "staged": "스테이징됨",
+        "unstaged": "스테이징되지 않음",
         "conflicts": "충돌"
       }
     },
     "commit": {
-      "title": "Commit",
+      "title": "커밋",
       "description": "staged 변경 사항에서만 commit를 생성합니다.",
-      "pending": "Committing...",
-      "action": "Commit",
+      "pending": "커밋 중…",
+      "action": "커밋",
       "placeholder": "Commit 메시지",
-      "disabledPlaceholder": "Stage files to enable commit authoring"
+      "disabledPlaceholder": "커밋할 파일을 스테이징하세요",
+      "stagedCount": "{count, plural, =0 {스테이징된 항목 없음} other {파일 #개 스테이징됨}}",
+      "committed": "커밋됨:",
+      "resolveFirst": "먼저 충돌을 해결하세요",
+      "rebaseMessage": "Git은 각 커밋의 메시지를 그대로 둡니다",
+      "continueRebase": "리베이스 계속",
+      "continueCherryPick": "체리픽 계속",
+      "continueRevert": "되돌리기 계속",
+      "commitAndContinue": "커밋하고 계속",
+      "skip": "이 커밋 건너뛰기",
+      "nothingToCommit": "이 커밋에 스테이징된 변경 사항이 없습니다"
     },
     "entry": {
-      "renameFrom": "{{path}}에서"
+      "renameFrom": "{{path}}에서",
+      "status": {
+        "conflicted": "충돌",
+        "submodule": "하위 모듈",
+        "binary": "바이너리",
+        "renamed": "이름 변경",
+        "copied": "복사",
+        "deleted": "삭제",
+        "untracked": "추적 안 됨",
+        "added": "추가",
+        "modified": "수정",
+        "changed": "변경"
+      }
     },
     "detail": {
-      "stage": "Stage: {{scope}}",
+      "kinds": {
+        "deletedStaged": {
+          "title": "삭제된 파일",
+          "summary": "스테이징된 삭제로 파일이 인덱스에서 제거되어 마지막 커밋의 내용을 표시합니다."
+        },
+        "deletedUnstaged": {
+          "title": "삭제된 파일",
+          "summary": "작업 트리에서 파일이 삭제되어 인덱스의 내용을 표시합니다."
+        },
+        "renamed": {
+          "title": "이름이 바뀐 파일",
+          "summary": "버전 관리에서 이 변경을 이름 바꾸기로 추적합니다. 이전 경로와 새 경로가 함께 표시됩니다."
+        },
+        "copied": {
+          "title": "복사된 파일",
+          "summary": "버전 관리에서 이 변경을 복사로 추적합니다. 텍스트 비교에서 경로 변경이 명확히 드러납니다."
+        },
+        "binary": {
+          "title": "바이너리 파일",
+          "summary": "바이너리 파일은 편집기에서 텍스트 비교로 표시되지 않습니다."
+        },
+        "submodule": {
+          "title": "하위 모듈",
+          "summary": "하위 모듈 변경은 텍스트 조각이 아니라 커밋 포인터로 추적됩니다."
+        },
+        "tooLarge": {
+          "title": "큰 변경",
+          "summary": "변경 내용이 너무 커서 diff로 표시할 수 없습니다."
+        }
+      },
       "loading": "SCM 세부정보 로드 중...",
-      "title": "SCM 세부 사항",
+      "back": "뒤로",
       "path": "길:",
       "previousPath": "이전 경로:",
       "previewSource": "미리보기 소스:",
       "indexCommit": "색인 commit:",
-      "worktreeCommit": "Worktree commit:",
-      "dirtyWorktree": "Dirty worktree:",
+      "worktreeCommit": "작업 트리 커밋:",
+      "dirtyWorktree": "미커밋 변경이 있는 작업 트리:",
       "actions": {
         "restoring": "복원 중...",
         "restoreFile": "파일 복원",
-        "unstaging": "Unstaging...",
-        "unstageDeletion": "Unstage deletion",
-        "unstageRename": "Unstage 이름 바꾸기"
+        "unstaging": "스테이징 해제 중…",
+        "unstageDeletion": "삭제 스테이징 해제",
+        "unstageRename": "이름 변경 스테이징 해제"
       }
     },
     "common": {
       "yes": "예",
       "no": "아니요"
+    },
+    "conflict": {
+      "yours": "내 쪽",
+      "incoming": "들어오는 쪽",
+      "keepMenu": "유지…",
+      "markResolved": "해결됨으로 표시",
+      "markResolvedAnyway": "그래도 해결됨으로 표시",
+      "readyHint": "남은 충돌 표시가 없습니다",
+      "readyLabel": "준비됨",
+      "text": "양쪽이 같은 줄을 바꿨습니다. 각 충돌에서 유지…로 남길 쪽을 고르거나, 파일을 편집해 {{open}}, {{middle}}, {{close}} 줄을 지우세요. 그런 다음 해결됨으로 표시하세요.",
+      "ready": "남은 충돌 표시가 없습니다. 파일 내용을 확인한 다음 해결됨으로 표시하세요.",
+      "tooLarge": "이 파일은 너무 커서 여기에 표시할 수 없습니다. 편집기에서 열어 원하는 내용을 남기고 충돌 표시를 삭제한 다음 해결됨으로 표시하세요.",
+      "askAgent": "에이전트에게 요청",
+      "left": "{count, plural, other {남은 충돌 #개}}",
+      "bothDeleted": "양쪽 모두 이 파일을 삭제했습니다.",
+      "deleteChange": "{{deleter}}에서 이 파일을 삭제했고 {{changer}}에서 변경했습니다. 변경된 파일을 유지하거나 삭제하세요.",
+      "keepFile": "파일 유지",
+      "deleteFile": "파일 삭제",
+      "binary": "양쪽 모두 이 바이너리 파일을 변경했습니다. 한쪽을 그대로 유지하세요.",
+      "keepSide": "{{side}} 유지",
+      "agentRequest": "{{path}}의 병합 충돌을 해결해 주세요({{from}}). 맞는 부분은 양쪽을 합치고, 충돌 표시를 제거한 다음, 각 쪽에서 무엇을 유지했는지 알려 주세요. 제가 검토하고 해결됨으로 표시할 수 있도록 파일을 스테이징하지 마세요.",
+      "agentFrom": {
+        "merge": "{{incoming}}을(를) {{current}}에 병합하는 중",
+        "rebase": "{{current}}을(를) {{incoming}} 위로 리베이스하는 중",
+        "cherryPickFrom": "{{incoming}}의 커밋 {{commit}}을(를) 적용하는 중",
+        "cherryPick": "커밋 {{commit}}을(를) 적용하는 중",
+        "revert": "커밋 {{commit}}을(를) 되돌리는 중",
+        "stash": "스태시한 변경 사항을 적용하는 중",
+        "conflicts": "Git 명령이 남긴 것"
+      },
+      "keepBoth": "둘 다 유지",
+      "oneSideOnly": "이 파일은 {{side}}에만 있으며, 대개 이름 변경 때문입니다. 유지하거나 삭제하세요."
+    },
+    "operation": {
+      "merge": "{{incoming}}을(를) {{current}}에 병합하는 중입니다.",
+      "rebase": "{{current}}을(를) {{incoming}} 위로 리베이스하는 중입니다.",
+      "cherryPickFrom": "{{incoming}}의 커밋 {{commit}}을(를) 적용하는 중입니다.",
+      "cherryPick": "커밋 {{commit}}을(를) 적용하는 중입니다.",
+      "revert": "커밋 {{commit}}을(를) 되돌리는 중입니다.",
+      "stash": "스태시한 변경 사항을 적용하는 중입니다.",
+      "left": "{count, plural, other {커밋하려면 파일 #개를 더 해결해야 합니다.}}",
+      "leftContinue": "{count, plural, other {리베이스를 계속하려면 파일 #개를 더 해결해야 합니다.}}",
+      "resolved": "모든 충돌이 해결되었습니다.",
+      "more": "추가 작업",
+      "abort": {
+        "merge": "병합 중단",
+        "rebase": "리베이스 중단",
+        "cherryPick": "체리픽 중단",
+        "revert": "되돌리기 중단"
+      },
+      "abortTitle": {
+        "merge": "병합을 중단할까요?",
+        "rebase": "리베이스를 중단할까요?",
+        "cherryPick": "체리픽을 중단할까요?",
+        "revert": "되돌리기를 중단할까요?"
+      },
+      "abortMessage": "Git이 브랜치와 파일을 시작 전 상태로 되돌립니다. 해결하면서 바꾼 내용은 사라집니다.",
+      "abortConfirm": "중단",
+      "stashKept": "스태시한 변경 사항을 적용했습니다. 다시 필요할 때를 위해 Git이 스태시를 남겨 두었습니다.",
+      "keepStash": "유지",
+      "dropStash": "스태시 삭제",
+      "dropStashTitle": "스태시를 삭제할까요?",
+      "dropStashMessage": "Git이 적용한 스태시를 삭제합니다. 그 변경 사항은 이미 파일에 들어 있습니다.",
+      "dropStashConfirm": "삭제",
+      "conflicts": "Git이 충돌로 멈췄습니다.",
+      "pausedCherryPick": "{count, plural, other {체리픽이 일시 중지되었습니다. 적용할 커밋이 #개 남았습니다.}}",
+      "pausedRevert": "{count, plural, other {되돌리기가 일시 중지되었습니다. 되돌릴 커밋이 #개 남았습니다.}}",
+      "waitTurn": "여기서 에이전트가 작업 중입니다. 한쪽 유지, 계속, 중단은 끝날 때까지 기다립니다."
+    },
+    "branch": {
+      "menu": "브랜치",
+      "newName": "새 브랜치 이름",
+      "newNamePlaceholder": "{{branch}}에서 새 브랜치",
+      "waitTurn": "여기서 에이전트 턴이 실행 중입니다. 끝날 때까지 전환은 기다립니다.",
+      "waitOperation": {
+        "merge": "브랜치를 바꾸려면 병합을 마치거나 중단하세요.",
+        "rebase": "브랜치를 바꾸려면 리베이스를 마치거나 중단하세요.",
+        "cherryPick": "브랜치를 바꾸려면 체리픽을 마치거나 중단하세요.",
+        "revert": "브랜치를 바꾸려면 되돌리기를 마치거나 중단하세요."
+      },
+      "waitUnsaved": "브랜치를 바꾸려면 편집기의 저장하지 않은 탭을 저장하세요.",
+      "loading": "브랜치를 읽는 중…",
+      "otherWorktrees": "다른 워크트리에서 열림",
+      "missingFolder": "폴더 없음",
+      "create": "{{branch}}에서 브랜치 만들기…",
+      "createHere": "이 커밋에서 브랜치 만들기…",
+      "copy": "브랜치 이름 복사",
+      "detachedAt": "{{commit}}에서 분리됨"
+    },
+    "dismissError": "닫기",
+    "selection": {
+      "selected": "선택됨",
+      "count": "{{count}}개 선택됨",
+      "stage": "선택한 파일 스테이징",
+      "unstage": "선택한 파일 스테이징 해제",
+      "hint": "{{key}}+클릭 또는 Shift+클릭으로 여러 파일 선택"
     }
   },
   "terminal": {
     "common": {
       "cancel": "취소",
       "user": "사용자",
-      "ai": "일체 포함",
+      "ai": "AI",
       "session": "세션",
-      "host": "주인",
-      "workspace": "Workspace",
-      "shell": "shell",
-      "terminal": "terminal",
-      "terminalTitle": "Terminal",
-      "threadPrefix": "Thread",
+      "host": "호스트",
+      "workspace": "작업 공간",
+      "shell": "셸",
+      "terminal": "터미널",
+      "terminalTitle": "터미널",
+      "threadPrefix": "스레드",
       "status": {
-        "closing": "폐쇄",
+        "closing": "닫는 중",
         "ended": "종료됨",
-        "closed": "닫은",
-        "live": "살다",
-        "failed": "실패한",
-        "terminated": "종료됨"
+        "closed": "닫힘",
+        "live": "실행 중",
+        "failed": "실패",
+        "terminated": "강제 종료됨"
       },
       "timestamp": {
         "closedPrefix": "닫은",
         "startedPrefix": "시작됨"
       },
-      "suggestion": {
-        "dismissed": "해고됨",
-        "suggested": "제안",
-        "none": "제안 없음"
-      }
-    },
-    "memorySuggestion": {
-      "title": "터미널 정보를 저장할까요?",
-      "scopeLabel": "메모리 범위",
-      "projectMemory": "프로젝트 메모리",
-      "save": "정보 저장"
+      "save": "저장"
     },
     "banner": {
       "thisPlatform": "이 플랫폼",
@@ -215,10 +489,10 @@
       "sessionState": {
         "archived": "보관됨",
         "ended": "종료됨",
-        "closed": "닫은",
-        "live": "살다"
+        "closed": "닫힘",
+        "live": "실행 중"
       },
-      "workspaceShell": "Workspace shell",
+      "workspaceShell": "작업 공간 셸",
       "startTitle": "terminal 세션 시작",
       "unavailableTitle": "Chat terminal를 사용할 수 없습니다",
       "startDescription": "여기에서 terminal를 열어 로그를 검사하고, 프로젝트 명령을 실행하거나, AI가 동일한 shell에서 계속되도록 하세요.",
@@ -226,7 +500,7 @@
       "startingSession": "세션 시작 중...",
       "createSession": "세션 생성",
       "readOnly": "읽기 전용",
-      "model": "Model",
+      "model": "모델",
       "workspaceRoot": "workspace 루트",
       "trimmed": "트리밍됨",
       "clickToFocus": "클릭하여 집중하세요",
@@ -234,38 +508,39 @@
       "aria": {
         "archivedViewport": "보관된 terminal 뷰포트",
         "interactiveViewport": "대화형 terminal 뷰포트",
-        "terminalActions": "Terminal 작업"
+        "terminalActions": "Terminal 작업",
+        "input": "터미널 입력",
+        "tooMuchOutput": "읽어 주기에 출력이 너무 많습니다. 터미널 줄을 이동하며 읽으세요."
       },
       "context": {
         "copy": "복사",
         "paste": "반죽",
         "selectAll": "모두 선택",
         "buffer": "완충기",
-        "copyVisibleOutput": "Copy visible output",
-        "copyFullScrollback": "Copy full scrollback",
-        "pasteAsSingleLine": "Paste as single line",
-        "clear": "Clear",
-        "zoomIn": "Zoom in",
-        "zoomOut": "Zoom out",
-        "zoomReset": "Reset zoom",
+        "copyVisibleOutput": "보이는 출력 복사",
+        "copyFullScrollback": "스크롤백 전체 복사",
+        "pasteAsSingleLine": "한 줄로 붙여넣기",
+        "clear": "지우기",
+        "zoomIn": "확대",
+        "zoomOut": "축소",
+        "zoomReset": "확대/축소 초기화",
         "terminalFontSize": "{{size}}px",
-        "sendOutputToChat": "Send output to chat",
-        "explainLastError": "Explain last error",
-        "summarizeSession": "Summarize session",
-        "saveSnapshotToMemory": "Save snapshot to notes",
-        "cut": "Cut selection"
+        "sendOutputToChat": "출력을 채팅으로 보내기",
+        "explainLastError": "최근 오류 설명",
+        "summarizeSession": "세션 요약",
+        "cut": "선택 영역 잘라내기"
       },
       "search": {
-        "placeholder": "Search terminal output",
-        "previous": "Previous match",
-        "next": "Next match",
-        "close": "Close search",
-        "noMatches": "No matches",
+        "placeholder": "터미널 출력 검색",
+        "previous": "이전 일치 항목",
+        "next": "다음 일치 항목",
+        "close": "검색 닫기",
+        "noMatches": "일치 항목 없음",
         "resultCount": "{{current}}/{{total}}"
       },
       "pasteConfirm": {
-        "title": "Confirm large paste",
-        "message": "Paste {{count}} lines into the terminal? This can run multiple commands at once."
+        "title": "대량 붙여넣기 확인",
+        "message": "터미널에 {{count}}줄을 붙여넣을까요? 여러 명령이 한 번에 실행될 수 있습니다."
       }
     },
     "dock": {
@@ -273,99 +548,91 @@
         "approval": "승인",
         "approvalSuffix": "승인",
         "denied": "거부됨",
-        "userTakeover": "사용자 제어",
+        "userTakeover": "직접 제어 중",
         "aiWaiting": "AI 대기",
         "aiControlling": "AI 제어 중",
-        "running": "달리기"
+        "running": "실행 중"
       },
       "announcements": {
         "userTakeoverActive": "사용자가 이 shell을 제어하고 있습니다.",
         "takeoverRequired": "입력을 시작하려면 이 terminal를 가져가세요."
       },
-      "resize": "terminal 도크 크기 조정",
-      "tablistAriaLabel": "Thread terminal 세션",
+      "shellsMenu": "셸",
       "unread": "읽히지 않는",
       "terminalSessions": "Terminal 세션",
       "workspaceRoot": "workspace 루트",
       "control": {
-        "aiControlsShell": "AI가 이 shell를 제어합니다. 입력하기 전에 인계받습니다.",
-        "userControlsShell": "현재 이 shell를 제어하고 있습니다.",
-        "typingBlockedUntilTakeover": "인계를 확인할 때까지 입력이 차단됩니다.",
-        "aiWaitingForUser": "AI는 계속하기 전에 사용자 확인을 기다리고 있습니다."
+        "aiControlsShell": "AI가 이 셸을 제어하고 있습니다. 입력하기 전에 제어권을 가져오세요.",
+        "takeoverActiveNotice": "제어를 가져왔습니다. 이제 키보드 입력이 이 세션으로 전달됩니다.",
+        "yourShell": "내 셸",
+        "userControlsShell": "현재 이 셸을 직접 제어하고 있습니다.",
+        "typingBlockedUntilTakeover": "제어권 전환을 확인할 때까지 입력이 차단됩니다.",
+        "aiWaitingForUser": "AI가 계속하기 전에 확인을 기다리고 있습니다.",
+        "letAiUseShellDescription": "AI가 이 셸에 입력하고 명령을 실행하도록 허용합니다. 언제든지 다시 제어권을 가져올 수 있습니다."
       },
       "browser": {
-        "title": "Terminal 브라우저",
-        "subtitle": "현재 Thread / 기타 라이브 / 연혁",
+        "title": "터미널 세션",
+        "subtitle": "이 대화 · 다른 대화 · 기록",
         "sections": {
-          "currentThread": "현재 Thread",
-          "otherLive": "기타 라이브",
-          "history": "역사"
+          "currentThread": "이 대화",
+          "otherLive": "다른 대화",
+          "history": "기록"
         },
         "empty": {
-          "currentThread": "아직 이 thread에 연결된 라이브 또는 보류 중인 terminal 세션이 없습니다.",
-          "otherLive": "현재 다른 threads에는 실시간 terminal 활동이 없습니다.",
+          "currentThread": "아직 이 스레드에 연결된 라이브 또는 보류 중인 terminal 세션이 없습니다.",
+          "otherLive": "현재 다른 스레드에는 실시간 terminal 활동이 없습니다.",
           "history": "아직 이 workspace에 대해 사용 가능한 보관된 terminal 내역이 없습니다."
         },
         "fields": {
-          "thread": "Thread",
+          "thread": "스레드",
           "scope": "범위",
           "updated": "업데이트됨"
         },
         "requestedIn": "{{section}}에서 요청됨",
-        "suggestionFallback": "타임라인 제안 카드는 이 브라우저와 별도로 유지됩니다.",
         "crossThread": {
-          "title": "크로스 thread 세션",
-          "description": "여기에서 메타데이터를 찾아본 다음 {{openThreadLabel}}를 사용하여 소유한 chat thread에서 검사하거나 상호 작용합니다."
+          "title": "크로스 스레드 세션",
+          "description": "여기에서 메타데이터를 찾아본 다음 {{openThreadLabel}}를 사용하여 소유한 chat 스레드에서 검사하거나 상호 작용합니다."
         },
         "selectSession": "terminal 세션 선택",
         "actions": {
-          "openThread": "Open thread",
-          "savedToMemory": "Memory에 저장되었습니다.",
-          "noMemorySummary": "Memory 요약 없음",
-          "saveToThreadMemory": "Save to conversation notes",
-          "saveToProjectMemory": "Save to project notes",
+          "openThread": "스레드 열기",
           "deletingArchive": "삭제 중...",
           "deleteArchive": "아카이브 삭제",
-          "openTerminal": "terminal 열기",
+          "openTerminal": "터미널 열기",
           "backToDock": "도크로 돌아가기",
           "browseSessions": "세션 찾아보기",
           "handBackToAi": "AI에 다시 넘기기",
-          "confirmTakeover": "인수 확인",
-          "takeOver": "인수하다",
-          "expandBrowser": "terminal 브라우저 확장",
-          "collapseBrowser": "terminal 브라우저 축소",
-          "expand": "확장하다",
-          "collapse": "무너지다",
-          "openTerminalActions": "Terminal menu",
-          "terminalDockActions": "Terminal 도크 동작",
-          "closeBrowser": "브라우저 닫기",
-          "interrupt": "방해하다",
+          "confirmTakeover": "제어권 전환 확인",
+          "takeOver": "제어권 가져오기",
+          "expandBrowser": "터미널 세션 목록 펼치기",
+          "collapseBrowser": "터미널 세션 목록 접기",
+          "expand": "펼치기",
+          "collapse": "접기",
+          "openTerminalActions": "터미널 메뉴",
+          "terminalDockActions": "터미널 패널 작업",
+          "closeBrowser": "세션 목록 닫기",
+          "interrupt": "중단",
           "stopInput": "입력 중지",
           "closeSession": "세션 닫기",
-          "archiveSession": "아카이브 세션",
+          "archiveSession": "세션 보관",
           "hideTerminal": "terminal 숨기기",
-          "dismiss": "해고하다",
+          "dismiss": "닫기",
           "forceTerminate": "강제 종료",
           "killProcess": "프로세스 종료",
-          "renameSession": "Rename session",
-          "editTitle": "Edit title",
-          "duplicateSession": "Duplicate session",
-          "sameCwdShell": "Same cwd and shell",
-          "newAtProjectRoot": "New at project root",
-          "newFromCurrentCwd": "New from current cwd",
-          "newFromEditorCwd": "New from editor folder",
-          "currentCwd": "Current cwd",
-          "editorFolder": "Editor folder",
-          "defaultShell": "Default shell",
-          "newWithShell": "New with shell",
-          "sendOutputToChat": "Send output to chat",
-          "explainLastError": "Explain last error",
-          "summarizeSession": "Summarize session",
-          "saveSnapshotToMemory": "Save snapshot to notes",
-          "prefillComposer": "Prefill composer",
-          "recentOutput": "Recent output",
-          "boundedOutput": "Bounded output",
-          "threadMemory": "Conversation notes"
+          "renameSession": "세션 이름 변경",
+          "editTitle": "제목 편집",
+          "duplicateSession": "세션 복제",
+          "sameCwdShell": "같은 폴더와 셸",
+          "newAtProjectRoot": "프로젝트 루트에서 새로 만들기",
+          "newFromCurrentCwd": "현재 폴더에서 새로 만들기",
+          "newFromEditorCwd": "편집기 폴더에서 새로 만들기",
+          "currentCwd": "현재 폴더",
+          "editorFolder": "에디터 폴더",
+          "defaultShell": "기본 shell",
+          "newWithShell": "셸을 지정해 새로 만들기",
+          "sendOutputToChat": "출력을 채팅으로 보내기",
+          "explainLastError": "최근 오류 설명",
+          "summarizeSession": "세션 요약"
         }
       },
       "confirm": {
@@ -384,58 +651,54 @@
         }
       },
       "prompts": {
-        "renameSession": "Rename terminal session"
+        "renameSession": "터미널 세션 이름 변경"
       },
       "actions": {
-        "openTerminal": "Open terminal",
-        "backToDock": "Back to dock",
-        "browseSessions": "Browse sessions",
+        "letAiUseShell": "AI가 이 셸을 사용하도록 허용",
+        "openTerminal": "터미널 열기",
+        "backToDock": "터미널로 돌아가기",
+        "browseSessions": "세션 찾아보기",
         "handBackToAi": "AI에 다시 넘기기",
-        "confirmTakeover": "Confirm takeover",
-        "takeOver": "Take over",
-        "expandBrowser": "Expand terminal browser",
-        "collapseBrowser": "Collapse terminal browser",
-        "expand": "Expand",
-        "collapse": "Collapse",
-        "openTerminalActions": "Terminal menu",
-        "terminalDockActions": "Terminal dock actions",
-        "closeBrowser": "Close browser",
-        "renameSession": "Rename session",
-        "editTitle": "Edit title",
-        "duplicateSession": "Duplicate session",
-        "sameCwdShell": "Same cwd and shell",
-        "newAtProjectRoot": "New at project root",
-        "newFromCurrentCwd": "New from current cwd",
-        "newFromEditorCwd": "New from editor folder",
-        "currentCwd": "Current cwd",
-        "editorFolder": "Editor folder",
-        "defaultShell": "Default shell",
-        "newWithShell": "New with shell",
-        "interrupt": "Interrupt",
-        "stopInput": "Stop input",
-        "closeSession": "Close session",
-        "archiveSession": "Archive session",
-        "hideTerminal": "Hide terminal",
-        "dismiss": "Dismiss",
-        "forceTerminate": "Force terminate",
-        "killProcess": "Kill process"
+        "confirmTakeover": "제어권 전환 확인",
+        "takeOver": "제어권 가져오기",
+        "expandBrowser": "터미널 세션 목록 펼치기",
+        "collapseBrowser": "터미널 세션 목록 접기",
+        "expand": "펼치기",
+        "collapse": "접기",
+        "openTerminalActions": "터미널 메뉴",
+        "terminalDockActions": "터미널 패널 작업",
+        "closeBrowser": "세션 목록 닫기",
+        "renameSession": "세션 이름 변경",
+        "duplicateSession": "세션 복제",
+        "newAtProjectRoot": "프로젝트 루트에서 새로 만들기",
+        "newFromCurrentCwd": "현재 폴더에서 새로 만들기",
+        "newFromEditorCwd": "편집기 폴더에서 새로 만들기",
+        "newWithShell": "셸을 지정해 새로 만들기",
+        "interrupt": "중단",
+        "closeSession": "세션 닫기",
+        "closeNamedSession": "{{name}} 닫기",
+        "archiveSession": "세션 보관",
+        "dismiss": "닫기",
+        "forceTerminate": "강제 종료",
+        "newTerminal": "새 터미널"
       }
     },
     "globalIndicator": {
-      "threadCount": "{{count}} conversation{{suffix}}",
-      "liveCount": "{{count}} live terminal{{suffix}}",
+      "title": "다른 채팅의 터미널",
+      "terminalCount": "터미널 {count, number}개",
       "priority": {
         "approval": "승인 필요",
         "waiting": "사용자를 기다리는 중"
-      }
+      },
+      "ariaLabel": "다른 채팅의 터미널 활동 표시({{count}})."
     },
     "pendingApproval": {
-      "title": "Terminal waiting for approval",
-      "scopeLabel": "Scope",
-      "scopeHost": "Host access",
-      "scopeWorkspace": "Workspace",
-      "directoryLabel": "Directory",
-      "workspaceRoot": "workspace root"
+      "title": "터미널 승인 대기 중",
+      "scopeLabel": "실행 위치",
+      "scopeHost": "내 컴퓨터",
+      "scopeWorkspace": "이 프로젝트",
+      "directoryLabel": "디렉터리",
+      "workspaceRoot": "프로젝트 폴더"
     }
   },
   "editor": {
@@ -445,13 +708,18 @@
       "openProjectFolder": "프로젝트 폴더 열기",
       "refresh": "파일 트리 새로 고침",
       "ariaLabel": "{{projectName}} 파일",
+      "generatedFolderHint": "종속성 또는 빌드 출력입니다. 열 때 내용을 불러옵니다.",
+      "loadingFolder": "불러오는 중…",
+      "moreItemsNotShown": "표시되지 않은 항목: {{total}}",
+      "folderLoadFailed": "이 폴더를 불러올 수 없습니다.",
       "loading": "로드 중...",
       "emptyProject": "빈 프로젝트.",
-      "binaryTitle": "{{path}}(바이너리 파일을 열 수 없음)"
+      "binaryTitle": "{{path}}(바이너리 파일을 열 수 없음)",
+      "projectFolderPath": "프로젝트 폴더: {{path}}"
     },
     "emptyState": {
       "title": "트리에서 파일을 선택하여 엽니다.",
-      "shortcutHint": "저장하려면 Ctrl+S | 탭을 닫으려면 x를 클릭하세요"
+      "shortcutHint": "저장하려면 {{shortcut}} | 탭을 닫으려면 x를 클릭하세요"
     },
     "loadingPane": "로드 중...",
     "panel": {
@@ -459,64 +727,81 @@
       "closeDirty": {
         "title": "저장되지 않은 변경사항",
         "message": "닫기 전에 {{fileLabel}}의 변경 사항을 저장하시겠습니까?",
-        "confirm": "저장 후 닫기",
-        "cancel": "추가 옵션"
+        "cancel": "취소",
+        "save": "저장",
+        "dontSave": "저장하지 않음"
       },
       "saveFailed": {
         "title": "저장 실패",
         "message": "파일을 저장할 수 없습니다."
       },
-      "discard": {
-        "title": "변경사항을 취소하시겠습니까?",
-        "message": "{{fileLabel}}에서 저장되지 않은 변경 사항을 취소하고 닫으시겠습니까?",
-        "confirm": "변경사항 취소",
-        "cancel": "계속 편집하세요"
-      },
-      "formatActionTitle": "활성 포맷터 경로로 문서 포맷(Shift+Alt+F)",
+      "formatActionTitle": "이 파일 서식 지정 (Shift+Alt+F)",
       "formatUnavailableTitle": "현재 파일에는 서식을 지정할 수 없습니다.",
-      "fixActionTitle": "활성 코드 작업 provider에서 자동 수정 가능한 문제 적용",
+      "fixActionTitle": "이 파일에 사용할 수 있는 자동 수정 적용",
       "fixUnavailableTitle": "현재 파일에는 코드 작업을 사용할 수 없습니다.",
       "serviceNotice": {
-        "providerDegraded": "{{providerLabel}}의 성능이 저하되었습니다. 편집기 기능이 제한될 수 있습니다.",
+        "providerDegraded": "{{providerLabel}}에 문제가 있습니다. 일부 편집기 기능이 제한될 수 있습니다.",
         "providerUnavailable": "{{providerLabel}}를 사용할 수 없습니다. 편집기 기능이 제한될 수 있습니다.",
         "genericUnavailable": "현재 일부 편집 서비스를 사용할 수 없습니다."
       },
       "emptyProject": "편집기를 사용하려면 프로젝트 폴더를 엽니다.",
       "resizeFileTree": "파일 트리 크기 조정",
       "fileWatcherCap": "파일 감시자가 디렉터리 캡({{watchedCount}}/{{maxDirectories}})에 도달했습니다. 일부 폴더는 외부 편집을 적극적으로 감시하지 않습니다.",
-      "dismiss": "해고하다",
+      "dismiss": "닫기",
       "externalChangeDetected": "{{filePath}}에 대한 외부 변경 사항이 감지되었습니다. 저장되지 않은 수정사항은 보존되었습니다.",
       "reloadFromDisk": "디스크에서 다시 로드",
+      "compare": "비교",
+      "compareHint": "왼쪽은 디스크의 파일, 오른쪽은 내 텍스트입니다. 화살표로 디스크의 변경 내용을 가져올 수 있습니다.",
+      "compareDone": "완료",
+      "compareTake": "디스크에서 이 변경 내용 가져오기",
+      "compareUndoMine": "여기서 내 변경 내용 되돌리기",
+      "compareReplaceMine": "내 줄을 디스크의 줄로 바꾸기",
       "resizeMarkdownPreview": "마크다운 미리보기 창 크기 조정",
       "errors": {
         "noProjectOrTabSelected": "선택한 프로젝트나 탭이 없습니다."
-      }
+      },
+      "deletedOnDisk": "{{filePath}} 파일이 디스크에서 삭제되었습니다. 편집기 내용은 보존되며 자동 저장은 비활성화되었습니다. 저장을 눌러 파일을 다시 만드세요.",
+      "saveNotText": "디스크의 {{filePath}} 파일이 바이너리이거나 올바른 UTF-8 텍스트가 아니므로 ADDOM이 덮어쓰지 않았습니다. 편집 내용은 보존되었습니다.",
+      "saveConflict": {
+        "title": "디스크의 파일이 변경됨",
+        "message": "{{filePath}}이(가) 로드 후 변경되었습니다. 편집 내용으로 디스크의 파일을 덮어쓰거나, 편집 내용을 버리고 다시 로드하거나, 취소하세요.",
+        "changedAgain": "선택하는 동안 {{filePath}} 파일이 다시 변경되었습니다. 디스크의 최신 버전을 편집 내용으로 덮어쓰거나, 다시 불러와 편집 내용을 버리거나, 취소하세요.",
+        "overwrite": "덮어쓰기"
+      },
+      "quit": {
+        "message": "ADDOM을 종료하기 전에 편집기의 저장하지 않은 파일을 저장할까요?",
+        "closing": "ADDOM 종료 중…"
+      },
+      "linkOutsideProject": "이 링크는 프로젝트 외부를 가리킵니다. ADDOM이 열지 않았습니다.",
+      "pathOutsideProject": "이 경로는 프로젝트 외부에 있습니다. ADDOM이 열지 않았습니다.",
+      "resizeGroups": "편집기 그룹 크기 조정"
     },
     "tabBar": {
-      "openTabsAriaLabel": "편집기 탭 열기",
+      "openTabsAriaLabel": "열린 편집기 탭",
       "fallbackFileLabel": "파일",
       "fallbackTabLabel": "꼬리표",
       "saveTabAriaLabel": "{{fileLabel}} 저장",
       "unsavedChangesTitle": "저장되지 않은 변경사항 - 저장하려면 클릭하세요.",
       "externalChangedTitle": "외부 파일 변경이 감지되었습니다.",
-      "problemSummaryTitle": "{{count}} 문제{{suffix}}({{error}} 오류{{errorSuffix}}, {{warning}} 경고{{warningSuffix}}, {{info}} 정보)",
+      "problemSummaryTitle": "문제: {{total}} (오류: {{error}}, 경고: {{warning}}, 정보: {{info}})",
       "closeTabAriaLabel": "{{tabLabel}} 닫기",
       "aiActionsTitle": "선택한 코드에 대한 AI 작업",
+      "ai": "AI",
       "aiDraftHint": "현재 선택 및 주변 컨텍스트를 사용하여 Chat에 초안을 작성합니다.",
       "preview": "시사",
-      "fix": "고치다",
-      "format": "체재",
-      "auto": "Auto",
-      "togglePreviewTitle": "마크다운 미리보기 전환(Ctrl/Cmd+Shift+V)",
-      "toggleFormatOnSaveTitle": "현재 파일에 활성 포맷터 경로가 있는 경우 저장 시 포맷을 전환합니다.",
+      "fix": "수정",
+      "format": "서식 지정",
+      "auto": "저장 시 서식 지정",
+      "togglePreviewTitle": "마크다운 미리보기 전환({{shortcut}})",
+      "toggleFormatOnSaveTitle": "포맷터를 사용할 수 있으면 저장할 때마다 이 파일의 서식을 지정합니다",
       "aiSelection": {
         "explain": {
-          "label": "설명하다",
+          "label": "설명",
           "title": "Chat에서 선택한 코드를 설명하세요.",
           "description": "행동, 가정, 위험을 설명합니다."
         },
         "fix": {
-          "label": "고치다",
+          "label": "수정",
           "title": "Chat에서 선택한 코드 수정",
           "description": "선택한 코드의 버그/문제를 수정합니다."
         },
@@ -530,14 +815,24 @@
           "title": "Chat에서 선택한 코드에 대한 테스트 생성",
           "description": "선택한 코드에 대한 테스트를 작성합니다."
         }
+      },
+      "modified": "수정됨",
+      "deletedOnDisk": "디스크에서 삭제됨",
+      "formatMenuTitle": "서식 옵션",
+      "menu": {
+        "openToSide": "옆에 열기",
+        "openLeft": "왼쪽에 열기",
+        "label": "탭 작업",
+        "close": "닫기",
+        "closeOthers": "다른 탭 닫기",
+        "closeRight": "오른쪽 탭 닫기",
+        "closeSaved": "저장된 탭 닫기",
+        "closeAll": "모두 닫기",
+        "reopenClosed": "닫은 탭 다시 열기"
       }
     },
     "diagnostics": {
-      "currentFile": "현재 파일",
-      "common": {
-        "expand": "확장하다",
-        "collapse": "무너지다"
-      },
+      "common": {},
       "filters": {
         "all": "모두",
         "errors": "오류",
@@ -551,14 +846,9 @@
         "hint": "힌트"
       },
       "problems": {
-        "title": "문제",
-        "errorCount": "{{count}} 오류{{suffix}}",
-        "warningCount": "{{count}} 경고{{suffix}}",
+        "errorCount": "오류: {{total}}",
+        "warningCount": "경고: {{total}}",
         "infoCount": "{{count}} 정보",
-        "none": "문제 없음",
-        "expandTitle": "문제 패널 확장",
-        "collapseTitle": "문제 패널 축소",
-        "setDefaultStateTitle": "문제 설정 패널 기본 상태",
         "preferences": "문제 패널 환경설정",
         "defaultCollapsed": "기본 접힌 상태",
         "noMatch": "현재 필터와 일치하는 문제가 없습니다.",
@@ -567,27 +857,43 @@
       "outline": {
         "title": "개요",
         "expandTitle": "개요 펼치기",
-        "collapseTitle": "개요 접기",
-        "filterSymbols": "필터 기호",
-        "symbolCount": "{{count}} 기호{{suffix}}",
-        "refreshing": "상쾌하다...",
+        "expand": "{{name}} 기호 표시",
+        "collapse": "{{name}} 기호 숨기기",
+        "resizeHint": "드래그하여 크기를 조절합니다. 가장자리 너머로 드래그하면 접힙니다.",
+        "filterSymbols": "기호 필터링",
+        "closeFilter": "필터 닫기",
+        "symbolCount": "기호: {{total}}",
         "setupTitle": "설정",
-        "hintCount": "{{count}} 힌트{{suffix}}",
+        "hintCount": "힌트: {{total}}",
         "dismissSetupHintTitle": "{{actionLabel}} 설정 힌트 닫기",
         "unavailableForFileType": "이 파일 형식에는 아직 개요를 사용할 수 없습니다.",
         "loadingSymbols": "기호 로드 중...",
         "noneAvailable": "사용할 수 있는 개요가 없습니다.",
         "noMatch": "현재 필터와 일치하는 기호가 없습니다.",
         "noneDetected": "이 파일에서는 기호가 감지되지 않습니다.",
-        "symbolFallback": "상징",
+        "symbolFallback": "기호",
+        "kinds": {
+          "type": "타입",
+          "function": "함수",
+          "class": "클래스",
+          "interface": "인터페이스",
+          "enum": "열거형",
+          "module": "모듈",
+          "const": "상수",
+          "var": "변수",
+          "property": "속성",
+          "constructor": "생성자",
+          "import": "가져오기"
+        },
         "messages": {
           "serviceUnavailable": "편집기 서비스가 준비되지 않아 기호를 사용할 수 없습니다.",
           "loadFailed": "기호를 로드하지 못했습니다.",
-          "realProviderMissing": "이 언어에는 실제 provider를 사용할 수 없기 때문에 이 파일은 구문만 유지됩니다.",
+          "realProviderMissing": "이 언어에 사용할 편집기 기능이 설정되지 않아 이 파일에는 구문 강조만 표시됩니다.",
+          "projectFileRequired": "개요를 표시하려면 다음 프로젝트 파일 중 하나가 필요합니다: {{files}}.",
           "formatOnlyLanguage": "이 언어는 현재 편집기에서 구문 전용으로 유지됩니다.",
           "missingBinary": "이 프로젝트 또는 PATH에서는 {{providerLabel}}를 찾을 수 없습니다.",
           "providerUnavailable": "이 파일의 기호에는 {{providerLabel}}를 사용할 수 없습니다.",
-          "providerDegraded": "{{providerLabel}}는 이 파일의 기호 성능이 저하되었습니다.",
+          "providerDegraded": "이 파일의 기호를 가져오는 중 {{providerLabel}}에 문제가 발생했습니다.",
           "providerRequestFailed": "이 파일의 기호를 로드하는 동안 {{providerLabel}}가 실패했습니다.",
           "unsupportedFile": "이 파일 형식에는 개요를 사용할 수 없습니다.",
           "unsupported": "이 파일에는 개요를 사용할 수 없습니다."
@@ -596,7 +902,7 @@
       "setupHints": {
         "messages": {
           "formatting": {
-            "realProviderMissing": "이 파일을 포맷하려면 실제 provider가 필요합니다.",
+            "realProviderMissing": "이 파일을 서식 지정하려면 편집기 기능을 설정하세요.",
             "biomeConfigRequired": "포맷하려면 프로젝트 Biome 구성이 필요합니다.",
             "ruffConfigRequired": "포맷하려면 프로젝트 Ruff 구성이 필요합니다.",
             "clangFormatConfigRequired": "포맷하려면 프로젝트.clang-format 또는 _clang-format 구성이 필요합니다.",
@@ -604,12 +910,19 @@
             "dotnetProjectRequired": "형식을 지정하려면 실제.csproj 또는.sln 컨텍스트가 필요합니다.",
             "missingBinary": "이 프로젝트 또는 PATH에서는 {{providerLabel}}를 찾을 수 없습니다.",
             "providerUnavailable": "이 파일에는 {{providerLabel}}를 사용할 수 없습니다.",
-            "providerDegraded": "이 파일의 {{providerLabel}} 성능이 저하되었습니다.",
+            "providerDegraded": "이 파일에서 {{providerLabel}}에 문제가 발생했습니다.",
             "providerRequestFailed": "이 파일을 제공하는 동안 {{providerLabel}}가 실패했습니다.",
-            "formatOnlyLanguage": "이 언어는 현재 형식만 지정되어 있습니다."
+            "formatOnlyLanguage": "이 언어는 서식을 지정할 수 있지만 자동 수정은 없습니다.",
+            "clangCompileContextRequired": "코드 작업에는 compile_commands.json 또는 compile_flags.txt가 필요합니다.",
+            "clangTidyConfigRequired": "코드 작업에는 프로젝트의 .clang-tidy 설정이 필요합니다.",
+            "dotnetNotInstalled": "PATH에서 dotnet을 찾지 못했습니다.",
+            "eslintProjectRequired": "코드 작업에는 프로젝트에 설정된 ESLint 공급자가 필요합니다.",
+            "javaNotInstalled": "PATH 또는 JAVA_HOME에서 사용 가능한 JDK를 찾지 못했습니다. jdtls에는 Java가 필요합니다.",
+            "rustProjectRequired": "포맷하려면 Cargo 프로젝트 (Cargo.toml, rust-project.json)가 필요합니다.",
+            "goProjectRequired": "포맷하려면 Go 모듈 (go.mod, go.work)이 필요합니다."
           },
           "codeActions": {
-            "realProviderMissing": "코드 작업에는 이 파일에 대한 실제 provider가 필요합니다.",
+            "realProviderMissing": "이 파일에 자동 수정 사항을 적용하려면 편집기 기능을 설정하세요.",
             "eslintProjectRequired": "코드 작업에는 프로젝트에서 구성된 ESLint provider가 필요합니다.",
             "ruffConfigRequired": "코드 작업에는 프로젝트 Ruff 구성이 필요합니다.",
             "clangTidyConfigRequired": "코드 작업에는 프로젝트.clang-tidy 구성이 필요합니다.",
@@ -620,12 +933,106 @@
             "dotnetNotInstalled": "PATH에서 dotnet을 찾을 수 없습니다.",
             "missingBinary": "이 프로젝트 또는 PATH에서는 {{providerLabel}}를 찾을 수 없습니다.",
             "providerUnavailable": "이 파일에는 {{providerLabel}}를 사용할 수 없습니다.",
-            "providerDegraded": "이 파일의 {{providerLabel}} 성능이 저하되었습니다.",
+            "providerDegraded": "이 파일에서 {{providerLabel}}에 문제가 발생했습니다.",
             "providerRequestFailed": "이 파일을 제공하는 동안 {{providerLabel}}가 실패했습니다.",
-            "formatOnlyLanguage": "이 언어는 현재 형식만 지정되어 있습니다."
+            "formatOnlyLanguage": "이 언어는 서식을 지정할 수 있지만 자동 수정은 없습니다.",
+            "biomeConfigRequired": "포맷하려면 프로젝트의 Biome 설정이 필요합니다.",
+            "clangFormatConfigRequired": "포맷하려면 프로젝트의 .clang-format 또는 _clang-format 설정이 필요합니다."
           }
         }
       }
+    },
+    "git": {
+      "overlay": {
+        "binaryFile": "바이너리 파일 변경은 소스 제어에 표시되지만 인라인 SCM 미리 보기는 사용할 수 없습니다.",
+        "deletedFile": "삭제한 파일에는 인라인 Git 표시를 렌더링할 수 없습니다.",
+        "inlineUnavailable": "이 파일 상태에서는 인라인 SCM 미리 보기를 사용할 수 없습니다.",
+        "mergeConflict": "이 파일에 병합 충돌이 있습니다. Git 패널에서 해결하세요. 파일이 해결되면 인라인 차이가 다시 표시됩니다.",
+        "noRepo": "이 파일은 Git 작업 트리 안에 있지 않습니다.",
+        "noStagedChanges": "이 파일에는 스테이징된 변경이 없습니다.",
+        "rename": "이름을 바꾼 파일은 소스 제어에 표시되지만 인라인 SCM 미리 보기는 사용할 수 없습니다.",
+        "submodule": "하위 모듈 변경은 소스 제어에 표시되지만 인라인 SCM 미리 보기는 사용할 수 없습니다."
+      },
+      "scope": {
+        "ariaLabel": "Git 차이 범위",
+        "selectAriaLabel": "Git 차이 범위 선택",
+        "staged": "스테이징됨",
+        "unstaged": "스테이징되지 않음"
+      },
+      "selection": {
+        "actionableRange": "작업 가능한 범위: {{labels}}",
+        "actionableRanges": "작업 가능한 범위: {{labels}}",
+        "changed": "선택 영역: 변경된 줄 {{lineLabel}}",
+        "includesContext": "선택 영역에 변경되지 않은 주변 줄이 포함됩니다. {{hint}}",
+        "moreRangesSuffix": ", 추가 {{count}}개",
+        "noMatch": "선택 영역이 변경된 구간과 일치하지 않습니다. {{hint}}",
+        "noMatchPlain": "선택 영역이 변경된 구간과 일치하지 않습니다.",
+        "reason": "선택 영역: {{reason}}.",
+        "staged": "선택 영역: 스테이징된 줄 {{lineLabel}}"
+      },
+      "widget": {
+        "close": "닫기",
+        "discard": "버리기",
+        "discarding": "버리는 중…",
+        "discardLines": "줄 버리기",
+        "hunkPrefix": "변경 블록",
+        "more": "더 보기",
+        "moreHunkActions": "변경 블록 추가 작업",
+        "noLineDelta": "줄 차이 없음",
+        "stage": "스테이징",
+        "stageLines": "줄 스테이징",
+        "staging": "스테이징 중…",
+        "unstage": "스테이징 해제",
+        "unstageLines": "줄 스테이징 해제",
+        "unstaging": "스테이징 해제 중…"
+      }
+    },
+    "breadcrumb": {
+      "ariaLabel": "파일 경로"
+    },
+    "statusBar": {
+      "ariaLabel": "편집기 상태",
+      "toggleProblems": "문제 표시 또는 숨기기",
+      "position": "줄 {{line}}, 열 {{column}}",
+      "spaces": "공백: {{size}}",
+      "tabSize": "탭 크기: {{size}}",
+      "indentSpaces": "공백으로 들여쓰기",
+      "indentTabs": "탭으로 들여쓰기",
+      "tabWidth": "탭 너비: {{size}}",
+      "detectIndentation": "내용에서 감지",
+      "convertToSpaces": "들여쓰기를 공백으로 변환",
+      "convertToTabs": "들여쓰기를 탭으로 변환",
+      "goToLine": "줄로 이동",
+      "indentationMenu": "들여쓰기",
+      "encodingMenu": "인코딩하여 저장",
+      "eolMenu": "줄 끝",
+      "languagePicker": "언어 모드",
+      "languageSearch": "언어 검색",
+      "languageNoMatch": "일치하는 언어 없음",
+      "languageAuto": "자동 감지",
+      "wordWrap": "자동 줄 바꿈",
+      "wordWrapTitle": "자동 줄 바꿈 ({{shortcut}})"
+    },
+    "imagePreview": {
+      "fit": "창에 맞추기",
+      "cannotShow": "이 이미지를 표시할 수 없습니다. 시스템 앱에서 여세요."
+    },
+    "pdfPreview": {
+      "label": "PDF 미리 보기",
+      "loading": "PDF 여는 중…",
+      "previousPage": "이전 페이지",
+      "nextPage": "다음 페이지",
+      "pageNumber": "페이지 번호",
+      "pageCount": "/ {{count}}",
+      "pageLabel": "{{page}}페이지",
+      "autoZoom": "자동 확대/축소",
+      "passwordPrompt": "이 PDF는 암호로 보호되어 있습니다. 보려면 암호를 입력하세요.",
+      "passwordLabel": "암호",
+      "passwordWrong": "암호가 올바르지 않습니다. 다시 시도하세요.",
+      "unlock": "PDF 열기",
+      "tooLarge": "이 PDF는 미리 보기 한도(20MB)보다 큽니다. 시스템 애플리케이션에서 여세요.",
+      "cannotShow": "이 PDF를 표시할 수 없습니다. 파일이 손상되었을 수 있습니다. 시스템 애플리케이션에서 여세요.",
+      "pageFailed": "일부 페이지를 그리지 못했습니다. 시스템 애플리케이션에서 파일을 열어 확인하세요."
     }
   },
   "settings": {
@@ -635,12 +1042,6 @@
     "controls": {
       "expandAll": "모두 펼치기",
       "collapseAll": "모두 접기"
-    },
-    "counts": {
-      "sectionOne": "섹션 1개",
-      "sectionOther": "{{count}} 섹션",
-      "visibleSectionOne": "표시되는 섹션 1개",
-      "visibleSectionOther": "{{count}} 가시 섹션"
     },
     "common": {
       "yes": "예",
@@ -653,10 +1054,13 @@
       "unknown": "알려지지 않은",
       "checking": "확인 중...",
       "disabled": "장애가 있는"
+    },
+    "instructions": {
+      "topicsLabel": "가이드 주제"
     }
   },
   "artifacts": {
-    "emptyProject": "이슈 기록을 보려면 프로젝트 폴더를 엽니다.",
+    "emptyProject": "결과물 기록을 보려면 프로젝트 폴더를 여세요.",
     "trackedFilesTitle": "추적된 파일",
     "scope": {
       "label": "아티팩트 범위",
@@ -664,6 +1068,7 @@
       "thisThread": "스레드",
       "resultCount": "파일 {{count}}개"
     },
+    "resizeFileList": "파일 목록 크기 조정",
     "loadingTrackedFiles": "추적된 파일 로드 중...",
     "emptyTrackedFiles": "아직 버전이 지정된 파일이 없습니다. AI 파일 쓰기 및 코드 제안이 여기에 표시됩니다.",
     "deleteRevisionDialog": {
@@ -679,15 +1084,7 @@
       "cancel": "취소"
     },
     "selectFile": "개정 내역을 보려면 파일을 선택하세요.",
-    "labels": {
-      "fromBase": "(기본)에서",
-      "toHead": "(머리)에게",
-      "base": "베이스",
-      "head": "머리"
-    },
-    "deleteRevisionTitle": "이 버전 삭제",
     "deleteFileHistoryTitle": "이 파일의 모든 기록 삭제",
-    "selectRevisions": "비교할 버전을 위에서 선택하세요.",
     "revisionSource": {
       "baseline": "기준선",
       "rollback": "롤백",
@@ -695,36 +1092,72 @@
       "aiWrite": "AI 쓰기"
     },
     "revisionOrigin": {
-      "thread": "스레드 {{threadTitle}}",
-      "deletedThread": "삭제된 스레드 {{threadTitle}} · {{date}}"
+      "thread": "스레드 '{{threadTitle}}'",
+      "deletedThread": "삭제된 스레드 '{{threadTitle}}' · {{date}}"
     },
     "suggestionBadge": "제안",
-    "revisionCountOne": "{{count}} 개정",
-    "revisionCountOther": "{{count}} 개정",
+    "deletedBadge": "삭제됨",
     "footer": {
       "suggestionPending": "이 개정판은 아직 디스크에 기록되지 않았습니다.",
       "apply": "디스크에 적용",
-      "applying": "신청 중...",
-      "rollbackNotice": "롤백하면 {{rev}} 버전이 디스크에 복원됩니다.",
-      "rollback": "베이스로 롤백",
-      "rollingBack": "롤백 중..."
-    },
-    "picker": {
-      "placeholder": "- {{label}} -",
-      "empty": "- 새 파일(비어 있음) -",
-      "notOnDisk": "디스크에 없음",
-      "option": "개정 {{rev}} - {{source}}{{notOnDisk}} - {{date}}",
-      "optionWithProvenance": "개정 {{rev}} - {{source}}{{notOnDisk}} - {{date}} · {{provenance}}"
+      "applying": "적용 중..."
     },
     "action": {
       "rollbackSuccess": "{{rev}} 버전으로 롤백되었습니다. 새로운 개정판 {{newRev}}가 기록되었습니다.",
       "rollbackFailed": "롤백에 실패했습니다.",
-      "applySuccess": "디스크에 적용됩니다. 새로운 개정판 {{newRev}}가 기록되었습니다.",
+      "applySuccess": "디스크에 적용했습니다. 새 버전 {{newRev}}를 기록했습니다.",
       "applyFailed": "적용에 실패했습니다.",
-      "revisionDeleted": "{{rev}} 개정판이 삭제되었습니다."
+      "revisionDeleted": "{{rev}} 개정판이 삭제되었습니다.",
+      "revisionLoadFailed": "이 개정판을 읽을 수 없습니다.",
+      "revisionDeleteFailed": "{{rev}} 개정판을 삭제할 수 없습니다."
     },
     "diffLoading": "차이점 로드 중...",
-    "diffTimeout": "Diff runtime를 초기화하지 못했습니다. 앱을 다시 로드하세요."
+    "diffTimeout": "Diff runtime를 초기화하지 못했습니다. 앱을 다시 로드하세요.",
+    "fileRow": {
+      "menuTitle": "파일 작업",
+      "openInEditor": "편집기에서 열기"
+    },
+    "revisionCount": "리비전 {{count}}개",
+    "bar": {
+      "rev": "{{rev}} 버전",
+      "older": "이전 버전",
+      "newer": "다음 버전",
+      "created": "파일 생성",
+      "comparingFrom": "{{rev}} 버전 · {{moment}}부터 비교 중",
+      "comparingFromEmpty": "빈 파일부터 비교 중",
+      "clearCompare": "비교 종료",
+      "lineCounts": "{{added}}줄 추가, {{removed}}줄 삭제",
+      "requestChanged": "이 요청으로 변경된 내용",
+      "editChanged": "이 편집으로 변경된 내용",
+      "changedOnDisk": "이후 파일이 변경됨",
+      "changedOnDiskHint": "이 버전 이후 명령이나 다른 프로그램이 파일을 변경했습니다. 현재 내용은 편집기에서 열어 확인하세요."
+    },
+    "timeline": {
+      "label": "버전 기록",
+      "noThread": "채팅 밖의 편집",
+      "edits": "{count, plural, one {편집 #개} other {편집 #개}}",
+      "notOnDisk": "디스크에 없음",
+      "latest": "최신",
+      "compareTitle": "표시 중인 버전과 비교(Shift+클릭)",
+      "original": "원본 파일",
+      "outside": "ADDOM 외부에서 변경됨",
+      "restored": "버전 {{rev}} 복원됨",
+      "restore": "복원",
+      "yourEdits": "{count, plural, one {내 편집} other {내 편집}}",
+      "latestRecorded": "마지막 기록"
+    },
+    "menu": {
+      "label": "버전 작업",
+      "openThread": "스레드로 이동",
+      "restore": "{{rev}} 버전을 디스크에 복원…",
+      "delete": "{{rev}} 버전을 기록에서 삭제…"
+    },
+    "view": {
+      "layout": "비교 레이아웃",
+      "sideBySide": "나란히",
+      "inline": "인라인",
+      "changesOnly": "변경만"
+    }
   },
   "workspaceDisposal": {
     "activeMessage": "이 데이터를 제거하려면 먼저 진행 중인 작업을 중지해야 합니다.",
@@ -732,14 +1165,19 @@
     "stopAndDelete": "중지하고 삭제",
     "stopAndRemove": "중지하고 제거",
     "stopAndClear": "중지하고 지우기",
-    "stopAndArchive": "중지하고 보관"
+    "stopAndArchive": "중지하고 보관",
+    "backgroundJobsWillStop": "다음 백그라운드 명령이 중지됩니다:",
+    "backgroundJobsStillRunning": "아직 실행 중:",
+    "backgroundJobsStopFailed": "일부 백그라운드 명령을 중지할 수 없어 아무것도 변경하지 않았습니다.",
+    "backgroundJobsKeepRunning": "ADDOM이 다음 명령을 중지할 수 없어 계속 실행됩니다:",
+    "threadDeleteStopFailedTitle": "[[canon:thread]]를 삭제할 수 없습니다",
+    "threadDeleteFailed": "아무것도 삭제되지 않았습니다. 다시 시도하세요."
   },
   "threadDrawer": {
-    "title": "Threads",
-    "threadCount": "{{count}} threads",
+    "threadCount": "스레드 {{count}}개",
     "previewRole": {
       "user": "너",
-      "assistant": "일체 포함"
+      "assistant": "AI"
     },
     "activity": {
       "needsInput": "입력 필요",
@@ -751,19 +1189,26 @@
       "sessionBlocked": "세션이 차단되었습니다.",
       "idle": "게으른",
       "pendingBadge": "보류 중",
-      "blockedBadge": "막힌"
+      "blockedBadge": "막힌",
+      "needsApproval": "승인 필요"
     },
-    "fallbackTitle": "제목 없음 thread",
-    "renameTitle": "thread 이름 바꾸기",
-    "deleteTitle": "thread 삭제",
-    "searchPlaceholder": "threads 검색...",
-    "newThreadTitle": "새로운 thread",
-    "newThread": "새로운",
-    "emptySearch": "검색어와 일치하는 threads가 없습니다.",
-    "empty": "아직 threads가 없습니다.",
-    "createThread": "thread 생성",
-    "loadMore": "더 많은 threads 로드({{count}} 숨김)",
-    "resizeTitle": "드래그하여 크기 조정"
+    "fallbackTitle": "제목 없는 스레드",
+    "renameTitle": "스레드 이름 변경",
+    "renameLimit": "스레드 제목은 최대 {{max}}자까지 입력할 수 있습니다.",
+    "deleteTitle": "스레드 삭제",
+    "searchPlaceholder": "스레드 검색…",
+    "newThreadTitle": "새 스레드",
+    "emptySearch": "검색과 일치하는 스레드가 없습니다.",
+    "empty": "아직 스레드가 없습니다.",
+    "createThread": "스레드 만들기",
+    "loadMore": "{{count}}개 더",
+    "loadMoreTitle": "대화 더 보기",
+    "resizeTitle": "드래그하여 크기 조정",
+    "actionsTitle": "채팅 작업",
+    "defaultTitle": "새 스레드",
+    "loadFailedTitle": "이 스레드를 열 수 없습니다",
+    "loadFailedBody": "메시지는 그대로 저장되어 있습니다. 불러올 때까지 보낼 수 없습니다.",
+    "retry": "다시 시도"
   },
   "backgroundJobs": {
     "status": {
@@ -773,33 +1218,63 @@
       "failed": "실패한",
       "cancelled": "취소",
       "orphaned": "고아",
-      "queued": "대기 중"
+      "queued": "대기 중",
+      "running": "실행 중",
+      "stopped": "중지됨",
+      "exited": "종료됨",
+      "exitedCode": "코드 {{code}}(으)로 종료됨"
     },
-    "title": "[[canon:background_jobs]]",
-    "runningJobs": "실행 중인 작업: {{count}}",
-    "updated": "업데이트된 {{time}}",
-    "refresh": "새로 고치다",
-    "close": "닫다",
-    "description": "더 이상 필요하지 않은 경우 장기 실행 로컬 명령이나 분리된 OpenAI 백그라운드 응답을 중지합니다.",
+    "title": "명령",
     "stopAll": "모두 중지",
-    "stopping": "멎는...",
-    "loading": "백그라운드 작업 로드 중...",
-    "empty": "현재 실행 중인 백그라운드 작업이 없습니다.",
-    "table": {
-      "job": "직업",
-      "task": "일",
-      "runtime": "Runtime",
-      "context": "문맥",
-      "action": "행동"
-    },
-    "statusLabel": "상태: {{status}}",
+    "stopping": "중지하는 중...",
+    "loading": "명령 로드 중...",
+    "empty": "실행 중인 항목이 없습니다.",
     "openAiResponse": "OpenAI 백그라운드 응답",
     "detachedOpenAiResponse": "분리된 OpenAI 응답",
     "emptyCommand": "(비어 있는)",
-    "stop": "멈추다"
+    "stop": "중지",
+    "recoveredProgram": "복구됨: {{program}}",
+    "recoveredUnknown": "복구된 백그라운드 명령",
+    "listeningPorts": "포트 {{ports}}",
+    "startedAt": "{{time}}에 시작됨",
+    "ranFor": "{{duration}} 동안 실행됨",
+    "thisThread": "이 스레드",
+    "untitledThread": "제목 없는 스레드",
+    "otherProject": "프로젝트 {{name}}",
+    "otherThread": "다른 스레드",
+    "unknownThread": "기록된 스레드 없음",
+    "tabAll": "모두",
+    "scopeLabel": "작업 표시 범위",
+    "emptyRecent": "최근 명령이 없습니다.",
+    "emptyThread": "이 대화에는 아직 명령이 없습니다.",
+    "showOutput": "출력",
+    "hideOutput": "출력 숨기기",
+    "outputLoading": "출력을 불러오는 중...",
+    "outputUnavailable": "ADDOM을 다시 시작하기 전의 출력은 사용할 수 없습니다.",
+    "outputEmpty": "아직 출력이 없습니다.",
+    "outputOmitted": "이전 출력은 보관되지 않았습니다({{count}}자).",
+    "outputLabel": "명령 출력",
+    "outputGone": "이 작업은 더 이상 사용할 수 없습니다.",
+    "otherThreadsRunning": "다른 스레드에서 {{count}}개 실행 중입니다.",
+    "showAll": "모두 보기",
+    "runningHeading": "실행 중",
+    "runningInOtherThreads": "다른 스레드에서 실행 중",
+    "failedCount": "{count, plural, other {#개 실패}}",
+    "clearFinished": "완료된 항목 지우기",
+    "clearFinishedTitle": "완료된 항목을 지울까요?",
+    "clearFinishedMessage": "완료된 명령과 작업은 이 목록에서 사라집니다. 명령 출력은 채팅에 남고(에이전트의 출력은 해당 에이전트 보기에 남음), 백그라운드 작업의 저장된 출력은 삭제됩니다.",
+    "helperWorktree": "에이전트 {{label}}이(가) 자체 worktree에서 실행",
+    "helperProjectFolder": "에이전트 {{label}}이(가) 프로젝트 폴더에서 실행",
+    "helperCommand": "에이전트 {{label}}이(가) 실행",
+    "clearFinishedConfirm": "지우기",
+    "leftRunning": "이 명령 이후에도 실행 중",
+    "commandLabel": "명령",
+    "outputNotRecorded": "이 명령의 출력은 더 이상 채팅에 없습니다.",
+    "outputStopped": "끝나기 전에 중지되었습니다. 출력은 보관되지 않았습니다."
   },
   "chat": {
     "planDirection": {
+      "open": "계획 열기",
       "questionNavigation": "계획 방향 질문",
       "goToQuestion": "질문 {{count}}로 이동",
       "continue": "계속",
@@ -809,6 +1284,8 @@
       "recommendedShort": "권장",
       "synthesizing": "선택 내용을 반영해 방향을 업데이트하는 중…",
       "synthesisFailed": "방향을 업데이트하지 못했습니다.",
+      "planUpdateFailed": "계획이 업데이트되지 않았습니다. 현재 계획은 변경되지 않았습니다.",
+      "keepPlan": "현재 계획 유지",
       "retryDraft": "계획 초안 다시 시도",
       "retry": "다시 시도",
       "reviewChoices": "선택 검토",
@@ -817,6 +1294,9 @@
       "changePlaceholder": "이 방향에서 무엇을 바꿔야 하나요?",
       "updateDirection": "방향 업데이트",
       "creating": "관리형 Markdown 계획을 만드는 중…",
+      "chosenProfile": "계획 유형: {{profile}}",
+      "draftStopped": "계획이 작성되기 전에 초안 작성이 중지되었습니다.",
+      "chooseAnotherProfile": "계획 유형 변경",
       "recommended": "권장:",
       "recommendationDetail": "{{profile}} - {{rationale}}",
       "create": "계획 만들기",
@@ -828,72 +1308,94 @@
         "deepImplementation": "상세 구현 계획"
       },
       "errors": {
-        "answerSave": "The direction answer could not be saved.",
-        "profileUnavailable": "The selected plan profile was unavailable.",
-        "changeFailed": "The direction feedback could not be saved.",
-        "retryFailed": "The direction update could not be retried."
-      }
+        "answerSave": "방향에 대한 답변을 저장하지 못했습니다.",
+        "profileUnavailable": "선택한 계획 프로필을 사용할 수 없습니다.",
+        "changeFailed": "방향에 대한 피드백을 저장하지 못했습니다.",
+        "retryFailed": "방향 업데이트를 다시 시도하지 못했습니다.",
+        "keepFailed": "현재 계획을 유지하지 못했습니다."
+      },
+      "draftOutputLimit": "계획을 작성하기 전에 초안이 모델의 출력 한도에 도달했습니다. 계속하려면 다시 시도하세요."
     },
     "emptyState": {
+      "connectProvider": "공급자 연결",
       "title": "아직 메시지가 없습니다",
-      "planDescription": "[[canon:plan]] 모드가 활성화되었습니다. 구조화된 계획의 경우 [[canon:ask]]를 선택한 다음 응답에서 대화형 선택을 사용하여 경로를 안내합니다.",
-      "thinkingDescription": "[[canon:thinking]] 모드가 활성화되었습니다. 여기에서 옵션과 장단점을 브레인스토밍한 후 구현할 준비가 되면 [[canon:execute]]로 전환하세요.",
-      "executeDescription": "provider를 선택하고 채팅을 시작하세요. 헤더 [[canon:permission_mode]] 컨트롤을 사용하여 턴 실행을 위해 [[canon:ask]], [[canon:autonomy]] 및 [[canon:full_access]] 사이를 전환합니다.",
+      "greeting": "무엇을 해 볼까요?",
+      "greetingInProject": "{{name}}에서 무엇을 해 볼까요?",
+      "starters": {
+        "reviewChanges": "보류 중인 변경 사항 검토",
+        "reviewChangesPrompt": "이 프로젝트의 커밋되지 않은 변경 사항을 검토하고 커밋 전에 고칠 점을 알려 주세요.",
+        "explainStructure": "프로젝트 구조 설명",
+        "explainStructurePrompt": "이 프로젝트가 어떻게 구성되어 있는지 설명해 주세요: 주요 폴더, 진입점, 각 부분이 연결되는 방식.",
+        "planFeature": "기능 계획",
+        "planFeaturePrompt": "계획하고 싶은 것:"
+      },
       "needsProviderSetup": "OpenAI 계정 인증을 연결하거나 설정에서 API key를 추가한 다음 provider를 선택하여 시작하세요."
     },
     "composer": {
       "placeholder": {
         "selectProvider": "시작하려면 provider를 선택하세요...",
-        "selectThread": "Select or create a conversation to continue...",
+        "selectThread": "계속하려면 스레드를 선택하거나 만드세요…",
         "streaming": "AI는 생각하고 있다…",
-        "plan": "계획을 요청하세요... (Enter로 전송, Shift+Enter로 줄바꿈)",
-        "thinking": "아이디어, 장단점 및 방향을 브레인스토밍하세요... (보내려면 Enter를 입력하고 줄바꿈을 하려면 Shift+Enter를 입력하세요)",
-        "execute": "프로젝트에 대해 무엇이든 물어보세요... (Enter로 전송, Shift+Enter로 줄바꿈)"
-      },
-      "blockLabels": {
-        "code": "암호",
-        "text": "텍스트"
+        "plan": "계획을 요청하세요...",
+        "thinking": "아이디어, 장단점, 방향을 브레인스토밍하세요...",
+        "execute": "프로젝트에 대해 무엇이든 물어보세요...",
+        "streamingSendIntoTurn": "Enter는 이 턴에 추가, Tab은 대기열",
+        "streamingQueue": "Enter는 나중을 위해 대기열",
+        "waitingSendIntoTurn": "위 요청에 답하거나 여기에 입력해 이 턴에 추가하세요 (Tab은 대기열)",
+        "waitingQueue": "위 요청에 답하거나 여기에 입력해 이 턴 다음에 보내세요"
       },
       "codeLanguage": "코드 언어",
-      "openAdvancedEditor": "고급 코드 편집기 열기",
-      "advanced": "고급의",
-      "removeBlock": "블록 제거",
-      "removeCodeBlock": "코드 블록 제거",
-      "removeTextBlock": "텍스트 블록 제거",
-      "codePlaceholder": "암호...",
-      "insertSnippet": "스니펫 삽입",
-      "codeSnippet": "코드 조각",
-      "textSnippet": "텍스트 스니펫"
+      "chips": {
+        "listLabel": "메시지에 추가됨",
+        "lines": "{count, plural, other {#줄}}",
+        "open": "{{name}} 열기",
+        "remove": "{{name}} 제거"
+      }
     },
     "controlRail": {
-      "quickActionsTitle": "[[canon:quick_actions]]",
-      "refreshModels": "models 새로 고침",
-      "refreshingModels": "models 새로 고침",
-      "refreshing": "상쾌하다...",
-      "openBackgroundJobs": "[[canon:background_jobs]] 열기",
-      "backgroundJobs": "[[canon:background_jobs]]",
-      "agents": "자치령 대표",
+      "refreshModels": "모델 새로 고침",
+      "refreshing": "새로 고치는 중...",
+      "agents": "에이전트",
       "directAgentsMenu": "에이전트 선택 메뉴",
+      "hidePanel": "패널 숨기기",
+      "showPanel": "패널 표시",
+      "chatModeGroup": "채팅 모드",
+      "manageProviders": "공급자 관리…",
+      "gitOpenDetails": "Git 세부 정보 열기",
+      "gitCloseDetails": "Git 세부 정보 닫기",
+      "gitLineChanges": "추가된 줄: {{added}}, 삭제된 줄: {{removed}}",
       "moreActions": "추가 작업",
       "stopResponse": "응답 중지",
       "sendMessage": "메시지 보내기",
-      "sendEnter": "보내기(엔터)",
+      "sendEnter": "보내기(Enter)",
       "attach": {
-        "filesImagesDisabled": "파일 첨부(이 model에서는 이미지가 비활성화됨)",
+        "filesImagesDisabled": "파일 첨부(이 모델에서는 이미지가 비활성화됨)",
         "images": "이미지 첨부",
         "files": "파일 첨부"
       },
       "collaborationMode": {
-        "defaultLabel": "[[canon:native_collaboration_mode]]",
-        "buttonTitle": "[[canon:native_collaboration_mode]]: {{value}}",
-        "optionsAriaLabel": "[[canon:native_collaboration_mode]] 옵션"
+        "defaultLabel": "기본 협업 모드",
+        "buttonTitle": "기본 협업 모드: {{value}}",
+        "optionsAriaLabel": "기본 협업 모드 옵션"
       },
       "reasoningEffort": {
-        "providerDefault": "Provider 기본값",
-        "xhigh": "엑스하이",
-        "buttonTitle": "[[canon:reasoning_effort]]: {{value}}. model가 적용되는 추론의 정도를 제어합니다.",
-        "buttonAriaLabel": "[[canon:reasoning_effort]]: {{value}}",
-        "optionsAriaLabel": "[[canon:reasoning_effort]] 옵션"
+        "providerDefault": "제공업체 기본값",
+        "none": "없음",
+        "default": "켜짐",
+        "minimal": "최소",
+        "low": "가벼움",
+        "medium": "보통",
+        "high": "높음",
+        "xhigh": "매우 높음",
+        "max": "최대",
+        "on": "켜짐",
+        "off": "꺼짐",
+        "ultra": "울트라",
+        "buttonTitle": "추론 강도: {{value}}. 모델이 얼마나 깊이 추론할지 제어합니다.",
+        "buttonAriaLabel": "추론 강도: {{value}}",
+        "optionsAriaLabel": "추론 강도 옵션",
+        "chipLabel": "추론",
+        "chipDefault": "기본값"
       },
       "processingMode": {
         "fast": "빠름",
@@ -901,15 +1403,48 @@
         "enable": "빠른 처리 사용",
         "disable": "표준 처리 사용",
         "pricingNote": "빠른 처리에는 프리미엄 요금이 적용될 수 있습니다.",
+        "planUsageNote": "Fast는 ChatGPT 플랜 한도를 표준의 2.5배 속도로 사용합니다.",
         "returnedMode": "마지막 응답은 {{mode}} 처리를 사용했습니다."
       },
       "rateLimits": {
-        "title": "[[canon:rate_limits]]",
-        "remainingTitle": "OpenAI 계정 비율 제한이 남아 있습니다.",
+        "resetCredit": "사용량 초기화",
+        "availableResets": "{count, plural, other {사용 가능한 초기화 #개}}",
+        "doesNotExpire": "만료되지 않음",
+        "confirmReset": "“{{title}}” 초기화 크레딧을{{expiry}} 사용하시겠습니까? 해당 크레딧이 소모됩니다.",
+        "creditExpires": "만료일 {{date}}",
+        "expiryUnknown": "만료일을 알 수 없음",
+        "applyReset": "초기화 적용",
+        "applyingReset": "적용 중…",
+        "resetAction": "재설정",
+        "confirmResetPrompt": "지금 사용 한도를 재설정할까요? 이 크레딧이 사용되며 되돌릴 수 없습니다.",
+        "confirmResetAction": "예, 재설정",
+        "loadingResetDetails": "초기화 세부정보를 불러오는 중…",
+        "resetUnsupported": "이 런타임은 초기화 크레딧을 지원하지 않습니다.",
+        "resetFailed": "초기화를 적용하지 못했습니다. 다시 시도할 수 있습니다.",
+        "resetOutcome": {
+          "reset": "초기화가 적용되었습니다.",
+          "nothingToReset": "지금은 초기화할 항목이 없습니다.",
+          "noCredit": "사용 가능한 초기화 크레딧이 없습니다.",
+          "alreadyRedeemed": "이 초기화 크레딧은 이미 사용되었습니다."
+        },
+        "title": "사용량 제한",
         "weekly": "주간",
         "primary": "주요한",
-        "secondary": "반성"
-      }
+        "secondary": "반성",
+        "remaining": "{{percent}}% 남음",
+        "resets": "{{date}}에 초기화"
+      },
+      "extendedThinking": {
+        "description": "사고 기능을 지원하는 Anthropic 모델에서만 활성화하세요.",
+        "disabled": "꺼짐",
+        "enabled": "켜짐",
+        "providerDefault": "공급자 기본값",
+        "title": "확장 사고"
+      },
+      "terminal": "터미널",
+      "plan": "[[canon:plan]]",
+      "replaceCurrentTurn": "현재 턴 교체",
+      "runSettings": "실행 설정"
     },
     "moaToggle": {
       "activeTitle": "[[canon:moa]] 모드 활성화 - 비활성화하려면 클릭하세요.",
@@ -917,39 +1452,27 @@
     },
     "threadModals": {
       "common": {
-        "close": "닫다",
+        "close": "닫기",
         "closeModal": "[[canon:thread]] 모달 닫기",
         "cancel": "취소"
       },
       "create": {
         "title": "[[canon:thread]] 생성",
-        "description": "새 대화 [[canon:thread]]의 제목을 입력하세요.",
+        "description": "새 대화의 제목을 입력하세요.",
         "placeholder": "새로운 [[canon:thread]]",
-        "confirm": "만들다"
+        "confirm": "만들기"
       },
       "rename": {
         "title": "[[canon:thread]] 이름 바꾸기",
-        "description": "현재 대화 [[canon:thread]]의 제목을 업데이트하세요.",
+        "description": "현재 대화의 제목을 업데이트하세요.",
         "placeholder": "[[canon:thread]] 제목",
-        "confirm": "구하다"
+        "confirm": "저장"
       },
       "clear": {
-        "deleteTitle": "[[canon:thread]] 삭제",
-        "deleteMessage": "이 [[canon:thread]]{{threadTitle}}를 삭제하시겠습니까? 대화, 첨부 파일 및 [[canon:thread]] 활동이 제거됩니다. 프로젝트 파일, 아티팩트 및 보존된 메모리는 유지됩니다.",
-        "deleteConfirm": "[[canon:thread]] 삭제"
+        "deleteTitle": "스레드 삭제",
+        "deleteMessage": "이 스레드{{threadTitle}}를 삭제하시겠습니까? 대화, 첨부 파일 및 스레드 활동이 제거됩니다. 프로젝트 파일, 아티팩트 및 보존된 메모리는 유지됩니다.",
+        "deleteConfirm": "스레드 삭제"
       }
-    },
-    "providerSwitchContextBanner": {
-      "title": "Provider/Model 전환됨",
-      "previousProvider": "이전 provider",
-      "newProvider": "새로운 provider",
-      "movedFrom": "다음에서 이동됨",
-      "movedTo": "에게",
-      "continuityHint": "프로젝트 연속성을 잃지 않으려면 다음 차례 전에 컨텍스트를 주입하세요.",
-      "injectMemory": "Memory 주입",
-      "injectArtifacts": "[[canon:artifacts]] 주입",
-      "injectBoth": "둘 다 주입",
-      "dismiss": "해고하다"
     },
     "contextMeter": {
       "toggleDetails": "컨텍스트 세부정보 전환",
@@ -963,23 +1486,29 @@
       "title": {
         "available": "최신 차례 {{turnTokens}}/{{modelLimit}} tokens({{percent}}%)",
         "unavailable": "최신 턴 사용 불가({{modelLimit}} token 제한)",
-        "limitUnavailable": "이 model에는 컨텍스트 제한을 사용할 수 없습니다.",
+        "limitUnavailable": "이 모델의 컨텍스트 한도를 확인할 수 없습니다",
         "contextLeftAvailable": "컨텍스트 왼쪽 {{remaining}}/{{modelLimit}} tokens ({{percent}}%)",
-        "contextLeftFallback": "컨텍스트 왼쪽 {{remaining}}/{{modelLimit}} tokens ({{percent}}%, 비어 있음 thread)",
-        "contextLeftUnavailable": "컨텍스트 왼쪽을 사용할 수 없음({{modelLimit}} token 제한, thread 점유 사용 불가)",
-        "contextLeftRecalculating": "압축 후 남은 컨텍스트를 다시 계산하는 중입니다 (제한 {{modelLimit}} token)"
+        "contextLeftFallback": "컨텍스트 왼쪽 {{remaining}}/{{modelLimit}} tokens ({{percent}}%, 비어 있음 스레드)",
+        "contextLeftUnavailable": "컨텍스트 왼쪽을 사용할 수 없음({{modelLimit}} token 제한, 스레드 점유 사용 불가)",
+        "contextLeftRecalculating": "압축 후 남은 컨텍스트를 다시 계산하는 중입니다 (제한 {{modelLimit}} token)",
+        "contextWindow": "컨텍스트 창: {{usedPercent}}% 사용({{remainingPercent}}% 남음), {{used}}/{{modelLimit}}토큰 사용",
+        "compactionLimit": "압축까지: {{usedPercent}}% 사용({{remainingPercent}}% 남음), {{used}}/{{limit}} 토큰 사용",
+        "contextWindowEmptyThread": "컨텍스트 창: 0% 사용(100% 남음), 빈 스레드",
+        "contextWindowInitialTurn": "컨텍스트 창: 0% 사용(100% 남음), 첫 턴",
+        "contextWindowRecalculating": "압축 후 컨텍스트 창 다시 계산 중(한도 {{modelLimit}}토큰)",
+        "contextWindowUnavailable": "컨텍스트 창 정보 없음(한도 {{modelLimit}}토큰, 스레드 사용량 정보 없음)"
       },
       "values": {
         "left": "왼쪽",
-        "occupancyUnavailable": "thread 점유 불가",
+        "occupancyUnavailable": "스레드 점유 불가",
         "limitUnknown": "한계를 알 수 없음",
         "notAvailable": "해당사항 없음",
         "recalculating": "재계산 중..."
       },
       "metrics": {
-        "used": "Thread occ.",
-        "usedEstimated": "Thread occ. (예상)",
-        "usedMapped": "Thread occ. (매핑됨)",
+        "used": "스레드 사용률",
+        "usedEstimated": "스레드 occ. (예상)",
+        "usedMapped": "스레드 occ. (매핑됨)",
         "remaining": "컨텍스트가 남음",
         "limit": "한계",
         "turn": "최근 차례",
@@ -987,88 +1516,92 @@
         "inputNoCache": "입력(캐시 없음)",
         "cacheRead": "캐시 읽기",
         "cacheWrite": "캐시 쓰기",
-        "turnEstTok": "에스토크를 돌려라",
-        "turnEstUsd": "미화로 바꾸세요",
-        "costConf": "비용 설정",
+        "turnEstTok": "턴 예상 토큰 수",
+        "turnEstUsd": "턴 예상 비용 (USD)",
+        "costConf": "비용 추정 신뢰도",
         "continuity": "연속성",
         "packet": "패킷",
         "drift": "경향",
         "compactionDelta": "압축 델타"
-      }
-    },
-    "cursor": {
-      "fullAccessRequired": "Cursor runs only with Full Access.",
-      "useFullAccess": "Use Full Access"
+      },
+      "tooltipEstimatedLimit": "추정 창입니다. 공급자가 다른 실제 한도를 보고할 수 있습니다.",
+      "tooltipPercent": "{{usedPercent}}% 사용({{remainingPercent}}% 남음)",
+      "tooltipTitle": "컨텍스트 창",
+      "tooltipTitleCompaction": "압축까지",
+      "tooltipTokensUsed": "{{used}} / {{modelLimit}}토큰 사용",
+      "tooltipUnavailable": "사용 불가",
+      "compactionSettings": "압축 설정",
+      "compactAt": "압축 시점",
+      "compactAtCapped": "{{max}}에서 압축합니다(이 모델의 최대값).",
+      "aboutUsage": "컨텍스트 창에 포함되는 항목",
+      "breakdown": {
+        "label": "컨텍스트 구성",
+        "fixed": "시스템 및 도구",
+        "summary": "요약",
+        "conversation": "대화"
+      },
+      "compactedBy": "압축 담당"
     },
     "composerArea": {
+      "openProviders": "공급자 열기",
       "selectProvider": "채팅을 시작하려면 아래에서 provider를 선택하세요.",
-      "selectThread": "메시지를 보내기 전에 thread를 선택하거나 생성하세요.",
-      "selectedModelMissing": "선택한 model를 사용하지 못할 수 있습니다. 작업 메뉴에서 선별된 models를 새로 고칩니다.",
-      "addApiKey": "시작하려면 설정에 API key를 추가하세요.",
+      "selectThread": "메시지를 보내기 전에 스레드를 선택하거나 생성하세요.",
+      "selectedModelMissing": "선택한 모델을 사용하지 못할 수 있습니다. 모델 목록을 열어 최신 모델을 불러오세요.",
+      "connectProvider": "시작하려면 공급자를 연결하세요: API 키를 추가하거나, 계정으로 로그인하거나, 로컬 모델을 실행하세요.",
       "switchToExecute": "[[canon:execute]]로 전환",
-      "imagesDisabled": "이 model에 대한 이미지가 비활성화되었습니다. 파일 첨부는 활성화된 상태로 유지됩니다.",
-      "pipeline": {
-        "stepRunning": "Pipeline step {{currentStep}}/{{totalSteps}}: {{stepName}}",
-        "completed": "Pipeline complete",
-        "failedAt": "Pipeline failed at {{stepName}}",
-        "cancelled": "Pipeline cancelled",
-        "starting": "Starting pipeline ({{totalSteps}} steps)..."
-      },
-      "council": {
-        "completed": "협의회 완료({{successCount}}/{{memberCount}} 성공)",
-        "failed": "협의회 실패",
-        "cancelled": "협의회가 취소됨",
-        "running": "협의회 운영 중({{memberCount}} 회원{{suffix}})..."
-      }
+      "imagesDisabled": "이 모델에서는 이미지가 비활성화되어 있습니다. 파일 첨부는 계속 사용할 수 있습니다."
     },
     "permissionMode": {
-      "planActive": "[[canon:plan]] 모드: 조사 및 계획 도구를 사용할 수 있으며 프로젝트 변경은 차단됩니다.",
-      "thinkingActive": "[[canon:thinking]] 모드: 읽기 및 조사 도구를 사용할 수 있으며 프로젝트 변경은 차단됩니다.",
-      "planDormant": "[[canon:plan]] 모드는 이번 턴에 도구 실행을 비활성화합니다.",
-      "thinkingDormant": "[[canon:thinking]] 모드는 이번 턴에 도구 실행을 비활성화합니다.",
-      "label": "허가",
+      "scopeNote": "이 스레드에만 적용됩니다.",
+      "confirmFullAccessTitle": "[[canon:full_access]](으)로 전환할까요?",
+      "confirmFullAccessMessage": "[[canon:full_access]]에서는 확인 없이 파괴적인 명령 실행, 전역 설치 및 호스트 권한 상승 요청이 가능합니다. 프로젝트 외부의 삭제나 이동은 모든 모드에서 매번 승인을 요청합니다. [[canon:full_access]]에서는 시스템 임시 폴더가 예외입니다. 보호된 위치와 금지된 작업은 계속 차단됩니다.",
+      "confirmFullAccessAction": "[[canon:full_access]] 사용",
+      "label": "권한",
       "groupAriaLabel": "권한 모드",
       "optionsAriaLabel": "권한 모드 옵션",
       "helpers": {
-        "ask": "위험한 행동 전에 알림",
-        "autonomy": "Act inside workspace Guardrails",
-        "fullAccess": "호스트 수준 도구 실행"
+        "ask": "프로젝트 편집과 안전한 명령은 자동으로 실행됩니다. 위험한 작업, 네트워크 접근, 프로젝트 외부 접근 전에 승인을 요청합니다.",
+        "autonomy": "일상적인 질문 없이 프로젝트 명령을 실행합니다. 프로젝트 세션의 첫 네트워크 사용이나 설치 시 승인을 요청하며, 프로젝트 밖의 접근과 보호된 변경은 계속 승인이 필요합니다.",
+        "fullAccess": "명령과 파일 변경을 직접 실행합니다. 시스템 임시 폴더를 제외한 프로젝트 밖의 삭제나 이동은 여전히 승인이 필요합니다. 금지된 작업은 계속 차단됩니다."
       }
     },
-    "dispatchConfirmation": {
-      "dispatchFailed": "발송에 실패했습니다.",
-      "executed": "파견이 실행됨",
-      "executedDescription": "{{count}} 에이전트{{suffix}}가 파견되었습니다. 에이전트가 완료되면 아래에 결과가 표시됩니다.",
-      "failed": "발송 실패",
-      "unknownError": "알 수 없는 오류입니다.",
-      "retry": "다시 해 보다",
-      "title": "업무 파견 계획",
-      "selected": "{{selected}}/{{total}} 선택됨",
-      "dispatching": "파견 중...",
-      "executeTasks": "{{count}} 작업 실행{{suffix}}"
+    "timelineActions": {
+      "synthesize_direction": "계획 방향에 대한 응답을 보냈습니다",
+      "draft_plan": "구현 계획 만들기",
+      "revise_plan": "구현 계획 수정",
+      "implement_plan": "계획 구현",
+      "terminate_plan": "계획 종료",
+      "continue_helpers": "결과 사용"
     },
-    "timeline": {
-      "showEarlier": "이전 {{count}}개 표시",
-      "showEarlierAriaLabel": "타임라인에서 이전 항목을 최대 {{count}}개 표시합니다. {{hiddenCount}}개가 숨겨져 있습니다."
+    "turnReasons": {
+      "helpersReported": "헬퍼가 보고함",
+      "commandFinished": "백그라운드 명령 완료"
+    },
+    "sendReplacement": {
+      "title": "현재 응답을 중지할까요?",
+      "message": "지금 보내면 현재 응답이 중지되고 작업이 완료되지 않을 수 있습니다. 계속 실행하면 초안과 첨부 파일은 여기에 유지됩니다.",
+      "confirm": "중지하고 보내기",
+      "cancel": "계속 실행"
     },
     "questionUser": {
       "clarificationNeeded": "설명이 필요함",
-      "waitingOnYou": "당신을 기다리고 있습니다",
       "recommended": "추천",
       "yourAnswer": "답변",
       "answerPlaceholder": "답변을 입력하세요…",
       "answerHint": "여기로 빠른 답변을 보내거나 아래 작성기에서 계속 편집하세요.",
       "sending": "배상...",
       "sendAnswer": "보내기",
-      "sendAnswerTitle": "답변 보내기 (Enter)"
+      "sendAnswerTitle": "답변 보내기 (Enter)",
+      "questionBody": "질문"
     },
     "runbook": {
       "status": {
         "cancelled": "취소",
         "finishedWithErrors": "오류가 발생하여 종료됨",
-        "finishedWithWarnings": "경고와 함께 끝났다",
+        "finishedWithWarnings": "경고와 함께 완료됨",
         "finished": "완성된",
-        "running": "달리기"
+        "running": "실행 중",
+        "interrupted": "중단됨"
       },
       "filters": {
         "all": "모두",
@@ -1078,8 +1611,8 @@
         "approvals": "승인"
       },
       "aria": {
-        "collapse": "축소 회전 runbook",
-        "expand": "회전 runbook 확장"
+        "collapse": "턴 실행 기록 접기",
+        "expand": "턴 실행 기록 펼치기"
       },
       "summary": {
         "actions": "액션 {{count}}",
@@ -1095,6 +1628,7 @@
     },
     "fileChanges": {
       "header": "변경된 파일: {{count}}",
+      "conflictCount": "{count, plural, one {# 충돌} other {# 충돌}}",
       "unknownFile": "알 수 없는 파일",
       "updatedAgo": "업데이트된 {{time}}",
       "changeType": {
@@ -1109,17 +1643,29 @@
       "syncStatus": {
         "deleted": "삭제됨",
         "undone": "푼",
-        "conflict": "갈등"
+        "conflict": "갈등",
+        "discardedDraft": "버린 초안",
+        "draftUntracked": "ADDOM에 기록되지 않음",
+        "draftUntrackedTitle": "ADDOM에 이 변경의 저장된 버전이 없어 여기서 되돌릴 수 없습니다.",
+        "changedLater": "나중에 변경됨",
+        "changedOutside": "ADDOM 밖에서 변경됨",
+        "conflictTitle": "이 턴이 파일을 편집하는 동안 다른 변경이 들어왔습니다. diff를 검토하세요.",
+        "changedOutsideTitle": "이 턴 이후 ADDOM 밖에서 파일이 변경되었습니다. 그 변경을 유지하도록 실행 취소가 꺼져 있습니다.",
+        "changedLaterThreadTitle": "이후 턴이 이 파일을 다시 변경했습니다. 그 턴에서 실행 취소하세요.",
+        "changedLaterOtherThreadTitle": "이 턴 이후 다른 스레드가 이 파일을 변경했습니다. 그곳에서 실행 취소하세요.",
+        "changedLaterYouTitle": "이 턴 이후 직접 이 파일을 편집했으므로 실행 취소가 꺼져 있습니다.",
+        "changedLaterRestoredTitle": "이 턴 이후 이 파일의 이전 버전이 복원되었습니다."
       },
       "reason": {
         "changedSinceTurn": "이번 턴 이후로 변경됨",
-        "missingRevisionMetadata": "버전 메타데이터 누락"
+        "missingRevisionMetadata": "버전 메타데이터 누락",
+        "renameNotUndoable": "이름 변경은 여기서 실행 취소할 수 없습니다"
       },
       "actions": {
         "fallbackAction": "행동",
         "openInEditor": "편집기에서 열기",
         "openInDocumentViewer": "문서 뷰어에서 열기",
-        "openArtifacts": "[[canon:artifacts]] 열기",
+        "openArtifacts": "결과물 열기",
         "copyPath": "경로 복사",
         "deleting": "삭제 중...",
         "deleteFile": "파일 삭제",
@@ -1136,29 +1682,30 @@
         "expandForFile": "{{path}} 미리보기 확장",
         "fileChangeFallback": "파일 변경",
         "limited": "미리보기 제한",
-        "limitWithLineCount": "파일 크기가 미리보기 제한({{lineCount}} 줄)을 초과합니다. 변경 사항을 검사하려면 편집기나 [[canon:artifacts]]에서 엽니다.",
-        "limitNoLineCount": "파일 크기가 미리보기 제한을 초과합니다. {{maxLines}} 라인 위에서는 미리보기가 비활성화됩니다."
+        "limitWithLineCount": "파일 크기가 미리보기 제한({{lineCount}} 줄)을 초과합니다. 변경 사항을 검사하려면 편집기나 결과물에서 엽니다.",
+        "limitNoLineCount": "파일 크기가 미리보기 제한을 초과합니다. {{maxLines}} 라인 위에서는 미리보기가 비활성화됩니다.",
+        "collapsedRegions": "접힌 영역: {{total}}",
+        "partialShown": "미리 보기에 +{{shownAdded}} −{{shownRemoved}} 표시 중",
+        "scrollForMore": "스크롤하여 더 보기"
       },
       "dialogs": {
         "undoOne": {
-          "title": "파일 변경 취소",
-          "message": "{{path}}의 이전 버전을 복원하시겠습니까?",
-          "confirm": "변경 취소"
+          "title": "이 변경을 실행 취소할까요?",
+          "message": "{{path}}이(가) 이전 버전으로 돌아갑니다.",
+          "confirm": "실행 취소"
         },
         "deleteOne": {
-          "title": "생성된 파일 삭제",
-          "message": "{{path}}를 삭제하시겠습니까? 이렇게 하면 이번 차례에 생성된 파일이 디스크에서 제거됩니다.",
-          "confirm": "파일 삭제"
+          "title": "이 파일을 삭제할까요?",
+          "message": "{{path}}은(는) 어시스턴트가 만들었습니다. 삭제하면 디스크에서 제거됩니다.",
+          "confirm": "삭제"
         },
         "undoAll": {
-          "title": "파일 변경 취소",
-          "message": "{{count}} 파일{{suffix}}의 이전 버전을 복원하시겠습니까?",
-          "confirm": "변경 사항 실행 취소"
+          "title": "이 변경 사항을 실행 취소할까요?",
+          "message": "{count, plural, other {파일 #개가 이전 버전으로 돌아갑니다.}}"
         },
         "deleteAll": {
-          "title": "생성된 파일 삭제",
-          "message": "이번 차례에 생성된 {{count}} 파일{{suffix}}를 삭제하시겠습니까? 이렇게 하면 디스크에서 해당 항목이 제거됩니다.",
-          "confirm": "파일 삭제"
+          "title": "생성된 파일을 삭제할까요?",
+          "message": "{count, plural, other {어시스턴트가 만든 파일 #개가 디스크에서 제거됩니다.}}"
         }
       },
       "feedback": {
@@ -1174,17 +1721,17 @@
         "conflict": "{{path}}: 이번 턴부터 변경되었습니다.",
         "actionFailed": "{{path}}: {{message}}",
         "undoAllUnavailable": "사용할 수 없는 모든 항목을 실행취소합니다(개정 메타데이터 누락).",
-        "undoAllSummary": "모두 실행 취소: {{success}} 성공{{conflicts}}{{failed}}{{skipped}}.",
-        "undoAllFailed": "모두 실행취소하지 못했습니다.",
+        "undoAllSummary": "{count, plural, other {파일 #개의 변경을 실행 취소했습니다.}}",
+        "undoAllFailed": "변경을 실행 취소할 수 없습니다.",
         "deleteAllUnavailable": "사용할 수 없는 항목을 모두 삭제하세요(개정 메타데이터 누락).",
-        "deleteAllSummary": "생성된 파일 삭제: {{success}} 성공{{conflicts}}{{failed}}{{skipped}}.",
-        "deleteAllFailed": "생성된 파일을 삭제하지 못했습니다."
+        "deleteAllSummary": "{count, plural, other {파일 #개를 삭제했습니다.}}",
+        "bulkConflicts": "{count, plural, other {파일 #개는 그 후 변경되어 그대로 두었습니다.}}",
+        "bulkFailed": "{count, plural, other {파일 #개를 변경할 수 없었습니다.}}",
+        "deleteAllFailed": "파일을 삭제할 수 없습니다."
       },
       "activity": {
         "undoOne": "파일 변경 취소: {{path}}",
-        "deleteOne": "삭제된 생성 파일: {{path}}",
-        "undoAll": "모든 파일 변경 취소({{success}} 성공{{conflicts}}{{failed}}{{skipped}})",
-        "deleteAll": "생성된 파일을 삭제했습니다({{success}} 성공{{conflicts}}{{failed}}{{skipped}})"
+        "deleteOne": "삭제된 생성 파일: {{path}}"
       },
       "bulkActions": {
         "undoingTitle": "파일 변경 실행 취소",
@@ -1194,24 +1741,24 @@
       }
     },
     "roleConfirmation": {
-      "title": "[[canon:ai_generated_agent_role]]",
-      "saveRole": "[[canon:save_role]]",
-      "saveRoleAndContinue": "[[canon:save_role_continue]]",
-      "useForDelegation": "[[canon:use_for_delegation]]",
+      "title": "AI가 생성한 에이전트 역할",
+      "saveRole": "역할 저장",
+      "saveRoleAndContinue": "역할을 저장하고 계속",
+      "useForDelegation": "이 위임에 사용",
       "saving": "절약...",
       "starting": "시작 중...",
       "saved": "\"{{name}}\" 역할이 저장되었습니다.",
       "usedForDelegation": "이 위임에 사용되는 역할 \"{{name}}\"",
       "savedDescription": "즉시 위임 가능합니다.",
       "usedTemporaryDescription": "이 임시 역할은 위임이 완료된 후 자동으로 제거됩니다.",
-      "roleName": "[[canon:role_name]]",
+      "roleName": "역할 이름",
       "instructions": "지침",
       "noInstructions": "지침 없음",
-      "provider": "Provider",
-      "model": "Model",
-      "selectProvider": "provider를 선택하세요...",
-      "selectModel": "model를 선택하세요...",
-      "modelIdPlaceholder": "Model ID",
+      "provider": "공급자",
+      "model": "모델",
+      "selectProvider": "제공업체 선택...",
+      "selectModel": "모델 선택...",
+      "modelIdPlaceholder": "모델 ID",
       "emptyValue": "—",
       "stagedWrites": {
         "title": "Staged 파일 쓰기",
@@ -1223,8 +1770,8 @@
         "description": "상담원은 stage [[canon:write_file]] 제안을 할 수 있습니다."
       },
       "preview": "시사",
-      "edit": "편집하다",
-      "dismiss": "해고하다",
+      "edit": "편집",
+      "dismiss": "닫기",
       "errors": {
         "roleNameRequired": "역할 이름이 필요합니다.",
         "providerRequired": "Provider가 필요합니다.",
@@ -1244,13 +1791,13 @@
       "loadingPreviews": "미리보기 로드 중...",
       "previewUnavailable": "미리보기를 사용할 수 없습니다.",
       "aiMerge": "AI 병합",
-      "dismiss": "해고하다",
-      "confirm": "확인하다",
+      "dismiss": "닫기",
+      "confirm": "확인",
       "noModelSelected": "model가 선택되지 않았습니다.",
       "generatingMerge": "병합 생성 중...",
-      "retry": "다시 해 보다",
+      "retry": "다시 시도",
       "tryAgain": "다시 시도",
-      "accept": "수용하다",
+      "accept": "수락",
       "labels": {
         "yoursVsBase": "변경사항과 기본",
         "theirsVsBase": "기타 변경 사항과 기본 비교"
@@ -1280,14 +1827,12 @@
         "openWithFailed": "선택한 앱으로 이 첨부 파일을 열 수 없습니다."
       },
       "common": {
-        "close": "닫다",
+        "close": "닫기",
         "cancel": "취소"
       },
       "errors": {
-        "cachedOpenFailed": "캐시된 첨부 파일을 열 수 없습니다.",
-        "unavailable": "이 빌드에서는 첨부 파일을 열 수 없습니다.",
-        "historyUnavailable": "이 첨부파일은 타임라인 기록에서 해당 데이터를 사용할 수 없기 때문에 다시 열 수 없습니다.",
-        "openFailed": "첨부 파일을 열 수 없습니다."
+        "blockedType": "ADDOM은 프로그램이나 스크립트를 열지 않습니다. 파일을 마우스 오른쪽 버튼으로 클릭하여 저장하거나 폴더에서 표시하세요.",
+        "cachedOpenFailed": "캐시된 첨부 파일을 열 수 없습니다."
       },
       "labels": {
         "pdfAttachment": "PDF 첨부",
@@ -1306,7 +1851,7 @@
         "openPdfAttachment": "PDF 첨부파일 열기",
         "openFileAttachment": "첨부파일 열기",
         "clickOpenViewer": "뷰어에서 열려면 클릭하세요.",
-        "clickOpenFile": "파일을 열려면 클릭하세요."
+        "openInPlayer": "동영상 플레이어에서 열기"
       },
       "dialogs": {
         "openFileAriaLabel": "파일 열기 확인",
@@ -1314,26 +1859,14 @@
         "closeFileOpenAriaLabel": "파일 열기 확인 닫기",
         "openPdfDescription": "이 파일은 시스템 PDF 응용 프로그램을 사용하여 ADDOM 외부에서 열립니다.",
         "openPdfConfirm": "PDF 열기"
-      }
-    },
-    "planRequests": {
-      "label": {
-        "memoryReview": "Inject saved context",
-        "artifactReview": "[[canon:artifacts]] 컨텍스트 삽입",
-        "webIngest": "웹사이트 수집",
-        "runRequest": "요청 실행"
       },
-      "summary": {
-        "from": "#{{value}}에서",
-        "to": "#{{value}}로",
-        "tags": "태그: {{value}}",
-        "sources": "출처: {{value}}",
-        "limit": "{{value}} 제한",
-        "files": "파일: {{value}}",
-        "latestOnly": "최신만",
-        "revisionsPerFile": "개정판/파일: {{value}}",
-        "fromRev": "{{value}} 개정판에서",
-        "toRev": "{{value}}를 개정하려면"
+      "gallery": {
+        "previous": "이전 이미지",
+        "next": "다음 이미지",
+        "position": "{{current}} / {{total}}"
+      },
+      "turnFiles": {
+        "label": "이 턴의 파일"
       }
     },
     "toolExecution": {
@@ -1364,128 +1897,395 @@
     "providerTerms": {
       "providerFallback": "이 제공자",
       "title": "{{providerName}} 사용 전",
-      "lead": "이 제공자의 약관에 대한 책임은 사용자에게 있습니다. 프롬프트와 도구 활동이 이 기기를 떠날 수 있습니다.",
+      "lead": "이 제공자의 약관에 대한 책임은 사용자에게 있습니다. 프롬프트와 도구 활동이 이 기기를 떠날 수 있습니다. 답변은 AI 모델이 생성하며 틀릴 수 있습니다.",
       "cancel": "취소",
       "openTerms": "약관 열기",
       "continue": "계속"
+    },
+    "providerSelector": {
+      "localProviderHelp": "{{name}}을 시작하고 로컬 서버를 활성화하세요. 설정 → 공급자에서 주소를 설정하세요.",
+      "localProviderSettings": "{{name}} 설정",
+      "notRunning": "실행 중이 아님",
+      "noModelsLoaded": "로드된 모델 없음",
+      "contextTokens": "컨텍스트: {{formattedCount}} 토큰",
+      "catalogRates": "카탈로그 기본 요금 USD / 100만 토큰: 입력 {{input}}, 출력 {{output}}",
+      "ratesUnknown": "요금 정보 없음",
+      "planIncluded": "요금제에 포함됨"
+    },
+    "compliance": {
+      "modelSwitch": "준수 사항 알림: 모델이 {{from}}에서 {{to}}로 변경되었습니다. 이 스레드 컨텍스트에 적용되는 공급자 및 모델 이용 약관을 확인하세요.",
+      "muteSession": "이번 세션 알림 끄기",
+      "muteSessionTitle": "이번 앱 세션 동안 이 알림을 다시 표시하지 않음",
+      "newProvider": "새 공급자",
+      "previousProvider": "이전 공급자",
+      "providerSwitch": "준수 사항 알림: 공급자가 {{from}}에서 {{to}}로 변경되었습니다. 이 스레드 컨텍스트의 라우팅과 공급자 이용 약관을 확인하세요."
+    },
+    "modelMenu": {
+      "showModelsWithoutTools": "도구를 사용할 수 없는 모델 표시 ({{count}})",
+      "hideModelsWithoutTools": "도구를 사용할 수 없는 모델 숨기기",
+      "openrouterClassifierRoute": "채팅 모델이 아니라 안전 분류기입니다.",
+      "openrouterOutputUnknown": "OpenRouter에 이 모델의 출력 형식이 나와 있지 않습니다.",
+      "openrouterNoTextOutput": "일반 텍스트 응답을 반환하지 않으므로 채팅 턴을 실행할 수 없습니다."
+    },
+    "turnMessages": {
+      "sentDuringTurn": "나, 이 턴 중에",
+      "queueFull": "대기열에는 최대 {{count}}개의 메시지를 넣을 수 있습니다. 하나를 제거하거나 턴이 끝날 때까지 기다리세요.",
+      "tooLongForTurn": "실행 중인 턴에 추가하는 메시지는 최대 {{count}}자입니다. 이 메시지는 대기열에 들어가 자체 턴을 시작합니다.",
+      "tooLongItem": "{{count}}자 초과: 자체 턴을 시작합니다",
+      "statusSending": "이 턴으로 보내는 중…",
+      "inTurnHeading": "이 턴으로 보냈습니다. 다음 단계에서 읽으며, 턴이 먼저 끝나면 그 뒤에 보냅니다.",
+      "editInTurnItem": "이 턴으로 보낸 메시지 {{index}} 편집",
+      "removeInTurnItem": "이 턴으로 보낸 메시지 {{index}} 제거",
+      "alreadyRead": "턴이 이미 이 메시지를 읽었으므로 보낸 그대로 유지됩니다.",
+      "turnEnding": "턴이 끝나는 중입니다. 이 메시지는 대기열로 돌아가며, 그곳에서 편집하거나 제거할 수 있습니다.",
+      "queuePausedStopped": "대기 중. 턴이 중지되어 일시 정지되었습니다.",
+      "queuePausedFailed": "대기 중. 턴이 실패하여 일시 정지되었습니다.",
+      "queuePausedQuestion": "대기 중. 질문에 답할 때까지 일시 정지됩니다.",
+      "queuePausedAway": "대기 중. 이 채팅이 열려 있지 않은 동안 턴이 끝나 일시 정지되었습니다.",
+      "queuePausedRestart": "대기 중. 턴이 끝나기 전에 ADDOM이 다시 시작되어 일시 정지되었습니다.",
+      "queueAfterTurn": "대기 중. 이 턴이 끝나면 메시지마다 한 턴씩 보냅니다.",
+      "queueSending": "대기 중. 다음 메시지를 보내는 중입니다.",
+      "sendIntoTurn": "이 턴으로 보내기",
+      "sendNow": "지금 보내기",
+      "regionLabel": "턴 중에 보낸 메시지",
+      "queueCount": "{{max}}개 중 {{count}}개 대기 중",
+      "sendNext": "다음 보내기",
+      "editItem": "대기 중인 메시지 {{index}} 편집",
+      "edit": "편집",
+      "removeItem": "대기 중인 메시지 {{index}} 제거",
+      "remove": "제거",
+      "escapeAgain": "중지하려면 Esc를 한 번 더 누르세요",
+      "sendIntoTurnEnter": "이 턴으로 보내기(Enter). Tab을 누르면 턴이 끝난 뒤로 대기열에 넣습니다. Esc를 두 번 누르면 턴이 중지됩니다.",
+      "queueEnter": "이 턴 이후로 대기열에 넣기(Enter). Esc를 두 번 누르면 턴이 중지됩니다.",
+      "inTurnHeadingDecision": "이 턴으로 보냈습니다. 결정 후 턴이 계속되면 읽으며, 턴이 끝나면 그 뒤에 보냅니다.",
+      "helperWakeFailed": "에이전트가 완료되었습니다. 마지막 턴이 실패하여 결과가 대기 중입니다.",
+      "helperWakeStopped": "에이전트가 종료되었습니다. 턴을 중지하여 결과가 대기 중입니다.",
+      "helperWakeLimit": "에이전트가 완료되었습니다. 자동 턴이 세 번 이어져 ADDOM이 일시 중지했습니다.",
+      "wakeUseResult": "{count, plural, one {결과 사용} other {결과 사용}}",
+      "commandWakeFailedNamed": "{{command}} 명령이 완료되었지만 마지막 턴이 실패했습니다.",
+      "commandWakeStoppedNamed": "턴을 중지한 뒤 {{command}} 명령이 완료되었습니다.",
+      "commandWakeBlockedNamed": "{{command}} 명령이 완료되었습니다. ADDOM이 결과를 처리할 턴을 시작하지 못했습니다.",
+      "commandWakeLimitNamed": "{{command}} 명령이 완료되었습니다. ADDOM이 자동 턴 세 번 후 일시 중지했습니다.",
+      "commandWakeStoppedByUserNamed": "{{command}} 명령이 중지되었습니다. 결과가 대기 중입니다.",
+      "helperRunning": "에이전트가 실행 중입니다.",
+      "helperStop": "에이전트 중지",
+      "helperWakeHelpersStopped": "에이전트를 중지했습니다. 부분 결과가 대기 중입니다.",
+      "helperWakeBlocked": "에이전트가 완료되었습니다. ADDOM이 결과를 처리할 턴을 시작하지 못했습니다.",
+      "commandRunning": "백그라운드 명령이 실행 중입니다. 완료되면 ADDOM이 계속 진행합니다.",
+      "commandStop": "명령 중지",
+      "commandWakeFailed": "{count, plural, other {백그라운드 명령이 완료되었습니다. 마지막 턴이 실패하여 결과가 대기 중입니다.}}",
+      "commandWakeStopped": "{count, plural, other {백그라운드 명령이 완료되었습니다. 턴을 중지하여 결과가 대기 중입니다.}}",
+      "commandWakeLimit": "{count, plural, other {백그라운드 명령이 완료되었습니다. 자동 턴이 세 번 이어져 ADDOM이 일시 중지했습니다.}}",
+      "commandWakeBlocked": "{count, plural, other {백그라운드 명령이 완료되었습니다. ADDOM이 결과를 처리할 턴을 시작하지 못했습니다.}}",
+      "commandRunningPaused": "백그라운드 명령이 실행 중입니다. 자동 계속 진행이 일시 중지되었습니다.",
+      "commandWakeStoppedByUser": "{count, plural, other {백그라운드 명령이 중지되었습니다. 결과가 대기 중입니다.}}"
+    },
+    "providerRuntimeBadge": {
+      "nativeLabel": "제공업체 실행 환경",
+      "nativeTitle": "제공업체의 실행 환경을 사용합니다."
+    },
+    "noActionNotice": {
+      "title": "이번 턴에서는 실행된 작업이 없습니다.",
+      "declined": "승인이 이루어지지 않았습니다.",
+      "blocked": "ADDOM이 요청된 작업을 차단했습니다.",
+      "invalid": "요청된 작업의 인수가 올바르지 않았습니다.",
+      "mixed": "일부 작업은 승인되지 않았고 나머지는 ADDOM이 차단했습니다."
+    },
+    "fileReference": {
+      "notInProject": "이 프로젝트에 이 이름의 파일이 없습니다"
+    },
+    "userMessage": {
+      "showFull": "전체 메시지 보기 ({count, plural, other {#줄 더}})",
+      "showLess": "접기"
+    },
+    "changes": {
+      "title": "변경 사항",
+      "scope": {
+        "turn": "이번 턴",
+        "all": "모든 턴"
+      },
+      "scopeLabel": "변경 사항 범위",
+      "undoTurn": "턴 실행 취소",
+      "undoTurnTitle": "이번 턴의 변경 중 아직 유효한 것을 되돌립니다",
+      "deleteCreated": "생성한 파일 삭제",
+      "deleteCreatedTitle": "이번 턴에서 만든 파일 삭제",
+      "pickTurn": "턴 선택",
+      "turnFallback": "턴 {{index}}",
+      "fileCount": "{count, plural, one {# 파일} other {# 파일}}",
+      "turnCount": "{count, plural, one {# 턴} other {# 턴}}",
+      "expandFile": "{{path}}의 변경 사항 표시",
+      "collapseFile": "{{path}}의 변경 사항 숨기기",
+      "empty": "이 스레드에는 아직 파일 변경이 없습니다.",
+      "unchangedLines": "{count, plural, one {변경되지 않은 # 줄} other {변경되지 않은 # 줄}}",
+      "openInGit": "Git에서 열기",
+      "wrapLines": "긴 줄 바꿈",
+      "combined": "모든 턴 합쳐 보기",
+      "showFullLine": "{count, plural, one {… 전체 줄 보기(# 자)} other {… 전체 줄 보기(# 자)}}",
+      "foldLine": "줄 접기",
+      "badgeNew": "새 파일",
+      "badgeDeleted": "삭제됨",
+      "openAll": "모든 파일 열기",
+      "closeAll": "모든 파일 닫기",
+      "filterFiles": "파일 필터",
+      "noFilterMatch": "이 필터와 일치하는 파일이 없습니다.",
+      "clearFilter": "필터 지우기"
+    },
+    "modeMenu": {
+      "executeDescription": "프로젝트에서 작업합니다: 권한 범위 안에서 도구를 실행하고 파일을 변경합니다.",
+      "planDescription": "작업을 조사하고 계획을 작성합니다. 프로젝트는 변경하지 않습니다.",
+      "thinkingDescription": "질문을 탐색하거나 설명합니다. 프로젝트는 변경하지 않습니다.",
+      "executeOnly": "이 공급자는 [[canon:execute]] 모드에서만 실행됩니다.",
+      "nextMode": "다음 모드(메시지 상자에서)",
+      "changed": "{{mode}} 모드"
+    },
+    "fileOpen": {
+      "browser": "ADDOM 브라우저에서 열기",
+      "systemBrowser": "시스템 브라우저에서 열기"
     }
   },
   "toolApprovalOverlay": {
-    "header": {
-      "title": "AI는 다음을 원합니다.",
-      "reviewFileChanges": "제안된 파일 변경 사항을 검토한 후 승인 또는 거부",
-      "reviewDiff": "아래 차이점을 검토한 후 승인 또는 거부하세요.",
-      "approveFilesystem": "파일 시스템에서 이 작업을 허용하려면 승인하세요.",
-      "expiresIn": "{{time}}에 만료됨"
-    },
     "footer": {
-      "expired": "Approval expired",
-      "enterDisabled": "승격된 승인을 위해 단축키 입력이 비활성화되었습니다.",
-      "shortcuts": "단축키: 허용 입력, Esc 거부",
-      "submitting": "Submitting approval..."
+      "expired": "승인 만료",
+      "submitting": "승인 제출 중…"
     },
     "actions": {
       "deny": "거부(Esc)",
-      "allowForSession": "세션 허용",
-      "allowForSessionTitle": "지원되는 경우 현재 앱 세션에 대해 이 승인을 허용하고 기억합니다.",
-      "openGuardrails": "Open Guardrails settings",
-      "openGuardrailsTitle": "Cancel this approval and open Guardrails settings",
-      "allowHostFallback": "호스트 대체 허용",
-      "allowHostFallbackTitle": "호스트 대체 허용(원샷)",
-      "allowHostFullAccessThisTurn": "호스트 전체 액세스 허용(이번 차례)",
-      "allowHostFullAccessThisTurnTitle": "이번 턴의 나머지 기간 동안 호스트의 전체 액세스를 허용합니다.",
-      "allowHostFullAccess": "호스트 전체 액세스 허용",
-      "allowHostFullAccessTitle": "호스트 전체 액세스 허용(원샷)",
-      "allowWslCompatibility": "WSL 호환성 실행 허용",
-      "allowWslCompatibilityTitle": "일회성 WSL 호환성 실행 허용",
-      "allowDisabledWslTitle": "이 명령에 대해 명시적인 WSL 호환성 승인을 사용하십시오.",
-      "allowDisabledHostTitle": "이 명령에 대해 명시적인 호스트 전체 액세스 작업을 사용하십시오.",
-      "allowTitle": "허용(입력)",
-      "allowDisabled": "허용(비활성화)",
-      "allowCaution": "허용(주의)",
-      "allow": "허용하다"
+      "openGuardrailsTitle": "이 요청을 거부하고 설정 › 보호 규칙을 엽니다.",
+      "allowHostFallbackTitle": "이 설치를 격리 환경 밖, 내 컴퓨터에서 한 번 실행합니다.",
+      "allowHostFullAccessThisTurnTitle": "이 턴이 끝날 때까지 컴퓨터 전체 권한으로 명령을 실행합니다.",
+      "allowHostFullAccessTitle": "이 명령을 컴퓨터 전체 권한으로 한 번 실행합니다.",
+      "allowWslCompatibilityTitle": "이 설치를 WSL에서 한 번 실행합니다.",
+      "allowTitle": "허용(Enter)",
+      "alwaysAllowCommandTitle": "이 프로젝트에서 이 명령을 다시 묻지 않고 그대로 실행합니다. 설정 > 안전에서 언제든지 제거할 수 있습니다.",
+      "allowRestOfTurnTitle": "이번 턴 동안 이후 프로젝트 명령을 묻지 않고 실행합니다. 네트워크 사용, 설치, 프로젝트 외부 작업은 계속 확인합니다.",
+      "allowBrowserRestOfTurnTitle": "이번 턴에서 동일 출처의 일반 브라우저 작업을 허용합니다. 업로드, JavaScript 및 녹화는 계속 승인을 요청합니다.",
+      "allowFetchRestOfTurnTitle": "이번 턴에서 이 사이트의 다른 페이지를 묻지 않고 가져옵니다. 다른 사이트는 계속 승인을 요청합니다.",
+      "confirmOnceTitle": "이 작업만 허용합니다. 다음 작업은 다시 확인합니다."
     },
     "review": {
-      "grantedRoot": "부여된 루트",
+      "grantedRoot": "허용된 폴더",
       "empty": "이 승인 요청에는 파일 변경 사항이 포함되지 않았습니다.",
       "file": "파일",
-      "unknownPath": "(알 수 없는 경로)",
+      "unknownPath": "(경로 없음)",
       "noDiff": "이 파일 변경에 대한 차이점은 제공되지 않았습니다."
     },
     "policy": {
-      "runCommandTitle": "명령 정책 실행",
-      "browserActionTitle": "브라우저 작업 정책",
-      "warnings": "경고",
-      "hints": "힌트",
-      "explicitHostElevation": "명시적인 호스트 권한 상승 필요",
-      "explicitHostElevationDescription": "이 명령은 `workspace_safe` 정책을 초과합니다. 계속 진행하려면 전용 원샷 host_full_access 작업을 사용하세요.",
-      "explicitWslApproval": "명시적인 WSL 호환성 승인 필요",
-      "explicitWslApprovalDescription": "WSL는 보안 경계가 아닙니다. 이 승인은 포함된 sandbox가 아닌 호스트 파일 시스템 연결 가능성과의 호환성 실행을 인정합니다."
+      "terminalVisibleOpen": "승인하면 ADDOM이 이 채팅에 보이는 터미널을 엽니다. 어시스턴트는 같은 터미널을 계속 사용합니다.",
+      "terminalVisibleReuse": "이 채팅에서 이미 열려 있는 터미널을 사용합니다 ({{sessionId}})."
     },
     "diff": {
       "file": "파일",
       "newFile": "새 파일",
       "noChanges": "변경사항이 감지되지 않았습니다."
     },
-    "risk": {
-      "readOnly": "읽기 전용",
-      "writesFile": "파일을 씁니다.",
-      "runsCode": "코드 실행"
-    },
     "intent": {
-      "runCommand": "Run command",
-      "localShell": "Run local shell command",
-      "openTerminal": "Open terminal",
-      "useTerminal": "Use terminal",
-      "useBrowser": "Use browser",
-      "reviewFileChanges": "Review file changes",
-      "createDirectory": "Create directory",
-      "scopeSandboxUnavailable": "Sandbox unavailable; host fallback is available.",
-      "scopeInstallSandbox": "Runs in the install sandbox.",
-      "scopeHostAccess": "Requires host access.",
-      "scopeWorkspaceShell": "Runs in the workspace shell.",
-      "scopeBrowserTarget": "Target: {{target}}",
-      "scopeTerminalHostPath": "Opens against a host path.",
-      "scopeWorkingDirectory": "Working directory: {{cwd}}",
-      "warningExplicitHost": "This needs an explicit host access decision.",
-      "warningExplicitWsl": "WSL can reach host files. Use the explicit WSL action only if that is intended.",
-      "warningSandboxFallback": "The sandbox route is unavailable. Host fallback is a one-time exception.",
-      "warningPrivateNetwork": "This targets a local or private network address.",
-      "warningTerminalOutsideWorkspace": "This terminal opens outside the workspace."
+      "runCommand": "명령 실행",
+      "localShell": "로컬 셸 명령 실행",
+      "openTerminal": "터미널 열기",
+      "useTerminal": "터미널 사용",
+      "useBrowser": "브라우저 사용",
+      "browser": {
+        "inspect": "페이지 검사",
+        "readText": "페이지 텍스트 읽기",
+        "click": "클릭",
+        "type": "입력",
+        "press": "키 누르기",
+        "findElements": "페이지에서 찾기",
+        "listOptions": "옵션 목록 보기",
+        "consoleMessages": "페이지 콘솔 읽기",
+        "networkErrors": "네트워크 오류 읽기",
+        "screenshot": "스크린샷 찍기",
+        "scroll": "스크롤",
+        "waitFor": "페이지 기다리기",
+        "pageInfo": "페이지 정보 읽기",
+        "fillForm": "양식 작성",
+        "selectOption": "선택",
+        "hover": "포인터 올리기",
+        "accessibilityTree": "페이지 구조 읽기",
+        "startRecording": "동영상 녹화 시작",
+        "doubleClick": "두 번 클릭",
+        "rightClick": "마우스 오른쪽 버튼 클릭",
+        "drag": "끌기",
+        "answerDialog": "페이지의 질문에 답하기",
+        "answerDownload": "다운로드 저장"
+      },
+      "reviewFileChanges": "파일 변경 검토",
+      "createDirectory": "디렉터리 생성",
+      "closeTerminal": "터미널 닫기",
+      "readFile": "파일 읽기",
+      "outlineFile": "파일 개요 보기",
+      "readFileLines": "파일 줄 읽기",
+      "searchInFile": "파일 내 검색",
+      "searchCode": "코드 검색",
+      "findFiles": "파일 찾기",
+      "listDirectory": "디렉터리 목록 보기",
+      "readToolResult": "저장된 도구 출력 읽기",
+      "readSource": "이전 소스 다시 열기",
+      "searchConversation": "이전 대화 검색",
+      "writeFile": "파일 쓰기",
+      "editFile": "파일 편집",
+      "editFiles": "여러 파일 편집",
+      "deleteFile": "파일 삭제",
+      "deletePlan": "계획 삭제",
+      "renameFile": "파일 이름 변경",
+      "restoreFileVersion": "파일 버전 복원",
+      "applyAgentChange": "에이전트 변경 적용",
+      "gitStatus": "Git 상태 확인",
+      "gitDiff": "Git 변경 사항 보기",
+      "gitLog": "Git 기록 보기",
+      "gitCommit": "변경 사항 커밋",
+      "gitRestoreFile": "Git에서 파일 복원",
+      "fetchPage": "웹 페이지 가져오기",
+      "webSearch": "웹 검색",
+      "listBackgroundJobs": "백그라운드 작업 목록 보기",
+      "stopBackgroundJob": "백그라운드 작업 중지",
+      "listSkills": "스킬 목록 보기",
+      "installSkill": "스킬 설치",
+      "delegateToAgents": "에이전트에 위임",
+      "grantAccess": "추가 접근 권한 부여",
+      "scopeSandboxUnavailable": "격리 환경을 사용할 수 없습니다. 대신 내 컴퓨터에서 이 설치를 실행할 수 있습니다.",
+      "scopeInstallSandbox": "격리 환경 안에서 설치합니다.",
+      "scopeInstallWsl": "WSL에서 설치합니다.",
+      "scopeHostAccess": "프로젝트뿐 아니라 컴퓨터 전체에 대한 전체 권한으로 실행됩니다.",
+      "scopeOutsideProject": "프로젝트 외부: {{folder}}",
+      "scopeWorkspaceShell": "프로젝트 폴더에서 실행됩니다.",
+      "scopeBackground": "백그라운드에서 시작되며 이 턴이 끝난 뒤에도 계속 실행됩니다.",
+      "scopeBrowserTarget": "대상: {{target}}",
+      "scopeBrowserForm": "대상: {{target}}\n허용하면 이 양식의 다른 입력란에도 적용됩니다. 보낼 때는 다시 묻습니다.",
+      "scopeTerminalHostPath": "프로젝트 밖의 폴더에서 열립니다.",
+      "scopeWorkingDirectory": "작업 디렉터리: {{cwd}}",
+      "scopeCommitAll": "모든 변경 사항을 스테이징한 후 커밋합니다.",
+      "scopeCommitPaths": "스테이징 후 커밋: {{paths}}",
+      "scopeCommitStaged": "이미 스테이징된 변경 사항을 커밋합니다.",
+      "warningExplicitHost": "프로젝트뿐 아니라 컴퓨터 전체에 대한 전체 권한으로 실행됩니다.",
+      "warningExplicitWsl": "WSL은 컴퓨터의 파일에 접근할 수 있으므로 이 설치를 격리하지 않습니다. 괜찮을 때만 허용하세요.",
+      "warningPrivateNetwork": "이 페이지는 이 컴퓨터 또는 로컬 네트워크에 있습니다.",
+      "warningFileUpload": "페이지가 이 파일을 받으며 즉시 전송할 수 있습니다.",
+      "warningExecuteJs": "이 스크립트는 페이지 안에서 실행됩니다. 페이지에 표시되는 내용을 읽고 바꿀 수 있으며 페이지로서 요청을 보낼 수 있습니다.",
+      "scopeLocalServer": "로컬 서버 호출: {{target}}",
+      "scopeAddomData": "ADDOM의 보호된 데이터 폴더에 접근합니다.",
+      "saveAttachment": "첨부 파일 저장",
+      "startAgents": "이 에이전트를 시작할까요?",
+      "runWithoutCostLimit": "비용 한도 없이 실행할까요?",
+      "allowMoreSubagents": "하위 에이전트를 더 허용할까요?",
+      "allowSubagents": "하위 에이전트를 허용할까요?",
+      "allowMoreAgents": "에이전트를 더 허용할까요?",
+      "instructionFile": {
+        "global": {
+          "change": "모든 프로젝트용 ADDOM.md를 변경할까요?",
+          "create": "모든 프로젝트용 ADDOM.md를 만들까요?"
+        },
+        "agents": {
+          "change": "이 프로젝트의 AGENTS.md를 변경할까요?",
+          "create": "이 프로젝트의 AGENTS.md를 만들까요?"
+        },
+        "project": {
+          "change": "이 프로젝트의 ADDOM.md를 변경할까요?",
+          "create": "이 프로젝트의 ADDOM.md를 만들까요?"
+        }
+      },
+      "warningDownload": "이 사이트의 파일을 다운로드 폴더에 저장합니다."
     },
     "production": {
-      "deny": "Deny",
-      "allowForSession": "Allow for session",
-      "openGuardrails": "Settings",
-      "allowHostFallback": "Host fallback",
-      "allowHostFullAccessThisTurn": "Host this turn",
-      "allowHostFullAccess": "Host once",
-      "allowWslCompatibility": "WSL once",
-      "allowDisabled": "Choose explicit action",
-      "allowCaution": "Allow",
-      "allow": "Allow",
-      "explicitActionRequired": "Use an explicit approval action for this request.",
-      "browserRisk": "External action",
-      "reviewRisk": "Review",
-      "details": "Details",
-      "requestData": "Request data"
+      "deny": "거부",
+      "openGuardrails": "거부하고 보호 규칙 열기",
+      "allowHostFallback": "내 컴퓨터에서 실행",
+      "allowHostFullAccessThisTurn": "이번 턴 동안 허용",
+      "allowHostFullAccess": "한 번 허용",
+      "allowWslCompatibility": "WSL에서 한 번 허용",
+      "allow": "허용",
+      "details": "세부 정보",
+      "alwaysAllowCommand": "이 명령을 항상 허용",
+      "allowRestOfTurn": "이번 턴 동안 허용",
+      "allowSiteRestOfTurn": "이번 턴에 이 사이트 허용",
+      "allowOnce": "한 번 허용",
+      "confirmOnceWarning": "프로젝트 밖의 파일을 삭제하거나 이동합니다. ADDOM은 모든 모드에서 매번 확인합니다.",
+      "confirmOnceWarnings": {
+        "projectWipe": "프로젝트 파일을 제거하거나 Git 기록을 다시 쓸 수 있습니다. Ask와 Autonomy에서 ADDOM은 매번 확인하며, 턴 단위 허용은 적용되지 않습니다.",
+        "publish": "프로젝트 밖으로 게시합니다. Ask와 Autonomy에서 ADDOM은 매번 확인합니다.",
+        "hostConfiguration": "시스템 설정, 서비스 또는 예약된 작업을 변경합니다. Ask와 Autonomy에서 ADDOM은 매번 확인합니다.",
+        "processStop": "ADDOM이 시작하지 않았을 수 있는 실행 중인 프로세스를 중지합니다. Ask와 Autonomy에서는 매번 묻습니다.",
+        "processStopOwn": "ADDOM이 시작한 {{job}}을(를) 중지합니다. Ask와 Autonomy에서는 매번 묻습니다.",
+        "dataFolder": "ADDOM의 데이터 폴더를 사용합니다. Ask와 Autonomy에서 ADDOM은 매번 확인합니다.",
+        "unresolvedDelete": "명령이 실행될 때에만 ADDOM이 알 수 있는 경로를 삭제하거나 이동합니다. ADDOM은 모든 모드에서 매번 확인합니다.",
+        "generic": "이 종류의 작업은 ADDOM이 매번 확인합니다.",
+        "delegation": "이 선택은 이 요청에만 적용됩니다."
+      }
     },
-    "productionPolicy": {
-      "command": "Command policy",
-      "browser": "Browser policy",
-      "terminal": "Terminal policy",
-      "hostAccessRequired": "Host access required",
-      "hostAccessDescription": "Use an explicit host action if this should run outside workspace-safe limits.",
-      "wslCompatibility": "WSL compatibility",
-      "wslDescription": "WSL can reach host files. Use the WSL action only when that is intended.",
-      "notes": "Notes"
+    "expiresIn": "{{time}} 후 자동 거부",
+    "inline": {
+      "ariaLabel": "승인 필요: {{label}}",
+      "announce": "승인 필요: {{label}}. 허용하려면 Enter, 거부하려면 Esc를 누르세요.",
+      "moreWaiting": "이 스레드에서 대기 중인 다른 요청: {{count}}",
+      "askedByAgent": "요청한 에이전트: {{name}}",
+      "askedByUnnamedAgent": "에이전트의 요청"
+    },
+    "plainDetails": {
+      "touch": {
+        "folder": "폴더: {{value}}",
+        "outside": "프로젝트 밖: {{value}}",
+        "network": "네트워크: {{value}}",
+        "packages": "패키지: {{value}}"
+      },
+      "reason": {
+        "outsideDelete": "프로젝트 밖의 항목을 삭제합니다.",
+        "unresolvedDelete": "명령이 실행될 때에만 ADDOM이 알 수 있는 항목을 삭제하거나 이동합니다.",
+        "outsideChange": "프로젝트 밖의 파일을 변경합니다.",
+        "outsidePath": "프로젝트 밖의 경로를 사용합니다.",
+        "outsideFolder": "프로젝트 밖의 폴더에서 실행됩니다.",
+        "dataFolder": "ADDOM의 보호된 데이터 폴더에 접근합니다. 저장된 키 보관소에 대한 접근은 차단됩니다.",
+        "unknownCommand": "이 명령은 ADDOM의 알려진 안전한 명령 목록에 없습니다.",
+        "network": "인터넷에 연결할 수 있습니다.",
+        "privateNetwork": "로컬 또는 사설 네트워크 주소에 연결합니다.",
+        "systemInstall": "시스템 전체에 소프트웨어를 설치합니다.",
+        "projectInstall": "이 프로젝트에 패키지를 설치합니다.",
+        "packageDownload": "패키지를 다운로드하고 실행할 수 있습니다.",
+        "privileged": "관리자 권한이 필요하거나 시스템을 변경합니다.",
+        "gitMetadata": "Git 기록이나 설정을 변경합니다.",
+        "projectWipe": "프로젝트를 지우거나 Git 기록을 다시 쓸 수 있습니다.",
+        "publish": "이 컴퓨터 밖으로 무언가를 게시합니다.",
+        "hostConfiguration": "환경 변수, 레지스트리, 서비스, 예약된 작업 같은 시스템 구성을 변경합니다.",
+        "processStop": "실행 중인 프로세스를 중지합니다.",
+        "longRunning": "백그라운드에서 계속 실행됩니다.",
+        "generic": "현재 권한 모드에서는 이런 작업 전에 묻습니다."
+      }
+    },
+    "delegation": {
+      "agentCount": "이 요청의 에이전트: {{agents}}개.",
+      "subagentStep": "허용되는 하위 에이전트: {{step}}.",
+      "settingStep": "현재 설정: {{step}}.",
+      "stepOff": "끄기",
+      "stepVeryHigh": "매우 많음",
+      "raiseAgents": "이 요청은 추가 에이전트를 모두 사용했습니다({{used}}). 허용하면 한도가 {{next}}(으)로 올라갑니다.",
+      "unpricedRoutes": "{{routes}}의 가격을 알 수 없어 비용 한도를 적용할 수 없습니다. 허용하면 이 한도 없이 이 요청을 실행하며, 다른 한도는 그대로 유지됩니다."
+    },
+    "repeatedCall": {
+      "warning": "ADDOM이 결과가 바뀌지 않았다고 알린 뒤에도 모델이 같은 호출을 {{count}}번 연속으로 했습니다.",
+      "continue": "한 라운드 더 계속",
+      "continueTitle": "이 호출을 한 번 더 실행합니다. 모델이 또 반복하면 ADDOM이 다시 묻습니다.",
+      "endTurn": "턴 종료",
+      "endTurnTitle": "이 턴 종료 (Esc)"
+    },
+    "instructionFile": {
+      "keptOutOfGit": "git에서 제외됩니다.",
+      "onlyBlankLines": "빈 줄이나 공백만 바뀝니다.",
+      "willKeepOutOfGit": "ADDOM이 이 파일을 git에서 제외합니다.",
+      "trackedByGit": "git이 이 파일을 추적하므로 변경 사항을 커밋할 수 있습니다.",
+      "notIgnoredByGit": "git이 이 파일을 무시하지 않습니다.",
+      "partial": "변경된 모든 줄이 표시되지는 않습니다.",
+      "showWhole": "변경 후 파일 전체 보기",
+      "hideWhole": "파일 전체 숨기기"
     }
   },
   "common": {
-    "close": "닫다",
-    "clear": "분명한",
+    "close": "닫기",
+    "clear": "지우기",
     "clearAll": "모두 지우기",
-    "cancel": "취소"
+    "cancel": "취소",
+    "no": "아니요",
+    "saveFailed": "저장하지 못함",
+    "saving": "저장 중...",
+    "yes": "예"
   },
   "errorBoundary": {
     "technicalDetails": "기술 세부정보",
@@ -1505,116 +2305,6 @@
       "retry": "패널 다시 시도"
     }
   },
-  "settingsInstructions": {
-    "title": "ADDOM 사용",
-    "updated": "마지막 업데이트 {{date}}",
-    "description": "현재 ADDOM 동작, 안전 기본값 및 재교육이 필요할 때 확인할 수 있는 위치에 대한 간결한 가이드입니다.",
-    "sections": {
-      "chat-modes": {
-        "title": "Chat 모드",
-        "items": {
-          "0": "`[[canon:execute]]`를 사용하면 ADDOM가 선택한 [[canon:permission_mode]](`[[canon:ask]]`, `[[canon:autonomy]]` 또는 `[[canon:full_access]]`)에서 활성화된 도구를 사용할 수 있습니다.",
-          "1": "`[[canon:plan]]`는 도구 없이 회전을 유지하고 옵션, 질문 및 다음 단계에 중점을 둡니다.",
-          "2": "`[[canon:thinking]]`는 도구 실행 없이 브레인스토밍과 절충을 위한 것입니다.",
-          "3": "`[[canon:implement_plan]]`를 선택하면 보내기 전에 chat가 다시 `[[canon:execute]]`로 전환됩니다."
-        }
-      },
-      "tool-approvals": {
-        "title": "도구 승인",
-        "items": {
-          "0": "`[[canon:ask]]`는 위험한 작업 전에 프롬프트를 표시하고, `[[canon:autonomy]]`는 루틴 프롬프트를 억제하며, `[[canon:full_access]]`는 차례에 대한 호스트 수준 도구 실행을 허용합니다.",
-          "1": "`[[canon:full_access]]`에서도 파괴적인 명령 차단 목록은 여전히 ​​위험한 호스트 작업에 적용됩니다.",
-          "2": "명령 요청은 실행되기 전에 명령 안전 정책과 비교하여 확인됩니다.",
-          "3": "백그라운드 명령은 `[[canon:background_jobs]]`에 나타나며 여기서 이를 검사하거나 중지할 수 있습니다."
-        }
-      },
-      "memory": {
-        "title": "Memory 동작",
-        "items": {
-          "0": "프로젝트 memory는 메모, 요약 및 자동 로그된 컨텍스트를 SQLite에 로컬로 저장합니다.",
-          "1": "오래된 자동 로그는 설정에서 설정한 임계값 이후에 압축될 수 있습니다.",
-          "2": "압축된 항목은 삭제되지 않고 보관되며 계속 검토할 수 있습니다.",
-          "3": "Memory 활동은 chat 및 Memory 패널에서 볼 수 있습니다."
-        }
-      },
-      "continuity": {
-        "title": "[[canon:continuity_engine]]",
-        "items": {
-          "0": "연속성은 목표, 결정, 열린 루프, 오류 및 파일 참조를 차례대로 추적합니다.",
-          "1": "검색 범위는 기본적으로 `thread + project`로 설정되어 있으며 설정에서 조정할 수 있습니다.",
-          "2": "`economy`, `balanced` 및 `deep`와 같은 프로파일은 연속성이 주입되는 정도를 제어합니다.",
-          "3": "검색, 패킷 작성 또는 압축이 실행될 때 연속성 이벤트가 타임라인에 나타납니다.",
-          "4": "드리프트 검사는 새로운 방향이 확립된 맥락과 충돌하는 것처럼 보일 때 경고할 수 있습니다."
-        }
-      },
-      "artifacts": {
-        "title": "[[canon:artifacts]] 동작",
-        "items": {
-          "0": "승인된 각 AI 파일 쓰기는 해당 파일에 대한 아티팩트 개정을 생성합니다.",
-          "1": "[[canon:artifacts]]는 차이점 검토, 롤백/적용 및 개정 메타데이터를 지원합니다.",
-          "2": "아티팩트 컨텍스트에는 최신 버전뿐만 아니라 제한된 개정 내역도 포함될 수 있습니다."
-        }
-      },
-      "workspace": {
-        "title": "[[canon:workspace]] 지속성",
-        "items": {
-          "0": "프로젝트, threads 및 타임라인 이벤트는 SQLite에서 로컬로 유지됩니다.",
-          "1": "provider 또는 model를 전환하면 활성 thread가 유지되고 컨텍스트 부트스트랩 작업을 제공할 수 있습니다.",
-          "2": "재설정 제어는 thread 수준, 프로젝트 수준 및 전체 workspace 지우기를 지원합니다."
-        }
-      },
-      "commands": {
-        "title": "[[canon:background_jobs]]",
-        "items": {
-          "0": "개발 서버, 감시자 및 분리된 OpenAI 응답과 같은 장기 실행 작업은 chat가 계속될 수 있도록 백그라운드에서 실행될 수 있습니다.",
-          "1": "`[[canon:background_jobs]]`를 사용하여 출력을 검사하고, 작업을 중지하고, 백그라운드 활동을 검토하세요.",
-          "2": "지속되는 명령 출력은 타임라인의 응답성을 유지하기 위해 잘립니다."
-        }
-      },
-      "command-palette": {
-        "title": "[[canon:command_palette]]",
-        "items": {
-          "0": "ADDOM 전체에서 작업을 검색하려면 `Ctrl+Shift+P`로 전역 `[[canon:command_palette]]`를 엽니다.",
-          "1": "탐색하려면 `Up` 및 `Down`를 사용하고, 실행하려면 `Enter`를, 닫으려면 `Esc`를 사용하세요.",
-          "2": "명령은 `switch project`, `autofix` 또는 `outline`와 같은 제목과 별칭으로 검색할 수 있습니다.",
-          "3": "비활성화된 명령은 활성 thread가 없거나 열려 있는 편집기 탭이 없는 등의 이유로 계속 표시됩니다.",
-          "4": "더 빠른 반복 작업 흐름을 위해 검색이 비어 있으면 최근 명령이 표시됩니다."
-        }
-      },
-      "streaming-responses": {
-        "title": "스트리밍 응답",
-        "items": {
-          "0": "보조자 응답은 전체 회전이 완료될 때까지 기다리지 않고 응답 청크로 chat로 스트리밍됩니다.",
-          "1": "청크 크기와 케이던스는 provider 및 model에 따라 달라지며 정확한 tokenizer 단위는 아닙니다.",
-          "2": "ADDOM는 실시간 진행 상황을 유지하면서 깜박임을 줄이기 위해 UI에서 청크 전달을 원활하게 합니다.",
-          "3": "추론 텍스트는 provider가 노출할 때만 나타납니다. ADDOM는 숨겨진 사고방식을 조작하지 않습니다."
-        }
-      },
-      "runbook": {
-        "title": "[[canon:runbook]] 투명도를 켜십시오",
-        "items": {
-          "0": "각 model 턴은 시간순 작업과 함께 chat의 축소된 `Turn [[canon:runbook]]`로 그룹화됩니다.",
-          "1": "[[canon:runbook]]에는 승인, 명령 단계, 파일 변경, 사용 업데이트 및 회전 상태가 포함됩니다.",
-          "2": "파일 쓰기를 통한 회전에는 파일당 +/- 개수, 미리 보기 및 검토 작업이 포함된 `Files changed` 카드가 표시됩니다.",
-          "3": "실행 취소 작업에는 안전하지 않은 되돌리기를 방지하기 위한 `Changed since this turn`와 같은 충돌 보호 기능이 포함됩니다.",
-          "4": "UI에 표시되는 추론 텍스트는 provider 전용입니다. ADDOM는 숨겨진 사고방식을 결코 조작하지 않습니다."
-        }
-      },
-      "moa": {
-        "title": "[[canon:moa]] 모드",
-        "items": {
-          "0": "`[[canon:moa]]`는 오케스트레이터가 최종 권한을 유지하는 동안 병렬 에이전트 작업을 위임합니다.",
-          "1": "상담원 역할은 설정에서 구성되며 템플릿을 편집 가능한 시작점으로 사용할 수 있습니다.",
-          "2": "위임은 작업 한도, 시간 초과, token 예산 및 출력 잘림과 같은 제한을 적용합니다.",
-          "3": "예산 경고는 비용이 많이 드는 위임이 진행되기 전에 명시적인 선택을 요구할 수 있습니다.",
-          "4": "에이전트 파일 쓰기는 선택 사항이며 기본적으로 비활성화되어 있으며 staged는 직접 디스크 쓰기가 아닌 아티팩트 제안으로 사용됩니다.",
-          "5": "오케스트레이터만이 명시적 적용 작업을 통해 staged 에이전트 개정을 마무리할 수 있습니다.",
-          "6": "[[canon:moa]] 수명주기 이벤트는 [[canon:runbook]] 및 [[canon:moa]] 패널 모두에서 볼 수 있습니다.",
-          "7": "[[canon:moa]]는 단일 에이전트 전환보다 훨씬 더 많은 tokens를 소비할 수 있으므로 정책 및 사용량 지표를 모니터링하세요."
-        }
-      }
-    }
-  },
   "commandPalette": {
     "searchPlaceholder": "명령을 입력하거나 검색하세요...",
     "results": {
@@ -1630,45 +2320,51 @@
     "categories": {
       "ariaLabel": "명령 카테고리",
       "navigation": "항해",
-      "chat": "Chat",
+      "chat": "채팅",
       "editor": "편집자",
-      "memory": "Memory",
-      "terminal": "Terminal"
+      "memory": "Memory 주입",
+      "terminal": "터미널"
     },
     "empty": {
       "title": "검색어와 일치하는 명령이 없습니다.",
       "description": "다른 키워드나 별칭을 사용해 보세요."
     },
     "hint": {
-      "enter": "입력하다"
+      "enter": "Enter 키"
     },
     "reasons": {
       "open_a_project_first": "먼저 프로젝트를 엽니다.",
-      "no_active_thread": "활성 thread 없음",
+      "no_active_thread": "활성 스레드 없음",
       "thread_has_no_messages_yet": "[[canon:thread]]에는 아직 메시지가 없습니다",
-      "open_select_a_thread_first": "먼저 thread 열기/선택",
+      "open_select_a_thread_first": "먼저 스레드 열기/선택",
       "direct_agents_are_only_available_in_execute_mode": "에이전트는 [[canon:execute]] 모드에서만 사용할 수 있습니다.",
       "enable_moa_first": "먼저 [[canon:moa]]를 활성화하세요.",
       "wait_for_the_current_response_to_finish": "현재 응답이 완료될 때까지 기다립니다.",
-      "provider_model_switch_context_banner_is_not_active": "Provider/model 스위치 컨텍스트 배너가 활성 상태가 아닙니다.",
+      "provider_model_switch_context_banner_is_not_active": "공급자나 모델을 바꾼 직후에 사용할 수 있습니다",
       "open_a_file_in_editor_first": "먼저 Editor에서 파일을 엽니다.",
       "open_a_markdown_file_in_editor_first": "먼저 편집기에서 Markdown 파일을 엽니다.",
       "open_the_editor_and_select_code_first": "편집기를 열고 먼저 코드를 선택하세요.",
       "formatting_is_unavailable_for_the_current_file": "현재 파일에는 서식을 지정할 수 없습니다.",
       "code_actions_are_unavailable_for_the_current_file": "현재 파일에는 코드 작업을 사용할 수 없습니다.",
-      "no_terminal_session_selected": "No terminal session selected",
-      "terminal_session_is_not_running": "Terminal session is not running",
-      "terminal_is_already_controlled_by_you": "Terminal is already controlled by you",
-      "terminal_is_already_controlled_by_ai": "Terminal is already controlled by AI",
-      "terminal_is_not_controlled_by_you": "Terminal is not controlled by you",
-      "terminal_is_not_controlled_by_ai": "Terminal is not controlled by AI",
-      "terminal_cannot_be_interrupted": "Terminal cannot be interrupted",
-      "terminal_cannot_be_closed": "Terminal cannot be closed",
-      "terminal_cannot_be_terminated": "Terminal cannot be terminated",
-      "no_terminal_dock_open": "No terminal dock open"
+      "no_terminal_session_selected": "선택한 터미널 세션 없음",
+      "terminal_session_is_not_running": "터미널 세션이 실행 중이 아님",
+      "terminal_is_already_controlled_by_you": "이미 사용자가 터미널을 제어 중임",
+      "terminal_is_already_controlled_by_ai": "이미 AI가 터미널을 제어 중임",
+      "terminal_is_not_controlled_by_you": "사용자가 터미널을 제어하고 있지 않음",
+      "terminal_is_not_controlled_by_ai": "AI가 터미널을 제어하고 있지 않음",
+      "terminal_cannot_be_interrupted": "터미널을 중단할 수 없음",
+      "terminal_cannot_be_closed": "터미널을 닫을 수 없음",
+      "terminal_cannot_be_terminated": "터미널을 종료할 수 없음",
+      "no_terminal_dock_open": "열린 터미널 독 없음"
     },
     "commands": {
       "nav": {
+        "toggleProjects": {
+          "title": "프로젝트 목록 표시 또는 숨기기"
+        },
+        "toggleSidePanel": {
+          "title": "사이드 패널 표시 또는 숨기기"
+        },
         "chat": {
           "title": "Chat로 이동"
         },
@@ -1676,7 +2372,7 @@
           "title": "편집자로 이동"
         },
         "artifacts": {
-          "title": "[[canon:artifacts]]로 이동"
+          "title": "결과물로 이동"
         },
         "memory": {
           "title": "Memory로 이동"
@@ -1687,59 +2383,57 @@
         "openProjectFolder": {
           "title": "프로젝트 폴더 열기"
         },
-        "sidebar": {
-          "toggle": {
-            "expandTitle": "사이드바 확장",
-            "collapseTitle": "사이드바 접기"
-          }
-        },
         "projectEntry": {
-          "title": "Open Projects"
+          "title": "프로젝트 열기"
+        },
+        "shortcuts": {
+          "title": "키보드 단축키"
         }
       },
       "chat": {
         "thread": {
           "new": {
-            "title": "새로운 Thread"
+            "title": "새 대화"
           },
           "rename": {
-            "title": "현재 Thread 이름 바꾸기"
+            "title": "현재 스레드 이름 바꾸기"
           },
           "delete": {
-            "title": "현재 Thread 삭제"
+            "title": "현재 스레드 삭제"
           },
           "clear": {
             "title": "현재 대화 지우기"
           }
         },
         "focusComposer": {
-          "title": "포커스 Chat 작곡가"
+          "title": "채팅 입력란에 포커스"
         },
         "jumpToLatest": {
           "title": "최신 메시지로 이동"
         },
         "openThreadSelector": {
-          "title": "Thread 선택기 열기"
+          "title": "스레드 선택기 열기"
+        },
+        "openTerminal": {
+          "title": "터미널 열기"
+        },
+        "openGit": {
+          "title": "Git 열기"
+        },
+        "openChanges": {
+          "title": "변경 사항 열기"
+        },
+        "openBrowser": {
+          "title": "브라우저 열기"
         },
         "openBackgroundJobs": {
-          "title": "[[canon:background_jobs]] 열기"
+          "title": "명령 열기"
         },
         "openDirectAgents": {
-          "title": "직접 상담원 메뉴 열기"
+          "title": "직접 에이전트 메뉴 열기"
         },
         "toggleMoa": {
           "title": "[[canon:moa]] 모드 전환"
-        },
-        "inject": {
-          "memory": {
-            "title": "Memory를 Chat에 주입"
-          },
-          "artifacts": {
-            "title": "[[canon:artifacts]]를 Chat에 주입"
-          },
-          "both": {
-            "title": "Memory + [[canon:artifacts]] 주입"
-          }
         }
       },
       "editor": {
@@ -1747,7 +2441,7 @@
           "title": "문서 형식"
         },
         "fixAutofixable": {
-          "title": "Auto로 수정 가능한 문제 수정"
+          "title": "자동 수정 가능한 문제 수정"
         },
         "toggleProblemsPanel": {
           "title": "Toggle 문제 패널"
@@ -1779,68 +2473,145 @@
         }
       },
       "memory": {
-        "exportProjectJson": {
-          "title": "프로젝트 컨텍스트 내보내기 JSON",
-          "alerts": {
-            "failedTitle": "내보내기 실패",
-            "failedMessage": "컨텍스트 JSON를 내보내지 못했습니다: {{error}}",
-            "completedTitle": "내보내기 완료",
-            "completedMessage": "내보낸 컨텍스트 JSON.\n\n파일: {{filePath}}\nMemory 노드: {{memoryNodeCount}}\n아티팩트 파일: {{artifactFileCount}}\n유물 개정: {{artifactRevisionCount}}"
-          }
-        },
         "openPanel": {
-          "title": "Open notes panel"
+          "title": "메모리 패널 열기"
         }
       },
       "terminal": {
         "focus": {
-          "title": "Focus Terminal"
+          "title": "터미널에 포커스"
         },
         "new": {
-          "title": "New Terminal"
+          "title": "새 터미널"
         },
         "browseSessions": {
-          "title": "Browse Terminal Sessions"
+          "title": "터미널 세션 찾아보기"
         },
         "takeOver": {
-          "title": "Take Over Terminal"
+          "title": "터미널 제어권 가져오기"
         },
         "handBack": {
-          "title": "Hand Back Terminal to AI"
+          "title": "AI가 이 셸을 사용하도록 허용"
         },
         "interrupt": {
-          "title": "Interrupt Terminal"
+          "title": "터미널 중단"
         },
         "close": {
-          "title": "Close Terminal Session"
+          "title": "터미널 세션 닫기"
         },
         "hide": {
-          "title": "Hide Terminal Dock"
+          "title": "터미널 독 숨기기"
         }
       }
+    },
+    "searchAriaLabel": "명령 검색",
+    "title": "명령 팔레트"
+  },
+  "agentReport": {
+    "findings": "발견 사항",
+    "recommendations": "권장 사항",
+    "stagedChanges": "준비된 변경 사항",
+    "scorecard": "평가",
+    "summary": "요약",
+    "finding": "발견 사항",
+    "file": "파일",
+    "evidence": "근거",
+    "suggestion": "제안",
+    "priority": "우선순위",
+    "rationale": "이유",
+    "change": "변경",
+    "score": "점수",
+    "recommendationNumber": "권장 사항 {number}",
+    "changeNumber": "변경 {number}",
+    "scoreNumber": "점수 {number}",
+    "level": {
+      "info": "정보",
+      "low": "낮음",
+      "medium": "보통",
+      "high": "높음",
+      "critical": "심각"
+    },
+    "changeType": {
+      "create": "생성",
+      "update": "업데이트",
+      "delete": "삭제",
+      "rename": "이름 바꾸기"
     }
   },
   "executionStream": {
-    "showEarlier": "{{count}} 이전 이벤트 표시{{suffix}}",
+    "evidence": {
+      "command": "명령",
+      "path": "경로",
+      "query": "쿼리",
+      "url": "주소",
+      "input": "입력",
+      "output": "출력",
+      "stderr": "오류 출력",
+      "outputStream": "출력 ({{stream}})",
+      "outputRetention": "보존된 출력",
+      "outputRetentionDetail": "이 제한된 미리 보기에서 이전 출력이 생략되었습니다.",
+      "result": "결과",
+      "resultMissing": "이 단계의 결과가 기록되지 않았습니다.",
+      "exitCode": "종료 코드",
+      "duration": "소요 시간",
+      "approvalWait": "승인 대기 시간",
+      "jumpToLatest": "최신으로 이동",
+      "backgroundStarted": "백그라운드에서 시작됨 · 작업 {{job}}"
+    },
+    "status": {
+      "deniedByYou": "사용자가 거부함",
+      "approvalExpired": "승인 만료",
+      "actionDenied": "작업 거부됨",
+      "delegationOff": "에이전트 위임 꺼짐",
+      "budgetReached": "예산 도달",
+      "notAvailable": "이 에이전트에서 사용할 수 없음",
+      "running": "실행 중",
+      "succeeded": "성공",
+      "failed": "실패",
+      "cancelled": "취소됨",
+      "interrupted": "중단됨",
+      "completed": "완료",
+      "working": "작업 중…",
+      "waitingForYou": "결정을 기다리는 중",
+      "noActions": "실행된 작업이 없습니다",
+      "outputLimitReached": "출력 한도 도달",
+      "loadingModel": "모델 불러오는 중…",
+      "readingConversation": "대화 읽는 중…"
+    },
+    "showEarlier": "이전 이벤트 표시 ({{total}})",
     "thought": {
       "verb": "추론함",
-      "briefly": "짧게",
       "show": "추론 표시",
-      "hide": "추론 숨기기"
+      "hide": "추론 숨기기",
+      "thinking": "생각 중…"
     },
     "transport": {
       "startingTurn": "차례 시작"
     },
     "compaction": {
-      "requested": "컨텍스트 압축 중...",
       "running": "컨텍스트 압축 중...",
-      "applied": "OpenAI 압축 적용",
-      "failed": "OpenAI 압축 실패",
-      "milestoneTitle": "다음 턴 전에 컨텍스트가 압축됨",
+      "failedTitle": "컨텍스트 압축 실패",
+      "milestoneTitle": "컨텍스트가 압축됨",
       "milestoneDetail": {
-        "codexThreadCompaction": "Codex 계정 thread 압축",
-        "providerServerSide": "OpenAI 서버 측 압축",
-        "manualServerSide": "OpenAI 수동 서버 측 압축"
+        "localSummary": "로컬 연속성 요약",
+        "stepsSummarized": "단계 {{count}}개 요약됨",
+        "stepsSummarizedOne": "단계 1개 요약됨"
+      },
+      "notice": {
+        "tokens": "{{before}} → {{after}} 토큰",
+        "summaryLabel": "압축 요약",
+        "estimateHint": "≈는 준비된 컨텍스트의 추정치를 나타냅니다.",
+        "part": "{{total}}부 중 {{n}}부"
+      },
+      "automaticTitle": "컨텍스트가 자동으로 압축됨",
+      "manualTitle": "컨텍스트가 수동으로 압축됨",
+      "label": {
+        "contextCompacted": "컨텍스트 압축됨(이전 단계 {{count}}개 요약)",
+        "contextCompactedOne": "컨텍스트 압축됨(이전 단계 1개 요약)"
+      },
+      "wait": {
+        "waiting": "압축이 제공업체의 요청 한도 해제를 기다리는 중입니다",
+        "retryIn": "{{count}}초 후 다시 시도"
       }
     },
     "progress": {
@@ -1851,21 +2622,22 @@
       "screenshot": "스크린샷 캡처 중",
       "runningTool": "{{toolName}} 실행",
       "working": "일하고 있는",
-      "terminalOpen": "Opening terminal",
-      "terminalOpenNamed": "Opening {{terminalLabel}}",
-      "terminalRead": "Reading terminal output",
-      "terminalReadNamed": "Reading output from {{terminalLabel}}",
-      "terminalAttach": "Reusing terminal session",
-      "terminalWrite": "Writing to terminal",
-      "terminalWriteNamed": "Writing to {{terminalLabel}}",
-      "terminalWait": "Waiting for terminal output",
-      "terminalWaitNamed": "Waiting for output from {{terminalLabel}}",
-      "terminalResize": "Resizing terminal session",
-      "terminalResizeNamed": "Resizing {{terminalLabel}}",
-      "terminalSignal": "Signaling terminal session",
-      "terminalSignalNamed": "Signaling {{terminalLabel}}",
-      "terminalClose": "Closing terminal session",
-      "terminalCloseNamed": "Closing {{terminalLabel}}"
+      "terminalOpen": "터미널 여는 중",
+      "terminalOpenNamed": "{{terminalLabel}} 여는 중",
+      "terminalRead": "터미널 출력 읽는 중",
+      "terminalReadNamed": "{{terminalLabel}}의 출력 읽는 중",
+      "terminalAttach": "터미널 세션 재사용 중",
+      "terminalWrite": "터미널에 쓰는 중",
+      "terminalWriteNamed": "{{terminalLabel}}에 쓰는 중",
+      "terminalWait": "터미널 출력 기다리는 중",
+      "terminalWaitNamed": "{{terminalLabel}}의 출력 기다리는 중",
+      "terminalResize": "터미널 세션 크기 조절 중",
+      "terminalResizeNamed": "{{terminalLabel}} 크기 조절 중",
+      "terminalSignal": "터미널 세션에 신호 보내는 중",
+      "terminalSignalNamed": "{{terminalLabel}}에 신호 보내는 중",
+      "backgroundStop": "백그라운드 명령 중지 중",
+      "terminalClose": "터미널 세션 닫는 중",
+      "terminalCloseNamed": "{{terminalLabel}} 닫는 중"
     },
     "result": {
       "listDirectory": "상장된 {{countPrefix}}in {{pathLabel}}",
@@ -1873,6 +2645,7 @@
       "writeFile": "{{pathLabel}}를 작성함",
       "editFile": "업데이트된 {{pathLabel}}",
       "readFile": "{{pathLabel}} 읽기",
+      "fileOutline": "{{pathLabel}} 개요 확인",
       "deleteFile": "{{pathLabel}}를 삭제했습니다.",
       "rollbackFile": "롤백된 {{pathLabel}}",
       "renameFile": "{{oldPath}}에서 {{newPath}}로 이름 변경",
@@ -1900,31 +2673,30 @@
       "commandDenied": "{{commandScope}}에서 명령이 거부되었습니다.",
       "revisionApplyFailed": "버전 적용 실패",
       "revisionApplied": "개정이 적용되었습니다.",
-      "planUpdated": "계획 업데이트됨",
-      "planUpdatedBatch": "계획 업데이트됨 (변경 {{count}}개)",
       "genericToolResult": "{{toolName}} {{verb}}",
       "actionFinished": "작업 완료",
       "ranCommand": "실행 명령",
-      "terminalOpen": "Opened terminal",
-      "terminalOpenNamed": "Opened {{terminalLabel}}",
-      "terminalRead": "Read terminal output",
-      "terminalReadNamed": "Read output from {{terminalLabel}}",
-      "terminalAttach": "Reused terminal session in chat terminal dock",
-      "terminalAttachNamed": "Reused {{terminalLabel}} in chat terminal dock",
-      "terminalWrite": "Wrote to terminal",
-      "terminalWriteNamed": "Wrote to {{terminalLabel}}",
-      "terminalWait": "Waited for terminal output",
-      "terminalWaitNamed": "Waited for output in {{terminalLabel}}",
-      "terminalWaitMatched": "Matched expected terminal output",
-      "terminalWaitMatchedNamed": "Matched expected output in {{terminalLabel}}",
-      "terminalWaitTimedOut": "Timed out waiting for terminal output",
-      "terminalWaitTimedOutNamed": "Timed out waiting for {{terminalLabel}}",
-      "terminalResize": "Terminal session resized",
-      "terminalResizeNamed": "Resized {{terminalLabel}}",
-      "terminalSignal": "Terminal session signaled",
-      "terminalSignalNamed": "Signaled {{terminalLabel}}",
-      "terminalClose": "Closed terminal",
-      "terminalCloseNamed": "Closed {{terminalLabel}}"
+      "terminalOpen": "터미널을 열었음",
+      "terminalOpenNamed": "{{terminalLabel}}을 열었음",
+      "terminalRead": "터미널 출력을 읽었음",
+      "terminalReadNamed": "{{terminalLabel}}의 출력을 읽었음",
+      "terminalAttach": "채팅 터미널 독에서 세션을 재사용했음",
+      "terminalAttachNamed": "채팅 터미널 독에서 {{terminalLabel}}을 재사용했음",
+      "terminalWrite": "터미널에 썼음",
+      "terminalWriteNamed": "{{terminalLabel}}에 썼음",
+      "terminalWait": "터미널 출력을 기다렸음",
+      "terminalWaitNamed": "{{terminalLabel}}의 출력을 기다렸음",
+      "terminalWaitMatched": "예상한 터미널 출력과 일치했음",
+      "terminalWaitMatchedNamed": "{{terminalLabel}}의 출력이 예상한 내용과 일치했음",
+      "terminalWaitTimedOut": "터미널 출력 대기 시간이 초과됨",
+      "terminalWaitTimedOutNamed": "{{terminalLabel}} 대기 시간이 초과됨",
+      "terminalResize": "터미널 세션 크기를 조절했음",
+      "terminalResizeNamed": "{{terminalLabel}} 크기를 조절했음",
+      "terminalSignal": "터미널 세션에 신호를 보냈음",
+      "terminalSignalNamed": "{{terminalLabel}}에 신호를 보냈음",
+      "backgroundStop": "백그라운드 명령을 중지했음",
+      "terminalClose": "터미널을 닫았음",
+      "terminalCloseNamed": "{{terminalLabel}}을 닫았음"
     },
     "warning": {
       "compactionFailed": "컨텍스트 압축 실패",
@@ -1936,8 +2708,8 @@
     },
     "header": {
       "title": "실행 스트림",
-      "show": "실시간 실행 스트림 표시",
-      "hide": "실시간 실행 스트림 숨기기",
+      "show": "실행 세부 정보 표시",
+      "hide": "실행 세부 정보 숨기기",
       "awaitingFirstEvent": "첫 번째 이벤트를 기다리고 있습니다",
       "eventCount": "{{count}} 이벤트{{suffix}}",
       "hiddenSummary": "최신 {{visibleItemCount}} 이벤트를 표시합니다. {{hiddenItemCount}} 이전 이벤트{{eventSuffix}}가 숨겨졌습니다.",
@@ -1945,33 +2717,27 @@
       "status": {
         "failed": "실패한",
         "completed": "완전한",
-        "started": "시작했다",
+        "started": "시작됨",
         "generic": "{{status}}"
-      }
+      },
+      "stoppedByYou": "사용자가 중지함",
+      "failedSteps": "{count, plural, other {단계 #개 실패}}",
+      "fileCount": "{count, plural, one {# 파일} other {# 파일}}",
+      "showChanges": "변경 사항 표시",
+      "undone": "실행 취소됨"
     },
     "output": {
       "openCopyOptions": "복사 옵션 열기",
-      "copyCommand": "복사 명령",
+      "copyCommand": "명령 복사",
       "copyVisibleOutput": "보이는 출력 복사",
       "copyPersistedPreview": "지속형 미리보기 복사",
       "commandOutput": "명령 출력",
-      "showCommandOutput": "명령 출력 표시",
-      "hideCommandOutput": "명령 출력 숨기기",
       "truncated": "잘린 출력"
     },
     "bridge": {
       "native": {
-        "activity": "Codex 앱 서버 활동",
-        "webSearch": "Codex 앱 서버 웹 검색",
-        "command": "Codex 앱 서버 명령: {{commandName}}",
         "commandSummary": "{{total}}개 명령 · {{completed}}개 완료 · {{failed}}개 실패",
-        "commandSummaryPending": "{{total}}개 명령 · 결과 세부 정보를 사용할 수 없음",
-        "fileChangeOne": "Codex 앱 서버 파일 변경",
-        "fileChangeOther": "Codex 앱 서버 파일 변경",
-        "mcpTool": "Codex 앱 서버 MCP 도구: {{toolName}}",
-        "imageView": "Codex 앱 서버 이미지 보기",
-        "planGenerated": "Codex 앱 서버 계획이 생성되었습니다.",
-        "reviewMode": "Codex 검토 모드 활동"
+        "commandSummaryPending": "{{total}}개 명령 · 결과 세부 정보를 사용할 수 없음"
       },
       "source": {
         "urlTitle": "출처: {{title}}",
@@ -1985,11 +2751,11 @@
         "hook": "훅",
         "autoApprovalReview": "자동 승인 검토",
         "providerError": "공급자 오류",
-        "input": "Provider 공구 입력: {{toolName}}",
-        "running": "Provider 도구 실행 중: {{toolName}}",
-        "collectingInput": "provider 공구 입력 수집 중...",
-        "imageGenerated": "OpenAI provider 도구로 생성된 이미지.",
-        "output": "Provider 도구 출력: {{toolName}}"
+        "input": "제공업체 공구 입력: {{toolName}}",
+        "running": "제공업체 도구 실행 중: {{toolName}}",
+        "collectingInput": "제공업체 공구 입력 수집 중...",
+        "imageGenerated": "OpenAI 제공업체 도구로 생성된 이미지.",
+        "output": "제공업체 도구 출력: {{toolName}}"
       },
       "continuity": {
         "responseTracked": "OpenAI 응답 추적됨: {{responseId}}",
@@ -2002,7 +2768,6 @@
         "recoveredStoredResponse": "저장된 상태에서 최종 응답을 복구했습니다.",
         "storedRecoveryFailed": "저장 응답 복구 실패",
         "recovered": "재시도 후 재접속됨 {{attempt}}/{{maxAttempts}}",
-        "bypassed": "이번 차례에는 표준 OpenAI 전송을 사용합니다.",
         "fallback": "표준 OpenAI 스트림으로 대체",
         "exhausted": "소진된 경우 다시 연결({{attempt}}/{{maxAttempts}})",
         "cancelled": "재연결이 취소됨({{attempt}}/{{maxAttempts}})"
@@ -2016,124 +2781,758 @@
         "noTextOutput": "OpenAI 백그라운드 응답이 텍스트 출력 없이 완료되었습니다.",
         "errorPrefix": "오류: {{message}}"
       }
+    },
+    "toolLabels": {
+      "verbs": {
+        "command": {
+          "active": "실행 중",
+          "completed": "실행함",
+          "failed": "실패"
+        },
+        "file_read": {
+          "active": "읽는 중",
+          "completed": "읽음",
+          "failed": "읽기 실패"
+        },
+        "file_outline": {
+          "active": "개요 확인 중",
+          "completed": "개요 확인됨",
+          "failed": "개요 확인 실패"
+        },
+        "file_list": {
+          "active": "목록 표시 중",
+          "completed": "목록 표시함",
+          "failed": "목록 표시 실패"
+        },
+        "folder_create": {
+          "active": "폴더 만드는 중",
+          "completed": "폴더 만듦",
+          "failed": "폴더 만들기 실패"
+        },
+        "file_write": {
+          "active": "쓰는 중",
+          "completed": "씀",
+          "failed": "쓰기 실패"
+        },
+        "file_edit": {
+          "active": "편집 중",
+          "completed": "편집함",
+          "failed": "편집 실패"
+        },
+        "file_delete": {
+          "active": "삭제 중",
+          "completed": "삭제함",
+          "failed": "삭제 실패"
+        },
+        "search": {
+          "active": "검색 중",
+          "completed": "검색함",
+          "failed": "검색 실패"
+        },
+        "conversation_search": {
+          "active": "이전 대화 검색 중:",
+          "completed": "이전 대화 검색:",
+          "failed": "대화 검색 실패"
+        },
+        "conversation_read": {
+          "active": "이전 소스를 다시 여는 중",
+          "completed": "이전 소스를 다시 열었음",
+          "failed": "이전 소스를 다시 열지 못함"
+        },
+        "tool_lookup": {
+          "active": "도구 찾는 중",
+          "completed": "도구를 찾음",
+          "failed": "도구 찾기 실패"
+        },
+        "plan": {
+          "active": "계획 업데이트 중",
+          "completed": "계획 업데이트됨",
+          "failed": "계획 업데이트 실패"
+        },
+        "plan_read": {
+          "active": "계획 읽는 중",
+          "completed": "계획 읽음",
+          "failed": "계획 읽기 실패"
+        },
+        "task_list": {
+          "active": "작업 목록 업데이트 중",
+          "completed": "작업 목록 업데이트됨",
+          "failed": "작업 목록 업데이트 실패"
+        },
+        "web_search": {
+          "active": "웹 검색 중:",
+          "completed": "웹 검색함:",
+          "failed": "웹 검색 실패"
+        },
+        "web": {
+          "active": "가져오는 중",
+          "completed": "가져옴",
+          "failed": "가져오기 실패"
+        },
+        "browser": {
+          "active": "브라우저 사용 중",
+          "completed": "브라우저 사용함",
+          "failed": "브라우저 작업 실패"
+        },
+        "agent": {
+          "active": "에이전트 실행 중",
+          "completed": "에이전트 실행함",
+          "failed": "에이전트 실패"
+        },
+        "tool": {
+          "active": "도구 실행 중",
+          "completed": "도구 실행함",
+          "failed": "도구 실패"
+        }
+      },
+      "fallbacks": {
+        "command": {
+          "active": "명령 실행 중",
+          "completed": "명령 실행함",
+          "failed": "명령 실패"
+        },
+        "file_read": {
+          "active": "파일 읽는 중",
+          "completed": "파일 읽음",
+          "failed": "파일 읽기 실패"
+        },
+        "file_outline": {
+          "active": "파일 개요 확인 중",
+          "completed": "파일 개요 확인함",
+          "failed": "파일 개요 확인 실패"
+        },
+        "file_list": {
+          "active": "폴더 목록 표시 중",
+          "completed": "폴더 목록 표시함",
+          "failed": "폴더 목록 표시 실패"
+        },
+        "folder_create": {
+          "active": "폴더 만드는 중",
+          "completed": "폴더 만듦",
+          "failed": "폴더 만들기 실패"
+        },
+        "file_write": {
+          "active": "파일 쓰는 중",
+          "completed": "파일 씀",
+          "failed": "파일 쓰기 실패"
+        },
+        "file_edit": {
+          "active": "파일 편집 중",
+          "completed": "파일 편집함",
+          "failed": "파일 편집 실패"
+        },
+        "file_delete": {
+          "active": "파일 삭제 중",
+          "completed": "파일 삭제함",
+          "failed": "파일 삭제 실패"
+        },
+        "search": {
+          "active": "파일 검색 중",
+          "completed": "파일 검색함",
+          "failed": "검색 실패"
+        },
+        "conversation_search": {
+          "active": "이전 대화 검색 중",
+          "completed": "이전 대화를 검색함",
+          "failed": "대화 검색 실패"
+        },
+        "conversation_read": {
+          "active": "이전 소스를 다시 여는 중",
+          "completed": "이전 소스를 다시 열었음",
+          "failed": "이전 소스를 다시 열지 못함"
+        },
+        "tool_lookup": {
+          "active": "도구 찾는 중",
+          "completed": "도구를 찾음",
+          "failed": "도구 찾기 실패"
+        },
+        "plan": {
+          "active": "계획 업데이트 중",
+          "completed": "계획 업데이트됨",
+          "failed": "계획 업데이트 실패"
+        },
+        "plan_read": {
+          "active": "계획 읽는 중",
+          "completed": "계획 읽음",
+          "failed": "계획 읽기 실패"
+        },
+        "task_list": {
+          "active": "작업 목록 업데이트 중",
+          "completed": "작업 목록 업데이트됨",
+          "failed": "작업 목록 업데이트 실패"
+        },
+        "web_search": {
+          "active": "웹 검색 중",
+          "completed": "웹 검색함",
+          "failed": "웹 검색 실패"
+        },
+        "web": {
+          "active": "페이지 가져오는 중",
+          "completed": "페이지 가져옴",
+          "failed": "페이지 가져오기 실패"
+        },
+        "browser": {
+          "active": "브라우저 사용 중",
+          "completed": "브라우저 사용함",
+          "failed": "브라우저 작업 실패"
+        },
+        "agent": {
+          "active": "에이전트 실행 중",
+          "completed": "에이전트 실행함",
+          "failed": "에이전트 실패"
+        },
+        "tool": {
+          "active": "도구 실행 중",
+          "completed": "도구 실행함",
+          "failed": "도구 실패"
+        }
+      },
+      "stopped": {
+        "command": {
+          "cancelled": "취소됨 · 명령",
+          "interrupted": "중단됨 · 명령"
+        },
+        "file_read": {
+          "cancelled": "취소됨 · 파일 읽기",
+          "interrupted": "중단됨 · 파일 읽기"
+        },
+        "file_outline": {
+          "cancelled": "취소됨 · 파일 개요",
+          "interrupted": "중단됨 · 파일 개요"
+        },
+        "file_list": {
+          "cancelled": "취소됨 · 폴더 목록",
+          "interrupted": "중단됨 · 폴더 목록"
+        },
+        "folder_create": {
+          "cancelled": "취소됨 · 폴더 만들기",
+          "interrupted": "중단됨 · 폴더 만들기"
+        },
+        "file_write": {
+          "cancelled": "취소됨 · 파일 쓰기",
+          "interrupted": "중단됨 · 파일 쓰기"
+        },
+        "file_edit": {
+          "cancelled": "취소됨 · 파일 편집",
+          "interrupted": "중단됨 · 파일 편집"
+        },
+        "file_delete": {
+          "cancelled": "취소됨 · 파일 삭제",
+          "interrupted": "중단됨 · 파일 삭제"
+        },
+        "search": {
+          "cancelled": "취소됨 · 검색",
+          "interrupted": "중단됨 · 검색"
+        },
+        "conversation_search": {
+          "cancelled": "대화 검색 취소됨",
+          "interrupted": "대화 검색 중단됨"
+        },
+        "conversation_read": {
+          "cancelled": "소스 조회 취소됨",
+          "interrupted": "소스 조회 중단됨"
+        },
+        "tool_lookup": {
+          "cancelled": "도구 찾기 취소됨",
+          "interrupted": "도구 찾기 중단됨"
+        },
+        "plan": {
+          "cancelled": "취소됨 · 계획 업데이트",
+          "interrupted": "중단됨 · 계획 업데이트"
+        },
+        "plan_read": {
+          "cancelled": "취소됨 · 계획 읽기",
+          "interrupted": "중단됨 · 계획 읽기"
+        },
+        "task_list": {
+          "cancelled": "취소됨 · 작업 목록 업데이트",
+          "interrupted": "중단됨 · 작업 목록 업데이트"
+        },
+        "web_search": {
+          "cancelled": "취소됨 · 웹 검색",
+          "interrupted": "중단됨 · 웹 검색"
+        },
+        "web": {
+          "cancelled": "취소됨 · 가져오기",
+          "interrupted": "중단됨 · 가져오기"
+        },
+        "browser": {
+          "cancelled": "취소됨 · 브라우저 작업",
+          "interrupted": "중단됨 · 브라우저 작업"
+        },
+        "agent": {
+          "cancelled": "취소됨 · 에이전트",
+          "interrupted": "중단됨 · 에이전트"
+        },
+        "agent_start": {
+          "cancelled": "취소됨 · 에이전트 시작",
+          "interrupted": "중단됨 · 에이전트 시작"
+        },
+        "agent_wait": {
+          "cancelled": "취소됨 · 에이전트 대기",
+          "interrupted": "중단됨 · 에이전트 대기"
+        },
+        "agent_message": {
+          "cancelled": "취소됨 · 에이전트에 보낸 메시지",
+          "interrupted": "중단됨 · 에이전트에 보낸 메시지"
+        },
+        "agent_message_received": {
+          "cancelled": "취소됨 · 에이전트에서 받은 메시지",
+          "interrupted": "중단됨 · 에이전트에서 받은 메시지"
+        },
+        "agent_stop": {
+          "cancelled": "에이전트 중지 취소됨",
+          "interrupted": "에이전트 중지 중단됨"
+        },
+        "agent_change": {
+          "cancelled": "에이전트 변경 취소됨",
+          "interrupted": "에이전트 변경 중단됨"
+        },
+        "agent_list": {
+          "cancelled": "취소됨 · 에이전트 확인",
+          "interrupted": "중단됨 · 에이전트 확인"
+        },
+        "agent_catalog": {
+          "cancelled": "에이전트 조회 취소됨",
+          "interrupted": "에이전트 조회 중단됨"
+        },
+        "tool": {
+          "cancelled": "취소됨 · 도구",
+          "interrupted": "중단됨 · 도구"
+        }
+      },
+      "agentsNotStarted": "에이전트 시작 안 함",
+      "incompleteRequest": "불완전한 요청",
+      "taskListUnchanged": "작업 목록 변경 없음",
+      "taskListNotesUpdated": "메모 업데이트됨",
+      "taskListAndNotesUpdated": "작업 목록과 메모 업데이트됨",
+      "agentLimitExceeded": "에이전트 한도 초과",
+      "waitingForApproval": "승인 대기 중",
+      "gitStatus": "Git 상태",
+      "gitDiff": "Git 변경 차이",
+      "gitLog": "Git 기록",
+      "operations": {
+        "file_save_attachment": {
+          "active": "첨부 파일 저장 중",
+          "completed": "첨부 파일 저장 완료",
+          "failed": "첨부 파일 저장 실패"
+        },
+        "file_rename": {
+          "active": "이름 바꾸는 중",
+          "completed": "이름 바꿈",
+          "failed": "이름 바꾸기 실패"
+        },
+        "file_rollback": {
+          "active": "롤백하는 중",
+          "completed": "롤백함",
+          "failed": "롤백 실패"
+        },
+        "git_commit": {
+          "active": "커밋하는 중",
+          "completed": "커밋함",
+          "failed": "커밋 실패"
+        },
+        "git_restore": {
+          "active": "복원하는 중",
+          "completed": "복원함",
+          "failed": "복원 실패"
+        },
+        "file_show": {
+          "active": "표시 중",
+          "completed": "표시함",
+          "failed": "표시하지 못함",
+          "made": {
+            "screenshot": {
+              "active": "스크린샷 표시 중",
+              "completed": "스크린샷 표시함",
+              "failed": "스크린샷을 표시하지 못함"
+            },
+            "print": {
+              "active": "인쇄된 페이지 표시 중",
+              "completed": "인쇄된 페이지 표시함",
+              "failed": "인쇄된 페이지를 표시하지 못함"
+            },
+            "recording": {
+              "active": "녹화 표시 중",
+              "completed": "녹화 표시함",
+              "failed": "녹화를 표시하지 못함"
+            }
+          }
+        },
+        "image_generate": {
+          "active": "이미지 생성 중",
+          "completed": "이미지 생성함",
+          "failed": "이미지를 생성하지 못함"
+        },
+        "agent_start": {
+          "active": "에이전트 시작 중",
+          "completed": "에이전트를 시작함",
+          "failed": "에이전트를 시작하지 못함",
+          "named": {
+            "active": "{{name}} 시작 중",
+            "completed": "{{name}} 시작함",
+            "failed": "{{name}}을(를) 시작하지 못함"
+          }
+        },
+        "agent_wait": {
+          "active": "에이전트 대기 중",
+          "completed": "에이전트를 기다림",
+          "failed": "에이전트 대기 실패",
+          "named": {
+            "active": "{{name}} 대기 중",
+            "completed": "{{name}} 대기함",
+            "failed": "{{name}} 대기 실패"
+          }
+        },
+        "agent_message": {
+          "active": "에이전트에 메시지 보내는 중",
+          "completed": "에이전트에 메시지를 보냄",
+          "failed": "에이전트 메시지 실패",
+          "named": {
+            "active": "{{name}}에 메시지 보내는 중",
+            "completed": "{{name}}에 메시지 보냄",
+            "failed": "{{name}}에 보낸 메시지 실패"
+          }
+        },
+        "agent_message_received": {
+          "active": "에이전트에서 메시지 받는 중",
+          "completed": "에이전트에서 메시지를 받음",
+          "failed": "에이전트 메시지 수신 실패",
+          "named": {
+            "active": "{{name}}에서 메시지 받는 중",
+            "completed": "{{name}}에서 메시지 받음",
+            "failed": "{{name}}에서 받은 메시지 실패"
+          }
+        },
+        "agent_stop": {
+          "active": "에이전트 중지 중",
+          "completed": "에이전트 중지됨",
+          "failed": "에이전트를 중지하지 못함",
+          "named": {
+            "active": "{{name}} 중지 중",
+            "completed": "{{name}} 중지됨",
+            "failed": "{{name}} 중지 실패"
+          }
+        },
+        "agent_change": {
+          "active": "에이전트 변경 적용 중",
+          "completed": "에이전트 변경 적용됨",
+          "failed": "에이전트 변경을 적용하지 못함"
+        },
+        "agent_list": {
+          "active": "에이전트 확인 중",
+          "completed": "에이전트 확인함",
+          "failed": "에이전트를 확인할 수 없음"
+        },
+        "agent_catalog": {
+          "active": "사용 가능한 에이전트 확인 중",
+          "completed": "사용 가능한 에이전트 확인함",
+          "failed": "사용 가능한 에이전트를 확인할 수 없음"
+        }
+      },
+      "browserActions": {
+        "fill": {
+          "active": "양식 작성 중",
+          "completed": "양식을 작성함",
+          "partial": "필드 {{total}}개 중 {{done}}개 입력함",
+          "failed": "양식을 작성하지 못함"
+        },
+        "open": {
+          "active": "여는 중",
+          "completed": "열었음",
+          "failed": "열기 실패"
+        },
+        "screenshot": {
+          "active": "스크린샷 찍는 중",
+          "completed": "스크린샷 찍음",
+          "failed": "스크린샷 실패"
+        },
+        "inspect": {
+          "active": "페이지 검사 중",
+          "completed": "페이지 검사함",
+          "failed": "페이지 검사 실패"
+        },
+        "click": {
+          "active": "클릭하는 중",
+          "completed": "클릭함",
+          "failed": "클릭 실패",
+          "plain": {
+            "active": "페이지를 클릭하는 중",
+            "completed": "페이지를 클릭함"
+          }
+        },
+        "type": {
+          "active": "입력하는 중",
+          "completed": "입력함",
+          "failed": "입력 실패",
+          "plain": {
+            "active": "입력란에 입력하는 중",
+            "completed": "입력란에 입력함"
+          }
+        },
+        "select": {
+          "active": "선택하는 중",
+          "completed": "선택함",
+          "failed": "선택 실패",
+          "plain": {
+            "active": "옵션을 선택하는 중",
+            "completed": "옵션을 선택함"
+          }
+        },
+        "interact": {
+          "active": "페이지 조작 중",
+          "completed": "페이지 조작함",
+          "failed": "페이지 조작 실패"
+        },
+        "script": {
+          "active": "페이지 스크립트 실행 중",
+          "completed": "페이지 스크립트 실행함",
+          "failed": "페이지 스크립트 실패"
+        },
+        "tabs": {
+          "active": "탭 작업 중",
+          "completed": "탭 작업함",
+          "failed": "탭 작업 실패"
+        },
+        "viewport": {
+          "active": "페이지 크기 설정 중",
+          "completed": "페이지 크기 설정함",
+          "failed": "페이지 크기 설정 실패"
+        },
+        "conditions": {
+          "active": "테스트 조건 설정 중",
+          "completed": "테스트 조건 설정됨",
+          "failed": "테스트 조건 설정 실패"
+        },
+        "download": {
+          "active": "다운로드에 응답하는 중",
+          "completed": "다운로드에 응답함",
+          "failed": "다운로드 실패"
+        },
+        "upload": {
+          "active": "첨부 중",
+          "completed": "첨부함",
+          "failed": "첨부 실패"
+        },
+        "read": {
+          "active": "페이지 텍스트 읽는 중",
+          "completed": "페이지 텍스트 읽음",
+          "failed": "페이지 텍스트 읽기 실패"
+        },
+        "find": {
+          "active": "찾는 중",
+          "completed": "찾아봄",
+          "failed": "페이지 검색 실패",
+          "plain": {
+            "active": "페이지에서 요소 찾는 중",
+            "completed": "페이지에서 요소를 찾아봄"
+          }
+        }
+      }
+    },
+    "clusters": {
+      "command": "{count, plural, one {명령 #개 실행함} other {명령 #개 실행함}}",
+      "file_read": "{count, plural, one {파일 #개 읽음} other {파일 #개 읽음}}",
+      "file_outline": "{count, plural, one {파일 #개 개요 확인됨} other {파일 #개 개요 확인됨}}",
+      "file_list": "{count, plural, one {폴더 #개 목록 표시함} other {폴더 #개 목록 표시함}}",
+      "folder_create": "{count, plural, one {폴더 #개 만듦} other {폴더 #개 만듦}}",
+      "file_show": "{count, plural, one {파일 #개 표시함} other {파일 #개 표시함}}",
+      "image_generate": "{count, plural, one {이미지 #개 생성함} other {이미지 #개 생성함}}",
+      "file_write": "{count, plural, one {파일 #개 씀} other {파일 #개 씀}}",
+      "file_edit": "{count, plural, one {파일 #개 편집함} other {파일 #개 편집함}}",
+      "file_delete": "{count, plural, one {파일 #개 삭제함} other {파일 #개 삭제함}}",
+      "search": "{count, plural, one {검색 #회 실행함} other {검색 #회 실행함}}",
+      "conversation_search": "{count, plural, one {이전 대화를 검색함} other {이전 대화를 #번 검색함}}",
+      "conversation_read": "{count, plural, one {이전 소스를 다시 열었음} other {이전 소스 #개를 다시 열었음}}",
+      "tool_lookup": "{count, plural, other {도구를 #번 찾음}}",
+      "plan": "계획 업데이트됨",
+      "plan_read": "{count, plural, other {계획을 #번 읽음}}",
+      "task_list": "작업 목록 업데이트됨",
+      "web_search": "{count, plural, one {웹 검색 #회 실행함} other {웹 검색 #회 실행함}}",
+      "web": "{count, plural, one {페이지 #개 가져옴} other {페이지 #개 가져옴}}",
+      "browser": "{count, plural, one {브라우저 작업 #개 실행함} other {브라우저 작업 #개 실행함}}",
+      "agent": "{count, plural, one {에이전트 #개 실행함} other {에이전트 #개 실행함}}",
+      "agent_start": "{count, plural, one {에이전트 #개 시작함} other {에이전트 #개 시작함}}",
+      "agent_wait": "{count, plural, one {에이전트 #개 기다림} other {에이전트 #개 기다림}}",
+      "agent_message": "{count, plural, one {에이전트에 메시지 #개 보냄} other {에이전트에 메시지 #개 보냄}}",
+      "agent_message_received": "{count, plural, one {에이전트에서 메시지 #개 받음} other {에이전트에서 메시지 #개 받음}}",
+      "agent_stop": "{count, plural, one {에이전트 #개 중지됨} other {에이전트 #개 중지됨}}",
+      "agent_change": "{count, plural, one {에이전트 변경 #개 적용됨} other {에이전트 변경 #개 적용됨}}",
+      "agent_list": "{count, plural, one {에이전트 확인함} other {에이전트 #회 확인함}}",
+      "agent_catalog": "{count, plural, one {사용 가능한 에이전트 확인함} other {사용 가능한 에이전트 #회 확인함}}",
+      "tool": "{count, plural, one {도구 #개 실행함} other {도구 #개 실행함}}",
+      "allFailed": "{count, plural, one {도구 #개 실패} other {도구 #개 실패}}",
+      "failed": "실패: {{count}}",
+      "rateLimited": "속도 제한: {{count}}",
+      "siteBlocked": "사이트에서 차단: {{count}}",
+      "withBreakdown": "{{summary}} ({{breakdown}})",
+      "denied": "거부됨: {{count}}",
+      "allCancelled": "{count, plural, one {도구 #개 취소됨} other {도구 #개 취소됨}}",
+      "cancelled": "취소됨: {{count}}",
+      "allInterrupted": "{count, plural, one {도구 #개 중단됨} other {도구 #개 중단됨}}",
+      "interrupted": "중단됨: {{count}}",
+      "agentStopped": "{count, plural, other {에이전트 #개 중지됨}}",
+      "agentCutOff": "{count, plural, other {에이전트 #개 중단됨}}",
+      "agentFailed": "{count, plural, other {에이전트 #개 실패}}",
+      "commandFailed": "{count, plural, other {명령 #개 실패}}",
+      "subagents": "{count, plural, other {하위 에이전트 #개}}"
+    },
+    "actions": {
+      "continue": "메시지 입력란에서 계속",
+      "continueDraft": "저장된 컨텍스트에서 계속합니다.",
+      "continueWithAgents": "중단된 작업을 계속하세요. 아래에 저장된 에이전트 요약을 사용하세요. 미완료 작업을 마치고, 완료된 작업은 입력이 변경되었거나 검증이 필요한 경우에만 반복하세요. 요약이 축약되었을 수 있으므로 자세한 내용은 저장된 에이전트 대화를 확인하세요.",
+      "agentSummariesUnavailable": "저장된 에이전트 요약을 불러올 수 없습니다. 작업을 반복하기 전에 작업을 마친 에이전트의 대화를 확인하세요."
     }
   },
   "memoryPanel": {
-    "title": "Memory",
+    "title": "Memory 주입",
     "visibleCount": {
-      "eventOne": "{{count}} 이벤트",
-      "eventOther": "{{count}} 이벤트",
-      "nodeOne": "{{count}} 노드",
-      "nodeOther": "{{count}} 노드"
-    },
-    "controls": {
-      "showArchived": "보관된 항목 표시",
-      "includeGlobal": "전역 포함",
-      "exportJsonTitle": "memory 로그 및 artifacts를 JSON로 내보내기",
-      "exporting": "내보내는 중...",
-      "exportJson": "JSON 내보내기",
-      "addNode": "Node 추가"
+      "eventOne": "이벤트 {{count}}개",
+      "eventOther": "이벤트 {{count}}개"
     },
     "tabs": {
-      "memory": "내구성이 뛰어난 Memory",
-      "history": "[[canon:thread_history]]"
-    },
-    "export": {
-      "completedTitle": "내보내기 완료",
-      "completedMessage": "내보낸 컨텍스트 JSON.\n\n파일: {{filePath}}\nMemory 노드: {{memoryNodeCount}}\n아티팩트 파일: {{artifactFileCount}}\n유물 개정: {{artifactRevisionCount}}",
-      "failedTitle": "내보내기 실패",
-      "failedMessage": "컨텍스트 JSON를 내보내지 못했습니다: {{message}}"
-    },
-    "search": {
-      "placeholder": "memory 검색...",
-      "searching": "수색...",
-      "resultOne": "{{count}} 결과",
-      "resultOther": "{{count}} 결과"
-    },
-    "compression": {
-      "latestBatchTitle": "최신 압축 배치",
-      "summary": "#{{rangeStart}}부터 #{{rangeEnd}}까지의 로그를 요약 노드({{archivedCount}} 보관됨)로 압축했습니다.",
-      "jumpToSummary": "요약으로 이동",
-      "dismiss": "해고하다"
+      "history": "기록",
+      "instructions": "지침"
     },
     "loading": {
-      "memory": "memory 로드 중...",
-      "threadHistory": "thread 기록 로드 중..."
+      "threadHistory": "스레드 기록 로드 중..."
     },
-    "sections": {
-      "pinned": "고정됨",
-      "allNodes": "모든 Memory 노드"
-    },
-    "embedder": {
-      "downloading": "model {{progress}}% 다운로드 중",
-      "loading": "model 로드 중...",
-      "unavailable": "삽입할 수 없음"
-    },
-    "source": {
-      "userMemory": "사용자 memory",
-      "workspaceEvent": "Workspace 이벤트",
-      "terminalSummary": "Terminal 요약",
-      "validatedDecision": "검증된 결정",
-      "referenceNote": "참고사항"
-    },
-    "provenance": {
-      "ariaLabel": "Memory 출처",
-      "origin": "기원",
-      "terminalSession": "승인된 terminal 요약",
-      "session": "세션",
-      "thread": "Thread",
-      "saved": "저장됨"
-    },
-    "badges": {
-      "global": "글로벌",
-      "archived": "보관된",
-      "deletedThread": "삭제된 스레드"
-    },
-    "meta": {
-      "deletedThreadOrigin": "{{threadTitle}} · {{time}}에 삭제"
-    },
-    "actions": {
-      "unpin": "고정 해제",
-      "pin": "핀",
-      "edit": "편집하다",
-      "delete": "삭제",
-      "showLess": "간략히 보기",
-      "showMore": "더 보기",
-      "continue": "계속",
-      "continueDraft": "저장된 컨텍스트에서 계속합니다."
-    },
-    "scoreRef": "{{score}}% 참조",
     "history": {
       "userMessage": "사용자 메시지",
       "assistantMessage": "어시스턴트 메시지",
-      "emptyTitle": "아직 thread 기록이 없습니다",
-      "noActiveThreadTitle": "활성 thread가 선택되지 않았습니다.",
-      "emptyDescription": "이 thread에 대한 사용자 및 보조 기록 이벤트가 여기에 표시됩니다.",
-      "noActiveThreadDescription": "thread를 열거나 생성하여 성적표 기록을 검사하세요."
+      "emptyTitle": "아직 스레드 기록이 없습니다",
+      "noActiveThreadTitle": "활성 스레드가 선택되지 않았습니다.",
+      "emptyDescription": "이 스레드에 대한 사용자 및 보조 기록 이벤트가 여기에 표시됩니다.",
+      "noActiveThreadDescription": "대화를 열거나 만들어 대화 기록을 확인하세요.",
+      "you": "나",
+      "assistant": "어시스턴트",
+      "selectHint": "메시지를 선택하면 전체 내용을 읽을 수 있습니다."
     },
-    "addForm": {
-      "title": "새로운 Memory Node 추가",
-      "topicPlaceholder": "주제/제목",
-      "contentPlaceholder": "모든 맥락, 사실, 지침을 적어보세요...",
-      "tagsPlaceholder": "태그(쉼표로 구분)",
-      "saveAsGlobal": "영구 글로벌 memory로 저장",
-      "saving": "절약...",
-      "saveNode": "Node 저장"
+    "detail": {
+      "ariaLabel": "세부 정보",
+      "back": "뒤로"
     },
-    "editForm": {
-      "title": "Memory Node 편집",
-      "closeAriaLabel": "memory 노드 편집기 닫기",
-      "topicPlaceholder": "주제",
-      "contentPlaceholder": "콘텐츠",
-      "tagsPlaceholder": "태그(쉼표로 구분)",
-      "saving": "절약...",
-      "saveChanges": "변경 사항 저장"
-    },
-    "empty": {
-      "searchTitle": "일치하는 추억이 없습니다.",
-      "title": "아직 추억이 없습니다",
-      "searchDescription": "모든 memory 노드를 보려면 다른 검색어를 사용하거나 검색을 지우십시오.",
-      "description": "내구성이 뛰어난 memory는 명시적 메모, workspace 이벤트, 승인된 terminal 요약, 검증된 결정 및 참조 메모를 저장합니다. 원시 chat가 이제 대신 thread 기록에 게시됩니다."
+    "instructions": {
+      "titleGlobal": "ADDOM.md · 모든 프로젝트",
+      "titleAgents": "AGENTS.md · 이 프로젝트",
+      "titleProject": "ADDOM.md · 이 프로젝트",
+      "metaGlobal": "모든 프로젝트에 적용할 규칙",
+      "metaAgents": "다른 코딩 도구도 읽습니다",
+      "metaProject": "이 프로젝트에 적용할 규칙",
+      "metaDeleted": "ADDOM 밖에서 삭제됨 · {{time}}",
+      "metaError": "ADDOM이 읽을 수 없음",
+      "metaMissing": "만들지 않음",
+      "unsavedMark": "저장 안 됨",
+      "pill": {
+        "large": "큼",
+        "keptOutOfGit": "git에서 제외됨",
+        "trackedByGit": "git이 추적함",
+        "notKeptOut": "git이 무시하지 않음",
+        "sharedInGit": "git에서 공유됨",
+        "notInGitYet": "아직 git에 없음",
+        "ignoredByGit": "git이 무시함"
+      },
+      "loadNone": "다음 답변: 지침 파일 없음",
+      "loadOne": "다음 답변: 파일 1개, 토큰 {{tokens}}개",
+      "loadOther": "다음 답변: 파일 {{count}}개, 토큰 {{tokens}}개",
+      "loadShare": "압축 전 여유 공간의 {{share}}%",
+      "loadWarn": "{{warn}}%에서 경고",
+      "order": {
+        "intro": "규칙이 충돌하면 앞의 것이 우선합니다:",
+        "chat": "채팅에서 말한 내용",
+        "project": "이 프로젝트의 ADDOM.md",
+        "agents": "AGENTS.md",
+        "global": "모든 프로젝트용 ADDOM.md",
+        "none": " · 없음",
+        "permissions": "이 파일들은 모델을 안내합니다. 작업을 허용하거나 막지는 않으며, 그것은 권한이 합니다."
+      },
+      "git": {
+        "global": "로컬에 저장하고 선택한 모델에 전송",
+        "noRepository": "git 저장소가 아님",
+        "keptOut": "git에서 제외됨",
+        "projectTracked": "git이 추적함: 저장소를 가진 모두가 받습니다",
+        "projectUntracked": "git이 무시하지 않음",
+        "agentsTracked": "git이 추적함 · 팀과 공유됨",
+        "agentsUntracked": "아직 커밋되지 않음",
+        "agentsIgnored": "git이 무시함"
+      },
+      "last": {
+        "outside": "마지막 변경: ADDOM 밖에서 편집됨",
+        "user": "마지막 변경: 나, {{time}}, 이 패널에서",
+        "model": "마지막 변경: 모델, {{time}}",
+        "modelThread": "마지막 변경: 모델, {{time}}, \"{{thread}}\"에서 ›",
+        "threadTitle": "이 변경이 이루어진 스레드를 엽니다. 거기서 확인하고 되돌릴 수 있습니다."
+      },
+      "bothCaption": "디스크 (−)와 내 편집 (+)",
+      "empty": {
+        "keepShort": "답변마다 파일 전체가 전송되므로 짧게 유지하세요.",
+        "project": {
+          "title": "이 프로젝트에는 아직 ADDOM.md가 없습니다",
+          "body": "이 프로젝트의 모든 스레드가 따라야 할 규칙을 쓰세요: 명령, 관례, 피해야 할 것.",
+          "point1": "git에서 제외됩니다: ADDOM이 쓰기 전에 이 저장소의 exclude 파일에 추가합니다.",
+          "point2": "팀이 공유하는 규칙에는 AGENTS.md를 사용하세요.",
+          "create": "ADDOM.md 만들기"
+        },
+        "agents": {
+          "title": "이 프로젝트에는 아직 AGENTS.md가 없습니다",
+          "body": "이 프로젝트에서 일하는 모두를 위한 규칙을 쓰세요: 팀, ADDOM, 그리고 AGENTS.md를 읽는 다른 코딩 도구.",
+          "point1": "커밋하기 위한 파일입니다: ADDOM은 git에서 제외하지 않습니다.",
+          "point2": "나만 필요한 규칙에는 이 프로젝트의 ADDOM.md를 사용하세요.",
+          "create": "AGENTS.md 만들기"
+        },
+        "global": {
+          "title": "모든 프로젝트용 ADDOM.md가 아직 없습니다",
+          "body": "모든 프로젝트가 따라야 할 규칙을 쓰세요: 원하는 답변 방식, 항상 쓰는 도구, 피해야 할 것.",
+          "point1": "ADDOM은 이 파일을 로컬에 저장하고 클라우드 제공업체의 모델을 포함하여 사용 중인 모델에 내용을 전송합니다.",
+          "point2": "서로 맞지 않으면 프로젝트 파일이 우선합니다.",
+          "create": "ADDOM.md 만들기"
+        }
+      },
+      "save": {
+        "button": "저장",
+        "saveNotKeptOut": "ADDOM이 이 파일을 git에서 제외할 수 없어 아무것도 쓰지 않았습니다.",
+        "saveTooLarge": "파일이 4 MiB를 넘어 아무것도 쓰지 않았습니다.",
+        "saveOutsideFolder": "파일이 폴더 밖 파일로 가는 링크라서 아무것도 쓰지 않았습니다.",
+        "saveNoProject": "이 파일을 저장하려면 프로젝트를 여세요.",
+        "saveFailed": "ADDOM이 파일을 저장하지 못했습니다.",
+        "saveLinked": "이 파일은 심볼릭 링크입니다. 대상 파일을 직접 편집하세요."
+      },
+      "readError": {
+        "outsideFolder": "이 파일은 폴더 밖 파일로 가는 링크라서 ADDOM이 읽지 않습니다. 사용하려면 링크를 파일 자체로 바꾸세요.",
+        "tooLarge": "이 파일은 4 MiB를 넘어 ADDOM이 읽지 않습니다. ADDOM 밖에서 줄이세요.",
+        "notFile": "이 이름은 파일이 아닌 것이 쓰고 있어 ADDOM이 읽지 않습니다.",
+        "unreadable": "ADDOM이 이 파일을 읽지 못했습니다."
+      },
+      "conflict": {
+        "showBoth": "둘 다 보기",
+        "discard": "내 편집 버리기",
+        "overwrite": "덮어쓰기",
+        "byModel": "연 뒤에 모델이 파일을 바꿨습니다({{time}}). 내 편집은 저장되지 않았습니다.",
+        "outside": "연 뒤에 디스크의 파일이 바뀌었습니다(ADDOM 밖에서 편집됨, {{time}}). 내 편집은 저장되지 않았습니다."
+      },
+      "deleted": {
+        "discard": "버리기",
+        "create": "다시 만들기",
+        "text": "파일이 {{time}}에 ADDOM 밖에서 삭제되었습니다. 스레드는 다음 메시지부터 따르지 않습니다. 저장하지 않은 편집은 여기 남아 있습니다."
+      },
+      "tooBig": "이 파일들은 이제 이 스레드가 압축되기 전 여유 공간의 {{share}}%를 차지합니다. 편집할 때마다 전체가 다시 전송됩니다. 모델이 거의 쓰지 않는 세부 사항은 필요할 때 읽을 수 있는 다른 파일로 옮기세요.",
+      "footer": {
+        "notOnDisk": "저장하지 않은 편집 · 디스크에 없음",
+        "unsaved": "저장하지 않은 편집",
+        "savedGlobal": "저장했습니다. 스레드는 다음 메시지에서 변경을 받습니다.",
+        "savedProject": "저장했습니다. 이 프로젝트의 스레드는 다음 메시지에서 변경을 받습니다."
+      },
+      "groupAll": "모든 프로젝트",
+      "groupProject": "이 프로젝트",
+      "noProject": "파일을 보려면 프로젝트를 여세요.",
+      "globalPath": "ADDOM 데이터 폴더",
+      "notCreated": " · 만들지 않음",
+      "deletedSuffix": " · 삭제됨",
+      "openInEditor": "편집기에서 열기",
+      "lineOne": "줄",
+      "lines": "줄",
+      "tokens": "토큰",
+      "revert": "되돌리기"
     }
   },
   "workspaceRail": {
@@ -2148,78 +3547,114 @@
   },
   "projectEntry": {
     "browserPreviewLimitation": {
-      "title": "Desktop workspace required",
-      "message": "Opening a project requires the Electron workspace bridge. Use the desktop app or an Electron-backed smoke run for this flow."
+      "title": "데스크톱 작업 공간 필요",
+      "message": "프로젝트를 열려면 Electron 작업 공간 브리지가 필요합니다. 이 흐름은 데스크톱 앱이나 Electron 기반 스모크 테스트에서 실행하세요."
     },
     "clearProjectHistoryDialog": {
-      "title": "Clear project transcript history",
-      "message": "Clear transcript history for project \"{{name}}\"?\n\nThis does not delete project files.",
-      "confirm": "Clear history",
-      "cancel": "Cancel"
+      "title": "프로젝트 대화 기록 지우기",
+      "message": "프로젝트 \"{{name}}\"의 대화 기록을 지울까요?\n\n프로젝트 파일은 삭제되지 않습니다.",
+      "confirm": "기록 지우기",
+      "cancel": "취소"
     },
     "archiveProjectDialog": {
       "title": "진행 중인 작업을 중지하고 프로젝트를 보관할까요?",
       "message": "\"{{name}}\"의 진행 중인 작업을 중지한 후 프로젝트를 보관함으로 이동합니다.",
-      "cancel": "취소"
+      "cancel": "취소",
+      "stopFailedTitle": "프로젝트를 보관할 수 없습니다"
+    },
+    "folderMissing": {
+      "badge": "폴더 없음",
+      "title": "이 프로젝트의 폴더를 찾을 수 없습니다",
+      "locate": "폴더 찾기",
+      "remove": "프로젝트 제거",
+      "locateDialogTitle": "프로젝트 폴더 찾기",
+      "locateFailed": "해당 폴더를 사용할 수 없습니다",
+      "inUse": "해당 폴더는 이미 ADDOM 프로젝트입니다. 다른 폴더를 선택하세요.",
+      "activeWork": "이 프로젝트에서 작업이 실행 중입니다. 중지한 후 다시 시도하세요.",
+      "notFolder": "존재하는 폴더를 선택하세요."
     },
     "removeProjectDialog": {
-      "title": "Remove from ADDOM?",
-      "message": "\"{{name}}\" and all of its ADDOM history, Memory, Artifacts, and recovery data will be removed. Project files are unchanged.",
-      "path": "Folder: {{path}}",
-      "confirm": "Remove from ADDOM",
-      "failureTitle": "Could not remove from ADDOM",
-      "failureMessage": "Nothing was removed from ADDOM. Try again.",
-      "cancel": "Cancel"
+      "title": "ADDOM에서 제거할까요?",
+      "message": "\"{{name}}\"과 해당 프로젝트의 모든 ADDOM 기록, 메모리, 결과물, 복구 데이터가 제거됩니다. 프로젝트 파일은 변경되지 않습니다.",
+      "path": "폴더: {{path}}",
+      "confirm": "ADDOM에서 제거",
+      "failureTitle": "ADDOM에서 제거하지 못함",
+      "failureMessage": "ADDOM에서 아무것도 제거되지 않았습니다. 다시 시도하세요.",
+      "cancel": "취소"
     },
-    "eyebrow": "Workspace",
-    "title": "Open a project",
+    "eyebrow": "작업 공간",
+    "title": "프로젝트 열기",
     "newProject": "새 프로젝트",
     "newThreadInProject": "{{name}}에 새 스레드",
-    "openFolder": "Open folder",
+    "openFolder": "폴더 열기",
     "projectActions": {
-      "openFolder": "Open folder",
+      "openFolder": "폴더 열기",
       "archiveProject": "프로젝트 보관",
-      "clearHistory": "Clear history",
-      "removeProject": "Remove from ADDOM",
-      "ariaLabel": "Project actions for {{name}}",
-      "restoreToRecent": "Restore to Recent"
+      "clearHistory": "기록 지우기",
+      "removeProject": "ADDOM에서 제거",
+      "ariaLabel": "{{name}} 프로젝트 작업",
+      "restoreToRecent": "최근 프로젝트로 복원"
     },
     "archive": {
-      "title": "Archive",
-      "toggle": "Toggle Archive"
+      "title": "보관함",
+      "toggle": "보관함 열기/닫기"
     },
     "projectDisclosure": {
-      "expand": "Expand {{name}}",
-      "collapse": "Collapse {{name}}"
+      "expand": "{{name}} 펼치기",
+      "collapse": "{{name}} 접기"
     },
     "recentProjects": {
-      "title": "Recent projects",
-      "description": "Pick up a workspace with its threads and local context.",
+      "title": "최근 프로젝트",
+      "description": "스레드와 로컬 컨텍스트를 유지한 작업 공간에서 작업을 이어가세요.",
       "projectCount": "{count, plural, other {#개 프로젝트}}",
-      "fallbackProjectName": "Project",
-      "recent": "Recent",
-      "threadCount": "{count, plural, other {# thread}}",
-      "open": "Open"
+      "fallbackProjectName": "프로젝트",
+      "recent": "최근의",
+      "threadCount": "{count, plural, other {스레드 #개}}",
+      "open": "열기"
     },
     "empty": {
-      "title": "No recent projects",
-      "description": "Open a folder to start working in the main workspace."
+      "title": "최근 프로젝트 없음"
     },
     "home": {
+      "providerMissing": "연결된 공급자가 없습니다",
       "placeholder": "작업을 설명하고 시작하세요",
       "noProject": "프로젝트 없음",
       "projectMenu": "대상 프로젝트 선택",
       "start": "작업 시작",
-      "commandsHint": "명령"
+      "recent": "최근",
+      "searchProjects": "프로젝트 검색",
+      "noProjectsFound": "일치하는 프로젝트가 없습니다",
+      "setupLedeTwo": "두 단계면 준비가 끝납니다.",
+      "setupLedeOne": "한 단계 남았습니다.",
+      "setupLabel": "설정 단계",
+      "stepModelTitle": "모델 연결",
+      "stepModelBody": "API 키, 계정 또는 로컬 모델을 사용하세요.",
+      "stepModelDone": "모델 연결됨",
+      "stepConnect": "연결",
+      "stepChange": "변경",
+      "stepFolderTitle": "프로젝트 폴더 열기",
+      "stepFolderBody": "작업할 폴더를 선택하세요.",
+      "stepFolderDone": "프로젝트 폴더 준비됨",
+      "keysLocal": "API 키는 암호화되어 이 컴퓨터에만 저장됩니다."
+    },
+    "search": {
+      "label": "프로젝트 및 채팅 검색",
+      "placeholder": "프로젝트 및 채팅 검색",
+      "noResults": "일치하는 프로젝트나 채팅이 없습니다",
+      "clear": "검색 지우기",
+      "noResultsDescription": "검색을 지워 최근 프로젝트로 돌아가세요."
+    },
+    "threads": {
+      "loading": "스레드 불러오는 중"
     }
   },
   "agents": {
     "fanoutConfirmation": {
-      "title": "Launch {{count}} agents?",
-      "description": "The orchestrator requested more agents than your {{limit}}-agent confirmation limit.",
-      "stopTurn": "Stop turn",
-      "limit": "Limit to {{count}}",
-      "launch": "Launch {{count}}"
+      "title": "에이전트 {{count}}개를 시작할까요?",
+      "description": "어시스턴트가 확인 기준인 에이전트 {{limit}}개보다 많은 에이전트를 요청했습니다.",
+      "stopTurn": "턴 중지",
+      "limit": "{{count}}개로 제한",
+      "launch": "{{count}}개 시작"
     }
   },
   "agentNavigator": {
@@ -2227,7 +3662,6 @@
     "close": "에이전트 닫기",
     "settings": "에이전트 설정",
     "sectionActive": "진행 중",
-    "sectionDone": "완료 · {{count}}",
     "emptyActive": "진행 중인 에이전트 없음",
     "emptyThread": "이 스레드에 에이전트가 없습니다.",
     "showMore": "{{count}}개 더 보기",
@@ -2247,19 +3681,36 @@
       "waiting": "대기 중",
       "paused": "일시 중지됨",
       "approval_required": "승인 필요",
-      "cancelling": "취소 중",
+      "cancelling": "중지 중",
       "completed": "완료됨",
       "failed": "실패",
-      "cancelled": "취소됨"
+      "cancelled": "중지됨",
+      "cut_off": "한도 도달로 종료"
+    },
+    "cutOffLine": {
+      "toolRounds": "도구 라운드 한도에 도달해 중지했습니다.",
+      "costLimit": "비용 한도에 도달하여 중지되었습니다.",
+      "loopGuard": "같은 호출을 반복해서 중지되었습니다.",
+      "stalled": "공급자가 응답하지 않아 중지되었습니다.",
+      "withPartial": "{{stop}} 부분 결과는 아래에 있습니다.",
+      "withoutPartial": "{{stop}} 작성된 부분 결과가 없습니다.",
+      "timeLimit": "제한 시간에 도달하여 중지되었습니다."
     },
     "live": {
       "selected": "{{label}} · {{status}}",
-      "attention": "{{label}} needs attention · {{status}}"
-    }
+      "attention": "{{label}} 확인 필요 · {{status}}"
+    },
+    "sectionFinished": "종료됨 · {{count}}",
+    "waitingLocalModel": "로컬 모델이 사용 가능해지기를 기다리는 중"
   },
   "agentConversation": {
+    "failed": "이 에이전트가 작업을 완료하지 못했습니다. 세부 정보를 확인하세요.",
     "back": "뒤로",
+    "backToAgents": "에이전트 목록으로 돌아가기",
+    "openFull": "전체 보기로 열기",
+    "openInPanel": "사이드 패널에 표시",
     "rootLabel": "스레드",
+    "parentLabel": "상위",
     "regionLabel": "에이전트 대화",
     "loading": "기록을 불러오는 중…",
     "empty": "아직 기록된 내용이 없습니다.",
@@ -2279,7 +3730,8 @@
       "failure": "에이전트 작업을 완료하지 못했습니다.",
       "interrupt": "중단",
       "retry": "다시 시도",
-      "promote": "프로젝트 스레드로 계속"
+      "promote": "프로젝트 스레드로 계속",
+      "stopping": "중지하는 중…"
     },
     "origin": {
       "label": "{{role}}에서 분기 · 턴 {{turn}}",
@@ -2287,6 +3739,23 @@
       "unavailable": "원본을 사용할 수 없음",
       "artifacts": "병합되지 않은 원본 아티팩트 {{count}}개",
       "failure": "원본 에이전트를 열 수 없습니다."
+    },
+    "author": {
+      "orchestrator": "어시스턴트가 보냄",
+      "agentNamed": "{{name}}이(가) 보냄",
+      "agent": "상위 에이전트가 보냄",
+      "system": "ADDOM이 보냄"
+    },
+    "usage": "사용량",
+    "fileScope": {
+      "read_only": {
+        "label": "파일 읽기만 가능",
+        "description": "이 에이전트는 프로젝트 파일을 읽을 수 있지만 변경할 수는 없습니다."
+      },
+      "staged_changes": {
+        "label": "파일 변경 제안 가능",
+        "description": "이 에이전트의 파일 변경은 제안으로 보관되며 프로젝트에 직접 기록되지 않습니다."
+      }
     }
   },
   "agentStream": {
@@ -2295,11 +3764,561 @@
     "delegationEchoSuppressed": "위임이 완료되었습니다. 자세한 내용은 Agents를 여세요."
   },
   "agentTrigger": {
-    "idle": "Agents",
-    "active": "Agents · {{count}} active",
-    "approval": "Agents · needs approval",
-    "failed": "Agents · {{count}} failed",
-    "open": "Open Agents",
-    "close": "Close Agents"
+    "idle": "에이전트",
+    "active": "에이전트 · {{count}}개 실행 중",
+    "approval": "에이전트 · 승인 필요",
+    "failed": "에이전트 · {{count}}개 실패",
+    "cutOff": "에이전트 · {{count}}개 한도 도달로 종료"
+  },
+  "chatRecoveryInterrupted": "중단됨 — 앱이 닫혔습니다",
+  "agentFailureNotice": {
+    "completedWithErrors": "오류와 함께 완료",
+    "allFailed": "위임된 에이전트가 실패했습니다. 상위 에이전트는 자체 답변을 계속했습니다.",
+    "partialFailed": "일부 위임된 에이전트가 실패했습니다. 에이전트에서 오류를 확인하세요.",
+    "providerUnavailable": "이 공급자는 사용할 수 없습니다. 로컬 서비스를 시작하거나 다른 공급자를 선택하세요.",
+    "modelId": "이 공급자의 모델 ID",
+    "localUnavailable": "{{endpoint}}에서 {{provider}}에 연결할 수 없습니다. 서비스를 시작하거나 이 역할의 공급자를 변경하세요."
+  },
+  "agentSetup": {
+    "openSettings": "에이전트 설정",
+    "empty": "에이전트 역할을 추가하거나 템플릿으로 시작하세요.",
+    "starter": "템플릿으로 시작",
+    "reviewer": "검토자",
+    "tester": "테스터",
+    "architect": "설계자",
+    "name": "역할 이름",
+    "description": "지속적인 지침을 설정하고 에이전트 역할을 관리하세요.",
+    "roles": "역할: {{total}}"
+  },
+  "editorBundledFeatures": "기본 편집기 기능을 사용할 수 있습니다. 선택 사항인 TypeScript 서비스는 설치되지 않았습니다.",
+  "attachmentPreviewUnavailable": "미리보기를 사용할 수 없습니다.",
+  "contextSafety": {
+    "overflowKnown": "이 대화는 모델의 {{limit}}토큰 한도를 초과합니다. 다시 시도하기 전에 압축하거나 새 대화를 시작하세요.",
+    "overflowUnknown": "이 대화는 모델의 컨텍스트 한도를 초과합니다. 다시 시도하기 전에 압축하거나 새 대화를 시작하세요.",
+    "toolsUnavailable": "이 모델은 프로젝트 도구를 사용할 수 없습니다. 실행 모드는 대화만으로 답변합니다.",
+    "toolsUnverified": "도구 지원이 확인되지 않았습니다. 실행 모드는 파일을 읽지 않고 답변할 수 있습니다.",
+    "accountOverhead": "대화 기록, 지침 및 도구를 포함합니다. 압축하면 이전 기록은 줄지만 지침과 도구는 매 턴 공간을 사용합니다.",
+    "partialResponse": "부분 응답",
+    "retryingIn": "{{seconds}}초 후 다시 연결 ({{attempts}}회 중 {{attempt}}회째)",
+    "waitingForNetwork": "네트워크에 연결되지 않았습니다. {{seconds}}초 후 다시 시도합니다",
+    "nothingToCompact": "아직 압축할 이전 메시지가 없습니다.",
+    "compactThread": "대화 압축",
+    "localBudgetStopped": "ADDOM이 이 요청을 전송 전에 중지했습니다.",
+    "localBudgetCounts": "입력 예산 {{input}} / {{limit}} 토큰.",
+    "compactionPoint": "창의 약 {{percent}}%에서 이전 메시지가 요약됩니다.",
+    "exceedsWindow": "이 대화가 선택한 모델의 컨텍스트 창을 초과합니다. 보내기 전에 압축하세요.",
+    "localCompactionResult": "이전 메시지 {{total}}개를 요약했습니다. 예상 토큰: {{before}} → {{after}}.",
+    "noReduction": "압축해도 이 컨텍스트가 줄어들지 않아 기존 기록을 유지했습니다.",
+    "connectionClosed": "응답이 완료되기 전에 모델과의 연결이 끊겼습니다. 잠시 후 다시 시도하세요.",
+    "toolRoundLimit": "이 턴이 도구 실행 한도 {{count}}회에 도달했습니다. 완료된 작업과 파일 변경 사항은 유지됩니다. 저장된 컨텍스트에서 다시 시작하려면 계속을 선택하세요.",
+    "unverifiedExecution": "모델이 해당 도구 결과 없이 작업을 수행했다고 보고했습니다. 세부 정보를 확인한 후 다시 시도하세요.",
+    "repeatedToolFailure": "같은 작업이 계속 실패하여 이 턴이 중단되었습니다. 세부 정보를 확인한 후 다시 시도하세요.",
+    "providerFailure": "모델이 이 턴을 완료하지 못했습니다. 세부 정보를 확인한 후 다시 시도하세요.",
+    "providerBilling": "이 요청에 사용할 공급자 계정 크레딧이 남아 있지 않습니다. 공급자에서 크레딧을 추가하거나 다른 공급자나 모델을 선택한 뒤 다시 보내세요.",
+    "accountPlanLimit": "OpenAI 계정이 요금제 사용 한도에 도달했습니다. 한도가 초기화된 후 다시 시도하세요.",
+    "accountPlanLimitReset": "제공업체의 초기화 정보: {{reset}}",
+    "openrouterClassifierRoute": "이 OpenRouter 모델은 채팅 모델이 아니라 안전 분류기입니다. 다른 모델을 선택한 후 다시 보내세요.",
+    "openrouterNoTextOutput": "이 OpenRouter 모델은 일반 텍스트 응답을 반환하지 않으므로 채팅 턴을 실행할 수 없습니다. 다른 모델을 선택한 후 다시 보내세요.",
+    "repeatedToolLoop": "모델이 진전 없이 같은 작업을 반복해 이번 턴을 중지했습니다. 완료된 작업은 유지됩니다. 요청을 바꿔 말하거나 다른 모델을 선택한 뒤 다시 보내세요.",
+    "compactionHelp": "이 크기에 도달하면 이전 메시지가 요약됩니다.",
+    "compactionHelpPrice": "더 높은 가격 구간에 들어가기 전, 이 크기에 도달하면 이전 메시지가 요약됩니다.",
+    "compactionRateLimit": {
+      "stopped": "제공업체의 요청 한도로 압축이 중지되었습니다. 대화는 그대로 유지됩니다.",
+      "retryAt": "제공업체는 {{time}}에 다시 시도할 수 있도록 허용합니다.",
+      "retryNow": "제공업체 대기 시간이 지났습니다. 지금 다시 시도하세요.",
+      "retrySoon": "잠시 기다린 후 다시 시도하세요."
+    },
+    "compactionFailure": {
+      "default": "압축을 마치지 못했습니다. 기존 대화는 그대로 유지됩니다.",
+      "compaction_stalled": "요약 모델이 5분 동안 아무것도 보내지 않아 압축을 중단했습니다. 저장된 대화는 유지됩니다.",
+      "context_checkpoint_read_failed": "저장된 요약을 읽을 수 없습니다. 저장된 대화는 유지됩니다.",
+      "checkpoint_rebuild_no_progress": "대체 요약으로 저장된 대화를 줄이지 못했습니다. 저장된 대화는 유지됩니다.",
+      "compaction_no_progress": "대화를 더 압축할 수 없습니다. 마지막 압축 이후 새로 기록된 내용이 없습니다.",
+      "summary_route_unavailable": "선택한 압축 경로를 사용할 수 없습니다. 기존 대화는 그대로 유지됩니다.",
+      "summary_provider_failed": "대화를 요약하는 중 제공자가 오류를 반환했습니다. 저장된 대화는 유지됩니다. 다시 시도하세요.",
+      "summary_template_missing": "모델이 요구된 형식으로 요약을 작성하지 않았습니다. 저장된 대화는 유지됩니다. 다시 시도하거나 다른 모델로 바꾸세요.",
+      "summary_completion_unverified": "모델이 요약을 끝내지 못했습니다. 저장된 대화는 유지됩니다. 다시 시도하거나 다른 모델로 바꾸세요.",
+      "summary_input_exceeds_window": "요약할 대화가 줄여도 이 모델의 입력 창에 맞지 않습니다. 더 큰 창의 모델을 선택하세요.",
+      "summary_limits_unavailable": "이 모델에는 요약을 쓸 공간이 없습니다. 더 큰 창의 모델을 선택하세요.",
+      "context_source_pending": "이 대화의 단계가 아직 실행 중이어서 압축을 마치지 못했습니다. 끝난 뒤 다시 시도하세요.",
+      "context_checkpoint_conflict": "이 대화의 다른 압축이 먼저 끝났습니다. 다시 시도하세요.",
+      "context_plan_changed": "압축 중에 대화가 바뀌었습니다. 다시 시도하세요.",
+      "incomplete_tool_batch": "저장된 도구 호출에 저장된 결과가 없어 대화를 구성할 수 없습니다.",
+      "context_checkpoint_operation_failed": "내부 오류로 압축이 중단되었습니다. 저장된 대화는 유지됩니다.",
+      "required_context_exceeds_window": "필수 지침, 현재 요청, 필요한 기록된 사실이 이 모델의 입력 창에 맞지 않습니다.",
+      "recent_context_exceeds_window": "최근 대화가 이 모델의 입력 창에 맞지 않습니다.",
+      "context_source_gaps": "필요한 이전 기록이 없어 압축을 안전하게 마치지 못했습니다.",
+      "native_tool_reasoning_missing": "이전 도구 호출과 함께 필요한 제공자 추론이 저장되지 않았습니다. 이 대화에서 제공자를 바꾸거나 새 대화를 시작하세요. 다시 시도해도 복구되지 않습니다.",
+      "native_tool_capture_invalid": "저장된 제공자 추론을 확인할 수 없습니다. 제공자를 바꾸거나 새 대화를 시작하세요. 다시 시도해도 고쳐지지 않습니다.",
+      "native_tool_part_unsupported": "이 제공자가 ADDOM이 안전하게 재생할 수 없는 기록 부분을 반환했습니다. 제공자를 바꾸거나 새 대화를 시작하세요."
+    },
+    "replyRefused": "제공업체가 이 답변을 거부하여 텍스트를 삭제했습니다. 메시지를 바꿔 쓰거나 다른 모델을 선택하세요.",
+    "replyRefusedLeftOut": "이후 요청에는 이 메시지가 포함되지 않습니다.",
+    "turnFailure": {
+      "model_unavailable": "이 모델은 사용할 수 없습니다. 다른 모델을 선택한 후 다시 보내세요.",
+      "key_rejected": "공급자가 API 키 또는 로그인을 수락하지 않았습니다. 설정 › 공급자에서 확인한 후 다시 시도하세요.",
+      "rate_limited": "공급자의 요청 한도에 도달했습니다. 기다렸다가 다시 시도하거나 다른 모델을 선택하세요.",
+      "provider_down": "현재 공급자에 문제가 있습니다. 잠시 후 다시 시도하거나 다른 모델을 선택하세요.",
+      "model_silent": "모델이 응답을 멈췄습니다. 다시 시도하거나 다른 모델을 선택하세요.",
+      "local_server_off": "로컬 모델 서버가 실행 중이 아닙니다. Ollama 또는 LM Studio를 시작한 후 다시 시도하세요.",
+      "addom_storage_failed": "ADDOM이 이 턴을 저장하지 못해 중단했습니다. 모델이나 키 때문이 아닙니다. 세부 정보를 확인한 후 다시 시도하세요.",
+      "network_unreachable": "ADDOM이 공급자에 연결할 수 없습니다. 인터넷 연결을 확인한 후 다시 시도하세요.",
+      "missing_api_key": "이 공급자에 저장된 API 키가 없습니다. 설정 › 공급자에서 추가한 후 다시 시도하세요.",
+      "chatgpt_plan_sign_in_required": "ChatGPT에 로그인되어 있지 않습니다. 설정 › 공급자에서 로그인한 후 다시 시도하세요.",
+      "project_folder_missing": "이 프로젝트의 폴더가 없습니다. 폴더를 찾거나 프로젝트를 제거하세요.",
+      "stream_setup_failed": "ADDOM이 이 턴을 시작하지 못했습니다. 다시 시도하세요.",
+      "model_capability_probe_failed": "이 모델이 도구를 사용할 수 있는지 확인하지 못해 아무것도 보내지 않았습니다. 다시 시도하거나 다른 모델을 선택하세요.",
+      "model_delegation_unsupported": "이 모델은 에이전트와 함께 작업할 수 없습니다. 다른 모델을 선택한 후 다시 보내세요.",
+      "no_output": "모델이 답변 없이 종료되었습니다. 다시 시도하거나 다른 모델을 선택하세요.",
+      "textual_tool_call": "모델이 작업을 일반 텍스트로 작성하여 ADDOM이 실행하지 않았습니다. 다시 시도하거나 다른 모델을 선택하세요.",
+      "attachment_unreadable": "ADDOM이 첨부 파일을 읽지 못했습니다. 다시 첨부하거나 첨부 없이 보내세요."
+    }
+  },
+  "turnEndNotification": {
+    "finished": "ADDOM이 작업을 마쳤습니다",
+    "failed": "오류로 ADDOM이 중지되었습니다",
+    "question": "ADDOM이 질문이 있습니다"
+  },
+  "approvalAttention": {
+    "runCommand": "실행: {{command}}",
+    "useFile": "{{path}} 사용",
+    "useTool": "{{tool}} 사용",
+    "useGenericTool": "도구 사용",
+    "otherThread": "다른 스레드",
+    "heading": "승인 필요",
+    "systemTitle": "ADDOM에서 승인이 필요합니다",
+    "review": "검토",
+    "dismiss": "승인 알림 닫기",
+    "waiting": "승인 대기: {{count}}"
+  },
+  "costUsage": {
+    "details": "턴 세부 정보",
+    "tokens": "{{tokens}} 토큰",
+    "preTurnCompactionFirst": "보내기 전: 먼저 컨텍스트를 요약한 다음 예상치를 업데이트합니다",
+    "input": "입력: {{tokens}}",
+    "output": "출력: {{tokens}}",
+    "estimatedCost": "예상 비용: {{cost}}",
+    "partialCost": "일부 예상 비용: {{cost}}",
+    "included": "요금제에 포함됨",
+    "unavailable": "비용 정보 없음",
+    "local": "로컬, 요금 없음",
+    "accountIncluded": "계정 로그인으로 실행한 턴은 플랜에 포함됩니다",
+    "apiUsage": "API 사용량",
+    "accountUsage": "계정 요금제 사용량",
+    "localUsage": "로컬 사용량",
+    "unknownUsage": "연결 기록 없음",
+    "byAgentModel": "에이전트 및 모델별",
+    "mainChat": "기본 채팅",
+    "delegatedAgents": "위임된 에이전트",
+    "rows": {
+      "input": "입력",
+      "cacheRead": "캐시 읽기",
+      "cacheWrite": "캐시 쓰기",
+      "output": "출력",
+      "total": "총 토큰",
+      "cost": "비용",
+      "estimatedCost": "예상 비용",
+      "partialCost": "일부 예상 비용",
+      "notAvailable": "정보 없음",
+      "estimate": "보내기 전 예상",
+      "estimateWithCompaction": "보내기 전 예상(요약 포함)"
+    }
+  },
+  "composerReferences": {
+    "removeRole": "{{name}} 역할 제거",
+    "picker": "프로젝트 파일 및 에이전트 역할",
+    "files": "프로젝트 파일",
+    "roles": "에이전트 역할",
+    "noMatches": "일치하는 파일이나 역할이 없습니다.",
+    "attachUnavailable": "선택한 모델에서 파일 첨부를 사용할 수 없습니다.",
+    "attachError": "파일을 첨부할 수 없습니다. 초안은 보존되었습니다.",
+    "largeDraft": "큰 초안: 약 {{tokens}} 토큰입니다. 컨텍스트 창의 상당 부분을 사용할 수 있습니다.",
+    "attachDraft": "초안을 파일로 첨부",
+    "editorTooLarge": "이 파일은 편집기의 2 MB 제한을 초과합니다. 시스템 앱에서 여세요.",
+    "editorNotText": "이 파일은 바이너리이거나 올바른 UTF-8 텍스트가 아니므로 편집기에서 편집용으로 열지 않습니다. 시스템 앱에서 열거나, 다른 인코딩의 텍스트라면 UTF-8로 변환하세요.",
+    "openExternal": "시스템 앱에서 열기",
+    "externalOpenError": "이 파일을 열 수 없습니다. 시스템 앱에서는 텍스트 문서, 이미지, PDF, 오디오, 동영상만 열 수 있습니다.",
+    "sensitiveFileTitle": "민감한 정보가 포함될 수 있는 파일을 첨부할까요?",
+    "sensitiveFileDescription": "{{filePath}} 파일에는 비밀 정보나 비공개 설정이 포함될 수 있습니다. 이 메시지를 보내면 파일의 전체 내용이 {{provider}}을 통해 {{model}}에 전송됩니다. 해당 내용을 공유하려는 경우에만 첨부하세요.",
+    "sensitiveFileConfirm": "파일 첨부",
+    "unsupportedFiles": "{{model}}이 이 형식을 지원하지 않아 파일이 첨부되지 않았습니다. 지원되는 파일이나 다른 모델을 선택하세요.",
+    "rejectedEmpty": "{{fileName}} 파일이 비어 있어 첨부되지 않았습니다.",
+    "rejectedTextTooLarge": "{{fileName}} 파일이 텍스트 첨부 한도인 {{limit}} KiB를 초과하여 첨부되지 않았습니다.",
+    "rejectedTooLarge": "{{fileName}} 파일이 첨부 한도인 {{limit}} MB를 초과하여 첨부되지 않았습니다.",
+    "rejectedImagesDisabled": "{{model}}이 이미지를 지원하지 않아 {{fileName}} 파일이 첨부되지 않았습니다.",
+    "rejectedImageUndecodable": "{{fileName}} 파일을 이미지로 읽을 수 없어 첨부되지 않았습니다.",
+    "rejectedImageTooLarge": "{{fileName}} 파일이 {{width}}×{{height}} px라서 첨부되지 않았습니다. {{model}}의 최대 크기는 한 변당 {{limit}} px입니다.",
+    "rejectedFormat": "{{model}}이 이 형식을 지원하지 않아 {{fileName}} 파일이 첨부되지 않았습니다.",
+    "imageDownscaled": "{{model}}의 {{limit}} px 한도에 맞게 {{fileName}} 크기를 {{width}}×{{height}}에서 {{toWidth}}×{{toHeight}} px로 줄였습니다.",
+    "selectedRoleMissing": "선택한 에이전트 역할을 더 이상 사용할 수 없습니다. 삭제하거나 다른 역할을 선택하세요.",
+    "selectedRoleInstructionMissing": "선택한 에이전트에 대한 지침을 작성하세요.",
+    "storageLimit": "이 초안은 너무 커서 보낼 수 없습니다. 서식을 포함한 메시지 한도는 {{limit}}자입니다. 줄이거나 여러 메시지로 나누세요. 초안은 유지됩니다.",
+    "contextLimit": "이 초안은 약 {{tokens}}토큰으로 모델의 {{limit}}토큰 컨텍스트 창을 초과합니다. 줄이거나 여러 메시지로 나누세요. 초안은 유지됩니다.",
+    "textAttachmentLimit": "텍스트 첨부 파일은 {{limit}} KiB로 제한됩니다.",
+    "draftStorageTitle": "초안을 저장하지 못했습니다",
+    "draftStorageError": "ADDOM이 다시 불러오기 위해 이 초안을 저장하지 못했습니다. 이 창을 열어 두고 다시 시작하기 전에 텍스트를 파일에 복사하세요.",
+    "requestImageInvalid": "{{fileName}}을(를) 이미지로 읽을 수 없어 요청을 보내지 않았습니다. 다시 시도하기 전에 파일을 제거하거나 교체하세요.",
+    "requestImageTooLarge": "{{fileName}}을(를) 한 변당 {{limit}} px 제한에 맞게 축소할 수 없어 요청을 보내지 않았습니다. 다시 시도하기 전에 파일을 제거하거나 교체하세요.",
+    "requestImagesResized": "{{model}}에 맞게 이미지 {{count}}개의 크기를 줄였습니다(최대 {{limit}} px).",
+    "requestImagesOptimized": "이미지 {{count}}개를 {{model}}에 맞게 최적화하여 이미지와 요청 크기 제한을 지켰습니다.",
+    "requestImageByteLimit": "인코딩된 이미지를 {{limit}} MB 제한에 맞출 수 없어 요청을 보내지 않았습니다. 더 작은 이미지를 사용하세요.",
+    "requestByteLimit": "요청이 {{limit}} MB를 초과하여 보내지 않았습니다. 대화를 줄이거나 새 대화를 시작하세요."
+  },
+  "uiLabels": {
+    "provider": "제공업체",
+    "model": "모델",
+    "chat": "대화",
+    "editor": "편집기",
+    "settings": "설정",
+    "minimize": "최소화",
+    "maximize": "최대화",
+    "restore": "복원",
+    "close": "닫기",
+    "artifacts": "결과물",
+    "memory": "메모리",
+    "pages": "페이지"
+  },
+  "agentQuickMenu": {
+    "title": "에이전트",
+    "refresh": "설정에서 에이전트 역할 새로고침",
+    "single": "역할 하나",
+    "singleHint": "역할을 골라 메시지에서 멘션하세요.",
+    "fanout": "여러 역할",
+    "fanoutHint": "여러 역할을 고른 뒤 멘션을 넣으면 나란히 실행됩니다.",
+    "loading": "에이전트 역할을 불러오는 중...",
+    "write": "쓰기",
+    "selected": "선택됨",
+    "showingFirst": "처음 {{count}}개 역할을 표시합니다.",
+    "selectedOne": "{{count}}개 역할 선택됨",
+    "selectedOther": "{{count}}개 역할 선택됨",
+    "clear": "지우기",
+    "insert": "멘션 삽입",
+    "delegationOff": "에이전트 위임이 꺼져 있어 에이전트가 시작되지 않습니다.",
+    "openAgentSettings": "에이전트 설정 열기",
+    "noRoles": "아직 에이전트 역할이 없습니다. 어시스턴트는 스스로 도우미를 시작할 수 있으며, 역할은 모델, 도구, 지침을 정합니다.",
+    "setUpRoles": "역할 설정"
+  },
+  "toolApprovalPolicy": {
+    "browser": {
+      "warnings": {
+        "blocked": "ADDOM이 이 주소를 차단합니다. 열기에 안전하지 않은 네트워크 위치를 가리킵니다.",
+        "recording": "녹화가 멈출 때까지 브라우저 화면을 동영상으로 기록합니다."
+      }
+    },
+    "runCommand": {
+      "warnings": {
+        "hostFullAccess": "이 명령은 프로젝트 밖까지 영향을 주므로 ADDOM이 실행 전에 묻습니다.",
+        "packageDownload": "패키지 레지스트리에서 {{package}}을(를) 다운로드하여 실행할 수 있습니다. 이 프로젝트에는 설치되어 있지 않습니다.",
+        "packageCache": "패키지 캐시에서 {{package}}을(를) 실행합니다. 이 프로젝트에는 설치되어 있지 않습니다.",
+        "strictEgressUnsupported": "설치 중 네트워크 접근 차단을 요청했지만 이 설정에서는 강제할 수 없습니다."
+      }
+    }
+  },
+  "backgroundJobsNotice": {
+    "unknownProgram": "명령",
+    "more": "{count, plural, one {명령 #개 더 있음} other {명령 #개 더 있음}}. 명령 패널에서 모두 볼 수 있습니다.",
+    "moreInThreads": "{others, plural, one {다른 대화 #개에} other {다른 대화 #개에}} {count, plural, one {명령 #개 더 있음} other {명령 #개 더 있음}}. 명령 패널에서 모두 볼 수 있습니다."
+  },
+  "backgroundJobsQuit": {
+    "title": "명령이 아직 실행 중입니다",
+    "message": "ADDOM에서 시작한 명령이 아직 실행 중입니다. 종료하기 전에 중지할까요, 아니면 계속 실행되게 둘까요? 계속 실행 중인 명령은 다음에 ADDOM을 열 때 다시 표시됩니다.",
+    "cancel": "취소",
+    "leave": "실행 상태로 두고 종료",
+    "stop": "모두 중지하고 종료",
+    "stillRunningTitle": "일부 명령이 아직 실행 중입니다",
+    "stillRunningMessage": "이 백그라운드 명령을 중지할 수 없어 ADDOM이 열린 상태로 유지됩니다. 명령 패널에서 중지하거나, 실행 중인 상태로 두고 다시 종료하세요.",
+    "uncheckedTitle": "ADDOM에서 백그라운드 명령을 확인할 수 없습니다",
+    "uncheckedMessage": "에이전트의 백그라운드 명령이 아직 실행 중일 수 있습니다. 그래도 종료할까요, 아니면 취소하고 잠시 후 다시 시도할까요?",
+    "quitAnyway": "그래도 종료",
+    "unconfirmedTitle": "ADDOM에서 명령이 중지되었는지 확인할 수 없습니다",
+    "unconfirmedMessage": "ADDOM이 이 백그라운드 명령에 중지를 요청했지만 결과를 확인할 수 없습니다. ADDOM은 종료되며 아직 실행 중인 명령은 다음에 열 때 다시 표시합니다."
+  },
+  "liveUi": {
+    "noKeysConfigured": "연결된 공급자가 없습니다",
+    "genericAdapter": "이 모델은 일반 호환성 프로필을 사용합니다.",
+    "reviewTerms": "공급자 약관 검토",
+    "termsReviewNeeded": "약관 검토 필요",
+    "liveCatalog": "최신 카탈로그",
+    "builtinCatalog": "내장 카탈로그",
+    "missingDependency": "필요한 프로그램이 없을 수 있습니다.",
+    "sandbox": "격리된 환경",
+    "host": "이 컴퓨터",
+    "hostFallback": "이 컴퓨터에서 실행",
+    "elevated": "관리자 권한",
+    "attachment": "첨부 파일",
+    "removeAttachment": "첨부 파일 삭제",
+    "removeAttachmentNamed": "{{name}} 삭제",
+    "advancedEditor": "고급 코드 편집기",
+    "editorShortcuts": "{{mod}}+I: AI 제안 · Alt+→ 로 적용",
+    "apply": "적용",
+    "markdownPreview": "Markdown 미리 보기",
+    "showEditor": "편집기 표시",
+    "hideEditor": "편집기 숨기기",
+    "localImageUnavailable": "로컬 이미지 미리 보기는 아직 지원하지 않습니다.",
+    "markdownImage": "Markdown 이미지"
+  },
+  "browserPreview": {
+    "agentControl": {
+      "message": "ADDOM이 이 페이지를 제어하고 있습니다",
+      "stop": "중지"
+    },
+    "title": "브라우저",
+    "toggle": "브라우저",
+    "back": "뒤로",
+    "forward": "앞으로",
+    "reload": "새로 고침",
+    "stop": "로딩 중지",
+    "newTab": "새 탭",
+    "address": "페이지 주소",
+    "addressPlaceholder": "주소 입력 (예: localhost:5173)",
+    "pageSize": "페이지 크기: {{size}}, {{percent}}%로 표시",
+    "pageSizeMenu": "페이지 크기",
+    "presets": {
+      "fit": "패널에 맞춤",
+      "desktop": "데스크톱",
+      "laptop": "노트북",
+      "tablet": "태블릿",
+      "phone": "휴대폰"
+    },
+    "openExternal": "브라우저에서 열기",
+    "pageMenu": "페이지 작업",
+    "copyAddress": "페이지 주소 복사",
+    "attachScreenshot": "메시지에 스크린샷 추가",
+    "saveScreenshot": "스크린샷 저장…",
+    "openFile": "HTML 파일 열기…",
+    "page": "웹 페이지",
+    "pageTitled": "웹 페이지: {{title}}",
+    "keyboardHint": "키 입력은 페이지로 전달됩니다. F6을 누르면 주소 표시줄로 이동합니다.",
+    "emptyTitle": "열린 페이지 없음",
+    "emptyBody": "위에 주소를 입력하거나 에이전트에게 페이지를 열어 달라고 요청하세요. 사용자와 에이전트가 같은 페이지를 보고 사용합니다.",
+    "errors": {
+      "blocked": "이 주소는 브라우저에서 열 수 없습니다.",
+      "generic": "페이지를 열 수 없습니다: {{message}}",
+      "cantConnect": "이 주소에 연결할 수 없습니다. 서버가 중지되었을 수 있습니다.",
+      "cantConnectHost": "{{host}}에 연결할 수 없습니다. 서버가 중지되었을 수 있습니다.",
+      "edit": "텍스트 작업을 완료하지 못했습니다. 텍스트를 다시 선택하고 재시도하세요.",
+      "tabsNotSaved": "브라우저 탭을 저장할 수 없어 새 탭을 열지 않았습니다.",
+      "blockedSite": "브라우저 설정에서 이 사이트를 차단했습니다."
+    },
+    "settings": "브라우저 설정…",
+    "deleteData": {
+      "menu": "인터넷 사용 기록 삭제…",
+      "title": "인터넷 사용 기록을 삭제할까요?",
+      "message": "모든 스레드의 브라우저에서 쿠키, 사이트 데이터, 캐시된 파일, 페이지 기록이 삭제됩니다. 사이트에서 로그아웃됩니다. 열려 있는 페이지는 그대로 열려 있습니다. 이 작업은 되돌릴 수 없습니다.",
+      "confirm": "삭제",
+      "cancel": "취소",
+      "failedTitle": "인터넷 사용 기록을 삭제하지 못함",
+      "failed": "브라우저가 데이터를 삭제하지 못했습니다. 다시 시도하세요."
+    },
+    "blankTitle": "새 페이지",
+    "newPageFailed": "새 페이지를 열 수 없습니다",
+    "requests": {
+      "leaveDetail": "변경사항이 저장되지 않을 수 있습니다.",
+      "leaveTitle": "이 페이지를 나가시겠습니까?",
+      "leave": "나가기",
+      "stay": "머무르기",
+      "thisPage": "이 페이지",
+      "ok": "확인",
+      "saveQuestion": "{{name}} 파일을 저장할까요?",
+      "save": "저장",
+      "dontSave": "저장 안 함",
+      "saving": "{{name}} 저장 중…",
+      "saved": "{{name}} 파일을 저장했습니다",
+      "failed": "{{name}} 파일을 저장할 수 없습니다",
+      "showInFolder": "폴더에서 보기",
+      "downloads": "다운로드",
+      "clearList": "목록 지우기"
+    }
+  },
+  "agentDelegationNotice": {
+    "delegating": "{count, plural, other {에이전트 #개에 위임 중}}",
+    "subagents": "하위 에이전트: {{step}}",
+    "subagentsUsed": "하위 에이전트: {{limit}}개 중 {{used}}개 사용",
+    "effortLowered": "{count, plural, other {에이전트 #개의 추론 강도를 낮춤}}",
+    "change": "변경",
+    "changeHint": "에이전트 설정을 엽니다. 변경 사항은 다음 요청부터 적용됩니다."
+  },
+  "chartBlock": {
+    "drawing": "차트를 그리는 중…",
+    "invalid": "이 차트를 그릴 수 없습니다({{reason}}).",
+    "showData": "데이터",
+    "showChart": "차트",
+    "copyData": "데이터 복사",
+    "copied": "복사됨",
+    "copyFailed": "복사 실패",
+    "ariaName": "차트: {{title}}",
+    "explore": "차트 값. 화살표 키로 각 값을 읽습니다.",
+    "columnLabel": "레이블",
+    "columnValue": "값",
+    "columnSize": "크기",
+    "columnGroup": "그룹",
+    "columnChange": "변화"
+  },
+  "mockupBlock": {
+    "drawing": "목업을 그리는 중…",
+    "untitled": "목업",
+    "showCode": "코드",
+    "showMockup": "목업",
+    "copyCode": "코드 복사",
+    "stuck": "이 목업이 응답하지 않아 닫았습니다.",
+    "runAgain": "다시 실행"
+  },
+  "answerContent": {
+    "table": "표",
+    "expand": "표 확대",
+    "copy": "표 복사",
+    "markdown": "마크다운으로 복사",
+    "spreadsheet": "스프레드시트용으로 복사",
+    "diagram": "다이어그램 확대",
+    "wrap": "줄 바꿈",
+    "close": "닫기"
+  },
+  "markdownDiagram": {
+    "title": "Mermaid 다이어그램",
+    "showCode": "코드 보기",
+    "showDiagram": "다이어그램 보기"
+  },
+  "markdownAlert": {
+    "note": "참고",
+    "tip": "팁",
+    "important": "중요",
+    "warning": "경고",
+    "caution": "주의"
+  },
+  "taskList": {
+    "label": "작업 목록",
+    "notes": "메모",
+    "count": "작업 {{done}}/{{total}}",
+    "showNotes": "메모 보기 ({{count}})",
+    "notesScope": "이 스레드 · {{count}}",
+    "noNotes": "이 스레드에 메모가 없습니다.",
+    "clearNotes": "메모 모두 지우기",
+    "deleteNote": "메모 삭제",
+    "earlierNotes": "이전 메모",
+    "earlierNotesHint": "어시스턴트가 바꾸거나 삭제한 메모입니다. 사용자에게만 보이며, 어시스턴트는 현재 메모로 작업합니다.",
+    "replacedAt": "교체됨 · {{time}}",
+    "status": {
+      "completed": "완료",
+      "in_progress": "진행 중",
+      "pending": "대기"
+    },
+    "commandsRunning": "{count, plural, other {명령 #개 실행 중}}"
+  },
+  "startupNotices": {
+    "dismiss": "알림 닫기",
+    "openFile": "파일 열기",
+    "ignored": {
+      "title": "advanced.toml이 무시되었습니다",
+      "body": "수정될 때까지 기본값이 적용됩니다.",
+      "showErrors": "모든 오류 보기 ({{total}})",
+      "hideErrors": "오류 숨기기",
+      "unknownKey": "알 수 없는 키"
+    },
+    "security": {
+      "title": "ADDOM 외부에서 보안 설정이 변경되었습니다",
+      "keep": "유지",
+      "body": "{{file}}: {{fields}}.",
+      "bodyMore": "{{file}}: {{fields}} 외 {{extra}}개.",
+      "bodyUnnamed": "{{file}}이(가) ADDOM이 마지막으로 저장한 내용과 더 이상 일치하지 않습니다."
+    }
+  },
+  "panelLauncher": {
+    "add": "패널에서 열기",
+    "shellsRunning": "{count, plural, other {셸 #개 실행 중}}",
+    "agents": {
+      "active": "{count, plural, other {#개 활성}}",
+      "approval": "승인 필요",
+      "failed": "{count, plural, other {#개 실패}}",
+      "cutOff": "{count, plural, other {#개 중단됨}}",
+      "finished": "{count, plural, other {#개 완료}}"
+    },
+    "aiUsingShell": "AI가 사용 중",
+    "openShell": "새 셸",
+    "newPage": "새 페이지",
+    "openPage": "페이지 열기",
+    "planReview": "검토 중",
+    "earlierNotes": "이전 메모",
+    "thisThread": "이 스레드",
+    "tools": "도구",
+    "openField": "검색하거나 URL 입력",
+    "threadEmptyShort": "변경 사항, 메모, 명령이 여기에 표시됩니다.",
+    "planSteps": "{total}단계 중 {done}단계",
+    "files": "{count, plural, other {파일 #개}}",
+    "running": "{count, plural, other {#개 실행 중}}",
+    "git": "Git",
+    "pageLimit": "{count, plural, other {최대 #페이지}}"
+  },
+  "shortcuts": {
+    "title": "키보드 단축키",
+    "searchPlaceholder": "단축키 검색...",
+    "close": "닫기",
+    "or": "또는",
+    "empty": "검색과 일치하는 단축키가 없습니다.",
+    "areas": {
+      "app": "앱",
+      "composer": "입력창",
+      "chat": "채팅",
+      "browser": "브라우저",
+      "editor": "편집기",
+      "terminal": "터미널"
+    },
+    "items": {
+      "app": {
+        "commandPalette": "명령 팔레트 열기",
+        "shortcuts": "키보드 단축키 보기",
+        "focusComposer": "채팅 입력창으로 이동",
+        "openTerminal": "스레드 터미널 열기",
+        "toggleProjects": "프로젝트 목록 표시 또는 숨기기",
+        "toggleSidePanel": "사이드 패널 표시 또는 숨기기",
+        "zoomIn": "확대",
+        "zoomOut": "축소",
+        "zoomReset": "확대/축소 초기화"
+      },
+      "composer": {
+        "send": "메시지 보내기",
+        "newLine": "새 줄",
+        "queue": "턴 진행 중 메시지 대기열에 넣기",
+        "recall": "마지막 메시지 불러오기",
+        "stop": "턴 중지(두 번 누르기)",
+        "nextMode": "다음 입력 모드",
+        "menus": "@ 및 / 메뉴에서 이동하고 선택"
+      },
+      "chat": {
+        "approve": "요청 승인",
+        "deny": "요청 거부",
+        "contextMenu": "메시지 메뉴 열기",
+        "closeTab": "선택한 탭 닫기",
+        "moveTab": "선택한 탭 이동",
+        "findNext": "다음 또는 이전 일치 항목"
+      },
+      "browser": {
+        "focusAddress": "주소 표시줄로 이동"
+      },
+      "editor": {
+        "save": "파일 저장",
+        "quickOpen": "이름으로 파일 열기",
+        "searchProject": "프로젝트 검색",
+        "openToSide": "파일을 옆에 열기",
+        "reopenTab": "닫은 탭 다시 열기",
+        "format": "문서 서식 지정",
+        "markdownPreview": "Markdown 미리 보기 전환",
+        "suggest": "인라인 제안 요청",
+        "acceptSuggestion": "제안 일부 수락",
+        "wordWrap": "자동 줄 바꿈 전환",
+        "moveTab": "선택한 탭 이동",
+        "closeTab": "선택한 탭 닫기"
+      },
+      "terminal": {
+        "cutSelection": "선택 영역 잘라내기",
+        "copySelection": "선택 영역 복사",
+        "pasteClipboard": "붙여넣기",
+        "find": "터미널에서 찾기",
+        "clear": "터미널 지우기",
+        "newTerminal": "새 터미널",
+        "closeTerminal": "터미널 닫기",
+        "previousSession": "이전 터미널",
+        "nextSession": "다음 터미널"
+      }
+    }
   }
 }

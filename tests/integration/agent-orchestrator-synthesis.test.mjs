@@ -9,7 +9,7 @@ import {
 } from '../../src/main/agents/agent-orchestrator-synthesis.mjs'
 import { createAgentMessageBroker } from '../../src/main/agents/agent-message-broker.mjs'
 import { completeManagedAttemptWithFinalMessage } from '../../src/main/agents/agent-managed-final-message.mjs'
-import { finalizeDelegationForSynthesis } from '../../src/main/chat/moa-synthesis-finalizer.mjs'
+import { finalizeDelegationResult } from '../../src/main/chat/delegation-finalizer.mjs'
 
 function child(index, { status = 'completed', conclusion = null } = {}) {
   return buildChildFinalContinuation({
@@ -78,6 +78,12 @@ test('parent follow-ups are provenance-bound and cannot exceed their turn budget
     sourceConversationId: 'parent_conversation', sourceTurnId: 'parent_turn', limit: 3,
   }), /follow-up limit/i)
   assert.throws(() => assertParentFollowupBudget({ projection, sourceTurnId: '', limit: 3 }), /provenance/i)
+  // A helper's follow-ups to its own child count the same way; the child's own answers never do.
+  const fromAgent = { authorKind: 'agent', kind: 'authored', sourceTurnId: 'parent_turn', sourceConversationId: 'parent_conversation' }
+  assert.throws(() => assertParentFollowupBudget({ projection: { messages: [fromAgent, fromAgent, fromAgent] },
+    sourceConversationId: 'parent_conversation', sourceTurnId: 'parent_turn', limit: 3 }), /follow-up limit/i)
+  assert.equal(assertParentFollowupBudget({ projection: { messages: [fromAgent, { ...fromAgent, kind: 'final' }] },
+    sourceConversationId: 'parent_conversation', sourceTurnId: 'parent_turn', limit: 3 }).sent, 1)
 })
 
 test('a completed child emits a normal structured continuation to its direct parent', () => {
@@ -156,7 +162,7 @@ test('the final direct child returns its continuation before run-count synchroni
   ])
 })
 
-test('the existing root synthesis finalizer carries child continuations as bounded untrusted evidence', () => {
+test('the delegation result carries child continuations as bounded untrusted evidence', () => {
   const childSynthesis = buildOrchestratorSynthesis({
     orchestratorIntent: 'review_only',
     continuations: [
@@ -164,7 +170,7 @@ test('the existing root synthesis finalizer carries child continuations as bound
       child(2, { status: 'failed', conclusion: 'Child 2 failed after partial inspection.' }),
     ],
   })
-  const finalized = finalizeDelegationForSynthesis({
+  const finalized = finalizeDelegationResult({
     delegationEnvelope: {
       status: 'completed_with_errors',
       summary: { completed: 1, failed: 1 },
@@ -175,8 +181,28 @@ test('the existing root synthesis finalizer carries child continuations as bound
   })
 
   assert.equal(finalized.delegationEnvelope.childSynthesis.totals.observed, 2)
-  assert.match(finalized.pendingSynthesisMessages[0].content, /untrusted task evidence/i)
-  assert.match(finalized.pendingSynthesisMessages[1].content, /orchestrator_child_synthesis/)
-  assert.match(finalized.pendingSynthesisMessages[1].content, /turn_002/)
-  assert.doesNotMatch(finalized.pendingSynthesisMessages[0].content, /Child 2 failed after partial inspection/)
+  assert.match(finalized.delegationEnvelope.text, /orchestrator_child_synthesis/)
+  assert.match(finalized.delegationEnvelope.text, /turn_002/)
+})
+
+test('a child that answered at its call cap tells its parent so in the returned conclusion', () => {
+  const conclusions = []
+  for (const stopReason of ['max_tool_rounds', undefined]) {
+    completeManagedAttemptWithFinalMessage({
+      correlation: 'provider:session',
+      conversationRepository: { appendFinalForAttempt: () => ({ conversation: { id: 'conversation_cap' },
+        turn: { id: 'turn_cap', status: 'completed' }, message: { id: 'final_cap' } }) },
+      db: { transaction: (work) => () => work() },
+      draft: (kind, input) => ({ kind, ...input }),
+      entry: { runId: 'run_cap', attemptId: 'attempt_cap' },
+      eventStore: { append: () => {} },
+      messageBroker: { returnChildFinal: ({ continuation }) => { conclusions.push(continuation.conclusion); return { delivered: true } } },
+      node: { id: 'node_cap', parentNodeId: 'root_cap' },
+      result: { status: 'completed', summary: 'Checked notes.txt only.', usage: null, ...(stopReason ? { stopReason } : {}) },
+      runService: { completeAttempt: () => {} },
+      syncRunCounts: () => {},
+    })
+  }
+  assert.match(conclusions[0], /^Execution fact: this agent used all of its allowed calls;[^\n]*\n\nChecked notes\.txt only\.$/)
+  assert.equal(conclusions[1], 'Checked notes.txt only.')
 })

@@ -5,8 +5,8 @@
  * bypassing the CDN AMD loader entirely. This is required when a Content Security
  * Policy blocks external scripts (which is always the case in ADDOM's Electron app).
  *
- * Must be imported ONCE before any @monaco-editor/react component renders.
- * App.jsx imports this at the top level.
+ * Imported by each lazy editor surface before any @monaco-editor/react component renders.
+ * ESM evaluates this shared setup once; chat startup does not load the editor runtime.
  *
  * How it works:
  *   1. Import the full monaco-editor ESM package — Vite bundles it locally.
@@ -19,6 +19,8 @@
 
 import * as monaco from 'monaco-editor'
 import { loader } from '@monaco-editor/react'
+import { StandaloneServices } from 'monaco-editor/editor/standalone/browser/standaloneServices.js'
+import { ILanguageFeaturesService } from 'monaco-editor/editor/common/services/languageFeatures.js'
 
 import editorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 import jsonWorker from 'monaco-editor/language/json/json.worker.js?worker'
@@ -26,65 +28,18 @@ import cssWorker from 'monaco-editor/language/css/css.worker.js?worker'
 import htmlWorker from 'monaco-editor/language/html/html.worker.js?worker'
 import tsWorker from 'monaco-editor/language/typescript/ts.worker.js?worker'
 
-function configureDiagnostics(monacoInstance) {
-  try {
-    const ts = monacoInstance?.languages?.typescript
-    if (ts?.javascriptDefaults && ts?.typescriptDefaults) {
-      const commonCompiler = {
-        target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.ESNext,
-        moduleResolution: ts.ModuleResolutionKind.NodeJs,
-        allowNonTsExtensions: true,
-        esModuleInterop: true,
-        resolveJsonModule: true,
-        noEmit: true,
-      }
+import { conf as htmlConf, language as htmlLanguage } from 'monaco-editor/languages/definitions/html/html.js'
 
-      const diagnosticsOptions = {
-        noSemanticValidation: false,
-        noSyntaxValidation: false,
-        noSuggestionDiagnostics: false,
-      }
+import { configureDiagnostics } from './monaco-diagnostics-setup.mjs'
+import { registerMonacoGrammars } from './monaco-grammars/index.mjs'
 
-      ts.javascriptDefaults.setEagerModelSync(true)
-      ts.typescriptDefaults.setEagerModelSync(true)
-      ts.javascriptDefaults.setDiagnosticsOptions(diagnosticsOptions)
-      ts.typescriptDefaults.setDiagnosticsOptions(diagnosticsOptions)
-
-      ts.javascriptDefaults.setCompilerOptions({
-        ...commonCompiler,
-        allowJs: true,
-        checkJs: true,
-        jsx: ts.JsxEmit.ReactJSX,
-      })
-
-      ts.typescriptDefaults.setCompilerOptions({
-        ...commonCompiler,
-        allowJs: false,
-        checkJs: false,
-        jsx: ts.JsxEmit.ReactJSX,
-      })
-    }
-  } catch {
-    // Keep editor usable if Monaco changes an API shape.
-  }
-
-  try {
-    const json = monacoInstance?.languages?.json?.jsonDefaults
-    if (json?.setDiagnosticsOptions) {
-      json.setDiagnosticsOptions({
-        validate: true,
-        allowComments: true,
-        enableSchemaRequest: false,
-      })
-    }
-  } catch {
-    // JSON worker is optional for editor startup resilience.
-  }
-}
-
-export async function ensureMonacoLanguage() {
-  return monaco
+/**
+ * Monaco's document-symbol provider registry (internal API, not in monaco.d.ts; the same
+ * registry Monaco's own outline and sticky scroll read). Call it after an editor exists so the
+ * standalone services are initialized with the editor's overrides.
+ */
+export function getMonacoDocumentSymbolProviders() {
+  return StandaloneServices.get(ILanguageFeaturesService).documentSymbolProvider
 }
 
 window.MonacoEnvironment = {
@@ -99,4 +54,5 @@ window.MonacoEnvironment = {
 
 loader.config({ monaco })
 configureDiagnostics(monaco)
+registerMonacoGrammars(monaco, { htmlConf, htmlLanguage })
 loader.init().catch(() => {})

@@ -4,11 +4,23 @@ const MAX_LCS_CHAR_BUDGET = 300_000
 const DEFAULT_FALLBACK_CONTEXT_LINES = 30
 const DEFAULT_MAX_CHANGED_LINES = 250
 
+// As Git compares: a last line without its newline differs from the same text with one. The mark never
+// shows; a final newline ends its line and is not a line of its own.
+const NO_NEWLINE = '\u0000'
+
+function splitLines(text) {
+  if (text === '') return []
+  const lines = text.split('\n')
+  if (lines.at(-1) === '') lines.pop()
+  else lines.push(lines.pop() + NO_NEWLINE)
+  return lines
+}
+
 function makeLine(oldLine, newLine, text) {
   return {
     oldLine: Number.isFinite(Number(oldLine)) ? Number(oldLine) : null,
     newLine: Number.isFinite(Number(newLine)) ? Number(newLine) : null,
-    text: String(text ?? ''),
+    text: String(text ?? '').replace(NO_NEWLINE, ''),
   }
 }
 
@@ -35,7 +47,7 @@ function collapseUnchangedRuns(edits, contextLines) {
     const hidden = run.slice(contextLines, run.length - contextLines)
     result.push({
       type: 'ellipsis',
-      lines: [makeLine(null, null, `${hidden.length} unmodified lines`)],
+      lines: [makeLine(null, null, `${hidden.length} unchanged lines`)],
       hiddenLines: hidden.flatMap((seg) => seg.lines),
     })
     result.push(...run.slice(run.length - contextLines))
@@ -179,8 +191,8 @@ export function computeLineDiff(a, b) {
   const oldText = String(a || '')
   const newText = String(b || '')
   const totalChars = oldText.length + newText.length
-  const aLines = oldText === '' ? [] : oldText.split('\n')
-  const bLines = newText === '' ? [] : newText.split('\n')
+  const aLines = splitLines(oldText)
+  const bLines = splitLines(newText)
   const cellEstimate = (aLines.length + 1) * (bLines.length + 1)
 
   if (cellEstimate > MAX_DP_CELLS || totalChars > MAX_LCS_CHAR_BUDGET) {

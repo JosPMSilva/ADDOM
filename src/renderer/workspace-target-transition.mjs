@@ -12,6 +12,8 @@ export function normalizeWorkspaceTargetIntent(target = {}) {
         projectId,
         threadId: createThread ? '' : normalizeId(target.threadId),
         createThread,
+        // The provider and model the new thread starts on, when the caller showed them.
+        ...(createThread && target.route ? { route: target.route } : {}),
       }
     : {
         projectId: '',
@@ -31,6 +33,7 @@ export function createWorkspaceTargetTransitionController({
   onTargetActivated = () => {},
   reportSaveFailure = async () => {},
   reportActivationFailure = async () => {},
+  reportRetainedEdits = async () => {},
   onStateChange = () => {},
 } = {}) {
   let state = {
@@ -55,10 +58,26 @@ export function createWorkspaceTargetTransitionController({
       await reportActivationFailure()
       return null
     }
-    clearProjectPresentation()
+    // Edits typed while activation was pending were never covered by the user's decision.
+    const lateDirtyTabs = currentDirtyTabs()
+    clearProjectPresentation({ keepEditorTabs: lateDirtyTabs.length > 0 })
     updateState({ dirtyTabs: [], error: '', pendingTarget: null })
+    if (lateDirtyTabs.length > 0) await reportRetainedEdits(lateDirtyTabs)
     onTargetActivated(result)
     return result
+  }
+
+  const currentDirtyTabs = () => {
+    const tabs = getDirtyTabs()
+    return Array.isArray(tabs) ? tabs.slice() : []
+  }
+
+  // A Save or Discard decision covers only the tabs it was shown; anything dirty now needs a new decision.
+  const holdForNewEdits = (dirtyTabs) => {
+    updateState({
+      dirtyTabs,
+      error: 'Files changed while switching. Review the unsaved changes before continuing.',
+    })
   }
 
   return {
@@ -109,6 +128,11 @@ export function createWorkspaceTargetTransitionController({
           await reportSaveFailure(failed)
           return null
         }
+        const changedDuringSave = currentDirtyTabs()
+        if (changedDuringSave.length > 0) {
+          holdForNewEdits(changedDuringSave)
+          return null
+        }
         return await continueToTarget(target, pendingRequestSequence)
       } finally {
         updateState({ busy: false })
@@ -121,6 +145,11 @@ export function createWorkspaceTargetTransitionController({
       updateState({ busy: true, error: '' })
       try {
         discardAllDirtyTabs()
+        const changedAfterDiscard = currentDirtyTabs()
+        if (changedAfterDiscard.length > 0) {
+          holdForNewEdits(changedAfterDiscard)
+          return null
+        }
         return await continueToTarget(target, pendingRequestSequence)
       } finally {
         updateState({ busy: false })

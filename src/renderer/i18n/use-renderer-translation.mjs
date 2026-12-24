@@ -6,13 +6,15 @@ import useSettingsStore from '../store/useSettingsStore.js'
 export function useRendererTranslation(namespaces = ['core']) {
   const uiLocale = useSettingsStore((state) => state.uiLocale)
   const [i18nEpoch, setI18nEpoch] = React.useState(0)
+  // Callers pass a new array literal on every render; keyed by its names, `t` keeps its
+  // identity, so labels memoized on it are not rebuilt on each render.
+  const namespaceKey = (Array.isArray(namespaces) ? namespaces : [])
+    .map((namespace) => String(namespace || '').trim())
+    .filter(Boolean)
+    .join(',')
   const normalizedNamespaces = React.useMemo(
-    () => (
-      Array.isArray(namespaces) && namespaces.length > 0
-        ? namespaces.map((namespace) => String(namespace || '').trim()).filter(Boolean)
-        : ['core']
-    ),
-    [namespaces],
+    () => (namespaceKey ? namespaceKey.split(',') : ['core']),
+    [namespaceKey],
   )
   const resolvedLocale = React.useMemo(() => {
     void i18nEpoch
@@ -47,7 +49,7 @@ export function useRendererTranslation(namespaces = ['core']) {
     return (key, options = {}) => fixedT(key, options)
   }, [fallbackT, i18nEpoch, normalizedNamespaces, resolvedLocale])
 
-  return { t }
+  return { t, locale: resolvedLocale }
 }
 
 export default useRendererTranslation

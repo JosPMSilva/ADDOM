@@ -1,4 +1,6 @@
 import { getModelCatalogProvider, getModelCatalogProviderLogo } from './model-catalog.mjs'
+import { resolveRegistryModel } from './model-registry.mjs'
+import { resolveOpenRouterChatEligibility } from './openrouter-chat-eligibility.mjs'
 import { findOpenRouterCompatibilityByRouteId } from './openrouter-compatibility-data.mjs'
 import { buildOpenRouterRouteFieldProvenance } from './model-catalog-provenance.mjs'
 import {
@@ -12,8 +14,6 @@ import {
 
 export {
   DEFAULT_MODEL_CATALOG_VISIBILITY,
-  DEFAULT_OPENROUTER_MODEL_CATALOG_VISIBILITY,
-  areModelCatalogVisibilityEqual,
   areOpenRouterModelCatalogVisibilityEqual,
   normalizeModelCatalogVisibility,
   normalizeOpenRouterModelCatalogVisibility,
@@ -23,6 +23,7 @@ const OPENROUTER_NAMESPACE_LABELS = Object.freeze({
   anthropic: 'Anthropic',
   deepseek: 'DeepSeek',
   google: 'Google',
+  'ibm-granite': 'IBM Granite',
   'meta-llama': 'Meta Llama',
   mistralai: 'Mistral',
   moonshotai: 'Moonshot AI',
@@ -30,6 +31,7 @@ const OPENROUTER_NAMESPACE_LABELS = Object.freeze({
   perplexity: 'Perplexity',
   qwen: 'Qwen',
   'x-ai': 'xAI',
+  'z-ai': 'Z.ai',
 })
 
 const OPENROUTER_NAMESPACE_TO_CATALOG_PROVIDER_ID = Object.freeze({
@@ -169,13 +171,15 @@ function resolveOpenRouterInferredCapabilities(model = {}) {
 export function getOpenRouterNamespace(routeId = '') {
   const normalized = normalizeRouteId(routeId)
   if (!normalized.includes('/')) return ''
-  return normalizeNamespace(normalized.split('/')[0])
+  // OpenRouter's "~vendor/…-latest" alias routes belong to the same vendor group.
+  return normalizeNamespace(normalized.split('/')[0].replace(/^~+/, ''))
 }
 
 export function formatOpenRouterNamespaceLabel(namespace = '') {
   const normalized = normalizeNamespace(namespace)
   if (!normalized) return 'OpenRouter'
-  return OPENROUTER_NAMESPACE_LABELS[normalized] || normalized.replace(/[-_]/g, ' ')
+  return OPENROUTER_NAMESPACE_LABELS[normalized]
+    || normalized.replace(/[-_]/g, ' ').replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
 }
 
 export function resolveOpenRouterNamespaceVisibility(visibility = null, namespace = '') {
@@ -388,15 +392,26 @@ export function buildProviderModelSelectionList({
   modelCatalogVisibility = null,
   selectedModel = '',
   search = '',
+  toolsOnly = false,
 } = {}) {
   const normalizedProviderId = normalizeNamespace(providerId)
   if (normalizedProviderId !== 'openrouter') {
     return Array.isArray(models) ? models.map((model) => ({ ...model })) : []
   }
-  return buildOpenRouterVisibilityView({
+  const visibility = modelCatalogVisibility?.openrouter
+  const view = buildOpenRouterVisibilityView({
     models,
-    visibility: modelCatalogVisibility?.openrouter,
+    // toolsOnly lists only routes that report tool calling, whatever the picker filters say;
+    // the selected route stays listed so an existing choice is never hidden.
+    visibility: toolsOnly
+      ? { ...visibility, filters: { ...visibility?.filters, toolsOnly: true } }
+      : visibility,
     selectedModel,
     search,
-  }).visibleModels
+  })
+  return view.visibleModels.map((row) => ({ ...row,
+    chatEligibility: resolveOpenRouterChatEligibility(row.openrouterLive || row.capabilities?.outputModalities?.length
+      ? row : resolveRegistryModel('openrouter', row.id)?.model || row),
+  })).filter((row) => row.visibilitySelected || (row.selectable !== false && row.chatEligibility.eligible
+    && (!toolsOnly || !/:batch$/i.test(row.id))))
 }

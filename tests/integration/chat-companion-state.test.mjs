@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 
 import {
   CHAT_COMPANION_AGENTS,
+  CHAT_COMPANION_CHANGES,
   CHAT_COMPANION_DOCUMENT,
   CHAT_COMPANION_GIT,
   CHAT_COMPANION_MODE_FOCUSED,
   CHAT_COMPANION_MODE_SPLIT,
-  DOCUMENT_CHAT_COMPANION_MIN_WIDTH,
   activateChatCompanionView,
   clampChatCompanionWidth,
   closeChatCompanionView,
@@ -18,12 +18,12 @@ import {
   moveChatCompanionView,
   normalizeChatCompanion,
   openChatCompanionView,
+  resolveChatCompanionDragStage,
   resolveChatCompanionMaximumWidth,
-  resolveChatCompanionMinimumWidth,
+  resolveChatCompanionSplitMaximumWidth,
   shouldUseChatCompanionTakeover,
   shouldCloseAgentCompanionOnThreadChange,
   shouldShowAgentCompanionTrigger,
-  toggleChatCompanion,
 } from '../../src/renderer/components/chat/chat-companion-state.mjs'
 import {
   createAgentRunState,
@@ -93,13 +93,10 @@ function stateWith(nodes, { threadId = SCOPE.threadId } = {}) {
   })
 }
 
-test('chat companions normalize and toggle exclusively', () => {
+test('chat companions normalize to the known singleton views', () => {
   assert.equal(normalizeChatCompanion('git'), CHAT_COMPANION_GIT)
   assert.equal(normalizeChatCompanion('agents'), CHAT_COMPANION_AGENTS)
   assert.equal(normalizeChatCompanion('source-control'), '')
-  assert.equal(toggleChatCompanion('', 'git'), CHAT_COMPANION_GIT)
-  assert.equal(toggleChatCompanion('agents', 'git'), CHAT_COMPANION_GIT)
-  assert.equal(toggleChatCompanion('git', 'git'), '')
 })
 
 test('the static registry accepts bounded test descriptors without changing the shell', () => {
@@ -181,13 +178,16 @@ test('a managed plan keeps one thread-scoped companion key across document revis
     projectRoot: 'C:/workspace/project',
     threadId: 'thread_1',
     planId: 'plan_1',
-    initialDocument: { ok: true, revision: 2, content: '# Revised' },
+    initialDocument: { ok: true, revision: 2, name: 'CSV output plan', content: '# Revised' },
   })
   const opened = openChatCompanionView({ views: [first], activeKey: first.key }, refreshed)
 
   assert.equal(first.key, refreshed.key)
   assert.equal(opened.views.length, 1)
   assert.equal(opened.views[0].initialDocument.revision, 2)
+  // The tab carries the plan's own name once it has one.
+  assert.equal(first.label, 'Plan.md')
+  assert.equal(opened.views[0].label, 'CSV output plan')
 })
 
 test('thread switching retains only the managed plan owned by the active thread', () => {
@@ -284,37 +284,53 @@ test('moving a companion view preserves the active view and clamps the destinati
 test('split width clamps against a readable chat surface while modes stay explicit', () => {
   assert.equal(CHAT_COMPANION_MODE_SPLIT, 'split')
   assert.equal(CHAT_COMPANION_MODE_FOCUSED, 'focused')
-  assert.equal(clampChatCompanionWidth(120, 1400), 280)
-  assert.equal(clampChatCompanionWidth(900, 1400), 760)
+  assert.equal(clampChatCompanionWidth(120, 1400), 260)
   assert.equal(clampChatCompanionWidth(440, 1400), 440)
+  // The window is the only outer bound; beside the chat, the split maximum applies.
+  assert.equal(clampChatCompanionWidth(900, 1400), 900)
 })
 
-test('document companions keep their controls readable without widening other companion types', () => {
-  assert.equal(DOCUMENT_CHAT_COMPANION_MIN_WIDTH, 460)
-  assert.equal(resolveChatCompanionMinimumWidth({ companionType: CHAT_COMPANION_DOCUMENT }), 460)
-  assert.equal(resolveChatCompanionMinimumWidth({ companionType: CHAT_COMPANION_GIT }), 280)
-  assert.equal(clampChatCompanionWidth(300, 1_400, { companionType: CHAT_COMPANION_DOCUMENT }), 460)
-  assert.equal(clampChatCompanionWidth(300, 1_400, { companionType: CHAT_COMPANION_GIT }), 300)
+test('the panel takes over only when the measured workspace cannot keep the chat beside its narrowest width', () => {
+  // 260px panel + 480px chat; a wider panel narrows to fit before it takes over.
+  assert.equal(shouldUseChatCompanionTakeover(739), true)
+  assert.equal(shouldUseChatCompanionTakeover(740), false)
+  assert.equal(shouldUseChatCompanionTakeover(0), false)
 })
 
-test('document companions take over only when the measured workspace cannot retain both readable panes', () => {
-  assert.equal(shouldUseChatCompanionTakeover(784, { companionType: CHAT_COMPANION_DOCUMENT }), true)
-  assert.equal(shouldUseChatCompanionTakeover(820, { companionType: CHAT_COMPANION_DOCUMENT }), false)
-  assert.equal(shouldUseChatCompanionTakeover(900, {
-    companionType: CHAT_COMPANION_DOCUMENT,
-    companionWidth: 600,
-  }), true)
-  assert.equal(shouldUseChatCompanionTakeover(960, {
-    companionType: CHAT_COMPANION_DOCUMENT,
-    companionWidth: 600,
-  }), false)
-  assert.equal(shouldUseChatCompanionTakeover(784, { companionType: CHAT_COMPANION_GIT }), false)
+test('beside the chat the panel narrows to fit, so a wide Projects list does not hide the chat', () => {
+  // A 1707px window with Projects at its widest leaves 1139px: the panel may take 659px.
+  assert.equal(resolveChatCompanionSplitMaximumWidth(1_139, 1_707), 659)
+  // With room to spare, the panel grows until the chat reaches its minimum.
+  assert.equal(resolveChatCompanionSplitMaximumWidth(1_900, 1_920), 1_420)
+  // Not measured yet: only the window bounds apply.
+  assert.equal(resolveChatCompanionSplitMaximumWidth(0, 1_707), resolveChatCompanionMaximumWidth(1_707))
 })
 
-test('collapsed Projects allows a balanced 50:50 chat and companion split', () => {
-  assert.equal(resolveChatCompanionMaximumWidth(2_048, { workspaceRailOpen: false }), 1_024)
-  assert.equal(clampChatCompanionWidth(1_400, 2_048, { workspaceRailOpen: false }), 1_024)
-  assert.equal(resolveChatCompanionMaximumWidth(2_048, { workspaceRailOpen: true }), 760)
+test('a browser drag past the chat minimum folds the projects list, then offers to expand', () => {
+  const drag = (requestedWidth, state = {}) => resolveChatCompanionDragStage({
+    requestedWidth, availableWidth: 2_000, railWidth: 300, canExpand: true, ...state,
+  })
+  // 2000px beside the chat leaves the browser 1520px; the first stretch past it is a stop.
+  assert.deepEqual(drag(1_440), { width: 1_440, railFolded: false, expand: false })
+  assert.deepEqual(drag(1_540), { width: 1_520, railFolded: false, expand: false })
+  // Further on, the projects list folds and gives the browser its width.
+  assert.deepEqual(drag(1_560), { width: 1_560, railFolded: true, expand: false })
+  assert.deepEqual(drag(1_890, { railFolded: true }), { width: 1_820, railFolded: true, expand: false })
+  // Past that, releasing expands the browser; coming back undoes each step.
+  assert.deepEqual(drag(1_930, { railFolded: true }), { width: 1_820, railFolded: true, expand: true })
+  assert.equal(drag(1_910, { railFolded: true, expand: true }).expand, true)
+  assert.equal(drag(1_900, { railFolded: true, expand: true }).expand, false)
+  assert.equal(drag(1_530, { railFolded: true }).railFolded, true)
+  assert.equal(drag(1_520, { railFolded: true }).railFolded, false)
+})
+
+test('a browser drag without a projects list to fold goes straight to expand', () => {
+  const stage = (requestedWidth, canExpand = true) => resolveChatCompanionDragStage({
+    requestedWidth, availableWidth: 1_500, railWidth: 0, canExpand,
+  })
+  assert.deepEqual(stage(1_140), { width: 1_020, railFolded: false, expand: true })
+  assert.deepEqual(stage(1_100, false), { width: 1_020, railFolded: false, expand: false })
+  assert.deepEqual(stage(100), { width: 260, railFolded: false, expand: false })
 })
 
 test('a thread with no agents reports nothing for the trigger', () => {
@@ -325,6 +341,7 @@ test('a thread with no agents reports nothing for the trigger', () => {
     total: 0,
     activeCount: 0,
     failedCount: 0,
+    cutOffCount: 0,
     attentionStatus: null,
   })
   assert.equal(shouldShowAgentCompanionTrigger(status, ''), false)
@@ -408,4 +425,39 @@ test('Agents closes only when navigation leaves its owner for a thread with no a
     activeThreadId: 'thread_b',
     hasActiveAgents: true,
   }), false)
+})
+
+test('the Notes view belongs to its thread', async () => {
+  const { createNotesCompanionView, isChatCompanionViewVisible, openChatCompanionView, switchChatCompanionThread } = await import('../../src/renderer/components/chat/chat-companion-state.mjs')
+  const key = createNotesCompanionView({ threadId: 't1' }).key
+  const opened = openChatCompanionView({ views: [], activeKey: '' }, createNotesCompanionView({ threadId: 't1' }))
+  assert.equal(isChatCompanionViewVisible(opened, key), true)
+  assert.equal(opened.views.find((view) => view.key === key).type, 'notes')
+  // Another thread parks it; coming back shows it again.
+  const away = switchChatCompanionThread(opened, { from: 't1', to: 't2' })
+  assert.equal(away.dock.views.some((view) => view.key === key), false)
+  const back = switchChatCompanionThread(away.dock, { from: 't2', to: 't1', parked: away.parked })
+  assert.equal(isChatCompanionViewVisible(back.dock, key), true)
+  assert.equal(createNotesCompanionView({ threadId: '' }), null)
+})
+
+test('a default window keeps Projects, chat and Changes side by side at the default zoom', async () => {
+  const { WORKSPACE_RAIL_DEFAULT_WIDTH } = await import('../../src/renderer/components/workspace/workspace-rail-state.mjs')
+  const { DEFAULT_UI_ZOOM_FACTOR } = await import('../../src/common/ui/application-zoom.mjs')
+  const available = Math.floor(1280 / DEFAULT_UI_ZOOM_FACTOR) - WORKSPACE_RAIL_DEFAULT_WIDTH
+  assert.equal(shouldUseChatCompanionTakeover(available, { companionType: CHAT_COMPANION_CHANGES }), false)
+  assert.equal(shouldUseChatCompanionTakeover(available, { companionType: CHAT_COMPANION_GIT }), false)
+})
+
+test('a dock change keeps the document a view was opened with, so the view does not redraw from it', () => {
+  const initialDocument = { ok: true, content: '# Plan', document: { revision: 1 } }
+  const plan = createDocumentCompanionView({ sourceKind: 'managed_plan', projectRoot: 'C:/p', threadId: 't1', planId: 'p1', initialDocument })
+  const notes = createDocumentCompanionView({ projectId: 'project_1', filePath: 'docs/notes.md', initialDocument: { ok: true, content: '# Notes' } })
+  let dock = openChatCompanionView(openChatCompanionView({}, plan), notes)
+  dock = activateChatCompanionView(dock, plan.key)
+  // Clicking the tab that is already open changes nothing the view reads.
+  dock = activateChatCompanionView(dock, plan.key)
+  const views = Object.fromEntries(dock.views.map((view) => [view.key, view]))
+  assert.equal(views[plan.key].initialDocument, initialDocument)
+  assert.equal(views[notes.key].initialDocument, notes.initialDocument)
 })

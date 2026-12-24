@@ -65,6 +65,22 @@ function renderDialog(overrides = {}) {
   }))
 }
 
+test('outside-project searches name the pattern and reason on the card face with a turn choice', () => {
+  for (const [toolName, input] of [['find_files', { pattern: '**/*.d.ts' }], ['search_code', { query: 'createClient', file_extensions: ['.ts'] }]]) {
+    const html = renderDialog({ pending: {
+      toolName, toolInput: { path: 'node_modules', ...input },
+      policy: { type: 'file_tool_policy_v1', hostAccessRequired: true, externalPaths: ['/dependencies'] },
+      grantOptions: { restOfTurn: true },
+    } })
+    const face = html.split('data-ui="tool-approval-details"')[0]
+    assert.match(face, /It uses paths outside the project\./)
+    assert.match(face, /node_modules/)
+    assert.ok(face.includes(input.pattern || input.query))
+    assert.match(html, /data-ui="approval-allow-rest-of-turn"/)
+    assert.doesNotMatch(html, /Run further project commands/)
+  }
+})
+
 test('ToolApprovalOverlayDialog calm chrome: single tonal card, no risk badge, Esc/Enter chips, neutral Allow', () => {
   assert.equal(typeof ToolApprovalOverlayDialog, 'function')
   const html = renderDialog()
@@ -90,7 +106,10 @@ test('ToolApprovalOverlayDialog calm chrome: single tonal card, no risk badge, E
   assert.match(html, /Deny \(Esc\)/)
   assert.match(html, /Allow \(Enter\)/)
 
-  // Critical Allow stays neutral graphite — not a danger fill.
+  // Critical Allow stays neutral graphite — not a danger fill. Its quiet tint has no
+  // transparent class to lose against, and it is not the card's own panel color.
   assert.doesNotMatch(html, /bg-danger-bg/)
-  assert.match(html, /bg-surface-panel-muted-strong/)
+  const allowClass = html.match(/class="([^"]*)" title="Allow \(Enter\)"/)?.[1] || ''
+  assert.match(allowClass, /bg-text-primary\/8/)
+  assert.doesNotMatch(allowClass, /bg-transparent|muted-strong/)
 })

@@ -38,6 +38,27 @@ test.after(() => {
   try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
 })
 
+test('portable exports remove machine paths while preserving cancelled turns', async () => {
+  const opened = registerProject(path.join(projectPath, 'portable'))
+  const tid = opened.activeThread.id
+  const mirror = path.join(userDataPath, 'attachment-agent-mirrors', 'projects', 'project', 'threads', tid, 'files', 'notes.txt')
+  const sourcePath = path.join(opened.project.path, 'src', 'math.js')
+  appendEvent(tid, { turnId: 'cancelled-turn', kind: 'tool_result', content: `Read ${mirror}; edited ${sourcePath}`, meta: {
+    toolInput: { path: mirror }, fileChanges: [{ path: sourcePath }],
+  } })
+  appendEvent(tid, { turnId: 'cancelled-turn', kind: 'turn_completed', meta: { cancelled: true, turnState: 'cancelled' } })
+  const exported = await exportThread(tid)
+  const text = JSON.stringify(exported)
+  assert.equal(text.includes(userDataPath.replaceAll('\\', '\\\\')), false)
+  assert.equal(text.includes(opened.project.path.replaceAll('\\', '\\\\')), false)
+  assert.equal(exported.events[0].meta.toolInput.path, 'attachments/notes.txt')
+  assert.equal(exported.events[0].meta.fileChanges[0].path, 'src/math.js')
+  const imported = await importThread(opened.project.id, exported)
+  assert.match(imported.thread.title, /\(imported\)$/)
+  const terminal = listTimeline(imported.thread.id).find((event) => event.kind === 'turn_completed')
+  assert.equal(terminal.meta.turnState, 'cancelled')
+})
+
 test('exportThread and importThread preserve timeline payloads', async (t) => {
   try {
     const opened = registerProject(projectPath)

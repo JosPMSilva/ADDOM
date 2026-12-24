@@ -14,14 +14,22 @@ import {
 import { AGENT_CANCELLATION_SCOPES } from './agent-cancellation.mjs'
 import { validateAgentArtifact } from './agent-artifact-contract.mjs'
 import { AGENT_PERMISSION_LEVELS, AGENT_TOOL_CLASSES } from './agent-permissions.mjs'
+import { normalizeReasoningEventMetadata } from '../chat/reasoning-event-metadata.mjs'
 import { AGENT_POLICY_PROFILE_IDS } from './agent-policy-profile.mjs'
 import { AGENT_RECONCILIATION_STATES, assertAgentStatusTransition } from './agent-status.mjs'
 import { validateAgentWorkspaceMode } from './agent-workspace.mjs'
 import { validateAgentOrchestrationContinuation } from './agent-orchestration-continuation-contract.mjs'
+import { validateDelegationPolicy } from './agent-delegation-grant.mjs'
+import { agentToolInputSummary } from './agent-tool-input-summary.mjs'
+import { normalizeAgentToolOutcome } from './agent-tool-outcome.mjs'
+import { validateAgentRun } from './agent-run-contract.mjs'
+import { validateAgentRunParticipants } from './agent-run-participants.mjs'
 
 export const AGENT_EVENT_KINDS = Object.freeze([
   'agent_run_created',
   'agent_run_started',
+  'agent_run_delegation_updated',
+  'agent_run_participants_updated',
   'agent_spawn_requested',
   'agent_spawn_queued',
   'agent_spawned',
@@ -37,11 +45,15 @@ export const AGENT_EVENT_KINDS = Object.freeze([
   'agent_tool_completed',
   'agent_message_sent',
   'agent_message_received',
+  'agent_message_delivery',
   'agent_orchestration_continuation_sent',
   'agent_orchestration_continuation_received',
   'agent_context_sent',
   'agent_context_received',
+  'agent_context_compaction',
+  'agent_user_turn_message',
   'agent_final_message',
+  'agent_provider_result_recorded',
   'agent_waiting',
   'agent_resumed',
   'agent_approval_requested',
@@ -69,11 +81,13 @@ function requiredId(payload, field) {
 function requiredText(payload, field, maxLength = 4_000, {
   allowWhitespaceControl = false,
   preserveWhitespace = false,
+  allowBlank = false,
 } = {}) {
   payload[field] = validateString(payload[field], `event.payload.${field}`, {
     maxLength,
     allowWhitespaceControl,
     preserveWhitespace,
+    allowBlank,
   })
 }
 
@@ -90,6 +104,7 @@ function validateSpawnRequested(payload) {
   requiredId(payload, 'spawnRequestId')
   requiredId(payload, 'parentAttemptId')
   requiredText(payload, 'taskSummary', 1_000)
+  for (const field of ['toolCallId', 'childNodeId']) if (Object.hasOwn(payload, field)) requiredId(payload, field)
 }
 
 function validateSpawnQueued(payload) {
@@ -99,6 +114,7 @@ function validateSpawnQueued(payload) {
 function validateSpawned(payload) {
   requiredId(payload, 'spawnRequestId')
   requiredId(payload, 'childNodeId')
+  for (const field of ['toolCallId', 'parentAttemptId']) if (Object.hasOwn(payload, field)) requiredId(payload, field)
 }
 
 function validateStarted(payload) {
@@ -114,21 +130,39 @@ function validateDelta(payload) {
   requiredText(payload, 'delta', 200_000, {
     allowWhitespaceControl: true,
     preserveWhitespace: true,
+    allowBlank: true,
   })
 }
 
 function validateReasoningBoundary(payload) {
   payload.boundary = validateEnum(payload.boundary, 'event.payload.boundary', ['start', 'end'])
+  validateReasoningMetadata(payload)
+}
+
+function validateReasoningMetadata(payload) {
+  const normalized = normalizeReasoningEventMetadata(payload)
+  for (const field of ['snapshot', 'reasoningScopeId', 'reasoningSegmentId', 'snapshotScope']) {
+    if (Object.hasOwn(payload, field) && !Object.hasOwn(normalized, field)) throw new TypeError(`Invalid reasoning ${field}`)
+  }
+}
+
+function validateReasoningDelta(payload) {
+  validateDelta(payload)
+  validateReasoningMetadata(payload)
 }
 
 function validateToolStarted(payload) {
-  requiredId(payload, 'toolCallId')
+  validateToolReference(payload)
   requiredText(payload, 'toolName', 256)
   payload.toolClass = validateEnum(payload.toolClass, 'event.payload.toolClass', AGENT_TOOL_CLASSES)
+  if (Object.hasOwn(payload, 'toolInput')) payload.toolInput = agentToolInputSummary(payload.toolInput)
 }
 
 function validateToolReference(payload) {
   requiredId(payload, 'toolCallId')
+  if (Object.hasOwn(payload, 'providerToolCallId')) {
+    payload.providerToolCallId = validateOptionalExternalId(payload.providerToolCallId, 'event.payload.providerToolCallId')
+  }
 }
 
 function validateToolOutput(payload) {
@@ -139,12 +173,20 @@ function validateToolOutput(payload) {
 function validateToolCompleted(payload) {
   validateToolReference(payload)
   payload.status = validateEnum(payload.status, 'event.payload.status', ['completed', 'failed', 'cancelled'])
+  if (Object.hasOwn(payload, 'toolOutcome')) payload.toolOutcome = normalizeAgentToolOutcome(payload.toolOutcome)
+  if (Object.hasOwn(payload, 'targetNodeId')) requiredId(payload, 'targetNodeId')
 }
 
 function validateMessage(payload) {
   requiredId(payload, 'messageId')
   requiredId(payload, 'peerNodeId')
   requiredText(payload, 'text', 200_000, { allowWhitespaceControl: true })
+}
+
+function validateMessageDelivery(payload) {
+  requiredId(payload, 'messageId')
+  requiredId(payload, 'peerNodeId')
+  payload.deliveryState = validateEnum(payload.deliveryState, 'event.payload.deliveryState', ['delivered', 'consumed', 'delivery_failed', 'undeliverable'])
 }
 
 function validateOrchestrationContinuation(payload) {
@@ -162,8 +204,29 @@ function validateContext(payload) {
   }
 }
 
+function validateContextCompaction(payload) {
+  payload.phase = validateEnum(payload.phase, 'event.payload.phase', ['running', 'applied', 'failed'])
+  if (Object.hasOwn(payload, 'compactionId') && payload.compactionId != null) {
+    requiredId(payload, 'compactionId')
+  }
+  if (payload.result !== undefined && (!payload.result || typeof payload.result !== 'object' || Array.isArray(payload.result))) {
+    throw new TypeError('event.payload.result must be an object when present')
+  }
+  if (payload.error != null) {
+    payload.error = validateOptionalString(payload.error, 'event.payload.error', { maxLength: 1_000 })
+  }
+}
+
 function validateFinalMessage(payload) {
-  requiredText(payload, 'text', 200_000, { allowWhitespaceControl: true })
+  requiredText(payload, 'text', 200_000, { allowWhitespaceControl: true, preserveWhitespace: true })
+  if (payload.stopReason != null) payload.stopReason = validateOptionalString(payload.stopReason, 'event.payload.stopReason', { maxLength: 1_000 })
+}
+
+// The provider's completed result, kept before artifact capture so a restart can finish
+// the attempt from it instead of losing it. The raw original is unbounded, like the final message's.
+function validateProviderResult(payload) {
+  requiredText(payload, 'summary', 200_000, { allowWhitespaceControl: true, preserveWhitespace: true, allowBlank: true })
+  if (payload.rawOutput != null && typeof payload.rawOutput !== 'string') throw new TypeError('event.payload.rawOutput must be a string')
 }
 
 function validateReason(payload) {
@@ -356,6 +419,14 @@ function validateReconciliation(payload) {
   requiredText(payload, 'sourceEventId', 1_024)
 }
 
+function validateUserTurnMessage(payload) {
+  requiredId(payload, 'clientMessageId')
+  requiredText(payload, 'text', 20_000, { trim: false })
+  if (Object.hasOwn(payload, 'delivery')) {
+    payload.delivery = validateEnum(payload.delivery, 'event.payload.delivery', ['inbox', 'runtime'])
+  }
+}
+
 const PAYLOAD_VALIDATORS = Object.freeze({
   agent_run_created(payload) {
     payload.policyProfileId = validateEnum(
@@ -365,6 +436,13 @@ const PAYLOAD_VALIDATORS = Object.freeze({
     )
   },
   agent_run_started: validateNoRequiredPayload,
+  agent_run_delegation_updated(payload) {
+    payload.delegationPolicy = validateDelegationPolicy(payload.delegationPolicy)
+    if (Object.hasOwn(payload, 'sourceRunId')) requiredId(payload, 'sourceRunId')
+  },
+  agent_run_participants_updated(payload) {
+    payload.participantLedger = validateAgentRunParticipants(payload.participantLedger)
+  },
   agent_spawn_requested: validateSpawnRequested,
   agent_spawn_queued: validateSpawnQueued,
   agent_spawned: validateSpawned,
@@ -373,18 +451,22 @@ const PAYLOAD_VALIDATORS = Object.freeze({
   agent_status_changed: validateStatusChanged,
   agent_commentary_delta: validateDelta,
   agent_assistant_delta: validateDelta,
-  agent_reasoning_delta: validateDelta,
+  agent_reasoning_delta: validateReasoningDelta,
   agent_reasoning_boundary: validateReasoningBoundary,
   agent_tool_started: validateToolStarted,
   agent_tool_output: validateToolOutput,
   agent_tool_completed: validateToolCompleted,
   agent_message_sent: validateMessage,
   agent_message_received: validateMessage,
+  agent_message_delivery: validateMessageDelivery,
   agent_orchestration_continuation_sent: validateOrchestrationContinuation,
   agent_orchestration_continuation_received: validateOrchestrationContinuation,
   agent_context_sent: validateContext,
   agent_context_received: validateContext,
+  agent_context_compaction: validateContextCompaction,
+  agent_user_turn_message: validateUserTurnMessage,
   agent_final_message: validateFinalMessage,
+  agent_provider_result_recorded: validateProviderResult,
   agent_waiting: validateReason,
   agent_resumed: validateReason,
   agent_approval_requested: validateApprovalRequested,
@@ -411,7 +493,14 @@ export function validateAgentEvent(input) {
   const kind = validateEnum(source.kind, 'event.kind', AGENT_EVENT_KINDS)
   const payload = cloneContractInput(source.payload, 'event.payload')
   PAYLOAD_VALIDATORS[kind](payload)
+  if (payload.run) payload.run = validateAgentRun(payload.run)
+  if (kind === 'agent_status_changed' && payload.entity === 'run' && payload.snapshot) {
+    payload.snapshot = validateAgentRun(payload.snapshot)
+  }
   const nodeId = validateInternalId(source.nodeId, 'event.nodeId')
+  if (kind === 'agent_run_participants_updated' && payload.participantLedger.runId !== source.runId) {
+    throw new TypeError('participants event run mismatch')
+  }
   if ((kind === 'agent_run_finalizing' || kind === 'agent_run_completed') && payload.finalAuthorityNodeId !== nodeId) {
     throw new TypeError(`${kind} must be emitted by finalAuthorityNodeId`)
   }

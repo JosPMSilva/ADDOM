@@ -1,45 +1,39 @@
-import { COMPACTION_MODES } from './continuity/compaction-mode-contract.mjs'
+import { isApplicationNoticeMessage } from '../../common/chat/turn-user-message.mjs'
+import { liveToolCapture, nativeCaptureRoute } from './native-tool-capture.mjs'
+import { isOutputLimitStop } from '../../common/chat/output-limit-stop.mjs'
+import { isRefusedStop, REPLY_REFUSED } from '../../common/chat/refused-reply.mjs'
 import { buildInterruptedReasoningSnapshot } from './chat-turn-events.mjs'
-import { emitOpenAICompactionEvent } from './chat-stream-precall-compaction-helpers.mjs'
-import { createOpenAICollaborationIngestHandler, settleProviderStreamWithCollaboration } from './chat-stream-openai-collaboration-ingest.mjs'
 import { normalizeProviderTextChunk } from '../../common/chat/canonical-turn-engine.mjs'
 import { REASONING_PHASE_BOUNDARY } from '../../common/chat/reasoning-phase-boundary.mjs'
-import { splitTerminalTextByExactPrefix } from '../../common/chat/terminal-text-ownership.mjs'
 import { buildAssistantHistoryParts, shouldIncludeReasoningPartInAssistantToolHistory } from '../api-clients/ai-provider.mjs'
 import { createProviderToolStatusHandler, createProviderWarningHandler } from './chat-stream-provider-status.mjs'
-import { createProviderGeneratedArtifactRuntime } from './chat-stream-generated-artifacts.mjs'
+import { createProviderGeneratedArtifactRuntime, hasProviderGeneratedArtifacts } from './chat-stream-generated-artifacts.mjs'
 import { commitProjectedTimelineEvent } from './canonical-root-event-writer.mjs'
-import { createAccountContextUsageUpdateHandler } from './chat-account-context-usage-update.mjs'
 import { createProgressiveExecutionChunkWriter } from './chat-stream-progressive-chunks.mjs'
+import { toolCaptureMetadata } from './tool-message-capture.mjs'
 import {
-  buildDeferredFinalTextPayload,
   createProviderTextChunkRouter,
+  answerTextWithoutStreamedCommentary,
+  shouldPreferStreamedCommentary,
 } from './chat-stream-text-routing.mjs'
 import { createReasoningPhaseRuntime } from './chat-stream-reasoning-phases.mjs'
+import { prepareRequestImages } from '../attachments/request-image-limits.mjs'
+import { beginLocalChatRequest } from '../agents/local-model-activity.mjs'
+import { watchLocalModelStart } from './local-model-start.mjs'
+import { repairOllamaTextToolCall } from './ollama-text-tool-guard.mjs'
+import { createDispatchEnvelopeObserver } from './dispatch-envelope-events.mjs'
 
-const KNOWN_PROVIDER_SETTING_KEYS = new Set(['openai', 'anthropic', 'gemini', 'google', 'groq', 'mistral', 'ollama', 'moonshot', 'xai', 'perplexity'])
-function resolveScopedProviderRuntimeSettings(providerId = '', providerRuntimeSettings = null) {
-  if (!providerRuntimeSettings || typeof providerRuntimeSettings !== 'object' || Array.isArray(providerRuntimeSettings)) {
-    return providerRuntimeSettings
-  }
-  const normalizedProviderId = String(providerId || '').trim().toLowerCase()
-  if (!normalizedProviderId) return providerRuntimeSettings
-  const directMatch = providerRuntimeSettings[providerId]
-  if (directMatch && typeof directMatch === 'object' && !Array.isArray(directMatch)) {
-    return directMatch
-  }
-  const scopedEntry = Object.entries(providerRuntimeSettings).find(([key, value]) => (
-    String(key || '').trim().toLowerCase() === normalizedProviderId
-    && value
-    && typeof value === 'object'
-    && !Array.isArray(value)
-  ))
-  if (scopedEntry) return scopedEntry[1]
-  const looksLikeProviderSettingsMap = Object.keys(providerRuntimeSettings)
-    .some((key) => KNOWN_PROVIDER_SETTING_KEYS.has(String(key || '').trim().toLowerCase()))
-  return looksLikeProviderSettingsMap ? null : providerRuntimeSettings
+import { resolveScopedProviderRuntimeSettings } from './chat-stream-provider-runtime-settings.mjs'
+
+export async function executeProviderModelStream(input = {}) {
+  const release = beginLocalChatRequest(input.providerId, input.options?.abortSignal)
+  const outputStarted = watchLocalModelStart({ providerId: input.providerId, model: input.model || input.options?.model,
+    onPhase: (phase) => input.send?.('chat:local-model-start', { threadId: input.activeThreadId, turnId: input.activeTurnId, phase }) })
+  try { return await executeProviderModelStreamImpl({ ...input, outputStarted }) } finally { outputStarted(); release() }
 }
-export async function executeProviderModelStream({
+
+async function executeProviderModelStreamImpl({
+  outputStarted = () => {},
   providerId = '',
   apiKey = '',
   history = [],
@@ -59,20 +53,20 @@ export async function executeProviderModelStream({
   send = () => {},
   persistTimelineEvent = () => {},
   sendNotice = () => {},
-  buildChatUsagePayload = () => null,
   modelContext = {},
-  promptOccupancyEstimateTokens = 0,
-  promptOccupancyEstimateConfidence = 'rough_estimate',
-  promptOccupancyEstimateMethod = 'history_estimate',
-  rollingUsage = {},
-  resolveLatestContextUsage,
+  errorDiagnostics = {},
   createStreamWithTools,
+  imageCodec,
+  fileRevisionContext = null,
+  reasoningSegmentCursor = null,
 } = {}) {
   const resolvedProviderRuntimeSettings = resolveScopedProviderRuntimeSettings(providerId, providerRuntimeSettings)
+  const observeDispatch = createDispatchEnvelopeObserver({ threadId: activeThreadId, send, persistTimelineEvent })
   const commitProjection = (kind, eventOptions, channel, payload) => commitProjectedTimelineEvent({
     persistTimelineEvent, send, kind, options: eventOptions, channel, payload,
   })
   let reasoningBuffer = ''
+  let nativeActionsRan = false
   let reasoningChunkSequence = 0
   const generatedArtifactRuntime = createProviderGeneratedArtifactRuntime({
     projectId: activeProjectId,
@@ -83,12 +77,15 @@ export async function executeProviderModelStream({
     model,
     send,
     persistTimelineEvent,
+    projectFolder,
+    fileRevisionContext,
   })
   const persistProviderToolStatus = createProviderToolStatusHandler({
     send, persistTimelineEvent, threadId: activeThreadId, turnId: activeTurnId, round, providerId, model,
   })
   const reasoningPhases = createReasoningPhaseRuntime({
     providerId, round, threadId: activeThreadId, turnId: activeTurnId, model, send,
+    segmentCursor: reasoningSegmentCursor,
     onProviderToolStatus: persistProviderToolStatus,
     onProviderToolOutput: generatedArtifactRuntime.handleProviderToolOutput,
   })
@@ -114,6 +111,7 @@ export async function executeProviderModelStream({
   const textChunks = createProviderTextChunkRouter({
     tools, send, executionChunks, reasoningPhases, threadId: activeThreadId,
     turnId: activeTurnId, round, providerId, model,
+    persistTimelineEvent, assistantMessageId: activeAssistantMessageId,
   })
   const emitReasoningChunk = (chunk) => {
     reasoningBuffer += chunk
@@ -136,15 +134,20 @@ export async function executeProviderModelStream({
       emittedAt,
     })
   }
-  const collaborationIngest = createOpenAICollaborationIngestHandler(
-    { providerId, projectId: activeProjectId, threadId: activeThreadId, turnId: activeTurnId, modelId: model },
-  )
+  const requestHistory = await prepareRequestImages(history, {
+    providerId, modelId: model || options.model, imageCodec, onNotice: sendNotice,
+  })
   const streamPromise = createStreamWithTools(
     providerId,
     apiKey,
-    history,
+    requestHistory,
     {
       ...options,
+      contextRound: round,
+      onDispatchEnvelope: snapshot => { errorDiagnostics.dispatchEnvelope = snapshot; observeDispatch(snapshot) },
+      contextBudget: errorDiagnostics.dispatchContextBudget || { modelWindowTokens: modelContext.limitTokens,
+        outputReserveTokens: options.maxOutputTokens || modelContext.maxOutputTokens || 0,
+        inputCeilingTokens: errorDiagnostics.promptBudgetHardLimitTokens || undefined },
       providerRuntimeSettings: resolvedProviderRuntimeSettings,
       requestContext: {
         ...(providerRequestContextForRound && typeof providerRequestContextForRound === 'object'
@@ -153,6 +156,7 @@ export async function executeProviderModelStream({
         projectFolder: String(projectFolder || '').trim(),
         projectId: activeProjectId,
         threadId: activeThreadId,
+        turnId: activeTurnId,
         mode,
         toolNames: Object.keys(tools || {}),
         openai: openAIRequestContextForRound,
@@ -182,27 +186,17 @@ export async function executeProviderModelStream({
         }
       },
       onProviderToolStatus: reasoningPhases.handleProviderToolStatus,
-      onProviderToolOutput: reasoningPhases.handleProviderToolOutput,
-      onProviderToolOutputChunk: handleProviderToolOutputChunk,
-      onProviderToolBoundary: reasoningPhases.markProviderToolBoundary,
-      onContextUsageUpdate: createAccountContextUsageUpdateHandler({
-        activeThreadId, activeTurnId, providerId, modelContext,
-        promptOccupancyEstimateTokens, promptOccupancyEstimateConfidence,
-        promptOccupancyEstimateMethod, rollingUsage, round,
-        buildChatUsagePayload, send, persistTimelineEvent, resolveLatestContextUsage,
-      }),
-      onCompactionEvent: (compactionPayload = {}) => {
-        emitOpenAICompactionEvent({
-          send,
-          persistTimelineEvent,
-          threadId: activeThreadId,
-          turnId: activeTurnId,
-          providerId: String(providerId || ''),
-          model: String(model ?? ''),
-          ...compactionPayload,
-        })
+      onProviderToolOutput: (output) => {
+        if (output?.providerExecuted === true) nativeActionsRan = true
+        reasoningPhases.handleProviderToolOutput(output)
       },
-      onCollaborationEvent: collaborationIngest,
+      onProviderToolOutputChunk: (output) => {
+        if (output?.providerExecuted === true) nativeActionsRan = true
+        handleProviderToolOutputChunk(output)
+      },
+      onProviderToolBoundary: reasoningPhases.markProviderToolBoundary,
+      onToolInputStart: (...args) => { outputStarted(); return textChunks.toolInputStarted(...args) },
+      onAttemptRetry: textChunks.resetAttempt,
       onProviderWarning: handleProviderWarning,
       onTransportStatus: (statusPayload) => {
         const payload = {
@@ -220,8 +214,9 @@ export async function executeProviderModelStream({
         }, 'chat:openai-websocket-reconnect', payload)
       },
     },
-    textChunks.handle,
+    (...args) => { outputStarted(); return textChunks.handle(...args) },
     (chunkPayload, metadata = {}) => {
+      outputStarted()
       const normalizedChunk = normalizeProviderTextChunk(chunkPayload); const { chunk } = normalizedChunk
       const boundaryBefore = metadata?.boundaryBefore === true || normalizedChunk.boundaryBefore === true
       if (!chunk) return
@@ -232,28 +227,10 @@ export async function executeProviderModelStream({
   let streamResult = null
   let executionChunksSettled = false
   try {
-    streamResult = await settleProviderStreamWithCollaboration(streamPromise, collaborationIngest)
-    const latestUserMessage = [...history].reverse().find((entry) => entry?.role === 'user')
-    const textSnapshot = textChunks.snapshot()
-    const recoveredTerminalText = splitTerminalTextByExactPrefix({
-      text: textSnapshot.deferredUnphasedTextBuffer,
-      instructionText: typeof latestUserMessage?.content === 'string' ? latestUserMessage.content : '',
-      hasToolContext: Object.keys(tools || {}).length > 0
-        && !(Array.isArray(streamResult?.toolCalls) && streamResult.toolCalls.length > 0),
-    })
-    if (recoveredTerminalText.commentaryParts.length > 0) {
-      recoveredTerminalText.commentaryParts.forEach((chunk, index) => {
-        textChunks.handle({ chunk, phase: 'commentary', boundaryBefore: index > 0 })
-      })
-      textChunks.handle({ chunk: recoveredTerminalText.finalText, phase: 'final_answer' })
-      streamResult = { ...streamResult, text: recoveredTerminalText.finalText }
-    } else {
-      const deferredFinalPayload = buildDeferredFinalTextPayload({
-        deferredText: textSnapshot.deferredUnphasedTextBuffer, streamResult, threadId: activeThreadId,
-        turnId: activeTurnId, round, providerId, model, sequence: textSnapshot.textChunkSequence + 1,
-      })
-      if (deferredFinalPayload) send('chat:chunk', deferredFinalPayload)
-    }
+    streamResult = await streamPromise
+    // A job notice is not what the user asked, so the request echo is checked against the request.
+    const latestUserMessage = [...history].reverse().find((entry) => entry?.role === 'user' && !isApplicationNoticeMessage(entry))
+    streamResult = textChunks.settle(streamResult, typeof latestUserMessage?.content === 'string' ? latestUserMessage.content : '')
     const phase = reasoningPhases.snapshot()
     const settledText = textChunks.snapshot()
     executionChunksSettled = true
@@ -264,6 +241,7 @@ export async function executeProviderModelStream({
       lifecycle: 'completed',
     })
   } catch (error) {
+    textChunks.preserveInterrupted(error, options?.abortSignal)
     if (!executionChunksSettled) {
       const phase = reasoningPhases.snapshot()
       const failedText = textChunks.snapshot()
@@ -283,16 +261,20 @@ export async function executeProviderModelStream({
   const textSnapshot = textChunks.snapshot()
   return {
     ...streamResult,
+    answerBuffer: textSnapshot.answerBuffer,
+    attemptAnswerBuffer: textSnapshot.attemptAnswerBuffer,
+    nativeActionsRan,
     reasoningBuffer,
     currentReasoningBuffer: phase.currentBuffer,
     reasoningSegment: phase.segment,
     commentaryBuffer: textSnapshot.commentaryBuffer,
+    unphasedTextClassified: textSnapshot.unphasedTextClassified,
     reasoningChunkCount: reasoningChunkSequence,
     commentaryChunkCount: textSnapshot.commentaryChunkSequence,
-    providerReasoningParts: Array.isArray(streamResult?.providerReasoningParts)
-      ? streamResult.providerReasoningParts
-      : [],
+    providerReasoningParts: Array.isArray(streamResult?.providerReasoningParts) ? streamResult.providerReasoningParts : [],
     generatedArtifacts: generatedArtifactRuntime.snapshot(),
+    hostedImageGenerated: generatedArtifactRuntime.hasHostedImageGeneration(),
+    providerToolHistoryText: generatedArtifactRuntime.historyText(),
   }
 }
 
@@ -302,111 +284,10 @@ function isBlankAssistantCompletion(text = '') {
   return String(text ?? '').trim().length === 0
 }
 
-function buildAnthropicCompactionEventPayload({
-  providerResponseMeta = null,
-  providerRequestContextForRound = undefined,
-  threadId = '',
-  turnId = '',
-  round = 0,
-  providerId = '',
-  model = '',
-} = {}) {
-  if (String(providerId || '').trim().toLowerCase() !== 'anthropic') return null
-  if (!providerResponseMeta || typeof providerResponseMeta !== 'object') return null
-  if (providerResponseMeta.compactionApplied !== true) return null
-
-  const anthropicRequestContext = providerRequestContextForRound?.anthropic
-    && typeof providerRequestContextForRound.anthropic === 'object'
-    ? providerRequestContextForRound.anthropic
-    : {}
-  const thresholdTokens = Number(anthropicRequestContext.contextManagementCompactionThresholdTokens || 0) || 0
-  const appliedEdits = Array.isArray(providerResponseMeta.contextManagementAppliedEdits)
-    ? providerResponseMeta.contextManagementAppliedEdits.map((value) => String(value || '').trim()).filter(Boolean)
-    : []
-  const usageIterations = Array.isArray(providerResponseMeta.usageIterations)
-    ? providerResponseMeta.usageIterations
-      .map((iteration) => {
-        const type = String(iteration?.type || '').trim().toLowerCase()
-        if (!type) return null
-        return {
-          type,
-          inputTokens: Number(iteration?.inputTokens || 0) || 0,
-          outputTokens: Number(iteration?.outputTokens || 0) || 0,
-        }
-      })
-      .filter(Boolean)
-    : []
-
-  return {
-    threadId: String(threadId || '').trim(),
-    turnId: String(turnId || '').trim(),
-    round: Number(round || 0) || 0,
-    providerId: 'anthropic',
-    model: String(model || providerResponseMeta.modelId || '').trim(),
-    status: 'applied',
-    strategy: 'anthropic_context_management',
-    scope: 'partial_reduce',
-    source: 'provider',
-    usageRefreshState: 'none',
-    selectedCompactionMode: COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION,
-    candidateCompactionModes: [COMPACTION_MODES.PROVIDER_CHAIN_COMPACTION, COMPACTION_MODES.LOCAL_SUMMARY],
-    compactionEventType: 'anthropic_context_management',
-    compactionEventPhase: 'applied',
-    compactionEventOccurred: true,
-    contextManagementApplied: providerResponseMeta.contextManagementApplied === true,
-    contextManagementAppliedEdits: appliedEdits,
-    compactionApplied: true,
-    compactionSummaryDetected: providerResponseMeta.compactionSummaryDetected === true,
-    contextManagementCompactionThresholdTokens: thresholdTokens > 0 ? thresholdTokens : undefined,
-    usageIterations: usageIterations.length > 0 ? usageIterations : undefined,
-  }
+function shouldEmitThreadUsageEstimate({ usageTotal = 0, usageInput = 0, usageOutput = 0, usageReasoning = 0 } = {}) {
+  return usageInput > 0 || usageOutput > 0 || usageTotal > 0 || usageReasoning > 0
 }
 
-function shouldEmitThreadUsageEstimate({
-  providerId = '',
-  providerResponseMeta = null,
-  usageTotal = 0,
-  usageInput = 0,
-  usageOutput = 0,
-  usageReasoning = 0,
-  promptOccupancyEstimateTokens = 0,
-  modelContext = {},
-} = {}) {
-  if (usageInput > 0 || usageOutput > 0 || usageTotal > 0 || usageReasoning > 0) return true
-  const normalizedProviderId = String(providerId || '').trim().toLowerCase()
-  const authMethod = String(providerResponseMeta?.authMethod || '').trim().toLowerCase()
-  if (normalizedProviderId !== 'openai' || authMethod !== 'account') return false
-  return (
-    Number(promptOccupancyEstimateTokens || 0) > 0
-    || Number(modelContext?.limitTokens || 0) > 0
-  )
-}
-
-function shouldPreferStreamedOpenAICommentary({
-  providerId = '',
-  providerResponseMeta = null,
-  commentaryChunkCount = 0,
-} = {}) {
-  if ((Number(commentaryChunkCount || 0) || 0) <= 0) return false
-  if (String(providerId || '').trim().toLowerCase() !== 'openai') return false
-  const authMethod = String(providerResponseMeta?.authMethod || '').trim().toLowerCase()
-  if (authMethod === 'account') return false
-  const transportMode = String(providerResponseMeta?.transportMode || '').trim().toLowerCase()
-  return transportMode === 'responses_stream'
-}
-
-function hasAccountProviderWindowTelemetry(providerResponseMeta = null) {
-  if (!providerResponseMeta || typeof providerResponseMeta !== 'object') return false
-  return (
-    Number.isFinite(Number(providerResponseMeta.remainingContextTokens))
-    || Number.isFinite(Number(providerResponseMeta.contextRemainingTokens))
-    || Number.isFinite(Number(providerResponseMeta.remainingTokens))
-    || Number.isFinite(Number(providerResponseMeta.threadOccupancyTokens))
-    || Number.isFinite(Number(providerResponseMeta.contextOccupancyTokens))
-    || Number.isFinite(Number(providerResponseMeta.occupancyTokens))
-    || Number.isFinite(Number(providerResponseMeta.threadCumulativeTotalTokens))
-  )
-}
 
 export function finalizeProviderModelRound({
   streamResult = {},
@@ -432,7 +313,6 @@ export function finalizeProviderModelRound({
   turnReasoningSegments = [],
   openAIContinuityEnabled = false,
   openAIRequestContextForRound = undefined,
-  providerRequestContextForRound = undefined,
   updateOpenAIContinuationContext = (value) => value,
   emitOpenAIResponseMeta = () => {},
   resolveOpenAIContinuationPersistence = () => ({}),
@@ -441,22 +321,15 @@ export function finalizeProviderModelRound({
   commitFailureTurn = null,
   maxConsecutiveIdenticalToolRounds = 3,
   pushUniqueRuntimeValue = () => {},
-  sendNotice = () => {},
   sendTurnState = () => {},
   loop,
   finalizeRoundWithoutTools = () => {},
   touchProjectUsageByThread = () => {},
-  continuityRuntime = null,
   runPostTurnTasks = () => {},
   projectFolder = '',
   userMessage = '',
   turnToolResults = [],
   mode = '',
-  memoryCompressionEnabled = false,
-  memoryCompressionThreshold = 0,
-  memoryCompressionCooldownMs = 0,
-  memoryCompressionMaxPerHour = 0,
-  memoryCompressionMinNewLogs = 0,
   apiKey = '',
   isAbortError = () => false,
   assistantFinalPhase = '',
@@ -479,10 +352,12 @@ export function finalizeProviderModelRound({
     commentaryChunkCount = 0,
     providerReasoningParts = [],
     generatedArtifacts = [],
+    providerToolHistoryText = '',
   } = streamResult
 
-  const authoritativeReasoning = String(reasoning ?? '').trim()
+  const authoritativeReasoning = String(reasoning ?? '')
   const reasoningBuffer = authoritativeReasoning || initialReasoningBuffer
+  const finalHistoryProviderParts = providerReasoningParts
   const reasoningSnapshot = buildInterruptedReasoningSnapshot({
     turnReasoningSegments,
     reasoningBuffer,
@@ -496,6 +371,7 @@ export function finalizeProviderModelRound({
     errorDiagnostics.modelTextualApprovalWithoutToolCall = true
     errorDiagnostics.modelTextualApprovalCueCount += 1
   }
+  const earlierToolCalls = Number(errorDiagnostics.toolCallCount || 0)
   if (Array.isArray(toolCalls) && toolCalls.length > 0) {
     errorDiagnostics.toolCallCount += toolCalls.length
     errorDiagnostics.modelEmittedToolCalls = true
@@ -515,7 +391,7 @@ export function finalizeProviderModelRound({
   const usageOutput = asTokenCount(usage?.outputTokens)
   const usageReasoning = asTokenCount(usage?.reasoningTokens)
   const usageTotal = asTokenCount(usage?.totalTokens)
-    || (usageInput + usageOutput + usageReasoning)
+    || (usageInput + usageOutput)
   const providerUsageAvailable = usageInput > 0 || usageOutput > 0 || usageTotal > 0 || usageReasoning > 0
   rollingUsage.inputTokens += usageInput
   rollingUsage.outputTokens += usageOutput
@@ -523,22 +399,7 @@ export function finalizeProviderModelRound({
   rollingUsage.totalTokens += usageTotal
   errorDiagnostics.rollingTotalTokens = Number(rollingUsage.totalTokens || 0) || 0
 
-  if (shouldEmitThreadUsageEstimate({
-    providerId,
-    providerResponseMeta,
-    usageTotal,
-    usageInput,
-    usageOutput,
-    usageReasoning,
-    promptOccupancyEstimateTokens,
-    modelContext,
-  })) {
-    const accountThreadEstimate = (
-      String(providerId || '').trim().toLowerCase() === 'openai'
-      && String(providerResponseMeta?.authMethod || '').trim().toLowerCase() === 'account'
-    )
-    const accountProviderWindowTelemetry = accountThreadEstimate
-      && hasAccountProviderWindowTelemetry(providerResponseMeta)
+  if (shouldEmitThreadUsageEstimate({ usageTotal, usageInput, usageOutput, usageReasoning })) {
     const normalizedProviderUsage = usage && typeof usage === 'object'
       ? {
         ...usage,
@@ -551,7 +412,7 @@ export function finalizeProviderModelRound({
     const usagePayload = buildChatUsagePayload({
       threadId: activeThreadId,
       turnId: activeTurnId,
-      providerId,
+      providerId, model,
       usage: normalizedProviderUsage,
       providerResponseMeta,
       modelContext,
@@ -560,10 +421,6 @@ export function finalizeProviderModelRound({
       promptOccupancyEstimateMethod,
       rollingUsage,
       round,
-      sourceOverride: accountThreadEstimate && !accountProviderWindowTelemetry ? 'account_thread_local_estimate' : '',
-      limitProvenanceOverride: accountThreadEstimate && !accountProviderWindowTelemetry ? 'account_thread_local_estimate' : '',
-      limitPrecisionOverride: accountThreadEstimate && !accountProviderWindowTelemetry ? 'estimated' : '',
-      occupancySourceOverride: accountThreadEstimate && !accountProviderWindowTelemetry ? 'thread_local_estimate' : '',
       providerUsageAvailable,
       authMethod: providerResponseMeta?.authMethod,
       transportMode: providerResponseMeta?.transportMode,
@@ -603,72 +460,52 @@ export function finalizeProviderModelRound({
     })
   }
 
-  const anthropicCompactionEvent = buildAnthropicCompactionEventPayload({
-    providerResponseMeta,
-    providerRequestContextForRound,
-    threadId: activeThreadId,
-    turnId: activeTurnId,
-    round,
-    providerId,
-    model,
-  })
-  if (anthropicCompactionEvent) {
-    commitProjectedTimelineEvent({
-      persistTimelineEvent, send, kind: 'anthropic_compaction_event',
-      options: {
-      role: 'system',
-      content: 'Anthropic context compaction applied.',
-      meta: anthropicCompactionEvent,
-      },
-      channel: 'chat:anthropic-compaction-event', payload: anthropicCompactionEvent,
-    })
-  }
-
-  const repeatedToolBatch = recordRepeatedToolCallBatch({
-    state: repeatedToolCallState,
-    toolCalls,
-    maxConsecutiveIdenticalRounds: maxConsecutiveIdenticalToolRounds,
-  })
-  if (repeatedToolBatch.blocked) {
-    const message = `Stopped after ${maxConsecutiveIdenticalToolRounds} identical tool-call rounds. Same tool batch kept repeating without progress.`
-    pushUniqueRuntimeValue(errorDiagnostics.guardrailFailures, 'repeated_tool_call_loop')
-    sendNotice({
-      type: 'warning',
-      text: message,
-      meta: {
-        reason: 'repeated_tool_call_loop',
-        repeatedCount: repeatedToolBatch.repeatedCount,
-        threshold: repeatedToolBatch.threshold,
-      },
-    })
-    const failureMeta = {
-      reason: 'repeated_tool_call_loop',
-      repeatedCount: repeatedToolBatch.repeatedCount,
-      threshold: repeatedToolBatch.threshold,
-      ...(activeThreadId ? { threadId: String(activeThreadId || '') } : {}),
-      ...(activeTurnId ? { turnId: String(activeTurnId || '') } : {}),
-      ...(reasoningSnapshot ? { reasoningSnapshot } : {}),
-    }
+  // Declined by the provider: none of this reply is kept or run. The whole turn leaves the history
+  // only when nothing ran in it, so completed work is never forgotten.
+  if (isRefusedStop(stopReason) && !loop.cancelled) {
+    const message = 'The provider declined this reply.'
+    const nothingRan = round <= 1 && earlierToolCalls === 0 && !streamResult.nativeActionsRan && !loop.nativeActionsRan
+      && !hasProviderGeneratedArtifacts(generatedArtifacts)
+    const errorMeta = { threadId: String(activeThreadId || ''), turnId: String(activeTurnId || ''), providerId: String(providerId || ''),
+      model: String(model || ''), round, reason: REPLY_REFUSED, ...(nothingRan ? { leftOutOfHistory: true } : {}) }
+    errorDiagnostics.failure_reason_code = REPLY_REFUSED
+    errorDiagnostics.failure_message_sanitized = message
     if (typeof commitFailureTurn === 'function') {
-      commitFailureTurn({ message, reason: 'repeated_tool_call_loop', errorMeta: failureMeta })
+      commitFailureTurn({ message, reason: REPLY_REFUSED, errorMeta, terminalPayload: nothingRan ? { leftOutOfHistory: true } : {} })
     } else {
-      persistTimelineEvent('chat_error', {
-        role: 'system',
-        content: message,
-        meta: failureMeta,
-      })
-      send('chat:error', { message })
-      sendTurnState('completed', { status: 'error', reason: 'repeated_tool_call_loop' })
+      persistTimelineEvent('chat_error', { role: 'system', content: message, meta: errorMeta })
+      send('chat:error', { ...errorMeta, message })
+      sendTurnState('completed', { status: 'error', reason: REPLY_REFUSED })
     }
     return { shouldBreakRoundLoop: true, nextOpenAIRequestContext }
   }
-
+  const outputLimited = isOutputLimitStop(stopReason)
+  const repeatedToolBatch = outputLimited ? {} : recordRepeatedToolCallBatch({
+    state: repeatedToolCallState,
+    toolCalls,
+    history,
+    maxConsecutiveIdenticalRounds: maxConsecutiveIdenticalToolRounds,
+  })
+  // The same tool batch again and again: at the threshold the batch is not run and the model is told
+  // its result has not changed; past it, the user decides whether it runs one more round or the turn
+  // ends (runToolCallBatchForRound).
+  const repeat = repeatedToolBatch.blocked
+    ? { repeatedCount: repeatedToolBatch.repeatedCount, askUser: repeatedToolBatch.repeatedCount > repeatedToolBatch.threshold,
+      ...(repeatedToolBatch.cycleLength ? { cycleLength: repeatedToolBatch.cycleLength } : {}) }
+    : null
   if (loop.cancelled) {
     return { shouldBreakRoundLoop: true, nextOpenAIRequestContext }
   }
-
-  if (!toolCalls.length) {
-    if (isBlankAssistantCompletion(text) && !allowBlankAssistantCompletion) {
+  const textRepair = repairOllamaTextToolCall({ streamResult, providerId, loop, history, commitFailureTurn, send, sendTurnState, persistTimelineEvent })
+  if (textRepair) return { ...textRepair, nextOpenAIRequestContext }
+  const assistantAnswerText = answerTextWithoutStreamedCommentary(text, {
+    answerBuffer: streamResult.answerBuffer,
+    attemptAnswerBuffer: streamResult.attemptAnswerBuffer,
+    commentaryChunkSequence: commentaryChunkCount,
+  })
+  if (streamResult.nativeActionsRan) loop.nativeActionsRan = true
+  if (!toolCalls.length || outputLimited) {
+    if (!outputLimited && isBlankAssistantCompletion(assistantAnswerText) && !allowBlankAssistantCompletion && !hasProviderGeneratedArtifacts(generatedArtifacts)) {
       const message = 'The provider returned no assistant text for this turn.'
       pushUniqueRuntimeValue(errorDiagnostics.guardrailFailures, 'no_output_generated')
       errorDiagnostics.failure_reason_code = 'no_output'
@@ -698,23 +535,18 @@ export function finalizeProviderModelRound({
     }
 
     finalizeRoundWithoutTools({
+      nativeHistoryRoute: nativeCaptureRoute({ providerId, model, providerResponseMeta }),
       send,
       persistTimelineEvent,
       sendTurnState,
       touchProjectUsageByThread,
-      continuityRuntime,
       runPostTurnTasks,
       projectFolder,
       userMessage,
-      assistantText: text,
+      assistantText: assistantAnswerText,
       reasoningSegments: turnReasoningSegments,
       turnToolResults,
       mode,
-      memoryCompressionEnabled,
-      memoryCompressionThreshold,
-      memoryCompressionCooldownMs,
-      memoryCompressionMaxPerHour,
-      memoryCompressionMinNewLogs,
       providerId,
       apiKey,
       model: model ?? '',
@@ -726,17 +558,17 @@ export function finalizeProviderModelRound({
       stopReason,
       assistantMessageId: activeAssistantMessageId,
       assistantPhase: assistantFinalPhase,
-      assistantHistoryParts: buildAssistantHistoryParts(text, {
+      assistantHistoryParts: buildAssistantHistoryParts(assistantAnswerText, {
         reasoningText: reasoningBuffer || reasoning || '',
         includeReasoningPart: shouldIncludeReasoningPartInAssistantToolHistory(providerId),
-        providerReasoningParts,
+        providerReasoningParts: finalHistoryProviderParts,
       }),
       generatedArtifacts,
     })
     return { shouldBreakRoundLoop: true, nextOpenAIRequestContext }
   }
 
-  const assistantMsg = buildAssistantToolUseMessage(text, toolCalls, {
+  const assistantMsg = buildAssistantToolUseMessage([text, providerToolHistoryText].filter(Boolean).join('\n\n'), toolCalls, {
     reasoningText: reasoningBuffer || reasoning || '',
     phase: assistantCommentaryPhase,
     includeReasoningPart: shouldIncludeReasoningPartInAssistantToolHistory(providerId),
@@ -745,7 +577,7 @@ export function finalizeProviderModelRound({
   history.push(assistantMsg)
 
   const assistantCommentaryText = String(persistedCommentaryText || text || '').trim()
-  const preserveStreamedCommentaryAsCanonical = shouldPreferStreamedOpenAICommentary({
+  const preserveStreamedCommentaryAsCanonical = streamResult.unphasedTextClassified === true || shouldPreferStreamedCommentary({
     providerId,
     providerResponseMeta,
     commentaryChunkCount,
@@ -781,19 +613,30 @@ export function finalizeProviderModelRound({
     turnId: activeTurnId,
     round,
   }
-  commitProjectedTimelineEvent({
+  const savedPending = commitProjectedTimelineEvent({
     persistTimelineEvent, send, kind: 'tool_pending',
     options: {
       role: 'assistant',
       content: `Preparing ${toolCalls.length} action${toolCalls.length === 1 ? '' : 's'}...`,
-      meta: toolsPendingPayload,
+      meta: { ...toolsPendingPayload, ...toolCaptureMetadata(assistantMsg, { providerId, model, providerResponseMeta, producerId: 'model_tool_batch' }) },
     },
     channel: 'chat:tools-pending', payload: toolsPendingPayload,
   })
+  // The live row names its record, as its tool results do, so the next
+  // request's count can find this reply (context-count-anchor).
+  if (activeTurnId && savedPending?.event?.eventId) {
+    assistantMsg.addomHistory = { ...assistantMsg.addomHistory, turnId: activeTurnId, sourceEventId: savedPending.event.eventId }
+    // Without it, the next round on DeepSeek would read this batch as one saved without native parts
+    // and send it as text.
+    assistantMsg.addomToolCapture = liveToolCapture({ providerId, model, providerResponseMeta })
+  }
 
   return {
     shouldBreakRoundLoop: false,
     toolCalls,
+    roundGeneratedArtifacts: Array.isArray(streamResult.roundGeneratedArtifacts) ? streamResult.roundGeneratedArtifacts : [],
+    hostedImageGenerated: streamResult.hostedImageGenerated === true,
+    repeat,
     nextOpenAIRequestContext,
   }
 }

@@ -32,7 +32,6 @@ test('renderer approval interruption records a recoverable tool result and cance
     activeTurnId: 'turn_approval_recovery',
     history,
     turnToolResults,
-    inspectedFilePathsThisTurn: new Set(),
     errorDiagnostics: {
       approvalPromptCount: 0,
       riskyApprovalPromptCount: 0,
@@ -98,9 +97,7 @@ test('renderer approval interruption records a recoverable tool result and cance
       getBaseRevisionId: () => '',
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
-      executeProviderNativeToolCall: async () => '',
       extractPrefixedMetaFromResultText: () => '',
-      buildToolRecoveryPrompt: () => 'retry recovery prompt',
       recordInspectedPathForTurn: () => {},
     },
   })

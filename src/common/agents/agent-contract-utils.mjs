@@ -53,9 +53,10 @@ export function validateString(value, field, {
   maxLength = 512,
   allowWhitespaceControl = false,
   preserveWhitespace = false,
+  allowBlank = false,
 } = {}) {
   if (nullable && value === null) return null
-  if (typeof value !== 'string' || !value.trim()) throw new TypeError(`${field} must be a non-empty string`)
+  if (typeof value !== 'string' || !(value.length && (allowBlank || value.trim()))) throw new TypeError(`${field} must be a non-empty string`)
   const normalized = preserveWhitespace ? value : value.trim()
   if (normalized.length > maxLength) throw new TypeError(`${field} exceeds ${maxLength} characters`)
   const hasForbiddenControl = allowWhitespaceControl

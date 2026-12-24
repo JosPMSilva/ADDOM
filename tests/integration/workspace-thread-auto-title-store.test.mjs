@@ -26,12 +26,12 @@ test('auto-title updates a default thread once and never overwrites a manual ren
 
     const titled = autoTitleThread(project.id, thread.id, 'Please inspect hardware_info.py and propose a minimal fix.')
     assert.equal(titled.updated, true)
-    assert.equal(titled.thread.title, 'Inspect hardware_info.py and propose a minimal fix.')
+    assert.equal(titled.thread.title, 'Inspect hardware_info.py')
     assert.equal(titled.thread.titleSource, 'auto')
 
     const unchanged = autoTitleThread(project.id, thread.id, 'This must not replace the first title.')
     assert.equal(unchanged.updated, false)
-    assert.equal(unchanged.thread.title, 'Inspect hardware_info.py and propose a minimal fix.')
+    assert.equal(unchanged.thread.title, 'Inspect hardware_info.py')
 
     renameThread(project.id, thread.id, 'My manual name')
     const manual = autoTitleThread(project.id, thread.id, 'This must not replace the manual name.')
@@ -45,4 +45,14 @@ test('auto-title updates a default thread once and never overwrites a manual ren
     }
     throw error
   }
+})
+
+test('an explicitly entered default-looking title remains manual and cannot be auto-titled', () => {
+  const project = registerProject(`C:/Users/example/Desktop/test/manual-default-title-${Date.now()}`).project
+  const thread = createThread(project.id, 'New Thread', { titleSource: 'manual' }).thread
+  assert.equal(thread.title, 'New Thread')
+  assert.equal(thread.titleSource, 'manual')
+  const result = autoTitleThread(project.id, thread.id, 'Inspect sockets and fix the retry.')
+  assert.equal(result.updated, false)
+  assert.equal(result.thread.title, 'New Thread')
 })

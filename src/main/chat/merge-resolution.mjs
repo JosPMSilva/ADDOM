@@ -8,7 +8,7 @@
 
 import { createStreamWithTools } from '../api-clients/ai-provider.mjs'
 import { isAbortError } from '../utils/abort-error.mjs'
-import { resolveOpenAIExecutionAuth } from '../openai-account/openai-execution-auth.mjs'
+import { resolveOpenAIExecutionAuth } from '../api-clients/openai-execution-auth.mjs'
 
 const MAX_CONTENT_BYTES = 100_000
 const SOFT_CONTENT_BYTES = 30_000

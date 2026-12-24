@@ -1,0 +1,32 @@
+/* Region backgrounds (Settings → Custom colors). A region root re-points the surface to its own
+   color, so everything inside that paints the surface (rows, sticky bars, fades, the terminal)
+   follows it. Unset, each region color is the Background, so nothing changes. */
+
+/* In the base layer, so a utility on the same element (a drop highlight) still wins. */
+@layer base {
+  /* The page Background, fixed at the root: a header's active tab joins the content below it. */
+  :root {
+    --color-surface-page: var(--color-surface);
+  }
+
+  [data-surface-region="top-bar"] {
+    --color-surface: var(--color-surface-top-bar);
+    --color-terminal-background: var(--color-surface-top-bar);
+  }
+
+  [data-surface-region="sidebar"] {
+    --color-surface: var(--color-surface-sidebar);
+    --color-terminal-background: var(--color-surface-sidebar);
+  }
+
+  [data-surface-region="side-panel"] {
+    --color-surface: var(--color-surface-side-panel);
+    --color-terminal-background: var(--color-surface-side-panel);
+  }
+
+  /* The header band every pane shares has no background of its own; it paints the header color. */
+  [data-surface-region="header"] {
+    --color-surface: var(--color-surface-header);
+    background-color: var(--color-surface);
+  }
+}

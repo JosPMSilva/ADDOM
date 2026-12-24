@@ -50,15 +50,27 @@ test('Artifact thread scope filters files while preserving unified revision hist
     assert.deepEqual(revisions.map((revision) => revision.origin_thread_id), [threadB, threadA])
     assert.deepEqual(revisions.map((revision) => revision.rev), [2, 1])
 
+    // A revision made in a chat turn carries the message that started the turn.
+    recordWrite({ project, filePath: 'src/shared.js', newContent: 'a3', threadId: threadA, turnId: 'turn-1' })
+    assert.equal(listRevisions(project, 'src/shared.js')[0].origin_message, null)
+    getDb().pragma('foreign_keys = OFF')
+    const addEvent = getDb().prepare('INSERT INTO chat_events (thread_id, turn_id, kind, content, created_at) VALUES (?, ?, ?, ?, ?)')
+    addEvent.run(threadA, 'turn-0', 'user_message', 'an earlier turn', 1)
+    addEvent.run(threadA, 'turn-1', 'user_message', 'rename the helper', 2)
+    addEvent.run(threadA, 'turn-1', 'midturn_user_message', 'and its test', 3)
+    getDb().pragma('foreign_keys = ON')
+    assert.deepEqual(listRevisions(project, 'src/shared.js').map((revision) => revision.origin_message), ['rename the helper', null, null])
+
     getDb().prepare(`
       UPDATE artifacts
       SET origin_thread_title = ?, origin_thread_state = 'deleted', origin_thread_deleted_at = ?
       WHERE id = ?
     `).run('Deleted source thread', 1_700_000_000_000, revisions[1].id)
     const recovered = listRevisions(project, 'src/shared.js')
-    assert.equal(recovered[1].origin_thread_title, 'Deleted source thread')
-    assert.equal(recovered[1].origin_thread_state, 'deleted')
-    assert.equal(recovered[1].origin_thread_deleted_at, 1_700_000_000_000)
+    const deleted = recovered.find((revision) => revision.id === revisions[1].id)
+    assert.equal(deleted.origin_thread_title, 'Deleted source thread')
+    assert.equal(deleted.origin_thread_state, 'deleted')
+    assert.equal(deleted.origin_thread_deleted_at, 1_700_000_000_000)
   } catch (error) {
     if (isNativeDbLoadError(error)) {
       t.skip('better-sqlite3 native binding is unavailable for this Node runtime')

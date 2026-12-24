@@ -1,7 +1,8 @@
+import { createOpenAIFinalAnswerText } from '../../openai-final-answer-text.mjs'
 import { normalizeUsage } from '../../ai-provider-stream-utils.mjs'
+import { withWebSearchCalls } from '../../web-search-usage.mjs'
 import { normalizeAssistantPhase } from '../../../../common/chat/assistant-phase.mjs'
 import {
-  createOpenAIRawStreamMetaCollector,
   extractOpenAIResponseMeta,
 } from '../../ai-provider-openai-runtime.mjs'
 
@@ -11,6 +12,7 @@ function normalizeStopReason(response = null) {
   if (status === 'incomplete') {
     const reason = String(response?.incomplete_details?.reason || '').trim().toLowerCase()
     if (reason === 'max_output_tokens') return 'length'
+    if (reason === 'content_filter') return 'content-filter'
     return 'incomplete'
   }
   if (status === 'failed') return 'error'
@@ -112,8 +114,8 @@ export function createOpenAIResponsesWebSocketResponseState({
   onProviderToolOutput = () => {},
   onProgress = () => {},
 } = {}) {
-  const rawCollector = createOpenAIRawStreamMetaCollector()
   let text = ''
+  const answer = createOpenAIFinalAnswerText()
   let reasoning = ''
   let response = null
   let lastKnownResponseId = ''
@@ -140,13 +142,18 @@ export function createOpenAIResponsesWebSocketResponseState({
     onChunk(normalizedPhase ? { chunk: textDelta, phase: normalizedPhase } : textDelta)
   }
 
-  function appendReasoning(delta = '') {
+  // Each summary part (or reasoning content part) has its own key; a new key starts a new part.
+  let reasoningPartKey = null
+  function appendReasoning(delta = '', partKey = '') {
     const reasoningDelta = String(delta ?? '')
     if (!reasoningDelta) return
+    const newPart = reasoningPartKey !== null && partKey !== reasoningPartKey
+    reasoningPartKey = partKey
     emittedAnyChunk = true
     reasoning += reasoningDelta
     onProgress()
-    onReasoning(reasoningDelta)
+    if (newPart) onReasoning(reasoningDelta, { boundaryBefore: true })
+    else onReasoning(reasoningDelta)
   }
 
   function updateTrackedResponseState(event = null) {
@@ -270,7 +277,6 @@ export function createOpenAIResponsesWebSocketResponseState({
     },
     handleEvent(event = null) {
       if (!event || typeof event !== 'object') return false
-      rawCollector.handleRawChunk?.(event)
       updateTrackedResponseState(event)
 
       switch (String(event.type || '').trim()) {
@@ -284,14 +290,17 @@ export function createOpenAIResponsesWebSocketResponseState({
           if (!text) appendText(event.text, resolveAssistantPhase(event))
           return false
         case 'response.reasoning_summary_text.delta':
+          appendReasoning(event.delta, `${event.item_id}:summary:${event.summary_index}`)
+          return false
         case 'response.reasoning_text.delta':
-          appendReasoning(event.delta)
+          appendReasoning(event.delta, `${event.item_id}:content:${event.content_index}`)
           return false
         case 'response.output_item.added':
           pushProviderToolStatus(event.item)
           upsertFunctionCall(event.item)
           return false
         case 'response.output_item.done':
+          answer.noteItem(event.item)
           pushProviderToolStatus(event.item)
           pushProviderToolOutput(event.item)
           upsertFunctionCall(event.item)
@@ -390,15 +399,15 @@ export function createOpenAIResponsesWebSocketResponseState({
 
       return {
         stopReason: toolCalls.length > 0 ? 'tool-calls' : normalizeStopReason(response),
-        text,
+        text: answer.resolve(text),
         reasoning: reasoning.trim(),
-        usage: normalizeUsage(response?.usage),
+        usage: withWebSearchCalls(normalizeUsage(response?.usage), providerToolOutputs),
         toolCalls,
         sources: [],
         providerToolOutputs: providerToolOutputs,
         providerToolStatuses: providerToolStatuses,
         providerResponseMeta: {
-          ...extractOpenAIResponseMeta(null, response, modelId, rawCollector.buildMeta?.() || null),
+          ...extractOpenAIResponseMeta(null, response, modelId),
           transportMode: 'responses_websocket_experimental',
         },
       }

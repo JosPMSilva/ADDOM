@@ -67,7 +67,7 @@ test('buildChatUsagePayload supports explicit account-thread estimate metadata w
     occupancySourceOverride: 'thread_local_estimate',
     providerUsageAvailable: false,
     authMethod: 'account',
-    transportMode: 'codex_app_server_chatgpt',
+    transportMode: 'account_transport',
   })
 
   assert.equal(payload.source, 'account_thread_local_estimate')
@@ -78,92 +78,13 @@ test('buildChatUsagePayload supports explicit account-thread estimate metadata w
   assert.equal(payload.contextRemainingTokens, 387655)
   assert.equal(payload.providerUsageAvailable, false)
   assert.equal(payload.authMethod, 'account')
-  assert.equal(payload.transportMode, 'codex_app_server_chatgpt')
+  assert.equal(payload.transportMode, 'account_transport')
   assert.equal(payload.usagePlane, 'thread_context')
   assert.deepEqual(payload.usage, {
     inputTokens: 0,
     outputTokens: 0,
     totalTokens: 0,
   })
-})
-
-test('buildChatUsagePayload uses normalized OpenAI account thread occupancy and keeps cumulative totals out of the ring', () => {
-  const payload = buildChatUsagePayload({
-    threadId: 'thread_account_old_payload',
-    turnId: 'turn_account_old_payload',
-    providerId: 'openai',
-    usage: {
-      inputTokens: 2048,
-      outputTokens: 256,
-      totalTokens: 2304,
-    },
-    providerResponseMeta: {
-      authMethod: 'account',
-      inputLimitTokens: 8192,
-      threadOccupancyTokens: 2304,
-      remainingContextTokens: 5888,
-      threadCumulativeTotalTokens: 5120,
-      providerUsageSemantics: 'openai_account_provider_context',
-    },
-    modelContext: {
-      limitTokens: 1114112,
-      source: 'registry',
-      provenance: 'registry',
-      precision: 'estimated',
-    },
-    promptOccupancyEstimateTokens: 144,
-    promptOccupancyEstimateConfidence: 'rough_estimate',
-    promptOccupancyEstimateMethod: 'history_estimate',
-    authMethod: 'account',
-  })
-
-  assert.equal(payload.modelLimit, 8192)
-  assert.equal(payload.contextOccupancyTokens, 2304)
-  assert.equal(payload.contextRemainingTokens, 5888)
-  assert.equal(payload.remainingTokens, 5888)
-  assert.equal(payload.occupancySource, 'provider_thread_context')
-  assert.equal(payload.occupancyConfidence, 'provider_verified')
-  assert.equal(payload.occupancyMethod, 'provider_remaining_tokens')
-  assert.equal(payload.providerOccupancyTokens, 2304)
-  assert.equal(payload.providerUsageSemantics, 'openai_account_provider_context')
-})
-
-test('buildChatUsagePayload keeps normalized OpenAI account occupancy separate from cumulative totals across compacted windows', () => {
-  const payload = buildChatUsagePayload({
-    threadId: 'thread_account_compacted_window',
-    turnId: 'turn_account_compacted_window',
-    providerId: 'openai',
-    usage: {
-      inputTokens: 23147,
-      outputTokens: 539,
-      totalTokens: 23686,
-    },
-    providerResponseMeta: {
-      authMethod: 'account',
-      inputLimitTokens: 258400,
-      threadOccupancyTokens: 23686,
-      remainingContextTokens: 234714,
-      threadCumulativeTotalTokens: 686322,
-      providerUsageSemantics: 'openai_account_provider_context',
-    },
-    modelContext: {
-      limitTokens: 258400,
-      source: 'registry',
-      provenance: 'registry',
-      precision: 'estimated',
-    },
-    promptOccupancyEstimateTokens: 5704,
-    promptOccupancyEstimateConfidence: 'calibrated_estimate',
-    promptOccupancyEstimateMethod: 'transformed_history_plus_tool_schema',
-    authMethod: 'account',
-  })
-
-  assert.equal(payload.modelLimit, 258400)
-  assert.equal(payload.contextOccupancyTokens, 23686)
-  assert.equal(payload.contextRemainingTokens, 234714)
-  assert.equal(payload.occupancySource, 'provider_thread_context')
-  assert.equal(payload.occupancyConfidence, 'provider_verified')
-  assert.equal(payload.providerOccupancyTokens, 23686)
 })
 
 test('buildChatUsagePayload prefers mapped provider occupancy over estimates and keeps rolling spend separate', () => {
@@ -217,7 +138,7 @@ test('buildChatUsagePayload keeps Anthropic billed totals separate from mapped o
   assert.equal(payload.occupancyConfidence, 'provider_mapped')
 })
 
-test('buildChatUsagePayload clamps measured context occupancy to the model window', () => {
+test('buildChatUsagePayload retains measured occupancy above the model window', () => {
   const payload = buildChatUsagePayload({
     threadId: 'thread_over_window_1',
     turnId: 'turn_over_window_1',
@@ -237,6 +158,6 @@ test('buildChatUsagePayload clamps measured context occupancy to the model windo
 
   assert.equal(payload.providerOccupancyTokens, 9500)
   assert.equal(payload.effectiveOccupancyTokens, 9500)
-  assert.equal(payload.contextOccupancyTokens, 8192)
+  assert.equal(payload.contextOccupancyTokens, 9500)
   assert.equal(payload.contextRemainingTokens, 0)
 })

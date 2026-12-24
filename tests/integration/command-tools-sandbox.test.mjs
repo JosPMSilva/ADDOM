@@ -511,3 +511,21 @@ test('runCommandInInstallSandbox allows WSL backend execution after explicit com
 
   assert.equal(output, 'wsl compatibility run executed')
 })
+
+test('a dependency install running in the sandbox is listed as a running command', async () => {
+  const { listForegroundCommands } = await import('../../src/main/tools/foreground-command-registry.mjs')
+  let listedWhileRunning = []
+  await runCommand(process.cwd(), { command: 'npm install vite', shell: 'powershell', cwd: '.', reason: 'Add vite' }, {
+    threadId: 'thread-sandbox', turnId: 'turn-1', toolCallId: 'call-install',
+    commandSafety: { installSandboxEnabled: true, preferredBackend: 'docker', sandboxNetworkEnforcementMode: 'best_effort' },
+    installSandboxAdapter: {
+      async detectBackend() { return { available: true, backend: 'docker' } },
+      async run() {
+        listedWhileRunning = listForegroundCommands({ threadIds: ['thread-sandbox'] })
+        return 'installed'
+      },
+    },
+  })
+  assert.deepEqual(listedWhileRunning.map((row) => [row.toolCallId, row.status, row.reason]), [['call-install', 'running', 'Add vite']])
+  assert.equal(listForegroundCommands({ threadIds: ['thread-sandbox'] })[0]?.status, 'exited')
+})

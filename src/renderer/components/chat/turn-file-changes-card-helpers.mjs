@@ -1,4 +1,5 @@
-import hljs from 'highlight.js/lib/common'
+import { detectHighlightLanguage } from '../../../common/editor/file-languages.mjs'
+import { highlightCode } from './composer-highlight.mjs'
 import i18n from '../../i18n/init.mjs'
 import { createRendererTranslator } from '../../i18n/index.mjs'
 
@@ -15,87 +16,103 @@ export function basenameFromPath(filePath = '') {
   return base
 }
 
-export function extensionFromPath(filePath = '') {
-  const base = basenameFromPath(filePath)
-  const dot = base.lastIndexOf('.')
-  const ext = dot >= 0 ? base.slice(dot).toLowerCase() : ''
-  return ext || '(none)'
-}
+export const inferCodeLanguageFromPath = detectHighlightLanguage
 
-export function inferCodeLanguageFromPath(filePath = '') {
-  const ext = extensionFromPath(filePath).replace(/^\./, '')
-  const map = {
-    js: 'javascript',
-    jsx: 'javascript',
-    mjs: 'javascript',
-    cjs: 'javascript',
-    ts: 'typescript',
-    tsx: 'typescript',
-    py: 'python',
-    java: 'java',
-    cs: 'csharp',
-    cpp: 'cpp',
-    c: 'c',
-    h: 'c',
-    go: 'go',
-    rs: 'rust',
-    rb: 'ruby',
-    php: 'php',
-    sh: 'bash',
-    zsh: 'bash',
-    ps1: 'powershell',
-    html: 'xml',
-    htm: 'xml',
-    xml: 'xml',
-    css: 'css',
-    scss: 'scss',
-    json: 'json',
-    yaml: 'yaml',
-    yml: 'yaml',
-    md: 'markdown',
-    sql: 'sql',
-    toml: 'ini',
-    ini: 'ini',
-  }
-  return map[ext] || 'text'
-}
-
-export function highlightCode(content = '', language = 'text') {
-  const text = String(content ?? '')
-  const preferred = String(language || 'text').trim().toLowerCase()
-  try {
-    if (preferred && hljs.getLanguage(preferred)) {
-      return hljs.highlight(text, { language: preferred, ignoreIllegals: true }).value
-    }
-    return hljs.highlightAuto(text).value
-  } catch {
-    return ''
-  }
-}
-
-export function changeTypeLabel(changeType = '') {
-  const t = getRendererTranslator()
-  const value = String(changeType || '').trim().toLowerCase()
-  if (value === 'applied') return t('chat.fileChanges.changeType.applied', { defaultValue: 'Applied' })
-  if (value === 'modified') return t('chat.fileChanges.changeType.modified', { defaultValue: 'Modified' })
-  if (value === 'edited') return t('chat.fileChanges.changeType.edited', { defaultValue: 'Edited' })
-  if (value === 'deleted') return t('chat.fileChanges.changeType.deleted', { defaultValue: 'Deleted' })
-  if (value === 'renamed') return t('chat.fileChanges.changeType.renamed', { defaultValue: 'Renamed' })
-  if (value === 'rolled_back') return t('chat.fileChanges.changeType.rolledBack', { defaultValue: 'Rolled Back' })
-  return t('chat.fileChanges.changeType.created', { defaultValue: 'Created' })
-}
+export { highlightCode }
 
 function normalizedRowChangeType(row = {}) {
   return String(row?.fileChange?.changeType || '').trim().toLowerCase()
 }
 
+/**
+ * What the turn as a whole did to the file. A file the turn created and then
+ * edited again is still a created file, whatever its last write says.
+ */
+export function resolveTurnChangeType(row = {}) {
+  const latest = normalizedRowChangeType(row)
+  const baseline = String(row?.fileChange?.turnBaselineChangeType || '').trim().toLowerCase()
+  if (baseline === 'created' && latest !== 'deleted') return 'created'
+  return latest
+}
+
 export function isCreatedFileChange(row = {}) {
-  return normalizedRowChangeType(row) === 'created'
+  return resolveTurnChangeType(row) === 'created'
+}
+
+/**
+ * The revision an undo restores: the file as it was before the turn's first
+ * write, not before its last one.
+ */
+export function resolveTurnUndoPrevRevId(row = {}) {
+  if (isCreatedFileChange(row)) return ''
+  return String(row?.fileChange?.turnBaselinePrevRevId || row?.fileChange?.prevRevId || '').trim()
+}
+
+export function buildTurnUndoRequest(row = {}) {
+  return {
+    filePath: String(row?.fileChange?.filePath || '').trim(),
+    newRevId: String(row?.fileChange?.newRevId || ''),
+    prevRevId: resolveTurnUndoPrevRevId(row),
+    changeType: resolveTurnChangeType(row),
+    sequence: Number(row?.sequence || 0) || 0,
+  }
+}
+
+export function mapLatestRevisionRows(latestRows = []) {
+  const next = {}
+  for (const item of Array.isArray(latestRows) ? latestRows : []) {
+    const filePath = String(item?.filePath || '').trim()
+    if (!filePath) continue
+    next[filePath] = {
+      latestId: String(item?.latestId || ''),
+      latestRev: Number(item?.latestRev || 0) || 0,
+      latestSource: String(item?.latestSource || ''),
+      latestNote: String(item?.latestNote || ''),
+      latestPrevRevId: String(item?.latestPrevRevId || ''),
+      latestContentLength: Math.max(0, Number(item?.latestContentLength || 0) || 0),
+      latestAt: Number(item?.latestAt || 0) || 0,
+      diskChanged: item?.diskChanged === true,
+      laterRevisions: (Array.isArray(item?.laterRevisions) ? item.laterRevisions : []).map((revision) => ({
+        rev: Number(revision?.rev || 0) || 0,
+        source: String(revision?.source || ''),
+        note: String(revision?.note || ''),
+        originThreadId: String(revision?.originThreadId || ''),
+        originTurnId: String(revision?.originTurnId || ''),
+      })),
+    }
+  }
+  return next
+}
+
+const OUTSIDE_CHANGE_NOTE = 'Changed outside ADDOM'
+
+/**
+ * Says what changed a file after this row's revision, from the revisions recorded since:
+ * 'outside' (edited outside ADDOM), 'you' (edited by hand in ADDOM), 'restored' (an older
+ * version put back), 'thread' (a later turn of this thread) or 'other_thread'.
+ */
+export function describeLaterFileChange(row = {}, latest = null) {
+  const rowRev = Number(row?.fileChange?.rev || 0) || 0
+  const rowThreadId = String(row?.activity?.threadId || row?.threadId || '').trim()
+  const later = (Array.isArray(latest?.laterRevisions) ? latest.laterRevisions : [])
+    .filter((revision) => rowRev > 0 && revision.rev > rowRev)
+  if (later.some((revision) => revision.source === 'baseline' && revision.note === OUTSIDE_CHANGE_NOTE)) return 'outside'
+  if (later.some((revision) => revision.source === 'manual_edit')) return 'you'
+  const writes = later.filter((revision) => revision.source !== 'baseline')
+  const newest = writes[0] || null
+  if (newest && String(newest.source).startsWith('manual_')) return 'restored'
+  if (newest?.originThreadId && rowThreadId && newest.originThreadId !== rowThreadId) return 'other_thread'
+  return 'thread'
+}
+
+export function isRenamedFileChange(row = {}) {
+  return resolveTurnChangeType(row) === 'renamed'
 }
 
 export function isUndoableFileChange(row = {}) {
-  if (isCreatedFileChange(row)) return false
-  return !!String(row?.fileChange?.prevRevId || '').trim()
+  // Undo restores one path; a rename would need its old name back too.
+  if (isCreatedFileChange(row) || isRenamedFileChange(row)) return false
+  return !!resolveTurnUndoPrevRevId(row)
 }
 
 export function isDeletableCreatedFileChange(row = {}) {
@@ -123,16 +140,31 @@ export function deriveRowSyncStatus(row = {}, latest = null, options = {}) {
     }
     return {
       kind: 'untracked',
-      label: t('chat.fileChanges.syncStatus.draftUntracked', { defaultValue: 'draft/untracked' }),
+      label: t('chat.fileChanges.syncStatus.draftUntracked', { defaultValue: 'not recorded by ADDOM' }),
+      title: t('chat.fileChanges.syncStatus.draftUntrackedTitle', { defaultValue: 'ADDOM kept no saved version of this change, so it cannot be undone from here.' }),
       toneClass: 'text-warning-soft',
     }
   }
-  if (!latestId || latestId === rowNewRevId) {
+  // Only a write that landed on a revision it did not read is a conflict: the turn's change and
+  // the other change are both in the file and need a look.
+  if (row?.fileChange?.conflict === true && (!latestId || latestId === rowNewRevId)) {
     return {
-      kind: 'active',
-      label: t('chat.fileChanges.syncStatus.applied', { defaultValue: 'applied' }),
-      toneClass: 'text-success',
+      kind: 'conflict',
+      label: t('chat.fileChanges.syncStatus.conflict', { defaultValue: 'conflict' }),
+      title: t('chat.fileChanges.syncStatus.conflictTitle', { defaultValue: 'Another change landed on this file while this turn was editing it. Review the diff.' }),
+      toneClass: 'text-danger-soft',
     }
+  }
+  const outside = {
+    kind: 'outside',
+    label: t('chat.fileChanges.syncStatus.changedOutside', { defaultValue: 'changed outside ADDOM' }),
+    title: t('chat.fileChanges.syncStatus.changedOutsideTitle', { defaultValue: 'The file was changed outside ADDOM after this turn. Undo is off so that change is kept.' }),
+    toneClass: 'text-warning-soft',
+  }
+  if (!latestId || latestId === rowNewRevId) {
+    // The current version: nothing to say unless the file on disk has moved on without ADDOM.
+    if (current?.diskChanged === true) return outside
+    return { kind: 'active', label: '', toneClass: '' }
   }
 
   const resolvedByManualRollback = latestSource === 'manual_rollback' && latestPrevRevId === rowNewRevId
@@ -151,10 +183,20 @@ export function deriveRowSyncStatus(row = {}, latest = null, options = {}) {
     }
   }
 
+  const later = current?.diskChanged === true ? 'outside' : describeLaterFileChange(row, current)
+  if (later === 'outside') return outside
+  const titles = {
+    thread: t('chat.fileChanges.syncStatus.changedLaterThreadTitle', { defaultValue: 'A later turn changed this file again. Undo it from that turn.' }),
+    other_thread: t('chat.fileChanges.syncStatus.changedLaterOtherThreadTitle', { defaultValue: 'Another thread changed this file after this turn. Undo it from there.' }),
+    you: t('chat.fileChanges.syncStatus.changedLaterYouTitle', { defaultValue: 'You edited this file after this turn, so undo is off.' }),
+    restored: t('chat.fileChanges.syncStatus.changedLaterRestoredTitle', { defaultValue: 'An earlier version of this file was restored after this turn.' }),
+  }
   return {
-    kind: 'conflict',
-    label: t('chat.fileChanges.syncStatus.conflict', { defaultValue: 'conflict' }),
-    toneClass: 'text-danger-soft',
+    kind: 'superseded',
+    later,
+    label: t('chat.fileChanges.syncStatus.changedLater', { defaultValue: 'changed later' }),
+    title: titles[later] || titles.thread,
+    toneClass: 'text-text-muted',
   }
 }
 
@@ -211,10 +253,6 @@ export function getPreviewLimitState(beforeText = '', afterText = '') {
 
 export function rowKeyFromEntry(row = {}) {
   return String(row?.key || row?.fileChange?.filePath || '').trim()
-}
-
-export function rowRevisionId(row = {}) {
-  return String(row?.fileChange?.newRevId || '').trim()
 }
 
 export function rowSignature(row = {}) {

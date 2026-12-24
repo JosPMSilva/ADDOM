@@ -4,12 +4,22 @@ Thank you for helping improve ADDOM. Keep implementation, tests, user-visible co
 
 Report security vulnerabilities through the private process in [SECURITY.md](./SECURITY.md), not through a public issue.
 
+## Contribution Licensing
+
+Contributions to MPL-covered files are offered under the Mozilla Public
+License 2.0, as described in [LICENSE](./LICENSE) and [NOTICE](./NOTICE).
+You retain ownership of your contributions; no copyright assignment is
+required. Submit only material you have the right to contribute, identify
+external sources, and preserve their copyright and license notices. Separately
+licensed files retain their indicated terms. Earlier MIT releases keep their
+original terms.
+
 ## Prerequisites
 
 - Node.js 24
 - npm
 - Git
-- platform build prerequisites required by Electron and its native dependencies
+- on Windows, Python and Visual Studio Build Tools with **Desktop development with C++**, or the [install without a compiler](./README.md#run-from-source)
 
 ## Local Development
 
@@ -81,6 +91,37 @@ npm run build:linux
 ```
 
 Build each platform target on its native host. The default configuration does not publish artifacts and does not provide signing credentials; signing and release publication must be configured by the maintainer.
+
+Official downloads are Windows-only starting with 0.3.0-beta. macOS and Linux
+build commands and cross-platform CI remain for development and community
+testing. The manual Package Release Artifacts workflow defaults to Windows;
+`development_platforms` adds unvalidated macOS/Linux packages labelled
+`ADDOM-Development-*`. Those packages are not official releases.
+
+Before uploading GitHub release assets, run
+`node scripts/check-release-assets.mjs <asset-folder>`. The guard requires the
+current Windows installer and `latest.yml`, accepts its optional blockmap, and
+rejects other platforms, stale installer names and unexpected assets. It also
+runs before the Windows workflow artifact upload. Microsoft Store packaging
+remains a separate Windows workflow.
+
+### Native platform testing
+
+Community testing can help qualify future macOS and Linux releases. Test a
+source build on its native host, then test its packaged build separately:
+
+- Install, launch, restart, and uninstall; record any signing or permission warnings.
+- Save files, handle external changes, recover unsaved edits, and cancel quit safely.
+- Check approval prompts and refusals using harmless canaries and classification
+  tests; never try a real disk erase, shutdown or protected-directory deletion.
+- Open terminals, start and stop background jobs, and check quit/restart recovery.
+- Test a provider connection and context compaction within your own usage budget.
+- Check keyboard navigation, dialogs, readable text and narrow-window layouts.
+
+Report the source commit, OS version, CPU architecture, source or packaged build,
+steps, expected result and actual result in a GitHub issue. Remove credentials,
+account details, private paths and project content from logs and screenshots.
+Passing a build or one smoke test alone does not qualify a platform for release.
 
 ## Architecture Boundaries
 

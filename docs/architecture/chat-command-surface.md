@@ -4,7 +4,7 @@
 This document covers the chat-composer command surface:
 - slash command discovery and registry
 - direct agent mention syntax
-- `/createrole`, `/pipeline`, `/council`, `/review`, compaction, and dispatch parsing
+- `/pipeline`, `/council`, `/review` and compaction parsing
 - insertion UI vs execution path separation
 
 ## Primary Modules
@@ -13,8 +13,6 @@ This document covers the chat-composer command surface:
 - `src/renderer/components/chat/ChatComposerDraftTextarea.jsx`
 - `src/renderer/components/chat/use-chat-panel-composer-actions.mjs`
 - `src/renderer/components/chat/direct-agent-command-parser.mjs`
-- `src/renderer/components/chat/role-command-parser.mjs`
-- `src/renderer/components/chat/dispatch-command-parser.mjs`
 - `src/renderer/components/chat/pipeline-command-parser.mjs`
 - `src/renderer/components/chat/council-command-parser.mjs`
 - `src/renderer/components/chat/review-command-parser.mjs`
@@ -43,14 +41,13 @@ Each command entry defines:
 
 Current top-level slash commands:
 - `/compact`
-- `/compact-threshold`
+- `/auto-compact`
 - `/agent`
 - `/agents`
-- `/createrole`
-- `/dispatch`
 - `/pipeline`
 - `/council`
 - `/review`
+- `/shortcuts`
 
 Registry helpers:
 - `resolveSlashCommandQuery()`
@@ -70,34 +67,20 @@ flowchart TD
 ```
 
 ## Direct Agent Mentions
-Direct agent dispatch uses `direct-agent-command-parser.mjs`, not `role-command-parser.mjs`.
+Direct agent dispatch uses `direct-agent-command-parser.mjs`.
 
 Supported direct mention syntax:
 - `@roleId <instruction>`
-- `@{Role Name} <instruction>`
+- Role selections from the composer pickers are stored as structured role IDs, separately from instruction text. Typed or pasted `@{...}` stays literal, including Git reflogs and PowerShell hashtables.
 - repeated mentions for fanout
 
 It also supports explicit slash delegation:
 - `/agent <role> :: <instruction>`
 - `/agents <role1>, <role2> :: <instruction>`
 
-`ComposerAgentQuickMenu.jsx` exists to insert those mentions from UI without forcing the user to remember the exact role id/name syntax.
+`ComposerAgentQuickMenu.jsx` selects structured role targets without changing instruction text. Role chips can be removed independently; draft and sent-message metadata retain the selected IDs.
 
-## `/createrole`
-`role-command-parser.mjs` only owns `/createrole`.
-
-It parses:
-- `/createrole <free-text description>`
-
-Then `buildRoleGenerationPrompts()` generates a model-facing JSON-only prompt to produce a new role definition candidate.
-
-Important:
-- `@mentions` are for dispatching to existing roles
-- `/createrole` is for generating a new role definition
-
-## Dispatch, Pipeline, Council, Review
-- `dispatch-command-parser.mjs`
-  - decomposes a task into multiple role-targeted sub-tasks
+## Pipeline, Council, Review
 - `pipeline-command-parser.mjs`
   - supports `/pipeline list`
   - supports `/pipeline <pipelineId> [context]`
@@ -108,13 +91,17 @@ Important:
 
 These parsers do not own the transport. They only produce a normalized command payload for the send-action layer.
 
+A `/pipeline <id>`, `/review` or `/council` send is one normal chat turn carrying `turnOptions.requiredCommand`.
+Before the model answers, `src/main/chat/required-command.mjs` runs the workflow or council in that turn (its agents
+show in the turn's stream) and hands the results to the model as an ADDOM notice, recorded as `command_result`. The
+model then answers with the turn's normal instructions and tools. A built-in workflow step with no saved agent of its
+name runs on its built-in template, on the chat's current model. A failed run ends the turn with its error.
+
 ## Execution Layer
 `use-chat-panel-composer-actions.mjs` is the central dispatcher. It decides whether the composer text should:
 - send a normal chat turn
 - run compaction
 - dispatch direct agents
-- generate a role
-- decompose a dispatch
 - execute a pipeline
 - start a council run
 - invoke the review workflow

@@ -1,11 +1,6 @@
 import { create } from 'zustand'
-import {
-  preloadCriticalWorkspacePanelChunks,
-  preloadSecondaryWorkspacePanelChunks,
-} from '../workspace-panel-loaders.mjs'
 import useArtifactsStore from './useArtifactsStore.js'
 import useEditorStore from './useEditorStore.js'
-import useMemoryStore from './useMemoryStore.js'
 import useSettingsStore from './useSettingsStore.js'
 
 let workspaceBootSequence = 0
@@ -23,7 +18,6 @@ const useWorkspaceBootStore = create((set, get) => ({
     workspaceBootSequence += 1
     useArtifactsStore.getState().resetFiles?.()
     useEditorStore.getState().resetTree?.()
-    useMemoryStore.getState().resetProjectState?.()
     useSettingsStore.getState().resetProjectSettingsCaches?.()
     set({
       bootProjectFolder: '',
@@ -67,12 +61,10 @@ const useWorkspaceBootStore = create((set, get) => ({
       error: '',
     })
 
-    const criticalPanelChunksPromise = preloadCriticalWorkspacePanelChunks()
-
+    // Only what the first screen shows. The file tree and memory list load when the Editor or
+    // Memory panel opens, and panel code loads on first open or when the renderer is idle.
     const criticalResults = await Promise.allSettled([
-      useEditorStore.getState().loadTree(normalizedProjectFolder, { throwOnError: true }),
       useArtifactsStore.getState().loadFiles(normalizedProjectFolder, { throwOnError: true }),
-      useMemoryStore.getState().loadNodes(normalizedProjectFolder, { throwOnError: true }),
       useSettingsStore.getState().ensureCoreSettingsHydrated({ throwOnError: true }),
     ])
 
@@ -97,8 +89,6 @@ const useWorkspaceBootStore = create((set, get) => ({
     })
 
     void Promise.allSettled([
-      criticalPanelChunksPromise,
-      preloadSecondaryWorkspacePanelChunks(),
       useSettingsStore.getState().hydrateProjectSettingsCaches({
         activeProjectId: normalizedProjectId,
         includeRemoteOpenAIAssets: false,

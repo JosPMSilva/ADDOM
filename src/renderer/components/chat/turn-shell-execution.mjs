@@ -1,6 +1,5 @@
 /**
- * Mirrors LiveExecutionStreamBlock's "would render something" gate so TurnShell
- * does not reserve an empty execution slot (phantom space-y gap).
+ * Every identified turn has status chrome, including tool-free answers.
  */
 export function shouldRenderExecutionTurn(
   turn = null,
@@ -11,6 +10,7 @@ export function shouldRenderExecutionTurn(
 ) {
   if (!turn || typeof turn !== 'object') return false
   const status = String(turn.status || (isLiveTurn ? 'active' : '')).trim().toLowerCase()
+  if (String(turn.turnId || '').trim() && status) return true
   if (isLiveTurn || status === 'active') return true
   if (status === 'interrupted' && canContinueInterrupted) return true
 

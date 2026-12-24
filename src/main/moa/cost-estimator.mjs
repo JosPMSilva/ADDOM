@@ -30,7 +30,7 @@ function getRegistryPricingMeta(providerId = '', model = '') {
   }
 }
 
-function estimateTaskTokens(task = {}, strategy = 'balanced') {
+function estimateTaskTokens(task = {}) {
   const promptChars = (
     clean(task.instruction).length
     + String(task.injected_context ?? '').length
@@ -40,8 +40,6 @@ function estimateTaskTokens(task = {}, strategy = 'balanced') {
 
   const formatHint = clean(task.expected_output_format).toLowerCase()
   let outputBase = 650
-  if (strategy === 'minimal') outputBase = 350
-  if (strategy === 'deep_review') outputBase = 900
   if (formatHint.includes('json') || formatHint.includes('bullet')) {
     outputBase = Math.max(220, Math.round(outputBase * 0.75))
   }
@@ -59,7 +57,6 @@ function estimateTaskTokens(task = {}, strategy = 'balanced') {
 export function estimateDelegationCost({
   tasks = [],
   roles = [],
-  strategy = 'balanced',
   pricingProfiles = [],
 } = {}) {
   const taskRows = Array.isArray(tasks) ? tasks : []
@@ -69,7 +66,7 @@ export function estimateDelegationCost({
     const role = resolveRoleByIdentity(task, roleRows)
     const providerId = clean(role?.providerId)
     const model = clean(role?.model)
-    const estimate = estimateTaskTokens(task, strategy)
+    const estimate = estimateTaskTokens(task)
     const profile = findPricingProfile(pricingProfiles, providerId, model)
     const registryPricingMeta = getRegistryPricingMeta(providerId, model)
 
@@ -143,7 +140,6 @@ export function estimateDelegationCost({
   )]
 
   return {
-    strategy: clean(strategy) || 'balanced',
     perTask,
     estimatedTokens: Number(totals.totalTokens || 0),
     estimatedUsd,

@@ -15,7 +15,7 @@ test('MoA curated skill catalog entries have focused role contracts', () => {
     assert.ok(skill.id.length > 0)
     assert.equal(typeof skill.description, 'string')
     assert.ok(skill.description.length >= 40, `${skill.id} description is too weak`)
-    assert.match(skill.description, /Use when/i, `${skill.id} description lacks routing guidance`)
+    assert.match(skill.description, /Use it to /, `${skill.id} description lacks routing guidance`)
     assert.equal(typeof skill.defaultSystemPrompt, 'string')
     assert.ok(skill.defaultSystemPrompt.length >= 250, `${skill.id} prompt is too weak`)
     assert.ok(skill.defaultSystemPrompt.length <= 2000, `${skill.id} prompt exceeds role prompt cap`)

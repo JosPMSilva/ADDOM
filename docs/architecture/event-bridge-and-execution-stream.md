@@ -51,6 +51,12 @@ flowchart TD
 ## Stream Runtime
 `chat-event-bridge-stream-runtime.mjs` maintains independent text and reasoning buffers per message id.
 
+Providers without explicit text phases stream into the reply immediately. If the round
+finishes with a tool call, a `chat:chunk` replacement clears that provisional reply and
+the text is retained as execution commentary. Terminal replies never inherit earlier
+tool narration based on their length. Interrupted replies retain their delivered text:
+cancellations persist an assistant message, and failures carry partial text in the error.
+
 It tracks:
 - `startedAt`
 - `firstTextChunkAt`

@@ -60,7 +60,7 @@ test('preview flattening does not truncate when maxRows is omitted', () => {
   assert.notEqual(rows.at(-1)?.text, 'Diff preview truncated.')
 })
 
-test('collapsed unmodified regions keep hiddenLines so DiffLine can expand them', () => {
+test('collapsed unchanged regions keep hiddenLines so DiffLine can expand them', () => {
   const before = Array.from({ length: 20 }, (_, index) => `line-${index + 1}`).join('\n')
   const after = before.split('\n').map((line, index) => (index === 10 ? 'CHANGED' : line)).join('\n')
   const rows = flattenLineDiffSegmentsToPreviewRows(computeLineDiff(before, after))
@@ -68,7 +68,7 @@ test('collapsed unmodified regions keep hiddenLines so DiffLine can expand them'
 
   assert.ok(ellipsisRows.length > 0)
   for (const row of ellipsisRows) {
-    assert.match(String(row.text || ''), /unmodified lines/)
+    assert.match(String(row.text || ''), /unchanged lines/)
     assert.ok(Array.isArray(row.hiddenLines))
     assert.ok(row.hiddenLines.length > 0)
     assert.equal(
@@ -76,4 +76,21 @@ test('collapsed unmodified regions keep hiddenLines so DiffLine can expand them'
       Number(String(row.text).match(/^(\d+)/)?.[1] || 0),
     )
   }
+})
+
+test('a gap between two Git blocks carries its line count, so the view can name it in the user\'s language', async () => {
+  const { buildPreviewRowsFromUnifiedDiff } = await import('../../src/renderer/components/chat/turn-file-changes.mjs')
+  const { buildChangesDiffDisplayRows } = await import('../../src/renderer/components/chat/changes-diff-display-rows.mjs')
+  const diff = '--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-a\n+A\n b\n@@ -47,2 +47,2 @@\n-c\n+C\n d\n'
+  const gaps = buildChangesDiffDisplayRows(buildPreviewRowsFromUnifiedDiff(diff)).filter((row) => row.kind === 'gap')
+  assert.deepEqual(gaps.map((row) => [row.hiddenCount, row.omittedCount]), [[0, 44]])
+})
+
+test('a final newline ends its line, and losing it changes that line', () => {
+  const kinds = (a, b) => flattenLineDiffSegmentsToPreviewRows(computeLineDiff(a, b)).map((row) => `${row.kind}:${row.text}`)
+  assert.deepEqual(kinds('gone\n', 'back\n'), ['delete:gone', 'add:back'])
+  assert.deepEqual(kinds('gone\n', 'back'), ['delete:gone', 'add:back'])
+  assert.deepEqual(kinds('', 'one\n'), ['add:one'])
+  assert.deepEqual(kinds('same\n', 'same'), ['delete:same', 'add:same'])
+  assert.deepEqual(kinds('a\n', 'a\n\n'), ['context:a', 'add:'])
 })

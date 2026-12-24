@@ -74,3 +74,10 @@ test('selector candidates include nth-of-type only when no stronger css selector
     },
   ])
 })
+
+test('selector candidates keep the spaces and line breaks an attribute really has', () => {
+  const selectorOf = (element) => buildSelectorCandidates({ tag: 'div', ...element })[0].selector
+  assert.equal(selectorOf({ id: 'Building works ' }), '[id="Building works "]')
+  assert.equal(selectorOf({ attributes: { 'aria-label': 'Two  spaces\nand a line' } }), '[aria-label="Two  spaces\\a and a line"]')
+  assert.equal(selectorOf({ id: 'plain' }), '#plain')
+})

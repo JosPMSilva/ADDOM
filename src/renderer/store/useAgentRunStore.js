@@ -1,33 +1,33 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { persist } from 'zustand/middleware'
+import { createCoalescedPersistStorage } from './coalesced-persist-storage.mjs'
 
-import { nodeKey, scopeKey } from './agents/agent-run-normalizers.mjs'
+import { nodeKey } from './agents/agent-run-normalizers.mjs'
 import {
   applyAgentEventBatch,
   createAgentRunState,
+  dropColdAgentRunScopes,
   hydrateAgentRunSnapshot,
+  hydrateAgentRunSnapshots,
   selectAgentNavigatorNode,
   updateAgentRunPresentation,
 } from './agents/agent-run-reducer.mjs'
+import { AGENT_PLACEMENT_PANEL, normalizeAgentPlacement, writeConversationDraft } from './agents/agent-conversation-placement-state.mjs'
 
 const STORAGE_KEY = 'addom-agent-run-presentation-v1'
 const MAX_TRANSCRIPT_ITEMS_PER_NODE = 500
-const fallbackStorage = {
-  getItem: () => null,
-  setItem: () => {},
-  removeItem: () => {},
-}
+const storage = createCoalescedPersistStorage(() => (typeof window !== 'undefined' ? window.localStorage : null))
 
-const storage = createJSONStorage(() => (
-  typeof window !== 'undefined' && window.localStorage
-    ? window.localStorage
-    : fallbackStorage
-))
-
-const useAgentRunStore = create(persist((set, get) => ({
+const useAgentRunStore = create(persist((set) => ({
   ...createAgentRunState(),
 
   hydrateRun: (snapshot) => set((state) => hydrateAgentRunSnapshot(state, snapshot)),
+
+  // A thread's runs in one update; runs of threads outside keepScopes (scope keys) leave memory.
+  hydrateRunsBatch: (snapshots = [], { keepScopes = null } = {}) => set((state) => {
+    const next = hydrateAgentRunSnapshots(state, snapshots)
+    return Array.isArray(keepScopes) ? dropColdAgentRunScopes(next, keepScopes) : next
+  }),
 
   applyEvents: (events = []) => set((state) => applyAgentEventBatch(state, events)),
 
@@ -71,50 +71,31 @@ const useAgentRunStore = create(persist((set, get) => ({
 
   selectNavigatorNode: (input = {}) => set((state) => selectAgentNavigatorNode(state, input)),
 
-  clearScope: ({ projectId, threadId } = {}) => set((state) => {
-    const key = scopeKey(projectId, threadId)
-    const runIds = new Set(state.runIdsByScope[key] || [])
-    if (runIds.size === 0) return state
-    const cleanRows = (index) => Object.fromEntries(
-      Object.entries(index).filter(([, row]) => !runIds.has(row?.runId)),
-    )
-    const cleanRunKeys = (index) => Object.fromEntries(
-      Object.entries(index).filter(([candidate]) => !runIds.has(candidate)),
-    )
-    return {
-      ...state,
-      runsById: Object.fromEntries(
-        Object.entries(state.runsById).filter(([runId]) => !runIds.has(runId)),
-      ),
-      nodesById: cleanRows(state.nodesById),
-      attemptsById: cleanRows(state.attemptsById),
-      approvalsById: cleanRows(state.approvalsById),
-      artifactsById: cleanRows(state.artifactsById),
-      lastSequenceByRun: cleanRunKeys(state.lastSequenceByRun),
-      nodeSequencesByRun: cleanRunKeys(state.nodeSequencesByRun),
-      gapByRun: cleanRunKeys(state.gapByRun),
-      pendingEventsByRun: cleanRunKeys(state.pendingEventsByRun),
-      runIdsByScope: Object.fromEntries(
-        Object.entries(state.runIdsByScope).filter(([candidate]) => candidate !== key),
-      ),
-      activeRunIdsByScope: Object.fromEntries(
-        Object.entries(state.activeRunIdsByScope).filter(([candidate]) => candidate !== key),
-      ),
-    }
-  }),
+  conversationPlacement: AGENT_PLACEMENT_PANEL,
+  setConversationPlacement: (value) => set({ conversationPlacement: normalizeAgentPlacement(value) }),
+
+  // Set only when the reader opens or moves an agent: one restored at launch must not take the focus.
+  conversationFocus: '',
+  requestConversationFocus: (target = '') => set({ conversationFocus: String(target || '') }),
+
+  // Kept outside the view, so moving between the panel and the full view loses no unsent text.
+  conversationDrafts: {},
+  setConversationDraft: (key, next) => set((state) => ({
+    conversationDrafts: writeConversationDraft(state.conversationDrafts, key, next),
+  })),
 
   reset: () => set({ ...createAgentRunState() }),
-
-  getGap: (runId) => get().gapByRun[String(runId || '')] || null,
 }), {
   name: STORAGE_KEY,
   storage,
   partialize: (state) => ({
     presentationByScope: state.presentationByScope,
+    conversationPlacement: state.conversationPlacement,
   }),
   merge: (persisted, current) => ({
     ...current,
     presentationByScope: persisted?.presentationByScope || {},
+    conversationPlacement: normalizeAgentPlacement(persisted?.conversationPlacement),
   }),
 }))
 

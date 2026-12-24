@@ -1,4 +1,4 @@
-import { formatDurationMs, formatTime } from '../../i18n/formatters.mjs'
+import { formatDurationMs, formatNumber, formatTime } from '../../i18n/formatters.mjs'
 import i18n from '../../i18n/init.mjs'
 import { createRendererTranslator } from '../../i18n/index.mjs'
 
@@ -9,84 +9,14 @@ function getRendererTranslator() {
   })
 }
 
-export const CHAT_TIMELINE_WINDOW_SIZE = 320
-export const CHAT_TIMELINE_WINDOW_STEP = 240
 export const CHAT_PERF_SAMPLE_LIMIT = 240
 export const CHAT_DRAFT_STORAGE_KEY = 'addom-chat-draft-by-thread-v1'
 export const CHAT_DRAFT_SAVE_DEBOUNCE_MS = 320
-
-export function normalizeStringArray(value, max = 12) {
-  if (!Array.isArray(value)) return []
-  const out = []
-  const seen = new Set()
-  for (const item of value) {
-    if (out.length >= max) break
-    const s = String(item ?? '').trim()
-    if (!s || seen.has(s.toLowerCase())) continue
-    seen.add(s.toLowerCase())
-    out.push(s)
-  }
-  return out
-}
-
-export function normalizeInteger(value, { min = null, max = null } = {}) {
-  const n = Number(value)
-  if (!Number.isFinite(n)) return null
-  let out = Math.round(n)
-  if (Number.isFinite(min)) out = Math.max(min, out)
-  if (Number.isFinite(max)) out = Math.min(max, out)
-  return out
-}
-
-export function normalizeRequestLimit(value, fallback = 12) {
-  const n = normalizeInteger(value, { min: 1, max: 40 })
-  return Number.isFinite(n) ? n : fallback
-}
-
-export function truncate(text, maxLen) {
-  const s = String(text ?? '')
-  return s.length > maxLen ? `${s.slice(0, maxLen)}...` : s
-}
-
-export function describeMemoryFilters(request = {}) {
-  const parts = []
-  if (Number.isFinite(request.sortIdFrom)) parts.push(`sortIdFrom=#${request.sortIdFrom}`)
-  if (Number.isFinite(request.sortIdTo)) parts.push(`sortIdTo=#${request.sortIdTo}`)
-  if (request.tags?.length) parts.push(`tags=[${request.tags.join(', ')}]`)
-  if (request.sources?.length) parts.push(`sources=[${request.sources.join(', ')}]`)
-  if (Number.isFinite(request.limit)) parts.push(`limit=${request.limit}`)
-  return parts
-}
-
-export function describeArtifactFilters(request = {}) {
-  const parts = []
-  if (request.filePaths?.length) parts.push(`filePaths=[${request.filePaths.join(', ')}]`)
-  if (request.includeRevisions === false) parts.push('includeRevisions=false')
-  if (Number.isFinite(request.revisionsPerFile)) parts.push(`revisionsPerFile=${request.revisionsPerFile}`)
-  if (Number.isFinite(request.fromRev)) parts.push(`fromRev=${request.fromRev}`)
-  if (Number.isFinite(request.toRev)) parts.push(`toRev=${request.toRev}`)
-  if (Number.isFinite(request.limit)) parts.push(`limit=${request.limit}`)
-  return parts
-}
 
 export function trimResultText(value, maxChars = 1200) {
   const s = String(value ?? '').trim()
   if (!s) return ''
   return s.length > maxChars ? `${s.slice(0, maxChars)}\n... [truncated]` : s
-}
-
-export function getLatestAssistantNote(messages, maxChars = 4000) {
-  if (!Array.isArray(messages) || messages.length === 0) return { messageId: '', note: '' }
-  const lastAssistant = [...messages]
-    .reverse()
-    .find((m) => m?.role === 'assistant' && String(m?.content ?? '').trim().length > 0)
-  if (!lastAssistant) return { messageId: '', note: '' }
-  const note = String(lastAssistant.content ?? '').trim()
-  if (!note) return { messageId: '', note: '' }
-  return {
-    messageId: String(lastAssistant.id ?? '').trim(),
-    note: note.length > maxChars ? `${note.slice(0, maxChars)}...` : note,
-  }
 }
 
 export function formatToolExecutionLabel(toolName, toolInput = {}) {
@@ -245,7 +175,8 @@ export function formatTimestamp(ts) {
 export function formatTokenCompact(value) {
   const n = Number(value)
   if (!Number.isFinite(n) || n <= 0) return '0'
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`
-  return String(Math.round(n))
+  const options = { minimumFractionDigits: 1, maximumFractionDigits: 1 }
+  if (n >= 1_000_000) return `${formatNumber(n / 1_000_000, options)}M`
+  if (n >= 1_000) return `${formatNumber(n / 1_000, options)}k`
+  return formatNumber(Math.round(n))
 }

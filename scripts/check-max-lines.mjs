@@ -12,16 +12,13 @@ const IGNORE_DIRS = new Set(['node_modules', '.git', 'dist', 'dist-electron', '.
 const GENERATED_PATH_PREFIXES = [
   'src/common/api-clients/generated/',
   'src/preload/generated/',
-  'src/renderer/styles/phosphor/',
 ]
 
-// Temporary source baseline. Each entry must include a reason and a current cap
-// so legacy hotspots cannot keep growing while follow-up decomposition proceeds.
+// Files already over the limit when this check began. Each entry needs a reason and a cap, so a
+// file can shrink but not grow.
 const GRANDFATHERED_MAX_LINES = new Map([
-  ['src/renderer/content/instructions-catalog-i18n.mjs', { max: 1176, reason: 'Legacy localized catalog hotspot pending follow-up decomposition.' }],
   ['src/renderer/store/editor-git-diff-store.js', { max: 1043, reason: 'Legacy source hotspot pending follow-up decomposition.' }],
-  ['src/renderer/components/terminal/use-xterm-viewport.js', { max: 1034, reason: 'Legacy terminal viewport hotspot pending follow-up decomposition.' }],
-  ['src/renderer/components/CommandPalette.jsx', { max: 865, reason: 'Legacy source hotspot pending follow-up decomposition.' }],
+  ['src/renderer/components/terminal/use-xterm-viewport.js', { max: 1015, reason: 'Legacy terminal viewport hotspot pending follow-up decomposition.' }],
   ['src/renderer/components/terminal/TerminalViewport.jsx', { max: 885, reason: 'Legacy terminal surface hotspot pending follow-up decomposition.' }],
 ])
 

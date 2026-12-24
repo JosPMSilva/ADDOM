@@ -1,7 +1,20 @@
+import { getWorkspaceThreadDisplayTitle } from '../workspace/workspace-thread-display-title.mjs'
 import { useCallback } from 'react'
 import { prepareWorkspaceDisposalIntent } from '../workspace/workspace-disposal-intent.mjs'
+import { backgroundJobsDialogDetails } from '../workspace/background-job-lines.mjs'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
-import { requestAppConfirm } from '../../store/useAppStore.js'
+import { requestAppAlert, requestAppConfirm } from '../../store/useAppStore.js'
+
+const QUOTED_TITLE_MAX_CHARS = 60
+
+// A long title quoted in a sentence ends at a word with an ellipsis, so the sentence still reads.
+export function quotedThreadTitle(title = '') {
+  const text = String(title || '').replace(/\s+/g, ' ').trim()
+  if (text.length <= QUOTED_TITLE_MAX_CHARS) return text
+  const cut = text.slice(0, QUOTED_TITLE_MAX_CHARS)
+  const wordEnd = cut.lastIndexOf(' ')
+  return `${(wordEnd > QUOTED_TITLE_MAX_CHARS / 2 ? cut.slice(0, wordEnd) : cut).replace(/[\s.,;:!?(–-]+$/u, '')}…`
+}
 
 export function useChatPanelThreadActions({
   activeThreadId = '',
@@ -13,7 +26,7 @@ export function useChatPanelThreadActions({
   clearToolActivity = () => {},
   setCreateThreadModalOpen = () => {},
   setNewThreadTitle = () => {},
-  newThreadTitle = 'New Thread',
+  newThreadTitle = '',
   setRenameThreadModalOpen = () => {},
   setRenameThreadTitle = () => {},
   renameThreadTitle = '',
@@ -28,7 +41,7 @@ export function useChatPanelThreadActions({
       scope: 'thread',
       threadId: activeThreadId,
     })
-    const currentTitle = String(activeThread?.title || '').trim()
+    const currentTitle = activeThread ? quotedThreadTitle(getWorkspaceThreadDisplayTitle(activeThread, t)) : ''
     const confirmed = await requestAppConfirm({
       title: t('chat.threadModals.clear.deleteTitle', { defaultValue: 'Delete thread?' }),
       message: intent.stopActive
@@ -39,6 +52,7 @@ export function useChatPanelThreadActions({
             defaultValue: 'This thread{{threadTitle}} will be removed from ADDOM. Project Memory and Artifacts remain available, and no project files are changed.',
             threadTitle: currentTitle ? ` (“${currentTitle}”)` : '',
           }),
+      ...backgroundJobsDialogDetails(intent.backgroundJobs, t),
       confirmLabel: intent.stopActive
         ? t('workspaceDisposal.stopAndDelete', { defaultValue: 'Stop and delete' })
         : t('chat.threadModals.clear.deleteConfirm', { defaultValue: 'Delete thread' }),
@@ -48,8 +62,24 @@ export function useChatPanelThreadActions({
     if (!confirmed) return
 
     const targetThreadId = activeThreadId
-    const result = await deleteCurrentThread({ stopActive: intent.stopActive })
-    if (!result?.ok) return
+    const result = await deleteCurrentThread({ stopActive: intent.stopActive, reportError: false })
+    if (result?.error === 'background_jobs_stop_failed') {
+      await requestAppAlert({
+        title: t('workspaceDisposal.threadDeleteStopFailedTitle', { defaultValue: 'Could not delete thread' }),
+        message: t('workspaceDisposal.backgroundJobsStopFailed', {
+          defaultValue: 'Some background commands could not be stopped, so nothing was changed.',
+        }),
+        ...backgroundJobsDialogDetails(result.backgroundJobs, t, false),
+      })
+      return
+    }
+    if (!result?.ok) {
+      await requestAppAlert({
+        title: t('workspaceDisposal.threadDeleteStopFailedTitle', { defaultValue: 'Could not delete thread' }),
+        message: t('workspaceDisposal.threadDeleteFailed', { defaultValue: 'Nothing was deleted. Please try again.' }),
+      })
+      return
+    }
     clearToolActivity(targetThreadId)
   }, [activeThread, activeThreadId, clearToolActivity, deleteCurrentThread, t])
 
@@ -60,33 +90,33 @@ export function useChatPanelThreadActions({
   }, [activeThreadId, setActiveThread])
 
   const handleCreateThread = useCallback(async () => {
-    setNewThreadTitle('New Thread')
+    setNewThreadTitle('')
     setCreateThreadModalOpen(true)
   }, [setNewThreadTitle, setCreateThreadModalOpen])
 
   const handleCreateThreadSubmit = useCallback(async () => {
-    const title = String(newThreadTitle ?? '').trim() || 'New Thread'
-    await createThread(title)
+    const enteredTitle = String(newThreadTitle ?? '').trim()
+    await createThread(enteredTitle || 'New Thread', { titleSource: enteredTitle ? 'manual' : 'default' })
     setCreateThreadModalOpen(false)
-    setNewThreadTitle('New Thread')
+    setNewThreadTitle('')
   }, [createThread, newThreadTitle, setCreateThreadModalOpen, setNewThreadTitle])
 
   const handleRenameThread = useCallback(async () => {
     if (!activeThreadId) return
-    const currentTitle = String(activeThread?.title || '').trim() || 'Thread'
+    const currentTitle = getWorkspaceThreadDisplayTitle(activeThread, t)
     setRenameThreadTitle(currentTitle)
     setRenameThreadModalOpen(true)
-  }, [activeThreadId, activeThread, setRenameThreadTitle, setRenameThreadModalOpen])
+  }, [activeThreadId, activeThread, setRenameThreadTitle, setRenameThreadModalOpen, t])
 
   const handleRenameThreadSubmit = useCallback(async () => {
-    const currentTitle = String(activeThread?.title || '').trim() || 'Thread'
+    const currentTitle = getWorkspaceThreadDisplayTitle(activeThread, t)
     const clean = String(renameThreadTitle || '').trim()
     if (!clean) return
     if (clean !== currentTitle) {
       await renameCurrentThread(clean)
     }
     setRenameThreadModalOpen(false)
-  }, [activeThread, renameCurrentThread, renameThreadTitle, setRenameThreadModalOpen])
+  }, [activeThread, renameCurrentThread, renameThreadTitle, setRenameThreadModalOpen, t])
 
   return {
     handleThreadSelect,

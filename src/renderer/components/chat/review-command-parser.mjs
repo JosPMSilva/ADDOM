@@ -14,14 +14,6 @@ const REVIEW_COMMAND_RE = /^\/review(?:\s+(.+))?$/is
 
 /**
  * @param {string} text
- * @returns {boolean}
- */
-export function isReviewCommand(text) {
-    return REVIEW_COMMAND_RE.test(String(text || '').trim())
-}
-
-/**
- * @param {string} text
  * @returns {{ focus: string } | null}
  */
 export function parseReviewCommand(text) {

@@ -9,6 +9,7 @@ import {
   recoverAgentRunProjections,
 } from '../../src/main/agents/agent-recovery.mjs'
 import { createAgentRunRepository } from '../../src/main/agents/agent-run-repository.mjs'
+import { finalizeInterruptedManagedRuns } from '../../src/main/agents/agent-managed-restart-finalization.mjs'
 import { runMigrations } from '../../src/main/memory/db-migrations.mjs'
 import {
   AGENT_TEST_TIMESTAMP,
@@ -135,6 +136,10 @@ test('native provider-ahead and unverified terminal evidence remains degraded be
     assert.equal(recovery[0].classification, 'interrupted')
     assert.equal(recovery[0].reconciliationStatus, 'provider_ahead')
     assert.equal(recovery[0].requiresProviderReconciliation, true)
+    assert.deepEqual(finalizeInterruptedManagedRuns({ db, registry: { list: () => [] },
+      runService: { cancelAttempts: () => assert.fail('Native evidence still requires reconciliation') },
+      conversationLifecycle: { cancelMany: () => assert.fail('Native conversations must remain intact') },
+    }), [])
 
     const unverifiedAttempt = makeAgentAttempt('agent_root', {
       status: 'completed',

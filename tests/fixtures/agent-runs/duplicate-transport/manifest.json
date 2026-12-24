@@ -6,7 +6,7 @@
   "providerRuntimeClass": "provider_transport_normalization",
   "synthetic": false,
   "networkRequired": false,
-  "sourceReferences": ["tests/integration/cursor-agent-event-mapper.test.mjs", "tests/integration/live-execution-canonical-reducer.test.mjs"],
+  "sourceReferences": ["tests/integration/live-execution-canonical-reducer.test.mjs"],
   "sanitization": { "method": "manual_shape_extraction", "privatePromptRemoved": true, "identifiersPlaceholdered": true, "pathsNormalized": true },
   "contentHashAlgorithm": "sha256-canonical-json-v1",
   "contentHash": "2c64c59be47302bff611291509344e06ab74771338572284b4ee961ca7d1f012",

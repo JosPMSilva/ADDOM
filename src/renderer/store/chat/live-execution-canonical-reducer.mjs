@@ -4,7 +4,8 @@ import {
   extractToolIdentityDetail,
   isPlaceholderToolInputDetail,
 } from '../../../common/chat/tool-identity.mjs'
-import { mergeReasoningChunks } from './live-execution-store-reasoning.mjs'
+import { turnList, turnMap } from './live-execution-draft.mjs'
+import { appendReasoningChunk, mergeReasoningChunks } from './live-execution-store-reasoning.mjs'
 import { stripLeakedAssistantAnswerFromExecutionDetail } from './execution-answer-leak.mjs'
 import {
   clearPendingReasoningSegmentBump,
@@ -54,7 +55,7 @@ function resolveFullToolIdentity(toolInput = null, toolKind = '') {
   if (kind.startsWith('file_')) {
     return String(args.path ?? args.filePath ?? args.file_path ?? args.targetFile ?? args.target_file ?? '')
   }
-  if (kind === 'search' || kind === 'web') {
+  if (kind === 'search' || kind === 'web' || kind === 'web_search' || kind === 'conversation_search') {
     return String(args.query ?? args.url ?? args.pattern ?? args.glob ?? args.globPattern ?? '')
   }
   return ''
@@ -98,22 +99,18 @@ function cloneTurn(turn = {}, event = {}) {
     terminalState: String(turn?.terminalState || ''),
     createdAt: Number(turn?.createdAt || emittedAt) || emittedAt,
     updatedAt: Number(turn?.updatedAt || emittedAt) || emittedAt,
-    itemOrder: Array.isArray(turn?.itemOrder) ? [...turn.itemOrder] : [],
-    sessionsById: turn?.sessionsById && typeof turn.sessionsById === 'object'
-      ? { ...turn.sessionsById }
-      : {},
-    reasoningById: turn?.reasoningById && typeof turn.reasoningById === 'object'
-      ? { ...turn.reasoningById }
-      : {},
-    diagnosticsById: turn?.diagnosticsById && typeof turn.diagnosticsById === 'object'
-      ? { ...turn.diagnosticsById }
-      : {},
-    fileChangesById: turn?.fileChangesById && typeof turn.fileChangesById === 'object'
-      ? { ...turn.fileChangesById }
-      : {},
-    seenEventIds: turn?.seenEventIds && typeof turn.seenEventIds === 'object'
-      ? { ...turn.seenEventIds }
-      : {},
+    // Collections stay shared across events and copy-on-write only when modified, so a 32 ms
+    // reasoning chunk on a 400+ tool turn does not clone sessionsById or itemOrder every flush.
+    itemOrder: Array.isArray(turn?.itemOrder) ? turn.itemOrder : [],
+    sessionsById: turn?.sessionsById && typeof turn.sessionsById === 'object' ? turn.sessionsById : {},
+    reasoningById: turn?.reasoningById && typeof turn.reasoningById === 'object' ? turn.reasoningById : {},
+    diagnosticsById: turn?.diagnosticsById && typeof turn.diagnosticsById === 'object' ? turn.diagnosticsById : {},
+    fileChangesById: turn?.fileChangesById && typeof turn.fileChangesById === 'object' ? turn.fileChangesById : {},
+    userMessagesById: turn?.userMessagesById && typeof turn.userMessagesById === 'object' ? turn.userMessagesById : {},
+    compactionsById: turn?.compactionsById && typeof turn.compactionsById === 'object' ? turn.compactionsById : {},
+    activeCompactionId: String(turn?.activeCompactionId || ''),
+    // Copied only when an event adds to it; most streamed events do not.
+    seenEventIds: turn?.seenEventIds && typeof turn.seenEventIds === 'object' ? turn.seenEventIds : {},
     executionReasoningSegment: Math.max(0, Number(turn?.executionReasoningSegment || 0) || 0),
     pendingReasoningSegmentBump: turn?.pendingReasoningSegmentBump === true,
   }
@@ -121,6 +118,7 @@ function cloneTurn(turn = {}, event = {}) {
 
 function withItem(turn, itemId) {
   if (!itemId || turn.itemOrder.includes(itemId)) return
+  turn.itemOrder = turnList(turn.itemOrder)
   const sourceTimestamp = (candidateId) => {
     if (candidateId.startsWith('tool:')) {
       return Number(turn.sessionsById?.[candidateId.slice('tool:'.length)]?.startedAt || 0) || 0
@@ -128,6 +126,10 @@ function withItem(turn, itemId) {
     if (candidateId.startsWith('reasoning:')) {
       return Number(turn.reasoningById?.[candidateId.slice('reasoning:'.length)]?.createdAt || 0) || 0
     }
+    if (candidateId.startsWith('user_message:')) {
+      return Number(turn.userMessagesById?.[candidateId.slice('user_message:'.length)]?.emittedAt || 0) || 0
+    }
+    if (candidateId.startsWith('compaction:')) return Number(turn.compactionsById?.[candidateId]?.startedAt || 0) || 0
     return 0
   }
   const emittedAt = sourceTimestamp(itemId)
@@ -146,6 +148,53 @@ function withItem(turn, itemId) {
   else turn.itemOrder.splice(insertionIndex, 0, itemId)
 }
 
+function dropActiveCompaction(turn) {
+  const id = turn.activeCompactionId
+  if (!id) return
+  turn.itemOrder = turn.itemOrder.filter((itemId) => itemId !== id)
+  turn.compactionsById = turnMap(turn.compactionsById)
+  delete turn.compactionsById[id]
+  turn.activeCompactionId = ''
+}
+
+// One row per compaction, where it happened. The running row shows while the summary is made;
+// the committed checkpoint takes over the same row. A summary that commits nothing leaves no row.
+function reduceCompactionEvent(turn, event) {
+  const { phase, key, result } = event.compaction || {}
+  const active = turn.activeCompactionId ? turn.compactionsById[turn.activeCompactionId] : null
+  if (phase === 'running') {
+    if (active) return
+    const id = `compaction:running:${event.emittedAt || turn.itemOrder.length}`
+    turn.compactionsById = turnMap(turn.compactionsById)
+    turn.compactionsById[id] = { id, phase: 'running', startedAt: event.emittedAt }
+    turn.activeCompactionId = id
+    withItem(turn, id)
+    return
+  }
+  if (phase === 'summarized') {
+    if (active) {
+      turn.compactionsById = turnMap(turn.compactionsById)
+      turn.compactionsById[active.id] = { ...active, phase: 'summarized' }
+    }
+    return
+  }
+  if (phase === 'skipped') {
+    dropActiveCompaction(turn)
+    return
+  }
+  const id = `compaction:${key}`
+  if (phase !== 'applied' || turn.compactionsById[id]) return
+  turn.compactionsById = turnMap(turn.compactionsById)
+  turn.compactionsById[id] = { id, phase: 'applied', startedAt: active?.startedAt || event.emittedAt, result: result || null }
+  if (!active) {
+    withItem(turn, id)
+    return
+  }
+  turn.itemOrder = turn.itemOrder.map((itemId) => (itemId === active.id ? id : itemId))
+  delete turn.compactionsById[active.id]
+  turn.activeCompactionId = ''
+}
+
 function ensureSession(turn, event) {
   const sessionId = event.sessionId
   if (!sessionId) return null
@@ -156,14 +205,22 @@ function ensureSession(turn, event) {
         id: sessionId,
         toolKind: event.toolKind,
         state: 'active',
-        startedAt: event.emittedAt,
+        startedAt: Number(event.startedAt || event.emittedAt) || event.emittedAt,
         completedAt: 0,
         inputDetail: '',
         detail: '',
         outputs: [],
         diagnosticIds: [],
       }
-  if (!session.toolKind && event.toolKind) session.toolKind = event.toolKind
+  // A saved turn can start a tool with a bare "pending" event that has no name yet, so its
+  // kind is the generic "tool". A later event that names the tool sets the real kind.
+  if (event.toolKind && (!session.toolKind || (session.toolKind === 'tool' && event.toolKind !== 'tool'))) {
+    session.toolKind = event.toolKind
+  }
+  if (event.toolName) session.toolName = event.toolName
+  if (event.agentName) session.agentName = event.agentName
+  if (!session.terminalAction && event.terminalAction) session.terminalAction = event.terminalAction
+  turn.sessionsById = turnMap(turn.sessionsById)
   turn.sessionsById[sessionId] = session
   withItem(turn, `tool:${sessionId}`)
   return session
@@ -178,8 +235,12 @@ function reduceToolEvent(turn, event, identity) {
   }
   if (event.kind === 'tool_started') {
     session.state = event.state || 'active'
-    session.startedAt = Number(session.startedAt || event.emittedAt) || event.emittedAt
-    // Never stick provider status placeholders as L2 identity; wait for real input.
+    if (event.toolInput && typeof event.toolInput === 'object') session.toolInput = event.toolInput
+    if (event.awaitingApproval === true) session.awaitingApproval = true
+    else delete session.awaitingApproval
+    if (Number(event.startedAt) > 0) session.startedAt = Number(event.startedAt)
+    else session.startedAt = Number(session.startedAt || event.emittedAt) || event.emittedAt
+    // Never keep a provider's status placeholder as the step's name; wait for real input.
     if (event.detail && !isPlaceholderToolInputDetail(event.detail)) {
       session.inputDetail = event.detail
     } else {
@@ -213,11 +274,33 @@ function reduceToolEvent(turn, event, identity) {
     return
   }
   session.state = event.state || 'succeeded'
+  delete session.awaitingApproval
+  if (event.denyReason) session.denyReason = event.denyReason
+  else delete session.denyReason
+  if (Number(event.startedAt) > 0) session.startedAt = Number(event.startedAt)
   session.completedAt = event.emittedAt
   if (event.detail) session.detail = event.detail
   const fullIdentity = resolveFullToolIdentity(event.toolInput, session.toolKind || event.toolKind)
   if (fullIdentity) session.fullIdentity = fullIdentity
+  if (event.toolInput && typeof event.toolInput === 'object') session.toolInput = event.toolInput
   const output = event.output && typeof event.output === 'object' ? event.output : null
+  if (output?.delegationId) session.delegationId = String(output.delegationId)
+  if (Array.isArray(output?.agentRunIds) && output.agentRunIds.length > 0) session.agentRunIds = [...output.agentRunIds]
+  session.failureClass = String(output?.failureClass || '')
+  session.failureStage = String(output?.failureStage || '')
+  session.failureReasonCode = String(output?.failureReasonCode || '')
+  session.capturedImageId = String(output?.capturedImageId || '')
+  session.createdFilePaths = Array.isArray(output?.createdFilePaths) ? output.createdFilePaths : []
+  // A delegation's counts come as one set (agentCount always, the others when non-zero) and replace
+  // the earlier set. An event without them, such as one helper's start or finish on the same step,
+  // leaves them as they were: a reloaded turn replays those after the delegation's result.
+  if (Number.isFinite(output?.agentCount)) {
+    session.agentCount = Math.max(0, output.agentCount)
+    for (const key of ['agentStarted', 'agentStopped', 'agentCutOff', 'agentFailed']) {
+      if (Number.isFinite(output?.[key])) session[key] = Math.max(0, output[key])
+      else delete session[key]
+    }
+  }
   const exitCode = output?.exitCode
   if (exitCode !== null && exitCode !== undefined && exitCode !== '' && Number.isFinite(Number(exitCode))) {
     session.exitCode = Number(exitCode)
@@ -226,6 +309,7 @@ function reduceToolEvent(turn, event, identity) {
   if (durationMs !== null && durationMs !== undefined && durationMs !== '' && Number.isFinite(Number(durationMs))) {
     session.durationMs = Number(durationMs)
   }
+  if (Number(output?.approvalWaitMs) > 0) session.approvalWaitMs = Number(output.approvalWaitMs)
   if (!session.inputDetail || isPlaceholderToolInputDetail(session.inputDetail)) {
     const extracted = extractToolIdentityDetail({
       detail: event.detail,
@@ -239,10 +323,7 @@ function reduceToolEvent(turn, event, identity) {
 
 function reduceReasoningEvent(turn, event) {
   const role = event.reasoningRole || 'commentary'
-  maybeApplyPendingReasoningSegmentBump(turn, {
-    emittedAt: event.emittedAt,
-    nextDetail: event.detail,
-  })
+  maybeApplyPendingReasoningSegmentBump(turn, { emittedAt: event.emittedAt })
   const segment = event.reasoningSegment == null
     ? Math.max(0, Number(turn.executionReasoningSegment || 0) || 0)
     : Math.max(0, Number(event.reasoningSegment) || 0)
@@ -264,16 +345,16 @@ function reduceReasoningEvent(turn, event) {
   const itemId = `reasoning:${messageId}`
   const existing = turn.reasoningById[messageId]
   const isStage = role === 'stage'
-  const chunks = isStage
-    ? [event.detail]
-    : (Array.isArray(existing?.chunks)
-      ? [...existing.chunks, event.detail]
-      : (existing?.detail ? [existing.detail, event.detail] : [event.detail]))
+  // The stored detail is the chunks merged so far: the new chunk is appended, not merged again.
+  const detail = isStage
+    ? event.detail
+    : appendReasoningChunk(mergeReasoningChunks([String(existing?.detail || '')]), event.detail)
+  turn.reasoningById = turnMap(turn.reasoningById)
   turn.reasoningById[messageId] = {
     id: messageId,
     role,
-    detail: isStage ? event.detail : mergeReasoningChunks(chunks),
-    ...(isStage ? {} : { chunks }),
+    detail,
+    ...(isStage ? {} : { chunks: [detail] }),
     createdAt: Number(existing?.createdAt || event.emittedAt) || event.emittedAt,
     updatedAt: event.emittedAt,
     state: event.state || 'active',
@@ -285,14 +366,42 @@ function reduceReasoningEvent(turn, event) {
 }
 
 function closeSessionsInTurn(turn, completedAt) {
+  let cloned = false
   for (const [sessionId, current] of Object.entries(turn.sessionsById)) {
     if (!['queued', 'active'].includes(String(current?.state || 'active'))) continue
+    if (!cloned) {
+      turn.sessionsById = turnMap(turn.sessionsById)
+      cloned = true
+    }
     turn.sessionsById[sessionId] = {
       ...cloneSession(current),
       state: 'interrupted',
       completedAt,
     }
   }
+}
+
+/**
+ * A delegation finishing inside a turn reports a provisional ending; the turn's own ending (completed,
+ * stopped, interrupted by quitting) replaces it, so the turn's time runs to its real end. A provisional
+ * ending never replaces a real one, and a real stop or quit is never replaced afterwards.
+ */
+function applyTurnEnding(turn, event) {
+  const emittedAt = Number(event.emittedAt || 0)
+  if (event.provisional === true) {
+    if (turn.finalEnding) return
+    turn.completedAt = Math.max(Number(turn.completedAt || 0), emittedAt)
+  } else {
+    if (turn.finalEnding && (turn.terminalState === 'cancelled' || turn.terminalState === 'interrupted')) return
+    turn.completedAt = turn.finalEnding && Number(turn.completedAt || 0) > 0
+      ? Math.min(turn.completedAt, emittedAt)
+      : emittedAt
+    turn.finalEnding = true
+  }
+  turn.terminalState = event.state
+  turn.status = TERMINAL_STATUS_BY_STATE[event.state]
+  closeSessionsInTurn(turn, turn.completedAt)
+  clearPendingReasoningSegmentBump(turn)
 }
 
 export function reduceCanonicalExecutionEvent(state = { turnsById: {}, turnOrder: [] }, input = {}) {
@@ -312,17 +421,28 @@ export function reduceCanonicalExecutionEvent(state = { turnsById: {}, turnOrder
     ...event,
     ...(providerId ? { providerId } : {}),
   })
-  if (identity && !usesOutputSequence) turn.seenEventIds[identity] = true
+  if (identity && !usesOutputSequence) {
+    turn.seenEventIds = turnMap(turn.seenEventIds)
+    turn.seenEventIds[identity] = true
+  }
   turn.updatedAt = Math.max(Number(turn.updatedAt || 0), Number(event.emittedAt || 0))
   if (providerId && !turn.providerId) {
     turn.providerId = providerId
   }
 
-  if (['tool_started', 'tool_output', 'tool_result'].includes(event.kind)) {
+  // A finished summary with no checkpoint by the time the turn moves on committed nothing.
+  if (['tool_started', 'reasoning_chunk', 'user_message'].includes(event.kind)
+    && turn.compactionsById[turn.activeCompactionId]?.phase === 'summarized') dropActiveCompaction(turn)
+  if (event.kind === 'turn_state' && event.terminal) dropActiveCompaction(turn)
+
+  if (event.kind === 'compaction') {
+    reduceCompactionEvent(turn, event)
+  } else if (['tool_started', 'tool_output', 'tool_result'].includes(event.kind)) {
     reduceToolEvent(turn, event, identity)
   } else if (event.kind === 'reasoning_chunk') {
     reduceReasoningEvent(turn, event)
   } else if (event.kind === 'diagnostic') {
+    turn.diagnosticsById = turnMap(turn.diagnosticsById)
     turn.diagnosticsById[identity] = {
       id: identity,
       severity: event.diagnosticSeverity || 'info',
@@ -333,9 +453,24 @@ export function reduceCanonicalExecutionEvent(state = { turnsById: {}, turnOrder
     if (event.sessionId && turn.sessionsById[event.sessionId]) {
       const session = cloneSession(turn.sessionsById[event.sessionId])
       if (!session.diagnosticIds.includes(identity)) session.diagnosticIds.push(identity)
+      turn.sessionsById = turnMap(turn.sessionsById)
       turn.sessionsById[event.sessionId] = session
     }
+  } else if (event.kind === 'user_message') {
+    const messageId = event.messageId || identity
+    const attachments = Array.isArray(event.attachments) ? event.attachments.filter(Boolean) : []
+    if (messageId && (event.detail.trim() || attachments.length > 0)) {
+      turn.userMessagesById = turnMap(turn.userMessagesById)
+      turn.userMessagesById[messageId] = {
+        id: messageId,
+        text: event.detail,
+        ...(attachments.length > 0 ? { attachments } : {}),
+        emittedAt: event.emittedAt,
+      }
+      withItem(turn, `user_message:${messageId}`)
+    }
   } else if (event.kind === 'file_change') {
+    turn.fileChangesById = turnMap(turn.fileChangesById)
     turn.fileChangesById[identity] = {
       id: identity,
       detail: event.detail,
@@ -344,15 +479,10 @@ export function reduceCanonicalExecutionEvent(state = { turnsById: {}, turnOrder
     }
   }
 
-  if (event.kind === 'turn_state' && event.terminal) {
-    turn.terminalState = event.state
-    turn.status = TERMINAL_STATUS_BY_STATE[event.state]
-    closeSessionsInTurn(turn, event.emittedAt)
-    clearPendingReasoningSegmentBump(turn)
-  }
+  if (event.kind === 'turn_state' && event.terminal) applyTurnEnding(turn, event)
 
-  const turnOrder = Array.isArray(state?.turnOrder) ? [...state.turnOrder] : []
-  if (!turnOrder.includes(event.turnId)) turnOrder.push(event.turnId)
+  const prevTurnOrder = Array.isArray(state?.turnOrder) ? state.turnOrder : []
+  const turnOrder = prevTurnOrder.includes(event.turnId) ? prevTurnOrder : [...prevTurnOrder, event.turnId]
   return {
     ...state,
     turnsById: {
@@ -407,7 +537,10 @@ export function pruneDuplicatedExecutionCommentaryFromCanonicalState(
 
   const turn = cloneTurn(currentTurn, { turnId: normalizedTurnId, emittedAt: Date.now() })
   let changed = false
+  let clonedReasoning = false
   for (const [messageId, reasoning] of Object.entries(turn.reasoningById)) {
+    // A thought may quote the answer it is about to give; it is the model's reasoning, never the answer.
+    if (String(reasoning?.role || '').trim().toLowerCase() === 'reasoning') continue
     const isCommentary = String(messageId || '').startsWith('execution_commentary:')
     const detail = String(reasoning?.detail || '')
     const normalizedDetail = normalizeComparableExecutionText(detail)
@@ -417,6 +550,7 @@ export function pruneDuplicatedExecutionCommentaryFromCanonicalState(
     if (stripped === detail) {
       if (!isCommentary) continue
       if (normalizedDetail !== normalizedAssistant && !normalizedAssistant.includes(normalizedDetail)) continue
+      if (!clonedReasoning) { turn.reasoningById = turnMap(turn.reasoningById); clonedReasoning = true }
       delete turn.reasoningById[messageId]
       turn.itemOrder = turn.itemOrder.filter((itemId) => itemId !== `reasoning:${messageId}`)
       changed = true
@@ -424,12 +558,14 @@ export function pruneDuplicatedExecutionCommentaryFromCanonicalState(
     }
 
     if (!String(stripped || '').trim()) {
+      if (!clonedReasoning) { turn.reasoningById = turnMap(turn.reasoningById); clonedReasoning = true }
       delete turn.reasoningById[messageId]
       turn.itemOrder = turn.itemOrder.filter((itemId) => itemId !== `reasoning:${messageId}`)
       changed = true
       continue
     }
 
+    if (!clonedReasoning) { turn.reasoningById = turnMap(turn.reasoningById); clonedReasoning = true }
     turn.reasoningById[messageId] = {
       ...reasoning,
       detail: stripped,

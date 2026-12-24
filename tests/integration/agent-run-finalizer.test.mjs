@@ -122,7 +122,7 @@ test('finalization never abandons a live optional descendant implicitly', () => 
   })
 })
 
-test('finalizer persists root-owned output, hierarchy-safe usage, and abandoned provenance atomically', () => {
+for (const allFailed of [false, true]) test(`finalizer persists ${allFailed ? 'failed' : 'partial'} root output, hierarchy-safe usage, and abandoned provenance atomically`, () => {
   const db = new Database(':memory:')
   try {
     db.pragma('foreign_keys = ON')
@@ -138,7 +138,7 @@ test('finalizer persists root-owned output, hierarchy-safe usage, and abandoned 
     })
     const child = makeAgentNode({
       id: 'agent_child_complete',
-      status: 'completed',
+      status: allFailed ? 'failed' : 'completed',
       resultSummary: 'Child prose must remain child-owned.',
       exclusiveUsage: null,
       inclusiveUsage: null,
@@ -187,9 +187,9 @@ test('finalizer persists root-owned output, hierarchy-safe usage, and abandoned 
 
     assert.equal(result.finalized, true)
     const graph = repository.getRunGraph('run_01')
-    assert.equal(graph.run.status, 'completed')
+    assert.equal(graph.run.status, allFailed ? 'failed' : 'completed')
     assert.equal(graph.run.inclusiveUsage.scope, 'inclusive')
-    assert.deepEqual(graph.run.completionProvenance.abandonedBranches, [{
+    assert.deepEqual(graph.run.completionProvenance.abandonedBranches.filter(row => row.nodeId === abandoned.id), [{
       nodeId: abandoned.id,
       status: 'failed',
       reason: 'Provider disconnected.',

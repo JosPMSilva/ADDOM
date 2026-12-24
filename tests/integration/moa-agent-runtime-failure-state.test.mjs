@@ -1,3 +1,4 @@
+import { enableControlledClock, flushClockJobs } from '../helpers/controlled-clock.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -8,31 +9,130 @@ const originalUserDataPath = process.env.ADDOM_USER_DATA_PATH
 const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-moa-agent-runtime-'))
 process.env.ADDOM_USER_DATA_PATH = userDataPath
 
-const { __resetCreateStreamWithToolsForTests, __setCreateStreamWithToolsForTests } = await import('../../src/main/api-clients/ai-provider.mjs')
+const { __setCreateStreamWithToolsForTests } = await import('../../src/main/api-clients/ai-provider.mjs')
 const { runSingleAgent } = await import('../../src/main/moa/agent-runtime.mjs')
-const { getOpenAIAccountAuthService, __testOpenAIAccountInternals } = await import('../../src/main/openai-account/openai-account-auth-service.mjs')
 const { setSettingsPatch } = await import('../../src/main/settings.mjs')
-
-test.beforeEach(async () => {
-  __testOpenAIAccountInternals.resetSingleton()
-  await setSettingsPatch({
-    providerAuthSettings: {
-      openai: {
-        authMethod: 'api_key',
-      },
-    },
-  })
-})
-
-test.afterEach(() => {
-  __resetCreateStreamWithToolsForTests()
-  __testOpenAIAccountInternals.resetSingleton()
-})
 
 test.after(() => {
   if (originalUserDataPath === undefined) delete process.env.ADDOM_USER_DATA_PATH
   else process.env.ADDOM_USER_DATA_PATH = originalUserDataPath
   try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
+})
+
+test('a provider failure flushes buffered reasoning before the terminal failure event', async () => {
+  const events = []
+  __setCreateStreamWithToolsForTests(async (_provider, _key, _history, _options, _onText, onReasoning) => {
+    onReasoning('Collected partial evidence.')
+    throw new Error('Synthetic provider failure')
+  })
+  const result = await runSingleAgent(
+    { task_id: 'partial-stream', instruction: 'Review evidence.', expected_output_format: 'summary' },
+    { id: 'reviewer', name: 'Reviewer', providerId: 'anthropic', model: 'fixture' }, 'fixture', userDataPath,
+    (name, payload) => events.push({ name, payload }), undefined,
+    { onAgentStreamEvent: event => events.push(event) },
+  )
+  assert.equal(result.status, 'failed')
+  assert.match(result.error, /Synthetic provider failure/)
+  const reasoning = events.findIndex(event => event.kind === 'reasoning')
+  const failure = events.findIndex(event => event.name === 'moa:agent-error')
+  assert.ok(reasoning >= 0 && failure > reasoning)
+  assert.equal(events[reasoning].payload.delta, 'Collected partial evidence.')
+})
+test('mid-task compaction hooks stop with a typed parent report or dispatch the verified continuation', async () => {
+  fs.writeFileSync(path.join(userDataPath, 'compaction-evidence.txt'), 'Evidence')
+  for (const fail of [true, false]) {
+    let calls = 0, boundaries = 0
+    __setCreateStreamWithToolsForTests(async (_p, _k, messages) => {
+      calls++
+      if (calls === 1) return { text: '', toolCalls: [{ id: 'read', name: 'read_file', input: { path: 'compaction-evidence.txt' } }], usage: {} }
+      assert.ok(messages.some(row => row.content === 'Verified worker checkpoint'))
+      return { text: 'Evidence reviewed.', toolCalls: [], usage: {} }
+    })
+    const result = await runSingleAgent({ task_id: 'compact', instruction: 'Read the evidence.', expected_output_format: 'summary' },
+      { id: 'reader', name: 'Reader', providerId: 'anthropic', model: 'fixture' }, 'synthetic', userDataPath, () => {}, undefined,
+      { compactContext: async ({ history, round }) => {
+        boundaries++
+        if (round === 1) return { status: 'ready', history }
+        assert.ok(history.some(row => Array.isArray(row.content) && row.content.some(part => part.type === 'tool-result')))
+        return fail ? { status: 'failed', shouldContinue: false, parentReport: { reason: 'summary_provider_failed' } }
+          : { status: 'ready', history: [...history, { role: 'system', content: 'Verified worker checkpoint' }] }
+      } })
+    assert.equal(boundaries, 2)
+    assert.equal(calls, fail ? 1 : 2)
+    assert.equal(result.status, fail ? 'failed' : 'completed')
+    if (fail) {
+      assert.equal(result.failureSource, 'context_compaction')
+      assert.equal(result.contextCompaction.reportToParent, true)
+      assert.equal(result.retryable, false)
+    }
+  }
+})
+
+test('the production agent loop acknowledges messages only at their next model boundary', async () => {
+  const pending = [{ messageId: 'internal-message', text: 'Check the cancellation edge case.' }]
+  let consumed = false
+  __setCreateStreamWithToolsForTests(async (_provider, _key, history) => {
+    assert.equal(consumed, true)
+    assert.ok(history.some(message => message.role === 'user' && message.content === pending[0].text))
+    return { text: 'Reviewed.', toolCalls: [], usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } }
+  })
+  const result = await runSingleAgent(
+    { task_id: 'message-boundary', instruction: 'Review evidence.', expected_output_format: 'summary' },
+    { id: 'reviewer', name: 'Reviewer', providerId: 'anthropic', model: 'fixture' }, 'fixture', userDataPath, () => {}, undefined,
+    { consumeAgentMessages: () => consumed ? [] : pending,
+      onAgentMessagesConsumed: messages => { assert.equal(messages, pending); consumed = true } },
+  )
+  assert.equal(result.status, 'completed')
+  assert.equal(consumed, true)
+})
+
+test('an exhausted provider balance is actionable and is not retried as a task failure', async () => {
+  let calls = 0
+  __setCreateStreamWithToolsForTests(async () => {
+    calls++
+    const error = new Error('Your credit balance is too low to access the Anthropic API.')
+    error.statusCode = 400
+    throw error
+  })
+  const result = await runSingleAgent({ task_id: 'review', instruction: 'Review.', expected_output_format: 'summary' },
+    { id: 'reviewer', name: 'Reviewer', providerId: 'anthropic', model: 'fixture' }, 'fixture', userDataPath, () => {})
+  assert.equal(calls, 1)
+  assert.equal(result.status, 'provider_unavailable')
+  assert.match(result.error, /Add credits or choose another configured provider/)
+  assert.match(result.error, /credit balance is too low/)
+})
+
+test('quota and long Retry-After failures do not retry or allow a fresh managed retry', async () => {
+  for (const message of ['insufficient_quota', 'You have hit your usage limit.', 'Too many requests']) {
+    let calls = 0
+    __setCreateStreamWithToolsForTests(async () => {
+      calls++
+      throw Object.assign(new Error(message), { ...(message === 'Too many requests' ? { statusCode: 429 } : {}),
+        responseHeaders: { 'retry-after': '61' } })
+    })
+    const result = await runSingleAgent({ task_id: 'quota', instruction: 'Review.', expected_output_format: 'summary' },
+      { id: 'reviewer', name: 'Reviewer', providerId: 'anthropic', model: 'fixture' }, 'fixture', userDataPath, () => {})
+    assert.equal(calls, 1)
+    assert.equal(result.status, 'rate_limited')
+    assert.equal(result.retryable, false)
+    assert.equal(result.retryAfterSeconds, 61)
+  }
+})
+
+test('transient rate limits respect Retry-After and cancellation interrupts the wait', async () => {
+  const controller = new AbortController()
+  let calls = 0
+  __setCreateStreamWithToolsForTests(async () => {
+    calls++
+    setTimeout(() => controller.abort(), 25)
+    throw Object.assign(new Error('Too many requests'), { statusCode: 429, responseHeaders: { 'retry-after': '3' } })
+  })
+  const started = Date.now()
+  const result = await runSingleAgent({ task_id: 'cancel-retry', instruction: 'Review.', expected_output_format: 'summary' },
+    { id: 'reviewer', name: 'Reviewer', providerId: 'anthropic', model: 'fixture' }, 'fixture', userDataPath, () => {}, controller.signal)
+  assert.equal(calls, 1)
+  assert.equal(result.status, 'aborted')
+  assert.ok(Date.now() - started < 1000, 'abort must wake retry backoff')
 })
 
 test('runSingleAgent preserves partial usage when a tool error fails the run', async () => {
@@ -90,7 +190,7 @@ test('runSingleAgent preserves partial usage when a tool error fails the run', a
       new AbortController().signal,
       {
         policy: {
-          maxAgentRounds: 2,
+          maxAgentCalls: 2,
           maxAgentOutputChars: 8_000,
           agentWriteAccessEnabled: true,
           agentWriteMode: 'staged',
@@ -145,7 +245,7 @@ test('runSingleAgent coalesces whitespace-only deltas into the next managed even
         id: 'role_ws',
         name: 'Security Vulnerability Analyzer',
         providerId: 'openai',
-        model: 'gpt-5.6-luna',
+        model: 'gpt-6-luna',
       },
       'test-key',
       projectFolder,
@@ -163,13 +263,14 @@ test('runSingleAgent coalesces whitespace-only deltas into the next managed even
     assert.equal(reasoningDeltas.length, 1)
     assert.equal(reasoningDeltas[0].payload.delta, '\n   Need evidence.')
     const assistantDeltas = events.filter((event) => event.kind === 'assistant_delta')
+    // Assistant text is buffered like reasoning, so the fragments arrive as one stored event.
     assert.deepEqual(
       assistantDeltas.map((event) => event.payload.delta),
-      ['Heading', '\n- item', 'Security Vulnerability Analyzer is ALIVE.'],
+      ['Heading\n- itemSecurity Vulnerability Analyzer is ALIVE.'],
     )
     assert.deepEqual(
       assistantDeltas.map((event) => event.payload.presentation),
-      ['internal', 'internal', 'internal'],
+      ['internal'],
     )
     assert.doesNotMatch(
       JSON.stringify(events),
@@ -235,6 +336,9 @@ test('runSingleAgent emits an authoritative reasoning snapshot only when streame
   assert.deepEqual(corrected[2]?.payload, {
     delta: 'The user wants a concise review.',
     snapshot: true,
+    snapshotScope: 'segment',
+    reasoningScopeId: corrected[1].payload.reasoningScopeId,
+    reasoningSegmentId: corrected[1].payload.reasoningSegmentId,
   })
 })
 
@@ -265,7 +369,7 @@ test('runSingleAgent fails closed when canonical stream persistence rejects', as
         id: 'role_persist_failure',
         name: 'Persistence Reviewer',
         providerId: 'openai',
-        model: 'gpt-5.6-luna',
+        model: 'gpt-6-luna',
       },
       'test-key',
       projectFolder,
@@ -352,7 +456,7 @@ test('runSingleAgent separates assistant output from reasoning and tool lifecycl
       new AbortController().signal,
       {
         policy: {
-          maxAgentRounds: 3,
+          maxAgentCalls: 3,
           maxAgentOutputChars: 8_000,
         },
         providerRuntimeSettings: {},
@@ -401,22 +505,31 @@ test('runSingleAgent separates assistant output from reasoning and tool lifecycl
       events.filter((event) => event.kind === 'assistant_delta').map((event) => event.payload.presentation),
       ['internal', 'internal'],
     )
-    assert.deepEqual(events.filter((event) => event.kind === 'reasoning_boundary'), [
-      { kind: 'reasoning_boundary', payload: { boundary: 'start' } },
-      { kind: 'reasoning_boundary', payload: { boundary: 'end' } },
-    ])
+    const boundaries = events.filter(event => event.kind === 'reasoning_boundary')
+    assert.deepEqual(boundaries.map(event => event.payload.boundary), ['start', 'end'])
+    assert.ok(boundaries[0].payload.reasoningScopeId)
+    assert.equal(boundaries[0].payload.reasoningScopeId, boundaries[1].payload.reasoningScopeId)
+    assert.equal(boundaries[0].payload.reasoningSegmentId, boundaries[1].payload.reasoningSegmentId)
   } finally {
     try { fs.rmSync(projectFolder, { recursive: true, force: true }) } catch { /* best-effort */ }
   }
 })
 
-test('runSingleAgent reports accumulated rounds after a rate-limit retry succeeds', async () => {
+test('runSingleAgent reports accumulated rounds after a rate-limit retry succeeds', async (t) => {
+  enableControlledClock(t)
+  const controller = new AbortController()
   let attempts = 0
+  let markFirstAttempt
+  const firstAttempt = new Promise((resolve) => { markFirstAttempt = resolve })
+  const requestedAt = []
   __setCreateStreamWithToolsForTests(async () => {
     attempts += 1
+    requestedAt.push(Date.now())
     if (attempts === 1) {
+      markFirstAttempt()
       const error = new Error('429 too many requests')
       error.status = 429
+      error.responseHeaders = { 'retry-after': '3' }
       throw error
     }
     return {
@@ -427,7 +540,7 @@ test('runSingleAgent reports accumulated rounds after a rate-limit retry succeed
     }
   })
 
-  const result = await runSingleAgent(
+  const pending = runSingleAgent(
     {
       task_id: 'task_retry_success',
       instruction: 'Retry once and return a concise result.',
@@ -445,103 +558,32 @@ test('runSingleAgent reports accumulated rounds after a rate-limit retry succeed
     'sk-test',
     process.cwd(),
     () => {},
-    new AbortController().signal,
+    controller.signal,
     {
       policy: {
-        maxAgentRounds: 1,
+        maxAgentCalls: 1,
         maxAgentOutputChars: 8_000,
       },
       providerRuntimeSettings: {},
     },
   )
+  t.after(async () => {
+    controller.abort()
+    await pending.catch(() => {})
+  })
 
+  await firstAttempt
+  assert.equal(attempts, 1)
+  await flushClockJobs()
+  t.mock.timers.tick(2999)
+  await flushClockJobs()
+  assert.equal(attempts, 1, 'Retry-After must not retry before 3000 ms')
+  t.mock.timers.tick(1)
+  const result = await pending
+  assert.equal(attempts, 2)
   assert.equal(result.status, 'completed')
   assert.equal(result.rounds, 2)
-})
-
-test('runSingleAgent routes OpenAI account mode through delegated runtime with ADDOM tool access', async () => {
-  await setSettingsPatch({
-    providerAuthSettings: {
-      openai: {
-        authMethod: 'account',
-      },
-    },
-  })
-  const service = getOpenAIAccountAuthService()
-  service.getBridge().setAvailability({ supported: true, reason: '', message: '' })
-  service.setSessionSummary({
-    hasSession: true,
-    status: 'connected',
-  })
-
-  const observed = []
-  __setCreateStreamWithToolsForTests(async (providerId, apiKey, messages, options) => {
-    observed.push({
-      providerId,
-      apiKey,
-      toolNames: Object.keys(options?.tools || {}),
-      authMethod: options?.openAIExecutionAuthContext?.authMethod || '',
-      threadId: options?.requestContext?.threadId || '',
-      projectFolder: options?.requestContext?.projectFolder || '',
-      permissionProfile: options?.openAIAccountApprovalContext?.permissionProfile || '',
-      bridgeThreadId: options?.requestContext?.openai?.accountBridgeThreadId || '',
-      systemPrompt: String(messages?.[0]?.content || ''),
-    })
-    return {
-      text: 'Delegated account-mode result.',
-      reasoning: '',
-      usage: { totalTokens: 4, inputTokens: 2, outputTokens: 2, reasoningTokens: 0 },
-      toolCalls: [],
-      providerResponseMeta: {
-        accountBridgeThreadId: 'thr_moa_agent_1',
-      },
-    }
-  })
-
-  const result = await runSingleAgent(
-    {
-      task_id: 'task_account_agent',
-      instruction: 'Review the auth flow and summarize the outcome.',
-      injected_context: 'src/auth/session.ts',
-      expected_output_format: 'summary',
-    },
-    {
-      id: 'role_account',
-      name: 'Account Agent',
-      providerId: 'openai',
-      model: 'gpt-5.4',
-      systemPrompt: 'Review auth code.',
-      canWriteFiles: true,
-    },
-    '',
-    process.cwd(),
-    () => {},
-    new AbortController().signal,
-    {
-      delegationId: 'del_account',
-      threadId: 'thread_main',
-      policy: {
-        maxAgentRounds: 2,
-        maxAgentOutputChars: 8_000,
-        agentWriteAccessEnabled: true,
-        agentWriteMode: 'staged',
-      },
-      providerRuntimeSettings: {},
-    },
-  )
-
-  assert.equal(result.status, 'completed')
-  assert.equal(observed.length, 1)
-  assert.equal(observed[0].providerId, 'openai')
-  assert.equal(observed[0].apiKey, '')
-  assert.equal(observed[0].authMethod, 'account')
-  assert.ok(observed[0].toolNames.length > 0)
-  assert.ok(observed[0].toolNames.includes('read_file'))
-  assert.match(observed[0].systemPrompt, /You have tool access to: .*read_file/i)
-  assert.match(observed[0].threadId, /^moa:del_account:role_account:task_account_agent$/)
-  assert.equal(observed[0].projectFolder, process.cwd())
-  assert.equal(observed[0].permissionProfile, ':read-only')
-  assert.equal(observed[0].bridgeThreadId, '')
+  assert.ok(requestedAt[1] - requestedAt[0] >= 2900, 'Retry-After must delay the next provider request')
 })
 
 test('runSingleAgent honors an explicit OpenAI auth snapshot even if shared settings change mid-run', async () => {
@@ -570,14 +612,14 @@ test('runSingleAgent honors an explicit OpenAI auth snapshot even if shared sett
 
   const result = await runSingleAgent(
     {
-      task_id: 'task_account_snapshot',
+      task_id: 'task_plan_snapshot',
       instruction: 'Review the auth flow and summarize the outcome.',
       injected_context: 'src/auth/session.ts',
       expected_output_format: 'summary',
     },
     {
-      id: 'role_account_snapshot',
-      name: 'Account Agent',
+      id: 'role_plan_snapshot',
+      name: 'Plan Agent',
       providerId: 'openai',
       model: 'gpt-5.4',
       systemPrompt: 'Review auth code.',
@@ -590,13 +632,13 @@ test('runSingleAgent honors an explicit OpenAI auth snapshot even if shared sett
     {
       openAIExecutionAuthSnapshot: {
         ok: true,
-        authMethod: 'account',
+        authMethod: 'chatgpt_plan',
         apiKey: '',
         blockedReason: '',
         blockedMessage: '',
       },
       policy: {
-        maxAgentRounds: 2,
+        maxAgentCalls: 2,
         maxAgentOutputChars: 8_000,
         agentWriteAccessEnabled: true,
         agentWriteMode: 'staged',
@@ -609,7 +651,7 @@ test('runSingleAgent honors an explicit OpenAI auth snapshot even if shared sett
   assert.equal(observed.length, 1)
   assert.equal(observed[0].providerId, 'openai')
   assert.equal(observed[0].apiKey, '')
-  assert.equal(observed[0].authMethod, 'account')
+  assert.equal(observed[0].authMethod, 'chatgpt_plan')
 })
 
 test('runSingleAgent stops repeated identical tool batches before max rounds are exhausted', async () => {
@@ -653,7 +695,7 @@ test('runSingleAgent stops repeated identical tool batches before max rounds are
       new AbortController().signal,
       {
         policy: {
-          maxAgentRounds: 8,
+          maxAgentCalls: 8,
           maxAgentOutputChars: 8_000,
           maxConsecutiveIdenticalToolRounds: 3,
           maxLoopRecoveryAttempts: 0,
@@ -662,9 +704,51 @@ test('runSingleAgent stops repeated identical tool batches before max rounds are
       },
     )
 
-    assert.equal(result.status, 'failed')
+    assert.equal(result.status, 'budget_exceeded')
+    assert.equal(result.stopReason, 'loop_guard')
+    assert.equal(result.partial, true)
     assert.match(String(result.error || ''), /identical tool-call rounds/i)
+    assert.match(String(result.output || ''), /Observed tool results:[\s\S]*read_file: returned/)
+    assert.equal(result.retryable, false)
     assert.equal(result.rounds, 3)
+  } finally {
+    try { fs.rmSync(projectFolder, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
+  }
+})
+
+test('runSingleAgent past the run cost limit runs none of that reply\'s tools and returns its findings so far', async () => {
+  const projectFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-moa-agent-cost-limit-'))
+  fs.writeFileSync(path.join(projectFolder, 'notes.txt'), 'line 1\nline 2\n', 'utf8')
+  let costChecks = 0
+  __setCreateStreamWithToolsForTests(async () => ({
+    text: 'notes.txt starts with line 1.',
+    reasoning: '',
+    usage: { totalTokens: 3, inputTokens: 2, outputTokens: 1, reasoningTokens: 0 },
+    toolCalls: [{ id: 'call_read', name: 'read_file', input: { path: 'notes.txt' } }],
+  }))
+  try {
+    const result = await runSingleAgent(
+      { task_id: 'task_cost_limit', instruction: 'Inspect the note.', injected_context: 'notes.txt', expected_output_format: 'summary' },
+      { id: 'role_reader', name: 'Reader Agent', providerId: 'openai', model: 'gpt-5.4', systemPrompt: 'Inspect files.', canWriteFiles: false },
+      'sk-test', projectFolder, () => {}, new AbortController().signal,
+      {
+        policy: { maxAgentCalls: 0, maxAgentOutputChars: 8_000, maxLoopRecoveryAttempts: 0 },
+        providerRuntimeSettings: {},
+        assertCostBudget: () => {
+          costChecks += 1
+          if (costChecks > 1) throw Object.assign(new Error('This turn reached its cost limit.'), { code: 'agent_cost_limit', costLimit: 2 })
+        },
+      },
+    )
+    assert.equal(result.status, 'budget_exceeded')
+    assert.equal(result.stopReason, 'max_cost')
+    assert.equal(result.partial, true)
+    assert.equal(result.retryable, false)
+    assert.match(String(result.error || ''), /cost limit \(\$2\.00\)/)
+    assert.match(String(result.output || ''), /notes\.txt starts with line 1\./)
+    assert.doesNotMatch(String(result.output || ''), /read_file: returned/, 'the over-limit reply\'s tool did not run')
+    assert.equal(costChecks, 2, 'checked at the round start and again after the reply')
+    assert.equal(result.rounds, 1)
   } finally {
     try { fs.rmSync(projectFolder, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
   }
@@ -691,7 +775,7 @@ test('runSingleAgent stops near-duplicate exploration loops across overlapping f
       usage: { totalTokens: 4, inputTokens: 2, outputTokens: 2, reasoningTokens: 0 },
       toolCalls: [{
         id: `call_range_${attempts}`,
-        name: 'view_file_range',
+        name: 'read_file',
         input: { path: 'notes.txt', ...range },
       }],
     }
@@ -719,7 +803,7 @@ test('runSingleAgent stops near-duplicate exploration loops across overlapping f
       new AbortController().signal,
       {
         policy: {
-          maxAgentRounds: 8,
+          maxAgentCalls: 8,
           maxAgentOutputChars: 8_000,
           maxConsecutiveNearDuplicateExplorationRounds: 4,
           maxLoopRecoveryAttempts: 0,
@@ -728,7 +812,9 @@ test('runSingleAgent stops near-duplicate exploration loops across overlapping f
       },
     )
 
-    assert.equal(result.status, 'failed')
+    assert.equal(result.status, 'budget_exceeded')
+    assert.equal(result.stopReason, 'loop_guard')
+    assert.equal(result.partial, true)
     assert.match(String(result.error || ''), /near-duplicate exploration rounds/i)
     assert.equal(result.rounds, 4)
   } finally {
@@ -791,7 +877,7 @@ test('runSingleAgent retries once with narrowed scope after a repeated tool loop
       new AbortController().signal,
       {
         policy: {
-          maxAgentRounds: 6,
+          maxAgentCalls: 6,
           maxAgentOutputChars: 8_000,
           maxConsecutiveIdenticalToolRounds: 2,
           maxLoopRecoveryAttempts: 1,
@@ -859,7 +945,7 @@ test('runSingleAgent fails if the recovery round retries a blocked tool', async 
       new AbortController().signal,
       {
         policy: {
-          maxAgentRounds: 6,
+          maxAgentCalls: 6,
           maxAgentOutputChars: 8_000,
           maxConsecutiveIdenticalToolRounds: 2,
           maxLoopRecoveryAttempts: 1,
@@ -868,11 +954,115 @@ test('runSingleAgent fails if the recovery round retries a blocked tool', async 
       },
     )
 
-    assert.equal(result.status, 'failed')
+    assert.equal(result.status, 'budget_exceeded')
+    assert.equal(result.stopReason, 'loop_guard')
     assert.match(String(result.error || ''), /blocked tool/i)
     assert.equal(result.rounds, 3)
     assert.ok(emitted.some((entry) => entry.channel === 'moa:agent-recovery'))
   } finally {
     try { fs.rmSync(projectFolder, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
+  }
+})
+
+test('an internal message arriving during a final answer is consumed before completion when a round remains', async () => {
+  let calls = 0
+  const inbox = []
+  const consumed = []
+  __setCreateStreamWithToolsForTests(async (_provider, _key, history) => {
+    calls++
+    if (calls === 1) inbox.push({ messageId: 'late-message', text: 'Also inspect the cancellation path.' })
+    else assert.ok(history.some(row => row.role === 'user' && row.content === 'Also inspect the cancellation path.'))
+    return { text: calls === 1 ? 'Initial conclusions.' : 'Cancellation also reviewed.', toolCalls: [], usage: {} }
+  })
+  const result = await runSingleAgent({ task_id: 'late-message-review', instruction: 'Review.', expected_output_format: 'summary' },
+    { id: 'reviewer', name: 'Reviewer', providerId: 'anthropic', model: 'fixture' }, 'fixture', userDataPath, () => {}, undefined,
+    { policy: { maxAgentCalls: 2 }, consumeAgentMessages: () => inbox.splice(0),
+      onAgentMessagesConsumed: messages => consumed.push(...messages) })
+  assert.equal(result.status, 'completed')
+  assert.equal(calls, 2)
+  assert.equal(consumed.length, 1)
+  assert.match(result.output, /Cancellation also reviewed/)
+})
+
+test('a rate limit after an answered round does not restart the agent and record its task twice', async () => {
+  let calls = 0
+  let consumed = 0
+  __setCreateStreamWithToolsForTests(async () => {
+    calls += 1
+    if (calls === 1) return { text: 'First look done.', reasoning: '', usage: { totalTokens: 3, inputTokens: 2, outputTokens: 1, reasoningTokens: 0 }, toolCalls: [] }
+    throw Object.assign(new Error('Too many requests'), { statusCode: 429, responseHeaders: { 'retry-after': '1' } })
+  })
+  const result = await runSingleAgent(
+    { task_id: 'task_429_after_round', instruction: 'Look, then answer the message.', expected_output_format: 'summary' },
+    { id: 'role_reader', name: 'Reader', providerId: 'openai', model: 'gpt-5.4', systemPrompt: 'Read.', canWriteFiles: false },
+    'sk-test', process.cwd(), () => {}, new AbortController().signal,
+    { policy: { maxAgentCalls: 3, maxAgentOutputChars: 8_000 }, providerRuntimeSettings: {},
+      // A message arrives after the first answer, so the agent takes a second round.
+      consumeAgentMessages: () => (++consumed === 2 ? [{ id: 'm1', text: 'Also check the tests.' }] : []) },
+  )
+  assert.equal(calls, 2, 'the answered first round is not asked again')
+  assert.equal(result.status, 'rate_limited')
+})
+
+test('a refused first request is sent again with the messages it carried, recorded once', async () => {
+  let calls = 0
+  let consumed = 0
+  const recorded = []
+  const sent = []
+  __setCreateStreamWithToolsForTests(async (_provider, _key, history) => {
+    calls += 1
+    sent.push(history.filter(message => message.role === 'user').map(message => String(message.content)))
+    if (calls === 1) throw Object.assign(new Error('Too many requests'), { statusCode: 429, responseHeaders: { 'retry-after': '1' } })
+    return { text: 'Answered.', reasoning: '', usage: { totalTokens: 3, inputTokens: 2, outputTokens: 1, reasoningTokens: 0 }, toolCalls: [] }
+  })
+  const result = await runSingleAgent(
+    { task_id: 'task_429_first', instruction: 'Answer the question.', expected_output_format: 'summary' },
+    { id: 'role_reader', name: 'Reader', providerId: 'openai', model: 'gpt-5.4', systemPrompt: 'Read.', canWriteFiles: false },
+    'sk-test', process.cwd(), () => {}, new AbortController().signal,
+    { policy: { maxAgentCalls: 3, maxAgentOutputChars: 8_000 }, providerRuntimeSettings: {},
+      // A message taken by the refused round must reach the retry.
+      consumeAgentMessages: () => (++consumed === 1 ? [{ id: 'm1', text: 'Also check the tests.' }] : []),
+      // Like the managed context runtime: every unrecorded user row is recorded before the request goes out.
+      compactContext: async ({ history }) => {
+        for (const message of history) {
+          if (message.role !== 'user' || message.addomHistory?.sourceEventId) continue
+          recorded.push(String(message.content))
+          message.addomHistory = { ...message.addomHistory, sourceEventId: recorded.length }
+        }
+        return { shouldContinue: true }
+      } },
+  )
+  assert.equal(result.status, 'completed')
+  assert.equal(calls, 2)
+  assert.equal(recorded.filter(text => text.includes('Answer the question.')).length, 1, 'the task is recorded once')
+  assert.ok(sent[1].some(text => text.includes('Also check the tests.')), 'the retry keeps the message round 1 took')
+})
+
+test('a rate limit after a tool ran does not restart the agent and repeat that tool', async () => {
+  const projectFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-moa-agent-429-'))
+  let calls = 0
+  __setCreateStreamWithToolsForTests(async () => {
+    calls += 1
+    if (calls === 1) {
+      return {
+        text: '', reasoning: '', usage: { totalTokens: 3, inputTokens: 2, outputTokens: 1, reasoningTokens: 0 },
+        toolCalls: [{ id: 'call_write', name: 'write_file', input: { path: 'notes/once.md', content: 'x\n' } }],
+      }
+    }
+    throw Object.assign(new Error('Too many requests'), { statusCode: 429, responseHeaders: { 'retry-after': '1' } })
+  })
+  try {
+    const result = await runSingleAgent(
+      { task_id: 'task_429_after_tool', instruction: 'Write the note.', expected_output_format: 'summary' },
+      { id: 'role_writer', name: 'Writer', providerId: 'openai', model: 'gpt-5.4', systemPrompt: 'Write.', canWriteFiles: true },
+      'sk-test', projectFolder, () => {}, new AbortController().signal,
+      { policy: { maxAgentCalls: 3, maxAgentOutputChars: 8_000, agentWriteAccessEnabled: true, agentWriteMode: 'staged',
+        maxAgentStagedBytesPerFile: 10_000, maxAgentStagedFilesPerTask: 5 }, providerRuntimeSettings: {} },
+    )
+    assert.equal(calls, 2, 'the model is not asked to start over after the tool already ran')
+    assert.equal(result.status, 'rate_limited')
+    assert.equal(result.stagedChanges.length, 1)
+  } finally {
+    try { fs.rmSync(projectFolder, { recursive: true, force: true }) } catch { /* best-effort */ }
   }
 })

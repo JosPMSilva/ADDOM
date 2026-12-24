@@ -1,14 +1,15 @@
 import crypto from 'node:crypto'
 import { probeTerminalSessionRuntimeHealth } from '../tools/terminal-session-runtime-health.mjs'
 import {
+  approveOutsideTerminalOpen,
   buildTerminalSessionPolicy,
   isTerminalSessionTool as isTerminalSessionPolicyTool,
 } from '../tools/terminal-session-policy.mjs'
+import { analyzeCommandDataAccess, VAULT_SHELL_REFUSAL_HINT } from '../tools/command-tools-data-access.mjs'
 import { inspectGlobalTerminalToolLoopState } from './run-command-policy-telemetry.mjs'
 import {
   DEFAULT_TERMINAL_SESSION_READ_SNAPSHOT_MAX_CHARS,
   DEFAULT_TERMINAL_SESSION_READ_SNAPSHOT_PREVIEW_MAX_CHARS,
-  DEFAULT_TERMINAL_SESSION_READ_SNAPSHOT_MODE,
   DEFAULT_TERMINAL_SESSION_WAIT_FOR_OUTPUT_TIMEOUT_MS,
 } from '../tools/terminal-session-manager.mjs'
 
@@ -114,7 +115,7 @@ function buildVisibleTerminalSessionState(session = {}, attachPolicy = null) {
     return {
       access: 'requires_full_access',
       attachAllowed: false,
-      suggestedUse: 'visible but outside the workspace; reuse only with full_access',
+      suggestedUse: 'visible but outside the workspace; reuse only from the project it was approved in, or with full_access',
     }
   }
   return {
@@ -127,7 +128,7 @@ function buildVisibleTerminalSessionState(session = {}, attachPolicy = null) {
 function buildTerminalSessionSummary(action = '', session = {}, extras = {}) {
   const displayName = buildTerminalSessionDisplayName(session, extras)
   const cwd = asTrimmedString(session?.cwd)
-  const shell = asTrimmedString(session?.shell || session?.shellKind)
+  const shell = asTrimmedString(session?.shellKind || session?.shell)
   const cols = Number(session?.cols || 0) || 0
   const rows = Number(session?.rows || 0) || 0
   const signal = asTrimmedString(extras?.signal)
@@ -159,7 +160,7 @@ function buildTerminalSessionSummary(action = '', session = {}, extras = {}) {
     return `Waited for output in ${displayName}.`
   }
   if (action === 'write') {
-    return `Continued in ${displayName}${inputBytes > 0 ? ` with ${inputBytes} input byte${inputBytes === 1 ? '' : 's'}` : ''}.`
+    return `Continued in ${displayName}${shell ? ` (${shell})` : ''}${inputBytes > 0 ? ` with ${inputBytes} input byte${inputBytes === 1 ? '' : 's'}` : ''}.`
   }
   if (action === 'resize') {
     return `Resized ${displayName} to ${cols}x${rows}.`
@@ -289,6 +290,18 @@ export function resolveTerminalSessionForChat(sessionId = '') {
   return resolveManagedTerminalSession(sessionId)
 }
 
+/** Text the model has typed into the session without submitting it yet. */
+export function resolvePendingModelTerminalInputForChat(sessionId = '') {
+  try {
+    const manager = ensureTerminalSessionManager()
+    return typeof manager.getPendingModelInput === 'function'
+      ? String(manager.getPendingModelInput(sessionId) || '')
+      : ''
+  } catch {
+    return ''
+  }
+}
+
 export function listVisibleTerminalSessionsForChat({
   projectFolder = '',
   permissionMode = 'ask',
@@ -368,21 +381,29 @@ export async function executeTerminalSessionToolStep({
   toolInput = {},
   projectFolder = '',
   permissionMode = 'ask',
+  // The policy the user said yes to; null when the step had none.
+  approvedPolicy = null,
   activeThreadId = '',
   activeTurnId = '',
   emitToolOutputChunk = () => {},
 } = {}) {
   const toolName = asTrimmedString(tc?.name).toLowerCase()
   if (!isTerminalSessionTool(toolName)) return null
+  // The tools stay listed when the runtime probe failed (the list never depends on it); the
+  // chat handler probed before this turn, so the cached result answers here.
+  const runtimeStatus = String(terminalSessionRuntimeHealthCache?.status || '').trim().toLowerCase()
+  if (toolName !== 'terminal_session_list' && runtimeStatus && runtimeStatus !== 'supported') {
+    throw new Error(`Terminal sessions are unavailable on this system (${terminalSessionRuntimeHealthCache.reason || runtimeStatus}). This call did not run; use run_command for a one-off command.`)
+  }
 
   const sessionManager = ensureTerminalSessionManager()
-  const policy = buildTerminalSessionPolicy({
+  const policy = approveOutsideTerminalOpen(buildTerminalSessionPolicy({
     toolName,
     toolInput,
     projectFolder,
     permissionMode,
     resolveSession: resolveManagedTerminalSession,
-  })
+  }), approvedPolicy, projectFolder)
   const policyDecision = String(policy?.policyDecision || '').trim().toLowerCase()
   if (!policy || policyDecision === 'deny' || policyDecision === 'require_elevation') {
     throw new Error(`Terminal session policy denied ${toolName}.`)
@@ -480,10 +501,10 @@ export async function executeTerminalSessionToolStep({
   }
 
   if (toolName === 'terminal_session_read_snapshot') {
-    const snapshot = sessionManager.readSessionSnapshot(toolInput?.sessionId, {
+    const snapshot = await sessionManager.readSessionSnapshot(toolInput?.sessionId, {
       sinceSequence: toolInput?.sinceSequence,
       maxChars: toolInput?.maxChars,
-      mode: toolInput?.mode || DEFAULT_TERMINAL_SESSION_READ_SNAPSHOT_MODE,
+      mode: toolInput?.mode || 'plain_text_tail',
     })
     if (snapshot?.output?.text) {
       emitToolOutputChunk({
@@ -566,6 +587,13 @@ export async function executeTerminalSessionToolStep({
 
   if (toolName === 'terminal_session_write') {
     const text = String(toolInput?.data ?? '')
+    if (toolInput?.submit === true || /[\r\n]/.test(text)) {
+      const session = resolveManagedTerminalSession(toolInput?.sessionId)
+      const command = resolvePendingModelTerminalInputForChat(toolInput?.sessionId) + text
+      const access = analyzeCommandDataAccess(command, { projectRoot: projectFolder,
+        resolvedCwd: policy.resolvedCwd, shell: session?.shellKind || 'auto' })
+      if (access.vaultAccess) throw new Error(VAULT_SHELL_REFUSAL_HINT)
+    }
     const guard = inspectGlobalTerminalToolLoopState({
       sessionId: toolInput?.sessionId,
       action: 'write',

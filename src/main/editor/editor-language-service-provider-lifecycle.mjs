@@ -11,6 +11,7 @@ import {
   normalizeLanguageId,
   normalizeWorkspaceRoot,
 } from './editor-language-service-manager-shared.mjs'
+import { toolchainLspForLanguage, toolchainLspForProvider } from './editor-toolchain-lsp-providers.mjs'
 
 export function createEditorLanguageServiceProviderLifecycle(context = {}) {
   const {
@@ -21,11 +22,13 @@ export function createEditorLanguageServiceProviderLifecycle(context = {}) {
     resolveJdtlsRuntimeFn,
     resolveTsServerRuntimeFn,
     resolvePyrightRuntimeFn,
+    resolveToolchainLspRuntimeFn,
     createClangdProviderSessionFn,
     createCSharpLsProviderSessionFn,
     createJdtlsProviderSessionFn,
     createTsServerProviderSessionFn,
     createPyrightProviderSessionFn,
+    createToolchainLspProviderSessionFn,
     setProviderHealth,
     logProviderFailure,
   } = context
@@ -64,6 +67,8 @@ export function createEditorLanguageServiceProviderLifecycle(context = {}) {
       resolution = resolveTsServerRuntimeFn(doc?.projectFolder, doc?.filePath)
     } else if (normalizedProviderId === 'pyright') {
       resolution = resolvePyrightRuntimeFn(doc?.projectFolder, doc?.filePath)
+    } else if (toolchainLspForProvider(normalizedProviderId)) {
+      resolution = resolveToolchainLspRuntimeFn(normalizedProviderId, doc?.projectFolder, doc?.filePath)
     }
 
     providerResolutionCache.set(cacheKey, resolution)
@@ -133,6 +138,8 @@ export function createEditorLanguageServiceProviderLifecycle(context = {}) {
         session = createTsServerProviderSessionFn(resolution, { workspaceRoot: doc?.projectFolder, onFailure })
       } else if (sessionKey === 'pyright') {
         session = createPyrightProviderSessionFn(resolution, { workspaceRoot: doc?.projectFolder, onFailure })
+      } else if (toolchainLspForProvider(sessionKey)) {
+        session = createToolchainLspProviderSessionFn(resolution, { workspaceRoot: doc?.projectFolder, onFailure })
       }
       if (!session) {
         return { ok: false, resolution, session: null, message: `${providerId} session is unsupported.` }
@@ -179,6 +186,7 @@ export function createEditorLanguageServiceProviderLifecycle(context = {}) {
     else if (isCOrCppLanguage(language)) providerId = 'clangd'
     else if (isCSharpLanguage(language)) providerId = 'csharp-ls'
     else if (isJavaLanguage(language)) providerId = 'jdtls'
+    else providerId = toolchainLspForLanguage(language)?.providerId || ''
     if (!providerId) return
 
     const provider = providerSessions.get(providerId)

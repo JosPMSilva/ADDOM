@@ -6,6 +6,7 @@ import {
   isLocalProviderId,
   normalizeInlineCompletionPayload,
   sanitizeInlineCompletionText,
+  resolveInlineCompletionRuntimeSettings,
 } from '../../src/main/ipc-handlers/editor-completion-utils.mjs'
 
 test('normalizeInlineCompletionPayload enforces required fields and clamps context lengths', () => {
@@ -77,4 +78,31 @@ test('isLocalProviderId detects local providers only', () => {
   assert.equal(isLocalProviderId('ollama'), true)
   assert.equal(isLocalProviderId('lmstudio'), true)
   assert.equal(isLocalProviderId('openai'), false)
+})
+
+test('DeepSeek inline completions send thinking disabled and no effort field', async () => {
+  const { createInlineCompletion } = await import('../../src/main/api-clients/ai-provider.mjs')
+  const originalFetch = globalThis.fetch
+  const bodies = []
+  globalThis.fetch = async (_url, init) => {
+    bodies.push(JSON.parse(init.body))
+    return new Response(JSON.stringify({ error: { message: 'synthetic stop', code: 400 } }), {
+      status: 400, headers: { 'content-type': 'application/json' } })
+  }
+  try {
+    const providerRuntimeSettings = resolveInlineCompletionRuntimeSettings('deepseek', {
+      openai: { reasoningEffort: 'xhigh' }, deepseek: { reasoningEffort: 'max' } })
+    await createInlineCompletion('deepseek', 'synthetic', { model: 'deepseek-flash', maxOutputTokens: 160,
+      messages: [{ role: 'user', content: 'complete this' }], providerRuntimeSettings, requestContext: {} }).catch(() => {})
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+  assert.ok(bodies.length > 0, 'no request was sent')
+  assert.deepEqual(bodies[0].thinking, { type: 'disabled' })
+  assert.equal('reasoning_effort' in bodies[0], false)
+  assert.equal(bodies[0].max_tokens, 160)
+  // Other providers keep the settings they used before.
+  assert.deepEqual(resolveInlineCompletionRuntimeSettings('openai', { openai: { reasoningEffort: 'low' } }), { reasoningEffort: 'low' })
+  // OpenAI's effort is not sent to catalog routes that read the same field.
+  assert.deepEqual(resolveInlineCompletionRuntimeSettings('gemini', { openai: { reasoningEffort: 'high', serviceTier: 'flex' } }), { serviceTier: 'flex' })
 })

@@ -1,9 +1,11 @@
 import {
   cleanString,
   createJavaProjectContextMessage,
+  detectNearestConfigRoot,
   isJavaLanguage,
   normalizeLanguageId,
 } from './editor-language-service-manager-shared.mjs'
+import { createToolchainProjectContextMessage, toolchainLspForLanguage } from './editor-toolchain-lsp-providers.mjs'
 
 export function createEditorLanguageServiceFormattingRequester(context = {}) {
   const {
@@ -45,60 +47,67 @@ export function createEditorLanguageServiceFormattingRequester(context = {}) {
     const supportsRuffFormatting = supportsRuffFormatFn(doc.filePath, language)
     const isJava = isJavaLanguage(language)
 
-    if (isJava) {
-      const javaProjectRoot = detectNearestJavaProjectRootFn(doc.projectFolder, doc.filePath)
-      if (!javaProjectRoot) {
+    const toolchain = toolchainLspForLanguage(language)
+    const lspFormatter = isJava
+      ? { providerId: 'jdtls', root: detectNearestJavaProjectRootFn(doc.projectFolder, doc.filePath), missingMessage: createJavaProjectContextMessage('Formatting') }
+      : toolchain
+        ? { providerId: toolchain.providerId, root: detectNearestConfigRoot(doc.projectFolder, doc.filePath, toolchain.projectMarkers), missingMessage: createToolchainProjectContextMessage(toolchain, 'Formatting') }
+        : null
+
+    if (lspFormatter) {
+      const { providerId, root: projectRoot } = lspFormatter
+      if (!projectRoot) {
         return {
           ok: true,
           available: false,
-          source: 'jdtls',
+          source: providerId,
           reason: 'real_provider_missing',
-          message: createJavaProjectContextMessage('Formatting'),
+          message: lspFormatter.missingMessage,
           serviceState: buildServiceState(doc),
         }
       }
 
-      const provider = await ensureProviderSession('jdtls', doc)
+      const provider = await ensureProviderSession(providerId, doc)
       if (!provider.ok || !provider.session) {
         return {
           ok: true,
           available: false,
-          source: 'jdtls',
+          source: providerId,
           reason: cleanString(provider?.resolution?.reason) || 'provider_unavailable',
-          message: cleanString(provider?.message || provider?.resolution?.message) || 'jdtls is unavailable.',
+          message: cleanString(provider?.message || provider?.resolution?.message) || `${providerId} is unavailable.`,
           serviceState: buildServiceState(doc),
         }
       }
 
       try {
         const result = await provider.session.requestFormatting(doc)
-        setProviderHealth('jdtls', {
+        setProviderHealth(providerId, {
           status: 'healthy',
-          root: javaProjectRoot,
-          source: cleanString(provider.resolution?.source) || 'jdtls',
-          message: 'jdtls formatting is healthy.',
+          root: projectRoot,
+          source: cleanString(provider.resolution?.source) || providerId,
+          message: `${providerId} formatting is healthy.`,
         })
         return {
           ok: true,
           available: true,
-          source: 'jdtls',
+          source: providerId,
           changed: result?.changed === true,
           formatted: typeof result?.formatted === 'string' ? result.formatted : doc.content,
           serviceState: buildServiceState(doc),
         }
       } catch (error) {
-        const failureMessage = cleanString(error?.message || 'jdtls formatting failed.')
-        setProviderHealth('jdtls', {
+        const failureMessage = cleanString(error?.message || `${providerId} formatting failed.`)
+        setProviderHealth(providerId, {
           status: 'degraded',
-          root: javaProjectRoot,
-          source: cleanString(provider.resolution?.source) || 'jdtls',
+          root: projectRoot,
+          source: cleanString(provider.resolution?.source) || providerId,
           message: failureMessage,
         })
-        logProviderFailure('jdtls', failureMessage, { filePath: doc.filePath })
+        logProviderFailure(providerId, failureMessage, { filePath: doc.filePath })
         return {
           ok: true,
           available: false,
-          source: 'jdtls',
+          source: providerId,
           reason: 'provider_request_failed',
           message: failureMessage,
           serviceState: buildServiceState(doc),

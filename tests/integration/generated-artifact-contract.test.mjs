@@ -2,27 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  collectGeneratedImageCandidates,
   normalizeGeneratedArtifacts,
 } from '../../src/main/chat/generated-artifact-contract.mjs'
 import { buildHydratedAssistantMessage } from '../../src/renderer/store/chat/timeline-hydration-assistant-message.mjs'
 
-test('generated artifact discovery is provider-neutral and accepts local image results', () => {
-  const candidates = collectGeneratedImageCandidates({
-    toolCallId: 'image-call-1',
-    toolName: 'vendor_specific_image_tool',
-    output: {
-      status: 'completed',
-      savedPath: 'C:/workspace/generated/hero.webp',
-      resultAvailable: true,
-    },
-  })
-
-  assert.deepEqual(candidates, [{
-    sourcePath: 'C:/workspace/generated/hero.webp',
-    mediaType: 'image/webp',
-    fileName: 'hero.webp',
-  }])
+test('one image content gets one preview with both paths retained, screenshots remain distinct', () => {
+  const artifact = (id, hash, file) => ({ attachmentId: id, contentHash: hash.repeat(64), sourcePath: file,
+    mediaType: 'image/png', previewUrl: `addom-attachment://attachment/${id}` })
+  const result = normalizeGeneratedArtifacts([artifact('generated', 'a', '/generated/logo.png'),
+    artifact('copy', 'a', '/project/logo.png'), artifact('screenshot', 'b', '/tmp/page.png')])
+  assert.equal(result.length, 2)
+  assert.ok(result[0].references.includes('/project/logo.png'))
+  assert.equal(buildHydratedAssistantMessage({ meta: { generatedArtifacts: result } }).generatedArtifacts.length, 2)
 })
 
 test('generated artifact normalization keeps only durable safe renderer descriptors', () => {

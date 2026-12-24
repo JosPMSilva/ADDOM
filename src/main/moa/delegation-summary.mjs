@@ -1,9 +1,16 @@
 import { DEFAULT_MOA_POLICY, normalizeMoaPolicy } from './moa-policy.mjs'
 import { createUsage } from './usage-math.mjs'
+import { formatSubagentActivity } from '../agents/agent-subagent-activity.mjs'
+import { answeredAtCallLimit, formatSubagentResults, SUBAGENT_RESULTS_FACT } from '../agents/agent-subagent-results.mjs'
+import { formatDelegationAdmissionFact } from './delegation-admission-facts.mjs'
 import {
   DELEGATION_RETURN_BUDGETS,
+  formatAgentFileSetting,
+  isAgentReturnCutOff,
   projectAgentReturnForOrchestrator,
 } from './delegation-return-projection.mjs'
+import { delegationGuidanceLines } from './delegation-result-guidance.mjs'
+import { latestAgentStagedChanges } from './staged-write-pipeline.mjs'
 
 export function summarizeResults(results = []) {
   const summary = {
@@ -29,10 +36,10 @@ export function summarizeResults(results = []) {
     else if (status === 'timeout') summary.timeout += 1
     else if (status === 'stale') summary.stale += 1
     else if (status === 'aborted') summary.aborted += 1
-    else if (status === 'budget_exceeded') summary.budgetExceeded += 1
+    else if (isAgentReturnCutOff(row)) summary.budgetExceeded += 1
     else summary.failed += 1
     if (row?.truncated) summary.truncated += 1
-    if (Array.isArray(row?.stagedChanges)) summary.stagedWrites += row.stagedChanges.length
+    if (Array.isArray(row?.stagedChanges)) summary.stagedWrites += latestAgentStagedChanges(row.stagedChanges).length
   }
   return summary
 }
@@ -45,28 +52,57 @@ function clipToolOutputLine(value = '', maxChars = TOOL_OUTPUT_AGENT_CLIP) {
   return `${text.slice(0, Math.max(0, maxChars - 1))}…`
 }
 
+// Helper text sits inside this result's own tags, so it must not be able to close or open them.
+function neutralizeResultTags(text = '') {
+  return String(text).replace(/<(\/?)(delegation|summary|results|errors|directive|execution_fact|staged_changes)\b/gi, '‹$1$2')
+}
+
 /**
- * Compact tool return for the orchestrator.
- * Agents chrome owns substance; this string must not be a pasteable ledger dump.
+ * One helper's finished work as the main agent reads it: line breaks kept, bounded, and saying
+ * how to get the rest when it was cut.
  */
+export function formatHelperResultBody(agent = {}, maxChars = DELEGATION_RETURN_BUDGETS.toolResultPerAgent) {
+  const { text } = projectAgentReturnForOrchestrator(agent, {
+    budgets: { summaryChars: maxChars, parseFailClipChars: Number.MAX_SAFE_INTEGER, itemCount: 40, issueChars: 1_000, evidenceChars: 2_000, suggestionChars: 1_000, rationaleChars: 1_000 },
+  })
+  const body = neutralizeResultTags(text)
+  if (body.length <= maxChars) return { text: body, cut: false }
+  const helper = String(agent?.shortId || agent?.helperId || '').trim()
+  const rest = helper ? ` Continue helper_id ${helper} to get the rest.` : ''
+  return { text: `${body.slice(0, maxChars)}\n[Result cut at ${maxChars} of ${body.length} characters.${rest}]`, cut: true }
+}
+
+/** The delegation's tool result: what the helpers returned, once, with the rules that go with it. */
 export function formatDelegationToolOutput(envelope = {}) {
-  const status = String(envelope.status || 'unknown').trim() || 'unknown'
+  const recordedStatus = String(envelope.status || 'unknown').trim() || 'unknown'
   const summary = envelope?.summary && typeof envelope.summary === 'object' ? envelope.summary : {}
   const agents = Array.isArray(envelope.agents) ? envelope.agents : []
+  // Name the user's choice in prose without changing the persisted cancellation lifecycle.
+  const declined = recordedStatus === 'cancelled' && !agents.length && Number(envelope.admittedTaskCount || 0) === 0
+    && Array.isArray(envelope.errors) && envelope.errors.some(error => error?.code === 'delegation_declined')
+  const status = declined ? 'declined' : recordedStatus
   const completed = Number(summary.completed || 0)
   const failed = Number(summary.failed || 0)
     + Number(summary.timeout || 0)
     + Number(summary.stale || 0)
-    + Number(summary.aborted || 0)
-    + Number(summary.budgetExceeded || 0)
     + Number(summary.rateLimited || 0)
     + Number(summary.notFound || 0)
     + Number(summary.missingApiKey || 0)
+  // Agents stopped by the user or by quitting the app did not fail; the orchestrator should not
+  // report them as failures.
+  const stopped = Number(summary.aborted || 0)
+  const cutOff = Number(summary.budgetExceeded || 0)
+  const admissionFact = formatDelegationAdmissionFact(envelope)
   const lines = [
     `<delegation state="${status}">`,
-    `<summary>${status}: ${completed} completed, ${failed} failed, ${agents.length} agent(s).</summary>`,
-    '<results>',
+    `<summary>${status}: ${completed} completed, ${failed} failed, ${cutOff > 0 ? `${cutOff} cut off, ` : ''}${stopped > 0 ? `${stopped} stopped, ` : ''}${agents.length} agent(s).</summary>`,
+    ...(admissionFact ? [`<execution_fact>${admissionFact}</execution_fact>`] : []),
   ]
+  const guidance = delegationGuidanceLines(envelope)
+  if (guidance.length) lines.push(`<directive>${guidance.join('\n')}</directive>`)
+  lines.push('<results>')
+  let childResultBudget = 12_000, hasChildResults = false, omittedChildGroups = 0
+  let resultBudget = DELEGATION_RETURN_BUDGETS.toolResultTotal
   for (const agent of agents) {
     const role = String(
       agent?.role
@@ -75,27 +111,78 @@ export function formatDelegationToolOutput(envelope = {}) {
       || 'agent',
     ).trim() || 'agent'
     const agentStatus = String(agent?.status || 'unknown').trim() || 'unknown'
-    const projected = projectAgentReturnForOrchestrator(agent)
-    const body = clipToolOutputLine(
-      agentStatus === 'completed'
-        ? (projected.text || agent?.output || '')
-        : (agent?.error || projected.text || 'failed'),
-    )
-    lines.push(`- ${role} (${agentStatus}): ${body || '(no output)'}`)
+    const helper = String(agent?.shortId || agent?.helperId || '').trim()
+    let body
+    if (agentStatus === 'completed') {
+      const result = formatHelperResultBody(agent, Math.max(200, Math.min(DELEGATION_RETURN_BUDGETS.toolResultPerAgent, resultBudget)))
+      body = result.text.includes('\n') ? `\n${result.text}` : result.text
+      resultBudget = Math.max(0, resultBudget - result.text.length)
+    } else {
+      body = neutralizeResultTags(clipToolOutputLine(agent?.error || (isAgentReturnCutOff(agent) ? 'Agent cut off before completing.' : projectAgentReturnForOrchestrator(agent).text) || 'failed'))
+    }
+    lines.push(`- ${role} (${isAgentReturnCutOff(agent) ? 'cut_off' : agentStatus}${helper ? `, helper_id ${helper}` : ''}): ${body || '(no output)'}`)
+    if (agentStatus !== 'completed' && agent.output) {
+      // Keep a separate allowance: a long stop reason must not displace the findings.
+      lines.push(`  Partial results: ${neutralizeResultTags(clipToolOutputLine(agent.output, DELEGATION_RETURN_BUDGETS.failureClipChars))}`)
+    }
+    if (isAgentReturnCutOff(agent) || answeredAtCallLimit(agent)) {
+      const children = neutralizeResultTags(formatSubagentResults(agent.subagentResults, childResultBudget))
+      if (children) { lines.push(children); childResultBudget -= children.length; hasChildResults = true }
+      else if (agent.subagentResults?.agents?.length) omittedChildGroups++
+    }
+    if (agentStatus !== 'completed') {
+      const fileSetting = formatAgentFileSetting(agent)
+      if (fileSetting) lines.push(`  ${fileSetting}`)
+      const activity = formatSubagentActivity(agent.subagentActivity)
+      if (activity) lines.push(`  ${activity}`)
+    }
+    for (const adjustment of agent.adjustments || []) lines.push(`  Adjustment: ${clipToolOutputLine(adjustment)}`)
   }
   if (Array.isArray(envelope.errors) && envelope.errors.length > 0) {
     lines.push('<errors>')
     for (const err of envelope.errors.slice(0, 12)) {
-      lines.push(`- ${clipToolOutputLine(err?.message || 'Unknown error', 240)}`)
+      lines.push(`- ${neutralizeResultTags(clipToolOutputLine(err?.message || 'Unknown error', 240))}`)
+      if (err.ready_alternatives?.length) lines.push(`  Ready alternatives: ${err.ready_alternatives.slice(0, 12).map(route => `${route.provider_id}/${route.model_id}`).join(', ')}`)
     }
     lines.push('</errors>')
   }
   lines.push('</results>')
-  lines.push(
-    '<directive>Do not echo this block. Your next message must be short user-facing prose only. Per-agent detail is in Agents.</directive>',
-  )
+  if (envelope.childSynthesis) lines.push(`<execution_fact>Child agent results: ${neutralizeResultTags(JSON.stringify(envelope.childSynthesis)).slice(0, 12_000)}</execution_fact>`)
+  if (omittedChildGroups) lines.push(`${omittedChildGroups} further parent(s) have recorded subagent results omitted to keep this return bounded; continue that helper to get them.`)
+  if (hasChildResults) lines.push(`<execution_fact>${SUBAGENT_RESULTS_FACT}</execution_fact>`)
+  if (agents.some(agent => agent.subagentActivity)) lines.push('<execution_fact>Subagent counts above record actual starts. Do not claim that a requested or allowed agent ran unless these facts show it.</execution_fact>')
+  const staged = collectStagedRevisions(agents)
+  if (staged.length > 0) {
+    // Agent changes are staged in isolated workspaces; only the orchestrator puts them on disk.
+    lines.push('<staged_changes>')
+    for (const change of staged.slice(0, 30)) {
+      lines.push(`- ${change.filePath} by ${change.role}: revision ${change.revisionId}`)
+    }
+    lines.push('</staged_changes>')
+    lines.push(
+      '<directive>Do not echo this block. These agent changes are staged, not on disk. Review each one '
+      + '(read_artifact_revision shows what it would write and whether it still applies), '
+      + 'apply the ones you accept with apply_artifact_revision (revision_id) and leave the others unapplied; '
+      + 'do not rewrite agent files yourself. Changes to the same file are combined when they touch different '
+      + 'lines; if an apply is refused because both changed the same lines, read the file and make the remaining '
+      + 'change yourself or leave it unapplied. When you report this work, say what you applied or '
+      + 'rejected and why.</directive>',
+    )
+  }
   lines.push('</delegation>')
   return lines.join('\n')
+}
+
+function collectStagedRevisions(agents = []) {
+  return agents.flatMap((agent) => {
+    const role = String(agent?.role || agent?.requestedRole || 'agent').trim() || 'agent'
+    return latestAgentStagedChanges(agent?.stagedChanges)
+      .map((row) => ({
+        role,
+        filePath: String(row.filePath || row.path || '(unknown path)').trim(),
+        revisionId: String(row.revisionId).trim(),
+      }))
+  })
 }
 
 export function applyDelegationEnvelopeTexts(envelope = {}) {
@@ -108,7 +195,6 @@ export function applyDelegationEnvelopeTexts(envelope = {}) {
 export function formatDelegationText(envelope = {}) {
   const lines = ['=== AGENT DELEGATION RESULTS ===', '']
   const status = String(envelope.status || 'unknown')
-  const pattern = String(envelope.pattern || '').trim()
   const usage = envelope?.usage && typeof envelope.usage === 'object' ? envelope.usage : {}
   const summary = envelope?.summary && typeof envelope.summary === 'object' ? envelope.summary : {}
   const agents = Array.isArray(envelope.agents) ? envelope.agents : []
@@ -120,7 +206,6 @@ export function formatDelegationText(envelope = {}) {
   const limitedTaskCount = Number(envelope.limitedTaskCount || 0)
 
   lines.push(`Delegation status: ${status}`)
-  if (pattern) lines.push(`Pattern: ${pattern}`)
   lines.push(`Tasks: ${plannedTaskCount}`)
   if (requestedTaskCount > 0 && requestedTaskCount !== plannedTaskCount) {
     lines.push(`Requested tasks: ${requestedTaskCount}`)
@@ -134,7 +219,7 @@ export function formatDelegationText(envelope = {}) {
   if (skippedTaskCount > 0) {
     lines.push(`Skipped tasks: ${skippedTaskCount}`)
   }
-  lines.push(`Completed: ${Number(summary.completed || 0)} | Failed: ${Number(summary.failed || 0)} | Timeout: ${Number(summary.timeout || 0)} | Stale: ${Number(summary.stale || 0)} | Aborted: ${Number(summary.aborted || 0)} | Budget exceeded: ${Number(summary.budgetExceeded || 0)} | Rate limited: ${Number(summary.rateLimited || 0)} | Not found: ${Number(summary.notFound || 0)} | Missing key: ${Number(summary.missingApiKey || 0)} | Staged writes: ${Number(summary.stagedWrites || 0)}`)
+  lines.push(`Completed: ${Number(summary.completed || 0)} | Failed: ${Number(summary.failed || 0)} | Timeout: ${Number(summary.timeout || 0)} | Stale: ${Number(summary.stale || 0)} | Aborted: ${Number(summary.aborted || 0)} | Cut off: ${Number(summary.budgetExceeded || 0)} | Rate limited: ${Number(summary.rateLimited || 0)} | Not found: ${Number(summary.notFound || 0)} | Missing key: ${Number(summary.missingApiKey || 0)} | Staged writes: ${Number(summary.stagedWrites || 0)}`)
   lines.push(`Duration: ${Number(envelope.durationMs || 0)}ms`)
   lines.push(`Token usage: total=${Number(usage.totalTokens || 0)} in=${Number(usage.inputTokens || 0)} out=${Number(usage.outputTokens || 0)} reasoning=${Number(usage.reasoningTokens || 0)}`)
   if (envelope.retryAttempted) {
@@ -155,6 +240,10 @@ export function formatDelegationText(envelope = {}) {
     const statusLabel = String(agent.status || 'unknown')
     lines.push(`[AGENT: ${role}] [TASK: ${taskId || 'n/a'}] Status: ${statusLabel}`)
     if (roleId) lines.push(`Role ID: ${roleId}`)
+    if (agent.helperId) lines.push(`Helper ID: ${agent.helperId}`)
+    const providerId = String(agent.providerId || '')
+    const model = String(agent.model || '')
+    if (providerId || model) lines.push(`Provider / model: ${providerId || 'unknown'} / ${model || 'unknown'}`)
     if (requestedRoleKey) lines.push(`Requested role key: ${requestedRoleKey}`)
     if (requestedRoleId) lines.push(`Requested role id: ${requestedRoleId}`)
     if (requestedRole) lines.push(`Requested role name: ${requestedRole}`)
@@ -171,7 +260,7 @@ export function formatDelegationText(envelope = {}) {
   if (Array.isArray(envelope.errors) && envelope.errors.length > 0) {
     lines.push('Preflight / policy errors:')
     for (const err of envelope.errors.slice(0, 30)) {
-      lines.push(`- ${String(err?.message || 'Unknown error')}`)
+      lines.push(`- ${neutralizeResultTags(err?.message || 'Unknown error')}`)
     }
     lines.push('')
   }
@@ -196,7 +285,6 @@ export function buildDelegationErrorEnvelope({
   initiatorMessageId = '',
   policy = DEFAULT_MOA_POLICY,
   tasks = [],
-  pattern = '',
   requestedTaskCount = null,
   plannedTaskCount = null,
   admittedTaskCount = null,
@@ -249,7 +337,6 @@ export function buildDelegationErrorEnvelope({
     initiatorTurnId: String(initiatorTurnId || ''),
     initiatorMessageId: String(initiatorMessageId || ''),
     status: String(status || 'preflight_failed'),
-    pattern: String(pattern || ''),
     taskCount: agents.length,
     requestedTaskCount: Number(requestedTaskCount ?? agents.length),
     plannedTaskCount: Number(plannedTaskCount ?? agents.length),

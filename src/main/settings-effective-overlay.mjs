@@ -1,12 +1,4 @@
-const ADVANCED_SHADOW_ROOTS = Object.freeze([
-  'commandSafety',
-  'continuityPolicy',
-  'customPipelinesEnabled',
-  'editorLanguageServicePlatform',
-  'moaBudgetPolicy',
-  'moaPolicy',
-  'providerRuntimeSettings',
-])
+import { listAdvancedConfigTargetPaths } from './advanced-config-schema.mjs'
 
 function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -29,35 +21,20 @@ export function mergeAdvancedOverlaySettings(base = {}, overlay = {}) {
   return out
 }
 
-export function collectSettingsLeafPaths(source, prefix = []) {
-  if (!isPlainObject(source)) return []
-  const out = []
-  for (const [key, value] of Object.entries(source)) {
-    const next = [...prefix, key]
-    if (isPlainObject(value)) {
-      out.push(...collectSettingsLeafPaths(value, next))
-    } else {
-      out.push(next.join('.'))
-    }
-  }
-  return out.sort()
+const ADVANCED_ONLY_PATHS = Object.freeze(listAdvancedConfigTargetPaths().map((path) => path.split('.')))
+
+function withoutPath(source, [head, ...rest]) {
+  if (!isPlainObject(source) || !(head in source)) return source
+  const out = { ...source }
+  if (rest.length === 0) delete out[head]
+  else out[head] = withoutPath(source[head], rest)
+  return out
 }
 
-function getDottedValue(source, dottedPath) {
-  return String(dottedPath || '')
-    .split('.')
-    .filter(Boolean)
-    .reduce((current, key) => (current == null ? undefined : current[key]), source)
-}
-
-export function collectShadowedSettingsJsonPaths(rawSettings = {}, overlay = {}) {
-  const shadowed = []
-  for (const dottedPath of collectSettingsLeafPaths(overlay)) {
-    const root = dottedPath.split('.')[0] || ''
-    if (!ADVANCED_SHADOW_ROOTS.includes(root) && !dottedPath.startsWith('memoryCompression')) continue
-    if (getDottedValue(rawSettings, dottedPath) !== undefined) {
-      shadowed.push(dottedPath)
-    }
-  }
-  return shadowed.sort()
+/**
+ * Each setting has one home. Values that advanced.toml owns never come from or go to
+ * settings.json, so a Settings save that carries the merged value cannot copy it there.
+ */
+export function withoutAdvancedOnlySettings(settings = {}) {
+  return ADVANCED_ONLY_PATHS.reduce((current, path) => withoutPath(current, path), settings)
 }

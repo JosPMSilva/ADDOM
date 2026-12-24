@@ -1,16 +1,15 @@
-import { createEmptyContextUsage, createEmptyCostEstimate, createEmptyContinuityStatus } from './usage-normalizers.mjs'
+import { createEmptyContextUsage, createEmptyCostEstimate } from './usage-normalizers.mjs'
 import { normalizePendingContextPrefixPayload } from './use-chat-store-helpers.mjs'
 import { createEmptyLiveExecutionState } from './live-execution-store.mjs'
 import useAppStore from '../useAppStore.js'
 import { normalizeQuestionUserRequest } from '../../../common/chat/question-user-request.mjs'
+import { applyChatModeThreadRemoval, applyChatModeThreadSelection } from './chat-mode-store.mjs'
 import {
   applyProcessingModeThreadRemoval,
   applyProcessingModeThreadSelection,
 } from './chat-processing-mode-store.mjs'
-import { normalizePermissionMode } from '../../../common/chat/permission-mode.mjs'
 
 const DEFAULT_THREAD_SESSION_ID = '__default__'
-const DEFAULT_TERMINAL_DOCK_HEIGHT = 260
 const DEFAULT_TERMINAL_BROWSER_SECTION = 'current_thread'
 
 function normalizeTerminalBrowserSection(value = '') {
@@ -21,28 +20,29 @@ function normalizeTerminalBrowserSection(value = '') {
   return DEFAULT_TERMINAL_BROWSER_SECTION
 }
 
+// What the thread's terminal view shows. Whether it is shown is the side panel's state.
 function normalizeTerminalDockState(input = null) {
   const source = input && typeof input === 'object' ? input : {}
-  const height = Number(source.height)
-  const selectedTabId = String(source.selectedTabId || '').trim()
-  const browserOpen = source.browserOpen === true
-  const browserSelectionSessionId = String(source.browserSelectionSessionId || '').trim()
-  const hasExplicitCollapsedState = source.collapsed === true || source.collapsed === false
-  const hasRestorableDockTarget = Boolean(
-    selectedTabId
-    || browserOpen
-    || browserSelectionSessionId,
-  )
   return {
-    collapsed: hasExplicitCollapsedState ? source.collapsed === true : !hasRestorableDockTarget,
-    selectedTabId,
-    browserOpen,
+    selectedTabId: String(source.selectedTabId || '').trim(),
+    browserOpen: source.browserOpen === true,
     browserSection: normalizeTerminalBrowserSection(source.browserSection),
-    browserSelectionSessionId,
-    height: Number.isFinite(height)
-      ? Math.max(180, Math.min(520, Math.round(height)))
-      : DEFAULT_TERMINAL_DOCK_HEIGHT,
+    browserSelectionSessionId: String(source.browserSelectionSessionId || '').trim(),
   }
+}
+
+// Every store update projects the thread session again. A value that is already normalized, or
+// was normalized before, keeps its identity, so components that select it do not render again.
+const normalizedValues = new WeakSet()
+const normalizedBySource = new WeakMap()
+function stableNormalized(value, normalize) {
+  if (!value || typeof value !== 'object') return normalize(value)
+  if (normalizedValues.has(value)) return value
+  if (normalizedBySource.has(value)) return normalizedBySource.get(value)
+  const normalized = normalize(value)
+  if (normalized && typeof normalized === 'object') normalizedValues.add(normalized)
+  normalizedBySource.set(value, normalized)
+  return normalized
 }
 
 export function normalizeThreadSessionId(value) {
@@ -70,13 +70,11 @@ export function resolveThreadSessionId(state, requestedThreadId = '') {
 export function createEmptyThreadSession({
   selectedProvider = null,
   selectedModel = null,
-  permissionMode = 'ask',
 } = {}) {
   return {
     selectedProvider: selectedProvider || null,
     selectedModel: selectedModel || null,
-    permissionMode: normalizePermissionMode(permissionMode),
-    providerSwitchHint: null,
+    modelByProvider: selectedProvider && selectedModel ? { [selectedProvider]: selectedModel } : {},
     pendingContextPrefix: '',
     messages: [],
     timeline: [],
@@ -87,12 +85,10 @@ export function createEmptyThreadSession({
     liveExecution: createEmptyLiveExecutionState(),
     contextUsage: createEmptyContextUsage(),
     costEstimate: createEmptyCostEstimate(),
-    continuityStatus: createEmptyContinuityStatus(),
     notices: [],
     suppressedNoticeKeys: [],
     pendingQuestionUser: null,
     pendingPlanDirection: null,
-    planDocumentReady: null,
     agentFanoutConfirmRequest: null,
     writeConflicts: [],
     terminalDock: normalizeTerminalDockState(),
@@ -106,8 +102,7 @@ export function buildThreadProjectionPatch(threadSession) {
   return {
     selectedProvider: normalized.selectedProvider || null,
     selectedModel: normalized.selectedModel || null,
-    permissionMode: normalizePermissionMode(normalized.permissionMode),
-    providerSwitchHint: normalized.providerSwitchHint || null,
+    modelByProvider: normalized.modelByProvider || {},
     pendingContextPrefix: normalizePendingContextPrefixPayload(normalized.pendingContextPrefix),
     messages: Array.isArray(normalized.messages) ? normalized.messages : [],
     timeline: Array.isArray(normalized.timeline) ? normalized.timeline : [],
@@ -118,15 +113,13 @@ export function buildThreadProjectionPatch(threadSession) {
     liveExecution: normalized.liveExecution || createEmptyLiveExecutionState(),
     contextUsage: normalized.contextUsage || createEmptyContextUsage(),
     costEstimate: normalized.costEstimate || createEmptyCostEstimate(),
-    continuityStatus: normalized.continuityStatus || createEmptyContinuityStatus(),
     notices: Array.isArray(normalized.notices) ? normalized.notices : [],
     suppressedNoticeKeys: Array.isArray(normalized.suppressedNoticeKeys) ? normalized.suppressedNoticeKeys : [],
-    pendingQuestionUser: normalizeQuestionUserRequest(normalized.pendingQuestionUser),
+    pendingQuestionUser: stableNormalized(normalized.pendingQuestionUser, normalizeQuestionUserRequest),
     pendingPlanDirection: normalized.pendingPlanDirection && typeof normalized.pendingPlanDirection === 'object' ? normalized.pendingPlanDirection : null,
-    planDocumentReady: normalized.planDocumentReady && typeof normalized.planDocumentReady === 'object' ? normalized.planDocumentReady : null,
     agentFanoutConfirmRequest: normalized.agentFanoutConfirmRequest ?? null,
     writeConflicts: Array.isArray(normalized.writeConflicts) ? normalized.writeConflicts : [],
-    terminalDock: normalizeTerminalDockState(normalized.terminalDock),
+    terminalDock: stableNormalized(normalized.terminalDock, normalizeTerminalDockState),
   }
 }
 
@@ -134,8 +127,7 @@ export function snapshotProjectedThreadSession(state) {
   return {
     selectedProvider: state.selectedProvider || null,
     selectedModel: state.selectedModel || null,
-    permissionMode: normalizePermissionMode(useAppStore.getState?.().permissionMode),
-    providerSwitchHint: state.providerSwitchHint || null,
+    modelByProvider: state.modelByProvider || {},
     pendingContextPrefix: normalizePendingContextPrefixPayload(state.pendingContextPrefix),
     messages: Array.isArray(state.messages) ? state.messages : [],
     timeline: Array.isArray(state.timeline) ? state.timeline : [],
@@ -146,15 +138,13 @@ export function snapshotProjectedThreadSession(state) {
     liveExecution: state.liveExecution || createEmptyLiveExecutionState(),
     contextUsage: state.contextUsage || createEmptyContextUsage(),
     costEstimate: state.costEstimate || createEmptyCostEstimate(),
-    continuityStatus: state.continuityStatus || createEmptyContinuityStatus(),
     notices: Array.isArray(state.notices) ? state.notices : [],
     suppressedNoticeKeys: Array.isArray(state.suppressedNoticeKeys) ? state.suppressedNoticeKeys : [],
-    pendingQuestionUser: normalizeQuestionUserRequest(state.pendingQuestionUser),
+    pendingQuestionUser: stableNormalized(state.pendingQuestionUser, normalizeQuestionUserRequest),
     pendingPlanDirection: state.pendingPlanDirection && typeof state.pendingPlanDirection === 'object' ? state.pendingPlanDirection : null,
-    planDocumentReady: state.planDocumentReady && typeof state.planDocumentReady === 'object' ? state.planDocumentReady : null,
     agentFanoutConfirmRequest: state.agentFanoutConfirmRequest ?? null,
     writeConflicts: Array.isArray(state.writeConflicts) ? state.writeConflicts : [],
-    terminalDock: normalizeTerminalDockState(state.terminalDock),
+    terminalDock: stableNormalized(state.terminalDock, normalizeTerminalDockState),
   }
 }
 
@@ -177,14 +167,13 @@ export function buildThreadSelectionState(state, requestedThreadId = '') {
   const nextSession = nextMap[nextThreadId] || createEmptyThreadSession({
     selectedProvider: state?.selectedProvider || null,
     selectedModel: state?.selectedModel || null,
-    permissionMode: useAppStore.getState?.().permissionMode,
   })
   nextMap[nextThreadId] = nextSession
-  return applyProcessingModeThreadSelection(state, {
+  return applyChatModeThreadSelection(state, applyProcessingModeThreadSelection(state, {
     activeThreadId: nextThreadId,
     threadStateById: nextMap,
     ...buildThreadProjectionPatch(nextSession),
-  })
+  }))
 }
 
 export function removeThreadSessionState(state, removedThreadId = '', successorThreadId = '') {
@@ -200,23 +189,21 @@ export function removeThreadSessionState(state, removedThreadId = '', successorT
     : {}
   delete totals[removedId]
   if (activeThreadId !== removedId) {
-    return applyProcessingModeThreadRemoval(
+    return applyChatModeThreadRemoval(state, applyProcessingModeThreadRemoval(
       state,
       { threadStateById: map, threadUsageTotals: totals },
       removedId,
-    )
+    ), removedId)
   }
   const nextThreadId = normalizeThreadSessionId(successorThreadId) || DEFAULT_THREAD_SESSION_ID
-  const nextSession = map[nextThreadId] || createEmptyThreadSession({
-    permissionMode: useAppStore.getState?.().permissionMode,
-  })
+  const nextSession = map[nextThreadId] || createEmptyThreadSession()
   map[nextThreadId] = nextSession
-  return applyProcessingModeThreadRemoval(state, {
+  return applyChatModeThreadRemoval(state, applyProcessingModeThreadRemoval(state, {
     activeThreadId: nextThreadId,
     threadStateById: map,
     threadUsageTotals: totals,
     ...buildThreadProjectionPatch(nextSession),
-  }, removedId)
+  }, removedId), removedId)
 }
 
 export function captureChatRouteState(state) {
@@ -234,11 +221,19 @@ export function buildChatRouteRestoreState(state, snapshot = {}) {
   const map = state?.threadStateById && typeof state.threadStateById === 'object'
     ? state.threadStateById
     : {}
-  return {
+  return applyChatModeThreadSelection(state, {
     activeThreadId,
     threadStateById: activeThreadId ? { ...map, [activeThreadId]: session } : map,
     ...buildThreadProjectionPatch(session),
-  }
+  })
+}
+
+// One field of a thread's session, read without building the whole snapshot: a selector that runs
+// on every store update stays cheap.
+export function selectThreadSessionField(state, requestedThreadId = '', field = '') {
+  const threadId = resolveThreadSessionId(state, requestedThreadId)
+  if (threadId === resolveThreadSessionId(state, state?.activeThreadId)) return state?.[field]
+  return state?.threadStateById?.[threadId]?.[field]
 }
 
 export function getThreadSessionSnapshot(state, requestedThreadId = '') {
@@ -256,7 +251,6 @@ export function getThreadSessionSnapshot(state, requestedThreadId = '') {
   const session = map[threadId] || createEmptyThreadSession({
     selectedProvider: state?.selectedProvider || null,
     selectedModel: state?.selectedModel || null,
-    permissionMode: useAppStore.getState?.().permissionMode,
   })
   return {
     threadId,
@@ -312,7 +306,6 @@ export function updateThreadSessionState(state, targetThreadId, updater) {
   const seededSession = map[threadId] || createEmptyThreadSession({
     selectedProvider: state?.selectedProvider || null,
     selectedModel: state?.selectedModel || null,
-    permissionMode: useAppStore.getState?.().permissionMode,
   })
   const baseSession = threadId === activeThreadId
     ? { ...seededSession, ...snapshotProjectedThreadSession(state) }

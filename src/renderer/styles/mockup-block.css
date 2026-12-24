@@ -1,0 +1,51 @@
+.mockup-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 14px 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--color-surface-border) 50%, transparent);
+  border-radius: 6px;
+  background: var(--color-surface-raised);
+}
+
+.mockup-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 6px 4px 12px;
+}
+
+.mockup-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--chat-code-label-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mockup-frame,
+.mockup-note {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--color-surface-border) 50%, transparent);
+}
+
+/* The height is the content's; the line above it is not part of it. */
+.mockup-frame {
+  display: block;
+  box-sizing: content-box;
+}
+
+.mockup-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  color: var(--color-text-secondary);
+  font-size: var(--chat-code-label-size);
+}

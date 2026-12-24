@@ -6,14 +6,10 @@ import {
   createAgentProviderCapabilitySnapshot,
 } from '../../src/main/agents/providers/agent-provider-capability-probe.mjs'
 import {
-  createProviderOpaqueNode,
-} from '../../src/main/agents/providers/provider-opaque-node.mjs'
-import {
   AGENT_PROVIDER_CAPABILITY_FIELDS,
   validateAgentProviderCapabilitySnapshot,
 } from '../../src/common/agents/agent-provider-capability-snapshot.mjs'
 import { validateAgentRun } from '../../src/common/agents/agent-run-contract.mjs'
-import { validateAgentNode } from '../../src/common/agents/agent-node-contract.mjs'
 import { validateAgentAttempt } from '../../src/common/agents/agent-attempt-contract.mjs'
 
 const TS = 1_752_600_000_000
@@ -128,41 +124,9 @@ test('unavailable runtimes degrade to contract-only without losing the evidence 
 })
 
 test('fixture evidence is represented without upgrading unproven provider behavior', () => {
-  const openai = readManifest('openai-native-collaboration')
-  const cursor = readManifest('cursor-root-session')
   const generic = readManifest('generic-provider-tool-stream')
 
-  const partialNative = createAgentProviderCapabilitySnapshot(snapshotInput({
-    providerId: 'openai-account',
-    providerCapabilities: {
-      operations: operationCapabilities(false),
-      node: capabilities('partial_native_projection', {
-        recursiveAgents: false,
-        childStreams: openai.expectedCapabilities.nodeScopedStream,
-        addressableChildren: openai.expectedCapabilities.addressableChildIdentity,
-        childMessaging: false,
-        childCancellation: openai.expectedCapabilities.nodeCancellation,
-        childRetry: false,
-        resumableChildren: false,
-        perNodeUsage: false,
-        approvalAttribution: false,
-        workspaceIsolation: false,
-        maxDepthHint: null,
-        maxConcurrencyHint: null,
-        visibilityReason: openai.knownGaps.join(' '),
-      }),
-      evidence: {
-        sourceClass: openai.sourceClass,
-        confidence: 'verified',
-        provenance: openai.sourceReferences,
-      },
-    },
-  }))
-  assert.equal(partialNative.nodeCapabilities.addressableChildren, true)
-  assert.equal(partialNative.nodeCapabilities.childStreams, false)
-  assert.equal(partialNative.nodeCapabilities.childCancellation, false)
-
-  for (const manifest of [cursor, generic]) {
+  for (const manifest of [generic]) {
     const contractOnly = createAgentProviderCapabilitySnapshot(snapshotInput({
       providerId: manifest.fixtureId,
       providerCapabilities: {
@@ -180,72 +144,6 @@ test('fixture evidence is represented without upgrading unproven provider behavi
     assert.equal(contractOnly.nodeCapabilities.mode, 'contract_only')
     assert.equal(contractOnly.nodeCapabilities.addressableChildren, false)
   }
-})
-
-test('opaque snapshots and nodes expose explanations but no unsupported actions or attribution', () => {
-  const opaqueSnapshot = createAgentProviderCapabilitySnapshot(snapshotInput({
-    providerCapabilities: {
-      operations: {
-        ...operationCapabilities(false),
-        create: true,
-        start: true,
-        dispose: true,
-      },
-      node: capabilities('provider_opaque'),
-      evidence: {
-        sourceClass: 'provider_observation',
-        confidence: 'declared',
-        provenance: ['provider:activity-list'],
-      },
-    },
-  }))
-
-  for (const field of ['message', 'interrupt', 'cancel', 'retry', 'usage', 'artifacts']) {
-    assert.equal(opaqueSnapshot.runCapabilities[field], false)
-  }
-
-  const node = createProviderOpaqueNode({
-    id: 'agent_opaque_01',
-    runId: 'run_01',
-    parentNodeId: 'agent_root',
-    rootNodeId: 'agent_root',
-    providerId: 'provider-test',
-    modelId: 'model-test',
-    providerActivityId: 'activity_01',
-    providerThreadId: 'thread_external_01',
-    roleId: 'provider_activity',
-    roleLabel: 'Provider activity',
-    taskId: 'task_opaque_01',
-    taskSummary: 'Provider-managed work',
-    depth: 1,
-    branchPath: ['agent_root', 'agent_opaque_01'],
-    status: 'running',
-    capabilitySnapshot: opaqueSnapshot,
-    createdAt: TS,
-    startedAt: TS,
-    provenance: {
-      source: 'provider_activity',
-      providerEventId: 'event_external_01',
-      confidence: 'provider_asserted',
-    },
-    transcriptEvidence: 'status_only',
-  })
-
-  assert.doesNotThrow(() => validateAgentNode(node))
-  assert.equal(node.capabilitySnapshot.mode, 'provider_opaque')
-  assert.equal(node.workspaceMode, 'opaque_no_write_surface')
-  assert.equal(node.providerAgentId, null)
-  assert.equal(node.providerActivityId, 'activity_01')
-  assert.equal(node.usageConfidence, 'unknown')
-  assert.deepEqual(node.controls, {
-    message: false,
-    interrupt: false,
-    cancel: false,
-    retry: false,
-    usage: false,
-    artifacts: false,
-  })
-  assert.match(node.omissionReason, /without addressable child controls/i)
 })
 
 test('run, node, and attempt persistence validators retain immutable route snapshots', () => {

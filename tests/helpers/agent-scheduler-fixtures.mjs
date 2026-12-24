@@ -10,10 +10,8 @@ export const TEST_POLICY_LIMITS = Object.freeze({
   maxQueuedNodes: 12,
   maxSpawnsPerMinute: 12,
   maxAttemptsPerNode: 3,
-  maxTotalTokens: 10_000,
   maxCostUsd: 25,
   maxDurationMs: 60_000,
-  maxToolCalls: 100,
   cancellationDeadlineMs: 5_000,
 })
 
@@ -36,9 +34,6 @@ export function makeSchedulerEntry(overrides = {}) {
     threadId: overrides.threadId || 'thread_a',
     providerId: overrides.providerId || 'openai-account',
     depth: overrides.depth ?? (nodeId === rootNodeId ? 0 : 1),
-    tokenReservation: overrides.tokenReservation ?? 100,
-    costReservationUsd: overrides.costReservationUsd ?? 0.25,
-    toolCallReservation: overrides.toolCallReservation ?? 2,
     createdAt: overrides.createdAt ?? 1_000,
     ...overrides,
   }

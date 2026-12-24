@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { formatTurnUserMessageForModel } from '../../src/common/chat/turn-user-message.mjs'
 
 import { createStreamWithTools } from '../../src/main/api-clients/ai-provider.mjs'
 import {
@@ -173,6 +174,7 @@ test('openai adapter routes auto-preferred eligible models through the websocket
       model: 'gpt-5.4',
       providerRuntimeSettings: {
         transportMode: 'responses_auto',
+        defaultMaxOutputTokensOverride: 3000,
       },
     },
     (chunk) => seenChunks.push(chunk),
@@ -207,10 +209,45 @@ test('openai adapter routes auto-preferred eligible models through the websocket
   const payload = await streamPromise
   assert.deepEqual(seenChunks, [{ chunk: 'Done.', phase: 'commentary' }])
   assert.equal(payload.text, 'Done.')
+  assert.equal(payload.providerResponseMeta.maxOutputTokens, 3000)
+  assert.equal(JSON.parse(socket.sent[0]).max_output_tokens, 3000)
   assert.equal(payload.providerResponseMeta.transportMode, 'responses_websocket_experimental')
   assert.equal(payload.providerResponseMeta.configuredTransportMode, 'responses_auto')
   assert.equal(payload.providerResponseMeta.transportSelectionReason, 'auto_preferred_model')
   assert.equal(socket.sent.length, 1)
+})
+
+test('a websocket turn records its dispatch envelope; a chained round is provider-owned', async () => {
+  const run = async (requestContext, messages = [{ role: 'system', content: 'You are ADDOM.' }, { role: 'user', content: 'Continue the work.' }]) => {
+    const socket = new FakeSocket()
+    __setOpenAIResponsesWebSocketFactoryForTests(() => socket)
+    const observed = []
+    const streamPromise = createStreamWithTools('openai', 'sk-test', messages,
+      { model: 'gpt-5.4', providerRuntimeSettings: { transportMode: 'responses_auto' }, requestContext,
+        contextOwner: { threadId: 'thread-ws', turnId: 'turn-ws' }, onDispatchEnvelope: envelope => observed.push(envelope) },
+      () => {}, () => {})
+    socket.emit('open')
+    socket.emit('message', { data: JSON.stringify({ type: 'response.completed', response: { id: 'resp_ws_env', model: 'gpt-5.4',
+      status: 'completed', output_text: 'Done.', output: [], usage: { input_tokens: 5, output_tokens: 2, total_tokens: 7 } } }) })
+    const payload = await streamPromise
+    return { envelope: payload.providerResponseMeta.dispatchEnvelope, observed, sent: JSON.parse(socket.sent[0]) }
+  }
+  // A new turn sends ADDOM's own history: a full request, measured and recorded.
+  const fresh = await run({})
+  assert.equal(fresh.envelope.scope, 'full_request')
+  assert.ok(fresh.envelope.inputTokens > 0)
+  assert.deepEqual([fresh.envelope.ownerId, fresh.envelope.turnId, fresh.envelope.providerId], ['thread-ws', 'turn-ws', 'openai'])
+  assert.equal(fresh.observed.length, 1, 'the observer records the dispatch')
+  assert.equal(fresh.sent.previous_response_id, undefined)
+  // A round that continues the stored chain sends only its delta.
+  const chained = await run({ openai: { store: true, previousResponseId: 'resp_prev' } }, [
+    { role: 'system', content: 'You are ADDOM.' },
+    { role: 'assistant', content: 'Previous answer.' },
+    { role: 'user', content: formatTurnUserMessageForModel('Continue with full context.') },
+  ])
+  assert.equal(chained.sent.previous_response_id, 'resp_prev')
+  assert.equal(chained.envelope.scope, 'provider_owned')
+  assert.equal(chained.envelope.inputTokens, null, 'a delta is not the envelope the provider counts')
 })
 
 test('openai adapter keeps auto-mode non-preferred models on the legacy stream path', async () => {
@@ -284,6 +321,7 @@ test('openai adapter keeps auto-mode background turns on the legacy stream path'
 
 test('openai adapter falls back to the legacy stream path when an auto-selected websocket turn is ineligible', async () => {
   let fallbackArgs = null
+  const transportStatuses = []
   __setOpenAILegacyStreamFactoryForTests(async (args) => {
     fallbackArgs = args
     return {
@@ -311,11 +349,14 @@ test('openai adapter falls back to the legacy stream path when an auto-selected 
       providerRuntimeSettings: {
         transportMode: 'responses_auto',
       },
+      onTransportStatus: (status) => transportStatuses.push(status),
     },
     () => {},
     () => {},
   )
 
+  // Choosing the standard stream is routine: no transport event (one per round on long turns), only meta.
+  assert.deepEqual(transportStatuses, [])
   assert.equal(fallbackArgs?.options?.providerRuntimeSettings?.transportMode, 'responses_stream')
   assert.equal(payload.providerResponseMeta.transportMode, 'responses_stream')
   assert.equal(payload.providerResponseMeta.configuredTransportMode, 'responses_auto')
@@ -503,6 +544,7 @@ test('openai adapter retries once with a fresh chain when previous_response_id c
     factoryCallCount += 1
     return factoryCallCount === 1 ? firstSocket : secondSocket
   })
+  const observed = []
 
   const streamPromise = createStreamWithTools(
     'openai',
@@ -510,7 +552,7 @@ test('openai adapter retries once with a fresh chain when previous_response_id c
     [
       { role: 'system', content: 'You are ADDOM.' },
       { role: 'assistant', content: 'Previous answer.' },
-      { role: 'user', content: 'Continue with full context.' },
+      { role: 'user', content: formatTurnUserMessageForModel('Continue with full context.') },
     ],
     {
       model: 'gpt-5.4',
@@ -523,6 +565,8 @@ test('openai adapter retries once with a fresh chain when previous_response_id c
           previousResponseId: 'resp_missing_prev_1',
         },
       },
+      contextOwner: { threadId: 'thread-ws', turnId: 'turn-ws' },
+      onDispatchEnvelope: envelope => observed.push(envelope),
     },
     () => {},
     () => {},
@@ -572,12 +616,18 @@ test('openai adapter retries once with a fresh chain when previous_response_id c
   const secondRequest = JSON.parse(secondSocket.sent[0])
 
   assert.equal(firstRequest.previous_response_id, 'resp_missing_prev_1')
+  assert.equal(firstRequest.instructions, undefined)
   assert.equal(Object.prototype.hasOwnProperty.call(secondRequest, 'previous_response_id'), false)
+  assert.equal(secondRequest.instructions, undefined)
   assert.deepEqual(secondRequest.input, [
-    { type: 'message', role: 'system', content: 'You are ADDOM.' },
+    { type: 'message', role: 'developer', content: 'You are ADDOM.' },
     { type: 'message', role: 'assistant', content: 'Previous answer.' },
-    { type: 'message', role: 'user', content: 'Continue with full context.' },
+    { type: 'message', role: 'user', content: formatTurnUserMessageForModel('Continue with full context.') },
   ])
+  // The retry resends the whole history, so it is measured as a full request.
+  assert.equal(payload.providerResponseMeta.dispatchEnvelope?.scope, 'full_request')
+  assert.ok(payload.providerResponseMeta.dispatchEnvelope.inputTokens > 0)
+  assert.deepEqual(observed.map(envelope => envelope.scope), ['provider_owned', 'full_request'])
 })
 
 test('openai adapter keeps eligible custom function-tool turns on the websocket transport', async () => {
@@ -707,6 +757,7 @@ test('openai adapter keeps supported hosted-tool bundles on the websocket transp
         id: 'ws_call_1',
         type: 'web_search_call',
         status: 'completed',
+        action: { type: 'search', queries: ['addom'] },
       },
     }),
   })
@@ -737,6 +788,7 @@ test('openai adapter keeps supported hosted-tool bundles on the websocket transp
   assert.equal(payload.providerResponseMeta.transportMode, 'responses_websocket_experimental')
   assert.equal(payload.providerToolStatuses.some((row) => row.toolName === 'web_search'), true)
   assert.equal(payload.providerToolOutputs.some((row) => row.toolName === 'web_search'), true)
+  assert.equal(payload.usage.webSearchCalls, 1)
 
   const requestPayload = JSON.parse(socket.sent[0])
   assert.equal(requestPayload.tools.some((tool) => tool.type === 'web_search'), true)

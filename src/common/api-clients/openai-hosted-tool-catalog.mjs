@@ -1,9 +1,3 @@
-export const OPENAI_HOSTED_TOOL_GROUP_ORDER = Object.freeze([
-  'Remote Knowledge & Services',
-  'Remote Execution',
-  'Local Runtime',
-])
-
 export const OPENAI_MUTUALLY_EXCLUSIVE_TOOL_GROUPS = Object.freeze([
   Object.freeze(['code_interpreter', 'shell']),
 ])
@@ -14,7 +8,7 @@ const OPENAI_HOSTED_TOOL_CATALOG = Object.freeze([
     label: 'Web search',
     group: 'Remote Knowledge & Services',
     riskLevel: 'medium',
-    defaultEnabled: false,
+    defaultEnabled: true,
     requiresRemoteExecution: true,
     description: 'Run OpenAI hosted web search and surface live citations from provider-side retrieval.',
   },
@@ -121,33 +115,6 @@ export function sanitizeOpenAIHostedToolIdsForMutualExclusion(
     out.push(toolId)
   }
   return out
-}
-
-export function resolveOpenAIHostedToolBlockersByEnabled(enabledHostedTools = []) {
-  const activeToolIds = sanitizeOpenAIHostedToolIdsForMutualExclusion(enabledHostedTools)
-  const activeSet = new Set(activeToolIds)
-  const blockers = {}
-
-  for (const group of OPENAI_MUTUALLY_EXCLUSIVE_TOOL_GROUPS) {
-    const normalizedGroup = Array.isArray(group)
-      ? group.map((value) => normalizeToolId(value)).filter(Boolean)
-      : []
-    if (normalizedGroup.length < 2) continue
-
-    const enabledToolId = normalizedGroup.find((toolId) => activeSet.has(toolId))
-    if (!enabledToolId) continue
-
-    for (const toolId of normalizedGroup) {
-      if (toolId === enabledToolId) continue
-      blockers[toolId] = enabledToolId
-    }
-  }
-
-  return blockers
-}
-
-export function listOpenAIHostedToolCatalog() {
-  return OPENAI_HOSTED_TOOL_CATALOG.map((entry) => ({ ...entry }))
 }
 
 export function getOpenAIHostedToolCatalogEntry(toolId = '') {

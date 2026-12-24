@@ -1,101 +1,134 @@
 import { create } from 'zustand'
-import { openAIAccountSessionCredentialChanged } from './openai-account-provider-hydration.mjs'
 
 /**
  * useVaultStore - tracks provider manifests and provider credential configuration.
  */
-let cleanupOpenAIAccountBridge = null
+let cleanupOpenAIPlanBridge = null
+const localProviderRefreshes = new Map()
+let localDiscoveryPromise = null
 
-function normalizeOpenAIAccountState(raw = {}) {
+function normalizeOpenAIPlanState(raw = {}) {
   const source = raw && typeof raw === 'object' ? raw : {}
   return {
-    openAIAccountSession: source.sessionSummary && typeof source.sessionSummary === 'object'
-      ? source.sessionSummary
-      : null,
-    activeOpenAIAccountLogin: source.activeLogin && typeof source.activeLogin === 'object'
-      ? source.activeLogin
-      : null,
-    openAIAccountStorage: source.storage && typeof source.storage === 'object'
-      ? source.storage
-      : null,
+    accounts: Array.isArray(source.accounts) ? source.accounts : [],
+    activeLogin: source.activeLogin && typeof source.activeLogin === 'object' ? source.activeLogin : null,
   }
 }
 
+const planConnectionKey = (state) => (state?.accounts || [])
+  .map((account) => `${account.id}:${account.active ? 1 : 0}:${account.status}`)
+  .join('|')
+
+let reloadProvidersQuietlyPromise = null
+// Bumped by every full load, so a quiet reload that started before one never lands over its list.
+let providersRevision = 0
+
 const useVaultStore = create((set, get) => ({
   providers: [],
+  openAIPlanState: { accounts: [], activeLogin: null },
+  openAIPlanBusy: false,
+
+  // "Continue with ChatGPT": state comes from the main process; tokens never reach the renderer.
+  initializeOpenAIPlanBridge: () => {
+    if (cleanupOpenAIPlanBridge) return cleanupOpenAIPlanBridge
+    const planApi = window?.addom?.openaiPlan
+    if (!planApi) return () => {}
+    // The first read only fills in the state the app started with: providers load from their
+    // caches. A later change of account fetches the model lists again.
+    let initialStateRead = false
+    const apply = (raw) => {
+      const next = normalizeOpenAIPlanState(raw)
+      const changed = planConnectionKey(get().openAIPlanState) !== planConnectionKey(next)
+      set({ openAIPlanState: next })
+      if (changed) void get().loadProviders(initialStateRead)
+      initialStateRead = true
+    }
+    const unsubscribe = planApi.onStateUpdated(apply)
+    void planApi.getState().then(apply).catch(() => {})
+    cleanupOpenAIPlanBridge = () => {
+      unsubscribe?.()
+      cleanupOpenAIPlanBridge = null
+    }
+    return cleanupOpenAIPlanBridge
+  },
+
+  runOpenAIPlanAction: async (action) => {
+    const planApi = window?.addom?.openaiPlan
+    if (!planApi) return null
+    set({ openAIPlanBusy: true })
+    try {
+      const next = normalizeOpenAIPlanState(await action(planApi))
+      set({ openAIPlanState: next })
+      return next
+    } finally {
+      set({ openAIPlanBusy: false })
+    }
+  },
+  startOpenAIPlanLogin: (mode = 'reconnect') => get().runOpenAIPlanAction((api) => api.startLogin(mode)),
+  cancelOpenAIPlanLogin: (loginId = '') => get().runOpenAIPlanAction((api) => api.cancelLogin(loginId)),
+  switchOpenAIPlanAccount: (accountId) => get().runOpenAIPlanAction((api) => api.useAccount(accountId)),
+  signOutOpenAIPlan: (accountId) => get().runOpenAIPlanAction((api) => api.signOut(accountId)),
   loaded: false,
   refreshing: false,
-  openAIAccountSession: null,
-  activeOpenAIAccountLogin: null,
-  openAIAccountStorage: null,
-  openAIAccountBridgeReady: false,
-  openAIAccountBusy: false,
-
-  resetOpenAIAccountBridgeState: () => {
-    cleanupOpenAIAccountBridge?.()
-    set({
-      openAIAccountSession: null,
-      activeOpenAIAccountLogin: null,
-      openAIAccountStorage: null,
-      openAIAccountBridgeReady: false,
-      openAIAccountBusy: false,
-    })
-  },
-
-  initializeOpenAIAccountBridge: () => {
-    if (cleanupOpenAIAccountBridge) return cleanupOpenAIAccountBridge
-    const openAIAccountApi = window?.addom?.openaiAccount
-    if (!openAIAccountApi) {
-      set({ openAIAccountBridgeReady: false })
-      return () => {}
-    }
-    const applyState = (nextState = {}) => {
-      set({
-        ...normalizeOpenAIAccountState(nextState),
-        openAIAccountBridgeReady: true,
-      })
-    }
-
-    const refreshState = async () => {
-      try {
-        const nextState = await openAIAccountApi.refreshState()
-        applyState(nextState)
-      } catch {
-        set({ openAIAccountBridgeReady: true })
-      }
-    }
-
-    const unsubscribeSession = openAIAccountApi.onSessionUpdated((sessionSummary) => {
-      // Rate-limit ticks keep hasSession stable; only credential flips must reload providers
-      // (composer gates OpenAI on providers[].hasCredential from vault:getProviders).
-      const nextSession = sessionSummary && typeof sessionSummary === 'object' ? sessionSummary : null
-      const previousSession = get().openAIAccountSession
-      set({ openAIAccountSession: nextSession })
-      if (openAIAccountSessionCredentialChanged(previousSession, nextSession)) {
-        void get().loadProviders(true)
-      }
-    })
-    const unsubscribeLogin = openAIAccountApi.onLoginUpdated((activeLogin) => {
-      set({ activeOpenAIAccountLogin: activeLogin && typeof activeLogin === 'object' ? activeLogin : null })
-    })
-    const unsubscribeStorage = typeof openAIAccountApi.onStorageUpdated === 'function'
-      ? openAIAccountApi.onStorageUpdated((storage) => {
-        set({ openAIAccountStorage: storage && typeof storage === 'object' ? storage : null })
-      })
-      : null
-
-    void refreshState()
-
-    cleanupOpenAIAccountBridge = () => {
-      unsubscribeSession?.()
-      unsubscribeLogin?.()
-      unsubscribeStorage?.()
-      cleanupOpenAIAccountBridge = null
-    }
-    return cleanupOpenAIAccountBridge
-  },
-
   loadProvidersInFlight: null,
+
+  refreshLocalProviders: async () => {
+    if (!window.addom?.vault?.getLocalProviders) return
+    if (localDiscoveryPromise) return localDiscoveryPromise
+    localDiscoveryPromise = (async () => {
+      try {
+        const locals = await window.addom.vault.getLocalProviders()
+        set((state) => {
+          const providers = state.providers.map((provider) => {
+            const local = locals.find((entry) => entry.id === provider.id)
+            if (!local) return provider
+            const update = { ...provider, localAvailable: local.localAvailable,
+              models: local.models, defaultModel: local.defaultModel, modelSource: local.modelSource }
+            return JSON.stringify(update) === JSON.stringify(provider) ? provider : update
+          })
+          return providers.every((provider, index) => provider === state.providers[index]) ? state : { providers }
+        })
+      } catch { /* Retry discovery when the picker or provider settings reopen. */ }
+    })()
+    try { await localDiscoveryPromise } finally { localDiscoveryPromise = null }
+  },
+
+  refreshLocalProvider: async (providerId, modelId) => {
+    if (!['lmstudio', 'ollama'].includes(providerId) || !modelId) return
+    if (localProviderRefreshes.has(providerId)) return localProviderRefreshes.get(providerId)
+    const refresh = (async () => {
+      let localAvailable = false
+      let models = null
+      try {
+        const capabilities = await window.addom.vault.getModelCapabilities(providerId, modelId, true)
+        localAvailable = !!capabilities && capabilities.probeFailed !== true && capabilities.localAvailable !== false
+        if (localAvailable) models = await window.addom.vault.getProviderModels(providerId, true)
+      } catch { /* A stopped local server remains selectable after it reconnects. */ }
+      set((state) => {
+        const previous = state.providers.find((provider) => provider.id === providerId)
+        if (!previous || (previous.localAvailable === localAvailable && (!models || JSON.stringify(previous.models) === JSON.stringify(models)))) return state
+        return { providers: state.providers.map((provider) => provider.id === providerId
+          ? { ...provider, localAvailable, ...(models ? { models } : {}) } : provider) }
+      })
+    })()
+    localProviderRefreshes.set(providerId, refresh)
+    try { await refresh } finally { localProviderRefreshes.delete(providerId) }
+  },
+
+  // Opening the model picker reads the provider list again without a loading state; the main process
+  // fetches a remote model list again only once it has expired.
+  reloadProvidersQuietly: async () => {
+    if (get().loadProvidersInFlight || reloadProvidersQuietlyPromise) return
+    reloadProvidersQuietlyPromise = (async () => {
+      const revision = providersRevision
+      try {
+        const providers = await window.addom.vault.getProviders(false)
+        if (revision !== providersRevision) return
+        if (Array.isArray(providers) && JSON.stringify(providers) !== JSON.stringify(get().providers)) set({ providers })
+      } catch { /* The list already shown stays. */ }
+    })()
+    try { await reloadProvidersQuietlyPromise } finally { reloadProvidersQuietlyPromise = null }
+  },
 
   loadProviders: async (forceRefresh = false) => {
     if (get().loadProvidersInFlight) {
@@ -103,7 +136,10 @@ const useVaultStore = create((set, get) => ({
       if (!forceRefresh) return
     }
     set({ refreshing: true })
-    const providerLoadPromise = (async () => {
+    providersRevision += 1
+    // The read starts after the promise is stored as in flight, so its finally always clears this
+    // load, even when the bridge throws before its first await.
+    const providerLoadPromise = Promise.resolve().then(async () => {
       try {
         const providers = await window.addom.vault.getProviders(!!forceRefresh)
         set({ providers, loaded: true, refreshing: false })
@@ -114,7 +150,7 @@ const useVaultStore = create((set, get) => ({
           set({ loadProvidersInFlight: null })
         }
       }
-    })()
+    })
     set({ loadProvidersInFlight: providerLoadPromise })
     return providerLoadPromise
   },
@@ -132,180 +168,25 @@ const useVaultStore = create((set, get) => ({
     if (!settingsApi || typeof settingsApi.setProviderAuthMethod !== 'function') {
       throw new Error('Provider auth settings API is unavailable.')
     }
-    await settingsApi.setProviderAuthMethod(normalizedProviderId, normalizedAuthMethod)
-    await get().loadProviders(true)
-    if (normalizedProviderId === 'openai' && normalizedAuthMethod === 'account') {
-      void get().prepareOpenAIAccountRuntime({ background: true })
+    // The switch moves at once; a failed save puts the previous method back.
+    const previous = get().providers.find((provider) => provider.id === normalizedProviderId)?.authMethod
+    const showMethod = (method) => set((state) => ({
+      providers: state.providers.map((provider) => (provider.id === normalizedProviderId ? { ...provider, authMethod: method } : provider)),
+    }))
+    showMethod(normalizedAuthMethod)
+    try {
+      await settingsApi.setProviderAuthMethod(normalizedProviderId, normalizedAuthMethod)
+    } catch (error) {
+      showMethod(previous)
+      throw error
     }
+    // Changing the method needs no fresh remote model lists; cached ones are read again in the background.
+    void get().loadProviders(false)
   },
 
   deleteKeyForProvider: async (providerId) => {
     await window.addom.vault.deleteKey(providerId)
     await get().loadProviders(true)
-  },
-
-  refreshOpenAIAccountState: async ({ refreshProviders = true, background = false } = {}) => {
-    const openAIAccountApi = window?.addom?.openaiAccount
-    if (!openAIAccountApi) return null
-    if (!background) {
-      set({ openAIAccountBusy: true })
-    }
-    try {
-      const nextState = await openAIAccountApi.refreshState()
-      set({
-        ...normalizeOpenAIAccountState(nextState),
-        openAIAccountBridgeReady: true,
-        ...(background ? {} : { openAIAccountBusy: false }),
-      })
-      if (refreshProviders) {
-        await get().loadProviders(true)
-      }
-      return nextState
-    } catch (error) {
-      set({
-        openAIAccountBridgeReady: true,
-        ...(background ? {} : { openAIAccountBusy: false }),
-      })
-      throw error
-    }
-  },
-
-  prepareOpenAIAccountRuntime: async ({ background = false, force = false } = {}) => {
-    const openAIAccountApi = window?.addom?.openaiAccount
-    if (!openAIAccountApi || typeof openAIAccountApi.prepareRuntime !== 'function') return null
-    if (!background) {
-      set({ openAIAccountBusy: true })
-    }
-    try {
-      const nextState = await openAIAccountApi.prepareRuntime({ force: force === true })
-      set({
-        ...normalizeOpenAIAccountState(nextState),
-        openAIAccountBridgeReady: true,
-        ...(background ? {} : { openAIAccountBusy: false }),
-      })
-      return nextState
-    } catch (error) {
-      if (!background) {
-        set({ openAIAccountBusy: false, openAIAccountBridgeReady: true })
-      }
-      throw error
-    }
-  },
-
-  checkOpenAIAccountRuntimeUpdate: async ({ background = false } = {}) => {
-    const openAIAccountApi = window?.addom?.openaiAccount
-    if (!openAIAccountApi || typeof openAIAccountApi.checkRuntimeUpdate !== 'function') return null
-    if (!background) {
-      set({ openAIAccountBusy: true })
-    }
-    try {
-      const nextState = await openAIAccountApi.checkRuntimeUpdate()
-      set({
-        ...normalizeOpenAIAccountState(nextState),
-        openAIAccountBridgeReady: true,
-        ...(background ? {} : { openAIAccountBusy: false }),
-      })
-      return nextState
-    } catch (error) {
-      if (!background) {
-        set({ openAIAccountBusy: false, openAIAccountBridgeReady: true })
-      }
-      throw error
-    }
-  },
-
-  installOpenAIAccountRuntimeUpdate: async () => {
-    const openAIAccountApi = window?.addom?.openaiAccount
-    if (!openAIAccountApi || typeof openAIAccountApi.installRuntimeUpdate !== 'function') return null
-    set({ openAIAccountBusy: true })
-    try {
-      const nextState = await openAIAccountApi.installRuntimeUpdate()
-      set({
-        ...normalizeOpenAIAccountState(nextState),
-        openAIAccountBridgeReady: true,
-        openAIAccountBusy: false,
-      })
-      await get().loadProviders(true)
-      return nextState
-    } catch (error) {
-      set({ openAIAccountBusy: false, openAIAccountBridgeReady: true })
-      throw error
-    }
-  },
-
-  startOpenAIAccountLogin: async () => {
-    const openAIAccountApi = window?.addom?.openaiAccount
-    if (!openAIAccountApi) return null
-    set({ openAIAccountBusy: true })
-    try {
-      const nextState = await openAIAccountApi.startLogin()
-      set({
-        ...normalizeOpenAIAccountState(nextState),
-        openAIAccountBridgeReady: true,
-        openAIAccountBusy: false,
-      })
-      await get().loadProviders(true)
-      return nextState
-    } catch (error) {
-      set({ openAIAccountBusy: false, openAIAccountBridgeReady: true })
-      throw error
-    }
-  },
-
-  reopenOpenAIAccountLoginBrowser: async (loginId = '') => {
-    const openAIAccountApi = window?.addom?.openaiAccount
-    if (!openAIAccountApi || typeof openAIAccountApi.reopenLoginBrowser !== 'function') return null
-    set({ openAIAccountBusy: true })
-    try {
-      const nextState = await openAIAccountApi.reopenLoginBrowser(loginId)
-      set({
-        ...normalizeOpenAIAccountState(nextState),
-        openAIAccountBridgeReady: true,
-        openAIAccountBusy: false,
-      })
-      return nextState
-    } catch (error) {
-      set({ openAIAccountBusy: false, openAIAccountBridgeReady: true })
-      throw error
-    }
-  },
-
-  cancelOpenAIAccountLogin: async (loginId = '') => {
-    const openAIAccountApi = window?.addom?.openaiAccount
-    if (!openAIAccountApi) return null
-    set({ openAIAccountBusy: true })
-    try {
-      const nextState = await openAIAccountApi.cancelLogin(loginId)
-      set({
-        ...normalizeOpenAIAccountState(nextState),
-        openAIAccountBridgeReady: true,
-        openAIAccountBusy: false,
-      })
-      await get().loadProviders(true)
-      return nextState
-    } catch (error) {
-      set({ openAIAccountBusy: false, openAIAccountBridgeReady: true })
-      throw error
-    }
-  },
-
-  disconnectOpenAIAccount: async () => {
-    const openAIAccountApi = window?.addom?.openaiAccount
-    if (!openAIAccountApi) return null
-    set({ openAIAccountBusy: true })
-    try {
-      const nextState = await openAIAccountApi.disconnect()
-      set({
-        ...normalizeOpenAIAccountState(nextState),
-        openAIAccountBridgeReady: true,
-        openAIAccountBusy: false,
-      })
-      await get().loadProviders(true)
-      return nextState
-    } catch (error) {
-      set({ openAIAccountBusy: false, openAIAccountBridgeReady: true })
-      throw error
-    }
   },
 }))
 

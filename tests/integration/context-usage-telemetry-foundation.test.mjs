@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { generateText } from 'ai'
+import { createXai } from '@ai-sdk/xai'
 
 import { __testAiProviderInternals } from '../../src/main/api-clients/ai-provider.mjs'
-import { extractAnthropicResponseMeta } from '../../src/main/api-clients/ai-provider-anthropic-runtime.mjs'
 import { buildOpenAIBackgroundResponsePayload } from '../../src/main/api-clients/openai-background-runtime.mjs'
 import { createOpenAIResponsesWebSocketResponseState } from '../../src/main/api-clients/experimental/openai-websocket/openai-websocket-response-state.mjs'
+import { buildChatUsagePayload } from '../../src/main/chat/chat-usage-payload.mjs'
 import {
   buildOpenAIUsageResponseFixture,
   PROVIDER_USAGE_FIXTURES,
@@ -44,6 +46,29 @@ test('provider usage fixtures preserve rich telemetry across normalized provider
   }
 })
 
+test('xAI Responses fixture matches SDK accounting and counts reasoning once without a reported total', async () => {
+  const fixture = getProviderUsageFixture('xai')
+  const provider = createXai({
+    apiKey: 'fixture-key',
+    fetch: async () => new Response(JSON.stringify({
+      id: 'fixture-response', object: 'response', model: 'grok-4.3', created_at: 1, status: 'completed',
+      output: [{ type: 'message', id: 'msg_fixture', role: 'assistant', status: 'completed',
+        content: [{ type: 'output_text', text: 'Done.', annotations: [] }] }],
+      usage: fixture.usage.raw,
+    }), { headers: { 'content-type': 'application/json' } }),
+  })
+  const result = await generateText({ model: provider('grok-4.3'), prompt: 'Reply briefly.' })
+  const normalized = __testAiProviderInternals.normalizeUsage(result.usage)
+  // Responses has no chat-style cached_tokens alias; cache reads arrive as cacheReadTokens.
+  assertUsageContains(normalized, { ...fixture.expected, inputTokenDetails: { noCacheTokens: 60, cacheReadTokens: 40 } })
+  assert.equal(normalized.outputTokens, 75, 'output_tokens already holds the 15 reasoning tokens')
+  assert.equal(normalized.outputTokenDetails.textTokens, 60)
+  const usageWithoutTotal = { ...normalized }
+  delete usageWithoutTotal.totalTokens
+  const payload = buildChatUsagePayload({ providerId: 'grok', usage: usageWithoutTotal })
+  assert.equal(payload.usage.totalTokens, 175)
+})
+
 test('openai runtime metadata preserves usage telemetry consistently across stream, background, and websocket paths', () => {
   const response = buildOpenAIUsageResponseFixture()
   const expectedUsage = getProviderUsageFixture('openai').expected
@@ -72,36 +97,4 @@ test('openai runtime metadata preserves usage telemetry consistently across stre
     websocketPayload.providerResponseMeta.usageTelemetry,
     streamMeta.usageTelemetry,
   )
-})
-
-test('anthropic response metadata preserves compaction semantics needed for later occupancy mapping', () => {
-  const anthropic = getProviderUsageFixture('anthropic')
-  const meta = extractAnthropicResponseMeta({
-    anthropic: {
-      contextManagement: {
-        appliedEdits: [
-          { type: 'compact_20260112' },
-        ],
-      },
-      iterations: anthropic.expected.raw.iterations.map((iteration) => ({
-        type: iteration.type,
-        inputTokens: iteration.input_tokens,
-        outputTokens: iteration.output_tokens,
-      })),
-      usage: anthropic.usage,
-    },
-  }, null, 'claude-sonnet-4-6')
-
-  assert.equal(meta.contextManagementApplied, true)
-  assert.equal(meta.compactionApplied, true)
-  assert.deepEqual(meta.contextManagementAppliedEdits, ['compact_20260112'])
-  assert.deepEqual(meta.usageSemantics, {
-    currentTurnInputMayExcludeCompaction: true,
-    billedTotalsDerivedFromIterations: true,
-  })
-  assertUsageContains(meta.usageTelemetry, anthropic.expected)
-  assert.deepEqual(meta.usageIterations, [
-    { type: 'compaction', inputTokens: 1200, outputTokens: 30 },
-    { type: 'message', inputTokens: 700, outputTokens: 110 },
-  ])
 })

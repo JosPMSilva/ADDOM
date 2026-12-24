@@ -2,7 +2,7 @@ import { applyDelegationEnvelopeTexts, summarizeResults } from '../moa/delegatio
 import { normalizeMoaPolicy } from '../moa/moa-policy.mjs'
 import { createUsage } from '../moa/usage-math.mjs'
 
-const STRICT_SELECTION_MODES = new Set(['all_configured_roles', 'user_named_roles'])
+const STRICT_SELECTION_MODES = new Set(['all_configured_roles'])
 
 function clean(value) {
   return String(value ?? '').trim()

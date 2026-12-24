@@ -1,25 +1,13 @@
 import React, { Suspense } from 'react'
+import { loadClientMarkdownRuntime, ServerMarkdownContent } from './markdown-runtime-loader.mjs'
 
-let clientMarkdownRuntimePromise = null
-
-function loadClientMarkdownRuntime() {
-  if (!clientMarkdownRuntimePromise) {
-    clientMarkdownRuntimePromise = import('./MarkdownRuntimeClient.jsx')
-  }
-  return clientMarkdownRuntimePromise
-}
+// Asked for at startup, beside the history, so the first replies do not show their raw Markdown.
+if (!import.meta.env.SSR) loadClientMarkdownRuntime().catch(() => {})
 
 const LazyClientMarkdownContent = React.lazy(async () => {
   const mod = await loadClientMarkdownRuntime()
   return { default: mod.default }
 })
-
-let ServerMarkdownContent = null
-
-if (import.meta.env.SSR) {
-  const serverMarkdownRuntimeModule = await import('./MarkdownRuntimeServer.jsx')
-  ServerMarkdownContent = serverMarkdownRuntimeModule.default || null
-}
 
 function MarkdownFallback({ text = '' }) {
   const normalizedText = String(text ?? '')
@@ -33,6 +21,8 @@ function ProseMarkdown({
   remarkPlugins,
   rehypePlugins,
   remarkRehypeOptions,
+  cacheKey,
+  softLineBreaks = false,
   fallback = null,
 }) {
   const normalizedText = String(text ?? '')
@@ -46,6 +36,8 @@ function ProseMarkdown({
         remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}
         remarkRehypeOptions={remarkRehypeOptions}
+        cacheKey={cacheKey}
+        softLineBreaks={softLineBreaks}
       />
     )
   }
@@ -55,9 +47,11 @@ function ProseMarkdown({
       <LazyClientMarkdownContent
         text={normalizedText}
         components={components}
-      remarkPlugins={remarkPlugins}
-      rehypePlugins={rehypePlugins}
-      remarkRehypeOptions={remarkRehypeOptions}
+        remarkPlugins={remarkPlugins}
+        rehypePlugins={rehypePlugins}
+        remarkRehypeOptions={remarkRehypeOptions}
+        cacheKey={cacheKey}
+        softLineBreaks={softLineBreaks}
       />
     </Suspense>
   )
@@ -71,13 +65,9 @@ const MemoProseMarkdown = React.memo(
     && prev.remarkPlugins === next.remarkPlugins
     && prev.rehypePlugins === next.rehypePlugins
     && prev.remarkRehypeOptions === next.remarkRehypeOptions
-    && prev.fallback === next.fallback
+    && prev.cacheKey === next.cacheKey
+    && prev.softLineBreaks === next.softLineBreaks
   ),
 )
 
-function preloadMarkdownRuntime() {
-  if (import.meta.env.SSR) return Promise.resolve(ServerMarkdownContent)
-  return loadClientMarkdownRuntime()
-}
-
-export { MemoProseMarkdown, preloadMarkdownRuntime }
+export { MemoProseMarkdown }

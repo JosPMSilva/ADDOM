@@ -23,19 +23,10 @@ function buildAnthropicArgs(overrides = {}) {
   const { args, captured } = createBaseArgs({
     providerId: 'anthropic',
     model: 'claude-sonnet-4-6',
-    providerRuntimeSettings: {
-      anthropic: {
-        useContextManagementCompaction: false,
-      },
-    },
-    continuityPolicy: {
-      providerChainCompactionEnabled: true,
-      providerTruncationEnabled: true,
-      providerCompactionAllowlist: ['anthropic'],
-    },
+    resolveLearnedBudgetProfile: async () => null,
+    providerRuntimeSettings: { anthropic: {} },
     continuityRuntime: {
       async applyBeforeModelCall(payload = {}) {
-        captured.providerNativeContext = payload.providerNativeContext || null
         return {
           history: payload.history,
           compaction: null,
@@ -51,13 +42,45 @@ function buildAnthropicArgs(overrides = {}) {
   return { args, captured }
 }
 
-test('Anthropic strict profile blocks locally when safe prompt estimate exceeds 30k-tier ceiling', async () => {
+test('Anthropic preflight refreshes headers learned in an earlier round of the same turn', async () => {
+  const promptBudgetProfile = resolveProviderPromptBudgetProfile({ providerId: 'anthropic' })
+  const seenScopes = []
+  let learnedBudgetProfile = null
+  const { args } = buildAnthropicArgs({
+    promptBudgetProfile,
+    providerRuntimeSettings: { anthropic: { organizationId: 'org_fixture', workspaceId: 'workspace_fixture' } },
+    resolveLearnedBudgetProfile: async (scope) => {
+      seenScopes.push(scope)
+      return learnedBudgetProfile
+    },
+  })
+  await preparePreCallRoundContext(args)
+  learnedBudgetProfile = {
+    profileSource: 'observed_headers', confidence: 'observed_stable',
+    organizationId: 'org_fixture', workspaceId: 'workspace_fixture',
+    inputTpmLimit: 5_000_000, lastObservedAt: Date.now(),
+  }
+  args.round = 2
+  args.estimateHistoryTokens = () => 28_000
+  const result = await preparePreCallRoundContext(args)
+  assert.equal(result.commandOnly, false)
+  assert.equal(args.errorDiagnostics.promptBudgetHardLimitExceeded, false)
+  assert.equal(args.errorDiagnostics.promptBudgetHardLimitTokens, 178_000)
+  assert.equal(args.errorDiagnostics.adaptiveBudgetSource, 'observed_headers')
+  assert.equal(seenScopes.length, 2)
+  assert.equal(seenScopes[1].organizationId, 'org_fixture')
+  assert.equal(seenScopes[1].workspaceId, 'workspace_fixture')
+  assert.equal(seenScopes[1].apiKey, 'sk-test')
+})
+
+test('Anthropic blocks locally when the protected request exceeds an explicit input ceiling', async () => {
   const hugeHistory = [
     { role: 'system', content: 'You are ADDOM.' },
     { role: 'user', content: `Summarize this context.\n${'alpha '.repeat(32_000)}` },
   ]
   const { args, captured } = buildAnthropicArgs({
     history: hugeHistory,
+    providerRuntimeSettings: { anthropic: { adaptiveInputCeilingOverrideTokens: 24000 } },
     activeToolDefinitions: {
       read_file: {
         description: 'Read a file from disk.',
@@ -82,9 +105,12 @@ test('Anthropic strict profile blocks locally when safe prompt estimate exceeds 
     (err) => {
       assert.equal(err?.code, 'prompt_budget_hard_limit_exceeded')
       assert.equal(err?.localPromptBudgetBlocked, true)
-      assert.match(String(err?.message || ''), /Prompt preflight blocked anthropic\/claude-sonnet-4-6/i)
-      assert.match(String(err?.message || ''), /hard ceiling 24000 tokens/i)
-      assert.match(String(err?.message || ''), /Dominant contributors:/i)
+      assert.match(String(err?.message || ''), /current input budget for anthropic\/claude-sonnet-4-6/i)
+      assert.match(String(err?.message || ''), /limit 24000/i)
+      assert.match(String(err?.message || ''), /Compact this conversation/i)
+      assert.ok(err.message.length < 300)
+      assert.ok(err.promptBudget.dominantContributors.length > 0)
+      assert.doesNotMatch(err.message, /fresh thread|disable.*tool|Dominant contributors/i)
       return true
     },
   )
@@ -105,20 +131,21 @@ test('Anthropic strict profile blocks locally when safe prompt estimate exceeds 
     threadId: 'thread-precall',
     turnId: 'turn-precall',
     type: 'info',
-    label: 'Adaptive budget: strict for this turn',
+    label: 'Adaptive budget: relaxed for this turn',
     detail: [
-      'source: default safe Anthropic budget',
-      'reason: no recent provider budget signal is available yet.',
+      'source: app-managed runtime budget',
+      'reason: this turn used an app-managed budget policy.',
     ].join('\n'),
   })
   const persistedAdaptiveBudgetEvent = captured.timelineEvents.find((event) => event.kind === 'runtime_diagnostics')
-  assert.equal(persistedAdaptiveBudgetEvent?.payload?.content, 'Adaptive budget: strict for this turn')
+  assert.equal(persistedAdaptiveBudgetEvent?.payload?.content, 'Adaptive budget: relaxed for this turn')
   assert.equal(persistedAdaptiveBudgetEvent?.payload?.meta?.detail.includes('sha256:'), false)
 })
 
-test('Anthropic learned low-capacity profile tightens the local hard ceiling below the fallback', async () => {
+test('Anthropic learned low-capacity profile enforces the observed local ceiling', async () => {
   await withMockedNow(RECENT_OBSERVED_NOW, async () => {
     const { args, captured } = buildAnthropicArgs({
+      history: [{ role: 'system', content: 'You are ADDOM.' }, { role: 'user', content: 'alpha '.repeat(14000) }],
       promptBudgetProfile: resolveProviderPromptBudgetProfile({
         providerId: 'anthropic',
         modelId: 'claude-sonnet-4-6',
@@ -148,7 +175,7 @@ test('Anthropic learned low-capacity profile tightens the local hard ceiling bel
       () => preparePreCallRoundContext(args),
       (err) => {
         assert.equal(err?.code, 'prompt_budget_hard_limit_exceeded')
-        assert.match(String(err?.message || ''), /hard ceiling 20000 tokens/i)
+        assert.match(String(err?.message || ''), /limit 20000/i)
         return true
       },
     )
@@ -198,6 +225,9 @@ test('Anthropic learned medium-capacity profile allows prompt preflight above th
     })
     const { args, captured } = buildAnthropicArgs({
       promptBudgetProfile,
+      // Key routes gate on the raw estimate. 20,000 words keep the prompt above the 24,000 static
+      // ceiling.
+      history: [{ role: 'system', content: 'You are ADDOM.' }, { role: 'user', content: 'alpha '.repeat(20000) }],
       buildPreCallContinuityInput: () => ({
         preCallOccupancyEstimateTokens: 30_000,
         continuityInput: {
@@ -208,7 +238,7 @@ test('Anthropic learned medium-capacity profile allows prompt preflight above th
           userMessage: 'Continue.',
         },
       }),
-      estimateHistoryTokens: () => 30_000,
+      estimateHistoryTokens: () => 28_000,
     })
 
     const result = await preparePreCallRoundContext(args)
@@ -275,7 +305,7 @@ test('Anthropic stale learned profile emits a warning budget note while preservi
           userMessage: 'Continue.',
         },
       }),
-      estimateHistoryTokens: () => 30_000,
+      estimateHistoryTokens: () => 28_000,
     })
 
     const result = await preparePreCallRoundContext(args)
@@ -329,7 +359,7 @@ test('Anthropic expired learned profile emits a warning fallback note instead of
       threadId: 'thread-precall',
       turnId: 'turn-precall',
       type: 'warning',
-      label: 'Adaptive budget: strict for this turn',
+      label: 'Adaptive budget: relaxed for this turn',
       detail: [
         'source: default safe Anthropic budget',
         'reason: saved provider budget data expired, so this turn fell back to the default safe Anthropic budget.',
@@ -365,7 +395,7 @@ test('Anthropic invalid learned profile emits a warning fallback note instead of
     threadId: 'thread-precall',
     turnId: 'turn-precall',
     type: 'warning',
-    label: 'Adaptive budget: strict for this turn',
+    label: 'Adaptive budget: relaxed for this turn',
     detail: [
       'source: default safe Anthropic budget',
       'reason: saved provider budget data was incomplete, so this turn fell back to the default safe Anthropic budget.',
@@ -401,6 +431,12 @@ test('Anthropic strict profile lets normal small prompts proceed without noisy b
 
 test('Anthropic strict profile keeps current-turn read exploration bounded enough to continue', async () => {
   const { args } = buildAnthropicArgs({
+    providerRuntimeSettings: { anthropic: { adaptiveExplorationModeOverride: 'strict' } },
+    promptBudgetProfile: resolveProviderPromptBudgetProfile({
+      providerId: 'anthropic',
+      modelId: 'claude-sonnet-4-6',
+      runtimeSettings: { anthropic: { adaptiveExplorationModeOverride: 'strict' } },
+    }),
     history: [
       { role: 'system', content: 'You are ADDOM.' },
       { role: 'user', content: 'Check the UI of the changes panel.' },

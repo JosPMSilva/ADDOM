@@ -25,10 +25,25 @@ export function isLikelyLongRunningCommand(commandText) {
   return patterns.some((re) => re.test(cmd))
 }
 
+// Only plain arguments (port, --bind, --directory), so cmd and PowerShell read the command the same way.
 export function isWindowsPythonHttpServerCommand(commandText) {
   const cmd = String(commandText ?? '').trim().toLowerCase()
   if (!cmd || process.platform !== 'win32') return false
-  return /^(python|python3|py)\s+-m\s+http\.server(\s|$)/.test(cmd)
+  return /^(python|python3|py)\s+-m\s+http\.server(\s+[\w.:=\\/-]+)*$/.test(cmd)
+}
+
+// cmd built-ins that PowerShell does not have.
+const CMD_ONLY_COMMAND = /^(?:mklink|assoc|ftype|ver|vol)(?:\s|$)/i
+
+/**
+ * The one interpreter the auto shell runs a command in, chosen before approval so that the policy reads what will run.
+ * Windows: cmd for a cmd-only built-in or a plain background Python server, otherwise PowerShell. Elsewhere: bash.
+ */
+export function resolveAutoCommandShell(commandText, { background = false, platform = process.platform } = {}) {
+  if (platform !== 'win32') return 'bash'
+  const cmd = String(commandText ?? '').trim()
+  if (CMD_ONLY_COMMAND.test(cmd) || (background && isWindowsPythonHttpServerCommand(cmd))) return 'cmd'
+  return 'powershell'
 }
 
 

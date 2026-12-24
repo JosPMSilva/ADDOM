@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
+import { PSEUDO_UI_LOCALE, SHIPPED_UI_LOCALES } from '../../src/common/i18n/locale-config.mjs'
 
 const ROOT = path.resolve(new URL('../..', import.meta.url).pathname.replace(/^\/(?:([A-Za-z]):)/, '$1:'))
 const require = createRequire(import.meta.url)
@@ -27,6 +28,7 @@ test('Microsoft Store package versions remain monotonic and Store-valid', () => 
   assert.equal(resolveMicrosoftStorePackageVersion('0.1.2-alpha'), '1.1.2.0')
   assert.equal(resolveMicrosoftStorePackageVersion('0.1.3-alpha'), '1.1.3.0')
   assert.equal(resolveMicrosoftStorePackageVersion('0.2.0-beta'), '1.2.0.0')
+  assert.equal(resolveMicrosoftStorePackageVersion('0.3.0-beta'), '1.3.0.0')
   assert.equal(resolveMicrosoftStorePackageVersion('1.0.0'), '2.0.0.0')
   assert.equal(validateMicrosoftStorePackageVersion('1.1.2.0'), '1.1.2.0')
   assert.throws(() => validateMicrosoftStorePackageVersion('0.1.2.0'), /first field/i)
@@ -41,22 +43,22 @@ test('Microsoft Store manifest hook replaces only the package identity version',
   await writeFile(manifestPath, [
     '<?xml version="1.0" encoding="utf-8"?>',
     '<Package>',
-    '  <Identity Name="JosPMSilva.Addom" Publisher="CN=example" Version="0.2.0.0" />',
-    '  <Properties><DisplayName>ADDOM 0.2.0-beta</DisplayName></Properties>',
+    '  <Identity Name="JosPMSilva.Addom" Publisher="CN=example" Version="0.3.0.0" />',
+    '  <Properties><DisplayName>ADDOM 0.3.0-beta</DisplayName></Properties>',
     '</Package>',
   ].join('\n'), 'utf8')
 
   try {
-    await prepareManifest(manifestPath, { appVersion: '0.2.0-beta' })
+    await prepareManifest(manifestPath, { appVersion: '0.3.0-beta' })
     const result = await readFile(manifestPath, 'utf8')
-    assert.match(result, /Version="1\.2\.0\.0"/)
-    assert.match(result, /ADDOM 0\.2\.0-beta/)
+    assert.match(result, /Version="1\.3\.0\.0"/)
+    assert.match(result, /ADDOM 0\.3\.0-beta/)
   } finally {
     await rm(tempDir, { recursive: true, force: true })
   }
 })
 
-test('Microsoft Store builder flavor uses the reserved identity without GitHub updater metadata', () => {
+test('Microsoft Store builder declares shipped UI languages and the reserved identity without GitHub updater metadata', () => {
   const script = [
     "process.env.ADDOM_DISTRIBUTION_CHANNEL = 'microsoft-store'",
     "const config = require('./electron-builder.config.cjs')",
@@ -81,10 +83,15 @@ test('Microsoft Store builder flavor uses the reserved identity without GitHub u
     capabilities: ['runFullTrust'],
     displayName: 'ADDOM',
     identityName: 'JosPMSilva.Addom',
+    languages: ['en-US', 'de', 'es', 'fr', 'id', 'it', 'ja', 'ko', 'nl', 'pl', 'pt-BR', 'tr', 'uk', 'vi', 'zh-CN'],
     publisher: 'CN=931991DE-381E-4CC4-92BD-C38FE9044DA5',
     publisherDisplayName: 'JosPMSilva',
     setBuildNumber: false,
   })
+  assert.deepEqual([...config.appx.languages].sort(), SHIPPED_UI_LOCALES
+    .filter((locale) => locale !== PSEUDO_UI_LOCALE)
+    .map((locale) => locale === 'en' ? 'en-US' : locale)
+    .sort())
   assert.match(config.appxManifestCreated, /prepare-microsoft-store-manifest\.cjs$/)
   assert.match(config.afterPack, /after-pack\.cjs$/)
 })
@@ -110,6 +117,9 @@ test('Microsoft Store package uses ADDOM-branded AppX assets at required dimensi
     ['Square44x44Logo.png', { width: 44, height: 44 }],
     ['Square150x150Logo.png', { width: 150, height: 150 }],
     ['Wide310x150Logo.png', { width: 310, height: 150 }],
+    // Taskbar sizes at 100% to 400% scaling: without unplated files Windows shrinks the icon onto a plate.
+    ...[24, 30, 36, 48, 60, 72, 96].flatMap(size => ['', '_altform-unplated', '_altform-lightunplated']
+      .map(form => [`Square44x44Logo.targetsize-${size}${form}.png`, { width: size, height: size }])),
   ])
 
   for (const [name, dimensions] of expectedAssets) {

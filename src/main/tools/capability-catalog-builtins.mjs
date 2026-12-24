@@ -1,3 +1,4 @@
+import { MANAGED_HELPER_SURFACE_NOTES } from '../../common/agents/agent-delegation-surface.mjs'
 import { assertValidCapabilityCatalogEntry } from './capability-catalog-schema.mjs'
 import {
   buildCapabilityCatalogPages,
@@ -6,7 +7,9 @@ import {
 } from './capability-catalog-builder.mjs'
 import { BASE_TOOLS } from './tool-definitions-base.mjs'
 import { TERMINAL_SESSION_TOOLS } from './tool-definitions-terminal.mjs'
+import { DEFAULT_EXECUTE_TOOL_NAMES } from './default-execute-tools.mjs'
 import { resolveToolIdentity } from './tool-identity-registry.mjs'
+import { DEFERRED_TOOL_FAMILIES } from '../chat/deferred-tool-surface.mjs'
 
 const RISK_RANK = Object.freeze({
   low: 0,
@@ -15,29 +18,7 @@ const RISK_RANK = Object.freeze({
   critical: 3,
 })
 
-const DEFAULT_VISIBLE_TOOLS = new Set([
-  'read_file',
-  'read_tool_result',
-  'view_file_range',
-  'grep_file',
-  'search_code',
-  'find_files',
-  'list_directory',
-  'write_file',
-  'edit_file',
-  'run_command',
-  'fetch_page',
-  'plan_read',
-  'plan_update',
-  'question_user',
-  'git_status',
-])
-
-const RECOVERY_ACTIVATED_TOOLS = new Set([
-  'apply_patch',
-  'apply_artifact_revision',
-  'terminal_memory_suggest',
-])
+const DEFAULT_VISIBLE_TOOLS = new Set(DEFAULT_EXECUTE_TOOL_NAMES)
 
 const FAMILY_CONFIGS = Object.freeze([
   {
@@ -59,9 +40,9 @@ const FAMILY_CONFIGS = Object.freeze([
   },
   {
     key: 'shell',
-    identityFamilies: ['shell'],
+    identityFamilies: ['shell', 'background_command'],
     title: 'Shell Commands',
-    summary: 'Run bounded project-local commands for tests, builds, scripts, and diagnostics.',
+    summary: 'Run project-local commands for tests, builds, scripts and diagnostics. List or stop ADDOM-managed background jobs for this project.',
     permissionClass: 'execute',
     whenToUse: ['Run project checks, tests, package scripts, or one-shot diagnostics.'],
     whenNotToUse: ['Use terminal sessions for long-running interactive workflows.'],
@@ -90,6 +71,7 @@ const FAMILY_CONFIGS = Object.freeze([
       'Verify a frontend or interact with pages that require a real browser.',
       'Use inspect or find_elements before choosing selectors, and list_options before select_option when values are unknown.',
       'Read recent console messages or failed requests when debugging UI behavior.',
+      'Use press for keyboard shortcuts, dialog dismissal and focus order.',
     ],
     whenNotToUse: ['Use fetch for static public documentation or source tools for code-only inspection.'],
     examples: [{ title: 'Inspect UI', toolName: 'browser_action', prompt: 'Open the local app, inspect the current view, and find the target element.' }],
@@ -120,7 +102,7 @@ const FAMILY_CONFIGS = Object.freeze([
     title: 'Delegation',
     summary: 'Delegate focused research, review, or implementation subtasks to configured background agents.',
     permissionClass: 'delegation',
-    whenToUse: ['Use for genuinely parallel work with precise instructions and injected context.'],
+    whenToUse: ['Use for parallel work with precise instructions and injected context.', ...MANAGED_HELPER_SURFACE_NOTES],
     whenNotToUse: ['Do not delegate simple single-file edits, greetings, or underspecified tasks.'],
     examples: [{ title: 'Delegate review', toolName: 'delegate_tasks', prompt: 'Ask an agent to review injected code for a narrow risk.' }],
   },
@@ -135,7 +117,7 @@ const FAMILY_CONFIGS = Object.freeze([
       'Read bundled planning guidance or write the managed Markdown plan for companion review.',
     ],
     whenNotToUse: ['Avoid plan churn for small one-step requests.'],
-    examples: [{ title: 'Update plan', toolName: 'plan_update', prompt: 'Mark the current task complete and move the next task in progress.' }],
+    examples: [{ title: 'Update task list', toolName: 'task_list_write', prompt: 'Mark the current task complete and move the next task in progress.' }],
   },
   {
     key: 'question',
@@ -148,6 +130,56 @@ const FAMILY_CONFIGS = Object.freeze([
     examples: [{ title: 'Clarify blocker', toolName: 'question_user', prompt: 'Ask for the missing decision needed before implementation can continue.' }],
   },
   {
+    key: 'show-files',
+    identityFamilies: ['file_show'],
+    title: 'Show Files',
+    summary: 'Show the user an image or PDF from the project under the final answer.',
+    permissionClass: 'read',
+    whenToUse: ['Show a chart, screenshot, design or PDF you made or found when the user should see it.'],
+    whenNotToUse: ['Do not use it to read a file yourself; use the file tools for that.'],
+    examples: [{ title: 'Show a chart', toolName: 'show_file', prompt: 'Show the chart you saved to reports/sales.png.' }],
+  },
+  {
+    key: 'charts',
+    identityFamilies: ['chart_guide'],
+    title: 'Charts',
+    summary: 'Load the format for charts, graphs, plots and headline KPIs that ADDOM draws in the reply.',
+    permissionClass: 'read',
+    whenToUse: ['Show figures visually in the chat when no file or app is named.'],
+    whenNotToUse: ['Do not use it when the user asks for a chart inside a project file or app.'],
+    examples: [{ title: 'Load chart format', toolName: 'chart_guide', prompt: 'Load the chart format before answering with a bar chart.' }],
+  },
+  {
+    key: 'mockups',
+    identityFamilies: ['mockup_guide'],
+    title: 'Mockups',
+    summary: 'Load the format for live HTML mockups that ADDOM runs in the reply, or opens in its browser when they need more room.',
+    permissionClass: 'read',
+    whenToUse: ['Show a design idea, component or page the user can try before it is built.'],
+    whenNotToUse: ['Do not use it when the user asks for the change in their project.'],
+    examples: [{ title: 'Load mockup format', toolName: 'mockup_guide', prompt: 'Load the mockup format before showing a settings card.' }],
+  },
+  {
+    key: 'instructions',
+    identityFamilies: ['instructions'],
+    title: 'Instruction Files',
+    summary: "Change the user's instruction files: ADDOM.md for all projects, or this project's AGENTS.md or ADDOM.md.",
+    permissionClass: 'write',
+    whenToUse: ['The user asks you to remember a rule, convention or command for later threads.'],
+    whenNotToUse: ['Do not use it for task details that matter only in this thread.'],
+    examples: [{ title: 'Record a project rule', toolName: 'update_instructions', prompt: 'From now on this project uses bun; remember that.' }],
+  },
+  {
+    key: 'image-generation',
+    identityFamilies: ['image_generation'],
+    title: 'Image Generation',
+    summary: 'Generate an image from a prompt on the user\'s OpenAI API key, shown under the final answer. Offered on the ChatGPT plan route when an API key is saved.',
+    permissionClass: 'network',
+    whenToUse: ['Make a picture, illustration, logo, icon or photo the user asked for.'],
+    whenNotToUse: ['Do not use it when the user asks for an SVG, a chart from data or code that draws.'],
+    examples: [{ title: 'Make a logo', toolName: 'generate_image', prompt: 'Generate a flat logo for a skateboard shop on a transparent background.' }],
+  },
+  {
     key: 'web-fetch',
     identityFamilies: ['web_fetch'],
     title: 'Web Fetch',
@@ -156,16 +188,6 @@ const FAMILY_CONFIGS = Object.freeze([
     whenToUse: ['Retrieve public documentation or current evidence when local knowledge may be stale.'],
     whenNotToUse: ['Use the browser for JavaScript-heavy pages, interactions, or screenshots.'],
     examples: [{ title: 'Fetch docs', toolName: 'fetch_page', prompt: 'Fetch official documentation needed for the task.' }],
-  },
-  {
-    key: 'terminal-memory',
-    identityFamilies: ['terminal_memory'],
-    title: 'Terminal Memory',
-    summary: 'Suggest a user-gated durable memory after closing a terminal session.',
-    permissionClass: 'mixed',
-    whenToUse: ['Suggest concise workspace-relevant memory after a terminal session has been closed.'],
-    whenNotToUse: ['Never save memories automatically or include secrets, transcripts, or raw command logs.'],
-    examples: [{ title: 'Suggest memory', toolName: 'terminal_memory_suggest', prompt: 'Suggest one durable insight after closing a session.' }],
   },
 ])
 
@@ -177,7 +199,6 @@ function listBuiltInToolDefinitions({ includeTerminalSessionTools = true } = {})
 
 function resolveToolDefaultExposure(toolName = '') {
   if (DEFAULT_VISIBLE_TOOLS.has(toolName)) return 'default_visible'
-  if (RECOVERY_ACTIVATED_TOOLS.has(toolName)) return 'recovery_activated'
   return 'intent_activated'
 }
 
@@ -187,13 +208,6 @@ function resolveActivation(defaultExposure = '') {
       state: 'active',
       reasons: ['default_core'],
       decay: 'active while the default tool surface includes this capability',
-    }
-  }
-  if (defaultExposure === 'recovery_activated') {
-    return {
-      state: 'hidden_discoverable',
-      reasons: ['catalog_read', 'strong_intent', 'hidden_known_recovery'],
-      decay: 'hidden again after the relevant recovery or task need expires',
     }
   }
   return {
@@ -207,6 +221,16 @@ function resolveFamilyDefaultExposure(toolSummaries = []) {
   if (toolSummaries.some((tool) => tool.defaultExposure === 'default_visible')) return 'default_visible'
   if (toolSummaries.some((tool) => tool.defaultExposure === 'recovery_activated')) return 'recovery_activated'
   return 'intent_activated'
+}
+
+const DEFERRED_TOOL_NAMES = new Set(DEFERRED_TOOL_FAMILIES.flatMap((family) => family.tools))
+
+// Chat routes defer these tools behind tool_search; the page says how to load them.
+function withDeferredLoadingNote(whenToUse = [], toolSummaries = []) {
+  const deferred = toolSummaries.filter((tool) => DEFERRED_TOOL_NAMES.has(tool.name)).map((tool) => tool.name)
+  if (deferred.length === 0) return whenToUse
+  const names = deferred.length === toolSummaries.length ? 'these tools are' : `${deferred.join(', ')} ${deferred.length === 1 ? 'is' : 'are'}`
+  return [`When tool_search is offered, ${names} deferred: load with tool_search ("select:<name>"); its result says how to run them.`, ...whenToUse]
 }
 
 function resolveHighestRisk(toolSummaries = []) {
@@ -253,7 +277,7 @@ function buildFamilyEntry(config, groupedTools) {
     defaultExposure,
     activation: resolveActivation(defaultExposure),
     toolsAfterActivation: toolSummaries.map((tool) => tool.name),
-    whenToUse: config.whenToUse,
+    whenToUse: withDeferredLoadingNote(config.whenToUse, toolSummaries),
     whenNotToUse: config.whenNotToUse,
     examples: config.examples,
     related: FAMILY_CONFIGS

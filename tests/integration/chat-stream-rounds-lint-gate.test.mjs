@@ -54,7 +54,6 @@ test('runToolCallBatchForRound blocks lint-rejected tool calls before approval a
     activeTurnId: 'turn_lint_gate',
     history: [],
     turnToolResults: [],
-    inspectedFilePathsThisTurn: new Set(),
     errorDiagnostics,
     send: (channel, payload) => {
       sendEvents.push({ channel, payload })
@@ -90,9 +89,7 @@ test('runToolCallBatchForRound blocks lint-rejected tool calls before approval a
       getBaseRevisionId: () => '',
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
-      executeProviderNativeToolCall: async () => null,
       extractPrefixedMetaFromResultText: () => '',
-      buildToolRecoveryPrompt: () => '',
       recordInspectedPathForTurn: () => {},
     },
   })

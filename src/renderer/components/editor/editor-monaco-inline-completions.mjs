@@ -1,3 +1,6 @@
+import { isMarkdownLanguage } from '../../../common/editor/file-languages.mjs'
+import { isSameModelUri } from './editor-monaco-service-helpers.mjs'
+
 const INLINE_COMPLETION_DEBOUNCE_MS = 260
 const INLINE_COMPLETION_MIN_CONTEXT_CHARS = 3
 const INLINE_COMPLETION_PREFIX_CHARS = 3_000
@@ -6,6 +9,10 @@ const INLINE_COMPLETION_CACHE_TTL_MS = 6_000
 const EMPTY_INLINE_COMPLETIONS = Object.freeze({ items: [] })
 
 export const disposeInlineCompletionsNoop = () => {}
+
+// Monaco asks every provider of a language, so each pane's provider answers only for its own model,
+// and when one file shows in two panes only the first registered provider answers for it.
+const inlineProvidersByModelUri = new Map()
 
 function buildInlineCompletionPayload({
   model,
@@ -76,10 +83,9 @@ export function registerMonacoEditorCommands({
   onSave,
   onFormat,
   onToggleMarkdownPreview,
-  pendingInlineSuggestionRef,
-  logInlineCompletionTelemetry,
+  onToggleWordWrap,
 }) {
-  const markdownPreviewShortcutEnabled = String(tabLanguage || '').trim().toLowerCase() === 'markdown'
+  const markdownPreviewShortcutEnabled = isMarkdownLanguage(tabLanguage)
   const triggerInlineSuggest = () => editor.trigger('keyboard', 'editor.action.inlineSuggest.trigger', {})
 
   editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => { void onSave?.() })
@@ -91,33 +97,14 @@ export function registerMonacoEditorCommands({
     )
   }
   editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI, triggerInlineSuggest)
+  if (onToggleWordWrap) editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.KeyZ, () => { onToggleWordWrap() })
   editor.addCommand(
     monaco.KeyMod.Alt | monaco.KeyCode.RightArrow,
-    () => {
-      editor.trigger('keyboard', 'editor.action.inlineSuggest.commit', {})
-      const pending = pendingInlineSuggestionRef.current
-      if (pending && pending.chars > 0) {
-        logInlineCompletionTelemetry?.('accept', {
-          chars: pending.chars,
-          reason: 'alt_right',
-        })
-        pendingInlineSuggestionRef.current = null
-      }
-    },
+    () => editor.trigger('keyboard', 'editor.action.inlineSuggest.commit', {}),
   )
   editor.addCommand(
     monaco.KeyCode.Escape,
-    () => {
-      editor.trigger('keyboard', 'editor.action.inlineSuggest.hide', {})
-      const pending = pendingInlineSuggestionRef.current
-      if (pending && pending.chars > 0) {
-        logInlineCompletionTelemetry?.('dismiss', {
-          chars: pending.chars,
-          reason: 'escape',
-        })
-        pendingInlineSuggestionRef.current = null
-      }
-    },
+    () => editor.trigger('keyboard', 'editor.action.inlineSuggest.hide', {}),
   )
 }
 
@@ -130,7 +117,6 @@ export function registerInlineCompletionProvider({
   providerIdRef,
   modelIdRef,
   inlineCompletionEnabledRef,
-  pendingInlineSuggestionRef,
 }) {
   let inlineRequestSequence = 0
   let lastInlineRequestAt = 0
@@ -141,14 +127,20 @@ export function registerInlineCompletionProvider({
   }
 
   const languageId = String(model.getLanguageId?.() || tabLanguage || 'plaintext').trim().toLowerCase()
-  return monaco.languages.registerInlineCompletionsProvider(languageId, {
-    provideInlineCompletions: async (_model, position, _context, token) => {
+  const modelUri = String(model.uri || '')
+  const ownerToken = {}
+  const owners = inlineProvidersByModelUri.get(modelUri) || []
+  inlineProvidersByModelUri.set(modelUri, [...owners, ownerToken])
+  const registration = monaco.languages.registerInlineCompletionsProvider(languageId, {
+    provideInlineCompletions: async (requestModel, position, _context, token) => {
+      if (!isSameModelUri(requestModel?.uri, model.uri) || inlineProvidersByModelUri.get(modelUri)?.[0] !== ownerToken) {
+        return EMPTY_INLINE_COMPLETIONS
+      }
       if (
         token?.isCancellationRequested
         || inlineCompletionEnabledRef.current !== true
         || typeof window?.addom?.editor?.requestInlineCompletion !== 'function'
       ) {
-        pendingInlineSuggestionRef.current = null
         return EMPTY_INLINE_COMPLETIONS
       }
 
@@ -162,7 +154,6 @@ export function registerInlineCompletionProvider({
         modelId: modelIdRef.current,
       })
       if (!payload) {
-        pendingInlineSuggestionRef.current = null
         return EMPTY_INLINE_COMPLETIONS
       }
 
@@ -173,12 +164,10 @@ export function registerInlineCompletionProvider({
         && inlineCache.completion
         && (nowTs - inlineCache.at) <= INLINE_COMPLETION_CACHE_TTL_MS
       ) {
-        pendingInlineSuggestionRef.current = { key, chars: inlineCache.completion.length }
         return toInlineCompletions(monaco, position, inlineCache.completion)
       }
 
       if ((nowTs - lastInlineRequestAt) < INLINE_COMPLETION_DEBOUNCE_MS) {
-        pendingInlineSuggestionRef.current = null
         return EMPTY_INLINE_COMPLETIONS
       }
       lastInlineRequestAt = nowTs
@@ -190,12 +179,10 @@ export function registerInlineCompletionProvider({
           return EMPTY_INLINE_COMPLETIONS
         }
         if (!result?.ok || !result?.available) {
-          pendingInlineSuggestionRef.current = null
           return EMPTY_INLINE_COMPLETIONS
         }
         const completion = String(result?.completion || '')
         if (!completion) {
-          pendingInlineSuggestionRef.current = null
           return EMPTY_INLINE_COMPLETIONS
         }
 
@@ -204,14 +191,20 @@ export function registerInlineCompletionProvider({
           completion,
           at: Date.now(),
         }
-        pendingInlineSuggestionRef.current = { key, chars: completion.length }
         return toInlineCompletions(monaco, position, completion)
       } catch {
-        if (seq === inlineRequestSequence) pendingInlineSuggestionRef.current = null
         return EMPTY_INLINE_COMPLETIONS
       }
     },
     disposeInlineCompletions: disposeInlineCompletionsNoop,
     freeInlineCompletions: disposeInlineCompletionsNoop,
   })
+  return {
+    dispose() {
+      registration?.dispose?.()
+      const remaining = (inlineProvidersByModelUri.get(modelUri) || []).filter((owner) => owner !== ownerToken)
+      if (remaining.length) inlineProvidersByModelUri.set(modelUri, remaining)
+      else inlineProvidersByModelUri.delete(modelUri)
+    },
+  }
 }

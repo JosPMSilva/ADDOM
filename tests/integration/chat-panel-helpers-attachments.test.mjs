@@ -10,10 +10,29 @@ import {
   supportsPdfAttachmentsForSelection,
 } from '../../src/renderer/components/chat/chat-panel-helpers.mjs'
 import { parseCompactionCommand } from '../../src/renderer/components/chat/compaction-command-parser.mjs'
+import { upsertLiveExecutionActivity } from '../../src/renderer/store/chat/live-execution-store.mjs'
+
+test('sent history carries a compact record of completed tool activity rather than only assistant reports', () => {
+  let liveExecution
+  for (const activity of [
+    { type: 'executing', toolName: 'write_file', toolInput: { path: 'README.md' }, stepId: 'write' },
+    { type: 'result', toolName: 'write_file', toolInput: { path: 'README.md' }, stepId: 'write', decision: 'approved', isError: false },
+    { type: 'turn', turnState: 'completed', status: 'ok' },
+  ]) liveExecution = upsertLiveExecutionActivity(liveExecution, { turnId: 'old-turn', ...activity })
+  let history
+  executeSendMessage({ rawContent: 'Continue', selectedProvider: 'anthropic', activeThreadId: 'thread',
+    getChatState: () => ({ liveExecution, messages: [{ id: 'reply', role: 'assistant', status: 'done', content: 'Done.', streamMeta: { turnId: 'old-turn' } }] }),
+    addUserMessage: () => 'new-turn', chatStream: (_provider, _model, rows) => { history = rows },
+  })
+  const assistant = history.find((row) => row.role === 'assistant')
+  assert.equal(assistant.content, 'Done.')
+  assert.match(assistant.addomHistory.executionNote, /Recorded actions/)
+  assert.match(assistant.addomHistory.executionNote, /README.md/)
+  assert.doesNotMatch(assistant.addomHistory.executionNote, /was stopped/)
+})
 import {
   TERMINAL_CHAT_OUTPUT_MAX_CHARS,
   buildTerminalChatDraftInjection,
-  buildTerminalMemorySnapshotPayload,
   extractTerminalOutputContext,
 } from '../../src/renderer/components/terminal/terminal-output-context.mjs'
 
@@ -155,7 +174,7 @@ test('executeSendMessage uses attachment summary for PDF-only turns without text
     addAssistantPlaceholder: () => {},
     getChatState: () => ({ messages: [], planState: {} }),
     chatStream: (...args) => {
-      capturedCurrentUserMessage = String(args[11] || '')
+      capturedCurrentUserMessage = String(args[8] || '')
     },
   })
 
@@ -291,7 +310,7 @@ test('executeSendMessage does not forward obsolete renderer-owned plan state', (
     }),
     buildCanonicalPlanTurnStateFn: () => ({ mode: 'execute_from_plan' }),
     chatStream: (...args) => {
-      capturedTurnOptions = args[13]
+      capturedTurnOptions = args[10]
     },
   })
 
@@ -335,7 +354,7 @@ test('executeSendMessage forwards processing mode independently in turn options'
   })
 
   assert.equal(sent, true)
-  assert.equal(streamArgs[13].processingMode, 'fast')
+  assert.equal(streamArgs[10].processingMode, 'fast')
 })
 
 test('executeSendMessage can run a transcript-quiet typed Plan action', () => {
@@ -360,7 +379,7 @@ test('executeSendMessage can run a transcript-quiet typed Plan action', () => {
       },
     },
     selectedProvider: 'openai',
-    selectedModel: 'gpt-5.6-luna',
+    selectedModel: 'gpt-6-luna',
     activeThreadId: 'thread-plan-action',
     projectFolder: 'C:\\repo',
     attachedImagesRef: { current: [] },
@@ -373,10 +392,10 @@ test('executeSendMessage can run a transcript-quiet typed Plan action', () => {
 
   assert.equal(sent, true)
   assert.equal(assistantPlaceholders, 0)
-  assert.equal(streamArgs[10], '')
-  assert.equal(streamArgs[11], '')
-  assert.equal(streamArgs[12], '')
-  assert.equal(streamArgs[13].planAction.kind, 'synthesize_direction')
+  assert.equal(streamArgs[7], '')
+  assert.equal(streamArgs[8], '')
+  assert.equal(streamArgs[9], '')
+  assert.equal(streamArgs[10].planAction.kind, 'synthesize_direction')
 })
 
 test('executeSendMessage can suppress prior thread history for isolated tool-free command turns', () => {
@@ -394,7 +413,7 @@ test('executeSendMessage can suppress prior thread history for isolated tool-fre
       currentUserMessage: 'Create an agent role for: desktop investigations',
     },
     selectedProvider: 'anthropic',
-    selectedModel: 'claude-haiku-4-5',
+    selectedModel: 'claude-haiku-5-5',
     activeThreadId: 'thread-role-isolated',
     projectFolder: 'C:\\repo',
     attachedImagesRef: { current: [] },
@@ -415,9 +434,9 @@ test('executeSendMessage can suppress prior thread history for isolated tool-fre
 
   assert.equal(ok, true)
   assert.deepEqual(streamArgs[2], [
-    { role: 'user', content: 'Create an agent role for: desktop investigations' },
+    { role: 'user', content: 'Create an agent role for: desktop investigations', addomHistory: { turnId: 'user-turn-role-isolated' } },
   ])
-  assert.deepEqual(streamArgs[13], {
+  assert.deepEqual(streamArgs[10], {
     command: {
       preserveHistory: false,
       disableTools: true,
@@ -454,11 +473,11 @@ test('executeSendMessage skips background-pending assistant history and forwards
 
   assert.equal(ok, true)
   assert.ok(Array.isArray(streamArgs))
-  assert.equal(streamArgs[12], 'assistant-pending-4')
+  assert.equal(streamArgs[9], 'assistant-pending-4')
   assert.deepEqual(streamArgs[2], [
     { role: 'user', content: 'Earlier user question' },
     { role: 'assistant', content: 'Finished assistant answer' },
-    { role: 'user', content: 'Continue from the finished answer only.' },
+    { role: 'user', content: 'Continue from the finished answer only.', addomHistory: { turnId: 'user-turn-4' } },
   ])
 })
 
@@ -489,60 +508,8 @@ test('executeSendMessage preserves assistant phase in replayed history', () => {
   assert.ok(Array.isArray(streamArgs))
   assert.deepEqual(streamArgs[2], [
     { role: 'assistant', content: 'Working...', phase: 'commentary' },
-    { role: 'user', content: 'Keep going.' },
+    { role: 'user', content: 'Keep going.', addomHistory: { turnId: 'user-turn-phase-1' } },
   ])
-})
-
-test('executeCompactionCommand forwards prompt commands as turn options without leaking slash syntax into model history', async () => {
-  let streamArgs = null
-  let echoedUserContent = null
-
-  const handled = await executeCompactionCommand({
-    rawContent: '/compact-threshold 180000 :: Continue with the investigation.',
-    activeThreadId: 'thread-compact-1',
-    addUserMessage: (content) => {
-      echoedUserContent = content
-      return 'user-turn-compact-1'
-    },
-    addAssistantPlaceholder: () => 'assistant-compact-1',
-    markError: () => {},
-    parseCompactionCommandFn: parseCompactionCommand,
-    sendMessage: (rawContent, modeOverride, options = {}) => executeSendMessage({
-      rawContent,
-      modeOverride,
-      options,
-      selectedProvider: 'openai',
-      selectedModel: 'gpt-5.2',
-      activeThreadId: 'thread-compact-1',
-      projectFolder: 'C:\\repo',
-      attachedImagesRef: { current: [] },
-      setAttachedImages: () => {},
-      addUserMessage: (content) => {
-        echoedUserContent = content
-        return 'user-turn-compact-1'
-      },
-      addAssistantPlaceholder: () => 'assistant-compact-1',
-      getChatState: () => ({ messages: [], planState: {} }),
-      chatStream: (...args) => {
-        streamArgs = args
-      },
-    }),
-  })
-
-  assert.equal(handled, true)
-  assert.equal(echoedUserContent, '/compact-threshold 180000 :: Continue with the investigation.')
-  assert.equal(streamArgs[11], 'Continue with the investigation.')
-  assert.equal(streamArgs[2][streamArgs[2].length - 1].content, 'Continue with the investigation.')
-  assert.deepEqual(streamArgs[13], {
-    command: {
-      disableTools: true,
-    },
-    openai: {
-      forceServerSideCompaction: true,
-      serverSideCompactionThresholdTokens: 180000,
-    },
-    processingMode: 'standard',
-  })
 })
 
 test('executeCompactionCommand supports standalone /compact command-only turns', async () => {
@@ -576,8 +543,8 @@ test('executeCompactionCommand supports standalone /compact command-only turns',
 
   assert.equal(handled, true)
   assert.deepEqual(streamArgs[2], [])
-  assert.equal(streamArgs[11], '')
-  assert.deepEqual(streamArgs[13], {
+  assert.equal(streamArgs[8], '')
+  assert.deepEqual(streamArgs[10], {
     command: {
       disableTools: true,
     },
@@ -603,7 +570,7 @@ test('resolveAttachmentCapabilityGates reflects live extraction toggle and runti
   })
   assert.equal(disabled.imageAttachmentsEnabled, false)
   assert.equal(disabled.fileAttachmentsEnabled, false)
-  assert.equal(disabled.attachmentsEnabled, false)
+  assert.equal(disabled.attachmentsEnabled, true)
 
   const enabledNoRuntime = resolveAttachmentCapabilityGates({
     providerId: 'groq',
@@ -617,7 +584,7 @@ test('resolveAttachmentCapabilityGates reflects live extraction toggle and runti
     attachmentTextExtractionRuntimeReady: false,
   })
   assert.equal(enabledNoRuntime.fileAttachmentsEnabled, false)
-  assert.equal(enabledNoRuntime.attachmentsEnabled, false)
+  assert.equal(enabledNoRuntime.attachmentsEnabled, true)
 
   const enabledWithRuntime = resolveAttachmentCapabilityGates({
     providerId: 'groq',
@@ -660,36 +627,17 @@ test('terminal output context strips controls, bounds inserted output, and build
 
   assert.equal(draft.source, 'terminal_output')
   assert.equal(draft.mode, 'append')
-  assert.equal(draft.composerBlocks.length, 2)
-  assert.equal(draft.composerBlocks[0].type, 'text')
-  assert.match(draft.composerBlocks[0].text, /Explain the last terminal error/)
-  assert.match(draft.composerBlocks[0].text, /Session ID: term_1/)
-  assert.equal(draft.composerBlocks[1].type, 'code')
-  assert.equal(draft.composerBlocks[1].language, 'terminal')
+  // One terminal chip carrying where it ran; the request goes into the input to edit.
+  assert.match(draft.draftText, /^Explain the last terminal error/)
+  assert.equal(draft.composerBlocks.length, 1)
+  assert.equal(draft.composerBlocks[0].type, 'code')
+  assert.equal(draft.composerBlocks[0].language, 'terminal')
+  assert.match(draft.composerBlocks[0].code, /^Shell: pwsh\nFolder: C:\\repo\nOutput was trimmed to the last \d+ characters\.\n\n/)
+  assert.doesNotMatch(draft.composerBlocks[0].code, /term_1|thread_1/)
+
+  // Sending output leaves the request to the user.
+  const sent = buildTerminalChatDraftInjection({ action: 'send', session: { shell: 'pwsh' }, output })
+  assert.equal(sent.draftText, undefined)
+  assert.equal(sent.composerBlocks.length, 1)
 })
 
-test('terminal memory snapshot payload tags session and thread provenance explicitly', () => {
-  const payload = buildTerminalMemorySnapshotPayload({
-    session: {
-      id: 'term_memory',
-      threadId: 'thread_memory',
-      project: 'C:\\repo',
-      cwd: 'C:\\repo',
-      shell: 'pwsh',
-    },
-    output: { text: 'npm test failed', truncated: false, maxChars: 100 },
-    projectFolder: 'C:\\repo',
-    targetScope: 'thread',
-    acceptedAt: 12345,
-  })
-
-  assert.equal(payload.source, 'terminal_summary')
-  assert.equal(payload.scope, 'thread')
-  assert.equal(payload.threadId, 'thread_memory')
-  assert.equal(payload.originThreadId, 'thread_memory')
-  assert.ok(payload.tags.includes('terminal_summary'))
-  assert.ok(payload.tags.includes('terminal_session:term_memory'))
-  assert.ok(payload.tags.includes('terminal_thread:thread_memory'))
-  assert.ok(payload.tags.includes('terminal_accepted_at:12345'))
-  assert.match(payload.content, /npm test failed/)
-})

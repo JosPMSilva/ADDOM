@@ -1,31 +1,25 @@
 import { create } from 'zustand'
+import { normalizeComposerRoleTargets } from '../../common/chat/composer-role-targets.mjs'
 import { persist } from 'zustand/middleware'
 import { now, resolveStreamingIndexes, withActivityTimestamp, toTimelineMessage, toTimelineTool, upsertTimelineMessage } from './chat/activity-builders.mjs'
-import { createEmptyContextUsage, createEmptyCostEstimate, createEmptyContinuityStatus } from './chat/usage-normalizers.mjs'
+import { createEmptyContextUsage, createEmptyCostEstimate } from './chat/usage-normalizers.mjs'
 import { mapTimelineFromPersistedEvents } from './chat/timeline-hydration.mjs'
 import {
   appendCappedItem,
-  appendTrimmedTimelineRow,
+  appendTimelineRow,
   primeModelCapabilities,
   canonicalizeSelectedModel,
   normalizePendingContextPrefixPayload,
-  buildProviderSwitchHint,
   normalizeStreamMetaPatch,
   computeDerivedStreamMeta,
   updateMessageAndTimelineById,
   createUsageContinuityActions,
 } from './chat/use-chat-store-helpers.mjs'
-import { sanitizeLegacyPlanState } from './chat/legacy-plan-state-migration.mjs'
 import { dedupeWriteConflicts, normalizeWriteConflict } from './chat/write-conflict-utils.mjs'
-import {
-  createEmptyLiveExecutionState,
-  upsertLiveExecutionActivity,
-  appendLiveExecutionToolOutput,
-} from './chat/live-execution-store.mjs'
+import { createEmptyLiveExecutionState, upsertLiveExecutionActivity, appendLiveExecutionToolOutput } from './chat/live-execution-store.mjs'
 import {
   buildChatRouteRestoreState,
   buildThreadSelectionState,
-  buildThreadProjectionPatch,
   createEmptyThreadSession,
   getThreadSessionSnapshot,
   normalizeThreadSessionId,
@@ -40,10 +34,17 @@ import { createChatStorePersistConfig } from './chat/use-chat-store-persist-conf
 import { createNoticeActions } from './chat/use-chat-store-notice-actions.mjs'
 import { createReasoningActions } from './chat/use-chat-store-reasoning-actions.mjs'
 import { createMessageLifecycleActions } from './chat/use-chat-store-message-lifecycle-actions.mjs'
+import { createTurnMessageActions } from './chat/use-chat-store-turn-message-actions.mjs'
+import { createBackgroundJobMessageActions } from './chat/background-job-message-actions.mjs'
 import { normalizeAssistantPhase } from '../../common/chat/assistant-phase.mjs'
 import useAppStore from './useAppStore.js'
 import { normalizeQuestionUserRequest } from '../../common/chat/question-user-request.mjs'
 import { createProcessingModeStoreActions, INITIAL_CHAT_PROCESSING_MODE_STATE } from './chat/chat-processing-mode-store.mjs'
+import { createChatModeStoreActions, INITIAL_CHAT_MODE_STATE } from './chat/chat-mode-store.mjs'
+import { normalizeExplicitRoute } from './chat/new-thread-route.mjs'
+import { saveThreadRoute } from './chat/thread-route-save.mjs'
+import { evictColdThreadHistories, noteThreadVisit } from './chat/thread-history-cursor.mjs'
+import { isAwaitingReattach } from './chat/live-turn-reattach.mjs'
 import { providersEqual, terminalDockStatesEqual, toolActivityRenderFieldsEqual } from './chat/store-render-equality.mjs'
 
 const CHAT_STORAGE_KEY = 'addom-chat-store-v1'
@@ -61,14 +62,18 @@ const MAX_SUPPRESSED_NOTICE_KEYS = 64
 /**
  * useChatStore - chat UI state.
  */
+let recentThreadIds = []
+
 const useChatStore = create(persist((set, get) => ({
   providers: [],
   selectedProvider: null,
   selectedModel: null,
-  chatMode: 'execute', // 'execute' | 'plan' | 'thinking'
+  modelByProvider: {},
+  // The route the user last picked by hand; a new thread starts on it (see new-thread-route.mjs).
+  lastExplicitRoute: null,
+  ...INITIAL_CHAT_MODE_STATE,
   ...INITIAL_CHAT_PROCESSING_MODE_STATE,
 
-  providerSwitchHint: null, // { fromProvider, toProvider, fromModel, toModel, createdAt }
   pendingContextPrefix: '',
 
   setProviders: (providers) => {
@@ -87,22 +92,22 @@ const useChatStore = create(persist((set, get) => ({
     const activeThreadId = targetSession.threadId
     const selectedProvider = String(targetSession.selectedProvider || '')
     const selectedModel = String(targetSession.selectedModel || '')
-    const timeline = Array.isArray(targetSession.timeline) ? targetSession.timeline : []
     const provider = providers.find((p) => p.id === id)
-    const nextModel = provider?.defaultModel ?? null
-    const hasConversation = timeline.length > 0
+    const rememberedModel = targetSession.modelByProvider?.[id]
+    const nextModel = rememberedModel || provider?.defaultModel || null
 
+    if (options?.explicit === true && id) {
+      set({ lastExplicitRoute: normalizeExplicitRoute({ providerId: id, model: nextModel }) })
+      saveThreadRoute(activeThreadId, id, nextModel)
+    }
     set((s) => updateThreadSessionState(s, activeThreadId, (thread) => ({
       selectedProvider: id,
       selectedModel: nextModel,
-      providerSwitchHint: buildProviderSwitchHint({
-        existingHint: thread.providerSwitchHint,
-        hasConversation,
-        currentProvider: selectedProvider,
-        currentModel: selectedModel,
-        nextProvider: id,
-        nextModel,
-      }),
+      modelByProvider: {
+        ...thread.modelByProvider,
+        ...(selectedProvider && selectedModel ? { [selectedProvider]: selectedModel } : {}),
+        ...(id && nextModel ? { [id]: nextModel } : {}),
+      },
     })))
     primeModelCapabilities(id, nextModel)
   },
@@ -110,49 +115,48 @@ const useChatStore = create(persist((set, get) => ({
   setSelectedModel: (model, options = {}) => {
     const state = get()
     const targetSession = getThreadSessionSnapshot(state, String(options?.threadId || '').trim())
-    const prev = String(targetSession.selectedModel || '')
     const selectedProvider = String(targetSession.selectedProvider || '')
     const normalized = canonicalizeSelectedModel(selectedProvider, model)
     const next = String(normalized.modelId || model || '')
-    const hasConversation = Array.isArray(targetSession.timeline) && targetSession.timeline.length > 0
+    if (options?.explicit === true && selectedProvider && next) {
+      set({ lastExplicitRoute: normalizeExplicitRoute({ providerId: selectedProvider, model: next }) })
+      saveThreadRoute(targetSession.threadId, selectedProvider, next)
+    }
     set((s) => updateThreadSessionState(s, targetSession.threadId, (thread) => ({
       selectedModel: next || null,
-      providerSwitchHint: buildProviderSwitchHint({
-        existingHint: thread.providerSwitchHint,
-        hasConversation,
-        currentProvider: selectedProvider,
-        currentModel: prev,
-        nextProvider: selectedProvider,
-        nextModel: next,
-      }),
+      modelByProvider: {
+        ...thread.modelByProvider,
+        ...(selectedProvider && next ? { [selectedProvider]: next } : {}),
+      },
     })))
-    if (normalized.changed && String(normalized.reason || '').startsWith('curated_remap')) {
-      const fromModel = String(model || '').trim()
-      const toModel = String(next || '').trim()
-      if (fromModel && toModel && fromModel.toLowerCase() !== toModel.toLowerCase()) {
-        get().pushNotice({
-          type: 'info',
-          text: `Model "${fromModel}" was migrated to curated OpenAI model "${toModel}".`,
-          meta: {
-            sessionSuppressKey: `model-remap:${selectedProvider}:${fromModel.toLowerCase()}`,
-            providerId: selectedProvider,
-            requestedModel: fromModel,
-            replacementModel: toModel,
-            reason: String(normalized.reason || 'curated_remap'),
-          },
-        })
-      }
-    }
     primeModelCapabilities(selectedProvider, next)
   },
 
-  dismissProviderSwitchHint: (options = {}) => set((s) => updateThreadSessionState(
-    s,
-    String(options?.threadId || '').trim() || s.activeThreadId,
-    () => ({
-    providerSwitchHint: null,
-    }),
-  )),
+  // A thread's provider and model in one update and one capability probe (a thread switch applies
+  // both; two setters would store twice and probe the provider's default model on the way).
+  setThreadRoute: ({ providerId = '', model = '' } = {}, options = {}) => {
+    const state = get()
+    const targetSession = getThreadSessionSnapshot(state, String(options?.threadId || '').trim())
+    const previousProvider = String(targetSession.selectedProvider || '')
+    const previousModel = String(targetSession.selectedModel || '')
+    const provider = String(providerId || '').trim() || previousProvider
+    const requested = String(model || '').trim() || (provider === previousProvider
+      ? previousModel
+      : targetSession.modelByProvider?.[provider] || state.providers.find((p) => p.id === provider)?.defaultModel || '')
+    const normalized = canonicalizeSelectedModel(provider, requested)
+    const next = String(normalized.modelId || requested || '') || null
+    set((s) => updateThreadSessionState(s, targetSession.threadId, (thread) => ({
+      selectedProvider: provider || null,
+      selectedModel: next,
+      modelByProvider: {
+        ...thread.modelByProvider,
+        ...(previousProvider && previousModel && previousProvider !== provider ? { [previousProvider]: previousModel } : {}),
+        ...(provider && next ? { [provider]: next } : {}),
+      },
+    })))
+    primeModelCapabilities(provider, next)
+  },
+
   setPendingContextPrefix: (value, options = {}) => set((s) => updateThreadSessionState(
     s,
     String(options?.threadId || '').trim() || s.activeThreadId,
@@ -177,8 +181,33 @@ const useChatStore = create(persist((set, get) => ({
     if (_threadDebugEnabled) {
       console.debug('[thread-session] setActiveThread', { from: state.activeThreadId, to: nextState.activeThreadId })
     }
+    // Only the most recently opened threads keep their loaded history in memory.
+    recentThreadIds = noteThreadVisit(recentThreadIds, nextState.activeThreadId)
+    nextState.threadStateById = evictColdThreadHistories(nextState.threadStateById, {
+      recentThreadIds,
+      activeThreadId: nextState.activeThreadId,
+      isProtected: (id, session) => threadSessionHasLiveState(session) || isAwaitingReattach(id),
+    })
     set(nextState)
-    useAppStore.getState().setPermissionMode(nextState.permissionMode)
+  },
+
+  // Where the thread's loaded history ends (null: load it whole next time). It lives on the
+  // thread's own session entry, which every switch keeps; it is not a projected field. A thread
+  // whose rows were cleared since (Clear, a reset) no longer holds what the cursor describes.
+  getThreadHistoryCursor: (threadId = '') => {
+    const state = get()
+    const id = String(threadId || '').trim()
+    const cursor = state.threadStateById?.[id]?.historyCursor || null
+    if (!cursor || cursor.lastEventId === 0) return cursor
+    const session = getThreadSessionSnapshot(state, id)
+    return (session.timeline?.length || session.messages?.length) ? cursor : null
+  },
+  setThreadHistoryCursor: (threadId, cursor = null) => {
+    const id = String(threadId || '').trim()
+    if (!id) return
+    set((s) => updateThreadSessionState(s, id, (thread) => (
+      thread.historyCursor === cursor ? null : { historyCursor: cursor }
+    )))
   },
 
   removeThread: (threadId, { successorThreadId = '' } = {}) => {
@@ -188,19 +217,10 @@ const useChatStore = create(persist((set, get) => ({
   restoreChatRoute: (snapshot) => {
     const nextState = buildChatRouteRestoreState(get(), snapshot)
     set(nextState)
-    useAppStore.getState().setPermissionMode(nextState.permissionMode)
     lastSyncedThreadSessionId = resolveThreadSessionId(nextState, nextState.activeThreadId)
   },
 
-  setChatMode: (mode) => {
-    const nextChatMode = mode === 'plan' || mode === 'thinking' ? mode : 'execute'
-    set((state) => (
-      state.chatMode === nextChatMode
-        ? state
-        : { chatMode: nextChatMode }
-    ))
-  },
-
+  ...createChatModeStoreActions({ get, set }),
   ...createProcessingModeStoreActions({ get, set }),
 
   activeThreadId: resolveThreadSessionId({}, resolveAppActiveThreadId()),
@@ -215,18 +235,15 @@ const useChatStore = create(persist((set, get) => ({
   streamingId: null,
   streamingMessageIndex: null,
   streamingTimelineIndex: null,
-  legacyPlanStateMigrationCandidate: null,
   toolActivity: [],
   liveExecution: createEmptyLiveExecutionState(),
   contextUsage: createEmptyContextUsage(),
   costEstimate: createEmptyCostEstimate(),
-  continuityStatus: createEmptyContinuityStatus(),
   threadUsageTotals: {},
   notices: [],
   suppressedNoticeKeys: [],
   pendingQuestionUser: null,
   pendingPlanDirection: null,
-  planDocumentReady: null,
   agentFanoutConfirmRequest: null,
   writeConflicts: [],
 
@@ -287,10 +304,10 @@ const useChatStore = create(persist((set, get) => ({
   },
 
   hydrateFromTimeline: (events = [], options = {}) => {
-    const mapped = mapTimelineFromPersistedEvents(events)
     const threadId = typeof options === 'string'
       ? options
       : String(options?.threadId || '')
+    const mapped = mapTimelineFromPersistedEvents(events, { threadId })
     if (_threadDebugEnabled) {
       console.debug('[thread-session] hydrateFromTimeline', { threadId, eventCount: events.length, messageCount: mapped.messages.length })
     }
@@ -316,7 +333,6 @@ const useChatStore = create(persist((set, get) => ({
         timeline: mapped.timeline,
         contextUsage: nextContextUsage,
         costEstimate: mapped.costEstimate || createEmptyCostEstimate(),
-        continuityStatus: mapped.continuityStatus || createEmptyContinuityStatus(),
         streamingId: null,
         streamingMessageIndex: null,
         streamingTimelineIndex: null,
@@ -325,11 +341,9 @@ const useChatStore = create(persist((set, get) => ({
             ? existingPendingQuestionUser
             : null
         ),
-        planDocumentReady: mapped.planDocumentReady || null,
         pendingPlanDirection: mapped.pendingPlanDirection || null,
-        providerSwitchHint: null,
-        notices: [],
-        suppressedNoticeKeys: [],
+        notices: mapped.notices,
+        suppressedNoticeKeys: mapped.notices.map(notice => `image_resize:${notice.meta.imageResizeKey}`),
         agentFanoutConfirmRequest: null,
         writeConflicts: dedupeWriteConflicts(mapped.writeConflicts),
       }))
@@ -351,6 +365,9 @@ const useChatStore = create(persist((set, get) => ({
     })
     const targetThreadId = String(normalized.threadId || '').trim()
     set((s) => updateThreadSessionState(s, targetThreadId, (thread) => {
+      if (!normalized.authMethod && thread.costEstimate?.turnId === normalized.turnId) {
+        normalized.authMethod = thread.costEstimate.authMethod
+      }
       const shouldCoalesce = normalized.coalesce === true
       const normalizedId = String(normalized.id || '').trim()
       if (shouldCoalesce && normalizedId) {
@@ -390,66 +407,12 @@ const useChatStore = create(persist((set, get) => ({
       }
 
       const nextTools = appendCappedItem(thread.toolActivity, normalized, MAX_TOOL_ACTIVITY_ITEMS)
-      const nextTimeline = appendTrimmedTimelineRow(thread.timeline, toTimelineTool(normalized))
+      const nextTimeline = appendTimelineRow(thread.timeline, toTimelineTool(normalized))
       return ({
         toolActivity: nextTools,
         liveExecution: upsertLiveExecutionActivity(thread.liveExecution || createEmptyLiveExecutionState(), normalized),
         timeline: nextTimeline,
       })
-    }))
-  },
-
-  // Legacy reasoning activity support for older timeline consumers.
-  // This must never mutate liveExecution reasoning, which is append-only and sourced
-  // from assistant message reasoning state.
-  upsertReasoningActivity: (entry) => {
-    if (!entry || typeof entry !== 'object') return
-    const turnId = String(entry.turnId || '').trim()
-    const targetThreadId = String(entry.threadId || '').trim()
-    set((s) => updateThreadSessionState(s, targetThreadId, (thread) => {
-      const existingIdx = turnId
-        ? thread.toolActivity.findIndex((a) => a.type === 'reasoning' && String(a.turnId || '').trim() === turnId)
-        : -1
-
-      if (existingIdx >= 0) {
-        const existing = thread.toolActivity[existingIdx]
-        const updated = {
-          ...existing,
-          ...withActivityTimestamp({
-            ...entry,
-            id: existing.id,
-          }),
-          id: existing.id,
-          createdAt: existing.createdAt,
-        }
-        const nextTools = [...thread.toolActivity]
-        nextTools[existingIdx] = updated
-
-        const timelineIdx = thread.timeline.findIndex(
-          (row) => row?.kind === 'tool' && row?.activity?.id === existing.id,
-        )
-        let nextTimeline = thread.timeline
-        if (timelineIdx >= 0) {
-          nextTimeline = [...thread.timeline]
-          nextTimeline[timelineIdx] = { ...nextTimeline[timelineIdx], activity: updated }
-        }
-
-        return {
-          toolActivity: nextTools,
-          timeline: nextTimeline,
-        }
-      }
-
-      const normalized = withActivityTimestamp({
-        id: String(entry.id || crypto.randomUUID()),
-        ...entry,
-      })
-      const nextTools = appendCappedItem(thread.toolActivity, normalized, MAX_TOOL_ACTIVITY_ITEMS)
-      const nextTimeline = appendTrimmedTimelineRow(thread.timeline, toTimelineTool(normalized))
-      return {
-        toolActivity: nextTools,
-        timeline: nextTimeline,
-      }
     }))
   },
 
@@ -471,6 +434,17 @@ const useChatStore = create(persist((set, get) => ({
     String(payload.threadId || '').trim(),
     (thread) => ({
       liveExecution: appendLiveExecutionToolOutput(thread.liveExecution || createEmptyLiveExecutionState(), payload),
+    }),
+  )),
+  // Buffered pieces of one thread (stdout and stderr in turn) land in one store update.
+  appendLiveExecutionToolOutputs: (threadId = '', payloads = []) => set((s) => updateThreadSessionState(
+    s,
+    String(threadId || '').trim(),
+    (thread) => ({
+      liveExecution: payloads.reduce(
+        (liveExecution, payload) => appendLiveExecutionToolOutput(liveExecution, payload),
+        thread.liveExecution || createEmptyLiveExecutionState(),
+      ),
     }),
   )),
 
@@ -515,7 +489,6 @@ const useChatStore = create(persist((set, get) => ({
     updateThreadSessionState,
   }),
 
-  clearLegacyPlanStateMigrationCandidate: () => set({ legacyPlanStateMigrationCandidate: null }),
   setPendingQuestionUser: (questionUser = null, options = {}) => set((s) => updateThreadSessionState(
     s,
     String(options?.threadId || '').trim() || s.activeThreadId,
@@ -534,11 +507,6 @@ const useChatStore = create(persist((set, get) => ({
     s,
     String(options?.threadId || '').trim() || s.activeThreadId,
     () => ({ pendingPlanDirection: plan && typeof plan === 'object' ? plan : null }),
-  )),
-  setPlanDocumentReady: (projection = null, options = {}) => set((s) => updateThreadSessionState(
-    s,
-    String(options?.threadId || projection?.threadId || '').trim() || s.activeThreadId,
-    () => ({ planDocumentReady: projection && typeof projection === 'object' ? projection : null }),
   )),
   setTerminalDockState: (patch = {}, options = {}) => set((s) => updateThreadSessionState(
     s,
@@ -578,13 +546,13 @@ const useChatStore = create(persist((set, get) => ({
   addUserMessage: (content, options = {}) => {
     const id = crypto.randomUUID()
     // content may be a string or an array of content parts (text + attachments)
-    const message = { id, role: 'user', content, status: 'done' }
+    const message = { id, role: 'user', content, status: 'done', createdAt: now(), composerRoleTargets: normalizeComposerRoleTargets(options.composerRoleTargets), ...(options.timelineAction ? { timelineAction: options.timelineAction } : {}), ...(options.modelContent ? { modelContent: options.modelContent } : {}), ...(options.retryOfTurnId ? { retryOfTurnId: options.retryOfTurnId } : {}), ...(Array.isArray(options.reviewNotes) && options.reviewNotes.length > 0 ? { reviewNotes: options.reviewNotes } : {}) }
     set((s) => updateThreadSessionState(
       s,
       String(options?.threadId || '').trim() || s.activeThreadId,
       (thread) => ({
         messages: appendCappedItem(thread.messages, message),
-        timeline: appendTrimmedTimelineRow(thread.timeline, toTimelineMessage(message, now())),
+        timeline: appendTimelineRow(thread.timeline, toTimelineMessage(message, now())),
         pendingQuestionUser: null,
       }),
     ))
@@ -601,6 +569,7 @@ const useChatStore = create(persist((set, get) => ({
       role: 'assistant',
       content: '',
       status: 'streaming',
+      createdAt: now(),
       phase: '',
       reasoning: '',
       reasoningDone: false,
@@ -616,7 +585,7 @@ const useChatStore = create(persist((set, get) => ({
       String(options?.threadId || '').trim() || s.activeThreadId,
       (thread) => {
         const nextMessages = appendCappedItem(thread.messages, message)
-        const nextTimeline = appendTrimmedTimelineRow(thread.timeline, toTimelineMessage(message, now()))
+        const nextTimeline = appendTimelineRow(thread.timeline, toTimelineMessage(message, now()))
         const msgIndex = nextMessages.length - 1
         const timelineIndex = nextTimeline.length - 1
         return {
@@ -632,7 +601,7 @@ const useChatStore = create(persist((set, get) => ({
     return id
   },
 
-  ensureAssistantPlaceholder: ({ messageId = '', threadId = '' } = {}) => {
+  ensureAssistantPlaceholder: ({ messageId = '', threadId = '', turnId = '' } = {}) => {
     const id = String(messageId || '').trim()
     if (!id) return null
     set((s) => updateThreadSessionState(
@@ -641,6 +610,8 @@ const useChatStore = create(persist((set, get) => ({
       (thread) => {
         const existingIndex = thread.messages.findIndex((m) => m && m.id === id)
         if (existingIndex >= 0) {
+          // The turn's closing events can arrive after the answer is final; it must not read as running again.
+          if (thread.messages[existingIndex].status !== 'streaming') return null
           const existingTimelineIndex = thread.timeline.findIndex((row) => (
             row?.kind === 'message' && row?.message?.id === id
           ))
@@ -655,6 +626,7 @@ const useChatStore = create(persist((set, get) => ({
           role: 'assistant',
           content: '',
           status: 'streaming',
+          createdAt: now(),
           phase: null,
           reasoning: '',
           reasoningDone: false,
@@ -663,10 +635,10 @@ const useChatStore = create(persist((set, get) => ({
             chunkCount: 0,
             charsStreamed: 0,
           },
-          streamMeta: {},
+          streamMeta: turnId ? { turnId } : {},
         }
         const nextMessages = appendCappedItem(thread.messages, message)
-        const nextTimeline = appendTrimmedTimelineRow(thread.timeline, toTimelineMessage(message, now()))
+        const nextTimeline = appendTimelineRow(thread.timeline, toTimelineMessage(message, now()))
         const msgIndex = nextMessages.length - 1
         const timelineIndex = nextTimeline.length - 1
         return {
@@ -683,15 +655,22 @@ const useChatStore = create(persist((set, get) => ({
 
   appendChunk: (id, chunk, options = {}) => {
     const delta = String(chunk ?? '')
-    if (!delta) return
+    if (!delta && options?.replace !== true) return
     const requestedThreadId = String(options?.threadId || '').trim()
     set((s) => updateThreadSessionState(
       s,
       resolveTargetThreadIdForMessage(s, requestedThreadId, id),
-      (thread) => updateMessageAndTimelineById(thread, id, (target) => ({
-        ...target,
-        content: String(target?.content || '') + delta,
-      })),
+      (thread) => {
+        // A flush's stream figures ride along, so text and figures land in one store update.
+        // Answer text chunks do not modify execution-stream items; leave liveExecution untouched so
+        // LiveExecutionStreamBlock does not rebuild on every 24 ms final-answer flush.
+        const streamMeta = options?.streamMeta && typeof options.streamMeta === 'object' ? options.streamMeta : null
+        return updateMessageAndTimelineById(thread, id, (target) => ({
+          ...target,
+          content: options?.replace === true ? delta : String(target?.content || '') + delta,
+          ...(streamMeta ? { streamMeta: computeDerivedStreamMeta(normalizeStreamMetaPatch(target?.streamMeta, streamMeta)) } : {}),
+        }))
+      },
     ))
   },
 
@@ -704,14 +683,15 @@ const useChatStore = create(persist((set, get) => ({
     normalizeStreamMetaPatch,
     computeDerivedStreamMeta,
   }),
+  ...createTurnMessageActions({ set, createEmptyLiveExecutionState, updateMessageAndTimelineById, updateThreadSessionState }),
+  ...createBackgroundJobMessageActions({ set, updateThreadSessionState, appendCappedItem, appendTimelineRow }),
   ...createMessageLifecycleActions({
     set,
     now,
     createEmptyLiveExecutionState,
     createEmptyContextUsage,
     createEmptyCostEstimate,
-    createEmptyContinuityStatus,
-    resolveStreamingIndexes,
+      resolveStreamingIndexes,
     resolveThreadSessionId,
     resolveTargetThreadIdForMessage,
     updateMessageAndTimelineById,
@@ -723,29 +703,8 @@ const useChatStore = create(persist((set, get) => ({
     getThreadDebugEnabled: getThreadSessionDebugEnabled,
     normalizeQuestionUserRequest,
   }),
-
-  clearTranscriptPersistence: () => {
-    set((s) => {
-      const activeThreadId = resolveThreadSessionId(s, s.activeThreadId)
-      const emptyThread = createEmptyThreadSession({
-        selectedProvider: s.selectedProvider || null,
-        selectedModel: s.selectedModel || null,
-        permissionMode: useAppStore.getState().permissionMode,
-      })
-      return {
-        activeThreadId,
-        threadStateById: { [activeThreadId]: emptyThread },
-        ...buildThreadProjectionPatch(emptyThread),
-        threadUsageTotals: {},
-      }
-    })
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.removeItem(CHAT_STORAGE_KEY)
-    }
-  },
 }), createChatStorePersistConfig({
   chatStorageKey: CHAT_STORAGE_KEY,
-  sanitizePlanState: sanitizeLegacyPlanState,
   canonicalizeSelectedModel,
 })))
 

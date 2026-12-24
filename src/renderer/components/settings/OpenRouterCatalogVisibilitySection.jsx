@@ -157,7 +157,7 @@ export default function OpenRouterCatalogVisibilitySection({
         ···
       </button>
       {rulesOpen ? (
-        <MenuSurface className="absolute right-8 top-8 z-30 w-48">
+        <MenuSurface className="absolute right-8 top-8 z-30 w-max min-w-[8rem] max-w-[min(20rem,calc(100vw-16px))]">
           {[
             ['reviewedOnly', t('settings:blocks.openRouterCatalogVisibility.filters.reviewedOnly', { defaultValue: 'Reviewed only' })],
             ['toolsOnly', t('settings:blocks.openRouterCatalogVisibility.filters.anyTools', { defaultValue: 'Any tools' })],
@@ -172,7 +172,7 @@ export default function OpenRouterCatalogVisibilitySection({
         </MenuSurface>
       ) : null}
       {actionsOpen ? (
-        <MenuSurface className="absolute right-0 top-8 z-30 w-40">
+        <MenuSurface className="absolute right-0 top-8 z-30 w-max min-w-[8rem] max-w-[min(20rem,calc(100vw-16px))]">
           <MenuRow onClick={() => runAction('show_all')}>{t('settings:blocks.openRouterCatalogVisibility.quickActions.showAll', { defaultValue: 'Show all' })}</MenuRow>
           <MenuRow onClick={() => runAction('hide_all')}>{t('settings:blocks.openRouterCatalogVisibility.quickActions.hideAll', { defaultValue: 'Hide all' })}</MenuRow>
           <MenuRow onClick={() => runAction('reset')}>{t('settings:blocks.openRouterCatalogVisibility.quickActions.reset', { defaultValue: 'Reset' })}</MenuRow>
@@ -220,7 +220,7 @@ export default function OpenRouterCatalogVisibilitySection({
 
           {selectedNamespaceRow ? (
             <>
-              <div className="flex min-h-11 items-center justify-between border-b border-surface-border/55 py-2.5 text-xs text-text-secondary">
+              <div className="flex min-h-11 items-center justify-between border-b border-divider py-2.5 text-xs text-text-secondary">
                 <span>{t('settings:blocks.openRouterCatalogVisibility.namespaceRow.visibilityAriaLabel', { defaultValue: '{{label}} namespace visibility', label: selectedNamespaceRow.label })}</span>
                 <button
                   type="button"
@@ -230,7 +230,7 @@ export default function OpenRouterCatalogVisibilitySection({
                   onClick={() => setNamespaceVisibility(selectedNamespaceRow.namespace, !selectedNamespaceRow.effectiveVisible)}
                   className={[
                     'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-75',
-                    selectedNamespaceRow.effectiveVisible ? 'border-accent-muted bg-accent' : 'border-surface-border bg-surface-panel',
+                    selectedNamespaceRow.effectiveVisible ? 'border-accent-mark bg-accent-mark' : 'border-surface-border bg-surface-panel',
                   ].join(' ')}
                 >
                   <span className={[
@@ -243,7 +243,7 @@ export default function OpenRouterCatalogVisibilitySection({
             </>
           ) : search.trim() ? (
             searchGroups.length ? searchGroups.map((group) => (
-              <section key={group.namespace} className="border-b border-surface-border/55 py-2 last:border-b-0">
+              <section key={group.namespace} className="border-b border-divider py-2 last:border-b-0">
                 <h4 className="py-1 text-[11px] font-semibold text-text-secondary">{group.label}</h4>
                 <OpenRouterModelList models={group.models} namespace={group.namespace} onSetModelVisibility={setModelVisibility} />
               </section>
@@ -253,7 +253,7 @@ export default function OpenRouterCatalogVisibilitySection({
               </p>
             )
           ) : (
-            <div className="border-t border-surface-border/55">
+            <div className="border-t border-divider">
               {visibilityView.namespaceRows.map((namespaceRow) => (
                 <OpenRouterNamespaceRow
                   key={namespaceRow.namespace}

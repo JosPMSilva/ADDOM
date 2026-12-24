@@ -16,6 +16,14 @@
   width: 8px !important;
 }
 
+/* The arrow beside a missing block gets the size and place of the arrows beside changed lines. */
+.addom-artifact-diff .monaco-editor .arrow-revert-change {
+  display: flex;
+  width: 21px;
+  height: 21px;
+  align-items: center;
+}
+
 .addom-artifact-diff .monaco-diff-editor .diffOverview {
   background: rgb(var(--theme-highlight-rgb) / 0.015) !important;
   border-radius: 0;
@@ -61,47 +69,136 @@ body,
   color-scheme: var(--theme-color-scheme);
 }
 
-[data-ui='cursor-logo-dark'] {
-  display: block;
+/* The app's chrome is unselectable (body select-none); code and command text is content people
+   copy (a diff, a command, a commit id), so it stays selectable unless it labels a button.
+   Windows text selection guidelines, read 2026-11-19:
+   learn.microsoft.com/windows/apps/develop/input/guidelines-for-textselection */
+:where(pre, code):not(button *, [role='button'] *) {
+  user-select: text;
 }
 
-[data-ui='cursor-logo-light'] {
+[data-ui='lmstudio-logo-light'] {
   display: none;
 }
 
-[data-app-theme='light'] [data-ui='cursor-logo-dark'] {
+[data-app-theme='light'] [data-ui='lmstudio-logo-dark'] {
   display: none;
 }
 
-[data-app-theme='light'] [data-ui='cursor-logo-light'] {
+[data-app-theme='light'] [data-ui='lmstudio-logo-light'] {
   display: block;
 }
 
-/* Keyboard users should always get a visible focus ring, even when components use outline-none. */
+/* Keyboard focus (WCAG 2.2 SC 2.4.7 and 2.4.13): a solid 2px ring just outside the control,
+   shown even when components use outline-none. The accent at 70% keeps a 3:1 change against
+   the surfaces in both themes without the weight of a full-strength ring. */
 :where(button,
   [role="button"],
   a[href],
   input,
   textarea,
   select,
+  summary,
   [tabindex]:not([tabindex="-1"])):focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: 2px solid rgb(var(--theme-accent-rgb) / 0.7);
+  outline-offset: 1px;
+}
+
+/* A field whose input sits inside a rounded box (the Changes filter) draws the ring round the box,
+   and drops the browser's own clear button for one of ours. A text field shows focus on every
+   focus, mouse or keyboard, so focus-within matches what the input's own focus-visible would. */
+[data-file-filter]:focus-within {
+  outline: 2px solid rgb(var(--theme-accent-rgb) / 0.7);
+  outline-offset: 1px;
+}
+[data-file-filter] input:focus-visible {
+  outline: none;
+}
+[data-file-filter] input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* Components no longer draw their own focus rings: this ring is the only one. A control that
+   fills a clipping row (a tree row, a list header) takes focus-inset to draw it inside its box. */
+.focus-inset:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Title-bar pages show their icon; the name unfolds beside it on hover or keyboard focus. It stays
+   in the accessibility tree at zero width, and stays open where there is no hover. */
+[data-ui="titlebar-page-label"] {
+  display: block;
+  inline-size: 0;
+  margin-inline-start: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  interpolate-size: allow-keywords;
+  transition:
+    inline-size 220ms cubic-bezier(0.2, 0, 0, 1),
+    margin-inline-start 220ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 140ms ease-out;
+}
+
+[data-ui="titlebar-page"]:is(:hover, :focus-visible) [data-ui="titlebar-page-label"] {
+  inline-size: auto;
+  margin-inline-start: 6px;
+  opacity: 1;
+}
+
+@media (hover: none) {
+  [data-ui="titlebar-page-label"] {
+    inline-size: auto;
+    margin-inline-start: 6px;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ui="titlebar-page-label"] {
+    transition: none;
+  }
+}
+
+/* A resize handle is a line, not a box: focus lights up and thickens its own line instead. */
+[role="separator"]:focus-visible {
+  outline: none;
+}
+
+/* Items in menus, lists and tab rows, and controls inside a container that clips (marked
+   data-focus-inside): an outside ring would be cut off, so the item is marked within its own box,
+   with the hover tint and a softer inner line that does not fight a selected row's own fill. */
+:where([role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="tab"], [data-listbox-nav]):focus-visible,
+:where([data-focus-inside]) :where(button, [role="button"], a[href], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid rgb(var(--theme-accent-rgb) / 0.55);
+  outline-offset: -2px;
+  background-color: rgb(var(--theme-surface-panel-hover-rgb));
+  color: var(--color-text-primary);
+}
+
+/* A side panel tab in focus has the line alone: the tint would make it look like the selected tab. */
+[data-companion-tab] > [role="tab"]:focus-visible {
+  background-color: transparent;
+  color: inherit;
 }
 
 /* Fields with container-level focus-within styling avoid double focus rails. */
 [data-ui="chat-composer-input"]:focus-visible,
+[data-ui="context-meter-compact-at-input"]:focus-visible,
 [data-ui="chat-composer-input-segment"]:focus-visible,
 [data-ui="chat-composer-code-input"]:focus-visible,
 [data-ui="project-entry-home-input"]:focus-visible,
 [data-ui="document-companion-search-input"]:focus-visible,
-[data-ui="managed-plan-review-instruction"]:focus-visible,
-[data-ui="workspace-thread-rename-input"]:focus-visible {
+[data-ui="source-control-commit-message"]:focus-visible,
+[data-ui="source-control-search-input"]:focus-visible,
+[data-ui="managed-plan-review-instruction"]:focus-visible {
   outline: none;
   outline-offset: 0;
 }
 
+/* The thread rename field keeps the shared ring when the keyboard opened it; a click shows none. */
 [data-ui="workspace-thread-rename-input"][data-focus-origin="pointer"]:focus-visible {
+  outline: none;
   box-shadow: none;
 }
 
@@ -123,22 +220,41 @@ body,
 }
 
 /* ── Scrollbar styling ───────────────────────────────────────────────────── */
+/* A 10px lane holds a 6px thumb, 2px clear of each edge, and the whole lane can be grabbed. Only the webkit
+   rules can inset a thumb, and Chromium ignores them once scrollbar-width or scrollbar-color is set
+   (MDN ::-webkit-scrollbar, read 2026-11-21), so neither is used on a scrolling element. */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
 }
 
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-surface-border);
-  border-radius: 3px;
+  min-width: 28px;
+  min-height: 28px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-color: rgb(var(--theme-text-secondary-rgb) / 0.42);
+  background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-accent-muted);
+  background-color: rgb(var(--theme-text-secondary-rgb) / 0.62);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: rgb(var(--theme-text-secondary-rgb) / 0.75);
+}
+
+/* The terminal draws its own scrollbar and sets the thumb's box inline. */
+.xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
+  left: 2px !important;
+  width: 6px !important;
+  border-radius: 999px;
 }
 
 /* Light surfaces need stronger hierarchy without adding more chrome. */
@@ -159,27 +275,8 @@ body,
     0 0 0 2px rgb(var(--theme-accent-rgb) / 0.14);
 }
 
-[data-app-theme='light'] :is(
-  [data-ui='chat-composer-control-rail'],
-  [data-ui='agent-conversation-composer-control-rail']
-) {
-  border-color: rgb(var(--theme-accent-muted-rgb) / 0.72);
-  background: rgb(var(--theme-surface-panel-alt-rgb) / 0.96);
-  box-shadow: inset 0 1px 0 rgb(var(--theme-highlight-rgb) / 0.62);
-}
-
-[data-app-theme='light'] [data-ui='live-execution-header-shell'][data-floating='true'] {
-  border: 1px solid rgb(var(--theme-surface-border-rgb) / 0.72);
-  background: rgb(var(--theme-surface-panel-alt-rgb) / 0.72);
-  box-shadow: 0 2px 8px rgb(var(--theme-shadow-rgb) / 0.055);
-}
-
 [data-app-theme='light'] [data-ui='project-entry-thread-row'][data-active='true'] {
-  background: rgb(var(--theme-surface-panel-rgb) / 0.88);
-}
-
-[data-app-theme='light'] [data-ui='agent-navigator-panel'] {
-  background: rgb(var(--theme-surface-panel-alt-rgb) / 0.34);
+  background: var(--color-surface-selected);
 }
 
 [data-app-theme='light'] [data-ui='agent-navigator-empty-section'] {
@@ -188,57 +285,69 @@ body,
 }
 
 [data-app-theme='light'] [data-agent-row][data-selected='true'] {
-  background: rgb(var(--theme-surface-raised-rgb) / 0.92);
-  box-shadow:
-    inset 2px 0 0 rgb(var(--theme-accent-rgb) / 0.76),
-    0 1px 3px rgb(var(--theme-shadow-rgb) / 0.055);
+  background: var(--color-surface-selected);
+  box-shadow: 0 1px 3px rgb(var(--theme-shadow-rgb) / 0.055);
 }
 
-[data-app-theme='light'] [data-agent-status='completed'] {
-  background-color: color-mix(in srgb, var(--color-success) 68%, var(--color-surface-raised) 32%);
+/* Plan steps, messages sent during a turn and scrolling tool output: content fades out at the
+   bottom only while more rows sit below. The fade is driven by the element's own scroll, so it is
+   gone at the end and when nothing scrolls. */
+@property --plan-steps-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
 }
 
-[data-app-theme='light'] ::-webkit-scrollbar-thumb {
-  background: rgb(var(--theme-text-secondary-rgb) / 0.28);
+@keyframes plan-steps-fade {
+  0%, 92% { --plan-steps-fade: 28px; }
+  100% { --plan-steps-fade: 0px; }
 }
 
-[data-app-theme='light'] ::-webkit-scrollbar-thumb:hover {
-  background: rgb(var(--theme-accent-rgb) / 0.46);
+[data-ui='managed-plan-steps'],
+[data-ui='chat-turn-message-list'],
+[data-ui='execution-evidence-output'],
+[data-ui='command-evidence-output'] {
+  mask-image: linear-gradient(to bottom, black calc(100% - var(--plan-steps-fade)), transparent 100%), linear-gradient(black, black);
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--plan-steps-fade)), transparent 100%), linear-gradient(black, black);
+  mask-size: 100% 100%, 10px 100%;
+  -webkit-mask-size: 100% 100%, 10px 100%;
+  mask-position: 0 0, 100% 0;
+  -webkit-mask-position: 0 0, 100% 0;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  animation: plan-steps-fade linear both;
+  animation-timeline: scroll(self);
 }
 
-[data-ui='chat-timeline-scroll'] {
-  /* Fade content opacity into the composer without painting or blurring the theme surface. */
-  mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent 100%);
+/* Side panels (ScrollTopFade): a fade under the panel's top section shows once the content scrolls,
+   so nothing fades while the content sits at its top. */
+/* The scroller that holds a fade (marked data-scroll-fade-root) answers scroll-state queries.
+   The fade shows only while there is content above to scroll back to: a scroll-driven animation
+   kept its last frame once a list grew too short to scroll, and left the fade over the first
+   row. MDN, "Using container scroll-state queries", read 2026-12-16. */
+[data-scroll-fade-root] {
+  container-type: scroll-state;
+}
+/* A scroller that is also a width container keeps both, or its width queries stop answering. */
+[data-ui="changes-list"],
+[data-ui="source-control-list"] {
+  container-type: inline-size scroll-state;
+}
+
+[data-scroll-top-fade] {
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+
+@container scroll-state(scrollable: top) {
+  [data-scroll-top-fade] {
+    opacity: 1;
+  }
 }
 
 .file-tree-scroll {
   color-scheme: var(--theme-color-scheme);
-  scrollbar-width: thin;
-  scrollbar-color: rgb(var(--theme-text-secondary-rgb) / 0.34) transparent;
   overscroll-behavior: contain;
-}
-
-.file-tree-scroll::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-.file-tree-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.file-tree-scroll::-webkit-scrollbar-thumb {
-  min-height: 28px;
-  border: 3px solid transparent;
-  border-radius: 999px;
-  background: rgb(var(--theme-text-secondary-rgb) / 0.34);
-  background-clip: content-box;
-}
-
-.file-tree-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgb(var(--theme-accent-rgb) / 0.48);
-  background-clip: content-box;
 }
 
 .chat-code-viewport {
@@ -268,15 +377,15 @@ body,
 }
 
 .monaco-editor .addom-git-line-added {
-  background: rgb(var(--theme-accent-rgb) / 0.06);
+  background: rgb(var(--theme-success-rgb) / 0.08);
 }
 
 .monaco-editor .addom-git-line-modified {
-  background: rgb(var(--theme-accent-rgb) / 0.06);
+  background: rgb(var(--theme-warning-rgb) / 0.08);
 }
 
 .monaco-editor .addom-git-line-deleted {
-  background: rgb(var(--theme-accent-rgb) / 0.06);
+  background: rgb(var(--theme-danger-rgb) / 0.12);
 }
 
 .monaco-editor .addom-git-lines {
@@ -298,7 +407,7 @@ body,
 }
 
 .monaco-editor .addom-git-lines-modified {
-  background: rgb(var(--theme-accent-rgb) / 0.9);
+  background: rgb(var(--theme-warning-rgb) / 0.9);
 }
 
 .monaco-editor .addom-git-lines-deleted {
@@ -314,7 +423,7 @@ body,
 }
 
 .monaco-editor .addom-git-line-number-modified {
-  color: rgb(var(--theme-accent-strong-rgb) / 0.95) !important;
+  color: rgb(var(--theme-warning-rgb) / 0.95) !important;
 }
 
 .monaco-editor .addom-git-line-number-deleted {
@@ -463,6 +572,17 @@ body,
   color: var(--color-danger-soft);
 }
 
+/* Changed rows have only their tint, and a changed word an underline. Monaco draws one border colour
+   around rows and words alike, which boxed every row. */
+.addom-artifact-diff .monaco-editor :is(.line-insert, .line-delete),
+.addom-artifact-diff .monaco-editor :is(.char-insert, .char-delete)[style*='width:100%'] {
+  border-width: 0;
+}
+
+.addom-artifact-diff .monaco-editor :is(.char-insert, .char-delete):not(.diff-range-empty, [style*='width:100%']) {
+  border-width: 0 0 1px;
+}
+
 .addom-artifact-diff .monaco-diff-editor .insert-sign,
 .addom-artifact-diff .monaco-diff-editor .delete-sign {
   font-size: 8px !important;
@@ -489,37 +609,15 @@ body,
   background: var(--color-terminal-background);
 }
 
-[data-ui="terminal-viewport-shell"] .xterm-viewport {
+/* One selector deeper than xterm's own `.xterm .xterm-viewport` (solid black), so this wins however
+   the lazily loaded xterm stylesheet is ordered; the row-height remainder shows the terminal colour. */
+[data-ui="terminal-viewport-shell"] .xterm .xterm-viewport {
   overscroll-behavior: contain;
   background: transparent;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(var(--theme-text-secondary-rgb) / 0.34) transparent;
 }
 
 [data-ui="terminal-viewport-shell"] .xterm .xterm-scrollable-element {
   background: var(--color-terminal-background);
-}
-
-[data-ui="terminal-viewport-shell"] .xterm-viewport::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-[data-ui="terminal-viewport-shell"] .xterm-viewport::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-[data-ui="terminal-viewport-shell"] .xterm-viewport::-webkit-scrollbar-thumb {
-  min-height: 28px;
-  border: 3px solid transparent;
-  border-radius: 999px;
-  background: rgb(var(--theme-text-secondary-rgb) / 0.32);
-  background-clip: content-box;
-}
-
-[data-ui="terminal-viewport-shell"] .xterm-viewport::-webkit-scrollbar-thumb:hover {
-  background: rgb(var(--theme-accent-rgb) / 0.44);
-  background-clip: content-box;
 }
 
 [data-ui="terminal-viewport-shell"] .xterm-screen canvas {
@@ -545,4 +643,111 @@ body,
 
 .thinking-cursor-strong {
   animation: addom-thinking-cursor 0.9s ease-in-out infinite;
+}
+
+/* Status dot of a running agent or job: a full fade so activity is easy to see. */
+@keyframes addom-activity-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.05;
+  }
+}
+
+.activity-blink {
+  animation: addom-activity-blink 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-blink {
+    animation: none;
+  }
+}
+
+/* Work in progress on a text label (a running compaction): a fading band slides across the words, then
+   pauses. The text keeps its colour between sweeps. Fading, not brightening, so the band shows in the
+   light theme too, where secondary and primary text are nearly the same colour. */
+@keyframes addom-shimmer-text {
+  /* Starts and ends just past the text, so the sweep repeats with no visible hold. */
+  from {
+    background-position: 115% 0;
+  }
+
+  to {
+    background-position: -15% 0;
+  }
+}
+
+.addom-shimmer-text {
+  background-image: linear-gradient(90deg,
+      rgb(var(--theme-text-secondary-rgb)) 0%,
+      rgb(var(--theme-text-secondary-rgb)) 32%,
+      rgb(var(--theme-text-secondary-rgb) / 0.3) 50%,
+      rgb(var(--theme-text-secondary-rgb)) 68%,
+      rgb(var(--theme-text-secondary-rgb)) 100%);
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: addom-shimmer-text 1.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .addom-shimmer-text {
+    animation: none;
+    background-image: none;
+    color: rgb(var(--theme-text-secondary-rgb));
+  }
+}
+
+/* Empty-state and launch mark entrance: traces in once per mount in a single stroke, then settles flat. */
+@keyframes addom-mark-trace-in {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes addom-mark-trace-fade {
+  0%,
+  62% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes addom-mark-settle {
+  0%,
+  58% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.addom-mark-trace {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation:
+    addom-mark-trace-in var(--addom-trace-ms, 815ms) cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    addom-mark-trace-fade var(--addom-fade-ms, 1075ms) ease-out forwards;
+}
+
+.addom-mark-settle {
+  animation: addom-mark-settle var(--addom-settle-ms, 1025ms) ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .addom-mark-trace,
+  .addom-mark-settle {
+    animation: none;
+  }
 }

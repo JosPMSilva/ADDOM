@@ -61,3 +61,15 @@ test('terminal preferences render as compact rows rather than a grid of nested c
   assert.doesNotMatch(html, /rounded-xl/)
   assert.doesNotMatch(html, /shadow-sm/)
 })
+
+test('a single-action section sits under its heading without an empty panel', () => {
+  const html = renderToStaticMarkup(React.createElement(SettingsPreferenceGroup, {
+    sectionKey: 'general:instructions',
+    title: 'Usage Guide',
+    summary: 'Open the in-app guide.',
+    plain: true,
+    renderContent: () => React.createElement('button', { type: 'button' }, 'Open guide'),
+  }))
+  assert.match(html, /class="px-1" data-ui="settings-preference-plain"/)
+  assert.doesNotMatch(html, /settings-preference-surface|bg-surface-panel/)
+})

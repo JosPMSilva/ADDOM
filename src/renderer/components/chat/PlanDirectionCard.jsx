@@ -2,6 +2,7 @@ import React from 'react'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import { MemoProseMarkdown } from '../markdown/LazyMarkdownRenderer.jsx'
 import ActionButton from '../ui/ActionButton.jsx'
+import Icon from '../ui/Icon.jsx'
 import PromptSurface from '../ui/PromptSurface.jsx'
 import { useChatMarkdownComponents } from './chat-rich-content-renderer.jsx'
 import {
@@ -48,10 +49,12 @@ function QuestionDots({ questions = [], index = 0, onSelect = () => {}, label = 
   </div>
 }
 
-function ProfileMenu({ disabled = false, recommendation = null, onCreatePlan = () => {}, t }) {
+function ProfileMenu({ disabled = false, recommendation = null, onCreatePlan = () => {}, label = '', t }) {
   const [open, setOpen] = React.useState(false)
   const containerRef = React.useRef(null)
   const menuRef = React.useRef(null)
+  const triggerRef = React.useRef(null)
+  const menuId = React.useId()
 
   React.useEffect(() => {
     if (!open) return undefined
@@ -64,30 +67,53 @@ function ProfileMenu({ disabled = false, recommendation = null, onCreatePlan = (
   }, [open])
 
   const recommendedProfile = String(recommendation?.profile || '').trim()
-  return <div ref={containerRef} className="relative">
+  const closeMenu = () => { setOpen(false); triggerRef.current?.focus() }
+  const onMenuKeyDown = (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeMenu(); return }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const items = [...(menuRef.current?.querySelectorAll('[role="menuitem"]') || [])]
+    if (!items.length) return
+    const current = items.indexOf(document.activeElement)
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+      : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+    items[next]?.focus()
+  }
+  // The wrapper adds no box, so the open list takes its own line under the action buttons.
+  return <div ref={containerRef} className="contents" onBlur={(event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+  }}>
     <ActionButton
+      ref={triggerRef}
       size="sm"
       disabled={disabled}
       onClick={() => setOpen((value) => !value)}
       aria-haspopup="menu"
       aria-expanded={open}
-    >{t('core:chat.planDirection.create')}</ActionButton>
+      aria-controls={open ? menuId : undefined}
+    >{label || t('core:chat.planDirection.create')}<Icon name="caret-down" size={11} className={`ml-1 transition-transform ${open ? 'rotate-180' : ''}`} /></ActionButton>
     {open ? <div
       ref={menuRef}
+      id={menuId}
       role="menu"
       aria-label={t('core:chat.planDirection.profileMenu')}
-      className="absolute bottom-8 left-0 z-20 w-52 rounded-md bg-surface-panel p-1 shadow-lg"
+      onKeyDown={onMenuKeyDown}
+      data-ui="plan-direction-profile-menu"
+      className="grid basis-full gap-0.5 rounded-md border border-divider bg-surface p-1 sm:grid-cols-2"
     >{Object.entries(PROFILE_LABEL_KEYS).map(([id, labelKey]) => <button
       key={id}
       role="menuitem"
       type="button"
-      onClick={() => { setOpen(false); onCreatePlan(id) }}
-      className="block w-full rounded px-2 py-1.5 text-left text-xs text-text-secondary hover:bg-surface hover:text-text-primary focus:bg-surface focus:text-text-primary focus:outline-none"
+      onClick={() => { closeMenu(); onCreatePlan(id) }}
+      className="block w-full rounded px-2 py-1.5 text-left text-xs text-text-secondary hover:bg-surface-panel hover:text-text-primary focus:bg-surface-panel focus:text-text-primary focus:outline-none"
     >
       {t(`core:chat.planDirection.profiles.${labelKey}`)}
       {id === recommendedProfile
         ? <span className="ml-1 text-text-tertiary">· {t('core:chat.planDirection.recommendedShort')}</span>
         : null}
+      <span className="mt-0.5 block text-[11px] leading-4 text-text-tertiary">
+        {t(`core:planProfileDescriptions.${labelKey}`)}
+      </span>
     </button>)}</div> : null}
   </div>
 }
@@ -96,9 +122,9 @@ function PlanDirectionScrollRegion({ summary = '', markdownComponents = {}, chil
   return <div
     data-ui="plan-direction-scroll-region"
     tabIndex={0}
-    className="min-h-0 max-h-[min(42vh,420px)] overflow-y-auto overscroll-contain rounded-sm pr-1 outline-none focus-visible:ring-1 focus-visible:ring-border-strong"
+    className="min-h-0 max-h-[min(42vh,420px)] overflow-y-auto overscroll-contain rounded-sm pr-1 outline-none"
   >
-    <div className="prose-chat chat-typo-agent-task min-w-0 break-words select-text text-text-secondary">
+    <div data-text-selection-surface="plan" className="prose-chat chat-typo-agent-task min-w-0 break-words select-text text-text-secondary">
       <MemoProseMarkdown text={String(summary || '')} components={markdownComponents} />
     </div>
     {children}
@@ -109,14 +135,21 @@ export default function PlanDirectionCard({
   plan = null,
   disabled = false,
   error = '',
+  draftStopReason = '',
   onAnswer = () => {},
   onCreatePlan = () => {},
   onChangeDirection = () => {},
   onRetry = () => {},
+  onKeepPlan = () => {},
   onRetryDraft = () => {},
+  onOpenPlan = () => {},
+  onFeedbackOpenChange = () => {},
 }) {
   const { t } = useRendererTranslation(['core'])
   const direction = plan?.direction && typeof plan.direction === 'object' ? plan.direction : null
+  // A plan type is chosen for one direction revision. After Change direction the old choice no longer
+  // applies (the plan can't be written from it), so the card offers the type menu again.
+  const profileForDirection = Boolean(plan?.profile) && Number(plan.profile.directionRevision) === Number(direction?.revision)
   const questions = React.useMemo(
     () => (Array.isArray(direction?.questions) ? direction.questions : []),
     [direction?.questions],
@@ -128,6 +161,10 @@ export default function PlanDirectionCard({
   const [feedback, setFeedback] = React.useState('')
   const [feedbackBusy, setFeedbackBusy] = React.useState(false)
   const feedbackPendingRef = React.useRef(false)
+  React.useEffect(() => {
+    onFeedbackOpenChange(feedbackOpen)
+    return () => onFeedbackOpenChange(false)
+  }, [feedbackOpen, onFeedbackOpenChange])
   const pointerStart = React.useRef(null)
   const markdownComponents = useChatMarkdownComponents({
     mode: 'execution-stream',
@@ -143,6 +180,9 @@ export default function PlanDirectionCard({
   }, [plan?.revision, questions])
 
   if (!direction) return null
+
+  const selectedProfileKey = PROFILE_LABEL_KEYS[String(plan?.profile?.selectedProfile || '').trim()]
+  const selectedProfileLabel = selectedProfileKey ? t(`core:chat.planDirection.profiles.${selectedProfileKey}`) : ''
 
   const moveQuestion = (offset) => {
     setIndex((current) => resolvePlanDirectionIndex(current, current + offset, questions.length))
@@ -183,6 +223,53 @@ export default function PlanDirectionCard({
       feedbackPendingRef.current = false
       setFeedbackBusy(false)
     }
+  }
+
+  // A change to a written plan can be given up at any point until the new plan replaces it.
+  const keepPlanAction = plan.document && plan.lifecycle !== 'ready_for_review'
+    ? <ActionButton size="sm" disabled={disabled} onClick={onKeepPlan}>{t('core:chat.planDirection.keepPlan')}</ActionButton>
+    : null
+
+  // Until Plan.md exists, a stopped draft keeps every choice open: retry it, pick another type or change the direction.
+  const renderDirectionActions = ({ leadingAction = null, profileMenuLabel = '' } = {}) => (
+    feedbackOpen ? <div className="space-y-2">
+      <textarea
+        value={feedback}
+        onChange={(event) => setFeedback(event.target.value)}
+        disabled={disabled || feedbackBusy}
+        rows={3}
+        autoFocus
+        aria-label={t('core:chat.planDirection.changeFeedback')}
+        placeholder={t('core:chat.planDirection.changePlaceholder')}
+        data-ui="plan-direction-feedback"
+        className="w-full resize-y rounded-lg border border-surface-border bg-surface px-3 py-2 text-[13px] leading-5 text-text-primary outline-none focus-visible:border-border-strong"
+      />
+      <div className="flex gap-2">
+        <ActionButton size="sm" disabled={disabled || feedbackBusy || !feedback.trim()} onClick={submitDirection}>
+          {t('core:chat.planDirection.updateDirection')}
+        </ActionButton>
+        <ActionButton size="sm" disabled={disabled || feedbackBusy} onClick={() => { setFeedbackOpen(false); setFeedback('') }}>
+          {t('core:common.cancel')}
+        </ActionButton>
+        <ProfileMenu disabled={disabled || feedbackBusy} recommendation={direction.recommendation} onCreatePlan={profile => { setFeedbackOpen(false); setFeedback(''); onCreatePlan(profile) }} label={t('core:chat.planDirection.chooseAnotherProfile')} t={t} />
+      </div>
+    </div> : <div data-ui="plan-direction-actions" className="flex flex-wrap items-start gap-2">
+      {leadingAction}
+      <ActionButton size="sm" disabled={disabled} onClick={() => setFeedbackOpen(true)}>
+        {t('core:chat.planDirection.change')}
+      </ActionButton>
+      {!profileForDirection && <ProfileMenu disabled={disabled} recommendation={direction.recommendation} onCreatePlan={onCreatePlan} label={profileMenuLabel} t={t} />}
+      {keepPlanAction}
+    </div>
+  )
+
+  if (plan.document && plan.lifecycle === 'ready_for_review') {
+    return <div data-ui="plan-direction-modifications" className="mb-2 space-y-2">
+      {renderDirectionActions({
+        leadingAction: <ActionButton size="sm" onClick={onOpenPlan}>{t('core:chat.planDirection.open', { defaultValue: 'Open plan' })}</ActionButton>,
+      })}
+      {error && <p className="text-xs text-danger-soft" role="status">{error}</p>}
+    </div>
   }
 
   return <PromptSurface
@@ -235,27 +322,45 @@ export default function PlanDirectionCard({
           label={t('core:chat.planDirection.questionNavigation')}
           labelFor={(itemIndex) => t('core:chat.planDirection.goToQuestion', { count: itemIndex + 1 })}
         />
-        <ActionButton
-          size="sm"
-          disabled={disabled || !isPlanDirectionDraftComplete(draft, question)}
-          onClick={() => onAnswer(question.id, createPlanDirectionAnswer(draft, question))}
-        >{question.answer ? t('core:chat.planDirection.changeAnswer') : t('core:chat.planDirection.continue')}</ActionButton>
+        <div className="flex flex-wrap justify-end gap-2">
+          {keepPlanAction}
+          <ActionButton
+            size="sm"
+            disabled={disabled || !isPlanDirectionDraftComplete(draft, question)}
+            onClick={() => onAnswer(question.id, createPlanDirectionAnswer(draft, question))}
+          >{question.answer ? t('core:chat.planDirection.changeAnswer') : t('core:chat.planDirection.continue')}</ActionButton>
+        </div>
       </div>
     </> : stage === 'synthesizing' ? <>
       <p className="text-xs leading-5 text-text-secondary">
-        {direction.synthesis?.status === 'failed'
-          ? (direction.synthesis.error || t('core:chat.planDirection.synthesisFailed'))
-          : t('core:chat.planDirection.synthesizing')}
+        {/* An update no turn is running, failed or stopped, says so. The turn above holds the reason. */}
+        {disabled && direction.synthesis?.status !== 'failed'
+          ? t('core:chat.planDirection.synthesizing')
+          : t(`core:chat.planDirection.${plan.document ? 'planUpdateFailed' : 'synthesisFailed'}`)}
       </p>
-      <ActionButton size="sm" disabled={disabled} onClick={onRetry}>
-        {t('core:chat.planDirection.retry')}
-      </ActionButton>
+      {/* While the turn runs there is nothing to retry. */}
+      {disabled ? null : <div className="flex flex-wrap gap-2">
+        <ActionButton size="sm" onClick={onRetry}>{t('core:chat.planDirection.retry')}</ActionButton>
+        {keepPlanAction}
+      </div>}
     </> : plan?.lifecycle === 'drafting' ? <>
       <PlanDirectionScrollRegion summary={direction.summary} markdownComponents={markdownComponents} />
-      <p className="text-[11px] text-text-tertiary">{t('core:chat.planDirection.creating')}</p>
-      <ActionButton size="sm" disabled={disabled} onClick={onRetryDraft}>
-        {t('core:chat.planDirection.retryDraft')}
-      </ActionButton>
+      {/* Status and its actions share a row; a narrow card wraps them. */}
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+        <p data-ui="plan-direction-draft-status" className="mr-auto min-w-0 text-[11px] leading-4 text-text-tertiary">
+          {selectedProfileLabel ? <span className="block font-medium text-text-secondary">
+            {t('core:chat.planDirection.chosenProfile', { profile: selectedProfileLabel })}
+          </span> : null}
+          {disabled ? t('core:chat.planDirection.creating') : draftStopReason === 'output_limit'
+            ? t('core:chat.planDirection.draftOutputLimit') : t('core:chat.planDirection.draftStopped')}
+        </p>
+        {renderDirectionActions({
+          leadingAction: disabled ? null : <ActionButton size="sm" onClick={onRetryDraft}>
+            {t('core:chat.planDirection.retryDraft')}
+          </ActionButton>,
+          profileMenuLabel: t('core:chat.planDirection.chooseAnotherProfile'),
+        })}
+      </div>
     </> : <>
       <PlanDirectionScrollRegion summary={direction.summary} markdownComponents={markdownComponents}>
         {questions.some((item) => item.answer) ? <details className="mt-2.5 text-[11px] text-text-tertiary">
@@ -281,31 +386,7 @@ export default function PlanDirectionCard({
           </span>
         </p> : null}
       </PlanDirectionScrollRegion>
-      {feedbackOpen ? <div className="space-y-2">
-        <textarea
-          value={feedback}
-          onChange={(event) => setFeedback(event.target.value)}
-          disabled={disabled || feedbackBusy}
-          rows={2}
-          autoFocus
-          aria-label={t('core:chat.planDirection.changeFeedback')}
-          placeholder={t('core:chat.planDirection.changePlaceholder')}
-          className="w-full resize-y rounded bg-surface px-2.5 py-2 text-xs text-text-primary outline-none focus-visible:bg-surface-panel-alt"
-        />
-        <div className="flex gap-2">
-          <ActionButton size="sm" disabled={disabled || feedbackBusy || !feedback.trim()} onClick={submitDirection}>
-            {t('core:chat.planDirection.updateDirection')}
-          </ActionButton>
-          <ActionButton size="sm" disabled={disabled || feedbackBusy} onClick={() => { setFeedbackOpen(false); setFeedback('') }}>
-            {t('core:common.cancel')}
-          </ActionButton>
-        </div>
-      </div> : <div data-ui="plan-direction-actions" className="flex items-center gap-2">
-        <ActionButton size="sm" disabled={disabled} onClick={() => setFeedbackOpen(true)}>
-          {t('core:chat.planDirection.change')}
-        </ActionButton>
-        <ProfileMenu disabled={disabled} recommendation={direction.recommendation} onCreatePlan={onCreatePlan} t={t} />
-      </div>}
+      {renderDirectionActions()}
     </>}
     {error ? <p className="text-[11px] text-danger-soft" role="status">{error}</p> : null}
   </PromptSurface>

@@ -1,13 +1,25 @@
 import React from 'react'
-import { formatDateTime } from '../../i18n/formatters.mjs'
-import { sourceLabel, revisionProvenanceLabel } from './artifact-panel-labels.mjs'
+import Icon from '../ui/Icon.jsx'
+import FileTypeIcon from '../editor/FileTypeIcon.jsx'
 
 export function FileRow({ file, onDelete, onOpenInEditor, onSelect, selected, t }) {
   const [hover, setHover] = React.useState(false)
   const [menuOpen, setMenuOpen] = React.useState(false)
   const [menuPosition, setMenuPosition] = React.useState({ left: 8, top: 30 })
   const rootRef = React.useRef(null)
+  const rowButtonRef = React.useRef(null)
+  const menuItemRef = React.useRef(null)
+  const keyboardMenuRef = React.useRef(false)
   const revisionCount = Number(file.total_revisions || 0)
+  const revisionLabel = t('artifacts.revisionCount', {
+    defaultValue: '{count, plural, one {# revision} other {# revisions}}',
+    count: revisionCount,
+  })
+  const pathParts = String(file.file_path || '').split(/[\\/]/)
+  const fileName = pathParts.pop() || file.file_path
+  const folder = pathParts.join('/')
+  const deleted = file.missing_on_disk === true
+  const deletedLabel = t('artifacts.deletedBadge', { defaultValue: 'deleted' })
 
   React.useEffect(() => {
     if (!menuOpen || typeof window === 'undefined') return undefined
@@ -17,7 +29,9 @@ export function FileRow({ file, onDelete, onOpenInEditor, onSelect, selected, t 
       setMenuOpen(false)
     }
     const onEscape = (event) => {
-      if (event.key === 'Escape') setMenuOpen(false)
+      if (event.key !== 'Escape') return
+      setMenuOpen(false)
+      rowButtonRef.current?.focus?.()
     }
     window.addEventListener('mousedown', onPointerDown, true)
     window.addEventListener('keydown', onEscape)
@@ -27,11 +41,17 @@ export function FileRow({ file, onDelete, onOpenInEditor, onSelect, selected, t 
     }
   }, [menuOpen])
 
+  React.useEffect(() => {
+    if (!menuOpen || !keyboardMenuRef.current) return
+    keyboardMenuRef.current = false
+    menuItemRef.current?.focus?.()
+  }, [menuOpen])
+
   const openContextMenu = React.useCallback((event) => {
     event.preventDefault()
     event.stopPropagation()
     const rowRect = rootRef.current?.getBoundingClientRect?.()
-    if (rowRect) {
+    if (rowRect && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
       const menuWidth = 164
       const menuHeight = 44
       const nextLeft = Math.max(8, Math.min(
@@ -49,131 +69,87 @@ export function FileRow({ file, onDelete, onOpenInEditor, onSelect, selected, t 
     setMenuOpen(true)
   }, [])
 
+  const onRowKeyDown = React.useCallback((event) => {
+    if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return
+    event.preventDefault()
+    event.stopPropagation()
+    keyboardMenuRef.current = true
+    setMenuPosition({ left: 8, top: 30 })
+    setMenuOpen(true)
+  }, [])
+
   return (
+    // Styled like a file in the editor's tree: type icon, name, then the folder dimmed.
     <div
       ref={rootRef}
       className={[
-        'group relative flex items-start justify-between px-2 py-2 rounded text-xs font-mono transition-colors cursor-pointer',
-        selected ? 'bg-surface-panel text-text-primary' : 'text-text-muted hover:bg-surface-panel-alt hover:text-text-primary',
+        'group relative flex min-w-0 items-center gap-1 pl-3 pr-1.5 text-xs transition-colors cursor-pointer',
+        selected ? 'bg-surface-selected text-text-primary' : 'text-text-secondary hover:bg-surface-border/35 hover:text-text-primary',
       ].join(' ')}
       onClick={onSelect}
       onContextMenu={openContextMenu}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="truncate flex-1" title={file.file_path}>{file.file_path}</span>
-          {file.latest_source === 'ai_suggestion' && (
-            <span className="shrink-0 text-warning-soft text-[10px] font-semibold px-1 py-0.5 rounded bg-warning-bg/30 leading-none">
-              {t('artifacts.suggestionBadge', { defaultValue: 'suggestion' })}
-            </span>
-          )}
-        </div>
-        <span className="text-text-tertiary block">
-          {t(revisionCount === 1 ? 'artifacts.revisionCountOne' : 'artifacts.revisionCountOther', {
-            defaultValue: revisionCount === 1 ? '{{count}} rev' : '{{count}} revs',
-            count: revisionCount,
-          })}
+      <button
+        ref={rowButtonRef}
+        type="button"
+        aria-current={selected ? 'true' : undefined}
+        aria-haspopup="menu"
+        aria-label={`${file.file_path}, ${deleted ? `${deletedLabel}, ` : ''}${revisionLabel}`}
+        title={file.file_path}
+        onKeyDown={onRowKeyDown}
+        className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left focus-inset"
+      >
+        <FileTypeIcon fileName={fileName} />
+        <span className={`min-w-0 shrink truncate ${deleted ? 'text-text-tertiary' : ''}`}>{fileName}</span>
+        {folder ? <span className="min-w-0 flex-1 truncate text-[11px] text-text-tertiary">{folder}</span> : <span className="flex-1" />}
+        {deleted && <span className="shrink-0 text-[11px] text-text-tertiary">{deletedLabel}</span>}
+        {file.latest_source === 'ai_suggestion' && (
+          <span className="shrink-0 rounded border border-warning-border bg-warning-bg px-1 py-0.5 text-[10px] leading-none text-warning">
+            {t('artifacts.suggestionBadge', { defaultValue: 'suggestion' })}
+          </span>
+        )}
+        <span aria-hidden="true" title={revisionLabel} className={`shrink-0 tabular-nums text-[11px] text-text-tertiary ${hover ? 'invisible' : ''}`}>
+          {revisionCount}
         </span>
-      </div>
-      {hover && (
-        <button
-          onClick={(event) => {
-            event.stopPropagation()
-            setMenuOpen(false)
-            onDelete()
-          }}
-          title={t('artifacts.deleteFileHistoryTitle', { defaultValue: 'Delete all history for this file' })}
-          className="shrink-0 ml-1 mt-0.5 text-danger hover:text-danger-soft transition-colors opacity-70 hover:opacity-100"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3">
-            <polyline points="3 6 5 6 21 6" />
-            <path d="M19 6l-1 14H6L5 6" />
-            <path d="M10 11v6M14 11v6" />
-            <path d="M9 6V4h6v2" />
-          </svg>
-        </button>
-      )}
+      </button>
+      {/* The delete button takes the revision count's place while the row is hovered. */}
+      <button
+        onClick={(event) => {
+          event.stopPropagation()
+          setMenuOpen(false)
+          onDelete()
+        }}
+        title={t('artifacts.deleteFileHistoryTitle', { defaultValue: 'Delete all history for this file' })}
+        aria-label={`${t('artifacts.deleteFileHistoryTitle')} · ${file.file_path}`}
+        className={`absolute right-1 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-text-muted transition-colors hover:text-danger focus-visible:text-danger ${hover ? 'opacity-100' : 'opacity-0'} focus:opacity-100`}
+      >
+        <Icon name="trash" size={12} />
+      </button>
       {menuOpen && (
         <div
           role="menu"
           aria-label={t('artifacts.fileRow.menuTitle', { defaultValue: 'File actions' })}
-          className="absolute z-20 min-w-40 rounded-md border border-surface-border bg-surface-raised p-1 shadow-[0_12px_20px_rgb(var(--theme-shadow-rgb)_/_0.35)]"
+          className="absolute z-20 w-max min-w-[8rem] max-w-[min(20rem,calc(100vw-16px))] rounded-md border border-surface-border bg-surface-raised p-1 shadow-[0_12px_20px_rgb(var(--theme-shadow-rgb)_/_0.35)]"
           style={{ left: `${menuPosition.left}px`, top: `${menuPosition.top}px` }}
         >
           <button
+            ref={menuItemRef}
             type="button"
             role="menuitem"
+            disabled={deleted}
             onClick={(event) => {
               event.stopPropagation()
               setMenuOpen(false)
               onOpenInEditor?.()
             }}
-            className="w-full rounded px-2 py-1.5 text-left text-text-secondary transition-colors hover:bg-surface-panel hover:text-text-primary"
+            className="w-full rounded px-2 py-1.5 text-left text-text-secondary transition-colors hover:bg-surface-panel hover:text-text-primary disabled:pointer-events-none disabled:opacity-50"
           >
             {t('artifacts.fileRow.openInEditor', { defaultValue: 'Open in editor' })}
           </button>
         </div>
       )}
     </div>
-  )
-}
-
-export function FooterActions({ applying, baseRevId, headRevId, onApply, onRollback, revisions, rolling, t }) {
-  const headRev = revisions.find((revision) => revision.id === headRevId)
-  const baseRev = revisions.find((revision) => revision.id === baseRevId)
-  const headIsSuggestion = headRev?.source === 'ai_suggestion'
-
-  return (
-    <div className="flex items-center gap-3">
-      {headIsSuggestion ? (
-        <>
-          <p className="text-xs text-warning-soft">
-            {t('artifacts.footer.suggestionPending', { defaultValue: 'This revision has not been written to disk yet' })}
-          </p>
-          <button onClick={onApply} disabled={!headRevId || applying} className="px-4 py-1.5 text-sm bg-success text-surface font-semibold rounded-lg hover:bg-success-soft disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
-            {applying ? t('artifacts.footer.applying', { defaultValue: 'Applying...' }) : t('artifacts.footer.apply', { defaultValue: 'Apply to disk' })}
-          </button>
-        </>
-      ) : (
-        <>
-          {baseRevId && baseRevId !== '__empty__' && (
-            <p className="text-xs text-text-tertiary">
-              {t('artifacts.footer.rollbackNotice', { defaultValue: 'Rollback will restore rev {{rev}} to disk', rev: baseRev?.rev ?? '?' })}
-            </p>
-          )}
-          <button onClick={onRollback} disabled={!baseRevId || baseRevId === '__empty__' || rolling} className="px-4 py-1.5 text-sm bg-warning text-surface font-semibold rounded-lg hover:bg-warning-soft disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
-            {rolling ? t('artifacts.footer.rollingBack', { defaultValue: 'Rolling back...' }) : t('artifacts.footer.rollback', { defaultValue: 'Rollback to base' })}
-          </button>
-        </>
-      )}
-    </div>
-  )
-}
-
-export function RevPicker({ exclude, label, locale, onChange, revisions, t, value }) {
-  return (
-    <select value={value ?? ''} onChange={(event) => onChange(event.target.value || null)} className="bg-surface-panel border border-surface-border text-text-primary text-xs rounded px-2 py-1 outline-none focus:border-accent/50">
-      <option value="">{t('artifacts.picker.placeholder', { defaultValue: '- {{label}} -', label })}</option>
-      <option value="__empty__">{t('artifacts.picker.empty', { defaultValue: '- new file (empty) -' })}</option>
-      {revisions.filter((revision) => revision.id !== exclude).map((revision) => {
-        const notOnDisk = revision.source === 'ai_suggestion' ? ` - ${t('artifacts.picker.notOnDisk', { defaultValue: 'not on disk' })}` : ''
-        const provenance = revisionProvenanceLabel(t, revision, locale)
-        const date = formatDateTime(revision.created_at, { locale, fallback: '', dateStyle: 'medium', timeStyle: 'short' })
-        return (
-          <option key={revision.id} value={revision.id}>
-            {t(provenance ? 'artifacts.picker.optionWithProvenance' : 'artifacts.picker.option', {
-              defaultValue: provenance ? 'rev {{rev}} - {{source}}{{notOnDisk}} - {{date}} · {{provenance}}' : 'rev {{rev}} - {{source}}{{notOnDisk}} - {{date}}',
-              rev: revision.rev,
-              source: sourceLabel(t, revision.source),
-              notOnDisk,
-              date,
-              provenance,
-            })}
-          </option>
-        )
-      })}
-    </select>
   )
 }

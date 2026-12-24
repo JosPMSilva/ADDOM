@@ -103,7 +103,7 @@ export default function DocumentCompanionSearch({ compact = false, content = '',
           setExpanded(true)
           window.requestAnimationFrame(() => inputRef.current?.focus())
         }}
-        className="flex size-7 shrink-0 items-center justify-center rounded-md text-text-tertiary outline-none transition-colors hover:bg-surface-panel hover:text-text-primary focus-visible:ring-1 focus-visible:ring-border-strong"
+        className="flex size-7 shrink-0 items-center justify-center rounded-md text-text-tertiary outline-none transition-colors hover:bg-surface-panel hover:text-text-primary"
       >
         <Icon name="magnifying-glass" size={14} />
       </button>
@@ -119,9 +119,10 @@ export default function DocumentCompanionSearch({ compact = false, content = '',
           if (!query) setExpanded(false)
         }}
         className={[
-          'flex h-7 min-w-0 flex-1 items-center rounded-md border border-surface-border bg-surface-panel-alt focus-within:border-border-strong',
+          'flex h-7 min-w-0 flex-1 items-center rounded-md border border-surface-border bg-surface-panel-alt focus-within:border-border-strong focus-within:ring-2 focus-within:ring-accent/60',
           presentation === 'overlay'
-            ? 'absolute inset-x-3 top-1 z-30 max-w-none'
+            // Over the toolbar, centred on its height like the inline field.
+            ? 'absolute inset-x-3 top-1/2 z-30 max-w-none -translate-y-1/2'
             : 'max-w-[300px]',
         ].join(' ')}
       >

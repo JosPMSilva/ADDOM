@@ -88,6 +88,7 @@ export function createAgentMergeQueue({
   diagnostics = null,
   warn = console.warn,
   operationCheckpoint = null,
+  captureRoot = null,
 } = {}) {
   if (!db) throw new TypeError('Agent merge queue requires db')
   const operationJournal = createAgentMergeOperationJournal({ db, now })
@@ -95,6 +96,7 @@ export function createAgentMergeQueue({
     journal: operationJournal,
     now,
     operationCheckpoint,
+    captureRoot,
   })
 
   function get(entryId) {
@@ -159,20 +161,24 @@ export function createAgentMergeQueue({
     }
     const { status: artifactStatus, artifact } = getArtifactRow(db, normalizedArtifactId)
     if (artifact.runId !== normalizedRunId) throw new TypeError('Artifact does not belong to the run')
-    if (!['staged', 'conflicted'].includes(artifactStatus)) {
+    // A failed Apply kept its workspace; discarding is how the user lets it go.
+    const discardingFailure = artifactStatus === 'failed' && normalizedOperation === 'discard'
+    if (!['staged', 'conflicted'].includes(artifactStatus) && !discardingFailure) {
       throw new TypeError(`Artifact ${artifact.id} is not reviewable from ${artifactStatus}`)
     }
     const existingDecision = db.prepare(`
       SELECT * FROM agent_merge_queue
       WHERE artifact_id = ?
-      ORDER BY enqueue_order ASC
+      ORDER BY enqueue_order DESC
       LIMIT 1
     `).get(artifact.id)
     if (existingDecision) {
       if (existingDecision.operation === normalizedOperation) {
         return normalizeEntry(existingDecision)
       }
-      throw new TypeError(`Artifact ${artifact.id} already has a merge decision`)
+      if (!discardingFailure) {
+        throw new TypeError(`Artifact ${artifact.id} already has a merge decision`)
+      }
     }
     for (const dependencyId of artifact.dependencies) {
       const dependency = db.prepare(`
@@ -287,6 +293,9 @@ export function createAgentMergeQueue({
     })()
   }
 
+  // Project folders an apply is writing to right now.
+  const applying = []
+
   async function processEntry(entry) {
     const { artifact } = getArtifactRow(db, entry.artifactId)
     const workspace = getWorkspace(db, entry.workspaceId)
@@ -305,6 +314,7 @@ export function createAgentMergeQueue({
       return { entry: discarded, decision }
     }
     let result
+    applying.push(workspace.source_root)
     try {
       result = await operationExecutor.apply(entry, artifact, workspace)
     } catch (error) {
@@ -317,6 +327,8 @@ export function createAgentMergeQueue({
           detectedAt: now(),
         },
       }
+    } finally {
+      applying.splice(applying.indexOf(workspace.source_root), 1)
     }
     if (result.status === 'conflicted') {
       const conflicted = finalizeTerminal(
@@ -363,12 +375,41 @@ export function createAgentMergeQueue({
     return { entry: applied, decision: result.decision }
   }
 
-  async function processNext() {
-    const entry = nextProcessableEntry()
-    return entry ? processEntry(entry) : null
+  // One consumer at a time, so concurrent requests never select the same entry.
+  let tail = Promise.resolve()
+  function serialized(work) {
+    const run = tail.then(work)
+    tail = run.catch(() => {})
+    return run
   }
 
-  async function recoverInterrupted() {
+  function processNext() {
+    return serialized(async () => {
+      const entry = nextProcessableEntry()
+      return entry ? processEntry(entry) : null
+    })
+  }
+
+  // Applies the queue in order until the requested entry settles and returns
+  // that entry's outcome; a blocked or settled entry is returned as it stands.
+  function processThrough(entryId) {
+    return serialized(async () => {
+      for (;;) {
+        const requested = get(entryId)
+        if (!requested || TERMINAL_ENTRY_STATUSES.has(requested.status)) return requested ? { entry: requested } : null
+        const entry = nextProcessableEntry()
+        if (!entry) return { entry: requested }
+        const result = await processEntry(entry)
+        if (entry.id === entryId) return result
+      }
+    })
+  }
+
+  function recoverInterrupted() {
+    return serialized(recoverInterruptedEntries)
+  }
+
+  async function recoverInterruptedEntries() {
     const recovered = []
     for (const operation of operationJournal.listIncomplete()) {
       const entry = get(operation.mergeId)
@@ -383,10 +424,12 @@ export function createAgentMergeQueue({
   }
 
   return Object.freeze({
+    applyingRoots: () => [...applying],
     enqueue,
     get,
     list,
     processNext,
+    processThrough,
     recoverInterrupted,
   })
 }

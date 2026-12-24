@@ -109,9 +109,6 @@ export function normalizePlanDirection(raw = null, { validateRecommendation = ()
   const summary = text(raw.summary)
   const questions = normalizePlanDirectionQuestions(raw.questions)
   const answeredQuestionIds = questions.filter((question) => question.answer).map((question) => question.id)
-  const legacyAnsweredQuestionIds = (Array.isArray(raw.answeredQuestionIds)
-    ? raw.answeredQuestionIds
-    : raw.answered_question_ids || []).map((value) => text(value, 128)).filter(Boolean)
   const revision = positiveRevision(raw.revision)
   const answerRevision = positiveRevision(raw.answerRevision || raw.answer_revision)
     || answeredQuestionIds.length
@@ -124,7 +121,7 @@ export function normalizePlanDirection(raw = null, { validateRecommendation = ()
     : (questions.length === 0 || allAnswered ? 'review' : 'collecting_answers')
   const incorporatedAnswerIds = [...new Set((Array.isArray(raw.incorporatedAnswerIds)
     ? raw.incorporatedAnswerIds
-    : raw.incorporated_answer_ids || legacyAnsweredQuestionIds)
+    : raw.incorporated_answer_ids || [])
     .map((value) => text(value, 128).toLowerCase()).filter((id) => answeredQuestionIds.includes(id)))]
   if (!summary && questions.length === 0 && revision === 0) return null
   return {
@@ -178,4 +175,51 @@ export function sameAnswer(left = null, right = null) {
   return String(left?.kind || '') === String(right?.kind || '')
     && String(left?.optionId || '') === String(right?.optionId || '')
     && String(left?.text || '') === String(right?.text || '')
+}
+
+export function requireAnswerRevision(direction = null, expectedRevision = undefined) {
+  const expected = Number(expectedRevision)
+  if (!Number.isInteger(expected) || expected < 0) throw new Error('expected_answer_revision is required for direction synthesis.')
+  const actual = Number(direction?.answerRevision || 0)
+  if (expected !== actual) {
+    throw new Error(`Stale answer revision: expected ${expected}, current answer revision is ${actual}. Re-read the direction before retrying.`)
+  }
+}
+
+export function requireSynthesisRequest(direction = null, input = {}) {
+  const requestId = text(input?.request_id || input?.requestId, 160)
+  if (!requestId || direction?.synthesis?.requestId !== requestId) {
+    throw new Error('The plan direction synthesis request is stale or unknown.')
+  }
+  return requestId
+}
+
+export function exactAnswerCoverage(direction = null, input = {}) {
+  const expected = [...directionAnswerIds(direction)].sort()
+  const actual = [...new Set((Array.isArray(input?.incorporated_answer_ids)
+    ? input.incorporated_answer_ids
+    : input?.incorporatedAnswerIds || [])
+    .map((value) => text(value, 128).toLowerCase()).filter(Boolean))].sort()
+  if (expected.length !== actual.length || expected.some((id, index) => id !== actual[index])) {
+    throw new Error('Direction synthesis must incorporate every answered direction question exactly once.')
+  }
+  return actual
+}
+
+export function nextSynthesisQuestion(direction = null, input = {}) {
+  const raw = input?.next_question ?? input?.nextQuestion
+  if (raw == null) return null
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('The next plan direction question is invalid.')
+  }
+  const existing = Array.isArray(direction?.questions) ? direction.questions : []
+  if (existing.length >= 5) throw new Error('The plan direction already contains the maximum of five questions.')
+  const question = normalizePlanDirectionQuestions([raw])[0] || null
+  if (!question) throw new Error('The next plan direction question is invalid.')
+  const duplicate = existing.some((entry) => (
+    entry.id === question.id
+    || text(entry.question).toLowerCase() === text(question.question).toLowerCase()
+  ))
+  if (duplicate) throw new Error('Direction synthesis may append only a genuinely new question.')
+  return question
 }

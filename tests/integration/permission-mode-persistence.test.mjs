@@ -52,22 +52,3 @@ test('savePermissionModeSelection reports unchanged when the requested mode alre
   assert.equal(result.permissionMode, 'ask')
   assert.equal(result.error, null)
 })
-
-test('savePermissionModeSelection normalizes legacy full_permissions alias to full_access', async () => {
-  const calls = []
-  const result = await savePermissionModeSelection({
-    nextMode: 'full_permissions',
-    currentPermissionMode: 'ask',
-    settingsApi: {
-      async set(patch) {
-        calls.push(patch)
-        return { permissionMode: 'full_access' }
-      },
-    },
-  })
-
-  assert.deepEqual(calls, [{ permissionMode: 'full_access' }])
-  assert.equal(result.status, 'saved')
-  assert.equal(result.permissionMode, 'full_access')
-  assert.equal(result.error, null)
-})

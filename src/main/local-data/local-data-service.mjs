@@ -5,32 +5,31 @@ import { createRequire } from 'node:module'
 import { getElectronApp, getUserDataPath } from '../platform/electron-app.mjs'
 import { closeDb } from '../memory/db.mjs'
 import { getAttachmentCacheRoot } from '../attachments/attachment-cache.mjs'
-import {
-  clearOpenAIAccountStorage,
-  hasOpenAIAccountStorageData,
-  resolveOpenAIAccountStoragePaths,
-} from '../openai-account/openai-account-storage.mjs'
-import {
-  cleanupProviderBudgetProfiles,
-  resetProviderBudgetProfiles,
-  summarizeProviderBudgetProfiles,
-} from '../api-clients/provider-budget-store.mjs'
-import {
-  cleanupToolResultSpillover,
-  resetToolResultSpillover,
-  summarizeToolResultSpillover,
-} from '../tools/tool-result-spillover.mjs'
 import { listConfiguredProviders } from '../vault.mjs'
+import { updateBrowserUserSettings } from '../tools/browser-user-settings.mjs'
 
 const require = createRequire(import.meta.url)
 const VAULT_FILE_NAME = 'vault.json'
 const SETTINGS_FILE_NAME = 'settings.json'
 const SETTINGS_SECURITY_AUDIT_FILE_NAME = 'settings-security-audit.json'
 const MEMORY_DB_FILE_BASENAME = 'memory.db'
-const MIGRATION_BACKUP_DIR_NAME = 'migration-backups'
-const MODELS_DIR_NAME = 'models'
 const ATTACHMENT_TEMP_DIR_NAME = 'addom-attachments'
 let packageMetadataCache = null
+
+// Entries Chromium and Electron own in the profile folder. They are in use while ADDOM runs and
+// their data is cleared through the session (clearElectronSessionStorage); the downloaded browser
+// for the browser pane is a program, not data. Everything else in the profile is ADDOM's and a
+// reset deletes it, including folders added later.
+const RUNTIME_OWNED_PROFILE_ENTRIES = new Set([
+  'blob_storage', 'cache', 'code cache', 'crashpad', 'databases', 'dawncache', 'dawngraphitecache',
+  'dawnwebgpucache', 'declarative_performance_observer.db', 'declarative_performance_observer.db-journal',
+  'devtoolsactiveport', 'dips', 'dips-journal', 'dips-wal', 'extension state', 'gpucache',
+  'gpupersistentcache', 'grshadercache', 'indexeddb', 'local state', 'local storage', 'lockfile',
+  'network', 'partitions', 'platform notifications', 'preferences', 'service worker', 'session storage',
+  'shadercache', 'shared dictionary', 'sharedstorage', 'singletoncookie', 'singletonlock',
+  'singletonsocket', 'transportsecurity', 'trust tokens', 'videodecodestats', 'webstorage',
+  'playwright-browsers',
+])
 
 function resolveProfileKind() {
   if (process.env.NODE_ENV === 'test') return 'test'
@@ -146,11 +145,8 @@ function resolveLocalDataPaths({ tempAttachmentPath = '' } = {}) {
     memoryDbPath: path.join(userDataPath, MEMORY_DB_FILE_BASENAME),
     memoryWalPath: path.join(userDataPath, `${MEMORY_DB_FILE_BASENAME}-wal`),
     memoryShmPath: path.join(userDataPath, `${MEMORY_DB_FILE_BASENAME}-shm`),
-    migrationBackupRoot: path.join(userDataPath, MIGRATION_BACKUP_DIR_NAME),
     attachmentCacheRoot: getAttachmentCacheRoot(),
-    modelCacheRoot: path.join(userDataPath, MODELS_DIR_NAME),
     tempAttachmentPath: resolveTempAttachmentPath(tempAttachmentPath),
-    openAIAccountStorage: resolveOpenAIAccountStoragePaths(userDataPath),
   }
 }
 
@@ -161,7 +157,6 @@ function resolveProfileDataPresence(profileRoot = '') {
       workspaceDataPresent: false,
       settingsPresent: false,
       vaultPresent: false,
-      openAIAccountDataPresent: false,
       anyDataPresent: false,
     }
   }
@@ -178,16 +173,13 @@ function resolveProfileDataPresence(profileRoot = '') {
     pathExists(path.join(normalizedProfileRoot, MEMORY_DB_FILE_BASENAME))
     || pathExists(path.join(normalizedProfileRoot, `${MEMORY_DB_FILE_BASENAME}-wal`))
     || pathExists(path.join(normalizedProfileRoot, `${MEMORY_DB_FILE_BASENAME}-shm`))
-    || directoryHasEntries(path.join(normalizedProfileRoot, MIGRATION_BACKUP_DIR_NAME))
   )
-  const openAIAccountDataPresent = hasOpenAIAccountStorageData(normalizedProfileRoot)
 
   return {
     workspaceDataPresent,
     settingsPresent,
     vaultPresent,
-    openAIAccountDataPresent,
-    anyDataPresent: !!(workspaceDataPresent || settingsPresent || vaultPresent || openAIAccountDataPresent),
+    anyDataPresent: !!(workspaceDataPresent || settingsPresent || vaultPresent),
   }
 }
 
@@ -237,15 +229,12 @@ export function resolveLocalDataSummary({ tempAttachmentPath = '' } = {}) {
       pathExists(paths.memoryDbPath)
       || pathExists(paths.memoryWalPath)
       || pathExists(paths.memoryShmPath)
-      || directoryHasEntries(paths.migrationBackupRoot)
     ),
     settingsPresent: (
       pathExists(paths.settingsFilePath)
       || pathExists(paths.settingsSecurityAuditFilePath)
     ),
-    modelCachePresent: directoryHasEntries(paths.modelCacheRoot),
     attachmentCachePresent: directoryHasEntries(paths.attachmentCacheRoot),
-    openAIAccountDataPresent: hasOpenAIAccountStorageData(paths.userDataPath),
     otherKnownProfileDataPresent,
   }
 }
@@ -268,40 +257,6 @@ export function deleteAllApiKeys() {
   }
 }
 
-export function resolveProviderBudgetSummary({ nowMs } = {}) {
-  return summarizeProviderBudgetProfiles({ nowMs })
-}
-
-export function cleanupProviderBudgetProfileData({ nowMs } = {}) {
-  const result = cleanupProviderBudgetProfiles({ nowMs })
-  return {
-    ok: true,
-    ...result,
-    summary: resolveProviderBudgetSummary({ nowMs }),
-  }
-}
-
-export function resetProviderBudgetProfileData({ nowMs } = {}) {
-  const deletedCount = resetProviderBudgetProfiles()
-  return {
-    ok: true,
-    deletedCount,
-    summary: resolveProviderBudgetSummary({ nowMs }),
-  }
-}
-
-export function resolveToolResultSpilloverSummary() {
-  return summarizeToolResultSpillover()
-}
-
-export function cleanupToolResultSpilloverData({ nowMs } = {}) {
-  return cleanupToolResultSpillover({ now: nowMs })
-}
-
-export function resetToolResultSpilloverData({ nowMs } = {}) {
-  return resetToolResultSpillover({ now: nowMs })
-}
-
 export async function resetCurrentProfileAndRestart({
   electronSession = null,
   tempAttachmentPath = '',
@@ -313,42 +268,35 @@ export async function resetCurrentProfileAndRestart({
 
   try {
     if (typeof beforeReset === 'function') {
-      await beforeReset()
+      if (await beforeReset() === false) return { ok: false, reason: 'quit_cancelled' }
     } else {
       closeDb()
     }
   } catch {
-    // Best-effort shutdown only.
+    return { ok: false, reason: 'quit_preparation_failed' }
   }
 
   let deletedFiles = 0
   let deletedDirectories = 0
-  const fileTargets = [
-    paths.vaultFilePath,
-    ...paths.vaultTempFilePaths,
-    paths.settingsFilePath,
-    paths.settingsSecurityAuditFilePath,
-    paths.memoryDbPath,
-    paths.memoryWalPath,
-    paths.memoryShmPath,
+  const profileEntries = (() => {
+    try { return fs.readdirSync(paths.userDataPath, { withFileTypes: true }) } catch { return [] }
+  })()
+  const targets = [
+    ...profileEntries
+      .filter((entry) => !RUNTIME_OWNED_PROFILE_ENTRIES.has(entry.name.toLowerCase()))
+      .map((entry) => ({ target: path.join(paths.userDataPath, entry.name), directory: entry.isDirectory() })),
+    // Kept outside the profile folder.
+    { target: paths.attachmentCacheRoot, directory: true },
+    { target: paths.tempAttachmentPath, directory: true },
   ]
-  const dirTargets = [
-    paths.attachmentCacheRoot,
-    paths.migrationBackupRoot,
-    paths.modelCacheRoot,
-    paths.tempAttachmentPath,
-  ]
-
-  for (const filePath of fileTargets) {
-    if (removeOwnedPath(filePath)) deletedFiles += 1
+  for (const { target, directory } of targets) {
+    if (!removeOwnedPath(target)) continue
+    if (directory) deletedDirectories += 1
+    else deletedFiles += 1
   }
-  for (const dirPath of dirTargets) {
-    if (removeOwnedPath(dirPath)) deletedDirectories += 1
-  }
-  const openAIAccountCleanup = clearOpenAIAccountStorage(paths.userDataPath)
-  if (openAIAccountCleanup?.removedRootPath) deletedDirectories += 1
 
   await clearElectronSessionStorage(electronSession)
+  updateBrowserUserSettings({})
 
   if (app && typeof app.relaunch === 'function') {
     try {

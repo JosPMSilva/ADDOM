@@ -5,8 +5,32 @@ import {
   buildInterruptedReasoningSnapshot,
   emitReasoningDone,
   recordToolStepOutcome,
+  finalizeRoundWithoutTools,
 } from '../../src/main/chat/chat-turn-events.mjs'
 import { buildToolResultMessage } from '../../src/main/api-clients/ai-provider.mjs'
+
+test('a root answer after delegation failure records completion with errors without altering its answer', () => {
+  let committed
+  finalizeRoundWithoutTools({assistantText:'Hi',turnToolResults:[{moa:{agents:[{status:'failed'}]}}],
+    commitFinalTurn:payload=>{committed=payload}})
+  assert.equal(committed.donePayload.full,'Hi')
+  assert.equal(committed.terminalPayload.status,'completed_with_errors')
+  assert.deepEqual(committed.terminalPayload.delegationFailures,{failed:1,completed:0,allFailed:true})
+})
+
+test('a closing text without a reply slot gets its own id, so the chat can show it', () => {
+  const finalize = (overrides) => {
+    let committed
+    finalizeRoundWithoutTools({ threadId: 'thread', turnId: 'turn', assistantText: 'The change failed.',
+      commitFinalTurn: (payload) => { committed = payload }, ...overrides })
+    return committed.donePayload
+  }
+  const own = finalize({})
+  assert.equal(own.assistantMessageId, 'turn:final')
+  assert.equal(own.finalDocument.text, 'The change failed.')
+  assert.equal(finalize({ assistantMessageId: 'reply' }).assistantMessageId, 'reply')
+  assert.equal(finalize({ assistantText: ' ' }).assistantMessageId, undefined)
+})
 
 function recordToolOutcome(overrides = {}) {
   const persisted = []
@@ -18,7 +42,7 @@ function recordToolOutcome(overrides = {}) {
     history: [],
     send: (channel, payload) => sent.push({ channel, payload }),
     persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
-    buildToolResultMessage: () => ({ role: 'tool', content: 'ok' }),
+    buildToolResultMessage,
     trimText: (value) => String(value || ''),
     extractRunCommandMeta: () => ({}),
     approvalId: '',
@@ -89,6 +113,24 @@ test('recordToolStepOutcome projects stable stage, reason, path, and canonical i
   assert.equal(sentResult?.payload?.canonicalToolName, 'local_shell')
 })
 
+test('a fetched page is stored once in its recorded step', () => {
+  const { persisted } = recordToolOutcome({
+    tc: { id: 'call_fetch', name: 'fetch_page' },
+    executionFacts: [{ version: 1, type: 'source_archive', payload: { kind: 'web_page', url: 'https://docs.example/a', text: 'WHOLE_PAGE_TEXT' } }],
+  })
+  assert.equal(JSON.stringify(persisted).split('WHOLE_PAGE_TEXT').length - 1, 1)
+  assert.match(JSON.stringify(persisted[0].payload), /"archivedSources":\[\{"kind":"web_page","url":"https:\/\/docs\.example\/a"\}\]/)
+})
+
+test('a captured picture is named in the recorded step and in the event sent to the window', () => {
+  const { persisted, sent } = recordToolOutcome({
+    tc: { id: 'call_shot', name: 'browser_action' },
+    executionFacts: [{ version: 1, type: 'source_archive', payload: { kind: 'image', attachmentId: 'att_1', mediaType: 'image/jpeg' } }],
+  })
+  assert.equal(persisted.find((row) => row.kind === 'tool_result')?.payload?.meta?.capturedImageId, 'att_1')
+  assert.equal(sent.find((row) => row.channel === 'chat:tool-result')?.payload?.capturedImageId, 'att_1')
+})
+
 test('recordToolStepOutcome carries screenshot media only in the model-bound tool result', () => {
   const history = []
   const persisted = []
@@ -139,7 +181,7 @@ test('recordToolStepOutcome persists tool context facts alongside tool results',
     history: [],
     send: () => {},
     persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
-    buildToolResultMessage: () => ({ role: 'tool', content: 'ok' }),
+    buildToolResultMessage,
     trimText: (value) => String(value || ''),
     extractRunCommandMeta: () => ({}),
     approvalId: '',
@@ -205,8 +247,64 @@ test('recordToolStepOutcome persists and projects managed-plan lifecycle events 
   assert.equal(projectedReady?.payload?.revision, 3)
 })
 
-test('recordToolStepOutcome preserves structured question_user payload for renderer cards', () => {
+test('recordToolStepOutcome trims echoed plan Markdown from plan_document_write model output while keeping ledger text', () => {
+  const fullMarkdown = `# Detailed Plan\n\n${'Step details line.\n'.repeat(120)}`
+  const addomState = 'ADDOM state: Plan mode · plan ready for review · revision 3'
   const { persisted, sent, turnToolResults } = recordToolOutcome({
+    tc: { id: 'call_plan_document_compact', name: 'plan_document_write' },
+    toolInput: { expected_revision: 2, content: fullMarkdown },
+    toolEventInput: { expected_revision: 2 },
+    result: {
+      savedCopyPath: '.addom/plans/2026-12-08-detailed-plan.md',
+      plan: {
+        planId: 'plan_compact',
+        project: 'C:\\repo',
+        threadId: 'thread_artifact',
+        revision: 3,
+        lifecycle: 'ready_for_review',
+        direction: { summary: 'Earlier Q&A summary', questions: [{ id: 'q1', prompt: 'Pick one?' }] },
+      },
+      document: {
+        kind: 'managed_plan',
+        planId: 'plan_compact',
+        filePath: 'C:\\user-data\\managed-plans\\plan_compact.md',
+        revision: 3,
+        projectCopyPath: '.addom/plans/2026-12-08-detailed-plan.md',
+        projectCopySaved: true,
+        content: fullMarkdown,
+      },
+      event: {
+        kind: 'plan_document_ready',
+        planId: 'plan_compact',
+        revision: 3,
+      },
+      addomState,
+    },
+  })
+
+  // The persisted plan_document_ready ledger event still keeps the full written Markdown text.
+  const persistedReady = persisted.find((row) => row.kind === 'plan_document_ready')
+  assert.equal(persistedReady?.payload?.meta?.document?.text, fullMarkdown)
+
+  // Both the model result and step card omit the echoed Markdown, direction history, and internal event.
+  const modelResult = String(turnToolResults[0]?.resultForModel || '')
+  assert.equal(modelResult.includes('Step details line.'), false)
+  assert.equal(modelResult.includes('Earlier Q&A summary'), false)
+  assert.equal(modelResult.endsWith(`\n${addomState}`), true)
+  const modelJson = JSON.parse(modelResult.slice(0, -addomState.length - 1))
+  assert.equal(Object.keys(modelJson)[0], 'savedCopyPath')
+  assert.equal(modelJson.savedCopyPath, '.addom/plans/2026-12-08-detailed-plan.md')
+  assert.equal(modelJson.document.contentChars, fullMarkdown.length)
+  assert.equal('content' in modelJson.document, false)
+  assert.equal('event' in modelJson, false)
+
+  const toolCard = sent.find((row) => row.channel === 'chat:tool-result')
+  assert.equal(String(toolCard?.payload?.result || '').includes('Step details line.'), false)
+  assert.equal(String(toolCard?.payload?.result || '').includes('ADDOM state:'), false)
+})
+
+test('recordToolStepOutcome preserves structured question_user payload for renderer cards', () => {
+  const { persisted, sent } = recordToolOutcome({
     tc: { id: 'call_question', name: 'question_user' },
     toolInput: {
       header: 'Website Type',
@@ -254,7 +352,6 @@ test('recordToolStepOutcome preserves structured question_user payload for rende
 
   const persistedToolResult = persisted.find((row) => row.kind === 'tool_result')
   assert.equal(persistedToolResult?.payload?.meta?.questionUser?.question, 'What kind of website do you want to build?')
-  assert.equal(turnToolResults[0]?.questionUser?.answerMode, 'new_user_turn')
 })
 
 test('emitReasoningDone persists token-only reasoning fallback for hydration', () => {
@@ -288,41 +385,40 @@ test('emitReasoningDone persists token-only reasoning fallback for hydration', (
   assert.equal(persisted[0]?.payload?.meta?.model, 'openai/gpt-5.4')
 })
 
-test('emitReasoningDone exposes the authoritative current round and cumulative turn reasoning', () => {
+test('emitReasoningDone carries only the round\'s own thought, so rows stay bounded by round size', () => {
   const sent = []
   const persisted = []
   const turnReasoningSegments = []
+  const roundText = (round) => `Round ${round}: ${'inspect the next file and compare the result. '.repeat(40)}`.trim()
 
-  emitReasoningDone({
-    send: (channel, payload) => sent.push({ channel, payload }),
-    persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
-    reasoningBuffer: 'Plan the inspection.',
-    threadId: 'thread_reasoning_rounds',
-    turnId: 'turn_reasoning_rounds',
-    round: 1,
-    assistantMessageId: 'assistant_reasoning_rounds',
-    turnReasoningSegments,
-  })
-  emitReasoningDone({
-    send: (channel, payload) => sent.push({ channel, payload }),
-    persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
-    reasoningBuffer: 'Confirm the result.',
-    threadId: 'thread_reasoning_rounds',
-    turnId: 'turn_reasoning_rounds',
-    round: 2,
-    assistantMessageId: 'assistant_reasoning_rounds',
-    turnReasoningSegments,
-  })
+  for (let round = 1; round <= 60; round += 1) {
+    emitReasoningDone({
+      send: (channel, payload) => sent.push({ channel, payload }),
+      persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
+      reasoningBuffer: roundText(round),
+      threadId: 'thread_reasoning_rounds',
+      turnId: 'turn_reasoning_rounds',
+      round,
+      assistantMessageId: 'assistant_reasoning_rounds',
+      turnReasoningSegments,
+    })
+  }
 
-  assert.deepEqual(turnReasoningSegments, ['Plan the inspection.', 'Confirm the result.'])
-  assert.equal(sent[0]?.payload?.current, 'Plan the inspection.')
-  assert.equal(sent[0]?.payload?.full, 'Plan the inspection.')
-  assert.equal(sent[1]?.payload?.current, 'Confirm the result.')
-  assert.equal(sent[1]?.payload?.full, 'Plan the inspection.\n\n---\n\nConfirm the result.')
+  assert.equal(turnReasoningSegments.length, 60)
+  assert.equal(turnReasoningSegments[1], roundText(2))
+  assert.equal(sent[1]?.payload?.current, roundText(2))
+  assert.equal(Object.hasOwn(sent[1]?.payload || {}, 'full'), false)
   assert.equal(sent[1]?.payload?.assistantMessageId, 'assistant_reasoning_rounds')
-  assert.equal(persisted[1]?.payload?.meta?.current, 'Confirm the result.')
-  assert.equal(persisted[1]?.payload?.meta?.full, 'Plan the inspection.\n\n---\n\nConfirm the result.')
+  assert.equal(persisted[1]?.payload?.meta?.current, roundText(2))
+  assert.equal(Object.hasOwn(persisted[1]?.payload?.meta || {}, 'full'), false)
   assert.equal(persisted[1]?.payload?.meta?.assistantMessageId, 'assistant_reasoning_rounds')
+  // Each row and payload holds one round, not the turn so far: the last round costs what the first did.
+  const firstPayloadBytes = JSON.stringify(sent[0].payload).length
+  const lastPayloadBytes = JSON.stringify(sent[59].payload).length
+  const firstRowBytes = JSON.stringify(persisted[0].payload).length
+  const lastRowBytes = JSON.stringify(persisted[59].payload).length
+  assert.ok(lastPayloadBytes < firstPayloadBytes * 1.1, `payload grew from ${firstPayloadBytes} to ${lastPayloadBytes}`)
+  assert.ok(lastRowBytes < firstRowBytes * 1.1, `row grew from ${firstRowBytes} to ${lastRowBytes}`)
 })
 
 test('recordToolStepOutcome keeps suppressed shell hydration diagnostics on the command row without emitting file_change events', () => {
@@ -334,7 +430,7 @@ test('recordToolStepOutcome keeps suppressed shell hydration diagnostics on the 
     history: [],
     send: (channel, payload) => sent.push({ channel, payload }),
     persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
-    buildToolResultMessage: () => ({ role: 'tool', content: 'ok' }),
+    buildToolResultMessage,
     trimText: (value) => String(value || ''),
     extractRunCommandMeta: () => ({ command: 'npm install lodash' }),
     approvalId: '',
@@ -374,6 +470,33 @@ test('recordToolStepOutcome keeps suppressed shell hydration diagnostics on the 
   assert.equal(artifactTrackingEvent?.payload?.reasonCode, 'shell_write_hydration_suppressed')
 })
 
+test('the untracked shell write notice shows once per turn for the same reason; each result keeps its tracking', () => {
+  const sent = []
+  const persisted = []
+  const turnToolResults = []
+  const record = (n, reasonCodes = ['broad_command']) => recordToolStepOutcome({
+    turnToolResults,
+    send: (channel, payload) => sent.push({ channel, payload }),
+    persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
+    buildToolResultMessage,
+    tc: { id: `call_shell_${n}`, name: 'run_command' },
+    toolInput: { command: 'npm run build' },
+    result: 'ok',
+    decision: 'approved',
+    stepId: `turn_shell:step:${n}`,
+    sequence: n,
+    threadId: 'thread_shell',
+    turnId: 'turn_shell',
+    shellWriteDiagnostics: { status: 'suppressed', reasonCodes, changedPathCount: 1, candidatePathCount: 0 },
+  })
+  turnToolResults.push({ toolName: 'read_file', artifactTracking: null })
+  for (const n of [1, 2, 3]) record(n)
+  assert.equal(persisted.filter((row) => row.kind === 'artifact_tracking').length, 1)
+  assert.equal(sent.filter((row) => row.channel === 'chat:artifact-tracking').length, 1)
+  assert.equal(turnToolResults.slice(1).every((entry) => entry.artifactTracking?.reasonCode === 'shell_write_hydration_suppressed'), true)
+  assert.equal(persisted.filter((row) => row.kind === 'tool_result' && row.payload?.meta?.artifactTracking).length, 3)
+})
+
 test('recordToolStepOutcome keeps read-only shell commands command-only when no file changes landed', () => {
   const sent = []
   const persisted = []
@@ -384,7 +507,7 @@ test('recordToolStepOutcome keeps read-only shell commands command-only when no 
     history: [],
     send: (channel, payload) => sent.push({ channel, payload }),
     persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
-    buildToolResultMessage: () => ({ role: 'tool', content: 'ok' }),
+    buildToolResultMessage,
     trimText: (value) => String(value || ''),
     extractRunCommandMeta: () => ({ command: 'git status' }),
     approvalId: '',
@@ -426,7 +549,7 @@ test('recordToolStepOutcome fails closed for shell file changes without provable
     history: [],
     send: (channel, payload) => sent.push({ channel, payload }),
     persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
-    buildToolResultMessage: () => ({ role: 'tool', content: 'ok' }),
+    buildToolResultMessage,
     trimText: (value) => String(value || ''),
     extractRunCommandMeta: () => ({ command: 'Set-Content -Path "file.txt" -Value "x"' }),
     approvalId: '',
@@ -471,7 +594,7 @@ test('recordToolStepOutcome emits provable shell file changes', () => {
     history: [],
     send: (channel, payload) => sent.push({ channel, payload }),
     persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
-    buildToolResultMessage: () => ({ role: 'tool', content: 'ok' }),
+    buildToolResultMessage,
     trimText: (value) => String(value || ''),
     extractRunCommandMeta: () => ({ command: 'Set-Content -Path "file.txt" -Value "x"' }),
     approvalId: '',
@@ -554,4 +677,30 @@ test('recordToolStepOutcome warns when visible file changes lack artifact revisi
     row.channel === 'chat:artifact-tracking'
     && row.payload?.reasonCode === 'missing_revision_metadata'
   )), true)
+})
+
+test('a step that waited for approval reports its run time as Duration and the wait apart', () => {
+  const { sent, persisted } = recordToolOutcome({
+    startedAt: 1_000, finishedAt: 13_400, durationMs: 12_400,
+    approvalWait: { decision: 'approved', approvalPromptShown: true, approvalWaitMs: 12_000 },
+  })
+  const results = [
+    ...sent.filter(entry => entry.channel === 'chat:tool-result').map(entry => entry.payload),
+    ...persisted.filter(entry => entry.kind === 'tool_result').map(entry => entry.payload?.meta || entry.payload),
+  ]
+  assert.equal(results.length, 2)
+  for (const payload of results) {
+    assert.equal(payload.durationMs, 400)
+    assert.equal(payload.approvalWaitMs, 12_000)
+  }
+})
+
+test('a step with no approval prompt keeps its measured duration and no wait', () => {
+  const { sent } = recordToolOutcome({ durationMs: 10 })
+  const results = sent.map(entry => entry.payload).filter(payload => payload?.durationMs !== undefined)
+  assert.ok(results.length > 0)
+  for (const payload of results) {
+    assert.equal(payload.durationMs, 10)
+    assert.equal('approvalWaitMs' in payload, false)
+  }
 })

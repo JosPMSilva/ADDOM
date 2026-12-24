@@ -1,5 +1,36 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import useToolStore from '../../store/useToolStore.js'
+import useChatStore from '../../store/useChatStore.js'
+import { threadIdsWaitingOnDecision } from '../chat/turn-waiting-on-user.mjs'
 import { resolveWorkspaceThreadActivity } from './workspace-thread-activity-state.mjs'
+
+// The approval store gains an entry when a request arrives and drops it the moment the user
+// answers, so it is the reliable source for "Needs approval" (countdown events are not cleared
+// until the approved tool finishes). A "Launch N agents?" question holds
+// the turn the same way, so it counts too.
+function readPendingApprovalThreadIds() {
+  return threadIdsWaitingOnDecision({
+    pendingByThreadId: useToolStore.getState()?.pendingByThreadId,
+    chatState: useChatStore.getState(),
+  })
+}
+
+function waitingKey() {
+  return [...readPendingApprovalThreadIds()].sort().join('|')
+}
+
+function subscribeToPendingApprovals(listener) {
+  // The chat store changes on every streamed chunk; wake only when the waiting set does.
+  let key = waitingKey()
+  const onChange = () => {
+    const next = waitingKey()
+    if (next === key) return
+    key = next
+    listener()
+  }
+  const unsubscribers = [useToolStore.subscribe(onChange), useChatStore.subscribe(onChange)]
+  return () => { for (const unsubscribe of unsubscribers) unsubscribe() }
+}
 
 const SESSION_STALE_AFTER_MS = 20_000
 const SESSION_CLOCK_TICK_MS = 5_000
@@ -36,6 +67,8 @@ function snapshotsEqual(left, right) {
 export function createWorkspaceThreadActivitySource({
   getChatApi = () => globalThis?.window?.addom?.chat,
   getWorkspaceApi = () => globalThis?.window?.addom?.workspace,
+  getPendingApprovalThreadIds = readPendingApprovalThreadIds,
+  subscribePendingApprovals = subscribeToPendingApprovals,
   now = () => Date.now(),
   setInterval: startInterval = globalThis.setInterval,
   clearInterval: stopInterval = globalThis.clearInterval,
@@ -84,10 +117,21 @@ export function createWorkspaceThreadActivitySource({
   const publish = () => {
     const ids = knownThreadIds()
     const nowMs = Number(now()) || Date.now()
+    let pendingApprovalThreadIds = new Set()
+    try {
+      pendingApprovalThreadIds = getPendingApprovalThreadIds?.() || new Set()
+    } catch {
+      pendingApprovalThreadIds = new Set()
+    }
     const next = {}
     for (const threadId of ids) {
+      const session = sessionsByThreadId.get(threadId) || {}
       next[threadId] = resolveWorkspaceThreadActivity({
-        live: sessionsByThreadId.get(threadId),
+        live: {
+          ...session,
+          hasPendingApproval: pendingApprovalThreadIds.has(threadId),
+          hasPendingQuestion: Boolean(session.hasPendingQuestion),
+        },
         persisted: persistedActivityForThread(threadId),
         foreground: foregroundThreadIds().has(threadId),
         nowMs,
@@ -114,6 +158,7 @@ export function createWorkspaceThreadActivitySource({
     const tid = normalizeThreadId(threadId)
     if (!tid) return
     const atMs = Number(now()) || Date.now()
+    if (touchHeartbeat) heartbeatWriteByThreadId.set(tid, atMs)
     const current = sessionsByThreadId.get(tid) || {}
     sessionsByThreadId.set(tid, {
       ...current,
@@ -130,11 +175,23 @@ export function createWorkspaceThreadActivitySource({
     const nowMs = Number(now()) || Date.now()
     const previousWrite = Number(heartbeatWriteByThreadId.get(tid) || 0) || 0
     if ((nowMs - previousWrite) < HEARTBEAT_WRITE_MIN_INTERVAL_MS) {
-      commitSessionPatch(tid, { isRunning: true, ...patch })
+      // Every streamed chunk lands here. Within the interval a chunk that changes no field does nothing:
+      // no session write and no pass over every thread.
+      const current = sessionsByThreadId.get(tid) || {}
+      const next = { isRunning: true, ...patch }
+      if (Object.keys(next).every((key) => current[key] === next[key])) return
+      commitSessionPatch(tid, next)
       return
     }
-    heartbeatWriteByThreadId.set(tid, nowMs)
     commitSessionPatch(tid, { isRunning: true, ...patch }, { touchHeartbeat: true })
+  }
+
+  // Whether the end was seen is decided when the turn ends, not when the thread was last opened. The
+  // end arrives as two events; leaving between them does not turn a seen end into an unseen one.
+  const endWasSeen = (threadId) => {
+    const tid = normalizeThreadId(threadId)
+    const session = sessionsByThreadId.get(tid)
+    return foregroundThreadIds().has(tid) || Boolean(session?.completedUnread && session.acknowledged)
   }
 
   const startBridge = () => {
@@ -171,6 +228,7 @@ export function createWorkspaceThreadActivitySource({
             hasBlockedConflict: false,
             hasError: String(payload.status || '').trim().toLowerCase() === 'error',
             completedUnread: !questionPending,
+            acknowledged: endWasSeen(payload.threadId),
           })
           if (foregroundThreadIds().has(normalizeThreadId(payload.threadId))) {
             acknowledgeThread(payload.threadId)
@@ -218,18 +276,6 @@ export function createWorkspaceThreadActivitySource({
           hasError: false,
         }, { touchHeartbeat: true })
       }),
-      safeSubscribe(chatApi.onQuestionUserRequested, (payload) => {
-        commitSessionPatch(payload.threadId, {
-          isRunning: true,
-          hasPendingQuestion: true,
-        }, { touchHeartbeat: true })
-      }),
-      safeSubscribe(chatApi.onQuestionUserCleared, (payload) => {
-        commitSessionPatch(payload.threadId, {
-          isRunning: true,
-          hasPendingQuestion: false,
-        }, { touchHeartbeat: true })
-      }),
       safeSubscribe(chatApi.onDone, (payload) => {
         const questionPending = Boolean(payload.questionUser)
         commitSessionPatch(payload.threadId, {
@@ -239,6 +285,7 @@ export function createWorkspaceThreadActivitySource({
           hasBlockedConflict: false,
           hasError: false,
           completedUnread: !questionPending,
+          acknowledged: endWasSeen(payload.threadId),
         })
         if (foregroundThreadIds().has(normalizeThreadId(payload.threadId))) {
           acknowledgeThread(payload.threadId)
@@ -261,6 +308,7 @@ export function createWorkspaceThreadActivitySource({
         }, { touchHeartbeat: true })
       }),
     ] : []
+    subscriptions.push(safeSubscribe(subscribePendingApprovals, () => publish()))
     const timer = startInterval(() => publish(), SESSION_CLOCK_TICK_MS)
     return () => {
       for (const unsubscribe of subscriptions) {

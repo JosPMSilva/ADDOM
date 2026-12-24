@@ -297,6 +297,10 @@ test('workspace handlers emit active-project-changed for external activation cal
     })
 
     const projectPath = path.join(projectRoot, 'activation-project')
+    await assert.rejects(harness.invoke('v1:workspace:open-project', { path: projectPath }, sender), /Folder not found/)
+    assert.deepEqual(sent, [], 'a missing folder opens nothing')
+    // A blank path would resolve to the app's own working folder.
+    await assert.rejects(harness.invoke('v1:workspace:open-project', { path: '   ' }, sender), /path is required/)
     fs.mkdirSync(projectPath, { recursive: true })
 
     const opened = await harness.invoke('v1:workspace:open-project', { path: projectPath }, sender)

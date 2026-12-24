@@ -16,8 +16,8 @@ test('native appearance applies Electron theme source and window background toge
 
   assert.equal(nativeThemeApi.themeSource, 'light')
   assert.equal(result.resolvedMode, 'light')
-  assert.equal(result.backgroundColor, '#f7f6f2')
-  assert.deepEqual(colors, ['#f7f6f2'])
+  assert.equal(result.backgroundColor, '#fbf9f5')
+  assert.deepEqual(colors, ['#fbf9f5'])
 })
 
 test('native system appearance resolves from Electron and skips destroyed windows', () => {
@@ -33,5 +33,6 @@ test('native system appearance resolves from Electron and skips destroyed window
 
   assert.equal(nativeThemeApi.themeSource, 'system')
   assert.equal(result.resolvedMode, 'dark')
-  assert.deepEqual(colors, ['#0b0c0c'])
+  // The default dark tone (Slate) paints the window before the page does.
+  assert.deepEqual(colors, ['#17191b'])
 })

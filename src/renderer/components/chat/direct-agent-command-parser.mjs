@@ -20,7 +20,7 @@ function isAgentCommandPrefix(text) {
 }
 
 function isAgentMentionPrefix(text) {
-  return /^@/.test(cleanString(text))
+  return /^@[A-Za-z0-9._:-]+(?:[\s,]+|$)/.test(cleanString(text))
 }
 
 function resolveRoleSelector(selector, roles) {
@@ -46,7 +46,7 @@ export function parseDirectAgentCommand(rawText, availableRoles = []) {
     return {
       ok: false,
       error: 'no_roles_configured',
-      message: 'No Subagents roles are configured. Add agent roles in Settings > Subagents first.',
+      message: 'No agent roles are configured. Add roles in Settings > Agents first.',
     }
   }
 
@@ -60,7 +60,7 @@ export function parseDirectAgentCommand(rawText, availableRoles = []) {
       return {
         ok: false,
         error: 'invalid_syntax',
-        message: 'Invalid agent command. Use `/agent <role name or id> :: <instruction>`, `/agents <role1>, <role2> :: <instruction>`, or `@{Role Name} <instruction>`.',
+        message: 'Invalid agent command. Use `/agent <role name or id> :: <instruction>` or `/agents <role1>, <role2> :: <instruction>`.',
       }
     }
     const command = String(match[1] || '').toLowerCase()
@@ -79,13 +79,11 @@ export function parseDirectAgentCommand(rawText, availableRoles = []) {
       : [selectorsRaw]
     commandLabel = isPlural ? '/agents' : '/agent'
   } else {
-    // Mention syntax (MVP): one or more leading `@id` or `@{Role Name}` mentions, followed by instruction text.
+    // Explicit leading @id commands remain supported; brace syntax is literal text.
     let rest = text
     const mentionSelectors = []
     while (rest.startsWith('@')) {
-      const brace = rest.match(/^@\{([^}]+)\}(?:[\s,]+|$)/)
-      const simple = !brace ? rest.match(/^@([A-Za-z0-9._:-]+)(?:[\s,]+|$)/) : null
-      const match = brace || simple
+      const match = rest.match(/^@([A-Za-z0-9._:-]+)(?:[\s,]+|$)/)
       if (!match) break
       mentionSelectors.push(cleanString(match[1]))
       rest = rest.slice(match[0].length).trimStart()
@@ -97,7 +95,7 @@ export function parseDirectAgentCommand(rawText, availableRoles = []) {
       return {
         ok: false,
         error: 'invalid_syntax',
-        message: 'Invalid agent mention. Use `@roleId <instruction>` or `@{Role Name} <instruction>` (repeat mentions for fanout).',
+        message: 'Invalid agent mention. Use `@roleId <instruction>` (repeat mentions for fanout).',
       }
     }
     if (!instruction) {
@@ -130,7 +128,7 @@ export function parseDirectAgentCommand(rawText, availableRoles = []) {
   }
 
   if (unknownSelectors.length > 0) {
-    const roleList = roles.slice(0, 12).map((role) => `${role.name} (${role.id})`).join(', ')
+    const roleList = roles.slice(0, 12).map((role) => role.name).join(', ')
     return {
       ok: false,
       error: 'role_not_found',

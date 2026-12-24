@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 import {
   createChatCompanionDragSession,
@@ -69,7 +70,7 @@ test('companion drag previews directly and commits only once on pointer release'
   assert.deepEqual(previews, [420, 460])
 })
 
-test('companion drag clamps previews against the readable chat surface', () => {
+test('companion drag clamps previews to the window', () => {
   const eventTarget = new FakeEventTarget()
   const previews = []
 
@@ -82,29 +83,11 @@ test('companion drag clamps previews against the readable chat surface', () => {
     onPreview: (width) => previews.push(width),
   })
 
-  eventTarget.dispatch('pointermove', { pointerId: 3, clientX: 0 })
-  assert.deepEqual(previews, [560])
+  eventTarget.dispatch('pointermove', { pointerId: 3, clientX: -1_000 })
+  assert.deepEqual(previews, [1_200])
 })
 
-test('companion drag reaches half the viewport when Projects is collapsed', () => {
-  const eventTarget = new FakeEventTarget()
-  const previews = []
-
-  createChatCompanionDragSession({
-    eventTarget,
-    pointerId: 4,
-    startClientX: 600,
-    startWidth: 360,
-    viewportWidth: 1_200,
-    layout: { workspaceRailOpen: false },
-    onPreview: (width) => previews.push(width),
-  })
-
-  eventTarget.dispatch('pointermove', { pointerId: 4, clientX: 0 })
-  assert.deepEqual(previews, [600])
-})
-
-test('document companion drag respects the document-specific minimum width', () => {
+test('every tab drags down to the same minimum width', () => {
   const eventTarget = new FakeEventTarget()
   const previews = []
 
@@ -119,7 +102,7 @@ test('document companion drag respects the document-specific minimum width', () 
   })
 
   eventTarget.dispatch('pointermove', { pointerId: 5, clientX: 900 })
-  assert.deepEqual(previews, [460])
+  assert.deepEqual(previews, [260])
 })
 
 test('companion drag presentation disables transitions and restores prior styles', () => {
@@ -135,4 +118,34 @@ test('companion drag presentation disables transitions and restores prior styles
   assert.equal(shellElement.style.transition, 'width 150ms ease-out')
   assert.equal(bodyElement.style.cursor, 'default')
   assert.equal(bodyElement.style.userSelect, 'text')
+})
+
+test('companion drag stops where the chat beside it would get too narrow', () => {
+  const eventTarget = new FakeEventTarget()
+  const previews = []
+  const commits = []
+  createChatCompanionDragSession({
+    eventTarget,
+    captureTarget: new FakeEventTarget(),
+    pointerId: 3,
+    startClientX: 1_000,
+    startWidth: 600,
+    viewportWidth: 1_707,
+    layout: { companionType: 'preview' },
+    maximumWidth: 619,
+    onPreview: (width) => previews.push(width),
+    onCommit: (width) => commits.push(width),
+  })
+  eventTarget.dispatch('pointermove', { pointerId: 3, clientX: 990 })
+  eventTarget.dispatch('pointermove', { pointerId: 3, clientX: 800 })
+  eventTarget.dispatch('pointerup', { pointerId: 3, clientX: 700 })
+  assert.deepEqual(previews, [610, 619, 619])
+  assert.deepEqual(commits, [619])
+})
+
+test('the resize handle has a wide grab zone that no view in the panel can cover', () => {
+  const source = readFileSync(new URL('../../src/renderer/components/chat/ChatCompanionShell.jsx', import.meta.url), 'utf8')
+  const handle = source.match(/data-companion-resizer="true"[\s\S]*?\/>/)[0]
+  assert.match(handle, /before:w-\[8px\]/)
+  assert.match(source, /<div className="isolate flex min-h-0 flex-1 overflow-hidden">\s*<div ref=\{gridRef\}/)
 })

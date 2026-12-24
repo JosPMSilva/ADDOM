@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { getLocalizedInstructionsCatalog } from '../content/instructions-catalog-i18n.mjs'
-import { useRendererFormattingLocale } from '../i18n/formatters.mjs'
+import { useRendererFormattingLocale } from '../i18n/use-formatting-locale.mjs'
 import { useRendererTranslation } from '../i18n/use-renderer-translation.mjs'
 import { useDialogFocusTrap } from './use-dialog-focus-trap.mjs'
 import Icon from './ui/Icon.jsx'
@@ -55,15 +55,13 @@ export default function SettingsInstructionsModal({ onClose }) {
               {catalog.title}
             </h3>
             <p className="mt-1 text-[11px] leading-4 text-text-secondary">
-              {t('core:settings.instructions.guideSummary', {
-                defaultValue: 'Quick reference for ADDOM workflows and controls.',
-              })}
+              {catalog.description}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-panel-alt hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-panel-alt hover:text-text-primary focus:outline-none"
             title={t('core:common.close', { defaultValue: 'Close' })}
             aria-label={t('core:common.close', { defaultValue: 'Close' })}
           >
@@ -113,7 +111,7 @@ export default function SettingsInstructionsModal({ onClose }) {
               className="min-h-0 overflow-y-auto px-5 py-5 focus:outline-none sm:px-6"
             >
               <h4 className="text-sm font-semibold text-text-primary">{activeSection.title}</h4>
-              <ul className="mt-3 divide-y divide-surface-border/55">
+              <ul className="mt-3 divide-y divide-surface-border">
                 {activeSection.items.map((item, index) => (
                   <li key={`${activeSection.id}-${index}`} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
                     <span aria-hidden="true" className="mt-2 h-1 w-1 shrink-0 rounded-full bg-text-muted" />

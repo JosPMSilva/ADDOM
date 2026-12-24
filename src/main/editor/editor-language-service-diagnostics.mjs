@@ -12,6 +12,7 @@ import {
   normalizeLanguageId,
   normalizeLspDiagnosticMessage,
 } from './editor-language-service-manager-shared.mjs'
+import { createToolchainProjectContextMessage, toolchainLspForLanguage } from './editor-toolchain-lsp-providers.mjs'
 
 export function createEditorLanguageServiceDiagnosticsRequester(context = {}) {
   const {
@@ -139,7 +140,7 @@ export function createEditorLanguageServiceDiagnosticsRequester(context = {}) {
         return {
           ok: true,
           available: true,
-          diagnostics: Array.isArray(diagnostics) ? diagnostics.map(normalizeLspDiagnosticMessage) : [],
+          diagnostics: Array.isArray(diagnostics) ? diagnostics.map((item) => normalizeLspDiagnosticMessage(item, 'pyright')) : [],
           diagnosticOwnership: createProviderOwnership('pyright', 'Pyright owns diagnostics for this file.'),
           serviceState: buildServiceState(doc),
         }
@@ -162,6 +163,9 @@ export function createEditorLanguageServiceDiagnosticsRequester(context = {}) {
       }
     }
 
+    const toolchain = toolchainLspForLanguage(language)
+    if (toolchain) return requestToolchainDiagnostics(doc, toolchain)
+
     return {
       ok: true,
       available: false,
@@ -172,6 +176,52 @@ export function createEditorLanguageServiceDiagnosticsRequester(context = {}) {
   }
 
 
+  // Rust and Go: the toolchain's language server pushes diagnostics after each change.
+  async function requestToolchainDiagnostics(doc, toolchain) {
+    const providerId = toolchain.providerId
+    const syntaxOnly = (message) => ({
+      ok: true,
+      available: false,
+      diagnostics: [],
+      diagnosticOwnership: createSyntaxOnlyOwnership(message),
+      serviceState: buildServiceState(doc),
+    })
+    if (!detectNearestConfigRoot(doc.projectFolder, doc.filePath, toolchain.projectMarkers)) {
+      return syntaxOnly(createToolchainProjectContextMessage(toolchain, 'Diagnostics'))
+    }
+    const provider = await ensureProviderSession(providerId, doc)
+    if (!provider.ok || !provider.session) {
+      return syntaxOnly(cleanString(provider?.message || provider?.resolution?.message) || `${providerId} is unavailable.`)
+    }
+    try {
+      const diagnostics = await provider.session.requestDiagnostics(doc)
+      // The server has not reported on this file yet (still loading the project); the next edit asks again.
+      if (diagnostics === null) return syntaxOnly(`${providerId} is still checking this file.`)
+      setProviderHealth(providerId, {
+        status: 'healthy',
+        root: doc.projectFolder,
+        source: provider.resolution.source,
+        message: provider.resolution.message,
+      })
+      return {
+        ok: true,
+        available: true,
+        diagnostics: diagnostics.map((item) => normalizeLspDiagnosticMessage(item, providerId)),
+        diagnosticOwnership: createProviderOwnership(providerId, `${providerId} owns diagnostics for this file.`),
+        serviceState: buildServiceState(doc),
+      }
+    } catch (error) {
+      const failureMessage = cleanString(error?.message) || `${providerId} diagnostics failed.`
+      setProviderHealth(providerId, {
+        status: 'degraded',
+        root: doc.projectFolder,
+        source: provider.resolution.source,
+        message: failureMessage,
+      })
+      logProviderFailure(providerId, failureMessage, { filePath: doc.filePath })
+      return syntaxOnly(failureMessage)
+    }
+  }
 
   return requestDiagnostics
 }

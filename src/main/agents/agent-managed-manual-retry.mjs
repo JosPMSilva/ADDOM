@@ -1,4 +1,6 @@
+import { agentLeaseExpiresAt } from '../../common/agents/agent-policy-profile.mjs'
 import { enqueueManagedConversationFollowup } from './agent-managed-followup.mjs'
+import { clipAgentError } from './agent-managed-runtime-values.mjs'
 
 export function createManagedManualRetry({
   conversationMailbox = null,
@@ -31,7 +33,7 @@ export function createManagedManualRetry({
     }
 
     const attemptId = idFactory('attempt')
-    const expiresAt = now() + graph.run.budgetSnapshot.maxDurationMs
+    const expiresAt = agentLeaseExpiresAt(now(), graph.run.budgetSnapshot.maxDurationMs)
     const prepared = await workspaceManager.prepare({
       workspaceId: idFactory('workspace'),
       projectRoot: input.sourceProjectFolder,
@@ -79,11 +81,6 @@ export function createManagedManualRetry({
       nodeId,
       attemptId,
       workspaceLease,
-      reservations: {
-        tokenReservation: 1,
-        costReservationUsd: 0,
-        toolCallReservation: 1,
-      },
       createOwnership: conversationRepository
         ? () => {
             const binding = conversationClaim
@@ -127,7 +124,7 @@ export function createManagedManualRetry({
       await workspaceManager.discardPrepared(prepared).catch(() => {})
       runService.failAttempt({
         attemptId,
-        errorSummary: `Retry workspace activation failed: ${String(error?.message || error)}`,
+        errorSummary: clipAgentError(`Retry workspace activation failed: ${String(error?.message || error)}`),
         errorCode: 'AGENT_RETRY_WORKSPACE_FAILED',
         retryable: false,
       })

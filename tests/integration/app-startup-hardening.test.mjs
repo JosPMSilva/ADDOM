@@ -4,11 +4,75 @@ import { EventEmitter } from 'node:events'
 
 const startup = await import('../../src/main/app-startup-hardening.mjs').catch(() => ({}))
 
+test('the startup splash takes no focus, no clicks and no place above other apps', () => {
+  assert.deepEqual(startup.startupSplashInputOptions('win32'), { alwaysOnTop: false, focusable: false })
+  assert.deepEqual(startup.startupSplashInputOptions('linux'), { alwaysOnTop: false })
+  for (const [isWayland, shown] of [[false, 'showInactive'], [true, 'show']]) {
+    const calls = []
+    startup.showStartupSplash({
+      setIgnoreMouseEvents: (ignore) => calls.push(`ignore ${ignore}`),
+      show: () => calls.push('show'),
+      showInactive: () => calls.push('showInactive'),
+    }, { isWayland })
+    assert.deepEqual(calls, ['ignore true', shown])
+  }
+})
+
+test('startup reveal shows the main window before closing the splash, and destroyed windows stay closed', async () => {
+  const order = []
+  let destroyed = false
+  const window = { isDestroyed: () => destroyed, show: () => order.push('show'), focus: () => {} }
+  const options = {
+    window,
+    closeSplash: () => order.push('close'),
+  }
+  await startup.revealStartupWindow(options)
+  assert.deepEqual(order, ['show', 'close'])
+  destroyed = true
+  assert.equal(await startup.revealStartupWindow(options), false)
+  assert.deepEqual(order, ['show', 'close'])
+})
+
+for (const launchMode of ['maximized', 'fullscreen']) {
+  test(`startup keeps a ${launchMode} window hidden until reveal and applies its mode after show`, async () => {
+    const order = []
+    let visible = false
+    const window = {
+      isDestroyed: () => false,
+      isMinimized: () => false,
+      isMaximized: () => false,
+      isFullScreen: () => false,
+      show: () => {
+        visible = true
+        order.push('show')
+      },
+      maximize: () => {
+        assert.equal(visible, true, 'Maximize reveals hidden native windows')
+        order.push('maximize')
+      },
+      setFullScreen: (enabled) => {
+        assert.equal(enabled, true)
+        assert.equal(visible, true, 'Fullscreen reveals hidden native windows on Windows')
+        order.push('fullscreen')
+      },
+      focus: () => order.push('focus'),
+    }
+    await startup.revealStartupWindow({
+      window,
+      launchState: { [launchMode]: true },
+      closeSplash: () => order.push('close splash'),
+    })
+    assert.deepEqual(order, ['show', launchMode === 'maximized' ? 'maximize' : 'fullscreen', 'close splash', 'focus'])
+  })
+}
+
 test('startup creates visible feedback before waiting for workspace reconciliation', async () => {
   assert.equal(typeof startup.prepareStartupWindows, 'function')
   const order = []
   let finishReconciliation
-  const reconciliation = new Promise((resolve) => { finishReconciliation = resolve })
+  const reconciliation = new Promise((resolve) => {
+    finishReconciliation = resolve
+  })
 
   const preparing = startup.prepareStartupWindows({
     createSplash: () => order.push('splash'),
@@ -33,8 +97,12 @@ test('startup continues to the main window when reconciliation fails', async () 
 
   await startup.prepareStartupWindows({
     createSplash: () => {},
-    reconcileWorkspaceTurns: async () => { throw new Error('database unavailable') },
-    createMainWindow: () => { mainWindows += 1 },
+    reconcileWorkspaceTurns: async () => {
+      throw new Error('database unavailable')
+    },
+    createMainWindow: () => {
+      mainWindows += 1
+    },
     warn: (message) => warnings.push(message),
   })
 
@@ -56,8 +124,12 @@ test('renderer load recovery ignores subframes and aborted navigations, then off
       failures.push(failure)
       return new Promise((resolve) => dialogResolvers.push(resolve))
     },
-    retryRenderer: () => { retries += 1 },
-    quitApp: () => { quits += 1 },
+    retryRenderer: () => {
+      retries += 1
+    },
+    quitApp: () => {
+      quits += 1
+    },
   })
 
   webContents.emit('did-fail-load', {}, -105, 'NAME_NOT_RESOLVED', 'https://subframe.invalid', false)
@@ -83,7 +155,9 @@ test('renderer load recovery quits when the user declines a retry', async () => 
     webContents,
     showFailureDialog: async () => ({ response: 1 }),
     retryRenderer: () => {},
-    quitApp: () => { quits += 1 },
+    quitApp: () => {
+      quits += 1
+    },
   })
 
   webContents.emit('did-fail-load', {}, -2, 'FAILED', 'addom-app://renderer/index.html', true)

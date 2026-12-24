@@ -1,8 +1,119 @@
 {
+  "slashCommands": {
+    "descriptions": {
+      "compact": "总结这段对话。",
+      "agent": "向一个已保存的代理分配任务。",
+      "agents": "向多个已保存的代理分配任务。",
+      "pipeline": "列出或运行已保存的工作流。",
+      "council": "比较多个模型的回答。",
+      "review": "运行代码审查。",
+      "auto-compact": "设置此提供方何时压缩对话。",
+      "shortcuts": "显示键盘快捷键。"
+    },
+    "categories": {
+      "Context": "上下文",
+      "Agents": "智能体",
+      "Automation": "自动化",
+      "Review": "审查",
+      "Help": "帮助"
+    },
+    "menu": "斜杠命令",
+    "invalidCompact": "使用 /compact 或 /compact :: <prompt>。",
+    "pipelineSteps": "{{total}} 个步骤",
+    "localCommandBusy": "使用此命令前，请等待当前轮次结束。",
+    "autoCompact": {
+      "unsupported": "请先选择提供商，再使用 /auto-compact。",
+      "invalid": "使用 /auto-compact 300k 设置，/auto-compact off 恢复默认，/auto-compact 查看当前值。",
+      "showDefault": "{{provider}} 在默认位置压缩。",
+      "show": "{{provider}} 在 {{tokens}} 个 token 时压缩。",
+      "showAboveWindow": "{{provider}} 设置为 {{tokens}} 个 token，但此模型最晚在 {{max}} 时压缩，因此会在那里压缩。",
+      "aboveWindow": "{{tokens}} 超过了此模型的上限（{{max}} 个 token）：上下文窗口的其余部分留给回复和下一轮。请选择 {{max}} 或更小的值。",
+      "saveFailed": "无法保存自动压缩设置。请重试。",
+      "cleared": "{{provider}} 已恢复默认压缩位置。",
+      "saved": "从下一轮起，{{provider}} 将在 {{tokens}} 个 token 时压缩。",
+      "savedPending": "{{provider}} 将在 {{tokens}} 个 token 时压缩。此模型的上下文窗口尚不明确；仅当此值小于该窗口时才会生效。",
+      "showPending": "{{provider}} 设置为 {{tokens}} 个 token。此模型的上下文窗口尚不明确；仅当此值小于该窗口时才会生效。"
+    }
+  },
+  "messageActions": {
+    "copy": "复制",
+    "copied": "已复制",
+    "copyFailed": "复制失败",
+    "edit": "编辑为新消息",
+    "retry": "重试",
+    "retryHint": "从头重新运行此请求",
+    "replaceTitle": "替换当前草稿？",
+    "replaceDescription": "当前草稿和附件将被这条消息替换。请在发送前检查。",
+    "replace": "替换草稿",
+    "selectionActions": "所选文本",
+    "addToComposer": "添加到消息输入框"
+  },
+  "webSources": {
+    "title": "来源",
+    "opened": "已打开的网页",
+    "found": "搜索结果"
+  },
+  "editorBrowser": {
+    "quickOpen": "快速打开 ({{shortcut}})",
+    "searchProject": "搜索项目 ({{shortcut}})",
+    "newFile": "新建文件",
+    "newFolder": "新建文件夹",
+    "rename": "重命名",
+    "delete": "删除",
+    "open": "打开",
+    "revealInExplorer": "在文件资源管理器中显示",
+    "copyPath": "复制路径",
+    "copyRelativePath": "复制相对路径",
+    "fileActions": "文件操作",
+    "filePath": "项目内的路径",
+    "query": "搜索",
+    "scope": "排除依赖和生成的文件夹；文本搜索跳过二进制文件和超过 2 MB 的文件。",
+    "resultsLimit": "部分结果已省略。请缩小查询范围。",
+    "noResults": "没有结果。",
+    "unsavedWarning": "受影响标签页中未保存的编辑将被丢弃。",
+    "failed": "无法完成文件操作。请检查项目路径，并使用尚不存在的目标。",
+    "confirmPermanentDelete": "永久删除 {{filePath}}？此操作无法撤销。",
+    "confirmRename": "将 {{filePath}} 重命名为 {{newPath}}？"
+  },
+  "gitCommitDetails": {
+    "localScope": "本地暂存、提交和分支。pull 和 push 在此面板之外处理。",
+    "authorIdentity": "作者：{{name}} <{{email}}>",
+    "committerIdentity": "提交者：{{name}} <{{email}}>",
+    "missingIdentity": "Git 身份不可用。提交前请配置 Git 姓名和电子邮件。"
+  },
+  "systemLanguage": "系统默认",
+  "providerAvailability": "不可用",
+  "planProgress": {
+    "title": "实施进度",
+    "steps": "已完成 {{completed}} / {{total}} 个步骤",
+    "unrecorded": "已批准实施。尚未记录步骤进度。",
+    "running": "进行中"
+  },
+  "planProfileDescriptions": {
+    "implementation": "有序的代码更改与验证。",
+    "technicalDesign": "架构、契约与权衡。",
+    "investigation": "问题、证据与决策标准。",
+    "deepImplementation": "依赖、迁移、部署与测试层次。"
+  },
+  "artifactReview": {
+    "editor": "你（编辑器）",
+    "change": "更改",
+    "rollbackTitle": "恢复修订？",
+    "rollbackMessage": "将修订 {{rev}} 恢复到 {{filePath}}？这将替换磁盘上的当前文件。编辑器中未保存的更改不包含在内。",
+    "restore": "恢复修订"
+  },
+  "threadTransfer": {
+    "saved": "对话导出已保存。",
+    "chooseFile": "选择文件…",
+    "importedTitle": "{{title}}（已导入）"
+  },
   "app": {
     "singleInstanceNotice": {
       "message": "ADDOM 已经在运行。已切换到现有窗口。",
       "dismiss": "关闭通知"
+    },
+    "rendererRecoveredNotice": {
+      "message": "显示崩溃后，ADDOM 已重新加载窗口。"
     },
     "workspacePanelSkeleton": {
       "ariaLabel": "正在加载 {{panelLabel}}",
@@ -15,12 +126,12 @@
     },
     "leaveWorkspace": {
       "title": "未保存的更改",
-      "message": "You have unsaved files. Choose how to proceed before switching projects.",
+      "message": "您有未保存的文件。请先选择处理方式，再切换项目。",
       "noUnsavedFiles": "没有未保存的文件。",
       "cancel": "取消",
-      "discardAndLeave": "Discard & Switch",
+      "discardAndLeave": "放弃并切换",
       "saving": "正在保存...",
-      "saveAllAndLeave": "Save All & Switch"
+      "saveAllAndLeave": "全部保存并切换"
     },
     "confirmDialog": {
       "messageFallback": "您确定要继续吗？",
@@ -35,15 +146,27 @@
       "memory": "Memory面板",
       "settings": "设置面板",
       "agents": "智能体面板",
-      "projectEntry": "Project entry"
+      "projectEntry": "项目入口"
     }
   },
   "companionDock": {
-    "resize": "调整辅助面板大小",
-    "views": "辅助视图",
+    "resize": "调整面板大小",
+    "views": "已打开的面板",
     "restoreSplit": "恢复拆分视图",
-    "focus": "聚焦辅助面板",
-    "close": "关闭辅助视图",
+    "focus": "展开面板",
+    "backToChat": "返回聊天",
+    "viewsBottom": "已打开的面板（下方）",
+    "moveToTop": "移到上方",
+    "moveToBottom": "移到下方",
+    "tabActions": "面板标签操作",
+    "morePanels": "更多面板 ({{number}})",
+    "hiddenPanels": "隐藏的面板",
+    "resizeAreas": "调整上下面板大小",
+    "resizeAreasHint": "拖动以调整大小。双击可重置。",
+    "releaseToExpand": "松开以展开",
+    "resizeBrowserHint": "拖动以调整大小。双击以展开。",
+    "dropBelow": "拖放到此处以在下方显示",
+    "dropHere": "拖放到此处以移到这里",
     "document": {
       "search": "搜索文档",
       "missing": "此文档已不存在。",
@@ -56,30 +179,37 @@
       "savedCopy": "副本已保存：{{path}}",
       "saveCopyFailed": "无法保存副本。请选择其他位置后重试。",
       "stalePlan": "计划已更改。请重新加载后再保存副本。",
+      "planChanged": "此视图打开期间计划已更改。现在显示的是最新版本，请检查后重试。",
       "openInEditor": "在编辑器中打开",
       "reveal": "在文件资源管理器中显示",
       "reload": "重新加载文档",
       "loading": "正在加载文档…",
       "retry": "重试",
-        "implementPlan": "Implement",
-        "changePlaceholder": "Describe the change…",
-        "resizeChangeEditor": "Resize change editor",
-        "addChange": "Add change",
-        "annotateChange": "Annotate change",
-        "reviewHint": "Hover a paragraph to suggest a change.",
-        "changeCount": "{{count}} changes",
-        "undoLastChange": "Undo latest change",
-        "submitChanges": "Submit changes",
-        "pendingChanges": "Pending plan changes",
-        "removeChange": "Remove change"
+      "implementPlan": "实施",
+      "terminatePlan": "终止计划",
+      "changePlaceholder": "描述更改…",
+      "resizeChangeEditor": "调整更改编辑器大小",
+      "addChange": "添加更改",
+      "annotateChange": "为更改添加批注",
+      "revisionChanged": "{count, plural, one {此版本有 # 处更改，已在下方标出。} other {此版本有 # 处更改，已在下方标出。}}",
+      "revisionRemoved": "{count, plural, one {删除了 # 处内容。} other {删除了 # 处内容。}}",
+      "showRemovedText": "显示已删除的文本",
+      "hideRemovedText": "隐藏已删除的文本",
+      "reviewHint": "将鼠标悬停在段落上以提出更改建议。",
+      "planCopyBehind": "此修订尚未保存到项目中的副本。",
+      "changeCount": "{count, plural, one {# 项更改} other {# 项更改}}",
+      "undoLastChange": "撤销最近的更改",
+      "submitChanges": "提交更改",
+      "pendingChanges": "待提交的计划更改",
+      "removeChange": "移除更改"
     }
   },
   "startup": {
     "bootstrapFailure": {
-      "eyebrow": "Startup failed",
-      "title": "ADDOM could not finish starting.",
-      "messageFallback": "Renderer bootstrap failed",
-      "reload": "Reload app"
+      "eyebrow": "启动失败",
+      "title": "ADDOM 无法完成启动。",
+      "messageFallback": "渲染进程初始化失败",
+      "reload": "重新加载应用"
     }
   },
   "sourceControl": {
@@ -88,71 +218,225 @@
     "refresh": "刷新",
     "loading": "正在加载更改...",
     "noRepo": "此 workspace 不在 git 存储库内。",
-    "clean": "工作树干净。",
+    "clean": "没有更改",
+    "cleanDetail": "此项目中的所有内容都已提交。",
     "emptyFilter": "没有文件与当前过滤器匹配。",
     "filters": {
       "all": "全部",
-      "staged": "Staged",
-      "unstaged": "Unstaged",
+      "staged": "已暂存",
       "conflicted": "冲突",
-      "untracked": "未追踪"
+      "untracked": "未追踪",
+      "menuLabel": "筛选更改"
     },
     "search": {
       "label": "搜索更改的文件",
-      "placeholder": "搜索更改的文件"
+      "placeholder": "搜索更改的文件",
+      "close": "关闭搜索"
     },
     "groups": {
-      "staged": "Staged",
-      "unstaged": "Unstaged"
+      "staged": "已暂存",
+      "changed": "已更改"
     },
     "actions": {
       "stageFile": "暂存文件",
       "unstageFile": "取消暂存文件",
+      "discardFile": "放弃更改",
       "stageAll": "暂存全部",
       "unstageAll": "取消暂存全部"
     },
+    "discard": {
+      "title": "放弃更改？",
+      "message": "{{path}} 将恢复到最后一次暂存或提交的版本。未暂存的更改会丢失，且无法恢复。"
+    },
     "summary": {
       "title": "变化",
-      "branch": "Branch: {{branch}}",
+      "branch": "分支：{{branch}}",
       "repoState": "{{repoRoot}}",
       "chips": {
-        "staged": "Staged",
-        "unstaged": "Unstaged",
+        "staged": "已暂存",
+        "unstaged": "未暂存",
         "conflicts": "冲突"
       }
     },
     "commit": {
-      "title": "Commit",
+      "title": "提交",
       "description": "仅根据 staged 更改创建 commit。",
-      "pending": "Committing...",
-      "action": "Commit",
+      "pending": "正在提交…",
+      "action": "提交",
       "placeholder": "Commit 消息",
-      "disabledPlaceholder": "Stage files to enable commit authoring"
+      "disabledPlaceholder": "暂存文件以提交",
+      "stagedCount": "{count, plural, =0 {没有暂存内容} other {已暂存 # 个文件}}",
+      "committed": "已提交：",
+      "resolveFirst": "请先解决冲突",
+      "rebaseMessage": "Git 保留每个提交的说明",
+      "continueRebase": "继续变基",
+      "continueCherryPick": "继续拣选",
+      "continueRevert": "继续还原",
+      "commitAndContinue": "提交并继续",
+      "skip": "跳过此提交",
+      "nothingToCommit": "此提交没有已暂存的更改"
     },
     "entry": {
-      "renameFrom": "来自 {{path}}"
+      "renameFrom": "来自 {{path}}",
+      "status": {
+        "conflicted": "冲突",
+        "submodule": "子模块",
+        "binary": "二进制",
+        "renamed": "已重命名",
+        "copied": "已复制",
+        "deleted": "已删除",
+        "untracked": "未跟踪",
+        "added": "已添加",
+        "modified": "已修改",
+        "changed": "已更改"
+      }
     },
     "detail": {
-      "stage": "Stage: {{scope}}",
+      "kinds": {
+        "deletedStaged": {
+          "title": "已删除的文件",
+          "summary": "已暂存的删除将文件移出了索引，因此显示最后一次提交中的内容。"
+        },
+        "deletedUnstaged": {
+          "title": "已删除的文件",
+          "summary": "文件已从工作区删除，因此显示索引中的内容。"
+        },
+        "renamed": {
+          "title": "已重命名的文件",
+          "summary": "版本控制将此更改记为重命名。旧路径和新路径会一起显示。"
+        },
+        "copied": {
+          "title": "已复制的文件",
+          "summary": "版本控制将此更改记为复制。文本对比会明确显示路径变化。"
+        },
+        "binary": {
+          "title": "二进制文件",
+          "summary": "二进制文件不会在编辑器中以文本对比显示。"
+        },
+        "submodule": {
+          "title": "子模块",
+          "summary": "子模块的更改以提交指针记录，而不是文本片段。"
+        },
+        "tooLarge": {
+          "title": "大型更改",
+          "summary": "此更改过大，无法以差异形式显示。"
+        }
+      },
       "loading": "正在加载 SCM 详细信息...",
-      "title": "SCM详细信息",
+      "back": "后退",
       "path": "小路：",
       "previousPath": "上一个路径：",
       "previewSource": "预览来源：",
       "indexCommit": "索引 commit：",
       "worktreeCommit": "Worktree commit：",
-      "dirtyWorktree": "Dirty worktree:",
+      "dirtyWorktree": "有未提交更改的工作树：",
       "actions": {
         "restoring": "正在恢复...",
         "restoreFile": "恢复文件",
-        "unstaging": "Unstaging...",
-        "unstageDeletion": "Unstage deletion",
-        "unstageRename": "Unstage 重命名"
+        "unstaging": "正在取消暂存…",
+        "unstageDeletion": "取消暂存删除",
+        "unstageRename": "取消暂存重命名"
       }
     },
     "common": {
       "yes": "是的",
       "no": "不"
+    },
+    "conflict": {
+      "yours": "你的一方",
+      "incoming": "传入方",
+      "keepMenu": "保留…",
+      "markResolved": "标记为已解决",
+      "markResolvedAnyway": "仍标记为已解决",
+      "readyHint": "已没有冲突标记",
+      "readyLabel": "就绪",
+      "text": "双方修改了相同的行。用“保留…”为每个冲突选择要留下的内容，或编辑文件并删除 {{open}}、{{middle}} 和 {{close}} 行。然后将其标记为已解决。",
+      "ready": "已没有冲突标记。确认文件内容符合预期，然后将其标记为已解决。",
+      "tooLarge": "此文件太大，无法在这里显示。请在编辑器中打开，保留你想要的内容，删除冲突标记，然后将其标记为已解决。",
+      "askAgent": "请智能体处理",
+      "left": "{count, plural, other {还剩 # 处冲突}}",
+      "bothDeleted": "两边都删除了此文件。",
+      "deleteChange": "{{deleter}} 删除了此文件，而 {{changer}} 修改了它。保留修改后的文件，或将其删除。",
+      "keepFile": "保留文件",
+      "deleteFile": "删除文件",
+      "binary": "两边都修改了此二进制文件。请完整保留其中一方。",
+      "keepSide": "保留 {{side}}",
+      "agentRequest": "解决 {{path}} 中的合并冲突（{{from}}）。在合适的地方合并两边的内容，删除冲突标记，并告诉我你从每一方保留了什么。请不要暂存该文件，以便我检查后将其标记为已解决。",
+      "agentFrom": {
+        "merge": "将 {{incoming}} 合并到 {{current}} 时",
+        "rebase": "将 {{current}} 变基到 {{incoming}} 时",
+        "cherryPickFrom": "应用 {{incoming}} 中的提交 {{commit}} 时",
+        "cherryPick": "应用提交 {{commit}} 时",
+        "revert": "还原提交 {{commit}} 时",
+        "stash": "应用储藏的更改时",
+        "conflicts": "由 Git 命令留下"
+      },
+      "keepBoth": "保留两者",
+      "oneSideOnly": "只有 {{side}} 有此文件，通常是因为重命名。请保留或删除它。"
+    },
+    "operation": {
+      "merge": "正在将 {{incoming}} 合并到 {{current}}。",
+      "rebase": "正在将 {{current}} 变基到 {{incoming}}。",
+      "cherryPickFrom": "正在应用 {{incoming}} 中的提交 {{commit}}。",
+      "cherryPick": "正在应用提交 {{commit}}。",
+      "revert": "正在还原提交 {{commit}}。",
+      "stash": "正在应用储藏的更改。",
+      "left": "{count, plural, other {提交前还需解决 # 个文件。}}",
+      "leftContinue": "{count, plural, other {变基继续前还需解决 # 个文件。}}",
+      "resolved": "所有冲突均已解决。",
+      "more": "更多操作",
+      "abort": {
+        "merge": "中止合并",
+        "rebase": "中止变基",
+        "cherryPick": "中止拣选",
+        "revert": "中止还原"
+      },
+      "abortTitle": {
+        "merge": "中止合并？",
+        "rebase": "中止变基？",
+        "cherryPick": "中止拣选？",
+        "revert": "中止还原？"
+      },
+      "abortMessage": "Git 会把分支及其文件恢复到开始之前的样子。解决过程中做的更改会丢失。",
+      "abortConfirm": "中止",
+      "stashKept": "暂存的更改已应用。Git 保留了这个 stash，以备再次需要。",
+      "keepStash": "保留",
+      "dropStash": "丢弃 stash",
+      "dropStashTitle": "丢弃 stash？",
+      "dropStashMessage": "Git 会删除你应用的 stash。它的更改已经在你的文件中。",
+      "dropStashConfirm": "丢弃",
+      "conflicts": "Git 因冲突而停止。",
+      "pausedCherryPick": "{count, plural, other {拣选已暂停，还有 # 个提交待应用。}}",
+      "pausedRevert": "{count, plural, other {还原已暂停，还有 # 个提交待撤销。}}",
+      "waitTurn": "代理正在这里工作。保留一侧、继续和中止会等到它结束。"
+    },
+    "branch": {
+      "menu": "分支",
+      "newName": "新分支名称",
+      "newNamePlaceholder": "从 {{branch}} 新建分支",
+      "waitTurn": "这里有代理回合正在运行。切换会等到它结束。",
+      "waitOperation": {
+        "merge": "完成或中止合并后才能切换分支。",
+        "rebase": "完成或中止变基后才能切换分支。",
+        "cherryPick": "完成或中止拣选后才能切换分支。",
+        "revert": "完成或中止还原后才能切换分支。"
+      },
+      "waitUnsaved": "保存编辑器中未保存的标签页后才能切换分支。",
+      "loading": "正在读取分支…",
+      "otherWorktrees": "在其他工作树中打开",
+      "missingFolder": "文件夹缺失",
+      "create": "从 {{branch}} 创建分支…",
+      "createHere": "从此提交创建分支…",
+      "copy": "复制分支名称",
+      "detachedAt": "分离于 {{commit}}"
+    },
+    "dismissError": "关闭",
+    "selection": {
+      "selected": "已选择",
+      "count": "已选择 {{count}} 个",
+      "stage": "暂存所选文件",
+      "unstage": "取消暂存所选文件",
+      "hint": "{{key}}+单击或 Shift+单击文件可选择多个"
     }
   },
   "terminal": {
@@ -160,36 +444,26 @@
       "cancel": "取消",
       "user": "用户",
       "ai": "人工智能",
-      "session": "会议",
-      "host": "主持人",
-      "workspace": "Workspace",
-      "shell": "shell",
-      "terminal": "terminal",
-      "terminalTitle": "Terminal",
-      "threadPrefix": "Thread",
+      "session": "会话",
+      "host": "主机",
+      "workspace": "工作区",
+      "shell": "命令行环境",
+      "terminal": "终端",
+      "terminalTitle": "终端",
+      "threadPrefix": "会话",
       "status": {
-        "closing": "闭幕式",
-        "ended": "结束",
-        "closed": "关闭",
-        "live": "居住",
-        "failed": "失败的",
-        "terminated": "终止"
+        "closing": "正在关闭",
+        "ended": "已结束",
+        "closed": "已关闭",
+        "live": "运行中",
+        "failed": "失败",
+        "terminated": "已终止"
       },
       "timestamp": {
         "closedPrefix": "关闭",
         "startedPrefix": "开始"
       },
-      "suggestion": {
-        "dismissed": "被解雇",
-        "suggested": "建议",
-        "none": "没有建议"
-      }
-    },
-    "memorySuggestion": {
-      "title": "保存终端信息？",
-      "scopeLabel": "记忆范围",
-      "projectMemory": "项目记忆",
-      "save": "保存信息"
+      "save": "保存"
     },
     "banner": {
       "thisPlatform": "这个平台",
@@ -213,20 +487,20 @@
     },
     "viewport": {
       "sessionState": {
-        "archived": "已存档",
-        "ended": "结束",
-        "closed": "关闭",
-        "live": "居住"
+        "archived": "已归档",
+        "ended": "已结束",
+        "closed": "已关闭",
+        "live": "运行中"
       },
-      "workspaceShell": "Workspace shell",
+      "workspaceShell": "工作区命令行环境",
       "startTitle": "启动 terminal 会话",
       "unavailableTitle": "Chat terminal 不可用",
       "startDescription": "在此处打开 terminal 来检查日志、运行项目命令或让 AI 从同一 shell 继续。",
       "unavailableDescription": "Terminal 会话在此 runtime 中尚不可用。",
-      "startingSession": "开始会议...",
+      "startingSession": "正在启动会话...",
       "createSession": "创建会话",
       "readOnly": "只读",
-      "model": "Model",
+      "model": "模型",
       "workspaceRoot": "workspace根",
       "trimmed": "修剪过的",
       "clickToFocus": "点击聚焦",
@@ -234,38 +508,39 @@
       "aria": {
         "archivedViewport": "已归档 terminal 视口",
         "interactiveViewport": "交互式 terminal 视口",
-        "terminalActions": "Terminal 动作"
+        "terminalActions": "Terminal 动作",
+        "input": "终端输入",
+        "tooMuchOutput": "输出过多，无法全部朗读。请逐行浏览终端来阅读。"
       },
       "context": {
         "copy": "复制",
         "paste": "粘贴",
         "selectAll": "选择全部",
         "buffer": "缓冲",
-        "copyVisibleOutput": "Copy visible output",
-        "copyFullScrollback": "Copy full scrollback",
-        "pasteAsSingleLine": "Paste as single line",
-        "clear": "Clear",
-        "zoomIn": "Zoom in",
-        "zoomOut": "Zoom out",
-        "zoomReset": "Reset zoom",
+        "copyVisibleOutput": "复制可见输出",
+        "copyFullScrollback": "复制全部回滚内容",
+        "pasteAsSingleLine": "粘贴为单行",
+        "clear": "清除",
+        "zoomIn": "放大",
+        "zoomOut": "缩小",
+        "zoomReset": "重置缩放",
         "terminalFontSize": "{{size}}px",
-        "sendOutputToChat": "Send output to chat",
-        "explainLastError": "Explain last error",
-        "summarizeSession": "Summarize session",
-        "saveSnapshotToMemory": "Save snapshot to notes",
-        "cut": "Cut selection"
+        "sendOutputToChat": "将输出发送到聊天",
+        "explainLastError": "解释最近的错误",
+        "summarizeSession": "总结会话",
+        "cut": "剪切选中内容"
       },
       "search": {
-        "placeholder": "Search terminal output",
-        "previous": "Previous match",
-        "next": "Next match",
-        "close": "Close search",
-        "noMatches": "No matches",
+        "placeholder": "搜索终端输出",
+        "previous": "上一个匹配项",
+        "next": "下一个匹配项",
+        "close": "关闭搜索",
+        "noMatches": "没有匹配项",
         "resultCount": "{{current}}/{{total}}"
       },
       "pasteConfirm": {
-        "title": "Confirm large paste",
-        "message": "Paste {{count}} lines into the terminal? This can run multiple commands at once."
+        "title": "确认大量粘贴",
+        "message": "要将 {{count}} 行粘贴到终端吗？这可能会同时执行多条命令。"
       }
     },
     "dock": {
@@ -273,99 +548,91 @@
         "approval": "赞同",
         "approvalSuffix": "赞同",
         "denied": "被拒绝",
-        "userTakeover": "用户控制中",
+        "userTakeover": "由你控制",
         "aiWaiting": "人工智能等待",
         "aiControlling": "AI 控制中",
-        "running": "跑步"
+        "running": "运行中"
       },
       "announcements": {
         "userTakeoverActive": "当前由用户控制此 shell。",
         "takeoverRequired": "接过这个terminal开始打字。"
       },
-      "resize": "调整 terminal 扩展坞的大小",
-      "tablistAriaLabel": "Thread terminal 会话",
+      "shellsMenu": "Shell",
       "unread": "未读",
       "terminalSessions": "Terminal 会话",
       "workspaceRoot": "workspace根",
       "control": {
-        "aiControlsShell": "AI控制这个shell。打字前接管。",
-        "userControlsShell": "您当前控制着这台 shell。",
-        "typingBlockedUntilTakeover": "在您确认接管之前，打字将被阻止。",
-        "aiWaitingForUser": "AI 正在等待用户确认后再继续。"
+        "aiControlsShell": "AI 正在控制此 Shell。输入前请先接管。",
+        "takeoverActiveNotice": "已接管。键盘输入现在会发送到此会话。",
+        "yourShell": "你的 Shell",
+        "userControlsShell": "你正在控制此 Shell。",
+        "typingBlockedUntilTakeover": "确认接管前无法输入。",
+        "aiWaitingForUser": "AI 正在等待你确认后再继续。",
+        "letAiUseShellDescription": "允许 AI 在此 Shell 中输入并运行命令。你可以随时重新接管。"
       },
       "browser": {
-        "title": "Terminal浏览器",
-        "subtitle": "当前 Thread / 其他实时 / 历史记录",
+        "title": "终端会话",
+        "subtitle": "此对话 · 其他对话 · 历史记录",
         "sections": {
-          "currentThread": "当前Thread",
-          "otherLive": "其他直播",
-          "history": "历史"
+          "currentThread": "此对话",
+          "otherLive": "其他对话",
+          "history": "历史记录"
         },
         "empty": {
-          "currentThread": "尚未将任何活动或挂起的 terminal 会话附加到此 thread。",
-          "otherLive": "目前没有其他 threads 有实时 terminal 活动。",
+          "currentThread": "尚未将任何活动或挂起的 terminal 会话附加到此 对话。",
+          "otherLive": "目前没有其他 对话 有实时 terminal 活动。",
           "history": "尚无此 workspace 的存档 terminal 历史记录。"
         },
         "fields": {
-          "thread": "Thread",
+          "thread": "会话",
           "scope": "范围",
           "updated": "已更新"
         },
         "requestedIn": "在 {{section}} 中请求",
-        "suggestionFallback": "时间线建议卡与此浏览器分开。",
         "crossThread": {
-          "title": "跨 thread 会话",
-          "description": "浏览此处的元数据，然后使用 {{openThreadLabel}} 从拥有的 chat thread 进行检查或交互。"
+          "title": "跨 对话 会话",
+          "description": "浏览此处的元数据，然后使用 {{openThreadLabel}} 从拥有的 chat 对话 进行检查或交互。"
         },
         "selectSession": "选择 terminal 会话",
         "actions": {
-          "openThread": "Open thread",
-          "savedToMemory": "保存至 Memory",
-          "noMemorySummary": "无 Memory 摘要",
-          "saveToThreadMemory": "Save to conversation notes",
-          "saveToProjectMemory": "Save to project notes",
+          "openThread": "打开对话",
           "deletingArchive": "正在删除...",
           "deleteArchive": "删除存档",
-          "openTerminal": "打开terminal",
-          "backToDock": "返回码头",
+          "openTerminal": "打开终端",
+          "backToDock": "返回终端面板",
           "browseSessions": "浏览会话",
           "handBackToAi": "交还给 AI",
           "confirmTakeover": "确认接管",
           "takeOver": "接管",
-          "expandBrowser": "展开terminal浏览器",
-          "collapseBrowser": "折叠 terminal 浏览器",
-          "expand": "扩张",
-          "collapse": "坍塌",
-          "openTerminalActions": "Terminal menu",
-          "terminalDockActions": "Terminal 坞站操作",
-          "closeBrowser": "关闭浏览器",
+          "expandBrowser": "展开终端会话列表",
+          "collapseBrowser": "折叠终端会话列表",
+          "expand": "展开",
+          "collapse": "折叠",
+          "openTerminalActions": "终端菜单",
+          "terminalDockActions": "终端面板操作",
+          "closeBrowser": "关闭会话列表",
           "interrupt": "打断",
           "stopInput": "停止输入",
-          "closeSession": "结束会议",
-          "archiveSession": "存档会议",
+          "closeSession": "关闭会话",
+          "archiveSession": "归档会话",
           "hideTerminal": "隐藏 terminal",
-          "dismiss": "解雇",
+          "dismiss": "关闭",
           "forceTerminate": "强制终止",
           "killProcess": "杀死进程",
-          "renameSession": "Rename session",
-          "editTitle": "Edit title",
-          "duplicateSession": "Duplicate session",
-          "sameCwdShell": "Same cwd and shell",
-          "newAtProjectRoot": "New at project root",
-          "newFromCurrentCwd": "New from current cwd",
-          "newFromEditorCwd": "New from editor folder",
-          "currentCwd": "Current cwd",
-          "editorFolder": "Editor folder",
-          "defaultShell": "Default shell",
-          "newWithShell": "New with shell",
-          "sendOutputToChat": "Send output to chat",
-          "explainLastError": "Explain last error",
-          "summarizeSession": "Summarize session",
-          "saveSnapshotToMemory": "Save snapshot to notes",
-          "prefillComposer": "Prefill composer",
-          "recentOutput": "Recent output",
-          "boundedOutput": "Bounded output",
-          "threadMemory": "Conversation notes"
+          "renameSession": "重命名会话",
+          "editTitle": "编辑标题",
+          "duplicateSession": "复制会话",
+          "sameCwdShell": "相同文件夹和 Shell",
+          "newAtProjectRoot": "在项目根目录新建",
+          "newFromCurrentCwd": "在当前文件夹新建",
+          "newFromEditorCwd": "在编辑器文件夹新建",
+          "currentCwd": "当前文件夹",
+          "editorFolder": "编辑器文件夹",
+          "defaultShell": "默认 shell",
+          "newWithShell": "指定命令行环境新建",
+          "sendOutputToChat": "将输出发送到聊天",
+          "explainLastError": "解释最近的错误",
+          "summarizeSession": "总结会话"
         }
       },
       "confirm": {
@@ -384,58 +651,54 @@
         }
       },
       "prompts": {
-        "renameSession": "Rename terminal session"
+        "renameSession": "重命名终端会话"
       },
       "actions": {
-        "openTerminal": "Open terminal",
-        "backToDock": "Back to dock",
-        "browseSessions": "Browse sessions",
+        "letAiUseShell": "允许 AI 使用此 Shell",
+        "openTerminal": "打开终端",
+        "backToDock": "返回终端",
+        "browseSessions": "浏览会话",
         "handBackToAi": "交还给 AI",
-        "confirmTakeover": "Confirm takeover",
-        "takeOver": "Take over",
-        "expandBrowser": "Expand terminal browser",
-        "collapseBrowser": "Collapse terminal browser",
-        "expand": "Expand",
-        "collapse": "Collapse",
-        "openTerminalActions": "Terminal menu",
-        "terminalDockActions": "Terminal dock actions",
-        "closeBrowser": "Close browser",
-        "renameSession": "Rename session",
-        "editTitle": "Edit title",
-        "duplicateSession": "Duplicate session",
-        "sameCwdShell": "Same cwd and shell",
-        "newAtProjectRoot": "New at project root",
-        "newFromCurrentCwd": "New from current cwd",
-        "newFromEditorCwd": "New from editor folder",
-        "currentCwd": "Current cwd",
-        "editorFolder": "Editor folder",
-        "defaultShell": "Default shell",
-        "newWithShell": "New with shell",
-        "interrupt": "Interrupt",
-        "stopInput": "Stop input",
-        "closeSession": "Close session",
-        "archiveSession": "Archive session",
-        "hideTerminal": "Hide terminal",
-        "dismiss": "Dismiss",
-        "forceTerminate": "Force terminate",
-        "killProcess": "Kill process"
+        "confirmTakeover": "确认接管",
+        "takeOver": "接管",
+        "expandBrowser": "展开终端会话列表",
+        "collapseBrowser": "折叠终端会话列表",
+        "expand": "展开",
+        "collapse": "折叠",
+        "openTerminalActions": "终端菜单",
+        "terminalDockActions": "终端面板操作",
+        "closeBrowser": "关闭会话列表",
+        "renameSession": "重命名会话",
+        "duplicateSession": "复制会话",
+        "newAtProjectRoot": "在项目根目录新建",
+        "newFromCurrentCwd": "在当前文件夹新建",
+        "newFromEditorCwd": "在编辑器文件夹新建",
+        "newWithShell": "指定命令行环境新建",
+        "interrupt": "中断",
+        "closeSession": "关闭会话",
+        "closeNamedSession": "关闭 {{name}}",
+        "archiveSession": "归档会话",
+        "dismiss": "关闭",
+        "forceTerminate": "强制终止",
+        "newTerminal": "新建终端"
       }
     },
     "globalIndicator": {
-      "threadCount": "{{count}} conversation{{suffix}}",
-      "liveCount": "{{count}} live terminal{{suffix}}",
+      "title": "其他聊天中的终端",
+      "terminalCount": "{count, number} 个终端",
       "priority": {
         "approval": "需要批准",
         "waiting": "等待用户"
-      }
+      },
+      "ariaLabel": "显示其他聊天中的终端活动（{{count}}）。"
     },
     "pendingApproval": {
-      "title": "Terminal waiting for approval",
-      "scopeLabel": "Scope",
-      "scopeHost": "Host access",
-      "scopeWorkspace": "Workspace",
-      "directoryLabel": "Directory",
-      "workspaceRoot": "workspace root"
+      "title": "终端正在等待批准",
+      "scopeLabel": "运行位置",
+      "scopeHost": "你的电脑",
+      "scopeWorkspace": "此项目",
+      "directoryLabel": "目录",
+      "workspaceRoot": "项目文件夹"
     }
   },
   "editor": {
@@ -445,13 +708,18 @@
       "openProjectFolder": "打开项目文件夹",
       "refresh": "刷新文件树",
       "ariaLabel": "{{projectName}} 文件",
+      "generatedFolderHint": "依赖项或构建输出。打开时才加载内容。",
+      "loadingFolder": "正在加载…",
+      "moreItemsNotShown": "未显示的其他项目：{{total}}",
+      "folderLoadFailed": "无法加载此文件夹。",
       "loading": "加载中...",
       "emptyProject": "空项目。",
-      "binaryTitle": "{{path}}（无法打开二进制文件）"
+      "binaryTitle": "{{path}}（无法打开二进制文件）",
+      "projectFolderPath": "项目文件夹：{{path}}"
     },
     "emptyState": {
       "title": "从树中选择一个文件将其打开",
-      "shortcutHint": "Ctrl+S 保存 |单击 x 关闭选项卡"
+      "shortcutHint": "{{shortcut}} 保存 |单击 x 关闭选项卡"
     },
     "loadingPane": "加载中...",
     "panel": {
@@ -459,56 +727,73 @@
       "closeDirty": {
         "title": "未保存的更改",
         "message": "关闭前保存对 {{fileLabel}} 的更改吗？",
-        "confirm": "保存并关闭",
-        "cancel": "更多选择"
+        "cancel": "取消",
+        "save": "保存",
+        "dontSave": "不保存"
       },
       "saveFailed": {
         "title": "保存失败",
         "message": "无法保存文件。"
       },
-      "discard": {
-        "title": "放弃更改？",
-        "message": "放弃 {{fileLabel}} 中未保存的更改并关闭它？",
-        "confirm": "放弃更改",
-        "cancel": "继续编辑"
-      },
-      "formatActionTitle": "使用活动格式化程序路径格式化文档 (Shift+Alt+F)",
+      "formatActionTitle": "格式化此文件 (Shift+Alt+F)",
       "formatUnavailableTitle": "当前文件无法格式化",
-      "fixActionTitle": "从活动代码操作 provider 应用可自动修复的问题",
+      "fixActionTitle": "应用此文件可用的自动修复",
       "fixUnavailableTitle": "代码操作对当前文件不可用",
       "serviceNotice": {
-        "providerDegraded": "{{providerLabel}} 已降级。编辑器功能可能会受到限制。",
+        "providerDegraded": "{{providerLabel}} 出现问题，部分编辑器功能可能受限。",
         "providerUnavailable": "{{providerLabel}} 不可用。编辑器功能可能会受到限制。",
         "genericUnavailable": "某些编辑器服务目前不可用。"
       },
       "emptyProject": "打开项目文件夹以使用编辑器。",
       "resizeFileTree": "调整文件树大小",
       "fileWatcherCap": "文件观察器达到目录上限 ({{watchedCount}}/{{maxDirectories}})。某些文件夹不会主动监视外部编辑。",
-      "dismiss": "解雇",
+      "dismiss": "关闭",
       "externalChangeDetected": "检测到 {{filePath}} 的外部更改。您未保存的编辑已被保留。",
       "reloadFromDisk": "从磁盘重新加载",
+      "compare": "比较",
+      "compareHint": "左侧是磁盘上的文件，右侧是你的文本。使用箭头可采用磁盘上的更改。",
+      "compareDone": "完成",
+      "compareTake": "采用磁盘上的这处更改",
+      "compareUndoMine": "撤销你在此处的更改",
+      "compareReplaceMine": "用磁盘上的行替换你的行",
       "resizeMarkdownPreview": "调整 Markdown 预览窗格的大小",
       "errors": {
         "noProjectOrTabSelected": "未选择项目或选项卡。"
-      }
+      },
+      "deletedOnDisk": "{{filePath}} 已从磁盘删除。编辑器内容已保留，自动保存已停用。使用“保存”重新创建文件。",
+      "saveNotText": "磁盘上的 {{filePath}} 是二进制文件或不是有效的 UTF-8 文本，因此 ADDOM 没有覆盖它。你的编辑已保留。",
+      "saveConflict": {
+        "title": "磁盘上的文件已更改",
+        "message": "{{filePath}} 自加载后已更改。用你的编辑覆盖磁盘版本、重新加载并放弃你的编辑，或取消。",
+        "changedAgain": "在您做出选择时，{{filePath}} 再次发生了变化。用您的编辑覆盖磁盘上的最新版本，重新加载并放弃您的编辑，或取消。",
+        "overwrite": "覆盖"
+      },
+      "quit": {
+        "message": "退出 ADDOM 前保存编辑器中未保存的文件吗？",
+        "closing": "正在关闭 ADDOM…"
+      },
+      "linkOutsideProject": "此链接指向项目外部。ADDOM 未打开它。",
+      "pathOutsideProject": "此路径位于项目外部。ADDOM 未打开它。",
+      "resizeGroups": "调整编辑器组大小"
     },
     "tabBar": {
-      "openTabsAriaLabel": "打开编辑器选项卡",
+      "openTabsAriaLabel": "已打开的编辑器选项卡",
       "fallbackFileLabel": "文件",
       "fallbackTabLabel": "选项卡",
       "saveTabAriaLabel": "保存 {{fileLabel}}",
       "unsavedChangesTitle": "未保存的更改 - 单击保存",
       "externalChangedTitle": "检测到外部文件更改",
-      "problemSummaryTitle": "{{count}}问题{{suffix}}（{{error}}错误{{errorSuffix}}、{{warning}}警告{{warningSuffix}}、{{info}}信息）",
+      "problemSummaryTitle": "问题: {{total}} (错误: {{error}}, 警告: {{warning}}, 信息: {{info}})",
       "closeTabAriaLabel": "关闭 {{tabLabel}}",
       "aiActionsTitle": "针对选定代码的 AI 操作",
+      "ai": "AI",
       "aiDraftHint": "使用当前选择和附近的上下文草稿到 Chat。",
       "preview": "预览",
-      "fix": "使固定",
-      "format": "格式",
-      "auto": "Auto",
-      "togglePreviewTitle": "切换降价预览 (Ctrl/Cmd+Shift+V)",
-      "toggleFormatOnSaveTitle": "当当前文件具有活动格式化程序路径时，在保存时切换格式",
+      "fix": "修复",
+      "format": "格式化",
+      "auto": "保存时格式化",
+      "togglePreviewTitle": "切换 Markdown 预览 ({{shortcut}})",
+      "toggleFormatOnSaveTitle": "有可用的格式化程序时，每次保存都格式化此文件",
       "aiSelection": {
         "explain": {
           "label": "解释",
@@ -516,7 +801,7 @@
           "description": "解释行为、假设和风险。"
         },
         "fix": {
-          "label": "使固定",
+          "label": "修复",
           "title": "修复 Chat 中选定的代码",
           "description": "修复所选代码中的错误/问题。"
         },
@@ -530,14 +815,24 @@
           "title": "为 Chat 中选定的代码生成测试",
           "description": "为选定的代码编写测试。"
         }
+      },
+      "modified": "已修改",
+      "deletedOnDisk": "已从磁盘删除",
+      "formatMenuTitle": "格式化选项",
+      "menu": {
+        "openToSide": "在侧边打开",
+        "openLeft": "在左侧打开",
+        "label": "标签页操作",
+        "close": "关闭",
+        "closeOthers": "关闭其他",
+        "closeRight": "关闭右侧",
+        "closeSaved": "关闭已保存",
+        "closeAll": "全部关闭",
+        "reopenClosed": "重新打开已关闭的标签页"
       }
     },
     "diagnostics": {
-      "currentFile": "当前文件",
-      "common": {
-        "expand": "扩张",
-        "collapse": "坍塌"
-      },
+      "common": {},
       "filters": {
         "all": "全部",
         "errors": "错误",
@@ -551,14 +846,9 @@
         "hint": "暗示"
       },
       "problems": {
-        "title": "问题",
-        "errorCount": "{{count}} 错误{{suffix}}",
-        "warningCount": "{{count}} 警告{{suffix}}",
+        "errorCount": "错误: {{total}}",
+        "warningCount": "警告: {{total}}",
         "infoCount": "{{count}}信息",
-        "none": "没问题",
-        "expandTitle": "展开问题面板",
-        "collapseTitle": "折叠问题面板",
-        "setDefaultStateTitle": "设置问题面板默认状态",
         "preferences": "问题面板偏好设置",
         "defaultCollapsed": "默认折叠",
         "noMatch": "没有与当前过滤器匹配的问题。",
@@ -566,28 +856,44 @@
       },
       "outline": {
         "title": "大纲",
-        "expandTitle": "展开轮廓",
-        "collapseTitle": "折叠轮廓",
+        "expandTitle": "展开大纲",
+        "expand": "显示 {{name}} 的符号",
+        "collapse": "隐藏 {{name}} 的符号",
+        "resizeHint": "拖动以调整大小。拖过边缘可折叠。",
         "filterSymbols": "过滤符号",
-        "symbolCount": "{{count}} 符号{{suffix}}",
-        "refreshing": "清爽...",
+        "closeFilter": "关闭过滤器",
+        "symbolCount": "符号: {{total}}",
         "setupTitle": "设置",
-        "hintCount": "{{count}} 提示{{suffix}}",
+        "hintCount": "提示：{{total}}",
         "dismissSetupHintTitle": "关闭 {{actionLabel}} 设置提示",
         "unavailableForFileType": "大纲尚不适用于此文件类型。",
         "loadingSymbols": "正在加载符号...",
-        "noneAvailable": "没有可用的轮廓。",
+        "noneAvailable": "没有可用的大纲。",
         "noMatch": "没有符号与当前过滤器匹配。",
         "noneDetected": "在此文件中未检测到任何符号。",
-        "symbolFallback": "象征",
+        "symbolFallback": "符号",
+        "kinds": {
+          "type": "类型",
+          "function": "函数",
+          "class": "类",
+          "interface": "接口",
+          "enum": "枚举",
+          "module": "模块",
+          "const": "常量",
+          "var": "变量",
+          "property": "属性",
+          "constructor": "构造函数",
+          "import": "导入"
+        },
         "messages": {
           "serviceUnavailable": "由于编辑器服务尚未准备好，符号不可用。",
           "loadFailed": "无法加载符号。",
-          "realProviderMissing": "该文件仅保留语法，因为没有真正的 provider 可用于该语言。",
+          "realProviderMissing": "由于未为此语言配置编辑器服务，此文件仅显示语法高亮。",
+          "projectFileRequired": "大纲需要以下项目文件之一：{{files}}。",
           "formatOnlyLanguage": "该语言目前在编辑器中仅保留语法。",
           "missingBinary": "在此项目或 PATH 上未找到 {{providerLabel}}。",
           "providerUnavailable": "{{providerLabel}} 不适用于此文件中的符号。",
-          "providerDegraded": "此文件中的符号 {{providerLabel}} 已降级。",
+          "providerDegraded": "获取此文件的符号时，{{providerLabel}} 出现问题。",
           "providerRequestFailed": "{{providerLabel}} 加载此文件的符号时失败。",
           "unsupportedFile": "大纲不适用于此文件类型。",
           "unsupported": "此文件的大纲不可用。"
@@ -596,7 +902,7 @@
       "setupHints": {
         "messages": {
           "formatting": {
-            "realProviderMissing": "格式化此文件需要真正的 provider。",
+            "realProviderMissing": "请配置编辑器服务以格式化此文件。",
             "biomeConfigRequired": "格式化需要项目 Biome 配置。",
             "ruffConfigRequired": "格式化需要项目 Ruff 配置。",
             "clangFormatConfigRequired": "格式化需要项目.clang-format 或 _clang-format 配置。",
@@ -604,13 +910,20 @@
             "dotnetProjectRequired": "格式化需要真实的.csproj 或.sln 上下文。",
             "missingBinary": "在此项目或 PATH 上未找到 {{providerLabel}}。",
             "providerUnavailable": "{{providerLabel}} 对该文件不可用。",
-            "providerDegraded": "此文件的 {{providerLabel}} 已降级。",
+            "providerDegraded": "{{providerLabel}} 处理此文件时出现问题。",
             "providerRequestFailed": "{{providerLabel}} 提供此文件时失败。",
-            "formatOnlyLanguage": "该语言目前仅支持格式化。"
+            "formatOnlyLanguage": "该语言可以格式化，但没有自动修复。",
+            "clangCompileContextRequired": "代码操作需要 compile_commands.json 或 compile_flags.txt。",
+            "clangTidyConfigRequired": "代码操作需要项目的 .clang-tidy 配置。",
+            "dotnetNotInstalled": "在 PATH 中未找到 dotnet。",
+            "eslintProjectRequired": "代码操作需要在项目中配置 ESLint 提供程序。",
+            "javaNotInstalled": "在 PATH 或 JAVA_HOME 中未找到可用的 JDK。jdtls 需要 Java。",
+            "rustProjectRequired": "格式化需要 Cargo 项目 (Cargo.toml, rust-project.json)。",
+            "goProjectRequired": "格式化需要 Go 模块 (go.mod, go.work)。"
           },
           "codeActions": {
-            "realProviderMissing": "代码操作需要此文件的真实 provider。",
-            "eslintProjectRequired": "代码操作需要项目配置的 ESLint provider。",
+            "realProviderMissing": "请配置编辑器服务以对该文件应用自动修复。",
+            "eslintProjectRequired": "代码操作需要项目配置的 ESLint 提供商。",
             "ruffConfigRequired": "代码操作需要项目 Ruff 配置。",
             "clangTidyConfigRequired": "代码操作需要项目.clang-tidy 配置。",
             "clangCompileContextRequired": "代码操作需要compile_commands.json或compile_flags.txt。",
@@ -620,12 +933,106 @@
             "dotnetNotInstalled": "在 PATH 上未找到 dotnet。",
             "missingBinary": "在此项目或 PATH 上未找到 {{providerLabel}}。",
             "providerUnavailable": "{{providerLabel}} 对该文件不可用。",
-            "providerDegraded": "此文件的 {{providerLabel}} 已降级。",
+            "providerDegraded": "{{providerLabel}} 处理此文件时出现问题。",
             "providerRequestFailed": "{{providerLabel}} 提供此文件时失败。",
-            "formatOnlyLanguage": "该语言目前仅支持格式化。"
+            "formatOnlyLanguage": "该语言可以格式化，但没有自动修复。",
+            "biomeConfigRequired": "格式化需要项目的 Biome 配置。",
+            "clangFormatConfigRequired": "格式化需要项目的 .clang-format 或 _clang-format 配置。"
           }
         }
       }
+    },
+    "git": {
+      "overlay": {
+        "binaryFile": "二进制文件更改会列在源代码管理中，但无法进行内联 SCM 预览。",
+        "deletedFile": "已删除的文件无法显示内联 Git 标记。",
+        "inlineUnavailable": "此文件状态无法使用内联 SCM 预览。",
+        "mergeConflict": "此文件存在合并冲突。请在 Git 面板中解决；文件解决后，内联差异会恢复。",
+        "noRepo": "此文件不在 Git 工作树中。",
+        "noStagedChanges": "此文件没有已暂存的更改。",
+        "rename": "重命名文件会列在源代码管理中，但无法进行内联 SCM 预览。",
+        "submodule": "子模块更改会列在源代码管理中，但无法进行内联 SCM 预览。"
+      },
+      "scope": {
+        "ariaLabel": "Git 差异范围",
+        "selectAriaLabel": "选择 Git 差异范围",
+        "staged": "已暂存",
+        "unstaged": "未暂存"
+      },
+      "selection": {
+        "actionableRange": "可操作范围：{{labels}}",
+        "actionableRanges": "可操作范围：{{labels}}",
+        "changed": "选中内容：已更改的行 {{lineLabel}}",
+        "includesContext": "选中内容包含未更改的上下文行。{{hint}}",
+        "moreRangesSuffix": "，另有 {{count}} 项",
+        "noMatch": "选中内容与更改片段不匹配。{{hint}}",
+        "noMatchPlain": "选中内容与更改片段不匹配。",
+        "reason": "选中内容：{{reason}}。",
+        "staged": "选中内容：已暂存的行 {{lineLabel}}"
+      },
+      "widget": {
+        "close": "关闭",
+        "discard": "放弃",
+        "discarding": "正在放弃…",
+        "discardLines": "放弃行",
+        "hunkPrefix": "更改块",
+        "more": "更多",
+        "moreHunkActions": "更多更改块操作",
+        "noLineDelta": "没有行差异",
+        "stage": "暂存",
+        "stageLines": "暂存行",
+        "staging": "正在暂存…",
+        "unstage": "取消暂存",
+        "unstageLines": "取消暂存行",
+        "unstaging": "正在取消暂存…"
+      }
+    },
+    "breadcrumb": {
+      "ariaLabel": "文件路径"
+    },
+    "statusBar": {
+      "ariaLabel": "编辑器状态",
+      "toggleProblems": "显示或隐藏问题",
+      "position": "行 {{line}}，列 {{column}}",
+      "spaces": "空格: {{size}}",
+      "tabSize": "制表符大小: {{size}}",
+      "indentSpaces": "使用空格缩进",
+      "indentTabs": "使用制表符缩进",
+      "tabWidth": "制表符宽度: {{size}}",
+      "detectIndentation": "根据内容检测",
+      "convertToSpaces": "将缩进转换为空格",
+      "convertToTabs": "将缩进转换为制表符",
+      "goToLine": "转到行",
+      "indentationMenu": "缩进",
+      "encodingMenu": "以指定编码保存",
+      "eolMenu": "行尾序列",
+      "languagePicker": "语言模式",
+      "languageSearch": "搜索语言",
+      "languageNoMatch": "没有匹配的语言",
+      "languageAuto": "自动检测",
+      "wordWrap": "自动换行",
+      "wordWrapTitle": "自动换行 ({{shortcut}})"
+    },
+    "imagePreview": {
+      "fit": "适应窗格",
+      "cannotShow": "无法显示此图像。请改用系统应用打开。"
+    },
+    "pdfPreview": {
+      "label": "PDF 预览",
+      "loading": "正在打开 PDF…",
+      "previousPage": "上一页",
+      "nextPage": "下一页",
+      "pageNumber": "页码",
+      "pageCount": "/ {{count}}",
+      "pageLabel": "第 {{page}} 页",
+      "autoZoom": "自动缩放",
+      "passwordPrompt": "此 PDF 受密码保护。请输入密码以查看。",
+      "passwordLabel": "密码",
+      "passwordWrong": "密码不正确，请重试。",
+      "unlock": "打开 PDF",
+      "tooLarge": "此 PDF 超过 20 MB 的预览上限。请在系统应用程序中打开。",
+      "cannotShow": "无法显示此 PDF，文件可能已损坏。请改用系统应用程序打开。",
+      "pageFailed": "部分页面无法绘制。请在系统应用程序中打开文件查看。"
     }
   },
   "settings": {
@@ -635,12 +1042,6 @@
     "controls": {
       "expandAll": "全部展开",
       "collapseAll": "全部折叠"
-    },
-    "counts": {
-      "sectionOne": "1节",
-      "sectionOther": "{{count}}款",
-      "visibleSectionOne": "1 个可见部分",
-      "visibleSectionOther": "{{count}} 可见部分"
     },
     "common": {
       "yes": "是的",
@@ -653,6 +1054,9 @@
       "unknown": "未知",
       "checking": "检查...",
       "disabled": "残疾人"
+    },
+    "instructions": {
+      "topicsLabel": "指南主题"
     }
   },
   "artifacts": {
@@ -661,9 +1065,10 @@
     "scope": {
       "label": "工件范围",
       "entireProject": "项目",
-      "thisThread": "线程",
+      "thisThread": "对话",
       "resultCount": "{{count}} 个文件"
     },
+    "resizeFileList": "调整文件列表大小",
     "loadingTrackedFiles": "正在加载跟踪文件...",
     "emptyTrackedFiles": "还没有版本化文件。 AI文件写入和代码建议将出现在这里。",
     "deleteRevisionDialog": {
@@ -679,15 +1084,7 @@
       "cancel": "取消"
     },
     "selectFile": "选择一个文件以查看其修订历史记录。",
-    "labels": {
-      "fromBase": "来自（基地）",
-      "toHead": "至（头）",
-      "base": "根据",
-      "head": "头"
-    },
-    "deleteRevisionTitle": "删除此修订版",
     "deleteFileHistoryTitle": "删除该文件的所有历史记录",
-    "selectRevisions": "选择上面的修订版进行比较。",
     "revisionSource": {
       "baseline": "基线",
       "rollback": "回滚",
@@ -695,36 +1092,72 @@
       "aiWrite": "人工智能写"
     },
     "revisionOrigin": {
-      "thread": "线程 {{threadTitle}}",
-      "deletedThread": "已删除线程 {{threadTitle}} · {{date}}"
+      "thread": "对话“{{threadTitle}}”",
+      "deletedThread": "已删除对话“{{threadTitle}}” · {{date}}"
     },
     "suggestionBadge": "建议",
-    "revisionCountOne": "{{count}} 版",
-    "revisionCountOther": "{{count}} 转速",
+    "deletedBadge": "已删除",
     "footer": {
       "suggestionPending": "此修订尚未写入磁盘",
       "apply": "应用于磁盘",
-      "applying": "正在申请...",
-      "rollbackNotice": "回滚会将版本 {{rev}} 恢复到磁盘",
-      "rollback": "回滚到基础",
-      "rollingBack": "回滚..."
-    },
-    "picker": {
-      "placeholder": "- {{label}} -",
-      "empty": "- 新文件（空）-",
-      "notOnDisk": "不在磁盘上",
-      "option": "版本 {{rev}} - {{source}}{{notOnDisk}} - {{date}}",
-      "optionWithProvenance": "版本 {{rev}} - {{source}}{{notOnDisk}} - {{date}} · {{provenance}}"
+      "applying": "正在应用..."
     },
     "action": {
       "rollbackSuccess": "回滚到版本 {{rev}}。记录新版本 {{newRev}}。",
       "rollbackFailed": "回滚失败。",
-      "applySuccess": "应用于磁盘。记录新版本 {{newRev}}。",
-      "applyFailed": "申请失败。",
-      "revisionDeleted": "修订版 {{rev}} 已删除。"
+      "applySuccess": "已应用到磁盘，并记录新版本 {{newRev}}。",
+      "applyFailed": "应用失败。",
+      "revisionDeleted": "修订版 {{rev}} 已删除。",
+      "revisionLoadFailed": "无法读取此修订版。",
+      "revisionDeleteFailed": "无法删除修订版 {{rev}}。"
     },
     "diffLoading": "加载差异...",
-    "diffTimeout": "Diff runtime 初始化失败。重新加载应用程序。"
+    "diffTimeout": "Diff runtime 初始化失败。重新加载应用程序。",
+    "fileRow": {
+      "menuTitle": "文件操作",
+      "openInEditor": "在编辑器中打开"
+    },
+    "revisionCount": "{{count}} 个修订版本",
+    "bar": {
+      "rev": "版本 {{rev}}",
+      "older": "较旧的版本",
+      "newer": "较新的版本",
+      "created": "文件已创建",
+      "comparingFrom": "从版本 {{rev}} · {{moment}} 开始比较",
+      "comparingFromEmpty": "从空文件开始比较",
+      "clearCompare": "停止比较",
+      "lineCounts": "新增 {{added}} 行，删除 {{removed}} 行",
+      "requestChanged": "此请求的更改",
+      "editChanged": "此编辑的更改",
+      "changedOnDisk": "文件之后已更改",
+      "changedOnDiskHint": "此版本之后，命令或其他程序更改了该文件。请在编辑器中打开以查看当前内容。"
+    },
+    "timeline": {
+      "label": "版本历史",
+      "noThread": "聊天之外的编辑",
+      "edits": "{count, plural, one {# 次编辑} other {# 次编辑}}",
+      "notOnDisk": "不在磁盘上",
+      "latest": "最新",
+      "compareTitle": "与当前显示的版本比较（Shift+点击）",
+      "original": "原始文件",
+      "outside": "在 ADDOM 之外更改",
+      "restored": "已恢复版本 {{rev}}",
+      "restore": "恢复",
+      "yourEdits": "{count, plural, one {你的编辑} other {你的编辑}}",
+      "latestRecorded": "最近记录"
+    },
+    "menu": {
+      "label": "版本操作",
+      "openThread": "前往对话",
+      "restore": "将版本 {{rev}} 恢复到磁盘…",
+      "delete": "从历史中删除版本 {{rev}}…"
+    },
+    "view": {
+      "layout": "差异布局",
+      "sideBySide": "并排",
+      "inline": "内联",
+      "changesOnly": "仅更改"
+    }
   },
   "workspaceDisposal": {
     "activeMessage": "必须先停止正在进行的工作，才能移除这些数据。",
@@ -732,11 +1165,16 @@
     "stopAndDelete": "停止并删除",
     "stopAndRemove": "停止并移除",
     "stopAndClear": "停止并清除",
-    "stopAndArchive": "停止并归档"
+    "stopAndArchive": "停止并归档",
+    "backgroundJobsWillStop": "将停止以下后台命令：",
+    "backgroundJobsStillRunning": "仍在运行：",
+    "backgroundJobsStopFailed": "部分后台命令无法停止，因此未做任何更改。",
+    "backgroundJobsKeepRunning": "ADDOM 无法停止以下命令，它们将继续运行：",
+    "threadDeleteStopFailedTitle": "无法删除[[canon:thread]]",
+    "threadDeleteFailed": "未删除任何内容。请重试。"
   },
   "threadDrawer": {
-    "title": "Threads",
-    "threadCount": "{{count}} threads",
+    "threadCount": "{{count}} 个对话",
     "previewRole": {
       "user": "你",
       "assistant": "人工智能"
@@ -751,19 +1189,26 @@
       "sessionBlocked": "会话被阻止",
       "idle": "闲置的",
       "pendingBadge": "待办的",
-      "blockedBadge": "被阻止"
+      "blockedBadge": "被阻止",
+      "needsApproval": "需要批准"
     },
-    "fallbackTitle": "无标题 thread",
-    "renameTitle": "重命名thread",
-    "deleteTitle": "删除thread",
-    "searchPlaceholder": "搜索 threads...",
-    "newThreadTitle": "新款thread",
-    "newThread": "新的",
-    "emptySearch": "没有 threads 与您的搜索匹配。",
-    "empty": "还没有 threads。",
-    "createThread": "创建 thread",
-    "loadMore": "加载更多 threads（{{count}} 隐藏）",
-    "resizeTitle": "拖动以调整大小"
+    "fallbackTitle": "未命名对话",
+    "renameTitle": "重命名对话",
+    "renameLimit": "对话标题最多可包含 {{max}} 个字符。",
+    "deleteTitle": "删除对话",
+    "searchPlaceholder": "搜索对话…",
+    "newThreadTitle": "新对话",
+    "emptySearch": "没有符合搜索条件的对话。",
+    "empty": "还没有对话。",
+    "createThread": "创建对话",
+    "loadMore": "还有 {{count}} 个",
+    "loadMoreTitle": "显示更多对话",
+    "resizeTitle": "拖动以调整大小",
+    "actionsTitle": "聊天操作",
+    "defaultTitle": "新对话",
+    "loadFailedTitle": "无法打开此会话",
+    "loadFailedBody": "其消息仍已保存。加载完成前无法发送。",
+    "retry": "重试"
   },
   "backgroundJobs": {
     "status": {
@@ -773,33 +1218,63 @@
       "failed": "失败的",
       "cancelled": "取消",
       "orphaned": "孤儿",
-      "queued": "排队"
+      "queued": "排队",
+      "running": "运行中",
+      "stopped": "已停止",
+      "exited": "已退出",
+      "exitedCode": "已退出，代码 {{code}}"
     },
-    "title": "[[canon:background_jobs]]",
-    "runningJobs": "正在运行的作业：{{count}}",
-    "updated": "更新{{time}}",
-    "refresh": "刷新",
-    "close": "关闭",
-    "description": "当不再需要长时间运行的本地命令或分离的 OpenAI 后台响应时，停止它们。",
+    "title": "命令",
     "stopAll": "全部停止",
-    "stopping": "停止...",
-    "loading": "正在加载后台作业...",
-    "empty": "当前没有正在运行的后台作业。",
-    "table": {
-      "job": "工作",
-      "task": "任务",
-      "runtime": "Runtime",
-      "context": "语境",
-      "action": "行动"
-    },
-    "statusLabel": "状态：{{status}}",
+    "stopping": "正在停止...",
+    "loading": "正在加载命令...",
+    "empty": "当前没有正在运行的内容。",
     "openAiResponse": "OpenAI 后台响应",
     "detachedOpenAiResponse": "分离的 OpenAI 响应",
     "emptyCommand": "（空的）",
-    "stop": "停止"
+    "stop": "停止",
+    "recoveredProgram": "已恢复：{{program}}",
+    "recoveredUnknown": "已恢复的后台命令",
+    "listeningPorts": "端口 {{ports}}",
+    "startedAt": "开始于 {{time}}",
+    "ranFor": "运行了 {{duration}}",
+    "thisThread": "此对话",
+    "untitledThread": "未命名对话",
+    "otherProject": "项目 {{name}}",
+    "otherThread": "其他对话",
+    "unknownThread": "未记录对话",
+    "tabAll": "全部",
+    "scopeLabel": "显示以下来源的任务",
+    "emptyRecent": "最近没有命令。",
+    "emptyThread": "此对话中还没有命令。",
+    "showOutput": "输出",
+    "hideOutput": "隐藏输出",
+    "outputLoading": "正在加载输出...",
+    "outputUnavailable": "ADDOM 重启之前的输出不可用。",
+    "outputEmpty": "暂无输出。",
+    "outputOmitted": "未保留较早的输出（{{count}} 个字符）。",
+    "outputLabel": "命令输出",
+    "outputGone": "此任务已不可用。",
+    "otherThreadsRunning": "其他对话中有 {{count}} 个正在运行。",
+    "showAll": "显示全部",
+    "runningHeading": "运行中",
+    "runningInOtherThreads": "在其他对话中运行",
+    "failedCount": "{count, plural, other {# 个失败}}",
+    "clearFinished": "清除已完成",
+    "clearFinishedTitle": "清除已完成的项目？",
+    "clearFinishedMessage": "已完成的命令和任务会从此列表中移除。命令输出保留在聊天中（智能体的输出保留在其自己的视图中）；后台任务保存的输出会被删除。",
+    "helperWorktree": "由智能体 {{label}} 在其自己的 worktree 中运行",
+    "helperProjectFolder": "由智能体 {{label}} 在项目文件夹中运行",
+    "helperCommand": "由智能体 {{label}} 运行",
+    "clearFinishedConfirm": "清除",
+    "leftRunning": "此命令结束后仍在运行",
+    "commandLabel": "命令",
+    "outputNotRecorded": "此命令的输出已不在对话中。",
+    "outputStopped": "在完成前已停止。其输出未保存。"
   },
   "chat": {
     "planDirection": {
+      "open": "打开计划",
       "questionNavigation": "计划方向问题",
       "goToQuestion": "转到问题 {{count}}",
       "continue": "继续",
@@ -809,6 +1284,8 @@
       "recommendedShort": "推荐",
       "synthesizing": "正在根据你的选择更新方向…",
       "synthesisFailed": "无法更新方向。",
+      "planUpdateFailed": "计划未更新。您当前的计划没有变化。",
+      "keepPlan": "保留当前计划",
       "retryDraft": "重试计划草稿",
       "retry": "重试",
       "reviewChoices": "查看选择",
@@ -817,6 +1294,9 @@
       "changePlaceholder": "这个方向需要更改什么？",
       "updateDirection": "更新方向",
       "creating": "正在创建托管 Markdown 计划…",
+      "chosenProfile": "计划类型：{{profile}}",
+      "draftStopped": "草稿在写入计划之前已停止。",
+      "chooseAnotherProfile": "更改计划类型",
       "recommended": "推荐：",
       "recommendationDetail": "{{profile}} - {{rationale}}",
       "create": "创建计划",
@@ -828,72 +1308,94 @@
         "deepImplementation": "详细实施计划"
       },
       "errors": {
-        "answerSave": "The direction answer could not be saved.",
-        "profileUnavailable": "The selected plan profile was unavailable.",
-        "changeFailed": "The direction feedback could not be saved.",
-        "retryFailed": "The direction update could not be retried."
-      }
+        "answerSave": "无法保存方向选择的回答。",
+        "profileUnavailable": "所选计划配置不可用。",
+        "changeFailed": "无法保存方向反馈。",
+        "retryFailed": "无法重试方向更新。",
+        "keepFailed": "无法保留当前计划。"
+      },
+      "draftOutputLimit": "草稿在计划写完之前达到了模型的输出上限。请重试以继续。"
     },
     "emptyState": {
+      "connectProvider": "连接提供商",
       "title": "还没有消息",
-      "planDescription": "[[canon:plan]] 模式处于活动状态。 [[canon:ask]] 用于结构化计划，然后在响应中使用交互式选择来指导路径。",
-      "thinkingDescription": "[[canon:thinking]] 模式处于活动状态。在这里集思广益，讨论选项和权衡，然后在准备实施时切换到 [[canon:execute]]。",
-      "executeDescription": "选择 provider 并开始聊天。使用标头 [[canon:permission_mode]] 控件在 [[canon:ask]]、[[canon:autonomy]] 和 [[canon:full_access]] 之间切换以执行轮次。",
+      "greeting": "我们要做什么？",
+      "greetingInProject": "我们要在 {{name}} 中做什么？",
+      "starters": {
+        "reviewChanges": "审查待处理的更改",
+        "reviewChangesPrompt": "审查此项目中尚未提交的更改，并告诉我提交前应修复哪些问题。",
+        "explainStructure": "解释项目结构",
+        "explainStructurePrompt": "解释这个项目的组织方式：主要文件夹、入口点，以及各部分如何衔接。",
+        "planFeature": "规划一个功能",
+        "planFeaturePrompt": "我想规划："
+      },
       "needsProviderSetup": "连接OpenAI账户认证或在设置中添加API key，然后选择provider启动。"
     },
     "composer": {
       "placeholder": {
-        "selectProvider": "选择 provider 开始...",
-        "selectThread": "Select or create a conversation to continue...",
+        "selectProvider": "选择提供商开始...",
+        "selectThread": "请选择或创建对话以继续…",
         "streaming": "AI正在思考...",
-        "plan": "请求一个计划...（Enter 发送，Shift+Enter 换行）",
-        "thinking": "集体讨论想法、权衡和方向...（输入发送，Shift+Enter 换行）",
-        "execute": "询问与你项目有关的任何内容...（Enter 发送，Shift+Enter 换行）"
-      },
-      "blockLabels": {
-        "code": "代码",
-        "text": "文本"
+        "plan": "请求一个计划...",
+        "thinking": "探讨想法、权衡和方向...",
+        "execute": "询问与你项目有关的任何内容...",
+        "streamingSendIntoTurn": "Enter 加入本轮，Tab 排队",
+        "streamingQueue": "Enter 排队到之后",
+        "waitingSendIntoTurn": "回答上方的请求，或在此输入以加入本轮（Tab 排队）",
+        "waitingQueue": "回答上方的请求，或在此输入以在本轮之后发送"
       },
       "codeLanguage": "代码语言",
-      "openAdvancedEditor": "打开高级代码编辑器",
-      "advanced": "先进的",
-      "removeBlock": "移除方块",
-      "removeCodeBlock": "删除代码块",
-      "removeTextBlock": "删除文本块",
-      "codePlaceholder": "代码...",
-      "insertSnippet": "插入片段",
-      "codeSnippet": "代码片段",
-      "textSnippet": "文本片段"
+      "chips": {
+        "listLabel": "已添加到你的消息",
+        "lines": "{count, plural, other {# 行}}",
+        "open": "打开 {{name}}",
+        "remove": "移除 {{name}}"
+      }
     },
     "controlRail": {
-      "quickActionsTitle": "[[canon:quick_actions]]",
       "refreshModels": "刷新models",
-      "refreshingModels": "清爽models",
-      "refreshing": "清爽...",
-      "openBackgroundJobs": "打开[[canon:background_jobs]]",
-      "backgroundJobs": "[[canon:background_jobs]]",
-      "agents": "代理商",
+      "refreshing": "正在刷新...",
+      "agents": "智能体",
       "directAgentsMenu": "代理选择菜单",
-      "moreActions": "更多行动",
+      "hidePanel": "隐藏面板",
+      "showPanel": "显示面板",
+      "chatModeGroup": "聊天模式",
+      "manageProviders": "管理提供商…",
+      "gitOpenDetails": "打开 Git 详情",
+      "gitCloseDetails": "关闭 Git 详情",
+      "gitLineChanges": "新增行：{{added}}，删除行：{{removed}}",
+      "moreActions": "更多操作",
       "stopResponse": "停止响应",
       "sendMessage": "发送消息",
-      "sendEnter": "发送（输入）",
+      "sendEnter": "发送（Enter）",
       "attach": {
-        "filesImagesDisabled": "附加文件（此 model 禁用图像）",
+        "filesImagesDisabled": "附加文件（此模型已禁用图像）",
         "images": "附上图片",
         "files": "附加文件"
       },
       "collaborationMode": {
-        "defaultLabel": "[[canon:native_collaboration_mode]]",
-        "buttonTitle": "[[canon:native_collaboration_mode]]: {{value}}",
-        "optionsAriaLabel": "[[canon:native_collaboration_mode]] 选项"
+        "defaultLabel": "原生协作模式",
+        "buttonTitle": "原生协作模式: {{value}}",
+        "optionsAriaLabel": "原生协作模式 选项"
       },
       "reasoningEffort": {
         "providerDefault": "默认Provider",
-        "xhigh": "X高",
-        "buttonTitle": "[[canon:reasoning_effort]]：{{value}}。控制 model 应用的推理量。",
-        "buttonAriaLabel": "[[canon:reasoning_effort]]: {{value}}",
-        "optionsAriaLabel": "[[canon:reasoning_effort]] 选项"
+        "none": "无",
+        "default": "开启",
+        "minimal": "最低",
+        "low": "轻度",
+        "medium": "中等",
+        "high": "高",
+        "xhigh": "很高",
+        "max": "最高",
+        "on": "开启",
+        "off": "关闭",
+        "ultra": "超高",
+        "buttonTitle": "推理强度：{{value}}。控制模型的推理程度。",
+        "buttonAriaLabel": "推理强度: {{value}}",
+        "optionsAriaLabel": "推理强度 选项",
+        "chipLabel": "推理",
+        "chipDefault": "默认"
       },
       "processingMode": {
         "fast": "快速",
@@ -901,15 +1403,48 @@
         "enable": "使用快速处理",
         "disable": "使用标准处理",
         "pricingNote": "快速处理可能采用高级定价。",
+        "planUsageNote": "Fast 会以标准速率的 2.5 倍消耗你的 ChatGPT 套餐额度。",
         "returnedMode": "上次响应使用了{{mode}}处理。"
       },
       "rateLimits": {
-        "title": "[[canon:rate_limits]]",
-        "remainingTitle": "OpenAI 账户剩余利率限制",
+        "resetCredit": "使用量重置",
+        "availableResets": "{count, plural, other {可用重置次数：#}}",
+        "doesNotExpire": "永不过期",
+        "confirmReset": "要使用一份“{{title}}”重置信用{{expiry}}吗？这会消耗该信用。",
+        "creditExpires": "过期时间：{{date}}",
+        "expiryUnknown": "无法获取过期时间",
+        "applyReset": "应用重置",
+        "applyingReset": "正在应用…",
+        "resetAction": "重置",
+        "confirmResetPrompt": "现在重置使用限额吗？这会使用此额度，且无法撤销。",
+        "confirmResetAction": "是，重置",
+        "loadingResetDetails": "正在加载重置详情…",
+        "resetUnsupported": "此运行时不支持重置信用。",
+        "resetFailed": "无法应用重置。你可以重试。",
+        "resetOutcome": {
+          "reset": "已应用重置。",
+          "nothingToReset": "当前没有可重置的内容。",
+          "noCredit": "没有可用的重置信用。",
+          "alreadyRedeemed": "此重置信用已使用。"
+        },
+        "title": "使用限额",
         "weekly": "每周",
         "primary": "基本的",
-        "secondary": "中学"
-      }
+        "secondary": "中学",
+        "remaining": "剩余 {{percent}}%",
+        "resets": "于 {{date}} 重置"
+      },
+      "extendedThinking": {
+        "description": "仅在支持思考功能的 Anthropic 模型上启用。",
+        "disabled": "关闭",
+        "enabled": "开启",
+        "providerDefault": "提供商默认设置",
+        "title": "扩展思考"
+      },
+      "terminal": "终端",
+      "plan": "[[canon:plan]]",
+      "replaceCurrentTurn": "替换当前轮次",
+      "runSettings": "运行设置"
     },
     "moaToggle": {
       "activeTitle": "[[canon:moa]] 模式处于活动状态 - 单击以禁用",
@@ -923,33 +1458,21 @@
       },
       "create": {
         "title": "创建[[canon:thread]]",
-        "description": "输入新对话的标题 [[canon:thread]]。",
+        "description": "输入新对话的标题。",
         "placeholder": "新款[[canon:thread]]",
         "confirm": "创造"
       },
       "rename": {
         "title": "重命名[[canon:thread]]",
-        "description": "更新当前对话的标题 [[canon:thread]]。",
+        "description": "更新当前对话的标题。",
         "placeholder": "[[canon:thread]] 标题",
-        "confirm": "节省"
+        "confirm": "保存"
       },
       "clear": {
-        "deleteTitle": "删除[[canon:thread]]",
-        "deleteMessage": "删除此[[canon:thread]]{{threadTitle}}？其对话、附件和[[canon:thread]]活动将被移除。项目文件、Artifact 和保留的 Memory 将继续保留。",
-        "deleteConfirm": "删除[[canon:thread]]"
+        "deleteTitle": "删除对话",
+        "deleteMessage": "删除此对话{{threadTitle}}？其消息、附件和活动记录将被移除。项目文件、Artifact 和保留的 Memory 将继续保留。",
+        "deleteConfirm": "删除对话"
       }
-    },
-    "providerSwitchContextBanner": {
-      "title": "Provider/Model 已切换",
-      "previousProvider": "上一页 provider",
-      "newProvider": "新款provider",
-      "movedFrom": "搬自",
-      "movedTo": "到",
-      "continuityHint": "在下一轮之前注入上下文以避免失去项目连续性。",
-      "injectMemory": "注入Memory",
-      "injectArtifacts": "注入[[canon:artifacts]]",
-      "injectBoth": "两者都注射",
-      "dismiss": "解雇"
     },
     "contextMeter": {
       "toggleDetails": "切换上下文详细信息",
@@ -963,104 +1486,113 @@
       "title": {
         "available": "最新转 {{turnTokens}}/{{modelLimit}} tokens ({{percent}}%)",
         "unavailable": "最新回合使用不可用（{{modelLimit}} token 限制）",
-        "limitUnavailable": "上下文限制对此 model 不可用",
+        "limitUnavailable": "此模型的上下文上限不可用",
         "contextLeftAvailable": "上下文左 {{remaining}}/{{modelLimit}} tokens ({{percent}}%)",
-        "contextLeftFallback": "上下文左 {{remaining}}/{{modelLimit}} tokens（{{percent}}%，空 thread）",
-        "contextLeftUnavailable": "上下文不可用（{{modelLimit}} token 限制；thread 占用不可用）",
-        "contextLeftRecalculating": "压缩后正在重新计算剩余上下文（限制 {{modelLimit}} token）"
+        "contextLeftFallback": "上下文左 {{remaining}}/{{modelLimit}} tokens（{{percent}}%，空 对话）",
+        "contextLeftUnavailable": "上下文不可用（{{modelLimit}} token 限制；对话 占用不可用）",
+        "contextLeftRecalculating": "压缩后正在重新计算剩余上下文（限制 {{modelLimit}} token）",
+        "contextWindow": "上下文窗口：已使用 {{usedPercent}}%（剩余 {{remainingPercent}}%），已使用 {{used}}/{{modelLimit}} 个令牌",
+        "compactionLimit": "距离压缩：已用 {{usedPercent}}%（剩余 {{remainingPercent}}%），已用 {{used}}/{{limit}} 个 token",
+        "contextWindowEmptyThread": "上下文窗口：已使用 0%（剩余 100%），空对话",
+        "contextWindowInitialTurn": "上下文窗口：已使用 0%（剩余 100%），首轮对话",
+        "contextWindowRecalculating": "正在压缩后重新计算上下文窗口（上限 {{modelLimit}} 个令牌）",
+        "contextWindowUnavailable": "上下文窗口不可用（上限 {{modelLimit}} 个令牌，对话占用率不可用）"
       },
       "values": {
         "left": "左边",
-        "occupancyUnavailable": "thread 无法入住",
+        "occupancyUnavailable": "对话 无法入住",
         "limitUnknown": "极限未知",
         "notAvailable": "不适用",
         "recalculating": "重新计算中..."
       },
       "metrics": {
-        "used": "Thread OCC.",
-        "usedEstimated": "Thread OCC. （预计）",
-        "usedMapped": "Thread OCC. （映射）",
-        "remaining": "上下文左",
+        "used": "对话占用率",
+        "usedEstimated": "对话 OCC. （预计）",
+        "usedMapped": "对话 OCC. （映射）",
+        "remaining": "剩余上下文",
         "limit": "限制",
         "turn": "最新回合",
         "spendRoll": "会话花费",
         "inputNoCache": "输入（无缓存）",
         "cacheRead": "缓存读取",
         "cacheWrite": "缓存写入",
-        "turnEstTok": "转动 est tok",
-        "turnEstUsd": "转 est 美元",
-        "costConf": "成本配置",
+        "turnEstTok": "本轮估算 token 数",
+        "turnEstUsd": "本轮估算费用（USD）",
+        "costConf": "费用估算可信度",
         "continuity": "连续性",
         "packet": "包",
         "drift": "漂移",
-        "compactionDelta": "压实增量"
-      }
-    },
-    "cursor": {
-      "fullAccessRequired": "Cursor runs only with Full Access.",
-      "useFullAccess": "Use Full Access"
+        "compactionDelta": "压缩变化量"
+      },
+      "tooltipEstimatedLimit": "估算的窗口；提供商可能报告不同的实际限制。",
+      "tooltipPercent": "已使用 {{usedPercent}}%（剩余 {{remainingPercent}}%）",
+      "tooltipTitle": "上下文窗口",
+      "tooltipTitleCompaction": "距离压缩",
+      "tooltipTokensUsed": "已使用 {{used}} / {{modelLimit}} 个令牌",
+      "tooltipUnavailable": "不可用",
+      "compactionSettings": "压缩设置",
+      "compactAt": "压缩点",
+      "compactAtCapped": "在 {{max}} 时压缩，即此模型的上限。",
+      "aboutUsage": "哪些内容计入上下文窗口",
+      "breakdown": {
+        "label": "上下文构成",
+        "fixed": "系统和工具",
+        "summary": "摘要",
+        "conversation": "对话"
+      },
+      "compactedBy": "压缩方"
     },
     "composerArea": {
-      "selectProvider": "选择下面的 provider 开始聊天。",
-      "selectThread": "在发送消息之前选择或创建 thread。",
-      "selectedModelMissing": "所选的 model 可能不可用。从操作菜单中刷新策划的 models。",
-      "addApiKey": "在设置中添加API key即可启动。",
+      "openProviders": "打开提供商设置",
+      "selectProvider": "选择下面的提供商开始聊天。",
+      "selectThread": "在发送消息之前选择或创建 对话。",
+      "selectedModelMissing": "所选模型可能不可用。打开模型列表即可加载当前模型。",
+      "connectProvider": "连接一个提供商即可开始：添加 API 密钥、使用账户登录，或启动本地模型。",
       "switchToExecute": "切换至[[canon:execute]]",
-      "imagesDisabled": "此 model 禁用图像。文件附件保持启用状态。",
-      "pipeline": {
-        "stepRunning": "Pipeline step {{currentStep}}/{{totalSteps}}: {{stepName}}",
-        "completed": "Pipeline complete",
-        "failedAt": "Pipeline failed at {{stepName}}",
-        "cancelled": "Pipeline cancelled",
-        "starting": "Starting pipeline ({{totalSteps}} steps)..."
-      },
-      "council": {
-        "completed": "理事会完成（{{successCount}}/{{memberCount}} 成功）",
-        "failed": "理事会失败",
-        "cancelled": "理事会取消",
-        "running": "理事会运行（{{memberCount}} 会员{{suffix}}）..."
-      }
+      "imagesDisabled": "此模型已禁用图像。文件附件仍可使用。"
     },
     "permissionMode": {
-      "planActive": "[[canon:plan]] 模式：可使用研究和规划工具；项目更改将被阻止。",
-      "thinkingActive": "[[canon:thinking]] 模式：可使用读取和研究工具；项目更改将被阻止。",
-      "planDormant": "[[canon:plan]] 模式禁用本轮刀具执行。",
-      "thinkingDormant": "[[canon:thinking]] 模式禁用本轮刀具执行。",
-      "label": "允许",
+      "scopeNote": "仅适用于此对话。",
+      "confirmFullAccessTitle": "切换到 [[canon:full_access]]？",
+      "confirmFullAccessMessage": "[[canon:full_access]]可以无需确认执行破坏性命令、进行全局安装及请求提升主机权限。 在项目之外删除或移动时，所有模式每次都会请求批准；[[canon:full_access]] 下的系统临时文件夹除外。受保护位置和禁止的操作仍会被阻止。",
+      "confirmFullAccessAction": "使用 [[canon:full_access]]",
+      "label": "权限",
       "groupAriaLabel": "权限模式",
       "optionsAriaLabel": "权限模式选项",
       "helpers": {
-        "ask": "在危险行为之前提示",
-        "autonomy": "Act inside workspace Guardrails",
-        "fullAccess": "主机级工具执行"
+        "ask": "项目编辑和安全命令会自动执行。在执行高风险操作、访问网络或访问项目外部之前请求批准。",
+        "autonomy": "不作常规询问就执行项目命令。在项目会话中首次使用网络或安装时请求批准；访问项目外的内容和受保护的更改仍需批准。",
+        "fullAccess": "直接执行命令和修改文件。删除或移动项目外的文件仍需批准，系统临时文件夹除外。禁止的操作仍会被阻止。"
       }
     },
-    "dispatchConfirmation": {
-      "dispatchFailed": "发送失败。",
-      "executed": "已执行调度",
-      "executedDescription": "{{count}} 代理{{suffix}} 已出动。当代理完成时，结果将显示在下面。",
-      "failed": "派送失败",
-      "unknownError": "未知错误。",
-      "retry": "重试",
-      "title": "任务调度计划",
-      "selected": "选择{{selected}}/{{total}}",
-      "dispatching": "正在调度...",
-      "executeTasks": "执行{{count}}任务{{suffix}}"
+    "timelineActions": {
+      "synthesize_direction": "已发送计划方向回复",
+      "draft_plan": "创建实施计划",
+      "revise_plan": "修改实施计划",
+      "implement_plan": "实施计划",
+      "terminate_plan": "终止计划",
+      "continue_helpers": "使用结果"
     },
-    "timeline": {
-      "showEarlier": "显示前 {{count}} 条",
-      "showEarlierAriaLabel": "最多显示时间线中前 {{count}} 条记录。另有 {{hiddenCount}} 条已隐藏。"
+    "turnReasons": {
+      "helpersReported": "助手已汇报",
+      "commandFinished": "后台命令已完成"
+    },
+    "sendReplacement": {
+      "title": "停止当前回复？",
+      "message": "现在发送会停止当前回复，工作可能尚未完成。如果继续运行，草稿和附件会保留在这里。",
+      "confirm": "停止并发送",
+      "cancel": "继续运行"
     },
     "questionUser": {
       "clarificationNeeded": "需要澄清",
-      "waitingOnYou": "等你",
       "recommended": "受到推崇的",
       "yourAnswer": "你的回答",
       "answerPlaceholder": "输入你的回答…",
       "answerHint": "在此处发送快速答案，或在下面的编辑器中继续编辑。",
       "sending": "正在发送...",
       "sendAnswer": "发送",
-      "sendAnswerTitle": "发送回答（Enter）"
+      "sendAnswerTitle": "发送回答（Enter）",
+      "questionBody": "问题"
     },
     "runbook": {
       "status": {
@@ -1068,7 +1600,8 @@
         "finishedWithErrors": "有错误完成",
         "finishedWithWarnings": "完成警告",
         "finished": "完成的",
-        "running": "跑步"
+        "running": "运行中",
+        "interrupted": "已中断"
       },
       "filters": {
         "all": "全部",
@@ -1078,8 +1611,8 @@
         "approvals": "批准"
       },
       "aria": {
-        "collapse": "折叠转runbook",
-        "expand": "展开转runbook"
+        "collapse": "折叠本轮执行记录",
+        "expand": "展开本轮执行记录"
       },
       "summary": {
         "actions": "行动 {{count}}",
@@ -1095,6 +1628,7 @@
     },
     "fileChanges": {
       "header": "文件已更改：{{count}}",
+      "conflictCount": "{count, plural, one {# 个冲突} other {# 个冲突}}",
       "unknownFile": "未知文件",
       "updatedAgo": "更新{{time}}",
       "changeType": {
@@ -1109,17 +1643,29 @@
       "syncStatus": {
         "deleted": "已删除",
         "undone": "未完成的",
-        "conflict": "冲突"
+        "conflict": "冲突",
+        "discardedDraft": "已放弃的草稿",
+        "draftUntracked": "未被 ADDOM 记录",
+        "draftUntrackedTitle": "ADDOM 没有保存此更改的版本，因此无法在这里撤销。",
+        "changedLater": "之后已更改",
+        "changedOutside": "在 ADDOM 之外更改",
+        "conflictTitle": "此轮编辑该文件时，另一处更改也写入了该文件。请查看差异。",
+        "changedOutsideTitle": "此轮之后，该文件在 ADDOM 之外被更改。为保留该更改，撤销已关闭。",
+        "changedLaterThreadTitle": "后续轮次再次更改了此文件。请在那一轮中撤销。",
+        "changedLaterOtherThreadTitle": "另一个线程在此轮之后更改了此文件。请在那里撤销。",
+        "changedLaterYouTitle": "你在此轮之后编辑了此文件，因此撤销已关闭。",
+        "changedLaterRestoredTitle": "此轮之后恢复了此文件的早期版本。"
       },
       "reason": {
         "changedSinceTurn": "自本回合以来发生了变化",
-        "missingRevisionMetadata": "缺少修订元数据"
+        "missingRevisionMetadata": "缺少修订元数据",
+        "renameNotUndoable": "无法在此撤销重命名"
       },
       "actions": {
         "fallbackAction": "行动",
         "openInEditor": "在编辑器中打开",
         "openInDocumentViewer": "在文档查看器中打开",
-        "openArtifacts": "打开[[canon:artifacts]]",
+        "openArtifacts": "打开产出文件",
         "copyPath": "复制路径",
         "deleting": "正在删除...",
         "deleteFile": "删除文件",
@@ -1136,29 +1682,30 @@
         "expandForFile": "{{path}} 的展开预览",
         "fileChangeFallback": "文件更改",
         "limited": "预览有限",
-        "limitWithLineCount": "文件大小超出预览限制（{{lineCount}} 行）。在编辑器或 [[canon:artifacts]] 中打开以检查更改。",
-        "limitNoLineCount": "文件大小超出预览限制。 {{maxLines}} 行上方的预览已禁用。"
+        "limitWithLineCount": "文件大小超出预览限制（{{lineCount}} 行）。在编辑器或 产出文件 中打开以检查更改。",
+        "limitNoLineCount": "文件大小超出预览限制。 {{maxLines}} 行上方的预览已禁用。",
+        "collapsedRegions": "已折叠区域：{{total}}",
+        "partialShown": "预览显示 +{{shownAdded}} −{{shownRemoved}}",
+        "scrollForMore": "滚动查看更多"
       },
       "dialogs": {
         "undoOne": {
-          "title": "撤消文件更改",
-          "message": "恢复{{path}}之前的版本吗？",
-          "confirm": "撤消更改"
+          "title": "撤销此更改？",
+          "message": "{{path}} 将恢复到之前的版本。",
+          "confirm": "撤销"
         },
         "deleteOne": {
-          "title": "删除创建的文件",
-          "message": "删除{{path}}？这将从磁盘中删除本轮创建的文件。",
-          "confirm": "删除文件"
+          "title": "删除此文件？",
+          "message": "{{path}} 由助手创建。删除会将其从磁盘移除。",
+          "confirm": "删除"
         },
         "undoAll": {
-          "title": "撤消文件更改",
-          "message": "恢复 {{count}} 文件 {{suffix}} 的先前版本吗？",
-          "confirm": "撤消更改"
+          "title": "撤销这些更改？",
+          "message": "{count, plural, other {# 个文件将恢复到之前的版本。}}"
         },
         "deleteAll": {
-          "title": "删除创建的文件",
-          "message": "是否删除本次创建的{{count}}文件{{suffix}}？这会将它们从磁盘中删除。",
-          "confirm": "删除文件"
+          "title": "删除已创建的文件？",
+          "message": "{count, plural, other {将从磁盘移除助手创建的 # 个文件。}}"
         }
       },
       "feedback": {
@@ -1174,17 +1721,17 @@
         "conflict": "{{path}}：本回合后发生变化。",
         "actionFailed": "{{path}}: {{message}}",
         "undoAllUnavailable": "撤消所有不可用的内容（缺少修订元数据）。",
-        "undoAllSummary": "全部撤消：{{success}} 成功{{conflicts}}{{failed}}{{skipped}}。",
-        "undoAllFailed": "撤消全部失败。",
+        "undoAllSummary": "{count, plural, other {已撤销 # 个文件的更改。}}",
+        "undoAllFailed": "无法撤销更改。",
         "deleteAllUnavailable": "删除所有不可用的（缺少修订元数据）。",
-        "deleteAllSummary": "删除创建的文件：{{success}}成功{{conflicts}}{{failed}}{{skipped}}。",
-        "deleteAllFailed": "删除创建的文件失败。"
+        "deleteAllSummary": "{count, plural, other {已删除 # 个文件。}}",
+        "bulkConflicts": "{count, plural, other {# 个文件此后已更改，保持原样。}}",
+        "bulkFailed": "{count, plural, other {有 # 个文件无法更改。}}",
+        "deleteAllFailed": "无法删除文件。"
       },
       "activity": {
         "undoOne": "撤消文件更改：{{path}}",
-        "deleteOne": "删除创建的文件：{{path}}",
-        "undoAll": "撤消所有文件更改（{{success}} 成功{{conflicts}}{{failed}}{{skipped}}）",
-        "deleteAll": "删除创建的文件（{{success}}成功{{conflicts}}{{failed}}{{skipped}}）"
+        "deleteOne": "删除创建的文件：{{path}}"
       },
       "bulkActions": {
         "undoingTitle": "撤消文件更改",
@@ -1194,24 +1741,24 @@
       }
     },
     "roleConfirmation": {
-      "title": "[[canon:ai_generated_agent_role]]",
-      "saveRole": "[[canon:save_role]]",
-      "saveRoleAndContinue": "[[canon:save_role_continue]]",
-      "useForDelegation": "[[canon:use_for_delegation]]",
+      "title": "AI 生成的智能体角色",
+      "saveRole": "保存角色",
+      "saveRoleAndContinue": "保存角色并继续",
+      "useForDelegation": "用于此次委派",
       "saving": "保存...",
       "starting": "开始...",
       "saved": "角色“{{name}}”已保存",
       "usedForDelegation": "用于此委托的角色“{{name}}”",
       "savedDescription": "可立即委托。",
       "usedTemporaryDescription": "委托完成后，该临时角色将自动删除。",
-      "roleName": "[[canon:role_name]]",
+      "roleName": "角色名称",
       "instructions": "指示",
       "noInstructions": "无说明",
-      "provider": "Provider",
-      "model": "Model",
-      "selectProvider": "选择provider...",
-      "selectModel": "选择model...",
-      "modelIdPlaceholder": "Model ID",
+      "provider": "提供商",
+      "model": "模型",
+      "selectProvider": "选择提供商...",
+      "selectModel": "选择模型...",
+      "modelIdPlaceholder": "模型 ID",
       "emptyValue": "—",
       "stagedWrites": {
         "title": "Staged 文件写入",
@@ -1224,7 +1771,7 @@
       },
       "preview": "预览",
       "edit": "编辑",
-      "dismiss": "解雇",
+      "dismiss": "关闭",
       "errors": {
         "roleNameRequired": "角色名称为必填项。",
         "providerRequired": "需要 Provider。",
@@ -1244,9 +1791,9 @@
       "loadingPreviews": "正在加载预览...",
       "previewUnavailable": "预览不可用。",
       "aiMerge": "人工智能合并",
-      "dismiss": "解雇",
+      "dismiss": "关闭",
       "confirm": "确认",
-      "noModelSelected": "未选择 model",
+      "noModelSelected": "未选择模型",
       "generatingMerge": "正在生成合并...",
       "retry": "重试",
       "tryAgain": "再试一次",
@@ -1284,10 +1831,8 @@
         "cancel": "取消"
       },
       "errors": {
-        "cachedOpenFailed": "无法打开缓存的附件文件。",
-        "unavailable": "在此版本中无法打开附件。",
-        "historyUnavailable": "无法重新打开此附件，因为其数据在时间线历史记录中不可用。",
-        "openFailed": "无法打开附件文件。"
+        "blockedType": "ADDOM 不会打开程序或脚本。右键单击该文件可将其保存或在文件夹中显示。",
+        "cachedOpenFailed": "无法打开缓存的附件文件。"
       },
       "labels": {
         "pdfAttachment": "PDF附件",
@@ -1306,7 +1851,7 @@
         "openPdfAttachment": "打开 PDF 附件",
         "openFileAttachment": "打开文件附件",
         "clickOpenViewer": "单击以在查看器中打开",
-        "clickOpenFile": "单击打开文件"
+        "openInPlayer": "在视频播放器中打开"
       },
       "dialogs": {
         "openFileAriaLabel": "打开文件确认",
@@ -1314,26 +1859,14 @@
         "closeFileOpenAriaLabel": "关闭文件打开确认",
         "openPdfDescription": "该文件将使用您的系统 PDF 应用程序在 ADDOM 外部打开。",
         "openPdfConfirm": "打开 PDF"
-      }
-    },
-    "planRequests": {
-      "label": {
-        "memoryReview": "Inject saved context",
-        "artifactReview": "注入 [[canon:artifacts]] 上下文",
-        "webIngest": "摄取网站",
-        "runRequest": "运行请求"
       },
-      "summary": {
-        "from": "来自#{{value}}",
-        "to": "至#{{value}}",
-        "tags": "标签： {{value}}",
-        "sources": "来源：{{value}}",
-        "limit": "限制{{value}}",
-        "files": "文件：{{value}}",
-        "latestOnly": "仅最新",
-        "revisionsPerFile": "修订/文件：{{value}}",
-        "fromRev": "来自修订版 {{value}}",
-        "toRev": "至版本 {{value}}"
+      "gallery": {
+        "previous": "上一张图片",
+        "next": "下一张图片",
+        "position": "第 {{current}} / {{total}} 张"
+      },
+      "turnFiles": {
+        "label": "本轮的文件"
       }
     },
     "toolExecution": {
@@ -1364,128 +1897,395 @@
     "providerTerms": {
       "providerFallback": "此提供商",
       "title": "使用 {{providerName}} 之前",
-      "lead": "你需自行遵守该提供商的条款。提示词与工具活动可能会离开本机。",
+      "lead": "你需自行遵守该提供商的条款。提示词与工具活动可能会离开本机。回复由 AI 模型生成，可能有误。",
       "cancel": "取消",
       "openTerms": "打开条款",
       "continue": "继续"
+    },
+    "providerSelector": {
+      "localProviderHelp": "启动 {{name}} 并启用其本地服务器。在“设置 → 提供商”中配置地址。",
+      "localProviderSettings": "设置 {{name}}",
+      "notRunning": "未运行",
+      "noModelsLoaded": "未加载模型",
+      "contextTokens": "上下文：{{formattedCount}} 个令牌",
+      "catalogRates": "目录基础价格 USD / 百万令牌：输入 {{input}}，输出 {{output}}",
+      "ratesUnknown": "暂无价格",
+      "planIncluded": "已包含在套餐中"
+    },
+    "compliance": {
+      "modelSwitch": "合规提醒：模型已从 {{from}} 切换到 {{to}}。请检查适用于此对话上下文的提供商和模型使用条款。",
+      "muteSession": "本次会话不再提醒",
+      "muteSessionTitle": "在本次应用会话中不再显示此提醒",
+      "newProvider": "新提供商",
+      "previousProvider": "先前的提供商",
+      "providerSwitch": "合规提醒：提供商已从 {{from}} 切换到 {{to}}。请检查此对话上下文的路由和提供商条款。"
+    },
+    "modelMenu": {
+      "showModelsWithoutTools": "显示无法使用工具的模型 ({{count}})",
+      "hideModelsWithoutTools": "隐藏无法使用工具的模型",
+      "openrouterClassifierRoute": "安全分类器，不是聊天模型。",
+      "openrouterOutputUnknown": "OpenRouter 未列出此模型的返回内容。",
+      "openrouterNoTextOutput": "不返回纯文本回复，因此无法运行聊天轮次。"
+    },
+    "turnMessages": {
+      "sentDuringTurn": "你（本轮进行中）",
+      "queueFull": "队列最多容纳 {{count}} 条消息。请删除一条，或等待本轮结束。",
+      "tooLongForTurn": "添加到进行中轮次的消息最多 {{count}} 个字符。这条消息已加入队列，并将开启自己的一轮。",
+      "tooLongItem": "超过 {{count}} 个字符：将开启自己的一轮",
+      "statusSending": "正在发送到本轮…",
+      "inTurnHeading": "已发送到本轮。会在下一步读取；如果本轮先结束，则在之后发送。",
+      "editInTurnItem": "编辑发送到本轮的消息 {{index}}",
+      "removeInTurnItem": "删除发送到本轮的消息 {{index}}",
+      "alreadyRead": "本轮已读取此消息，因此保持发送时的内容。",
+      "turnEnding": "本轮即将结束。此消息会回到队列，你可以在那里编辑或删除它。",
+      "queuePausedStopped": "已排队。本轮已停止，队列暂停。",
+      "queuePausedFailed": "已排队。本轮失败，队列暂停。",
+      "queuePausedQuestion": "已排队。在你回答问题之前暂停。",
+      "queuePausedAway": "已排队。本轮在此对话未打开时结束，队列暂停。",
+      "queuePausedRestart": "已排队。本轮结束前 ADDOM 已重启，队列暂停。",
+      "queueAfterTurn": "已排队。本轮结束后发送，每条消息一轮。",
+      "queueSending": "已排队。正在发送下一条消息。",
+      "sendIntoTurn": "发送到本轮",
+      "sendNow": "立即发送",
+      "regionLabel": "本轮中发送的消息",
+      "queueCount": "已排队 {{count}}/{{max}}",
+      "sendNext": "发送下一条",
+      "editItem": "编辑排队消息 {{index}}",
+      "edit": "编辑",
+      "removeItem": "删除排队消息 {{index}}",
+      "remove": "删除",
+      "escapeAgain": "再按一次 Esc 停止",
+      "sendIntoTurnEnter": "发送到本轮（Enter）。按 Tab 排到本轮之后。按两次 Esc 停止本轮。",
+      "queueEnter": "排到本轮之后（Enter）。按两次 Esc 停止本轮。",
+      "inTurnHeadingDecision": "已发送到本轮。在你做出决定、本轮继续时读取；如果本轮结束，则在之后发送。",
+      "helperWakeFailed": "代理已完成。由于上一轮失败，结果正在等待。",
+      "helperWakeStopped": "代理已结束。由于你停止了本轮，结果正在等待。",
+      "helperWakeLimit": "代理已完成。连续三轮自动运行后，ADDOM 已暂停。",
+      "wakeUseResult": "{count, plural, one {使用结果} other {使用结果}}",
+      "commandWakeFailedNamed": "{{command}} 已完成，但上一轮失败了。",
+      "commandWakeStoppedNamed": "你停止本轮后，{{command}} 已完成。",
+      "commandWakeBlockedNamed": "{{command}} 已完成。ADDOM 无法为其结果开始新一轮。",
+      "commandWakeLimitNamed": "{{command}} 已完成。ADDOM 在三次自动轮次后暂停。",
+      "commandWakeStoppedByUserNamed": "{{command}} 已停止。其结果正在等待。",
+      "helperRunning": "代理正在运行。",
+      "helperStop": "停止代理",
+      "helperWakeHelpersStopped": "代理已停止。部分结果正在等待。",
+      "helperWakeBlocked": "代理已完成。ADDOM 无法为其结果启动新一轮。",
+      "commandRunning": "后台命令正在运行。完成后 ADDOM 将继续。",
+      "commandStop": "停止命令",
+      "commandWakeFailed": "{count, plural, other {后台命令已完成。由于上一轮失败，结果正在等待。}}",
+      "commandWakeStopped": "{count, plural, other {后台命令已完成。由于你停止了本轮，结果正在等待。}}",
+      "commandWakeLimit": "{count, plural, other {后台命令已完成。连续三轮自动运行后，ADDOM 已暂停。}}",
+      "commandWakeBlocked": "{count, plural, other {后台命令已完成。ADDOM 无法为其结果启动新一轮。}}",
+      "commandRunningPaused": "后台命令正在运行。自动继续已暂停。",
+      "commandWakeStoppedByUser": "{count, plural, other {后台命令已停止。结果正在等待。}}"
+    },
+    "providerRuntimeBadge": {
+      "nativeLabel": "提供商运行环境",
+      "nativeTitle": "使用提供商的运行环境。"
+    },
+    "noActionNotice": {
+      "title": "本轮未执行任何操作。",
+      "declined": "您未批准。",
+      "blocked": "ADDOM阻止了请求的操作。",
+      "invalid": "请求的操作参数无效。",
+      "mixed": "部分操作未获您的批准，其余操作被ADDOM阻止。"
+    },
+    "fileReference": {
+      "notInProject": "此项目中没有此名称的文件"
+    },
+    "userMessage": {
+      "showFull": "显示完整消息（{count, plural, other {还有 # 行}}）",
+      "showLess": "收起"
+    },
+    "changes": {
+      "title": "更改",
+      "scope": {
+        "turn": "本轮",
+        "all": "全部轮次"
+      },
+      "scopeLabel": "显示更改范围",
+      "undoTurn": "撤销本轮",
+      "undoTurnTitle": "撤销本轮中仍然有效的更改",
+      "deleteCreated": "删除新建文件",
+      "deleteCreatedTitle": "删除本轮创建的文件",
+      "pickTurn": "选择轮次",
+      "turnFallback": "第 {{index}} 轮",
+      "fileCount": "{count, plural, one {# 个文件} other {# 个文件}}",
+      "turnCount": "{count, plural, one {# 轮} other {# 轮}}",
+      "expandFile": "显示 {{path}} 中的更改",
+      "collapseFile": "隐藏 {{path}} 中的更改",
+      "empty": "此对话中还没有文件更改。",
+      "unchangedLines": "{count, plural, one {# 行未更改} other {# 行未更改}}",
+      "openInGit": "在 Git 中打开",
+      "wrapLines": "自动换行长行",
+      "combined": "全部轮次合并",
+      "showFullLine": "{count, plural, one {… 显示整行（# 个字符）} other {… 显示整行（# 个字符）}}",
+      "foldLine": "折叠此行",
+      "badgeNew": "新建",
+      "badgeDeleted": "已删除",
+      "openAll": "打开所有文件",
+      "closeAll": "关闭所有文件",
+      "filterFiles": "筛选文件",
+      "noFilterMatch": "没有与此筛选条件匹配的文件。",
+      "clearFilter": "清除筛选"
+    },
+    "modeMenu": {
+      "executeDescription": "在项目中工作：在你的权限范围内运行工具并修改文件。",
+      "planDescription": "研究任务并编写计划。不修改项目。",
+      "thinkingDescription": "探索或解释一个问题。不修改项目。",
+      "executeOnly": "此提供商只能在 [[canon:execute]] 模式下运行。",
+      "nextMode": "下一个模式（在消息框中）",
+      "changed": "{{mode}} 模式"
+    },
+    "fileOpen": {
+      "browser": "在 ADDOM 浏览器中打开",
+      "systemBrowser": "在系统浏览器中打开"
     }
   },
   "toolApprovalOverlay": {
-    "header": {
-      "title": "人工智能想要：",
-      "reviewFileChanges": "查看提议的文件更改，然后批准或拒绝",
-      "reviewDiff": "查看下面的差异，然后批准或拒绝",
-      "approveFilesystem": "批准在您的文件系统上允许此操作",
-      "expiresIn": "到期时间为 {{time}}"
-    },
     "footer": {
-      "expired": "Approval expired",
-      "enterDisabled": "输入快捷方式已禁用以提升审批权限",
-      "shortcuts": "快捷键：输入允许，Esc拒绝",
-      "submitting": "Submitting approval..."
+      "expired": "批准已过期",
+      "submitting": "正在提交批准…"
     },
     "actions": {
       "deny": "拒绝 (Esc)",
-      "allowForSession": "允许会话",
-      "allowForSessionTitle": "如果支持，允许并记住当前应用程序会话的此批准",
-      "openGuardrails": "Open Guardrails settings",
-      "openGuardrailsTitle": "Cancel this approval and open Guardrails settings",
-      "allowHostFallback": "允许主机回退",
-      "allowHostFallbackTitle": "允许主机回退（一次性）",
-      "allowHostFullAccessThisTurn": "允许主机完全访问（本轮）",
-      "allowHostFullAccessThisTurnTitle": "允许主机在本回合的剩余时间内完全访问",
-      "allowHostFullAccess": "允许主机完全访问",
-      "allowHostFullAccessTitle": "允许主机完全访问（一次性）",
-      "allowWslCompatibility": "允许WSL兼容运行",
-      "allowWslCompatibilityTitle": "允许一次性 WSL 兼容性运行",
-      "allowDisabledWslTitle": "为此命令使用显式 WSL 兼容性批准",
-      "allowDisabledHostTitle": "为此命令使用显式主机完全访问操作",
-      "allowTitle": "允许（输入）",
-      "allowDisabled": "允许（禁用）",
-      "allowCaution": "允许（警告）",
-      "allow": "允许"
+      "openGuardrailsTitle": "拒绝此请求并打开 设置 › 安全约束。",
+      "allowHostFallbackTitle": "在隔离环境之外，在你的电脑上运行此安装一次。",
+      "allowHostFullAccessThisTurnTitle": "在本轮结束前，以对你电脑的完全访问权限运行命令。",
+      "allowHostFullAccessTitle": "以对你电脑的完全访问权限运行此命令一次。",
+      "allowWslCompatibilityTitle": "在 WSL 中运行此安装一次。",
+      "allowTitle": "允许（Enter）",
+      "alwaysAllowCommandTitle": "在此项目中直接运行这条命令，不再询问。可随时在“设置 > 安全”中移除。",
+      "allowRestOfTurnTitle": "本轮中后续的项目命令不再询问直接运行。网络访问、安装以及项目之外的操作仍会询问。",
+      "allowBrowserRestOfTurnTitle": "允许在本轮中对同一来源执行常规浏览器操作。上传、JavaScript 和录制仍需单独批准。",
+      "allowFetchRestOfTurnTitle": "在本轮中获取此网站的其他页面时不再询问。其他网站仍需批准。",
+      "confirmOnceTitle": "仅允许这一次操作。下次仍会询问。"
     },
     "review": {
-      "grantedRoot": "授予根权限",
+      "grantedRoot": "允许的文件夹",
       "empty": "此批准请求中未包含任何文件更改。",
       "file": "文件",
-      "unknownPath": "（未知路径）",
+      "unknownPath": "（未提供路径）",
       "noDiff": "没有为此文件更改提供差异。"
     },
     "policy": {
-      "runCommandTitle": "运行命令策略",
-      "browserActionTitle": "浏览器操作策略",
-      "warnings": "警告",
-      "hints": "提示",
-      "explicitHostElevation": "需要显式主机提升",
-      "explicitHostElevationDescription": "此命令超出了 `workspace_safe` 策略。使用专用的一次性 host_full_access 操作继续。",
-      "explicitWslApproval": "需要明确的 WSL 兼容性批准",
-      "explicitWslApprovalDescription": "WSL 不是安全边界。此批准承认与主机文件系统可访问性的兼容性运行，而不是包含的 sandbox。"
+      "terminalVisibleOpen": "批准后，ADDOM 会在此聊天中打开一个可见的终端。助手会继续使用同一个终端。",
+      "terminalVisibleReuse": "使用此聊天中已打开的终端（{{sessionId}}）。"
     },
     "diff": {
       "file": "文件",
       "newFile": "新文件",
       "noChanges": "未检测到任何变化。"
     },
-    "risk": {
-      "readOnly": "只读",
-      "writesFile": "写入文件",
-      "runsCode": "运行代码"
-    },
     "intent": {
-      "runCommand": "Run command",
-      "localShell": "Run local shell command",
-      "openTerminal": "Open terminal",
-      "useTerminal": "Use terminal",
-      "useBrowser": "Use browser",
-      "reviewFileChanges": "Review file changes",
-      "createDirectory": "Create directory",
-      "scopeSandboxUnavailable": "Sandbox unavailable; host fallback is available.",
-      "scopeInstallSandbox": "Runs in the install sandbox.",
-      "scopeHostAccess": "Requires host access.",
-      "scopeWorkspaceShell": "Runs in the workspace shell.",
-      "scopeBrowserTarget": "Target: {{target}}",
-      "scopeTerminalHostPath": "Opens against a host path.",
-      "scopeWorkingDirectory": "Working directory: {{cwd}}",
-      "warningExplicitHost": "This needs an explicit host access decision.",
-      "warningExplicitWsl": "WSL can reach host files. Use the explicit WSL action only if that is intended.",
-      "warningSandboxFallback": "The sandbox route is unavailable. Host fallback is a one-time exception.",
-      "warningPrivateNetwork": "This targets a local or private network address.",
-      "warningTerminalOutsideWorkspace": "This terminal opens outside the workspace."
+      "runCommand": "运行命令",
+      "localShell": "运行本地命令行命令",
+      "openTerminal": "打开终端",
+      "useTerminal": "使用终端",
+      "useBrowser": "使用浏览器",
+      "browser": {
+        "inspect": "检查页面",
+        "readText": "读取页面文本",
+        "click": "点击",
+        "type": "输入",
+        "press": "按键",
+        "findElements": "在页面中查找",
+        "listOptions": "列出选项",
+        "consoleMessages": "读取页面控制台",
+        "networkErrors": "读取网络错误",
+        "screenshot": "截取屏幕截图",
+        "scroll": "滚动",
+        "waitFor": "等待页面",
+        "pageInfo": "读取页面信息",
+        "fillForm": "填写表单",
+        "selectOption": "选择",
+        "hover": "指向",
+        "accessibilityTree": "读取页面结构",
+        "startRecording": "开始录制视频",
+        "doubleClick": "双击",
+        "rightClick": "右键单击",
+        "drag": "拖动",
+        "answerDialog": "回答页面的问题",
+        "answerDownload": "保存下载的文件"
+      },
+      "reviewFileChanges": "审查文件更改",
+      "createDirectory": "创建目录",
+      "closeTerminal": "关闭终端",
+      "readFile": "读取文件",
+      "outlineFile": "查看文件大纲",
+      "readFileLines": "读取文件行",
+      "searchInFile": "在文件中搜索",
+      "searchCode": "搜索代码",
+      "findFiles": "查找文件",
+      "listDirectory": "列出目录",
+      "readToolResult": "读取已保存的工具输出",
+      "readSource": "重新打开之前的来源",
+      "searchConversation": "搜索之前的对话",
+      "writeFile": "写入文件",
+      "editFile": "编辑文件",
+      "editFiles": "编辑多个文件",
+      "deleteFile": "删除文件",
+      "deletePlan": "删除计划",
+      "renameFile": "重命名文件",
+      "restoreFileVersion": "恢复文件版本",
+      "applyAgentChange": "应用智能体更改",
+      "gitStatus": "查看 Git 状态",
+      "gitDiff": "查看 Git 更改",
+      "gitLog": "查看 Git 历史",
+      "gitCommit": "提交更改",
+      "gitRestoreFile": "从 Git 恢复文件",
+      "fetchPage": "获取网页",
+      "webSearch": "搜索网络",
+      "listBackgroundJobs": "列出后台任务",
+      "stopBackgroundJob": "停止后台任务",
+      "listSkills": "列出技能",
+      "installSkill": "安装技能",
+      "delegateToAgents": "委派给智能体",
+      "grantAccess": "授予额外访问权限",
+      "scopeSandboxUnavailable": "隔离环境不可用；你可以改为在你的电脑上运行此安装。",
+      "scopeInstallSandbox": "在隔离环境中安装。",
+      "scopeInstallWsl": "在 WSL 中安装。",
+      "scopeHostAccess": "以对你电脑的完全访问权限运行，而不仅限于项目。",
+      "scopeOutsideProject": "项目之外：{{folder}}",
+      "scopeWorkspaceShell": "在项目文件夹中运行。",
+      "scopeBackground": "在后台启动，并在本轮结束后继续运行。",
+      "scopeBrowserTarget": "目标：{{target}}",
+      "scopeBrowserForm": "目标：{{target}}\n允许后也适用于此表单的其他字段。提交前会再次询问。",
+      "scopeTerminalHostPath": "在项目之外的文件夹中打开。",
+      "scopeWorkingDirectory": "工作目录：{{cwd}}",
+      "scopeCommitAll": "暂存所有更改，然后提交。",
+      "scopeCommitPaths": "暂存并提交：{{paths}}",
+      "scopeCommitStaged": "提交已暂存的更改。",
+      "warningExplicitHost": "以对你电脑的完全访问权限运行，而不仅限于项目。",
+      "warningExplicitWsl": "WSL 可以访问你电脑上的文件，因此不会隔离此安装。仅在你接受时允许。",
+      "warningPrivateNetwork": "此页面位于这台电脑或你的本地网络中。",
+      "warningFileUpload": "页面会收到此文件，并可能立即将其发送出去。",
+      "warningExecuteJs": "此脚本在页面中运行：它可以读取和更改页面显示的内容，并以页面身份发送请求。",
+      "scopeLocalServer": "访问本地服务器：{{target}}",
+      "scopeAddomData": "访问 ADDOM 受保护的数据文件夹。",
+      "saveAttachment": "保存附件",
+      "startAgents": "启动这些代理？",
+      "runWithoutCostLimit": "不设费用上限运行？",
+      "allowMoreSubagents": "允许更多子代理？",
+      "allowSubagents": "允许子代理？",
+      "allowMoreAgents": "允许更多代理？",
+      "instructionFile": {
+        "global": {
+          "change": "更改适用于所有项目的 ADDOM.md？",
+          "create": "创建适用于所有项目的 ADDOM.md？"
+        },
+        "agents": {
+          "change": "更改此项目的 AGENTS.md？",
+          "create": "创建此项目的 AGENTS.md？"
+        },
+        "project": {
+          "change": "更改此项目的 ADDOM.md？",
+          "create": "创建此项目的 ADDOM.md？"
+        }
+      },
+      "warningDownload": "将此网站的文件保存到你的“下载”文件夹。"
     },
     "production": {
-      "deny": "Deny",
-      "allowForSession": "Allow for session",
-      "openGuardrails": "Settings",
-      "allowHostFallback": "Host fallback",
-      "allowHostFullAccessThisTurn": "Host this turn",
-      "allowHostFullAccess": "Host once",
-      "allowWslCompatibility": "WSL once",
-      "allowDisabled": "Choose explicit action",
-      "allowCaution": "Allow",
-      "allow": "Allow",
-      "explicitActionRequired": "Use an explicit approval action for this request.",
-      "browserRisk": "External action",
-      "reviewRisk": "Review",
-      "details": "Details",
-      "requestData": "Request data"
+      "deny": "拒绝",
+      "openGuardrails": "拒绝并打开安全约束",
+      "allowHostFallback": "在我的电脑上运行",
+      "allowHostFullAccessThisTurn": "本轮允许",
+      "allowHostFullAccess": "允许一次",
+      "allowWslCompatibility": "在 WSL 中允许一次",
+      "allow": "允许",
+      "details": "详情",
+      "alwaysAllowCommand": "始终允许此命令",
+      "allowRestOfTurn": "本轮允许",
+      "allowSiteRestOfTurn": "本轮允许此网站",
+      "allowOnce": "允许一次",
+      "confirmOnceWarning": "删除或移动项目外的文件。ADDOM 在任何模式下每次都会询问。",
+      "confirmOnceWarnings": {
+        "projectWipe": "可能删除项目文件或重写 Git 历史。在 Ask 和 Autonomy 模式下 ADDOM 每次都会询问，本轮授权不会涵盖此操作。",
+        "publish": "会发布到项目之外。在 Ask 和 Autonomy 模式下 ADDOM 每次都会询问。",
+        "hostConfiguration": "会更改系统设置、服务或计划任务。在 Ask 和 Autonomy 模式下 ADDOM 每次都会询问。",
+        "processStop": "停止一个正在运行的进程，该进程可能不是 ADDOM 启动的。在 Ask 和 Autonomy 模式下每次都会询问。",
+        "processStopOwn": "停止由 ADDOM 启动的 {{job}}。在 Ask 和 Autonomy 模式下每次都会询问。",
+        "dataFolder": "会使用 ADDOM 自己的数据文件夹。在 Ask 和 Autonomy 模式下 ADDOM 每次都会询问。",
+        "unresolvedDelete": "删除或移动一个只有在命令运行时 ADDOM 才能确定的路径。ADDOM 在任何模式下每次都会询问。",
+        "generic": "对于此类操作，ADDOM 每次都会询问。",
+        "delegation": "你的选择仅适用于此请求。"
+      }
     },
-    "productionPolicy": {
-      "command": "Command policy",
-      "browser": "Browser policy",
-      "terminal": "Terminal policy",
-      "hostAccessRequired": "Host access required",
-      "hostAccessDescription": "Use an explicit host action if this should run outside workspace-safe limits.",
-      "wslCompatibility": "WSL compatibility",
-      "wslDescription": "WSL can reach host files. Use the WSL action only when that is intended.",
-      "notes": "Notes"
+    "expiresIn": "{{time}} 后自动拒绝",
+    "inline": {
+      "ariaLabel": "需要批准：{{label}}",
+      "announce": "需要批准：{{label}}。按 Enter 允许，按 Esc 拒绝。",
+      "moreWaiting": "此对话中还有待处理的请求：{{count}}",
+      "askedByAgent": "请求来自智能体：{{name}}",
+      "askedByUnnamedAgent": "请求来自智能体"
+    },
+    "plainDetails": {
+      "touch": {
+        "folder": "文件夹：{{value}}",
+        "outside": "项目之外：{{value}}",
+        "network": "网络：{{value}}",
+        "packages": "软件包：{{value}}"
+      },
+      "reason": {
+        "outsideDelete": "会删除项目之外的内容。",
+        "unresolvedDelete": "它会删除或移动只有在命令运行时 ADDOM 才能确定的内容。",
+        "outsideChange": "会修改项目之外的文件。",
+        "outsidePath": "会使用项目之外的路径。",
+        "outsideFolder": "会在项目之外的文件夹中运行。",
+        "dataFolder": "访问 ADDOM 受保护的数据文件夹。禁止访问已保存密钥的保管库。",
+        "unknownCommand": "此命令不在 ADDOM 已知安全命令列表中。",
+        "network": "可能会连接互联网。",
+        "privateNetwork": "会连接本地或私有网络地址。",
+        "systemInstall": "会为整个系统安装软件。",
+        "projectInstall": "会为此项目安装软件包。",
+        "packageDownload": "可能会下载并运行软件包。",
+        "privileged": "需要管理员权限，或会更改系统。",
+        "gitMetadata": "会更改 Git 历史或设置。",
+        "projectWipe": "可能会清空项目或改写 Git 历史。",
+        "publish": "会向这台电脑之外发布内容。",
+        "hostConfiguration": "会更改系统配置，例如环境变量、注册表、服务或计划任务。",
+        "processStop": "它会停止正在运行的进程。",
+        "longRunning": "会在后台持续运行。",
+        "generic": "你当前的权限模式会在此类操作前询问。"
+      }
+    },
+    "delegation": {
+      "agentCount": "本次请求的代理数：{{agents}}。",
+      "subagentStep": "允许的子代理数：{{step}}。",
+      "settingStep": "你的设置：{{step}}。",
+      "stepOff": "关闭",
+      "stepVeryHigh": "很高",
+      "raiseAgents": "本次请求已用完所有额外代理（{{used}}）。允许后上限提高到 {{next}}。",
+      "unpricedRoutes": "{{routes}} 的价格未知，因此无法应用你的费用上限。允许后将不带该上限运行此请求；其他限制保持不变。"
+    },
+    "repeatedCall": {
+      "warning": "在 ADDOM 告知结果没有变化后，模型仍连续 {{count}} 次进行了同一调用。",
+      "continue": "再继续一轮",
+      "continueTitle": "再运行一次此调用。如果模型再次重复，ADDOM 会再次询问。",
+      "endTurn": "结束本轮",
+      "endTurnTitle": "结束本轮 (Esc)"
+    },
+    "instructionFile": {
+      "keptOutOfGit": "不纳入 git。",
+      "onlyBlankLines": "仅空行或空白发生变化。",
+      "willKeepOutOfGit": "ADDOM 会将其排除在 git 之外。",
+      "trackedByGit": "git 跟踪此文件，因此可以提交此更改。",
+      "notIgnoredByGit": "git 不会忽略此文件。",
+      "partial": "并未显示所有更改的行。",
+      "showWhole": "显示更改后的完整文件",
+      "hideWhole": "隐藏完整文件"
     }
   },
   "common": {
     "close": "关闭",
     "clear": "清除",
     "clearAll": "全部清除",
-    "cancel": "取消"
+    "cancel": "取消",
+    "no": "否",
+    "saveFailed": "无法保存",
+    "saving": "正在保存...",
+    "yes": "是"
   },
   "errorBoundary": {
     "technicalDetails": "技术详情",
@@ -1505,116 +2305,6 @@
       "retry": "重试面板"
     }
   },
-  "settingsInstructions": {
-    "title": "使用ADDOM",
-    "updated": "最后更新 {{date}}",
-    "description": "有关当前 ADDOM 行为、安全默认值以及需要复习时查看位置的简明指南。",
-    "sections": {
-      "chat-modes": {
-        "title": "Chat 模式",
-        "items": {
-          "0": "`[[canon:execute]]` 允许 ADDOM 使用所选 [[canon:permission_mode]]（`[[canon:ask]]`、`[[canon:autonomy]]` 或 `[[canon:full_access]]`）下启用的工具。",
-          "1": "`[[canon:plan]]` 无需使用转向工具，专注于选项、问题和后续步骤。",
-          "2": "`[[canon:thinking]]` 用于集思广益和权衡，无需工具执行。",
-          "3": "选择 `[[canon:implement_plan]]` 在发送前将 chat 切换回 `[[canon:execute]]`。"
-        }
-      },
-      "tool-approvals": {
-        "title": "工具批准",
-        "items": {
-          "0": "`[[canon:ask]]` 在危险操作之前进行提示，`[[canon:autonomy]]` 抑制例行提示，`[[canon:full_access]]` 授予回合的主机级工具执行权。",
-          "1": "即使在 `[[canon:full_access]]` 中，破坏性命令阻止列表仍然适用于明显危险的主机操作。",
-          "2": "命令请求在运行之前会根据您的命令安全策略进行检查。",
-          "3": "后台命令出现在 `[[canon:background_jobs]]` 中，您可以在其中检查或停止它们。"
-        }
-      },
-      "memory": {
-        "title": "Memory 行为",
-        "items": {
-          "0": "项目 memory 在 SQLite 中本地存储注释、摘要和自动记录的上下文。",
-          "1": "旧的自动日志可以在您在“设置”中设置的阈值之后进行压缩。",
-          "2": "压缩条目会被存档，不会被删除，并且仍然可以查看。",
-          "3": "Memory 活动在 chat 和 Memory 面板中可见。"
-        }
-      },
-      "continuity": {
-        "title": "[[canon:continuity_engine]]",
-        "items": {
-          "0": "连续性跟踪目标、决策、开环、错误和跨轮的文件引用。",
-          "1": "其检索范围默认为`thread + project`，可以在“设置”中进行调整。",
-          "2": "`economy`、`balanced` 和 `deep` 等配置文件控制注入的连续性程度。",
-          "3": "当检索、数据包构建或压缩运行时，连续性事件会出现在时间线中。",
-          "4": "当新的转弯似乎与既定的上下文发生冲突时，漂移检查可以发出警告。"
-        }
-      },
-      "artifacts": {
-        "title": "[[canon:artifacts]] 行为",
-        "items": {
-          "0": "每个批准的 AI 文件写入都会为该文件创建一个工件修订。",
-          "1": "[[canon:artifacts]] 支持差异审查、回滚/应用和修订元数据。",
-          "2": "工件上下文可以包括有限的修订历史记录，而不仅仅是最新版本。"
-        }
-      },
-      "workspace": {
-        "title": "[[canon:workspace]] 持久性",
-        "items": {
-          "0": "项目、threads 和时间线事件在 SQLite 中本地保留。",
-          "1": "切换 provider 或 model 会保持活动的 thread 并可以提供上下文引导操作。",
-          "2": "复位控件支持thread级、项目级和全workspace清除。"
-        }
-      },
-      "commands": {
-        "title": "[[canon:background_jobs]]",
-        "items": {
-          "0": "长时间运行的任务（例如开发服务器、观察程序和分离的 OpenAI 响应）可能会在后台运行，以便 chat 可以继续。",
-          "1": "使用 `[[canon:background_jobs]]` 检查输出、停止任务或检查后台活动。",
-          "2": "保留的命令输出被修剪以保持时间线响应。"
-        }
-      },
-      "command-palette": {
-        "title": "[[canon:command_palette]]",
-        "items": {
-          "0": "使用 `Ctrl+Shift+P` 打开全局 `[[canon:command_palette]]`，以搜索 ADDOM 中的操作。",
-          "1": "使用 `Up` 和 `Down` 进行导航，使用 `Enter` 进行运行，使用 `Esc` 进行关闭。",
-          "2": "可按标题和别名搜索命令，例如 `switch project`、`autofix` 或 `outline`。",
-          "3": "禁用的命令保持可见是有原因的，例如没有活动的 thread 或没有打开的编辑器选项卡。",
-          "4": "当搜索为空时，会显示最近的命令，以实现更快的重复工作流程。"
-        }
-      },
-      "streaming-responses": {
-        "title": "流式响应",
-        "items": {
-          "0": "助理答案作为响应块流入 chat，而不是等待整个回合完成。",
-          "1": "块大小和节奏取决于 provider 和 model，并不是精确的 tokenizer 单位。",
-          "2": "ADDOM 平滑 UI 中的块传输，以减少闪烁，同时保留实时进度。",
-          "3": "推理文本仅在 provider 暴露时出现； ADDOM并不捏造隐藏的思路。"
-        }
-      },
-      "runbook": {
-        "title": "转[[canon:runbook]] 透明",
-        "items": {
-          "0": "每个 model 回合都按时间顺序分组为 chat 中折叠的 `Turn [[canon:runbook]]`。",
-          "1": "[[canon:runbook]] 包括批准、命令步骤、文件更改、使用更新和转向状态。",
-          "2": "文件写入轮次显示 `Files changed` 卡，其中包含每个文件 +/- 计数、预览和审核操作。",
-          "3": "撤消操作包括冲突防护（例如 `Changed since this turn`），以避免不安全的恢复。",
-          "4": "UI 中显示的推理文本仅限 provider； ADDOM从不编造隐藏的思维链。"
-        }
-      },
-      "moa": {
-        "title": "[[canon:moa]]模式",
-        "items": {
-          "0": "`[[canon:moa]]` 委派并行代理任务，而协调器保留最终权力。",
-          "1": "代理角色在“设置”中配置，并且可以使用模板作为可编辑的起点。",
-          "2": "委派强制实施任务上限、超时、token 预算和输出截断等限制。",
-          "3": "预算警告可能需要在进行昂贵的授权之前做出明确的选择。",
-          "4": "代理文件写入是可选的，默认情况下禁用，并且 staged 作为工件建议而不是直接磁盘写入。",
-          "5": "只有协调器才能通过显式应用操作最终确定 staged 代理修订。",
-          "6": "[[canon:moa]] 生命周期事件在 [[canon:runbook]] 和 [[canon:moa]] 面板中均可见。",
-          "7": "[[canon:moa]] 比单代理轮次消耗的 tokens 多得多，因此请监控策略和使用指标。"
-        }
-      }
-    }
-  },
   "commandPalette": {
     "searchPlaceholder": "输入命令或搜索...",
     "results": {
@@ -1630,45 +2320,51 @@
     "categories": {
       "ariaLabel": "命令类别",
       "navigation": "导航",
-      "chat": "Chat",
+      "chat": "聊天",
       "editor": "编辑",
-      "memory": "Memory",
-      "terminal": "Terminal"
+      "memory": "注入Memory",
+      "terminal": "终端"
     },
     "empty": {
       "title": "没有与您的搜索匹配的命令。",
       "description": "尝试不同的关键字或别名。"
     },
     "hint": {
-      "enter": "进入"
+      "enter": "Enter 键"
     },
     "reasons": {
       "open_a_project_first": "首先打开一个项目",
-      "no_active_thread": "无活动 thread",
+      "no_active_thread": "无活动 对话",
       "thread_has_no_messages_yet": "[[canon:thread]] 还没有消息",
-      "open_select_a_thread_first": "首先打开/选择一个thread",
+      "open_select_a_thread_first": "首先打开/选择一个对话",
       "direct_agents_are_only_available_in_execute_mode": "代理仅在[[canon:execute]]模式下可用",
       "enable_moa_first": "首先启用[[canon:moa]]",
       "wait_for_the_current_response_to_finish": "等待当前响应完成",
-      "provider_model_switch_context_banner_is_not_active": "Provider/model 切换上下文横幅未激活",
+      "provider_model_switch_context_banner_is_not_active": "切换提供商或模型后即可使用",
       "open_a_file_in_editor_first": "首先在编辑器中打开文件",
       "open_a_markdown_file_in_editor_first": "首先在编辑器中打开 Markdown 文件",
       "open_the_editor_and_select_code_first": "打开编辑器并首先选择代码",
       "formatting_is_unavailable_for_the_current_file": "当前文件无法格式化",
       "code_actions_are_unavailable_for_the_current_file": "代码操作对当前文件不可用",
-      "no_terminal_session_selected": "No terminal session selected",
-      "terminal_session_is_not_running": "Terminal session is not running",
-      "terminal_is_already_controlled_by_you": "Terminal is already controlled by you",
-      "terminal_is_already_controlled_by_ai": "Terminal is already controlled by AI",
-      "terminal_is_not_controlled_by_you": "Terminal is not controlled by you",
-      "terminal_is_not_controlled_by_ai": "Terminal is not controlled by AI",
-      "terminal_cannot_be_interrupted": "Terminal cannot be interrupted",
-      "terminal_cannot_be_closed": "Terminal cannot be closed",
-      "terminal_cannot_be_terminated": "Terminal cannot be terminated",
-      "no_terminal_dock_open": "No terminal dock open"
+      "no_terminal_session_selected": "未选择终端会话",
+      "terminal_session_is_not_running": "终端会话未运行",
+      "terminal_is_already_controlled_by_you": "终端已由您控制",
+      "terminal_is_already_controlled_by_ai": "终端已由 AI 控制",
+      "terminal_is_not_controlled_by_you": "终端未由您控制",
+      "terminal_is_not_controlled_by_ai": "终端未由 AI 控制",
+      "terminal_cannot_be_interrupted": "无法中断终端",
+      "terminal_cannot_be_closed": "无法关闭终端",
+      "terminal_cannot_be_terminated": "无法终止终端",
+      "no_terminal_dock_open": "未打开终端面板"
     },
     "commands": {
       "nav": {
+        "toggleProjects": {
+          "title": "显示或隐藏项目列表"
+        },
+        "toggleSidePanel": {
+          "title": "显示或隐藏侧边面板"
+        },
         "chat": {
           "title": "转到 Chat"
         },
@@ -1676,7 +2372,7 @@
           "title": "前往编辑器"
         },
         "artifacts": {
-          "title": "转到 [[canon:artifacts]]"
+          "title": "转到 产出文件"
         },
         "memory": {
           "title": "转到 Memory"
@@ -1687,59 +2383,57 @@
         "openProjectFolder": {
           "title": "打开项目文件夹"
         },
-        "sidebar": {
-          "toggle": {
-            "expandTitle": "展开侧边栏",
-            "collapseTitle": "折叠侧边栏"
-          }
-        },
         "projectEntry": {
-          "title": "Open Projects"
+          "title": "打开项目"
+        },
+        "shortcuts": {
+          "title": "键盘快捷键"
         }
       },
       "chat": {
         "thread": {
           "new": {
-            "title": "新款Thread"
+            "title": "新建对话"
           },
           "rename": {
-            "title": "重命名当前 Thread"
+            "title": "重命名当前 对话"
           },
           "delete": {
-            "title": "删除当前Thread"
+            "title": "删除当前对话"
           },
           "clear": {
             "title": "清除当前对话"
           }
         },
         "focusComposer": {
-          "title": "焦点 Chat 作曲家"
+          "title": "聚焦聊天输入框"
         },
         "jumpToLatest": {
           "title": "跳转至最新消息"
         },
         "openThreadSelector": {
-          "title": "打开 Thread 选择器"
+          "title": "打开 对话 选择器"
+        },
+        "openTerminal": {
+          "title": "打开终端"
+        },
+        "openGit": {
+          "title": "打开 Git"
+        },
+        "openChanges": {
+          "title": "打开更改"
+        },
+        "openBrowser": {
+          "title": "打开浏览器"
         },
         "openBackgroundJobs": {
-          "title": "打开[[canon:background_jobs]]"
+          "title": "打开命令"
         },
         "openDirectAgents": {
           "title": "打开直接代理菜单"
         },
         "toggleMoa": {
           "title": "切换 [[canon:moa]] 模式"
-        },
-        "inject": {
-          "memory": {
-            "title": "将 Memory 注入 Chat"
-          },
-          "artifacts": {
-            "title": "将 [[canon:artifacts]] 注入 Chat"
-          },
-          "both": {
-            "title": "注入Memory + [[canon:artifacts]]"
-          }
         }
       },
       "editor": {
@@ -1747,7 +2441,7 @@
           "title": "格式化文档"
         },
         "fixAutofixable": {
-          "title": "修复 Auto 可修复的问题"
+          "title": "修复可自动修复的问题"
         },
         "toggleProblemsPanel": {
           "title": "切换问题面板"
@@ -1779,68 +2473,145 @@
         }
       },
       "memory": {
-        "exportProjectJson": {
-          "title": "导出项目上下文 JSON",
-          "alerts": {
-            "failedTitle": "导出失败",
-            "failedMessage": "无法导出上下文 JSON：{{error}}",
-            "completedTitle": "导出完成",
-            "completedMessage": "导出上下文 JSON。\n\n文件：{{filePath}}\nMemory 节点：{{memoryNodeCount}}\n工件文件：{{artifactFileCount}}\n神器修订版：{{artifactRevisionCount}}"
-          }
-        },
         "openPanel": {
-          "title": "Open notes panel"
+          "title": "打开记忆面板"
         }
       },
       "terminal": {
         "focus": {
-          "title": "Focus Terminal"
+          "title": "聚焦终端"
         },
         "new": {
-          "title": "New Terminal"
+          "title": "新建终端"
         },
         "browseSessions": {
-          "title": "Browse Terminal Sessions"
+          "title": "浏览终端会话"
         },
         "takeOver": {
-          "title": "Take Over Terminal"
+          "title": "接管终端"
         },
         "handBack": {
-          "title": "Hand Back Terminal to AI"
+          "title": "允许 AI 使用此 shell"
         },
         "interrupt": {
-          "title": "Interrupt Terminal"
+          "title": "中断终端"
         },
         "close": {
-          "title": "Close Terminal Session"
+          "title": "关闭终端会话"
         },
         "hide": {
-          "title": "Hide Terminal Dock"
+          "title": "隐藏终端面板"
         }
       }
+    },
+    "searchAriaLabel": "搜索命令",
+    "title": "命令面板"
+  },
+  "agentReport": {
+    "findings": "发现",
+    "recommendations": "建议",
+    "stagedChanges": "已准备的更改",
+    "scorecard": "评分",
+    "summary": "摘要",
+    "finding": "发现",
+    "file": "文件",
+    "evidence": "依据",
+    "suggestion": "建议",
+    "priority": "优先级",
+    "rationale": "理由",
+    "change": "更改",
+    "score": "分数",
+    "recommendationNumber": "建议 {number}",
+    "changeNumber": "更改 {number}",
+    "scoreNumber": "分数 {number}",
+    "level": {
+      "info": "信息",
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "critical": "严重"
+    },
+    "changeType": {
+      "create": "创建",
+      "update": "更新",
+      "delete": "删除",
+      "rename": "重命名"
     }
   },
   "executionStream": {
-    "showEarlier": "显示 {{count}} 较早事件{{suffix}}",
+    "evidence": {
+      "command": "命令",
+      "path": "路径",
+      "query": "查询",
+      "url": "网址",
+      "input": "输入",
+      "output": "输出",
+      "stderr": "错误输出",
+      "outputStream": "输出 ({{stream}})",
+      "outputRetention": "保留的输出",
+      "outputRetentionDetail": "此有限预览中省略了较早的输出。",
+      "result": "结果",
+      "resultMissing": "此步骤没有记录结果。",
+      "exitCode": "退出代码",
+      "duration": "耗时",
+      "approvalWait": "等待批准",
+      "jumpToLatest": "跳到最新",
+      "backgroundStarted": "已在后台启动 · 任务 {{job}}"
+    },
+    "status": {
+      "deniedByYou": "你已拒绝",
+      "approvalExpired": "批准已过期",
+      "actionDenied": "操作被拒绝",
+      "delegationOff": "代理任务委派已关闭",
+      "budgetReached": "已达预算",
+      "notAvailable": "此代理不可用",
+      "running": "正在运行",
+      "succeeded": "成功",
+      "failed": "失败",
+      "cancelled": "已取消",
+      "interrupted": "已中断",
+      "completed": "已完成",
+      "working": "正在处理…",
+      "waitingForYou": "等待你的决定",
+      "noActions": "未执行任何操作",
+      "outputLimitReached": "已达到输出上限",
+      "loadingModel": "正在加载模型…",
+      "readingConversation": "正在读取对话…"
+    },
+    "showEarlier": "显示之前的事件（{{total}}）",
     "thought": {
       "verb": "推理",
-      "briefly": "片刻",
       "show": "显示推理",
-      "hide": "隐藏推理"
+      "hide": "隐藏推理",
+      "thinking": "思考中…"
     },
     "transport": {
       "startingTurn": "起始回合"
     },
     "compaction": {
-      "requested": "正在压缩上下文...",
       "running": "正在压缩上下文...",
-      "applied": "OpenAI 压实应用",
-      "failed": "OpenAI 压缩失败",
-      "milestoneTitle": "在下一轮之前压缩上下文",
+      "failedTitle": "上下文压缩失败",
+      "milestoneTitle": "上下文已压缩",
       "milestoneDetail": {
-        "codexThreadCompaction": "Codex 账户 thread 压实",
-        "providerServerSide": "OpenAI 服务器端压缩",
-        "manualServerSide": "OpenAI 手动服务器端压缩"
+        "localSummary": "本地连续性摘要",
+        "stepsSummarized": "已总结 {{count}} 个步骤",
+        "stepsSummarizedOne": "已总结 1 个步骤"
+      },
+      "notice": {
+        "tokens": "{{before}} → {{after}} 个令牌",
+        "summaryLabel": "压缩摘要",
+        "estimateHint": "≈ 表示对已准备上下文的估算。",
+        "part": "第 {{n}} 部分，共 {{total}} 部分"
+      },
+      "automaticTitle": "已自动压缩上下文",
+      "manualTitle": "已手动压缩上下文",
+      "label": {
+        "contextCompacted": "已压缩上下文（已总结 {{count}} 个较早的步骤）",
+        "contextCompactedOne": "已压缩上下文（已总结 1 个较早的步骤）"
+      },
+      "wait": {
+        "waiting": "压缩正在等待提供方的速率限制解除",
+        "retryIn": "{{count}} 秒后重试"
       }
     },
     "progress": {
@@ -1851,21 +2622,22 @@
       "screenshot": "截取屏幕截图",
       "runningTool": "运行{{toolName}}",
       "working": "在职的",
-      "terminalOpen": "Opening terminal",
-      "terminalOpenNamed": "Opening {{terminalLabel}}",
-      "terminalRead": "Reading terminal output",
-      "terminalReadNamed": "Reading output from {{terminalLabel}}",
-      "terminalAttach": "Reusing terminal session",
-      "terminalWrite": "Writing to terminal",
-      "terminalWriteNamed": "Writing to {{terminalLabel}}",
-      "terminalWait": "Waiting for terminal output",
-      "terminalWaitNamed": "Waiting for output from {{terminalLabel}}",
-      "terminalResize": "Resizing terminal session",
-      "terminalResizeNamed": "Resizing {{terminalLabel}}",
-      "terminalSignal": "Signaling terminal session",
-      "terminalSignalNamed": "Signaling {{terminalLabel}}",
-      "terminalClose": "Closing terminal session",
-      "terminalCloseNamed": "Closing {{terminalLabel}}"
+      "terminalOpen": "正在打开终端",
+      "terminalOpenNamed": "正在打开 {{terminalLabel}}",
+      "terminalRead": "正在读取终端输出",
+      "terminalReadNamed": "正在读取 {{terminalLabel}} 的输出",
+      "terminalAttach": "正在复用终端会话",
+      "terminalWrite": "正在写入终端",
+      "terminalWriteNamed": "正在写入 {{terminalLabel}}",
+      "terminalWait": "正在等待终端输出",
+      "terminalWaitNamed": "正在等待 {{terminalLabel}} 的输出",
+      "terminalResize": "正在调整终端会话大小",
+      "terminalResizeNamed": "正在调整 {{terminalLabel}} 的大小",
+      "terminalSignal": "正在向终端会话发送信号",
+      "terminalSignalNamed": "正在向 {{terminalLabel}} 发送信号",
+      "backgroundStop": "正在停止后台命令",
+      "terminalClose": "正在关闭终端会话",
+      "terminalCloseNamed": "正在关闭 {{terminalLabel}}"
     },
     "result": {
       "listDirectory": "上市 {{countPrefix}}in {{pathLabel}}",
@@ -1873,6 +2645,7 @@
       "writeFile": "写为 {{pathLabel}}",
       "editFile": "更新{{pathLabel}}",
       "readFile": "读取 {{pathLabel}}",
+      "fileOutline": "已查看大纲 {{pathLabel}}",
       "deleteFile": "已删除 {{pathLabel}}",
       "rollbackFile": "回滚 {{pathLabel}}",
       "renameFile": "更名为 {{oldPath}} 至 {{newPath}}",
@@ -1900,31 +2673,30 @@
       "commandDenied": "{{commandScope}} 中的命令被拒绝",
       "revisionApplyFailed": "修改应用失败",
       "revisionApplied": "已应用修订",
-      "planUpdated": "计划已更新",
-      "planUpdatedBatch": "计划已更新（{{count}} 项更改）",
       "genericToolResult": "{{toolName}} {{verb}}",
       "actionFinished": "动作完成",
       "ranCommand": "运行命令",
-      "terminalOpen": "Opened terminal",
-      "terminalOpenNamed": "Opened {{terminalLabel}}",
-      "terminalRead": "Read terminal output",
-      "terminalReadNamed": "Read output from {{terminalLabel}}",
-      "terminalAttach": "Reused terminal session in chat terminal dock",
-      "terminalAttachNamed": "Reused {{terminalLabel}} in chat terminal dock",
-      "terminalWrite": "Wrote to terminal",
-      "terminalWriteNamed": "Wrote to {{terminalLabel}}",
-      "terminalWait": "Waited for terminal output",
-      "terminalWaitNamed": "Waited for output in {{terminalLabel}}",
-      "terminalWaitMatched": "Matched expected terminal output",
-      "terminalWaitMatchedNamed": "Matched expected output in {{terminalLabel}}",
-      "terminalWaitTimedOut": "Timed out waiting for terminal output",
-      "terminalWaitTimedOutNamed": "Timed out waiting for {{terminalLabel}}",
-      "terminalResize": "Terminal session resized",
-      "terminalResizeNamed": "Resized {{terminalLabel}}",
-      "terminalSignal": "Terminal session signaled",
-      "terminalSignalNamed": "Signaled {{terminalLabel}}",
-      "terminalClose": "Closed terminal",
-      "terminalCloseNamed": "Closed {{terminalLabel}}"
+      "terminalOpen": "已打开终端",
+      "terminalOpenNamed": "已打开 {{terminalLabel}}",
+      "terminalRead": "已读取终端输出",
+      "terminalReadNamed": "已读取 {{terminalLabel}} 的输出",
+      "terminalAttach": "已在聊天终端面板中复用会话",
+      "terminalAttachNamed": "已在聊天终端面板中复用 {{terminalLabel}}",
+      "terminalWrite": "已写入终端",
+      "terminalWriteNamed": "已写入 {{terminalLabel}}",
+      "terminalWait": "已等待终端输出",
+      "terminalWaitNamed": "已等待 {{terminalLabel}} 的输出",
+      "terminalWaitMatched": "已匹配预期的终端输出",
+      "terminalWaitMatchedNamed": "已在 {{terminalLabel}} 中匹配预期输出",
+      "terminalWaitTimedOut": "等待终端输出超时",
+      "terminalWaitTimedOutNamed": "等待 {{terminalLabel}} 超时",
+      "terminalResize": "已调整终端会话大小",
+      "terminalResizeNamed": "已调整 {{terminalLabel}} 的大小",
+      "terminalSignal": "已向终端会话发送信号",
+      "terminalSignalNamed": "已向 {{terminalLabel}} 发送信号",
+      "backgroundStop": "已停止后台命令",
+      "terminalClose": "已关闭终端",
+      "terminalCloseNamed": "已关闭 {{terminalLabel}}"
     },
     "warning": {
       "compactionFailed": "上下文压缩失败",
@@ -1936,8 +2708,8 @@
     },
     "header": {
       "title": "执行流",
-      "show": "显示实时执行流",
-      "hide": "隐藏实时执行流",
+      "show": "显示执行详情",
+      "hide": "隐藏执行详情",
       "awaitingFirstEvent": "等待第一个活动",
       "eventCount": "{{count}} 事件{{suffix}}",
       "hiddenSummary": "显示最新的 {{visibleItemCount}} 事件。 {{hiddenItemCount}} 早期事件{{eventSuffix}} 已隐藏。",
@@ -1947,7 +2719,12 @@
         "completed": "完全的",
         "started": "开始了",
         "generic": "{{status}}"
-      }
+      },
+      "stoppedByYou": "已由你停止",
+      "failedSteps": "{count, plural, other {# 个步骤失败}}",
+      "fileCount": "{count, plural, one {# 个文件} other {# 个文件}}",
+      "showChanges": "显示更改",
+      "undone": "已撤销"
     },
     "output": {
       "openCopyOptions": "打开复制选项",
@@ -1955,23 +2732,12 @@
       "copyVisibleOutput": "复制可见输出",
       "copyPersistedPreview": "复制保留的预览",
       "commandOutput": "命令输出",
-      "showCommandOutput": "显示命令输出",
-      "hideCommandOutput": "隐藏命令输出",
       "truncated": "输出被截断"
     },
     "bridge": {
       "native": {
-        "activity": "Codex 应用程序服务器活动",
-        "webSearch": "Codex 应用程序服务器网络搜索",
-        "command": "Codex 应用程序服务器命令：{{commandName}}",
         "commandSummary": "{{total}} 个命令 · {{completed}} 个已完成 · {{failed}} 个失败",
-        "commandSummaryPending": "{{total}} 个命令 · 结果详情不可用",
-        "fileChangeOne": "Codex 应用程序服务器文件更改",
-        "fileChangeOther": "Codex 应用程序服务器文件更改",
-        "mcpTool": "Codex 应用程序服务器 MCP 工具：{{toolName}}",
-        "imageView": "Codex 应用程序服务器图像视图",
-        "planGenerated": "已生成 Codex 应用程序服务器计划",
-        "reviewMode": "Codex 审核模式活动"
+        "commandSummaryPending": "{{total}} 个命令 · 结果详情不可用"
       },
       "source": {
         "urlTitle": "来源：{{title}}",
@@ -1985,11 +2751,11 @@
         "hook": "钩子",
         "autoApprovalReview": "自动审批审核",
         "providerError": "提供商错误",
-        "input": "Provider 刀具输入：{{toolName}}",
-        "running": "Provider 工具运行：{{toolName}}",
-        "collectingInput": "正在收集 provider 工具输入...",
-        "imageGenerated": "由 OpenAI provider 工具生成的图像。",
-        "output": "Provider 刀具输出：{{toolName}}"
+        "input": "提供商刀具输入：{{toolName}}",
+        "running": "提供商工具运行：{{toolName}}",
+        "collectingInput": "正在收集提供商工具输入...",
+        "imageGenerated": "由 OpenAI 提供商工具生成的图像。",
+        "output": "提供商刀具输出：{{toolName}}"
       },
       "continuity": {
         "responseTracked": "OpenAI 跟踪响应：{{responseId}}",
@@ -2002,7 +2768,6 @@
         "recoveredStoredResponse": "从存储状态恢复最终响应",
         "storedRecoveryFailed": "存储响应恢复失败",
         "recovered": "重试后重新连接 {{attempt}}/{{maxAttempts}}",
-        "bypassed": "本回合使用标准 OpenAI 传输",
         "fallback": "回退到标准 OpenAI 流",
         "exhausted": "重新连接耗尽（{{attempt}}/{{maxAttempts}}）",
         "cancelled": "重新连接已取消（{{attempt}}/{{maxAttempts}}）"
@@ -2016,210 +2781,880 @@
         "noTextOutput": "OpenAI 后台响应已完成，没有文本输出。",
         "errorPrefix": "错误：{{message}}"
       }
+    },
+    "toolLabels": {
+      "verbs": {
+        "command": {
+          "active": "正在运行",
+          "completed": "已运行",
+          "failed": "失败"
+        },
+        "file_read": {
+          "active": "正在读取",
+          "completed": "已读取",
+          "failed": "读取失败"
+        },
+        "file_outline": {
+          "active": "正在查看大纲",
+          "completed": "已查看大纲",
+          "failed": "查看大纲失败"
+        },
+        "file_list": {
+          "active": "正在列出",
+          "completed": "已列出",
+          "failed": "列出失败"
+        },
+        "folder_create": {
+          "active": "正在创建文件夹",
+          "completed": "已创建文件夹",
+          "failed": "创建文件夹失败"
+        },
+        "file_write": {
+          "active": "正在写入",
+          "completed": "已写入",
+          "failed": "写入失败"
+        },
+        "file_edit": {
+          "active": "正在编辑",
+          "completed": "已编辑",
+          "failed": "编辑失败"
+        },
+        "file_delete": {
+          "active": "正在删除",
+          "completed": "已删除",
+          "failed": "删除失败"
+        },
+        "search": {
+          "active": "正在搜索",
+          "completed": "已搜索",
+          "failed": "搜索失败"
+        },
+        "conversation_search": {
+          "active": "正在搜索之前的对话：",
+          "completed": "已搜索之前的对话：",
+          "failed": "对话搜索失败"
+        },
+        "conversation_read": {
+          "active": "正在重新打开之前的来源",
+          "completed": "已重新打开之前的来源",
+          "failed": "无法重新打开之前的来源"
+        },
+        "tool_lookup": {
+          "active": "正在查找工具",
+          "completed": "已查找工具",
+          "failed": "查找工具失败"
+        },
+        "plan": {
+          "active": "正在更新计划",
+          "completed": "已更新计划",
+          "failed": "计划更新失败"
+        },
+        "plan_read": {
+          "active": "正在读取计划",
+          "completed": "已读取计划",
+          "failed": "读取计划失败"
+        },
+        "task_list": {
+          "active": "正在更新任务列表",
+          "completed": "已更新任务列表",
+          "failed": "任务列表更新失败"
+        },
+        "web_search": {
+          "active": "正在网上搜索：",
+          "completed": "已在网上搜索：",
+          "failed": "网页搜索失败"
+        },
+        "web": {
+          "active": "正在获取",
+          "completed": "已获取",
+          "failed": "获取失败"
+        },
+        "browser": {
+          "active": "正在使用浏览器",
+          "completed": "已使用浏览器",
+          "failed": "浏览器操作失败"
+        },
+        "agent": {
+          "active": "正在运行代理",
+          "completed": "已运行代理",
+          "failed": "代理失败"
+        },
+        "tool": {
+          "active": "正在运行工具",
+          "completed": "已运行工具",
+          "failed": "工具失败"
+        }
+      },
+      "fallbacks": {
+        "command": {
+          "active": "正在运行命令",
+          "completed": "已运行命令",
+          "failed": "命令失败"
+        },
+        "file_read": {
+          "active": "正在读取文件",
+          "completed": "已读取文件",
+          "failed": "读取文件失败"
+        },
+        "file_outline": {
+          "active": "正在查看文件大纲",
+          "completed": "已查看文件大纲",
+          "failed": "查看文件大纲失败"
+        },
+        "file_list": {
+          "active": "正在列出文件夹",
+          "completed": "已列出文件夹",
+          "failed": "列出文件夹失败"
+        },
+        "folder_create": {
+          "active": "正在创建文件夹",
+          "completed": "已创建文件夹",
+          "failed": "创建文件夹失败"
+        },
+        "file_write": {
+          "active": "正在写入文件",
+          "completed": "已写入文件",
+          "failed": "写入文件失败"
+        },
+        "file_edit": {
+          "active": "正在编辑文件",
+          "completed": "已编辑文件",
+          "failed": "编辑文件失败"
+        },
+        "file_delete": {
+          "active": "正在删除文件",
+          "completed": "已删除文件",
+          "failed": "删除文件失败"
+        },
+        "search": {
+          "active": "正在搜索文件",
+          "completed": "已搜索文件",
+          "failed": "搜索失败"
+        },
+        "conversation_search": {
+          "active": "正在搜索之前的对话",
+          "completed": "已搜索之前的对话",
+          "failed": "对话搜索失败"
+        },
+        "conversation_read": {
+          "active": "正在重新打开之前的来源",
+          "completed": "已重新打开之前的来源",
+          "failed": "无法重新打开之前的来源"
+        },
+        "tool_lookup": {
+          "active": "正在查找工具",
+          "completed": "已查找工具",
+          "failed": "查找工具失败"
+        },
+        "plan": {
+          "active": "正在更新计划",
+          "completed": "已更新计划",
+          "failed": "计划更新失败"
+        },
+        "plan_read": {
+          "active": "正在读取计划",
+          "completed": "已读取计划",
+          "failed": "读取计划失败"
+        },
+        "task_list": {
+          "active": "正在更新任务列表",
+          "completed": "已更新任务列表",
+          "failed": "任务列表更新失败"
+        },
+        "web_search": {
+          "active": "正在网上搜索",
+          "completed": "已在网上搜索",
+          "failed": "网页搜索失败"
+        },
+        "web": {
+          "active": "正在获取页面",
+          "completed": "已获取页面",
+          "failed": "获取页面失败"
+        },
+        "browser": {
+          "active": "正在使用浏览器",
+          "completed": "已使用浏览器",
+          "failed": "浏览器操作失败"
+        },
+        "agent": {
+          "active": "正在运行代理",
+          "completed": "已运行代理",
+          "failed": "代理失败"
+        },
+        "tool": {
+          "active": "正在运行工具",
+          "completed": "已运行工具",
+          "failed": "工具失败"
+        }
+      },
+      "stopped": {
+        "command": {
+          "cancelled": "已取消 · 命令",
+          "interrupted": "已中断 · 命令"
+        },
+        "file_read": {
+          "cancelled": "已取消 · 文件读取",
+          "interrupted": "已中断 · 文件读取"
+        },
+        "file_outline": {
+          "cancelled": "已取消 · 文件大纲",
+          "interrupted": "已中断 · 文件大纲"
+        },
+        "file_list": {
+          "cancelled": "已取消 · 文件夹列出",
+          "interrupted": "已中断 · 文件夹列出"
+        },
+        "folder_create": {
+          "cancelled": "已取消 · 文件夹创建",
+          "interrupted": "已中断 · 文件夹创建"
+        },
+        "file_write": {
+          "cancelled": "已取消 · 文件写入",
+          "interrupted": "已中断 · 文件写入"
+        },
+        "file_edit": {
+          "cancelled": "已取消 · 文件编辑",
+          "interrupted": "已中断 · 文件编辑"
+        },
+        "file_delete": {
+          "cancelled": "已取消 · 文件删除",
+          "interrupted": "已中断 · 文件删除"
+        },
+        "search": {
+          "cancelled": "已取消 · 搜索",
+          "interrupted": "已中断 · 搜索"
+        },
+        "conversation_search": {
+          "cancelled": "对话搜索已取消",
+          "interrupted": "对话搜索已中断"
+        },
+        "conversation_read": {
+          "cancelled": "来源查看已取消",
+          "interrupted": "来源查看已中断"
+        },
+        "tool_lookup": {
+          "cancelled": "已取消查找工具",
+          "interrupted": "查找工具已中断"
+        },
+        "plan": {
+          "cancelled": "已取消 · 计划更新",
+          "interrupted": "已中断 · 计划更新"
+        },
+        "plan_read": {
+          "cancelled": "已取消 · 计划读取",
+          "interrupted": "已中断 · 计划读取"
+        },
+        "task_list": {
+          "cancelled": "已取消 · 任务列表更新",
+          "interrupted": "已中断 · 任务列表更新"
+        },
+        "web_search": {
+          "cancelled": "已取消 · 网页搜索",
+          "interrupted": "已中断 · 网页搜索"
+        },
+        "web": {
+          "cancelled": "已取消 · 获取",
+          "interrupted": "已中断 · 获取"
+        },
+        "browser": {
+          "cancelled": "已取消 · 浏览器操作",
+          "interrupted": "已中断 · 浏览器操作"
+        },
+        "agent": {
+          "cancelled": "已取消 · 代理",
+          "interrupted": "已中断 · 代理"
+        },
+        "agent_start": {
+          "cancelled": "已取消 · 启动代理",
+          "interrupted": "已中断 · 启动代理"
+        },
+        "agent_wait": {
+          "cancelled": "已取消 · 等待代理",
+          "interrupted": "已中断 · 等待代理"
+        },
+        "agent_message": {
+          "cancelled": "已取消 · 发给代理的消息",
+          "interrupted": "已中断 · 发给代理的消息"
+        },
+        "agent_message_received": {
+          "cancelled": "已取消 · 来自代理的消息",
+          "interrupted": "已中断 · 来自代理的消息"
+        },
+        "agent_stop": {
+          "cancelled": "停止代理已取消",
+          "interrupted": "停止代理已中断"
+        },
+        "agent_change": {
+          "cancelled": "代理更改已取消",
+          "interrupted": "代理更改已中断"
+        },
+        "agent_list": {
+          "cancelled": "已取消 · 检查代理",
+          "interrupted": "已中断 · 检查代理"
+        },
+        "agent_catalog": {
+          "cancelled": "已取消代理查询",
+          "interrupted": "代理查询已中断"
+        },
+        "tool": {
+          "cancelled": "已取消 · 工具",
+          "interrupted": "已中断 · 工具"
+        }
+      },
+      "agentsNotStarted": "未启动代理",
+      "incompleteRequest": "请求不完整",
+      "taskListUnchanged": "任务列表无变化",
+      "taskListNotesUpdated": "已更新备注",
+      "taskListAndNotesUpdated": "已更新任务列表和备注",
+      "agentLimitExceeded": "超出代理数量上限",
+      "waitingForApproval": "等待批准",
+      "gitStatus": "Git 状态",
+      "gitDiff": "Git 差异",
+      "gitLog": "Git 历史",
+      "operations": {
+        "file_save_attachment": {
+          "active": "正在保存附件",
+          "completed": "已保存附件",
+          "failed": "保存附件失败"
+        },
+        "file_rename": {
+          "active": "正在重命名",
+          "completed": "已重命名",
+          "failed": "重命名失败"
+        },
+        "file_rollback": {
+          "active": "正在回滚",
+          "completed": "已回滚",
+          "failed": "回滚失败"
+        },
+        "git_commit": {
+          "active": "正在提交",
+          "completed": "已提交",
+          "failed": "提交失败"
+        },
+        "git_restore": {
+          "active": "正在恢复",
+          "completed": "已恢复",
+          "failed": "恢复失败"
+        },
+        "file_show": {
+          "active": "正在显示",
+          "completed": "已显示",
+          "failed": "显示失败",
+          "made": {
+            "screenshot": {
+              "active": "正在显示截图",
+              "completed": "已显示截图",
+              "failed": "无法显示截图"
+            },
+            "print": {
+              "active": "正在显示打印页面",
+              "completed": "已显示打印页面",
+              "failed": "无法显示打印页面"
+            },
+            "recording": {
+              "active": "正在显示录制内容",
+              "completed": "已显示录制内容",
+              "failed": "无法显示录制内容"
+            }
+          }
+        },
+        "image_generate": {
+          "active": "正在生成图像",
+          "completed": "已生成图像",
+          "failed": "图像生成失败"
+        },
+        "agent_start": {
+          "active": "正在启动代理",
+          "completed": "已启动代理",
+          "failed": "代理未能启动",
+          "named": {
+            "active": "正在启动 {{name}}",
+            "completed": "已启动 {{name}}",
+            "failed": "{{name}} 未能启动"
+          }
+        },
+        "agent_wait": {
+          "active": "正在等待代理",
+          "completed": "已等待代理",
+          "failed": "等待代理失败",
+          "named": {
+            "active": "正在等待 {{name}}",
+            "completed": "已等待 {{name}}",
+            "failed": "等待 {{name}} 失败"
+          }
+        },
+        "agent_message": {
+          "active": "正在向代理发送消息",
+          "completed": "已向代理发送消息",
+          "failed": "向代理发送消息失败",
+          "named": {
+            "active": "正在向 {{name}} 发送消息",
+            "completed": "已向 {{name}} 发送消息",
+            "failed": "发给 {{name}} 的消息失败"
+          }
+        },
+        "agent_message_received": {
+          "active": "正在接收代理消息",
+          "completed": "已收到代理消息",
+          "failed": "接收代理消息失败",
+          "named": {
+            "active": "正在接收 {{name}} 的消息",
+            "completed": "已收到 {{name}} 的消息",
+            "failed": "来自 {{name}} 的消息失败"
+          }
+        },
+        "agent_stop": {
+          "active": "正在停止代理",
+          "completed": "已停止代理",
+          "failed": "无法停止代理",
+          "named": {
+            "active": "正在停止 {{name}}",
+            "completed": "已停止 {{name}}",
+            "failed": "无法停止 {{name}}"
+          }
+        },
+        "agent_change": {
+          "active": "正在应用代理更改",
+          "completed": "已应用代理更改",
+          "failed": "无法应用代理更改"
+        },
+        "agent_list": {
+          "active": "正在检查代理",
+          "completed": "已检查代理",
+          "failed": "无法检查代理"
+        },
+        "agent_catalog": {
+          "active": "正在检查可用代理",
+          "completed": "已检查可用代理",
+          "failed": "无法检查可用代理"
+        }
+      },
+      "browserActions": {
+        "fill": {
+          "active": "正在填写表单",
+          "completed": "已填写表单",
+          "partial": "已填写 {{total}} 个字段中的 {{done}} 个",
+          "failed": "填写表单失败"
+        },
+        "open": {
+          "active": "正在打开",
+          "completed": "已打开",
+          "failed": "打开失败"
+        },
+        "screenshot": {
+          "active": "正在截图",
+          "completed": "已截图",
+          "failed": "截图失败"
+        },
+        "inspect": {
+          "active": "正在检查页面",
+          "completed": "已检查页面",
+          "failed": "页面检查失败"
+        },
+        "click": {
+          "active": "正在点击",
+          "completed": "已点击",
+          "failed": "点击失败",
+          "plain": {
+            "active": "正在点击页面",
+            "completed": "已点击页面"
+          }
+        },
+        "type": {
+          "active": "正在输入到",
+          "completed": "已输入到",
+          "failed": "输入失败",
+          "plain": {
+            "active": "正在输入到字段",
+            "completed": "已输入到字段"
+          }
+        },
+        "select": {
+          "active": "正在选择",
+          "completed": "已选择",
+          "failed": "选择失败",
+          "plain": {
+            "active": "正在选择选项",
+            "completed": "已选择选项"
+          }
+        },
+        "interact": {
+          "active": "正在与页面交互",
+          "completed": "已与页面交互",
+          "failed": "页面交互失败"
+        },
+        "script": {
+          "active": "正在运行页面脚本",
+          "completed": "已运行页面脚本",
+          "failed": "页面脚本失败"
+        },
+        "tabs": {
+          "active": "正在操作标签页",
+          "completed": "已操作标签页",
+          "failed": "标签页操作失败"
+        },
+        "viewport": {
+          "active": "正在设置页面大小",
+          "completed": "已设置页面大小",
+          "failed": "设置页面大小失败"
+        },
+        "conditions": {
+          "active": "正在设置测试条件",
+          "completed": "已设置测试条件",
+          "failed": "设置测试条件失败"
+        },
+        "download": {
+          "active": "正在答复下载请求",
+          "completed": "已答复下载请求",
+          "failed": "下载失败"
+        },
+        "upload": {
+          "active": "正在附加",
+          "completed": "已附加",
+          "failed": "附加失败"
+        },
+        "read": {
+          "active": "正在读取页面文本",
+          "completed": "已读取页面文本",
+          "failed": "读取页面文本失败"
+        },
+        "find": {
+          "active": "正在查找",
+          "completed": "已查找",
+          "failed": "页面查找失败",
+          "plain": {
+            "active": "正在查找页面元素",
+            "completed": "已查找页面元素"
+          }
+        }
+      }
+    },
+    "clusters": {
+      "command": "已运行 · {count, plural, one {# 条命令} other {# 条命令}}",
+      "file_read": "已读取 · {count, plural, one {# 个文件} other {# 个文件}}",
+      "file_outline": "已查看大纲 · {count, plural, one {# 个文件} other {# 个文件}}",
+      "file_list": "已列出 · {count, plural, one {# 个文件夹} other {# 个文件夹}}",
+      "folder_create": "已创建 · {count, plural, one {# 个文件夹} other {# 个文件夹}}",
+      "file_show": "已显示 · {count, plural, one {# 个文件} other {# 个文件}}",
+      "image_generate": "已生成 · {count, plural, one {# 张图像} other {# 张图像}}",
+      "file_write": "已写入 · {count, plural, one {# 个文件} other {# 个文件}}",
+      "file_edit": "已编辑 · {count, plural, one {# 个文件} other {# 个文件}}",
+      "file_delete": "已删除 · {count, plural, one {# 个文件} other {# 个文件}}",
+      "search": "已执行 · {count, plural, one {# 次搜索} other {# 次搜索}}",
+      "conversation_search": "{count, plural, other {已搜索之前的对话 # 次}}",
+      "conversation_read": "{count, plural, other {已重新打开 # 个之前的来源}}",
+      "tool_lookup": "{count, plural, other {已查找工具 # 次}}",
+      "plan": "已更新计划",
+      "plan_read": "{count, plural, other {已读取计划 # 次}}",
+      "task_list": "已更新任务列表",
+      "web_search": "{count, plural, one {已在网上搜索 # 次} other {已在网上搜索 # 次}}",
+      "web": "已获取 · {count, plural, one {# 个页面} other {# 个页面}}",
+      "browser": "已使用浏览器 · {count, plural, one {# 次} other {# 次}}",
+      "agent": "已运行 · {count, plural, one {# 个代理} other {# 个代理}}",
+      "agent_start": "已启动 · {count, plural, one {# 个代理} other {# 个代理}}",
+      "agent_wait": "已等待 · {count, plural, one {# 个代理} other {# 个代理}}",
+      "agent_message": "已发送 · {count, plural, one {# 条消息} other {# 条消息}}",
+      "agent_message_received": "已收到 · {count, plural, one {# 条消息} other {# 条消息}}",
+      "agent_stop": "已停止 · {count, plural, one {# 个代理} other {# 个代理}}",
+      "agent_change": "{count, plural, one {已应用 # 项代理更改} other {已应用 # 项代理更改}}",
+      "agent_list": "{count, plural, one {已检查代理} other {已检查代理 # 次}}",
+      "agent_catalog": "{count, plural, one {已检查可用代理} other {已检查可用代理 # 次}}",
+      "tool": "已运行 · {count, plural, one {# 个工具} other {# 个工具}}",
+      "allFailed": "失败 · {count, plural, one {# 个工具} other {# 个工具}}",
+      "failed": "失败: {{count}}",
+      "rateLimited": "速率限制: {{count}}",
+      "siteBlocked": "被网站拦截: {{count}}",
+      "withBreakdown": "{{summary}}（{{breakdown}}）",
+      "denied": "已拒绝: {{count}}",
+      "allCancelled": "已取消 · {count, plural, one {# 个工具} other {# 个工具}}",
+      "cancelled": "已取消: {{count}}",
+      "allInterrupted": "已中断 · {count, plural, one {# 个工具} other {# 个工具}}",
+      "interrupted": "已中断: {{count}}",
+      "agentStopped": "{count, plural, other {已停止 # 个代理}}",
+      "agentCutOff": "{count, plural, other {# 个代理被截断}}",
+      "agentFailed": "{count, plural, other {# 个代理失败}}",
+      "commandFailed": "{count, plural, other {# 条命令失败}}",
+      "subagents": "{count, plural, other {# 个子代理}}"
+    },
+    "actions": {
+      "continue": "在消息输入框中继续",
+      "continueDraft": "从保存的上下文继续。",
+      "continueWithAgents": "继续被中断的工作。使用下方已保存的代理摘要。完成尚未完成的任务；仅在输入发生变化或需要验证时才重复已完成的任务。摘要可能已被缩短；请查看已保存的代理对话以了解详情。",
+      "agentSummariesUnavailable": "无法加载已保存的代理摘要。在重复任务前，请查看已完成工作的代理对话。"
     }
   },
   "memoryPanel": {
-    "title": "Memory",
+    "title": "注入Memory",
     "visibleCount": {
-      "eventOne": "{{count}}事件",
-      "eventOther": "{{count}} 事件",
-      "nodeOne": "{{count}}节点",
-      "nodeOther": "{{count}}节点"
-    },
-    "controls": {
-      "showArchived": "显示已存档",
-      "includeGlobal": "包括全球",
-      "exportJsonTitle": "将 memory 日志和 artifacts 导出到 JSON",
-      "exporting": "出口...",
-      "exportJson": "出口JSON",
-      "addNode": "添加Node"
+      "eventOne": "{{count}} 个事件",
+      "eventOther": "{{count}} 个事件"
     },
     "tabs": {
-      "memory": "耐用 Memory",
-      "history": "[[canon:thread_history]]"
-    },
-    "export": {
-      "completedTitle": "导出完成",
-      "completedMessage": "导出上下文 JSON。\n\n文件：{{filePath}}\nMemory 节点：{{memoryNodeCount}}\n工件文件：{{artifactFileCount}}\n神器修订版：{{artifactRevisionCount}}",
-      "failedTitle": "导出失败",
-      "failedMessage": "无法导出上下文 JSON：{{message}}"
-    },
-    "search": {
-      "placeholder": "搜索 memory...",
-      "searching": "正在寻找...",
-      "resultOne": "{{count}} 结果",
-      "resultOther": "{{count}} 结果"
-    },
-    "compression": {
-      "latestBatchTitle": "最新压缩批次",
-      "summary": "将日志 #{{rangeStart}} 到 #{{rangeEnd}} 压缩到摘要节点中（{{archivedCount}} 已存档）。",
-      "jumpToSummary": "跳转至摘要",
-      "dismiss": "解雇"
+      "history": "历史",
+      "instructions": "指令"
     },
     "loading": {
-      "memory": "正在加载 memory...",
-      "threadHistory": "正在加载 thread 历史记录..."
+      "threadHistory": "正在加载 对话 历史记录..."
     },
-    "sections": {
-      "pinned": "已固定",
-      "allNodes": "所有 Memory 节点"
-    },
-    "embedder": {
-      "downloading": "正在下载 model {{progress}}%",
-      "loading": "正在加载 model...",
-      "unavailable": "嵌入不可用"
-    },
-    "source": {
-      "userMemory": "用户 memory",
-      "workspaceEvent": "Workspace事件",
-      "terminalSummary": "Terminal总结",
-      "validatedDecision": "已验证的决定",
-      "referenceNote": "参考注释"
-    },
-    "provenance": {
-      "ariaLabel": "Memory 出处",
-      "origin": "起源",
-      "terminalSession": "已接受 terminal 摘要",
-      "session": "会议",
-      "thread": "Thread",
-      "saved": "已保存"
-    },
-    "badges": {
-      "global": "全球的",
-      "archived": "已归档",
-      "deletedThread": "已删除线程"
-    },
-    "meta": {
-      "deletedThreadOrigin": "{{threadTitle}} · 已于 {{time}} 删除"
-    },
-    "actions": {
-      "unpin": "取消固定",
-      "pin": "别针",
-      "edit": "编辑",
-      "delete": "删除",
-      "showLess": "显示较少",
-      "showMore": "显示更多",
-      "continue": "继续",
-      "continueDraft": "从保存的上下文继续。"
-    },
-    "scoreRef": "{{score}}% 参考",
     "history": {
       "userMessage": "用户留言",
       "assistantMessage": "助理留言",
-      "emptyTitle": "还没有 thread 历史记录",
-      "noActiveThreadTitle": "未选择活动 thread",
-      "emptyDescription": "此 thread 的用户和助理转录事件将显示在此处。",
-      "noActiveThreadDescription": "打开或创建 thread 以检查其转录历史记录。"
+      "emptyTitle": "还没有 对话 历史记录",
+      "noActiveThreadTitle": "未选择活动 对话",
+      "emptyDescription": "此 对话 的用户和助理转录事件将显示在此处。",
+      "noActiveThreadDescription": "打开或创建 对话 以检查其转录历史记录。",
+      "you": "你",
+      "assistant": "助手",
+      "selectHint": "选择一条消息以阅读全文。"
     },
-    "addForm": {
-      "title": "添加新 Memory Node",
-      "topicPlaceholder": "主题/标题",
-      "contentPlaceholder": "写下任何背景、事实或说明......",
-      "tagsPlaceholder": "标签（逗号分隔）",
-      "saveAsGlobal": "保存为持久全局 memory",
-      "saving": "保存...",
-      "saveNode": "保存 Node"
+    "detail": {
+      "ariaLabel": "详情",
+      "back": "返回"
     },
-    "editForm": {
-      "title": "编辑 Memory Node",
-      "closeAriaLabel": "关闭 memory 节点编辑器",
-      "topicPlaceholder": "话题",
-      "contentPlaceholder": "内容",
-      "tagsPlaceholder": "标签（逗号分隔）",
-      "saving": "保存...",
-      "saveChanges": "保存更改"
-    },
-    "empty": {
-      "searchTitle": "没有匹配的记忆",
-      "title": "还没有记忆",
-      "searchDescription": "尝试不同的搜索词或清除搜索以查看所有 memory 节点。",
-      "description": "持久 memory 存储明确的注释、workspace 事件、接受的 terminal 摘要、经过验证的决策和参考注释。原始 chat 现在变成了 thread 历史记录。"
+    "instructions": {
+      "titleGlobal": "ADDOM.md · 所有项目",
+      "titleAgents": "AGENTS.md · 此项目",
+      "titleProject": "ADDOM.md · 此项目",
+      "metaGlobal": "适用于每个项目的规则",
+      "metaAgents": "其他编程工具也会读取",
+      "metaProject": "适用于此项目的规则",
+      "metaDeleted": "已在 ADDOM 外删除 · {{time}}",
+      "metaError": "ADDOM 无法读取",
+      "metaMissing": "未创建",
+      "unsavedMark": "未保存",
+      "pill": {
+        "large": "较大",
+        "keptOutOfGit": "不纳入 git",
+        "trackedByGit": "由 git 跟踪",
+        "notKeptOut": "未被 git 忽略",
+        "sharedInGit": "在 git 中共享",
+        "notInGitYet": "尚未加入 git",
+        "ignoredByGit": "被 git 忽略"
+      },
+      "loadNone": "下一次回复：没有指令文件",
+      "loadOne": "下一次回复：1 个文件，{{tokens}} 个 token",
+      "loadOther": "下一次回复：{{count}} 个文件，{{tokens}} 个 token",
+      "loadShare": "占压缩前空间的 {{share}}%",
+      "loadWarn": "达到 {{warn}}% 时提醒",
+      "order": {
+        "intro": "规则冲突时，排在前面的优先：",
+        "chat": "你在对话中说的话",
+        "project": "此项目的 ADDOM.md",
+        "agents": "AGENTS.md",
+        "global": "适用于所有项目的 ADDOM.md",
+        "none": " · 无",
+        "permissions": "这些文件为模型提供指引。它们不会允许或阻止操作；那是权限的作用。"
+      },
+      "git": {
+        "global": "保存在本地并发送给所选模型",
+        "noRepository": "不在 git 仓库中",
+        "keptOut": "不纳入 git",
+        "projectTracked": "由 git 跟踪：拥有仓库的人都会得到它",
+        "projectUntracked": "未被 git 忽略",
+        "agentsTracked": "由 git 跟踪 · 与团队共享",
+        "agentsUntracked": "尚未提交",
+        "agentsIgnored": "被 git 忽略"
+      },
+      "last": {
+        "outside": "上次更改：在 ADDOM 外编辑",
+        "user": "上次更改：你，{{time}}，在此面板",
+        "model": "上次更改：模型，{{time}}",
+        "modelThread": "上次更改：模型，{{time}}，在“{{thread}}”中 ›",
+        "threadTitle": "打开做出此更改的对话。你可以在那里查看并撤销。"
+      },
+      "bothCaption": "磁盘上 (−) 和你的编辑 (+)",
+      "empty": {
+        "keepShort": "每次回复都会带上整个文件，请保持简短。",
+        "project": {
+          "title": "此项目还没有 ADDOM.md",
+          "body": "写下此项目中每个对话都要遵守的规则：命令、约定、需要避免的事。",
+          "point1": "它不纳入 git：ADDOM 会在写入前把它加入此仓库的 exclude 文件。",
+          "point2": "团队共享的规则请改用 AGENTS.md。",
+          "create": "创建 ADDOM.md"
+        },
+        "agents": {
+          "title": "此项目还没有 AGENTS.md",
+          "body": "为参与此项目的所有人写规则：你的团队、ADDOM，以及其他读取 AGENTS.md 的编程工具。",
+          "point1": "它本就用于提交：ADDOM 不会将它排除在 git 外。",
+          "point2": "只有你需要的规则，请使用此项目的 ADDOM.md。",
+          "create": "创建 AGENTS.md"
+        },
+        "global": {
+          "title": "还没有适用于所有项目的 ADDOM.md",
+          "body": "写下每个项目都要遵守的规则：你喜欢的回答方式、你常用的工具、需要避免的事。",
+          "point1": "ADDOM 会将此文件保存在本地，并将其内容发送给你使用的模型，包括云服务商提供的模型。",
+          "point2": "两者不一致时，以项目文件为准。",
+          "create": "创建 ADDOM.md"
+        }
+      },
+      "save": {
+        "button": "保存",
+        "saveNotKeptOut": "ADDOM 无法将此文件排除在 git 外，因此未写入任何内容。",
+        "saveTooLarge": "文件超过 4 MiB，因此未写入任何内容。",
+        "saveOutsideFolder": "该文件是指向其文件夹外文件的链接，因此未写入任何内容。",
+        "saveNoProject": "打开一个项目以保存此文件。",
+        "saveFailed": "ADDOM 无法保存该文件。",
+        "saveLinked": "此文件是符号链接。请直接编辑目标文件。"
+      },
+      "readError": {
+        "outsideFolder": "此文件是指向其文件夹外文件的链接，因此 ADDOM 不会读取。请用文件本身替换链接后再使用。",
+        "tooLarge": "此文件超过 4 MiB，因此 ADDOM 不会读取。请在 ADDOM 外将其缩短。",
+        "notFile": "使用此名称的不是文件，因此 ADDOM 不会读取。",
+        "unreadable": "ADDOM 无法读取此文件。"
+      },
+      "conflict": {
+        "showBoth": "同时显示",
+        "discard": "丢弃我的编辑",
+        "overwrite": "覆盖",
+        "byModel": "你打开文件后，模型更改了它（{{time}}）。你的编辑尚未保存。",
+        "outside": "你打开文件后，磁盘上的文件发生了变化（在 ADDOM 外编辑，{{time}}）。你的编辑尚未保存。"
+      },
+      "deleted": {
+        "discard": "丢弃",
+        "create": "重新创建",
+        "text": "该文件已于 {{time}} 在 ADDOM 外被删除。对话将从下一条消息起不再遵循它。你未保存的编辑仍在这里。"
+      },
+      "tooBig": "这些文件现在占此对话压缩前空间的 {{share}}%。每次编辑都会重新完整发送。请把模型很少需要的细节移到其他文件中，需要时它可以读取。",
+      "footer": {
+        "notOnDisk": "未保存的编辑 · 不在磁盘上",
+        "unsaved": "未保存的编辑",
+        "savedGlobal": "已保存。对话会在下一条消息时获得此更改。",
+        "savedProject": "已保存。此项目中的对话会在下一条消息时获得此更改。"
+      },
+      "groupAll": "所有项目",
+      "groupProject": "此项目",
+      "noProject": "打开一个项目以查看其文件。",
+      "globalPath": "ADDOM 的数据文件夹",
+      "notCreated": " · 未创建",
+      "deletedSuffix": " · 已删除",
+      "openInEditor": "在编辑器中打开",
+      "lineOne": "行",
+      "lines": "行",
+      "tokens": "token",
+      "revert": "还原"
     }
   },
   "workspaceRail": {
     "title": "项目",
-    "ariaLabel": "项目和线程",
-    "show": "显示项目和线程",
-    "showWithActivityOne": "显示项目和线程。{{count}} 个隐藏线程；最高优先级：{{activity}}。",
-    "showWithActivityOther": "显示项目和线程。{{count}} 个隐藏线程；最高优先级：{{activity}}。",
-    "hide": "隐藏项目和线程",
-    "resize": "调整项目和线程大小",
-    "close": "关闭项目和线程"
+    "ariaLabel": "项目和对话",
+    "show": "显示项目和对话",
+    "showWithActivityOne": "显示项目和对话。{{count}} 个隐藏对话；最高优先级：{{activity}}。",
+    "showWithActivityOther": "显示项目和对话。{{count}} 个隐藏对话；最高优先级：{{activity}}。",
+    "hide": "隐藏项目和对话",
+    "resize": "调整项目和对话大小",
+    "close": "关闭项目和对话"
   },
   "projectEntry": {
     "browserPreviewLimitation": {
-      "title": "Desktop workspace required",
-      "message": "Opening a project requires the Electron workspace bridge. Use the desktop app or an Electron-backed smoke run for this flow."
+      "title": "需要桌面工作区",
+      "message": "打开项目需要 Electron 工作区桥接。请在桌面应用或基于 Electron 的冒烟测试中执行此流程。"
     },
     "clearProjectHistoryDialog": {
-      "title": "Clear project transcript history",
-      "message": "Clear transcript history for project \"{{name}}\"?\n\nThis does not delete project files.",
-      "confirm": "Clear history",
-      "cancel": "Cancel"
+      "title": "清除项目聊天记录",
+      "message": "要清除项目“{{name}}”的聊天记录吗？\n\n这不会删除项目文件。",
+      "confirm": "清除记录",
+      "cancel": "取消"
     },
     "archiveProjectDialog": {
       "title": "停止正在进行的工作并归档项目？",
       "message": "将先停止“{{name}}”中正在进行的工作，再把项目移入归档。",
-      "cancel": "取消"
+      "cancel": "取消",
+      "stopFailedTitle": "无法归档项目"
+    },
+    "folderMissing": {
+      "badge": "文件夹缺失",
+      "title": "此项目的文件夹缺失",
+      "locate": "定位文件夹",
+      "remove": "移除项目",
+      "locateDialogTitle": "定位项目文件夹",
+      "locateFailed": "无法使用该文件夹",
+      "inUse": "该文件夹已是 ADDOM 中的项目。请选择其他文件夹。",
+      "activeWork": "此项目仍有工作在运行。请停止后重试。",
+      "notFolder": "请选择一个存在的文件夹。"
     },
     "removeProjectDialog": {
-      "title": "Remove from ADDOM?",
-      "message": "\"{{name}}\" and all of its ADDOM history, Memory, Artifacts, and recovery data will be removed. Project files are unchanged.",
-      "path": "Folder: {{path}}",
-      "confirm": "Remove from ADDOM",
-      "failureTitle": "Could not remove from ADDOM",
-      "failureMessage": "Nothing was removed from ADDOM. Try again.",
-      "cancel": "Cancel"
+      "title": "要从 ADDOM 中移除吗？",
+      "message": "“{{name}}”及其所有 ADDOM 历史记录、记忆、成果文件和恢复数据都将被移除。项目文件保持不变。",
+      "path": "文件夹：{{path}}",
+      "confirm": "从 ADDOM 中移除",
+      "failureTitle": "无法从 ADDOM 中移除",
+      "failureMessage": "未从 ADDOM 中移除任何内容。请重试。",
+      "cancel": "取消"
     },
-    "eyebrow": "Workspace",
-    "title": "Open a project",
+    "eyebrow": "工作区",
+    "title": "打开项目",
     "newProject": "新建项目",
-    "newThreadInProject": "在 {{name}} 中新建线程",
-    "openFolder": "Open folder",
+    "newThreadInProject": "在 {{name}} 中新建对话",
+    "openFolder": "打开文件夹",
     "projectActions": {
-      "openFolder": "Open folder",
+      "openFolder": "打开文件夹",
       "archiveProject": "归档项目",
-      "clearHistory": "Clear history",
-      "removeProject": "Remove from ADDOM",
-      "ariaLabel": "Project actions for {{name}}",
-      "restoreToRecent": "Restore to Recent"
+      "clearHistory": "清除记录",
+      "removeProject": "从 ADDOM 中移除",
+      "ariaLabel": "{{name}} 的项目操作",
+      "restoreToRecent": "恢复到最近项目"
     },
     "archive": {
-      "title": "Archive",
-      "toggle": "Toggle Archive"
+      "title": "归档",
+      "toggle": "展开或收起归档"
     },
     "projectDisclosure": {
-      "expand": "Expand {{name}}",
-      "collapse": "Collapse {{name}}"
+      "expand": "展开 {{name}}",
+      "collapse": "收起 {{name}}"
     },
     "recentProjects": {
-      "title": "Recent projects",
-      "description": "Pick up a workspace with its threads and local context.",
+      "title": "最近的项目",
+      "description": "选择工作区，继续使用其中的对话和本地上下文。",
       "projectCount": "{count, plural, other {# 个项目}}",
-      "fallbackProjectName": "Project",
-      "recent": "Recent",
-      "threadCount": "{count, plural, other {# thread}}",
-      "open": "Open"
+      "fallbackProjectName": "项目",
+      "recent": "最近的",
+      "threadCount": "{count, plural, other {# 个对话}}",
+      "open": "打开"
     },
     "empty": {
-      "title": "No recent projects",
-      "description": "Open a folder to start working in the main workspace."
+      "title": "没有最近的项目"
     },
     "home": {
+      "providerMissing": "未连接提供商",
       "placeholder": "描述任务以开始工作",
       "noProject": "无项目",
       "projectMenu": "选择目标项目",
       "start": "开始任务",
-      "commandsHint": "命令"
+      "recent": "最近",
+      "searchProjects": "搜索项目",
+      "noProjectsFound": "没有匹配的项目",
+      "setupLedeTwo": "两步即可开始。",
+      "setupLedeOne": "还差一步。",
+      "setupLabel": "设置步骤",
+      "stepModelTitle": "连接模型",
+      "stepModelBody": "使用 API 密钥、账户或本地模型。",
+      "stepModelDone": "模型已连接",
+      "stepConnect": "连接",
+      "stepChange": "更改",
+      "stepFolderTitle": "打开项目文件夹",
+      "stepFolderBody": "选择要在其中工作的文件夹。",
+      "stepFolderDone": "项目文件夹已就绪",
+      "keysLocal": "API 密钥经过加密，只保存在这台电脑上。"
+    },
+    "search": {
+      "label": "搜索项目和聊天",
+      "placeholder": "搜索项目和聊天",
+      "noResults": "没有匹配的项目或聊天",
+      "clear": "清除搜索",
+      "noResultsDescription": "清除搜索以返回最近的项目。"
+    },
+    "threads": {
+      "loading": "正在加载对话"
     }
   },
   "agents": {
     "fanoutConfirmation": {
-      "title": "Launch {{count}} agents?",
-      "description": "The orchestrator requested more agents than your {{limit}}-agent confirmation limit.",
-      "stopTurn": "Stop turn",
-      "limit": "Limit to {{count}}",
-      "launch": "Launch {{count}}"
+      "title": "要启动 {{count}} 个代理吗？",
+      "description": "助手请求的代理数量超过了您设置的 {{limit}} 个确认阈值。",
+      "stopTurn": "停止本轮",
+      "limit": "限制为 {{count}} 个",
+      "launch": "启动 {{count}} 个"
     }
   },
   "agentNavigator": {
@@ -2227,7 +3662,6 @@
     "close": "关闭智能体",
     "settings": "智能体设置",
     "sectionActive": "进行中",
-    "sectionDone": "已完成 · {{count}}",
     "emptyActive": "没有进行中的智能体",
     "emptyThread": "此会话中没有智能体。",
     "showMore": "再显示 {{count}} 个",
@@ -2247,19 +3681,36 @@
       "waiting": "等待中",
       "paused": "已暂停",
       "approval_required": "需要批准",
-      "cancelling": "正在取消",
+      "cancelling": "正在停止",
       "completed": "已完成",
       "failed": "已失败",
-      "cancelled": "已取消"
+      "cancelled": "已停止",
+      "cut_off": "达到上限而中止"
+    },
+    "cutOffLine": {
+      "toolRounds": "已在达到工具轮次上限时停止。",
+      "costLimit": "已达到费用上限，停止运行。",
+      "loopGuard": "因反复进行相同的调用而停止。",
+      "stalled": "因提供商停止响应而停止。",
+      "withPartial": "{{stop}}部分结果见下方。",
+      "withoutPartial": "{{stop}}没有写出部分结果。",
+      "timeLimit": "已达到时间限制，停止运行。"
     },
     "live": {
       "selected": "{{label}} · {{status}}",
-      "attention": "{{label}} needs attention · {{status}}"
-    }
+      "attention": "{{label}} 需要处理 · {{status}}"
+    },
+    "sectionFinished": "已结束 · {{count}}",
+    "waitingLocalModel": "正在等待本地模型空闲"
   },
   "agentConversation": {
+    "failed": "此代理未能完成任务。请查看详细信息。",
     "back": "返回",
+    "backToAgents": "返回智能体列表",
+    "openFull": "在完整视图中打开",
+    "openInPanel": "在侧边面板中显示",
     "rootLabel": "会话",
+    "parentLabel": "上级",
     "regionLabel": "智能体对话",
     "loading": "正在加载记录…",
     "empty": "尚未记录任何内容。",
@@ -2279,7 +3730,8 @@
       "failure": "无法完成智能体操作。",
       "interrupt": "中断",
       "retry": "重试",
-      "promote": "作为项目线程继续"
+      "promote": "作为项目对话继续",
+      "stopping": "正在停止…"
     },
     "origin": {
       "label": "从 {{role}} 分支 · 第 {{turn}} 轮",
@@ -2287,6 +3739,23 @@
       "unavailable": "来源不可用",
       "artifacts": "{{count}} 个未合并的来源产物",
       "failure": "无法打开来源代理。"
+    },
+    "author": {
+      "orchestrator": "来自助手",
+      "agentNamed": "来自 {{name}}",
+      "agent": "来自上级代理",
+      "system": "来自 ADDOM"
+    },
+    "usage": "用量",
+    "fileScope": {
+      "read_only": {
+        "label": "仅读取文件",
+        "description": "此代理可以读取项目文件，但不能更改它们。"
+      },
+      "staged_changes": {
+        "label": "可以提议文件更改",
+        "description": "此代理所做的文件更改会保留为提议，不会直接写入你的项目。"
+      }
     }
   },
   "agentStream": {
@@ -2295,11 +3764,561 @@
     "delegationEchoSuppressed": "委派已完成。请打开 Agents 查看详情。"
   },
   "agentTrigger": {
-    "idle": "Agents",
-    "active": "Agents · {{count}} active",
-    "approval": "Agents · needs approval",
-    "failed": "Agents · {{count}} failed",
-    "open": "Open Agents",
-    "close": "Close Agents"
+    "idle": "智能体",
+    "active": "代理 · {{count}} 个运行中",
+    "approval": "代理 · 需要批准",
+    "failed": "代理 · {{count}} 个失败",
+    "cutOff": "代理 · {{count}} 个达到上限而中止"
+  },
+  "chatRecoveryInterrupted": "已中断 — 应用已关闭",
+  "agentFailureNotice": {
+    "completedWithErrors": "已完成，但有错误",
+    "allFailed": "委派的智能体失败了。主智能体继续给出了自己的回答。",
+    "partialFailed": "部分委派的智能体失败了。请在“智能体”中查看错误。",
+    "providerUnavailable": "此提供商不可用。请启动本地服务或选择其他提供商。",
+    "modelId": "此提供商的模型 ID",
+    "localUnavailable": "无法连接到 {{endpoint}} 上的 {{provider}}。请启动服务或更改此角色的提供商。"
+  },
+  "agentSetup": {
+    "openSettings": "设置智能体",
+    "empty": "添加智能体角色或从模板开始。",
+    "starter": "从模板开始",
+    "reviewer": "审查者",
+    "tester": "测试者",
+    "architect": "架构师",
+    "name": "角色名称",
+    "description": "设置持久指令并管理智能体角色。",
+    "roles": "角色数：{{total}}"
+  },
+  "editorBundledFeatures": "内置编辑器功能可用；尚未安装可选的 TypeScript 服务。",
+  "attachmentPreviewUnavailable": "预览不可用。",
+  "contextSafety": {
+    "overflowKnown": "此对话超出了模型的{{limit}}个令牌窗口。请先压缩或开始新对话，再重试。",
+    "overflowUnknown": "此对话超出了模型的上下文窗口。请先压缩或开始新对话，再重试。",
+    "toolsUnavailable": "此模型无法使用项目工具。执行模式只会根据对话作答。",
+    "toolsUnverified": "此模型的工具支持尚未验证。执行模式可能不读取文件就作答。",
+    "accountOverhead": "包括对话历史、指令和工具。压缩会减少较早的历史，但指令和工具每轮仍占用空间。",
+    "partialResponse": "部分回复",
+    "retryingIn": "{{seconds}} 秒后重新连接（第 {{attempt}} 次，共 {{attempts}} 次）",
+    "waitingForNetwork": "无网络。{{seconds}} 秒后重试",
+    "nothingToCompact": "目前没有可压缩的旧消息。",
+    "compactThread": "压缩对话",
+    "localBudgetStopped": "ADDOM 已在发送前停止此请求。",
+    "localBudgetCounts": "输入预算：{{input}} / {{limit}} 个令牌。",
+    "compactionPoint": "达到窗口的约 {{percent}}% 时，较早的消息会被精简。",
+    "exceedsWindow": "此对话超出了所选模型的上下文窗口。请在发送前压缩。",
+    "localCompactionResult": "已汇总 {{total}} 条较早的消息。估计令牌数：{{before}} → {{after}}。",
+    "noReduction": "压缩不会减少此上下文，已保留现有历史记录。",
+    "connectionClosed": "回复完成前，与模型的连接已断开。请稍后重试。",
+    "toolRoundLimit": "本轮已达到 {{count}} 轮工具调用的上限。已完成的操作和文件更改均已保留。选择“继续”可从保存的上下文恢复。",
+    "unverifiedExecution": "模型报告了操作，但没有对应的工具结果。请查看详情，然后重试。",
+    "repeatedToolFailure": "同一操作反复失败，因此本轮已停止。请查看详情，然后重试。",
+    "providerFailure": "模型无法完成本轮。请查看详情，然后重试。",
+    "providerBilling": "服务商账户已没有可用于此请求的额度。请在服务商处充值，或选择其他服务商或模型，然后重新发送。",
+    "accountPlanLimit": "OpenAI 账户已达到套餐使用限额。请在限额重置后重试。",
+    "accountPlanLimitReset": "提供商的重置信息：{{reset}}",
+    "openrouterClassifierRoute": "此 OpenRouter 模型是安全分类器，不是聊天模型。请选择其他模型，然后重新发送。",
+    "openrouterNoTextOutput": "此 OpenRouter 模型不返回纯文本回复，因此无法运行聊天轮次。请选择其他模型，然后重新发送。",
+    "repeatedToolLoop": "模型在没有进展的情况下重复了同一操作，因此本轮已停止。已完成的操作已保留。请换种说法提出请求或选择其他模型，然后重新发送。",
+    "compactionHelp": "达到此大小时，较早的消息会被总结。",
+    "compactionHelpPrice": "达到此大小时，较早的消息会被总结，以免进入更高的价格档位。",
+    "compactionRateLimit": {
+      "stopped": "压缩因提供方的速率限制而停止。对话已保留。",
+      "retryAt": "提供方允许在 {{time}} 重试。",
+      "retryNow": "提供方的等待时间已过。现在重试。",
+      "retrySoon": "请稍候，然后重试。"
+    },
+    "compactionFailure": {
+      "default": "压缩未能完成。现有对话已保留。",
+      "compaction_stalled": "摘要模型 5 分钟内未发送任何内容，压缩已停止。已保存的对话已保留。",
+      "context_checkpoint_read_failed": "无法读取已保存的摘要。已保存的对话已保留。",
+      "checkpoint_rebuild_no_progress": "替换摘要未能缩小已保存的对话。已保存的对话已保留。",
+      "compaction_no_progress": "无法进一步压缩对话：自上次压缩以来没有新的记录。",
+      "summary_route_unavailable": "所选的压缩路线不可用。现有对话已保留。",
+      "summary_provider_failed": "总结对话时提供商返回了错误。已保存的对话已保留，请重试。",
+      "summary_template_missing": "模型没有按要求的格式写出摘要。已保存的对话已保留，请重试或切换到其他模型。",
+      "summary_completion_unverified": "模型没有写完摘要。已保存的对话已保留，请重试或切换到其他模型。",
+      "summary_input_exceeds_window": "要总结的对话即使缩短也放不进此模型的输入窗口。请选择窗口更大的模型。",
+      "summary_limits_unavailable": "此模型没有空间写摘要。请选择窗口更大的模型。",
+      "context_source_pending": "此对话的某个步骤仍在运行，压缩未能完成。请在它结束后重试。",
+      "context_checkpoint_conflict": "此对话的另一次压缩先完成了。请重试。",
+      "context_plan_changed": "压缩期间对话发生了变化。请重试。",
+      "incomplete_tool_batch": "一次已保存的工具调用没有已保存的结果，因此无法组装对话。",
+      "context_checkpoint_operation_failed": "压缩因内部错误而停止。已保存的对话已保留。",
+      "required_context_exceeds_window": "必需的指令、当前请求和所需的已记录事实放不进此模型的输入窗口。",
+      "recent_context_exceeds_window": "最近的对话放不进此模型的输入窗口。",
+      "context_source_gaps": "缺少所需的早期记录，因此压缩无法安全完成。",
+      "native_tool_reasoning_missing": "较早的一次工具调用没有保存所需的提供商推理。请在此对话中切换提供商，或开始新的对话；重试无法恢复。",
+      "native_tool_capture_invalid": "无法验证已保存的提供商推理。请切换提供商或开始新的对话；重试无法修复。",
+      "native_tool_part_unsupported": "此提供商返回了 ADDOM 无法安全重放的历史部分。请切换提供商或开始新的对话。"
+    },
+    "replyRefused": "提供商拒绝了此回答，因此其文本已被移除。请换一种说法，或选择其他模型。",
+    "replyRefusedLeftOut": "之后的请求将不包含这条消息。",
+    "turnFailure": {
+      "model_unavailable": "此模型不可用。请选择其他模型，然后重新发送。",
+      "key_rejected": "提供商未接受你的 API 密钥或登录。请在“设置 › 提供商”中检查，然后重试。",
+      "rate_limited": "已达到提供商的请求限额。请稍候再重试，或选择其他模型。",
+      "provider_down": "提供商目前出现问题。请稍后重试，或选择其他模型。",
+      "model_silent": "模型停止响应。请重试，或选择其他模型。",
+      "local_server_off": "本地模型服务器未运行。请启动 Ollama 或 LM Studio，然后重试。",
+      "addom_storage_failed": "ADDOM 无法保存本轮，因此已停止。原因不在模型或您的密钥。请查看详情，然后重试。",
+      "network_unreachable": "ADDOM 无法连接到提供商。请检查网络连接，然后重试。",
+      "missing_api_key": "尚未为此提供商保存 API 密钥。请在“设置 › 提供商”中添加，然后重试。",
+      "chatgpt_plan_sign_in_required": "你尚未登录 ChatGPT。请在“设置 › 提供商”中登录，然后重试。",
+      "project_folder_missing": "找不到此项目的文件夹。请定位该文件夹，或移除此项目。",
+      "stream_setup_failed": "ADDOM 无法开始本轮。请重试。",
+      "model_capability_probe_failed": "ADDOM 无法确认此模型能否使用工具，因此未发送任何内容。请重试，或选择其他模型。",
+      "model_delegation_unsupported": "此模型无法与智能体协作。请选择其他模型，然后重新发送。",
+      "no_output": "模型未给出回答就结束了。请重试，或选择其他模型。",
+      "textual_tool_call": "模型将操作写成了普通文本，因此 ADDOM 未执行。请重试，或选择其他模型。",
+      "attachment_unreadable": "ADDOM 无法读取附加的文件。请重新附加，或不带附件发送。"
+    }
+  },
+  "turnEndNotification": {
+    "finished": "ADDOM 已完成",
+    "failed": "ADDOM 因错误停止",
+    "question": "ADDOM 有问题要问你"
+  },
+  "approvalAttention": {
+    "runCommand": "运行：{{command}}",
+    "useFile": "使用 {{path}}",
+    "useTool": "使用 {{tool}}",
+    "useGenericTool": "使用工具",
+    "otherThread": "其他对话",
+    "heading": "需要批准",
+    "systemTitle": "ADDOM 需要你的批准",
+    "review": "查看",
+    "dismiss": "关闭批准通知",
+    "waiting": "待批准：{{count}}"
+  },
+  "costUsage": {
+    "details": "轮次详情",
+    "tokens": "{{tokens}} 个令牌",
+    "preTurnCompactionFirst": "发送前：先摘要上下文，然后更新估算",
+    "input": "输入：{{tokens}}",
+    "output": "输出：{{tokens}}",
+    "estimatedCost": "估计费用：{{cost}}",
+    "partialCost": "部分估计费用：{{cost}}",
+    "included": "已包含在套餐中",
+    "unavailable": "费用信息不可用",
+    "local": "本地，无费用",
+    "accountIncluded": "通过账户登录运行的轮次包含在套餐中",
+    "apiUsage": "API 用量",
+    "accountUsage": "账户套餐用量",
+    "localUsage": "本地用量",
+    "unknownUsage": "未记录连接方式",
+    "byAgentModel": "按智能体和模型",
+    "mainChat": "主聊天",
+    "delegatedAgents": "委派的智能体",
+    "rows": {
+      "input": "输入",
+      "cacheRead": "缓存读取",
+      "cacheWrite": "缓存写入",
+      "output": "输出",
+      "total": "令牌总数",
+      "cost": "费用",
+      "estimatedCost": "估计费用",
+      "partialCost": "部分估计费用",
+      "notAvailable": "不可用",
+      "estimate": "发送前估算",
+      "estimateWithCompaction": "发送前估算（含摘要）"
+    }
+  },
+  "composerReferences": {
+    "removeRole": "移除 {{name}} 角色",
+    "picker": "项目文件和代理角色",
+    "files": "项目文件",
+    "roles": "代理角色",
+    "noMatches": "没有匹配的文件或角色。",
+    "attachUnavailable": "所选模型不支持文件附件。",
+    "attachError": "无法附加此文件。草稿已保留。",
+    "largeDraft": "大型草稿：约 {{tokens}} 个 token。可能占用大部分上下文窗口。",
+    "attachDraft": "将草稿作为文件附加",
+    "editorTooLarge": "此文件超过编辑器的 2 MB 限制。请使用系统应用打开。",
+    "editorNotText": "此文件是二进制文件或不是有效的 UTF-8 文本，因此编辑器不会打开它进行编辑。请使用系统应用打开；如果它是其他编码的文本，请先转换为 UTF-8。",
+    "openExternal": "使用系统应用打开",
+    "externalOpenError": "无法打开此文件。只有文本文档、图片、PDF、音频和视频可以在系统应用中打开。",
+    "sensitiveFileTitle": "附加可能包含敏感信息的文件？",
+    "sensitiveFileDescription": "{{filePath}} 可能包含秘密信息或私有配置。如果发送此消息，文件的全部内容将通过 {{provider}} 发送给 {{model}}。仅在您确实打算分享这些内容时附加此文件。",
+    "sensitiveFileConfirm": "附加文件",
+    "unsupportedFiles": "这些文件未被附加，因为 {{model}} 不支持其格式。请选择支持的文件或其他模型。",
+    "rejectedEmpty": "{{fileName}} 未被附加，因为文件为空。",
+    "rejectedTextTooLarge": "{{fileName}} 未被附加，因为它超过了文本附件 {{limit}} KiB 的上限。",
+    "rejectedTooLarge": "{{fileName}} 未被附加，因为它超过了 {{limit}} MB 的附件上限。",
+    "rejectedImagesDisabled": "{{fileName}} 未被附加，因为 {{model}} 不接受图片。",
+    "rejectedImageUndecodable": "{{fileName}} 未被附加，因为无法将其读取为图片。",
+    "rejectedImageTooLarge": "{{fileName}} 未被附加，因为其尺寸为 {{width}}×{{height}} px；{{model}} 的上限为每边 {{limit}} px。",
+    "rejectedFormat": "{{fileName}} 未被附加，因为 {{model}} 不支持其格式。",
+    "imageDownscaled": "已将 {{fileName}} 从 {{width}}×{{height}} 缩小到 {{toWidth}}×{{toHeight}} px，以符合 {{model}} 的 {{limit}} px 上限。",
+    "selectedRoleMissing": "所选的代理角色已不可用。请移除它或选择其他角色。",
+    "selectedRoleInstructionMissing": "请为所选代理编写指令。",
+    "storageLimit": "此草稿太大，无法发送。消息上限为 {{limit}} 个 字符（包括格式）。请缩短草稿或拆分成较小的消息。草稿已保留。",
+    "contextLimit": "此草稿约有 {{tokens}} 个令牌，超出了模型 {{limit}} 个令牌的上下文窗口。请缩短草稿或拆分成较小的消息。草稿已保留。",
+    "textAttachmentLimit": "文本附件上限为 {{limit}} KiB。",
+    "draftStorageTitle": "无法保存草稿",
+    "draftStorageError": "ADDOM 无法保存此草稿以供重新加载。请保持此窗口打开，并在重启前将文本复制到文件中。",
+    "requestImageInvalid": "无法将{{fileName}}读取为图像，因此未发送请求。请先移除或替换文件，再重试。",
+    "requestImageTooLarge": "无法将{{fileName}}缩小到每边{{limit}} px的限制，因此未发送请求。请先移除或替换文件，再重试。",
+    "requestImagesResized": "已为 {{model}} 缩小 {{count}} 张图片（最大 {{limit}} px）。",
+    "requestImagesOptimized": "已为{{model}}优化{{count}}张图片，以符合图片和请求的大小限制。",
+    "requestImageByteLimit": "编码后的图片无法缩小到{{limit}} MB以内，因此未发送请求。请使用更小的图片。",
+    "requestByteLimit": "请求超过{{limit}} MB，因此未发送。请缩短对话或开始新对话。"
+  },
+  "uiLabels": {
+    "provider": "提供商",
+    "model": "模型",
+    "chat": "对话",
+    "editor": "编辑器",
+    "settings": "设置",
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "还原",
+    "close": "关闭",
+    "artifacts": "产出文件",
+    "memory": "记忆",
+    "pages": "页面"
+  },
+  "agentQuickMenu": {
+    "title": "智能体",
+    "refresh": "从设置刷新智能体角色",
+    "single": "单个角色",
+    "singleHint": "选择一个角色，在消息中提及它。",
+    "fanout": "多个角色",
+    "fanoutHint": "选择多个角色，然后插入提及以并行运行。",
+    "loading": "正在加载智能体角色...",
+    "write": "写入",
+    "selected": "已选择",
+    "showingFirst": "显示前 {{count}} 个角色。",
+    "selectedOne": "已选择 {{count}} 个角色",
+    "selectedOther": "已选择 {{count}} 个角色",
+    "clear": "清除",
+    "insert": "插入提及",
+    "delegationOff": "代理任务委派已关闭，因此不会启动代理。",
+    "openAgentSettings": "打开代理设置",
+    "noRoles": "还没有智能体角色。助手仍可自行启动助手；角色用于设置它们的模型、工具和指令。",
+    "setUpRoles": "设置角色"
+  },
+  "toolApprovalPolicy": {
+    "browser": {
+      "warnings": {
+        "blocked": "ADDOM 阻止了此地址：它指向网络中不安全打开的位置。",
+        "recording": "录制浏览器视频，直到录制停止。"
+      }
+    },
+    "runCommand": {
+      "warnings": {
+        "hostFullAccess": "此命令超出项目范围，因此 ADDOM 会在运行前询问。",
+        "packageDownload": "可能会从软件包注册表下载并运行 {{package}}；此项目中未安装它。",
+        "packageCache": "从软件包缓存运行 {{package}}；此项目中未安装它。",
+        "strictEgressUnsupported": "你要求在安装期间阻止网络访问，但当前设置无法强制执行。"
+      }
+    }
+  },
+  "backgroundJobsNotice": {
+    "unknownProgram": "命令",
+    "more": "{count, plural, one {另有 # 条命令} other {另有 # 条命令}}。可在“命令”面板中查看全部。",
+    "moreInThreads": "{others, plural, one {另外 # 个对话中} other {另外 # 个对话中}}{count, plural, one {还有 # 条命令} other {还有 # 条命令}}。可在“命令”面板中查看全部。"
+  },
+  "backgroundJobsQuit": {
+    "title": "命令仍在运行",
+    "message": "在 ADDOM 中启动的命令仍在运行。退出前停止它们，还是让它们继续运行？下次打开 ADDOM 时会再次列出仍在运行的命令。",
+    "cancel": "取消",
+    "leave": "保持运行并退出",
+    "stop": "全部停止并退出",
+    "stillRunningTitle": "部分命令仍在运行",
+    "stillRunningMessage": "无法停止这些后台命令，因此 ADDOM 保持打开。请在“命令”面板中停止它们，或再次退出并让它们继续运行。",
+    "uncheckedTitle": "ADDOM 无法检查后台命令",
+    "uncheckedMessage": "部分智能体的后台命令可能仍在运行。仍要退出，还是取消并稍后重试？",
+    "quitAnyway": "仍要退出",
+    "unconfirmedTitle": "ADDOM 无法确认命令已停止",
+    "unconfirmedMessage": "ADDOM 已请求停止这些后台命令，但无法检查结果。ADDOM 将退出，并在下次打开时再次列出仍在运行的命令。"
+  },
+  "liveUi": {
+    "noKeysConfigured": "未连接服务商",
+    "genericAdapter": "此模型使用通用兼容配置。",
+    "reviewTerms": "查看服务商条款",
+    "termsReviewNeeded": "需要查看条款",
+    "liveCatalog": "最新目录",
+    "builtinCatalog": "内置目录",
+    "missingDependency": "可能缺少所需程序。",
+    "sandbox": "隔离环境",
+    "host": "本机",
+    "hostFallback": "在此计算机上执行",
+    "elevated": "管理员权限",
+    "attachment": "附件",
+    "removeAttachment": "移除附件",
+    "removeAttachmentNamed": "移除{{name}}",
+    "advancedEditor": "高级代码编辑器",
+    "editorShortcuts": "{{mod}}+I：AI 建议 · Alt+→ 接受",
+    "apply": "应用",
+    "markdownPreview": "Markdown 预览",
+    "showEditor": "显示编辑器",
+    "hideEditor": "隐藏编辑器",
+    "localImageUnavailable": "此处暂不支持本地图片预览。",
+    "markdownImage": "Markdown 图片"
+  },
+  "browserPreview": {
+    "agentControl": {
+      "message": "ADDOM 正在控制此页面",
+      "stop": "停止"
+    },
+    "title": "浏览器",
+    "toggle": "浏览器",
+    "back": "后退",
+    "forward": "前进",
+    "reload": "重新加载",
+    "stop": "停止加载",
+    "newTab": "新标签页",
+    "address": "页面地址",
+    "addressPlaceholder": "输入地址，例如 localhost:5173",
+    "pageSize": "页面尺寸：{{size}}，按 {{percent}}% 显示",
+    "pageSizeMenu": "页面尺寸",
+    "presets": {
+      "fit": "适应面板",
+      "desktop": "桌面",
+      "laptop": "笔记本",
+      "tablet": "平板",
+      "phone": "手机"
+    },
+    "openExternal": "在浏览器中打开",
+    "pageMenu": "页面操作",
+    "copyAddress": "复制页面地址",
+    "attachScreenshot": "将屏幕截图添加到消息",
+    "saveScreenshot": "保存屏幕截图…",
+    "openFile": "打开 HTML 文件…",
+    "page": "网页",
+    "pageTitled": "网页：{{title}}",
+    "keyboardHint": "按键会发送到页面。按 F6 可移到地址栏。",
+    "emptyTitle": "未打开页面",
+    "emptyBody": "在上方输入地址，或让智能体打开一个页面。你和智能体看到并使用同一个页面。",
+    "errors": {
+      "blocked": "此地址无法在浏览器中打开。",
+      "generic": "无法打开页面：{{message}}",
+      "cantConnect": "无法连接到此地址。其服务器可能已停止。",
+      "cantConnectHost": "无法连接到 {{host}}。其服务器可能已停止。",
+      "edit": "无法完成此文本操作。请重新选择文本后重试。",
+      "tabsNotSaved": "无法保存浏览器标签页，因此未打开新标签页。",
+      "blockedSite": "你已在浏览器设置中屏蔽此网站。"
+    },
+    "settings": "浏览器设置…",
+    "deleteData": {
+      "menu": "删除浏览数据…",
+      "title": "删除浏览数据？",
+      "message": "将从每个会话的浏览器中删除 Cookie、网站数据、缓存文件和页面历史记录。你会退出各网站的登录。已打开的页面保持打开。此操作无法撤销。",
+      "confirm": "删除",
+      "cancel": "取消",
+      "failedTitle": "未删除浏览数据",
+      "failed": "浏览器无法删除其数据。请重试。"
+    },
+    "blankTitle": "新页面",
+    "newPageFailed": "无法打开新页面",
+    "requests": {
+      "leaveDetail": "您所做的更改可能不会保存。",
+      "leaveTitle": "要离开此页面吗？",
+      "leave": "离开",
+      "stay": "留下",
+      "thisPage": "此页面",
+      "ok": "确定",
+      "saveQuestion": "保存 {{name}}？",
+      "save": "保存",
+      "dontSave": "不保存",
+      "saving": "正在保存 {{name}}…",
+      "saved": "已保存 {{name}}",
+      "failed": "无法保存 {{name}}",
+      "showInFolder": "在文件夹中显示",
+      "downloads": "下载",
+      "clearList": "清除列表"
+    }
+  },
+  "agentDelegationNotice": {
+    "delegating": "{count, plural, other {正在委派给 # 个代理}}",
+    "subagents": "子代理：{{step}}",
+    "subagentsUsed": "子代理：已用 {{used}}/{{limit}}",
+    "effortLowered": "{count, plural, other {已降低 # 个代理的推理强度}}",
+    "change": "更改",
+    "changeHint": "打开代理设置。更改从你的下一个请求开始生效。"
+  },
+  "chartBlock": {
+    "drawing": "正在绘制图表…",
+    "invalid": "无法绘制此图表（{{reason}}）。",
+    "showData": "数据",
+    "showChart": "图表",
+    "copyData": "复制数据",
+    "copied": "已复制",
+    "copyFailed": "复制失败",
+    "ariaName": "图表：{{title}}",
+    "explore": "图表数值。使用方向键逐个读取。",
+    "columnLabel": "标签",
+    "columnValue": "值",
+    "columnSize": "大小",
+    "columnGroup": "分组",
+    "columnChange": "变化"
+  },
+  "mockupBlock": {
+    "drawing": "正在绘制原型…",
+    "untitled": "原型",
+    "showCode": "代码",
+    "showMockup": "原型",
+    "copyCode": "复制代码",
+    "stuck": "此原型停止响应，已关闭。",
+    "runAgain": "重新运行"
+  },
+  "answerContent": {
+    "table": "表格",
+    "expand": "放大表格",
+    "copy": "复制表格",
+    "markdown": "复制为 Markdown",
+    "spreadsheet": "复制到电子表格",
+    "diagram": "放大图表",
+    "wrap": "自动换行",
+    "close": "关闭"
+  },
+  "markdownDiagram": {
+    "title": "Mermaid 图表",
+    "showCode": "显示代码",
+    "showDiagram": "显示图表"
+  },
+  "markdownAlert": {
+    "note": "说明",
+    "tip": "提示",
+    "important": "重要",
+    "warning": "警告",
+    "caution": "注意"
+  },
+  "taskList": {
+    "label": "任务列表",
+    "notes": "备注",
+    "count": "任务 {{done}}/{{total}}",
+    "showNotes": "显示笔记 ({{count}})",
+    "notesScope": "此会话 · {{count}}",
+    "noNotes": "此会话中没有笔记。",
+    "clearNotes": "清除笔记",
+    "deleteNote": "删除笔记",
+    "earlierNotes": "早先的笔记",
+    "earlierNotesHint": "助手替换或移除的笔记。只有你能看到；助手使用当前的笔记。",
+    "replacedAt": "替换于 {{time}}",
+    "status": {
+      "completed": "已完成",
+      "in_progress": "进行中",
+      "pending": "待处理"
+    },
+    "commandsRunning": "{count, plural, other {# 个命令正在运行}}"
+  },
+  "startupNotices": {
+    "dismiss": "关闭通知",
+    "openFile": "打开文件",
+    "ignored": {
+      "title": "已忽略 advanced.toml",
+      "body": "修复之前将使用默认值。",
+      "showErrors": "显示全部错误 ({{total}})",
+      "hideErrors": "隐藏错误",
+      "unknownKey": "未知的键"
+    },
+    "security": {
+      "title": "安全设置在 ADDOM 外被更改",
+      "keep": "保留",
+      "body": "{{file}} 中：{{fields}}。",
+      "bodyMore": "{{file}} 中：{{fields}} 等另外 {{extra}} 项。",
+      "bodyUnnamed": "{{file}} 与 ADDOM 上次保存的内容不再一致。"
+    }
+  },
+  "panelLauncher": {
+    "add": "在面板中打开",
+    "shellsRunning": "{count, plural, other {# 个 Shell 正在运行}}",
+    "agents": {
+      "active": "{count, plural, other {# 个活动}}",
+      "approval": "需要批准",
+      "failed": "{count, plural, other {# 个失败}}",
+      "cutOff": "{count, plural, other {# 个中断}}",
+      "finished": "{count, plural, other {# 个已完成}}"
+    },
+    "aiUsingShell": "AI 正在使用",
+    "openShell": "新建 Shell",
+    "newPage": "新页面",
+    "openPage": "打开页面",
+    "planReview": "审查中",
+    "earlierNotes": "较早的备注",
+    "thisThread": "此会话",
+    "tools": "工具",
+    "openField": "搜索或输入网址",
+    "threadEmptyShort": "更改、备注和命令会显示在这里。",
+    "planSteps": "第 {done}/{total} 步",
+    "files": "{count, plural, other {# 个文件}}",
+    "running": "{count, plural, other {# 个正在运行}}",
+    "git": "Git",
+    "pageLimit": "{count, plural, other {最多 # 个页面}}"
+  },
+  "shortcuts": {
+    "title": "键盘快捷键",
+    "searchPlaceholder": "搜索快捷键...",
+    "close": "关闭",
+    "or": "或",
+    "empty": "没有匹配的快捷键。",
+    "areas": {
+      "app": "应用",
+      "composer": "输入框",
+      "chat": "聊天",
+      "browser": "浏览器",
+      "editor": "编辑器",
+      "terminal": "终端"
+    },
+    "items": {
+      "app": {
+        "commandPalette": "打开命令面板",
+        "shortcuts": "显示键盘快捷键",
+        "focusComposer": "转到聊天输入框",
+        "openTerminal": "打开线程的终端",
+        "toggleProjects": "显示或隐藏项目列表",
+        "toggleSidePanel": "显示或隐藏侧边面板",
+        "zoomIn": "放大",
+        "zoomOut": "缩小",
+        "zoomReset": "重置缩放"
+      },
+      "composer": {
+        "send": "发送消息",
+        "newLine": "换行",
+        "queue": "在轮次运行时将消息排队",
+        "recall": "调出上一条消息",
+        "stop": "停止轮次（按两次）",
+        "nextMode": "下一个输入模式",
+        "menus": "在 @ 和 / 菜单中移动并选择"
+      },
+      "chat": {
+        "approve": "批准请求",
+        "deny": "拒绝请求",
+        "contextMenu": "打开消息菜单",
+        "closeTab": "关闭所选标签页",
+        "moveTab": "移动所选标签页",
+        "findNext": "下一个或上一个匹配项"
+      },
+      "browser": {
+        "focusAddress": "转到地址栏"
+      },
+      "editor": {
+        "save": "保存文件",
+        "quickOpen": "按名称打开文件",
+        "searchProject": "在项目中搜索",
+        "openToSide": "在侧边打开文件",
+        "reopenTab": "重新打开已关闭的标签页",
+        "format": "格式化文档",
+        "markdownPreview": "切换 Markdown 预览",
+        "suggest": "请求内联建议",
+        "acceptSuggestion": "接受部分建议",
+        "wordWrap": "切换自动换行",
+        "moveTab": "移动所选标签页",
+        "closeTab": "关闭所选标签页"
+      },
+      "terminal": {
+        "cutSelection": "剪切所选内容",
+        "copySelection": "复制所选内容",
+        "pasteClipboard": "粘贴",
+        "find": "在终端中查找",
+        "clear": "清空终端",
+        "newTerminal": "新建终端",
+        "closeTerminal": "关闭终端",
+        "previousSession": "上一个终端",
+        "nextSession": "下一个终端"
+      }
+    }
   }
 }

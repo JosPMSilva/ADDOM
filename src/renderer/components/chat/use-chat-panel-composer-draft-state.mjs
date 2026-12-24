@@ -1,38 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { composerDraftStorage } from './composer-draft-storage.mjs'
+import { requestAppAlert } from '../../store/useAppStore.js'
+import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import {
   CHAT_DRAFT_STORAGE_KEY,
   CHAT_DRAFT_SAVE_DEBOUNCE_MS,
 } from './chat-utils.js'
 import {
-  createTextComposerBlock,
-  extractComposerBlocksFromDraftText,
   normalizeComposerBlocks,
-  parseComposerMarkdownToBlocksAndDraft,
   serializeComposerBlocksAndDraft,
 } from './composer-segments.mjs'
 import { isDirectAgentCommandText } from './direct-agent-command-parser.mjs'
 import {
-  composerHasMeaningfulContent,
   normalizeInjectedComposerBlocksPayload,
   normalizePendingEditorDraftPrelude,
 } from './chat-panel-helpers.mjs'
 import { appendComposerSnippet } from './markdown-reference-example-cells.mjs'
+import { normalizeComposerRoleTargets, restoreComposerDraft } from '../../../common/chat/composer-role-targets.mjs'
 
 function normalizeBlocks(blocks = []) {
   return normalizeComposerBlocks(blocks, {
     ensureTextSegment: false,
     ensureTrailingTextSegment: false,
+    mergeAdjacentText: false,
   })
 }
 
-export function hasTripleBacktickFenceCandidate(value = '') {
-  return String(value || '').includes('```')
-}
-
-function hasMeaningfulComposerBlocks(blocks = []) {
+function hasMeaningfulComposerBlocks(blocks = [], { emptyCodeCounts = true } = {}) {
   return (Array.isArray(blocks) ? blocks : []).some((block) => {
     if (!block || typeof block !== 'object') return false
-    if (String(block.type || '').trim().toLowerCase() === 'code') return true
+    if (String(block.type || '').trim().toLowerCase() === 'code') {
+      return emptyCodeCounts || String(block.code || '').trim().length > 0
+    }
     return String(block.text || '').trim().length > 0
   })
 }
@@ -44,57 +43,9 @@ export function deriveComposerDraftMetadata({
   const hasBlockContent = hasMeaningfulComposerBlocks(composerBlocks)
   const draftText = String(composerDraftText || '')
   return {
-    hasComposerContent: hasBlockContent || draftText.trim().length > 0,
+    // An empty code block would send only an empty fence, so it does not enable Send.
+    hasComposerContent: hasMeaningfulComposerBlocks(composerBlocks, { emptyCodeCounts: false }) || draftText.trim().length > 0,
     isDirectAgentDraft: !hasBlockContent && isDirectAgentCommandText(draftText),
-  }
-}
-
-export function resolveComposerDraftTextChange({
-  nextDraftValue = '',
-  previousBlocks = [],
-} = {}) {
-  const rawNext = String(nextDraftValue ?? '')
-  const priorBlocks = Array.isArray(previousBlocks) ? previousBlocks : []
-  if (!hasTripleBacktickFenceCandidate(rawNext)) {
-    return {
-      nextComposerBlocks: priorBlocks,
-      nextComposerDraftText: rawNext,
-      usedFenceParsing: false,
-      parseFailed: false,
-      error: null,
-    }
-  }
-
-  try {
-    const { blocksToAppend, remainingDraftText } = extractComposerBlocksFromDraftText(rawNext)
-    if (blocksToAppend.length <= 0) {
-      return {
-        nextComposerBlocks: priorBlocks,
-        nextComposerDraftText: String(remainingDraftText || ''),
-        usedFenceParsing: true,
-        parseFailed: false,
-        error: null,
-      }
-    }
-
-    return {
-      nextComposerBlocks: normalizeBlocks([
-        ...priorBlocks,
-        ...blocksToAppend,
-      ]),
-      nextComposerDraftText: String(remainingDraftText || ''),
-      usedFenceParsing: true,
-      parseFailed: false,
-      error: null,
-    }
-  } catch (error) {
-    return {
-      nextComposerBlocks: priorBlocks,
-      nextComposerDraftText: rawNext,
-      usedFenceParsing: true,
-      parseFailed: true,
-      error,
-    }
   }
 }
 
@@ -119,11 +70,17 @@ export function useChatPanelComposerDraftState({
   setPendingContextPrefix = () => {},
   composerInputRef = null,
 } = {}) {
+  const { t } = useRendererTranslation(['core'])
+  const translateRef = useRef(t)
+  translateRef.current = t
   const [composerDraftText, setComposerDraftTextState] = useState('')
+  const [composerRoleTargets, setComposerRoleTargetsState] = useState([])
+  const composerRoleTargetsRef = useRef([])
   const [composerDraftSyncVersion, setComposerDraftSyncVersion] = useState(0)
   const [composerBlocksSyncVersion, setComposerBlocksSyncVersion] = useState(0)
   const [composerBlocks, setComposerBlocksState] = useState(() => normalizeBlocks([]))
   const [pendingEditorDraftPreludes, setPendingEditorDraftPreludes] = useState([])
+  const [autoSendRequest, setAutoSendRequest] = useState(null)
   const [hasComposerContent, setHasComposerContent] = useState(false)
   const [isDirectAgentDraft, setIsDirectAgentDraft] = useState(false)
 
@@ -131,6 +88,15 @@ export function useChatPanelComposerDraftState({
   const composerBlocksRef = useRef(normalizeBlocks([]))
   const activeThreadIdRef = useRef(String(activeThreadId || ''))
   const persistDraftTimerRef = useRef(null)
+  const snapshotVersionRef = useRef(0)
+  const hydratedThreadRef = useRef('')
+  const editedThreadRef = useRef('')
+  const storageWarningRef = useRef(false)
+  const warnStorageFailure = useCallback(() => {
+    if (storageWarningRef.current) return
+    storageWarningRef.current = true
+    void requestAppAlert({ title: translateRef.current('core:composerReferences.draftStorageTitle'), message: translateRef.current('core:composerReferences.draftStorageError') })
+  }, [])
 
   const syncComposerMetadata = useCallback((nextBlocks = composerBlocksRef.current, nextDraftText = composerDraftTextRef.current) => {
     const nextMeta = deriveComposerDraftMetadata({
@@ -141,7 +107,7 @@ export function useChatPanelComposerDraftState({
       prev === nextMeta.hasComposerContent ? prev : nextMeta.hasComposerContent
     ))
     setIsDirectAgentDraft((prev) => (
-      prev === nextMeta.isDirectAgentDraft ? prev : nextMeta.isDirectAgentDraft
+      prev === (nextMeta.isDirectAgentDraft || composerRoleTargetsRef.current.length > 0) ? prev : (nextMeta.isDirectAgentDraft || composerRoleTargetsRef.current.length > 0)
     ))
     return nextMeta
   }, [])
@@ -156,17 +122,20 @@ export function useChatPanelComposerDraftState({
   const persistComposerDraftNow = useCallback(() => {
     const threadId = String(activeThreadIdRef.current || '').trim()
     if (!threadId) return
+    if (hydratedThreadRef.current !== threadId && editedThreadRef.current !== threadId) return
+    // Chips are kept as they are, beside the typed text, so they come back as chips.
+    const snapshot = {
+      text: String(composerDraftTextRef.current || ''),
+      blocks: normalizeBlocks(composerBlocksRef.current),
+      roleTargets: composerRoleTargetsRef.current,
+    }
+    void composerDraftStorage.write(threadId, snapshot).then(() => { storageWarningRef.current = false }, warnStorageFailure)
     try {
       const raw = window.localStorage.getItem(CHAT_DRAFT_STORAGE_KEY)
       const byThread = raw ? JSON.parse(raw) : {}
       const next = byThread && typeof byThread === 'object' ? { ...byThread } : {}
-      const serializedDraft = serializeComposerBlocksAndDraft({
-        blocks: composerBlocksRef.current,
-        draftText: composerDraftTextRef.current,
-        trimOuterWhitespace: false,
-      })
-      if (serializedDraft.trim()) {
-        next[threadId] = serializedDraft
+      if (snapshot.text.trim() || snapshot.blocks.length || snapshot.roleTargets.length) {
+        next[threadId] = snapshot
       } else {
         delete next[threadId]
       }
@@ -174,7 +143,7 @@ export function useChatPanelComposerDraftState({
     } catch {
       // Non-fatal.
     }
-  }, [])
+  }, [warnStorageFailure])
 
   const scheduleComposerDraftPersist = useCallback(() => {
     clearScheduledDraftPersist()
@@ -188,6 +157,7 @@ export function useChatPanelComposerDraftState({
   const applyComposerSnapshot = useCallback(({
     nextBlocks = composerBlocksRef.current,
     nextDraftText = composerDraftTextRef.current,
+    nextRoleTargets = composerRoleTargetsRef.current,
     assumeBlocksNormalized = false,
     syncExternalBlocks = true,
     forceBlocksSync = false,
@@ -196,12 +166,19 @@ export function useChatPanelComposerDraftState({
     focusComposer = false,
     schedulePersist = true,
   } = {}) => {
+    snapshotVersionRef.current += 1
+    if (schedulePersist) editedThreadRef.current = activeThreadIdRef.current
     const normalizedBlocks = nextBlocks === composerBlocksRef.current
       ? composerBlocksRef.current
       : (assumeBlocksNormalized ? nextBlocks : normalizeBlocks(nextBlocks))
     const normalizedDraftText = String(nextDraftText ?? '')
     const blocksChanged = normalizedBlocks !== composerBlocksRef.current
     const draftChanged = normalizedDraftText !== composerDraftTextRef.current
+    const targets = normalizeComposerRoleTargets(nextRoleTargets)
+    if (JSON.stringify(targets) !== JSON.stringify(composerRoleTargetsRef.current)) {
+      composerRoleTargetsRef.current = targets
+      setComposerRoleTargetsState(targets)
+    }
 
     if (blocksChanged) {
       composerBlocksRef.current = normalizedBlocks
@@ -258,11 +235,16 @@ export function useChatPanelComposerDraftState({
     return applyComposerSnapshot({
       nextBlocks: composerBlocksRef.current,
       nextDraftText,
+      nextRoleTargets: options.roleTargets ?? (String(nextDraftText ?? '') ? composerRoleTargetsRef.current : []),
       syncExternalDraftText: options.syncExternalDraftText !== false,
       forceDraftSync: options.forceDraftSync === true,
       focusComposer: options.focusComposer === true,
       schedulePersist: options.schedulePersist !== false,
     }).draftText
+  }, [applyComposerSnapshot])
+
+  const setComposerRoleTargets = useCallback((value) => {
+    applyComposerSnapshot({ nextRoleTargets: value })
   }, [applyComposerSnapshot])
 
   const setComposerBlocks = useCallback((valueOrUpdater, options = {}) => {
@@ -301,54 +283,29 @@ export function useChatPanelComposerDraftState({
       : valueOrUpdater
     const nextMarkdown = String(nextValue ?? '')
 
-    try {
-      const parsed = parseComposerMarkdownToBlocksAndDraft(nextMarkdown)
-      applyComposerSnapshot({
-        nextBlocks: parsed.composerBlocks,
-        nextDraftText: String(parsed.composerDraftText || ''),
-        syncExternalDraftText: true,
-        forceDraftSync: true,
-        focusComposer: options.focusComposer === true,
-      })
-    } catch (error) {
-      if (import.meta.env.DEV) {
-        console.warn('[ADDOM chat composer] failed to parse markdown draft; preserving raw text', error)
-      }
-      applyComposerSnapshot({
-        nextBlocks: normalizeBlocks([]),
-        nextDraftText: nextMarkdown,
-        syncExternalDraftText: true,
-        forceDraftSync: true,
-        focusComposer: options.focusComposer === true,
-      })
-    }
+    // A message brought back for editing is plain text in the input; chips come only from pastes.
+    applyComposerSnapshot({
+      nextBlocks: normalizeBlocks([]),
+      nextDraftText: nextMarkdown,
+      nextRoleTargets: options.roleTargets || [],
+      syncExternalDraftText: true,
+      forceDraftSync: true,
+      focusComposer: options.focusComposer === true,
+    })
     return nextMarkdown
   }, [applyComposerSnapshot])
 
-  const handleComposerDraftTextChange = useCallback((nextDraftValue) => {
-    const {
-      nextComposerBlocks,
-      nextComposerDraftText,
-      parseFailed,
-      error,
-    } = resolveComposerDraftTextChange({
-      nextDraftValue,
-      previousBlocks: composerBlocksRef.current,
-    })
-
+  // What the user types stays in the input, fences included; chips come only from pastes and
+  // from the app (an editor selection, a quote, terminal output).
+  const handleComposerDraftTextChange = useCallback((nextDraftValue, options = {}) => {
     const nextSnapshot = applyComposerSnapshot({
-      nextBlocks: nextComposerBlocks,
+      nextBlocks: composerBlocksRef.current,
       assumeBlocksNormalized: true,
-      syncExternalBlocks: nextComposerBlocks !== composerBlocksRef.current,
-      nextDraftText: nextComposerDraftText,
+      syncExternalBlocks: false,
+      nextDraftText: String(nextDraftValue ?? ''),
+      nextRoleTargets: options.roleTargets ?? composerRoleTargetsRef.current,
       syncExternalDraftText: false,
     })
-
-    if (parseFailed) {
-      if (import.meta.env.DEV) {
-        console.warn('[ADDOM chat composer] failed to extract blocks from draft text', error)
-      }
-    }
     return nextSnapshot.draftText
   }, [applyComposerSnapshot])
 
@@ -361,11 +318,14 @@ export function useChatPanelComposerDraftState({
       persistComposerDraftNow,
     })
     activeThreadIdRef.current = nextThreadId
+    hydratedThreadRef.current = ''
+    editedThreadRef.current = ''
     setPendingEditorDraftPreludes([])
     if (!activeThreadId) {
       applyComposerSnapshot({
         nextBlocks: normalizeBlocks([]),
         nextDraftText: '',
+        nextRoleTargets: [],
         syncExternalDraftText: true,
         forceDraftSync: true,
         schedulePersist: false,
@@ -376,13 +336,11 @@ export function useChatPanelComposerDraftState({
     try {
       const raw = window.localStorage.getItem(CHAT_DRAFT_STORAGE_KEY)
       const byThread = raw ? JSON.parse(raw) : {}
-      const draft = byThread && typeof byThread === 'object'
-        ? String(byThread[activeThreadId] ?? '')
-        : ''
-      const parsed = parseComposerMarkdownToBlocksAndDraft(draft)
+      const draft = restoreComposerDraft(byThread?.[activeThreadId])
       applyComposerSnapshot({
-        nextBlocks: parsed.composerBlocks,
-        nextDraftText: String(parsed.composerDraftText || ''),
+        nextBlocks: normalizeBlocks(draft.blocks),
+        nextDraftText: draft.text,
+        nextRoleTargets: draft.roleTargets,
         syncExternalDraftText: true,
         forceDraftSync: true,
         schedulePersist: false,
@@ -391,16 +349,29 @@ export function useChatPanelComposerDraftState({
       applyComposerSnapshot({
         nextBlocks: normalizeBlocks([]),
         nextDraftText: '',
+        nextRoleTargets: [],
         syncExternalDraftText: true,
         forceDraftSync: true,
         schedulePersist: false,
       })
     }
+    let cancelled = false
+    const version = snapshotVersionRef.current
+    void composerDraftStorage.read(nextThreadId).then((stored) => {
+      if (cancelled || activeThreadIdRef.current !== nextThreadId || snapshotVersionRef.current !== version) return
+      hydratedThreadRef.current = nextThreadId
+      if (stored === undefined) return
+      const draft = restoreComposerDraft(stored)
+      applyComposerSnapshot({ nextBlocks: normalizeBlocks(draft.blocks), nextDraftText: draft.text,
+        nextRoleTargets: draft.roleTargets, syncExternalDraftText: true, forceDraftSync: true, schedulePersist: false })
+    }).catch(() => { if (!cancelled) warnStorageFailure() })
+    return () => { cancelled = true }
   }, [
     activeThreadId,
     applyComposerSnapshot,
     clearScheduledDraftPersist,
     persistComposerDraftNow,
+    warnStorageFailure,
   ])
 
   useEffect(() => {
@@ -427,16 +398,19 @@ export function useChatPanelComposerDraftState({
       const currentBlocks = normalizeBlocks(composerBlocksRef.current)
       const currentDraftText = String(composerDraftTextRef.current || '')
       const replaceMode = pending.mode === 'replace'
-      if (replaceMode || !composerHasMeaningfulContent(currentBlocks, currentDraftText)) {
+      // Injected content joins the chips; what the user typed stays in the input.
+      if (replaceMode) {
         nextComposerBlocks = normalizeBlocks(injectedBlocks)
         nextComposerDraftText = ''
       } else {
-        const baseBlocks = [...currentBlocks]
-        if (currentDraftText.length > 0) {
-          baseBlocks.push(createTextComposerBlock(currentDraftText))
-        }
-        nextComposerBlocks = normalizeBlocks([...baseBlocks, ...injectedBlocks])
-        nextComposerDraftText = ''
+        nextComposerBlocks = normalizeBlocks([...currentBlocks, ...injectedBlocks])
+        nextComposerDraftText = currentDraftText
+      }
+      // A request sent with the chips goes into the input, after what the user typed, to edit before sending.
+      const requestText = String(pending.draftText || '').trim()
+      if (requestText) {
+        const typed = nextComposerDraftText.replace(/\s+$/, '')
+        nextComposerDraftText = typed ? `${typed}\n\n${requestText}` : requestText
       }
       insertedCodeBlockIds = injectedBlocks
         .filter((block) => block?.type === 'code')
@@ -448,28 +422,24 @@ export function useChatPanelComposerDraftState({
         composerDraftTextRef.current,
         injectedText,
       )
+    } else if (pending.mode === 'replace') {
+      nextComposerBlocks = normalizeBlocks([])
+      nextComposerDraftText = injectedText
     } else {
-      const currentMarkdown = serializeComposerBlocksAndDraft({
-        blocks: composerBlocksRef.current,
-        draftText: composerDraftTextRef.current,
-        trimOuterWhitespace: false,
-      })
-      let nextMarkdown = injectedText
-      if (pending.mode !== 'replace' && currentMarkdown.trim()) {
-        nextMarkdown = `${currentMarkdown.replace(/\s+$/, '')}\n\n${injectedText}`
-      }
-      const parsed = parseComposerMarkdownToBlocksAndDraft(nextMarkdown)
-      nextComposerBlocks = normalizeBlocks(parsed.composerBlocks)
-      nextComposerDraftText = String(parsed.composerDraftText || '')
+      const currentDraftText = String(composerDraftTextRef.current || '').replace(/\s+$/, '')
+      nextComposerBlocks = normalizeBlocks(composerBlocksRef.current)
+      nextComposerDraftText = currentDraftText ? `${currentDraftText}\n\n${injectedText}` : injectedText
     }
 
     applyComposerSnapshot({
       nextBlocks: nextComposerBlocks,
       nextDraftText: nextComposerDraftText,
       syncExternalDraftText: true,
+      nextRoleTargets: pending.mode === 'replace' ? [] : composerRoleTargetsRef.current,
       forceDraftSync: true,
       focusComposer: pending.focusComposer !== false,
     })
+    if (pending.autoSend) setAutoSendRequest({ id: pending.id, threadId: activeThreadId, text: nextComposerDraftText.trim() })
 
     const editorPrelude = normalizePendingEditorDraftPrelude({
       ...pending,
@@ -504,6 +474,7 @@ export function useChatPanelComposerDraftState({
 
   return {
     composerDraftText,
+    composerRoleTargets, composerRoleTargetsRef, setComposerRoleTargets,
     composerDraftSyncVersion,
     composerBlocksSyncVersion,
     setComposerDraftText,
@@ -513,6 +484,8 @@ export function useChatPanelComposerDraftState({
     setPendingEditorDraftPreludes,
     composerDraftTextRef,
     composerBlocksRef,
+    autoSendRequest,
+    setAutoSendRequest,
     hasComposerContent,
     isDirectAgentDraft,
     focusComposerDraftInput,

@@ -1,21 +1,28 @@
 import { Terminal } from '@xterm/xterm/lib/xterm.mjs'
+import { localizeTerminalAccessibility } from './terminal-accessibility-labels.mjs'
 import { FitAddon } from '@xterm/addon-fit/lib/addon-fit.mjs'
+import { extractTerminalBufferText, getBufferLineText } from './terminal-screen-text.mjs'
 import { SearchAddon } from '@xterm/addon-search/lib/addon-search.mjs'
 import { WebLinksAddon } from '@xterm/addon-web-links/lib/addon-web-links.mjs'
-import {
-  buildTerminalSearchDecorations,
-  buildTerminalTheme,
-} from '../../theme/specialized-theme-adapters.mjs'
-import {
-  getResolvedAppearanceMode,
-  subscribeAppearanceChanges,
-} from '../../theme/appearance-runtime.mjs'
+import { buildTerminalSearchDecorations, buildTerminalTheme } from '../../theme/specialized-theme-adapters.mjs'
+import { getResolvedAppearanceMode } from '../../theme/appearance-runtime.mjs'
 import {
   TERMINAL_KEY_ACTIONS,
+  isTerminalGeneratedReply,
   normalizeTerminalPlatform,
   resolveTerminalKeyAction,
 } from './terminal-keymap.mjs'
 import { createTerminalWorkspaceLinkProvider } from './terminal-output-links.mjs'
+import { followHostTheme } from './terminal-theme-host.mjs'
+import { observeTerminalViewport } from './terminal-viewport-observers.mjs'
+import { createAnimationFrameScheduler } from './terminal-frame-scheduler.mjs'
+import {
+  createTerminalWriteState,
+  readParsedWriteReplyTarget,
+  resetTerminalOutput,
+  syncTerminalOutputSafely,
+  writeTerminalOutput,
+} from './terminal-output-sync.mjs'
 import {
   DEFAULT_TERMINAL_SETTINGS,
   TERMINAL_FONT_SIZE_DEFAULT,
@@ -31,7 +38,10 @@ export {
   TERMINAL_FONT_SIZE_MAX,
   TERMINAL_FONT_SIZE_MIN,
   clampTerminalFontSize,
+  isTerminalGeneratedReply,
 }
+
+const RESIZE_SETTLE_MS = 120
 
 const BASE_TERMINAL_OPTIONS = Object.freeze({
   allowTransparency: false,
@@ -45,6 +55,8 @@ const BASE_TERMINAL_OPTIONS = Object.freeze({
   fontSize: TERMINAL_FONT_SIZE_DEFAULT,
   lineHeight: 1.45,
   letterSpacing: 0,
+  // xterm draws its own scrollbar at this width (14 px when unset); the thumb is inset in globals-runtime.css.
+  overviewRuler: { width: 10 },
   scrollback: DEFAULT_TERMINAL_SETTINGS.scrollback,
   theme: buildTerminalTheme('dark'),
 })
@@ -83,6 +95,8 @@ export function buildTerminalOptions({
   const normalizedTerminalSettings = normalizeTerminalSettings(terminalSettings)
   return {
     ...BASE_TERMINAL_OPTIONS,
+    // Search highlights its matches with xterm's decorations, an API that throws without this.
+    allowProposedApi: true,
     fontFamily: resolveTerminalFontFamily(normalizedTerminalSettings.fontFamily),
     fontSize: clampTerminalFontSize(fontSize ?? normalizedTerminalSettings.fontSize),
     scrollback: normalizedTerminalSettings.scrollback,
@@ -95,42 +109,6 @@ export function buildTerminalOptions({
           ...(Number(windowsPtyBuildNumber) > 0 ? { buildNumber: Math.trunc(Number(windowsPtyBuildNumber)) } : {}),
         }
       : undefined,
-  }
-}
-
-function createAnimationFrameScheduler(callback) {
-  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-    let frameId = 0
-    return {
-      schedule() {
-        if (frameId) window.cancelAnimationFrame(frameId)
-        frameId = window.requestAnimationFrame(() => {
-          frameId = 0
-          callback()
-        })
-      },
-      cancel() {
-        if (!frameId) return
-        window.cancelAnimationFrame(frameId)
-        frameId = 0
-      },
-    }
-  }
-
-  let timeoutId = null
-  return {
-    schedule() {
-      if (timeoutId !== null) clearTimeout(timeoutId)
-      timeoutId = setTimeout(() => {
-        timeoutId = null
-        callback()
-      }, 0)
-    },
-    cancel() {
-      if (timeoutId === null) return
-      clearTimeout(timeoutId)
-      timeoutId = null
-    },
   }
 }
 
@@ -160,41 +138,6 @@ function createDisposableGroup(...entries) {
       }
     }
   }
-}
-
-function getBufferLineText(buffer = null, lineIndex = 0) {
-  const line = buffer?.getLine?.(lineIndex)
-  if (!line || typeof line.translateToString !== 'function') return ''
-  return line.translateToString(true)
-}
-
-function trimTrailingBlankLines(lines = []) {
-  const nextLines = Array.isArray(lines) ? [...lines] : []
-  while (nextLines.length > 0 && String(nextLines.at(-1) || '').trim() === '') {
-    nextLines.pop()
-  }
-  return nextLines
-}
-
-function extractTerminalBufferText(terminal = null, mode = 'full') {
-  const buffer = terminal?.buffer?.active
-  if (!buffer || typeof buffer.getLine !== 'function') return ''
-
-  const bufferLength = toPositiveInteger(buffer.length || (Number(buffer.baseY || 0) + Number(terminal?.rows || 0)))
-  if (!bufferLength) return ''
-
-  const start = mode === 'visible'
-    ? Math.max(0, Number(buffer.viewportY || 0))
-    : 0
-  const rowCount = mode === 'visible'
-    ? toPositiveInteger(terminal?.rows || bufferLength)
-    : bufferLength
-  const end = Math.min(bufferLength, start + rowCount)
-  const lines = []
-  for (let lineIndex = start; lineIndex < end; lineIndex += 1) {
-    lines.push(getBufferLineText(buffer, lineIndex))
-  }
-  return trimTrailingBlankLines(lines).join('\n')
 }
 
 function extractTerminalSelectionText(terminal = null, startPosition = null, endPosition = null) {
@@ -339,37 +282,6 @@ function isSelectionDeleteShortcut(event = null) {
   return ['Backspace', 'Delete'].includes(asTrimmedString(event.key))
 }
 
-function writeTerminalOutput(terminal, data = '', inputReplayState = null) {
-  const nextData = String(data || '')
-  if (!nextData) return
-  if (inputReplayState && typeof inputReplayState === 'object') {
-    inputReplayState.depth = Number(inputReplayState.depth || 0) + 1
-    terminal.write(nextData, () => {
-      inputReplayState.depth = Math.max(0, Number(inputReplayState.depth || 0) - 1)
-    })
-    return
-  }
-  terminal.write(nextData)
-}
-
-function syncTerminalOutputSafely(terminal, previousOutput = '', nextOutput = '', inputReplayState = null) {
-  const prior = String(previousOutput || '')
-  const next = String(nextOutput || '')
-  if (next === prior) return next
-  if (!next) {
-    terminal.reset()
-    return ''
-  }
-  if (prior && next.startsWith(prior)) {
-    const delta = next.slice(prior.length)
-    if (delta) writeTerminalOutput(terminal, delta, inputReplayState)
-    return next
-  }
-  terminal.reset()
-  writeTerminalOutput(terminal, next, inputReplayState)
-  return next
-}
-
 export function createXtermViewportController({
   hostElement = null,
   createTerminal = null,
@@ -398,10 +310,8 @@ export function createXtermViewportController({
   onCloseTerminalRequest = null,
   onSwitchPreviousSessionRequest = null,
   onSwitchNextSessionRequest = null,
-  onZoomInRequest = null,
-  onZoomOutRequest = null,
-  onZoomResetRequest = null,
   onSelectionChange = null,
+  resizeSettleMs = RESIZE_SETTLE_MS,
 } = {}) {
   if (!hostElement || typeof createTerminal !== 'function' || typeof createFitAddon !== 'function') {
     return null
@@ -425,17 +335,16 @@ export function createXtermViewportController({
     terminal.loadAddon(webLinksAddon)
   }
   terminal.open(hostElement)
-  const unsubscribeAppearance = subscribeAppearanceChanges(({ resolvedMode }) => {
-    terminal.options.theme = { ...buildTerminalTheme(resolvedMode) }
-  })
+  const unsubscribeAppearance = followHostTheme(terminal, hostElement)
   const rendererPlatform = normalizeTerminalPlatform(platform)
 
   let disposed = false
   let sessionId = ''
   let rawOutput = ''
+  let outputPosition = null
   let canInteract = false
   let currentProjectFolder = asTrimmedString(projectFolder)
-  let resizeObserver = null
+  let disposeViewportObservers = null
   let lastMeasured = { cols: 0, rows: 0 }
   let lastPublished = { sessionId: '', cols: 0, rows: 0 }
   let lastVisibleTextSignature = ''
@@ -447,7 +356,7 @@ export function createXtermViewportController({
   let currentTerminalSettings = normalizeTerminalSettings(terminalSettings)
   let currentFontSize = clampTerminalFontSize(fontSize ?? currentTerminalSettings.fontSize)
   let currentWindowsPtyBuildNumber = Math.max(0, Math.trunc(Number(windowsPtyBuildNumber) || 0))
-  const inputReplayState = { depth: 0 }
+  const inputReplayState = createTerminalWriteState()
   const clearKeyboardSelectionState = () => {
     keyboardSelectionAnchor = null
     keyboardSelectionFocus = null
@@ -560,6 +469,7 @@ export function createXtermViewportController({
   }
 
   const fitTerminalToViewport = () => {
+    if (!hostElement.isConnected || hostElement.clientWidth <= 0 || hostElement.clientHeight <= 0) return false
     const proposed = fitAddon.proposeDimensions?.()
     const cols = toPositiveInteger(proposed?.cols)
     const rows = toPositiveInteger(proposed?.rows)
@@ -569,7 +479,7 @@ export function createXtermViewportController({
   }
 
   const publishDimensions = () => {
-    if (disposed) return
+    if (disposed || !hostElement.isConnected || hostElement.clientWidth <= 0 || hostElement.clientHeight <= 0) return
     const proposed = fitAddon.proposeDimensions?.()
     const cols = toPositiveInteger(proposed?.cols || terminal.cols)
     const rows = toPositiveInteger(proposed?.rows || terminal.rows)
@@ -614,10 +524,24 @@ export function createXtermViewportController({
     })
   }
 
-  const scheduler = createAnimationFrameScheduler(() => {
-    fitTerminalToViewport()
+  // The terminal refits every frame, but a drag tells the shell and the app only at its start and once
+  // it settles: each size sent makes the shell redraw and the panel render again.
+  let settleTimer = null
+  const publishViewport = () => {
     publishDimensions()
     publishVisibleText()
+  }
+  const publishWhenSettled = () => {
+    if (settleTimer === null) publishViewport()
+    else clearTimeout(settleTimer)
+    settleTimer = setTimeout(() => {
+      settleTimer = null
+      publishViewport()
+    }, resizeSettleMs)
+  }
+  const scheduler = createAnimationFrameScheduler(() => {
+    fitTerminalToViewport()
+    publishWhenSettled()
   })
 
   const keyboardEvents = ['keydown', 'keypress', 'keyup']
@@ -625,16 +549,22 @@ export function createXtermViewportController({
     hostElement.addEventListener(eventName, stopEventPropagation)
   }
 
-  if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(() => {
-      scheduler.schedule()
-    })
-    resizeObserver.observe(hostElement)
-  }
+  // Rows the DOM renderer drew while the terminal was hidden measured every glyph as 0 px wide
+  // and gave each letter a whole extra cell of spacing. xterm redraws on return only if something
+  // asked for a redraw while it was hidden, so redraw every row whenever the terminal is shown again.
+  disposeViewportObservers = observeTerminalViewport(hostElement, () => scheduler.schedule(),
+    () => { if (!disposed) terminal.refresh(0, terminal.rows - 1) })
 
   const dataDisposable = terminal.onData((data) => {
-    if (Number(inputReplayState.depth || 0) > 0) return
-    if (!canInteract || !sessionId || !data) return
+    if (!data) return
+    // What the terminal answers by itself while parsing a write goes to the session that write
+    // came from, or nowhere for a replay. Keys typed meanwhile still go to the shown session.
+    const replyTo = readParsedWriteReplyTarget(inputReplayState)
+    if (replyTo !== null && isTerminalGeneratedReply(data)) {
+      if (replyTo) onInput?.(replyTo, data)
+      return
+    }
+    if (!canInteract || !sessionId) return
     onInput?.(sessionId, data)
   })
   const focusDisposable = typeof terminal.onFocus === 'function'
@@ -698,9 +628,6 @@ export function createXtermViewportController({
     [TERMINAL_KEY_ACTIONS.closeTerminal]: onCloseTerminalRequest,
     [TERMINAL_KEY_ACTIONS.switchPreviousSession]: onSwitchPreviousSessionRequest,
     [TERMINAL_KEY_ACTIONS.switchNextSession]: onSwitchNextSessionRequest,
-    [TERMINAL_KEY_ACTIONS.zoomIn]: onZoomInRequest,
-    [TERMINAL_KEY_ACTIONS.zoomOut]: onZoomOutRequest,
-    [TERMINAL_KEY_ACTIONS.zoomReset]: onZoomResetRequest,
   }
 
   const consumeTerminalShortcut = (event) => {
@@ -916,13 +843,16 @@ export function createXtermViewportController({
     update({
       nextSessionId = '',
       nextRawOutput = '',
+      nextOutputPosition = null,
       nextCanInteract = false,
       nextProjectFolder = currentProjectFolder,
       nextFontSize = currentFontSize,
       nextTerminalSettings = currentTerminalSettings,
       nextWindowsPtyBuildNumber = currentWindowsPtyBuildNumber,
+      nextAccessibilityLabels = null,
     } = {}) {
       if (disposed) return
+      localizeTerminalAccessibility(Terminal, terminal, nextAccessibilityLabels)
       controller.setTerminalSettings(nextTerminalSettings)
       controller.setWindowsPtyBuildNumber(nextWindowsPtyBuildNumber)
       controller.setFontSize(nextFontSize)
@@ -932,7 +862,7 @@ export function createXtermViewportController({
       const sessionChanged = normalizedSessionId !== sessionId
       const forceReplay = sessionChanged
       if (forceReplay) {
-        terminal.reset()
+        resetTerminalOutput(terminal, inputReplayState)
         searchAddon?.clearDecorations?.()
         rawOutput = ''
         lastPublished = { sessionId: '', cols: 0, rows: 0 }
@@ -947,9 +877,17 @@ export function createXtermViewportController({
         keyboardSelectionAnchor = null
         keyboardSelectionFocus = null
       } else {
-        rawOutput = syncTerminalOutputSafely(terminal, rawOutput, nextRawOutput, inputReplayState)
+        rawOutput = syncTerminalOutputSafely(terminal, {
+          prior: rawOutput,
+          next: nextRawOutput,
+          priorPosition: outputPosition,
+          nextPosition: nextOutputPosition,
+          inputReplayState,
+          replyTo: canInteract ? sessionId : '',
+        })
       }
-      publishDimensions()
+      outputPosition = nextOutputPosition ? { endOffset: nextOutputPosition.endOffset, epoch: nextOutputPosition.epoch } : null
+      if (sessionChanged || settleTimer === null) publishDimensions()
       scheduler.schedule()
     },
     dispose() {
@@ -957,8 +895,9 @@ export function createXtermViewportController({
       disposed = true
       unsubscribeAppearance()
       scheduler.cancel()
+      clearTimeout(settleTimer)
       disposeTerminalEvents()
-      resizeObserver?.disconnect?.()
+      disposeViewportObservers?.()
       for (const eventName of keyboardEvents) {
         hostElement.removeEventListener(eventName, stopEventPropagation)
       }
@@ -990,9 +929,6 @@ export function createDefaultXtermViewportController({
   onCloseTerminalRequest = null,
   onSwitchPreviousSessionRequest = null,
   onSwitchNextSessionRequest = null,
-  onZoomInRequest = null,
-  onZoomOutRequest = null,
-  onZoomResetRequest = null,
   projectFolder = '',
   windowsPtyBuildNumber = 0,
   fontSize = TERMINAL_FONT_SIZE_DEFAULT,
@@ -1025,9 +961,6 @@ export function createDefaultXtermViewportController({
     onCloseTerminalRequest,
     onSwitchPreviousSessionRequest,
     onSwitchNextSessionRequest,
-    onZoomInRequest,
-    onZoomOutRequest,
-    onZoomResetRequest,
     onSelectionChange,
   })
 }

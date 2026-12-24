@@ -1,4 +1,3 @@
-import { normalizeMoaBudgetPolicy } from '../moa/moa-budget-policy.mjs'
 import { normalizeMoaPolicy } from '../moa/moa-policy.mjs'
 
 function resolveDelegationCapability(registryEntry) {
@@ -24,8 +23,9 @@ export function resolveDelegationTurnPolicy({
   const enabled = agentsEnabled !== false
   return {
     supported,
-    exposeTools: executeMode && supported && enabled,
-    rejectExplicitRequest: executeMode && requestedDelegation === true && (!supported || !enabled),
+    // The tool list is the same in every chat mode; plan and thinking refuse a delegation per call.
+    exposeTools: supported && enabled,
+    rejectExplicitRequest: executeMode && requestedDelegation === true && !supported,
     reason: !enabled && supported
       ? 'agents_disabled'
       : String(capability.reason || 'unknown_model'),
@@ -42,7 +42,6 @@ export function resolveDelegationRuntimeSettings(settings = {}) {
       ...settings?.moaPolicy,
       maxTasksPerDelegation: agentSettings?.limits?.maxDescendants,
     }),
-    moaBudgetPolicy: normalizeMoaBudgetPolicy(settings?.moaBudgetPolicy),
     agentSettings,
   }
 }

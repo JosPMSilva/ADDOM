@@ -2,7 +2,7 @@ import { getPersistedSettings, getSettings, setSettingsPatch } from '../settings
 import {
   DEFAULT_OPENAI_PROVIDER_RUNTIME_SETTINGS,
   normalizeOpenAIProviderRuntimeSettings,
-} from './openai-runtime-types.mjs'
+} from '../../common/api-clients/openai-runtime-types.mjs'
 import * as vault from '../vault.mjs'
 
 const OPENAI_MCP_SECRET_PREFIX = 'openai:mcp:'
@@ -288,10 +288,6 @@ export function resolveOpenAIMcpRuntimeServers(runtimeSettings = null) {
   return settings.hostedToolConfig.mcp.servers
     .map((row) => mergeSecretIntoServer(row))
     .filter((row) => row && row.enabled === true && row.hasSecret === true)
-}
-
-export function buildOpenAIMcpSecretRef(serverId = '') {
-  return buildSecretRef(serverId)
 }
 
 export function hasOpenAIMcpServerSecret(serverOrId = '') {

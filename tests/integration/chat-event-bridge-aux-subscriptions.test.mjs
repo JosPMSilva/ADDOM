@@ -30,11 +30,6 @@ test('aux chat event bridge surfaces artifact tracking exceptions as visible war
         recordContinuityPacket: () => {},
       }),
     },
-    useMemoryStore: {
-      getState: () => ({
-        setCompressionEvent: () => {},
-      }),
-    },
   })
 
   const emitArtifactTracking = handlers.get('onArtifactTracking')
@@ -65,4 +60,24 @@ test('aux chat event bridge surfaces artifact tracking exceptions as visible war
 
   cleanup()
   assert.deepEqual(unsubscribed, ['onArtifactTracking'])
+})
+
+test('live local compaction activity uses the persisted manual trigger for its title', () => {
+  const handlers = new Map()
+  const activities = []
+  registerChatEventBridgeAuxSubscriptions({
+    safeSub: (eventKey, handler, label = '') => {
+      handlers.set(String(label || eventKey), handler)
+      return () => {}
+    },
+    chatApi: { onContextCompacted: 'contextCompactedEvent' },
+    useChatStore: { getState: () => ({
+      pushToolActivity: (activity) => activities.push(activity),
+      pushNotice: () => {}, recordCostEstimate: () => {}, recordUsage: () => {},
+      pushWriteConflict: () => {}, recordContinuityStatus: () => {}, recordContinuityPacket: () => {},
+    }) },
+  })
+  handlers.get('onContextCompacted')({ threadId: 'thread', turnId: 'turn', strategy: 'local_summary',
+    status: 'applied', summarizedSteps: 2, compactionTrigger: 'manual' })
+  assert.equal(activities[0].compactionMilestoneTitle, 'Context manually compacted')
 })

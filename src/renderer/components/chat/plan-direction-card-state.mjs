@@ -46,3 +46,12 @@ export function resolvePlanDirectionIndex(currentIndex = 0, nextIndex = 0, quest
   const requested = Number(nextIndex)
   return Number.isInteger(requested) ? Math.max(0, Math.min(lastIndex, requested)) : fallback
 }
+
+/** What the user just answered, as the notes their chat bubble keeps: each question and the answer to it.
+ *  An answer the direction already took in, from an earlier round, is left out. */
+export function planDirectionAnswerNotes(before = null, after = null) {
+  const earlier = new Set(before?.incorporatedAnswerIds || [])
+  return (after?.questions || [])
+    .filter((question) => question.answer?.text && !earlier.has(question.id))
+    .map((question) => ({ instruction: question.answer.text, excerpt: question.question }))
+}

@@ -6,12 +6,7 @@ import test from 'node:test'
 
 import Database from 'better-sqlite3'
 
-import { ensureCoreTables, ensureNodeColumns } from '../../src/main/memory/db-schema-core.mjs'
-import {
-  ensureCanonicalChatEventColumns,
-  ensureWorkspaceTables,
-} from '../../src/main/memory/db-schema-workspace.mjs'
-import { runMigrations, SCHEMA_VERSION } from '../../src/main/memory/db-migrations.mjs'
+import { runMigrations } from '../../src/main/memory/db-migrations.mjs'
 import { createCanonicalRootEventWriter } from '../../src/main/chat/canonical-root-event-writer.mjs'
 import { createProgressiveExecutionChunkWriter } from '../../src/main/chat/chat-stream-progressive-chunks.mjs'
 import { createRootEventRepository } from '../../src/main/workspace/root-event-repository.mjs'
@@ -390,89 +385,6 @@ test('root event repository appendMany is atomic and surfaces persistence failur
 
     db.exec('DROP TABLE chat_events')
     assert.throws(() => repository.append(draft()), /chat_events|no such table/i)
-  } finally {
-    db.close()
-  }
-})
-
-test('v27 migration preserves legacy row identity and projects only provable canonical metadata', () => {
-  const db = new Database(':memory:')
-  try {
-    db.pragma('foreign_keys = ON')
-    ensureCoreTables(db)
-    ensureNodeColumns(db)
-    ensureWorkspaceTables(db)
-    db.prepare(`
-      INSERT INTO workspace_projects (
-        id, path, name, created_at, last_opened_at, last_worked_at,
-        last_provider, last_model, active_thread_id
-      ) VALUES (?, ?, ?, ?, ?, ?, '', '', ?)
-    `).run('legacy_project', 'C:/workspace/legacy', 'Legacy', BASE_TIME, BASE_TIME, BASE_TIME, 'legacy_thread')
-    db.prepare(`
-      INSERT INTO chat_threads (
-        id, project_id, title, created_at, updated_at, last_viewed_at, archived
-      ) VALUES (?, ?, ?, ?, ?, ?, 0)
-    `).run('legacy_thread', 'legacy_project', 'Legacy thread', BASE_TIME, BASE_TIME, BASE_TIME)
-    db.prepare(`
-      INSERT INTO chat_events (event_id, thread_id, turn_id, kind, role, content, meta_json, created_at)
-      VALUES (41, 'legacy_thread', 'legacy_turn', 'assistant_message', 'assistant', 'Historical answer.', '{}', ?)
-    `).run(BASE_TIME)
-    db.pragma('user_version = 27')
-
-    runMigrations(db)
-
-    const row = db.prepare('SELECT * FROM chat_events WHERE event_id = 41').get()
-    assert.equal(Number(db.pragma('user_version', { simple: true })), SCHEMA_VERSION)
-    assert.equal(row.event_id, 41)
-    assert.equal(row.content, 'Historical answer.')
-    assert.equal(row.schema_version, 0)
-    assert.equal(row.project_id, 'legacy_project')
-    assert.equal(row.conversation_id, 'legacy_thread')
-    assert.equal(row.semantic_kind, 'assistant_message')
-    assert.equal(row.support_decision, 'legacy_unknown')
-    assert.equal(row.actor_kind, null)
-    assert.equal(row.phase, null)
-    assert.equal(row.source_provider_id, null)
-    assert.equal(row.local_sequence, null)
-    assert.equal(
-      db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'index' AND name = 'idx_chat_events_turn_sequence'").get().count,
-      1,
-    )
-  } finally {
-    db.close()
-  }
-})
-
-test('canonical column assurance does not rewrite already-backfilled legacy rows', () => {
-  const db = new Database(':memory:')
-  try {
-    db.pragma('foreign_keys = ON')
-    ensureCoreTables(db)
-    ensureNodeColumns(db)
-    ensureWorkspaceTables(db)
-    db.prepare(`
-      INSERT INTO workspace_projects (
-        id, path, name, created_at, last_opened_at, last_worked_at,
-        last_provider, last_model, active_thread_id
-      ) VALUES (?, ?, ?, ?, ?, ?, '', '', ?)
-    `).run('legacy_project', 'C:/workspace/legacy', 'Legacy', BASE_TIME, BASE_TIME, BASE_TIME, 'legacy_thread')
-    db.prepare(`
-      INSERT INTO chat_threads (
-        id, project_id, title, created_at, updated_at, last_viewed_at, archived
-      ) VALUES (?, ?, ?, ?, ?, ?, 0)
-    `).run('legacy_thread', 'legacy_project', 'Legacy thread', BASE_TIME, BASE_TIME, BASE_TIME)
-    db.prepare(`
-      INSERT INTO chat_events (thread_id, turn_id, kind, role, content, meta_json, created_at)
-      VALUES ('legacy_thread', 'legacy_turn', 'assistant_message', 'assistant', 'Historical answer.', '{}', ?)
-    `).run(BASE_TIME)
-    db.pragma('user_version = 27')
-    runMigrations(db)
-
-    const before = Number(db.prepare('SELECT total_changes() AS count').get().count || 0)
-    ensureCanonicalChatEventColumns(db)
-    const after = Number(db.prepare('SELECT total_changes() AS count').get().count || 0)
-
-    assert.equal(after, before)
   } finally {
     db.close()
   }

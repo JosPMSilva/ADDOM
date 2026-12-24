@@ -36,6 +36,7 @@ export function hydratePersistedTurnStateActivity({
     startedAt: Number(eventMeta.startedAt || 0) || 0,
     finishedAt: Number(eventMeta.finishedAt || 0) || 0,
     durationMs: Number(eventMeta.durationMs || 0) || 0,
+    ...(Number(eventMeta.approvalWaitMs) > 0 ? { approvalWaitMs: Number(eventMeta.approvalWaitMs) } : {}),
     createdAt,
     updatedAt: Number(eventMeta.finishedAt || eventMeta.updatedAt || createdAt) || createdAt,
   }

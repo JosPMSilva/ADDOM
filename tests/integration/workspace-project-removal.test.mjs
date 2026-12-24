@@ -10,7 +10,6 @@ const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-project-removal
 process.env.ADDOM_USER_DATA_PATH = userDataPath
 
 const { closeDb, getDb } = await import('../../src/main/memory/db.mjs')
-const { addNode, getNode, promoteNode } = await import('../../src/main/memory/memory-store.mjs')
 const { recordWrite } = await import('../../src/main/memory/artifact-store.mjs')
 const {
   __resetOpenAIAssetClientFactoryForTests,
@@ -29,15 +28,9 @@ function isNativeDbLoadError(error) {
 
 function createProjectFixture(name) {
   const projectPath = path.join(fixtureRoot, name)
-  fs.mkdirSync(path.join(projectPath, '.addom', 'agent-memory'), { recursive: true })
   fs.mkdirSync(path.join(projectPath, 'src'), { recursive: true })
   fs.writeFileSync(path.join(projectPath, 'README.md'), `# ${name}\n`, 'utf8')
   fs.writeFileSync(path.join(projectPath, 'src', 'index.js'), 'export const answer = 42\n', 'utf8')
-  fs.writeFileSync(
-    path.join(projectPath, '.addom', 'agent-memory', 'legacy.json'),
-    JSON.stringify({ summary: 'Legacy project-local memory must stay on disk but remain inert.' }),
-    'utf8',
-  )
   return projectPath
 }
 
@@ -61,18 +54,6 @@ function hashDirectory(rootPath) {
 function insertProjectRows({ projectId, projectPath, threadId }) {
   const db = getDb()
   const timestamp = Date.now()
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS moa_transactions_legacy_backup_v21 (
-      id TEXT PRIMARY KEY,
-      thread_id TEXT NOT NULL,
-      turn_id TEXT,
-      timestamp INTEGER
-    )
-  `)
-  db.prepare(`
-    INSERT INTO moa_transactions_legacy_backup_v21 (id, thread_id, turn_id, timestamp)
-    VALUES (?, ?, 'turn_remove', ?)
-  `).run(`legacy_${projectId}`, threadId, timestamp)
   db.prepare(`
     INSERT INTO agent_runs (
       id, project_id, thread_id, turn_id, root_node_id, status, contract_json,
@@ -104,37 +85,6 @@ function insertProjectRows({ projectId, projectPath, threadId }) {
       id, project, thread_id, turn_id, session_id, opened_at
     ) VALUES (?, ?, ?, 'turn_remove', ?, ?)
   `).run(`terminal_${projectId}`, projectPath, threadId, `session_${projectId}`, timestamp)
-  db.prepare(`
-    INSERT INTO moa_agent_memory (
-      id, entry_id, project_id, scope_key, timestamp, summary, context,
-      task_instruction, created_at
-    ) VALUES (?, 'entry_remove', ?, 'role__reviewer', ?, 'Agent memory', 'Context', 'Review', ?)
-  `).run(`agent_memory_${projectId}`, projectId, String(timestamp), timestamp)
-  db.prepare(`
-    INSERT INTO continuity_snapshots (
-      id, thread_id, turn_id, project, created_at
-    ) VALUES (?, ?, 'turn_remove', ?, ?)
-  `).run(`snapshot_${projectId}`, threadId, projectPath, timestamp)
-  db.prepare(`
-    INSERT INTO continuity_facts (
-      id, thread_id, project, fact_key, fact_text, source_turn_id,
-      created_at, updated_at, last_used_at
-    ) VALUES (?, ?, ?, 'remove', 'Project fact', 'turn_remove', ?, ?, ?)
-  `).run(`fact_${projectId}`, threadId, projectPath, timestamp, timestamp, timestamp)
-  db.prepare(`
-    INSERT INTO continuity_invariants (
-      id, thread_id, project, invariant_key, invariant_text, source_turn_id,
-      created_at, updated_at
-    ) VALUES (?, ?, ?, 'remove', 'Project invariant', 'turn_remove', ?, ?)
-  `).run(`invariant_${projectId}`, threadId, projectPath, timestamp, timestamp)
-  db.prepare(`
-    INSERT INTO thread_continuity_state (thread_id, project, updated_at)
-    VALUES (?, ?, ?)
-  `).run(threadId, projectPath, timestamp)
-  db.prepare(`
-    INSERT INTO thread_continuity_turns (id, thread_id, turn_id, project, created_at)
-    VALUES (?, ?, 'turn_remove', ?, ?)
-  `).run(`continuity_turn_${projectId}`, threadId, projectPath, timestamp)
   db.prepare(`
     INSERT INTO provider_files (
       id, provider_id, project_id, thread_id, file_name, remote_file_id,
@@ -169,20 +119,6 @@ async function seedProject(name) {
   const projectId = String(opened.project.id)
   const threadId = String(opened.activeThread.id)
   insertProjectRows({ projectId, projectPath, threadId })
-  await addNode({
-    project: projectPath,
-    scope: 'project',
-    topic: 'Project memory',
-    content: 'Remove this project-owned memory.',
-  })
-  const globalSourceId = await addNode({
-    project: projectPath,
-    scope: 'thread',
-    threadId,
-    topic: 'Global memory',
-    content: 'Preserve this promoted global memory.',
-  })
-  const globalNode = promoteNode(globalSourceId, { targetScope: 'global' })
   recordWrite({
     project: projectPath,
     filePath: 'src/index.js',
@@ -193,7 +129,6 @@ async function seedProject(name) {
   })
   return {
     beforeHash: hashDirectory(projectPath),
-    globalNodeId: globalNode.id,
     projectId,
     projectPath,
     threadId,
@@ -211,7 +146,6 @@ function assertProjectStatePresent(seed) {
   assert.equal(count(db, 'provider_files', 'project_id = ?', [seed.projectId]), 1)
   assert.equal(count(db, 'provider_vector_stores', 'project_id = ?', [seed.projectId]), 1)
   assert.equal(count(db, 'artifacts', 'project = ?', [seed.projectPath]) > 0, true)
-  assert.equal(count(db, 'nodes', 'project = ? AND scope != ?', [seed.projectPath, 'global']) > 0, true)
 }
 
 function assertProjectStateRemoved(seed) {
@@ -228,17 +162,11 @@ function assertProjectStateRemoved(seed) {
   assert.equal(count(db, 'provider_vector_store_files', 'provider_file_record_id = ?', [`provider_file_${seed.projectId}`]), 0)
   assert.equal(count(db, 'openai_thread_state', 'project_id = ? OR thread_id = ?', [seed.projectId, seed.threadId]), 0)
   assert.equal(count(db, 'openai_background_jobs', 'project_id = ? OR thread_id = ?', [seed.projectId, seed.threadId]), 0)
-  assert.equal(count(db, 'nodes', 'project = ? AND scope != ?', [seed.projectPath, 'global']), 0)
   assert.equal(count(db, 'artifacts', 'project = ?', pathParams), 0)
-  for (const table of ['continuity_snapshots', 'continuity_facts', 'continuity_invariants', 'thread_continuity_state', 'thread_continuity_turns', 'terminal_session_archive']) {
+  for (const table of ['terminal_session_archive']) {
     assert.equal(count(db, table, 'project = ? OR thread_id = ?', [seed.projectPath, seed.threadId]), 0, `${table} should be purged`)
   }
-  assert.equal(count(db, 'moa_agent_memory', 'project_id = ?', projectParams), 0)
   assert.equal(count(db, 'agent_runs', 'project_id = ?', projectParams), 0)
-  assert.equal(
-    count(db, 'moa_transactions_legacy_backup_v21', 'thread_id = ?', threadParams),
-    0,
-  )
 }
 
 function createRemoteClient({ failFileOnce = false, onDelete = null } = {}) {
@@ -283,7 +211,7 @@ test.after(() => {
   try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort cleanup */ }
 })
 
-test('removeProject deletes remote assets first, purges project state, preserves Global Memory, and never changes project files', async (t) => {
+test('removeProject deletes remote assets first, purges project state and never changes project files', async (t) => {
   try {
     const seed = await seedProject('success')
     const db = getDb()
@@ -301,18 +229,10 @@ test('removeProject deletes remote assets first, purges project state, preserves
     assert.deepEqual([...remote.deleted.vectorStores], [`vs_${seed.projectId}`])
     assertProjectStateRemoved(seed)
     assert.equal(hashDirectory(seed.projectPath), seed.beforeHash)
-    const globalNode = getNode(seed.globalNodeId)
-    assert.equal(globalNode.scope, 'global')
-    assert.equal(globalNode.originProjectId, null)
-    assert.equal(globalNode.originProjectName, 'success')
-    assert.equal(globalNode.originProjectPath, seed.projectPath)
-    assert.equal(globalNode.originProjectState, 'removed')
-    assert.equal(Number(globalNode.originProjectRemovedAt) > 0, true)
 
     const reopened = registerProject(seed.projectPath)
     assert.notEqual(reopened.project.id, seed.projectId)
     assert.equal(count(db, 'chat_events', 'thread_id = ?', [reopened.activeThread.id]), 0)
-    assert.equal(count(db, 'moa_agent_memory', 'project_id = ?', [reopened.project.id]), 0)
     assert.equal(count(db, 'artifacts', 'project = ?', [seed.projectPath]), 0)
     assert.equal(hashDirectory(seed.projectPath), seed.beforeHash)
   } catch (error) {
@@ -367,7 +287,6 @@ test('local transaction failure rolls back every project-owned database change',
     assert.equal(failed.retryable, true)
     assert.equal(failed.errorCode, 'local_cleanup_failed')
     assertProjectStatePresent(seed)
-    assert.equal(getNode(seed.globalNodeId).originProjectState, 'active')
     assert.equal(hashDirectory(seed.projectPath), seed.beforeHash)
     db.exec('DROP TRIGGER fail_project_removal')
 

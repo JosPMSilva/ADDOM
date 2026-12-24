@@ -5,7 +5,7 @@ import path from 'node:path'
 
 const RENDERER_ROOT = path.resolve('src/renderer')
 const BROWSER_SHARED_CAPABILITY_FILES = [
-  path.resolve('src/main/api-clients/openai-api-capability-contract.mjs'),
+  path.resolve('src/common/api-clients/openai-api-capability-contract.mjs'),
 ]
 const EXPECTED_TOOL_CAPABILITY_FILES = new Set([
   path.resolve('src/renderer/components/chat/ChatHeaderControls.jsx'),
@@ -13,7 +13,6 @@ const EXPECTED_TOOL_CAPABILITY_FILES = new Set([
 ])
 const EXPECTED_PROVIDER_RUNTIME_FILES = new Set([
   path.resolve('src/renderer/components/chat/ChatHeaderControls.jsx'),
-  path.resolve('src/renderer/components/chat/provider-model-selector-view-model.mjs'),
 ])
 
 function listFilesRecursive(rootDir) {

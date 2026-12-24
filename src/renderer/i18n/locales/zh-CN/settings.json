@@ -1,141 +1,128 @@
 {
-  "shell": {
-    "badges": {
-      "projectRootSet": "已设置 project root",
-      "projectRootMissing": "未设置 project root",
-      "languageSystem": "语言: 系统",
-      "languageNamed": "语言：{{label}}",
-      "updatesNamed": "更新：{{status}}",
-      "updatesIdle": "更新待机",
-      "uiScale": "用户界面 {{percent}}%{{modeSuffix}}",
-      "uiScaleAutoSuffix": " 自动",
-      "typographyScale": "文本 {{percent}}%",
-      "providersCount": "{{count}} providers",
-      "configuredCount": "{{count}}已配置",
-      "noProvidersConfigured": "未配置 providers",
-      "permissionMode": "权限：{{mode}}",
-      "liveStreamOn": "现场直播",
-      "liveStreamOff": "直播关闭",
-      "debugVisible": "调试可见",
-      "debugHidden": "调试隐藏",
-      "compressionOn": "压缩开启",
-      "compressionOff": "压缩关闭",
-      "threshold": "阈值 {{value}}",
-      "globalMemoryContextOn": "全局记忆上下文已开启",
-      "globalMemoryContextOff": "全局记忆上下文已关闭",
-      "enabled": "已启用",
-      "disabled": "已禁用",
-      "rolesCount": "{{count}} 角色",
-      "tier": "等级：{{tier}}",
-      "projectSelected": "选定的项目",
-      "noActiveProject": "没有活跃的项目",
-      "threadSelected": "已选择 thread",
-      "noActiveThread": "无活动 thread"
-    }
-  },
   "categories": {
     "general": {
       "label": "常规",
-      "description": "Language, product guidance, updates, and app information."
+      "description": "语言、产品指引、更新和应用信息。"
     },
     "appearance": {
       "label": "外观",
-      "description": "Choose a theme, interface density, reading scale, and workspace tone."
+      "description": "选择主题、界面密度、阅读缩放比例和工作区色调。"
     },
     "terminal": {
       "label": "终端",
-      "description": "Configure terminal type, shell, working folder, and interaction behavior."
+      "description": "配置终端字体、命令行环境、工作文件夹和交互行为。"
     },
     "agents": {
       "label": "智能体",
-      "description": "Set persistent instructions and manage Subagent roles."
+      "description": "设置持续生效的指令并管理子代理角色。"
     },
     "providers": {
-      "label": "Providers",
-      "description": "Provider connections, credentials, OpenAI account access, and Project Knowledge when enabled."
+      "label": "提供商",
+      "description": "登录账户、保存 API 密钥并查看本地模型。"
     },
     "toolsSafety": {
-      "label": "Safety",
-      "description": "Execution mode and concise guardrail behavior."
+      "label": "安全",
+      "description": "执行模式、安全约束和始终允许的命令。"
     },
     "dataPrivacy": {
-      "label": "Data",
-      "description": "Export, restore, delete, or reset local ADDOM data."
+      "label": "数据",
+      "description": "导出、导入、删除或重置本地 ADDOM 数据。"
+    },
+    "browser": {
+      "label": "浏览器",
+      "description": "搜索引擎、Cookie、已屏蔽的网站和浏览数据。"
     }
   },
   "sections": {
     "general": {
-      "instructions": {
-        "title": "使用指南",
-        "summary": "打开应用内指南，查看当前行为、安全默认值和工作流程。"
-      },
       "language": {
-        "title": "语言",
-        "summary": "Select the ADDOM app language."
+        "title": "语言"
       },
       "projectFolder": {
         "title": "项目文件夹",
         "summary": "选择 file tools 和 shell commands 使用的活动 project root。"
       },
-      "assistantPrompt": {
-        "title": "Custom instructions",
-        "summary": "Add persistent guidance to each chat turn."
-      },
       "uiScaling": {
-        "title": "用户界面缩放",
-        "summary": "Adjust shell density and chat text size."
-      },
-      "updates": {
-        "title": "更新",
-        "summary": "检查、下载并安装 ADDOM 更新。"
+        "title": "大小与缩放"
       },
       "about": {
-        "title": "About",
-        "summary": "版本和构建信息。"
+        "title": "关于"
       },
       "terminal": {
-        "title": "Terminal",
-        "summary": "Set terminal font, shell, start folder, and copy behavior."
+        "title": "终端"
       },
       "appearanceMode": {
-        "title": "Theme",
-        "summary": "Choose light, dark, or system appearance."
+        "title": "主题"
       },
       "backgroundTone": {
-        "title": "Background",
-        "summary": "Choose a gray workspace tone."
+        "title": "背景"
+      },
+      "accent": {
+        "title": "强调色"
+      },
+      "syntaxScheme": {
+        "title": "代码高亮"
+      },
+      "fonts": {
+        "title": "字体"
+      },
+      "customColors": {
+        "title": "自定义颜色"
+      },
+      "fontsAndCode": {
+        "title": "字体和代码"
       }
     },
     "providers": {
       "apiKeys": {
-        "title": "API Keys",
-        "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+        "title": "API 密钥",
+        "summary": "密钥经过加密，仅保存在此设备上。"
       },
       "openAiKnowledgeBase": {
-        "title": "Project Knowledge",
-        "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+        "title": "项目知识",
+        "summary": "在高级配置中启用托管工具后，供 OpenAI file_search 检索的项目专属文件。"
+      },
+      "autoCompact": {
+        "title": "自动压缩",
+        "summary": "对话达到此大小时，较早的消息会被精简，以便模型有空间继续工作。在聊天中，/auto-compact 也可设置。"
+      },
+      "accounts": {
+        "title": "账户",
+        "summary": "使用订阅登录，或改用 API 密钥。"
+      },
+      "local": {
+        "title": "本地",
+        "summary": "在这台电脑上运行的模型。"
       }
     },
     "toolsSafety": {
       "executionMode": {
-        "title": "执行模式",
-        "summary": "Choose how much ADDOM should pause before running tools."
+        "title": "执行模式"
       },
       "commandSafety": {
-        "title": "Guardrails",
-        "summary": "Hard guardrails and first-risky-use behavior."
+        "title": "安全约束"
+      },
+      "alwaysAllowed": {
+        "title": "始终允许的命令",
+        "description": "你在批准时选择了“始终允许”的命令。它们会在对应项目中直接运行，不再询问。移除后将再次询问。",
+        "empty": "没有始终允许的命令。",
+        "currentProject": "当前项目",
+        "remove": "移除",
+        "removeAria": "不再始终允许 {{command}}"
       }
     },
     "moa": {
+      "policy": {
+        "title": "委派"
+      },
       "agents": {
-        "title": "Agent roles",
-        "summary": "Configure agent roles, models, skills, and instructions."
+        "title": "代理角色",
+        "summary": "配置代理角色、模型、技能和指令。"
       }
     },
     "dataPrivacy": {
       "resetCleanup": {
-        "title": "重置和清理",
-        "summary": "导出/导入 thread JSON，并按 thread、project 或 workspace 范围执行清理。"
+        "title": "重置和清理"
       }
     }
   },
@@ -143,16 +130,10 @@
     "permissionRow": {
       "alwaysOn": "始终开启",
       "toggleSetting": "切换设置",
-      "unavailable": "不可用",
-      "clickToDisable": "单击以禁用",
-      "clickToEnable": "点击启用"
+      "unavailable": "不可用"
     }
   },
   "alerts": {
-    "executionModeSaveFailed": {
-      "title": "执行模式保存失败",
-      "message": "ADDOM could not persist the selected access mode. The UI was reset to the last saved value."
-    },
     "languageSaveFailed": {
       "title": "语言保存失败",
       "message": "ADDOM 无法保留所选的应用程序语言。"
@@ -166,27 +147,18 @@
       "message": "ADDOM 无法保留所选的 UI 缩放设置。"
     },
     "appearanceSaveFailed": {
-      "title": "Theme Save Failed",
-      "message": "ADDOM could not persist the selected theme."
+      "title": "主题保存失败",
+      "message": "ADDOM 无法保存所选主题。"
     },
     "backgroundToneSaveFailed": {
-      "title": "Background Tone Save Failed",
-      "message": "ADDOM could not persist the selected background tone."
+      "title": "背景色调保存失败",
+      "message": "ADDOM 无法保存所选背景色调。"
     },
     "backgroundToneRestartRequired": {
-      "message": "The running ADDOM main process did not acknowledge the new background tone. Restart the app so the main process reloads the updated settings handlers."
+      "message": "正在运行的 ADDOM 主进程未确认新的背景色调。请重启应用，以便主进程重新加载更新后的设置处理程序。"
     }
   },
   "blocks": {
-    "instructions": {
-      "title": "使用指南",
-      "description": "查看当前的 ADDOM 行为、安全默认值和工作流程 guidance。",
-      "guideLabel": "应用内指南",
-      "guideVersion": "版本 {{version}}",
-      "guideUpdated": "更新{{date}}",
-      "openGuide": "打开指南",
-      "note": "把本指南当作 quick reference，用来了解 chat modes、approvals、memory、[[canon:artifacts]] 和 [[canon:moa]] 当前的行为。"
-    },
     "projectFolder": {
       "title": "项目根文件夹",
       "description": "选择 ADDOM 用于 file tools 和 shell commands 的活动 project root。",
@@ -196,131 +168,110 @@
     },
     "executionMode": {
       "title": "执行模式",
-      "description": "这是用于调整 execute turns 默认 [[canon:ask]] / [[canon:autonomy]] / [[canon:full_access]] 模式的辅助设置。",
-      "noticeLabel": "[[canon:info]]",
-      "currentDefault": "当前默认值：",
+      "description": "每个对话保留各自的模式；请在聊天标题栏的模式选择器中更改。",
       "mode": {
         "ask": "[[canon:ask]]",
         "autonomy": "[[canon:autonomy]]",
         "fullAccess": "[[canon:full_access]]"
       },
       "summary": {
-        "ask": "执行轮次通常会继续执行 workspace 安全操作，并在风险较大的网络、安装或影响主机的步骤需要批准时暂停。",
-        "autonomy": "Execute 轮次可以在 workspace Guardrails 内运行，无需常规确认。硬性阻止和超出范围的操作仍会明确显示。",
-        "fullAccess": "执行会为本次会话提供自动批准工具，而明确的硬策略拒绝仍会阻止危险路径。"
+        "ask": "项目编辑和安全命令会自动执行。在执行高风险操作、访问网络或访问项目外部之前请求批准。",
+        "autonomy": "不作常规询问就执行项目命令。在项目会话中首次使用网络或安装时请求批准；访问项目外的内容和受保护的更改仍需批准。",
+        "fullAccess": "[[canon:full_access]]可以无需确认执行破坏性命令、进行全局安装及请求提升主机权限。 在项目之外删除或移动时，所有模式每次都会请求批准；[[canon:full_access]] 下的系统临时文件夹除外。受保护位置和禁止的操作仍会被阻止。"
       },
-      "notice": "执行回合会使用这里保存的默认值。Plan 和 Thinking 模式会在 chat 中显示同样的默认值，但不会盲目执行工具。"
-    },
-    "assistantPrompt": {
-      "title": "Custom instructions",
-      "description": "Add persistent guidance to each chat turn.",
-      "placeholder": "示例：首选 TypeScript。保持代码更改最少并测试优先。不要使用顺风。",
-      "save": "Save instructions"
+      "defaultLabel": "新对话的默认值"
     },
     "language": {
       "title": "语言",
-      "description": "只为 renderer UI 选择 ADDOM 应用语言。",
+      "description": "选择 ADDOM 界面的语言。",
       "appLanguage": "应用语言",
-      "systemDefaultDescription": "系统默认遵循您的操作系统语言。助理回复，[[canon:backend]] 的行为、命令和技术 tokens 保持规范英语。",
-      "savedSetting": "保存的设置",
-      "currentRendererLocale": "当前渲染器区域设置",
-      "systemResolvedNotice": "您的系统语言当前解析为 {{label}}。如果该语言环境尚未发布，ADDOM 将回退为英语。",
+      "systemDefaultDescription": "系统默认使用操作系统的语言。助手回答的语言取决于您的请求；命令输出可能使用其他语言。",
+      "systemResolvedNotice": "跟随系统：{{label}}",
       "validationOnlyNotice": "{{label}} 是验证区域设置。它在正常发布设置中保持隐藏状态，并且仅应在本地化检查期间启用。",
       "savedOnlyNotice": "{{label}} 已保存，但 ADDOM 目前仅提供英文渲染器字符串。在该区域设置发布之前，用户界面将保持英语状态。"
     },
     "apiKeys": {
       "title": "API Keys 与身份",
-      "description": "配置远程 provider 凭证和身份。本地 providers（如 Ollama）可能不需要密钥。",
-      "noProviders": "没有可配置的 providers。",
-      "cursor": {
-        "accountMethod": "Cursor account",
-        "runtimeReady": "Runtime {{version}} is ready",
-        "runtimeMissing": "Cursor Agent runtime is not installed.",
-        "installRuntime": "Install runtime",
-        "installingRuntime": "Installing runtime",
-        "checkRuntime": "Check runtime",
-        "executionScope": "Composer 2.5 runs in Chat Execute with Full Access.",
-        "accountConnected": "Cursor account connected",
-        "accountDisconnected": "Cursor account not connected",
-        "connect": "Connect account",
-        "disconnect": "Disconnect",
-        "disconnectTitle": "Disconnect Cursor?",
-        "disconnectMessage": "ADDOM will stop using this Cursor account until you reconnect. Your API key and project files are unchanged.",
-        "apiKeyLabel": "Cursor API key",
-        "actionFailed": "Cursor could not complete this action."
-      },
-      "loginErrors": {
-        "callbackPortInUse": "本地OpenAI登录回调端口已被使用。重试登录流程或关闭冲突进程并重试。",
-        "consentDenied": "OpenAI 浏览器同意步骤被取消或拒绝。再次启动登录流程以重试。",
-        "callbackNotCompleted": "OpenAI浏览器登录未完成localhost回调。在返回 ADDOM 之前重试登录流程并完成同意。",
-        "browserOpenFailed": "ADDOM 无法自动打开 OpenAI 登录页面。使用再次打开浏览器或复制登录链接。",
-        "missingAuthUrl": "OpenAI 登录链接不再可用。再次启动登录流程以请求新的浏览器链接。",
-        "bridgeProcessExited": "本地 Codex runtime 在等待 OpenAI 浏览器回调时停止。再次启动登录流程。",
-        "loginTimedOut": "在浏览器回调完成之前，OpenAI 登录流程超时。再次启动登录流程以重试。"
-      },
-      "loginAlerts": {
-        "unavailable": "OpenAI 账户无法登录",
-        "callbackPortInUse": "本地回拨端口忙",
-        "consentDenied": "浏览器同意被拒绝",
-        "callbackNotCompleted": "浏览器回调未完成",
-        "browserOpenFailed": "浏览器启动失败",
-        "missingAuthUrl": "登录链接不可用",
-        "bridgeProcessExited": "Codex Runtime 已停止",
-        "loginTimedOut": "登录超时"
-      },
+      "description": "配置远程提供商凭证和身份。本地提供商（如 Ollama）可能不需要密钥。",
+      "noProviders": "没有可配置的提供商。",
       "account": {
-        "connected": "OpenAI 帐户会话已连接。",
-        "waitingForCallback": "在浏览器中完成登录并同意，然后在 localhost 回调完成后返回。",
-        "waitingForBrowser": "ADDOM 正在等待浏览器登录流程开始。",
-        "notCompleted": "OpenAI账户登录尚未完成。",
-        "storedKeyInactive": "存储的 API key 仍然可用但不活动。",
-        "preparingRuntime": "准备 Codex runtime",
         "reconnect": "重新连接",
-        "continueInBrowser": "在浏览器中继续",
-        "openBrowserAgain": "再次打开浏览器",
-        "copyLoginLink": "复制登录链接",
         "copiedLink": "已复制链接"
       },
       "accessMethod": {
-        "label": "Sign in with",
-        "apiKey": "API key",
-        "openAiAccount": "OpenAI帐号",
-        "selectedAccount": "Using your OpenAI account.",
-        "selectedApiKey": "Using an API key."
+        "label": "登录方式",
+        "apiKey": "API 密钥",
+        "chatgptPlan": "ChatGPT 套餐"
       },
       "localProvider": {
-        "label": "本地 provider",
         "downloadTitle": "下载{{name}}",
-        "running": "Running - {{count}} model{{suffix}}",
-        "notRunning": "未运行"
+        "notRunning": "未运行",
+        "modelCount": "模型：{{total}}"
       },
       "removeDialog": {
         "title": "删除 API Key",
         "message": "删除 API key 为 {{name}}？",
         "confirm": "移除钥匙"
       },
-      "disconnectDialog": {
-        "title": "断开 OpenAI 账户",
-        "message": "断开此 ADDOM 配置文件的存储的 OpenAI 帐户会话吗？",
-        "confirm": "断开"
-      },
       "copyFailed": {
-        "title": "复制失败",
-        "message": "ADDOM 无法将 OpenAI 帐户登录链接复制到剪贴板。"
+        "title": "复制失败"
       },
       "apiKeyInput": {
         "placeholder": "粘贴您的 API key...",
+        "inputLabel": "{{name}} API 密钥",
         "save": "保存密钥",
-        "getKeyTitle": "从 {{name}} 获取 API key"
+        "saveFor": "保存 {{name}} 密钥",
+        "getKeyTitle": "从 {{name}} 获取 API key",
+        "getKey": "获取密钥"
       },
-      "configured": "已配置",
       "saved": "已保存",
       "replaceKey": "更换钥匙",
-      "recommendedAccount": {
-        "title": "Recommended for OpenAI",
-        "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-        "action": "Use OpenAI account"
-      }
+      "replaceKeyFor": "替换 {{name}} 密钥",
+      "removeKeyFor": "移除 {{name}} 密钥",
+      "status": {
+        "connected": "已连接",
+        "notConnected": "未连接",
+        "signingIn": "正在登录",
+        "keySaved": "密钥已保存",
+        "notSet": "未设置",
+        "running": "运行中"
+      },
+      "chatgptPlan": {
+        "addImageKey": "添加密钥",
+        "imageKeyMissing": "使用 ChatGPT 套餐时，图像生成需要 OpenAI API 密钥并计费到该密钥。聊天仍使用你的套餐。",
+        "imageKeySaved": "使用 ChatGPT 套餐时，图像生成会计费到你已保存的 OpenAI API 密钥。",
+        "continue": "使用 ChatGPT 继续",
+        "using": "正在使用 ChatGPT 套餐",
+        "switched": "已切换到此账户",
+        "accountMenu": "账户",
+        "accountMenuLabel": "ChatGPT 账户",
+        "switchTo": "切换",
+        "signOutOthers": "退出其他账户",
+        "signOutOthersTitle": "退出其他账户",
+        "signOutOthersMessage": "{count, plural, other {要从 ADDOM 移除其他 # 个 ChatGPT 账户吗？正在使用的账户保持登录。}}",
+        "waiting": "请在浏览器中完成登录。",
+        "workspaceHint": "请使用之前连接的工作区。如需其他账户或工作区，请选择“添加账户”。",
+        "copyLink": "复制登录链接",
+        "copyFailed": "ADDOM 无法复制登录链接。",
+        "account": "ChatGPT 账户",
+        "signInAgain": "此登录已失效。请重新登录以继续使用你的套餐。",
+        "addAccount": "添加账户",
+        "signOut": "退出登录",
+        "signOutTitle": "退出 ChatGPT 登录",
+        "signOutMessage": "要从 ADDOM 中移除 {{email}} 吗？你可以随时重新登录。",
+        "use": "使用",
+        "welcomeTitle": "你正在使用 ChatGPT 套餐",
+        "welcomeMessage": "ADDOM 中符合条件的用量现在使用你的 ChatGPT 套餐。你可以在 ChatGPT 设置中管理。",
+        "welcomeDismiss": "知道了"
+      },
+      "keyHintTitle": "已保存的密钥",
+      "keyCheck": {
+        "works": "已设置",
+        "rejected": "被 OpenAI 拒绝",
+        "unreachable": "无法检查"
+      },
+      "usage": "用量",
+      "usageTitle": "在 OpenAI 查看用量和费用"
     },
     "chatTypography": {
       "title": "Chat 文本",
@@ -333,25 +284,23 @@
       "notice": "该缩放会应用到用户消息、编排器输出、代理、执行流以及 chat 周边卡片中已经映射好的文本 token。"
     },
     "uiScaling": {
-      "description": "在一处控制 ADDOM 的 shell density 和 chat text scaling。",
-      "appShellDensity": "应用 shell 密度",
-      "appShellDensityDescription": "[[canon:auto]] 模式遵循操作系统缩放后的有效视口。 [[canon:manual]] 模式在显示器上固定 shell 密度。",
-      "effective": "有效{{percent}}%",
-      "auto": "[[canon:auto]]",
-      "manual": "[[canon:manual]]",
-      "autoModeDescription": "[[canon:auto]] 模式通过对实际 CSS 视口做出反应，使 shell 几何体在 1080p 和 4K 设置中保持对齐。",
-      "manualModeDescription": "如果您想要一种固定的 shell 密度（无论显示缩放比例如何），则 [[canon:manual]] 模式非常有用。",
-      "shellScale": "Shell秤",
-      "shellScaleDescription": "这会缩放侧边栏、thread 抽屉、[[canon:moa]] 导轨和 chat 内容宽度使用的 shell 几何图形 tokens。",
-      "chatTypographyScale": "文本缩放",
-      "chatTypographyScaleDescription": "把 chat 文本大小与 shell 密度一起调整，方便同时校准这两层。",
-      "range": "范围 {{min}}% 至 {{max}}%",
+      "description": "放大或缩小整个界面，选择布局的紧凑程度，并设置聊天文字大小。",
+      "applicationZoom": "应用缩放",
+      "applicationZoomDescription": "放大整个界面。使用 {{modifier}} + 加号、减号或 0 来放大、缩小或重置。",
+      "applicationZoomSaveFailed": "无法保存应用缩放。请重试。",
+      "density": "界面密度",
+      "densityDescription": "侧边栏、面板和聊天栏占用的空间。数值越低越紧凑。",
+      "matchDisplay": "匹配我的显示器",
+      "matchDisplayOn": "根据屏幕尺寸和系统缩放自动调整。当前为 {{percent}}%。",
+      "matchDisplayOff": "在所有显示器上使用你选择的大小。",
+      "chatTypographyScale": "文字大小",
+      "chatTypographyScaleDescription": "聊天消息和输入框的文字大小。",
       "reset": "重置",
-      "notice": "锚定面板保持对齐，因为 shell 宽度和内容栏根据相同的共享设置 model 进行缩放，而不是独立折叠。"
+      "resetTo": "重置为 {{percent}}%"
     },
     "commandSafety": {
       "title": "Guardrails 和诊断",
-      "description": "Hard guardrails stay on in all access modes. [[canon:ask]], [[canon:autonomy]], and [[canon:full_access]] only change when approvals interrupt a turn.",
+      "description": "严格的安全约束在所有权限模式下始终启用。[[canon:ask]]、[[canon:autonomy]] 和 [[canon:full_access]] 仅改变何时因批准而暂停本轮。",
       "common": {
         "unknown": "未知"
       },
@@ -359,7 +308,7 @@
         "readFile": "读取文件",
         "writeFile": "写入文件",
         "listDirectory": "列出目录",
-        "searchCode": "搜索码",
+        "searchCode": "搜索代码",
         "applyArtifactRevision": "应用工件修订",
         "toolOperation": "工具操作",
         "projectReadonlyShell": "运行项目只读 shell 命令",
@@ -372,18 +321,24 @@
       },
       "riskyActionApprovals": {
         "title": "风险操作审批",
-        "description": "在本次 app 会话期间，可以为当前项目记住首次高风险 network fetch 和项目依赖安装。workspace 之外的路径、破坏性操作、全局安装以及提升后的 host access 仍然需要显式批准。",
-        "activeProjectScope": "活动项目会话范围：",
-        "noActiveWorkspace": "尚未检测到活动的 workspace。一旦项目根目录打开，会话范围的风险操作 memory 就会启动。"
+        "activeProjectScope": "活动项目会话范围",
+        "noActiveWorkspace": "尚未检测到活动的 workspace。一旦项目根目录打开，会话范围的风险操作 memory 就会启动。",
+        "everyModeTerm": "所有模式",
+        "gitTerm": "Git 元数据",
+        "rules": {
+          "ask": "每次有风险的操作前都会询问。",
+          "autonomy": "自行完成日常项目工作。首次遇到有风险的网络或安装步骤时询问。",
+          "fullAccess": "不经询问即运行破坏性命令、全局安装和提权的主机操作。",
+          "everyMode": "删除或移动项目外的任何内容每次都会询问（[[canon:full_access]] 可使用系统临时文件夹）。受保护的位置和禁止的操作仍被阻止。",
+          "git": "在 [[canon:ask]] 和 [[canon:autonomy]] 中，更改需要批准。"
+        }
       },
-      "modeEffect": {
-        "title": "模式影响",
-        "description": "[[canon:ask]] 会在风险操作时暂停。[[canon:autonomy]] 会保持常规 workspace 工作推进，仅在首次风险网络/安装使用或严格 Guardrails 阻止时中断。[[canon:full_access]] 会自动批准常规执行，但明确的 hard-deny 策略结果仍会阻止。"
-      }
+      "productionDescription": "严格的安全约束在所有权限模式下始终启用。批准仅改变何时因涉及风险的操作而暂停本轮。",
+      "productionTitle": "安全约束"
     },
     "moaAgents": {
-      "title": "Agent roles",
-      "description": "Create and manage the agent roles ADDOM can delegate work to.",
+      "title": "代理角色",
+      "description": "ADDOM 助手可以为任务创建自己的代理；已保存的角色是可选的预设。",
       "roles": {
         "guidance": "角色名称必须是唯一的。角色 ID 是生成的且不可变的。",
         "idLabel": "ID：",
@@ -392,33 +347,49 @@
         "edit": "编辑",
         "delete": "删除",
         "newRole": "新代理角色",
-        "addRole": "+ 添加代理角色",
+        "addRole": "添加角色",
+        "providerNotSetUp": "提供方未设置",
         "removeDialog": {
           "title": "删除代理角色",
           "message": "删除这个代理角色吗？",
           "confirm": "删除角色"
         },
-        "editRoleTitle": "Edit agent role",
-        "addRoleTitle": "Add agent role",
-        "namePlaceholder": "Role name (e.g. Security Reviewer)",
-        "providerPlaceholder": "Select provider...",
-        "modelPlaceholder": "Select model...",
-        "modelIdPlaceholder": "Model ID (e.g. gpt-4o)",
-        "openRouterRoutePlaceholder": "Or enter a custom OpenRouter route ID",
-        "sourceTemplateLabel": "Source template:",
-        "hideAdvancedInstructions": "Hide advanced role instructions",
-        "showAdvancedInstructions": "Advanced role instructions",
-        "instructionsPlaceholder": "Optional instructions for this agent role (max 2000 chars)",
-        "saveChanges": "Save changes",
-        "addRoleAction": "Add role"
+        "namePlaceholder": "角色名称（例如：安全审查员）",
+        "providerPlaceholder": "选择提供商...",
+        "modelPlaceholder": "选择模型...",
+        "modelIdPlaceholder": "模型 ID（例如：gpt-4o）",
+        "openRouterRoutePlaceholder": "或输入自定义 OpenRouter 路由 ID",
+        "instructionsPlaceholder": "此代理角色的可选指令（最多 2000 个字符）",
+        "saveChanges": "保存更改",
+        "addRoleAction": "添加角色",
+        "canWriteFiles": "可以修改文件",
+        "canWriteFilesDescription": "其更改会在进入项目前接受审查。",
+        "searchModels": "搜索模型…",
+        "noModelMatches": "没有符合搜索条件的模型。",
+        "skills": "技能",
+        "blankRole": "空白角色",
+        "effortLabel": "推理强度",
+        "effortHint": "当助手未指定时",
+        "effortDefault": "默认强度",
+        "blankRoleDescription": "从空白字段开始。",
+        "create": "创建",
+        "starterDescription": "预先填好的角色，添加前可调整。",
+        "effortHintSentence": "助手未指定时使用。",
+        "fromTemplate": "来自 {{name}} 模板",
+        "instructionsLabel": "角色说明",
+        "instructionsOptional": "可选。会添加到此角色接到的每个任务中。",
+        "instructionsSet": "{{count}} 个字符",
+        "namePlaceholderShort": "例如：安全审查员",
+        "providerNotSetUpHint": "此设备上未设置 {{name}}。请在“提供方”中添加密钥或登录，以便选择其模型。",
+        "removeRole": "移除角色"
       },
       "templateGallery": {
         "loading": "正在加载技能目录...",
         "title": "技能目录",
         "skillCount": "{{count}}技能",
-        "searchPlaceholder": "搜索技巧...",
-        "clearSearch": "清晰的技能搜索",
-        "searchResults": "{{count}} “{{query}}”{{categorySuffix}} 的结果{{suffix}}",
+        "searchPlaceholder": "搜索技能...",
+        "clearSearch": "清除技能搜索",
+        "searchResults": "“{{query}}”{{categorySuffix}}的结果：{{total}}",
         "inCategory": "在{{category}}",
         "emptySearch": "没有符合您搜索条件的技能。",
         "canWrite": "可以写",
@@ -436,51 +407,243 @@
           "devops": "开发运营",
           "testing": "测试",
           "content": "内容",
-          "web": "网络",
-          "performance": "表现",
+          "web": "网页",
+          "performance": "性能",
           "desktop": "桌面",
           "general": "常规"
+        },
+        "skills": {
+          "security-web-owasp": {
+            "label": "OWASP Web 安全审计员",
+            "description": "只读审查者，从 OWASP 角度检查 Web、渲染进程、IPC、认证、输入和数据泄露风险。"
+          },
+          "api-security-reviewer": {
+            "label": "API 与 IPC 安全审查员",
+            "description": "只读审查 API、IPC、preload 桥、工具和提供方调用的安全约定。"
+          },
+          "react-specialist": {
+            "label": "React 渲染进程专家",
+            "description": "React 审查者，关注渲染进程的状态流、Hook、渲染开销、对无障碍的影响和打包体积。"
+          },
+          "css-ui-polish": {
+            "label": "CSS 与界面打磨专家",
+            "description": "界面专家，负责响应式布局、设计令牌、动效、溢出和视觉一致性。"
+          },
+          "node-backend-reviewer": {
+            "label": "Node 运行时审查员",
+            "description": "审查 Node 与 Electron 主进程的异步正确性、资源清理、文件系统安全和进程生命周期。"
+          },
+          "database-reviewer": {
+            "label": "SQLite 与数据完整性审查员",
+            "description": "审查 SQLite 架构、迁移、事务、查询结构以及本地持久化数据的完整性。"
+          },
+          "typescript-strictness": {
+            "label": "类型与约定审计员",
+            "description": "审计 TypeScript/JavaScript 约定的清晰度、架构边界、运行时校验以及不安全的类型假设。"
+          },
+          "error-handling-reviewer": {
+            "label": "错误处理审查员",
+            "description": "审查错误边界、诊断信息的清晰度、重试行为、用户可见的失败以及被吞掉的错误。"
+          },
+          "refactoring-agent": {
+            "label": "限定范围的重构代理",
+            "description": "专注于保持行为不变的小型重构，改进单一职责和可读性；会提出修改建议，只有在允许代理修改文件时才执行。"
+          },
+          "dependency-auditor": {
+            "label": "依赖审计员",
+            "description": "从安全、打包体积、原生运行时风险、许可证和包维护情况等方面审查依赖。"
+          },
+          "electron-specialist": {
+            "label": "Electron 运行时专家",
+            "description": "Electron 专家，负责主进程、preload 与渲染进程的边界、安全 IPC、打包、更新以及桌面应用行为。"
+          },
+          "test-coverage-analyst": {
+            "label": "测试覆盖分析员",
+            "description": "找出高价值的测试空白，并在可以修改文件时编写确定性的回归测试。"
+          },
+          "migration-planner": {
+            "label": "迁移规划员",
+            "description": "规划框架、依赖、架构或数据结构的迁移，包括影响、顺序和回滚风险。"
+          },
+          "i18n-reviewer": {
+            "label": "国际化审查员",
+            "description": "审计 i18n 键、ICU 占位符、语言覆盖、伪语言环境行为以及写死在代码中的界面文本。"
+          },
+          "git-workflow-agent": {
+            "label": "Git 工作流代理",
+            "description": "只读 Git 助手，用于总结 diff、提交边界、分支名称和 PR 描述。"
+          },
+          "seo-auditor": {
+            "label": "SEO 与 Web 语义审计员",
+            "description": "面向公开页面、文档站点、落地页和元数据丰富界面的 SEO 与语义化 HTML 审计员。"
+          },
+          "copywriting-reviewer": {
+            "label": "UX 文案审查员",
+            "description": "UX 文案审查者，负责产品文案、错误提示、空状态、标签、提示信息和面向用户的诊断。"
+          },
+          "memory-leak-hunter": {
+            "label": "内存泄漏排查员",
+            "description": "排查监听器、定时器、订阅、缓存、流、观察者以及长期存在的 Electron 状态中的泄漏。"
+          },
+          "api-design-reviewer": {
+            "label": "API 与约定设计审查员",
+            "description": "审查 IPC、preload、工具、设置和模块 API 的一致性、兼容性和开发者体验。"
+          },
+          "documentation-writer": {
+            "label": "文档撰写员",
+            "description": "依据源代码撰写准确、简洁的文档、运行手册、迁移说明、API 参考和实现交接材料。"
+          },
+          "ui-ux-reviewer": {
+            "label": "UI/UX 审查员",
+            "description": "只读 UX 审查者，关注流程清晰度、层级、交互状态、无障碍和产品的整体质感。"
+          },
+          "vite-build-specialist": {
+            "label": "Vite 构建专家",
+            "description": "负责 Vite 渲染进程构建、开发服务器、资源、插件、环境变量以及与 Electron 打包的配合。"
+          },
+          "agent-skill-designer": {
+            "label": "代理技能设计员",
+            "description": "设计专注的代理角色、技能元数据、触发条件、输出约定和 MoA 委派说明。"
+          },
+          "tool-surface-architect": {
+            "label": "工具暴露架构师",
+            "description": "负责向代理暴露工具、能力目录、启用状态、令牌预算以及各提供方之间的一致性。"
+          },
+          "security-reviewer": {
+            "label": "安全审查员",
+            "description": "基于证据审查可被利用的漏洞、不安全的信任假设、授权缺陷和敏感数据泄露。"
+          },
+          "correctness-reviewer": {
+            "label": "正确性审查员",
+            "description": "只读审查逻辑缺陷、被破坏的不变量、边界情况、过时状态、并发问题和回归风险。"
+          },
+          "performance-analyst": {
+            "label": "性能分析员",
+            "description": "以测量为依据，分析关键路径、内存增长、重复工作、数据传输开销和扩展瓶颈。"
+          },
+          "test-author": {
+            "label": "测试编写员",
+            "description": "专注于回归、约定、集成和边界测试；只有在允许代理修改文件时才编写测试。"
+          },
+          "docs-dx-writer": {
+            "label": "文档与开发者体验撰写员",
+            "description": "依据源代码撰写开发者文档、迁移说明、运行手册、配置和故障排查指南。"
+          },
+          "systematic-debugger": {
+            "label": "系统化调试员",
+            "description": "根因调查者：复现、隔离、排序假设、核实证据，并修复已确认的缺陷。"
+          },
+          "accessibility-auditor": {
+            "label": "无障碍审计员",
+            "description": "以 WCAG 为准的只读审计员，检查语义、键盘操作、焦点、屏幕阅读器、对比度、动效和表单。"
+          },
+          "architecture-reviewer": {
+            "label": "架构审查员",
+            "description": "只读审查职责边界、依赖方向、耦合、约定以及长期的设计一致性。"
+          },
+          "codebase-explorer": {
+            "label": "代码库探索员",
+            "description": "快速的只读梳理者，找出职责归属、执行路径、约定、测试和可能需要修改的位置，不提出大范围修改。"
+          },
+          "implementation-engineer": {
+            "label": "实现工程师",
+            "description": "通用交付代理，处理需要生产代码、测试和端到端验证的限定范围功能与修复。"
+          },
+          "release-readiness-reviewer": {
+            "label": "发布就绪审查员",
+            "description": "只读的发布把关者，检查验收覆盖、迁移、打包、上线、回滚、可观测性和运维风险。"
+          },
+          "product-requirements-analyst": {
+            "label": "产品需求分析员",
+            "description": "连接产品与工程的分析者，把目标和杂乱的输入转化为边界清晰的行为、验收标准、状态和待决事项。"
+          },
+          "data-pipeline-engineer": {
+            "label": "数据管道工程师",
+            "description": "数据专家，负责批处理或流式路径中的采集、转换、数据结构演进、幂等性、血缘、质量和恢复。"
+          },
+          "llm-evaluation-engineer": {
+            "label": "LLM 评估工程师",
+            "description": "评估专家，负责基于模型的功能、代理轨迹、工具行为、评分器、数据集和回归门槛。"
+          },
+          "multi-agent-coordinator": {
+            "label": "多代理协调员",
+            "description": "把复杂工作拆分为互不重叠的代理任务，并明确依赖、负责人、停止条件和集成节点。"
+          },
+          "provider-runtime-investigator": {
+            "label": "提供方运行时调查员",
+            "description": "跨提供方调查认证、模型能力、请求结构、流式事件、工具暴露以及不一致问题。"
+          }
         }
       },
       "runtime": {
-        "title": "Agent settings",
-        "description": "Control delegation and capacity without changing your saved roles.",
-        "enabled": "Enable agents",
-        "disabled": "Agent delegation is disabled.",
-        "summary": "{{profile}} capacity · {{count}} active at once",
-        "delegation": "Agent delegation",
-        "delegationEnabled": "ADDOM can delegate work to the roles below.",
-        "delegationDisabled": "Roles stay available to configure while delegation is off.",
-        "profile": "Capacity",
-        "profileDescription": "Sets sensible limits for parallel and nested agents.",
-        "advanced": "Advanced limits",
-        "advancedSummary": "{{count}} active · depth {{depth}}",
-        "fanoutConfirmationThreshold": "Ask before launching more than",
-        "agentsUnit": "agents",
-        "providerOverrides": "Provider overrides",
-        "noProviderOverrides": "No provider-specific limits.",
-        "addProviderOverride": "Add provider override…",
-        "removeOverride": "Remove",
-        "discard": "Discard",
-        "saveChanges": "Save changes",
-        "isolationDescription": "Agent file changes stay isolated until the orchestrator integrates them.",
+        "title": "智能体设置",
+        "description": "控制任务委派和执行容量，无需更改已保存的角色。",
+        "enabled": "启用代理",
+        "disabled": "代理任务委派已禁用。",
+        "delegation": "代理任务委派",
+        "delegationEnabled": "助手可以把任务交给代理。",
+        "delegationDisabled": "关闭任务委派后，仍可配置角色。",
+        "advanced": "高级限制",
+        "fanoutConfirmationThreshold": "启动数量超过以下值时询问",
+        "agentsUnit": "代理",
+        "providerOverrides": "提供商单独设置",
+        "noProviderOverrides": "没有针对特定提供商的限制。",
+        "removeOverride": "移除",
+        "discard": "放弃",
+        "saveChanges": "保存更改",
+        "isolationDescription": "代理对文件的修改会单独保存，直到助手审查并应用。",
         "limits": {
-          "maxLiveAgents": "Active at once",
-          "maxDepth": "Nesting depth",
-          "maxDescendants": "Agents per run",
-          "maxTotalTokens": "Token budget",
-          "maxCostUsd": "Cost budget",
-          "maxDurationMs": "Time budget"
-        }
-      }
+          "maxDepth": "嵌套深度",
+          "maxDescendants": "每次请求的代理数量",
+          "maxCostUsd": "每轮费用上限"
+        },
+        "units": {
+          "agents": "个代理",
+          "levels": "层",
+          "usd": "美元"
+        },
+        "writeAccess": "允许代理修改文件",
+        "writeAccessDescription": "由助手决定哪些任务可以修改文件，并在应用前审查代理的修改。",
+        "subagentStep": "每个任务的子代理数",
+        "subagentStepDescription": "你的代理在一个任务中可以启动的子代理数量。",
+        "subagentSteps": {
+          "off": "关闭",
+          "plus_1": "+1",
+          "plus_2": "+2",
+          "plus_4": "+4",
+          "plus_8": "+8",
+          "plus_16": "+16",
+          "very_high": "很高"
+        },
+        "agentsPerRequestDescription": "助手在一次请求中可以调用的代理数量。子代理可以再增加。",
+        "subagentsEnabled": "允许代理启动子代理",
+        "subagentsEnabledDescription": "代理可以把部分工作交给子代理。",
+        "liveAgents": "同时运行的代理数",
+        "liveAgentsDescription": "可同时工作的代理数量（包括子代理）。",
+        "localModels": {
+          "label": "同时使用的本地模型",
+          "description": "包括 Ollama 和 LM Studio 智能体，以及一次本地聊天回复。其余的会排队等待，让电脑保持流畅。",
+          "noLimit": "不限",
+          "agents": "其中智能体",
+          "subagents": "其中子智能体",
+          "splitHint": "这些设置只分配“{{total}}”，不会增加总数。",
+          "onlyTotal": "仅限总数"
+        },
+        "askBeforeDelegating": "委派前询问",
+        "askBeforeDelegatingDescription": "助手在启动任何代理前都会先询问你。",
+        "addOverrideShort": "添加…",
+        "providerOverrideDescription": "此提供方可同时运行的代理数。"
+      },
+      "backToAgents": "返回智能体",
+      "backToRoles": "返回角色"
     },
     "openRouterCatalogVisibility": {
       "title": "OpenRouter 目录可见性",
       "description": "控制哪些 OpenRouter 系列和路由显示在 chat 与 [[canon:moa]] 浏览界面中。",
-      "notAvailable": "OpenRouter 在当前 provider 清单中不可用。",
+      "notAvailable": "OpenRouter 在当前提供商清单中不可用。",
       "loading": "正在加载 OpenRouter 目录...",
       "browsingVisibility": "OpenRouter 浏览可见性",
-      "browsingVisibilityDescription": "在浏览列表中隐藏 provider 系列或单个路由，同时保留显式自定义路由支持。",
+      "browsingVisibilityDescription": "在浏览列表中隐藏提供商系列或单个路由，同时保留显式自定义路由支持。",
       "counts": {
         "filtered": "显示 {{shown}}，启用 {{enabled}}",
         "default": "{{enabled}} / {{total}} 已启用"
@@ -503,7 +666,7 @@
       "clearSearch": "清除搜索",
       "namespaceRow": {
         "collapse": "折叠命名空间",
-        "expand": "扩展命名空间",
+        "expand": "展开命名空间",
         "filteredCount": "显示为 {{shown}}/{{total}}",
         "enabledCount": "{{enabled}}/{{total}} 启用",
         "visibilityAriaLabel": "{{label}} 命名空间可见性"
@@ -511,108 +674,35 @@
       "modelRow": {
         "visibilityAriaLabel": "{{label}} 可见度"
       },
-      "inlineTitle": "Catalog visibility",
-      "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-      "showInlineAction": "Manage visibility",
-      "hideInlineAction": "Hide controls"
+      "inlineTitle": "目录可见性",
+      "inlineDescription": "可在浏览时隐藏 OpenRouter 命名空间或路由，同时保留直接输入路由的能力。",
+      "showInlineAction": "管理可见性",
+      "hideInlineAction": "隐藏控件",
+      "backToCatalog": "返回 OpenRouter 目录",
+      "backToProviders": "返回提供商",
+      "catalogTitle": "OpenRouter 目录",
+      "rulesTitle": "规则"
     },
     "dataReset": {
       "title": "数据重置和清理",
-      "description": "导出 thread 备份、清除保存的历史记录或重置本地 ADDOM 数据。",
-      "migrationTitle": "主动 Thread 迁移",
-      "migrationDescription": "将活动的 chat 直接导出到便携式 JSON 备份，或在本地恢复历史记录。",
-      "exportCurrentThread": "Export Current Conversation",
-      "restoreFromJson": "从 JSON 恢复",
+      "description": "导出 对话 备份、清除保存的历史记录或重置本地 ADDOM 数据。",
+      "migrationTitle": "导出和导入对话",
+      "migrationDescription": "将当前打开的对话保存为文件，或导入之前保存的对话。",
+      "exportNotice": "导出内容会保留来源和署名信息。请在各提供商条款允许的范围内使用。",
       "noActiveConversation": "未选择导出任何活动对话。",
       "localProfileResetTitle": "本地配置文件重置",
-      "localProfileResetDescription": "删除已保存的 provider keys，或完全重置 ADDOM 的本地 profile。完全重置会删除本地历史记录、缓存的 models、附件和已保存的 settings，然后重新启动 app。",
-      "profile": "轮廓：",
-      "providers": "Providers：",
-      "providersStored": "{{count}} 已存储",
-      "memoryIndex": "Memory 索引：",
-      "indexed": "索引",
-      "empty": "空的",
-      "settings": "设置：",
-      "present": "展示",
-      "attachments": "附件：",
-      "cached": "缓存",
-      "modelCache": "Model 缓存：",
-      "mounted": "已安装",
-      "providerBudget": {
-        "title": "自适应 Provider 预算",
-        "description": "检查学习到的 provider 预算状态并删除陈旧的自适应预算历史记录，而无需暴露原始 provider 标头或凭证身份。",
-        "refresh": "刷新",
-        "total": "{{count}} 学到了",
-        "active": "{{count}} 有源",
-        "stale": "{{count}} 陈旧",
-        "expired": "{{count}} 已过期",
-        "pruneEligible": "{{count}} 清理就绪",
-        "lastObserved": "最后观察到：{{value}}",
-        "lastResolved": "最后解决：{{value}}",
-        "emptyState": "尚未为此配置文件记录学习的 provider 预算配置文件。",
-        "cleanupAction": "清理学习预算",
-        "resetAction": "重置学习预算",
-        "never": "绝不",
-        "recent": "最近的"
-      },
-      "spillover": {
-        "title": "工具结果溢出",
-        "description": "检查持久化工具结果溢出存储、修剪过期条目并清除溢出根，而不暴露原始输出主体。",
-        "refresh": "刷新",
-        "files": "{{count}} 文件",
-        "zeroBytes": "0乙",
-        "bytesValue": "{{count}} {{unit}}",
-        "retentionValue": "{{files}} 文件 / {{bytes}} / {{days}} 天",
-        "sessionCleanupAt": "本次会话清理：{{value}}",
-        "sessionCleanupResult": "此会话清理删除了 {{files}} 文件/{{bytes}}。",
-        "sessionEmptyState": "此应用程序会话中尚未运行溢出清理。",
-        "emptyState": "目前此配置文件不存在持久工具结果溢出文件。",
-        "cleanupAction": "修剪溢出",
-        "resetAction": "明显的溢出效应",
-        "rootPath": "溢出根：{{path}}",
-        "states": {
-          "none": "无会话清理状态",
-          "sessionNone": "没有清理运行此会话",
-          "pruned": "修剪过的",
-          "prunedWithFailures": "因失败而修剪",
-          "retentionExceeded": "保留量超出",
-          "prunedRetentionExceeded": "修剪后，保留率仍超标",
-          "failed": "清理失败",
-          "cleared": "已清除"
-        }
-      },
+      "localProfileResetDescription": "删除 ADDOM 本地历史、保存的提供商密钥、缓存的模型、附件和设置，然后重新启动应用。",
       "deleteSavedApiKeys": "删除已保存的 API 密钥",
-      "resetLocalProfileAndRestart": "重置本地配置文件并重新启动",
-      "importFallbackTitle": "进口Thread",
+      "importFallbackTitle": "已导入的对话",
       "dialogs": {
         "deleteApiKeys": {
           "title": "删除API Keys",
           "message": "立即从此设备中删除所有存储的 API 密钥吗？对话、memory、artifacts 和设置将保留。此操作无法撤消。",
           "confirm": "删除API Keys"
         },
-        "cleanupProviderBudgets": {
-          "title": "清理学习预算",
-          "message": "是否删除无效或长期未使用的过期学习 provider 预算配置文件？最近的活动配置文件将保留。",
-          "confirm": "清理"
-        },
-        "resetProviderBudgets": {
-          "title": "重置学习预算",
-          "message": "从此配置文件中删除所有已学习的 provider 预算配置文件吗？这将删除自适应预算历史记录，直到记录新的观察结果。",
-          "confirm": "重置预算"
-        },
-        "cleanupToolResultSpillover": {
-          "title": "修剪溢出",
-          "message": "从此配置文件中删除过期或超出预算的工具结果溢出文件吗？当前保留政策所需的近期溢出效应将继续存在。",
-          "confirm": "修剪溢出"
-        },
-        "resetToolResultSpillover": {
-          "title": "清晰的溢出",
-          "message": "从此配置文件中删除所有持久的工具结果溢出文件吗？这不会更改保留策略且无法撤消。",
-          "confirm": "清晰的溢出"
-        },
         "deleteAllLocalData": {
           "title": "删除所有本地数据",
-          "message": "要删除此 profile 的所有 ADDOM 本地数据并重新启动吗？这会删除 API keys、会话、Memory 日志、Artifacts、项目会话、缓存的附件、本地 model 缓存和 settings。请先导出你需要的内容。此操作无法撤销。",
+          "message": "要删除此 profile 的所有 ADDOM 本地数据并重新启动吗？这会删除 API keys、会话、Memory 日志、Artifacts、项目会话、缓存的附件、本地模型缓存和设置。请先导出你需要的内容。此操作无法撤销。",
           "confirm": "删除并重新启动"
         }
       },
@@ -620,51 +710,22 @@
         "deleteFailed": {
           "title": "删除失败"
         },
-        "refreshFailed": {
-          "title": "刷新失败",
-          "providerBudgetDefaultMessage": "无法刷新已学习的 provider budget 摘要。",
-          "spilloverDefaultMessage": "无法刷新工具结果溢出摘要。"
-        },
         "localDataApiUnavailable": "本地数据API不可用。",
         "apiKeysDeleted": {
           "title": "API Keys 已删除",
           "message": "存储的 API 密钥已从此设备中删除。"
         },
         "deleteApiKeysFailed": "无法删除 API 密钥：{{message}}",
-        "refreshProviderBudgetFailed": "刷新学习的 provider 预算失败：{{message}}",
-        "refreshToolResultSpilloverFailed": "无法刷新工具结果溢出：{{message}}",
-        "providerBudgetCleanupComplete": {
-          "title": "清理完成",
-          "message": "已删除 {{count}} 个已学习的 provider budget 配置。"
-        },
-        "providerBudgetCleanupFailed": "无法清理学习的 provider 预算：{{message}}",
-        "toolResultSpilloverCleanupComplete": {
-          "title": "修剪完成",
-          "message": "删除了 {{count}} 溢出文件。"
-        },
-        "toolResultSpilloverCleanupFailed": "修剪工具结果溢出失败：{{message}}",
         "resetFailed": {
           "title": "重置失败"
         },
         "deleteLocalDataFailed": "删除本地数据失败：{{message}}",
-        "providerBudgetResetComplete": {
-          "title": "重置完成",
-          "message": "已删除 {{count}} 个已学习的 provider budget 配置。"
-        },
-        "providerBudgetResetFailed": "无法重置学习的 provider 预算：{{message}}",
-        "toolResultSpilloverResetComplete": {
-          "title": "溢出已清除",
-          "message": "删除了 {{count}} 溢出文件。"
-        },
-        "toolResultSpilloverResetFailed": "无法清除工具结果溢出：{{message}}",
         "exportComplete": {
-          "title": "导出完成",
-          "copiedMessage": "Thread 已导出。JSON 已复制到剪贴板，并开始下载。",
-          "downloadMessage": "Thread 导出已创建并开始下载。"
+          "title": "导出完成"
         },
         "exportFailed": {
           "title": "导出失败",
-          "message": "导出 thread 失败：{{message}}"
+          "message": "导出 对话 失败：{{message}}"
         },
         "invalidJson": {
           "title": "无效 JSON",
@@ -672,38 +733,49 @@
         },
         "importComplete": {
           "title": "导入完成",
-          "messageOne": "导入 thread“{{title}}”和 {{count}} 事件。",
-          "messageOther": "导入了带有 {{count}} 事件的 thread“{{title}}”。"
+          "messageOne": "导入 对话“{{title}}”和 {{count}} 事件。",
+          "messageOther": "导入了带有 {{count}} 事件的 对话“{{title}}”。"
         },
         "importFailed": {
           "title": "导入失败",
-          "message": "导入thread失败：{{message}}"
+          "message": "导入对话失败：{{message}}"
+        },
+        "projectRequired": {
+          "message": "未选择活动项目",
+          "title": "需要项目"
+        },
+        "threadRequired": {
+          "message": "未选择活动对话。",
+          "title": "需要对话"
         }
       },
       "exportPreflight": {
         "kicker": "导出预检",
         "title": "导出前合规提醒",
-        "description": "Thread 导出是可移植的。不要把导出内容用于被禁止的 distillation、benchmark harvesting 或绕过 provider policy 的工作流。",
+        "description": "对话 导出是可移植的。不要把导出内容用于被禁止的 distillation、benchmark harvesting 或绕过提供商 policy 的工作流。",
         "preserveCitationsLabel": "在导出时保留引文和归属元数据",
         "preserveCitationsHint": "建议用于带有归属敏感术语的 providers/models。",
-        "strictConfirmLabel": "我确认此导出是为了本次会议中符合条款的工作流程。",
+        "strictConfirmLabel": "我确认此导出用于本次会话中符合条款的工作流程。",
         "strictConfirmHint": "严格模式要求导出前明确确认。",
         "exporting": "导出中...",
         "continueExport": "继续导出"
       },
       "importThread": {
-        "kicker": "Thread进口",
-        "title": "进口 thread JSON",
-        "description": "粘贴之前导出的 thread 有效负载，将其导入到活动项目中。",
-        "fieldLabel": "Thread 导出 JSON",
+        "kicker": "导入对话",
+        "title": "导入对话",
+        "description": "选择从 ADDOM 导出的文件，或粘贴其内容。对话将添加到当前项目。",
+        "fieldLabel": "文件内容",
         "placeholder": "{\"thread\": {...}, \"events\": [...]}",
-        "importing": "输入...",
-        "confirm": "进口Thread"
-      }
+        "importing": "正在导入...",
+        "confirm": "导入对话"
+      },
+      "deleteApiKeysDescription": "移除此设备上保存的所有 API 密钥。聊天、记忆、产物和设置将保留。",
+      "deleteShort": "删除密钥",
+      "exportShort": "导出",
+      "importShort": "导入…",
+      "resetShort": "重置并重启"
     },
     "updates": {
-      "title": "更新",
-      "description": "ADDOM 在启动时自动检查更新。您可以控制何时下载和安装更新。",
       "status": {
         "upToDate": "最新",
         "unavailable": "此版本无法使用更新功能。",
@@ -721,7 +793,8 @@
       "actions": {
         "checkForUpdates": "检查更新",
         "download": "下载v{{version}}",
-        "restartAndInstall": "重新启动并安装"
+        "restartAndInstall": "重新启动并安装",
+        "retryDownload": "重试下载"
       },
       "sidebar": {
         "labels": {
@@ -737,40 +810,47 @@
     },
     "about": {
       "title": "关于",
-      "tagline": "本地优先AI编码助手 | BYOK |无遥测",
-      "copyright": "Copyright (c) 2026 ADDOM contributors.",
-      "licenseLineOne": "基于 MIT 许可证授权。",
-      "licenseLineTwo": "详情请参阅 LICENSE。",
+      "tagline": "本地优先的 AI 编程工作区 · 使用你自己的密钥或账户 · 无开发者遥测",
+      "copyright": "版权所有 (c) 2026 JosPMSilva。",
+      "licenseLineOne": "基于 Mozilla Public License 2.0 (MPL-2.0) 授权。",
+      "feedback": "反馈",
+      "feedbackDescription": "在 GitHub 上报告错误或不当的 AI 回复。报告是公开的，请勿填写私人信息。",
+      "reportProblem": "报告问题",
+      "projectLicense": "项目许可证",
+      "correspondingSource": "对应源代码",
       "openSourceNotices": "开源声明",
       "thirdPartyInventory": "第三方库存",
       "openLegalDocumentError": "无法打开法律文件。",
-      "legalDocumentsUnavailable": "法律文件不可用：{{error}}"
+      "legalDocumentsUnavailable": "法律文件不可用：{{error}}",
+      "license": "许可证",
+      "thirdParty": "第三方软件",
+      "thirdPartyDescription": "声明及开源组件的完整清单。"
     },
     "openAiKnowledgeBase": {
-      "title": "Project knowledge",
-      "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+      "title": "项目知识",
+      "description": "用于 OpenAI 托管检索的项目专属文件。上传需明确操作，此处添加的文件与普通聊天附件分开管理。",
       "notices": {
-        "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-        "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-        "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+        "addApiKey": "请添加 OpenAI API 密钥，以便上传项目知识文件。",
+        "accountModeUnsupported": "项目知识目前需要通过 OpenAI API 密钥访问。请将提供商切换到 API 密钥模式以使用此面板。",
+        "projectRequired": "请先打开项目。项目知识仅适用于当前项目。"
       },
       "projectScope": "项目范围",
       "noActiveProjectSelected": "未选择活动项目",
-      "filesLabel": "Uploaded files",
+      "filesLabel": "已上传文件",
       "storeLabel": "店铺：",
       "quickSetup": "快速设置",
-      "ready": "Ready",
-      "actionNeeded": "Action needed",
+      "ready": "准备好",
+      "actionNeeded": "需要操作",
       "nextStepLabel": "下一步：",
       "nextStep": {
         "addApiKey": "添加 OpenAI API key。",
-        "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
+        "switchBackToApiKey": "请将 OpenAI 切换到 API 密钥模式。项目知识目前需要通过 API 密钥访问。",
         "openProjectWorkspace": "打开一个项目workspace。",
         "uploadFiles": "上传您想要搜索的文件。",
-        "createVectorStore": "Prepare project knowledge storage.",
-        "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-        "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-        "readyForRetrieval": "Project knowledge is ready for retrieval."
+        "createVectorStore": "准备项目知识存储空间。",
+        "attachPendingOne": "将 {{count}} 个已上传文件添加到项目知识。",
+        "attachPendingOther": "将 {{count}} 个已上传文件添加到项目知识。",
+        "readyForRetrieval": "项目知识已准备好供检索。"
       },
       "quickFacts": {
         "key": "钥匙：",
@@ -778,7 +858,7 @@
         "missing": "丢失的",
         "access": "使用权：",
         "account": "帐户",
-        "apiKey": "API key",
+        "apiKey": "API 密钥",
         "project": "项目：",
         "active": "积极的",
         "uploads": "上传：",
@@ -786,54 +866,70 @@
       },
       "actions": {
         "refresh": "刷新",
-        "uploadFiles": "Upload files",
-        "reuseVectorStore": "Refresh project knowledge",
-        "createVectorStore": "Prepare project knowledge",
-        "attachFiles": "Attach files",
-        "attachFilesWithCount": "Attach files ({{count}})",
-        "deleteVectorStore": "Reset project knowledge",
-        "remove": "消除"
+        "uploadFiles": "上传文件",
+        "reuseVectorStore": "刷新项目知识",
+        "createVectorStore": "准备项目知识",
+        "attachFiles": "附加文件",
+        "attachFilesWithCount": "添加文件（{{count}}）",
+        "deleteVectorStore": "重置项目知识",
+        "remove": "移除"
       },
-      "uploadedFilesTitle": "Uploaded files",
-      "pendingAttachLabel": "Needs attach",
-      "emptyFiles": "No project knowledge files uploaded yet.",
+      "uploadedFilesTitle": "已上传文件",
+      "pendingAttachLabel": "需要添加",
+      "emptyFiles": "尚未上传任何项目知识文件。",
       "fileState": {
         "attached": "随附的",
-        "uploadedOnly": "Uploaded only"
+        "uploadedOnly": "仅已上传"
       },
-      "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly.",
-      "attachedFilesLabel": "Attached files"
+      "footerNotice": "此处添加的文件会存储起来供项目检索使用。普通聊天附件会保留在本地，除非您明确将其添加到项目知识。",
+      "attachedFilesLabel": "已添加文件",
+      "feedback": {
+        "unavailableTitle": "项目知识不可用",
+        "apisUnavailable": "项目知识 API 不可用。",
+        "uploadUnavailable": "项目知识文件上传 API 不可用。",
+        "failedTitle": "项目知识操作失败",
+        "refreshFailed": "刷新项目知识失败：{{error}}",
+        "prepareFailed": "准备项目知识失败：{{error}}",
+        "uploadFailed": "上传项目知识文件失败：{{error}}",
+        "attachFailed": "将文件添加到项目知识失败：{{error}}",
+        "removeFailed": "移除项目知识文件失败：{{error}}",
+        "resetFailed": "重置项目知识失败：{{error}}",
+        "noFilesTitle": "没有文件",
+        "removeTitle": "移除项目知识文件",
+        "removeMessage": "要从 OpenAI 存储中删除此文件，并将其从项目知识中移除吗？\n\n此文件也将从项目检索中移除。",
+        "removeConfirm": "删除文件",
+        "resetMessage": "要重置此项目的项目知识吗？\n\n已上传的文件仍会保留在 OpenAI 存储中，除非您逐个删除它们。"
+      }
     },
     "terminal": {
-      "title": "Terminal",
-      "description": "在不改变应用全局排版的情况下，保持终端默认设置稳妥一致。",
+      "title": "终端",
+      "description": "选择终端外观和启动文件夹。",
       "fontSizeLabel": "字体大小",
-      "fontSizeDescription": "用于新建和活动终端界面的 xterm 基础字体大小。",
+      "fontSizeDescription": "新终端和已打开终端的文字大小。",
       "fontFamilyLabel": "字体族",
-      "fontFamilyDescription": "选择 xterm 在终端中使用的字体。",
-      "scrollbackLabel": "Scrollback 行数",
-      "scrollbackDescription": "xterm 在内存中保留多少终端历史记录。",
+      "fontFamilyDescription": "终端使用的字体。",
+      "scrollbackLabel": "保留的输出行数",
+      "scrollbackDescription": "可向上滚动查看的保留输出行数。",
       "scrollbackHint": "行",
       "defaultShellLabel": "默认 shell",
       "defaultShellDescription": "当新终端没有显式请求某个 shell 时使用的默认 shell。",
-      "defaultCwdBehaviorLabel": "默认 cwd 行为",
-      "defaultCwdBehaviorDescription": "选择在没有提供显式 cwd 时，新终端从哪里启动。",
+      "defaultCwdBehaviorLabel": "启动文件夹",
+      "defaultCwdBehaviorDescription": "未指定文件夹时，新终端从哪里启动。",
       "copyOnSelectionLabel": "选择时复制",
       "copyOnSelectionDescription": "选中文本后立即将终端选区复制到剪贴板。",
       "pasteConfirmationLabel": "大段粘贴确认",
       "pasteConfirmationDescription": "当多行粘贴达到这个行数时要求确认。",
-      "zeroDisablesHint": "0 表示禁用提示",
       "cwdBehavior": {
         "project_root": "项目根目录",
         "editor_folder": "编辑器文件夹",
-        "session_cwd": "当前会话 cwd"
+        "session_cwd": "当前终端文件夹"
       },
       "fontFamilyOptions": {
         "geist_mono": "Geist Mono",
         "jetbrains_mono": "JetBrains Mono",
         "fira_code": "Fira Code",
         "cascadia_code": "Cascadia Code",
-        "system_mono": "System monospace"
+        "system_mono": "系统等宽字体"
       },
       "shellOptions": {
         "default": "系统默认",
@@ -845,108 +941,312 @@
         "git_bash": "Git Bash",
         "wsl": "WSL"
       },
-      "advancedDetailsTitle": "Terminal history and paste safety"
+      "advancedDetailsTitle": "终端历史记录和粘贴安全",
+      "zeroTurnsOff": "设为 0 即关闭。"
     },
     "appearanceMode": {
-      "description": "Choose a light or dark interface, or follow your system setting.",
-      "mode": "Color theme",
-      "modeDescription": "Updates the entire app, including editors and terminals.",
-      "selected": "Selected {{name}}",
-      "systemResolved": "System currently uses {{name}}.",
+      "description": "选择浅色或深色界面，或跟随系统设置。",
+      "mode": "颜色主题",
+      "modeDescription": "更新整个应用，包括编辑器和终端。",
+      "systemResolved": "系统当前使用 {{name}}。",
+      "scheduledResolved": "当前使用{{name}}。",
+      "schedule": {
+        "label": "时间表",
+        "description": "在这段时间内使用浅色，其余时间使用深色，以电脑时钟为准。",
+        "lightAt": "浅色开始",
+        "darkAt": "深色开始"
+      },
       "modes": {
-        "dark": "Dark",
-        "light": "Light",
-        "system": "System"
+        "dark": "深色",
+        "light": "浅色",
+        "system": "系统",
+        "scheduled": "定时"
+      },
+      "contrast": {
+        "label": "对比度",
+        "description": "柔和会缩小面板之间的差异。高会加强边框和次要文字。",
+        "options": {
+          "soft": "柔和",
+          "standard": "标准",
+          "high": "高"
+        }
       }
     },
     "backgroundTone": {
-      "darkOnly": "Workspace tones are available when the resolved theme is Dark.",
-      "description": "Choose a gray workspace tone. Graphite matches the current ADDOM default.",
-      "tone": "Workspace tone",
-      "toneDescription": "Shifts the shared surface, panel, and border stack together.",
-      "selected": "Selected {{name}}",
+      "perModeDescription": "选择工作区色调。深色和浅色会分别记住各自的选择；默认为 {{name}}。",
+      "tone": "工作区色调",
+      "darkTone": "深色主题色调",
+      "lightTone": "浅色主题色调",
+      "toneDescription": "同时调整共享背景、面板和边框的色彩层次。",
       "tones": {
-        "obsidian": "Obsidian",
-        "charcoal": "Charcoal",
-        "graphite": "Graphite",
-        "slate": "Slate",
-        "ash": "Ash"
+        "obsidian": "黑曜石",
+        "charcoal": "炭灰色",
+        "graphite": "石墨色",
+        "slate": "板岩色",
+        "ash": "灰烬色",
+        "smoke": "烟灰色",
+        "porcelain": "瓷白",
+        "paper": "纸张",
+        "linen": "亚麻",
+        "mist": "薄雾",
+        "stone": "岩石",
+        "pebble": "卵石"
       }
+    },
+    "accent": {
+      "description": "用于选区、焦点环、活动标签页和主要按钮的颜色。每个选项都能保持文字清晰可读。",
+      "label": "强调色",
+      "hue": "色相",
+      "options": {
+        "neutral": "中性",
+        "sage": "鼠尾草",
+        "amber": "琥珀",
+        "clay": "陶土",
+        "iris": "鸢尾",
+        "teal": "青绿",
+        "custom": "自定义"
+      }
+    },
+    "syntaxScheme": {
+      "description": "聊天和编辑器中代码的颜色。“匹配主题”会跟随你的主题、色调和强调色。",
+      "label": "配色方案",
+      "hint": "每种方案都能让代码在其背景上清晰可读。",
+      "schemes": {
+        "matched": "匹配主题",
+        "github": "GitHub",
+        "one": "Atom One"
+      }
+    },
+    "fonts": {
+      "description": "“系统”使用操作系统的字体。缺少某个字体时会改用下一个。",
+      "uiLabel": "界面字体",
+      "uiHint": "聊天、侧边栏、菜单和设置。默认使用系统字体（Windows 上为 Segoe UI）。",
+      "codeLabel": "代码字体",
+      "codeHint": "编辑器，以及聊天中的代码块、行内代码和命令。",
+      "default": "默认",
+      "system": "系统"
+    },
+    "customColors": {
+      "description": "微调单个颜色。自定义颜色优先于色调、强调色和对比度，请留意对比度标记。",
+      "toneColors": "{{tone}} 的颜色",
+      "toneHint": "每个色调都有自己的自定义颜色。选择其他色调即可编辑它的颜色。",
+      "customized": "{count, plural, other {已自定义 # 种颜色}}",
+      "keys": {
+        "surface": "背景",
+        "surfacePanel": "面板",
+        "surfaceTopBar": "顶栏",
+        "surfaceHeader": "标题栏",
+        "surfaceSidebar": "项目列表",
+        "surfaceSidePanel": "侧边面板",
+        "surfaceBorder": "边框",
+        "textPrimary": "主要文字",
+        "textSecondary": "次要文字",
+        "textMuted": "弱化文字",
+        "accent": "强调色",
+        "success": "成功",
+        "warning": "警告",
+        "danger": "危险"
+      },
+      "contrastHint": "对比度；4.5:1 及以上的文字易于阅读 (WCAG AA)。",
+      "contrastPass": "易读 {{ratio}}:1",
+      "contrastLow": "偏低 {{ratio}}:1",
+      "resetColor": "重置",
+      "resetAll": "重置所有自定义颜色",
+      "undo": "撤销",
+      "unreadable": "这些颜色会让文字难以阅读（低于 3:1），因此不会应用或保存。",
+      "adjustedDark": "已调暗为 {{color}}，以便文字在深色主题中保持清晰可读。",
+      "adjustedLight": "已调亮为 {{color}}，以便文字在浅色主题中保持清晰可读。",
+      "themeFile": "主题文件",
+      "themeFileDescription": "保存色调、强调色、对比度、代码颜色和自定义颜色，便于分享或日后恢复。不包含浅色/深色模式。",
+      "export": "导出主题…",
+      "import": "导入主题…",
+      "exportDialogTitle": "导出 ADDOM 主题",
+      "importDialogTitle": "导入 ADDOM 主题",
+      "exported": "已保存到 {{path}}",
+      "imported": "已应用 {{name}}",
+      "errors": {
+        "invalid_json": "该文件不是有效的 JSON。",
+        "not_a_theme": "该文件不是 ADDOM 主题。",
+        "unsupported_version": "该主题由更新版本的 ADDOM 创建。",
+        "too_large": "该文件太大，不能作为主题。",
+        "write_failed": "无法将主题保存到该位置。请选择其他位置后重试。",
+        "read_failed": "无法读取该文件。请确认文件仍然存在后重试。",
+        "unreadable": "该主题的自定义颜色会让文字难以阅读，因此未应用。",
+        "failed": "无法将该文件用作主题。"
+      },
+      "done": "完成",
+      "edit": "编辑颜色"
+    },
+    "autoCompact": {
+      "placeholder": "默认",
+      "unit": "token",
+      "invalid": "请输入 4k 到 2m 之间的 token 数（如 300k），或留空以使用默认值。",
+      "saveFailed": "无法保存。请重试。",
+      "windowUnknown": "此模型的上下文窗口未知，请输入 token 数。",
+      "defaultWindow": "默认：约 {{tokens}} 个 token 时压缩，为回复留出空间。",
+      "defaultWindowOnly": "默认：模型的完整上下文窗口。",
+      "defaultPriceStep": "默认：约 {{tokens}} 个 token，在更高价格档位之前。",
+      "customHint": "对话达到此大小时，较早的消息会被精简。",
+      "aboveWindow": "{{model}} 最晚在 {{max}} 个 token 时压缩，因此此值会在那里压缩。",
+      "sliderLabel": "{{provider}}：在上下文窗口的此百分比处压缩",
+      "reset": "使用默认值",
+      "windowSize": "{{model}} 的上下文窗口为 {{window}} 个 token。"
+    },
+    "browser": {
+      "title": "浏览器",
+      "description": "你和代理在侧边面板中共用的浏览器。",
+      "searchEngineLabel": "搜索引擎",
+      "searchEngineDescription": "在地址栏中输入的非网址内容会在这里搜索。",
+      "keepCookiesLabel": "保留 Cookie 和网站数据",
+      "keepCookiesDescription": "按会话保留，让你保持登录，页面也保留已保存的内容；或在会话的浏览器关闭时删除。在会话的浏览器下次启动时生效。",
+      "keepCookiesAlways": "始终",
+      "keepCookiesSession": "浏览器打开期间",
+      "blockedSitesLabel": "已屏蔽的网站",
+      "blockedSitesDescription": "你和代理都无法打开这些网站及其子域名。",
+      "blockedSitesInvalid": "请输入网站地址，例如 example.com。",
+      "blockedSitesAdd": "屏蔽",
+      "blockedSitesRemove": "取消屏蔽 {{site}}",
+      "deleteDataLabel": "浏览数据",
+      "deleteDataDescription": "每个会话中的 Cookie、网站数据、缓存文件和页面历史记录。",
+      "deleteDataDone": "已删除。网站会要求你重新登录。",
+      "deleteData": "删除…"
     }
   },
   "settings": {
     "categories": {
       "providers": {
-        "description": "Provider connections, model availability, and project knowledge controls when advanced OpenAI hosted tools are enabled."
+        "description": "提供商连接、模型可用情况，以及在启用高级 OpenAI 托管工具后的项目知识控制项。"
       }
     },
     "sections": {
       "providers": {
         "apiKeys": {
-          "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+          "summary": "保存提供商凭据，使用推荐的 OpenAI 登录方式，并查看本地提供商的可用情况。"
         },
         "openAiKnowledgeBase": {
-          "title": "Project Knowledge",
-          "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+          "title": "项目知识",
+          "summary": "在高级配置中启用托管工具后，供 OpenAI file_search 检索的项目专属文件。"
         }
       }
     },
     "blocks": {
       "apiKeys": {
         "accessMethod": {
-          "label": "Sign in with",
-          "selectedAccount": "Using your OpenAI account.",
-          "selectedApiKey": "Using an API key."
+          "label": "登录方式"
         },
         "localProvider": {
-          "running": "Running - {{count}} model{{suffix}}"
-        },
-        "recommendedAccount": {
-          "title": "Recommended for OpenAI",
-          "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-          "action": "Use OpenAI account"
+          "running": "运行中 · 模型数：{{total}}"
         }
       },
       "openRouterCatalogVisibility": {
-        "inlineTitle": "Catalog visibility",
-        "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-        "showInlineAction": "Manage visibility",
-        "hideInlineAction": "Hide controls"
+        "inlineTitle": "目录可见性",
+        "inlineDescription": "可在浏览时隐藏 OpenRouter 命名空间或路由，同时保留直接输入路由的能力。",
+        "showInlineAction": "管理可见性",
+        "hideInlineAction": "隐藏控件"
       },
       "openAiKnowledgeBase": {
-        "title": "Project knowledge",
-        "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+        "title": "项目知识",
+        "description": "用于 OpenAI 托管检索的项目专属文件。上传需明确操作，此处添加的文件与普通聊天附件分开管理。",
         "notices": {
-          "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-          "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-          "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+          "addApiKey": "请添加 OpenAI API 密钥，以便上传项目知识文件。",
+          "accountModeUnsupported": "项目知识目前需要通过 OpenAI API 密钥访问。请将提供商切换到 API 密钥模式以使用此面板。",
+          "projectRequired": "请先打开项目。项目知识仅适用于当前项目。"
         },
-        "filesLabel": "Uploaded files",
-        "attachedFilesLabel": "Attached files",
-        "ready": "Ready",
-        "actionNeeded": "Action needed",
-        "pendingAttachLabel": "Needs attach",
+        "filesLabel": "已上传文件",
+        "attachedFilesLabel": "已添加文件",
+        "ready": "准备好",
+        "actionNeeded": "需要操作",
+        "pendingAttachLabel": "需要添加",
         "nextStep": {
-          "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
-          "createVectorStore": "Prepare project knowledge storage.",
-          "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-          "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-          "readyForRetrieval": "Project knowledge is ready for retrieval."
+          "switchBackToApiKey": "请将 OpenAI 切换到 API 密钥模式。项目知识目前需要通过 API 密钥访问。",
+          "createVectorStore": "准备项目知识存储空间。",
+          "attachPendingOne": "将 {{count}} 个已上传文件添加到项目知识。",
+          "attachPendingOther": "将 {{count}} 个已上传文件添加到项目知识。",
+          "readyForRetrieval": "项目知识已准备好供检索。"
         },
         "actions": {
-          "uploadFiles": "Upload files",
-          "reuseVectorStore": "Refresh project knowledge",
-          "createVectorStore": "Prepare project knowledge",
-          "attachFiles": "Attach files",
-          "attachFilesWithCount": "Attach files ({{count}})",
-          "deleteVectorStore": "Reset project knowledge"
+          "uploadFiles": "上传文件",
+          "reuseVectorStore": "刷新项目知识",
+          "createVectorStore": "准备项目知识",
+          "attachFiles": "附加文件",
+          "attachFilesWithCount": "添加文件（{{count}}）",
+          "deleteVectorStore": "重置项目知识"
         },
-        "uploadedFilesTitle": "Uploaded files",
-        "emptyFiles": "No project knowledge files uploaded yet.",
+        "uploadedFilesTitle": "已上传文件",
+        "emptyFiles": "尚未上传任何项目知识文件。",
         "fileState": {
-          "uploadedOnly": "Uploaded only"
+          "uploadedOnly": "仅已上传"
         },
-        "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly."
+        "footerNotice": "此处添加的文件会存储起来供项目检索使用。普通聊天附件会保留在本地，除非您明确将其添加到项目知识。"
+      }
+    }
+  },
+  "usageGuide": {
+    "title": "使用 ADDOM",
+    "description": "关于项目、对话和日常操作的简明指南。",
+    "guideBlock": {
+      "sectionTitle": "使用指南",
+      "sectionDescription": "关于项目、对话和日常操作的简明指南。",
+      "openGuide": "打开指南"
+    },
+    "sections": {
+      "workspace-basics": {
+        "title": "项目与对话",
+        "items": [
+          "用项目列表顶部的 + 添加项目文件夹，用项目旁的 + 开始对话。在对话的菜单中可以重命名或删除它。",
+          "左上角的图标可在对话、编辑器、产出文件、记忆和设置之间切换。Ctrl+Shift+P 打开命令面板，Ctrl+/ 列出所有键盘快捷键。"
+        ]
+      },
+      "chat-composer": {
+        "title": "消息和模式",
+        "items": [
+          "在消息输入框下方选择提供商、模型和推理强度。用 Execute 做事，用 Plan 准备计划，用 Thinking 探讨问题。Plan 和 Thinking 可以阅读和调研，但不会修改项目。",
+          "用 + 添加文件或图片。Enter 发送，Shift+Enter 换行。轮次运行时，Enter 把消息加入当前轮次，Tab 把它排到轮次结束后发送。",
+          "输入 / 使用 /compact 或 /shortcuts 等命令，输入 @ 引用项目文件。"
+        ]
+      },
+      "plans-and-tasks": {
+        "title": "计划和进度",
+        "items": [
+          "在 Plan 模式下，ADDOM 会写一份计划：你可以在侧边面板中阅读、要求修改，并用“实施”来执行。计划保存在项目的 .addom/plans/ 下。",
+          "在较长的工作中，模型会在消息输入框上方维护一份带笔记的任务列表。你可以随时停止轮次，用“在消息输入框中继续”接着进行。"
+        ]
+      },
+      "execution-and-terminal": {
+        "title": "批准和命令",
+        "items": [
+          "在对话顶栏的“权限”中选择 Ask、Autonomy 或 Full access，此选择仅适用于当前对话。Ask 会执行项目编辑和安全命令，在高风险操作、网络访问或任何项目外的操作前询问。Autonomy 执行项目命令时不做例行询问。Full access 直接执行命令，切换时需要你确认。",
+          "在批准卡片上读完确切的请求后再允许。删除或移动项目外的文件在任何模式下都会询问。",
+          "对话顶栏的“显示面板”会打开侧边面板：对话的更改、计划、笔记、命令和智能体，以及 Git、终端和浏览器页面。“命令”显示命令的输出，并可停止命令。"
+        ]
+      },
+      "editor-and-reviews": {
+        "title": "文件和修订",
+        "items": [
+          "在编辑器中打开文件，按 Ctrl+S 保存。如果文件已在别处更改，可选择重新加载或覆盖。",
+          "对话顶栏中的分支标签会打开 Git，用于审阅、暂存和提交更改。侧边面板中的“更改”显示某个轮次改了什么，“产出文件”保存每个文件的修订，可比较或恢复；在那里删除文件的历史不会删除文件本身。"
+        ]
+      },
+      "memory-and-continuity": {
+        "title": "指令和上下文",
+        "items": [
+          "记忆 › 指令 保存你的规则：适用于所有项目的 ADDOM.md，以及项目的 AGENTS.md（共享）和 ADDOM.md（私有，不纳入 Git）。它们会随每个轮次发送。在对话中说出一条长期规则，ADDOM 会引用你的原话把它保存下来。",
+          "输入框中的圆环显示对话占用了多少上下文窗口。在占满之前，ADDOM 会总结之前的工作并继续；/compact 立即执行总结，设置 › 提供商 › 自动压缩 决定何时执行。"
+        ]
+      },
+      "providers-and-agents": {
+        "title": "提供商和智能体",
+        "items": [
+          "在 设置 › 提供商 中选择“使用 ChatGPT 继续”即可使用 ChatGPT 套餐，也可以为任意提供商保存 API 密钥。Ollama 的本地模型同样可用。",
+          "模型可以为任务的不同部分启动辅助智能体，并在轮次中显示它们的工作。设置 › 智能体 中保存的角色决定辅助智能体的模型和权限；在输入框的智能体按钮中选择一个角色，即可把任务交给它。"
+        ]
+      },
+      "settings-and-data": {
+        "title": "设置和数据",
+        "items": [
+          "设置包括语言、外观和字体、提供商、智能体、终端、浏览器和安全。",
+          "在数据中，可以导出当前打开的对话或导入对话、删除已保存的 API 密钥，或重置 ADDOM 本地数据。删除任何内容前，请先阅读确认说明。"
+        ]
       }
     }
   }

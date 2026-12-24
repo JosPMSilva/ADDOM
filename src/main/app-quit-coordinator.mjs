@@ -1,10 +1,12 @@
+const TIMED_OUT = Symbol('timed out')
+
 function waitWithTimeout(promise, timeoutMs) {
   const boundedMs = Math.max(1, Number(timeoutMs) || 1)
   let timer = null
   return Promise.race([
     Promise.resolve(promise),
     new Promise((resolve) => {
-      timer = setTimeout(resolve, boundedMs)
+      timer = setTimeout(() => resolve(TIMED_OUT), boundedMs)
     }),
   ]).finally(() => {
     if (timer) clearTimeout(timer)
@@ -15,6 +17,7 @@ export function createAppQuitCoordinator({
   app,
   prepareRuntime = async () => {},
   closeResources = async () => {},
+  authorizeExit = async () => true,
   timeoutMs = 7000,
 } = {}) {
   if (!app || typeof app.quit !== 'function') {
@@ -28,21 +31,30 @@ export function createAppQuitCoordinator({
   const prepareForExit = () => {
     if (preparationPromise) return preparationPromise
     preparationPromise = (async () => {
+      if (await authorizeExit() !== true) return false
       let preparationError = null
+      let preparationSettled = true
       try {
-        await waitWithTimeout(Promise.resolve().then(() => prepareRuntime()), timeoutMs)
+        const outcome = await waitWithTimeout(Promise.resolve().then(() => prepareRuntime()), timeoutMs)
+        preparationSettled = outcome !== TIMED_OUT && outcome?.ok !== false && !outcome?.timedOut
       } catch (error) {
         preparationError = error
+        preparationSettled = false
       }
 
       try {
-        await closeResources()
+        // After a timeout, owners may still write: resources they use must stay open
+        // until the process exits rather than close underneath them.
+        await closeResources({ preparationSettled })
       } finally {
         readyToExit = true
       }
 
       if (preparationError) throw preparationError
-    })()
+      return true
+    })().finally(() => {
+      if (!readyToExit) preparationPromise = null
+    })
     return preparationPromise
   }
 
@@ -52,8 +64,9 @@ export function createAppQuitCoordinator({
     if (quitRequested) return
     quitRequested = true
     prepareForExit()
-      .catch(() => {})
-      .finally(() => app.quit())
+      .then((allowed) => { if (allowed) app.quit() })
+      .catch(() => { if (readyToExit) app.quit() })
+      .finally(() => { quitRequested = false })
   }
 
   return {

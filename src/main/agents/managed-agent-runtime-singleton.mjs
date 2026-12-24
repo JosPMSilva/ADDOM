@@ -4,11 +4,19 @@ import { getDb } from '../memory/db.mjs'
 import { getUserDataPath } from '../platform/electron-app.mjs'
 import { createManagedAgentRuntime } from './agent-managed-runtime.mjs'
 import { createAddomManagedAgentAdapter } from './providers/addom-managed-agent-adapter.mjs'
-import { createOpenAINativeAgentAdapter } from './providers/openai-native-agent-adapter.mjs'
 import { createAgentProviderRegistry } from './providers/agent-provider-registry.mjs'
-import { startOpenAIAccountBackgroundOperation } from '../api-clients/ai-provider-openai-account.mjs'
 
 let singleton = null
+const createdListeners = new Set()
+
+export function onManagedAgentRuntimeCreated(listener) {
+  if (typeof listener !== 'function') return () => {}
+  createdListeners.add(listener)
+  if (singleton) {
+    try { listener(singleton) } catch { /* non-fatal */ }
+  }
+  return () => { createdListeners.delete(listener) }
+}
 
 export function getManagedAgentRuntimeIfActive() {
   return singleton
@@ -18,14 +26,14 @@ export function getManagedAgentRuntime() {
   if (singleton) return singleton
   const adapterRegistry = createAgentProviderRegistry()
   adapterRegistry.register(createAddomManagedAgentAdapter())
-  adapterRegistry.register(createOpenAINativeAgentAdapter({
-    startOperation: startOpenAIAccountBackgroundOperation,
-  }))
   singleton = createManagedAgentRuntime({
     db: getDb(),
     adapterRegistry,
     workspaceStorageRoot: path.join(getUserDataPath(), 'agent-workspaces'),
   })
+  for (const listener of [...createdListeners]) {
+    try { listener(singleton) } catch { /* non-fatal */ }
+  }
   return singleton
 }
 
@@ -51,6 +59,3 @@ export function resolveManagedAgentProjectId({ projectId = '', threadId = '' } =
   return String(row.project_id)
 }
 
-export function resetManagedAgentRuntimeForTests() {
-  singleton = null
-}

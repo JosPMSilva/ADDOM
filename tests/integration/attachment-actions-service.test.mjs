@@ -12,9 +12,11 @@ import {
 
 const scope = { projectId: 'project_1', threadId: 'thread_1' }
 
-test('image copy writes the original resolved bytes to the Electron clipboard', async () => {
+test('image copy writes the image to the Electron clipboard as one PNG item', async () => {
   const bytes = Buffer.from('original image bytes')
+  const png = Buffer.from('decoded png bytes')
   const writes = []
+  const decoded = []
   const service = createAttachmentActionsService({
     resolveResource: async () => ({
       ok: true,
@@ -25,14 +27,31 @@ test('image copy writes the original resolved bytes to the Electron clipboard', 
       kind: 'image',
     }),
     nativeImage: {
-      createFromBuffer: (input) => ({ bytes: input, isEmpty: () => false }),
+      createFromBuffer: (input) => { decoded.push(input); return { isEmpty: () => false, toPNG: () => png } },
     },
-    clipboard: { writeImage: (image) => writes.push(image) },
+    ClipboardItem: class { constructor(items) { this.items = items } },
+    clipboard: { write: async (items) => { writes.push(items) } },
   })
 
   const result = await service.copy({ attachmentId: 'att_image' }, scope)
   assert.deepEqual(result, { ok: true })
-  assert.deepEqual(writes[0].bytes, bytes)
+  assert.deepEqual(decoded, [bytes])
+  assert.equal(writes.length, 1)
+  assert.deepEqual(Object.keys(writes[0][0].items), ['image/png'])
+  const blob = writes[0][0].items['image/png']
+  assert.equal(blob.type, 'image/png')
+  assert.deepEqual(Buffer.from(await blob.arrayBuffer()), png)
+})
+
+test('image copy reports a failed clipboard write', async () => {
+  const service = createAttachmentActionsService({
+    resolveResource: async () => ({ ok: true, path: 'C:/Temp/image.png', bytes: Buffer.from('x'), fileName: 'image.png',
+      mediaType: 'image/png', kind: 'image' }),
+    nativeImage: { createFromBuffer: () => ({ isEmpty: () => false, toPNG: () => Buffer.from('png') }) },
+    ClipboardItem: class { constructor(items) { this.items = items } },
+    clipboard: { write: async () => { throw new Error('denied') } },
+  })
+  assert.deepEqual(await service.copy({ attachmentId: 'att_image' }, scope), { ok: false, error: 'image_clipboard_failed' })
 })
 
 test('reveal asks Electron to show the resolved cached resource in its folder', async () => {
@@ -110,6 +129,7 @@ test('save cancellation is returned as a neutral canceled result with a parent w
   })
   assert.equal(calls[0][0], parent)
   assert.equal(calls[0][1].defaultPath, 'report.pdf')
+  assert.deepEqual(calls[0][1].filters, [{ name: 'All files', extensions: ['*'] }])
 })
 
 test('save as copies the original resource bytes unchanged', async () => {

@@ -1,24 +1,25 @@
 import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react'
 import useChatStore from '../store/useChatStore.js'
+import { useChatNoticeExpiry } from './chat/chat-notice-lifetime.mjs'
 import useVaultStore from '../store/useVaultStore.js'
-import useAppStore from '../store/useAppStore.js'
+import useAppStore, { requestAppConfirm } from '../store/useAppStore.js'
+import { CHAT_COMPANION_JOBS } from './chat/chat-companion-state.mjs'
 import useWorkspaceStore from '../store/useWorkspaceStore.js'
-import useTerminalStore from '../store/useTerminalStore.js'
+import { selectFolderMissing, selectThreadLoadFailed } from '../store/workspace-turn-gates.mjs'
 import { normalizePermissionMode } from '../../common/chat/permission-mode.mjs'
-import { providerIsSelectable } from './chat/provider-model-selector-view-model.mjs'
+import { buildManagedPlanImplementationPrompt } from '../../common/chat/managed-plan-implementation-prompt.mjs'
+import { terminatePlanAndAsk } from './chat/chat-plan-terminate.mjs'
+import { countUsableProviders } from './chat/provider-model-selector-view-model.mjs'
+import useThreadWaitingOnUser from './chat/useThreadWaitingOnUser.js'
 import { savePermissionModeSelection } from './permission-mode-persistence.mjs'
+import { confirmPermissionModeEscalation } from './permission-mode-escalation.mjs'
 import WriteConflictCard from './chat/WriteConflictCard.jsx'
-import { useProviderSwitchContextAction } from './chat/use-provider-switch-context-action.mjs'
-import useBackgroundJobs from './chat/useBackgroundJobs.js'
-import {
-  CHAT_TIMELINE_WINDOW_SIZE,
-} from './chat/chat-utils.js'
 import { threadSessionHasLiveState } from '../store/chat/thread-session-store-utils.mjs'
 import { useShallow } from 'zustand/react/shallow'
 import {
   buildContextMeterUsage,
   buildTimelineBlocksWithMeta,
-  buildTimelineTurnIndex,
+  createTimelineTurnIndexer,
   applyChatCommandPaletteEvent,
   resolveAttachmentCapabilityGates,
   submitQuestionUserAnswer,
@@ -31,15 +32,17 @@ import { useChatPanelOpenAIKnowledgeBase } from './chat/use-chat-panel-openai-kn
 import { useChatPanelBottomAnchor } from './chat/use-chat-panel-bottom-anchor.mjs'
 import { useChatPanelAgentRoles } from './chat/use-chat-panel-agent-roles.mjs'
 import ChatPanelView from './chat/ChatPanelView.jsx'
-import { useChatPanelTerminalMemorySuggestion } from './chat/use-chat-panel-terminal-memory-suggestion.mjs'
 import { useChatPanelAttachmentTextRuntime } from './chat/use-chat-panel-attachment-runtime.mjs'
-import { useChatPanelOpenAIRateLimits } from './chat/use-chat-panel-openai-rate-limits.mjs'
-import { stopCurrentTurnOptimistically } from './chat/chat-panel-stop-turn.mjs'
+import { useChatPanelAttachmentState } from './chat/use-chat-panel-attachment-state.mjs'
+import { stopActiveChatTurn } from './chat/stop-active-chat-turn.js'
 import { useChatPanelPerfDebug } from './chat/use-chat-panel-perf-debug.mjs'
 import { useInterruptedTurnContinuation } from './chat/use-interrupted-turn-continuation.js'
 import { useWorkspaceRailActivitySummary } from './workspace/use-workspace-rail-activity-summary.js'
 import { useRendererTranslation } from '../i18n/use-renderer-translation.mjs'
+import { getWorkspaceThreadDisplayTitle } from './workspace/workspace-thread-display-title.mjs'
 import { useThreadPromotionOrigin } from './chat/use-thread-promotion-origin.mjs'
+import { useLocalProviderRefresh } from './chat/use-local-provider-refresh.mjs'
+import useThreadPermissionMode from './chat/use-thread-permission-mode.mjs'
 
 const EMPTY_LIVE_EXECUTION_TURNS = Object.freeze({})
 export default function ChatPanel({
@@ -51,11 +54,9 @@ export default function ChatPanel({
   const {
     messages,
     timeline,
-    liveExecutionTurns,
     streamingId,
     selectedProvider,
     selectedModel,
-    providerSwitchHint,
     contextUsage,
     notices,
     addUserMessage,
@@ -63,11 +64,8 @@ export default function ChatPanel({
     finalizeMessage,
     markError,
     clearToolActivity,
-    pushToolActivity,
-    dismissProviderSwitchHint,
     setPendingContextPrefix,
     consumePendingContextPrefix,
-    setPendingQuestionUser,
     clearPendingQuestionUser,
     resolveWriteConflict,
     dismissWriteConflict,
@@ -79,11 +77,9 @@ export default function ChatPanel({
   } = useChatStore(useShallow((s) => ({
     messages: s.messages,
     timeline: s.timeline,
-    liveExecutionTurns: s.liveExecution?.turnsById || EMPTY_LIVE_EXECUTION_TURNS,
     streamingId: s.streamingId,
     selectedProvider: s.selectedProvider,
     selectedModel: s.selectedModel,
-    providerSwitchHint: s.providerSwitchHint,
     contextUsage: s.contextUsage,
     notices: s.notices,
     setChatMode: s.setChatMode,
@@ -92,8 +88,6 @@ export default function ChatPanel({
     finalizeMessage: s.finalizeMessage,
     markError: s.markError,
     clearToolActivity: s.clearToolActivity,
-    pushToolActivity: s.pushToolActivity,
-    dismissProviderSwitchHint: s.dismissProviderSwitchHint,
     setPendingContextPrefix: s.setPendingContextPrefix,
     consumePendingContextPrefix: s.consumePendingContextPrefix,
     setPendingQuestionUser: s.setPendingQuestionUser,
@@ -109,28 +103,12 @@ export default function ChatPanel({
   const pushNotice = useChatStore((s) => s.pushNotice)
   const pendingQuestionUser = useChatStore((s) => s.pendingQuestionUser)
   const writeConflicts = useChatStore((s) => s.writeConflicts)
-  const {
-    threadSuggestionArchivesByThreadId,
-    threadSuggestionArchivesPendingByThreadId,
-    refreshThreadSuggestionArchives,
-    dismissArchivedSessionSuggestion,
-    acceptArchivedSessionSuggestion,
-  } = useTerminalStore(useShallow((s) => ({
-    threadSuggestionArchivesByThreadId: s.threadSuggestionArchivesByThreadId || {},
-    threadSuggestionArchivesPendingByThreadId: s.threadSuggestionArchivesPendingByThreadId || {},
-    refreshThreadSuggestionArchives: s.refreshThreadSuggestionArchives,
-    dismissArchivedSessionSuggestion: s.dismissArchivedSessionSuggestion,
-    acceptArchivedSessionSuggestion: s.acceptArchivedSessionSuggestion,
-  })))
-
-  const { providers, loaded, refreshing, loadProviders, openAIAccountHasSession, refreshOpenAIAccountState } = useVaultStore(useShallow((s) => ({
+  const { providers, loaded, refreshing } = useVaultStore(useShallow((s) => ({
     providers: s.providers,
     loaded: s.loaded,
     refreshing: s.refreshing,
-    loadProviders: s.loadProviders,
-    openAIAccountHasSession: s.openAIAccountSession?.hasSession === true,
-    refreshOpenAIAccountState: s.refreshOpenAIAccountState,
   })))
+  useLocalProviderRefresh(selectedProvider, selectedModel)
   const {
     projectFolder,
     activeProjectId,
@@ -141,12 +119,9 @@ export default function ChatPanel({
     commandPaletteEvent,
     clearPendingChatDraftInjection,
     clearPendingManagedPlanTurnRequest,
-    permissionMode,
+    permissionMode: defaultPermissionMode,
     setPermissionMode,
     inlineCompletionEnabled,
-    memoryCompressionEnabled,
-    memoryCompressionThreshold,
-    includeGlobalMemoryInContext,
     liveExecutionStreamEnabled,
     modelCatalogVisibility,
     attachmentTextExtractionEnabled,
@@ -163,9 +138,7 @@ export default function ChatPanel({
     permissionMode: s.permissionMode,
     setPermissionMode: s.setPermissionMode,
     inlineCompletionEnabled: s.inlineCompletionEnabled,
-    memoryCompressionEnabled: s.memoryCompressionEnabled,
-    memoryCompressionThreshold: s.memoryCompressionThreshold,
-    includeGlobalMemoryInContext: s.includeGlobalMemoryInContext,
+
     liveExecutionStreamEnabled: s.liveExecutionStreamEnabled,
     modelCatalogVisibility: s.modelCatalogVisibility,
     attachmentTextExtractionEnabled: s.attachmentTextExtractionEnabled,
@@ -188,25 +161,30 @@ export default function ChatPanel({
     renameCurrentThread: s.renameCurrentThread,
     deleteCurrentThread: s.deleteCurrentThread,
   })))
+  // A project whose folder is gone takes no new turns: no send, retry, edit or continue.
+  const folderMissing = useWorkspaceStore(selectFolderMissing)
+  const timelineLoading = useWorkspaceStore((s) => s.loadingTimeline)
+  const timelineLoadFailed = useWorkspaceStore(selectThreadLoadFailed)
+  const turnsBlocked = folderMissing || timelineLoading || timelineLoadFailed
 
-  const [jobsModalOpen, setJobsModalOpen] = useState(false)
-  const [attachedImages, setAttachedImages] = useState([])
+  const { attachedImages, attachedImagesRef, setAttachedImages } = useChatPanelAttachmentState({ activeProjectId, activeThreadId })
   const [attachmentTextExtractionRuntimeReady, setAttachmentTextExtractionRuntimeReady] = useState(false)
   const [permissionModeChangePending, setPermissionModeChangePending] = useState(false)
-  const [timelineVisibleCount, setTimelineVisibleCount] = useState(CHAT_TIMELINE_WINDOW_SIZE)
+  const { permissionMode, saveThreadPermissionMode } = useThreadPermissionMode({ threadId: activeThreadId, defaultMode: defaultPermissionMode })
+  const [indexTimelineTurns] = useState(createTimelineTurnIndexer)
   const [createThreadModalOpen, setCreateThreadModalOpen] = useState(false)
-  const [newThreadTitle, setNewThreadTitle] = useState('New Thread')
+  const [newThreadTitle, setNewThreadTitle] = useState('')
   const [renameThreadModalOpen, setRenameThreadModalOpen] = useState(false)
   const [renameThreadTitle, setRenameThreadTitle] = useState('')
 
   const bottomRef = useRef(null)
   const composerInputRef = useRef(null)
   const timelineScrollRef = useRef(null)
-  const attachedImagesRef = useRef([])
   const handledCommandPaletteEventIdRef = useRef('')
 
   const {
     composerDraftText,
+    composerRoleTargets, composerRoleTargetsRef, setComposerRoleTargets,
     composerDraftSyncVersion,
     composerBlocksSyncVersion,
     setComposerDraftText,
@@ -220,6 +198,8 @@ export default function ChatPanel({
     syncComposerBlocks,
     setComposerFromMarkdownText,
     handleComposerDraftTextChange,
+    autoSendRequest,
+    setAutoSendRequest,
     hasComposerContent,
     isDirectAgentDraft,
   } = useChatPanelComposerDraftState({
@@ -241,10 +221,6 @@ export default function ChatPanel({
     activeThreadId,
     pushNotice,
   })
-
-  useEffect(() => {
-    attachedImagesRef.current = attachedImages
-  }, [attachedImages])
 
   const streamingMessage = useMemo(
     () => messages.find((m) => m.id === streamingId && m.role === 'assistant') || null,
@@ -286,54 +262,26 @@ export default function ChatPanel({
   )
   const visibleTimeline = useMemo(() => timeline, [timeline])
   const visibleTimelineLength = visibleTimeline.length
-  const hiddenTimelineCount = Math.max(0, visibleTimelineLength - timelineVisibleCount)
-  const renderedTimeline = useMemo(
-    () => (hiddenTimelineCount > 0
-      ? visibleTimeline.slice(hiddenTimelineCount)
-      : visibleTimeline),
-    [hiddenTimelineCount, visibleTimeline],
-  )
-  const timelineTurnIndex = useMemo(() => buildTimelineTurnIndex(visibleTimeline), [visibleTimeline])
+  const timelineTurnIndex = useMemo(() => indexTimelineTurns(visibleTimeline), [indexTimelineTurns, visibleTimeline])
   const { timelineBlocks, timelineBlockMeta } = useMemo(() => {
-    const { blocks, meta } = buildTimelineBlocksWithMeta(renderedTimeline, { turnIndex: timelineTurnIndex })
+    const { blocks, meta } = buildTimelineBlocksWithMeta(visibleTimeline, { turnIndex: timelineTurnIndex })
     return {
       timelineBlocks: blocks,
       timelineBlockMeta: meta,
     }
-  }, [renderedTimeline, timelineTurnIndex])
+  }, [visibleTimeline, timelineTurnIndex])
 
+  const timelineFollowingRef = useRef(true)
   const { showJumpToLatest, handleJumpToLatest } = useChatPanelBottomAnchor({
     activeThreadId,
     timeline,
     messages,
     streamingId,
     timelineScrollRef,
+    followingRef: timelineFollowingRef,
   })
 
-  useEffect(() => {
-    if (!Array.isArray(notices) || notices.length === 0) return undefined
-    const first = notices[0]
-    if (!first?.id) return undefined
-    if (first?.meta?.action && typeof first.meta.action === 'object') return undefined
-    const timer = setTimeout(() => {
-      dismissNotice(first.id)
-    }, 5000)
-    return () => clearTimeout(timer)
-  }, [notices, dismissNotice])
-
-  useEffect(() => {
-    setTimelineVisibleCount(CHAT_TIMELINE_WINDOW_SIZE)
-  }, [activeThreadId])
-
-  useEffect(() => {
-    const threadId = String(activeThreadId || '').trim()
-    const normalizedProjectFolder = String(projectFolder || '').trim()
-    if (!threadId || !normalizedProjectFolder) return
-    void refreshThreadSuggestionArchives({
-      projectFolder: normalizedProjectFolder,
-      threadId,
-    })
-  }, [activeThreadId, projectFolder, refreshThreadSuggestionArchives])
+  useChatNoticeExpiry(notices, dismissNotice)
 
   const {
     composerAgentRoles,
@@ -342,20 +290,6 @@ export default function ChatPanel({
   } = useChatPanelAgentRoles()
 
   const { devPerfEnabled, keydownStartRef } = useChatPanelPerfDebug({ composerDraftText })
-
-  const {
-    backgroundJobs,
-    jobsLoading,
-    jobsError,
-    jobsLastUpdated,
-    jobsStoppingId,
-    refreshBackgroundJobs,
-    handleStopBackgroundJob,
-    handleStopAllBackgroundJobs,
-  } = useBackgroundJobs({
-    jobsModalOpen,
-    pushToolActivity,
-  })
 
   const {
     handleThreadSelect,
@@ -380,9 +314,15 @@ export default function ChatPanel({
     renameThreadTitle,
   })
 
+  const getComposerRevision = useCallback(
+    () => JSON.stringify([composerBlocksRef.current, composerDraftTextRef.current, composerRoleTargetsRef.current]),
+    [composerBlocksRef, composerDraftTextRef, composerRoleTargetsRef],
+  )
   const handleContinueInterruptedTurn = useInterruptedTurnContinuation({
     activeThreadId,
+    activeProjectId,
     clearPendingChatDraftInjection,
+    getComposerRevision,
     continuationText: t('core:executionStream.actions.continueDraft', {
       defaultValue: 'Continue from the saved context.',
     }),
@@ -391,17 +331,17 @@ export default function ChatPanel({
   })
 
   const configuredProvidersCount = useMemo(
-    () => providers.filter((provider) => providerIsSelectable(provider)).length,
+    () => countUsableProviders(providers),
     [providers],
   )
-  const isStreaming = useMemo(() => threadSessionHasLiveState({
-    streamingId,
-    messages,
-    liveExecution: {
-      turnsById: liveExecutionTurns,
-    },
-  }), [liveExecutionTurns, messages, streamingId])
+  // A boolean, so a streamed event that leaves it unchanged does not re-render the panel.
+  const isStreaming = useChatStore((s) => threadSessionHasLiveState({
+    streamingId: s.streamingId,
+    messages: s.messages,
+    liveExecution: { turnsById: s.liveExecution?.turnsById || EMPTY_LIVE_EXECUTION_TURNS },
+  }))
   const canSend = !!activeThreadId
+    && !turnsBlocked
     && (hasComposerContent || attachedImages.length > 0)
     && (
       !!selectedProvider
@@ -417,31 +357,19 @@ export default function ChatPanel({
   )
   const selectedModelMissing = !!selectedProvider && !!selectedModel && !!activeProviderManifest && !activeModelManifest
   const selectedProviderAuthMethod = String(activeProviderManifest?.authMethod || '').trim().toLowerCase()
-  const { refreshOpenAIAccountRateLimits, shouldTrackOpenAIAccountRateLimits } = useChatPanelOpenAIRateLimits({
-    activeProjectId,
-    activeThreadId,
-    isStreaming,
-    openAIAccountHasSession,
-    projectFolder,
-    refreshOpenAIAccountState,
-    selectedProvider,
-    selectedProviderAuthMethod,
-  })
   const contextMeterUsage = useMemo(
     () => buildContextMeterUsage(contextUsage, activeModelManifest, {
-      accountThreadEstimate: (
-        String(selectedProvider || '').trim().toLowerCase() === 'openai'
-        && selectedProviderAuthMethod === 'account'
-        && openAIAccountHasSession === true
-      ),
+      selectedProviderId: selectedProvider,
+      selectedModelId: selectedModel,
+      selectedAuthMethod: selectedProviderAuthMethod,
       threadIsEmpty: activeThreadIsContextEmpty,
     }),
     [
       activeThreadIsContextEmpty,
       activeModelManifest,
       contextUsage,
-      openAIAccountHasSession,
       selectedProvider,
+      selectedModel,
       selectedProviderAuthMethod,
     ],
   )
@@ -471,11 +399,6 @@ export default function ChatPanel({
     setConflictMergeProposal,
     unresolvedConflicts,
   ])
-  const { terminalMemorySuggestionCard } = useChatPanelTerminalMemorySuggestion({
-    activeThreadId, isStreaming, threadSuggestionArchivesByThreadId,
-    threadSuggestionArchivesPendingByThreadId, acceptArchivedSessionSuggestion,
-    dismissArchivedSessionSuggestion, pushNotice,
-  })
 
   const attachmentCapability = useMemo(() => resolveAttachmentCapabilityGates({
     providerId: selectedProvider,
@@ -493,6 +416,7 @@ export default function ChatPanel({
     fileAttachmentsEnabled,
     imageAttachmentsEnabled,
     attachmentsEnabled,
+    acceptsFileAttachment,
   } = attachmentCapability
 
   useChatPanelAttachmentTextRuntime({
@@ -500,29 +424,36 @@ export default function ChatPanel({
     nativeFileAttachmentsEnabled, setAttachmentTextExtractionRuntimeReady,
   })
 
+  const getActiveThreadChatState = useCallback(
+    () => useChatStore.getState().getThreadState(activeThreadId),
+    [activeThreadId],
+  )
+
   const {
     handleComposerPaste,
     handleComposerDrop,
     handleComposerFilesSelected,
     sendMessage,
-    send,
+    sendCompactionCommand,
+    send, turnMessageQueue,
+    handleEditMessage, handleRetryMessage,
+    composerCommandError, clearComposerCommandError, localCommandNotice, dismissLocalCommandNotice,
     handleInsertDirectAgentTarget,
     handleKeyDown,
     focusComposerInput,
   } = useChatPanelComposerActions({
     fileAttachmentsEnabled,
     imageAttachmentsEnabled,
+    acceptsFileAttachment,
     isStreaming,
     canSend,
+    turnsBlocked,
     selectedProvider,
     selectedModel,
     selectedProviderManifest: activeProviderManifest,
     projectFolder,
     activeProjectId,
     activeThreadId,
-    permissionMode,
-    memoryCompressionEnabled,
-    memoryCompressionThreshold,
     attachedImagesRef,
     setAttachedImages,
     consumePendingContextPrefix,
@@ -530,7 +461,7 @@ export default function ChatPanel({
     addAssistantPlaceholder,
     finalizeMessage,
     markError,
-    getChatState: () => useChatStore.getState().getThreadState(activeThreadId),
+    getChatState: getActiveThreadChatState,
     autoTitleThread,
     pendingEditorDraftPreludes,
     setPendingEditorDraftPreludes,
@@ -538,6 +469,7 @@ export default function ChatPanel({
     composerBlocksRef,
     composerDraftTextRef,
     setComposerDraftText,
+    composerRoleTargetsRef, setComposerRoleTargets,
     setComposerBlocks,
     setComposerFromMarkdownText,
     composerInputRef,
@@ -557,19 +489,33 @@ export default function ChatPanel({
     }
   }, [dismissNotice, openSettingsTarget])
 
-  const handlePermissionModeChange = useCallback(async (nextMode) => {
+  const handlePermissionModeChange = useCallback(async (nextMode, { reason = '' } = {}) => {
     if (permissionModeChangePending) return
     const normalizedMode = normalizePermissionMode(nextMode)
     if (normalizedMode === permissionMode) return
 
     setPermissionModeChangePending(true)
     try {
-      const result = await savePermissionModeSelection({
+      const allowed = await confirmPermissionModeEscalation({
         nextMode: normalizedMode,
-        currentPermissionMode: permissionMode,
-        settingsApi: window?.addom?.settings ?? null,
+        currentMode: permissionMode,
+        confirm: requestAppConfirm,
+        t,
+        reason,
       })
-      setPermissionMode(result.permissionMode)
+      if (!allowed) return
+      // The picker sets the open thread's mode; with no thread open it sets the default.
+      const result = activeThreadId
+        ? await saveThreadPermissionMode(normalizedMode).then(
+          (saved) => ({ status: saved ? 'saved' : 'failed' }),
+          () => ({ status: 'failed' }),
+        )
+        : await savePermissionModeSelection({
+          nextMode: normalizedMode,
+          currentPermissionMode: permissionMode,
+          settingsApi: window?.addom?.settings ?? null,
+        })
+      if (!activeThreadId) setPermissionMode(result.permissionMode)
       if (result.status === 'failed') {
         pushNotice({
           type: 'warning',
@@ -580,66 +526,26 @@ export default function ChatPanel({
     } finally {
       setPermissionModeChangePending(false)
     }
-  }, [activeThreadId, permissionMode, permissionModeChangePending, pushNotice, setPermissionMode])
+  }, [activeThreadId, permissionMode, permissionModeChangePending, pushNotice, saveThreadPermissionMode, setPermissionMode, t])
 
-  const handleRefreshProviders = useCallback(() => {
-    if (shouldTrackOpenAIAccountRateLimits) {
-      void refreshOpenAIAccountRateLimits({ refreshProviders: true, background: false })
-      return
-    }
-    loadProviders(true)
-  }, [loadProviders, refreshOpenAIAccountRateLimits, shouldTrackOpenAIAccountRateLimits])
-
-  const handleOpenJobsModal = useCallback(() => {
-    setJobsModalOpen(true)
+  const handleOpenBackgroundJobs = useCallback(() => {
+    useAppStore.getState().setActiveChatCompanion(CHAT_COMPANION_JOBS)
   }, [])
 
-  const handleSubmitQuestionUserAnswer = useCallback(async (answer, meta = {}) => {
+  const handleSubmitQuestionUserAnswer = useCallback(async (answer) => {
     await submitQuestionUserAnswer({
       request: pendingQuestionUser,
       answer,
-      selectedOptionId: meta?.selectedOptionId,
       activeThreadId,
       sendMessage,
-      respondQuestionUser: (payload = {}) => window.addom.chat.respondQuestionUser(payload),
       clearPendingQuestionUser,
-      setPendingQuestionUser,
-      pushNotice,
     })
   }, [
     activeThreadId,
     clearPendingQuestionUser,
     pendingQuestionUser,
-    pushNotice,
     sendMessage,
-    setPendingQuestionUser,
   ])
-
-  useEffect(() => {
-    const threadId = String(activeThreadId || '').trim()
-    if (!threadId || typeof window?.addom?.chat?.getPendingQuestionUser !== 'function') return undefined
-    let cancelled = false
-    window.addom.chat.getPendingQuestionUser(threadId)
-      .then((request) => {
-        if (cancelled) return
-        if (request) {
-          setPendingQuestionUser(request, { threadId })
-          return
-        }
-        const currentPending = useChatStore.getState().getThreadState(threadId)?.pendingQuestionUser || null
-        if (String(currentPending?.source || '').trim().toLowerCase() === 'openai_account_bridge') {
-          clearPendingQuestionUser({ threadId })
-        }
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [activeThreadId, clearPendingQuestionUser, setPendingQuestionUser])
-
-  const handleCloseJobsModal = useCallback(() => {
-    setJobsModalOpen(false)
-  }, [])
 
   const handleCloseCreateThreadModal = useCallback(() => {
     setCreateThreadModalOpen(false)
@@ -649,23 +555,25 @@ export default function ChatPanel({
     setRenameThreadModalOpen(false)
   }, [])
 
-  const handleStopCurrentTurn = useCallback(() => {
-    stopCurrentTurnOptimistically({
-      activeThreadId,
-      streamingMessage,
-      liveExecutionTurns,
-      finalizeMessage,
-      pushToolActivity,
-      cancel: (...args) => window.addom.chat.cancel(...args),
-    })
-  }, [activeThreadId, finalizeMessage, liveExecutionTurns, pushToolActivity, streamingMessage])
+  const handleStopCurrentTurn = useCallback(() => stopActiveChatTurn(), [])
 
   const handleSend = useCallback(() => {
-    if (shouldTrackOpenAIAccountRateLimits) {
-      void refreshOpenAIAccountRateLimits({ refreshProviders: false, background: true })
-    }
     void send()
-  }, [refreshOpenAIAccountRateLimits, send, shouldTrackOpenAIAccountRateLimits])
+  }, [send])
+
+  // A task started from the home page sends once its text is in this thread's composer.
+  // If anything stands in the way, the text simply stays in the composer.
+  useEffect(() => {
+    const request = autoSendRequest
+    if (!request) return
+    if (request.threadId !== activeThreadId || isStreaming || folderMissing) {
+      setAutoSendRequest(null)
+      return
+    }
+    if (!canSend || String(composerDraftText || '').trim() !== request.text) return
+    setAutoSendRequest(null)
+    handleSend()
+  }, [activeThreadId, autoSendRequest, canSend, composerDraftText, folderMissing, handleSend, isStreaming, setAutoSendRequest])
 
   const handlePlanLifecycleAction = useCallback((planAction) => sendMessage(
     'Internal Plan lifecycle action',
@@ -675,49 +583,59 @@ export default function ChatPanel({
       echoAssistant: false,
       omitTurnHistoryMessage: true,
       currentUserMessage: '',
-      turnOptions: { planAction },
+      turnOptions: { planAction, timelineAction: planAction.kind },
     },
   ), [sendMessage])
 
+  // Terminate plan stops the running turn first; the request waits until the turn has settled.
+  const terminateStopRequestRef = useRef('')
   useEffect(() => {
     const request = pendingManagedPlanTurnRequest
-    if (!request || request.threadId !== activeThreadId || isStreaming) return
+    if (!request || request.threadId !== activeThreadId) return
+    if (isStreaming) {
+      if (request.kind === 'terminate_plan' && terminateStopRequestRef.current !== request.id) {
+        terminateStopRequestRef.current = request.id
+        handleStopCurrentTurn()
+      }
+      return
+    }
+    // A project whose folder is gone takes no turn: the request is dropped, and the mode stays.
+    if (folderMissing) {
+      clearPendingManagedPlanTurnRequest(request.id)
+      return
+    }
+    // A thread still loading (or that failed to) takes no turn yet: the request waits, and so does the mode.
+    if (timelineLoading || timelineLoadFailed) return
     let started = false
+    if (request.kind === 'terminate_plan') {
+      clearPendingManagedPlanTurnRequest(request.id)
+      void terminatePlanAndAsk(request, { sendMessage, useAppStore, useChatStore })
+      return
+    }
     if (request.kind === 'revise_plan' && request.planAction) {
       useChatStore.getState().setChatMode('plan')
       started = handlePlanLifecycleAction(request.planAction)
     } else if (request.kind === 'implement_plan' && request.handoff && request.content) {
       useChatStore.getState().setChatMode('execute')
-      const handoff = JSON.stringify(request.handoff)
-      started = sendMessage([
-        '[ADDOM Accepted Managed Plan]',
-        handoff,
-        'Implement this exact accepted managed plan revision now.',
-        'Managed Plan.md:',
-        request.content,
-      ].join('\n'), 'execute', {
+      started = sendMessage(buildManagedPlanImplementationPrompt(request), 'execute', {
         echoUser: false,
         currentUserMessage: '',
+        turnOptions: { timelineAction: 'implement_plan' },
       })
     }
     if (started) clearPendingManagedPlanTurnRequest(request.id)
   }, [
     activeThreadId,
     clearPendingManagedPlanTurnRequest,
+    folderMissing,
     handlePlanLifecycleAction,
+    handleStopCurrentTurn,
     isStreaming,
     pendingManagedPlanTurnRequest,
     sendMessage,
+    timelineLoadFailed,
+    timelineLoading,
   ])
-
-  const { contextActionBusy, handleInjectSwitchContext } = useProviderSwitchContextAction({
-    projectFolder,
-    activeThreadId,
-    includeGlobalMemoryInContext,
-    setPendingContextPrefix,
-    dismissProviderSwitchHint,
-    pushToolActivity,
-  })
 
   useEffect(() => {
     applyChatCommandPaletteEvent({
@@ -728,7 +646,6 @@ export default function ChatPanel({
       handleCreateThread,
       handleRenameThread,
       openDeleteThreadModal,
-      handleInjectSwitchContext,
     })
   }, [
     commandPaletteEvent,
@@ -737,33 +654,39 @@ export default function ChatPanel({
     handleCreateThread,
     handleRenameThread,
     openDeleteThreadModal,
-    handleInjectSwitchContext,
   ])
 
-  const actionsDisabled = isStreaming || contextActionBusy
+  const actionsDisabled = isStreaming || turnsBlocked
+  const handleRetryTimelineLoad = useCallback(() => useWorkspaceStore.getState().loadTimeline(activeThreadId), [activeThreadId])
+  const handleCompactThread = useCallback(() => {
+    if (actionsDisabled) return false
+    return sendCompactionCommand('/compact', undefined, { preserveComposerContext: true })
+  }, [actionsDisabled, sendCompactionCommand])
+  const turnWaitingOnUser = useThreadWaitingOnUser(activeThreadId)
   const composerPlaceholder = buildChatComposerPlaceholder({
     selectedProvider,
     activeThreadId,
-    isStreaming,
+    isStreaming, takesTurnMessages: turnMessageQueue?.supportsTurnMessages !== false, waitingOnUser: turnWaitingOnUser,
   })
 
   const viewProps = {
+    composerCommandError, clearComposerCommandError, localCommandNotice, dismissLocalCommandNotice,
+    handleEditMessage, handleRetryMessage,
     workspaceRailEnabled, workspaceRailOpen, onOpenWorkspaceRail, workspaceRailActivitySummary,
-    activeThreadTitle: String(activeThread?.title || '').trim(), timelineLength: timeline.length,
+    activeThreadTitle: activeThread ? getWorkspaceThreadDisplayTitle(activeThread, t) : '', timelineLength: timeline.length,
     activeThreadOrigin, originInspectionBusy, originInspectionError, handleInspectThreadOrigin,
-    activeThreadId, permissionMode, permissionModeChangePending, handlePermissionModeChange, activeThreadIsEmpty, activeThreadContextFallbackMode, providerSwitchHint, actionsDisabled, handleInjectSwitchContext,
-    dismissProviderSwitchHint, handleCreateThread, timelineScrollRef, notices, dismissNotice, suppressNoticeForSession, handleNoticeAction, hiddenTimelineCount, setTimelineVisibleCount,
-    visibleTimelineLength, streamingMessage, configuredProvidersCount, timelineBlocks, timelineBlockMeta, liveExecutionTurns, liveExecutionStreamEnabled, handleContinueInterruptedTurn, projectFolder,
-    isStreaming, jobsModalOpen, backgroundJobs,
-    jobsLoading, jobsError, jobsLastUpdated, jobsStoppingId, refreshBackgroundJobs, handleStopBackgroundJob, handleStopAllBackgroundJobs, handleCloseJobsModal, createThreadModalOpen, newThreadTitle,
+    activeThreadId, permissionMode, permissionModeChangePending, handlePermissionModeChange, activeThreadIsEmpty, activeThreadContextFallbackMode, actionsDisabled,
+    handleCreateThread, timelineScrollRef, timelineFollowingRef, notices, dismissNotice, suppressNoticeForSession, handleNoticeAction,
+    visibleTimelineLength, timelineLoadFailed, handleRetryTimelineLoad, streamingMessage, configuredProvidersCount, timelineBlocks, timelineBlockMeta, liveExecutionStreamEnabled, handleContinueInterruptedTurn: turnsBlocked ? null : handleContinueInterruptedTurn, handleCompactThread, projectFolder,
+    isStreaming, createThreadModalOpen, newThreadTitle,
     setNewThreadTitle, handleCreateThreadSubmit, handleCloseCreateThreadModal, renameThreadModalOpen, renameThreadTitle, setRenameThreadTitle, handleRenameThreadSubmit, handleCloseRenameThreadModal,
-    bottomRef, terminalMemorySuggestionCard, writeConflictCards, showJumpToLatest, handleJumpToLatest, handleComposerPaste, handleComposerDrop,
+    bottomRef, writeConflictCards, showJumpToLatest, handleJumpToLatest, handleComposerPaste, handleComposerDrop,
     attachmentsEnabled, fileAttachmentsEnabled, imageAttachmentsEnabled, selectedProvider, selectedModel, modelCatalogVisibility, inlineCompletionEnabled, selectedModelMissing, loaded, refreshing,
-    setSelectedProvider, setSelectedModel, handleRefreshProviders, pushNotice, contextMeterUsage, threads, handleThreadSelect, handleRenameThread, providers,
-    handleOpenJobsModal, commandPaletteEvent, composerInputRef, composerBlocks, composerBlocksSyncVersion, composerDraftText, composerDraftSyncVersion, handleComposerDraftTextChange,
+    setSelectedProvider, setSelectedModel, pushNotice, contextMeterUsage, threads, handleThreadSelect, handleRenameThread, providers,
+    handleOpenBackgroundJobs, commandPaletteEvent, composerInputRef, composerBlocks, composerBlocksSyncVersion, composerDraftText, composerRoleTargets, composerDraftSyncVersion, handleComposerDraftTextChange,
     syncComposerBlocks, handleKeyDown, composerPlaceholder, canSend, composerAgentRoles, composerAgentRolesLoading, loadComposerAgentRoles, handleInsertDirectAgentTarget, focusComposerInput, pendingQuestionUser,
     handleSubmitQuestionUserAnswer, handleSend, handleStopCurrentTurn, attachedImages, handleComposerFilesSelected, setAttachedImages, openAIProviderConfigured, activeProjectId, openAIKnowledgeBaseStateByAttachmentId, openAIKnowledgeBaseBusyAttachmentIds,
-    handleAddAttachmentToOpenAIKnowledgeBase, handlePlanLifecycleAction,
+    handleAddAttachmentToOpenAIKnowledgeBase, handlePlanLifecycleAction, turnMessageQueue,
   }
 
   return <ChatPanelView {...viewProps} />

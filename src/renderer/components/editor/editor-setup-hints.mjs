@@ -67,10 +67,26 @@ const PROVIDER_METADATA = Object.freeze({
     id: 'pyright',
     label: 'Pyright',
   },
+  'rust-analyzer': {
+    id: 'rust-analyzer',
+    label: 'rust-analyzer',
+  },
+  gopls: {
+    id: 'gopls',
+    label: 'gopls',
+  },
   tsserver: {
     id: 'tsserver',
     label: 'tsserver',
   },
+})
+
+const OUTLINE_PROJECT_FILES = Object.freeze({
+  rustProjectRequired: 'Cargo.toml, rust-project.json',
+  goProjectRequired: 'go.mod, go.work',
+  javaProjectContextRequired: 'pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts',
+  dotnetProjectRequired: '.csproj, .sln',
+  clangCompileContextRequired: 'compile_commands.json, compile_flags.txt',
 })
 
 function cleanString(value = '') {
@@ -129,6 +145,8 @@ function inferProviderFromMessage(message = '', capabilityKey = '') {
   if (/jdtls|pom\.xml|build\.gradle(?:\.kts)?|settings\.gradle(?:\.kts)?|jdk|java/i.test(text)) {
     return PROVIDER_METADATA.jdtls
   }
+  if (/rust-analyzer|Cargo.toml|rust-project.json/i.test(text)) return PROVIDER_METADATA['rust-analyzer']
+  if (/gopls|go.mod|go.work/i.test(text)) return PROVIDER_METADATA.gopls
   if (/ruff/i.test(text)) return PROVIDER_METADATA.ruff
   if (/biome/i.test(text)) return PROVIDER_METADATA.biome
   if (/prettier/i.test(text)) return PROVIDER_METADATA.prettier
@@ -163,6 +181,8 @@ function classifyEditorCapabilityMessage(capability = null) {
   if (/real \.csproj or \.sln context/i.test(text)) return 'dotnetProjectRequired'
   if (/Maven or Gradle project context/i.test(text)) return 'javaProjectContextRequired'
   if (/JAVA_HOME|usable JDK/i.test(text)) return 'javaNotInstalled'
+  if (/requires? a Cargo project/i.test(text)) return 'rustProjectRequired'
+  if (/requires? a Go module/i.test(text)) return 'goProjectRequired'
   if (/dotnet was not found on PATH/i.test(text)) return 'dotnetNotInstalled'
   if (/not found(?: in this project)?(?: or on PATH)?|not installed|on PATH/i.test(text)) {
     return 'missingBinary'
@@ -211,6 +231,14 @@ function localizeSetupHintMessage({ t, capabilityKey = '', messageCode = '', pro
         defaultValue: cleanString(capabilityKey) === 'codeActions'
           ? 'Code actions require a Maven or Gradle project context (pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts).'
           : 'Formatting requires a Maven or Gradle project context (pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts).',
+      })
+    case 'rustProjectRequired':
+      return t('editor.diagnostics.setupHints.messages.formatting.rustProjectRequired', {
+        defaultValue: 'Formatting requires a Cargo project (Cargo.toml, rust-project.json).',
+      })
+    case 'goProjectRequired':
+      return t('editor.diagnostics.setupHints.messages.formatting.goProjectRequired', {
+        defaultValue: 'Formatting requires a Go module (go.mod, go.work).',
       })
     case 'javaNotInstalled':
       return t(`${keyPrefix}.javaNotInstalled`, {
@@ -265,6 +293,11 @@ export function buildLocalizedEditorCapabilityMessage({
   const rawMessage = cleanString(capability?.message)
   const messageCode = classifyEditorCapabilityMessage(capability)
     || classifyEditorCapabilityReason(reason)
+  // Without a known provider the template would read "provider was not found…"; the
+  // main-process message already names the missing tool, so show that instead.
+  const providerKnown = Boolean(PROVIDER_METADATA[providerId]?.label || cleanString(capability?.providerLabel))
+  const missingBinary = reason === 'missing_provider_binary' || messageCode === 'missingBinary'
+  if (missingBinary && !providerKnown && rawMessage) return rawMessage
 
   if (translate && normalizedContext === 'outline') {
     switch (reason) {
@@ -277,8 +310,15 @@ export function buildLocalizedEditorCapabilityMessage({
           defaultValue: 'Failed to load symbols.',
         })
       case 'real_provider_missing':
+        // A service exists for this language but needs project files; say which ones.
+        if (OUTLINE_PROJECT_FILES[messageCode]) {
+          return translate('editor.diagnostics.outline.messages.projectFileRequired', {
+            defaultValue: 'Outline needs one of these project files: {{files}}.',
+            files: OUTLINE_PROJECT_FILES[messageCode],
+          })
+        }
         return translate('editor.diagnostics.outline.messages.realProviderMissing', {
-          defaultValue: 'This file stays syntax-only because no real provider is available for this language.',
+          defaultValue: 'This file only has syntax highlighting because no editor service is set up for this language.',
         })
       case 'format_only_language':
         return translate('editor.diagnostics.outline.messages.formatOnlyLanguage', {
@@ -296,7 +336,7 @@ export function buildLocalizedEditorCapabilityMessage({
         })
       case 'provider_degraded':
         return translate('editor.diagnostics.outline.messages.providerDegraded', {
-          defaultValue: '{{providerLabel}} is degraded for symbols in this file.',
+          defaultValue: 'There is a problem with {{providerLabel}} while getting symbols for this file.',
           providerLabel,
         })
       case 'provider_request_failed':
@@ -339,7 +379,7 @@ export function buildLocalizedEditorCapabilityMessage({
         })
       case 'provider_degraded':
         return translate(`editor.diagnostics.setupHints.messages.${normalizedCapabilityKey === 'codeActions' ? 'codeActions' : 'formatting'}.providerDegraded`, {
-          defaultValue: '{{providerLabel}} is degraded for this file.',
+          defaultValue: 'There is a problem with {{providerLabel}} for this file.',
           providerLabel,
         })
       case 'provider_request_failed':
@@ -350,12 +390,12 @@ export function buildLocalizedEditorCapabilityMessage({
       case 'real_provider_missing':
         return translate(`editor.diagnostics.setupHints.messages.${normalizedCapabilityKey === 'codeActions' ? 'codeActions' : 'formatting'}.realProviderMissing`, {
           defaultValue: cleanString(capabilityKey) === 'codeActions'
-            ? 'Code actions require a real provider for this file.'
-            : 'Formatting requires a real provider for this file.',
+            ? 'Set up an editor service to apply automatic fixes to this file.'
+            : 'Set up an editor service to format this file.',
         })
       case 'format_only_language':
         return translate(`editor.diagnostics.setupHints.messages.${normalizedCapabilityKey === 'codeActions' ? 'codeActions' : 'formatting'}.formatOnlyLanguage`, {
-          defaultValue: 'This language is formatting-only right now.',
+          defaultValue: 'This language can be formatted, but has no automatic fixes.',
         })
       case 'unsupported_file':
         return getLocalizedCapabilityFeatureLabel(translate, normalizedCapabilityKey)
@@ -365,6 +405,12 @@ export function buildLocalizedEditorCapabilityMessage({
   }
 
   return rawMessage
+}
+
+/** Quiet notices only inform, so one dismissal covers every tab; warnings stay per tab. */
+export function getEditorServiceNoticeKey(tabId, notice) {
+  if (!tabId || !notice?.id) return ''
+  return notice.quiet === true ? `notice:${notice.id}` : `${tabId}:${notice.id}`
 }
 
 export function buildLocalizedEditorServiceNotice({
@@ -378,11 +424,16 @@ export function buildLocalizedEditorServiceNotice({
     ? optionalUnavailableProviderIds
     : new Set()
   const providers = Array.isArray(serviceState?.health?.providers) ? serviceState.health.providers : []
+  let bundledNotice = null
 
   for (const provider of providers) {
     const status = cleanString(provider?.status)
     const providerId = cleanString(provider?.id || provider?.source)
     if (status !== 'degraded' && status !== 'unavailable') continue
+    if (providerId === 'tsserver' && status === 'unavailable' && ['javascript', 'typescript'].includes(serviceState?.document?.language)) {
+      bundledNotice = { id: 'bundled:typescript', quiet: true, text: t('editorBundledFeatures') }
+      continue
+    }
     if (status === 'unavailable' && skippedUnavailableProviders.has(providerId)) continue
 
     const providerLabel = getEditorProviderLabel(providerId, provider?.label)
@@ -390,7 +441,7 @@ export function buildLocalizedEditorServiceNotice({
       id: `provider:${providerId || 'unknown'}:${status}`,
       text: status === 'degraded'
         ? t('editor.panel.serviceNotice.providerDegraded', {
-          defaultValue: '{{providerLabel}} is degraded. Editor features may be limited.',
+          defaultValue: '{{providerLabel}} is having problems. Some editor features may be limited.',
           providerLabel,
         })
         : t('editor.panel.serviceNotice.providerUnavailable', {
@@ -400,8 +451,9 @@ export function buildLocalizedEditorServiceNotice({
     }
   }
 
+  if (bundledNotice) return bundledNotice
   const healthStatus = cleanString(serviceState?.health?.status)
-  if (healthStatus === 'degraded' || healthStatus === 'unavailable') {
+  if (!providers.length && (healthStatus === 'degraded' || healthStatus === 'unavailable')) {
     return {
       id: `health:${healthStatus}`,
       text: t('editor.panel.serviceNotice.genericUnavailable', {
@@ -449,6 +501,7 @@ export function isEditorSetupHintActionable(capabilityKey = '', capability = nul
 
   const reason = cleanString(capability.reason)
   if (!ACTIONABLE_SETUP_REASONS.has(reason)) return false
+  if (['eslintProjectRequired', 'biomeConfigRequired'].includes(classifyEditorCapabilityMessage(capability))) return false
 
   return !!resolveEditorCapabilityProvider(capabilityKey, capability)
 }

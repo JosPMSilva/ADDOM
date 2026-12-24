@@ -53,6 +53,9 @@ export function canonicalManagedUsage(value) {
       Math.max(0, Math.floor(Number(value.totalTokens || 0))),
     ),
     costUsd: Math.max(0, Number(value.costUsd || 0)),
+    authMethod: String(value.authMethod || value.rawProviderUsage?.authMethod || ''),
+    ...(Array.isArray(value.breakdown) ? { breakdown: value.breakdown } : {}),
+    ...(typeof value.costAvailable === 'boolean' ? { costAvailable: value.costAvailable, costBasis: String(value.costBasis || 'reported_tokens') } : {}),
     rawProviderUsage: value.rawProviderUsage ?? value,
   }
 }

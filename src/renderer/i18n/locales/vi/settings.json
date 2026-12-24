@@ -1,141 +1,128 @@
 {
-  "shell": {
-    "badges": {
-      "projectRootSet": "bộ gốc dự án",
-      "projectRootMissing": "gốc dự án bị thiếu",
-      "languageSystem": "ngôn ngữ: hệ thống",
-      "languageNamed": "ngôn ngữ: {{label}}",
-      "updatesNamed": "cập nhật: {{status}}",
-      "updatesIdle": "cập nhật nhàn rỗi",
-      "uiScale": "ui {{percent}}%{{modeSuffix}}",
-      "uiScaleAutoSuffix": "tự động",
-      "typographyScale": "văn bản {{percent}}%",
-      "providersCount": "{{count}} providers",
-      "configuredCount": "Cấu hình {{count}}",
-      "noProvidersConfigured": "không có cấu hình providers",
-      "permissionMode": "sự cho phép: {{mode}}",
-      "liveStreamOn": "phát trực tiếp trên",
-      "liveStreamOff": "tắt phát trực tiếp",
-      "debugVisible": "gỡ lỗi hiển thị",
-      "debugHidden": "gỡ lỗi ẩn",
-      "compressionOn": "nén trên",
-      "compressionOff": "tắt nén",
-      "threshold": "ngưỡng {{value}}",
-      "globalMemoryContextOn": "bật ngữ cảnh bộ nhớ toàn cục",
-      "globalMemoryContextOff": "tắt ngữ cảnh bộ nhớ toàn cục",
-      "enabled": "đã bật",
-      "disabled": "tàn tật",
-      "rolesCount": "Vai trò {{count}}",
-      "tier": "cấp: {{tier}}",
-      "projectSelected": "dự án đã chọn",
-      "noActiveProject": "không có dự án đang hoạt động",
-      "threadSelected": "thread đã chọn",
-      "noActiveThread": "không có thread hoạt động"
-    }
-  },
   "categories": {
     "general": {
       "label": "Tổng quan",
-      "description": "Language, product guidance, updates, and app information."
+      "description": "Ngôn ngữ, hướng dẫn sản phẩm, cập nhật và thông tin ứng dụng."
     },
     "appearance": {
       "label": "Giao diện",
-      "description": "Choose a theme, interface density, reading scale, and workspace tone."
+      "description": "Chọn giao diện, mật độ hiển thị, cỡ chữ và tông màu không gian làm việc."
     },
     "terminal": {
-      "label": "Terminal",
-      "description": "Configure terminal type, shell, working folder, and interaction behavior."
+      "label": "Thiết bị đầu cuối",
+      "description": "Cấu hình phông chữ terminal, trình vỏ, thư mục làm việc và cách tương tác."
     },
     "agents": {
       "label": "Tác nhân",
-      "description": "Set persistent instructions and manage Subagent roles."
+      "description": "Đặt hướng dẫn lâu dài và quản lý vai trò tác nhân phụ."
     },
     "providers": {
-      "label": "Providers",
-      "description": "Provider connections, credentials, OpenAI account access, and Project Knowledge when enabled."
+      "label": "Nhà cung cấp",
+      "description": "Đăng nhập tài khoản, lưu khóa API và kiểm tra mô hình cục bộ."
     },
     "toolsSafety": {
-      "label": "Safety",
-      "description": "Execution mode and concise guardrail behavior."
+      "label": "An toàn",
+      "description": "Chế độ thực thi, rào chắn an toàn và các lệnh luôn được phép."
     },
     "dataPrivacy": {
-      "label": "Data",
-      "description": "Export, restore, delete, or reset local ADDOM data."
+      "label": "Dữ liệu",
+      "description": "Xuất, nhập, xóa hoặc đặt lại dữ liệu ADDOM cục bộ."
+    },
+    "browser": {
+      "label": "Trình duyệt",
+      "description": "Công cụ tìm kiếm, cookie, trang bị chặn và dữ liệu duyệt web."
     }
   },
   "sections": {
     "general": {
-      "instructions": {
-        "title": "Hướng dẫn sử dụng",
-        "summary": "Mở hướng dẫn trong ứng dụng để biết hành vi hiện tại, mặc định về an toàn và quy trình làm việc."
-      },
       "language": {
-        "title": "Ngôn ngữ",
-        "summary": "Select the ADDOM app language."
+        "title": "Ngôn ngữ"
       },
       "projectFolder": {
         "title": "Thư mục dự án",
         "summary": "Chọn gốc dự án đang hoạt động cho các công cụ tệp và lệnh shell."
       },
-      "assistantPrompt": {
-        "title": "Custom instructions",
-        "summary": "Add persistent guidance to each chat turn."
-      },
       "uiScaling": {
-        "title": "Chia tỷ lệ giao diện người dùng",
-        "summary": "Adjust shell density and chat text size."
-      },
-      "updates": {
-        "title": "Cập nhật",
-        "summary": "Kiểm tra, tải xuống và cài đặt các bản cập nhật ADDOM."
+        "title": "Kích thước và thu phóng"
       },
       "about": {
-        "title": "Về",
-        "summary": "Thông tin về phiên bản và bản dựng."
+        "title": "Về"
       },
       "terminal": {
-        "title": "Terminal",
-        "summary": "Set terminal font, shell, start folder, and copy behavior."
+        "title": "Thiết bị đầu cuối"
       },
       "appearanceMode": {
-        "title": "Theme",
-        "summary": "Choose light, dark, or system appearance."
+        "title": "Giao diện"
       },
       "backgroundTone": {
-        "title": "Background",
-        "summary": "Choose a gray workspace tone."
+        "title": "Nền"
+      },
+      "accent": {
+        "title": "Màu nhấn"
+      },
+      "syntaxScheme": {
+        "title": "Tô sáng mã"
+      },
+      "fonts": {
+        "title": "Phông chữ"
+      },
+      "customColors": {
+        "title": "Màu tùy chỉnh"
+      },
+      "fontsAndCode": {
+        "title": "Phông chữ và mã"
       }
     },
     "providers": {
       "apiKeys": {
-        "title": "API Keys",
-        "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+        "title": "Khóa API",
+        "summary": "Khóa được mã hóa và chỉ lưu trên thiết bị này."
       },
       "openAiKnowledgeBase": {
-        "title": "Project Knowledge",
-        "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+        "title": "Kiến thức dự án",
+        "summary": "Tệp trong phạm vi dự án để truy xuất qua OpenAI file_search khi công cụ được lưu trữ được bật trong cấu hình nâng cao."
+      },
+      "autoCompact": {
+        "title": "Tự động nén",
+        "summary": "Khi cuộc trò chuyện đạt đến kích thước này, các tin nhắn cũ hơn sẽ được tóm gọn để mô hình còn chỗ tiếp tục làm việc. Trong chat, /auto-compact cũng làm điều tương tự."
+      },
+      "accounts": {
+        "title": "Tài khoản",
+        "summary": "Đăng nhập bằng gói đăng ký của bạn, hoặc dùng khóa API."
+      },
+      "local": {
+        "title": "Cục bộ",
+        "summary": "Các mô hình chạy trên máy tính này."
       }
     },
     "toolsSafety": {
       "executionMode": {
-        "title": "Chế độ thực thi",
-        "summary": "Choose how much ADDOM should pause before running tools."
+        "title": "Chế độ thực thi"
       },
       "commandSafety": {
-        "title": "Guardrails",
-        "summary": "Hard guardrails and first-risky-use behavior."
+        "title": "Rào chắn an toàn"
+      },
+      "alwaysAllowed": {
+        "title": "Lệnh luôn được cho phép",
+        "description": "Các lệnh bạn đã chọn \"Luôn cho phép\" khi phê duyệt. Chúng chạy trong dự án mà không hỏi. Xóa một lệnh để được hỏi lại.",
+        "empty": "Không có lệnh nào luôn được cho phép.",
+        "currentProject": "Dự án hiện tại",
+        "remove": "Xóa",
+        "removeAria": "Ngừng luôn cho phép {{command}}"
       }
     },
     "moa": {
+      "policy": {
+        "title": "Ủy quyền tác vụ"
+      },
       "agents": {
-        "title": "Agent roles",
-        "summary": "Configure agent roles, models, skills, and instructions."
+        "title": "Vai trò tác nhân",
+        "summary": "Cấu hình vai trò tác nhân, mô hình, kỹ năng và hướng dẫn."
       }
     },
     "dataPrivacy": {
       "resetCleanup": {
-        "title": "Đặt lại & dọn dẹp",
-        "summary": "Xuất/nhập thread JSON và thực hiện dọn dẹp ở phạm vi thread, dự án hoặc workspace."
+        "title": "Đặt lại & dọn dẹp"
       }
     }
   },
@@ -143,16 +130,10 @@
     "permissionRow": {
       "alwaysOn": "Luôn bật",
       "toggleSetting": "Chuyển đổi cài đặt",
-      "unavailable": "Không có sẵn",
-      "clickToDisable": "Bấm để vô hiệu hóa",
-      "clickToEnable": "Bấm để kích hoạt"
+      "unavailable": "Không có sẵn"
     }
   },
   "alerts": {
-    "executionModeSaveFailed": {
-      "title": "Chế độ thực thi Lưu không thành công",
-      "message": "ADDOM could not persist the selected access mode. The UI was reset to the last saved value."
-    },
     "languageSaveFailed": {
       "title": "Lưu ngôn ngữ không thành công",
       "message": "ADDOM không thể duy trì ngôn ngữ ứng dụng đã chọn."
@@ -166,27 +147,18 @@
       "message": "ADDOM không thể duy trì cài đặt chia tỷ lệ giao diện người dùng đã chọn."
     },
     "appearanceSaveFailed": {
-      "title": "Theme Save Failed",
-      "message": "ADDOM could not persist the selected theme."
+      "title": "Lưu giao diện thất bại",
+      "message": "ADDOM không thể lưu giao diện đã chọn."
     },
     "backgroundToneSaveFailed": {
-      "title": "Background Tone Save Failed",
-      "message": "ADDOM could not persist the selected background tone."
+      "title": "Lưu tông màu nền thất bại",
+      "message": "ADDOM không thể lưu tông màu nền đã chọn."
     },
     "backgroundToneRestartRequired": {
-      "message": "The running ADDOM main process did not acknowledge the new background tone. Restart the app so the main process reloads the updated settings handlers."
+      "message": "Tiến trình chính ADDOM đang chạy không xác nhận tông màu nền mới. Hãy khởi động lại ứng dụng để tiến trình chính tải lại trình xử lý cài đặt đã cập nhật."
     }
   },
   "blocks": {
-    "instructions": {
-      "title": "Hướng dẫn sử dụng",
-      "description": "Xem lại hành vi, mặc định an toàn và hướng dẫn quy trình làm việc hiện tại của ADDOM.",
-      "guideLabel": "Hướng dẫn trong ứng dụng",
-      "guideVersion": "Phiên bản {{version}}",
-      "guideUpdated": "Đã cập nhật {{date}}",
-      "openGuide": "Mở hướng dẫn",
-      "note": "Sử dụng hướng dẫn này làm tài liệu tham khảo nhanh về cách các chế độ, phê duyệt, b? nh?, [[canon:artifacts]] và [[canon:moa]] hiện đang hoạt động."
-    },
     "projectFolder": {
       "title": "Thư mục gốc dự án",
       "description": "Chọn gốc dự án đang hoạt động mà ADDOM sử dụng cho các công cụ tệp và lệnh shell.",
@@ -196,131 +168,110 @@
     },
     "executionMode": {
       "title": "Chế độ thực thi",
-      "description": "Bề mặt phụ cho chế độ [[canon:ask]] / [[canon:autonomy]] / [[canon:full_access]] mặc định được sử dụng bởi các lượt thực thi.",
-      "noticeLabel": "[[canon:info]]",
-      "currentDefault": "Mặc định hiện tại:",
+      "description": "Mỗi luồng giữ chế độ riêng; đổi chế độ bằng bộ chọn chế độ ở tiêu đề cuộc trò chuyện.",
       "mode": {
         "ask": "[[canon:ask]]",
         "autonomy": "[[canon:autonomy]]",
         "fullAccess": "[[canon:full_access]]"
       },
       "summary": {
-        "ask": "Các lượt thực thi tiếp tục bình thường đối với các hành động an toàn workspace và tạm dừng khi các bước mạng, cài đặt hoặc ảnh hưởng đến máy chủ rủi ro hơn cần được phê duyệt.",
-        "autonomy": "Các lượt Execute có thể hoạt động trong workspace Guardrails mà không cần xác nhận thường lệ. Các chặn cứng và hành động ngoài phạm vi vẫn được hiển thị rõ ràng.",
-        "fullAccess": "Thực thi lần lượt các công cụ tự động phê duyệt cho phiên này trong khi chính sách cứng rõ ràng bị từ chối vẫn chặn các đường dẫn nguy hiểm."
+        "ask": "Chỉnh sửa dự án và lệnh an toàn chạy tự động. Yêu cầu phê duyệt trước hành động rủi ro, truy cập mạng hoặc truy cập ngoài dự án.",
+        "autonomy": "Chạy lệnh dự án mà không hỏi thường xuyên. Hỏi khi dùng mạng hoặc cài đặt lần đầu trong phiên dự án; truy cập ngoài dự án và thay đổi được bảo vệ vẫn cần phê duyệt.",
+        "fullAccess": "[[canon:full_access]] có thể chạy lệnh phá hủy, cài đặt toàn cục và yêu cầu quyền máy chủ nâng cao mà không hỏi. Xóa hoặc di chuyển ngoài dự án luôn yêu cầu phê duyệt trong mọi chế độ; thư mục tạm của hệ thống là ngoại lệ trong [[canon:full_access]]. Vị trí được bảo vệ và thao tác bị cấm vẫn bị chặn."
       },
-      "notice": "Lần lượt thực hiện sử dụng mặc định đã lưu này. Chế độ Lập kế hoạch và Suy nghĩ giữ nguyên mặc định hiển thị trong chat nhưng không thực thi các công cụ một cách mù quáng."
-    },
-    "assistantPrompt": {
-      "title": "Custom instructions",
-      "description": "Add persistent guidance to each chat turn.",
-      "placeholder": "Ví dụ: Thích TypeScript. Giữ những thay đổi về mã ở mức tối thiểu và ưu tiên thử nghiệm trước. Không sử dụng Tailwind.",
-      "save": "Save instructions"
+      "defaultLabel": "Mặc định cho luồng mới"
     },
     "language": {
       "title": "Ngôn ngữ",
-      "description": "Chọn ngôn ngữ ứng dụng ADDOM chỉ dành cho các bề mặt giao diện người dùng của trình kết xuất.",
+      "description": "Chọn ngôn ngữ giao diện ADDOM.",
       "appLanguage": "Ngôn ngữ ứng dụng",
-      "systemDefaultDescription": "Mặc định hệ thống tuân theo ngôn ngữ hệ điều hành của bạn. Các câu trả lời của Trợ lý, hành vi, lệnh của [[canon:backend]] và tokens kỹ thuật vẫn giữ nguyên tiếng Anh chuẩn.",
-      "savedSetting": "Cài đặt đã lưu",
-      "currentRendererLocale": "Ngôn ngữ trình kết xuất hiện tại",
-      "systemResolvedNotice": "Ngôn ngữ hệ thống của bạn hiện được phân giải thành {{label}}. Nếu ngôn ngữ đó chưa được vận chuyển, ADDOM sẽ chuyển sang tiếng Anh.",
+      "systemDefaultDescription": "Mặc định hệ thống dùng ngôn ngữ của hệ điều hành. Câu trả lời của trợ lý phụ thuộc vào yêu cầu của bạn; đầu ra lệnh có thể dùng ngôn ngữ khác.",
+      "systemResolvedNotice": "Theo hệ thống: {{label}}.",
       "validationOnlyNotice": "{{label}} là ngôn ngữ xác thực. Nó vẫn bị ẩn khỏi cài đặt phát hành thông thường và chỉ nên được bật trong quá trình kiểm tra bản địa hóa.",
       "savedOnlyNotice": "{{label}} đã được lưu, nhưng ADDOM hiện chỉ cung cấp các chuỗi kết xuất bằng tiếng Anh. Giao diện người dùng vẫn bằng tiếng Anh cho đến khi ngôn ngữ đó được vận chuyển."
     },
     "apiKeys": {
       "title": "API Keys & Danh tính",
-      "description": "Định cấu hình thông tin xác thực và nhận dạng provider từ xa. providers cục bộ như Ollama có thể không yêu cầu khóa.",
-      "noProviders": "Không có sẵn providers để định cấu hình.",
-      "cursor": {
-        "accountMethod": "Cursor account",
-        "runtimeReady": "Runtime {{version}} is ready",
-        "runtimeMissing": "Cursor Agent runtime is not installed.",
-        "installRuntime": "Install runtime",
-        "installingRuntime": "Installing runtime",
-        "checkRuntime": "Check runtime",
-        "executionScope": "Composer 2.5 runs in Chat Execute with Full Access.",
-        "accountConnected": "Cursor account connected",
-        "accountDisconnected": "Cursor account not connected",
-        "connect": "Connect account",
-        "disconnect": "Disconnect",
-        "disconnectTitle": "Disconnect Cursor?",
-        "disconnectMessage": "ADDOM will stop using this Cursor account until you reconnect. Your API key and project files are unchanged.",
-        "apiKeyLabel": "Cursor API key",
-        "actionFailed": "Cursor could not complete this action."
-      },
-      "loginErrors": {
-        "callbackPortInUse": "Cổng gọi lại đăng nhập OpenAI cục bộ đã được sử dụng. Hãy thử lại luồng đăng nhập hoặc đóng quá trình xung đột và thử lại.",
-        "consentDenied": "Bước đồng ý của trình duyệt OpenAI đã bị hủy hoặc bị từ chối. Bắt đầu lại quy trình đăng nhập để thử lại.",
-        "callbackNotCompleted": "Đăng nhập vào trình duyệt OpenAI không hoàn thành lệnh gọi lại localhost. Hãy thử lại quy trình đăng nhập và hoàn tất sự đồng ý trước khi quay lại ADDOM.",
-        "browserOpenFailed": "ADDOM không thể tự động mở trang đăng nhập OpenAI. Sử dụng Mở lại trình duyệt hoặc Sao chép liên kết đăng nhập.",
-        "missingAuthUrl": "Liên kết đăng nhập OpenAI không còn khả dụng. Bắt đầu lại quy trình đăng nhập để yêu cầu liên kết trình duyệt mới.",
-        "bridgeProcessExited": "Codex runtime cục bộ đã dừng trong khi chờ lệnh gọi lại trình duyệt OpenAI. Bắt đầu lại luồng đăng nhập.",
-        "loginTimedOut": "Luồng đăng nhập OpenAI đã hết thời gian chờ trước khi quá trình gọi lại trình duyệt hoàn tất. Bắt đầu lại quy trình đăng nhập để thử lại."
-      },
-      "loginAlerts": {
-        "unavailable": "Đăng nhập tài khoản OpenAI không khả dụng",
-        "callbackPortInUse": "Cổng gọi lại cục bộ bận",
-        "consentDenied": "Sự đồng ý của trình duyệt bị từ chối",
-        "callbackNotCompleted": "Gọi lại trình duyệt chưa hoàn thành",
-        "browserOpenFailed": "Khởi chạy trình duyệt không thành công",
-        "missingAuthUrl": "Liên kết đăng nhập không có sẵn",
-        "bridgeProcessExited": "Codex Runtime đã dừng",
-        "loginTimedOut": "Đăng nhập đã hết thời gian chờ"
-      },
+      "description": "Định cấu hình thông tin xác thực và nhận dạng nhà cung cấp từ xa. nhà cung cấp cục bộ như Ollama có thể không yêu cầu khóa.",
+      "noProviders": "Không có nhà cung cấp nào để cấu hình.",
       "account": {
-        "connected": "Phiên tài khoản OpenAI được kết nối.",
-        "waitingForCallback": "Hoàn tất quá trình đăng nhập và đồng ý trong trình duyệt, sau đó quay lại sau khi lệnh gọi lại localhost hoàn tất.",
-        "waitingForBrowser": "ADDOM đang chờ luồng đăng nhập trình duyệt bắt đầu.",
-        "notCompleted": "Việc đăng nhập tài khoản OpenAI vẫn chưa hoàn tất.",
-        "storedKeyInactive": "API key được lưu trữ vẫn khả dụng nhưng không hoạt động.",
-        "preparingRuntime": "Đang chuẩn bị Codex runtime",
         "reconnect": "Kết nối lại",
-        "continueInBrowser": "Tiếp tục trong trình duyệt",
-        "openBrowserAgain": "Mở lại trình duyệt",
-        "copyLoginLink": "Sao chép liên kết đăng nhập",
         "copiedLink": "Đã sao chép liên kết"
       },
       "accessMethod": {
-        "label": "Sign in with",
-        "apiKey": "API key",
-        "openAiAccount": "Tài khoản OpenAI",
-        "selectedAccount": "Using your OpenAI account.",
-        "selectedApiKey": "Using an API key."
+        "label": "Đăng nhập bằng",
+        "apiKey": "Khóa API",
+        "chatgptPlan": "Gói ChatGPT"
       },
       "localProvider": {
-        "label": "provider cục bộ",
         "downloadTitle": "Tải xuống {{name}}",
-        "running": "Running - {{count}} model{{suffix}}",
-        "notRunning": "Không chạy"
+        "notRunning": "Không chạy",
+        "modelCount": "Mô hình: {{total}}"
       },
       "removeDialog": {
         "title": "Xóa API Key",
         "message": "Xóa API key cho {{name}}?",
         "confirm": "Xóa khóa"
       },
-      "disconnectDialog": {
-        "title": "Ngắt kết nối tài khoản OpenAI",
-        "message": "Ngắt kết nối phiên tài khoản OpenAI được lưu trữ cho hồ sơ ADDOM này?",
-        "confirm": "Ngắt kết nối"
-      },
       "copyFailed": {
-        "title": "Sao chép không thành công",
-        "message": "ADDOM không thể sao chép liên kết đăng nhập tài khoản OpenAI vào bảng nhớ tạm."
+        "title": "Sao chép không thành công"
       },
       "apiKeyInput": {
         "placeholder": "Dán API key của bạn...",
+        "inputLabel": "Khóa API {{name}}",
         "save": "Lưu khóa",
-        "getKeyTitle": "Nhận API key từ {{name}}"
+        "saveFor": "Lưu khóa {{name}}",
+        "getKeyTitle": "Nhận API key từ {{name}}",
+        "getKey": "Lấy khóa"
       },
-      "configured": "Đã định cấu hình",
       "saved": "Đã lưu",
       "replaceKey": "Thay thế chìa khóa",
-      "recommendedAccount": {
-        "title": "Recommended for OpenAI",
-        "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-        "action": "Use OpenAI account"
-      }
+      "replaceKeyFor": "Thay khóa {{name}}",
+      "removeKeyFor": "Xóa khóa {{name}}",
+      "status": {
+        "connected": "Đã kết nối",
+        "notConnected": "Chưa kết nối",
+        "signingIn": "Đang đăng nhập",
+        "keySaved": "Đã lưu khóa",
+        "notSet": "Chưa đặt",
+        "running": "Đang chạy"
+      },
+      "chatgptPlan": {
+        "addImageKey": "Thêm khóa",
+        "imageKeyMissing": "Với gói ChatGPT, việc tạo hình ảnh cần khóa API OpenAI và được tính phí vào khóa đó. Các cuộc trò chuyện vẫn dùng gói của bạn.",
+        "imageKeySaved": "Với gói ChatGPT, việc tạo hình ảnh được tính phí vào khóa API OpenAI bạn đã lưu.",
+        "continue": "Tiếp tục với ChatGPT",
+        "using": "Đang dùng gói ChatGPT",
+        "switched": "Đã chuyển sang tài khoản này",
+        "accountMenu": "Tài khoản",
+        "accountMenuLabel": "Tài khoản ChatGPT",
+        "switchTo": "Chuyển",
+        "signOutOthers": "Đăng xuất khỏi các tài khoản khác",
+        "signOutOthersTitle": "Đăng xuất khỏi các tài khoản khác",
+        "signOutOthersMessage": "{count, plural, other {Xóa # tài khoản ChatGPT khác khỏi ADDOM? Tài khoản đang dùng vẫn đăng nhập.}}",
+        "waiting": "Hoàn tất đăng nhập trong trình duyệt.",
+        "workspaceHint": "Hãy dùng không gian làm việc bạn đã kết nối trước đó. Với tài khoản hoặc không gian làm việc khác, chọn Thêm tài khoản.",
+        "copyLink": "Sao chép liên kết đăng nhập",
+        "copyFailed": "ADDOM không thể sao chép liên kết đăng nhập.",
+        "account": "Tài khoản ChatGPT",
+        "signInAgain": "Phiên đăng nhập này đã hết hạn. Đăng nhập lại để tiếp tục dùng gói của bạn.",
+        "addAccount": "Thêm tài khoản",
+        "signOut": "Đăng xuất",
+        "signOutTitle": "Đăng xuất khỏi ChatGPT",
+        "signOutMessage": "Xóa {{email}} khỏi ADDOM? Bạn có thể đăng nhập lại bất cứ lúc nào.",
+        "use": "Dùng",
+        "welcomeTitle": "Bạn đang dùng gói ChatGPT",
+        "welcomeMessage": "Mức sử dụng đủ điều kiện trong ADDOM giờ dùng gói ChatGPT của bạn. Bạn có thể quản lý trong cài đặt ChatGPT.",
+        "welcomeDismiss": "Đã hiểu"
+      },
+      "keyHintTitle": "Khóa đã lưu",
+      "keyCheck": {
+        "works": "Đã đặt",
+        "rejected": "Bị OpenAI từ chối",
+        "unreachable": "Không kiểm tra được"
+      },
+      "usage": "Mức dùng",
+      "usageTitle": "Xem mức dùng và chi phí trên OpenAI"
     },
     "chatTypography": {
       "title": "Văn bản chat",
@@ -329,29 +280,27 @@
       "globalScaleDescription": "Điều này sẽ thay đổi cùng lúc các token văn bản chat đã được ánh xạ. Giá trị mặc định theo từng phần tử vẫn nằm ngoài phần Cài đặt.",
       "typographyScale": "Tỷ lệ văn bản",
       "range": "Phạm vi {{min}}% đến {{max}}%",
-      "reset": "Cài lại",
+      "reset": "Đặt lại",
       "notice": "Tỷ lệ này áp dụng cho các token văn bản đã được ánh xạ và đang được dùng trong tin nhắn người dùng, đầu ra điều phối, agent, luồng thực thi và các thẻ quanh chat."
     },
     "uiScaling": {
-      "description": "Kiểm soát mật độ ADDOM shell và chia tỷ lệ văn bản chat từ một nơi.",
-      "appShellDensity": "Mật độ ứng dụng shell",
-      "appShellDensityDescription": "Chế độ [[canon:auto]] tuân theo khung nhìn hiệu quả sau khi chia tỷ lệ hệ điều hành. Chế độ [[canon:manual]] ghim mật độ shell trên các màn hình.",
-      "effective": "{{percent}}% hiệu quả",
-      "auto": "[[canon:auto]]",
-      "manual": "[[canon:manual]]",
-      "autoModeDescription": "Chế độ [[canon:auto]] giữ cho hình học shell được căn chỉnh trên các thiết lập 1080p và 4K bằng cách phản ứng với khung nhìn CSS thực tế.",
-      "manualModeDescription": "Chế độ [[canon:manual]] rất hữu ích nếu bạn muốn có một mật độ shell cố định bất kể tỷ lệ hiển thị.",
-      "shellScale": "Cân Shell",
-      "shellScaleDescription": "Điều này chia tỷ lệ hình học shell tokens được sử dụng bởi thanh bên, ngăn kéo thread, đường ray [[canon:moa]] và chiều rộng nội dung chat.",
-      "chatTypographyScale": "Tỷ lệ văn bản",
-      "chatTypographyScaleDescription": "Điều chỉnh cỡ chữ chat cùng với mật độ shell để cân chỉnh cả hai lớp cùng lúc.",
-      "range": "Phạm vi {{min}}% đến {{max}}%",
-      "reset": "Cài lại",
-      "notice": "Các bảng cố định luôn được căn chỉnh vì chiều rộng và đường ray nội dung của shell thay đổi theo cùng cài đặt chung model thay vì thu gọn độc lập."
+      "description": "Phóng to hoặc thu nhỏ mọi thứ, chọn bố cục gọn đến đâu và đặt cỡ chữ trò chuyện.",
+      "applicationZoom": "Thu phóng ứng dụng",
+      "applicationZoomDescription": "Phóng to toàn bộ giao diện. Dùng {{modifier}} + dấu cộng, dấu trừ hoặc 0 để phóng to, thu nhỏ hoặc đặt lại.",
+      "applicationZoomSaveFailed": "Không thể lưu mức thu phóng ứng dụng. Hãy thử lại.",
+      "density": "Mật độ giao diện",
+      "densityDescription": "Không gian mà thanh bên, các bảng và cột trò chuyện chiếm. Thấp hơn là gọn hơn.",
+      "matchDisplay": "Khớp với màn hình của tôi",
+      "matchDisplayOn": "Tự điều chỉnh theo kích thước màn hình và tỷ lệ hệ thống. Hiện tại {{percent}}%.",
+      "matchDisplayOff": "Dùng kích thước bạn chọn trên mọi màn hình.",
+      "chatTypographyScale": "Cỡ chữ",
+      "chatTypographyScaleDescription": "Cỡ chữ của tin nhắn trò chuyện và ô nhập tin nhắn.",
+      "reset": "Đặt lại",
+      "resetTo": "Đặt lại về {{percent}}%"
     },
     "commandSafety": {
       "title": "Guardrails & chẩn đoán",
-      "description": "Hard guardrails stay on in all access modes. [[canon:ask]], [[canon:autonomy]], and [[canon:full_access]] only change when approvals interrupt a turn.",
+      "description": "Rào chắn an toàn bắt buộc luôn bật trong mọi chế độ truy cập. [[canon:ask]], [[canon:autonomy]] và [[canon:full_access]] chỉ thay đổi thời điểm phê duyệt làm gián đoạn một lượt.",
       "common": {
         "unknown": "không rõ"
       },
@@ -359,7 +308,7 @@
         "readFile": "Đọc tập tin",
         "writeFile": "Viết tập tin",
         "listDirectory": "Danh sách thư mục",
-        "searchCode": "Mã tìm kiếm",
+        "searchCode": "Tìm kiếm mã",
         "applyArtifactRevision": "Áp dụng các bản sửa đổi tạo tác",
         "toolOperation": "Vận hành công cụ",
         "projectReadonlyShell": "Chạy các lệnh shell chỉ đọc của dự án",
@@ -372,53 +321,75 @@
       },
       "riskyActionApprovals": {
         "title": "Phê duyệt hành động rủi ro",
-        "description": "Các network fetch rủi ro đầu tiên và việc cài đặt phụ thuộc của dự án có thể được ghi nhớ cho dự án đang hoạt động trong phiên app này. Các đường dẫn ngoài workspace, hành động phá hủy, cài đặt toàn cục và host access nâng cao vẫn cần được phê duyệt rõ ràng.",
-        "activeProjectScope": "Phạm vi phiên dự án đang hoạt động:",
-        "noActiveWorkspace": "Chưa phát hiện thấy workspace đang hoạt động. Hành động rủi ro trong phạm vi phiên b? nh? bắt đầu sau khi gốc dự án được mở."
+        "activeProjectScope": "Phạm vi phiên dự án đang hoạt động",
+        "noActiveWorkspace": "Chưa phát hiện thấy workspace đang hoạt động. Hành động rủi ro trong phạm vi phiên bộ nhớ bắt đầu sau khi gốc dự án được mở.",
+        "everyModeTerm": "Mọi chế độ",
+        "gitTerm": "Siêu dữ liệu Git",
+        "rules": {
+          "ask": "Hỏi trước mỗi thao tác rủi ro.",
+          "autonomy": "Tự làm công việc dự án thường ngày. Hỏi vào lần đầu gặp bước mạng hoặc cài đặt có rủi ro.",
+          "fullAccess": "Chạy lệnh phá hủy, cài đặt toàn cục và bước nâng quyền trên máy mà không hỏi.",
+          "everyMode": "Xóa hoặc di chuyển bất cứ thứ gì ngoài dự án đều hỏi mỗi lần ([[canon:full_access]] có thể dùng thư mục tạm của hệ thống). Vị trí được bảo vệ và thao tác bị cấm vẫn bị chặn.",
+          "git": "Thay đổi cần phê duyệt trong [[canon:ask]] và [[canon:autonomy]]."
+        }
       },
-      "modeEffect": {
-        "title": "Tác động của chế độ",
-        "description": "[[canon:ask]] tạm dừng ở các hành động rủi ro. [[canon:autonomy]] giữ công việc workspace thường lệ tiếp tục và chỉ ngắt ở lần dùng mạng/cài đặt rủi ro đầu tiên hoặc các chặn Guardrails nghiêm ngặt. [[canon:full_access]] tự động phê duyệt thực thi thường lệ, trong khi kết quả chính sách hard-deny rõ ràng vẫn chặn."
-      }
+      "productionDescription": "Các giới hạn bảo vệ bắt buộc luôn bật trong mọi chế độ quyền. Việc chấp thuận chỉ thay đổi thời điểm lượt tạm dừng vì thao tác có rủi ro.",
+      "productionTitle": "Rào chắn an toàn"
     },
     "moaAgents": {
-      "title": "Agent roles",
-      "description": "Create and manage the agent roles ADDOM can delegate work to.",
+      "title": "Vai trò tác nhân",
+      "description": "Trợ lý ADDOM có thể tạo các tác nhân riêng cho một nhiệm vụ; các vai trò đã lưu là mẫu thiết lập tùy chọn.",
       "roles": {
         "guidance": "Tên vai trò phải là duy nhất. ID vai trò được tạo và không thay đổi.",
         "idLabel": "nhận dạng:",
         "writesLabel": "viết:",
         "templateLabel": "bản mẫu:",
-        "edit": "Biên tập",
-        "delete": "Xóa bỏ",
+        "edit": "Chỉnh sửa",
+        "delete": "Xóa",
         "newRole": "Vai trò đại lý mới",
-        "addRole": "+ Thêm vai trò đại lý",
+        "addRole": "Thêm vai trò",
+        "providerNotSetUp": "Chưa thiết lập nhà cung cấp",
         "removeDialog": {
           "title": "Xóa vai trò đại lý",
           "message": "Xóa vai trò đại lý này?",
           "confirm": "Xóa vai trò"
         },
-        "editRoleTitle": "Edit agent role",
-        "addRoleTitle": "Add agent role",
-        "namePlaceholder": "Role name (e.g. Security Reviewer)",
-        "providerPlaceholder": "Select provider...",
-        "modelPlaceholder": "Select model...",
-        "modelIdPlaceholder": "Model ID (e.g. gpt-4o)",
-        "openRouterRoutePlaceholder": "Or enter a custom OpenRouter route ID",
-        "sourceTemplateLabel": "Source template:",
-        "hideAdvancedInstructions": "Hide advanced role instructions",
-        "showAdvancedInstructions": "Advanced role instructions",
-        "instructionsPlaceholder": "Optional instructions for this agent role (max 2000 chars)",
-        "saveChanges": "Save changes",
-        "addRoleAction": "Add role"
+        "namePlaceholder": "Tên vai trò (ví dụ: Người kiểm tra bảo mật)",
+        "providerPlaceholder": "Chọn nhà cung cấp...",
+        "modelPlaceholder": "Chọn mô hình...",
+        "modelIdPlaceholder": "ID mô hình (ví dụ: gpt-4o)",
+        "openRouterRoutePlaceholder": "Hoặc nhập ID tuyến OpenRouter tùy chỉnh",
+        "instructionsPlaceholder": "Hướng dẫn tùy chọn cho vai trò tác nhân này (tối đa 2000 ký tự)",
+        "saveChanges": "Lưu thay đổi",
+        "addRoleAction": "Thêm vai trò",
+        "canWriteFiles": "Được thay đổi tệp",
+        "canWriteFilesDescription": "Thay đổi của vai trò được rà soát trước khi vào dự án của bạn.",
+        "searchModels": "Tìm mô hình…",
+        "noModelMatches": "Không có mô hình phù hợp với tìm kiếm của bạn.",
+        "skills": "Kỹ năng",
+        "blankRole": "Vai trò trống",
+        "effortLabel": "Mức suy luận",
+        "effortHint": "khi trợ lý không đặt mức",
+        "effortDefault": "Mức nỗ lực mặc định",
+        "blankRoleDescription": "Bắt đầu với các trường trống.",
+        "create": "Tạo",
+        "starterDescription": "Vai trò điền sẵn mà bạn có thể chỉnh trước khi thêm.",
+        "effortHintSentence": "Dùng khi trợ lý không đặt mức nào.",
+        "fromTemplate": "Từ mẫu {{name}}",
+        "instructionsLabel": "Hướng dẫn vai trò",
+        "instructionsOptional": "Tùy chọn. Được thêm vào mọi tác vụ vai trò này nhận.",
+        "instructionsSet": "{{count}} ký tự",
+        "namePlaceholderShort": "vd: Người rà soát bảo mật",
+        "providerNotSetUpHint": "{{name}} chưa được thiết lập trên thiết bị này. Thêm khóa hoặc đăng nhập trong Nhà cung cấp để chọn mô hình.",
+        "removeRole": "Xóa vai trò"
       },
       "templateGallery": {
         "loading": "Đang tải danh mục kỹ năng...",
         "title": "Danh mục kỹ năng",
         "skillCount": "Kỹ năng {{count}}",
-        "searchPlaceholder": "Kỹ năng tìm kiếm...",
+        "searchPlaceholder": "Tìm kiếm kỹ năng...",
         "clearSearch": "Xóa tìm kiếm kỹ năng",
-        "searchResults": "Kết quả {{count}}{{suffix}} cho \"{{query}}\"{{categorySuffix}}",
+        "searchResults": "Kết quả cho \"{{query}}\"{{categorySuffix}}: {{total}}",
         "inCategory": "trong {{category}}",
         "emptySearch": "Không có kỹ năng phù hợp với tìm kiếm của bạn.",
         "canWrite": "Có thể viết",
@@ -440,47 +411,239 @@
           "performance": "Hiệu suất",
           "desktop": "Máy tính để bàn",
           "general": "Tổng quan"
+        },
+        "skills": {
+          "security-web-owasp": {
+            "label": "Kiểm định viên bảo mật web OWASP",
+            "description": "Người rà soát chỉ đọc, tập trung vào OWASP, cho các rủi ro về web, renderer, IPC, xác thực, dữ liệu đầu vào và lộ dữ liệu."
+          },
+          "api-security-reviewer": {
+            "label": "Người rà soát bảo mật API và IPC",
+            "description": "Người rà soát chỉ đọc các hợp đồng bảo mật của API, IPC, cầu nối preload, công cụ và lệnh gọi tới nhà cung cấp."
+          },
+          "react-specialist": {
+            "label": "Chuyên gia renderer React",
+            "description": "Người rà soát React về luồng trạng thái trong renderer, hook, chi phí hiển thị, ảnh hưởng tới khả năng tiếp cận và kích thước bundle."
+          },
+          "css-ui-polish": {
+            "label": "Chuyên gia hoàn thiện CSS và giao diện",
+            "description": "Chuyên gia giao diện về bố cục thích ứng, design token, chuyển động, tràn nội dung và tính nhất quán thị giác."
+          },
+          "node-backend-reviewer": {
+            "label": "Người rà soát môi trường Node",
+            "description": "Người rà soát Node và tiến trình main của Electron về tính đúng bất đồng bộ, giải phóng tài nguyên, an toàn hệ thống tệp và vòng đời tiến trình."
+          },
+          "database-reviewer": {
+            "label": "Người rà soát SQLite và tính toàn vẹn dữ liệu",
+            "description": "Người rà soát lược đồ SQLite, migration, giao dịch, cấu trúc truy vấn và tính toàn vẹn của dữ liệu lưu cục bộ."
+          },
+          "typescript-strictness": {
+            "label": "Kiểm định viên kiểu và hợp đồng",
+            "description": "Kiểm tra độ rõ ràng của hợp đồng TypeScript/JavaScript, ranh giới lược đồ, xác thực khi chạy và các giả định kiểu không an toàn."
+          },
+          "error-handling-reviewer": {
+            "label": "Người rà soát xử lý lỗi",
+            "description": "Người rà soát ranh giới lỗi, độ rõ của chẩn đoán, cơ chế thử lại, lỗi hiển thị cho người dùng và lỗi bị bỏ qua."
+          },
+          "refactoring-agent": {
+            "label": "Tác nhân tái cấu trúc có phạm vi",
+            "description": "Chuyên gia tái cấu trúc nhỏ, giữ nguyên hành vi để cải thiện SRP và khả năng đọc; đề xuất thay đổi và chỉ thực hiện khi tác nhân được phép sửa tệp."
+          },
+          "dependency-auditor": {
+            "label": "Kiểm định viên phụ thuộc",
+            "description": "Rà soát các phụ thuộc về bảo mật, kích thước bundle, rủi ro môi trường native, giấy phép và việc duy trì gói."
+          },
+          "electron-specialist": {
+            "label": "Chuyên gia môi trường Electron",
+            "description": "Chuyên gia Electron về ranh giới main, preload và renderer, IPC an toàn, đóng gói, cập nhật và hành vi của ứng dụng máy tính."
+          },
+          "test-coverage-analyst": {
+            "label": "Chuyên viên phân tích độ phủ kiểm thử",
+            "description": "Tìm các khoảng trống kiểm thử có giá trị cao và viết kiểm thử hồi quy xác định khi được phép sửa tệp."
+          },
+          "migration-planner": {
+            "label": "Người lập kế hoạch chuyển đổi",
+            "description": "Lập kế hoạch chuyển đổi framework, phụ thuộc, lược đồ hoặc kiến trúc kèm tác động, trình tự và rủi ro hoàn tác."
+          },
+          "i18n-reviewer": {
+            "label": "Người rà soát quốc tế hóa",
+            "description": "Kiểm tra khóa i18n, chỗ giữ chỗ ICU, độ phủ ngôn ngữ, hành vi của pseudo-locale và văn bản giao diện viết cứng trong mã."
+          },
+          "git-workflow-agent": {
+            "label": "Tác nhân quy trình Git",
+            "description": "Trợ lý Git chỉ đọc để tóm tắt diff, ranh giới commit, tên nhánh và mô tả PR."
+          },
+          "seo-auditor": {
+            "label": "Kiểm định viên SEO và ngữ nghĩa web",
+            "description": "Kiểm định SEO và HTML ngữ nghĩa cho trang công khai, trang tài liệu, trang đích và các giao diện nhiều siêu dữ liệu."
+          },
+          "copywriting-reviewer": {
+            "label": "Người rà soát nội dung UX",
+            "description": "Người rà soát viết UX cho nội dung sản phẩm, lỗi, trạng thái trống, nhãn, chú thích và chẩn đoán hiển thị cho người dùng."
+          },
+          "memory-leak-hunter": {
+            "label": "Thợ săn rò rỉ bộ nhớ",
+            "description": "Điều tra rò rỉ trong listener, bộ hẹn giờ, đăng ký, bộ nhớ đệm, stream, observer và trạng thái Electron tồn tại lâu."
+          },
+          "api-design-reviewer": {
+            "label": "Người rà soát thiết kế API và hợp đồng",
+            "description": "Người rà soát tính nhất quán, khả năng tương thích và trải nghiệm nhà phát triển của API cho IPC, preload, công cụ, cài đặt và mô-đun."
+          },
+          "documentation-writer": {
+            "label": "Người viết tài liệu",
+            "description": "Soạn tài liệu chính xác, ngắn gọn, runbook, ghi chú chuyển đổi, tham chiếu API và bàn giao triển khai dựa trên mã nguồn."
+          },
+          "ui-ux-reviewer": {
+            "label": "Người rà soát UI/UX",
+            "description": "Người rà soát UX chỉ đọc về độ rõ của luồng thao tác, thứ bậc, trạng thái tương tác, khả năng tiếp cận và độ chỉn chu của sản phẩm."
+          },
+          "vite-build-specialist": {
+            "label": "Chuyên gia build Vite",
+            "description": "Chuyên gia build renderer bằng Vite, máy chủ phát triển, tài nguyên, plugin, biến môi trường và sự tương tác với việc đóng gói Electron."
+          },
+          "agent-skill-designer": {
+            "label": "Nhà thiết kế kỹ năng tác nhân",
+            "description": "Thiết kế vai trò tác nhân tập trung, siêu dữ liệu kỹ năng, điều kiện kích hoạt, hợp đồng đầu ra và hướng dẫn giao việc MoA."
+          },
+          "tool-surface-architect": {
+            "label": "Kiến trúc sư bề mặt công cụ",
+            "description": "Kiến trúc sư cho việc cung cấp công cụ cho tác nhân, danh mục năng lực, trạng thái kích hoạt, ngân sách token và sự đồng nhất giữa các nhà cung cấp."
+          },
+          "security-reviewer": {
+            "label": "Người rà soát bảo mật",
+            "description": "Người rà soát dựa trên bằng chứng cho các lỗ hổng khai thác được, giả định tin cậy không an toàn, lỗi phân quyền và lộ dữ liệu nhạy cảm."
+          },
+          "correctness-reviewer": {
+            "label": "Người rà soát tính đúng",
+            "description": "Người rà soát chỉ đọc cho lỗi logic, bất biến bị phá vỡ, trường hợp biên, trạng thái cũ, đồng thời và rủi ro hồi quy."
+          },
+          "performance-analyst": {
+            "label": "Chuyên viên phân tích hiệu năng",
+            "description": "Chuyên viên dựa trên đo đạc cho đường dẫn quan trọng, tăng bộ nhớ, công việc thừa, chi phí dữ liệu và điểm nghẽn khi mở rộng."
+          },
+          "test-author": {
+            "label": "Người viết kiểm thử",
+            "description": "Chuyên gia kiểm thử hồi quy, hợp đồng, tích hợp và giá trị biên có trọng tâm; chỉ viết kiểm thử khi tác nhân được phép sửa tệp."
+          },
+          "docs-dx-writer": {
+            "label": "Người viết tài liệu và DX",
+            "description": "Người viết dựa trên mã nguồn cho tài liệu nhà phát triển, ghi chú chuyển đổi, runbook, hướng dẫn cài đặt và khắc phục sự cố."
+          },
+          "systematic-debugger": {
+            "label": "Người gỡ lỗi có hệ thống",
+            "description": "Người điều tra nguyên nhân gốc: tái hiện, cô lập, xếp hạng giả thuyết, xác minh bằng chứng và sửa các lỗi đã được xác nhận."
+          },
+          "accessibility-auditor": {
+            "label": "Kiểm định viên khả năng tiếp cận",
+            "description": "Kiểm định viên chỉ đọc theo WCAG cho ngữ nghĩa, thao tác bàn phím, tiêu điểm, trình đọc màn hình, độ tương phản, chuyển động và biểu mẫu."
+          },
+          "architecture-reviewer": {
+            "label": "Người rà soát kiến trúc",
+            "description": "Người rà soát chỉ đọc về ranh giới trách nhiệm, chiều phụ thuộc, mức kết dính, hợp đồng và sự nhất quán thiết kế lâu dài."
+          },
+          "codebase-explorer": {
+            "label": "Người khám phá mã nguồn",
+            "description": "Người lập bản đồ nhanh, chỉ đọc, tìm trách nhiệm, đường thực thi, hợp đồng, kiểm thử và vị trí có thể thay đổi mà không đề xuất sửa đổi rộng."
+          },
+          "implementation-engineer": {
+            "label": "Kỹ sư triển khai",
+            "description": "Tác nhân thực hiện đa năng cho các tính năng và bản sửa có phạm vi cần mã sản xuất, kiểm thử và xác minh đầu cuối."
+          },
+          "release-readiness-reviewer": {
+            "label": "Người rà soát mức sẵn sàng phát hành",
+            "description": "Người rà soát cổng phát hành chỉ đọc cho độ phủ nghiệm thu, migration, đóng gói, triển khai, hoàn tác, khả năng quan sát và rủi ro vận hành."
+          },
+          "product-requirements-analyst": {
+            "label": "Chuyên viên phân tích yêu cầu sản phẩm",
+            "description": "Chuyên viên giữa sản phẩm và kỹ thuật, biến mục tiêu và đầu vào lộn xộn thành hành vi có phạm vi, tiêu chí nghiệm thu, trạng thái và các quyết định còn mở."
+          },
+          "data-pipeline-engineer": {
+            "label": "Kỹ sư đường ống dữ liệu",
+            "description": "Chuyên gia dữ liệu về thu nạp, biến đổi, tiến hóa lược đồ, tính lũy đẳng, nguồn gốc, chất lượng và khôi phục trong luồng theo lô hoặc streaming."
+          },
+          "llm-evaluation-engineer": {
+            "label": "Kỹ sư đánh giá LLM",
+            "description": "Chuyên gia đánh giá các tính năng dùng mô hình, quỹ đạo tác nhân, hành vi công cụ, bộ chấm điểm, tập dữ liệu và ngưỡng hồi quy."
+          },
+          "multi-agent-coordinator": {
+            "label": "Điều phối viên đa tác nhân",
+            "description": "Điều phối việc chia công việc phức tạp thành các nhiệm vụ tác nhân không chồng chéo, có phụ thuộc, người chịu trách nhiệm, điều kiện dừng và điểm tích hợp."
+          },
+          "provider-runtime-investigator": {
+            "label": "Người điều tra môi trường nhà cung cấp",
+            "description": "Người điều tra liên nhà cung cấp về xác thực, năng lực mô hình, cấu trúc yêu cầu, sự kiện streaming, bề mặt công cụ và lỗi không đồng nhất."
+          }
         }
       },
       "runtime": {
-        "title": "Agent settings",
-        "description": "Control delegation and capacity without changing your saved roles.",
-        "enabled": "Enable agents",
-        "disabled": "Agent delegation is disabled.",
-        "summary": "{{profile}} capacity · {{count}} active at once",
-        "delegation": "Agent delegation",
-        "delegationEnabled": "ADDOM can delegate work to the roles below.",
-        "delegationDisabled": "Roles stay available to configure while delegation is off.",
-        "profile": "Capacity",
-        "profileDescription": "Sets sensible limits for parallel and nested agents.",
-        "advanced": "Advanced limits",
-        "advancedSummary": "{{count}} active · depth {{depth}}",
-        "fanoutConfirmationThreshold": "Ask before launching more than",
-        "agentsUnit": "agents",
-        "providerOverrides": "Provider overrides",
-        "noProviderOverrides": "No provider-specific limits.",
-        "addProviderOverride": "Add provider override…",
-        "removeOverride": "Remove",
-        "discard": "Discard",
-        "saveChanges": "Save changes",
-        "isolationDescription": "Agent file changes stay isolated until the orchestrator integrates them.",
+        "title": "Cài đặt tác nhân",
+        "description": "Điều chỉnh việc giao nhiệm vụ và năng lực mà không thay đổi vai trò đã lưu.",
+        "enabled": "Bật tác nhân",
+        "disabled": "Việc giao nhiệm vụ cho tác nhân đã bị tắt.",
+        "delegation": "Giao nhiệm vụ cho tác nhân",
+        "delegationEnabled": "Trợ lý có thể giao tác vụ cho tác nhân.",
+        "delegationDisabled": "Vai trò vẫn có thể cấu hình khi việc giao nhiệm vụ bị tắt.",
+        "advanced": "Giới hạn nâng cao",
+        "fanoutConfirmationThreshold": "Hỏi trước khi khởi chạy nhiều hơn",
+        "agentsUnit": "tác nhân",
+        "providerOverrides": "Cài đặt riêng theo nhà cung cấp",
+        "noProviderOverrides": "Không có giới hạn riêng theo nhà cung cấp.",
+        "removeOverride": "Xóa",
+        "discard": "Bỏ thay đổi",
+        "saveChanges": "Lưu thay đổi",
+        "isolationDescription": "Thay đổi tệp của tác nhân được giữ riêng cho đến khi trợ lý xem xét và áp dụng.",
         "limits": {
-          "maxLiveAgents": "Active at once",
-          "maxDepth": "Nesting depth",
-          "maxDescendants": "Agents per run",
-          "maxTotalTokens": "Token budget",
-          "maxCostUsd": "Cost budget",
-          "maxDurationMs": "Time budget"
-        }
-      }
+          "maxDepth": "Độ sâu lồng nhau",
+          "maxDescendants": "Số tác nhân mỗi yêu cầu",
+          "maxCostUsd": "Giới hạn chi phí mỗi lượt"
+        },
+        "units": {
+          "agents": "tác tử",
+          "levels": "cấp",
+          "usd": "USD"
+        },
+        "writeAccess": "Tác tử được thay đổi tệp",
+        "writeAccessDescription": "Trợ lý quyết định tác vụ nào được thay đổi tệp và xem xét thay đổi của tác nhân trước khi áp dụng.",
+        "subagentStep": "Tác nhân con mỗi nhiệm vụ",
+        "subagentStepDescription": "Số tác nhân con mà tác nhân của bạn có thể khởi chạy cho một nhiệm vụ.",
+        "subagentSteps": {
+          "off": "Tắt",
+          "plus_1": "+1",
+          "plus_2": "+2",
+          "plus_4": "+4",
+          "plus_8": "+8",
+          "plus_16": "+16",
+          "very_high": "Rất cao"
+        },
+        "agentsPerRequestDescription": "Số tác nhân mà trợ lý có thể yêu cầu trong một lần. Tác nhân con có thể thêm nhiều hơn.",
+        "subagentsEnabled": "Tác nhân được khởi chạy tác nhân con",
+        "subagentsEnabledDescription": "Tác nhân có thể giao một phần công việc cho tác nhân con.",
+        "liveAgents": "Số tác nhân cùng lúc",
+        "liveAgentsDescription": "Số tác nhân có thể làm việc cùng lúc, kể cả tác nhân con.",
+        "localModels": {
+          "label": "Mô hình cục bộ cùng lúc",
+          "description": "Tác tử Ollama và LM Studio, cộng một phản hồi chat cục bộ. Số còn lại chờ đến lượt để máy tính vẫn phản hồi tốt.",
+          "noLimit": "Không giới hạn",
+          "agents": "Trong đó, tác tử",
+          "subagents": "Trong đó, tác tử con",
+          "splitHint": "Các mục này chỉ chia “{{total}}”, không bao giờ tăng thêm.",
+          "onlyTotal": "Chỉ tổng số"
+        },
+        "askBeforeDelegating": "Hỏi trước khi giao nhiệm vụ",
+        "askBeforeDelegatingDescription": "Trợ lý sẽ hỏi bạn trước khi khởi động bất kỳ tác nhân nào.",
+        "addOverrideShort": "Thêm…",
+        "providerOverrideDescription": "Số agent chạy cùng lúc cho nhà cung cấp này."
+      },
+      "backToAgents": "Quay lại tác nhân",
+      "backToRoles": "Quay lại vai trò"
     },
     "openRouterCatalogVisibility": {
       "title": "Hiển thị danh mục OpenRouter",
       "description": "Kiểm soát các họ và tuyến OpenRouter nào xuất hiện trong các bề mặt duyệt chat và [[canon:moa]].",
-      "notAvailable": "OpenRouter không có sẵn trong bảng kê khai provider hiện tại.",
+      "notAvailable": "OpenRouter không có sẵn trong bảng kê khai nhà cung cấp hiện tại.",
       "loading": "Đang tải danh mục OpenRouter...",
       "browsingVisibility": "Khả năng hiển thị duyệt OpenRouter",
-      "browsingVisibilityDescription": "Ẩn các nhóm provider hoặc các tuyến riêng lẻ khỏi trình duyệt mà không xóa hỗ trợ tuyến tùy chỉnh rõ ràng.",
+      "browsingVisibilityDescription": "Ẩn các nhóm nhà cung cấp hoặc các tuyến riêng lẻ khỏi trình duyệt mà không xóa hỗ trợ tuyến tùy chỉnh rõ ràng.",
       "counts": {
         "filtered": "{{shown}} được hiển thị, {{enabled}} đã bật",
         "default": "Đã bật {{enabled}} / {{total}}"
@@ -496,7 +659,7 @@
       "quickActions": {
         "showAll": "Hiển thị tất cả",
         "hideAll": "Ẩn tất cả",
-        "reset": "Cài lại"
+        "reset": "Đặt lại"
       },
       "searchPlaceholder": "Tìm kiếm không gian tên OpenRouter hoặc ID tuyến đường",
       "empty": "Không có tuyến OpenRouter nào khớp với tìm kiếm hiện tại.",
@@ -511,108 +674,35 @@
       "modelRow": {
         "visibilityAriaLabel": "Khả năng hiển thị của {{label}}"
       },
-      "inlineTitle": "Catalog visibility",
-      "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-      "showInlineAction": "Manage visibility",
-      "hideInlineAction": "Hide controls"
+      "inlineTitle": "Hiển thị danh mục",
+      "inlineDescription": "Ẩn không gian tên hoặc tuyến OpenRouter khi duyệt mà vẫn cho phép nhập tuyến trực tiếp.",
+      "showInlineAction": "Quản lý hiển thị",
+      "hideInlineAction": "Ẩn điều khiển",
+      "backToCatalog": "Quay lại danh mục OpenRouter",
+      "backToProviders": "Quay lại nhà cung cấp",
+      "catalogTitle": "Danh mục OpenRouter",
+      "rulesTitle": "Quy tắc"
     },
     "dataReset": {
       "title": "Đặt lại và dọn dẹp dữ liệu",
-      "description": "Xuất bản sao lưu thread, xóa lịch sử đã lưu hoặc đặt lại dữ liệu ADDOM cục bộ.",
-      "migrationTitle": "Di chuyển Thread đang hoạt động",
-      "migrationDescription": "Xuất trực tiếp chat đang hoạt động của bạn sang bản sao lưu JSON di động hoặc khôi phục lịch sử cục bộ.",
-      "exportCurrentThread": "Export Current Conversation",
-      "restoreFromJson": "Khôi phục từ JSON",
+      "description": "Xuất bản sao lưu cuộc trò chuyện, xóa lịch sử đã lưu hoặc đặt lại dữ liệu ADDOM cục bộ.",
+      "migrationTitle": "Xuất và nhập cuộc trò chuyện",
+      "migrationDescription": "Lưu cuộc trò chuyện đang mở vào tệp, hoặc nhập một cuộc trò chuyện bạn đã lưu trước đó.",
+      "exportNotice": "Bản xuất giữ nguyên nguồn và thông tin ghi công. Hãy dùng trong phạm vi điều khoản của nhà cung cấp.",
       "noActiveConversation": "Không có cuộc trò chuyện tích cực nào được chọn để xuất.",
       "localProfileResetTitle": "Đặt lại hồ sơ cục bộ",
-      "localProfileResetDescription": "Xóa API keys provider đã lưu hoặc đặt lại hoàn toàn profile cục bộ của ADDOM. Việc đặt lại toàn bộ sẽ xóa lịch sử cục bộ, models trong cache, tệp đính kèm và settings đã lưu, rồi khởi động lại app.",
-      "profile": "Hồ sơ:",
-      "providers": "Providers:",
-      "providersStored": "{{count}} được lưu trữ",
-      "memoryIndex": "Chỉ số b? nh?:",
-      "indexed": "Đã lập chỉ mục",
-      "empty": "Trống",
-      "settings": "Cài đặt:",
-      "present": "Hiện tại",
-      "attachments": "Tệp đính kèm:",
-      "cached": "Đã lưu vào bộ nhớ đệm",
-      "modelCache": "Bộ đệm Model:",
-      "mounted": "Đã gắn kết",
-      "providerBudget": {
-        "title": "Ngân sách Provider thích ứng",
-        "description": "Kiểm tra trạng thái ngân sách provider đã tìm hiểu và xóa lịch sử ngân sách thích ứng cũ mà không làm lộ các tiêu đề hoặc thông tin xác thực provider thô.",
-        "refresh": "Làm cho khỏe lại",
-        "total": "{{count}} đã học được",
-        "active": "{{count}} đang hoạt động",
-        "stale": "{{count}} cũ",
-        "expired": "{{count}} đã hết hạn",
-        "pruneEligible": "Sẵn sàng dọn dẹp {{count}}",
-        "lastObserved": "Quan sát lần cuối: {{value}}",
-        "lastResolved": "Giải quyết lần cuối: {{value}}",
-        "emptyState": "Chưa có hồ sơ ngân sách provider đã học nào được ghi lại cho hồ sơ này.",
-        "cleanupAction": "Dọn dẹp ngân sách đã học",
-        "resetAction": "Đặt lại ngân sách đã học",
-        "never": "Không bao giờ",
-        "recent": "Gần đây"
-      },
-      "spillover": {
-        "title": "Công cụ lan tỏa kết quả",
-        "description": "Kiểm tra việc lưu trữ kết quả tràn vẫn tồn tại của công cụ, cắt bớt các mục đã hết hạn và xóa gốc tràn mà không để lộ phần đầu ra thô.",
-        "refresh": "Làm cho khỏe lại",
-        "files": "Các tập tin {{count}}",
-        "zeroBytes": "0 B",
-        "bytesValue": "{{count}} {{unit}}",
-        "retentionValue": "Tệp {{files}} / {{bytes}} / {{days}} ngày",
-        "sessionCleanupAt": "Dọn dẹp phiên này: {{value}}",
-        "sessionCleanupResult": "Quá trình dọn dẹp phiên này đã xóa (các) tệp {{files}}/{{bytes}}.",
-        "sessionEmptyState": "Chưa có hoạt động dọn dẹp tràn nào được thực hiện trong phiên ứng dụng này.",
-        "emptyState": "Hiện tại không có tệp lan tỏa kết quả công cụ liên tục nào tồn tại cho cấu hình này.",
-        "cleanupAction": "Tỉa lan tràn",
-        "resetAction": "Tính lan tỏa rõ ràng",
-        "rootPath": "Gốc tràn: {{path}}",
-        "states": {
-          "none": "Không có trạng thái dọn dẹp phiên",
-          "sessionNone": "Không có dọn dẹp chạy phiên này",
-          "pruned": "cắt tỉa",
-          "prunedWithFailures": "Cắt tỉa với những thất bại",
-          "retentionExceeded": "Quá mức lưu giữ",
-          "prunedRetentionExceeded": "Cắt tỉa, giữ lại vẫn vượt quá",
-          "failed": "Dọn dẹp không thành công",
-          "cleared": "Đã xóa"
-        }
-      },
+      "localProfileResetDescription": "Xóa lịch sử cục bộ của ADDOM, khóa nhà cung cấp đã lưu, mô hình trong bộ nhớ đệm, tệp đính kèm và cài đặt, rồi khởi động lại ứng dụng.",
       "deleteSavedApiKeys": "Xóa khóa API đã lưu",
-      "resetLocalProfileAndRestart": "Đặt lại hồ sơ cục bộ và khởi động lại",
-      "importFallbackTitle": "Thread đã nhập khẩu",
+      "importFallbackTitle": "Cuộc trò chuyện đã nhập",
       "dialogs": {
         "deleteApiKeys": {
           "title": "Xóa API Keys",
-          "message": "Xóa tất cả khóa API được lưu trữ khỏi thiết bị này ngay bây giờ? Cuộc trò chuyện, b? nh?, artifacts và cài đặt sẽ vẫn còn. Điều này không thể hoàn tác được.",
+          "message": "Xóa tất cả khóa API được lưu trữ khỏi thiết bị này ngay bây giờ? Cuộc trò chuyện, bộ nhớ, artifacts và cài đặt sẽ vẫn còn. Điều này không thể hoàn tác được.",
           "confirm": "Xóa API Keys"
-        },
-        "cleanupProviderBudgets": {
-          "title": "Dọn dẹp ngân sách đã học",
-          "message": "Xóa hồ sơ ngân sách provider đã học không hợp lệ hoặc đã hết hạn sử dụng từ lâu? Hồ sơ hoạt động gần đây sẽ vẫn còn.",
-          "confirm": "Dọn dẹp"
-        },
-        "resetProviderBudgets": {
-          "title": "Đặt lại ngân sách đã học",
-          "message": "Xóa tất cả hồ sơ ngân sách provider đã học khỏi hồ sơ này? Thao tác này sẽ xóa lịch sử ngân sách thích ứng cho đến khi các quan sát mới được ghi lại.",
-          "confirm": "Đặt lại ngân sách"
-        },
-        "cleanupToolResultSpillover": {
-          "title": "Tỉa tràn",
-          "message": "Cắt bớt các tập tin lan tỏa kết quả của công cụ đã hết hạn hoặc vượt quá ngân sách từ hồ sơ này? Sự lan tỏa gần đây cần thiết bởi chính sách duy trì hiện tại sẽ vẫn còn.",
-          "confirm": "Tỉa tràn"
-        },
-        "resetToolResultSpillover": {
-          "title": "Xóa lan tỏa",
-          "message": "Xóa tất cả các tệp lan tỏa kết quả công cụ vẫn tồn tại khỏi hồ sơ này? Điều này không thay đổi chính sách lưu giữ và không thể hoàn tác.",
-          "confirm": "Xóa lan tỏa"
         },
         "deleteAllLocalData": {
           "title": "Xóa tất cả dữ liệu cục bộ",
-          "message": "Xóa toàn bộ dữ liệu cục bộ của ADDOM cho profile này và khởi động lại? Thao tác này sẽ xóa API keys, hội thoại, log của Memory, Artifacts, phiên dự án, tệp đính kèm trong cache, cache model cục bộ và settings. Hãy xuất mọi thứ bạn cần trước. Thao tác này không thể hoàn tác.",
+          "message": "Xóa toàn bộ dữ liệu cục bộ của ADDOM cho profile này và khởi động lại? Thao tác này sẽ xóa API keys, hội thoại, log của Memory, Artifacts, phiên dự án, tệp đính kèm trong cache, cache mô hình cục bộ và cài đặt. Hãy xuất mọi thứ bạn cần trước. Thao tác này không thể hoàn tác.",
           "confirm": "Xóa và khởi động lại"
         }
       },
@@ -620,51 +710,22 @@
         "deleteFailed": {
           "title": "Xóa không thành công"
         },
-        "refreshFailed": {
-          "title": "Làm mới không thành công",
-          "providerBudgetDefaultMessage": "Không thể làm mới bản tóm tắt ngân sách provider đã học.",
-          "spilloverDefaultMessage": "Không thể làm mới bản tóm tắt lan tỏa kết quả của công cụ."
-        },
         "localDataApiUnavailable": "Dữ liệu cục bộ API không có sẵn.",
         "apiKeysDeleted": {
           "title": "API Keys đã xóa",
           "message": "Các khóa API được lưu trữ đã bị xóa khỏi thiết bị này."
         },
         "deleteApiKeysFailed": "Không xóa được khóa API: {{message}}",
-        "refreshProviderBudgetFailed": "Không thể làm mới ngân sách provider đã học: {{message}}",
-        "refreshToolResultSpilloverFailed": "Không thể làm mới kết quả lan tỏa của công cụ: {{message}}",
-        "providerBudgetCleanupComplete": {
-          "title": "Dọn dẹp hoàn tất",
-          "message": "Đã xóa (các) hồ sơ ngân sách đã học {{count}}."
-        },
-        "providerBudgetCleanupFailed": "Không thể dọn sạch ngân sách provider đã học: {{message}}",
-        "toolResultSpilloverCleanupComplete": {
-          "title": "Cắt tỉa hoàn chỉnh",
-          "message": "Đã xóa (các) tệp tràn {{count}}."
-        },
-        "toolResultSpilloverCleanupFailed": "Không thể cắt bớt kết quả lan tỏa của công cụ: {{message}}",
         "resetFailed": {
           "title": "Đặt lại không thành công"
         },
         "deleteLocalDataFailed": "Không thể xóa dữ liệu cục bộ: {{message}}",
-        "providerBudgetResetComplete": {
-          "title": "Đặt lại hoàn tất",
-          "message": "Đã xóa (các) hồ sơ ngân sách đã học {{count}}."
-        },
-        "providerBudgetResetFailed": "Không thể đặt lại ngân sách provider đã học: {{message}}",
-        "toolResultSpilloverResetComplete": {
-          "title": "Đã xóa tràn",
-          "message": "Đã xóa (các) tệp tràn {{count}}."
-        },
-        "toolResultSpilloverResetFailed": "Không thể xóa kết quả lan tỏa của công cụ: {{message}}",
         "exportComplete": {
-          "title": "Xuất hoàn tất",
-          "copiedMessage": "Thread đã xuất. JSON được sao chép vào khay nhớ tạm và bắt đầu tải xuống.",
-          "downloadMessage": "Đã tạo bản xuất Thread và bắt đầu tải xuống."
+          "title": "Xuất hoàn tất"
         },
         "exportFailed": {
           "title": "Xuất không thành công",
-          "message": "Không thể xuất thread: {{message}}"
+          "message": "Không thể xuất cuộc trò chuyện: {{message}}"
         },
         "invalidJson": {
           "title": "JSON không hợp lệ",
@@ -672,18 +733,26 @@
         },
         "importComplete": {
           "title": "Nhập hoàn tất",
-          "messageOne": "Đã nhập thread \"{{title}}\" với sự kiện {{count}}.",
-          "messageOther": "Đã nhập thread \"{{title}}\" với các sự kiện {{count}}."
+          "messageOne": "Đã nhập cuộc trò chuyện \"{{title}}\" với sự kiện {{count}}.",
+          "messageOther": "Đã nhập cuộc trò chuyện \"{{title}}\" với các sự kiện {{count}}."
         },
         "importFailed": {
           "title": "Nhập không thành công",
-          "message": "Không thể nhập thread: {{message}}"
+          "message": "Không thể nhập cuộc trò chuyện: {{message}}"
+        },
+        "projectRequired": {
+          "message": "Không có dự án đang hoạt động nào được chọn",
+          "title": "Cần dự án"
+        },
+        "threadRequired": {
+          "message": "Chưa chọn cuộc trò chuyện đang hoạt động.",
+          "title": "Cần cuộc trò chuyện"
         }
       },
       "exportPreflight": {
-        "kicker": "Xuất trước chuyến bay",
+        "kicker": "Kiểm tra trước khi xuất",
         "title": "Nhắc nhở tuân thủ trước khi xuất",
-        "description": "Xuất khẩu Thread có thể mang theo được. Không sử dụng tính năng xuất cho quy trình chưng cất bị cấm, thu hoạch điểm chuẩn hoặc quy trình bỏ qua chính sách provider.",
+        "description": "Xuất khẩu Cuộc trò chuyện có thể mang theo được. Không sử dụng tính năng xuất cho quy trình chưng cất bị cấm, thu hoạch điểm chuẩn hoặc quy trình bỏ qua chính sách nhà cung cấp.",
         "preserveCitationsLabel": "Giữ nguyên các trích dẫn và siêu dữ liệu ghi công khi xuất",
         "preserveCitationsHint": "Được đề xuất cho providers/models với các thuật ngữ nhạy cảm về phân bổ.",
         "strictConfirmLabel": "Tôi xác nhận việc xuất này là dành cho quy trình làm việc tuân thủ các điều khoản trong phiên này.",
@@ -692,18 +761,21 @@
         "continueExport": "Tiếp tục xuất"
       },
       "importThread": {
-        "kicker": "Nhập khẩu Thread",
-        "title": "Nhập khẩu thread JSON",
-        "description": "Dán tải trọng thread đã xuất trước đó để nhập tải trọng đó vào dự án đang hoạt động.",
-        "fieldLabel": "Thread xuất JSON",
+        "kicker": "Nhập cuộc trò chuyện",
+        "title": "Nhập một cuộc trò chuyện",
+        "description": "Chọn tệp đã xuất từ ADDOM, hoặc dán nội dung của tệp. Cuộc trò chuyện được thêm vào dự án đang hoạt động.",
+        "fieldLabel": "Nội dung tệp",
         "placeholder": "{\"thread\": {...}, \"events\": [...]}",
         "importing": "Đang nhập khẩu...",
-        "confirm": "Nhập khẩu Thread"
-      }
+        "confirm": "Nhập cuộc trò chuyện"
+      },
+      "deleteApiKeysDescription": "Xóa mọi khóa API đã lưu trên thiết bị. Cuộc trò chuyện, bộ nhớ, hiện vật và cài đặt được giữ lại.",
+      "deleteShort": "Xóa khóa",
+      "exportShort": "Xuất",
+      "importShort": "Nhập…",
+      "resetShort": "Đặt lại và khởi động lại"
     },
     "updates": {
-      "title": "Cập nhật",
-      "description": "ADDOM tự động kiểm tra các bản cập nhật khi khởi chạy. Bạn kiểm soát thời điểm tải xuống và cài đặt các bản cập nhật.",
       "status": {
         "upToDate": "Cập nhật",
         "unavailable": "Bản dựng này không hỗ trợ cập nhật.",
@@ -721,7 +793,8 @@
       "actions": {
         "checkForUpdates": "Kiểm tra các bản cập nhật",
         "download": "Tải xuống v{{version}}",
-        "restartAndInstall": "Khởi động lại và cài đặt"
+        "restartAndInstall": "Khởi động lại và cài đặt",
+        "retryDownload": "Thử tải xuống lại"
       },
       "sidebar": {
         "labels": {
@@ -737,40 +810,47 @@
     },
     "about": {
       "title": "Về",
-      "tagline": "Trợ lý mã hóa AI đầu tiên tại địa phương | BYOK | Không đo từ xa",
-      "copyright": "Copyright (c) 2026 ADDOM contributors.",
-      "licenseLineOne": "Được cấp phép theo Giấy phép MIT.",
-      "licenseLineTwo": "Xem LICENSE để biết chi tiết.",
+      "tagline": "Không gian lập trình AI ưu tiên cục bộ · Khóa hoặc tài khoản của bạn · Không có đo lường từ nhà phát triển",
+      "copyright": "Bản quyền (c) 2026 JosPMSilva.",
+      "licenseLineOne": "Được cấp phép theo Mozilla Public License 2.0 (MPL-2.0).",
+      "feedback": "Phản hồi",
+      "feedbackDescription": "Báo lỗi hoặc câu trả lời không phù hợp của AI trên GitHub. Báo cáo được công khai, vì vậy đừng ghi thông tin riêng tư.",
+      "reportProblem": "Báo cáo sự cố",
+      "projectLicense": "Giấy phép dự án",
+      "correspondingSource": "Mã nguồn tương ứng",
       "openSourceNotices": "Thông báo nguồn mở",
       "thirdPartyInventory": "Khoảng không quảng cáo của bên thứ ba",
       "openLegalDocumentError": "Không thể mở tài liệu pháp lý.",
-      "legalDocumentsUnavailable": "Không có văn bản pháp luật: {{error}}"
+      "legalDocumentsUnavailable": "Không có văn bản pháp luật: {{error}}",
+      "license": "Giấy phép",
+      "thirdParty": "Phần mềm bên thứ ba",
+      "thirdPartyDescription": "Thông báo và danh mục đầy đủ các thành phần mã nguồn mở."
     },
     "openAiKnowledgeBase": {
-      "title": "Project knowledge",
-      "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+      "title": "Kiến thức dự án",
+      "description": "Tệp trong phạm vi dự án để truy xuất do OpenAI lưu trữ. Việc tải lên cần thao tác rõ ràng và các tệp thêm ở đây tách biệt với tệp đính kèm trò chuyện thông thường.",
       "notices": {
-        "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-        "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-        "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+        "addApiKey": "Thêm khóa API OpenAI để tải lên tệp kiến thức dự án.",
+        "accountModeUnsupported": "Kiến thức dự án hiện cần quyền truy cập bằng khóa API OpenAI. Chuyển nhà cung cấp sang chế độ khóa API để dùng bảng này.",
+        "projectRequired": "Mở dự án trước. Kiến thức dự án được giới hạn trong dự án đang hoạt động."
       },
       "projectScope": "Phạm vi dự án",
       "noActiveProjectSelected": "Không có dự án đang hoạt động nào được chọn",
-      "filesLabel": "Uploaded files",
+      "filesLabel": "Tệp đã tải lên",
       "storeLabel": "Cửa hàng:",
       "quickSetup": "Thiết lập nhanh",
-      "ready": "Ready",
-      "actionNeeded": "Action needed",
+      "ready": "Sẵn sàng",
+      "actionNeeded": "Cần thao tác",
       "nextStepLabel": "Bước tiếp theo:",
       "nextStep": {
         "addApiKey": "Thêm OpenAI API key.",
-        "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
+        "switchBackToApiKey": "Chuyển OpenAI sang chế độ khóa API. Kiến thức dự án hiện cần quyền truy cập bằng khóa API.",
         "openProjectWorkspace": "Mở một dự án workspace.",
         "uploadFiles": "Tải lên các tập tin bạn muốn có thể tìm kiếm được.",
-        "createVectorStore": "Prepare project knowledge storage.",
-        "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-        "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-        "readyForRetrieval": "Project knowledge is ready for retrieval."
+        "createVectorStore": "Chuẩn bị kho kiến thức dự án.",
+        "attachPendingOne": "Đính kèm {{count}} tệp đã tải lên vào kiến thức dự án.",
+        "attachPendingOther": "Đính kèm {{count}} tệp đã tải lên vào kiến thức dự án.",
+        "readyForRetrieval": "Kiến thức dự án đã sẵn sàng để truy xuất."
       },
       "quickFacts": {
         "key": "Chìa khóa:",
@@ -778,7 +858,7 @@
         "missing": "Mất tích",
         "access": "Truy cập:",
         "account": "Tài khoản",
-        "apiKey": "API key",
+        "apiKey": "Khóa API",
         "project": "Dự án:",
         "active": "Tích cực",
         "uploads": "Tải lên:",
@@ -786,54 +866,70 @@
       },
       "actions": {
         "refresh": "Làm cho khỏe lại",
-        "uploadFiles": "Upload files",
-        "reuseVectorStore": "Refresh project knowledge",
-        "createVectorStore": "Prepare project knowledge",
-        "attachFiles": "Attach files",
-        "attachFilesWithCount": "Attach files ({{count}})",
-        "deleteVectorStore": "Reset project knowledge",
-        "remove": "Di dời"
+        "uploadFiles": "Tải tệp lên",
+        "reuseVectorStore": "Làm mới kiến thức dự án",
+        "createVectorStore": "Chuẩn bị kiến thức dự án",
+        "attachFiles": "Đính kèm tập tin",
+        "attachFilesWithCount": "Đính kèm tệp ({{count}})",
+        "deleteVectorStore": "Đặt lại kiến thức dự án",
+        "remove": "Xóa"
       },
-      "uploadedFilesTitle": "Uploaded files",
-      "pendingAttachLabel": "Needs attach",
-      "emptyFiles": "No project knowledge files uploaded yet.",
+      "uploadedFilesTitle": "Tệp đã tải lên",
+      "pendingAttachLabel": "Cần đính kèm",
+      "emptyFiles": "Chưa có tệp kiến thức dự án nào được tải lên.",
       "fileState": {
         "attached": "Đính kèm",
-        "uploadedOnly": "Uploaded only"
+        "uploadedOnly": "Chỉ mới tải lên"
       },
-      "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly.",
-      "attachedFilesLabel": "Attached files"
+      "footerNotice": "Tệp thêm ở đây được lưu để truy xuất trong dự án. Tệp đính kèm trò chuyện thông thường vẫn ở cục bộ trừ khi bạn thêm chúng vào Kiến thức dự án một cách rõ ràng.",
+      "attachedFilesLabel": "Tệp đã đính kèm",
+      "feedback": {
+        "unavailableTitle": "Kiến thức dự án không khả dụng",
+        "apisUnavailable": "Các API kiến thức dự án không khả dụng.",
+        "uploadUnavailable": "Các API tải lên tệp kiến thức dự án không khả dụng.",
+        "failedTitle": "Lỗi kiến thức dự án",
+        "refreshFailed": "Không thể làm mới kiến thức dự án: {{error}}",
+        "prepareFailed": "Không thể chuẩn bị kiến thức dự án: {{error}}",
+        "uploadFailed": "Không thể tải lên các tệp kiến thức dự án: {{error}}",
+        "attachFailed": "Không thể đính kèm tệp vào kiến thức dự án: {{error}}",
+        "removeFailed": "Không thể xóa tệp khỏi kiến thức dự án: {{error}}",
+        "resetFailed": "Không thể đặt lại kiến thức dự án: {{error}}",
+        "noFilesTitle": "Không có tệp",
+        "removeTitle": "Xóa tệp khỏi kiến thức dự án",
+        "removeMessage": "Xóa tệp từ xa này trên OpenAI và loại bỏ tệp khỏi kiến thức dự án?\n\nThao tác này cũng loại bỏ tệp khỏi tính năng truy xuất trong dự án.",
+        "removeConfirm": "Xóa tệp",
+        "resetMessage": "Đặt lại kiến thức cho dự án này?\n\nCác tệp đã tải lên vẫn được lưu trữ trên OpenAI trừ khi bạn xóa từng tệp riêng lẻ."
+      }
     },
     "terminal": {
-      "title": "Terminal",
-      "description": "Giữ các mặc định terminal an toàn mà không thay đổi kiểu chữ toàn cục của ứng dụng.",
+      "title": "Thiết bị đầu cuối",
+      "description": "Chọn giao diện terminal và thư mục bắt đầu.",
       "fontSizeLabel": "Cỡ chữ",
-      "fontSizeDescription": "Cỡ chữ cơ bản của xterm cho các bề mặt terminal mới và đang hoạt động.",
+      "fontSizeDescription": "Cỡ chữ trong terminal mới và đang mở.",
       "fontFamilyLabel": "Họ phông chữ",
-      "fontFamilyDescription": "Chọn phông chữ terminal mà xterm sẽ dùng.",
-      "scrollbackLabel": "Số dòng scrollback",
-      "scrollbackDescription": "Lượng lịch sử terminal mà xterm giữ trong bộ nhớ.",
+      "fontFamilyDescription": "Phông chữ dùng trong terminal.",
+      "scrollbackLabel": "Dòng đầu ra được lưu",
+      "scrollbackDescription": "Số dòng đầu ra được giữ để cuộn xem lại.",
       "scrollbackHint": "dòng",
       "defaultShellLabel": "Shell mặc định",
       "defaultShellDescription": "Shell mặc định được dùng khi terminal mới không yêu cầu một shell cụ thể.",
-      "defaultCwdBehaviorLabel": "Hành vi cwd mặc định",
-      "defaultCwdBehaviorDescription": "Chọn nơi terminal mới bắt đầu khi không có cwd tường minh.",
+      "defaultCwdBehaviorLabel": "Thư mục bắt đầu",
+      "defaultCwdBehaviorDescription": "Nơi terminal mới bắt đầu khi không chỉ định thư mục.",
       "copyOnSelectionLabel": "Sao chép khi chọn",
       "copyOnSelectionDescription": "Sao chép vùng chọn của terminal vào clipboard ngay sau khi chọn văn bản.",
       "pasteConfirmationLabel": "Xác nhận dán lớn",
       "pasteConfirmationDescription": "Yêu cầu xác nhận cho thao tác dán nhiều dòng khi đạt tới số dòng này.",
-      "zeroDisablesHint": "0 sẽ tắt lời nhắc",
       "cwdBehavior": {
         "project_root": "Gốc dự án",
         "editor_folder": "Thư mục editor",
-        "session_cwd": "cwd phiên hiện tại"
+        "session_cwd": "Thư mục terminal hiện tại"
       },
       "fontFamilyOptions": {
         "geist_mono": "Geist Mono",
         "jetbrains_mono": "JetBrains Mono",
         "fira_code": "Fira Code",
         "cascadia_code": "Cascadia Code",
-        "system_mono": "System monospace"
+        "system_mono": "Phông đơn cách hệ thống"
       },
       "shellOptions": {
         "default": "Mặc định hệ thống",
@@ -845,108 +941,312 @@
         "git_bash": "Git Bash",
         "wsl": "WSL"
       },
-      "advancedDetailsTitle": "Terminal history and paste safety"
+      "advancedDetailsTitle": "Lịch sử thiết bị đầu cuối và an toàn khi dán",
+      "zeroTurnsOff": "0 sẽ tắt."
     },
     "appearanceMode": {
-      "description": "Choose a light or dark interface, or follow your system setting.",
-      "mode": "Color theme",
-      "modeDescription": "Updates the entire app, including editors and terminals.",
-      "selected": "Selected {{name}}",
-      "systemResolved": "System currently uses {{name}}.",
+      "description": "Chọn giao diện sáng hoặc tối, hoặc theo cài đặt hệ thống.",
+      "mode": "Giao diện màu",
+      "modeDescription": "Cập nhật toàn bộ ứng dụng, bao gồm trình soạn thảo và thiết bị đầu cuối.",
+      "systemResolved": "Hệ thống hiện dùng {{name}}.",
+      "scheduledResolved": "Đang dùng {{name}}.",
+      "schedule": {
+        "label": "Lịch",
+        "description": "Sáng trong khoảng giờ này và Tối thời gian còn lại, theo đồng hồ máy tính.",
+        "lightAt": "Sáng từ",
+        "darkAt": "Tối từ"
+      },
       "modes": {
-        "dark": "Dark",
-        "light": "Light",
-        "system": "System"
+        "dark": "Tối",
+        "light": "Sáng",
+        "system": "Hệ thống",
+        "scheduled": "Theo lịch"
+      },
+      "contrast": {
+        "label": "Độ tương phản",
+        "description": "Dịu thu hẹp khác biệt giữa các bảng. Cao làm rõ viền và chữ phụ.",
+        "options": {
+          "soft": "Dịu",
+          "standard": "Chuẩn",
+          "high": "Cao"
+        }
       }
     },
     "backgroundTone": {
-      "darkOnly": "Workspace tones are available when the resolved theme is Dark.",
-      "description": "Choose a gray workspace tone. Graphite matches the current ADDOM default.",
-      "tone": "Workspace tone",
-      "toneDescription": "Shifts the shared surface, panel, and border stack together.",
-      "selected": "Selected {{name}}",
+      "perModeDescription": "Chọn tông màu không gian làm việc. Tối và Sáng ghi nhớ tông riêng của từng chế độ; mặc định là {{name}}.",
+      "tone": "Tông màu không gian làm việc",
+      "darkTone": "Tông màu chủ đề tối",
+      "lightTone": "Tông màu chủ đề sáng",
+      "toneDescription": "Thay đổi đồng thời các bề mặt, bảng và đường viền dùng chung.",
       "tones": {
-        "obsidian": "Obsidian",
-        "charcoal": "Charcoal",
-        "graphite": "Graphite",
-        "slate": "Slate",
-        "ash": "Ash"
+        "obsidian": "Đá vỏ chai",
+        "charcoal": "Than",
+        "graphite": "Than chì",
+        "slate": "Đá phiến",
+        "ash": "Tro",
+        "smoke": "Khói",
+        "porcelain": "Sứ",
+        "paper": "Giấy",
+        "linen": "Vải lanh",
+        "mist": "Sương mù",
+        "stone": "Đá",
+        "pebble": "Sỏi"
       }
+    },
+    "accent": {
+      "description": "Màu cho vùng chọn, viền tiêu điểm, thẻ đang mở và nút chính. Mọi tùy chọn đều giữ chữ dễ đọc.",
+      "label": "Màu nhấn",
+      "hue": "Sắc độ",
+      "options": {
+        "neutral": "Trung tính",
+        "sage": "Xô thơm",
+        "amber": "Hổ phách",
+        "clay": "Đất sét",
+        "iris": "Diên vĩ",
+        "teal": "Xanh mòng két",
+        "custom": "Tùy chỉnh"
+      }
+    },
+    "syntaxScheme": {
+      "description": "Màu của mã trong trò chuyện và trình soạn thảo. Đồng bộ đi theo chủ đề, tông và màu nhấn của bạn.",
+      "label": "Bảng màu",
+      "hint": "Mọi bảng màu đều giữ mã dễ đọc trên nền của nó.",
+      "schemes": {
+        "matched": "Đồng bộ",
+        "github": "GitHub",
+        "one": "Atom One"
+      }
+    },
+    "fonts": {
+      "description": "Hệ thống dùng phông chữ của hệ điều hành. Nếu thiếu một phông, phông tiếp theo sẽ được dùng.",
+      "uiLabel": "Phông chữ giao diện",
+      "uiHint": "Trò chuyện, thanh bên, menu và cài đặt. Mặc định là phông chữ hệ thống (Segoe UI trên Windows).",
+      "codeLabel": "Phông chữ mã",
+      "codeHint": "Trình soạn thảo, cùng khối mã, mã nội dòng và lệnh trong trò chuyện.",
+      "default": "Mặc định",
+      "system": "Hệ thống"
+    },
+    "customColors": {
+      "description": "Tinh chỉnh từng màu. Màu tùy chỉnh được ưu tiên hơn tông, màu nhấn và độ tương phản, vì vậy hãy xem các nhãn tương phản.",
+      "toneColors": "Màu của {{tone}}",
+      "toneHint": "Mỗi tông giữ màu tùy chỉnh riêng. Chọn tông khác để chỉnh màu của tông đó.",
+      "customized": "{count, plural, other {Đã tùy chỉnh # màu}}",
+      "keys": {
+        "surface": "Nền",
+        "surfacePanel": "Bảng",
+        "surfaceTopBar": "Thanh trên cùng",
+        "surfaceHeader": "Tiêu đề",
+        "surfaceSidebar": "Danh sách dự án",
+        "surfaceSidePanel": "Bảng bên",
+        "surfaceBorder": "Viền",
+        "textPrimary": "Chữ chính",
+        "textSecondary": "Chữ phụ",
+        "textMuted": "Chữ mờ",
+        "accent": "Màu nhấn",
+        "success": "Thành công",
+        "warning": "Cảnh báo",
+        "danger": "Nguy hiểm"
+      },
+      "contrastHint": "Tỷ lệ tương phản; từ 4,5:1 trở lên là dễ đọc cho chữ (WCAG AA).",
+      "contrastPass": "Dễ đọc {{ratio}}:1",
+      "contrastLow": "Thấp {{ratio}}:1",
+      "resetColor": "Đặt lại",
+      "resetAll": "Đặt lại mọi màu tùy chỉnh",
+      "undo": "Hoàn tác",
+      "unreadable": "Với các màu này chữ sẽ khó đọc (dưới 3:1), nên chúng không được áp dụng hay lưu.",
+      "adjustedDark": "Đã làm tối thành {{color}} để chữ vẫn dễ đọc ở chủ đề tối.",
+      "adjustedLight": "Đã làm sáng thành {{color}} để chữ vẫn dễ đọc ở chủ đề sáng.",
+      "themeFile": "Tệp chủ đề",
+      "themeFileDescription": "Lưu tông, màu nhấn, độ tương phản, màu mã và màu tùy chỉnh để chia sẻ hoặc khôi phục sau. Không bao gồm chế độ sáng/tối.",
+      "export": "Xuất chủ đề…",
+      "import": "Nhập chủ đề…",
+      "exportDialogTitle": "Xuất chủ đề ADDOM",
+      "importDialogTitle": "Nhập chủ đề ADDOM",
+      "exported": "Đã lưu vào {{path}}",
+      "imported": "Đã áp dụng {{name}}",
+      "errors": {
+        "invalid_json": "Tệp đó không phải JSON hợp lệ.",
+        "not_a_theme": "Tệp đó không phải chủ đề ADDOM.",
+        "unsupported_version": "Chủ đề đó được tạo bằng phiên bản ADDOM mới hơn.",
+        "too_large": "Tệp đó quá lớn để là một chủ đề.",
+        "write_failed": "Không thể lưu chủ đề ở đó. Hãy chọn vị trí khác rồi thử lại.",
+        "read_failed": "Không thể đọc tệp đó. Hãy kiểm tra tệp vẫn còn rồi thử lại.",
+        "unreadable": "Màu tùy chỉnh của chủ đề đó sẽ làm chữ khó đọc, nên chủ đề không được áp dụng.",
+        "failed": "Không thể dùng tệp đó làm chủ đề."
+      },
+      "done": "Xong",
+      "edit": "Sửa màu"
+    },
+    "autoCompact": {
+      "placeholder": "Mặc định",
+      "unit": "token",
+      "invalid": "Nhập số token từ 4k đến 2m, ví dụ 300k, hoặc để trống để dùng mặc định.",
+      "saveFailed": "Không thể lưu. Hãy thử lại.",
+      "windowUnknown": "Chưa biết cửa sổ ngữ cảnh của mô hình này, vì vậy hãy nhập số token.",
+      "defaultWindow": "Mặc định: nén ở khoảng {{tokens}} token để chừa chỗ cho phản hồi.",
+      "defaultWindowOnly": "Mặc định: toàn bộ cửa sổ ngữ cảnh của mô hình.",
+      "defaultPriceStep": "Mặc định: khoảng {{tokens}} token, trước bậc giá cao hơn.",
+      "customHint": "Các tin nhắn cũ hơn sẽ được tóm gọn khi cuộc trò chuyện đạt đến kích thước này.",
+      "aboveWindow": "{{model}} nén muộn nhất ở {{max}} token, nên giá trị này sẽ nén ở đó.",
+      "sliderLabel": "{{provider}}: nén tại phần trăm này của cửa sổ ngữ cảnh",
+      "reset": "Dùng mặc định",
+      "windowSize": "{{model}} có cửa sổ ngữ cảnh {{window}} token."
+    },
+    "browser": {
+      "title": "Trình duyệt",
+      "description": "Trình duyệt bạn và tác tử dùng chung trong bảng bên.",
+      "searchEngineLabel": "Công cụ tìm kiếm",
+      "searchEngineDescription": "Nội dung gõ vào thanh địa chỉ mà không phải địa chỉ sẽ được tìm kiếm tại đây.",
+      "keepCookiesLabel": "Giữ cookie và dữ liệu trang web",
+      "keepCookiesDescription": "Được giữ cho từng luồng để bạn vẫn đăng nhập và trang giữ lại những gì đã lưu, hoặc bị xóa khi trình duyệt của luồng đóng. Áp dụng từ lần tiếp theo trình duyệt của một luồng khởi động.",
+      "keepCookiesAlways": "Luôn luôn",
+      "keepCookiesSession": "Khi trình duyệt đang mở",
+      "blockedSitesLabel": "Trang bị chặn",
+      "blockedSitesDescription": "Cả bạn và tác tử đều không thể mở các trang này hoặc tên miền con của chúng.",
+      "blockedSitesInvalid": "Nhập địa chỉ trang web, ví dụ example.com.",
+      "blockedSitesAdd": "Chặn",
+      "blockedSitesRemove": "Bỏ chặn {{site}}",
+      "deleteDataLabel": "Dữ liệu duyệt web",
+      "deleteDataDescription": "Cookie, dữ liệu trang web, tệp trong bộ nhớ đệm và lịch sử trang, trong mọi luồng.",
+      "deleteDataDone": "Đã xóa. Các trang web sẽ yêu cầu bạn đăng nhập lại.",
+      "deleteData": "Xóa…"
     }
   },
   "settings": {
     "categories": {
       "providers": {
-        "description": "Provider connections, model availability, and project knowledge controls when advanced OpenAI hosted tools are enabled."
+        "description": "Kết nối nhà cung cấp, tính khả dụng của mô hình và điều khiển kiến thức dự án khi công cụ OpenAI nâng cao được lưu trữ được bật."
       }
     },
     "sections": {
       "providers": {
         "apiKeys": {
-          "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+          "summary": "Lưu thông tin xác thực nhà cung cấp, dùng phương thức đăng nhập OpenAI được khuyến nghị và kiểm tra nhà cung cấp cục bộ."
         },
         "openAiKnowledgeBase": {
-          "title": "Project Knowledge",
-          "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+          "title": "Kiến thức dự án",
+          "summary": "Tệp trong phạm vi dự án để truy xuất qua OpenAI file_search khi công cụ được lưu trữ được bật trong cấu hình nâng cao."
         }
       }
     },
     "blocks": {
       "apiKeys": {
         "accessMethod": {
-          "label": "Sign in with",
-          "selectedAccount": "Using your OpenAI account.",
-          "selectedApiKey": "Using an API key."
+          "label": "Đăng nhập bằng"
         },
         "localProvider": {
-          "running": "Running - {{count}} model{{suffix}}"
-        },
-        "recommendedAccount": {
-          "title": "Recommended for OpenAI",
-          "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-          "action": "Use OpenAI account"
+          "running": "Đang chạy · mô hình: {{total}}"
         }
       },
       "openRouterCatalogVisibility": {
-        "inlineTitle": "Catalog visibility",
-        "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-        "showInlineAction": "Manage visibility",
-        "hideInlineAction": "Hide controls"
+        "inlineTitle": "Hiển thị danh mục",
+        "inlineDescription": "Ẩn không gian tên hoặc tuyến OpenRouter khi duyệt mà vẫn cho phép nhập tuyến trực tiếp.",
+        "showInlineAction": "Quản lý hiển thị",
+        "hideInlineAction": "Ẩn điều khiển"
       },
       "openAiKnowledgeBase": {
-        "title": "Project knowledge",
-        "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+        "title": "Kiến thức dự án",
+        "description": "Tệp trong phạm vi dự án để truy xuất do OpenAI lưu trữ. Việc tải lên cần thao tác rõ ràng và các tệp thêm ở đây tách biệt với tệp đính kèm trò chuyện thông thường.",
         "notices": {
-          "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-          "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-          "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+          "addApiKey": "Thêm khóa API OpenAI để tải lên tệp kiến thức dự án.",
+          "accountModeUnsupported": "Kiến thức dự án hiện cần quyền truy cập bằng khóa API OpenAI. Chuyển nhà cung cấp sang chế độ khóa API để dùng bảng này.",
+          "projectRequired": "Mở dự án trước. Kiến thức dự án được giới hạn trong dự án đang hoạt động."
         },
-        "filesLabel": "Uploaded files",
-        "attachedFilesLabel": "Attached files",
-        "ready": "Ready",
-        "actionNeeded": "Action needed",
-        "pendingAttachLabel": "Needs attach",
+        "filesLabel": "Tệp đã tải lên",
+        "attachedFilesLabel": "Tệp đã đính kèm",
+        "ready": "Sẵn sàng",
+        "actionNeeded": "Cần thao tác",
+        "pendingAttachLabel": "Cần đính kèm",
         "nextStep": {
-          "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
-          "createVectorStore": "Prepare project knowledge storage.",
-          "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-          "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-          "readyForRetrieval": "Project knowledge is ready for retrieval."
+          "switchBackToApiKey": "Chuyển OpenAI sang chế độ khóa API. Kiến thức dự án hiện cần quyền truy cập bằng khóa API.",
+          "createVectorStore": "Chuẩn bị kho kiến thức dự án.",
+          "attachPendingOne": "Đính kèm {{count}} tệp đã tải lên vào kiến thức dự án.",
+          "attachPendingOther": "Đính kèm {{count}} tệp đã tải lên vào kiến thức dự án.",
+          "readyForRetrieval": "Kiến thức dự án đã sẵn sàng để truy xuất."
         },
         "actions": {
-          "uploadFiles": "Upload files",
-          "reuseVectorStore": "Refresh project knowledge",
-          "createVectorStore": "Prepare project knowledge",
-          "attachFiles": "Attach files",
-          "attachFilesWithCount": "Attach files ({{count}})",
-          "deleteVectorStore": "Reset project knowledge"
+          "uploadFiles": "Tải tệp lên",
+          "reuseVectorStore": "Làm mới kiến thức dự án",
+          "createVectorStore": "Chuẩn bị kiến thức dự án",
+          "attachFiles": "Đính kèm tập tin",
+          "attachFilesWithCount": "Đính kèm tệp ({{count}})",
+          "deleteVectorStore": "Đặt lại kiến thức dự án"
         },
-        "uploadedFilesTitle": "Uploaded files",
-        "emptyFiles": "No project knowledge files uploaded yet.",
+        "uploadedFilesTitle": "Tệp đã tải lên",
+        "emptyFiles": "Chưa có tệp kiến thức dự án nào được tải lên.",
         "fileState": {
-          "uploadedOnly": "Uploaded only"
+          "uploadedOnly": "Chỉ mới tải lên"
         },
-        "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly."
+        "footerNotice": "Tệp thêm ở đây được lưu để truy xuất trong dự án. Tệp đính kèm trò chuyện thông thường vẫn ở cục bộ trừ khi bạn thêm chúng vào Kiến thức dự án một cách rõ ràng."
+      }
+    }
+  },
+  "usageGuide": {
+    "title": "Sử dụng ADDOM",
+    "description": "Hướng dẫn ngắn về dự án, cuộc trò chuyện và các thao tác hằng ngày.",
+    "guideBlock": {
+      "sectionTitle": "Hướng dẫn sử dụng",
+      "sectionDescription": "Hướng dẫn ngắn về dự án, cuộc trò chuyện và các thao tác hằng ngày.",
+      "openGuide": "Mở hướng dẫn"
+    },
+    "sections": {
+      "workspace-basics": {
+        "title": "Dự án và trò chuyện",
+        "items": [
+          "Thêm thư mục dự án bằng + ở đầu danh sách dự án, rồi bắt đầu cuộc trò chuyện bằng + bên cạnh dự án. Menu của cuộc trò chuyện cho phép đổi tên hoặc xóa nó.",
+          "Các biểu tượng ở góc trên bên trái chuyển giữa Trò chuyện, Trình soạn thảo, Sản phẩm tạo ra, Bộ nhớ và Cài đặt. Ctrl+Shift+P mở bảng lệnh, còn Ctrl+/ liệt kê mọi phím tắt."
+        ]
+      },
+      "chat-composer": {
+        "title": "Tin nhắn và chế độ",
+        "items": [
+          "Chọn nhà cung cấp, mô hình và mức nỗ lực bên dưới ô soạn tin. Dùng Execute để làm việc, Plan để chuẩn bị kế hoạch, hoặc Thinking để tìm hiểu một câu hỏi. Plan và Thinking có thể đọc và nghiên cứu nhưng không thay đổi dự án.",
+          "Thêm tệp hoặc hình ảnh bằng +. Enter để gửi; Shift+Enter để xuống dòng. Khi một lượt đang chạy, Enter thêm tin nhắn của bạn vào lượt đó, còn Tab xếp nó vào hàng chờ cho sau.",
+          "Gõ / để dùng lệnh như /compact hoặc /shortcuts, và @ để chỉ tới một tệp trong dự án."
+        ]
+      },
+      "plans-and-tasks": {
+        "title": "Kế hoạch và tiến độ",
+        "items": [
+          "Ở chế độ Plan, ADDOM viết một kế hoạch mà bạn có thể đọc trong bảng bên, yêu cầu sửa, và chạy bằng Triển khai. Kế hoạch được lưu trong dự án tại .addom/plans/.",
+          "Trong công việc dài, mô hình giữ một danh sách việc kèm ghi chú phía trên ô soạn tin. Bạn có thể dừng một lượt bất cứ lúc nào; “Tiếp tục trong ô soạn tin” sẽ tiếp tục lượt đó."
+        ]
+      },
+      "execution-and-terminal": {
+        "title": "Phê duyệt và lệnh",
+        "items": [
+          "Chọn Ask, Autonomy hoặc Full access tại Quyền trên thanh tiêu đề trò chuyện; lựa chọn chỉ áp dụng cho luồng hiện tại. Ask chạy các chỉnh sửa dự án và lệnh an toàn, và hỏi trước các thao tác rủi ro, truy cập mạng hoặc bất cứ thứ gì ngoài dự án. Autonomy chạy lệnh của dự án mà không hỏi thường lệ. Full access chạy lệnh trực tiếp và yêu cầu xác nhận khi bạn chuyển sang.",
+          "Đọc chính xác yêu cầu trên thẻ phê duyệt trước khi cho phép. Xóa hoặc di chuyển tệp ngoài dự án luôn được hỏi ở mọi chế độ.",
+          "Hiện bảng trên thanh tiêu đề trò chuyện mở bảng bên: thay đổi, kế hoạch, ghi chú, lệnh và tác nhân của cuộc trò chuyện, cùng Git, thiết bị đầu cuối và các trang trình duyệt. Lệnh hiển thị đầu ra của một lệnh và có thể dừng lệnh."
+        ]
+      },
+      "editor-and-reviews": {
+        "title": "Tệp và bản sửa đổi",
+        "items": [
+          "Mở tệp trong Trình soạn thảo và nhấn Ctrl+S để lưu. Nếu tệp đã đổi ở nơi khác, hãy chọn tải lại hoặc ghi đè.",
+          "Nhãn nhánh trên thanh tiêu đề trò chuyện mở Git để xem lại, đưa vào stage và commit. Thay đổi trong bảng bên cho biết một lượt đã đổi những gì, còn Sản phẩm tạo ra lưu các bản sửa đổi của từng tệp để so sánh hoặc khôi phục; xóa lịch sử của một tệp ở đó không xóa tệp."
+        ]
+      },
+      "memory-and-continuity": {
+        "title": "Hướng dẫn và ngữ cảnh",
+        "items": [
+          "Bộ nhớ › Hướng dẫn chứa các quy tắc của bạn: ADDOM.md cho mọi dự án, cùng AGENTS.md (chia sẻ) và ADDOM.md (riêng tư, không đưa vào Git) của dự án. Chúng được gửi kèm mỗi lượt. Khi bạn nêu một quy tắc lâu dài trong trò chuyện, ADDOM sẽ lưu lại và trích nguyên văn lời bạn.",
+          "Vòng tròn trong ô soạn tin cho biết cuộc trò chuyện dùng bao nhiêu cửa sổ ngữ cảnh. Trước khi đầy, ADDOM tóm tắt phần việc trước và tiếp tục; /compact làm việc đó ngay, còn Cài đặt › Nhà cung cấp › Tự động nén quyết định khi nào."
+        ]
+      },
+      "providers-and-agents": {
+        "title": "Nhà cung cấp và tác nhân",
+        "items": [
+          "Trong Cài đặt › Nhà cung cấp, chọn Tiếp tục với ChatGPT để dùng gói ChatGPT, hoặc lưu khóa API cho bất kỳ nhà cung cấp nào. Mô hình cục bộ từ Ollama cũng dùng được.",
+          "Mô hình có thể khởi chạy tác nhân hỗ trợ cho từng phần riêng của nhiệm vụ và hiển thị công việc của chúng trong lượt. Các vai trò đã lưu trong Cài đặt › Tác nhân quy định mô hình và quyền truy cập của tác nhân hỗ trợ; chọn một vai trò từ nút tác nhân trong ô soạn tin để giao việc."
+        ]
+      },
+      "settings-and-data": {
+        "title": "Cài đặt và dữ liệu",
+        "items": [
+          "Cài đặt gồm ngôn ngữ, giao diện và phông chữ, nhà cung cấp, tác nhân, thiết bị đầu cuối, trình duyệt và an toàn.",
+          "Trong Dữ liệu, xuất cuộc trò chuyện đang mở hoặc nhập một cuộc trò chuyện, xóa khóa API đã lưu, hoặc đặt lại dữ liệu cục bộ của ADDOM. Hãy đọc phần xác nhận trước khi xóa bất cứ thứ gì."
+        ]
       }
     }
   }

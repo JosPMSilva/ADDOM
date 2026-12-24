@@ -191,3 +191,18 @@ test('progressive execution writer surfaces a deferred timer persistence failure
     lifecycle: 'completed',
   }), /simulated persistence failure/)
 })
+
+test('a second of streamed reasoning rewrites the stored row at most twice and the end keeps all of it', () => {
+  assert.ok(PROGRESSIVE_EXECUTION_PERSIST_INTERVAL_MS >= 1_000 && PROGRESSIVE_EXECUTION_PERSIST_INTERVAL_MS <= 2_000)
+  const { clock, persisted, writer } = createWriterHarness()
+  let text = ''
+  for (let sequence = 1; sequence <= 50; sequence += 1) {
+    text += `word${sequence} `
+    writer.write('execution_reasoning_chunk', { content: text, sequence })
+    clock.advance(20)
+  }
+  assert.ok(persisted.length <= 2, `rewrites in one second: ${persisted.length}`)
+  writer.settle({ reasoningContent: text, reasoningSequence: 50, lifecycle: 'failed' })
+  assert.equal(persisted.at(-1).payload.content, text)
+  assert.equal(persisted.at(-1).payload.lifecycle, 'failed')
+})

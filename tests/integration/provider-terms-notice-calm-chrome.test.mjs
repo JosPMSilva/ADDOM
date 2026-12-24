@@ -45,7 +45,8 @@ test('ProviderTermsNoticeModal calm B: tonal shell, short copy, no checkbox or d
   assert.match(html, /Open terms/)
   assert.match(html, /Cancel/)
   assert.match(html, /bg-surface-panel/)
-  assert.match(html, /bg-surface-panel-muted-strong/)
+  assert.match(html, /data-ui="provider-terms-backdrop"/)
+  assert.match(html, /bg-primary-fill /)
 
   assert.doesNotMatch(html, /Provider notice/)
   assert.doesNotMatch(html, /Review terms before using/)

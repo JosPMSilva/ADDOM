@@ -81,10 +81,7 @@ test('required agent delegation is inserted as a valid tool exchange before the 
         args.history.push({ role: 'tool', content: 'bounded tool result' })
         return {
           handled: true,
-          pendingSynthesisMessages: [
-            { role: 'system', content: 'Review-only synthesis guidance.' },
-            { role: 'user', content: '<delegation_evidence>bounded</delegation_evidence>' },
-          ],
+          pendingDelegationDirective: 'Repair the delegation.',
         }
       },
     },
@@ -105,6 +102,5 @@ test('required agent delegation is inserted as a valid tool exchange before the 
     'assistant',
     'tool',
     'system',
-    'user',
   ])
 })

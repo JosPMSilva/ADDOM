@@ -1,141 +1,128 @@
 {
-  "shell": {
-    "badges": {
-      "projectRootSet": "projecthoofdset",
-      "projectRootMissing": "projectroot ontbreekt",
-      "languageSystem": "taal: systeem",
-      "languageNamed": "taal: {{label}}",
-      "updatesNamed": "updates: {{status}}",
-      "updatesIdle": "updates inactief",
-      "uiScale": "ui{{percent}}%{{modeSuffix}}",
-      "uiScaleAutoSuffix": "auto",
-      "typographyScale": "tekst {{percent}}%",
-      "providersCount": "{{count}} providers",
-      "configuredCount": "{{count}} geconfigureerd",
-      "noProvidersConfigured": "geen providers geconfigureerd",
-      "permissionMode": "toestemming: {{mode}}",
-      "liveStreamOn": "livestream aan",
-      "liveStreamOff": "livestream uit",
-      "debugVisible": "debug zichtbaar",
-      "debugHidden": "foutopsporing verborgen",
-      "compressionOn": "compressie aan",
-      "compressionOff": "compressie uit",
-      "threshold": "drempel {{value}}",
-      "globalMemoryContextOn": "globale geheugenscontext aan",
-      "globalMemoryContextOff": "globale geheugenscontext uit",
-      "enabled": "ingeschakeld",
-      "disabled": "gehandicapt",
-      "rolesCount": "{{count}}-rollen",
-      "tier": "niveau: {{tier}}",
-      "projectSelected": "project geselecteerd",
-      "noActiveProject": "geen actief project",
-      "threadSelected": "gesprek geselecteerd",
-      "noActiveThread": "geen actieve gesprek"
-    }
-  },
   "categories": {
     "general": {
       "label": "Algemeen",
-      "description": "Language, product guidance, updates, and app information."
+      "description": "Taal, productinformatie, updates en appinformatie."
     },
     "appearance": {
       "label": "Vormgeving",
-      "description": "Choose a theme, interface density, reading scale, and workspace tone."
+      "description": "Kies een thema, interfacedichtheid, tekstgrootte en werkruimtetint."
     },
     "terminal": {
       "label": "Terminal",
-      "description": "Configure terminal type, shell, working folder, and interaction behavior."
+      "description": "Stel lettertype, shell, werkmap en interactiegedrag van de terminal in."
     },
     "agents": {
       "label": "Agenten",
-      "description": "Set persistent instructions and manage Subagent roles."
+      "description": "Stel blijvende instructies in en beheer rollen van subagenten."
     },
     "providers": {
-      "label": "Providers",
-      "description": "Provider connections, credentials, OpenAI account access, and Project Knowledge when enabled."
+      "label": "Aanbieders",
+      "description": "Meld je aan bij accounts, sla API-sleutels op en controleer lokale modellen."
     },
     "toolsSafety": {
-      "label": "Safety",
-      "description": "Execution mode and concise guardrail behavior."
+      "label": "Veiligheid",
+      "description": "Uitvoeringsmodus, beveiligingen en altijd toegestane opdrachten."
     },
     "dataPrivacy": {
-      "label": "Data",
-      "description": "Export, restore, delete, or reset local ADDOM data."
+      "label": "Gegevens",
+      "description": "Exporteer, importeer, verwijder of reset lokale ADDOM-gegevens."
+    },
+    "browser": {
+      "label": "Browser",
+      "description": "Zoekmachine, cookies, geblokkeerde sites en browsegegevens."
     }
   },
   "sections": {
     "general": {
-      "instructions": {
-        "title": "Gebruikshandleiding",
-        "summary": "Open de in-app-gids voor huidig ​​gedrag, standaardveiligheidsinstellingen en workflows."
-      },
       "language": {
-        "title": "Taal",
-        "summary": "Select the ADDOM app language."
+        "title": "Taal"
       },
       "projectFolder": {
         "title": "Projectmap",
         "summary": "Kies de actieve projectroot voor bestandshulpmiddelen en shell-opdrachten."
       },
-      "assistantPrompt": {
-        "title": "Custom instructions",
-        "summary": "Add persistent guidance to each chat turn."
-      },
       "uiScaling": {
-        "title": "UI-schalen",
-        "summary": "Adjust shell density and chat text size."
-      },
-      "updates": {
-        "title": "Updates",
-        "summary": "Controleer, download en installeer ADDOM-updates."
+        "title": "Grootte en zoom"
       },
       "about": {
-        "title": "Over",
-        "summary": "Versie- en build-informatie."
+        "title": "Over"
       },
       "terminal": {
-        "title": "Terminal",
-        "summary": "Set terminal font, shell, start folder, and copy behavior."
+        "title": "Terminal"
       },
       "appearanceMode": {
-        "title": "Theme",
-        "summary": "Choose light, dark, or system appearance."
+        "title": "Thema"
       },
       "backgroundTone": {
-        "title": "Background",
-        "summary": "Choose a gray workspace tone."
+        "title": "Achtergrond"
+      },
+      "accent": {
+        "title": "Accent"
+      },
+      "syntaxScheme": {
+        "title": "Codemarkering"
+      },
+      "fonts": {
+        "title": "Lettertypen"
+      },
+      "customColors": {
+        "title": "Eigen kleuren"
+      },
+      "fontsAndCode": {
+        "title": "Lettertypen en code"
       }
     },
     "providers": {
       "apiKeys": {
-        "title": "API Keys",
-        "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+        "title": "API-sleutels",
+        "summary": "Sleutels worden versleuteld en blijven op dit apparaat."
       },
       "openAiKnowledgeBase": {
-        "title": "Project Knowledge",
-        "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+        "title": "Projectkennis",
+        "summary": "Projectbestanden voor OpenAI file_search wanneer gehoste tools in de geavanceerde configuratie zijn ingeschakeld."
+      },
+      "autoCompact": {
+        "title": "Automatische verdichting",
+        "summary": "Als een gesprek deze grootte bereikt, worden oudere berichten samengevat zodat het model ruimte houdt om verder te werken. In de chat doet /auto-compact hetzelfde."
+      },
+      "accounts": {
+        "title": "Accounts",
+        "summary": "Meld je aan met je abonnement, of gebruik een API-sleutel."
+      },
+      "local": {
+        "title": "Lokaal",
+        "summary": "Modellen die op deze computer draaien."
       }
     },
     "toolsSafety": {
       "executionMode": {
-        "title": "Uitvoeringsmodus",
-        "summary": "Choose how much ADDOM should pause before running tools."
+        "title": "Uitvoeringsmodus"
       },
       "commandSafety": {
-        "title": "Guardrails",
-        "summary": "Hard guardrails and first-risky-use behavior."
+        "title": "Beveiliging"
+      },
+      "alwaysAllowed": {
+        "title": "Altijd toegestane opdrachten",
+        "description": "Opdrachten waarvoor je bij een goedkeuring \"Altijd toestaan\" hebt gekozen. Ze worden in hun project zonder vragen uitgevoerd. Verwijder er een om weer gevraagd te worden.",
+        "empty": "Er zijn geen altijd toegestane opdrachten.",
+        "currentProject": "Huidig project",
+        "remove": "Verwijderen",
+        "removeAria": "{{command}} niet langer altijd toestaan"
       }
     },
     "moa": {
+      "policy": {
+        "title": "Delegeren"
+      },
       "agents": {
-        "title": "Agent roles",
-        "summary": "Configure agent roles, models, skills, and instructions."
+        "title": "Agentrollen",
+        "summary": "Stel agentrollen, modellen, vaardigheden en instructies in."
       }
     },
     "dataPrivacy": {
       "resetCleanup": {
-        "title": "Resetten en opruimen",
-        "summary": "Exporteer/importeer gesprek JSON en voer een opschoning uit op het bereik gesprek, project of workspace."
+        "title": "Resetten en opruimen"
       }
     }
   },
@@ -143,16 +130,10 @@
     "permissionRow": {
       "alwaysOn": "Altijd aan",
       "toggleSetting": "Schakel instelling",
-      "unavailable": "Niet beschikbaar",
-      "clickToDisable": "Klik om uit te schakelen",
-      "clickToEnable": "Klik om in te schakelen"
+      "unavailable": "Niet beschikbaar"
     }
   },
   "alerts": {
-    "executionModeSaveFailed": {
-      "title": "Opslaan in uitvoeringsmodus mislukt",
-      "message": "ADDOM could not persist the selected access mode. The UI was reset to the last saved value."
-    },
     "languageSaveFailed": {
       "title": "Taal opslaan mislukt",
       "message": "ADDOM kan de geselecteerde app-taal niet behouden."
@@ -166,27 +147,18 @@
       "message": "ADDOM kan de geselecteerde UI-schaalinstellingen niet behouden."
     },
     "appearanceSaveFailed": {
-      "title": "Theme Save Failed",
-      "message": "ADDOM could not persist the selected theme."
+      "title": "Thema opslaan mislukt",
+      "message": "ADDOM kon het gekozen thema niet opslaan."
     },
     "backgroundToneSaveFailed": {
-      "title": "Background Tone Save Failed",
-      "message": "ADDOM could not persist the selected background tone."
+      "title": "Achtergrondtint opslaan mislukt",
+      "message": "ADDOM kon de gekozen achtergrondtint niet opslaan."
     },
     "backgroundToneRestartRequired": {
-      "message": "The running ADDOM main process did not acknowledge the new background tone. Restart the app so the main process reloads the updated settings handlers."
+      "message": "Het actieve hoofdproces van ADDOM heeft de nieuwe achtergrondtint niet bevestigd. Herstart de app om de bijgewerkte instellingenverwerking te laden."
     }
   },
   "blocks": {
-    "instructions": {
-      "title": "Gebruikshandleiding",
-      "description": "Bekijk het huidige gedrag van de ADDOM, de standaardveiligheidsinstellingen en de workflowbegeleiding.",
-      "guideLabel": "In-app-gids",
-      "guideVersion": "Versie {{version}}",
-      "guideUpdated": "{{date}} bijgewerkt",
-      "openGuide": "Gids openen",
-      "note": "Gebruik deze handleiding als snel naslagwerk voor hoe de chat-modi, goedkeuringen, geheugen, [[canon:artifacts]] en [[canon:moa]] zich momenteel gedragen."
-    },
     "projectFolder": {
       "title": "Projecthoofdmap",
       "description": "Kies de actieve projectroot die ADDOM gebruikt voor bestandshulpmiddelen en shell-opdrachten.",
@@ -196,131 +168,110 @@
     },
     "executionMode": {
       "title": "Uitvoeringsmodus",
-      "description": "Secundair oppervlak voor de standaardmodus [[canon:ask]] / [[canon:autonomy]] / [[canon:full_access]] die wordt gebruikt bij het uitvoeren van beurten.",
-      "noticeLabel": "[[canon:info]]",
-      "currentDefault": "Huidige standaard:",
+      "description": "Elk gesprek houdt zijn eigen modus; wijzig deze met de moduskiezer in de chatkop.",
       "mode": {
         "ask": "[[canon:ask]]",
         "autonomy": "[[canon:autonomy]]",
         "fullAccess": "[[canon:full_access]]"
       },
       "summary": {
-        "ask": "De uitvoeringsbeurten gaan normaal door voor workspace-veilige acties en pauzeren wanneer risicovollere netwerk-, installatie- of host-beïnvloedende stappen goedkeuring vereisen.",
-        "autonomy": "Execute-beurten kunnen binnen de workspace Guardrails werken zonder routinematige bevestiging. Harde blokkades en acties buiten bereik blijven expliciet zichtbaar.",
-        "fullAccess": "Voer beurten automatisch goedkeurende tools uit voor deze sessie, terwijl expliciete harde beleidsontkenningen nog steeds gevaarlijke paden blokkeren."
+        "ask": "Projectbewerkingen en veilige opdrachten worden automatisch uitgevoerd. Vraagt toestemming voor riskante acties, netwerktoegang of toegang buiten het project.",
+        "autonomy": "Voert projectopdrachten zonder routinematige vragen uit. Vraagt bij het eerste netwerkgebruik of de eerste installatie in de projectsessie; toegang buiten het project en beschermde wijzigingen blijven toestemming vragen.",
+        "fullAccess": "[[canon:full_access]] kan zonder bevestiging destructieve opdrachten uitvoeren, globaal installeren en verhoogde rechten aanvragen. Verwijderen of verplaatsen buiten het project vraagt elke keer om goedkeuring, in elke modus; de tijdelijke systeemmap is uitgezonderd bij [[canon:full_access]]. Beschermde locaties en verboden bewerkingen blijven geblokkeerd."
       },
-      "notice": "Bij het uitvoeren van beurten wordt deze opgeslagen standaard gebruikt. De Plan- en Thinking-modus houden dezelfde standaard zichtbaar in chat, maar voeren tools niet blindelings uit."
-    },
-    "assistantPrompt": {
-      "title": "Custom instructions",
-      "description": "Add persistent guidance to each chat turn.",
-      "placeholder": "Voorbeeld: geef de voorkeur aan TypeScript. Houd codewijzigingen minimaal en test eerst. Gebruik Tailwind niet.",
-      "save": "Save instructions"
+      "defaultLabel": "Standaard voor nieuwe gesprekken"
     },
     "language": {
       "title": "Taal",
-      "description": "Kies de app-taal ADDOM alleen voor UI-oppervlakken van de renderer.",
+      "description": "Kies de taal van de ADDOM-interface.",
       "appLanguage": "App-taal",
-      "systemDefaultDescription": "De systeemstandaard volgt de taal van uw besturingssysteem. Assistent-antwoorden, [[canon:backend]]-gedrag, opdrachten en technische tokens blijven canoniek Engels.",
-      "savedSetting": "Opgeslagen instelling",
-      "currentRendererLocale": "Huidige landinstelling van de renderer",
-      "systemResolvedNotice": "Uw systeemtaal wordt momenteel omgezet in {{label}}. Als die landinstelling nog niet is verzonden, valt ADDOM terug naar het Engels.",
+      "systemDefaultDescription": "De systeemstandaard volgt de taal van je besturingssysteem. Antwoorden van de assistent hangen af van je verzoek; opdrachtuitvoer kan een andere taal gebruiken.",
+      "systemResolvedNotice": "Volgt je systeem: {{label}}.",
       "validationOnlyNotice": "{{label}} is een validatielandinstelling. Het blijft verborgen voor de normale release-instellingen en mag alleen worden ingeschakeld tijdens lokalisatiecontroles.",
       "savedOnlyNotice": "{{label}} is opgeslagen, maar ADDOM levert momenteel alleen Engelse rendererstrings. De gebruikersinterface blijft in het Engels totdat die landinstelling wordt verzonden."
     },
     "apiKeys": {
       "title": "API Keys en identiteiten",
-      "description": "Configureer externe provider-referenties en identiteiten. Voor lokale providers zoals Ollama zijn mogelijk geen sleutels nodig.",
-      "noProviders": "Er is geen providers beschikbaar om te configureren.",
-      "cursor": {
-        "accountMethod": "Cursor account",
-        "runtimeReady": "Runtime {{version}} is ready",
-        "runtimeMissing": "Cursor Agent runtime is not installed.",
-        "installRuntime": "Install runtime",
-        "installingRuntime": "Installing runtime",
-        "checkRuntime": "Check runtime",
-        "executionScope": "Composer 2.5 runs in Chat Execute with Full Access.",
-        "accountConnected": "Cursor account connected",
-        "accountDisconnected": "Cursor account not connected",
-        "connect": "Connect account",
-        "disconnect": "Disconnect",
-        "disconnectTitle": "Disconnect Cursor?",
-        "disconnectMessage": "ADDOM will stop using this Cursor account until you reconnect. Your API key and project files are unchanged.",
-        "apiKeyLabel": "Cursor API key",
-        "actionFailed": "Cursor could not complete this action."
-      },
-      "loginErrors": {
-        "callbackPortInUse": "De lokale OpenAI-inlog-callback-poort is al in gebruik. Probeer het aanmeldingsproces opnieuw of sluit het conflicterende proces en probeer het opnieuw.",
-        "consentDenied": "De browsertoestemmingsstap OpenAI is geannuleerd of geweigerd. Start het aanmeldingsproces opnieuw om het opnieuw te proberen.",
-        "callbackNotCompleted": "De OpenAI-browseraanmelding heeft de localhost-callback niet voltooid. Probeer het aanmeldingsproces opnieuw en beëindig de toestemming voordat u terugkeert naar ADDOM.",
-        "browserOpenFailed": "ADDOM kan de OpenAI-inlogpagina niet automatisch openen. Gebruik Browser opnieuw openen of Login-link kopiëren.",
-        "missingAuthUrl": "De OpenAI-inloglink is niet langer beschikbaar. Start het inlogproces opnieuw om een ​​nieuwe browserlink aan te vragen.",
-        "bridgeProcessExited": "De lokale Codex runtime stopte tijdens het wachten op de browsercallback OpenAI. Start het inlogproces opnieuw.",
-        "loginTimedOut": "Er is een time-out opgetreden bij de OpenAI-inlogstroom voordat de browsercallback was voltooid. Start het aanmeldingsproces opnieuw om het opnieuw te proberen."
-      },
-      "loginAlerts": {
-        "unavailable": "OpenAI Accountaanmelding niet beschikbaar",
-        "callbackPortInUse": "Lokale terugbelpoort bezet",
-        "consentDenied": "Browsertoestemming geweigerd",
-        "callbackNotCompleted": "Browser terugbellen onvolledig",
-        "browserOpenFailed": "Browser starten mislukt",
-        "missingAuthUrl": "Inloglink niet beschikbaar",
-        "bridgeProcessExited": "Codex Runtime Gestopt",
-        "loginTimedOut": "Login-time-out"
-      },
+      "description": "Configureer externe aanbieder-referenties en identiteiten. Voor lokale aanbieders zoals Ollama zijn mogelijk geen sleutels nodig.",
+      "noProviders": "Geen aanbieders beschikbaar om in te stellen.",
       "account": {
-        "connected": "OpenAI-accountsessie is verbonden.",
-        "waitingForCallback": "Voltooi het inloggen en geef toestemming in de browser en keer terug nadat de localhost-callback is voltooid.",
-        "waitingForBrowser": "ADDOM wacht tot het inlogproces van de browser begint.",
-        "notCompleted": "Het inloggen op het OpenAI-account is nog niet voltooid.",
-        "storedKeyInactive": "Opgeslagen API key blijft beschikbaar maar inactief.",
-        "preparingRuntime": "Codex runtime voorbereiden",
         "reconnect": "Maak opnieuw verbinding",
-        "continueInBrowser": "Ga verder in de browser",
-        "openBrowserAgain": "Open de browser opnieuw",
-        "copyLoginLink": "Kopieer de inloglink",
         "copiedLink": "Gekopieerde link"
       },
       "accessMethod": {
-        "label": "Sign in with",
-        "apiKey": "API key",
-        "openAiAccount": "OpenAI-rekening",
-        "selectedAccount": "Using your OpenAI account.",
-        "selectedApiKey": "Using an API key."
+        "label": "Aanmelden met",
+        "apiKey": "API-sleutel",
+        "chatgptPlan": "ChatGPT-abonnement"
       },
       "localProvider": {
-        "label": "Lokaal provider",
         "downloadTitle": "{{name}} downloaden",
-        "running": "Running - {{count}} model{{suffix}}",
-        "notRunning": "Niet actief"
+        "notRunning": "Niet actief",
+        "modelCount": "Modellen: {{total}}"
       },
       "removeDialog": {
         "title": "Verwijder API Key",
         "message": "API key verwijderen voor {{name}}?",
         "confirm": "Sleutel verwijderen"
       },
-      "disconnectDialog": {
-        "title": "Ontkoppel het OpenAI-account",
-        "message": "De opgeslagen OpenAI-accountsessie voor dit ADDOM-profiel verbreken?",
-        "confirm": "Verbreek de verbinding"
-      },
       "copyFailed": {
-        "title": "Kopiëren mislukt",
-        "message": "ADDOM kan de aanmeldingslink van het OpenAI-account niet naar het klembord kopiëren."
+        "title": "Kopiëren mislukt"
       },
       "apiKeyInput": {
         "placeholder": "Plak uw API key...",
+        "inputLabel": "{{name}}-API-sleutel",
         "save": "Sleutel opslaan",
-        "getKeyTitle": "Koop API key van {{name}}"
+        "saveFor": "{{name}}-sleutel opslaan",
+        "getKeyTitle": "Koop API key van {{name}}",
+        "getKey": "Sleutel ophalen"
       },
-      "configured": "Geconfigureerd",
       "saved": "Opgeslagen",
       "replaceKey": "Sleutel vervangen",
-      "recommendedAccount": {
-        "title": "Recommended for OpenAI",
-        "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-        "action": "Use OpenAI account"
-      }
+      "replaceKeyFor": "Sleutel voor {{name}} vervangen",
+      "removeKeyFor": "Sleutel voor {{name}} verwijderen",
+      "status": {
+        "connected": "Verbonden",
+        "notConnected": "Niet verbonden",
+        "signingIn": "Bezig met aanmelden",
+        "keySaved": "Sleutel opgeslagen",
+        "notSet": "Niet ingesteld",
+        "running": "Actief"
+      },
+      "chatgptPlan": {
+        "addImageKey": "Sleutel toevoegen",
+        "imageKeyMissing": "Met het ChatGPT-abonnement heeft het maken van afbeeldingen een OpenAI API-sleutel nodig en wordt het daarop gefactureerd. Chats blijven op je abonnement.",
+        "imageKeySaved": "Met het ChatGPT-abonnement wordt het maken van afbeeldingen gefactureerd op je opgeslagen OpenAI API-sleutel.",
+        "continue": "Doorgaan met ChatGPT",
+        "using": "ChatGPT-abonnement in gebruik",
+        "switched": "Overgeschakeld naar dit account",
+        "accountMenu": "Account",
+        "accountMenuLabel": "ChatGPT-accounts",
+        "switchTo": "Wisselen",
+        "signOutOthers": "Afmelden bij andere accounts",
+        "signOutOthersTitle": "Afmelden bij andere accounts",
+        "signOutOthersMessage": "{count, plural, one {# ander ChatGPT-account uit ADDOM verwijderen? Het account in gebruik blijft aangemeld.} other {# andere ChatGPT-accounts uit ADDOM verwijderen? Het account in gebruik blijft aangemeld.}}",
+        "waiting": "Rond het aanmelden af in je browser.",
+        "workspaceHint": "Gebruik de werkruimte die je eerder hebt gekoppeld. Kies Account toevoegen voor een ander account of een andere werkruimte.",
+        "copyLink": "Aanmeldlink kopiëren",
+        "copyFailed": "ADDOM kon de aanmeldlink niet kopiëren.",
+        "account": "ChatGPT-account",
+        "signInAgain": "Deze aanmelding is verlopen. Meld je opnieuw aan om je abonnement te blijven gebruiken.",
+        "addAccount": "Account toevoegen",
+        "signOut": "Afmelden",
+        "signOutTitle": "Afmelden bij ChatGPT",
+        "signOutMessage": "{{email}} uit ADDOM verwijderen? Je kunt je altijd opnieuw aanmelden.",
+        "use": "Gebruiken",
+        "welcomeTitle": "Je gebruikt je ChatGPT-abonnement",
+        "welcomeMessage": "Toegestaan gebruik in ADDOM loopt nu via je ChatGPT-abonnement. Je kunt het beheren in de ChatGPT-instellingen.",
+        "welcomeDismiss": "Begrepen"
+      },
+      "keyHintTitle": "Opgeslagen sleutel",
+      "keyCheck": {
+        "works": "Ingesteld",
+        "rejected": "Geweigerd door OpenAI",
+        "unreachable": "Kon niet controleren"
+      },
+      "usage": "Gebruik",
+      "usageTitle": "Gebruik en kosten bekijken bij OpenAI"
     },
     "chatTypography": {
       "title": "Chattekst",
@@ -333,25 +284,23 @@
       "notice": "De schaal geldt voor de toegewezen teksttokens die al worden gebruikt in gebruikersberichten, orchestrator-uitvoer, agents, de uitvoeringsstroom en chat-gerelateerde kaarten."
     },
     "uiScaling": {
-      "description": "Beheer de ADDOM shell-dichtheid en chat-tekstschaling vanaf één plek.",
-      "appShellDensity": "App shell-dichtheid",
-      "appShellDensityDescription": "De [[canon:auto]]-modus volgt de effectieve viewport na het schalen van het besturingssysteem. De [[canon:manual]]-modus pint een shell-dichtheid over beeldschermen.",
-      "effective": "Effectief {{percent}}%",
-      "auto": "[[canon:auto]]",
-      "manual": "[[canon:manual]]",
-      "autoModeDescription": "De [[canon:auto]]-modus houdt de shell-geometrie uitgelijnd in 1080p- en 4K-opstellingen door te reageren op de daadwerkelijke CSS-viewport.",
-      "manualModeDescription": "De [[canon:manual]]-modus is handig als u één vaste shell-dichtheid wilt, ongeacht de schermschaal.",
-      "shellScale": "Shell schaal",
-      "shellScaleDescription": "Hiermee wordt de shell-geometrie tokens die wordt gebruikt door de zijbalk, gesprek-lade, [[canon:moa]]-rail en chat-inhoudsbreedte geschaald.",
-      "chatTypographyScale": "Tekstschaal",
-      "chatTypographyScaleDescription": "Pas de chattekstgrootte samen met de shelldichtheid aan zodat beide lagen samen af te stemmen zijn.",
-      "range": "Bereik {{min}}% tot {{max}}%",
+      "description": "Maak alles groter of kleiner, kies hoe compact de indeling is en stel de tekstgrootte in de chat in.",
+      "applicationZoom": "Applicatiezoom",
+      "applicationZoomDescription": "Vergroot de hele interface. Gebruik {{modifier}} + plus, min of 0 om in te zoomen, uit te zoomen of te herstellen.",
+      "applicationZoomSaveFailed": "De applicatiezoom kon niet worden opgeslagen. Probeer het opnieuw.",
+      "density": "Interfacedichtheid",
+      "densityDescription": "Hoeveel ruimte de zijbalk, panelen en chatkolom innemen. Lager is compacter.",
+      "matchDisplay": "Aanpassen aan mijn scherm",
+      "matchDisplayOn": "Past zich aan schermgrootte en systeemschaal aan. Nu {{percent}}%.",
+      "matchDisplayOff": "Gebruikt op elk scherm de grootte die je kiest.",
+      "chatTypographyScale": "Tekstgrootte",
+      "chatTypographyScaleDescription": "Grootte van chatberichten en het invoervak.",
       "reset": "Opnieuw instellen",
-      "notice": "Verankerde panelen blijven uitgelijnd omdat de breedtes en inhoudsrails van de shell schalen op basis van dezelfde gedeelde instellingen model in plaats van onafhankelijk in te klappen."
+      "resetTo": "Terugzetten naar {{percent}}%"
     },
     "commandSafety": {
       "title": "Guardrails en diagnostiek",
-      "description": "Hard guardrails stay on in all access modes. [[canon:ask]], [[canon:autonomy]], and [[canon:full_access]] only change when approvals interrupt a turn.",
+      "description": "Vaste veiligheidsregels blijven actief in alle toestemmingsmodi. [[canon:ask]], [[canon:autonomy]] en [[canon:full_access]] bepalen alleen wanneer goedkeuringen een beurt onderbreken.",
       "common": {
         "unknown": "onbekend"
       },
@@ -359,7 +308,7 @@
         "readFile": "Bestanden lezen",
         "writeFile": "Bestanden schrijven",
         "listDirectory": "Lijst met mappen",
-        "searchCode": "Zoekcode",
+        "searchCode": "Code doorzoeken",
         "applyArtifactRevision": "Artefactrevisies toepassen",
         "toolOperation": "Gereedschap bediening",
         "projectReadonlyShell": "Voer project-alleen-lezen shell-opdrachten uit",
@@ -372,54 +321,76 @@
       },
       "riskyActionApprovals": {
         "title": "Goedkeuringen voor risicovolle acties",
-        "description": "De eerste risicovolle netwerkophaalacties en installaties van projectafhankelijkheden kunnen tijdens deze app-sessie voor het actieve project worden onthouden. Paden buiten de workspace, destructieve acties, globale installaties en verhoogde hosttoegang vereisen nog steeds expliciete goedkeuring.",
-        "activeProjectScope": "Bereik van actieve projectsessie:",
-        "noActiveWorkspace": "Nog geen actieve workspace gedetecteerd. Sessiegerichte risicovolle actie geheugen start zodra een projectroot geopend is."
+        "activeProjectScope": "Bereik van actieve projectsessie",
+        "noActiveWorkspace": "Nog geen actieve workspace gedetecteerd. Sessiegerichte risicovolle actie geheugen start zodra een projectroot geopend is.",
+        "everyModeTerm": "Elke modus",
+        "gitTerm": "Git-metadata",
+        "rules": {
+          "ask": "Vraagt vóór elke riskante actie.",
+          "autonomy": "Doet routinematig projectwerk zelf. Vraagt de eerste keer dat een riskante netwerk- of installatiestap voorkomt.",
+          "fullAccess": "Voert destructieve opdrachten, globale installaties en verhoogde hoststappen uit zonder te vragen.",
+          "everyMode": "Iets buiten het project verwijderen of verplaatsen vraagt elke keer ([[canon:full_access]] mag de tijdelijke systeemmap gebruiken). Beschermde locaties en verboden bewerkingen blijven geblokkeerd.",
+          "git": "Wijzigingen vereisen goedkeuring in [[canon:ask]] en [[canon:autonomy]]."
+        }
       },
-      "modeEffect": {
-        "title": "Effect van modus",
-        "description": "[[canon:ask]] pauzeert bij risicovolle acties. [[canon:autonomy]] laat normaal workspace-werk doorgaan en onderbreekt alleen bij het eerste risicovolle netwerk-/installatiegebruik of bij strikte Guardrails-blokkades. [[canon:full_access]] keurt normale uitvoering automatisch goed, terwijl expliciete hard-deny-beleidsuitkomsten blijven blokkeren."
-      }
+      "productionDescription": "Vaste veiligheidsregels blijven in alle machtigingsmodi actief. Goedkeuringen veranderen alleen wanneer een beurt voor risicogevoelige acties pauzeert.",
+      "productionTitle": "Veiligheidsregels"
     },
     "moaAgents": {
-      "title": "Agent roles",
-      "description": "Create and manage the agent roles ADDOM can delegate work to.",
+      "title": "Agentrollen",
+      "description": "De assistent van ADDOM kan eigen agents voor een taak maken; opgeslagen rollen zijn optionele voorinstellingen.",
       "roles": {
         "guidance": "Rolnamen moeten uniek zijn. Rol-ID's worden gegenereerd en zijn onveranderlijk.",
         "idLabel": "ID:",
         "writesLabel": "schrijft:",
         "templateLabel": "sjabloon:",
-        "edit": "Bewerking",
+        "edit": "Bewerken",
         "delete": "Verwijderen",
         "newRole": "Nieuwe agentrol",
-        "addRole": "+ Agentrol toevoegen",
+        "addRole": "Rol toevoegen",
+        "providerNotSetUp": "Provider niet ingesteld",
         "removeDialog": {
           "title": "Agentrol verwijderen",
           "message": "Deze agentrol verwijderen?",
           "confirm": "Rol verwijderen"
         },
-        "editRoleTitle": "Edit agent role",
-        "addRoleTitle": "Add agent role",
-        "namePlaceholder": "Role name (e.g. Security Reviewer)",
-        "providerPlaceholder": "Select provider...",
-        "modelPlaceholder": "Select model...",
-        "modelIdPlaceholder": "Model ID (e.g. gpt-4o)",
-        "openRouterRoutePlaceholder": "Or enter a custom OpenRouter route ID",
-        "sourceTemplateLabel": "Source template:",
-        "hideAdvancedInstructions": "Hide advanced role instructions",
-        "showAdvancedInstructions": "Advanced role instructions",
-        "instructionsPlaceholder": "Optional instructions for this agent role (max 2000 chars)",
-        "saveChanges": "Save changes",
-        "addRoleAction": "Add role"
+        "namePlaceholder": "Rolnaam (bijv. Beveiligingsbeoordelaar)",
+        "providerPlaceholder": "Selecteer een aanbieder...",
+        "modelPlaceholder": "Selecteer een model...",
+        "modelIdPlaceholder": "Model-ID (bijv. gpt-4o)",
+        "openRouterRoutePlaceholder": "Of voer een aangepaste OpenRouter-route-ID in",
+        "instructionsPlaceholder": "Optionele instructies voor deze agentrol (max. 2000 tekens)",
+        "saveChanges": "Wijzigingen opslaan",
+        "addRoleAction": "Rol toevoegen",
+        "canWriteFiles": "Mag bestanden wijzigen",
+        "canWriteFilesDescription": "De wijzigingen worden nagekeken voordat ze je project bereiken.",
+        "searchModels": "Modellen zoeken…",
+        "noModelMatches": "Geen modellen komen overeen met je zoekopdracht.",
+        "skills": "Vaardigheden",
+        "blankRole": "Lege rol",
+        "effortLabel": "Redeneerinspanning",
+        "effortHint": "als de assistent er geen kiest",
+        "effortDefault": "Standaardinspanning",
+        "blankRoleDescription": "Begin met lege velden.",
+        "create": "Maken",
+        "starterDescription": "Een vooraf ingevulde rol die je kunt aanpassen voordat je hem toevoegt.",
+        "effortHintSentence": "Gebruikt als de assistent er geen instelt.",
+        "fromTemplate": "Uit de sjabloon {{name}}",
+        "instructionsLabel": "Rolinstructies",
+        "instructionsOptional": "Optioneel. Toegevoegd aan elke taak die deze rol krijgt.",
+        "instructionsSet": "{{count}} tekens",
+        "namePlaceholderShort": "bijv. Beveiligingsreviewer",
+        "providerNotSetUpHint": "{{name}} is niet ingesteld op dit apparaat. Voeg een sleutel toe of meld je aan bij Providers om uit de modellen te kiezen.",
+        "removeRole": "Rol verwijderen"
       },
       "templateGallery": {
         "loading": "Vaardighedencatalogus laden...",
         "title": "Vaardigheidscatalogus",
         "skillCount": "{{count}}-vaardigheden",
-        "searchPlaceholder": "Zoekvaardigheden...",
-        "clearSearch": "Duidelijk zoeken naar vaardigheden",
-        "searchResults": "{{count}} resultaat{{suffix}} voor \"{{query}}\"{{categorySuffix}}",
-        "inCategory": "in {{category}}",
+        "searchPlaceholder": "Vaardigheden zoeken...",
+        "clearSearch": "Zoekopdracht voor vaardigheden wissen",
+        "searchResults": "Resultaten voor ‘{{query}}’{{categorySuffix}}: {{total}}",
+        "inCategory": "in categorie {{category}}",
         "emptySearch": "Er zijn geen vaardigheden die overeenkomen met uw zoekopdracht.",
         "canWrite": "Kan schrijven",
         "readOnly": "Alleen-lezen",
@@ -432,7 +403,7 @@
           "frontend": "[[canon:frontend]]",
           "backend": "[[canon:backend]]",
           "quality": "Kwaliteit",
-          "engineering": "Engineering",
+          "engineering": "Techniek",
           "devops": "DevOps",
           "testing": "Testen",
           "content": "Inhoud",
@@ -440,52 +411,244 @@
           "performance": "Prestatie",
           "desktop": "Bureaublad",
           "general": "Algemeen"
+        },
+        "skills": {
+          "security-web-owasp": {
+            "label": "OWASP-webbeveiligingsauditor",
+            "description": "Alleen-lezen beoordelaar met focus op OWASP voor risico’s in web, renderer, IPC, authenticatie, invoer en blootstelling van gegevens."
+          },
+          "api-security-reviewer": {
+            "label": "Beveiligingsbeoordelaar voor API en IPC",
+            "description": "Alleen-lezen beoordelaar van beveiligingscontracten voor API’s, IPC, de preload-bridge, tools en aanroepen naar aanbieders."
+          },
+          "react-specialist": {
+            "label": "Specialist React-renderer",
+            "description": "React-beoordelaar voor de statusstroom in de renderer, hooks, renderkosten, effecten op toegankelijkheid en bundelgrootte."
+          },
+          "css-ui-polish": {
+            "label": "Expert in CSS- en UI-afwerking",
+            "description": "UI-specialist voor responsieve lay-out, designtokens, animatie, overloop en visuele consistentie."
+          },
+          "node-backend-reviewer": {
+            "label": "Beoordelaar Node-runtime",
+            "description": "Beoordelaar voor Node en het Electron-mainproces: asynchrone juistheid, opruimen van resources, bestandssysteemveiligheid en procesleven."
+          },
+          "database-reviewer": {
+            "label": "Beoordelaar SQLite en gegevensintegriteit",
+            "description": "Beoordelaar van SQLite-schema’s, migraties, transacties, de vorm van query’s en de integriteit van lokale opslag."
+          },
+          "typescript-strictness": {
+            "label": "Auditor voor types en contracten",
+            "description": "Controleert de duidelijkheid van TypeScript-/JavaScript-contracten, schemagrenzen, runtimevalidatie en onveilige type-aannames."
+          },
+          "error-handling-reviewer": {
+            "label": "Beoordelaar foutafhandeling",
+            "description": "Beoordelaar van foutgrenzen, duidelijke diagnoses, nieuwe pogingen, zichtbare fouten en ingeslikte fouten."
+          },
+          "refactoring-agent": {
+            "label": "Agent voor gerichte refactoring",
+            "description": "Specialist in kleine refactorings die het gedrag behouden en SRP en leesbaarheid verbeteren; stelt wijzigingen voor en voert ze alleen uit als agents bestanden mogen wijzigen."
+          },
+          "dependency-auditor": {
+            "label": "Auditor van afhankelijkheden",
+            "description": "Beoordelaar van afhankelijkheden op beveiliging, bundelgrootte, risico van native runtimes, licenties en onderhoud van pakketten."
+          },
+          "electron-specialist": {
+            "label": "Specialist Electron-runtime",
+            "description": "Electron-specialist voor grenzen tussen main, preload en renderer, veilige IPC, packaging, updates en het gedrag van de desktopapp."
+          },
+          "test-coverage-analyst": {
+            "label": "Analist testdekking",
+            "description": "Vindt waardevolle hiaten in tests en schrijft deterministische regressietests als hij bestanden mag wijzigen."
+          },
+          "migration-planner": {
+            "label": "Migratieplanner",
+            "description": "Plant migraties van framework, afhankelijkheden, schema of architectuur, met impact, volgorde en terugdraairisico."
+          },
+          "i18n-reviewer": {
+            "label": "Beoordelaar internationalisatie",
+            "description": "Controleert i18n-sleutels, ICU-placeholders, taaldekking, het gedrag van de pseudo-locale en hardgecodeerde interfacetekst."
+          },
+          "git-workflow-agent": {
+            "label": "Git-workflowagent",
+            "description": "Alleen-lezen Git-assistent voor het samenvatten van diffs, commitgrenzen, branchnamen en PR-beschrijvingen."
+          },
+          "seo-auditor": {
+            "label": "Auditor voor SEO en websemantiek",
+            "description": "Auditor voor SEO en semantische HTML op openbare pagina’s, documentatiesites, landingspagina’s en metadata-rijke oppervlakken."
+          },
+          "copywriting-reviewer": {
+            "label": "Beoordelaar UX-teksten",
+            "description": "UX-writingbeoordelaar voor producttekst, foutmeldingen, lege staten, labels, tooltips en zichtbare diagnoses."
+          },
+          "memory-leak-hunter": {
+            "label": "Geheugenlekjager",
+            "description": "Onderzoekt lekken in listeners, timers, abonnementen, caches, streams, observers en langlevende Electron-status."
+          },
+          "api-design-reviewer": {
+            "label": "Beoordelaar API- en contractontwerp",
+            "description": "Beoordelaar van consistentie, compatibiliteit en ontwikkelaarservaring van API’s voor IPC, preload, tools, instellingen en modules."
+          },
+          "documentation-writer": {
+            "label": "Documentatieschrijver",
+            "description": "Schrijft nauwkeurige, beknopte documentatie, runbooks, migratienotities, API-referenties en overdrachten op basis van de broncode."
+          },
+          "ui-ux-reviewer": {
+            "label": "UI/UX-beoordelaar",
+            "description": "Alleen-lezen UX-beoordelaar voor duidelijke workflows, hiërarchie, interactiestatussen, toegankelijkheid en een verzorgd product."
+          },
+          "vite-build-specialist": {
+            "label": "Specialist Vite-build",
+            "description": "Specialist in de Vite-build van de renderer, de devserver, assets, plugins, omgevingsvariabelen en de samenwerking met Electron-packaging."
+          },
+          "agent-skill-designer": {
+            "label": "Ontwerper van agent-skills",
+            "description": "Ontwerpt gerichte agentrollen, skill-metadata, triggers, uitvoercontracten en MoA-delegatie-instructies."
+          },
+          "tool-surface-architect": {
+            "label": "Architect van het tooloppervlak",
+            "description": "Architect voor het beschikbaar stellen van tools aan agents, capaciteitscatalogi, activatiestatus, tokenbudgetten en pariteit tussen aanbieders."
+          },
+          "security-reviewer": {
+            "label": "Beveiligingsbeoordelaar",
+            "description": "Op bewijs gebaseerde beoordelaar voor misbruikbare kwetsbaarheden, onveilige vertrouwensaannames, autorisatiefouten en blootstelling van gevoelige gegevens."
+          },
+          "correctness-reviewer": {
+            "label": "Beoordelaar juistheid",
+            "description": "Alleen-lezen beoordelaar voor logische fouten, geschonden invarianten, randgevallen, verouderde status, gelijktijdigheid en regressierisico."
+          },
+          "performance-analyst": {
+            "label": "Prestatieanalist",
+            "description": "Meetgerichte analist voor kritieke paden, geheugengroei, dubbel werk, payloadkosten en schaalknelpunten."
+          },
+          "test-author": {
+            "label": "Testauteur",
+            "description": "Specialist in gerichte regressie-, contract-, integratie- en grenstests; schrijft de tests alleen als agents bestanden mogen wijzigen."
+          },
+          "docs-dx-writer": {
+            "label": "Schrijver voor docs en DX",
+            "description": "Op de broncode gebaseerde schrijver voor ontwikkelaarsdocumentatie, migratienotities, runbooks, installatie en probleemoplossing."
+          },
+          "systematic-debugger": {
+            "label": "Systematische debugger",
+            "description": "Onderzoeker van de grondoorzaak die reproduceert, isoleert, hypotheses rangschikt, bewijs controleert en bevestigde fouten herstelt."
+          },
+          "accessibility-auditor": {
+            "label": "Toegankelijkheidsauditor",
+            "description": "Alleen-lezen, op WCAG gerichte auditor voor semantiek, toetsenbordbediening, focus, schermlezers, contrast, animatie en formulieren."
+          },
+          "architecture-reviewer": {
+            "label": "Architectuurbeoordelaar",
+            "description": "Alleen-lezen beoordelaar van eigenaarschapsgrenzen, afhankelijkheidsrichting, koppeling, contracten en ontwerpsamenhang op lange termijn."
+          },
+          "codebase-explorer": {
+            "label": "Verkenner van de codebase",
+            "description": "Snelle alleen-lezen verkenner die eigenaarschap, uitvoerpaden, contracten, tests en waarschijnlijke wijzigingsplekken vindt zonder brede wijzigingen voor te stellen."
+          },
+          "implementation-engineer": {
+            "label": "Implementatie-engineer",
+            "description": "Algemene uitvoeringsagent voor afgebakende functies en fixes die productiecode, tests en end-to-end-verificatie vereisen."
+          },
+          "release-readiness-reviewer": {
+            "label": "Beoordelaar release-gereedheid",
+            "description": "Alleen-lezen releasepoortbeoordelaar voor acceptatiedekking, migraties, packaging, uitrol, terugdraaien, observeerbaarheid en operationeel risico."
+          },
+          "product-requirements-analyst": {
+            "label": "Analist productvereisten",
+            "description": "Analist tussen product en engineering die doelen en rommelige input omzet in afgebakend gedrag, acceptatiecriteria, statussen en open beslissingen."
+          },
+          "data-pipeline-engineer": {
+            "label": "Engineer datapijplijnen",
+            "description": "Dataspecialist voor inname, transformatie, schema-evolutie, idempotentie, herkomst, kwaliteit en herstel in batch- of streamingpaden."
+          },
+          "llm-evaluation-engineer": {
+            "label": "Engineer LLM-evaluatie",
+            "description": "Specialist in het evalueren van modelgebaseerde functies, agenttrajecten, toolgedrag, beoordelaars, datasets en regressiedrempels."
+          },
+          "multi-agent-coordinator": {
+            "label": "Multi-agentcoördinator",
+            "description": "Coördineert het opdelen van complex werk in niet-overlappende agenttaken met afhankelijkheden, eigenaarschap, stopvoorwaarden en integratiepunten."
+          },
+          "provider-runtime-investigator": {
+            "label": "Onderzoeker providerruntime",
+            "description": "Providerbrede onderzoeker voor authenticatie, modelmogelijkheden, de vorm van verzoeken, streaminggebeurtenissen, tooloppervlakken en pariteitsfouten."
+          }
         }
       },
       "runtime": {
-        "title": "Agent settings",
-        "description": "Control delegation and capacity without changing your saved roles.",
-        "enabled": "Enable agents",
-        "disabled": "Agent delegation is disabled.",
-        "summary": "{{profile}} capacity · {{count}} active at once",
-        "delegation": "Agent delegation",
-        "delegationEnabled": "ADDOM can delegate work to the roles below.",
-        "delegationDisabled": "Roles stay available to configure while delegation is off.",
-        "profile": "Capacity",
-        "profileDescription": "Sets sensible limits for parallel and nested agents.",
-        "advanced": "Advanced limits",
-        "advancedSummary": "{{count}} active · depth {{depth}}",
-        "fanoutConfirmationThreshold": "Ask before launching more than",
-        "agentsUnit": "agents",
-        "providerOverrides": "Provider overrides",
-        "noProviderOverrides": "No provider-specific limits.",
-        "addProviderOverride": "Add provider override…",
-        "removeOverride": "Remove",
-        "discard": "Discard",
-        "saveChanges": "Save changes",
-        "isolationDescription": "Agent file changes stay isolated until the orchestrator integrates them.",
+        "title": "Agentinstellingen",
+        "description": "Beheer delegatie en capaciteit zonder je opgeslagen rollen te wijzigen.",
+        "enabled": "Agenten inschakelen",
+        "disabled": "Agentdelegatie is uitgeschakeld.",
+        "delegation": "Agentdelegatie",
+        "delegationEnabled": "De assistent kan taken aan agenten overdragen.",
+        "delegationDisabled": "Rollen kunnen worden ingesteld terwijl delegatie is uitgeschakeld.",
+        "advanced": "Geavanceerde grenzen",
+        "fanoutConfirmationThreshold": "Bevestiging vragen bij meer dan",
+        "agentsUnit": "agenten",
+        "providerOverrides": "Aanbiederafwijkingen",
+        "noProviderOverrides": "Geen aanbiedergebonden grenzen.",
+        "removeOverride": "Verwijderen",
+        "discard": "Verwerpen",
+        "saveChanges": "Wijzigingen opslaan",
+        "isolationDescription": "Bestandswijzigingen van agents blijven apart tot de assistent ze controleert en toepast.",
         "limits": {
-          "maxLiveAgents": "Active at once",
-          "maxDepth": "Nesting depth",
-          "maxDescendants": "Agents per run",
-          "maxTotalTokens": "Token budget",
-          "maxCostUsd": "Cost budget",
-          "maxDurationMs": "Time budget"
-        }
-      }
+          "maxDepth": "Nestingsdiepte",
+          "maxDescendants": "Agents per verzoek",
+          "maxCostUsd": "Kostenlimiet per beurt"
+        },
+        "units": {
+          "agents": "agents",
+          "levels": "niveaus",
+          "usd": "USD"
+        },
+        "writeAccess": "Agents mogen bestanden wijzigen",
+        "writeAccessDescription": "De assistent bepaalt welke taken bestanden mogen wijzigen en controleert wijzigingen van agenten voordat hij ze toepast.",
+        "subagentStep": "Subagenten per taak",
+        "subagentStepDescription": "Hoeveel subagenten je agents voor één taak mogen starten.",
+        "subagentSteps": {
+          "off": "Uit",
+          "plus_1": "+1",
+          "plus_2": "+2",
+          "plus_4": "+4",
+          "plus_8": "+8",
+          "plus_16": "+16",
+          "very_high": "Zeer hoog"
+        },
+        "agentsPerRequestDescription": "Hoeveel agents de assistent in één verzoek kan vragen. Subagenten kunnen er meer toevoegen.",
+        "subagentsEnabled": "Agents mogen subagenten starten",
+        "subagentsEnabledDescription": "Agents kunnen delen van hun werk aan subagenten overlaten.",
+        "liveAgents": "Agents tegelijk",
+        "liveAgentsDescription": "Hoeveel agents tegelijk kunnen werken, subagenten inbegrepen.",
+        "localModels": {
+          "label": "Lokale modellen tegelijk",
+          "description": "Agents met Ollama en LM Studio, plus een lokaal chatantwoord. De rest wacht op zijn beurt zodat je computer vlot blijft.",
+          "noLimit": "Geen limiet",
+          "agents": "Waarvan agents",
+          "subagents": "Waarvan subagents",
+          "splitHint": "Deze verdelen alleen ‘{{total}}’ en verhogen het nooit.",
+          "onlyTotal": "Alleen het totaal"
+        },
+        "askBeforeDelegating": "Vragen voor het delegeren",
+        "askBeforeDelegatingDescription": "De assistent vraagt het je voordat er agenten starten.",
+        "addOverrideShort": "Toevoegen…",
+        "providerOverrideDescription": "Gelijktijdige agents voor deze provider."
+      },
+      "backToAgents": "Terug naar agenten",
+      "backToRoles": "Terug naar rollen"
     },
     "openRouterCatalogVisibility": {
       "title": "OpenRouter Cataloguszichtbaarheid",
       "description": "Bepaal welke OpenRouter-families en routes verschijnen in de chat- en [[canon:moa]]-surfoppervlakken.",
-      "notAvailable": "OpenRouter is niet beschikbaar in het huidige provider-manifest.",
+      "notAvailable": "OpenRouter is niet beschikbaar in het huidige aanbieder-manifest.",
       "loading": "OpenRouter-catalogus laden...",
       "browsingVisibility": "OpenRouter zichtbaarheid tijdens browsen",
-      "browsingVisibilityDescription": "Verberg provider-families of individuele routes voor browsen zonder expliciete aangepaste routeondersteuning te verwijderen.",
+      "browsingVisibilityDescription": "Verberg aanbieder-families of individuele routes voor browsen zonder expliciete aangepaste routeondersteuning te verwijderen.",
       "counts": {
         "filtered": "{{shown}} afgebeeld, {{enabled}} ingeschakeld",
         "default": "{{enabled}} / {{total}} ingeschakeld"
       },
-      "filtersTitle": "Filters",
+      "filtersTitle": "Filteropties",
       "filters": {
         "reviewedOnly": "Alleen beoordeeld",
         "anyTools": "Eventuele hulpmiddelen",
@@ -500,7 +663,7 @@
       },
       "searchPlaceholder": "Zoek in OpenRouter-naamruimten of route-ID's",
       "empty": "Er komen geen OpenRouter-routes overeen met de huidige zoekopdracht.",
-      "clearSearch": "Duidelijke zoekopdracht",
+      "clearSearch": "Zoekopdracht wissen",
       "namespaceRow": {
         "collapse": "Naamruimte samenvouwen",
         "expand": "Vouw de naamruimte uit",
@@ -511,108 +674,35 @@
       "modelRow": {
         "visibilityAriaLabel": "{{label}}-zichtbaarheid"
       },
-      "inlineTitle": "Catalog visibility",
-      "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-      "showInlineAction": "Manage visibility",
-      "hideInlineAction": "Hide controls"
+      "inlineTitle": "Zichtbaarheid in catalogus",
+      "inlineDescription": "Verberg OpenRouter-naamruimten of routes tijdens het bladeren zonder directe invoer van routes te verwijderen.",
+      "showInlineAction": "Zichtbaarheid beheren",
+      "hideInlineAction": "Bediening verbergen",
+      "backToCatalog": "Terug naar OpenRouter-catalogus",
+      "backToProviders": "Terug naar aanbieders",
+      "catalogTitle": "OpenRouter-catalogus",
+      "rulesTitle": "Regels"
     },
     "dataReset": {
       "title": "Gegevens resetten en opschonen",
       "description": "Exporteer gesprek-back-ups, wis opgeslagen geschiedenis of reset lokale ADDOM-gegevens.",
-      "migrationTitle": "Actieve gesprek-migratie",
-      "migrationDescription": "Exporteer uw actieve chat rechtstreeks naar een draagbare JSON-back-up of herstel de geschiedenis lokaal.",
-      "exportCurrentThread": "Export Current Conversation",
-      "restoreFromJson": "Herstellen vanaf JSON",
+      "migrationTitle": "Gesprekken exporteren en importeren",
+      "migrationDescription": "Sla het geopende gesprek op in een bestand, of importeer een gesprek dat je eerder hebt opgeslagen.",
+      "exportNotice": "Exports behouden bronnen en naamsvermelding. Gebruik ze binnen de voorwaarden van je aanbieders.",
       "noActiveConversation": "Er is geen actief gesprek geselecteerd om te exporteren.",
       "localProfileResetTitle": "Lokale profielreset",
-      "localProfileResetDescription": "Verwijder opgeslagen provider keys of reset het lokale profiel van ADDOM volledig. Bij een volledige reset worden de lokale geschiedenis, gecachte models, bijlagen en opgeslagen settings verwijderd en wordt de app daarna opnieuw gestart.",
-      "profile": "Profiel:",
-      "providers": "Providers:",
-      "providersStored": "{{count}} opgeslagen",
-      "memoryIndex": "geheugen-index:",
-      "indexed": "Geïndexeerd",
-      "empty": "Leeg",
-      "settings": "Instellingen:",
-      "present": "Cadeau",
-      "attachments": "Bijlagen:",
-      "cached": "In cache opgeslagen",
-      "modelCache": "model-cache:",
-      "mounted": "Gemonteerd",
-      "providerBudget": {
-        "title": "Adaptieve Provider-budgetten",
-        "description": "Inspecteer de geleerde provider-budgetstatus en verwijder verouderde adaptieve budgetgeschiedenis zonder onbewerkte provider-headers of referentie-identiteiten bloot te leggen.",
-        "refresh": "Vernieuwen",
-        "total": "{{count}} geleerd",
-        "active": "{{count}} actief",
-        "stale": "{{count}} oud",
-        "expired": "{{count}} is verlopen",
-        "pruneEligible": "{{count}} klaar voor opruimen",
-        "lastObserved": "Laatst waargenomen: {{value}}",
-        "lastResolved": "Laatst opgelost: {{value}}",
-        "emptyState": "Er zijn nog geen geleerde provider-budgetprofielen vastgelegd voor dit profiel.",
-        "cleanupAction": "Aangeleerde budgetten opruimen",
-        "resetAction": "Geleerde budgetten opnieuw instellen",
-        "never": "Nooit",
-        "recent": "Recent"
-      },
-      "spillover": {
-        "title": "Gereedschap Resultaat Spillover",
-        "description": "Inspecteer de opslag van persistente gereedschapsresultaten, snoei verlopen ingangen en ruim de overloopwortel op zonder onbewerkte uitvoerlichamen bloot te leggen.",
-        "refresh": "Vernieuwen",
-        "files": "{{count}}-bestanden",
-        "zeroBytes": "0 B",
-        "bytesValue": "{{count}} {{unit}}",
-        "retentionValue": "{{files}}-bestanden / {{bytes}} / {{days}} dagen",
-        "sessionCleanupAt": "Opschoning van deze sessie: {{value}}",
-        "sessionCleanupResult": "Bij deze sessieopschoning zijn de {{files}}-bestanden / {{bytes}} verwijderd.",
-        "sessionEmptyState": "Er is nog geen opschoning van overloop uitgevoerd in deze app-sessie.",
-        "emptyState": "Er bestaan ​​momenteel geen persistente overloopbestanden voor toolresultaten voor dit profiel.",
-        "cleanupAction": "Snoei overloop",
-        "resetAction": "Duidelijke overloop",
-        "rootPath": "Overloopwortel: {{path}}",
-        "states": {
-          "none": "Geen opschoonstatus van sessie",
-          "sessionNone": "Deze sessie wordt niet opgeschoond",
-          "pruned": "Gesnoeid",
-          "prunedWithFailures": "Gesnoeid met mislukkingen",
-          "retentionExceeded": "Retentie overschreden",
-          "prunedRetentionExceeded": "Gesnoeid, retentie nog steeds overschreden",
-          "failed": "Opschonen is mislukt",
-          "cleared": "Gewist"
-        }
-      },
+      "localProfileResetDescription": "Verwijder lokale ADDOM-geschiedenis, opgeslagen aanbiedersleutels, modellen in de cache, bijlagen en instellingen, en start de app opnieuw.",
       "deleteSavedApiKeys": "Verwijder opgeslagen API-sleutels",
-      "resetLocalProfileAndRestart": "Lokaal profiel resetten en opnieuw opstarten",
-      "importFallbackTitle": "Geïmporteerde gesprek",
+      "importFallbackTitle": "Geïmporteerd gesprek",
       "dialogs": {
         "deleteApiKeys": {
           "title": "API Keys verwijderen",
           "message": "Nu alle opgeslagen API-sleutels van dit apparaat verwijderen? Gesprekken, geheugen, artifacts en instellingen blijven behouden. Dit kan niet ongedaan worden gemaakt.",
           "confirm": "API Keys verwijderen"
         },
-        "cleanupProviderBudgets": {
-          "title": "Opschonen van geleerde budgetten",
-          "message": "Ongeldige of lang ongebruikte, verlopen geleerde provider-budgetprofielen verwijderen? Recent actieve profielen blijven behouden.",
-          "confirm": "Opruimen"
-        },
-        "resetProviderBudgets": {
-          "title": "Herstel geleerde budgetten",
-          "message": "Alle geleerde provider-budgetprofielen uit dit profiel verwijderen? Hierdoor wordt de adaptieve budgetgeschiedenis verwijderd totdat nieuwe waarnemingen worden vastgelegd.",
-          "confirm": "Budgetten opnieuw instellen"
-        },
-        "cleanupToolResultSpillover": {
-          "title": "Snoeioverloop",
-          "message": "Verlopen of overbelaste toolresultaat-spillover-bestanden uit dit profiel verwijderen? De recente overloopeffecten die nodig zijn voor het huidige retentiebeleid zullen blijven bestaan.",
-          "confirm": "Snoeioverloop"
-        },
-        "resetToolResultSpillover": {
-          "title": "Duidelijke overloop",
-          "message": "Alle persistente overloopbestanden met toolresultaten uit dit profiel verwijderen? Dit verandert niets aan het bewaarbeleid en kan niet ongedaan worden gemaakt.",
-          "confirm": "Duidelijke overloop"
-        },
         "deleteAllLocalData": {
           "title": "Verwijder alle lokale gegevens",
-          "message": "Alle lokale ADDOM-gegevens voor dit profiel verwijderen en opnieuw starten? Hiermee worden API keys, gesprekken, geheugen-logs, Artifacts, projectsessies, gecachte bijlagen, lokale model-cache en settings verwijderd. Exporteer eerst alles wat je nodig hebt. Dit kan niet ongedaan worden gemaakt.",
+          "message": "Alle lokale ADDOM-gegevens voor dit profiel verwijderen en opnieuw starten? Hiermee worden API keys, gesprekken, geheugen-logs, Artifacts, projectsessies, gecachte bijlagen, lokale model-cache en instellingen verwijderd. Exporteer eerst alles wat je nodig hebt. Dit kan niet ongedaan worden gemaakt.",
           "confirm": "Verwijderen en opnieuw opstarten"
         }
       },
@@ -620,47 +710,18 @@
         "deleteFailed": {
           "title": "Verwijderen mislukt"
         },
-        "refreshFailed": {
-          "title": "Vernieuwen mislukt",
-          "providerBudgetDefaultMessage": "Kan het geleerde budgetoverzicht provider niet vernieuwen.",
-          "spilloverDefaultMessage": "Kan de samenvatting van de overloopresultaten van het tool niet vernieuwen."
-        },
         "localDataApiUnavailable": "Lokale gegevens API zijn niet beschikbaar.",
         "apiKeysDeleted": {
           "title": "API Keys verwijderd",
           "message": "Opgeslagen API-sleutels zijn van dit apparaat verwijderd."
         },
         "deleteApiKeysFailed": "Kan API-sleutels niet verwijderen: {{message}}",
-        "refreshProviderBudgetFailed": "Kan geleerde provider-budgetten niet vernieuwen: {{message}}",
-        "refreshToolResultSpilloverFailed": "Kan het resultaat van het gereedschap niet vernieuwen: {{message}}",
-        "providerBudgetCleanupComplete": {
-          "title": "Opruimen voltooid",
-          "message": "Aangeleerde budgetprofiel(en) van {{count}} verwijderd."
-        },
-        "providerBudgetCleanupFailed": "Opschonen van geleerde provider-budgetten is mislukt: {{message}}",
-        "toolResultSpilloverCleanupComplete": {
-          "title": "Snoeien voltooid",
-          "message": "{{count}}-overloopbestand(en) verwijderd."
-        },
-        "toolResultSpilloverCleanupFailed": "Kan de spillover van het gereedschapsresultaat niet snoeien: {{message}}",
         "resetFailed": {
           "title": "Opnieuw instellen mislukt"
         },
         "deleteLocalDataFailed": "Kan lokale gegevens niet verwijderen: {{message}}",
-        "providerBudgetResetComplete": {
-          "title": "Resetten voltooid",
-          "message": "Aangeleerde budgetprofiel(en) van {{count}} verwijderd."
-        },
-        "providerBudgetResetFailed": "Kan geleerde provider-budgetten niet resetten: {{message}}",
-        "toolResultSpilloverResetComplete": {
-          "title": "Overloop gewist",
-          "message": "{{count}}-overloopbestand(en) verwijderd."
-        },
-        "toolResultSpilloverResetFailed": "Kan de spillover van gereedschapsresultaten niet wissen: {{message}}",
         "exportComplete": {
-          "title": "Exporteren voltooid",
-          "copiedMessage": "gesprek geëxporteerd. JSON gekopieerd naar klembord en downloaden gestart.",
-          "downloadMessage": "gesprek-export gemaakt en downloaden gestart."
+          "title": "Exporteren voltooid"
         },
         "exportFailed": {
           "title": "Exporteren mislukt",
@@ -672,16 +733,24 @@
         },
         "importComplete": {
           "title": "Importeren voltooid",
-          "messageOne": "Geïmporteerde gesprek \"{{title}}\" met {{count}}-gebeurtenis.",
-          "messageOther": "Geïmporteerde gesprek \"{{title}}\" met {{count}}-gebeurtenissen."
+          "messageOne": "Gesprek \"{{title}}\" geïmporteerd met {{count}} gebeurtenis.",
+          "messageOther": "Gesprek \"{{title}}\" geïmporteerd met {{count}} gebeurtenissen."
         },
         "importFailed": {
           "title": "Importeren mislukt",
           "message": "Kan gesprek niet importeren: {{message}}"
+        },
+        "projectRequired": {
+          "message": "Geen actief project geselecteerd.",
+          "title": "Project vereist"
+        },
+        "threadRequired": {
+          "message": "Geen actief gesprek geselecteerd.",
+          "title": "Gesprek vereist"
         }
       },
       "exportPreflight": {
-        "kicker": "Preflight exporteren",
+        "kicker": "Controle vóór export",
         "title": "Nalevingsherinnering vóór export",
         "description": "Gespreksexporten zijn draagbaar. Gebruik exporten niet voor verboden distillatie, benchmarkverzameling of workflows die providerbeleid omzeilen.",
         "preserveCitationsLabel": "Behoud citaties en metagegevens van toeschrijvingen tijdens de export",
@@ -693,17 +762,20 @@
       },
       "importThread": {
         "kicker": "gesprek importeren",
-        "title": "Importeer gesprek JSON",
-        "description": "Plak een eerder geëxporteerde gesprek-payload om deze in het actieve project te importeren.",
-        "fieldLabel": "Gespreksexport JSON",
+        "title": "Een gesprek importeren",
+        "description": "Kies een bestand dat je uit ADDOM hebt geëxporteerd, of plak de inhoud. Het gesprek wordt aan het actieve project toegevoegd.",
+        "fieldLabel": "Inhoud van het bestand",
         "placeholder": "{\"thread\": {...}, \"events\": [...]}",
         "importing": "Importeren...",
-        "confirm": "gesprek importeren"
-      }
+        "confirm": "Gesprek importeren"
+      },
+      "deleteApiKeysDescription": "Verwijder alle opgeslagen API-sleutels van dit apparaat. Chats, geheugen, artefacten en instellingen blijven behouden.",
+      "deleteShort": "Sleutels verwijderen",
+      "exportShort": "Exporteren",
+      "importShort": "Importeren…",
+      "resetShort": "Herstellen en opnieuw starten"
     },
     "updates": {
-      "title": "Updates",
-      "description": "ADDOM controleert bij het opstarten automatisch op updates. Jij bepaalt wanneer updates worden gedownload en geïnstalleerd.",
       "status": {
         "upToDate": "Up-to-date",
         "unavailable": "Updates zijn niet beschikbaar in deze build.",
@@ -721,11 +793,12 @@
       "actions": {
         "checkForUpdates": "Controleer op updates",
         "download": "v{{version}} downloaden",
-        "restartAndInstall": "Opnieuw opstarten en installeren"
+        "restartAndInstall": "Opnieuw opstarten en installeren",
+        "retryDownload": "Download opnieuw proberen"
       },
       "sidebar": {
         "labels": {
-          "update": "Update",
+          "update": "Bijwerken",
           "restart": "Herstart",
           "waiting": "Wachten",
           "retry": "Opnieuw",
@@ -737,40 +810,47 @@
     },
     "about": {
       "title": "Over",
-      "tagline": "Local-first AI-coderingsassistent | BYOK | Geen telemetrie",
-      "copyright": "Copyright (c) 2026 ADDOM contributors.",
-      "licenseLineOne": "Gelicentieerd onder de MIT-licentie.",
-      "licenseLineTwo": "Zie LICENSE voor details.",
+      "tagline": "Local-first AI-codeerwerkruimte · Je eigen sleutels of accounts · Geen telemetrie van de ontwikkelaar",
+      "copyright": "Auteursrecht (c) 2026 JosPMSilva.",
+      "licenseLineOne": "Gelicentieerd onder de Mozilla Public License 2.0 (MPL-2.0).",
+      "feedback": "Feedback geven",
+      "feedbackDescription": "Meld een bug of een ongepast AI-antwoord op GitHub. Meldingen zijn openbaar, dus laat privégegevens weg.",
+      "reportProblem": "Probleem melden",
+      "projectLicense": "Projectlicentie",
+      "correspondingSource": "Bijbehorende broncode",
       "openSourceNotices": "Open source-kennisgevingen",
       "thirdPartyInventory": "Inventaris van derden",
       "openLegalDocumentError": "Kan juridisch document niet openen.",
-      "legalDocumentsUnavailable": "Juridische documenten niet beschikbaar: {{error}}"
+      "legalDocumentsUnavailable": "Juridische documenten niet beschikbaar: {{error}}",
+      "license": "Licentie",
+      "thirdParty": "Software van derden",
+      "thirdPartyDescription": "Vermeldingen en de volledige inventaris van opensourcecomponenten."
     },
     "openAiKnowledgeBase": {
-      "title": "Project knowledge",
-      "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+      "title": "Projectkennis",
+      "description": "Projectbestanden voor gehoste OpenAI-zoekfuncties. Uploads zijn expliciet en staan los van gewone chatbijlagen.",
       "notices": {
-        "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-        "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-        "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+        "addApiKey": "Voeg een OpenAI-API-sleutel toe om projectkennisbestanden te uploaden.",
+        "accountModeUnsupported": "Projectkennis vereist momenteel toegang met een OpenAI-API-sleutel. Zet de aanbieder in de API-sleutelmodus om dit paneel te gebruiken.",
+        "projectRequired": "Open eerst een project. Projectkennis is beperkt tot het actieve project."
       },
       "projectScope": "Projectomvang",
       "noActiveProjectSelected": "Geen actief project geselecteerd",
-      "filesLabel": "Uploaded files",
+      "filesLabel": "Geüploade bestanden",
       "storeLabel": "Winkel:",
       "quickSetup": "Snelle installatie",
-      "ready": "Ready",
-      "actionNeeded": "Action needed",
+      "ready": "Klaar",
+      "actionNeeded": "Actie nodig",
       "nextStepLabel": "Volgende stap:",
       "nextStep": {
         "addApiKey": "Voeg een OpenAI API key toe.",
-        "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
+        "switchBackToApiKey": "Zet OpenAI in de API-sleutelmodus. Projectkennis vereist momenteel toegang met een API-sleutel.",
         "openProjectWorkspace": "Open een project workspace.",
         "uploadFiles": "Upload bestanden die u doorzoekbaar wilt maken.",
-        "createVectorStore": "Prepare project knowledge storage.",
-        "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-        "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-        "readyForRetrieval": "Project knowledge is ready for retrieval."
+        "createVectorStore": "Bereid de opslag voor projectkennis voor.",
+        "attachPendingOne": "Voeg {{count}} geüpload bestand toe aan projectkennis.",
+        "attachPendingOther": "Voeg {{count}} geüploade bestanden toe aan projectkennis.",
+        "readyForRetrieval": "Projectkennis is gereed voor opvragen."
       },
       "quickFacts": {
         "key": "Sleutel:",
@@ -778,66 +858,82 @@
         "missing": "Ontbreekt",
         "access": "Toegang:",
         "account": "Rekening",
-        "apiKey": "API key",
-        "project": "Project:",
+        "apiKey": "API-sleutel",
+        "project": "Projectnaam:",
         "active": "Actief",
-        "uploads": "Uploads:",
+        "uploads": "Geüpload:",
         "attached": "Bijgevoegd:"
       },
       "actions": {
         "refresh": "Vernieuwen",
-        "uploadFiles": "Upload files",
-        "reuseVectorStore": "Refresh project knowledge",
-        "createVectorStore": "Prepare project knowledge",
-        "attachFiles": "Attach files",
-        "attachFilesWithCount": "Attach files ({{count}})",
-        "deleteVectorStore": "Reset project knowledge",
+        "uploadFiles": "Bestanden uploaden",
+        "reuseVectorStore": "Projectkennis vernieuwen",
+        "createVectorStore": "Projectkennis voorbereiden",
+        "attachFiles": "Bestanden bijvoegen",
+        "attachFilesWithCount": "Bestanden toevoegen ({{count}})",
+        "deleteVectorStore": "Projectkennis resetten",
         "remove": "Verwijderen"
       },
-      "uploadedFilesTitle": "Uploaded files",
-      "pendingAttachLabel": "Needs attach",
-      "emptyFiles": "No project knowledge files uploaded yet.",
+      "uploadedFilesTitle": "Geüploade bestanden",
+      "pendingAttachLabel": "Toevoegen nodig",
+      "emptyFiles": "Er zijn nog geen projectkennisbestanden geüpload.",
       "fileState": {
         "attached": "Bijgevoegd",
-        "uploadedOnly": "Uploaded only"
+        "uploadedOnly": "Alleen geüpload"
       },
-      "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly.",
-      "attachedFilesLabel": "Attached files"
+      "footerNotice": "Bestanden die hier worden toegevoegd, worden opgeslagen voor projectzoekfuncties. Gewone chatbijlagen blijven lokaal tenzij je ze expliciet aan projectkennis toevoegt.",
+      "attachedFilesLabel": "Toegevoegde bestanden",
+      "feedback": {
+        "unavailableTitle": "Projectkennis niet beschikbaar",
+        "apisUnavailable": "De API’s voor projectkennis zijn niet beschikbaar.",
+        "uploadUnavailable": "De API’s voor het uploaden van projectkennisbestanden zijn niet beschikbaar.",
+        "failedTitle": "Fout bij projectkennis",
+        "refreshFailed": "Projectkennis kon niet worden vernieuwd: {{error}}",
+        "prepareFailed": "Projectkennis kon niet worden voorbereid: {{error}}",
+        "uploadFailed": "Projectkennisbestanden konden niet worden geüpload: {{error}}",
+        "attachFailed": "Bestanden konden niet aan projectkennis worden toegevoegd: {{error}}",
+        "removeFailed": "Het projectkennisbestand kon niet worden verwijderd: {{error}}",
+        "resetFailed": "Projectkennis kon niet worden gereset: {{error}}",
+        "noFilesTitle": "Geen bestanden",
+        "removeTitle": "Projectkennisbestand verwijderen",
+        "removeMessage": "Dit externe OpenAI-bestand verwijderen en uit projectkennis halen?\n\nHierdoor wordt het bestand ook uit de projectzoekfuncties verwijderd.",
+        "removeConfirm": "Bestand verwijderen",
+        "resetMessage": "Projectkennis voor dit project resetten?\n\nGeüploade bestanden blijven in de OpenAI-opslag staan, tenzij je ze afzonderlijk verwijdert."
+      }
     },
     "terminal": {
       "title": "Terminal",
-      "description": "Behoud voorzichtige terminalstandaarden zonder de globale app-typografie te wijzigen.",
+      "description": "Kies het uiterlijk en de startmap van terminals.",
       "fontSizeLabel": "Lettergrootte",
-      "fontSizeDescription": "Basislettergrootte van xterm voor nieuwe en actieve terminaloppervlakken.",
+      "fontSizeDescription": "Tekstgrootte in nieuwe en geopende terminals.",
       "fontFamilyLabel": "Lettertypefamilie",
-      "fontFamilyDescription": "Kies het terminallettertype dat xterm gebruikt.",
-      "scrollbackLabel": "Scrollback-regels",
-      "scrollbackDescription": "Hoeveel terminalgeschiedenis xterm in het geheugen bewaart.",
+      "fontFamilyDescription": "Lettertype dat de terminal gebruikt.",
+      "scrollbackLabel": "Bewaarde uitvoerregels",
+      "scrollbackDescription": "Aantal uitvoerregels dat bewaard blijft om terug te bladeren.",
       "scrollbackHint": "regels",
       "defaultShellLabel": "Standaardshell",
       "defaultShellDescription": "Standaardshell die wordt gebruikt wanneer een nieuwe terminal niet expliciet om een shell vraagt.",
-      "defaultCwdBehaviorLabel": "Standaard cwd-gedrag",
-      "defaultCwdBehaviorDescription": "Kies waar nieuwe terminals starten wanneer geen expliciete cwd is opgegeven.",
+      "defaultCwdBehaviorLabel": "Startmap",
+      "defaultCwdBehaviorDescription": "Waar een nieuwe terminal begint als geen map is opgegeven.",
       "copyOnSelectionLabel": "Kopiëren bij selectie",
       "copyOnSelectionDescription": "Kopieer terminalselecties direct naar het klembord nadat tekst is geselecteerd.",
       "pasteConfirmationLabel": "Bevestiging voor grote plakacties",
       "pasteConfirmationDescription": "Vraag om bevestiging voor meerregelige plakacties zodra ze dit aantal regels bereiken.",
-      "zeroDisablesHint": "0 schakelt de prompt uit",
       "cwdBehavior": {
         "project_root": "Projectmap",
         "editor_folder": "Editor-map",
-        "session_cwd": "Huidige sessie-cwd"
+        "session_cwd": "Map van huidige terminal"
       },
       "fontFamilyOptions": {
         "geist_mono": "Geist Mono",
         "jetbrains_mono": "JetBrains Mono",
         "fira_code": "Fira Code",
         "cascadia_code": "Cascadia Code",
-        "system_mono": "System monospace"
+        "system_mono": "Monospace van het systeem"
       },
       "shellOptions": {
         "default": "Systeemstandaard",
-        "cmd": "Command Prompt",
+        "cmd": "Opdrachtprompt",
         "powershell": "Windows PowerShell",
         "pwsh": "PowerShell 7+",
         "bash": "Bash",
@@ -845,108 +941,312 @@
         "git_bash": "Git Bash",
         "wsl": "WSL"
       },
-      "advancedDetailsTitle": "Terminal history and paste safety"
+      "advancedDetailsTitle": "Terminalgeschiedenis en veilig plakken",
+      "zeroTurnsOff": "0 zet het uit."
     },
     "appearanceMode": {
-      "description": "Choose a light or dark interface, or follow your system setting.",
-      "mode": "Color theme",
-      "modeDescription": "Updates the entire app, including editors and terminals.",
-      "selected": "Selected {{name}}",
-      "systemResolved": "System currently uses {{name}}.",
+      "description": "Kies een lichte of donkere interface, of volg je systeeminstelling.",
+      "mode": "Kleurthema",
+      "modeDescription": "Past de hele app aan, inclusief editors en terminals.",
+      "systemResolved": "Het systeem gebruikt momenteel {{name}}.",
+      "scheduledResolved": "Nu {{name}}.",
+      "schedule": {
+        "label": "Schema",
+        "description": "Licht tussen deze tijden en Donker de rest van de dag, volgens de klok van je computer.",
+        "lightAt": "Licht vanaf",
+        "darkAt": "Donker vanaf"
+      },
       "modes": {
-        "dark": "Dark",
-        "light": "Light",
-        "system": "System"
+        "dark": "Donker",
+        "light": "Licht",
+        "system": "Systeem",
+        "scheduled": "Gepland"
+      },
+      "contrast": {
+        "label": "Contrast",
+        "description": "Zacht verkleint het verschil tussen panelen. Hoog versterkt randen en secundaire tekst.",
+        "options": {
+          "soft": "Zacht",
+          "standard": "Standaard",
+          "high": "Hoog"
+        }
       }
     },
     "backgroundTone": {
-      "darkOnly": "Workspace tones are available when the resolved theme is Dark.",
-      "description": "Choose a gray workspace tone. Graphite matches the current ADDOM default.",
-      "tone": "Workspace tone",
-      "toneDescription": "Shifts the shared surface, panel, and border stack together.",
-      "selected": "Selected {{name}}",
+      "perModeDescription": "Kies een werkruimtetint. Donker en Licht onthouden elk hun eigen tint; {{name}} is de standaard.",
+      "tone": "Werkruimtetint",
+      "darkTone": "Tint voor donker thema",
+      "lightTone": "Tint voor licht thema",
+      "toneDescription": "Past de gedeelde oppervlakken, panelen en randen samen aan.",
       "tones": {
-        "obsidian": "Obsidian",
-        "charcoal": "Charcoal",
-        "graphite": "Graphite",
-        "slate": "Slate",
-        "ash": "Ash"
+        "obsidian": "Obsidiaan",
+        "charcoal": "Houtskool",
+        "graphite": "Grafiet",
+        "slate": "Leisteen",
+        "ash": "As",
+        "smoke": "Rook",
+        "porcelain": "Porselein",
+        "paper": "Papier",
+        "linen": "Linnen",
+        "mist": "Nevel",
+        "stone": "Steen",
+        "pebble": "Kiezel"
       }
+    },
+    "accent": {
+      "description": "Kleur voor selecties, focusranden, actieve tabbladen en hoofdknoppen. Elke optie houdt tekst leesbaar.",
+      "label": "Accentkleur",
+      "hue": "Tint",
+      "options": {
+        "neutral": "Neutraal",
+        "sage": "Salie",
+        "amber": "Amber",
+        "clay": "Klei",
+        "iris": "Iris",
+        "teal": "Petrol",
+        "custom": "Aangepast"
+      }
+    },
+    "syntaxScheme": {
+      "description": "Kleuren voor code in de chat en de editor. Afgestemd volgt je thema, tint en accent.",
+      "label": "Kleurenschema",
+      "hint": "Elk schema houdt code leesbaar op de achtergrond.",
+      "schemes": {
+        "matched": "Afgestemd",
+        "github": "GitHub",
+        "one": "Atom One"
+      }
+    },
+    "fonts": {
+      "description": "Systeem gebruikt de lettertypen van je besturingssysteem. Ontbreekt een lettertype, dan wordt het volgende gebruikt.",
+      "uiLabel": "Lettertype van de interface",
+      "uiHint": "Chat, zijbalk, menu’s en instellingen. Standaard is het systeemlettertype (Segoe UI op Windows).",
+      "codeLabel": "Lettertype voor code",
+      "codeHint": "De editor, plus codeblokken, inline code en opdrachten in de chat.",
+      "default": "Standaard",
+      "system": "Systeem"
+    },
+    "customColors": {
+      "description": "Stem afzonderlijke kleuren af. Eigen kleuren gaan voor tint, accent en contrast, dus let op de contrastlabels.",
+      "toneColors": "Kleuren van {{tone}}",
+      "toneHint": "Elke tint bewaart zijn eigen kleuren. Kies een andere tint om die kleuren te bewerken.",
+      "customized": "{count, plural, one {# kleur aangepast} other {# kleuren aangepast}}",
+      "keys": {
+        "surface": "Achtergrond",
+        "surfacePanel": "Panelen",
+        "surfaceTopBar": "Bovenbalk",
+        "surfaceHeader": "Kopteksten",
+        "surfaceSidebar": "Projectenlijst",
+        "surfaceSidePanel": "Zijpaneel",
+        "surfaceBorder": "Randen",
+        "textPrimary": "Hoofdtekst",
+        "textSecondary": "Secundaire tekst",
+        "textMuted": "Gedempte tekst",
+        "accent": "Accentkleur",
+        "success": "Gelukt",
+        "warning": "Waarschuwing",
+        "danger": "Gevaar"
+      },
+      "contrastHint": "Contrastverhouding; vanaf 4,5:1 is tekst goed leesbaar (WCAG AA).",
+      "contrastPass": "Leesbaar {{ratio}}:1",
+      "contrastLow": "Laag {{ratio}}:1",
+      "resetColor": "Herstellen",
+      "resetAll": "Alle eigen kleuren herstellen",
+      "undo": "Ongedaan maken",
+      "unreadable": "Met deze kleuren zou tekst moeilijk leesbaar zijn (onder 3:1), dus ze worden niet toegepast of opgeslagen.",
+      "adjustedDark": "Verdonkerd naar {{color}} zodat tekst leesbaar blijft in het donkere thema.",
+      "adjustedLight": "Verlicht naar {{color}} zodat tekst leesbaar blijft in het lichte thema.",
+      "themeFile": "Themabestand",
+      "themeFileDescription": "Sla je tinten, accent, contrast, codekleuren en eigen kleuren op om te delen of later te herstellen. Licht/donker zit er niet in.",
+      "export": "Thema exporteren…",
+      "import": "Thema importeren…",
+      "exportDialogTitle": "ADDOM-thema exporteren",
+      "importDialogTitle": "ADDOM-thema importeren",
+      "exported": "Opgeslagen in {{path}}",
+      "imported": "{{name}} toegepast",
+      "errors": {
+        "invalid_json": "Dat bestand is geen geldige JSON.",
+        "not_a_theme": "Dat bestand is geen ADDOM-thema.",
+        "unsupported_version": "Dat thema is gemaakt met een nieuwere versie van ADDOM.",
+        "too_large": "Dat bestand is te groot voor een thema.",
+        "write_failed": "Het thema kon daar niet worden opgeslagen. Kies een andere locatie en probeer het opnieuw.",
+        "read_failed": "Dat bestand kon niet worden gelezen. Controleer of het nog bestaat en probeer het opnieuw.",
+        "unreadable": "De aangepaste kleuren van dat thema zouden tekst moeilijk leesbaar maken, dus het is niet toegepast.",
+        "failed": "Dat bestand kon niet als thema worden gebruikt."
+      },
+      "done": "Klaar",
+      "edit": "Kleuren bewerken"
+    },
+    "autoCompact": {
+      "placeholder": "Standaard",
+      "unit": "tokens",
+      "invalid": "Voer een aantal tokens in van 4k tot 2m, zoals 300k, of laat het leeg voor de standaard.",
+      "saveFailed": "Opslaan mislukt. Probeer het opnieuw.",
+      "windowUnknown": "Het contextvenster van dit model is onbekend, dus vul een aantal tokens in.",
+      "defaultWindow": "Standaard: verdicht bij ongeveer {{tokens}} tokens en laat ruimte voor antwoorden.",
+      "defaultWindowOnly": "Standaard: het volledige contextvenster van het model.",
+      "defaultPriceStep": "Standaard: ongeveer {{tokens}} tokens, vóór het hogere prijsniveau.",
+      "customHint": "Oudere berichten worden samengevat zodra het gesprek deze grootte bereikt.",
+      "aboveWindow": "{{model}} comprimeert uiterlijk bij {{max}} tokens, dus deze waarde comprimeert daar.",
+      "sliderLabel": "{{provider}}: verdichten bij dit percentage van het contextvenster",
+      "reset": "Standaard gebruiken",
+      "windowSize": "{{model}} heeft een contextvenster van {{window}} tokens."
+    },
+    "browser": {
+      "title": "Browser",
+      "description": "De browser die jij en de agent delen in het zijpaneel.",
+      "searchEngineLabel": "Zoekmachine",
+      "searchEngineDescription": "Wat je in de adresbalk typt en geen adres is, wordt hier gezocht.",
+      "keepCookiesLabel": "Cookies en sitegegevens bewaren",
+      "keepCookiesDescription": "Blijven per gesprek bewaard, zodat je aangemeld blijft en pagina’s hun gegevens houden, of worden verwijderd als de browser van het gesprek sluit. Geldt vanaf de volgende keer dat de browser van een gesprek start.",
+      "keepCookiesAlways": "Altijd",
+      "keepCookiesSession": "Zolang de browser open is",
+      "blockedSitesLabel": "Geblokkeerde sites",
+      "blockedSitesDescription": "Jij noch de agent kan deze sites of hun subdomeinen openen.",
+      "blockedSitesInvalid": "Voer een siteadres in, zoals example.com.",
+      "blockedSitesAdd": "Blokkeren",
+      "blockedSitesRemove": "{{site}} deblokkeren",
+      "deleteDataLabel": "Browsegegevens",
+      "deleteDataDescription": "Cookies, sitegegevens, gecachte bestanden en paginageschiedenis, in elk gesprek.",
+      "deleteDataDone": "Verwijderd. Sites vragen je opnieuw aan te melden.",
+      "deleteData": "Verwijderen…"
     }
   },
   "settings": {
     "categories": {
       "providers": {
-        "description": "Provider connections, model availability, and project knowledge controls when advanced OpenAI hosted tools are enabled."
+        "description": "Aanbiederverbindingen, modelbeschikbaarheid en projectkennisbeheer wanneer geavanceerde gehoste OpenAI-tools zijn ingeschakeld."
       }
     },
     "sections": {
       "providers": {
         "apiKeys": {
-          "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+          "summary": "Sla inloggegevens voor aanbieders op, gebruik de aanbevolen OpenAI-aanmelding en controleer de beschikbaarheid van lokale aanbieders."
         },
         "openAiKnowledgeBase": {
-          "title": "Project Knowledge",
-          "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+          "title": "Projectkennis",
+          "summary": "Projectbestanden voor OpenAI file_search wanneer gehoste tools in de geavanceerde configuratie zijn ingeschakeld."
         }
       }
     },
     "blocks": {
       "apiKeys": {
         "accessMethod": {
-          "label": "Sign in with",
-          "selectedAccount": "Using your OpenAI account.",
-          "selectedApiKey": "Using an API key."
+          "label": "Aanmelden met"
         },
         "localProvider": {
-          "running": "Running - {{count}} model{{suffix}}"
-        },
-        "recommendedAccount": {
-          "title": "Recommended for OpenAI",
-          "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-          "action": "Use OpenAI account"
+          "running": "Actief · modellen: {{total}}"
         }
       },
       "openRouterCatalogVisibility": {
-        "inlineTitle": "Catalog visibility",
-        "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-        "showInlineAction": "Manage visibility",
-        "hideInlineAction": "Hide controls"
+        "inlineTitle": "Zichtbaarheid in catalogus",
+        "inlineDescription": "Verberg OpenRouter-naamruimten of routes tijdens het bladeren zonder directe invoer van routes te verwijderen.",
+        "showInlineAction": "Zichtbaarheid beheren",
+        "hideInlineAction": "Bediening verbergen"
       },
       "openAiKnowledgeBase": {
-        "title": "Project knowledge",
-        "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+        "title": "Projectkennis",
+        "description": "Projectbestanden voor gehoste OpenAI-zoekfuncties. Uploads zijn expliciet en staan los van gewone chatbijlagen.",
         "notices": {
-          "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-          "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-          "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+          "addApiKey": "Voeg een OpenAI-API-sleutel toe om projectkennisbestanden te uploaden.",
+          "accountModeUnsupported": "Projectkennis vereist momenteel toegang met een OpenAI-API-sleutel. Zet de aanbieder in de API-sleutelmodus om dit paneel te gebruiken.",
+          "projectRequired": "Open eerst een project. Projectkennis is beperkt tot het actieve project."
         },
-        "filesLabel": "Uploaded files",
-        "attachedFilesLabel": "Attached files",
-        "ready": "Ready",
-        "actionNeeded": "Action needed",
-        "pendingAttachLabel": "Needs attach",
+        "filesLabel": "Geüploade bestanden",
+        "attachedFilesLabel": "Toegevoegde bestanden",
+        "ready": "Klaar",
+        "actionNeeded": "Actie nodig",
+        "pendingAttachLabel": "Toevoegen nodig",
         "nextStep": {
-          "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
-          "createVectorStore": "Prepare project knowledge storage.",
-          "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-          "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-          "readyForRetrieval": "Project knowledge is ready for retrieval."
+          "switchBackToApiKey": "Zet OpenAI in de API-sleutelmodus. Projectkennis vereist momenteel toegang met een API-sleutel.",
+          "createVectorStore": "Bereid de opslag voor projectkennis voor.",
+          "attachPendingOne": "Voeg {{count}} geüpload bestand toe aan projectkennis.",
+          "attachPendingOther": "Voeg {{count}} geüploade bestanden toe aan projectkennis.",
+          "readyForRetrieval": "Projectkennis is gereed voor opvragen."
         },
         "actions": {
-          "uploadFiles": "Upload files",
-          "reuseVectorStore": "Refresh project knowledge",
-          "createVectorStore": "Prepare project knowledge",
-          "attachFiles": "Attach files",
-          "attachFilesWithCount": "Attach files ({{count}})",
-          "deleteVectorStore": "Reset project knowledge"
+          "uploadFiles": "Bestanden uploaden",
+          "reuseVectorStore": "Projectkennis vernieuwen",
+          "createVectorStore": "Projectkennis voorbereiden",
+          "attachFiles": "Bestanden bijvoegen",
+          "attachFilesWithCount": "Bestanden toevoegen ({{count}})",
+          "deleteVectorStore": "Projectkennis resetten"
         },
-        "uploadedFilesTitle": "Uploaded files",
-        "emptyFiles": "No project knowledge files uploaded yet.",
+        "uploadedFilesTitle": "Geüploade bestanden",
+        "emptyFiles": "Er zijn nog geen projectkennisbestanden geüpload.",
         "fileState": {
-          "uploadedOnly": "Uploaded only"
+          "uploadedOnly": "Alleen geüpload"
         },
-        "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly."
+        "footerNotice": "Bestanden die hier worden toegevoegd, worden opgeslagen voor projectzoekfuncties. Gewone chatbijlagen blijven lokaal tenzij je ze expliciet aan projectkennis toevoegt."
+      }
+    }
+  },
+  "usageGuide": {
+    "title": "ADDOM gebruiken",
+    "description": "Een korte gids voor projecten, gesprekken en dagelijkse bediening.",
+    "guideBlock": {
+      "sectionTitle": "Gebruikersgids",
+      "sectionDescription": "Een korte gids voor projecten, gesprekken en dagelijkse bediening.",
+      "openGuide": "Gids openen"
+    },
+    "sections": {
+      "workspace-basics": {
+        "title": "Projecten en gesprekken",
+        "items": [
+          "Voeg een projectmap toe met + boven aan de projectenlijst en start een gesprek met + naast een project. Via het menu van een gesprek kun je het hernoemen of verwijderen.",
+          "Met de pictogrammen linksboven wissel je tussen Chat, Editor, Artefacten, Geheugen en Instellingen. Ctrl+Shift+P opent het opdrachtenpalet en Ctrl+/ toont alle sneltoetsen."
+        ]
+      },
+      "chat-composer": {
+        "title": "Berichten en modi",
+        "items": [
+          "Kies aanbieder, model en inspanning onder het berichtveld. Gebruik Execute voor werk, Plan om een plan voor te bereiden of Thinking om een vraag te verkennen. Plan en Thinking kunnen lezen en onderzoeken, maar wijzigen het project niet.",
+          "Voeg bestanden of afbeeldingen toe met +. Enter verstuurt; Shift+Enter voegt een regel toe. Terwijl een beurt loopt, voegt Enter je bericht aan die beurt toe en zet Tab het in de wachtrij voor erna.",
+          "Typ / voor opdrachten zoals /compact of /shortcuts, en @ om naar een projectbestand te verwijzen."
+        ]
+      },
+      "plans-and-tasks": {
+        "title": "Plannen en voortgang",
+        "items": [
+          "In de Plan-modus schrijft ADDOM een plan dat je in het zijpaneel kunt lezen, laten herzien en met Uitvoeren kunt starten. Plannen worden in het project opgeslagen onder .addom/plans/.",
+          "Bij langer werk houdt het model boven het berichtveld een takenlijst met notities bij. Je kunt een beurt altijd stoppen; ‘Doorgaan in het berichtveld’ pakt hem weer op."
+        ]
+      },
+      "execution-and-terminal": {
+        "title": "Goedkeuringen en opdrachten",
+        "items": [
+          "Kies Ask, Autonomy of Full access bij Toestemming in de koptekst van de chat; de keuze geldt alleen voor het huidige gesprek. Ask voert projectwijzigingen en veilige opdrachten uit en vraagt het eerst bij riskante acties, netwerktoegang of alles buiten het project. Autonomy voert projectopdrachten uit zonder routinevragen. Full access voert opdrachten direct uit en vraagt om bevestiging als je ernaar overschakelt.",
+          "Lees het precieze verzoek op een goedkeuringskaart voordat je het toestaat. Bestanden buiten het project verwijderen of verplaatsen vraagt in elke modus om toestemming.",
+          "Paneel tonen in de koptekst van de chat opent het zijpaneel: de wijzigingen, het plan, de notities, opdrachten en agenten van het gesprek, plus Git, terminals en browserpagina’s. Opdrachten toont de uitvoer van een opdracht en kan hem stoppen."
+        ]
+      },
+      "editor-and-reviews": {
+        "title": "Bestanden en revisies",
+        "items": [
+          "Open een bestand in de Editor en druk op Ctrl+S om op te slaan. Is het elders gewijzigd, kies dan herladen of overschrijven.",
+          "De branch-chip in de koptekst van de chat opent Git om te bekijken, te stagen en te committen. Wijzigingen in het zijpaneel toont wat een beurt heeft veranderd, en Artefacten bewaart de revisies van elk bestand om te vergelijken of te herstellen; daar de geschiedenis van een bestand verwijderen verwijdert het bestand niet."
+        ]
+      },
+      "memory-and-continuity": {
+        "title": "Instructies en context",
+        "items": [
+          "Geheugen › Instructies bevat je regels: ADDOM.md voor alle projecten, en AGENTS.md (gedeeld) en ADDOM.md (privé, buiten Git gehouden) van het project. Ze gaan met elke beurt mee. Noem je in de chat een blijvende regel, dan slaat ADDOM die op en citeert je daarbij.",
+          "De ring in het berichtveld laat zien hoeveel van het contextvenster het gesprek gebruikt. Voordat het vol is, vat ADDOM eerder werk samen en gaat verder; /compact doet dat meteen, en Instellingen › Aanbieders › Automatische verdichting bepaalt wanneer."
+        ]
+      },
+      "providers-and-agents": {
+        "title": "Aanbieders en agenten",
+        "items": [
+          "Kies in Instellingen › Aanbieders Doorgaan met ChatGPT om een ChatGPT-abonnement te gebruiken, of sla een API-sleutel op voor elke aanbieder. Lokale modellen van Ollama werken ook.",
+          "Het model kan hulpagenten starten voor afzonderlijke delen van een taak en toont hun werk in de beurt. Opgeslagen rollen in Instellingen › Agenten bepalen model en toegang van een helper; kies er een via de agentenknop in het berichtveld om hem een taak te geven."
+        ]
+      },
+      "settings-and-data": {
+        "title": "Instellingen en gegevens",
+        "items": [
+          "Instellingen omvatten taal, vormgeving en lettertypen, aanbieders, agenten, terminal, browser en veiligheid.",
+          "In Gegevens kun je het open gesprek exporteren of er een importeren, opgeslagen API-sleutels verwijderen of de lokale gegevens van ADDOM resetten. Lees de bevestiging voordat je iets verwijdert."
+        ]
       }
     }
   }

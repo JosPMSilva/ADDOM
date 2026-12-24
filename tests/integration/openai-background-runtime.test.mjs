@@ -3,90 +3,17 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { EventEmitter } from 'node:events'
 
 const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-openai-background-runtime-'))
 process.env.ADDOM_USER_DATA_PATH = userDataPath
 
 import { createStreamWithTools } from '../../src/main/api-clients/ai-provider.mjs'
-import { setSettingsPatch } from '../../src/main/settings.mjs'
 import {
-  __testOpenAIAccountInternals,
-  getOpenAIAccountAuthService,
-} from '../../src/main/openai-account/openai-account-auth-service.mjs'
-import {
-  __resetOpenAIBackgroundClientFactoryForTests,
-  __resetOpenAIBackgroundTimingForTests,
   __setOpenAIBackgroundClientFactoryForTests,
   __setOpenAIBackgroundTimingForTests,
   createOpenAIBackgroundResponse,
-  resolveOpenAIBackgroundModeEligibility,
-} from '../../src/main/api-clients/openai-background-runtime.mjs'
+  } from '../../src/main/api-clients/openai-background-runtime.mjs'
 
-class FakeAccountBridge extends EventEmitter {
-  constructor({ threadId = 'thr_bg_account_1', turnId = 'turn_bg_account_1', onStartTurn = null } = {}) {
-    super()
-    this.threadId = threadId
-    this.turnId = turnId
-    this.onStartTurn = onStartTurn
-    this.startThreadCalls = []
-    this.startTurnCalls = []
-    this.interruptTurnCalls = []
-  }
-
-  async startThread(params = {}) {
-    this.startThreadCalls.push(params)
-    return { thread: { id: this.threadId } }
-  }
-
-  async resumeThread(params = {}) {
-    return { thread: { id: params.threadId || this.threadId } }
-  }
-
-  async startTurn(params = {}) {
-    this.startTurnCalls.push(params)
-    this.onStartTurn?.(params, this)
-    return { turn: { id: this.turnId, status: 'inProgress', items: [], error: null } }
-  }
-
-  async interruptTurn(threadId = '', turnId = '') {
-    this.interruptTurnCalls.push({ threadId, turnId })
-    return {}
-  }
-}
-
-function installAccountRuntimeBridge(bridge) {
-  __testOpenAIAccountInternals.resetSingleton()
-  const service = getOpenAIAccountAuthService()
-  service.getState = () => ({
-    sessionSummary: {
-      hasSession: true,
-      status: 'connected',
-    },
-    activeLogin: null,
-    storage: {
-      availability: {
-        supported: true,
-        reason: '',
-        message: '',
-      },
-    },
-  })
-  service.getBridge = () => bridge
-}
-
-test.afterEach(async () => {
-  __resetOpenAIBackgroundClientFactoryForTests()
-  __resetOpenAIBackgroundTimingForTests()
-  __testOpenAIAccountInternals.resetSingleton()
-  await setSettingsPatch({
-    providerAuthSettings: {
-      openai: {
-        authMethod: 'api_key',
-      },
-    },
-  })
-})
 
 test('openai background runtime polls to completion and returns response metadata', async () => {
   const seenBodies = []
@@ -100,7 +27,7 @@ test('openai background runtime polls to completion and returns response metadat
         return {
           id: 'resp_bg_1',
           status: 'queued',
-          model: 'gpt-5.4',
+          model: 'gpt-5.6-sol',
           background: true,
           conversation: { id: 'conv_bg_1' },
         }
@@ -111,7 +38,7 @@ test('openai background runtime polls to completion and returns response metadat
           return {
             id: 'resp_bg_1',
             status: 'in_progress',
-            model: 'gpt-5.4',
+            model: 'gpt-5.6-sol',
             background: true,
             conversation: { id: 'conv_bg_1' },
           }
@@ -119,17 +46,12 @@ test('openai background runtime polls to completion and returns response metadat
         return {
           id: 'resp_bg_1',
           status: 'completed',
-          model: 'gpt-5.4',
+          model: 'gpt-5.6-sol',
           background: true,
           conversation: { id: 'conv_bg_1' },
           service_tier: 'priority',
           output_text: 'Background response complete.',
           output: [
-            {
-              id: 'cmp_bg_auto_1',
-              type: 'compaction',
-              encrypted_content: 'enc_bg_1',
-            },
             {
               id: 'rs_1',
               type: 'reasoning',
@@ -155,18 +77,19 @@ test('openai background runtime polls to completion and returns response metadat
 
   const result = await createOpenAIBackgroundResponse({
     apiKey: 'sk-test',
-    modelId: 'gpt-5.4',
+    modelId: 'gpt-5.6-sol',
     messages: [
       { role: 'system', content: 'You are ADDOM.' },
       { role: 'user', content: 'Summarize the repo state.' },
     ],
     runtimeSettings: {
       enableBackgroundMode: true,
+      defaultMaxOutputTokensOverride: 3000,
     },
     openaiOptions: {
       store: true,
       serviceTier: 'priority',
-      promptCacheKey: 'addom:openai:project:thread:gpt-5.4:test',
+      promptCacheKey: 'addom:openai:project:thread:gpt-5.6-sol:test',
       reasoningEffort: 'high',
       reasoningSummary: 'auto',
       textVerbosity: 'high',
@@ -175,13 +98,16 @@ test('openai background runtime polls to completion and returns response metadat
 
   assert.equal(seenBodies.length, 1)
   assert.equal(seenBodies[0].background, true)
+  assert.equal(seenBodies[0].max_output_tokens, 3000)
+  assert.equal(result.providerResponseMeta.maxOutputTokens, 3000)
   assert.equal(seenBodies[0].store, true)
   assert.equal(seenBodies[0].service_tier, 'priority')
   assert.equal(seenBodies[0].reasoning.effort, 'high')
   assert.equal(seenBodies[0].reasoning.summary, 'auto')
   assert.equal(seenBodies[0].text.verbosity, 'high')
+  assert.equal(seenBodies[0].instructions, undefined)
   assert.deepEqual(seenBodies[0].input, [
-    { role: 'system', content: 'You are ADDOM.' },
+    { role: 'developer', content: 'You are ADDOM.' },
     { role: 'user', content: 'Summarize the repo state.' },
   ])
 
@@ -207,8 +133,6 @@ test('openai background runtime polls to completion and returns response metadat
   assert.deepEqual(result.providerResponseMeta.usageTelemetry, result.usage)
   assert.equal(result.providerResponseMeta.status, 'completed')
   assert.equal(result.providerResponseMeta.background, true)
-  assert.equal(result.providerResponseMeta.autoCompactionApplied, true)
-  assert.deepEqual(result.providerResponseMeta.autoCompactionIds, ['cmp_bg_auto_1'])
 })
 
 test('openai background runtime sanitizes oversized prompt cache keys before create', async () => {
@@ -222,7 +146,7 @@ test('openai background runtime sanitizes oversized prompt cache keys before cre
         return {
           id: 'resp_bg_key_1',
           status: 'completed',
-          model: 'gpt-5.4',
+          model: 'gpt-5.6-sol',
           background: true,
           output_text: 'ok',
           output: [],
@@ -243,7 +167,7 @@ test('openai background runtime sanitizes oversized prompt cache keys before cre
   const oversizedPromptCacheKey = 'addom:openai:project_1772487519187_766cfb14:thread_1772487519187_9201f0a3:gpt-5.1:3103e019f7f0a7ab'
   await createOpenAIBackgroundResponse({
     apiKey: 'sk-test',
-    modelId: 'gpt-5.4',
+    modelId: 'gpt-5.6-sol',
     messages: [{ role: 'user', content: 'Hello' }],
     runtimeSettings: {
       enableBackgroundMode: true,
@@ -270,7 +194,7 @@ test('createStreamWithTools routes eligible OpenAI turns through background mode
       create: async () => ({
         id: 'resp_bg_2',
         status: 'completed',
-        model: 'gpt-5.4',
+        model: 'gpt-5.6-sol',
         background: true,
         conversation: { id: 'conv_bg_2' },
         output_text: 'Background route used.',
@@ -301,7 +225,7 @@ test('createStreamWithTools routes eligible OpenAI turns through background mode
       { role: 'user', content: 'Give me a short answer.' },
     ],
     {
-      model: 'gpt-5.4',
+      model: 'gpt-5.6-sol',
       tools: {},
       providerRuntimeSettings: {
         enableBackgroundMode: true,
@@ -341,7 +265,7 @@ test('openai background runtime cancels remote work when aborted mid-poll', asyn
       create: async () => ({
         id: 'resp_bg_abort',
         status: 'queued',
-        model: 'gpt-5.4',
+        model: 'gpt-5.6-sol',
         background: true,
       }),
       retrieve: async () => {
@@ -349,7 +273,7 @@ test('openai background runtime cancels remote work when aborted mid-poll', asyn
         return {
           id: 'resp_bg_abort',
           status: 'in_progress',
-          model: 'gpt-5.4',
+          model: 'gpt-5.6-sol',
           background: true,
         }
       },
@@ -362,7 +286,7 @@ test('openai background runtime cancels remote work when aborted mid-poll', asyn
   await assert.rejects(
     () => createOpenAIBackgroundResponse({
       apiKey: 'sk-test',
-      modelId: 'gpt-5.4',
+      modelId: 'gpt-5.6-sol',
       messages: [{ role: 'user', content: 'Hello' }],
       runtimeSettings: { enableBackgroundMode: true },
       openaiOptions: { store: true },
@@ -390,105 +314,24 @@ test('openai background runtime rejects generic OpenAI adapters before backgroun
   )
 })
 
-test('openai background eligibility stays auth-aware for connected account mode', async () => {
-  const eligibility = resolveOpenAIBackgroundModeEligibility({
-    modelId: 'gpt-5.4',
-    runtimeSettings: {
-      enableBackgroundMode: true,
-    },
-    messages: [{ role: 'user', content: 'Hello' }],
-    toolCount: 0,
-    store: true,
-    authMethod: 'account',
-  })
-
-  assert.equal(eligibility.eligible, true)
-  assert.equal(eligibility.reason, '')
-})
-
-test('openai background runtime supports connected OpenAI account sessions through the bridge-backed runtime', async () => {
-  const warnings = []
-
-  await setSettingsPatch({
-    providerAuthSettings: {
-      openai: {
-        authMethod: 'account',
-      },
-    },
-  })
-
-  const bridge = new FakeAccountBridge({
-    onStartTurn(params, target) {
-      queueMicrotask(() => {
-        target.emit('notification', {
-          method: 'item/completed',
-          params: {
-            threadId: params.threadId,
-            turnId: target.turnId,
-            item: {
-              id: 'background_unknown_activity_1',
-              type: 'futureActivity',
-              status: 'completed',
-              result: 'private-background-result',
-            },
-          },
-        })
-        target.emit('notification', {
-          method: 'item/agentMessage/delta',
-          params: { threadId: params.threadId, turnId: target.turnId, delta: 'Background ' },
-        })
-        target.emit('notification', {
-          method: 'item/completed',
-          params: {
-            threadId: params.threadId,
-            turnId: target.turnId,
-            item: {
-              type: 'agentMessage',
-              text: 'Background account result.',
-            },
-          },
-        })
-        target.emit('notification', {
-          method: 'turn/completed',
-          params: {
-            threadId: params.threadId,
-            turn: {
-              id: target.turnId,
-              status: 'completed',
-              error: null,
-            },
-          },
-        })
-      })
-    },
-  })
-  installAccountRuntimeBridge(bridge)
-
-  const result = await createOpenAIBackgroundResponse({
-    modelId: 'gpt-5.4',
-    messages: [{ role: 'user', content: 'Summarize this later.' }],
-    runtimeSettings: {
-      enableBackgroundMode: true,
-    },
-    openaiOptions: {
-      store: true,
-    },
-    requestContext: {
-      projectId: 'project-bg-account',
-    },
-    onProviderWarning: (warning) => warnings.push(warning),
-  })
-
-  assert.equal(bridge.startThreadCalls.length, 1)
-  assert.equal(bridge.startTurnCalls.length, 1)
-  assert.equal(result.text, 'Background account result.')
-  assert.equal(result.providerResponseMeta?.authMethod, 'account')
-  assert.equal(result.providerResponseMeta?.transportMode, 'codex_app_server_chatgpt_background')
-  assert.equal(result.providerResponseMeta?.background, true)
-  assert.equal(result.providerResponseMeta?.responseId, 'turn_bg_account_1')
-  assert.equal(result.providerResponseMeta?.conversationId, 'thr_bg_account_1')
-  assert.equal(warnings.length, 1)
-  assert.equal(warnings[0]?.meta?.protocolItemType, 'futureActivity')
-  assert.equal(JSON.stringify(warnings).includes('background_unknown_activity_1'), false)
-  assert.equal(JSON.stringify(warnings).includes('private-background-result'), false)
+test('background keeps the new-turn cache boundary before changing runtime context', async () => {
+  let body
+  __setOpenAIBackgroundClientFactoryForTests(() => ({ responses: {
+    create: async input => { body = input; return { id: 'background-boundary', status: 'completed', output_text: 'Done.' } },
+  } }))
+  const { prepareOpenAIContinuationMessages } = await import('../../src/main/api-clients/ai-provider-openai-runtime.mjs')
+  const prepared = prepareOpenAIContinuationMessages([
+    { role: 'system', content: 'Stable instructions.\n[ADDOM Runtime Context]\nterminal_tool_cycles=2\n[ADDOM EXECUTION BRIEF]\nCurrent\n[ADDOM EXECUTION BRIEF END]' },
+    { role: 'user', content: 'Summarize.' },
+  ], { openai: { store: true, previousResponseId: 'previous' } })
+  await createOpenAIBackgroundResponse({ apiKey: 'synthetic-test-key', modelId: 'gpt-6-luna',
+    messages: prepared.messages, runtimeSettings: { enableBackgroundMode: true },
+    requestContext: { openai: prepared.openAIContext }, openaiOptions: { store: true } })
+  assert.equal(body.previous_response_id, undefined)
+  assert.equal(body.instructions, undefined)
+  assert.equal(body.input[0].role, 'developer')
+  assert.match(body.input[0].content, /Stable instructions\./)
+  assert.equal(body.input[0].content.includes('ADDOM EXECUTION BRIEF'), false)
+  assert.deepEqual(body.input[1].content[0].prompt_cache_breakpoint, { mode: 'explicit' })
+  assert.match(body.input[1].content[1].text, /CURRENT TURN CONTEXT/)
 })

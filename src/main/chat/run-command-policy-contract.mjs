@@ -37,5 +37,7 @@ export function normalizeRunCommandPolicyDecisionResult(input = {}) {
     elevationRequired: src.elevationRequired === true || decision === 'require_elevation',
     reasons: normalizeStringList(src.reasons || src.policyReasons),
     hints: normalizeStringList(src.hints),
+    ...(src.confirmEachTime === true && decision !== 'deny' ? { confirmEachTime: true } : {}),
+    ...(src.hardRefusal === true && decision === 'deny' ? { hardRefusal: true } : {}),
   }
 }

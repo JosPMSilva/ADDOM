@@ -1,4 +1,6 @@
 import { createChatStreamDelivery } from './chat-stream-handler-helpers.mjs'
+import { clearApprovalTurnGrants } from '../chat/approval-grants.mjs'
+import { buildFailureTechnicalDetails } from '../chat/chat-error-hints.mjs'
 
 const SETUP_FAILURE_MESSAGE = 'ADDOM could not start this turn. Please try again.'
 
@@ -38,17 +40,22 @@ export async function runChatStreamWithFailureBoundary({
         runtime: String(activePayload.providerId || '').trim(),
       })
       delivery.commitFailureTurn({
-        message: SETUP_FAILURE_MESSAGE,
+        message: error?.userMessage || SETUP_FAILURE_MESSAGE,
         reason: `chat_stream_setup_failure: ${reason}`,
         errorMeta: {
+          reason: error?.failureReason || 'stream_setup_failed',
           failureStage: 'stream_setup',
           errorName: String(error?.name || 'Error'),
+          technicalDetails: buildFailureTechnicalDetails(error) || reason,
         },
       })
     } catch (reportError) {
       console.error('[chat] failed to report stream setup failure:', String(reportError?.message || reportError || 'unknown error'))
-    } finally {
-      settleOrphanedRuns(runRegistry, { threadId, turnId })
     }
+  } finally {
+    // Settlement is the outermost owner: the failed terminal must be durable
+    // before a fallback can decide that the run ended without one.
+    try { settleOrphanedRuns(runRegistry, { threadId: activePayload.threadId, turnId: activePayload.turnId }) }
+    finally { clearApprovalTurnGrants(activePayload.threadId, activePayload.turnId) }
   }
 }

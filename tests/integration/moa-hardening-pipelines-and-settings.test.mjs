@@ -33,7 +33,6 @@ const {
 
 const {
   registerPipelineHandlers,
-  resolvePipelineDefinitionFromInput,
 } = await import(`${pipelinesUrl}?moa-hardening=${Date.now()}-pipelines`)
 
 test.after(() => {
@@ -80,91 +79,17 @@ test('customPipelines are shadowed from production settings by default', async (
   }
 })
 
-test('pipeline resolver includes custom pipelines only when advanced config enables them', async () => {
-  enableAdvancedCustomPipelines()
-  const pipeline = makeCustomPipeline('custom-resolve')
-  await setSettingsPatch({ customPipelines: [pipeline] })
-
-  const resolved = resolvePipelineDefinitionFromInput({ pipelineId: 'custom-resolve' }, getSettings())
-  assert.equal(resolved.ok, true)
-  assert.equal(resolved.pipeline.id, 'custom-resolve')
-  assert.equal(resolved.pipeline.source, 'custom')
-})
-
-test('pipeline execute handler resolves advanced-enabled custom pipeline ids instead of treating them as missing', async () => {
-  enableAdvancedCustomPipelines()
+test('the workflow list includes custom workflows only when advanced config enables them', async () => {
   const ipcMain = createIpcMainHandleMock()
   registerPipelineHandlers(ipcMain)
-
-  const pipeline = makeCustomPipeline('custom-execute')
-  await setSettingsPatch({ customPipelines: [pipeline] })
-
-  const result = await ipcMain.invoke('v1:pipeline:execute', {}, {
-    pipelineId: 'custom-execute',
-    projectFolder: path.join(userDataPath, 'missing-project-root'),
-  })
-
-  assert.equal(result.ok, false)
-  assert.equal(result.error, 'invalid_project')
-  assert.doesNotMatch(String(result.message || ''), /not found/i)
-})
-
-test('pipeline save and delete handlers reject custom authoring unless advanced-enabled', async () => {
-  const ipcMain = createIpcMainHandleMock()
-  registerPipelineHandlers(ipcMain)
-
-  fs.writeFileSync(advancedTomlPath, '[agents]\ncustom_pipelines_enabled = false\n', 'utf8')
-  const blocked = await ipcMain.invoke('v1:pipeline:save', {}, {
-    pipeline: makeCustomPipeline('blocked-via-handler'),
-  })
-  assert.equal(blocked.ok, false)
-  assert.equal(blocked.error, 'custom_pipelines_disabled')
+  fs.rmSync(advancedTomlPath, { force: true })
+  await setSettingsPatch({ customPipelines: [makeCustomPipeline('custom-list')] })
+  const hidden = await ipcMain.invoke('v1:pipeline:list', {})
+  assert.equal(hidden.pipelines.some((p) => p.id === 'custom-list'), false)
 
   enableAdvancedCustomPipelines()
-  const saveResult = await ipcMain.invoke('v1:pipeline:save', {}, {
-    pipeline: makeCustomPipeline('saved-via-handler'),
-  })
-  assert.equal(saveResult.ok, true)
-  assert.equal(getSettings().customPipelines.some((row) => row.id === 'saved-via-handler'), true)
-
-  const deleteResult = await ipcMain.invoke('v1:pipeline:delete', {}, {
-    pipelineId: 'saved-via-handler',
-  })
-  assert.equal(deleteResult.ok, true)
-  assert.equal(getSettings().customPipelines.some((row) => row.id === 'saved-via-handler'), false)
-})
-
-test('pipeline start returns an executionId immediately and exposes status polling', async () => {
-  enableAdvancedCustomPipelines()
-  const ipcMain = createIpcMainHandleMock()
-  registerPipelineHandlers(ipcMain)
-
-  const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-pipeline-start-'))
-  try {
-    await setSettingsPatch({ customPipelines: [makeCustomPipeline('custom-start')] })
-    const started = await ipcMain.invoke('v1:pipeline:start', {}, {
-      pipelineId: 'custom-start',
-      projectFolder: projectRoot,
-    })
-    assert.equal(started.ok, true)
-    assert.equal(typeof started.executionId, 'string')
-    assert.equal(started.status, 'running')
-
-    const firstStatus = await ipcMain.invoke('v1:pipeline:get-status', {}, {
-      executionId: started.executionId,
-    })
-    assert.equal(firstStatus.ok, true)
-
-    let terminal = firstStatus
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      if (['completed', 'failed', 'aborted'].includes(String(terminal.status || ''))) break
-      await new Promise((resolve) => setTimeout(resolve, 20))
-      terminal = await ipcMain.invoke('v1:pipeline:get-status', {}, {
-        executionId: started.executionId,
-      })
-    }
-    assert.equal(['completed', 'failed', 'aborted'].includes(String(terminal.status || '')), true)
-  } finally {
-    try { fs.rmSync(projectRoot, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
-  }
+  await setSettingsPatch({ customPipelines: [makeCustomPipeline('custom-list')] })
+  const shown = await ipcMain.invoke('v1:pipeline:list', {})
+  const custom = shown.pipelines.find((p) => p.id === 'custom-list')
+  assert.equal(custom?.source, 'custom')
 })

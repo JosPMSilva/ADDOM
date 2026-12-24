@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { resolveAuthoritativeCurrentReasoning } from '../../src/renderer/components/chat/chat-event-bridge-reasoning-route.mjs'
 
 function readRepoSource(relativePath) {
   return fs.readFileSync(
@@ -13,10 +12,9 @@ function readRepoSource(relativePath) {
 }
 
 const bridgeSource = readRepoSource('src/renderer/components/ChatEventBridge.jsx')
-const routeSource = readRepoSource('src/renderer/components/chat/chat-event-bridge-reasoning-route.mjs')
 
 test('token usage metadata is not synthesized into a visible reasoning item', () => {
-  assert.doesNotMatch(routeSource, /reasoning tokens:/i)
+  assert.doesNotMatch(bridgeSource, /reasoning tokens:/i)
   assert.doesNotMatch(bridgeSource, /shouldRouteReasoningDetailToLiveExecution/)
 })
 
@@ -27,16 +25,11 @@ test('text-backed reasoning summaries stay on the persisted reasoning activity p
   )
 })
 
-test('authoritative reasoning keeps an explicitly empty current round distinct from cumulative full text', () => {
-  assert.equal(resolveAuthoritativeCurrentReasoning({
-    full: 'Plan the inspection.\n\n---\n\nConfirm the result.',
-    current: '',
-    hasCurrent: true,
-  }), '')
-  assert.equal(resolveAuthoritativeCurrentReasoning({
-    full: 'Legacy reasoning summary.',
-    hasCurrent: false,
-  }), 'Legacy reasoning summary.')
+test('reasoning done delivers only the round\'s own thought to the store', () => {
+  const handler = bridgeSource.match(/const unReasoningDone = safeSub\([\s\S]*?\}, 'onReasoningDone'\)/)?.[0] || ''
+  assert.ok(handler)
+  assert.doesNotMatch(handler, /\bfull\b/)
+  assert.match(handler, /finalizeReasoning\(\s*id,\s*currentText,/)
 })
 
 test('execution commentary forwards the provider round as stable message identity', () => {

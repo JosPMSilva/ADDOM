@@ -75,7 +75,7 @@ test('isLocalOpenAIStreamedReasoningEvent scopes renderer grouping to non-accoun
     streamMeta: {
       providerId: 'openai',
       authMethod: 'account',
-      transportMode: 'codex_app_server_chatgpt',
+      transportMode: 'account_transport',
     },
   }), false)
 

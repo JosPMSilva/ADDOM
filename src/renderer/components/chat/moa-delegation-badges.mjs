@@ -1,3 +1,5 @@
+import { summarizeMoaReasoningEffort } from '../../../common/moa/moa-display-formatters.mjs'
+
 function formatBadgeUsd(value) {
   const n = Number(value)
   if (!Number.isFinite(n) || n <= 0) return null
@@ -5,7 +7,9 @@ function formatBadgeUsd(value) {
   return `$${n.toFixed(2)}`
 }
 
-export function buildDelegationBadges(meta = {}) {
+export function buildDelegationBadges(meta = {}, {
+  includedLabel = 'Included in plan', formatEstimatedCost = value => `Estimated cost: ${value}`,
+} = {}) {
   if (!meta?.isDelegationTool) return []
   const type = String(meta.type || '')
   const taskCount = Math.max(0, Number(meta.taskCount || 0) || 0)
@@ -22,9 +26,7 @@ export function buildDelegationBadges(meta = {}) {
   const estimatedUsd = Number.isFinite(Number(meta.estimatedUsd)) ? Number(meta.estimatedUsd) : null
   const actualUsd = Number.isFinite(Number(meta.actualUsd)) ? Number(meta.actualUsd) : null
   const estimateConfidence = String(meta.estimateConfidence || '').trim()
-  const riskTier = String(meta.riskTier || '').trim()
-  const strategy = String(meta.strategy || '').trim()
-  const pattern = String(meta.pattern || '').trim()
+  const reasoningEffort = String(meta.reasoningEffort || '').trim() || summarizeMoaReasoningEffort(meta.results)
   const parsedOk = typeof meta.parsedOk === 'boolean' ? meta.parsedOk : null
   const synthesisPayload = meta.synthesisPayload && typeof meta.synthesisPayload === 'object'
     ? meta.synthesisPayload
@@ -36,8 +38,9 @@ export function buildDelegationBadges(meta = {}) {
   const status = String(meta.status || '').trim()
   const route = String(meta.route || '').trim()
   const initiator = String(meta.initiator || '').trim()
-  const formattedEstimatedUsd = formatBadgeUsd(estimatedUsd)
-  const formattedActualUsd = formatBadgeUsd(actualUsd)
+  const included = meta.authMethod === 'chatgpt_plan'
+  const formattedEstimatedUsd = included ? null : formatBadgeUsd(estimatedUsd)
+  const formattedActualUsd = included ? null : formatBadgeUsd(actualUsd)
 
   const routeBadge = route === 'delegate_to_agents'
     ? 'route orch'
@@ -65,13 +68,12 @@ export function buildDelegationBadges(meta = {}) {
     estimatedTokens > 0 ? `est ${estimatedTokens}` : '',
     actualTokens > 0 ? `act ${actualTokens}` : totalTokens > 0 ? `${totalTokens} tok` : '',
     formattedEstimatedUsd ? `est ${formattedEstimatedUsd}` : '',
-    formattedActualUsd ? `act ${formattedActualUsd}` : '',
-    estimateConfidence && estimateConfidence !== 'token_plus_pricing'
+    formattedActualUsd ? formatEstimatedCost(formattedActualUsd) : '',
+    included ? includedLabel : '',
+    !included && estimateConfidence && estimateConfidence !== 'token_plus_pricing'
       ? `cost ${estimateConfidence === 'partial_request_fee' ? 'partial' : estimateConfidence}`
       : '',
-    riskTier,
-    strategy,
-    pattern,
+    reasoningEffort ? `effort ${reasoningEffort}` : '',
     parsedOk != null ? `parsed ${parsedOk ? 'ok' : 'raw'}` : '',
     synthesisMode ? `synth ${synthesisMode}` : '',
     synthesisPayload?.agentOutputsTruncated ? 'synth trunc' : '',

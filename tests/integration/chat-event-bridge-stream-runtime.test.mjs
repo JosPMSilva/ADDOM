@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import { buildExecutionStreamItems } from '../../src/renderer/components/chat/live-execution-stream-items.mjs'
 import {
   createStreamRuntime,
   isBubbleOwnedTextChunk,
@@ -54,6 +55,26 @@ async function withChatStore(testFn) {
   }
 }
 
+test('classification clears both queued and flushed provisional text before the next round', async () => {
+  await withChatStore(async ({ store }) => {
+    const threadId = 'thread_classification'
+    store.getState().setActiveThread(threadId)
+    const messageId = store.getState().addAssistantPlaceholder({ threadId })
+    const runtime = createStreamRuntime({ useChatStore: store })
+    runtime.queueBufferedChannelChunk(messageId, 'text', 'First narration.', { threadId })
+    runtime.flushBufferedChannel(messageId, 'text')
+    runtime.queueBufferedChannelChunk(messageId, 'text', ' More narration.', { threadId })
+    runtime.replaceBufferedAnswer(messageId, '', { threadId })
+    assert.equal(store.getState().messages.find((message) => message.id === messageId).content, '')
+    runtime.queueBufferedChannelChunk(messageId, 'text', 'Final answer.', { threadId })
+    runtime.flushBufferedAllForMessage(messageId)
+    assert.equal(store.getState().messages.find((message) => message.id === messageId).content, 'Final answer.')
+    await wait(40)
+    assert.equal(store.getState().messages.find((message) => message.id === messageId).content, 'Final answer.')
+    runtime.clearBuffers()
+  })
+})
+
 test('createStreamRuntime batches plain text chunks before appending to the store', async () => {
   const appendCalls = []
   const markStartedCalls = []
@@ -94,12 +115,16 @@ test('createStreamRuntime batches plain text chunks before appending to the stor
   await wait(60)
 
   assert.equal(appendCalls.length, 1)
-  assert.deepEqual(appendCalls[0], {
+  const { streamMeta, ...appendOptions } = appendCalls[0].options
+  assert.deepEqual({ ...appendCalls[0], options: appendOptions }, {
     id: 'msg_1',
     delta: 'Hello world',
     options: { threadId: 'thread_1' },
   })
-  assert.equal(streamMetaCalls.length, 1)
+  // The flush's stream figures ride with the text: one store update, no separate meta call.
+  assert.equal(streamMeta.threadId, 'thread_1')
+  assert.equal(streamMeta.textFlushCount, 1)
+  assert.equal(streamMetaCalls.length, 0)
 })
 
 test('commentary text chunks are excluded from the assistant bubble path', async () => {
@@ -210,7 +235,7 @@ test('execution commentary phase changes flush into distinct ordered segments', 
     threadId: 'thread_segmented_commentary',
     turnId: 'turn_segmented_commentary',
     providerId: 'openai',
-    model: 'gpt-5.6-luna',
+    model: 'gpt-6-luna',
     phase: 'commentary',
     round: 1,
   }
@@ -247,7 +272,7 @@ test('delayed reasoning flush keeps provider chronology around tool activity', a
       threadId: 'thread_delayed_reasoning_order',
       turnId: 'turn_delayed_reasoning_order',
       providerId: 'openai',
-      model: 'gpt-5.6-luna',
+      model: 'gpt-6-luna',
     })
 
     const runtime = createStreamRuntime({ useChatStore: store })
@@ -255,7 +280,7 @@ test('delayed reasoning flush keeps provider chronology around tool activity', a
       threadId: 'thread_delayed_reasoning_order',
       turnId: 'turn_delayed_reasoning_order',
       providerId: 'openai',
-      model: 'gpt-5.6-luna',
+      model: 'gpt-6-luna',
       reasoningSegment: 0,
       emittedAt: baseTs + 10,
     })
@@ -280,7 +305,7 @@ test('delayed reasoning flush keeps provider chronology around tool activity', a
       threadId: 'thread_delayed_reasoning_order',
       turnId: 'turn_delayed_reasoning_order',
       providerId: 'openai',
-      model: 'gpt-5.6-luna',
+      model: 'gpt-6-luna',
       reasoningSegment: 1,
       emittedAt: baseTs + 30,
     })
@@ -314,7 +339,7 @@ test('execution-owned text survives finalization and stays out of the assistant 
       providerId: 'openai',
       model: 'gpt-5.4',
       authMethod: 'account',
-      transportMode: 'codex_app_server_chatgpt',
+      transportMode: 'account_transport',
     })
 
     const runtime = createStreamRuntime({
@@ -330,7 +355,7 @@ test('execution-owned text survives finalization and stays out of the assistant 
       providerId: 'openai',
       model: 'gpt-5.4',
       authMethod: 'account',
-      transportMode: 'codex_app_server_chatgpt',
+      transportMode: 'account_transport',
       phase: 'commentary',
       startedAt: baseTs,
       emittedAt: baseTs + 10,
@@ -365,7 +390,7 @@ test('execution-owned text survives finalization and stays out of the assistant 
       providerId: 'openai',
       model: 'gpt-5.4',
       authMethod: 'account',
-      transportMode: 'codex_app_server_chatgpt',
+      transportMode: 'account_transport',
       phase: 'commentary',
       startedAt: baseTs,
       emittedAt: baseTs + 40,
@@ -379,7 +404,7 @@ test('execution-owned text survives finalization and stays out of the assistant 
       providerId: 'openai',
       model: 'gpt-5.4',
       authMethod: 'account',
-      transportMode: 'codex_app_server_chatgpt',
+      transportMode: 'account_transport',
     })
     api.markExecutionCommentaryDone({
       threadId: 'thread_execution_runtime_order',
@@ -427,7 +452,7 @@ test('createStreamRuntime keeps reasoning chunks canonical without a duplicate l
     appendReasoning(id, delta, options = {}) {
       reasoningAppendCalls.push({ id, delta, options })
     },
-    upsertReasoningActivity(activity) {
+    pushToolActivity(activity) {
       reasoningActivityCalls.push(activity)
     },
     setStreamMeta() {},
@@ -462,8 +487,10 @@ test('createStreamRuntime keeps reasoning chunks canonical without a duplicate l
     options: {
       threadId: 'thread_2',
       emittedAt: reasoningAppendCalls[0].options.emittedAt,
+      streamMeta: reasoningAppendCalls[0].options.streamMeta,
     },
   })
+  assert.equal(reasoningAppendCalls[0].options.streamMeta.turnId, 'turn_reasoning_1')
   assert.equal(typeof reasoningAppendCalls[0].options.emittedAt, 'number')
   assert.equal(reasoningActivityCalls.length, 0)
 })
@@ -491,7 +518,6 @@ test('createStreamRuntime carries provider and model metadata through reasoning 
     appendReasoning(id, delta, options = {}) {
       reasoningAppendCalls.push({ id, delta, options })
     },
-    upsertReasoningActivity() {},
     setStreamMeta(id, patch) {
       streamMetaCalls.push({ id, patch })
     },
@@ -529,7 +555,8 @@ test('createStreamRuntime carries provider and model metadata through reasoning 
 
   await wait(80)
 
-  const latestStreamMetaPatch = streamMetaCalls[streamMetaCalls.length - 1]?.patch || {}
+  assert.equal(streamMetaCalls.length, 0)
+  const latestStreamMetaPatch = reasoningAppendCalls.at(-1)?.options?.streamMeta || {}
   assert.equal(markStartedCalls.length, 1)
   assert.equal(markStartedCalls[0]?.meta?.providerId, 'anthropic')
   assert.equal(markStartedCalls[0]?.meta?.model, 'claude-sonnet-4-6')
@@ -712,7 +739,7 @@ test('createStreamRuntime preserves final-only openai gpt-5.4 reasoning in the s
       turnId: 'turn_openai_runtime',
       providerId: 'openai',
       model: 'gpt-5.4',
-      transportMode: 'codex_app_server_chatgpt',
+      transportMode: 'account_transport',
     })
 
     api.finalizeReasoning(messageId, 'OpenAI final reasoning summary.', {
@@ -735,7 +762,7 @@ test('createStreamRuntime preserves final-only openai gpt-5.4 reasoning in the s
       turnId: 'turn_openai_runtime',
       providerId: 'openai',
       model: 'gpt-5.4',
-      transportMode: 'codex_app_server_chatgpt',
+      transportMode: 'account_transport',
     })
     api.finalizeMessage(messageId, 'OpenAI final answer.', {
       phase: 'final_answer',
@@ -750,7 +777,7 @@ test('createStreamRuntime preserves final-only openai gpt-5.4 reasoning in the s
     assert.equal(Number(message?.reasoningMeta?.reasoningTokens || 0), 14)
     assert.equal(String(message?.streamMeta?.providerId || ''), 'openai')
     assert.equal(String(message?.streamMeta?.model || ''), 'gpt-5.4')
-    assert.equal(String(message?.streamMeta?.transportMode || ''), 'codex_app_server_chatgpt')
+    assert.equal(String(message?.streamMeta?.transportMode || ''), 'account_transport')
 
     const turn = store.getState().liveExecution.turnsById['turn_openai_runtime']
     assert.ok(turn)
@@ -882,5 +909,49 @@ test('createStreamRuntime keeps final-only openai gpt-5.4 reasoning visible when
     assert.equal(reasoningEvents.length, 1)
     assert.equal(String(reasoningEvents[0]?.detail || ''), 'OpenAI late reasoning summary.')
     assert.equal(String(reasoningEvents[0]?.status || ''), 'done')
+  })
+})
+
+// A background window slows the flush timer: the next step's reasoning can arrive while the last
+// commentary of the step before is still buffered. Each message stays with its own step.
+test('commentary still buffered when the next step starts on the reasoning channel stays with its own step', async () => {
+  await withChatStore(async ({ store }) => {
+    const api = store.getState()
+    const threadId = 'thread_step_flush'
+    const turnId = 'turn_step_flush'
+    api.setActiveThread(threadId)
+    const messageId = api.addAssistantPlaceholder({ threadId })
+    const t0 = Date.now()
+    api.markStreamStarted(messageId, { startedAt: t0, threadId, turnId, providerId: 'openai', model: 'gpt-6-luna' })
+    const runtime = createStreamRuntime({
+      useChatStore: store,
+      setReasoningMetaForMessage(id, patch, th) { store.getState().setReasoningMeta(id, patch, th ? { threadId: th } : undefined) },
+    })
+    const step = (round, at) => ({ threadId, turnId, providerId: 'openai', model: 'gpt-6-luna', round, reasoningSegment: round - 1, startedAt: t0, emittedAt: t0 + at })
+    runtime.queueBufferedChannelChunk(messageId, 'reasoning', '**Listing source files**', step(1, 5))
+    runtime.queueBufferedChannelChunk(messageId, 'execution', 'I will verify the file count first.', { ...step(1, 10), phase: 'commentary' })
+    api.pushToolActivity({ id: 'step-flush-run', type: 'executing', eventKind: 'tool_executing', threadId, turnId, stepId: 's1', sequence: 1, toolName: 'list_directory', label: 'List', createdAt: t0 + 20 })
+    api.pushToolActivity({ id: 'step-flush-done', type: 'result', eventKind: 'tool_result', threadId, turnId, stepId: 's1', sequence: 1, toolName: 'list_directory', label: 'Listed src', result: 'ok', createdAt: t0 + 21, finishedAt: t0 + 22 })
+    runtime.queueBufferedChannelChunk(messageId, 'reasoning', '**Reading file 23**', step(2, 25))
+    runtime.queueBufferedChannelChunk(messageId, 'execution', 'Files 1-22 have been recorded.', { ...step(2, 30), phase: 'commentary' })
+    await wait(150)
+    const turn = store.getState().liveExecution.turnsById[turnId]
+    const commentary = buildExecutionStreamItems(turn, {}).filter((item) => item.kind === 'commentary').map((item) => item.label)
+    assert.deepEqual(commentary, ['I will verify the file count first.', 'Files 1-22 have been recorded.'])
+  })
+})
+
+test('a labelled final answer marks the stored live message', async () => {
+  await withChatStore(async ({ store }) => {
+    const threadId = 'thread_final_answer_phase'
+    store.getState().setActiveThread(threadId)
+    const labelled = store.getState().addAssistantPlaceholder({ threadId })
+    const runtime = createStreamRuntime({ useChatStore: store })
+    runtime.queueBufferedChannelChunk(labelled, 'text', 'The answer.', { threadId, phase: 'final_answer' })
+    runtime.flushBufferedAllForMessage(labelled)
+    const message = store.getState().messages.find((row) => row.id === labelled)
+    assert.equal(message.content, 'The answer.')
+    assert.equal(message.streamMeta?.finalAnswerPhase, true)
+    runtime.clearBuffers()
   })
 })

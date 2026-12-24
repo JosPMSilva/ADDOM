@@ -16,9 +16,9 @@ test.after(() => {
   try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
 })
 
-test('uiLocale defaults to canonical English', () => {
+test('fresh settings follow the system language', () => {
   const settings = getSettings()
-  assert.equal(settings.uiLocale, 'en')
+  assert.equal(settings.uiLocale, 'system')
 })
 
 test('uiLocale round-trips canonical locale codes through settings persistence', async () => {

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { agentLeaseExpiresAt } from '../../common/agents/agent-policy-profile.mjs'
 import { createAgentApprovalRouter } from './agent-approval-router.mjs'
 import { createAgentContextService } from './agent-context-service.mjs'
 import { createAgentControllerRegistry } from './agent-controller-registry.mjs'
@@ -6,18 +7,17 @@ import { createAgentControlService } from './agent-control-service.mjs'
 import { createAgentEventStore } from './agent-event-store.mjs'
 import { createManagedExecutionLauncher } from './agent-managed-execution-launcher.mjs'
 import { failOrRetryManagedAttempt } from './agent-managed-attempt-retry.mjs'
-import {
-  createManagedChildContracts, rebuildManagedContextPacketFromTask, resolveManagedChildAuthority,
-} from './agent-managed-child-contracts.mjs'
+import { createManagedChildContracts, rebuildManagedContextPacketFromTask, resolveManagedChildAuthority } from './agent-managed-child-contracts.mjs'
 import { createManagedEventDrafts } from './agent-managed-event-drafts.mjs'
-import { completeManagedAttemptWithFinalMessage } from './agent-managed-final-message.mjs'
+import { completeManagedAttemptWithFinalMessage, persistManagedPartialFinalMessage, recordManagedProviderResult } from './agent-managed-final-message.mjs'
 import { createManagedConversationContinuation, createManagedFollowup } from './agent-managed-followup.mjs'
-import { createManagedInterrupt } from './agent-managed-interrupt.mjs'
+import { createManagedInterrupt, createManagedRootInterrupt } from './agent-managed-interrupt.mjs'
 import { createManagedOwnership } from './agent-managed-ownership.mjs'
 import { createManagedRunExecutor } from './agent-managed-run-executor.mjs'
 import { createManagedRunLifecycle } from './agent-managed-run-lifecycle.mjs'
 import { createManagedManualRetry } from './agent-managed-manual-retry.mjs'
-import { createManagedSendMessage } from './agent-managed-message.mjs'
+import { createManagedRootSendMessage, createManagedSendMessage } from './agent-managed-message.mjs'
+import { createManagedAgentInbox } from './agent-managed-inbox.mjs'
 import { startManagedRuntimeRecovery } from './agent-managed-runtime-recovery.mjs'
 import { createManagedRuntimeShutdown } from './agent-managed-runtime-shutdown.mjs'
 import { createAgentConversationRepository } from './agent-conversation-repository.mjs'
@@ -26,15 +26,26 @@ import { createManagedChildConversationOwnership, createManagedContinuationOwner
 import { createManagedConversationLifecycle } from './agent-managed-conversation-lifecycle.mjs'
 import { createManagedTerminalContinuations } from './agent-managed-terminal-continuations.mjs'
 import { createAgentRunFinalizer } from './agent-run-finalizer.mjs'
-import { clipAgentError, isManagedDescendant } from './agent-managed-runtime-values.mjs'
+import { clipAgentError } from './agent-managed-runtime-values.mjs'
+import { createManagedTurnMessageController } from './agent-managed-turn-messages.mjs'
+import { createManagedWaitAndList } from './agent-managed-wait-list.mjs'
+import { createManagedCostBudgetHooks } from './agent-managed-cost-budget.mjs'
 import { createManagedProviderEventAppender } from './agent-managed-provider-event-appender.mjs'
 import { createAgentRunRepository } from './agent-run-repository.mjs'
 import { createAgentRunService } from './agent-run-service.mjs'
 import { createManagedRuntimeDiagnostics } from './agent-managed-runtime-diagnostics.mjs'
 import { createAgentScheduler } from './agent-scheduler.mjs'
+import { createManagedPump } from './agent-managed-pump.mjs'
 import { createManagedWorkspaceServices } from './workspaces/agent-managed-workspace-services.mjs'
-import { createOpenAIAccountCollaborationProjection } from './openai-account-collaboration-projection.mjs'
-const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled'])
+import { spawnParticipantAdmission } from './agent-managed-spawn-grant.mjs'
+import { readManagedDelegationAuthority } from './agent-managed-delegation-authority.mjs'
+import { managedSpawnOwnershipEvents } from './agent-managed-spawn-events.mjs'
+import { createManagedSpawn } from './agent-managed-spawn.mjs'
+import { createManagedSpawnApproval } from './agent-managed-spawn-approval.mjs'
+import { createManagedApprovalWait } from './agent-managed-approval-wait.mjs'
+import { createManagedContextRuntime } from './agent-managed-context-runtime.mjs'
+import { createManagedNodeSettlementNotifier } from './agent-managed-node-settlement.mjs'
+const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
 export function createManagedAgentRuntime({
   db,
   adapterRegistry,
@@ -92,7 +103,10 @@ export function createManagedAgentRuntime({
     runService,
     scheduler,
     diagnostics: runtimeDiagnostics,
-    onAttemptsCancelled: terminalContinuations.cancelMany,
+    onAttemptsCancelled: (cancelledAttemptIds, context = {}) => {
+      terminalContinuations.cancelMany(cancelledAttemptIds)
+      notifyCancelledQueuedAttempts(cancelledAttemptIds, context)
+    },
   })
   const { messageBroker } = terminalContinuations
   const contextService = createAgentContextService({ eventStore, repository, now })
@@ -109,12 +123,47 @@ export function createManagedAgentRuntime({
   const suspendedContinuations = new Map()
   const runPolicies = new Map()
   const runRouteResolvers = new Map()
+  const runSpawnApprovers = new Map()
+  const runNodeSettledListeners = new Map()
+  const rootMessageListeners = new Set()
+  const contextUsageByConversation = new Map()
+  let enqueueUnconsumedFollowup = null
+  let discardQueuedSpec = null
+  const turnMessages = createManagedTurnMessageController({
+    sessionsByAttempt,
+    conversationRepository,
+    conversationMailbox,
+    repository,
+    now,
+    getEnqueueUnconsumedFollowup: () => enqueueUnconsumedFollowup,
+    getDiscardQueuedSpec: () => discardQueuedSpec,
+  })
+  const onRootMessage = (listener) => {
+    if (typeof listener !== 'function') return () => {}
+    rootMessageListeners.add(listener)
+    return () => rootMessageListeners.delete(listener)
+  }
+  const emitRootMessage = (event) => {
+    for (const listener of [...rootMessageListeners]) {
+      try { listener(event) } catch (err) { console.warn('[agent-runtime] root message listener failed', err?.message || err) }
+    }
+  }
+  const { notifyNodeSettled, notifyCancelledQueuedAttempts } = createManagedNodeSettlementNotifier({
+    repository,
+    conversationRepository,
+    resultsByNode,
+    activeExecutions,
+    runNodeSettledListeners,
+    terminalStatuses: TERMINAL_STATUSES,
+  })
   let drainConversationFollowup = async () => null
+  let discardQueuedFollowups = () => 0
   const { draft, statusDraft } = createManagedEventDrafts({ now })
-  const { requireOwnedTarget, requireOwner } = createManagedOwnership({ repository })
+  const { requireOwnedTarget, requireOwner, resolveMessageTarget } = createManagedOwnership({ repository, conversationRepository })
   const runtimeLifecycle = startManagedRuntimeRecovery({
     db, diagnostics: runtimeDiagnostics, ensureWorkspaceRecovery, now,
-    registry: controllerRegistry, runService, scheduler,
+    registry: controllerRegistry, runService, scheduler, conversationLifecycle,
+    eventStore, draft, conversationRepository,
   })
   const { createRun, ensureRunRoute, syncRunCounts } = createManagedRunLifecycle({
     eventStore,
@@ -126,20 +175,7 @@ export function createManagedAgentRuntime({
     statusDraft,
   })
   const runFinalizer = createAgentRunFinalizer({ eventStore, repository, now })
-  const collaborationProjection = createOpenAIAccountCollaborationProjection({
-    adapterRegistry,
-    createRun,
-    db,
-    draft,
-    eventStore,
-    idFactory,
-    now,
-    repository,
-    runFinalizer,
-    syncRunCounts,
-  })
   const appendProviderEvent = createManagedProviderEventAppender({
-    collaborationProjection,
     draft,
     eventStore,
     repository,
@@ -154,6 +190,12 @@ export function createManagedAgentRuntime({
     capabilitySnapshot = null,
     agentRuntime = {},
     conversationClaim = null,
+    admissionKind = '',
+    participantId = '',
+    branchTaskId = '',
+    logicalDepth,
+    toolCallId = '',
+    deferPump = false,
   }) {
     const spawnStartedAt = diagnosticInstrumentation.beginSpawn()
     const graph = repository.getRunGraph(owner.runId)
@@ -175,7 +217,7 @@ export function createManagedAgentRuntime({
       attemptId: idFactory('attempt'),
       spawnRequestId: idFactory('spawn'),
     }
-    const expiresAt = createdAt + graph.run.budgetSnapshot.maxDurationMs
+    const expiresAt = agentLeaseExpiresAt(createdAt, graph.run.budgetSnapshot.maxDurationMs)
     const preparedWorkspace = await workspaceManager.prepare({
       workspaceId: idFactory('workspace'),
       projectRoot: projectFolder,
@@ -196,7 +238,6 @@ export function createManagedAgentRuntime({
       contextPacket,
       node,
       parentAttemptId,
-      reservations,
       spawnRequestId,
     } = createManagedChildContracts({
       graph,
@@ -212,49 +253,20 @@ export function createManagedAgentRuntime({
       authority,
       identity,
       workspaceLease,
+      agentRuntime,
     })
     const nodeId = node.id
     const attemptId = attempt.id
-    const ownershipEvents = [
-      draft('agent_spawn_requested', {
-        runId: graph.run.id,
-        nodeId: parent.id,
-        parentNodeId: parent.parentNodeId,
-        attemptId: graph.attempts.some((attempt) => attempt.id === owner.attemptId)
-          ? owner.attemptId
-          : null,
-        payload: {
-          spawnRequestId,
-          parentAttemptId,
-          taskSummary: node.taskSummary,
-        },
-        suffix: `${spawnRequestId}:requested`,
-      }),
-      draft('agent_spawn_queued', {
-        runId: graph.run.id,
-        nodeId: parent.id,
-        parentNodeId: parent.parentNodeId,
-        attemptId: null,
-        payload: { spawnRequestId },
-        suffix: `${spawnRequestId}:queued`,
-      }),
-      draft('agent_spawned', {
-        runId: graph.run.id,
-        nodeId,
-        parentNodeId: parent.id,
-        attemptId: null,
-        payload: {
-          spawnRequestId,
-          childNodeId: nodeId,
-          node,
-        },
-        suffix: `${spawnRequestId}:spawned`,
-      }),
-    ]
-    const admission = runService.queueAttempt({
+    const ownershipEvents = managedSpawnOwnershipEvents({ draft, graph, parent, owner, node, spawnRequestId, parentAttemptId, toolCallId })
+    const participantAdmission = admissionKind ? { admissionKind, participantId: participantId || `conversation:${node.id}`, branchTaskId,
+      ...(logicalDepth !== undefined ? { logicalDepth } : {}),
+      ...(admissionKind === 'followup' && conversationClaim ? { conversationClaim } : {}) } : null
+    const queue = () => runService.queueAttempt({
       node,
       attempt,
       ownershipEvents,
+      // The run authority admits the child in the same transaction.
+      admissionDrafts: spawnParticipantAdmission({ runAuthority: runService.runAuthority, admission: participantAdmission }),
       schedulerEntry: {
         attemptId,
         runId: graph.run.id,
@@ -264,7 +276,6 @@ export function createManagedAgentRuntime({
         threadId: graph.run.threadId,
         providerId: snapshot.providerId,
         depth: node.depth,
-        ...reservations,
         createdAt,
       },
       createOwnership: conversationClaim
@@ -275,6 +286,13 @@ export function createManagedAgentRuntime({
             attempt, conversationRepository, createdAt, graph, node, owner, parent, task,
           }),
     })
+    let admission
+    try {
+      admission = queue()
+    } catch (error) {
+      await workspaceManager.discardPrepared(preparedWorkspace).catch(() => {})
+      throw error
+    }
     if (!admission.admitted) {
       await workspaceManager.discardPrepared(preparedWorkspace)
       throw new TypeError(`Agent spawn rejected: ${admission.reason}`)
@@ -305,6 +323,7 @@ export function createManagedAgentRuntime({
       workspaceReady: activation,
     })
     executionInputs.set(nodeId, executionInput)
+    if (!deferPump) wakePump()
     let workspace = null
     try {
       workspace = await activation
@@ -338,23 +357,84 @@ export function createManagedAgentRuntime({
     let workspace = null
     let graph = null
     let node = null
-    let attempt = null
-    let session = null
+    let attempt = null, session = null, inbox = null, conversationBinding = null, captureFailed = ''
+    const ownerController = new AbortController()
     try {
       workspace = await attemptInput.workspaceReady
       attemptInput.workspace = workspace
       graph = repository.getRunGraph(entry.runId)
       node = graph.nodes.find((candidate) => candidate.id === entry.nodeId)
       attempt = graph.attempts.find((candidate) => candidate.id === entry.attemptId)
-      const inbox = input.inbox
+      inbox = createManagedAgentInbox({
+        input,
+        entry,
+        repository,
+        messageBroker,
+        onUserTurnMessageConsumed: ({ clientMessageId, text, delivery }) => {
+          eventStore.append(draft('agent_user_turn_message', {
+            runId: entry.runId,
+            nodeId: node.id,
+            parentNodeId: node.parentNodeId,
+            attemptId: entry.attemptId,
+            payload: { clientMessageId, text, ...(delivery ? { delivery } : {}) },
+            suffix: `${entry.attemptId}:${clientMessageId}`,
+          }))
+        },
+      })
+      const binding = conversationRepository.getTurnBindingForAttempt(entry.attemptId)
+      if (!binding) throw new Error('Managed context conversation binding is missing')
+      conversationBinding = binding
+      const handleContextNotice = async (notice) => {
+        if (notice && ['context_compaction_running', 'context_compacted', 'context_compaction_failed'].includes(notice.kind)) {
+          const phase = notice.kind === 'context_compaction_running'
+            ? 'running'
+            : notice.kind === 'context_compacted' ? 'applied' : 'failed'
+          const compactionId = String(notice.payload?.compactionId || `compaction_${idFactory('evt')}`)
+          try {
+            eventStore.append(draft('agent_context_compaction', {
+              runId: entry.runId,
+              nodeId: node.id,
+              parentNodeId: node.parentNodeId,
+              attemptId: entry.attemptId,
+              payload: {
+                phase,
+                compactionId,
+                ...(phase === 'applied' && notice.payload?.result ? { result: notice.payload.result } : {}),
+                ...(phase === 'failed' && notice.payload?.error ? { error: String(notice.payload.error) } : {}),
+              },
+              suffix: `${entry.attemptId}:${compactionId}:${phase}`,
+            }))
+          } catch (err) {
+            console.warn('[agent-runtime] could not append agent_context_compaction event', err?.message || err)
+          }
+        }
+        if (typeof input.agentRuntime?.onAgentContextNotice === 'function') {
+          await input.agentRuntime.onAgentContextNotice(notice)
+        }
+      }
+      const contextRuntime = createManagedContextRuntime({ db, rootThreadId: graph.run.threadId, projectId: graph.run.projectId,
+        workingSetProjectRoot: workspace?.projectViewRoot || input.sourceProjectFolder || '', ...binding,
+        providerId: node.providerId, model: node.modelId,
+        runtime: input.agentRuntime, onNotice: handleContextNotice,
+        onContextUsage: (snapshot) => { if (snapshot) contextUsageByConversation.set(binding.conversationId, snapshot) } })
+      const ownerShortId = conversationRepository.getShortIdForNode(entry.nodeId) || ''
+      const parentShortId = node.parentNodeId === graph.run.rootNodeId
+        ? 'parent'
+        : (conversationRepository.getShortIdForNode(node.parentNodeId) || '')
       const owner = {
         runId: entry.runId,
         nodeId: entry.nodeId,
+        parentNodeId: node.parentNodeId,
+        ...(ownerShortId ? { shortId: ownerShortId } : {}),
+        ...(parentShortId ? { parentShortId } : {}),
         attemptId: entry.attemptId,
         depth: node.depth,
         capabilitySnapshot: node.capabilitySnapshot,
         permissionSnapshot: node.permissionSnapshot,
         policyLimits: graph.run.budgetSnapshot,
+        subagentSettingStep: runPolicies.get(entry.runId)?.subagentSettingStep,
+        abortSignal: ownerController.signal,
+        getDelegationAuthority: () => readManagedDelegationAuthority({ runAuthority: runService.runAuthority, runId: entry.runId, nodeId: node.id }),
         backgroundKind: attempt.backgroundKind,
       }
       session = await input.adapter.create({
@@ -373,9 +453,10 @@ export function createManagedAgentRuntime({
           projectFolder: workspace.projectViewRoot || input.sourceProjectFolder,
           contextPacket: attemptInput.contextPacket,
           emitLegacy: input.agentRuntime?.emitLegacy,
-          onMessage: async (message) => inbox.push(message),
+          onMessage: inbox.receive,
           runtime: {
             ...(input.agentRuntime || {}),
+            ...contextRuntime,
             projectId: graph.run.projectId,
             threadId: graph.run.threadId,
             turnId: graph.run.turnId,
@@ -383,7 +464,8 @@ export function createManagedAgentRuntime({
             sourceProjectFolder: input.sourceProjectFolder,
             managedAgentRuntime: runtime,
             agentCollaborationContext: owner,
-            consumeAgentMessages: () => inbox.splice(0),
+            ...inbox.runtime,
+            ...createManagedCostBudgetHooks({ repository, runService, runId: entry.runId, attemptId: entry.attemptId, now }),
           },
         },
       })
@@ -392,6 +474,18 @@ export function createManagedAgentRuntime({
       graph = repository.getRunGraph(entry.runId)
       node = graph.nodes.find((candidate) => candidate.id === entry.nodeId)
       attempt = graph.attempts.find((candidate) => candidate.id === entry.attemptId)
+      // A stop that arrived while the session was being created had no controller to abort. The
+      // durable state is the record of it: do not resurrect a cancelled attempt as running.
+      if (ownerController.signal.aborted || !node || !attempt
+        || TERMINAL_STATUSES.has(attempt.status) || TERMINAL_STATUSES.has(node.status)
+        || TERMINAL_STATUSES.has(graph.run?.status)) {
+        await input.adapter.cancel(session.sessionId, { reason: 'cancelled_before_start' }).catch(() => {})
+        // An aborted controller with a durable attempt still open would otherwise keep its lease.
+        if (attempt && !TERMINAL_STATUSES.has(attempt.status)) {
+          try { runService.cancelAttempts([attempt.id], { reason: 'cancelled_before_start' }) } catch { /* the reaper reclaims it */ }
+        }
+        return
+      }
       const runningNode = {
         ...node,
         status: 'running',
@@ -430,22 +524,52 @@ export function createManagedAgentRuntime({
         backgroundKind: attempt.backgroundKind,
         supportsCancellation: session.capabilitySnapshot.runCapabilities.cancel,
         onCancel: (reason) => {
+          ownerController.abort(reason)
           void input.adapter.cancel(session.sessionId, { reason })
         },
       })
-      sessionsByAttempt.set(attempt.id, { adapter: input.adapter, session })
-      const providerResult = await input.adapter.start(session.sessionId)
-      const artifacts = await workspaceManager.captureArtifacts({
-        workspaceId: workspace.id,
+      sessionsByAttempt.set(attempt.id, {
+        adapter: input.adapter,
+        session,
+        inbox,
+        conversationId: binding.conversationId,
+        turnId: binding.turnId,
+        runId: entry.runId,
+        nodeId: node.id,
+        attemptId: attempt.id,
       })
+      // A helper under a delegation grant is live while it works; when its attempt ends it is finished
+      // until a follow-up or retry resumes it, and only a live helper may start helpers of its own.
+      const participant = graph.run.participantLedger || graph.run.authorityOwnerRunId
+      let providerResult, startError = null
+      try { providerResult = await input.adapter.start(session.sessionId) } catch (error) { startError = error }
+      // The provider's own failure is the one reported; a failed finish after it is only logged.
+      if (participant) {
+        try { runService.runAuthority.finishParticipant({ runId: entry.runId, nodeId: node.id }) } catch (error) {
+          if (!startError) throw error
+          console.warn('[agent-runtime] could not mark the helper finished after its failure', error?.message || error)
+        }
+      }
+      if (startError) throw startError
+      if (!TERMINAL_STATUSES.has(repository.getRunGraph(entry.runId).attempts.find((row) => row.id === attempt.id)?.status)) {
+        recordManagedProviderResult({ correlation, draft, entry, eventStore, node, result: providerResult })
+      }
+      let artifacts = []
+      let artifactWarning = ''
+      try { artifacts = await workspaceManager.captureArtifacts({ workspaceId: workspace.id }) } catch (error) {
+        captureFailed = [error?.code, error?.message || String(error || '')].filter(Boolean).join(': ').slice(0, 500) || 'capture_failed'
+        console.warn('[agent-runtime] artifact capture failed', captureFailed)
+        artifactWarning = 'Artifact capture failed; isolated workspace changes are preserved for recovery.'
+      }
       const result = {
         ...providerResult,
+        ...(artifactWarning ? { artifactWarning, artifactCaptureFailed: true, artifactWorkspaceId: workspace.id,
+          summary: `${providerResult.summary || ''}\n\n${artifactWarning}`.trim() } : {}),
         artifacts,
         stagedChanges: artifacts,
       }
       resultsByNode.set(node.id, result)
-      const latestAttempt = repository.getRunGraph(entry.runId)
-        .attempts.find((candidate) => candidate.id === attempt.id)
+      const latestAttempt = repository.getRunGraph(entry.runId).attempts.find((candidate) => candidate.id === attempt.id)
       if (TERMINAL_STATUSES.has(latestAttempt?.status)) return
       if (result.status === 'completed') {
         completeManagedAttemptWithFinalMessage({
@@ -453,6 +577,7 @@ export function createManagedAgentRuntime({
           runService, syncRunCounts,
         })
       } else {
+        persistManagedPartialFinalMessage({ db, correlation, conversationRepository, draft, entry, eventStore, node, result })
         await failOrRetryManagedAttempt({
           createRetryOwnership: (retryAttemptId) => conversationLifecycle.bindRetry({
             sourceAttemptId: attempt.id, retryAttemptId,
@@ -474,7 +599,7 @@ export function createManagedAgentRuntime({
           graph,
           prepareRetry: async () => {
             const retryAttemptId = idFactory('attempt')
-            const retryExpiresAt = now() + graph.run.budgetSnapshot.maxDurationMs
+            const retryExpiresAt = agentLeaseExpiresAt(now(), graph.run.budgetSnapshot.maxDurationMs)
             const prepared = await workspaceManager.prepare({
               workspaceId: idFactory('workspace'),
               projectRoot: input.sourceProjectFolder,
@@ -555,9 +680,22 @@ export function createManagedAgentRuntime({
         errorCode: 'AGENT_EXECUTION_FAILED',
       })
     } finally {
-      const latestAttempt = repository.getRunGraph(entry.runId)?.attempts
+      ownerController.abort('attempt_ended')
+      const unconsumedUserMessages = inbox?.close?.() || []
+      const latestGraph = repository.getRunGraph(entry.runId)
+      const latestAttempt = latestGraph?.attempts
         .find((candidate) => candidate.id === entry.attemptId)
-      if (TERMINAL_STATUSES.has(latestAttempt?.status)) {
+      turnMessages.settleUnconsumedMessages({
+        conversationId: conversationBinding?.conversationId || '',
+        latestAttempt,
+        latestGraph,
+        input,
+        unconsumedUserMessages,
+      })
+      if (latestAttempt?.status === 'cancelled') {
+        // Clicking Stop must never launch a queued follow-up turn or leave it stuck in pending.
+        try { discardQueuedFollowups({ nodeId: entry.nodeId }) } catch { /* best-effort mailbox cleanup */ }
+      } else if (TERMINAL_STATUSES.has(latestAttempt?.status)) {
         await drainConversationFollowup({
           owner: { runId: entry.runId, nodeId: entry.nodeId, attemptId: entry.attemptId },
         }).catch((error) => {
@@ -567,232 +705,80 @@ export function createManagedAgentRuntime({
       controllerRegistry.unregister(entry.attemptId)
       sessionsByAttempt.delete(entry.attemptId)
       if (session) await input.adapter.dispose(session.sessionId)
-      const terminalWorkspace = workspaceManager.markTerminal({ attemptId: entry.attemptId })
-      if (terminalWorkspace && terminalWorkspace.status !== 'reviewable') {
+      const terminalWorkspace = captureFailed && workspace
+        ? workspaceManager.markInterrupted({ workspaceId: workspace.id, reason: 'artifact_capture_failed', detail: captureFailed })
+        : workspaceManager.markTerminal({ attemptId: entry.attemptId })
+      if (terminalWorkspace && !captureFailed && terminalWorkspace.status !== 'reviewable') {
         await workspaceCleanup.cleanupWorkspace(terminalWorkspace.id).catch(() => {})
       }
+      notifyNodeSettled(entry.runId, entry.nodeId)
     }
   }
   const launch = createManagedExecutionLauncher({
     activeExecutions, draft, eventStore, executeEntry, repository,
-    runtimeLifecycle, suspendedContinuations,
+    runtimeLifecycle, suspendedContinuations, wake: () => wakePump(),
   })
-  async function pumpUntil(predicate) {
-    while (!predicate()) {
-      let claimed = false
-      while (true) {
-        const entry = runService.claimNext()
-        if (!entry) break
-        claimed = true
-        launch(entry)
-      }
-      if (predicate()) return
-      if (activeExecutions.size > 0) {
-        await Promise.race(activeExecutions.values())
-        continue
-      }
-      if (!claimed) throw new TypeError('Managed agent scheduler stalled with unfinished work')
-    }
-  }
-  async function spawnAgent({
-    owner,
-    task,
-    role: roleLabel,
-    providerId,
-    modelId,
-    background = false,
-  }) {
-    const { node } = requireOwner(owner)
-    const policy = runPolicies.get(owner.runId)
-    if (node.depth >= policy.effectiveLimits.maxDepth) {
-      throw new TypeError('Agent spawn rejected: max_depth')
-    }
-    const routeResolver = runRouteResolvers.get(owner.runId) || resolveChildRoute
-    if (typeof routeResolver !== 'function') {
-      throw new TypeError('No managed child route resolver is configured')
-    }
-    const route = await routeResolver({
-      owner,
-      providerId,
-      modelId,
-      role: roleLabel,
-      task,
-      parentRole: executionInputs.get(owner.nodeId)?.role || null,
-    })
-    return spawnChild({
-      owner,
-      task: {
-        task_id: idFactory('task'),
-        instruction: task,
-        injected_context: `Delegated by ${node.roleLabel}.`,
-        expected_output_format: 'Return a concise result to the parent agent.',
-      },
-      role: route.role,
-      apiKey: route.apiKey,
-      projectFolder: route.projectFolder,
-      background,
-      agentRuntime: route.agentRuntime || {},
-    })
-  }
-  async function waitAgent({ owner, targetNodeId }) {
-    const { target } = requireOwnedTarget(owner, targetNodeId)
-    let graph = repository.getRunGraph(owner.runId)
-    let currentTarget = graph.nodes.find((node) => node.id === target.id)
-    if (!TERMINAL_STATUSES.has(currentTarget.status)) {
-      const ownerAttempt = graph.attempts.find((attempt) => attempt.id === owner.attemptId)
-      const ownerNode = graph.nodes.find((node) => node.id === owner.nodeId)
-      const waitingNode = { ...ownerNode, status: 'waiting' }
-      const waitingAttempt = { ...ownerAttempt, status: 'waiting' }
-      eventStore.appendMany([
-        statusDraft(
-          'node',
-          ownerNode.status,
-          'waiting',
-          waitingNode,
-          waitingAttempt,
-          `wait:${target.id}`,
-        ),
-        statusDraft(
-          'attempt',
-          ownerAttempt.status,
-          'waiting',
-          waitingAttempt,
-          waitingAttempt,
-          `wait:${target.id}`,
-        ),
-        draft('agent_waiting', {
-          runId: owner.runId,
-          nodeId: owner.nodeId,
-          parentNodeId: ownerNode.parentNodeId,
-          attemptId: owner.attemptId,
-          payload: { reason: `waiting_for:${target.id}` },
-          suffix: `${owner.attemptId}:${target.id}`,
-        }),
-      ])
-      if (!scheduler.suspendAttempt(owner.attemptId)) {
-        throw new TypeError(`Attempt ${owner.attemptId} could not release its scheduler lease`)
-      }
-      const grant = new Promise((resolve) => {
-        suspendedContinuations.set(owner.attemptId, { resolve })
-      })
-      await pumpUntil(() => {
-        const latest = repository.getRunGraph(owner.runId)
-          .nodes.find((node) => node.id === target.id)
-        return TERMINAL_STATUSES.has(latest.status)
-      })
-      scheduler.resumeWaiting(owner.attemptId)
-      await pumpUntil(() => !suspendedContinuations.has(owner.attemptId))
-      await grant
-      graph = repository.getRunGraph(owner.runId)
-      currentTarget = graph.nodes.find((node) => node.id === target.id)
-    }
-    return {
-      nodeId: currentTarget.id,
-      status: currentTarget.status,
-      resultSummary: currentTarget.resultSummary,
-      errorSummary: currentTarget.errorSummary,
-    }
-  }
-  function listAgents({ owner, scope = 'children' }) {
-    const { graph, node } = requireOwner(owner)
-    return graph.nodes
-      .filter((candidate) => scope === 'descendants'
-        ? isManagedDescendant(candidate, node.id)
-        : candidate.parentNodeId === node.id)
-      .map((candidate) => ({
-        nodeId: candidate.id,
-        parentNodeId: candidate.parentNodeId,
-        role: candidate.roleLabel,
-        taskSummary: candidate.taskSummary,
-        status: candidate.status,
-        depth: candidate.depth,
-        providerId: candidate.providerId,
-        modelId: candidate.modelId,
-      }))
-  }
-  const sendMessage = createManagedSendMessage({ messageBroker, requireOwner, sessionsByAttempt })
+  const { pumpUntil, wake: wakePump } = createManagedPump({
+    activeExecutions, claimNext: () => runService.claimNext(), launch,
+    canWaitForSlot: () => scheduler.hasLocalWait?.() === true,
+  })
+  const waitForApproval = createManagedApprovalWait({ repository, scheduler, eventStore, statusDraft, draft,
+    suspendedContinuations, pumpUntil, wake: wakePump })
+  const requestRaise = createManagedSpawnApproval({ repository, runAuthority: runService.runAuthority, runSpawnApprovers, waitForApproval })
+  const spawnAgent = createManagedSpawn({ requireOwner, conversationRepository, executionInputs, runPolicies, runRouteResolvers,
+    runAuthority: runService.runAuthority, resolveChildRoute, spawnChild, idFactory, requestRaise })
+  const { waitAgent, listAgents } = createManagedWaitAndList({
+    repository, conversationRepository, scheduler, eventStore, statusDraft, draft,
+    suspendedContinuations, pumpUntil, requireOwner, requireOwnedTarget, terminalStatuses: TERMINAL_STATUSES,
+  })
+  const sendMessage = createManagedSendMessage({ messageBroker, resolveMessageTarget, sessionsByAttempt, conversationRepository, onRootMessage: emitRootMessage, now })
+  const sendMessageFromRoot = createManagedRootSendMessage({ repository, messageBroker, sessionsByAttempt })
+  let launchQueuedContinuation = null
   const managedFollowup = createManagedFollowup({
     conversationMailbox, conversationRepository, executionInputs, idFactory, now,
-    pumpUntil, repository, requireOwner, requireOwnedTarget, spawnChild,
+    pumpUntil, repository, runAuthority: runService.runAuthority, requireOwner, requireOwnedTarget, spawnChild,
     terminalStatuses: TERMINAL_STATUSES,
+    launchQueuedContinuation: (arg) => launchQueuedContinuation?.(arg),
+    discardQueuedSpec: (turnId) => discardQueuedSpec?.(turnId),
   })
   const followupAgent = managedFollowup.followupAgent
   drainConversationFollowup = managedFollowup.drainConversation
-  const interruptAgent = createManagedInterrupt({
-    approvalRouter,
-    controlService,
-    requireOwnedTarget,
-  })
+  discardQueuedFollowups = managedFollowup.discardQueued
+  const interruptAgent = createManagedInterrupt({ approvalRouter, controlService, requireOwnedTarget })
+  const interruptAgentFromRoot = createManagedRootInterrupt({ approvalRouter, controlService, repository })
   const retryAgent = createManagedManualRetry({
-    conversationMailbox,
-    conversationRepository,
-    contextService,
-    createContextPacket: rebuildManagedContextPacketFromTask,
-    executionInputs,
-    idFactory,
-    now,
-    pumpUntil,
-    repository,
-    runService,
-    syncRunCounts,
-    terminalStatuses: TERMINAL_STATUSES,
-    workspaceManager,
+    conversationMailbox, conversationRepository, contextService, createContextPacket: rebuildManagedContextPacketFromTask,
+    executionInputs, idFactory, now, pumpUntil, repository, runService, syncRunCounts,
+    terminalStatuses: TERMINAL_STATUSES, workspaceManager,
   })
   const executeTaskGraph = createManagedRunExecutor({
-    adapterRegistry,
-    approvalRouter,
-    controlService,
-    createRun,
-    ensureRuntimeReady: runtimeLifecycle.start,
-    executionInputs,
-    activeExecutions,
-    now,
-    pumpUntil,
-    repository,
-    resultsByNode,
-    runFinalizer,
-    runPolicies,
-    runRouteResolvers,
-    spawnChild,
+    adapterRegistry, approvalRouter, controlService, conversationRepository, createRun,
+    ensureRuntimeReady: runtimeLifecycle.start, executionInputs, activeExecutions, now, pumpUntil,
+    repository, resultsByNode, runFinalizer, runPolicies, runRouteResolvers, runSpawnApprovers,
+    runNodeSettledListeners, spawnChild, wakePump,
   })
   const continueConversation = createManagedConversationContinuation({ conversationMailbox,
-    conversationRepository, executeTaskGraph, idFactory, now })
+    conversationRepository, executeTaskGraph, getRunGraph: repository.getRunGraph, runAuthority: runService.runAuthority, idFactory, now })
+  launchQueuedContinuation = continueConversation.launchQueuedContinuation
+  enqueueUnconsumedFollowup = continueConversation.enqueueQueuedFollowup
+  discardQueuedSpec = continueConversation.discardQueuedSpec
+  const startConversationFollowup = (input = {}) => continueConversation({ ...input, waitForCompletion: false })
   const shutdown = createManagedRuntimeShutdown({
-    activeExecutions,
-    controlService,
-    workspaceCleanup,
-    workspaceManager,
-    runtimeLifecycle,
+    activeExecutions, controlService, workspaceCleanup, workspaceManager, runtimeLifecycle,
   })
+  const {
+    sendUserTurnMessage, withdrawUserTurnMessage, getConversationTurnMessageState, cancelQueuedFollowup,
+  } = turnMessages
+
   const runtime = Object.freeze({
-    approvalRouter,
-    controlService,
-    contextService,
-    continueConversation,
-    eventStore,
-    executeTaskGraph,
-    followupAgent,
-    finalizeOpenAIAccountCollaboration: collaborationProjection.finalizeOpenAIAccountCollaboration,
-    ingestOpenAIAccountCollaboration: collaborationProjection.ingestOpenAIAccountCollaboration,
-    materializeOpenAIAccountDiscoveredChild: collaborationProjection.materializeProviderDiscoveredChild,
-    interruptAgent,
-    listAgents,
-    messageBroker,
-    conversationMailbox,
-    conversationRepository,
-    mergeQueue,
-    repository,
-    retryAgent,
-    runService,
-    runtimeDiagnostics,
-    ready: runtimeLifecycle.start,
-    scheduler,
-    sendMessage,
-    shutdown,
-    spawnAgent,
-    waitAgent,
-    workspaceCleanup,
-    workspaceManager,
+    approvalRouter, cancelQueuedFollowup, controlService, contextService, continueConversation, startConversationFollowup,
+    eventStore, executeTaskGraph, followupAgent,
+    getConversationContextUsage: (conversationId) => contextUsageByConversation.get(String(conversationId || '')) || null,
+    getConversationTurnMessageState,
+    interruptAgent, interruptAgentFromRoot, listAgents, messageBroker, conversationMailbox, conversationRepository,
+    mergeQueue, onRootMessage, repository, retryAgent, runService, runtimeDiagnostics,
+    ready: runtimeLifecycle.start, scheduler, sendMessage, sendMessageFromRoot, sendUserTurnMessage, shutdown, spawnAgent,
+    waitAgent, withdrawUserTurnMessage, workspaceCleanup, workspaceManager,
   })
   return runtime
 }

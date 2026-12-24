@@ -6,6 +6,7 @@ export const EMPTY_ROLE_FORM = Object.freeze({
   model: '',
   systemPrompt: '',
   canWriteFiles: false,
+  reasoningEffort: '',
   templateId: '',
   templateVersion: 0,
   templateLabel: '',
@@ -36,6 +37,13 @@ export function getRoleTemplateInstallState(template = {}, moaRoles = []) {
   }
 }
 
+// Built-in templates are named as the Skill Catalog names them; others keep the label they were saved with.
+export function templateLabelFor(role, t) {
+  const fallback = String(role?.templateLabel || '')
+  const id = String(role?.templateId || '').trim()
+  return id ? t(`settings:blocks.moaAgents.templateGallery.skills.${id}.label`, { defaultValue: fallback }) : fallback
+}
+
 export function createRoleFormFromTemplate(template = {}, { existingRole = null } = {}) {
   const tpl = template && typeof template === 'object' ? template : {}
   const existing = existingRole && typeof existingRole === 'object' ? existingRole : null
@@ -45,7 +53,8 @@ export function createRoleFormFromTemplate(template = {}, { existingRole = null 
     providerId: clean(existing?.providerId),
     model: clean(existing?.model),
     systemPrompt: String(tpl.defaultSystemPrompt || '').slice(0, 2000),
-    canWriteFiles: false,
+    canWriteFiles: existing ? existing.canWriteFiles === true : tpl.suggestedCanWriteFiles === true,
+    reasoningEffort: clean(existing?.reasoningEffort),
     templateId: clean(tpl.id),
     templateVersion: Number(tpl.version || 1) || 1,
     templateLabel: clean(tpl.label),
@@ -60,6 +69,7 @@ export function createRoleFormFromExisting(role = {}) {
     model: clean(role.model),
     systemPrompt: String(role.systemPrompt ?? ''),
     canWriteFiles: !!role.canWriteFiles,
+    reasoningEffort: clean(role.reasoningEffort),
     templateId: clean(role.templateId),
     templateVersion: Number(role.templateVersion || 0) || 0,
     templateLabel: clean(role.templateLabel),
@@ -92,11 +102,24 @@ export function validateRoleForm({
   return ''
 }
 
+const ROLE_FORM_ERROR_KEYS = Object.freeze({
+  'Role name is required.': 'roleNameRequired',
+  'Provider is required.': 'providerRequired',
+  'Model is required.': 'modelRequired',
+})
+
+/** Missing fields are reported before provider availability, so an empty provider never reads as an offline one. */
+export function resolveRoleFormSaveError({ validationError = '', providerUsable = false } = {}) {
+  if (validationError) {
+    return { kind: 'validation', error: validationError, i18nKey: ROLE_FORM_ERROR_KEYS[validationError] || '' }
+  }
+  return providerUsable ? null : { kind: 'providerUnavailable' }
+}
+
 export function toPersistedRole(
   form = {},
-  { id = '', roleKey = '', mode = ROLE_FORM_MODES.developer } = {},
+  { id = '', roleKey = '' } = {},
 ) {
-  const isBasic = mode === ROLE_FORM_MODES.basic
   const persisted = {
     id: clean(id),
     roleKey: deriveMoaRoleKey({
@@ -107,10 +130,11 @@ export function toPersistedRole(
     name: clean(form.name),
     providerId: clean(form.providerId),
     model: clean(form.model).slice(0, 120),
-    canWriteFiles: isBasic ? false : !!form.canWriteFiles,
+    canWriteFiles: !!form.canWriteFiles,
   }
   const systemPrompt = clean(form.systemPrompt)
   if (systemPrompt) persisted.systemPrompt = systemPrompt.slice(0, 2000)
+  if (clean(form.reasoningEffort)) persisted.reasoningEffort = clean(form.reasoningEffort).toLowerCase()
   if (clean(form.templateId)) persisted.templateId = clean(form.templateId).slice(0, 80)
   if (Number(form.templateVersion) > 0) persisted.templateVersion = Number(form.templateVersion)
   if (clean(form.templateLabel)) persisted.templateLabel = clean(form.templateLabel).slice(0, 80)

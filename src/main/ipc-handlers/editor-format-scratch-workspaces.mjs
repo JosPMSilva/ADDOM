@@ -74,6 +74,54 @@ function mirrorScratchWorkspaceScaffolding(projectRoot = '', relFilePath = '', s
   }
 }
 
+const SCRATCH_COMPILE_DATABASE_NAME = 'compile_commands.json'
+
+function isLink(targetPath = '') {
+  try {
+    return fs.lstatSync(targetPath).isSymbolicLink()
+  } catch {
+    return false
+  }
+}
+
+// Mirrored entries alias the real project, so a directory that will receive a
+// write must be a real scratch directory. Replace an aliasing link with a real
+// directory whose entries are mirrored, leaving the project untouched.
+function materializeScratchDirectory(originalDir = '', scratchDir = '', { skipName = '' } = {}) {
+  if (isLink(scratchDir)) fs.unlinkSync(scratchDir)
+  fs.mkdirSync(scratchDir, { recursive: true })
+  let entries = []
+  try {
+    entries = fs.readdirSync(originalDir, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    if (skipName && entry.name === skipName) continue
+    mirrorScratchEntry(path.join(originalDir, entry.name), path.join(scratchDir, entry.name))
+  }
+}
+
+function prepareScratchContextRoot(projectRoot = '', scratchRoot = '', relativeContextRoot = '') {
+  const segments = relativeContextRoot.split(path.sep).filter(Boolean)
+  let originalDir = projectRoot
+  let scratchDir = scratchRoot
+  segments.forEach((segment, index) => {
+    originalDir = path.join(originalDir, segment)
+    scratchDir = path.join(scratchDir, segment)
+    const isLast = index === segments.length - 1
+    if (isLink(scratchDir)) {
+      materializeScratchDirectory(originalDir, scratchDir, {
+        skipName: isLast ? SCRATCH_COMPILE_DATABASE_NAME : '',
+      })
+    } else {
+      fs.mkdirSync(scratchDir, { recursive: true })
+    }
+  })
+  if (segments.length === 0) fs.mkdirSync(scratchRoot, { recursive: true })
+  return scratchDir
+}
+
 function copyFileIntoScratch(projectRoot = '', sourceFilePath = '', scratchRoot = '') {
   const normalizedRoot = normalizeProjectRoot(projectRoot)
   const normalizedSource = path.resolve(String(sourceFilePath || '').trim())
@@ -294,8 +342,7 @@ export function createClangTidyScratchWorkspace({
   if (relativeContextRoot.startsWith('..') || path.isAbsolute(relativeContextRoot)) {
     throw new Error('clang-tidy compile context escapes the workspace root.')
   }
-  const scratchContextRoot = path.join(scratchRoot, relativeContextRoot)
-  fs.mkdirSync(scratchContextRoot, { recursive: true })
+  const scratchContextRoot = prepareScratchContextRoot(normalizedRoot, scratchRoot, relativeContextRoot)
 
   let compileCommandEntry = null
   if (context.kind === 'compile_commands') {
@@ -322,8 +369,10 @@ export function createClangTidyScratchWorkspace({
     throw new Error('Failed to derive a clang-tidy compile command for this file.')
   }
 
+  const scratchDatabasePath = path.join(scratchContextRoot, SCRATCH_COMPILE_DATABASE_NAME)
+  if (isLink(scratchDatabasePath)) fs.unlinkSync(scratchDatabasePath)
   fs.writeFileSync(
-    path.join(scratchContextRoot, 'compile_commands.json'),
+    scratchDatabasePath,
     `${JSON.stringify([compileCommandEntry], null, 2)}\n`,
     'utf8',
   )

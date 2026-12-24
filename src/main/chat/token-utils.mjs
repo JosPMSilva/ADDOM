@@ -31,6 +31,26 @@ function estimateWordTokens(word) {
   return Math.ceil(word.length / SUBWORD_CHARS)
 }
 
+// One round counts the same envelope several times (cost estimate, precall,
+// compaction check, budget guard, dispatched estimate), each time as one long
+// serialized string. The estimate is a pure function of that string, so the
+// last few long strings keep their result: the same text gives the same count.
+const MEMO_MIN_CHARS = 65_536
+const MEMO_MAX_ENTRIES = 4
+const MEMO_MAX_CHARS = 24_000_000
+const memo = new Map()
+let memoChars = 0
+
+function remember(text, tokens) {
+  memo.set(text, tokens)
+  memoChars += text.length
+  while (memo.size > MEMO_MAX_ENTRIES || memoChars > MEMO_MAX_CHARS) {
+    const oldest = memo.keys().next().value
+    memo.delete(oldest)
+    memoChars -= oldest.length
+  }
+}
+
 /**
  * Estimate the number of LLM tokens in a text string.
  *
@@ -38,7 +58,21 @@ function estimateWordTokens(word) {
  * @returns {number} estimated token count (minimum 1 for non-empty strings)
  */
 export function estimateTextTokens(text) {
-  const normalized = String(text ?? '').trim()
+  const source = String(text ?? '')
+  if (source.length < MEMO_MIN_CHARS) return estimateUncached(source)
+  const hit = memo.get(source)
+  if (hit !== undefined) {
+    memo.delete(source)
+    memo.set(source, hit)
+    return hit
+  }
+  const tokens = estimateUncached(source)
+  if (source.length <= MEMO_MAX_CHARS) remember(source, tokens)
+  return tokens
+}
+
+function estimateUncached(text) {
+  const normalized = text.trim()
   if (!normalized) return 0
 
   // Detect code blocks and estimate them at higher density.

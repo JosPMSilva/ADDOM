@@ -13,35 +13,39 @@ Workspace features persist projects, threads, and timeline state so you can resu
 
 ## Step-by-Step Tasks
 
-### 1. Manage Active Projects
-1. Use `Projects` in the main shell to open a folder.
-2. Use the project entry list to reopen existing projects.
+### 1. Manage Projects
+1. Use **New project** (the **+** button in the `Projects` sidebar) to add a folder.
+2. Select a project in the projects pane to reopen it.
 3. Use project actions:
-   - Open folder
-   - Clear history
-   - Remove project entry
+   - Open folder (reveals the project folder in your file manager)
+   - If the folder was moved or deleted, ADDOM says so and keeps the project's history
+   - Archive project (stops active work first; **Restore to Recent** brings it back)
+   - Remove from ADDOM (removes its ADDOM history, Artifacts and recovery data;
+     project files stay)
 
 ### 2. Manage Threads
-1. Create thread for each task stream.
-2. Rename threads to keep intent clear.
-3. Delete obsolete threads.
-4. Clear conversation when you want a clean transcript under same thread.
+1. Create a thread for each task stream with **+** beside the project. It joins the list once you
+   send a prompt or name it; until then, **New thread** reopens it with your draft.
+2. Rename threads from the thread menu to keep intent clear.
+3. Delete obsolete threads from the same menu.
+4. Start a new thread for a clean transcript. There is no transcript-only reset for an
+   existing thread in the current interface.
 
 ### 3. Export and Import Threads
-1. Export thread backup from settings/data controls.
-2. Import into current project when needed.
+1. Export the open conversation with **Settings > Data > Export current conversation**.
+2. Import it into the current project with **Import conversation…** when needed.
 3. Confirm provenance/compliance reminders where shown.
 
 ### 4. Leave Workspace Safely
 1. If unsaved editor tabs exist, ADDOM prompts:
-   - Save all and switch
-   - Discard and switch
+   - Save All & Switch
+   - Discard & Switch
    - Cancel
 2. Choose intentionally to avoid accidental loss.
 
 ## Concurrent Background Sessions
 
-When the `perThreadBackgroundSessions` developer flag is enabled, multiple threads can run simultaneously while only one remains visible.
+Multiple threads can run at the same time while only one is visible.
 
 ### How It Works
 1. Start a run in thread A.
@@ -49,27 +53,29 @@ When the `perThreadBackgroundSessions` developer flag is enabled, multiple threa
 3. Both threads continue executing in the background.
 4. Switching back to thread A shows its live progress.
 
-### Thread Drawer Status Indicators
-The thread drawer shows real-time status for each thread:
-- **Blue pulse** — actively running.
-- **Amber pulse** — stale (no heartbeat for 20+ seconds).
-- **`!` badge** — pending approval; the thread is blocked until you switch to it and respond.
-- **`x` badge** — blocked write conflict or policy denial.
+### Thread Status in the Projects Pane
+The projects pane shows each thread’s status, and a project row shows its most urgent one:
+- **Needs approval** — an approval is waiting; the thread pauses until you answer it.
+- **Needs input** — the assistant asked you a question.
+- **Session blocked** — a write conflict or policy denial needs review.
+- **Session active** — running.
+- **Failed** or **Completed** — finished in the background and not opened yet.
 - **No indicator** — idle.
 
-Precedence: `pending_approval` > `blocked` > `stale` > `running` > `idle`.
+Precedence: `needs_approval` > `needs_input` > `blocked` > `failed` > `active` > `completed` > `idle`.
 
 ### Thread-Confined Approvals
-- Approval prompts appear only when their originating thread is visible.
-- Hidden threads with pending approvals show an urgency badge in the drawer.
+- Approval prompts appear inline, only in their originating thread, and never block other threads.
+- Threads with pending approvals show `Needs approval` in the projects pane until the user answers.
+- A notice and the title-bar count point to approvals in threads you are not viewing.
 - Opening the flagged thread immediately reveals the pending approval.
-- No thread can hijack another thread's approval dialog.
+- No thread can hijack another thread's approval.
 
 ### Write Conflict Detection
 When two threads modify the same file concurrently:
 - The second write is still recorded in the artifact store.
 - A `write_conflict` event is emitted to the originating thread.
-- The thread drawer shows a `blocked` indicator.
+- The thread shows **Session blocked** in the projects pane.
 - The conflicting write must be reviewed manually before it is considered resolved.
 - Non-overlapping file writes proceed normally with no conflict.
 
@@ -82,7 +88,7 @@ When two threads modify the same file concurrently:
 Each thread remembers its own provider and model selection. Switching threads restores the correct provider/model pair. New threads inherit the project-level defaults.
 
 ## Persistence Notes
-- Timeline and runbook events are saved per thread.
+- Timeline and execution events are saved per thread.
 - Provider/model context and activity metadata persist with thread history.
 - Clearing project/thread does not delete your source files unless explicitly done elsewhere.
 

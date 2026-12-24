@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { toAISDKTools } from '../../src/main/tools/tool-definitions.mjs'
-import { resolveTurnTools } from '../../src/main/chat/turn-mode.mjs'
-import { hasExplicitDelegationRequest } from '../../src/main/chat/delegation-tool-surface.mjs'
+import { validateToolInput } from '../../src/main/tools/tool-input-validator.mjs'
+import { resolveProviderModelTransform } from '../../src/main/api-clients/provider-model-transform.mjs'
+import { resolveModeCapability } from '../../src/main/chat/turn-mode.mjs'
 import { buildAgentMessages, buildAgentTools } from '../../src/main/moa/agent-runtime-helpers.mjs'
 
 function requireSource(relativePath) {
@@ -27,38 +28,27 @@ test('toAISDKTools only exposes delegation tools when delegation is available', 
 test('compact delegation requires at least one context path when paths provide the task context', () => {
   const schema = toAISDKTools('ask', true).delegate_tasks?.inputSchema?.jsonSchema
   const taskSchema = schema?.properties?.tasks?.items
-  const pathsBranch = taskSchema?.anyOf?.find((branch) => branch?.required?.includes('paths'))
 
-  assert.equal(pathsBranch?.properties?.paths?.minItems, 1)
+  assert.equal(taskSchema?.properties?.paths?.minItems, 1)
+  assert.equal(validateToolInput('delegate_tasks', { tasks: [{ instruction: 'Review.', paths: [] }] }).success, false)
+  assert.equal(validateToolInput('delegate_tasks', { tasks: [{ instruction: 'Review.', paths: ['src/main'] }] }).success, true)
 })
 
 test('execute can delegate while Plan and Thinking stay within their read/research ceilings', () => {
-  const executeTools = resolveTurnTools('execute', 'ask', true, toAISDKTools)
-  const planTools = resolveTurnTools('plan', 'ask', true, toAISDKTools)
-  const thinkingTools = resolveTurnTools('thinking', 'ask', true, toAISDKTools)
-
-  assert.equal(Boolean(executeTools.delegate_to_agents), false)
-  assert.equal(Boolean(executeTools.delegate_tasks), true)
-  assert.equal(Boolean(executeTools.agent_catalog), true)
-  assert.equal(Boolean(planTools.read_file), true)
-  assert.equal(Boolean(planTools.fetch_page), true)
-  assert.equal(Boolean(planTools.plan_direction_update), true)
-  assert.equal(Boolean(planTools.plan_document_write), true)
-  assert.equal(Boolean(planTools.write_file), false)
-  assert.equal(Boolean(planTools.delegate_to_agents), false)
-  assert.equal(Boolean(thinkingTools.read_file), true)
-  assert.equal(Boolean(thinkingTools.fetch_page), true)
-  assert.equal(Boolean(thinkingTools.plan_read), true)
-  assert.equal(Boolean(thinkingTools.plan_direction_update), false)
-  assert.equal(Boolean(thinkingTools.plan_document_write), false)
-  assert.equal(Boolean(thinkingTools.write_file), false)
-  assert.equal(Boolean(thinkingTools.delegate_to_agents), false)
-})
-
-test('explicit delegation detection excludes generic continuation requests', () => {
-  assert.equal(hasExplicitDelegationRequest({ userMessage: 'Use multiple agents in parallel.' }), true)
-  assert.equal(hasExplicitDelegationRequest({ userMessage: 'Continue with the remaining work.' }), false)
-  assert.equal(hasExplicitDelegationRequest({ userMessage: 'Finish the work.' }), false)
+  // One list in every mode; the mode ceiling refuses per call.
+  const tools = toAISDKTools('ask', true)
+  assert.equal(Boolean(tools.delegate_to_agents), false)
+  assert.equal(Boolean(tools.delegate_tasks), true)
+  assert.equal(Boolean(tools.agent_catalog), true)
+  const allowed = (name, mode) => resolveModeCapability(name, mode).allowed
+  for (const name of ['delegate_tasks', 'agent_catalog', 'read_file', 'write_file']) assert.equal(allowed(name, 'execute'), true, name)
+  for (const name of ['read_file', 'fetch_page', 'plan_direction_update', 'plan_document_write']) assert.equal(allowed(name, 'plan'), true, name)
+  for (const name of ['read_file', 'fetch_page', 'plan_read']) assert.equal(allowed(name, 'thinking'), true, name)
+  for (const name of ['write_file', 'delegate_tasks', 'agent_catalog']) {
+    assert.equal(allowed(name, 'plan'), false, name)
+    assert.equal(allowed(name, 'thinking'), false, name)
+  }
+  for (const name of ['plan_direction_update', 'plan_document_write']) assert.equal(allowed(name, 'thinking'), false, name)
 })
 
 test('backend delegation availability is capability-derived and no longer preference-gated', () => {
@@ -92,31 +82,23 @@ test('toAISDKTools keeps local workspace tools available in both permission mode
   assert.equal(Boolean(autonomyTools.search_code), true)
 })
 
-test('buildAgentTools keeps execution ledger tools available and gates staged file mutation tools by capability', () => {
-  const noWriteRole = buildAgentTools(false)
-  assert.equal(Boolean(noWriteRole.write_file), false)
-  assert.equal(Boolean(noWriteRole.apply_patch), false)
-  assert.equal(Boolean(noWriteRole.create_directory), false)
-  assert.equal(Boolean(noWriteRole.read_file), true)
-  assert.equal(Boolean(noWriteRole.list_directory), true)
-  assert.equal(Boolean(noWriteRole.search_code), true)
-  assert.equal(Boolean(noWriteRole.plan_read), true)
-  assert.equal(Boolean(noWriteRole.plan_update), true)
-  assert.equal(Boolean(noWriteRole.question_user), false)
-
-  const writeEnabled = buildAgentTools(true)
-  assert.equal(Boolean(writeEnabled.read_file), true)
-  assert.equal(Boolean(writeEnabled.list_directory), true)
-  assert.equal(Boolean(writeEnabled.search_code), true)
-  assert.equal(Boolean(writeEnabled.write_file), true)
-  assert.equal(Boolean(writeEnabled.apply_patch), true)
-  assert.equal(Boolean(writeEnabled.create_directory), true)
+// A helper reads, recalls its own conversation and keeps its own task list; the managed plan stays
+// with the root chat. Staged file tools follow the role's write capability.
+test('buildAgentTools offers the read, recall and task-list tools, and file tools only to writing roles', () => {
+  const readTools = ['read_file', 'file_outline', 'read_tool_result', 'read_source', 'search_conversation', 'grep_file',
+    'find_files', 'git_status', 'git_diff', 'git_log', 'list_directory', 'search_code', 'task_list_write']
+  assert.deepEqual(Object.keys(buildAgentTools(false)).sort(), [...readTools].sort())
+  assert.deepEqual(Object.keys(buildAgentTools(true)).sort(),
+    [...readTools, 'edit_file', 'write_file', 'apply_patch', 'create_directory'].sort())
+  // The advanced.toml switch that turns the root chat's list off turns the helper's off too.
+  assert.deepEqual(Object.keys(buildAgentTools(false, {}, { taskList: false })).sort(),
+    readTools.filter(name => name !== 'task_list_write').sort())
 })
 
 test('agent tool schemas are strict object schemas for provider compatibility', () => {
   const tools = buildAgentTools(false)
 
-  for (const toolName of ['read_file', 'list_directory', 'search_code', 'plan_read', 'plan_update']) {
+  for (const toolName of ['read_file', 'list_directory', 'search_code', 'task_list_write']) {
     const schema = tools[toolName]?.inputSchema?.jsonSchema
     assert.equal(schema?.type, 'object')
     assert.equal(schema?.additionalProperties, false)
@@ -124,7 +106,7 @@ test('agent tool schemas are strict object schemas for provider compatibility', 
 })
 
 test('agent tool schemas satisfy OpenAI strict required-array rules for optional fields', () => {
-  const tools = buildAgentTools(false)
+  const tools = resolveProviderModelTransform({ providerId: 'openai' }).normalizeTools({ tools: buildAgentTools(false) })
   const schema = tools.list_directory?.inputSchema?.jsonSchema
 
   assert.deepEqual(schema?.required, ['path', 'depth', 'offset', 'limit'])
@@ -154,9 +136,9 @@ test('delegate_tasks accepts task briefs while ADDOM owns the execution plan', (
   const tools = toAISDKTools('ask', true)
   const desc = String(tools.delegate_tasks?.description || '')
 
-  assert.match(desc, /ADDOM compiles the execution plan/i)
-  assert.match(desc, /user-requested role and count constraints/i)
-  assert.match(desc, /Do not choose or repeat roles/i)
+  assert.match(desc, /custom instructions, any ready model and reasoning/i)
+  assert.match(desc, /User pins and counts win/i)
+  assert.match(desc, /repeated routes are allowed/i)
 })
 
 test('agent_catalog exposes a read-only, provider-neutral catalog query', () => {

@@ -1,6 +1,8 @@
 import electron from 'electron'
 import { handleVersioned, sendVersioned } from '../ipc/ipc-versioning.mjs'
 import path from 'path'
+import fs from 'fs'
+import { readThreadImportFile, saveThreadExportFile } from '../workspace/workspace-thread-file-actions.mjs'
 import {
   disposeWorkspaceScope,
   getWorkspaceDisposalImpact,
@@ -15,6 +17,7 @@ import {
   autoTitleThread,
   setActiveThread,
   acknowledgeThreadActivity,
+  setThreadRoute,
   renameThread,
   listTimeline,
   exportThread,
@@ -22,8 +25,13 @@ import {
   deleteThread,
   removeProject,
 } from '../workspace/workspace-store.mjs'
+import { searchThreadText } from '../workspace/workspace-thread-text-search.mjs'
+import { listMissingProjectIds, relocateProject } from '../workspace/workspace-project-folder.mjs'
+import { toRendererTimelineEvent } from '../workspace/workspace-store-utils.mjs'
+import { releaseApprovalsForFullAccess } from '../chat/approval-flow.mjs'
+import { readThreadPermissionModePick, resolveThreadPermissionMode, saveThreadPermissionModePick } from '../chat/thread-permission-mode.mjs'
 
-const { ipcMain } = electron
+const { ipcMain, dialog, BrowserWindow } = electron
 
 function normalizeAbsolutePath(value = '') {
   const raw = String(value || '').trim()
@@ -46,6 +54,8 @@ export function registerWorkspaceHandlers({
   onThreadDisposed = null,
   onWorkspaceReset = null,
   runRegistry = null,
+  backgroundJobs = null,
+  dialogImpl = dialog,
   sendVersionedImpl = sendVersioned,
 } = {}) {
   let activeProjectPath = ''
@@ -73,11 +83,40 @@ export function registerWorkspaceHandlers({
     return listProjects()
   })
 
-  handleVersioned(ipcMainImpl, 'workspace:open-project', (event, { path: projectPath, notifyRenderer = true } = {}) => {
+  handleVersioned(ipcMainImpl, 'workspace:open-project', (event, { path: rawPath, notifyRenderer = true } = {}) => {
+    // A blank path would resolve to the app's working folder.
+    const projectPath = String(rawPath || '').trim()
     if (!projectPath) throw new Error('path is required')
+    // A project is a folder that exists: a missing one would open, then every tool in it fails.
+    let isFolder = false
+    try { isFolder = fs.statSync(path.resolve(projectPath)).isDirectory() } catch { isFolder = false }
+    if (!isFolder) throw new Error(`Folder not found: ${projectPath}`)
     const result = registerProject(projectPath)
     notifyActiveProjectPathChanged(result?.project?.path || '')
     if (notifyRenderer !== false) notifyWorkspaceActivation(event?.sender, 'open-project', result)
+    return result
+  })
+
+  handleVersioned(ipcMainImpl, 'workspace:project-folder-status', async () => ({
+    missingProjectIds: await listMissingProjectIds(),
+  }))
+
+  handleVersioned(ipcMainImpl, 'workspace:locate-project', async (event, { projectId, title } = {}) => {
+    if (!projectId) throw new Error('projectId is required')
+    const hasActiveWork = async () => (
+      await getWorkspaceDisposalImpact({ scope: 'project', projectId, runRegistry, backgroundJobs })
+    ).requiresStop
+    if (await hasActiveWork()) return { ok: false, error: 'active_work' }
+    const parent = BrowserWindow?.fromWebContents?.(event.sender)
+    const config = { title: String(title || '').slice(0, 120), properties: ['openDirectory'] }
+    const choice = parent ? await dialogImpl.showOpenDialog(parent, config) : await dialogImpl.showOpenDialog(config)
+    if (choice.canceled || !choice.filePaths?.[0]) return { ok: false, canceled: true }
+    // Work may have started while the picker was open.
+    if (await hasActiveWork()) return { ok: false, error: 'active_work' }
+    const result = relocateProject(projectId, choice.filePaths[0])
+    if (result.ok && sameAbsolutePath(result.previousPath, activeProjectPath)) {
+      notifyActiveProjectPathChanged(result.project.path)
+    }
     return result
   })
 
@@ -101,9 +140,11 @@ export function registerWorkspaceHandlers({
     return listThreads(projectId)
   })
 
-  handleVersioned(ipcMainImpl, 'workspace:create-thread', (event, { projectId, title, notifyRenderer = true } = {}) => {
+  handleVersioned(ipcMainImpl, 'workspace:search-thread-text', (_event, { query } = {}) => searchThreadText(query))
+
+  handleVersioned(ipcMainImpl, 'workspace:create-thread', (event, { projectId, title, titleSource, notifyRenderer = true } = {}) => {
     if (!projectId) throw new Error('projectId is required')
-    const result = createThread(projectId, title)
+    const result = createThread(projectId, title, { titleSource })
     if (notifyRenderer !== false) notifyWorkspaceActivation(event?.sender, 'create-thread', result)
     return result
   })
@@ -125,6 +166,24 @@ export function registerWorkspaceHandlers({
     return acknowledgeThreadActivity(threadId, acknowledgedAt)
   })
 
+  handleVersioned(ipcMainImpl, 'workspace:set-thread-route', (_event, { threadId, provider, model } = {}) => {
+    if (!threadId) throw new Error('threadId is required')
+    return setThreadRoute(threadId, provider, model)
+  })
+
+  // A thread's permission mode: the one picked for it, or the default in settings.
+  handleVersioned(ipcMainImpl, 'workspace:get-thread-permission-mode', (_event, { threadId } = {}) => {
+    if (!threadId) throw new Error('threadId is required')
+    return { permissionMode: resolveThreadPermissionMode(threadId), picked: Boolean(readThreadPermissionModePick(threadId)) }
+  })
+
+  handleVersioned(ipcMainImpl, 'workspace:set-thread-permission-mode', (_event, { threadId, permissionMode } = {}) => {
+    if (!threadId) throw new Error('threadId is required')
+    const saved = saveThreadPermissionModePick(threadId, permissionMode)
+    if (saved === 'full_access') releaseApprovalsForFullAccess(threadId)
+    return { permissionMode: saved, picked: true }
+  })
+
   handleVersioned(ipcMainImpl, 'workspace:rename-thread', (_event, { projectId, threadId, title } = {}) => {
     if (!projectId || !threadId) throw new Error('projectId and threadId are required')
     return renameThread(projectId, threadId, title)
@@ -132,31 +191,48 @@ export function registerWorkspaceHandlers({
 
   handleVersioned(ipcMainImpl, 'workspace:list-timeline', (_event, { threadId, limit, afterEventId } = {}) => {
     if (!threadId) return []
-    return listTimeline(threadId, { limit, afterEventId })
+    return listTimeline(threadId, { limit, afterEventId }).map(toRendererTimelineEvent)
   })
 
-  handleVersioned(ipcMainImpl, 'workspace:export-thread', async (_event, { threadId, options } = {}) => {
+  handleVersioned(ipcMainImpl, 'workspace:export-thread', async (event, { threadId, options } = {}) => {
     if (!threadId) throw new Error('threadId is required')
-    return await exportThread(threadId, options || {})
+    const payload = await exportThread(threadId, options || {})
+    if (options?.saveToFile !== true) return payload
+    return saveThreadExportFile(payload, {
+      title: String(options.dialogTitle || '').slice(0, 200),
+      showSaveDialog: (config) => {
+        const parent = BrowserWindow?.fromWebContents?.(event.sender)
+        return parent ? dialogImpl.showSaveDialog(parent, config) : dialogImpl.showSaveDialog(config)
+      },
+    })
   })
 
-  handleVersioned(ipcMainImpl, 'workspace:import-thread', async (_event, { projectId, payload } = {}) => {
+  handleVersioned(ipcMainImpl, 'workspace:choose-thread-import', (event, { title } = {}) => readThreadImportFile({
+    title: String(title || '').slice(0, 200),
+    showOpenDialog: (config) => {
+      const parent = BrowserWindow?.fromWebContents?.(event.sender)
+      return parent ? dialogImpl.showOpenDialog(parent, config) : dialogImpl.showOpenDialog(config)
+    },
+  }))
+
+  handleVersioned(ipcMainImpl, 'workspace:import-thread', async (_event, { projectId, payload, importedTitle } = {}) => {
     if (!projectId) throw new Error('projectId is required')
-    return await importThread(projectId, payload || {})
+    return await importThread(projectId, payload || {}, { importedTitle })
   })
 
   handleVersioned(ipcMainImpl, 'workspace:get-disposal-impact', (_event, payload = {}) => {
-    return getWorkspaceDisposalImpact({ runRegistry, ...payload })
+    return getWorkspaceDisposalImpact({ ...payload, runRegistry, backgroundJobs })
   })
 
   handleVersioned(ipcMainImpl, 'workspace:stop-active-work', async (_event, payload = {}) => {
-    return await settleWorkspaceScope({ runRegistry, ...payload })
+    return await settleWorkspaceScope({ ...payload, runRegistry, backgroundJobs })
   })
 
   handleVersioned(ipcMainImpl, 'workspace:delete-thread', async (_event, { threadId, stopActive } = {}) => {
     if (!threadId) throw new Error('threadId is required')
     const result = await disposeWorkspaceScope({
       runRegistry,
+      backgroundJobs,
       scope: 'thread',
       threadId,
       stopActive,
@@ -183,6 +259,7 @@ export function registerWorkspaceHandlers({
     if (!projectId) throw new Error('projectId is required')
     const result = await disposeWorkspaceScope({
       runRegistry,
+      backgroundJobs,
       scope: 'project',
       projectId,
       stopActive,

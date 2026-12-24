@@ -49,6 +49,49 @@ test('collectTurnFileChanges deduplicates tool_result and explicit file_change b
   assert.equal(rows.length, 1)
   assert.equal(rows[0].fileChange.filePath, 'src/a.js')
   assert.equal(rows[0].fileChange.rev, 8)
+  assert.deepEqual(readDisplayedLineTotals(rows[0].fileChange), { addedLines: 10, removedLines: 2 })
+})
+
+test('a write result and its stored file_change count one mutation after failed attempts', () => {
+  const fileChange = { filePath: 'src/math.js', prevRevId: 'before', newRevId: 'after', addedLines: 1, removedLines: 0 }
+  const rows = collectTurnFileChanges([
+    { type: 'result', toolName: 'edit_file', isError: true, stepId: 'failed', toolInput: { filePath: fileChange.filePath } },
+    { type: 'result', toolName: 'edit_file', decision: 'denied', stepId: 'locked', toolInput: { filePath: fileChange.filePath } },
+    { type: 'result', toolName: 'write_file', stepId: 'write', sequence: 3, fileChange },
+    { type: 'file_change', eventKind: 'file_change', stepId: 'write', sequence: 4, fileChange },
+  ])
+  assert.deepEqual(summarizeTurnFileChanges(rows), { fileCount: 1, totalAdded: 1, totalRemoved: 0 })
+})
+
+test('authoritative file-change counts fill missing result metadata without losing earlier writes', () => {
+  const change = { filePath: 'src/math.js', prevRevId: 'before', newRevId: 'after' }
+  const rows = collectTurnFileChanges([
+    { type: 'result', toolName: 'write_file', stepId: 'write', sequence: 1, fileChange: change },
+    { type: 'file_change', eventKind: 'file_change', stepId: 'write', sequence: 2, fileChange: { ...change, addedLines: 1 } },
+    { type: 'file_change', eventKind: 'file_change', stepId: 'next-write', sequence: 3,
+      fileChange: { ...change, prevRevId: 'after', newRevId: 'later', addedLines: 2 } },
+  ])
+  assert.deepEqual(summarizeTurnFileChanges(rows), { fileCount: 1, totalAdded: 3, totalRemoved: 0 })
+})
+
+test('failed and denied attempts cannot inflate the successful retry totals or baseline', () => {
+  const fileChange = { filePath: 'src/math.js', prevRevId: 'before', newRevId: 'after', addedLines: 1, removedLines: 1 }
+  const rows = collectTurnFileChanges([
+    { type: 'result', toolName: 'edit_file', isError: true, sequence: 1, fileChange: { ...fileChange, prevRevId: 'failed-baseline' } },
+    { type: 'file_change', eventKind: 'file_change', status: 'failed', sequence: 2, fileChange },
+    { type: 'result', toolName: 'edit_file', decision: 'denied', sequence: 3, fileChanges: [fileChange] },
+    { type: 'result', toolName: 'edit_file', decision: 'approved', sequence: 4, fileChange },
+  ])
+  assert.equal(rows.length, 1)
+  assert.deepEqual(readDisplayedLineTotals(rows[0].fileChange), { addedLines: 1, removedLines: 1 })
+  assert.equal(resolvePreviewRevisionPair(rows[0].fileChange).beforeRevId, 'before')
+})
+
+test('successful file changes still count when the containing turn is later cancelled', () => {
+  const rows = collectTurnFileChanges([
+    { type: 'file_change', turnState: 'cancelled', fileChange: { filePath: 'src/math.js', addedLines: 1 } },
+  ])
+  assert.equal(rows.length, 1)
 })
 
 test('collectTurnFileChanges derives change types and excludes staged-only rows by default', () => {
@@ -291,44 +334,6 @@ test('collectTurnFileChanges derives line totals and preview diff metadata from 
   assert.equal(rows[0].fileChange.diffText, diff)
 })
 
-test('collectTurnFileChanges prefers the latest Cursor mutation for the same file', () => {
-  const rows = collectTurnFileChanges([
-    {
-      id: 'cursor-create',
-      type: 'file_change',
-      eventKind: 'file_change',
-      sequence: 2,
-      createdAt: 2,
-      fileChange: {
-        filePath: 'C:\\repo\\temporary.txt',
-        changeType: 'created',
-        source: 'cursor_agent',
-        addedLines: 20,
-        removedLines: 0,
-        diffText: 'rich creation diff',
-      },
-    },
-    {
-      id: 'cursor-delete',
-      type: 'file_change',
-      eventKind: 'file_change',
-      sequence: 3,
-      createdAt: 3,
-      fileChange: {
-        filePath: 'C:\\repo\\temporary.txt',
-        changeType: 'deleted',
-        source: 'cursor_agent',
-        addedLines: 0,
-        removedLines: 1,
-      },
-    },
-  ])
-
-  assert.equal(rows.length, 1)
-  assert.equal(rows[0].fileChange.changeType, 'deleted')
-  assert.equal(rows[0].fileChange.removedLines, 1)
-})
-
 test('deriveLineTotalsFromUnifiedDiff ignores patch headers and counts only changed lines', () => {
   const diff = [
     '--- a/public/app.js',
@@ -381,10 +386,10 @@ test('summarizeTurnFileChanges reports counts and totals', () => {
   })
 })
 
-test('collectTurnFileChanges accumulates turn net line totals across multiple Cursor edits to the same file', () => {
+test('collectTurnFileChanges accumulates turn net line totals across several edits to the same file', () => {
   const rows = collectTurnFileChanges([
     {
-      id: 'cursor-edit-1',
+      id: 'edit-edit-1',
       type: 'file_change',
       eventKind: 'file_change',
       sequence: 1,
@@ -392,7 +397,7 @@ test('collectTurnFileChanges accumulates turn net line totals across multiple Cu
       fileChange: {
         filePath: 'C:\\repo\\src\\app.js',
         changeType: 'modified',
-        source: 'cursor_agent',
+        source: 'example_agent',
         prevRevId: 'rev0',
         newRevId: 'rev1',
         addedLines: 50,
@@ -400,7 +405,7 @@ test('collectTurnFileChanges accumulates turn net line totals across multiple Cu
       },
     },
     {
-      id: 'cursor-edit-2',
+      id: 'edit-edit-2',
       type: 'file_change',
       eventKind: 'file_change',
       sequence: 2,
@@ -408,7 +413,7 @@ test('collectTurnFileChanges accumulates turn net line totals across multiple Cu
       fileChange: {
         filePath: 'C:\\repo\\src\\app.js',
         changeType: 'modified',
-        source: 'cursor_agent',
+        source: 'example_agent',
         prevRevId: 'rev1',
         newRevId: 'rev2',
         addedLines: 2,
@@ -438,7 +443,7 @@ test('collectTurnFileChanges computes turn net from baseline content when availa
       createdAt: 1,
       fileChange: {
         filePath: 'src/net.js',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         prevContent: baseline,
         newContent: 'alpha\nbeta\nextra\n',
@@ -453,7 +458,7 @@ test('collectTurnFileChanges computes turn net from baseline content when availa
       createdAt: 2,
       fileChange: {
         filePath: 'src/net.js',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         prevContent: 'alpha\nbeta\nextra\n',
         newContent: latest,
@@ -473,28 +478,28 @@ test('collectTurnFileChanges computes turn net from baseline content when availa
 
 test('collectTurnFileChanges turn net totals do not jump backward on small follow-up edits', () => {
   const largeEdit = {
-    id: 'cursor-large',
+    id: 'edit-large',
     type: 'file_change',
     eventKind: 'file_change',
     sequence: 10,
     createdAt: 10,
     fileChange: {
       filePath: 'src/live.js',
-      source: 'cursor_agent',
+      source: 'example_agent',
       changeType: 'modified',
       addedLines: 66,
       removedLines: 12,
     },
   }
   const smallEdit = {
-    id: 'cursor-small',
+    id: 'edit-small',
     type: 'file_change',
     eventKind: 'file_change',
     sequence: 11,
     createdAt: 11,
     fileChange: {
       filePath: 'src/live.js',
-      source: 'cursor_agent',
+      source: 'example_agent',
       changeType: 'modified',
       addedLines: 2,
       removedLines: 2,
@@ -518,7 +523,7 @@ test('summarizeTurnFileChanges sums turn net totals across files', () => {
       createdAt: 1,
       fileChange: {
         filePath: 'src/a.js',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         addedLines: 3,
         removedLines: 1,
@@ -531,7 +536,7 @@ test('summarizeTurnFileChanges sums turn net totals across files', () => {
       createdAt: 2,
       fileChange: {
         filePath: 'src/b.js',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         addedLines: 5,
         removedLines: 2,
@@ -544,7 +549,7 @@ test('summarizeTurnFileChanges sums turn net totals across files', () => {
       createdAt: 3,
       fileChange: {
         filePath: 'src/a.js',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         addedLines: 1,
         removedLines: 0,
@@ -562,7 +567,7 @@ test('summarizeTurnFileChanges sums turn net totals across files', () => {
 test('collectTurnFileChanges reports zero turn net when a created file is deleted in the same turn', () => {
   const rows = collectTurnFileChanges([
     {
-      id: 'cursor-create',
+      id: 'edit-create',
       type: 'file_change',
       eventKind: 'file_change',
       sequence: 2,
@@ -570,13 +575,13 @@ test('collectTurnFileChanges reports zero turn net when a created file is delete
       fileChange: {
         filePath: 'C:\\repo\\temporary.txt',
         changeType: 'created',
-        source: 'cursor_agent',
+        source: 'example_agent',
         addedLines: 20,
         removedLines: 0,
       },
     },
     {
-      id: 'cursor-delete',
+      id: 'edit-delete',
       type: 'file_change',
       eventKind: 'file_change',
       sequence: 3,
@@ -584,7 +589,7 @@ test('collectTurnFileChanges reports zero turn net when a created file is delete
       fileChange: {
         filePath: 'C:\\repo\\temporary.txt',
         changeType: 'deleted',
-        source: 'cursor_agent',
+        source: 'example_agent',
         addedLines: 0,
         removedLines: 1,
       },
@@ -620,7 +625,7 @@ test('readDisplayedLineTotals prefers turn-net over last-write deltas', () => {
   })
 })
 
-test('header and displayed row totals stay aligned for multi-edit Cursor turn without baseline content', () => {
+test('header and displayed row totals stay aligned for a turn of several edits without baseline content', () => {
   const rows = collectTurnFileChanges([
     {
       type: 'file_change',
@@ -629,7 +634,7 @@ test('header and displayed row totals stay aligned for multi-edit Cursor turn wi
       createdAt: 1,
       fileChange: {
         filePath: 'test_calculator.py',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         prevRevId: 't0',
         newRevId: 't1',
@@ -644,7 +649,7 @@ test('header and displayed row totals stay aligned for multi-edit Cursor turn wi
       createdAt: 2,
       fileChange: {
         filePath: 'calculator.py',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         prevRevId: 'c0',
         newRevId: 'c1',
@@ -659,7 +664,7 @@ test('header and displayed row totals stay aligned for multi-edit Cursor turn wi
       createdAt: 3,
       fileChange: {
         filePath: 'test_calculator.py',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         prevRevId: 't1',
         newRevId: 't2',
@@ -674,7 +679,7 @@ test('header and displayed row totals stay aligned for multi-edit Cursor turn wi
       createdAt: 4,
       fileChange: {
         filePath: 'calculator.py',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         prevRevId: 'c1',
         newRevId: 'c2',
@@ -718,7 +723,7 @@ test('displayed row totals match baseline-to-final turn net when content is avai
       createdAt: 1,
       fileChange: {
         filePath: 'src/calc.py',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         prevContent: baseline,
         newContent: 'a\nb\nc\nextra\n',
@@ -733,7 +738,7 @@ test('displayed row totals match baseline-to-final turn net when content is avai
       createdAt: 2,
       fileChange: {
         filePath: 'src/calc.py',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         prevContent: 'a\nb\nc\nextra\n',
         newContent: latest,
@@ -754,7 +759,7 @@ test('displayed row totals match baseline-to-final turn net when content is avai
   assert.notEqual(rows[0].fileChange.addedLines, displayed.addedLines)
 })
 
-test('multi-write Cursor edits preserve turnBaselinePrevRevId from the first write', () => {
+test('several writes to one file keep turnBaselinePrevRevId from the first write', () => {
   const rows = collectTurnFileChanges([
     {
       type: 'file_change',
@@ -763,7 +768,7 @@ test('multi-write Cursor edits preserve turnBaselinePrevRevId from the first wri
       createdAt: 1,
       fileChange: {
         filePath: 'calculator.py',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         prevRevId: 'rev0',
         newRevId: 'rev1',
@@ -778,7 +783,7 @@ test('multi-write Cursor edits preserve turnBaselinePrevRevId from the first wri
       createdAt: 2,
       fileChange: {
         filePath: 'calculator.py',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         prevRevId: 'rev1',
         newRevId: 'rev2',
@@ -812,7 +817,7 @@ test('created-then-modified turns keep an empty preview baseline', () => {
       createdAt: 1,
       fileChange: {
         filePath: 'new_file.py',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'created',
         newRevId: 'c1',
         addedLines: 40,
@@ -826,7 +831,7 @@ test('created-then-modified turns keep an empty preview baseline', () => {
       createdAt: 2,
       fileChange: {
         filePath: 'new_file.py',
-        source: 'cursor_agent',
+        source: 'example_agent',
         changeType: 'modified',
         prevRevId: 'c1',
         newRevId: 'c2',
@@ -858,4 +863,51 @@ test('countPreviewChangedLines tallies add/delete/ellipsis rows', () => {
     removedLines: 1,
     collapsedRegions: 1,
   })
+})
+
+test('a file created and then edited in the same turn shows no removed lines', () => {
+  const activity = (sequence, fileChange) => ({
+    id: `created-then-edited-${sequence}`,
+    type: 'file_change',
+    eventKind: 'file_change',
+    sequence,
+    createdAt: sequence,
+    fileChange: { filePath: 'notes/draft.txt', source: 'ai_write', ...fileChange },
+  })
+
+  const withContent = collectTurnFileChanges([
+    activity(1, { changeType: 'created', newRevId: 'rev_1', addedLines: 2, removedLines: 0, newContent: 'one\ntwo\n' }),
+    activity(2, { changeType: 'edited', prevRevId: 'rev_1', newRevId: 'rev_2', addedLines: 2, removedLines: 1, prevContent: 'one\ntwo\n', newContent: 'one\nTWO\nthree\n' }),
+  ])
+  assert.equal(withContent.length, 1)
+  assert.deepEqual(readDisplayedLineTotals(withContent[0].fileChange), { addedLines: 3, removedLines: 0 })
+
+  const countsOnly = collectTurnFileChanges([
+    activity(1, { changeType: 'created', newRevId: 'rev_1', addedLines: 2, removedLines: 0 }),
+    activity(2, { changeType: 'edited', prevRevId: 'rev_1', newRevId: 'rev_2', addedLines: 2, removedLines: 1 }),
+  ])
+  assert.deepEqual(readDisplayedLineTotals(countsOnly[0].fileChange), { addedLines: 3, removedLines: 0 })
+})
+
+test('a native edit and a tracked edit of one file show the later revision, in either order', () => {
+  const tracked = {
+    id: 'tracked', type: 'file_change', eventKind: 'file_change', sequence: 9, stepId: 'step-9', toolName: 'edit_file',
+    fileChange: { filePath: 'index.html', newRevId: 'rev_3', prevRevId: 'rev_2', rev: 3, addedLines: 1, removedLines: 1,
+      turnNetAddedLines: 1, turnNetRemovedLines: 1, turnNetFromBaseline: true },
+  }
+  const native = {
+    id: 'native', type: 'file_change', eventKind: 'file_change', sequence: 0, stepId: 'exec-1',
+    fileChange: { filePath: 'index.html', newRevId: 'rev_4', prevRevId: 'rev_3', rev: 4, addedLines: 16, removedLines: 2,
+      turnNetAddedLines: 17, turnNetRemovedLines: 3, turnNetFromBaseline: true, nativeEdit: true },
+  }
+  const providerEcho = {
+    id: 'echo', type: 'file_change', eventKind: 'provider_tool_output', toolName: 'file_change', sequence: 10,
+    fileChange: { filePath: 'index.html', addedLines: 16, removedLines: 2 },
+  }
+  for (const activities of [[tracked, native, providerEcho], [native, providerEcho, tracked]]) {
+    const rows = collectTurnFileChanges(activities)
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].fileChange.newRevId, 'rev_4')
+    assert.deepEqual(readDisplayedLineTotals(rows[0].fileChange), { addedLines: 17, removedLines: 3 })
+  }
 })

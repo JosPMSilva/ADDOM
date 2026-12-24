@@ -54,11 +54,12 @@ function inferSuggestedActions(summary = {}) {
   if (summary.tag === 'select') return ['list_options', 'select_option']
   if (summary.tag === 'textarea') return ['type']
   if (summary.tag === 'input') {
+    if (summary.type === 'file') return ['upload_file']
     if (summary.role === 'checkbox' || summary.role === 'radio') return ['click']
     if (summary.role === 'button') return ['click']
     return ['type']
   }
-  if (summary.role === 'button' || summary.role === 'link') return ['click']
+  if (summary.clickable || summary.role === 'button' || summary.role === 'link') return ['click']
   return []
 }
 
@@ -76,14 +77,20 @@ export function normalizeBrowserElementSummary(element = {}, index = 0) {
   const summary = {
     index: Number.isFinite(Number(element.index)) ? Number(element.index) : index,
     tag,
+    type: cleanString(element.type || attributes.type).toLowerCase(),
     role: inferRole(element),
     name,
+    group: truncateText(element.group || ''),
+    required: element.required === true,
     text: truncateText(element.text || element.textContent || element.innerText || ''),
-    value: truncateText(element.value || ''),
+    value: element.valueRedacted === true ? '' : truncateText(element.value || ''),
+    valueRedacted: element.valueRedacted === true,
     placeholder: truncateText(element.placeholder || attributes.placeholder || ''),
     checked: normalizeBoolean(element.checked),
     disabled: element.disabled === true || attributes['aria-disabled'] === 'true',
     hidden: element.hidden === true || element.visible === false || element.isVisible === false,
+    inShadowRoot: element.inShadowRoot === true,
+    clickable: element.clickable === true,
     boundingBox: normalizeBoundingBox(element.boundingBox || element.box || element.rect),
   }
   summary.selectors = buildSelectorCandidates({
@@ -110,7 +117,13 @@ export function normalizeBrowserPageInspection(snapshot = {}, options = {}) {
   }
 }
 
-export function buildDomInspectionSnapshot(options = {}) {
+export function buildDomInspectionSnapshot(options = {}, boundOptions = null) {
+  // ElementHandle.evaluate supplies the captured document root first. Refuse replacement documents
+  // before collecting any DOM facts; ordinary Page.evaluate callers still supply options directly.
+  if (boundOptions) {
+    if (options.ownerDocument !== document) throw new Error('The approved browser document changed. Request a new approval.')
+    options = boundOptions
+  }
   const interactiveSelector = [
     'a[href]',
     'button',
@@ -123,10 +136,29 @@ export function buildDomInspectionSnapshot(options = {}) {
     '[title]',
     '[tabindex]:not([tabindex="-1"])',
   ].join(',')
+  // Typed secrets must never leave the page. Same rule in both snapshot builders (they run in the page,
+  // so they cannot share a closure).
+  const isSensitiveField = (element) => {
+    if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName)) return false
+    const type = String(element.getAttribute('type') || '').toLowerCase()
+    if (type === 'password') return true
+    const autocomplete = String(element.getAttribute('autocomplete') || '').toLowerCase()
+    if (/(^|\s)(current-password|new-password|one-time-code|cc-[a-z-]+)(\s|$)/.test(autocomplete)) return true
+    const hint = [element.getAttribute('name'), element.id, element.getAttribute('aria-label'), element.getAttribute('placeholder')].join(' ').toLowerCase()
+    return /pass(word|wd|code|phrase)?(?![a-z])|pwd|otp|one[-_ ]?time|cvv|cvc|card[-_ ]?(number|no|num)|secret|token|api[-_ ]?key|\bpin\b|\bssn\b/.test(hint)
+  }
   const limit = Math.min(500, Math.max(1, Number(options.limit) || 200))
-  const selector = String(options.selector || '').trim() || interactiveSelector
+  const ownSelector = String(options.selector || '').trim()
+  const selector = ownSelector || interactiveSelector
   const includeHidden = options.includeHidden === true
   const clean = (value = '') => String(value ?? '').replace(/\s+/g, ' ').trim()
+  try {
+    document.createDocumentFragment().querySelector(selector)
+  } catch (error) {
+    if (error?.name === 'SyntaxError') return { url: window.location.href, title: document.title || '', elements: [], selectorError: selector }
+  }
+  const match = options.match && typeof options.match === 'object' ? options.match : null
+  const needle = String(match?.needle || '').toLowerCase()
   const readAttributes = (element) => {
     const attributes = {}
     for (const name of [
@@ -157,7 +189,8 @@ export function buildDomInspectionSnapshot(options = {}) {
       || element.getAttribute('aria-hidden') === 'true'
       || style.display === 'none'
       || style.visibility === 'hidden'
-      || Number(style.opacity) === 0
+      // A styled upload button is often a file field at zero opacity over the drawn one.
+      || (Number(style.opacity) === 0 && element.type !== 'file')
       || rect.width <= 0
       || rect.height <= 0
     )
@@ -179,28 +212,40 @@ export function buildDomInspectionSnapshot(options = {}) {
     }
     return 'generic'
   }
+  // The words of a field's <label>, without what the fields inside it say.
+  const labelFor = (element) => [...(element.labels || [])].map((label) => {
+    const words = label.cloneNode(true)
+    for (const field of words.querySelectorAll('input, select, textarea, button, script, style')) field.remove()
+    return words.textContent
+  }).join(' ').replace(/\s+/g, ' ').trim()
   const nameFor = (element) => {
     const labelledBy = element.getAttribute('aria-labelledby')
     if (labelledBy) {
       const name = labelledBy
         .split(/\s+/)
-        .map((id) => document.getElementById(id)?.textContent || '')
+        .map((id) => element.getRootNode().getElementById?.(id)?.textContent || '')
         .join(' ')
         .trim()
       if (name) return name
     }
     return clean(
       element.getAttribute('aria-label')
+      || labelFor(element)
       || element.getAttribute('title')
       || element.getAttribute('alt')
-      || element.textContent
+      || (isSensitiveField(element) ? '' : element.innerText)
+      || (isSensitiveField(element) ? '' : element.textContent)
       || '',
     )
   }
   const nthOfTypeSelectorFor = (element) => {
-    const parts = []
+    // A path inside an open shadow root continues from its host. The descendant combinator between
+    // segments lets the action CSS engine, which pierces open shadow roots, follow it.
+    const segments = []
+    let parts = []
     let current = element
-    while (current && current.nodeType === 1 && current !== document.documentElement && parts.length < 5) {
+    let steps = 0
+    while (current && current.nodeType === 1 && current !== document.documentElement && steps < 8) {
       const tag = current.tagName.toLowerCase()
       let index = 1
       let sibling = current.previousElementSibling
@@ -209,12 +254,65 @@ export function buildDomInspectionSnapshot(options = {}) {
         sibling = sibling.previousElementSibling
       }
       parts.unshift(`${tag}:nth-of-type(${index})`)
-      current = current.parentElement
+      steps += 1
+      if (current.parentElement) {
+        current = current.parentElement
+        continue
+      }
+      segments.unshift(parts.join(' > '))
+      parts = []
+      current = current.parentNode?.host || null
     }
-    return parts.join(' > ')
+    if (parts.length) segments.unshift(parts.join(' > '))
+    return segments.join(' ')
   }
-  const elements = Array.from(document.querySelectorAll(selector))
-    .filter((element) => includeHidden || !isHidden(element))
+  // Many pages draw buttons as plain boxes: a click handler, or a hand cursor that starts at this
+  // element. What sits inside a link, a button or a listed box belongs to that one.
+  const clickables = new Set()
+  const isClickableBox = (element) => {
+    if (element === document.body || element === document.documentElement || element.namespaceURI !== 'http://www.w3.org/1999/xhtml') return false
+    if (element.parentElement?.closest('a[href], button, label, select, [role="button"], [role="link"]')) return false
+    const handler = element.hasAttribute('onclick') || typeof element.onclick === 'function'
+    if (!handler) {
+      if (window.getComputedStyle(element).cursor !== 'pointer') return false
+      const parent = element.parentElement || element.getRootNode().host
+      if (parent && window.getComputedStyle(parent).cursor === 'pointer') return false
+      for (let above = element.parentElement; above; above = above.parentElement) if (clickables.has(above)) return false
+    }
+    return !isHidden(element)
+  }
+  const rowFor = (element) => clean(element.closest('tr, li')?.innerText).slice(0, 120)
+  // Consent banners and embedded widgets often live in open shadow roots; walk them in document order.
+  const queryDeep = (root, out = []) => {
+    for (const element of root.querySelectorAll('*')) {
+      if (element.matches(selector)) out.push(element)
+      else if (!ownSelector && isClickableBox(element)) {
+        clickables.add(element)
+        out.push(element)
+      }
+      if (element.shadowRoot) queryDeep(element.shadowRoot, out)
+    }
+    return out
+  }
+  const textFor = (element) => (isSensitiveField(element) ? '' : clean(element.innerText || element.textContent || ''))
+  // find_elements filters here, before the limit, so a match late in a long page is still found.
+  const matchesQuery = (element) => {
+    if (!needle) return true
+    const [label, placeholder, title] = ['aria-label', 'placeholder', 'title'].map((name) => element.getAttribute(name))
+    const fields = {
+      text: [textFor(element)],
+      role: [roleFor(element)],
+      label: [nameFor(element), label],
+      name: [nameFor(element)],
+      placeholder: [placeholder],
+      title: [title],
+    }
+    if (clickables.has(element) && !nameFor(element)) fields.text.push(rowFor(element))
+    const haystack = fields[match.mode] || [...fields.text, roleFor(element), nameFor(element), label, placeholder, title, isSensitiveField(element) ? '' : element.value]
+    return haystack.some((value) => String(value || '').toLowerCase().includes(needle))
+  }
+  const elements = queryDeep(document)
+    .filter((element) => (includeHidden || !isHidden(element)) && matchesQuery(element))
     .slice(0, limit)
     .map((element, index) => {
       const rect = element.getBoundingClientRect()
@@ -223,8 +321,15 @@ export function buildDomInspectionSnapshot(options = {}) {
         tag: element.tagName.toLowerCase(),
         role: roleFor(element),
         name: nameFor(element),
-        text: clean(element.innerText || element.textContent || ''),
-        value: element.value,
+        group: ['checkbox', 'radio'].includes(roleFor(element)) ? clean(element.closest('fieldset')?.querySelector('legend')?.textContent)
+          // A nameless icon is known by the row it stands in.
+          : (clickables.has(element) && !nameFor(element) ? rowFor(element) : ''),
+        clickable: clickables.has(element),
+        required: element.required === true || element.getAttribute('aria-required') === 'true',
+        text: textFor(element),
+        inShadowRoot: element.getRootNode() !== document,
+        value: isSensitiveField(element) ? '' : element.value,
+        valueRedacted: isSensitiveField(element) && Boolean(element.value),
         placeholder: element.getAttribute('placeholder') || '',
         checked: element.checked === true || element.getAttribute('aria-checked') === 'true',
         disabled: element.disabled === true || element.getAttribute('aria-disabled') === 'true',
@@ -237,6 +342,7 @@ export function buildDomInspectionSnapshot(options = {}) {
           height: rect.height,
         },
         nthOfTypeSelector: nthOfTypeSelectorFor(element),
+        shadowHostSelector: element.getRootNode() instanceof ShadowRoot ? nthOfTypeSelectorFor(element.getRootNode().host) : '',
       }
     })
   return {
@@ -246,7 +352,8 @@ export function buildDomInspectionSnapshot(options = {}) {
   }
 }
 
-export function buildDomAccessibilitySnapshot() {
+export function buildDomAccessibilitySnapshot(boundRoot = null) {
+  if (boundRoot && boundRoot.ownerDocument !== document) throw new Error('The approved browser document changed. Request a new approval.')
   const interactiveSelector = [
     'a[href]',
     'button',
@@ -258,6 +365,17 @@ export function buildDomAccessibilitySnapshot() {
     '[aria-labelledby]',
     '[tabindex]:not([tabindex="-1"])',
   ].join(',')
+  // Typed secrets must never leave the page. Same rule in both snapshot builders (they run in the page,
+  // so they cannot share a closure).
+  const isSensitiveField = (element) => {
+    if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName)) return false
+    const type = String(element.getAttribute('type') || '').toLowerCase()
+    if (type === 'password') return true
+    const autocomplete = String(element.getAttribute('autocomplete') || '').toLowerCase()
+    if (/(^|\s)(current-password|new-password|one-time-code|cc-[a-z-]+)(\s|$)/.test(autocomplete)) return true
+    const hint = [element.getAttribute('name'), element.id, element.getAttribute('aria-label'), element.getAttribute('placeholder')].join(' ').toLowerCase()
+    return /pass(word|wd|code|phrase)?(?![a-z])|pwd|otp|one[-_ ]?time|cvv|cvc|card[-_ ]?(number|no|num)|secret|token|api[-_ ]?key|\bpin\b|\bssn\b/.test(hint)
+  }
   const roleFor = (element) => {
     const explicitRole = element.getAttribute('role')
     if (explicitRole) return explicitRole
@@ -275,30 +393,46 @@ export function buildDomAccessibilitySnapshot() {
     }
     return 'generic'
   }
+  // The words of a field's <label>, without what the fields inside it say.
+  const labelFor = (element) => [...(element.labels || [])].map((label) => {
+    const words = label.cloneNode(true)
+    for (const field of words.querySelectorAll('input, select, textarea, button, script, style')) field.remove()
+    return words.textContent
+  }).join(' ').replace(/\s+/g, ' ').trim()
   const nameFor = (element) => {
     const labelledBy = element.getAttribute('aria-labelledby')
     if (labelledBy) {
       const name = labelledBy
         .split(/\s+/)
-        .map((id) => document.getElementById(id)?.textContent || '')
+        .map((id) => element.getRootNode().getElementById?.(id)?.textContent || '')
         .join(' ')
         .trim()
       if (name) return name
     }
     return (
       element.getAttribute('aria-label')
+      || labelFor(element)
       || element.getAttribute('title')
       || element.getAttribute('alt')
-      || element.textContent
+      || (isSensitiveField(element) ? '' : element.innerText)
+      || (isSensitiveField(element) ? '' : element.textContent)
       || ''
     ).replace(/\s+/g, ' ').trim()
   }
-  const children = Array.from(document.querySelectorAll(interactiveSelector))
+  const queryDeep = (root, out = []) => {
+    for (const element of root.querySelectorAll('*')) {
+      if (element.matches(interactiveSelector)) out.push(element)
+      if (element.shadowRoot) queryDeep(element.shadowRoot, out)
+    }
+    return out
+  }
+  const children = queryDeep(document)
     .slice(0, 200)
     .map((element) => ({
       role: roleFor(element),
       name: nameFor(element),
-      value: element.value,
+      value: isSensitiveField(element) ? '' : element.value,
+      valueRedacted: isSensitiveField(element) && Boolean(element.value),
       disabled: element.disabled === true || element.getAttribute('aria-disabled') === 'true',
       checked: element.checked === true || element.getAttribute('aria-checked') === 'true',
     }))

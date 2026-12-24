@@ -1,5 +1,4 @@
 const SUPPORTED_TEXT_EXTRACTION_EXTENSIONS = Object.freeze([
-  '.pdf',
   '.docx',
   '.pptx',
   '.xlsx',
@@ -28,13 +27,23 @@ const EXTENSION_BY_MEDIA_TYPE = new Map([
   ['text/xml', '.xml'],
 ])
 
-// These are ADDOM runtime constraints, not factual model metadata. Image support
-// is now model-driven; only native non-image file/PDF input remains provider-blocked.
-const PROVIDER_NATIVE_FILE_BLOCKLIST = Object.freeze(new Set([
-  'groq',
-  'deepseek',
-  'ollama',
-  'lmstudio',
+// Largest single attachment the cache stages; checked again at selection time so the
+// user sees the limit instead of a silent drop.
+export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
+export const MAX_ATTACHMENT_STAGE_BATCH_SIZE = 24
+
+// The file types each route can send as a native file part, which the model must also support.
+// A provider that is not listed takes no native files. Text reaches every route inline instead.
+// Provider guides read 2026-11-21: OpenAI file inputs, Claude PDF support, Gemini document
+// understanding, OpenRouter PDF inputs, Mistral Document QnA. The installed SDK converters
+// for these routes accept PDF as the file part they all share.
+const PDF_ONLY = Object.freeze(new Set(['application/pdf']))
+const PROVIDER_NATIVE_FILE_TYPES = Object.freeze(new Map([
+  ['openai', PDF_ONLY],
+  ['anthropic', PDF_ONLY],
+  ['gemini', PDF_ONLY],
+  ['mistral', PDF_ONLY],
+  ['openrouter', PDF_ONLY],
 ]))
 
 function normalizeProviderId(value = '') {
@@ -42,7 +51,17 @@ function normalizeProviderId(value = '') {
 }
 
 function providerBlocksNativeFiles(providerId = '') {
-  return PROVIDER_NATIVE_FILE_BLOCKLIST.has(normalizeProviderId(providerId))
+  return !PROVIDER_NATIVE_FILE_TYPES.has(normalizeProviderId(providerId))
+}
+
+export function providerAcceptsNativeFileType({ providerId = '', mediaType = '', fileName = '' } = {}) {
+  const accepted = PROVIDER_NATIVE_FILE_TYPES.get(normalizeProviderId(providerId))
+  if (!accepted) return false
+  const media = String(mediaType || '').trim().toLowerCase()
+  if (media) return accepted.has(media)
+  return accepted.has([...EXTENSION_BY_MEDIA_TYPE].find(([, extension]) => (
+    extension === resolveAttachmentExtension({ fileName })
+  ))?.[0] || '')
 }
 
 function normalizeMediaType(value = '', fallback = '') {
@@ -88,10 +107,6 @@ export const DEFAULT_ATTACHMENT_TEXT_EXTRACTION_SETTINGS = Object.freeze({
   supportedExtensions: [...SUPPORTED_TEXT_EXTRACTION_EXTENSIONS],
 })
 
-export function listSupportedTextExtractionExtensions() {
-  return [...SUPPORTED_TEXT_EXTRACTION_EXTENSIONS]
-}
-
 export function normalizeAttachmentTextExtractionSettings(raw = {}, fallback = DEFAULT_ATTACHMENT_TEXT_EXTRACTION_SETTINGS) {
   const source = raw && typeof raw === 'object' ? raw : {}
   const base = fallback && typeof fallback === 'object'
@@ -133,6 +148,12 @@ export function normalizeAttachmentTextExtractionSettings(raw = {}, fallback = D
 
 export function isImageMediaType(mediaType = '') {
   return normalizeMediaType(mediaType).startsWith('image/')
+}
+
+export function isPdfAttachment(attachment = {}) {
+  const mediaType = normalizeMediaType(attachment?.mediaType || attachment?.mimeType || '')
+  if (mediaType === 'application/pdf' || mediaType === 'application/x-pdf') return true
+  return /\.pdf$/i.test(String(attachment?.fileName || attachment?.filename || '').trim())
 }
 
 export function resolveAttachmentExtension({
@@ -355,19 +376,6 @@ export function supportsNativeFileAttachmentForSelection({
   return resolveProviderAttachmentSupport({ providerId, modelManifest }).supportsPdf
 }
 
-function resolveKnownFileSupportMode({
-  fileName = '',
-  mediaType = '',
-} = {}) {
-  const extension = resolveAttachmentExtension({ fileName, mediaType })
-  if (!extension) return ''
-  if (extension === '.pdf') return 'pdf'
-  if (SUPPORTED_TEXT_EXTRACTION_EXTENSIONS.includes(extension)) {
-    return 'local_text_extraction_only'
-  }
-  return ''
-}
-
 export function supportsNativeFileAttachmentForProvider({
   providerId = '',
   modelManifest = null,
@@ -380,15 +388,18 @@ export function supportsNativeFileAttachmentForProvider({
   }).supportsPdf
 }
 
+// A model with tools can read a kept attachment from the thread's folder, so its bytes need no native route.
+export function modelCanReadKeptAttachments(modelManifest = null) {
+  return modelManifest?.supportsTools === true || modelManifest?.capabilities?.toolCall?.supported === true
+}
+
 export function supportsNativeFileMediaTypeForSelection({
   providerId = '',
   modelManifest = null,
   mediaType = '',
   fileName = '',
 } = {}) {
-  if (isImageMediaType(mediaType)) return false
-  const supportMode = resolveKnownFileSupportMode({ fileName, mediaType })
-  if (supportMode === 'local_text_extraction_only') return false
+  if (!providerAcceptsNativeFileType({ providerId, mediaType, fileName })) return false
   return supportsNativeFileAttachmentForSelection({
     providerId,
     modelManifest,
@@ -402,9 +413,7 @@ export function supportsNativeFileMediaTypeForProvider({
   mediaType = '',
   fileName = '',
 } = {}) {
-  if (isImageMediaType(mediaType)) return false
-  const supportMode = resolveKnownFileSupportMode({ fileName, mediaType })
-  if (supportMode === 'local_text_extraction_only') return false
+  if (!providerAcceptsNativeFileType({ providerId, mediaType, fileName })) return false
   return supportsNativeFileAttachmentForProvider({
     providerId,
     modelManifest,

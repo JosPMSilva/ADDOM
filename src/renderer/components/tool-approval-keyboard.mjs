@@ -11,10 +11,21 @@ function isInteractiveTarget(target) {
   return Boolean(target.closest('button, a[href], summary, input, textarea, select, [contenteditable="true"], [role="button"]'))
 }
 
+// Every card answers Enter with its one-time proceed button and Escape with Deny. A host or
+// WSL card has no plain Allow, so Enter runs its one-shot action ("Host once", "WSL once"); a
+// local-server card shows only its host actions. An install whose isolated environment is
+// missing can only run on the host, so that is its proceed button. 'none' when the card has none.
+export function approvalEnterAction({ confirmOnce = false, actionsVariant = null, localServerCall = false } = {}) {
+  if (actionsVariant?.showHostInstallFallback) return 'hostInstall'
+  if (confirmOnce) return 'approve'
+  if (actionsVariant?.requireExplicitWslCompatibilityApproval) return 'wsl'
+  if (actionsVariant?.requireExplicitHostFullAccess || localServerCall) return actionsVariant?.showHostFullAccessApproval ? 'host' : 'none'
+  return 'approve'
+}
+
 export function resolveApprovalKeyboardAction({
   event = null,
   expired = false,
-  enterApprovalDisabled = false,
   keyboardLocked = false,
 } = {}) {
   if (!event || keyboardLocked) return 'none'
@@ -25,6 +36,5 @@ export function resolveApprovalKeyboardAction({
   if (expired) return 'none'
   if (key === 'Escape') return 'deny'
   if (isInteractiveTarget(event.target)) return 'none'
-  if (enterApprovalDisabled) return 'none'
   return 'approve'
 }

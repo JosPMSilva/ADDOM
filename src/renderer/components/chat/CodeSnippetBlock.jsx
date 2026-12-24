@@ -1,11 +1,15 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
+import Icon from '../ui/Icon.jsx'
+import { AnswerBlockContext } from './final-document/answer-block-context.mjs'
 import CopyBlockButton from './CopyBlockButton.jsx'
 import {
   CHAT_SNIPPET_MAX_HIGHLIGHT_CHARS,
   CHAT_SNIPPET_MAX_HIGHLIGHT_LINES,
   getBlockRenderMetrics,
 } from './code-block-rendering.mjs'
-import { highlightCode } from './composer-highlight.mjs'
+import { highlightCode, useHighlightLanguagesVersion } from './composer-highlight.mjs'
+import { useStreamingHighlight } from './use-streaming-highlight.mjs'
 import { useHighlightTheme } from './highlight-theme-loader.mjs'
 
 const HIGHLIGHT_HTML_CACHE_LIMIT = 200
@@ -23,8 +27,8 @@ function isTerminalTranscriptLanguage(language = '') {
   return TERMINAL_TRANSCRIPT_LANGUAGES.has(String(language || '').trim().toLowerCase())
 }
 
-function getCachedHighlightedHtml(content, language) {
-  const cacheKey = `${String(language || 'text').toLowerCase()}\u0000${String(content ?? '')}`
+function getCachedHighlightedHtml(content, language, grammarVersion = 0) {
+  const cacheKey = `${grammarVersion}\u0000${String(language || 'text').toLowerCase()}\u0000${String(content ?? '')}`
   if (highlightHtmlCache.has(cacheKey)) {
     const cached = highlightHtmlCache.get(cacheKey)
     highlightHtmlCache.delete(cacheKey)
@@ -43,7 +47,11 @@ function getCachedHighlightedHtml(content, language) {
 function CodeSnippetBlock({
   text,
   language = 'text',
+  headerAction = null,
 }) {
+  const { t } = useTranslation('core')
+  const answer = React.useContext(AnswerBlockContext)
+  const [wrapped, setWrapped] = React.useState(false)
   const viewportRef = React.useRef(null)
   const [viewportState, setViewportState] = React.useState({
     hasOverflow: false,
@@ -57,11 +65,19 @@ function CodeSnippetBlock({
   const label = String(language || 'text').toLowerCase()
   const isCompactLayout = displayLineCount <= 1
   const isSingleLine = isCompactLayout
+  // A one-line block needs no label row: several short outputs in an answer would each carry one.
+  const showHeader = !isCompactLayout || Boolean(headerAction)
   const isTerminalTranscript = isTerminalTranscriptLanguage(label)
-  const highlightedHtml = React.useMemo(
-    () => (highlightEnabled && !isTerminalTranscript ? getCachedHighlightedHtml(content, label) : ''),
-    [highlightEnabled, isTerminalTranscript, content, label],
+  // A fence in a language outside the common set shows plain until its grammar loads.
+  const grammarVersion = useHighlightLanguagesVersion()
+  const highlight = React.useMemo(
+    () => (code, codeLanguage) => getCachedHighlightedHtml(code, codeLanguage, grammarVersion),
+    [grammarVersion],
   )
+  // A streaming fence is highlighted at most once per interval; the new tail shows plain until then.
+  const highlightedHtml = useStreamingHighlight({
+    content, label, enabled: highlightEnabled && !isTerminalTranscript, highlight,
+  })
   const canRenderHighlighted = !isTerminalTranscript && highlightEnabled && highlightedHtml.length > 0
   useHighlightTheme(canRenderHighlighted)
 
@@ -109,7 +125,8 @@ function CodeSnippetBlock({
       window.removeEventListener('resize', syncViewportState)
       resizeObserver?.disconnect()
     }
-  }, [content, highlightedHtml, syncViewportState])
+    // The observer follows the text's size, so a streamed chunk does not set it up again.
+  }, [canRenderHighlighted, syncViewportState])
 
   const handleViewportKeyDown = React.useCallback((event) => {
     const viewport = viewportRef.current
@@ -150,15 +167,38 @@ function CodeSnippetBlock({
     })
   }, [])
 
+  const wrapButton = answer && (viewportState.hasOverflow || wrapped) ? (
+    <button
+      type="button"
+      aria-label={t('answerContent.wrap')}
+      title={t('answerContent.wrap')}
+      aria-pressed={wrapped}
+      className="answer-action shrink-0"
+      onClick={() => setWrapped(value => !value)}
+    >
+      <Icon name="lucide:text-wrap" size={14} />
+    </button>
+  ) : null
+
+  const copyButton = (
+    <CopyBlockButton
+      text={content}
+      variant="ghost"
+      className={`${headerAction || wrapButton || !showHeader ? '' : 'ml-auto '}shrink-0 md:opacity-0 md:group-hover/code-snippet:opacity-100 md:group-focus-within/code-snippet:opacity-100 md:transition-opacity`}
+    />
+  )
+
   return (
     <div
       className={[
-        'group/code-snippet flex flex-col gap-1',
+        'group/code-snippet flex gap-1',
+        showHeader ? 'flex-col' : 'flex-row items-center',
         isCompactLayout ? 'w-fit max-w-full self-start' : 'w-full',
       ].join(' ')}
       data-chat-render="code-block"
       data-chat-code-layout={isCompactLayout ? 'compact' : 'panel'}
     >
+      {showHeader ? (
       <div className="flex w-full items-center gap-2 pt-0.5">
         <div className="chat-typo-code-label flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <span>{label}</span>
@@ -174,18 +214,17 @@ function CodeSnippetBlock({
             <span className="text-text-muted">plain</span>
           )}
         </div>
-        <CopyBlockButton
-          text={content}
-          variant="ghost"
-          className="ml-auto md:opacity-0 md:group-hover/code-snippet:opacity-100 md:group-focus-within/code-snippet:opacity-100 md:transition-opacity"
-        />
+        {headerAction || wrapButton ? <div className="ml-auto flex items-center">{headerAction}{wrapButton}</div> : null}
+        {copyButton}
       </div>
+      ) : null}
       <div
         className={[
-          'relative overflow-hidden rounded-md border shadow-[inset_0_1px_0_rgb(var(--theme-highlight-rgb)_/_0.025)]',
+          'relative min-w-0 overflow-hidden rounded-md border shadow-[inset_0_1px_0_rgb(var(--theme-highlight-rgb)_/_0.025)]',
           isTerminalTranscript
             ? 'border-surface-border/60 bg-surface'
-            : 'border-surface-border/50 bg-surface-panel-alt/80',
+            // Code sits on its highlighting scheme's background (see syntax-schemes.mjs).
+            : 'border-surface-border/50 bg-[var(--color-syntax-background)]',
         ].join(' ')}
         data-chat-code-kind={isTerminalTranscript ? 'terminal' : 'code'}
       >
@@ -198,7 +237,8 @@ function CodeSnippetBlock({
           data-chat-code-viewport="true"
           data-chat-code-single-line={isSingleLine ? 'true' : 'false'}
           data-chat-code-overflow={viewportState.hasOverflow ? 'true' : 'false'}
-          onKeyDown={handleViewportKeyDown}
+          data-wrap={wrapped || undefined}
+          onKeyDown={wrapped ? undefined : handleViewportKeyDown}
         >
             <pre className={`m-0 w-max leading-none${isCompactLayout ? '' : ' min-w-full'}`}>
               {canRenderHighlighted ? (
@@ -239,6 +279,7 @@ function CodeSnippetBlock({
           ].join(' ')}
         />
       </div>
+      {showHeader ? null : <>{wrapButton}{copyButton}</>}
     </div>
   )
 }
@@ -248,5 +289,6 @@ export default React.memo(
   (prev, next) => (
     prev.text === next.text
     && prev.language === next.language
+    && prev.headerAction === next.headerAction
   ),
 )

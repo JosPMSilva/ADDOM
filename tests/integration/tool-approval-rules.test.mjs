@@ -12,6 +12,25 @@ test.beforeEach(() => {
   clearRiskyActionSessionState()
 })
 
+test('a network denial blocks other network tools in the same turn even after session approval', () => {
+  const projectFolder = process.cwd()
+  recordApprovedRiskyActionSession(buildRiskyActionSessionCandidate({ toolName: 'fetch_page', projectFolder }))
+  for (const permissionMode of ['ask', 'autonomy', 'full_access']) {
+    for (const [toolName, approvalPolicy] of [
+      ['fetch_page', null],
+      ['web_search', null],
+      ['run_command', { type: 'run_command_policy_v1', commandClass: 'network_fetch_non_install', networkIntent: 'external', executionTarget: 'host', policyDecision: 'allow', elevationRequired: false }],
+      ['browser_action', { type: 'browser_action_policy_v1', action: 'navigate', targetClass: 'public_network', policyDecision: 'approve' }],
+    ]) {
+      const denied = resolveToolApprovalPromptDecision({ toolName, approvalPolicy, projectFolder, permissionMode, networkApprovalState: { networkDeniedForTurn: true } })
+      assert.equal(denied.action, 'deny', `${permissionMode}: ${toolName}`)
+      assert.equal(denied.denyReason, 'network_denied_for_turn')
+    }
+  }
+  assert.equal(resolveToolApprovalPromptDecision({ toolName: 'read_file', permissionMode: 'ask', networkApprovalState: { networkDeniedForTurn: true } }).action, 'approve')
+  assert.equal(resolveToolApprovalPromptDecision({ toolName: 'fetch_page', projectFolder, permissionMode: 'ask', networkApprovalState: {} }).action, 'approve')
+})
+
 test('ask mode auto-approves workspace-safe file and host command actions', () => {
   const projectRoot = process.cwd()
 
@@ -118,6 +137,7 @@ test('autonomy still prompts for risky or elevated command paths', () => {
     toolName: 'git_status',
     projectFolder: projectRoot,
     permissionMode: 'autonomy',
+    approvalPolicy: { type: 'file_tool_policy_v1', policyDecision: 'allow', hostAccessRequired: false, pathRefs: [{ path: '.' }] },
   })
   assert.equal(gitStatusAuto.action, 'approve')
   assert.equal(gitStatusAuto.source, 'permission_mode_autonomy')
@@ -126,6 +146,7 @@ test('autonomy still prompts for risky or elevated command paths', () => {
     toolName: 'git_diff',
     projectFolder: projectRoot,
     permissionMode: 'autonomy',
+    approvalPolicy: { type: 'file_tool_policy_v1', policyDecision: 'allow', hostAccessRequired: false, pathRefs: [{ path: '.' }] },
   })
   assert.equal(gitDiffAuto.action, 'approve')
   assert.equal(gitDiffAuto.source, 'permission_mode_autonomy')
@@ -134,6 +155,7 @@ test('autonomy still prompts for risky or elevated command paths', () => {
     toolName: 'git_log',
     projectFolder: projectRoot,
     permissionMode: 'autonomy',
+    approvalPolicy: { type: 'file_tool_policy_v1', policyDecision: 'allow', hostAccessRequired: false, pathRefs: [{ path: '.' }] },
   })
   assert.equal(gitLogAuto.action, 'approve')
   assert.equal(gitLogAuto.source, 'permission_mode_autonomy')
@@ -245,6 +267,21 @@ test('full_access auto-approves tools and injects host full access meta for shel
   assert.equal(fullAccessCommand.source, 'permission_mode_full_access')
   assert.equal(fullAccessCommand.approvalMeta?.runCommand?.hostFullAccess, true)
   assert.equal(fullAccessCommand.approvalMeta?.runCommand?.hostFullAccessThisTurn, true)
+})
+
+test('page scripts on the project preview run without a prompt in full_access and ask elsewhere', () => {
+  const projectFolder = process.cwd()
+  const policy = {
+    type: 'browser_action_policy_v1', action: 'execute_js', targetClass: 'project_file',
+    approvalClass: 'browser_private_execute_js', policyDecision: 'prompt', elevated: true,
+  }
+  const fullAccess = resolveToolApprovalPromptDecision({ toolName: 'browser_action', approvalPolicy: policy, projectFolder, permissionMode: 'full_access' })
+  assert.deepEqual([fullAccess.action, fullAccess.source], ['approve', 'permission_mode_full_access'])
+  for (const permissionMode of ['ask', 'autonomy']) {
+    assert.equal(resolveToolApprovalPromptDecision({ toolName: 'browser_action', approvalPolicy: policy, projectFolder, permissionMode }).action, 'prompt', permissionMode)
+  }
+  const blocked = resolveToolApprovalPromptDecision({ toolName: 'browser_action', approvalPolicy: { ...policy, targetClass: 'blocked', policyDecision: 'deny' }, projectFolder, permissionMode: 'full_access' })
+  assert.equal(blocked.action, 'deny')
 })
 
 test('policy-denied shell actions stay denied even in full_access mode', () => {
@@ -586,4 +623,73 @@ test('terminal session policy denies stay blocked and full_access preserves expl
   assert.equal(fullAccessOpenDecision.action, 'approve')
   assert.equal(fullAccessOpenDecision.source, 'permission_mode_full_access')
   assert.equal(fullAccessOpenDecision.approvalMeta?.terminalSession?.hostFullAccess, true)
+})
+
+test('autonomy runs the project file actions that ask already runs on its own', () => {
+  const projectRoot = process.cwd()
+  for (const toolName of ['write_file', 'edit_file', 'create_directory']) {
+    const askDecision = resolveToolApprovalPromptDecision({
+      toolName,
+      projectFolder: projectRoot,
+      permissionMode: 'ask',
+      approvalPolicy: { type: 'file_tool_policy_v1', hostAccessRequired: false },
+    })
+    const autonomyDecision = resolveToolApprovalPromptDecision({
+      toolName,
+      projectFolder: projectRoot,
+      permissionMode: 'autonomy',
+      approvalPolicy: { type: 'file_tool_policy_v1', hostAccessRequired: false },
+    })
+    assert.equal(askDecision.action, 'approve', toolName)
+    assert.equal(autonomyDecision.action, 'approve', toolName)
+    assert.equal(autonomyDecision.source, 'permission_mode_autonomy', toolName)
+  }
+
+  const outsideProject = resolveToolApprovalPromptDecision({
+    toolName: 'write_file',
+    projectFolder: projectRoot,
+    permissionMode: 'autonomy',
+    approvalPolicy: { type: 'file_tool_policy_v1', hostAccessRequired: true },
+  })
+  assert.equal(outsideProject.action, 'prompt')
+})
+
+test('a terminal command the model submits asks first when run_command would ask in that mode', () => {
+  const projectRoot = process.cwd()
+  const decide = (permissionMode, submittedCommand) => resolveToolApprovalPromptDecision({
+    toolName: 'terminal_session_write',
+    projectFolder: projectRoot,
+    permissionMode,
+    approvalPolicy: {
+      type: 'terminal_session_policy_v1',
+      action: 'write',
+      policyDecision: 'allow',
+      sessionId: 'term_123',
+      sessionScope: 'workspace_bound_existing_session',
+      ...(submittedCommand ? { submittedCommand } : {}),
+    },
+  })
+  const risky = { command: 'Remove-Item -Recurse -Force build', commandClass: 'unknown_or_high_risk', policyDecision: 'allow_with_warning', executionTarget: 'host', elevationRequired: false }
+  const readOnly = { command: 'git status', commandClass: 'project_readonly_shell', policyDecision: 'allow', executionTarget: 'host', elevationRequired: false }
+  const globalInstall = { command: 'npm install -g tool', commandClass: 'dependency_install_global_or_system', policyDecision: 'deny', executionTarget: 'host', elevationRequired: false }
+
+  assert.equal(decide('ask', risky).action, 'prompt')
+  assert.equal(decide('ask', globalInstall).action, 'deny')
+  assert.equal(decide('ask', { ...readOnly, elevationRequired: true }).action, 'prompt')
+
+  const safe = decide('ask', readOnly)
+  assert.equal(safe.action, 'approve')
+  assert.equal(safe.source, 'terminal_session_ask')
+
+  // Autonomy runs what run_command runs there, and still asks for the rest.
+  const forcePush = { command: 'git push --force', commandClass: 'network_fetch_non_install', policyDecision: 'require_elevation', executionTarget: 'host', elevationRequired: true }
+  assert.equal(decide('autonomy', risky).action, 'approve')
+  assert.equal(decide('autonomy', readOnly).action, 'approve')
+  assert.equal(decide('autonomy', forcePush).action, 'prompt')
+  assert.equal(decide('autonomy', globalInstall).action, 'deny')
+
+  // Literal input that does not submit a command carries no command analysis.
+  assert.equal(decide('ask', null).action, 'approve')
+  assert.equal(decide('autonomy', null).action, 'approve')
+  assert.equal(decide('full_access', risky).action, 'approve')
 })

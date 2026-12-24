@@ -7,7 +7,7 @@ import { openai } from '@ai-sdk/openai'
 import {
   OPENAI_API_HOSTED_TOOL_BUILDERS,
   OPENAI_API_QUALIFIED_RUNTIME_MANIFEST,
-} from '../../src/main/api-clients/openai-api-capability-contract.mjs'
+} from '../../src/common/api-clients/openai-api-capability-contract.mjs'
 
 const require = createRequire(import.meta.url)
 

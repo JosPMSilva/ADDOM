@@ -1,14 +1,55 @@
-import test from 'node:test'
+import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { shouldRenderExecutionTurn } from '../../src/renderer/components/chat/turn-shell-execution.mjs'
 import { closeViteSsrLoader, ssrLoadRendererModule } from '../helpers/vite-ssr-loader.mjs'
+import { mapTimelineFromPersistedEvents } from '../../src/renderer/store/chat/timeline-hydration.mjs'
+after(closeViteSsrLoader)
 
-test('shouldRenderExecutionTurn hides empty completed turns', () => {
+test('compaction-only turns show their result outside collapsed execution after reload', async () => {
+  const { default: TurnShell } = await ssrLoadRendererModule('/components/chat/TurnShell.jsx')
+  {
+    const kind = 'context_compacted'
+    const meta = { summarizedSteps: 12, estimatedBeforeTokens: 4000, estimatedAfterTokens: 1200, status: 'applied' }
+    const mapped = mapTimelineFromPersistedEvents([
+      { eventId: 1, threadId: 'thread', turnId: 'compact', kind: 'turn_started', createdAt: 1, meta: { turnId: 'compact' } },
+      { eventId: 2, threadId: 'thread', turnId: 'compact', kind, createdAt: 2, meta },
+      { eventId: 3, threadId: 'thread', turnId: 'compact', kind: 'turn_completed', createdAt: 3, meta: { status: 'completed' } },
+    ])
+    const html = renderToStaticMarkup(React.createElement(TurnShell, {
+      turnId: 'compact', activities: mapped.toolActivity, executionTurn: mapped.liveExecution.turnsById.compact,
+    }))
+    const notice = html.match(/<div data-ui="compaction-notice"[\s\S]*$/)?.[0]
+    assert.ok(notice, 'compaction notice must be present')
+    assert.doesNotMatch(html, /data-live-execution-stream-root|live-execution-turn-panel-compact/,
+      'a compaction-only turn is the notice row, not an expandable turn card')
+    assert.match(notice, /Context compacted/)
+    assert.match(notice, /aria-expanded="false"/, 'the counts and summary open from the row')
+  }
+})
+
+test('a skipped compaction shows the retained-history reason without a success label', async () => {
+  const { default: TurnShell } = await ssrLoadRendererModule('/components/chat/TurnShell.jsx')
+  const mapped = mapTimelineFromPersistedEvents([
+    { eventId: 1, threadId: 'thread', turnId: 'compact', kind: 'turn_started', createdAt: 1, meta: { turnId: 'compact' } },
+    { eventId: 2, threadId: 'thread', turnId: 'compact', kind: 'context_compacted', createdAt: 2,
+      meta: { status: 'skipped', skipReason: 'no_reduction' } },
+    { eventId: 3, threadId: 'thread', turnId: 'compact', kind: 'turn_completed', createdAt: 3, meta: { status: 'completed' } },
+  ])
+  const html = renderToStaticMarkup(React.createElement(TurnShell, {
+    turnId: 'compact', activities: mapped.toolActivity, executionTurn: mapped.liveExecution.turnsById.compact,
+  }))
+  assert.match(html, /data-compaction-kind="skipped"/)
+  assert.match(html, /The existing history was kept/)
+  assert.doesNotMatch(html, /Context compacted/)
+})
+
+test('shouldRenderExecutionTurn keeps identified turns and ignores empty placeholders', () => {
   assert.equal(shouldRenderExecutionTurn(null), false)
   assert.equal(shouldRenderExecutionTurn({ status: 'done', eventOrder: [] }), false)
+  assert.equal(shouldRenderExecutionTurn({ turnId: 'turn', status: 'done', eventOrder: [] }), true)
   assert.equal(shouldRenderExecutionTurn({ status: 'done', eventOrder: ['a'] }), true)
   assert.equal(shouldRenderExecutionTurn({ status: 'done', itemOrder: ['a'] }), true)
   assert.equal(shouldRenderExecutionTurn({ status: 'active', eventOrder: [] }, { isLiveTurn: true }), true)
@@ -22,10 +63,10 @@ test('shouldRenderExecutionTurn hides empty completed turns', () => {
   )
 })
 
-test('TurnShell renders execution → answer → files and skips empty execution slots', async () => {
+test('TurnShell renders status → answer, with the changed-files count in the header or below the answer', async () => {
   const mod = await ssrLoadRendererModule('/components/chat/TurnShell.jsx')
   const TurnShell = mod?.default
-  assert.equal(typeof TurnShell, 'function')
+  assert.ok(TurnShell)
 
   const withEmptyExecution = renderToStaticMarkup(React.createElement(TurnShell, {
     turnId: 't1',
@@ -34,12 +75,26 @@ test('TurnShell renders execution → answer → files and skips empty execution
   }, React.createElement('p', null, 'Answer text')))
 
   assert.match(withEmptyExecution, /data-turn-shell="true"/)
-  assert.doesNotMatch(withEmptyExecution, /data-turn-shell-slot="execution"/)
+  assert.match(withEmptyExecution, /data-turn-shell-slot="execution"/)
+  assert.match(withEmptyExecution, />Completed</)
+  assert.doesNotMatch(withEmptyExecution, /<button[^>]*data-turn-header-dock-row="execution"/)
   assert.match(withEmptyExecution, /data-turn-shell-slot="answer"/)
-  assert.match(withEmptyExecution, /data-turn-shell-slot="files"/)
+  // Even an empty execution keeps its status header, and the count rides in it.
+  assert.match(withEmptyExecution, /data-ui="turn-shell-files-hint"/)
   assert.ok(
-    withEmptyExecution.indexOf('data-turn-shell-slot="answer"')
-      < withEmptyExecution.indexOf('data-turn-shell-slot="files"'),
+    withEmptyExecution.indexOf('data-ui="turn-shell-files-hint"')
+      < withEmptyExecution.indexOf('data-turn-shell-slot="answer"'),
+  )
+
+  // No execution at all: the count stands on its own line below the answer.
+  const answerOnly = renderToStaticMarkup(React.createElement(TurnShell, {
+    turnId: 't0',
+    fileRows: [{ fileChange: { filePath: 'a.js', addedLines: 1, removedLines: 0 } }],
+  }, React.createElement('p', null, 'Answer text')))
+  assert.match(answerOnly, /data-ui="turn-shell-files-link"/)
+  assert.ok(
+    answerOnly.indexOf('data-turn-shell-slot="answer"')
+      < answerOnly.indexOf('data-ui="turn-shell-files-link"'),
   )
 
   const withExecution = renderToStaticMarkup(React.createElement(TurnShell, {
@@ -57,17 +112,39 @@ test('TurnShell renders execution → answer → files and skips empty execution
 
   assert.match(withExecution, /data-turn-shell-slot="execution"/)
   assert.match(withExecution, /data-turn-shell-slot="answer"/)
-  assert.match(withExecution, /data-turn-shell-slot="files"/)
+  assert.doesNotMatch(withExecution, /data-turn-shell-slot="files"/)
   assert.ok(
     withExecution.indexOf('data-turn-shell-slot="execution"')
       < withExecution.indexOf('data-turn-shell-slot="answer"'),
   )
-  assert.ok(
-    withExecution.indexOf('data-turn-shell-slot="answer"')
-      < withExecution.indexOf('data-turn-shell-slot="files"'),
-  )
   assert.match(withExecution, /data-ui="turn-shell-files-hint"/)
   assert.match(withExecution, /1 file/)
 
-  await closeViteSsrLoader()
+})
+
+test('under an execution header the turn body is indented to the header status text', async () => {
+  const { default: TurnShell } = await ssrLoadRendererModule('/components/chat/TurnShell.jsx')
+  const { readFile } = await import('node:fs/promises')
+  const executionTurn = {
+    turnId: 't3', status: 'done', eventOrder: ['e1'],
+    eventsById: { e1: { id: 'e1', kind: 'reasoning', status: 'done', detail: 'Thinking about it.' } },
+  }
+  const fileRows = [{ fileChange: { filePath: 'c.js', addedLines: 1, removedLines: 0 } }]
+  const answer = React.createElement('p', null, 'Answer')
+  const indented = renderToStaticMarkup(React.createElement(TurnShell, { turnId: 't3', executionTurn, fileRows }, answer))
+  assert.match(indented, /data-turn-shell="true"[^>]*data-turn-shell-indent="true"/)
+  const plain = renderToStaticMarkup(React.createElement(TurnShell, { turnId: 't4', fileRows }, answer))
+  assert.doesNotMatch(plain, /data-turn-shell-indent/)
+  const css = await readFile('src/renderer/styles/chat-turn-shell.css', 'utf8')
+  assert.match(css, /\[data-turn-shell-indent='true'\] > :not\(\[data-turn-shell-slot='execution'\]\)\s*\{\s*margin-left: 0\.75rem;/)
+  assert.match(css, /\[data-turn-shell='true'\]\[data-turn-shell-indent='true'\] > \[data-turn-shell-slot='files'\]\s*\{\s*margin-left: 0;/)
+  assert.match(css, /\[data-retry-visible='true'\][^{]*\{\s*opacity: 1;/)
+})
+
+test('turn and step entry animations release their end frame, so a step tooltip paints above the next step', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const css = await readFile('src/renderer/styles/chat-turn-shell.css', 'utf8')
+  const entries = [...css.matchAll(/animation:\s*addom-(?:turn-enter|row-enter|fade-in)\b[^;]*;/g)].map((match) => match[0])
+  assert.equal(entries.length, 3)
+  for (const entry of entries) assert.match(entry, /\sbackwards;$/, entry)
 })

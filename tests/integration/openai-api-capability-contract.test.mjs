@@ -5,7 +5,7 @@ import {
   OPENAI_API_WEBSOCKET_PROTOCOL_REVISION,
   resolveOpenAIApiCapabilityContract,
   resolveOpenAIResponsesWebSocketQualification,
-} from '../../src/main/api-clients/openai-api-capability-contract.mjs'
+} from '../../src/common/api-clients/openai-api-capability-contract.mjs'
 
 test('openai API capability contract separates eligibility, implementation, and qualification evidence', () => {
   const contract = resolveOpenAIApiCapabilityContract('gpt-5.4')
@@ -20,17 +20,6 @@ test('openai API capability contract separates eligibility, implementation, and 
   assert.equal(webSearch.qualification.status, 'fixture_qualified')
   assert.equal(webSearch.qualification.liveQualified, false)
   assert.equal(webSearch.supported, true)
-})
-
-test('openai API capability contract exposes a local explanation for ineligible tools', () => {
-  const contract = resolveOpenAIApiCapabilityContract('gpt-5.3-codex')
-  const webSearch = contract.hostedTools.web_search
-
-  assert.equal(contract.modelEligibility.eligible, true)
-  assert.equal(webSearch.modelEligibility.eligible, false)
-  assert.equal(webSearch.implementation.supported, true)
-  assert.equal(webSearch.supported, false)
-  assert.match(webSearch.reason, /model.*not eligible/i)
 })
 
 test('openai API capability contract cannot offer a tool whose ADDOM implementation is absent', () => {
@@ -53,7 +42,7 @@ test('openai API capability contract cannot offer a tool whose ADDOM implementat
 
 test('experimental OpenAI websocket support is version gated', () => {
   const qualified = resolveOpenAIResponsesWebSocketQualification({
-    undiciVersion: '6.28.0',
+    undiciVersion: '6.29.0',
     protocolRevision: OPENAI_API_WEBSOCKET_PROTOCOL_REVISION,
   })
   assert.equal(qualified.supported, true)
@@ -65,10 +54,17 @@ test('experimental OpenAI websocket support is version gated', () => {
   })
   assert.equal(driftedDependency.supported, false)
   assert.equal(driftedDependency.qualification.status, 'version_mismatch')
-  assert.match(driftedDependency.reason, /undici 6\.28\.x/i)
+  assert.match(driftedDependency.reason, /undici 6\.29\.x/i)
+
+  // 6.28.x has a high-severity WebSocket advisory and is no longer accepted.
+  const vulnerableDependency = resolveOpenAIResponsesWebSocketQualification({
+    undiciVersion: '6.28.0',
+    protocolRevision: OPENAI_API_WEBSOCKET_PROTOCOL_REVISION,
+  })
+  assert.equal(vulnerableDependency.supported, false)
 
   const driftedProtocol = resolveOpenAIResponsesWebSocketQualification({
-    undiciVersion: '6.28.0',
+    undiciVersion: '6.29.0',
     protocolRevision: OPENAI_API_WEBSOCKET_PROTOCOL_REVISION + 1,
   })
   assert.equal(driftedProtocol.supported, false)

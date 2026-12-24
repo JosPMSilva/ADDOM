@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import vm from 'node:vm'
+
+import { evaluateRendererStyles } from '../../src/main/packaged-smoke/packaged-browser-runtime-smoke.mjs'
 
 import {
   isPackagedBrowserSmokeEnabled,
@@ -73,4 +76,48 @@ test('packaged browser runtime smoke helpers disable the Linux sandbox only for 
     shouldDisablePackagedBrowserSmokeSandbox({ env: { CI: 'true' }, platform: 'darwin' }),
     false,
   )
+})
+
+test('packaged browser smoke polls until async renderer bootstrap mounts #root', async () => {
+  let rootChildren = 0
+  const rootEl = {
+    get childElementCount() { return rootChildren },
+    get firstElementChild() { return rootChildren > 0 ? { tag: 'div' } : null },
+  }
+  const fakeWindow = {
+    location: { href: 'addom-app://renderer/index.html' },
+    getComputedStyle: () => ({
+      backgroundColor: 'rgb(16, 16, 16)',
+      color: 'rgb(240, 240, 240)',
+      fontFamily: 'Inter',
+      display: 'flex',
+    }),
+  }
+  const fakeDocument = {
+    body: {},
+    styleSheets: [{ href: 'addom-app://renderer/assets/index.css', cssRules: [{}, {}] }],
+    getElementById: (id) => (id === 'root' ? rootEl : null),
+  }
+  const mainWindow = {
+    webContents: {
+      executeJavaScript: (source) => vm.runInNewContext(source, {
+        window: fakeWindow,
+        document: fakeDocument,
+        setTimeout,
+        Date,
+      }),
+    },
+  }
+
+  setTimeout(() => { rootChildren = 1 }, 30)
+  const mounted = await evaluateRendererStyles(mainWindow, 500, 10)
+  assert.equal(mounted.rootChildCount, 1)
+  assert.equal(mounted.firstContainerDisplay, 'flex')
+  assert.ok(mounted.waitedMs >= 10)
+
+  // If #root never mounts before the deadline, the last sample is still returned for diagnostics.
+  rootChildren = 0
+  const unmounted = await evaluateRendererStyles(mainWindow, 50, 10)
+  assert.equal(unmounted.rootChildCount, 0)
+  assert.equal(unmounted.locationHref, 'addom-app://renderer/index.html')
 })

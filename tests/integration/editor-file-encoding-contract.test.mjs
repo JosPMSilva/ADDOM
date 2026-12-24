@@ -12,9 +12,10 @@ const preloadSource = fs.readFileSync(
   path.resolve('src/preload/index.mjs'),
   'utf8',
 )
+const saveSource = fs.readFileSync(path.resolve('src/renderer/store/editor-save-store.js'), 'utf8')
 
 test('editor store preserves detected file encoding through read and save', () => {
   assert.match(storeSource, /fileEncoding:\s*String\(result\.encoding \|\| 'utf8'\)/)
-  assert.match(storeSource, /saveFile\(projectFolder,\s*tab\.filePath,\s*content,\s*tab\.fileEncoding \|\| 'utf8'\)/)
-  assert.match(preloadSource, /saveFile:\s*\(project,\s*filePath,\s*content,\s*encoding = ''\)/)
+  assert.match(saveSource, /saveFile\(projectFolder,\s*tab\.filePath,\s*diskContent,\s*tab\.fileEncoding \|\| 'utf8',\s*expected\)/)
+  assert.match(preloadSource, /saveFile:\s*\(project,\s*filePath,\s*content,\s*encoding = '',\s*expectedDiskRevision = ''\)/)
 })

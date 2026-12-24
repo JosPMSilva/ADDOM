@@ -34,6 +34,8 @@ export function createLoopState({
   providerId = '',
   model = '',
   permissionMode = '',
+  readPermissionMode = null,
+  readProviderRuntimeSettings = null,
   abortController = null,
 } = {}) {
   return {
@@ -42,6 +44,8 @@ export function createLoopState({
     abortController,
     cancellationSent: false,
     turnStateFinalized: false,
+    // Next reasoning segment number of this turn, shared by all its rounds.
+    reasoningSegmentCursor: { next: 0 },
     projectId: String(activeProjectId || '').trim(),
     threadId: activeThreadId,
     turnId: activeTurnId,
@@ -50,5 +54,9 @@ export function createLoopState({
     providerId: String(providerId || '').trim().toLowerCase(),
     model: String(model || '').trim(),
     permissionMode: String(permissionMode || '').trim().toLowerCase(),
+    // The stored mode as it is now: a change during the turn reaches the next approval.
+    readPermissionMode: typeof readPermissionMode === 'function' ? readPermissionMode : null,
+    // The stored provider settings as they are now: a changed compaction point reaches the next round.
+    readProviderRuntimeSettings: typeof readProviderRuntimeSettings === 'function' ? readProviderRuntimeSettings : null,
   }
 }

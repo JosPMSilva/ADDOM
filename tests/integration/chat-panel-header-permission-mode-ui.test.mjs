@@ -28,29 +28,31 @@ function renderHeader(overrides = {}) {
     onPermissionModeChange: () => {},
     onClearConversation: () => {},
     activeThreadIsEmpty: false,
-    providerSwitchHint: null,
-    actionsDisabled: false,
-    onInjectSwitchContext: () => {},
-    onDismissProviderSwitchHint: () => {},
     onCreateThread: () => {},
     ...overrides,
   }))
 }
 
 test('chat header renders permission mode alongside thread drawer controls', () => {
-  assert.equal(typeof ChatPanelHeaderBar, 'function')
+  assert.ok(ChatPanelHeaderBar)
 
   const html = renderHeader()
 
   assert.match(html, /Permission/)
   assert.match(html, /aria-label="Permission mode"/)
+  // The trigger's name keeps the mode it shows (WCAG 2.5.3 Label in Name).
+  assert.match(html, /aria-label="Permission mode: Ask"/)
   assert.match(html, />Ask</)
   assert.match(html, /aria-haspopup="listbox"/)
   assert.match(html, /aria-expanded="false"/)
   assert.match(html, /data-ui="chat-permission-mode-trigger"/)
+  // The trigger fits its label instead of a fixed width that left a gap before the arrow.
+  const trigger = html.match(/<button[^>]*data-ui="chat-permission-mode-trigger"[^>]*>/)?.[0] || ''
+  assert.match(trigger, /whitespace-nowrap/)
+  assert.doesNotMatch(trigger, /(?:min-)?w-\[|justify-between/)
   assert.doesNotMatch(html, />Autonomy</)
   assert.doesNotMatch(html, />Full access</)
-  assert.match(html, /title="Prompt before risky actions"/)
+  assert.match(html, /title="Project edits and safe commands run automatically\. Asks before risky actions, network access, or access outside the project\."/)
   assert.doesNotMatch(html, /data-ui="workspace-rail-open"/)
 })
 
@@ -78,12 +80,10 @@ test('chat header keeps one centered row when the projects rail is closed', () =
 
   assert.match(html, /data-ui="chat-header"/)
   assert.match(html, /data-ui="chat-header-content"/)
-  assert.match(html, /--app-chat-header-max-width/)
   assert.match(html, /data-ui="chat-header-identity"/)
-  assert.match(html, /data-ui="chat-header-secondary"/)
-  assert.match(html, /data-ui="chat-header-overflow-trigger"/)
-  assert.match(html, /aria-controls="chat-header-secondary-controls"/)
-  assert.match(html, /aria-label="More actions"/)
+  // One panel toggle on the right; what the panel holds is opened from the panel itself.
+  assert.match(html, /data-ui="chat-companion-panel-toggle"/)
+  assert.doesNotMatch(html, /aria-label="More actions"/)
   assert.doesNotMatch(html, /flex-wrap/)
   assert.doesNotMatch(html, /md:inline/)
   assert.doesNotMatch(html, /text-text-muted\/40[^>]*>\/<\/span>/)
@@ -100,13 +100,12 @@ test('closed rail control announces the highest-priority hidden thread state', (
   assert.match(closed, /aria-label="Show projects and threads\. 2 hidden threads; highest priority: Needs input\."/)
 })
 
-test('chat header derives Agents visibility from the active thread only', () => {
-  const source = fs.readFileSync(path.resolve('src/renderer/components/chat/ChatPanelHeaderBar.jsx'), 'utf8')
-  assert.match(source, /threadId: activeThreadId,/)
-  assert.match(source, /selectAgentCompanionStatus\(s, \{/)
-  assert.match(source, /shouldShowAgentCompanionTrigger\(agentStatus, activeChatCompanion\)/)
-  assert.match(source, /showAgentStatus \? /)
-  assert.match(source, /data-ui="agents-companion-toggle"/)
+test('only the lower composer rail derives agent activity for the active thread', () => {
+  const dock = fs.readFileSync(path.resolve('src/renderer/components/chat/ComposerTaskDock.jsx'), 'utf8')
+  assert.doesNotMatch(dock, /selectAgentCompanionStatus|CHAT_COMPANION_AGENTS/)
+  const source = fs.readFileSync(path.resolve('src/renderer/components/chat/ChatComposerControlRailView.jsx'), 'utf8')
+  assert.match(source, /selectAgentCompanionStatus\(state, \{ projectId, threadId \}\)/)
+  assert.match(source, /shouldShowAgentCompanionTrigger\(agentStatus, ''\)/)
 })
 
 test('ChatPanel forwards App-owned workspace rail state to the header', () => {
@@ -139,28 +138,4 @@ test('chat header disables permission control only while permission mode save is
   assert.match(savingHtml, /disabled=""/)
   assert.doesNotMatch(savingHtml, /Thinking mode disables tool execution for this turn\./)
   assert.doesNotMatch(savingHtml, /Saving permission mode\.\.\./)
-})
-
-test('chat header renders provider switch continuity as a compact action row', () => {
-  const html = renderHeader({
-    providerSwitchHint: {
-      fromProvider: 'lmstudio',
-      fromModel: 'claude-sonnet-4-5',
-      toProvider: 'anthropic',
-      toModel: 'claude-sonnet-4-5',
-      createdAt: Date.now(),
-    },
-  })
-
-  assert.match(html, /data-ui="provider-switch-context-banner"/)
-  assert.match(html, /Provider\/model changed/)
-  assert.match(html, /lmstudio/)
-  assert.match(html, /anthropic/)
-  assert.match(html, /data-ui="provider-switch-inject-both"/)
-  assert.match(html, /data-ui="provider-switch-inject-memory"/)
-  assert.match(html, /data-ui="provider-switch-inject-artifacts"/)
-  assert.match(html, /data-ui="provider-switch-dismiss"/)
-  assert.doesNotMatch(html, /shadow-\[/)
-  assert.doesNotMatch(html, /rounded-xl/)
-  assert.doesNotMatch(html, /bg-blue|text-blue|border-blue|bg-slate|text-slate|border-slate/)
 })

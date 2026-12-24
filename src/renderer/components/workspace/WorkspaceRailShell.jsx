@@ -4,6 +4,7 @@ import useAppStore from '../../store/useAppStore.js'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import { useDialogFocusTrap } from '../use-dialog-focus-trap.mjs'
 import Icon from '../ui/Icon.jsx'
+import { shortcutAria, shortcutLabel } from '../../utils/keyboard-shortcut-input.mjs'
 import {
   WORKSPACE_RAIL_MAX_WIDTH,
   WORKSPACE_RAIL_MIN_WIDTH,
@@ -15,6 +16,7 @@ import {
 } from './workspace-rail-interactions.mjs'
 import {
   useWorkspaceRailControl,
+  useWorkspaceRailAutoCollapse,
   useWorkspaceRailFocusReturn,
   useWorkspaceRailNarrow,
 } from './use-workspace-rail-hooks.mjs'
@@ -43,6 +45,7 @@ export default function WorkspaceRailShell({
   const dragSessionRef = useRef(null)
   const narrow = useWorkspaceRailNarrow(narrowOverride)
   const { open, requestOpen, requestWidth, width } = control
+  useWorkspaceRailAutoCollapse(enabled, narrow, requestOpen, open)
   const scaledWidth = scaleDesignPixels(width, uiScale)
 
   useDialogFocusTrap(enabled && narrow && open, railRef, { restoreFocus: false })
@@ -94,24 +97,24 @@ export default function WorkspaceRailShell({
     else requestOpen(false)
   }, [requestOpen, requestWidth, width])
 
-  if (!enabled) return null
-  if (narrow && !open) {
-    return <div hidden data-ui="workspace-rail-activity-monitor">{children}</div>
-  }
-
+  const hideLabel = t('core:workspaceRail.hide', { defaultValue: 'Hide projects and threads' })
   const rail = (
+    // Off the Chat page the same rail stays mounted, only hidden: a different wrapper would remount
+    // the tree and lose its thread lists, expanded projects, search, scroll and live activity.
     <aside
       ref={railRef}
+      hidden={enabled ? undefined : true}
       aria-label={t('core:workspaceRail.ariaLabel', { defaultValue: 'Projects and threads' })}
       className={[
         'relative flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-surface',
         'transition-[width,min-width,max-width,opacity,transform] duration-150 ease-out motion-reduce:transition-none',
         narrow
-          ? 'pointer-events-auto w-[min(32.5rem,calc(100%-3rem))] max-w-full border-r border-surface-border shadow-xl'
-          : open ? 'border-r border-surface-border opacity-100 translate-x-0' : 'pointer-events-none opacity-0 -translate-x-4',
+          ? 'pointer-events-auto w-[min(32.5rem,calc(100%-3rem))] max-w-full border-r border-divider shadow-xl'
+          : open ? 'border-r border-divider opacity-100 translate-x-0' : 'pointer-events-none opacity-0 -translate-x-4',
       ].join(' ')}
       data-layout={narrow ? 'overlay' : 'in-flow'}
       data-ui="workspace-rail-shell"
+      data-surface-region="sidebar"
       role={narrow ? 'dialog' : undefined}
       aria-modal={narrow ? 'true' : undefined}
       tabIndex={narrow ? -1 : undefined}
@@ -128,51 +131,66 @@ export default function WorkspaceRailShell({
       } : undefined}
     >
       <div aria-hidden={open ? undefined : true} inert={open ? undefined : true} className="flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-[52px] shrink-0 items-center justify-between gap-3 border-b border-surface-border/60 px-3.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-text-secondary">{t('core:workspaceRail.title', { defaultValue: 'Projects' })}</p>
-          <div className="flex items-center gap-1">
-            {open && headerActions}
+        <div data-surface-region="header" className="flex min-h-panel-header shrink-0 items-center justify-between gap-3 border-b border-divider px-3.5">
+          {/* The hide control sits exactly where the open control sits once the rail is hidden. */}
+          <div className="flex min-w-0 items-center gap-px">
             {open && <button
               type="button"
-              aria-label={t('core:workspaceRail.hide', { defaultValue: 'Hide projects and threads' })}
+              aria-label={hideLabel}
+              aria-keyshortcuts={shortcutAria('app.toggleProjects')}
+              title={`${hideLabel} (${shortcutLabel('app.toggleProjects')})`}
               data-ui="workspace-rail-close"
               onClick={() => requestOpen(false)}
-              className="flex h-11 w-11 items-center justify-center rounded-md text-text-muted outline-none transition-colors hover:bg-surface-border/40 hover:text-text-primary focus-visible:ring-1 focus-visible:ring-border-strong md:h-7 md:w-7"
+              className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-text-muted outline-none transition-colors hover:bg-surface-border/40 hover:text-text-primary focus-visible:bg-surface-border/40 focus-visible:text-text-primary md:-ml-[5px] md:h-6 md:w-6"
             >
               <Icon aria-hidden="true" name="sidebar-simple" className="text-[14px]" />
             </button>}
+            <p className="truncate font-display text-[12px] font-medium text-text-secondary">{t('core:workspaceRail.title', { defaultValue: 'Projects' })}</p>
+          </div>
+          <div className="flex items-center gap-0.5">
+            {open && headerActions}
           </div>
         </div>
         {children}
       </div>
-      {!narrow && open && (
+    </aside>
+  )
+
+  // Beside the rail, not in it: the rail clips, and the grab zone reaches past its border into the
+  // chat's empty margin, clear of the rail's own scrollbar.
+  if (!narrow) return (
+    <>
+      {rail}
+      {enabled && open && <div className="relative z-[35] w-0 shrink-0">
         <button
           type="button"
           role="separator"
           aria-label={t('core:workspaceRail.resize', { defaultValue: 'Resize projects and threads' })}
+          title={t('core:workspaceRail.resize', { defaultValue: 'Resize projects and threads' })}
           aria-orientation="vertical"
           aria-valuemin={WORKSPACE_RAIL_MIN_WIDTH}
           aria-valuemax={WORKSPACE_RAIL_MAX_WIDTH}
           aria-valuenow={width}
           onKeyDown={handleSeparatorKeyDown}
           onPointerDown={handlePointerDown}
-          className="absolute bottom-0 right-0 top-0 z-10 w-1 cursor-col-resize touch-none bg-transparent outline-none transition-colors hover:bg-accent/30 focus-visible:bg-accent/45"
+          className="absolute inset-y-0 -left-[2px] w-[2px] before:absolute before:inset-y-0 before:left-0 before:w-[8px] before:content-[''] cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-transparent hover:after:bg-border-hover focus-visible:after:w-[2px] focus-visible:after:bg-accent"
         />
-      )}
-    </aside>
+      </div>}
+    </>
   )
-
-  if (!narrow) return rail
+  // On a narrow window the rail is an overlay. Closed, or off the Chat page, the same overlay only
+  // hides, so the tree stays mounted and its activity keeps running.
+  const overlayShown = enabled && open
   return (
-    <div className="absolute inset-0 z-40 flex" data-ui="workspace-rail-overlay">
+    <div className={overlayShown ? 'absolute inset-0 z-40 flex' : 'hidden'} data-ui="workspace-rail-overlay">
       {rail}
-      <button
+      {overlayShown && <button
         type="button"
         aria-label={t('core:workspaceRail.close', { defaultValue: 'Close projects and threads' })}
         className="min-w-0 flex-1 bg-black/70"
         data-ui="workspace-rail-scrim"
         onClick={() => requestOpen(false)}
-      />
+      />}
     </div>
   )
 }

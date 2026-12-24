@@ -130,7 +130,7 @@ export default function AttachmentActionsMenu({
       close(true)
     }
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') close(true)
+      if (event.key === 'Escape' && !event.defaultPrevented) close(true)
     }
     window.addEventListener('mousedown', handlePointerDown)
     window.addEventListener('keydown', handleKeyDown)
@@ -169,7 +169,9 @@ export default function AttachmentActionsMenu({
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       focusMenuItem(submenuRef.current, event.key === 'ArrowDown' ? 1 : -1)
-    } else if (event.key === 'ArrowLeft') {
+    } else if (event.key === 'ArrowLeft' || event.key === 'Escape') {
+      // Escape closes only the submenu and returns to its parent item (APG Menu); the window
+      // listener skips the handled key, so the main menu stays open.
       event.preventDefault()
       setSubmenuOpen(false)
       openWithRef.current?.focus()
@@ -186,7 +188,7 @@ export default function AttachmentActionsMenu({
           defaultValue: 'Attachment actions for {{name}}',
           name: menu.label,
         })}
-        className="fixed z-[120] isolate w-[11.75rem] bg-surface-panel"
+        className="fixed z-[120] isolate w-max min-w-[8rem] max-w-[min(20rem,calc(100vw-16px))] bg-surface-panel"
         data-ui="attachment-actions-menu"
         onKeyDown={handleRootKeyDown}
         style={{
@@ -227,7 +229,7 @@ export default function AttachmentActionsMenu({
           role="menu"
           aria-label={labels.open_with}
           aria-busy={applicationsLoading || undefined}
-          className="fixed z-[121] isolate w-[13.5rem] bg-surface-panel"
+          className="fixed z-[121] isolate w-max min-w-[8rem] max-w-[min(20rem,calc(100vw-16px))] bg-surface-panel"
           data-ui="attachment-open-with-menu"
           onKeyDown={handleSubmenuKeyDown}
           style={{

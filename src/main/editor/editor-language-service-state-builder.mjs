@@ -25,6 +25,7 @@ import {
   normalizeLanguageId,
   normalizeWorkspaceRoot,
 } from './editor-language-service-manager-shared.mjs'
+import { createToolchainProjectContextMessage, toolchainLspForLanguage } from './editor-toolchain-lsp-providers.mjs'
 
 export function createEditorLanguageServiceStateBuilder(context = {}) {
   const {
@@ -72,6 +73,7 @@ export function createEditorLanguageServiceStateBuilder(context = {}) {
     const isCpp = isCOrCppLanguage(language)
     const isCSharp = isCSharpLanguage(language)
     const isJava = isJavaLanguage(language)
+    const toolchain = toolchainLspForLanguage(language)
     const supportsBiomeFormatting = supportsBiomeFormatFn(doc?.filePath, language)
     const supportsCSharpFormatting = supportsCSharpierFormatFn(doc?.filePath, language)
     const supportsClangFormatting = supportsClangFormatFn(doc?.filePath, language)
@@ -82,7 +84,7 @@ export function createEditorLanguageServiceStateBuilder(context = {}) {
     const supportsRuffCodeActions = supportsRuffFixFn(doc?.filePath, language)
     const supportsClangTidyCodeActions = supportsClangTidyFixFn(doc?.filePath, language)
     const supportsCSharpCodeActions = supportsDotnetFormatFixFn(doc?.filePath, language)
-    const fallbackFormattingRouteAvailability = (!supportsBiomeFormatting && !supportsMarkupFormatting && !supportsPrettierStyleFormatting && !supportsDataConfigFormatting && !supportsRuffFormatting && !supportsClangFormatting && !supportsCSharpFormatting && !isJava)
+    const fallbackFormattingRouteAvailability = (!supportsBiomeFormatting && !supportsMarkupFormatting && !supportsPrettierStyleFormatting && !supportsDataConfigFormatting && !supportsRuffFormatting && !supportsClangFormatting && !supportsCSharpFormatting && !isJava && !toolchain)
       ? getFormattingRouteAvailabilityFn(doc?.filePath, language, {
           content: typeof doc?.content === 'string' ? doc.content : '',
           projectFolder: workspaceRoot,
@@ -132,6 +134,11 @@ export function createEditorLanguageServiceStateBuilder(context = {}) {
     const clangdResolution = isCpp ? getProviderResolution('clangd', doc) : null
     const csharpLsResolution = isCSharp ? getProviderResolution('csharp-ls', doc) : null
     const jdtlsResolution = isJava ? getProviderResolution('jdtls', doc) : null
+    const toolchainRoot = toolchain ? detectNearestConfigRoot(workspaceRoot, doc?.filePath, toolchain.projectMarkers) : ''
+    const toolchainResolution = toolchain ? getProviderResolution(toolchain.providerId, doc) : null
+    const toolchainProvider = toolchain && toolchainRoot
+      ? (providerHealth.get(toolchain.providerId) || buildDefaultProviderDescriptor(toolchain.providerId, doc, toolchainResolution))
+      : null
     const tsResolution = isJsTs ? getProviderResolution('tsserver', doc) : null
     const pyrightResolution = isPython ? getProviderResolution('pyright', doc) : null
     const clangdProvider = isCpp && clangCompileContext?.path
@@ -489,6 +496,28 @@ export function createEditorLanguageServiceStateBuilder(context = {}) {
         missingContextMessage: createJavaProjectContextMessage('Code actions'),
         availableMessage: 'Java code actions are available through jdtls.',
       })
+    } else if (toolchain) {
+      const label = toolchain.providerId
+      for (const [kind, featureLabel, availableMessage] of [
+        ['diagnostics', 'Diagnostics', `${label} diagnostics are available for this file.`],
+        ['hover', 'Semantic editor features', `${label} semantic features are available for this file.`],
+        ['definition', 'Semantic editor features', `${label} definitions are available for this file.`],
+        ['references', 'Semantic editor features', `${label} references are available for this file.`],
+        ['symbols', 'Semantic editor features', `${label} symbols are available for this file.`],
+        ['formatting', 'Formatting', `Formatting is available through ${label}.`],
+      ]) {
+        capabilities[kind] = createContextualProviderCapability({
+          providerId: label,
+          resolution: toolchainResolution,
+          providerDescriptor: toolchainProvider,
+          contextAvailable: !!toolchainRoot,
+          missingContextMessage: createToolchainProjectContextMessage(toolchain, featureLabel),
+          availableMessage,
+        })
+      }
+      diagnosticOwnership = capabilities.diagnostics.available
+        ? createProviderOwnership(label, capabilities.diagnostics.message)
+        : createSyntaxOnlyOwnership(capabilities.diagnostics.message)
     } else if (supportsClangTidyCodeActions) {
       capabilities.codeActions = clangTidyConfigRoot && clangCompileContext?.path && clangTidyAvailability?.available && clangTidyProvider?.status !== 'degraded' && clangTidyProvider?.status !== 'unavailable'
         ? createAvailableCapability({
@@ -691,6 +720,8 @@ export function createEditorLanguageServiceStateBuilder(context = {}) {
       providers.push(csharpLsProvider)
     } else if (isJava && jdtlsProvider && providerHealth.has('jdtls')) {
       providers.push(jdtlsProvider)
+    } else if (toolchainProvider && providerHealth.has(toolchain.providerId)) {
+      providers.push(toolchainProvider)
     } else if (isPython) {
       providers.push(pyrightProvider)
     }

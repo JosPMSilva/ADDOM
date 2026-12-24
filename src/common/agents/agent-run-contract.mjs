@@ -15,6 +15,8 @@ import {
 } from './agent-status.mjs'
 import { validateAgentUsage } from './agent-usage.mjs'
 import { AGENT_POLICY_PROFILE_IDS } from './agent-policy-profile.mjs'
+import { validateDelegationPolicy } from './agent-delegation-grant.mjs'
+import { validateRunAuthorityFields } from './agent-run-authority-fields.mjs'
 import {
   validateAgentProviderCapabilitySnapshot,
 } from './agent-provider-capability-snapshot.mjs'
@@ -87,6 +89,8 @@ export function validateAgentRun(input) {
     exclusiveUsage: validateUsage(source.exclusiveUsage, 'exclusive', 'run.exclusiveUsage'),
     inclusiveUsage: validateUsage(source.inclusiveUsage, 'inclusive', 'run.inclusiveUsage'),
     budgetSnapshot: cloneContractInput(source.budgetSnapshot, 'run.budgetSnapshot'),
+    delegationPolicy: source.delegationPolicy == null ? null : validateDelegationPolicy(source.delegationPolicy),
+    ...validateRunAuthorityFields(source),
     finalAuthorityNodeId,
     completionReason: validateOptionalString(source.completionReason, 'run.completionReason', { maxLength: 1_000 }),
     reconciliationStatus: AGENT_RECONCILIATION_STATES.includes(source.reconciliationStatus)

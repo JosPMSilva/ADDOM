@@ -19,6 +19,7 @@ import {
   patchLiveReasoningMetadataFromMessage,
 } from './use-chat-store-reasoning-live.mjs'
 import { isReasoningPhaseBoundary } from '../../../common/chat/reasoning-phase-boundary.mjs'
+import { settleAuthoritativeReasoningRound } from './reasoning-round-text.mjs'
 
 function promoteFormattingContinuationSplit(split = {}, delta = '', existingReasoning = '') {
   const segments = Array.isArray(split?.segments) ? split.segments : []
@@ -258,47 +259,20 @@ export function createReasoningActions({
         })
         return
       }
-      if (hasThreadRouting) {
-        set((s) => updateThreadSessionState(
-          s,
-          resolveTargetThreadId(s, { explicitThreadId: requestedThreadId, messageId: id }),
-          (thread) => {
-            let segments = []
-            let startsNewBlock = false
-            const next = updateMessageAndTimelineById(thread, id, (target) => {
-              const segmentedTarget = applyExplicitReasoningSegment(target, options)
-              const combined = String(segmentedTarget?.reasoningLiveBuffer || '') + delta
-              const split = promoteFormattingContinuationSplit(
-                collectDisplayReadyReasoningSegments(combined),
-                delta,
-                normalizeReasoningText(segmentedTarget?.reasoning),
-              )
-              segments = split.segments
-              startsNewBlock = segmentedTarget?.reasoningLiveStartsNewBlock === true
-              return {
-                ...segmentedTarget,
-                reasoning: normalizeReasoningText(segmentedTarget?.reasoning) + delta,
-                reasoningLiveBuffer: split.rest,
-                reasoningLiveStartsNewBlock: split.restStartsNewBlock === true,
-              }
-            })
-            if (!hasOwnPatch(next)) return null
-            const merged = { ...thread, ...next }
-            const message = getAssistantMessageById(merged, id)
-            return {
-              ...next,
-              liveExecution: message
-                ? appendReasoningSegmentsToLiveExecution(merged.liveExecution, message, segments, now, { startsNewBlock, emittedAt: options?.emittedAt })
-                : (merged.liveExecution || createEmptyLiveExecutionState()),
-            }
-          },
-        ))
-        return
-      }
-      set((s) => {
+      // A flush's stream figures ride along, so text and figures land in one store update.
+      const streamMeta = options?.streamMeta && typeof options.streamMeta === 'object' ? options.streamMeta : null
+      const withStreamMeta = (target) => (streamMeta
+        ? { streamMeta: computeDerivedStreamMeta(normalizeStreamMetaPatch(target?.streamMeta, streamMeta)) }
+        : {})
+      const withLiveStreamMeta = (merged, liveExecution, alreadyUpdatedLive) => (
+        streamMeta && !alreadyUpdatedLive
+          ? patchLiveReasoningMetadataFromMessage({ ...merged, liveExecution }, id)
+          : liveExecution
+      )
+      const applyReasoningAppend = (targetState, { requirePatch = false } = {}) => {
         let segments = []
         let startsNewBlock = false
-        const next = updateMessageAndTimelineById(s, id, (target) => {
+        const next = updateMessageAndTimelineById(targetState, id, (target) => {
           const segmentedTarget = applyExplicitReasoningSegment(target, options)
           const combined = String(segmentedTarget?.reasoningLiveBuffer || '') + delta
           const split = promoteFormattingContinuationSplit(
@@ -313,17 +287,29 @@ export function createReasoningActions({
             reasoning: normalizeReasoningText(segmentedTarget?.reasoning) + delta,
             reasoningLiveBuffer: split.rest,
             reasoningLiveStartsNewBlock: split.restStartsNewBlock === true,
+            ...withStreamMeta(segmentedTarget),
           }
         })
-        const merged = { ...s, ...next }
+        if (requirePatch && !hasOwnPatch(next)) return null
+        const merged = { ...targetState, ...next }
         const message = getAssistantMessageById(merged, id)
+        const nextLive = message
+          ? appendReasoningSegmentsToLiveExecution(merged.liveExecution, message, segments, now, { startsNewBlock, emittedAt: options?.emittedAt })
+          : (merged.liveExecution || createEmptyLiveExecutionState())
         return {
           ...next,
-          liveExecution: message
-            ? appendReasoningSegmentsToLiveExecution(merged.liveExecution, message, segments, now, { startsNewBlock, emittedAt: options?.emittedAt })
-            : (merged.liveExecution || createEmptyLiveExecutionState()),
+          liveExecution: withLiveStreamMeta(merged, nextLive, nextLive !== merged.liveExecution),
         }
-      })
+      }
+      if (hasThreadRouting) {
+        set((s) => updateThreadSessionState(
+          s,
+          resolveTargetThreadId(s, { explicitThreadId: requestedThreadId, messageId: id }),
+          (thread) => applyReasoningAppend(thread, { requirePatch: true }),
+        ))
+        return
+      }
+      set((s) => applyReasoningAppend(s))
     },
 
     setStreamMeta: (id, patch = {}, options = {}) => {
@@ -609,13 +595,7 @@ export function createReasoningActions({
             const next = updateMessageAndTimelineById(thread, id, (target) => {
               const segmentedTarget = applyExplicitReasoningSegment(target, options)
               if (authoritative) {
-                return {
-                  ...segmentedTarget,
-                  reasoning: text,
-                  reasoningDone: false,
-                  reasoningLiveBuffer: '',
-                  reasoningLiveStartsNewBlock: false,
-                }
+                return settleAuthoritativeReasoningRound(segmentedTarget, currentText)
               }
               const existing = normalizeReasoningText(segmentedTarget?.reasoning).trimEnd()
               const buffered = String(segmentedTarget?.reasoningLiveBuffer || '')
@@ -677,13 +657,7 @@ export function createReasoningActions({
         const next = updateMessageAndTimelineById(s, id, (target) => {
           const segmentedTarget = applyExplicitReasoningSegment(target, options)
           if (authoritative) {
-            return {
-              ...segmentedTarget,
-              reasoning: text,
-              reasoningDone: false,
-              reasoningLiveBuffer: '',
-              reasoningLiveStartsNewBlock: false,
-            }
+            return settleAuthoritativeReasoningRound(segmentedTarget, currentText)
           }
           const existing = normalizeReasoningText(segmentedTarget?.reasoning).trimEnd()
           const buffered = String(segmentedTarget?.reasoningLiveBuffer || '')

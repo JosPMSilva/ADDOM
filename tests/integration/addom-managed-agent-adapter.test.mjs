@@ -4,8 +4,33 @@ import assert from 'node:assert/strict'
 import {
   createAddomManagedAgentAdapter,
 } from '../../src/main/agents/providers/addom-managed-agent-adapter.mjs'
+import { failOrRetryManagedAttempt } from '../../src/main/agents/agent-managed-attempt-retry.mjs'
 
 const TS = 1_752_600_000_000
+
+test('quota failure stays terminal across the adapter and managed attempt retry layers', async () => {
+  const usage = { inputTokens: 10, outputTokens: 2, totalTokens: 12 }
+  const adapter = createAddomManagedAgentAdapter({ runSingleAgentFn: async () => ({
+    status: 'rate_limited', error: 'Usage limit reached', retryable: false, usage,
+  }) })
+  const session = await adapter.create({ providerId: 'openai', modelId: 'fixture',
+    appendEvent: async () => {}, context: { task: { task_id: 'quota' },
+      role: { id: 'reviewer', name: 'Reviewer', providerId: 'openai', model: 'fixture' },
+      apiKey: '', projectFolder: '/workspace/project', runtime: {} } })
+  const result = await adapter.start(session.sessionId)
+  assert.equal(result.retryable, false)
+  let failure
+  const outcome = await failOrRetryManagedAttempt({ result,
+    attempt: { id: 'attempt', nodeId: 'node', attemptNumber: 1 },
+    graph: { run: { id: 'run', budgetSnapshot: { maxAttemptsPerNode: 3 } } },
+    runService: { failAttempt: input => { failure = input },
+      retryNode: () => assert.fail('Quota must not admit another attempt') },
+    prepareRetry: () => assert.fail('Quota must not prepare another workspace'),
+  })
+  assert.equal(outcome.retrying, false)
+  assert.equal(failure.retryable, false)
+  assert.equal(failure.usage.totalTokens, 12)
+})
 
 test('ADDOM managed adapter exposes provider-neutral node stream and terminal events', async () => {
   const calls = []

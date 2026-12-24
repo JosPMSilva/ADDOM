@@ -43,7 +43,7 @@ Each executable turn should be reasoned about as one resolved profile, even if i
 - `chatMode`
   - normalized by `src/main/chat/turn-mode.mjs`
 - `adapterProfile`
-  - resolved by `src/main/api-clients/provider-model-adapters.mjs`
+  - resolved by `src/common/api-clients/provider-model-adapters.mjs`
 - `toolSurfaceKind`
   - resolved by `src/main/chat/tool-surface-selection.mjs`
 - `capabilities`
@@ -231,7 +231,7 @@ Each execute turn should capture:
   - `src/main/chat/risky-action-session-state.mjs`
   - `src/main/chat/chat-runtime-diagnostics.mjs`
 - Provider and model routing
-  - `src/main/api-clients/provider-model-adapters.mjs`
+  - `src/common/api-clients/provider-model-adapters.mjs`
   - `src/main/chat/tool-surface-selection.mjs`
 - Agent execution and delegation
   - `src/main/moa/moa-policy.mjs`

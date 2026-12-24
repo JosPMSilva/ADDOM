@@ -1,5 +1,8 @@
 import { estimateHistoryTokens } from './context-compaction.mjs'
+import { stringifyToolOutputForEstimate } from './tool-output-estimate-text.mjs'
 import { estimateTextTokens } from './token-utils.mjs'
+import { countEnvelopeLayered, countSourceConfidence } from './context-count-layers.mjs'
+import { contextVisibleTools } from '../api-clients/anthropic-tool-references.mjs'
 
 function normalizeText(value = '') {
   return String(value || '').trim()
@@ -27,7 +30,7 @@ function flattenMessageContent(content) {
         }
         if (part.output && typeof part.output === 'object') {
           try {
-            return JSON.stringify(part.output)
+            return stringifyToolOutputForEstimate(part.output)
           } catch {
             return String(part.output)
           }
@@ -59,20 +62,15 @@ function stringifyToolOutput(output = null) {
     }
   }
   try {
-    return JSON.stringify(output)
+    return stringifyToolOutputForEstimate(output)
   } catch {
     return String(output)
   }
 }
 
-function isPrunedToolResultPart(part = {}) {
-  return part?.toolResultHistoryPruned?.pruned === true
-}
-
 function estimateToolMessageCategoryTokens(content) {
   const categories = {
     recentToolResultTokens: 0,
-    oldToolResultPlaceholderTokens: 0,
   }
   const parts = Array.isArray(content) ? content : []
   let sawToolResultPart = false
@@ -83,12 +81,7 @@ function estimateToolMessageCategoryTokens(content) {
     sawToolResultPart = true
     const outputText = stringifyToolOutput(part.output)
     if (!outputText) continue
-    const tokens = estimateRoleMessageTokens('tool', outputText)
-    if (isPrunedToolResultPart(part)) {
-      categories.oldToolResultPlaceholderTokens += tokens
-    } else {
-      categories.recentToolResultTokens += tokens
-    }
+    categories.recentToolResultTokens += estimateRoleMessageTokens('tool', outputText)
   }
 
   if (!sawToolResultPart) {
@@ -146,30 +139,12 @@ function estimateRoleMessageTokens(role = '', text = '') {
   return clampTokenCount(estimateTextTokens(`${role}\n${content}`) + 3, 0)
 }
 
-function splitMemoryContextFromSystemText(text = '') {
-  const value = String(text || '')
-  const projectMarker = 'The following is relevant durable context from this project'
-  const memoryIndex = value.indexOf(projectMarker)
-  if (memoryIndex < 0) {
-    return {
-      systemRuntimeText: value,
-      memoryText: '',
-    }
-  }
-  return {
-    systemRuntimeText: value.slice(0, memoryIndex),
-    memoryText: value.slice(memoryIndex),
-  }
-}
-
 function estimateHistoryCategoryTokens(history = []) {
   const categories = {
     systemRuntimeTokens: 0,
-    memoryTokens: 0,
     continuityTokens: 0,
     historyTokens: 0,
     recentToolResultTokens: 0,
-    oldToolResultPlaceholderTokens: 0,
   }
 
   for (const message of Array.isArray(history) ? history : []) {
@@ -182,16 +157,13 @@ function estimateHistoryCategoryTokens(history = []) {
         categories.continuityTokens += estimateRoleMessageTokens(role, contentText)
         continue
       }
-      const { systemRuntimeText, memoryText } = splitMemoryContextFromSystemText(contentText)
-      categories.systemRuntimeTokens += estimateRoleMessageTokens(role, systemRuntimeText)
-      categories.memoryTokens += estimateRoleMessageTokens(role, memoryText)
+      categories.systemRuntimeTokens += estimateRoleMessageTokens(role, contentText)
       continue
     }
     if (role === 'tool') {
       if (Array.isArray(message?.content)) {
         const toolCategoryTokens = estimateToolMessageCategoryTokens(message.content)
         categories.recentToolResultTokens += toolCategoryTokens.recentToolResultTokens
-        categories.oldToolResultPlaceholderTokens += toolCategoryTokens.oldToolResultPlaceholderTokens
         continue
       }
       categories.recentToolResultTokens += estimateRoleMessageTokens(role, contentText)
@@ -215,17 +187,27 @@ function buildDominantContributors(categoryEstimates = {}, maxItems = 3) {
     .slice(0, Math.max(1, Math.trunc(Number(maxItems || 3) || 3)))
 }
 
+// The count of the request this history would dispatch: anchored to the
+// route's last measured request when there is one, else the estimate of the
+// prepared request (context-count-layers). The estimate stays in diagnostics.
 export function estimateDispatchedPromptOccupancy({
   history = [],
   activeToolDefinitions = {},
   providerId = '',
   model = '',
+  authMethod = '',
   outputReserveTokens = 0,
+  countAnchor = null,
+  providerRuntimeSettings = null,
+  threadId = '',
+  requestContext = null,
 } = {}) {
   const historyTokens = clampTokenCount(estimateHistoryTokens(history), 0)
-  const { toolCount, toolDefinitionTokens } = estimateToolDefinitionsTokens(activeToolDefinitions)
-  const tokenEstimate = clampTokenCount(historyTokens + toolDefinitionTokens, 0)
-  const calibrated = Array.isArray(history) && history.length > 0
+  const { toolCount, toolDefinitionTokens } = estimateToolDefinitionsTokens(contextVisibleTools(activeToolDefinitions, history))
+  const rawTokenEstimate = clampTokenCount(historyTokens + toolDefinitionTokens, 0)
+  const counted = countEnvelopeLayered({ messages: history, tools: activeToolDefinitions, anchor: countAnchor,
+    route: { providerId, model, authMethod: authMethod || 'api_key', providerRuntimeSettings, threadId, requestContext } })
+  const { countSource, tokens: tokenEstimate } = counted
   const categoryEstimates = {
     ...estimateHistoryCategoryTokens(history),
     activeToolSchemaTokens: clampTokenCount(toolDefinitionTokens, 0),
@@ -235,17 +217,19 @@ export function estimateDispatchedPromptOccupancy({
 
   return {
     tokenEstimate,
-    occupancyConfidence: calibrated ? 'calibrated_estimate' : 'rough_estimate',
-    occupancyMethod: toolCount > 0
-      ? 'transformed_history_plus_tool_schema'
-      : 'transformed_history_estimate',
+    occupancyConfidence: countSourceConfidence(countSource),
+    occupancyMethod: 'dispatch_envelope_v1',
+    countSource,
     diagnostics: {
+      countSource,
+      ...(counted.countAnchor ? { countAnchor: counted.countAnchor } : counted.anchorFallbackReason ? { anchorFallbackReason: counted.anchorFallbackReason } : {}),
+      envelopeEstimateTokens: counted.estimateTokens,
       providerId: normalizeText(providerId).toLowerCase(),
       model: normalizeText(model),
       historyTokens,
       toolDefinitionTokens,
       toolCount,
-      calibrated,
+      rawTokenEstimate,
       categoryEstimates,
       dominantContributors,
     },

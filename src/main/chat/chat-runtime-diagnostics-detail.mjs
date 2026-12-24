@@ -154,15 +154,6 @@ function summarizeBudgetContributors(values = [], maxItems = 3) {
     .join(', ')
 }
 
-function summarizeLaneMap(values = {}) {
-  const source = values && typeof values === 'object' ? values : {}
-  const ordered = ['thread', 'project', 'global']
-    .map((key) => [key, Number(source[key] || 0) || 0])
-    .filter(([, value]) => value > 0)
-  if (ordered.length === 0) return ''
-  return ordered.map(([key, value]) => `${key}=${Math.round(value)}`).join(', ')
-}
-
 function resolveAdaptiveBudgetState(source = {}) {
   return {
     promptBudgetProfileFamily: String(source.promptBudgetProfileFamily || '').trim().toLowerCase(),
@@ -206,19 +197,6 @@ function buildWriteIntentWithoutMutationReason(source = {}) {
   if (terminalState === 'stale') return 'The turn went stale before any file changes were applied.'
   if (terminalState === 'completed') return 'The turn finished without applying any file changes.'
   return 'The turn ended without applying any file changes.'
-}
-
-export function applyAdaptiveBudgetDiagnosticsState(diagnostics = {}) {
-  const source = diagnostics && typeof diagnostics === 'object' ? diagnostics : null
-  if (!source) return diagnostics
-  const overrideReason = String(source.adaptiveBudgetResolutionReasonOverride || '').trim().toLowerCase()
-  if (
-    overrideReason
-    && String(source.promptBudgetProfileFamily || '').trim().toLowerCase() === 'anthropic'
-  ) {
-    source.adaptiveBudgetResolutionReason = overrideReason
-  }
-  return source
 }
 
 function resolveAdaptiveBudgetDiagnosticContext(source = {}) {
@@ -330,55 +308,7 @@ export function formatRuntimeDiagnosticsDetail(diagnostics = {}) {
   if (providerNativeRuntimeMode) lines.push(`provider_native_runtime_mode: ${providerNativeRuntimeMode}`)
   const authMethod = String(source.authMethod || '').trim().toLowerCase()
   if (authMethod) lines.push(`auth_method: ${authMethod}`)
-  const accountRuntimeStatus = String(source.accountRuntimeStatus || '').trim().toLowerCase()
-  if (authMethod === 'account' && accountRuntimeStatus) lines.push(`account_runtime_status: ${accountRuntimeStatus}`)
-  const openAIAuthParityStatus = String(source.openAIAuthParityStatus || '').trim().toLowerCase()
-  if (provider === 'openai' && authMethod === 'account' && openAIAuthParityStatus) {
-    lines.push(`openai_auth_parity_status: ${openAIAuthParityStatus}`)
-  }
-  const openAIAuthParityCoreSummary = summarizeStringList(source.openAIAuthParityCoreSummary, 16)
-  if (provider === 'openai' && authMethod === 'account' && openAIAuthParityCoreSummary) {
-    lines.push(`openai_auth_parity_core: ${openAIAuthParityCoreSummary}`)
-  }
-  const openAIAuthParityExceptions = summarizeStringList(
-    Array.isArray(source.openAIAuthParityExceptions)
-      ? source.openAIAuthParityExceptions.map((row) => (
-        row && typeof row === 'object'
-          ? String(row.id || '').trim()
-          : String(row || '').trim()
-      ))
-      : [],
-  )
-  if (provider === 'openai' && authMethod === 'account' && openAIAuthParityExceptions) {
-    lines.push(`openai_auth_parity_exceptions: ${openAIAuthParityExceptions}`)
-  }
-  const openAIAuthParityMismatches = summarizeStringList(
-    Array.isArray(source.openAIAuthParityMismatches)
-      ? source.openAIAuthParityMismatches.map((row) => {
-        if (!row || typeof row !== 'object') return ''
-        const capabilityId = String(row.capabilityId || '').trim()
-        const apiKeySupported = row.apiKeySupported === true ? 'true' : 'false'
-        const accountSupported = row.accountSupported === true ? 'true' : 'false'
-        const accountStatusValue = String(row.accountStatus || '').trim().toLowerCase()
-        if (!capabilityId) return ''
-        return `${capabilityId}(api=${apiKeySupported},account=${accountSupported}${accountStatusValue ? `,status=${accountStatusValue}` : ''})`
-      })
-      : [],
-    12,
-  )
-  if (provider === 'openai' && authMethod === 'account' && openAIAuthParityMismatches) {
-    lines.push(`openai_auth_parity_mismatches: ${openAIAuthParityMismatches}`)
-  }
   lines.push(...buildCompactionDiagnosticLines(source))
-  if (typeof source.accountAutoCompactionEnabled === 'boolean') {
-    lines.push(`account_auto_compaction_enabled: ${source.accountAutoCompactionEnabled ? 'true' : 'false'}`)
-  }
-  if (Number(source.accountAutoCompactionTokenLimit || 0) > 0) {
-    lines.push(`account_auto_compaction_token_limit: ${Number(source.accountAutoCompactionTokenLimit || 0)}`)
-  }
-  if (typeof source.accountAutoCompactionPromptConfigured === 'boolean') {
-    lines.push(`account_auto_compaction_prompt_configured: ${source.accountAutoCompactionPromptConfigured ? 'true' : 'false'}`)
-  }
   const wireApi = String(source.wireApi || '').trim()
   if (wireApi) lines.push(`wire_api: ${wireApi}`)
   const toolSurfaceKind = String(source.toolSurfaceKind || '').trim().toLowerCase()
@@ -400,35 +330,6 @@ export function formatRuntimeDiagnosticsDetail(diagnostics = {}) {
     lines.push('prompt_budget_resolved_ceiling_tokens: disabled')
   }
   lines.push(...buildAdaptiveBudgetRuntimeDiagnosticLines(source))
-  if (Number(source.memoryContextNodeCount || 0) > 0) {
-    lines.push(`memory_context_node_count: ${Number(source.memoryContextNodeCount || 0)}`)
-  }
-  if (Number(source.memoryContextEstimatedTokens || 0) > 0) {
-    lines.push(`memory_context_estimated_tokens: ${Number(source.memoryContextEstimatedTokens || 0)}`)
-  }
-  const memoryContextLaneCounts = summarizeLaneMap(source.memoryContextLaneCounts)
-  if (memoryContextLaneCounts) {
-    lines.push(`memory_context_lane_counts: ${memoryContextLaneCounts}`)
-  }
-  const memoryContextLaneEstimatedTokens = summarizeLaneMap(source.memoryContextLaneEstimatedTokens)
-  if (memoryContextLaneEstimatedTokens) {
-    lines.push(`memory_context_lane_estimated_tokens: ${memoryContextLaneEstimatedTokens}`)
-  }
-  const memoryContextPromotionCounts = summarizeLaneMap(source.memoryContextPromotionCounts)
-  if (memoryContextPromotionCounts) {
-    lines.push(`memory_context_promoted_lane_counts: ${memoryContextPromotionCounts}`)
-  }
-  if (Number(source.continuityPacketTokens || 0) > 0) {
-    lines.push(`continuity_packet_tokens: ${Number(source.continuityPacketTokens || 0)}`)
-  }
-  if (source.memoryContextBudgetReductionApplied === true) {
-    const reasons = summarizeStringList(source.memoryContextBudgetReductionReasons)
-    lines.push(`memory_context_budget_reduction: ${reasons || 'applied'}`)
-  }
-  if (source.continuityPacketBudgetReductionApplied === true) {
-    const reasons = summarizeStringList(source.continuityPacketBudgetReductionReasons)
-    lines.push(`continuity_packet_budget_reduction: ${reasons || 'applied'}`)
-  }
   if (source.promptBudgetHardLimitExceeded === true) {
     lines.push('prompt_budget_hard_limit_exceeded: true')
   }
@@ -443,7 +344,6 @@ export function formatRuntimeDiagnosticsDetail(diagnostics = {}) {
   if (budgetCategories && (
     source.promptBudgetHardLimitExceeded === true
     || (preflightBudgetAction && preflightBudgetAction !== 'none')
-    || Number(source.toolResultHistoryPrunedCount || 0) > 0
   )) {
     lines.push(`prompt_budget_categories: ${budgetCategories}`)
   }
@@ -451,21 +351,8 @@ export function formatRuntimeDiagnosticsDetail(diagnostics = {}) {
   if (budgetDominantContributors && (
     source.promptBudgetHardLimitExceeded === true
     || (preflightBudgetAction && preflightBudgetAction !== 'none')
-    || Number(source.toolResultHistoryPrunedCount || 0) > 0
   )) {
     lines.push(`prompt_budget_dominant_contributors: ${budgetDominantContributors}`)
-  }
-  if (Number(source.toolResultHistoryPrunedCount || 0) > 0) {
-    lines.push(`tool_result_history_pruned_count: ${Number(source.toolResultHistoryPrunedCount || 0)}`)
-  }
-  if (Number(source.toolResultHistoryPrunedChars || 0) > 0) {
-    lines.push(`tool_result_history_pruned_chars: ${Number(source.toolResultHistoryPrunedChars || 0)}`)
-  }
-  if (Number(source.toolResultHistoryEstimatedSavedTokens || 0) > 0) {
-    lines.push(`tool_result_history_estimated_saved_tokens: ${Number(source.toolResultHistoryEstimatedSavedTokens || 0)}`)
-  }
-  if (Number(source.toolResultHistoryProtectedCriticalCount || 0) > 0) {
-    lines.push(`tool_result_history_protected_critical_count: ${Number(source.toolResultHistoryProtectedCriticalCount || 0)}`)
   }
   if (Number(source.toolResultSpilloverPersistedCount || 0) > 0) {
     lines.push(`tool_result_spillover_persisted_count: ${Number(source.toolResultSpilloverPersistedCount || 0)}`)
@@ -509,12 +396,8 @@ export function formatRuntimeDiagnosticsDetail(diagnostics = {}) {
   if (delegationBackend) lines.push(`delegation_backend: ${delegationBackend}`)
   const delegationBackends = summarizeStringList(source.availableDelegationBackends)
   if (delegationBackends) lines.push(`delegation_backends_available: ${delegationBackends}`)
-  const delegationBackendPreference = String(source.delegationBackendPreference || '').trim().toLowerCase()
-  if (delegationBackendPreference) lines.push(`delegation_backend_preference: ${delegationBackendPreference}`)
   const delegationBackendReason = String(source.delegationBackendReason || '').trim().toLowerCase()
   if (delegationBackendReason) lines.push(`delegation_backend_reason: ${delegationBackendReason}`)
-  const nativeCollaborationModeId = String(source.nativeCollaborationModeId || '').trim()
-  if (nativeCollaborationModeId) lines.push(`native_collaboration_mode_id: ${nativeCollaborationModeId}`)
   const toolReliabilityProfileId = String(source.toolReliabilityProfileId || '').trim().toLowerCase()
   if (toolReliabilityProfileId) lines.push(`tool_reliability_profile: ${toolReliabilityProfileId}`)
   const toolReliabilityTier = String(source.toolReliabilityTier || '').trim().toLowerCase()
@@ -538,11 +421,6 @@ export function formatRuntimeDiagnosticsDetail(diagnostics = {}) {
   if (workspaceTrustSource) lines.push(`workspace_trust: ${workspaceTrustSource}`)
   const permissionMode = String(source.permissionMode || '').trim().toLowerCase()
   if (permissionMode) lines.push(`permission_mode: ${permissionMode}`)
-  const persistedPermissionMode = String(source.persistedPermissionMode || '').trim().toLowerCase()
-  if (persistedPermissionMode) lines.push(`persisted_permission_mode: ${persistedPermissionMode}`)
-  if (typeof source.permissionModeInSync === 'boolean') {
-    lines.push(`permission_mode_in_sync: ${source.permissionModeInSync ? 'true' : 'false'}`)
-  }
   if (typeof source.modelSupportsTools === 'boolean') {
     const capabilitiesSource = String(source.modelCapabilitiesSource || '').trim()
     lines.push(
@@ -640,9 +518,6 @@ export function formatRuntimeDiagnosticsDetail(diagnostics = {}) {
   }
   if (Number(source.toolWorkflowApplyPatchRetryAllowedCount || 0) > 0) {
     lines.push(`tool_workflow_apply_patch_retry_allowed: ${Number(source.toolWorkflowApplyPatchRetryAllowedCount || 0)}`)
-  }
-  if (Number(source.toolWorkflowApplyPatchHardBlockCount || 0) > 0) {
-    lines.push(`tool_workflow_apply_patch_hard_block: ${Number(source.toolWorkflowApplyPatchHardBlockCount || 0)}`)
   }
   if (Number(source.toolWorkflowRawDelegationExposureCount || 0) > 0) {
     lines.push(`tool_workflow_raw_delegation_exposure: ${Number(source.toolWorkflowRawDelegationExposureCount || 0)}`)

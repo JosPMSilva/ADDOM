@@ -7,17 +7,18 @@ function cleanString(value = '') {
 function normalizeAttributes(value = {}) {
   if (!value || typeof value !== 'object') return {}
   const entries = Object.entries(value)
-    .map(([key, entryValue]) => [cleanString(key).toLowerCase(), cleanString(entryValue)])
-    .filter(([key, entryValue]) => key && entryValue)
+    .map(([key, entryValue]) => [cleanString(key).toLowerCase(), String(entryValue ?? '')])
+    .filter(([key, entryValue]) => key && entryValue.trim())
   return Object.fromEntries(entries)
 }
 
+/** Quotes a value exactly as the page has it: a selector for a tidied-up value matches nothing. */
 function cssString(value = '') {
-  return `"${cleanString(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+  return `"${String(value ?? '').replace(/[\\"]/g, '\\$&').replace(/[\n\r\f\t]/g, (char) => `\\${char.charCodeAt(0).toString(16)} `)}"`
 }
 
 function safeCssId(value = '') {
-  const text = cleanString(value)
+  const text = String(value ?? '')
   if (/^-?[_a-zA-Z][-_a-zA-Z0-9]*$/.test(text)) return `#${text}`
   return `[id=${cssString(text)}]`
 }
@@ -46,34 +47,38 @@ export function buildSelectorCandidates(element = {}, options = {}) {
   const candidates = []
   const attributes = normalizeAttributes(element.attributes)
   const tag = cleanString(element.tag || element.tagName).toLowerCase()
-  const id = cleanString(element.id || attributes.id)
+  const id = String(element.id || attributes.id || '')
   const includeNthFallback = options.includeNthFallback !== false
+  // An id or test id is unique only inside its shadow root; two copies of a widget repeat it.
+  // Scope it through the host, and keep the position path as a fallback.
+  const shadowHost = cleanString(element.shadowHostSelector)
+  const scoped = (selector) => (shadowHost ? `${shadowHost} ${selector}` : selector)
 
-  if (id) {
+  if (id.trim()) {
     addCandidate(candidates, {
       type: 'id',
-      selector: safeCssId(id),
+      selector: scoped(safeCssId(id)),
       reason: 'id',
     })
   }
 
   for (const attribute of TEST_ID_ATTRIBUTES) {
-    const value = cleanString(element[attribute] || attributes[attribute])
-    if (!value) continue
+    const value = String(element[attribute] || attributes[attribute] || '')
+    if (!value.trim()) continue
     addCandidate(candidates, {
       type: 'testid',
       attribute,
-      selector: `[${attribute}=${cssString(value)}]`,
+      selector: scoped(`[${attribute}=${cssString(value)}]`),
       reason: attribute,
     })
   }
 
-  const ariaLabel = cleanString(element.ariaLabel || attributes['aria-label'])
-  if (ariaLabel) {
+  const ariaLabel = String(attributes['aria-label'] || element.ariaLabel || '')
+  if (ariaLabel.trim()) {
     addCandidate(candidates, {
       type: 'aria-label',
       attribute: 'aria-label',
-      selector: `[aria-label=${cssString(ariaLabel)}]`,
+      selector: scoped(`[aria-label=${cssString(ariaLabel)}]`),
       reason: 'aria-label',
     })
   }
@@ -90,7 +95,7 @@ export function buildSelectorCandidates(element = {}, options = {}) {
   }
 
   const nthOfTypeSelector = cleanString(element.nthOfTypeSelector || element.cssPath)
-  if (includeNthFallback && nthOfTypeSelector && !hasStrongCssSelector(candidates)) {
+  if (includeNthFallback && nthOfTypeSelector && (shadowHost || !hasStrongCssSelector(candidates))) {
     addCandidate(candidates, {
       type: 'nth-of-type',
       selector: nthOfTypeSelector,

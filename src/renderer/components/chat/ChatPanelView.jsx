@@ -1,43 +1,46 @@
 import React from 'react'
+import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import AgentConversationView from '../agents/AgentConversationView.jsx'
 import useSelectedAgentConversation from '../agents/use-selected-agent-conversation.mjs'
 import ChatPanelComposerArea from './ChatPanelComposerArea.jsx'
 import ChatPanelHeaderBar from './ChatPanelHeaderBar.jsx'
 import { MemoChatPanelTimelineArea as ChatPanelTimelineArea } from './ChatPanelTimelineArea.jsx'
 import { JumpToLatestIcon } from './ChatComposerIcons.jsx'
+import ChatTextSelectionMenu from './ChatTextSelectionMenu.jsx'
+
+const STYLE_CONTAIN = Object.freeze({ contain: 'style' })
 
 export default function ChatPanelView(props) {
+  const { t } = useRendererTranslation(['core'])
   const {
+    handleEditMessage, handleRetryMessage,
+    composerCommandError, clearComposerCommandError, localCommandNotice, dismissLocalCommandNotice, turnMessageQueue,
     workspaceRailEnabled, workspaceRailOpen, onOpenWorkspaceRail, workspaceRailActivitySummary,
     activeThreadId, activeThreadTitle, timelineLength,
     permissionMode, permissionModeChangePending,
     handlePermissionModeChange, activeThreadIsEmpty, activeThreadContextFallbackMode,
-    providerSwitchHint, actionsDisabled, handleInjectSwitchContext,
-    dismissProviderSwitchHint, handleCreateThread, timelineScrollRef, notices, dismissNotice,
-    suppressNoticeForSession, handleNoticeAction, hiddenTimelineCount,
-    setTimelineVisibleCount, visibleTimelineLength, streamingMessage,
+    actionsDisabled, handleCreateThread, timelineScrollRef, timelineFollowingRef, notices, dismissNotice,
+    suppressNoticeForSession, handleNoticeAction,
+    visibleTimelineLength, timelineLoadFailed, handleRetryTimelineLoad, streamingMessage,
     configuredProvidersCount, timelineBlocks, timelineBlockMeta,
-    liveExecutionTurns, liveExecutionStreamEnabled, handleContinueInterruptedTurn, projectFolder,
-    isStreaming, jobsModalOpen, backgroundJobs,
-    jobsLoading, jobsError, jobsLastUpdated,
-    jobsStoppingId, refreshBackgroundJobs, handleStopBackgroundJob,
-    handleStopAllBackgroundJobs, handleCloseJobsModal, createThreadModalOpen,
+    liveExecutionStreamEnabled, handleContinueInterruptedTurn, handleCompactThread, projectFolder,
+    isStreaming, createThreadModalOpen,
     newThreadTitle, setNewThreadTitle, handleCreateThreadSubmit,
     handleCloseCreateThreadModal, renameThreadModalOpen, renameThreadTitle,
     setRenameThreadTitle, handleRenameThreadSubmit, handleCloseRenameThreadModal,
-    bottomRef, terminalMemorySuggestionCard,
+    bottomRef,
     writeConflictCards, showJumpToLatest, handleJumpToLatest,
     handleComposerPaste, handleComposerDrop,
     attachmentsEnabled, fileAttachmentsEnabled, imageAttachmentsEnabled,
     selectedProvider, selectedModel, modelCatalogVisibility,
     inlineCompletionEnabled, selectedModelMissing, loaded,
     refreshing, setSelectedProvider, setSelectedModel,
-    handleRefreshProviders, pushNotice, contextMeterUsage,
+    pushNotice, contextMeterUsage,
     threads,
     handleThreadSelect, handleRenameThread, providers,
-    handleOpenJobsModal, commandPaletteEvent,
+    handleOpenBackgroundJobs, commandPaletteEvent,
     composerInputRef, composerBlocks, composerBlocksSyncVersion,
-    composerDraftText, composerDraftSyncVersion, handleComposerDraftTextChange,
+    composerDraftText, composerRoleTargets, composerDraftSyncVersion, handleComposerDraftTextChange,
     syncComposerBlocks, handleKeyDown, composerPlaceholder,
     canSend, composerAgentRoles, composerAgentRolesLoading,
     loadComposerAgentRoles, handleInsertDirectAgentTarget, focusComposerInput,
@@ -49,12 +52,35 @@ export default function ChatPanelView(props) {
   } = props
 
   // The thread stays mounted behind the opened agent so its scroll position and draft survive.
+  // React 19 treats inert as a boolean and drops an empty string; true keeps focus out of the hidden thread.
   const agentConversation = useSelectedAgentConversation()
   const agentOpen = agentConversation.active
-  const behind = agentOpen ? { inert: '', 'aria-hidden': true } : null
+  const behind = agentOpen ? { inert: true, 'aria-hidden': true } : null
+
+  // Back returns focus to the agent's row. When no row can take it (its turn is folded, or the
+  // view was restored at launch), focus stays in the chat instead of falling to the page.
+  const agentWasOpenRef = React.useRef(agentOpen)
+  React.useEffect(() => {
+    const closed = agentWasOpenRef.current && !agentOpen
+    agentWasOpenRef.current = agentOpen
+    if (!closed) return undefined
+    const timer = window.setTimeout(() => {
+      const active = document.activeElement
+      if (!active || active === document.body) composerInputRef?.current?.focus()
+    }, 150)
+    return () => window.clearTimeout(timer)
+  }, [agentOpen, composerInputRef])
+
+  // A pick made in the provider and model menus is remembered, so a new thread starts on that route.
+  const handleExplicitProviderChange = React.useCallback((providerId) => setSelectedProvider(providerId, { explicit: true }), [setSelectedProvider])
+  const handleExplicitModelChange = React.useCallback((modelId) => setSelectedModel(modelId, { explicit: true }), [setSelectedModel])
+  const handleRemoveAttachedImage = React.useCallback(
+    (id) => setAttachedImages((prev) => prev.filter((img) => img.id !== id)),
+    [setAttachedImages],
+  )
 
   return (
-    <div className="flex flex-col h-full min-h-0">
+    <ChatTextSelectionMenu threadId={activeThreadId} onRevealComposer={agentOpen ? agentConversation.close : undefined}>
       <ChatPanelHeaderBar
         workspaceRailEnabled={workspaceRailEnabled}
         workspaceRailOpen={workspaceRailOpen}
@@ -62,16 +88,9 @@ export default function ChatPanelView(props) {
         onOpenWorkspaceRail={onOpenWorkspaceRail}
         activeThreadId={activeThreadId}
         activeThreadTitle={activeThreadTitle}
-        timelineLength={timelineLength}
         permissionMode={permissionMode}
         permissionModeChangePending={permissionModeChangePending}
         onPermissionModeChange={handlePermissionModeChange}
-        activeThreadIsEmpty={activeThreadIsEmpty}
-        providerSwitchHint={providerSwitchHint}
-        actionsDisabled={actionsDisabled}
-        onInjectSwitchContext={handleInjectSwitchContext}
-        onDismissProviderSwitchHint={dismissProviderSwitchHint}
-        onCreateThread={handleCreateThread}
       />
 
       <div
@@ -80,38 +99,30 @@ export default function ChatPanelView(props) {
       >
         <div
           className="relative min-h-0 flex-1"
+          style={STYLE_CONTAIN}
           data-ui="chat-timeline-region"
           {...behind}
         >
           <ChatPanelTimelineArea
           key={activeThreadId || 'no-thread'}
+          activeThreadId={activeThreadId}
           scrollContainerRef={timelineScrollRef}
+          followingRef={timelineFollowingRef}
           notices={notices}
-          onDismissNotice={dismissNotice}
-          onSuppressNoticeForSession={suppressNoticeForSession}
-          onNoticeAction={handleNoticeAction}
-          hiddenTimelineCount={hiddenTimelineCount}
-          onLoadOlderEntries={setTimelineVisibleCount}
           visibleTimelineLength={visibleTimelineLength}
+          timelineLoadFailed={timelineLoadFailed} onRetryTimelineLoad={handleRetryTimelineLoad}
           streamingMessage={streamingMessage}
           configuredProvidersCount={configuredProvidersCount}
+          providersLoaded={loaded}
           timelineBlocks={timelineBlocks}
           timelineBlockMeta={timelineBlockMeta}
-          liveExecutionTurns={liveExecutionTurns}
           liveExecutionEnabled={liveExecutionStreamEnabled}
           onContinueInterruptedTurn={handleContinueInterruptedTurn}
+          onCompactThread={handleCompactThread}
+          onEditMessage={handleEditMessage} onRetryMessage={handleRetryMessage}
+          actionsDisabled={actionsDisabled}
           projectFolder={projectFolder}
           isStreaming={isStreaming}
-          jobsModalOpen={jobsModalOpen}
-          backgroundJobs={backgroundJobs}
-          jobsLoading={jobsLoading}
-          jobsError={jobsError}
-          jobsLastUpdated={jobsLastUpdated}
-          jobsStoppingId={jobsStoppingId}
-          onRefreshBackgroundJobs={refreshBackgroundJobs}
-          onStopBackgroundJob={handleStopBackgroundJob}
-          onStopAllBackgroundJobs={handleStopAllBackgroundJobs}
-          onCloseJobsModal={handleCloseJobsModal}
           createThreadModalOpen={createThreadModalOpen}
           newThreadTitle={newThreadTitle}
           onNewThreadTitleChange={setNewThreadTitle}
@@ -123,7 +134,6 @@ export default function ChatPanelView(props) {
           onRenameThreadSubmit={handleRenameThreadSubmit}
           onCloseRenameThreadModal={handleCloseRenameThreadModal}
           bottomRef={bottomRef}
-          terminalMemorySuggestionCard={terminalMemorySuggestionCard}
           writeConflictCards={writeConflictCards}
           threadOrigin={activeThreadOrigin}
           originInspectionBusy={originInspectionBusy}
@@ -131,26 +141,41 @@ export default function ChatPanelView(props) {
           onInspectThreadOrigin={handleInspectThreadOrigin}
           />
 
+          {/* Messages dim as they reach the composer. Painted over them rather than masked: a mask turns off
+              the system's subpixel text smoothing for the whole conversation. Stops short of the 10px scrollbar. */}
+          <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 right-2.5 h-8 bg-gradient-to-t from-surface to-transparent" data-ui="chat-timeline-bottom-fade" />
+
+          {/* Under the composer region (z-20), so menus opened from the composer cover it.
+              Centred on the composer column. */}
           {showJumpToLatest && (
-            <button
-              type="button"
-              onClick={handleJumpToLatest}
-              className="pointer-events-auto absolute bottom-3 left-1/2 z-30 inline-flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border border-surface-border bg-surface-panel text-text-secondary shadow-[0_4px_12px_rgb(var(--theme-shadow-rgb)_/_0.18)] transition-colors hover:border-border-hover hover:text-text-primary"
-              aria-label="Jump to latest message"
-              title="Jump to latest message"
-              data-ui="chat-jump-to-latest"
-            >
-              <JumpToLatestIcon />
-            </button>
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 px-4">
+              <div className="mx-auto flex w-full justify-center" style={{ maxWidth: 'var(--app-chat-composer-max-width)' }}>
+                <button
+                  type="button"
+                  onClick={handleJumpToLatest}
+                  className="pointer-events-auto inline-flex h-8 w-8 items-center justify-center rounded-full border border-surface-border bg-surface-panel text-text-secondary shadow-[0_4px_12px_rgb(var(--theme-shadow-rgb)_/_0.18)] transition-colors hover:border-border-hover hover:text-text-primary"
+                  aria-label={t('core:commandPalette.commands.chat.jumpToLatest.title')}
+                  title={t('core:commandPalette.commands.chat.jumpToLatest.title')}
+                  data-ui="chat-jump-to-latest"
+                >
+                  <JumpToLatestIcon />
+                </button>
+              </div>
+            </div>
           )}
         </div>
 
         <div
           className="relative z-20 shrink-0"
+          style={STYLE_CONTAIN}
           data-ui="chat-composer-region"
           {...behind}
         >
           <ChatPanelComposerArea
+              notices={notices}
+              onDismissNotice={dismissNotice}
+              onSuppressNoticeForSession={suppressNoticeForSession}
+              onNoticeAction={handleNoticeAction}
               onComposerPaste={handleComposerPaste}
               onComposerDrop={handleComposerDrop}
               attachmentsEnabled={attachmentsEnabled}
@@ -169,22 +194,26 @@ export default function ChatPanelView(props) {
               providers={providers}
               loaded={loaded}
               refreshing={refreshing}
-              onProviderChange={setSelectedProvider}
-              onModelChange={setSelectedModel}
-              onRefreshProviders={handleRefreshProviders}
+              onProviderChange={handleExplicitProviderChange}
+              onModelChange={handleExplicitModelChange}
               onComplianceNotice={pushNotice}
               contextUsage={contextMeterUsage}
               threads={threads}
               onThreadSelect={handleThreadSelect}
               onCreateThread={handleCreateThread}
               onRenameThread={handleRenameThread}
-              onOpenJobsModal={handleOpenJobsModal}
+              onOpenBackgroundJobs={handleOpenBackgroundJobs}
               commandPaletteEvent={commandPaletteEvent}
-              timelineLength={timelineLength}
+              hasConversation={timelineLength > 0}
               composerInputRef={composerInputRef}
               composerBlocks={composerBlocks}
               composerBlocksSyncVersion={composerBlocksSyncVersion}
               composerDraftText={composerDraftText}
+              composerRoleTargets={composerRoleTargets}
+              composerCommandError={composerCommandError}
+              onClearComposerCommandError={clearComposerCommandError}
+              localCommandNotice={localCommandNotice} onDismissLocalCommandNotice={dismissLocalCommandNotice}
+              turnMessageQueue={turnMessageQueue}
               composerDraftSyncVersion={composerDraftSyncVersion}
               onComposerDraftTextChange={handleComposerDraftTextChange}
               onComposerBlocksChange={syncComposerBlocks}
@@ -205,20 +234,17 @@ export default function ChatPanelView(props) {
               onStop={handleStopCurrentTurn}
               attachedImages={attachedImages}
               onImagesAttached={handleComposerFilesSelected}
-              onImageRemove={(id) => setAttachedImages((prev) => prev.filter((img) => img.id !== id))}
+              onImageRemove={handleRemoveAttachedImage}
               openAIKnowledgeBaseEnabled={openAIProviderConfigured && !!activeProjectId}
               openAIKnowledgeBaseStateByAttachmentId={openAIKnowledgeBaseStateByAttachmentId}
               openAIKnowledgeBaseBusyAttachmentIds={openAIKnowledgeBaseBusyAttachmentIds}
               onAddToOpenAIKnowledgeBase={handleAddAttachmentToOpenAIKnowledgeBase}
-              permissionMode={permissionMode}
-              permissionModeChangePending={permissionModeChangePending}
-              onPermissionModeChange={handlePermissionModeChange}
               onPlanLifecycleAction={handlePlanLifecycleAction}
           />
         </div>
 
         {agentOpen ? <AgentConversationView conversation={agentConversation} /> : null}
       </div>
-    </div>
+    </ChatTextSelectionMenu>
   )
 }

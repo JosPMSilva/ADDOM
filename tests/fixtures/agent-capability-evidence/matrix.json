@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "fixtureId": "evidence-managed-recursive-hierarchy",
+      "capabilityClass": "managed_recursive_hierarchy",
+      "sourceClass": "synthetic_contract",
+      "sanitized": true,
+      "networkRequired": false,
+      "adapterDeclaration": "src/main/agents/providers/addom-managed-agent-adapter.mjs",
+      "backendConformance": {
+        "file": "tests/integration/agent-provider-adapter-contract.test.mjs",
+        "test": "fake native and managed adapters pass the same lifecycle contract"
+      },
+      "reloadReconciliation": {
+        "file": "tests/integration/agent-restart-recovery.test.mjs",
+        "test": "fresh repository hydration restores an active recursive graph from SQLite alone"
+      },
+      "rendererChronology": {
+        "file": "tests/integration/agent-run-event-bridge.test.mjs",
+        "test": "agent event bridge reconciles a sequence gap from an authoritative snapshot"
+      },
+      "controlConformance": {
+        "file": "tests/integration/agent-control-cascade.test.mjs",
+        "test": "run cancellation reaches every supported live attempt, persists once, and clears controllers"
+      },
+      "claim": "ADDOM-managed hierarchy supports bounded recursion, canonical child streams, controls, approvals, retries, and isolated writers.",
+      "releaseDisposition": "shipped_managed"
+    },
+    {
+      "fixtureId": "evidence-native-hierarchical-projection",
+      "capabilityClass": "native_hierarchical_projection",
+      "sourceClass": "synthetic_contract",
+      "sanitized": true,
+      "networkRequired": false,
+      "adapterDeclaration": "src/main/agents/providers/agent-provider-adapter.mjs",
+      "backendConformance": {
+        "file": "tests/integration/agent-provider-adapter-contract.test.mjs",
+        "test": "fake native and managed adapters pass the same lifecycle contract"
+      },
+      "reloadReconciliation": {
+        "file": "tests/integration/agent-restart-recovery.test.mjs",
+        "test": "native provider-ahead and unverified terminal evidence remains degraded before terminal projection"
+      },
+      "rendererChronology": {
+        "file": "tests/integration/canonical-nested-agent-contract.test.mjs",
+        "test": "child chronology and reasoning boundaries survive JSON reload/replay"
+      },
+      "controlConformance": {
+        "file": "tests/integration/agent-provider-adapter-contract.test.mjs",
+        "test": "unsupported controls fail deterministically before provider code runs"
+      },
+      "claim": "The native-hierarchy contract is proven with deterministic adapters, but no current provider is upgraded to this class without captured positive evidence.",
+      "releaseDisposition": "contract_only"
+    },
+    {
+      "fixtureId": "evidence-missing-unknown-scope-usage",
+      "capabilityClass": "missing_or_unknown_scope_usage",
+      "sourceClass": "synthetic_contract",
+      "sanitized": true,
+      "networkRequired": false,
+      "adapterDeclaration": "src/main/agents/providers/addom-managed-agent-adapter.mjs",
+      "backendConformance": {
+        "file": "tests/integration/agent-usage-accounting.test.mjs",
+        "test": "usage rollups count retries, avoid provider-inclusive double counting, and isolate unknown scope"
+      },
+      "reloadReconciliation": {
+        "file": "tests/integration/agent-event-store.test.mjs",
+        "test": "provider dedupe cannot duplicate nodes, usage, artifacts, or transcript projections"
+      },
+      "rendererChronology": {
+        "file": "tests/integration/agent-run-renderer-store.test.mjs",
+        "test": "event batches deduplicate IDs, detect gaps, and never apply later events across a gap"
+      },
+      "controlConformance": {
+        "file": "tests/integration/agent-provider-capability-negotiation.test.mjs",
+        "test": "capability negotiation preserves provider evidence and narrows effective controls by model"
+      },
+      "claim": "Raw provider counters are retained while unknown scope is excluded from authoritative totals.",
+      "releaseDisposition": "shipped_bounded"
+    },
+    {
+      "fixtureId": "evidence-unsupported-child-controls",
+      "capabilityClass": "unsupported_child_controls",
+      "sourceClass": "synthetic_contract",
+      "sanitized": true,
+      "networkRequired": false,
+      "adapterDeclaration": "src/main/agents/providers/agent-provider-adapter.mjs",
+      "backendConformance": {
+        "file": "tests/integration/agent-provider-adapter-contract.test.mjs",
+        "test": "unsupported controls fail deterministically before provider code runs"
+      },
+      "reloadReconciliation": {
+        "file": "tests/integration/agent-provider-adapter-contract.test.mjs",
+        "test": "active sessions retain their immutable capability snapshot across later probe changes"
+      },
+      "rendererChronology": {
+        "file": "tests/integration/agent-conversation-actions.test.mjs",
+        "test": "managed nodes only list capability-gated actions for the current status"
+      },
+      "controlConformance": {
+        "file": "tests/integration/agent-control-cascade.test.mjs",
+        "test": "unsupported provider cancellation is explicit and control cleanup never reports false success"
+      },
+      "claim": "Unsupported child controls are omitted or disabled with a reason and never report optimistic success.",
+      "releaseDisposition": "shipped_capability_gated"
+    },
+    {
+      "fixtureId": "evidence-cross-project-concurrency",
+      "capabilityClass": "cross_project_concurrency",
+      "sourceClass": "synthetic_contract",
+      "sanitized": true,
+      "networkRequired": false,
+      "adapterDeclaration": "src/main/agents/providers/addom-managed-agent-adapter.mjs",
+      "backendConformance": {
+        "file": "tests/integration/agent-cross-project-fairness.test.mjs",
+        "test": "separate projects alternate progress while retaining independent ownership"
+      },
+      "reloadReconciliation": {
+        "file": "tests/integration/agent-run-renderer-store.test.mjs",
+        "test": "normalized store isolates simultaneous active roots from different projects"
+      },
+      "rendererChronology": {
+        "file": "tests/integration/agent-run-event-bridge.test.mjs",
+        "test": "agent event bridge keeps list/get/subscribe on a frozen scope when activate overlaps"
+      },
+      "controlConformance": {
+        "file": "tests/integration/agent-runs-ipc.test.mjs",
+        "test": "agent run IPC rejects cross-project and cross-thread access before runtime controls"
+      },
+      "claim": "Separate projects share bounded pools fairly while ownership, state, subscriptions, and controls remain scope-isolated.",
+      "releaseDisposition": "shipped_managed"
+    }
+  ]
+}

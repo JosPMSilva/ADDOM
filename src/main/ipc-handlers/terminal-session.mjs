@@ -1,7 +1,9 @@
+import { createTerminalOutputCoalescer } from './terminal-output-coalescer.mjs'
 import crypto from 'node:crypto'
 import { createRequire } from 'node:module'
 import { handleVersioned, sendVersioned } from '../ipc/ipc-versioning.mjs'
 import { buildTerminalSessionPolicy } from '../tools/terminal-session-policy.mjs'
+import { resolveThreadPermissionMode } from '../chat/thread-permission-mode.mjs'
 
 const requireForRuntime = createRequire(import.meta.url)
 
@@ -19,28 +21,6 @@ function createIpcErrorPayload(error, fallback = 'terminal_session_failed') {
     error: asTrimmedString(error?.code) || fallback,
     message: asTrimmedString(error?.message || error || fallback),
   }
-}
-
-function getPathTail(value = '') {
-  const normalized = asTrimmedString(value)
-  if (!normalized) return ''
-  const parts = normalized.split(/[\\/]/).filter(Boolean)
-  return parts[parts.length - 1] || normalized
-}
-
-function buildTerminalSessionDisplayName(session = {}) {
-  const sessionTitle = asTrimmedString(session?.sessionTitle || session?.title)
-  if (sessionTitle) return sessionTitle
-  const sessionId = asTrimmedString(session?.id || session?.sessionId)
-  const cwdTail = getPathTail(session?.cwd)
-  if (sessionId && cwdTail) return `${sessionId} (${cwdTail})`
-  if (sessionId) return sessionId
-  if (cwdTail) return `terminal (${cwdTail})`
-  return 'terminal session'
-}
-
-function buildReadSnapshotSummary(session = {}) {
-  return `Read a terminal snapshot from ${buildTerminalSessionDisplayName(session)}.`
 }
 
 function buildReuseActionErrorPayload(action = '', approvalPolicy = null) {
@@ -61,6 +41,9 @@ export function registerTerminalSessionHandlers({
   ipcMainImpl = requireForRuntime('electron').ipcMain,
   sessionManager,
   sendVersionedImpl = sendVersioned,
+  // The stored mode of the thread the shell belongs to (the default without one); the renderer names
+  // the thread but never supplies a mode.
+  readPermissionMode = (threadId) => resolveThreadPermissionMode(threadId),
 } = {}) {
   if (!sessionManager || typeof sessionManager.createSession !== 'function') {
     throw new TypeError('sessionManager is required')
@@ -111,7 +94,7 @@ export function registerTerminalSessionHandlers({
     return entry
   }
 
-  const unsubscribeManager = sessionManager.subscribe((eventPayload = {}) => {
+  const outputCoalescer = createTerminalOutputCoalescer((eventPayload = {}) => {
     const sessionId = asTrimmedString(eventPayload?.sessionId)
     for (const subscription of subscriptions.values()) {
       if (subscription.sender?.isDestroyed?.()) {
@@ -125,13 +108,16 @@ export function registerTerminalSessionHandlers({
       })
     }
   })
+  const unsubscribeManager = sessionManager.subscribe((eventPayload) => outputCoalescer.push(eventPayload))
 
   function resolveTerminalSessionPolicy(toolName, payload = {}) {
     return buildTerminalSessionPolicy({
       toolName,
       toolInput: payload,
       projectFolder: asTrimmedString(payload.projectFolder || payload.projectRoot || ''),
-      permissionMode: asTrimmedString(payload.permissionMode || ''),
+      permissionMode: asTrimmedString(readPermissionMode(
+        asTrimmedString(payload.threadId) || asTrimmedString(sessionManager.getSession(asTrimmedString(payload.sessionId))?.threadId),
+      )),
       resolveSession: (sessionId) => sessionManager.getSession(sessionId),
       actor: 'user',
     })
@@ -140,7 +126,7 @@ export function registerTerminalSessionHandlers({
   handleVersioned(ipcMainImpl, 'terminal:session:create', async (_event, payload = {}) => {
     try {
       const projectFolder = asTrimmedString(payload.projectFolder || payload.projectRoot || '')
-      const permissionMode = asTrimmedString(payload.permissionMode || '')
+      const permissionMode = asTrimmedString(readPermissionMode(asTrimmedString(payload?.threadId)))
       const approvalPolicy = buildTerminalSessionPolicy({
         toolName: 'terminal_session_open',
         toolInput: payload,
@@ -188,13 +174,12 @@ export function registerTerminalSessionHandlers({
   handleVersioned(ipcMainImpl, 'terminal:session:list', async (_event, payload = {}) => {
     try {
       const projectFolder = asTrimmedString(payload?.projectFolder || payload?.projectRoot || '')
-      const permissionMode = asTrimmedString(payload?.permissionMode || '')
       const sessions = sessionManager.listSessions().filter((session) => {
       const approvalPolicy = buildTerminalSessionPolicy({
         toolName: 'terminal_session_attach',
         toolInput: { sessionId: session.id },
         projectFolder,
-        permissionMode,
+        permissionMode: asTrimmedString(readPermissionMode(asTrimmedString(session?.threadId))),
         resolveSession: (sessionId) => sessionManager.getSession(sessionId),
         actor: 'user',
       })
@@ -215,6 +200,8 @@ export function registerTerminalSessionHandlers({
       const approvalPolicy = resolveTerminalSessionPolicy('terminal_session_attach', payload)
       const policyDecision = asTrimmedString(approvalPolicy?.policyDecision).toLowerCase()
       if (policyDecision !== 'allow') return buildReuseActionErrorPayload('attach', approvalPolicy)
+      // Output still held is sent first, so this snapshot and the next frame never overlap.
+      outputCoalescer.flush(asTrimmedString(payload.sessionId))
       return {
         ok: true,
         ...sessionManager.attachSession(payload.sessionId, {
@@ -223,26 +210,6 @@ export function registerTerminalSessionHandlers({
       }
     } catch (error) {
       return createIpcErrorPayload(error, 'terminal_session_attach_failed')
-    }
-  })
-
-  handleVersioned(ipcMainImpl, 'terminal:session:read-snapshot', async (_event, payload = {}) => {
-    try {
-      const approvalPolicy = resolveTerminalSessionPolicy('terminal_session_read_snapshot', payload)
-      const policyDecision = asTrimmedString(approvalPolicy?.policyDecision).toLowerCase()
-      if (policyDecision !== 'allow') return buildReuseActionErrorPayload('read_snapshot', approvalPolicy)
-      const snapshot = sessionManager.readSessionSnapshot(payload.sessionId, {
-        sinceSequence: payload.sinceSequence,
-        maxChars: payload.maxChars,
-        mode: payload.mode,
-      })
-      return {
-        ok: true,
-        summary: buildReadSnapshotSummary(snapshot.session),
-        ...snapshot,
-      }
-    } catch (error) {
-      return createIpcErrorPayload(error, 'terminal_session_read_snapshot_failed')
     }
   })
 
@@ -315,22 +282,6 @@ export function registerTerminalSessionHandlers({
       }
     } catch (error) {
       return createIpcErrorPayload(error, 'terminal_session_resize_failed')
-    }
-  })
-
-  handleVersioned(ipcMainImpl, 'terminal:session:signal', async (_event, payload = {}) => {
-    try {
-      const approvalPolicy = resolveTerminalSessionPolicy('terminal_session_signal', payload)
-      const policyDecision = asTrimmedString(approvalPolicy?.policyDecision).toLowerCase()
-      if (policyDecision !== 'allow') return buildReuseActionErrorPayload('signal', approvalPolicy)
-      return {
-        ok: true,
-        ...sessionManager.signalSession(payload.sessionId, {
-          signal: payload.signal,
-        }),
-      }
-    } catch (error) {
-      return createIpcErrorPayload(error, 'terminal_session_signal_failed')
     }
   })
 
@@ -449,6 +400,7 @@ export function registerTerminalSessionHandlers({
     const senderEntry = ensureSenderEntry(sender)
     senderEntry.subscriptionIds.add(subscription.id)
     subscriptions.set(subscription.id, subscription)
+    outputCoalescer.resendSession(subscription.sessionId)
     return {
       ok: true,
       subscriptionId: subscription.id,
@@ -465,6 +417,7 @@ export function registerTerminalSessionHandlers({
 
   return {
     dispose() {
+      outputCoalescer.flushAll()
       unsubscribeManager()
       for (const subscriptionId of Array.from(subscriptions.keys())) {
         cleanupSubscription(subscriptionId)

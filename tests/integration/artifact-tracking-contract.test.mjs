@@ -19,8 +19,3 @@ test('artifact tracking exceptions are persisted, streamed, and renderer-visible
   assert.match(auxBridge, /eventKind:\s*'artifact_tracking'/)
 })
 
-test('OpenAI account dynamic tool executor forwards shell write diagnostics into tool outcome recording', () => {
-  const executor = readSource('src/main/ipc-handlers/chat-stream-handler-account-tool-executor.mjs')
-
-  assert.match(executor, /shellWriteDiagnostics:\s*execution\.shellWriteDiagnostics/)
-})

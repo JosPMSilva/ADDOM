@@ -2,12 +2,14 @@ import {
   applyDelegationEnvelopeTexts,
   summarizeResults,
 } from '../moa/delegation-summary.mjs'
+import { latestAgentStagedChanges } from '../moa/staged-write-pipeline.mjs'
 import {
   formatMoaRoleLabel,
   summarizeMoaRoleLabels,
 } from '../../common/moa/moa-display-formatters.mjs'
 import { resolveMoaRoleKey } from '../../common/moa/moa-role-keys.mjs'
 import { normalizeMoaPolicy, resolveRoleByIdentity } from '../moa/moa-policy.mjs'
+import { canRoleStageWrites } from '../moa/agent-file-scope.mjs'
 import { addUsage, createUsage, normalizeUsage } from '../moa/usage-math.mjs'
 import {
   buildMoaTaskSignature,
@@ -43,11 +45,7 @@ export function buildAgentSummary(descriptors = [], policy = {}) {
     roleId: descriptor.roleId,
     providerId: descriptor.providerId,
     model: descriptor.model,
-    canWriteFiles: !!(
-      policy.agentWriteAccessEnabled
-      && policy.agentWriteMode === 'staged'
-      && descriptor.role?.canWriteFiles
-    ),
+    canWriteFiles: canRoleStageWrites(descriptor.role, policy),
   }))
 }
 
@@ -116,7 +114,9 @@ export function dedupeStagedChanges(rows = []) {
 function buildSkippedAgentResult(descriptor, retryState) {
   const record = getMoaRetryRecord(retryState, descriptor.signature)
   const status = normalizeText(record.lastStatus || 'failed') || 'failed'
-  const skippedReason = Number(record.attempts || 0) > 0
+  const skippedReason = status === 'provider_unavailable'
+    ? 'Skipped: this provider is unavailable. Add credits or choose another configured provider.'
+    : Number(record.attempts || 0) > 0
     ? 'Skipped: retry budget exhausted for this task in the current turn.'
     : isMoaTerminalAgentStatus(status)
       ? 'Skipped: this task already failed with a terminal provider/configuration error in the current turn.'
@@ -191,7 +191,6 @@ export function finalizeBoundedDelegationEnvelope({
   skippedDescriptors = [],
   retryState = null,
   stepStartedAt = 0,
-  costDecision = 'proceed_planned',
   fanoutDecision = 'launch_all',
   plannerPacket = null,
   policy = null,
@@ -207,15 +206,20 @@ export function finalizeBoundedDelegationEnvelope({
   const totalTasks = requestedDescriptors.length > 0 ? requestedDescriptors.length : agents.length
   const allAgentsFailed = totalTasks > 0 && completed === 0
   const partialSuccess = completed > 0 && completed < totalTasks
+  const terminalDescriptors = requestedDescriptors.filter(descriptor => isMoaTaskTerminalForTurn(retryState, descriptor.signature))
+  const providerBlocked = descriptor => getMoaRetryRecord(retryState, descriptor.signature).lastStatus === 'provider_unavailable'
+  const blockedProviderTasks = buildRetryExhaustedInfo(terminalDescriptors.filter(providerBlocked), retryState)
   const retryExhaustedTasks = buildRetryExhaustedInfo(
-    requestedDescriptors.filter((descriptor) => isMoaTaskTerminalForTurn(retryState, descriptor.signature)),
+    terminalDescriptors.filter(descriptor => !providerBlocked(descriptor)),
     retryState,
   )
-  const skippedRetryExhaustedTasks = buildRetryExhaustedInfo(skippedDescriptors, retryState)
-  const stagedChanges = dedupeStagedChanges([
-    ...(Array.isArray(delegationEnvelope?.stagedChanges) ? delegationEnvelope.stagedChanges : []),
-    ...agents.flatMap((agent) => (Array.isArray(agent?.stagedChanges) ? agent.stagedChanges : [])),
-  ])
+  const skippedRetryExhaustedTasks = buildRetryExhaustedInfo(skippedDescriptors.filter(descriptor => !providerBlocked(descriptor)), retryState)
+  const agentLatestStaged = agents.flatMap((agent) => latestAgentStagedChanges(agent?.stagedChanges))
+  const stagedChanges = dedupeStagedChanges(
+    agentLatestStaged.length > 0
+      ? agentLatestStaged
+      : latestAgentStagedChanges(delegationEnvelope?.stagedChanges),
+  )
   const status = sourceStatus === 'timeout'
     || sourceStatus === 'stale'
     || sourceStatus === 'budget_exceeded'
@@ -249,15 +253,14 @@ export function finalizeBoundedDelegationEnvelope({
     skippedTaskCount: skippedDescriptors.length,
     limitedTaskCount: Number(limitedTaskCount || 0),
     retryExhaustedTasks,
+    blockedProviderTasks,
     skippedRetryExhaustedTasks,
     allAgentsFailed,
     partialSuccess,
-    pattern: String(plannerPacket?.pattern || delegationEnvelope?.pattern || ''),
     estimatedTokens: Number(plannerPacket?.estimatedTokens || delegationEnvelope?.estimatedTokens || 0),
     estimatedUsd: Number.isFinite(Number(plannerPacket?.estimatedUsd ?? delegationEnvelope?.estimatedUsd))
       ? Number(plannerPacket?.estimatedUsd ?? delegationEnvelope?.estimatedUsd)
       : null,
-    costDecision,
     fanoutDecision,
     policy: normalizeMoaPolicy(policy || delegationEnvelope?.policy || {}),
   }
@@ -274,30 +277,12 @@ export function buildDelegationPlannedPayload({
   return {
     delegationId,
     requestedTaskCount: Array.isArray(rawTasks) ? rawTasks.length : 0,
-    riskTier: String(plannerPacket?.riskTier || 'medium'),
-    strategy: String(plannerPacket?.strategy || 'balanced'),
-    pattern: String(plannerPacket?.pattern || 'parallel_independent'),
     plannedTaskCount: Array.isArray(plannedTasks) ? plannedTasks.length : 0,
     estimatedTokens: Number(plannerPacket?.estimatedTokens || 0),
     estimatedUsd: Number.isFinite(Number(plannerPacket?.estimatedUsd)) ? Number(plannerPacket.estimatedUsd) : null,
     usdAvailable: !!plannerPacket?.usdAvailable,
     estimateConfidence: String(plannerPacket?.estimateConfidence || 'token_only'),
     pricingWarning: String(plannerPacket?.pricingWarning || ''),
-    leanTaskCount: Number(plannerPacket?.leanAlternative?.plannedTasks?.length || 0),
-    leanEstimatedTokens: Number(plannerPacket?.leanAlternative?.estimatedTokens || 0),
-    leanEstimatedUsd: Number.isFinite(Number(plannerPacket?.leanAlternative?.estimatedUsd))
-      ? Number(plannerPacket.leanAlternative.estimatedUsd)
-      : null,
-    plannedVsLeanTokenDelta: Math.max(
-      0,
-      Number(plannerPacket?.estimatedTokens || 0) - Number(plannerPacket?.leanAlternative?.estimatedTokens || 0),
-    ),
-    plannedVsLeanUsdDelta: (
-      Number.isFinite(Number(plannerPacket?.estimatedUsd))
-      && Number.isFinite(Number(plannerPacket?.leanAlternative?.estimatedUsd))
-    )
-      ? Math.max(0, Number(plannerPacket.estimatedUsd) - Number(plannerPacket.leanAlternative.estimatedUsd))
-      : null,
     rationale: Array.isArray(plannerPacket?.rationale) ? plannerPacket.rationale : [],
   }
 }
@@ -321,9 +306,6 @@ export function buildDelegationCancelledPayload({
     limitedTaskCount: Number(delegationEnvelope?.limitedTaskCount || 0),
     summary: delegationEnvelope?.summary,
     usage: delegationEnvelope?.usage,
-    riskTier: String(plannerPacket?.riskTier || ''),
-    strategy: String(plannerPacket?.strategy || ''),
-    pattern: String(plannerPacket?.pattern || ''),
     estimatedTokens: Number(plannerPacket?.estimatedTokens || 0),
     actualTokens: 0,
     estimatedUsd: Number.isFinite(Number(plannerPacket?.estimatedUsd))

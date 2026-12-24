@@ -221,12 +221,13 @@ test('openai asset service creates vector stores, uploads reusable files, and at
   }
 })
 
-test('openai asset service ignores per-request apiKey overrides and resolves auth from settings', async (t) => {
+// Files and vector stores take the saved API key even on the ChatGPT plan route, which cannot call them.
+test('openai asset service ignores per-request apiKey overrides and uses the saved API key on every route', async (t) => {
   try {
     await setSettingsPatch({
       providerAuthSettings: {
         openai: {
-          authMethod: 'api_key',
+          authMethod: 'chatgpt_plan',
         },
       },
     })
@@ -409,6 +410,7 @@ test('openai thread state service resolves continuation only for compatible chai
       systemPromptHash: 'prompthash',
       continuitySignature: 'sig_1',
       chainValid: true,
+      storeEnabled: true,
     })
 
     assert.equal(saved.threadId, 'thread-1')
@@ -439,6 +441,14 @@ test('openai thread state service resolves continuation only for compatible chai
 
     invalidateOpenAIThreadState('thread-1', 'manual_reset')
     assert.equal(getOpenAIThreadState('thread-1')?.chainInvalidReason, 'manual_reset')
+
+    // A response OpenAI did not store (the ChatGPT plan route stores none) cannot be continued.
+    upsertOpenAIThreadState({ threadId: 'thread-unstored', projectId: 'project-1', model: 'gpt-5.2', lastResponseId: 'resp_unstored',
+      toolsetHash: 'toolhash', systemPromptHash: 'prompthash', continuitySignature: 'sig_1', chainValid: true, storeEnabled: false })
+    const unstored = resolveOpenAIThreadContinuation({ threadId: 'thread-unstored', model: 'gpt-5.2', toolsetHash: 'toolhash',
+      systemPromptHash: 'prompthash', continuitySignature: 'sig_1', usePreviousResponseId: true })
+    assert.equal(unstored.chainValid, true)
+    assert.equal(unstored.previousResponseId, '')
   } catch (err) {
     if (isNativeDbLoadError(err)) {
       t.skip('better-sqlite3 native binding is unavailable for this Node runtime')

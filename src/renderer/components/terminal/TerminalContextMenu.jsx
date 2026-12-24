@@ -4,6 +4,7 @@ import {
   TERMINAL_FONT_SIZE_MAX,
   TERMINAL_FONT_SIZE_MIN,
 } from './use-xterm-viewport.js'
+import { fitMenuOffset } from './terminal-menu-position.mjs'
 
 export default function TerminalContextMenu({
   menuRef = null,
@@ -22,8 +23,6 @@ export default function TerminalContextMenu({
   onSendOutputToChat = null,
   onExplainLastError = null,
   onSummarizeSession = null,
-  onSaveSnapshotToMemory = null,
-  memoryPending = false,
   onPaste = null,
   onPasteSingleLine = null,
   onSelectAll = null,
@@ -32,17 +31,33 @@ export default function TerminalContextMenu({
   onZoomOut = null,
   onZoomReset = null,
 }) {
+  const elementRef = React.useRef(null)
+  const setElement = React.useCallback((element) => {
+    elementRef.current = element
+    menuRef?.(element)
+  }, [menuRef])
+  const [position, setPosition] = React.useState({ x: 0, y: 0 })
+  // Placed by its real size before it is painted: that size depends on the language and the text size.
+  React.useLayoutEffect(() => {
+    const menu = elementRef.current
+    const container = menu?.offsetParent
+    if (!contextMenu || !container) return
+    setPosition({
+      x: fitMenuOffset(contextMenu.x, menu.offsetWidth, container.clientWidth),
+      y: fitMenuOffset(contextMenu.y, menu.offsetHeight, container.clientHeight),
+    })
+  }, [contextMenu])
   if (!contextMenu) return null
 
-  const itemClass = 'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[12px] text-text-primary hover:bg-surface-panel/80 disabled:cursor-not-allowed disabled:text-text-tertiary'
+  const itemClass = 'flex w-full items-center justify-between gap-6 rounded-xl px-3 py-2 text-left text-[12px] text-text-primary hover:bg-surface-panel/80 disabled:cursor-not-allowed disabled:text-text-tertiary'
 
   return (
     <div
-      ref={menuRef}
-      className="absolute z-20 max-h-[calc(100%-1.5rem)] min-w-[13rem] overflow-y-auto rounded-2xl border border-surface-border bg-surface-panel-muted-strong/95 p-1.5 shadow-[0_18px_44px_rgb(var(--theme-shadow-rgb)_/_0.44)] backdrop-blur"
+      ref={setElement}
+      className="absolute z-20 max-h-[calc(100%-1.5rem)] w-max min-w-[8rem] max-w-[min(20rem,calc(100vw-16px))] overflow-y-auto rounded-2xl border border-surface-border bg-surface-panel-muted-strong/95 p-1.5 shadow-[0_18px_44px_rgb(var(--theme-shadow-rgb)_/_0.44)] backdrop-blur"
       style={{
-        left: `${contextMenu.x}px`,
-        top: `${contextMenu.y}px`,
+        left: `${position.x}px`,
+        top: `${position.y}px`,
       }}
   role="menu"
       aria-label={labels.terminalActions || 'Terminal actions'}
@@ -126,16 +141,6 @@ export default function TerminalContextMenu({
       <button
         type="button"
         onMouseDown={onKeepFocusPointer}
-        onClick={onSaveSnapshotToMemory}
-        disabled={!hasSessionOutput || archived || memoryPending}
-        className={itemClass}
-        role="menuitem"
-      >
-        <span>{labels.saveSnapshotToMemory || 'Save snapshot to Memory'}</span>
-      </button>
-      <button
-        type="button"
-        onMouseDown={onKeepFocusPointer}
         onClick={onPaste}
         disabled={!canInteract}
         className={itemClass}
@@ -186,7 +191,6 @@ export default function TerminalContextMenu({
         role="menuitem"
       >
         <span>{labels.zoomIn || 'Zoom in'}</span>
-        <span className="font-mono text-[11px] text-text-tertiary">{shortcutLabels.zoomIn}</span>
       </button>
       <button
         type="button"
@@ -197,7 +201,6 @@ export default function TerminalContextMenu({
         role="menuitem"
       >
         <span>{labels.zoomOut || 'Zoom out'}</span>
-        <span className="font-mono text-[11px] text-text-tertiary">{shortcutLabels.zoomOut}</span>
       </button>
       <button
         type="button"
@@ -209,7 +212,7 @@ export default function TerminalContextMenu({
       >
         <span>{labels.zoomReset || 'Reset zoom'}</span>
         <span className="font-mono text-[11px] text-text-tertiary">
-          {labels.terminalFontSize?.replace?.('{{size}}', terminalFontSize) || `${terminalFontSize}px`}
+          {labels.terminalFontSize?.(terminalFontSize) || `${terminalFontSize}px`}
         </span>
       </button>
     </div>

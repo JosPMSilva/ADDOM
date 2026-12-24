@@ -16,7 +16,7 @@ test('README presents the published Store channel and exact WinGet command', () 
   const source = read('README.md')
   assert.match(source, new RegExp(STORE_URL.replaceAll('/', '\\/')))
   assert.ok(source.includes(WINGET_INSTALL))
-  assert.match(source, /GitHub release.+unsigned/isu)
+  assert.match(source, /unsigned installer.+releases/isu)
 })
 
 test('Store and WinGet guide stays user-facing and covers lifecycle commands', () => {

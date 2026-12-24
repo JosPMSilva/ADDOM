@@ -1,3 +1,4 @@
+import { isOperationalSource } from '../chat/continuity/context-source-policy.mjs'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 
@@ -7,8 +8,10 @@ import {
   normalizeCanonicalRootEvent,
 } from '../../common/chat/execution-event-contract.mjs'
 import { mapEventRow } from './workspace-store-utils.mjs'
+import { recordContinuitySource } from '../chat/continuity/recorded-source-store.mjs'
+import { closeOpenToolCalls, isToolTerminal, toolEventDraft, lateCanonicalToolResult } from '../chat/continuity/tool-turn-closure.mjs'
 
-const MAX_CANONICAL_PAYLOAD_JSON_CHARS = 2_000_000
+import { MAX_CANONICAL_PAYLOAD_JSON_CHARS } from '../../common/chat/composer-draft-limits.mjs'
 const NON_TERMINAL_LIFECYCLE_RANK = new Map([
   ['created', 0],
   ['active', 1],
@@ -26,10 +29,19 @@ function compatibilityRole(event) {
   return ''
 }
 
+function deferProgressiveSource(event) {
+  // The live ledger already retains each flush. Archive the full text only at settlement;
+  // rewriting a growing segment into a second table every 250 ms is quadratic.
+  return ['execution_reasoning_chunk', 'execution_commentary_chunk'].includes(event.semanticKind)
+    && !!event.progressiveKey && !isTerminalCanonicalRootLifecycle(event.lifecycle)
+}
+
 function payloadJson(event) {
   const serialized = JSON.stringify(event?.payload ?? {})
   if (serialized.length > MAX_CANONICAL_PAYLOAD_JSON_CHARS) {
-    throw new TypeError('Canonical root event payload is too large; store large or binary data as a managed artifact')
+    throw Object.assign(new TypeError('Canonical root event payload is too large; store large or binary data as a managed artifact'), {
+      code: 'addom_storage_failed',
+    })
   }
   return serialized
 }
@@ -86,6 +98,7 @@ function assertProgressiveAdvance(existing, next) {
     throw new TypeError('Progressive event supportDecision cannot change')
   }
   if (isTerminalCanonicalRootLifecycle(current.lifecycle)) {
+    if (isOperationalSource(existing)) return false
     if (current.lifecycle === next.lifecycle && sameJson(current.payload, next.payload)) {
       return false
     }
@@ -204,7 +217,7 @@ export function createRootEventRepository(db, {
     }
   }
 
-  function insertCanonical(event, compatibility = null) {
+  function insertCanonical(event, compatibility = null, continuityEvidence = null) {
     const legacy = compatibility && typeof compatibility === 'object' ? compatibility : {}
     const result = insert.run(
       event.threadId,
@@ -237,10 +250,15 @@ export function createRootEventRepository(db, {
       event.supportDecision,
       event.progressiveKey || null,
     )
-    return selectByRowId.get(Number(result.lastInsertRowid || 0))
+    const row = selectByRowId.get(Number(result.lastInsertRowid || 0))
+    const source = mapEventRow(row)
+    if (!deferProgressiveSource(event)) recordContinuitySource(db, { ...source, meta: { ...source.meta, ...continuityEvidence } }, { captured: !compatibility })
+    if (!compatibility && isToolTerminal(source.kind)) closeOpenToolCalls({ db, ownerId: event.threadId, turnId: event.turnId,
+      reason: source.kind, append: closure => appendInside(toolEventDraft(closure, event)) })
+    return row
   }
 
-  function advanceProgressive(existingRow, event, deduplicatedBy = 'progressive_key') {
+  function advanceProgressive(existingRow, event, deduplicatedBy = 'progressive_key', continuityEvidence = null) {
     const existing = mapEventRow(existingRow)
     if (sameCanonicalState(existing, event)) return duplicate(existingRow, deduplicatedBy)
     if (!assertProgressiveAdvance(existing, event)) return duplicate(existingRow, deduplicatedBy)
@@ -256,6 +274,8 @@ export function createRootEventRepository(db, {
     )
     updateThread.run(effectiveUpdatedAt, event.threadId)
     updateProject.run(effectiveUpdatedAt, effectiveUpdatedAt, event.projectId)
+    const source = mapEventRow(selectByRowId.get(existing.eventId))
+    if (!deferProgressiveSource(event)) recordContinuitySource(db, { ...source, meta: { ...source.meta, ...continuityEvidence } })
     return {
       inserted: false,
       advanced: true,
@@ -264,14 +284,27 @@ export function createRootEventRepository(db, {
     }
   }
 
-  function resolveStableIdentity(existingRow, event, deduplicatedBy) {
+  function settleOperationalSources(terminal) {
+    if (!['turn_completed', 'turn_cancelled', 'turn_interrupted'].includes(terminal.semanticKind)) return
+    const rows = db.prepare(`SELECT * FROM chat_events WHERE thread_id=? AND turn_id=?
+      AND schema_version>0 AND progressive_key IS NOT NULL AND lifecycle IN ('created','active')`).all(terminal.threadId, terminal.turnId)
+    for (const row of rows) {
+      const source = mapEventRow(row)
+      if (!isOperationalSource(source)) continue
+      // Activity ending is not an approval grant or a tool success. Keep its
+      // payload unchanged and settle only the operational source lifecycle.
+      advanceProgressive(row, { ...source.canonical, lifecycle: 'completed', updatedAt: terminal.updatedAt })
+    }
+  }
+
+  function resolveStableIdentity(existingRow, event, deduplicatedBy, continuityEvidence = null) {
     const existing = mapEventRow(existingRow)
     if (sameCanonicalState(existing, event)) return duplicate(existingRow, deduplicatedBy)
     if (!sameCanonicalScope(existing, event)) {
       throw new TypeError(`Canonical root event identity collision (${deduplicatedBy})`)
     }
     if (existing.canonical.progressiveKey && existing.canonical.progressiveKey === event.progressiveKey) {
-      return advanceProgressive(existingRow, event, deduplicatedBy)
+      return advanceProgressive(existingRow, event, deduplicatedBy, continuityEvidence)
     }
     throw new TypeError(`Canonical root event identity collision (${deduplicatedBy})`)
   }
@@ -296,6 +329,7 @@ export function createRootEventRepository(db, {
   }
 
   function appendInside(input) {
+    input = lateCanonicalToolResult(input, db)
     const inputThreadId = String(input?.threadId || '').trim()
     if (!inputThreadId) throw new TypeError('Canonical root event threadId is required')
     const thread = requireThread(inputThreadId, String(input?.projectId || '').trim())
@@ -303,23 +337,24 @@ export function createRootEventRepository(db, {
 
     const existingByCanonicalId = findByCanonicalId.get(inputThreadId, event.canonicalEventId)
     if (existingByCanonicalId) {
-      return resolveStableIdentity(existingByCanonicalId, event, 'canonical_event_id')
+      return resolveStableIdentity(existingByCanonicalId, event, 'canonical_event_id', input.continuityEvidence)
     }
     const providerEventId = event.source.providerEventId
     const providerCorrelationKey = event.source.providerCorrelationKey
     if (providerEventId && providerCorrelationKey) {
       const existing = findByProviderDelivery.get(inputThreadId, providerCorrelationKey, providerEventId)
-      if (existing) return resolveStableIdentity(existing, event, 'provider_event')
+      if (existing) return resolveStableIdentity(existing, event, 'provider_event', input.continuityEvidence)
     }
 
     if (event.progressiveKey) {
       const existingRow = findByProgressiveKey.get(event.threadId, event.turnId, event.progressiveKey)
       if (existingRow) {
-        return advanceProgressive(existingRow, event)
+        return advanceProgressive(existingRow, event, 'progressive_key', input.continuityEvidence)
       }
     }
 
-    const row = insertCanonical(event)
+    const row = insertCanonical(event, null, input.continuityEvidence)
+    settleOperationalSources(event)
     updateThread.run(event.updatedAt, event.threadId)
     updateProject.run(event.updatedAt, event.updatedAt, event.projectId)
     return {
@@ -343,19 +378,19 @@ export function createRootEventRepository(db, {
     return appendMany([input])[0]
   }
 
-  const importTransaction = db.transaction((threadId, legacyEvent, rawCanonical) => {
+  const importTransaction = db.transaction((threadId, legacyEvent, rawCanonical, continuityEvidence) => {
     const thread = requireThread(threadId)
     const canonical = normalizeImportedCanonical(rawCanonical, {
       projectId: String(thread.project_id || ''),
       threadId,
       fallbackCreatedAt: Number(legacyEvent?.createdAt || now()),
     })
-    const row = insertCanonical(canonical, legacyEvent)
+    const row = insertCanonical(canonical, legacyEvent, continuityEvidence)
     return mapEventRow(row)
   })
 
-  function importOne(threadId, legacyEvent, rawCanonical) {
-    return importTransaction(String(threadId || '').trim(), legacyEvent, rawCanonical)
+  function importOne(threadId, legacyEvent, rawCanonical, continuityEvidence = null) {
+    return importTransaction(String(threadId || '').trim(), legacyEvent, rawCanonical, continuityEvidence)
   }
 
   return Object.freeze({ append, appendMany, importOne })

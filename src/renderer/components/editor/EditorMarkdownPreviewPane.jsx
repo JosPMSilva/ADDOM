@@ -1,16 +1,43 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
-import CodeSnippetBlock from '../chat/CodeSnippetBlock.jsx'
-import {
-  getSharedMarkdownRehypePlugins,
-  getSharedMarkdownRemarkPlugins,
-} from '../markdown/markdown-plugin-config.mjs'
+import FencedCodeBlock from '../chat/FencedCodeBlock.jsx'
+import MarkdownAlertBlock from '../markdown/MarkdownAlertBlock.jsx'
+import { markdownAlertTypeOf } from '../markdown/remark-github-alerts.mjs'
+import { flatFrontMatterPairs, splitMarkdownFrontMatter } from '../markdown/markdown-front-matter.mjs'
+import { prepareMarkdownMath } from '../../../common/chat/markdown-math.mjs'
+import { loadMathRehypePlugin, loadedMathRehypePlugin } from '../markdown/markdown-math-loader.mjs'
+import { withMathRehypePlugin } from '../markdown/markdown-runtime-plugins.mjs'
+import { primaryShortcut } from '../../utils/primary-shortcut.mjs'
+import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
+import { getSharedMarkdownRemarkPlugins } from '../markdown/markdown-plugin-config.mjs'
+import { useHighlightRehypePlugin } from '../markdown/markdown-highlight-plugin.mjs'
 import {
   resolveProjectMarkdownLink,
   isExternalHttpHref,
   isSupportedPreviewImageSrc,
   slugifyMarkdownHeading,
 } from './editor-markdown-preview-utils.mjs'
+import Icon from '../ui/Icon.jsx'
+
+// A page's metadata as GitHub shows it: a small table of its keys, or the YAML when it is not flat.
+function FrontMatterBlock({ frontMatter }) {
+  const pairs = flatFrontMatterPairs(frontMatter)
+  if (!pairs) return <FencedCodeBlock text={frontMatter} language="yaml" />
+  return (
+    <div className="mb-3 overflow-x-auto border border-surface-border rounded-lg" data-markdown-front-matter="">
+      <table className="w-full border-collapse text-xs">
+        <tbody className="bg-surface-panel-alt">
+          {pairs.map(([key, value], index) => (
+            <tr key={`${key}-${index}`} className="border-b border-divider last:border-b-0">
+              <th scope="row" className="px-2 py-1.5 text-left font-semibold text-text-primary align-top whitespace-nowrap">{key}</th>
+              <td className="px-2 py-1.5 text-text-secondary align-top break-words">{value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
 function reactNodeText(node) {
   if (typeof node === 'string' || typeof node === 'number') return String(node)
@@ -77,10 +104,26 @@ export default function EditorMarkdownPreviewPane({
   monacoHidden = false,
   onToggleMonaco,
 }) {
+  const { t } = useRendererTranslation(['core'])
   const [previewNotice, setPreviewNotice] = useState('')
   const containerRef = useRef(null)
   const markdownRemarkPlugins = useMemo(() => getSharedMarkdownRemarkPlugins(), [])
-  const markdownRehypePlugins = useMemo(() => getSharedMarkdownRehypePlugins(), [])
+  const page = useMemo(() => splitMarkdownFrontMatter(markdownText), [markdownText])
+  const math = useMemo(() => prepareMarkdownMath(page.body), [page.body])
+  // The preview shows a formula's source until KaTeX has loaded, then typesets it.
+  const [mathPlugin, setMathPlugin] = useState(() => loadedMathRehypePlugin())
+  useEffect(() => {
+    if (!math.hasMath || mathPlugin) return undefined
+    let active = true
+    loadMathRehypePlugin().then((plugin) => { if (active && plugin) setMathPlugin(() => plugin) })
+    return () => { active = false }
+  }, [math.hasMath, mathPlugin])
+  // A fence outside the common languages is highlighted once its grammar loads.
+  const highlightPlugin = useHighlightRehypePlugin(page.body)
+  const markdownRehypePlugins = useMemo(
+    () => withMathRehypePlugin([highlightPlugin], math.hasMath ? mathPlugin : null),
+    [highlightPlugin, math.hasMath, mathPlugin],
+  )
 
   const scrollToAnchor = useCallback((anchor = '') => {
     const raw = String(anchor || '').trim()
@@ -190,7 +233,7 @@ export default function EditorMarkdownPreviewPane({
         const language = markdownCodeBlockLanguageFromPreChildren(children)
         const text = markdownCodeBlockTextFromPreChildren(children)
         return (
-          <CodeSnippetBlock
+          <FencedCodeBlock
             text={text}
             language={language}
           />
@@ -214,7 +257,9 @@ export default function EditorMarkdownPreviewPane({
       li({ children }) {
         return <li className="text-text-primary">{children}</li>
       },
-      blockquote({ children }) {
+      blockquote({ children, node }) {
+        const alertType = markdownAlertTypeOf(node)
+        if (alertType) return <MarkdownAlertBlock type={alertType}>{children}</MarkdownAlertBlock>
         return (
           <blockquote className="my-3 border-l-2 border-accent-muted pl-3 text-text-secondary italic">
             {children}
@@ -238,7 +283,7 @@ export default function EditorMarkdownPreviewPane({
         return <tbody className="bg-surface-panel-alt">{children}</tbody>
       },
       tr({ children }) {
-        return <tr className="border-b border-surface-border last:border-b-0">{children}</tr>
+        return <tr className="border-b border-divider last:border-b-0">{children}</tr>
       },
       th({ children }) {
         return <th className="px-2 py-1.5 text-left font-semibold text-text-primary">{children}</th>
@@ -274,62 +319,57 @@ export default function EditorMarkdownPreviewPane({
           return (
             <img
               src={safeSource}
-              alt={String(alt || 'Markdown image')}
+              alt={String(alt || t('core:liveUi.markdownImage'))}
               className="my-2 max-w-full rounded-lg border border-surface-border bg-surface-panel"
             />
           )
         }
         return (
           <div className="my-2 rounded-lg border border-info-border bg-info-bg px-3 py-2 text-xs text-info-soft">
-            Local workspace image preview will be supported in a follow-up.
+            {t('core:liveUi.localImageUnavailable')}
           </div>
         )
       },
     }
-  }, [currentFilePath, handleHrefNavigation, projectFolder])
+  }, [currentFilePath, handleHrefNavigation, projectFolder, t])
 
   return (
-    <div className="h-full min-h-0 w-full border-l border-surface-border bg-surface flex flex-col">
-      <div className="shrink-0 px-3 py-2 border-b border-surface-border text-[11px] text-text-muted flex items-center justify-between gap-2">
+    <div className="h-full min-h-0 w-full border-l border-divider bg-surface flex flex-col">
+      <div className="shrink-0 px-3 py-2 border-b border-divider text-[11px] text-text-muted flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           {typeof onToggleMonaco === 'function' && (
             <button
               type="button"
               onClick={onToggleMonaco}
-              title={monacoHidden ? 'Show editor' : 'Hide editor'}
-              aria-label={monacoHidden ? 'Show Monaco editor' : 'Hide Monaco editor'}
+              title={t(monacoHidden ? 'core:liveUi.showEditor' : 'core:liveUi.hideEditor')}
+              aria-label={t(monacoHidden ? 'core:liveUi.showEditor' : 'core:liveUi.hideEditor')}
               className="shrink-0 flex items-center justify-center rounded hover:bg-surface-panel transition-colors p-0.5 text-text-muted hover:text-text-primary"
             >
               {monacoHidden ? (
                 // chevrons pointing right → show editor on the left
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
-                  <polyline points="6 3 11 8 6 13" />
-                  <polyline points="2 3 7 8 2 13" />
-                </svg>
+                <Icon name="caret-double-right" size={14} />
               ) : (
                 // chevrons pointing left → hide editor (push it away)
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
-                  <polyline points="10 3 5 8 10 13" />
-                  <polyline points="14 3 9 8 14 13" />
-                </svg>
+                <Icon name="caret-double-left" size={14} />
               )}
             </button>
           )}
-          <span className="truncate">Markdown Preview</span>
+          <span className="truncate">{t('core:liveUi.markdownPreview')}</span>
         </div>
-        <span className="text-text-tertiary shrink-0">Ctrl/Cmd+Shift+V</span>
+        <span className="text-text-tertiary shrink-0">{primaryShortcut('Shift+V')}</span>
       </div>
       <div
         ref={containerRef}
         className="flex-1 min-h-0 overflow-auto px-4 py-3 text-sm leading-6 text-text-primary"
         data-ui="editor-markdown-preview-pane"
       >
+        {page.frontMatter && <FrontMatterBlock frontMatter={page.frontMatter} />}
         <ReactMarkdown
           remarkPlugins={markdownRemarkPlugins}
           rehypePlugins={markdownRehypePlugins}
           components={markdownComponents}
         >
-          {String(markdownText || '')}
+          {math.text}
         </ReactMarkdown>
       </div>
       {previewNotice && (

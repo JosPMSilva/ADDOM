@@ -53,7 +53,6 @@ test('anthropic strict profile applies hidden runtime overrides from a provider 
       anthropic: {
         defaultMaxOutputTokensOverride: '12000',
         toolResultBudgetCharsOverride: '18000',
-        oldToolResultPruningEnabled: false,
         promptPreflightHardGuardEnabled: false,
       },
     },
@@ -63,13 +62,9 @@ test('anthropic strict profile applies hidden runtime overrides from a provider 
   assert.equal(profile.family, 'anthropic')
   assert.equal(profile.defaultMaxOutputTokens, 12_000)
   assert.equal(profile.perToolOutputPreviewChars, 18_000)
-  assert.equal(profile.perTurnToolResultBudgetChars, 18_000)
-  assert.equal(profile.oldToolResultProtectChars, 18_000)
-  assert.equal(profile.oldToolResultPruningEnabled, false)
-  assert.equal(profile.oldToolResultPrune, 'disabled')
   assert.equal(profile.promptPreflightHardGuardEnabled, false)
   assert.equal(profile.localPreflightInputCeilingTokens, null)
-  assert.equal(profile.explorationToolBudgetMode, 'strict')
+  assert.equal(profile.explorationToolBudgetMode, 'relaxed')
   assert.equal(profile.adaptiveBudgetSource, 'fallback')
   assert.equal(profile.adaptiveBudgetConfidence, 'fallback')
   assert.equal(profile.adaptiveBudgetResolutionSource, 'fallback_profile')
@@ -98,8 +93,6 @@ test('anthropic learned medium-capacity profile derives an adaptive medium ceili
     assert.equal(profile.localPreflightInputCeilingTokens, 48_000)
     assert.equal(profile.explorationToolBudgetMode, 'moderate')
     assert.equal(profile.perToolOutputPreviewChars, 40_000)
-    assert.equal(profile.perTurnToolResultBudgetChars, 80_000)
-    assert.equal(profile.oldToolResultProtectChars, 32_000)
     assert.equal(profile.adaptiveBudgetSource, 'observed_headers')
     assert.equal(profile.adaptiveBudgetConfidence, 'observed_stable')
     assert.equal(profile.adaptiveBudgetScope, 'organization')
@@ -131,13 +124,30 @@ test('anthropic learned high-capacity profile derives a relaxed ceiling from obs
     assert.equal(profile.localPreflightInputCeilingTokens, 165_000)
     assert.equal(profile.explorationToolBudgetMode, 'relaxed')
     assert.equal(profile.perToolOutputPreviewChars, 50_000)
-    assert.equal(profile.perTurnToolResultBudgetChars, 100_000)
-    assert.equal(profile.oldToolResultProtectChars, 40_000)
     assert.equal(profile.adaptiveBudgetObservedInputTpm, 300_000)
     assert.equal(profile.adaptiveBudgetCapacityTier, 'very_high')
     assert.equal(profile.adaptiveBudgetResolutionSource, 'learned_profile')
     assert.equal(profile.adaptiveBudgetResolutionReason, 'observed_very_high_capacity')
     assert.equal(profile.adaptiveBudgetPreflightCeilingTokens, 165_000)
+  })
+})
+
+test('a high input rate limit lets a 1M-window model use its window, never more', async () => {
+  // A measured account limit: 5,000,000 input tokens per minute.
+  const learnedBudgetProfile = { profileSource: 'observed_headers', confidence: 'observed_stable', organizationId: 'org_big',
+    credentialFingerprint: 'sha256:big', inputTpmLimit: 5_000_000, lastObservedAt: RECENT_OBSERVED_AT }
+  await withMockedNow(RECENT_OBSERVED_NOW, async () => {
+    for (const modelId of ['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']) {
+      const profile = resolveProviderPromptBudgetProfile({ providerId: 'anthropic', modelId, learnedBudgetProfile })
+      assert.equal(profile.modelWindowTokens, 1_000_000, modelId)
+      assert.equal(profile.localPreflightInputCeilingTokens, 1_000_000, `${modelId}: bound by the window, not a flat 180k`)
+      assert.equal(profile.adaptiveBudgetPreflightCeilingTokens, 1_000_000)
+    }
+    const unknown = resolveProviderPromptBudgetProfile({ providerId: 'anthropic', modelId: 'claude-unlisted', learnedBudgetProfile })
+    assert.equal(unknown.localPreflightInputCeilingTokens, 180_000, 'an unknown window keeps the old fallback')
+    const manual = resolveProviderPromptBudgetProfile({ providerId: 'anthropic', modelId: 'claude-haiku-5-5',
+      learnedBudgetProfile: { ...learnedBudgetProfile, manualOverride: { localPreflightInputCeilingTokens: 3_000_000 } } })
+    assert.equal(manual.localPreflightInputCeilingTokens, 1_000_000, 'a manual ceiling is held to the window too')
   })
 })
 
@@ -172,7 +182,7 @@ test('anthropic learned profile keeps adaptive limits but marks stale observatio
   }
 })
 
-test('anthropic expired learned profile falls back to the conservative static profile', () => {
+test('anthropic expired learned profile leaves rate capacity unknown', () => {
   const nowMs = Date.UTC(2026, 3, 16, 12, 0, 0)
   const originalNow = Date.now
   Date.now = () => nowMs
@@ -194,8 +204,8 @@ test('anthropic expired learned profile falls back to the conservative static pr
 
     assert.equal(profile.adaptiveBudgetSource, 'fallback')
     assert.equal(profile.adaptiveBudgetConfidence, 'fallback')
-    assert.equal(profile.localPreflightInputCeilingTokens, 24_000)
-    assert.equal(profile.explorationToolBudgetMode, 'strict')
+    assert.equal(profile.localPreflightInputCeilingTokens, null)
+    assert.equal(profile.explorationToolBudgetMode, 'relaxed')
     assert.equal(profile.adaptiveBudgetResolutionSource, 'fallback_profile')
     assert.equal(profile.adaptiveBudgetResolutionReason, 'expired_observation')
   } finally {
@@ -203,7 +213,7 @@ test('anthropic expired learned profile falls back to the conservative static pr
   }
 })
 
-test('anthropic invalid learned profile falls back conservatively instead of trusting partial telemetry', () => {
+test('anthropic invalid learned profile leaves rate capacity unknown instead of inventing a limit', () => {
   const profile = resolveProviderPromptBudgetProfile({
     providerId: 'anthropic',
     modelId: 'claude-sonnet-4-6',
@@ -218,8 +228,8 @@ test('anthropic invalid learned profile falls back conservatively instead of tru
 
   assert.equal(profile.adaptiveBudgetSource, 'fallback')
   assert.equal(profile.adaptiveBudgetConfidence, 'fallback')
-  assert.equal(profile.localPreflightInputCeilingTokens, 24_000)
-  assert.equal(profile.explorationToolBudgetMode, 'strict')
+  assert.equal(profile.localPreflightInputCeilingTokens, null)
+  assert.equal(profile.explorationToolBudgetMode, 'relaxed')
   assert.equal(profile.adaptiveBudgetResolutionSource, 'fallback_profile')
   assert.equal(profile.adaptiveBudgetResolutionReason, 'invalid_observation')
 })
@@ -252,7 +262,6 @@ test('anthropic hidden runtime overrides can pin adaptive ceiling and exploratio
   assert.equal(profile.adaptiveBudgetPreflightCeilingTokens, 60_000)
   assert.equal(profile.explorationToolBudgetMode, 'relaxed')
   assert.equal(profile.perToolOutputPreviewChars, 50_000)
-  assert.equal(profile.perTurnToolResultBudgetChars, 100_000)
   assert.equal(profile.adaptiveBudgetResolutionSource, 'runtime_override')
   assert.equal(profile.adaptiveBudgetResolutionReason, 'runtime_override')
   assert.equal(profile.adaptiveBudgetRuntimeOverrideApplied, true)
@@ -281,13 +290,10 @@ test('openai moderate profile keeps defaults unless hidden overrides are explici
   assert.equal(defaultProfile.family, 'openai')
   assert.equal(defaultProfile.defaultMaxOutputTokens, null)
   assert.equal(defaultProfile.perToolOutputPreviewChars, 50_000)
-  assert.equal(defaultProfile.oldToolResultPruningEnabled, true)
   assert.equal(defaultProfile.promptPreflightHardGuardEnabled, true)
 
   assert.equal(overriddenProfile.defaultMaxOutputTokens, 9_000)
   assert.equal(overriddenProfile.perToolOutputPreviewChars, 24_000)
-  assert.equal(overriddenProfile.perTurnToolResultBudgetChars, 24_000)
-  assert.equal(overriddenProfile.oldToolResultProtectChars, 24_000)
   assert.equal(overriddenProfile.localPreflightInputCeilingTokens, null)
 })
 
@@ -305,9 +311,6 @@ test('generic remote profile resolves for non-special remote providers and accep
   assert.equal(profile.family, 'remote')
   assert.equal(profile.defaultMaxOutputTokens, 4_096)
   assert.equal(profile.perToolOutputPreviewChars, 12_000)
-  assert.equal(profile.perTurnToolResultBudgetChars, 12_000)
-  assert.equal(profile.oldToolResultProtectChars, 12_000)
-  assert.equal(profile.oldToolResultPruningEnabled, true)
   assert.equal(profile.promptPreflightHardGuardEnabled, true)
 })
 
@@ -323,6 +326,5 @@ test('local profile remains distinct and does not enable a remote preflight ceil
   assert.equal(profile.mode, 'execute')
   assert.equal(profile.defaultMaxOutputTokens, null)
   assert.equal(profile.localPreflightInputCeilingTokens, null)
-  assert.equal(profile.oldToolResultPruningEnabled, true)
   assert.equal(profile.promptPreflightHardGuardEnabled, true)
 })

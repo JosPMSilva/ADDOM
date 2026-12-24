@@ -1,7 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
-import OpenAI from 'openai'
+// The OpenAI SDK loads when this path first runs, not at startup (utils/lazy-require.mjs).
+import { lazyRequire } from '../utils/lazy-require.mjs'
+const loadOpenAI = lazyRequire('openai')
 import { resolveCachedAttachmentFilePath } from '../attachments/attachment-cache.mjs'
 import { getDb } from '../memory/db.mjs'
 import { createOpenAIAssetStore } from './openai-asset-service-store.mjs'
@@ -21,10 +23,7 @@ import {
   stringifyJson,
 } from './openai-asset-service-utils.mjs'
 import { createOpenAIAssetRemoteOperations } from './openai-asset-service-remote-ops.mjs'
-import {
-  createOpenAIExecutionAuthError,
-  resolveOpenAIExecutionAuth,
-} from '../openai-account/openai-execution-auth.mjs'
+import * as vault from '../vault.mjs'
 
 const OPENAI_PROVIDER_ID = 'openai'
 const OPENAI_FILE_PURPOSE = 'user_data'
@@ -37,9 +36,11 @@ const DEFAULT_VECTOR_STORE_POLL_INTERVAL_MS = 1_000
 
 let openAIAssetClientFactory = null
 
+// Files and vector stores serve hosted file_search, which only the API-key route has; the ChatGPT
+// plan token is accepted on POST /v1/responses alone (token-sharing preview limitations). So the
+// service always uses the saved API key, whichever route chats use.
 function buildOpenAIClient() {
-  const auth = resolveOpenAIExecutionAuth()
-  const resolvedApiKey = normalizeId(auth.apiKey)
+  const resolvedApiKey = normalizeId(vault.getKey(OPENAI_PROVIDER_ID))
   if (typeof openAIAssetClientFactory === 'function') {
     return openAIAssetClientFactory({
       apiKey: resolvedApiKey,
@@ -47,9 +48,9 @@ function buildOpenAIClient() {
     })
   }
   if (!resolvedApiKey) {
-    throw createOpenAIExecutionAuthError(auth)
+    throw new Error('Project Knowledge needs an OpenAI API key. Add one in Settings > Providers.')
   }
-  return new OpenAI({
+  return new (loadOpenAI().OpenAI)({
     apiKey: resolvedApiKey,
     ...(normalizeId(process.env.ADDOM_OPENAI_BASE_URL || process.env.OPENAI_BASE_URL)
       ? { baseURL: normalizeId(process.env.ADDOM_OPENAI_BASE_URL || process.env.OPENAI_BASE_URL) }

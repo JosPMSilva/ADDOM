@@ -1,112 +1,135 @@
 # ADDOM advanced settings
 # Uncomment only the keys you need. Invalid files are ignored as a whole.
+# Lines with "key = value" are settings; the line above each one says what it does and the allowed range.
+# ADDOM reads the file again when it changes. Restart ADDOM if a change does not show.
 
 [runtime]
+# Show each step of a running turn (tool calls, commands, agents) live in the chat.
 # live_execution_stream_enabled = true
-# per_thread_background_sessions = true
-
-[memory]
-# compression_enabled = true
-# compression_threshold = 50
-# compression_cooldown_ms = 120000
-# compression_max_per_hour = 4
-# compression_min_new_logs = 12
-# include_global_memory_in_context = false
-
-[terminal]
-# scrollback = 5000
-# paste_confirmation_line_threshold = 12
-
-[continuity]
-# enabled = true
-# architecture = "hybrid_tiered"
-# default_scope = "thread_only"
-# active_profile = "balanced"
-# latency_p95_target_ms = 300
-# max_continuity_packet_tokens = 7000
-# max_injected_facts = 18
-# drift_guard_enabled = true
-# invariant_checks_enabled = true
-# contradiction_checks_enabled = true
-# provider_chain_compaction_enabled = false
-# provider_truncation_enabled = false
-# provider_compaction_allowlist = ["openai"]
-
-[continuity.profiles.balanced]
-# packet_tokens_ratio = 0.14
-# output_reserve_ratio = 0.20
-# tool_reserve_ratio = 0.12
-# max_injected_facts = 16
-# max_source_refs = 18
-# inject_every_round = false
+# Keep a task list with notes for each thread. ADDOM shows it to the model on every request, so compaction never loses it, and shows it under the turn.
+# task_list_enabled = true
 
 [command_safety.install_sandbox]
+# Run package installs (npm, pip and similar) in a sandbox first.
 # enabled = false
+# The first install pass skips package install scripts.
 # ignore_scripts_first_pass = false
+# Sandbox to use: "auto", "docker", "wsl" or "none".
 # preferred_backend = "auto"
+# "strict" refuses the install when the sandbox cannot limit network access; "best_effort" runs it anyway.
 # network_enforcement_mode = "strict"
+# Package registries the sandbox may reach (host names, up to 50).
 # registry_allowlist = []
+# Package cache folders shared with the sandbox (up to 20).
 # cache_dirs = []
 
 [providers.openai.runtime]
+# OpenAI API key route.
+# How requests are sent: "responses_auto", "responses_stream" or "responses_websocket_experimental".
 # transport_mode = "responses_auto"
-# delegation_backend_preference = "auto"
+# When the WebSocket transport fails, retry over a normal stream.
 # websocket_fallback_to_stream = true
+# Over WebSocket, send a warm-up request before the first turn of a chat.
+# websocket_warmup_enabled = false
+# Reasoning summaries in the reply: "auto" or "none".
 # reasoning_summary = "auto"
-# reasoning_effort = "provider_default"
+# Answer length: "provider_default", "low", "medium" or "high".
 # text_verbosity = "provider_default"
+# Processing tier: "auto", "default", "flex" (cheaper, slower) or "priority" (faster, costs more).
 # service_tier = "auto"
+# Let OpenAI cache repeated prompt prefixes (cheaper input).
 # prompt_caching_enabled = true
+# How long OpenAI keeps that cache: "in_memory" (short) or "24h".
+# prompt_cache_retention = "in_memory"
+# Continue from the previous stored response instead of resending the whole chat.
 # use_previous_response_id = true
-# use_server_side_compaction = false
-# server_side_compaction_threshold_tokens = 0
-# codex_auto_thread_compaction_enabled = true
-# codex_auto_thread_compaction_token_limit = 0
-# allow_prompt_compaction_commands = false
-# allow_prompt_compaction_threshold_override = false
+# Continue from a stored OpenAI conversation object.
+# use_conversation_state = false
+# Largest answer, in tokens; 0 uses the model's default, values under 256 count as 256 (0-2000000).
+# default_max_output_tokens_override = 0
+# Tool output kept per result and per turn, in characters; 0 uses the model's default (0-2000000).
+# tool_result_budget_chars_override = 0
+# Check the prompt size before sending and keep it under the model's input limit.
+# prompt_preflight_hard_guard_enabled = true
+# Run requests in OpenAI background mode on models that support it (uses the stream transport).
+# enable_background_mode = false
+# How much page text hosted web search adds: "low", "medium" or "high".
 # web_search_context_size = "medium"
-# auto_create_project_vector_store = true
-# auto_attach_project_vector_store = true
+# Send your time zone with hosted web searches for local results.
+# web_search_approximate_location_enabled = false
+# Most results returned by hosted file search (1-50).
 # file_search_max_num_results = 8
+# Image format from hosted image generation: "webp", "png" or "jpeg".
+# image_generation_output_format = "webp"
+# Image quality: "auto", "low", "medium" or "high".
+# image_generation_quality = "medium"
 
 [providers.openai.hosted_tools]
-# enabled = false
-# enabled_tools = []
+# Tools that run on OpenAI's side. Web search is on by default; with an API key OpenAI bills each search.
+# Turn hosted tools on or off.
+# enabled = true
+# Which ones: "web_search", "file_search", "code_interpreter", "image_generation", "mcp", "shell", "apply_patch".
+# enabled_tools = ["web_search"]
 
 [providers.anthropic.runtime]
-# thinking_type = "disabled"
-# reasoning_effort = "provider_default"
-# use_context_management_compaction = false
-# context_management_compaction_threshold_tokens = 0
+# Anthropic API key route.
+# Largest answer, in tokens; 0 uses the model's default, values under 256 count as 256 (0-2000000).
+# default_max_output_tokens_override = 0
+# Tool output kept per result and per turn, in characters; 0 uses the model's default (0-2000000).
+# tool_result_budget_chars_override = 0
+# Check the prompt size before sending and keep it under the model's input limit.
+# prompt_preflight_hard_guard_enabled = true
 
 [providers.moonshot.runtime]
-# remote_tools_enabled = false
-# enabled_formula_uris = []
+# Largest answer, in tokens; 0 uses the model's default, values under 256 count as 256 (0-2000000).
+# default_max_output_tokens_override = 0
+# Tool output kept per result and per turn, in characters; 0 uses the model's default (0-2000000).
+# tool_result_budget_chars_override = 0
+# Check the prompt size before sending and keep it under the model's input limit.
+# prompt_preflight_hard_guard_enabled = true
 
 [attachment_text_extraction]
+# Convert attached documents (PDF, Word and similar) to text locally when a model cannot read the file.
 # enabled = false
+# Most characters taken from one attachment (500-200000).
 # max_chars_per_attachment = 12000
+# Most characters taken from all attachments in one message (2000-500000).
 # max_chars_per_turn = 60000
+# Most attachments converted per message (1-16).
 # max_attachments_per_turn = 4
+# Time allowed for one conversion, in milliseconds (2000-120000).
 # timeout_ms = 20000
 
-[model_catalog.openrouter]
-# default_visible = true
-
-[model_catalog.openrouter.filters]
-# reviewed_only = false
-# tools_only = false
-# reasoning_only = false
-# vision_only = false
+[model_catalog.paused_providers]
+# Groq, Perplexity and LM Studio are paused: hidden from the provider list, model pickers and agents.
+# Their keys and past threads are kept.
+# Show Groq again.
+# groq = false
+# Show Perplexity again.
+# perplexity = false
+# Show LM Studio again.
+# lmstudio = false
 
 [agents]
-# enabled = true
-# default_profile = "balanced"
-# fanout_confirmation_threshold = 5
-# max_live_agents = 8
-# max_depth = 4
-# max_descendants = 64
-# max_total_tokens = 400000
-# max_cost_usd = 75
-# max_duration_ms = 1800000
+# Agent delegation: the assistant hands parts of a task to helper agents.
+# Run time of one agent run, in milliseconds; 0 means no limit. At the limit the agent returns what it found (0-14400000).
+# max_duration_ms = 0
+# Allow saving your own multi-step agent pipelines.
 # custom_pipelines_enabled = false
+
+[agents.delegation]
+# Limits for one delegation (one delegate_tasks call) and each agent in it.
+# Model calls per agent turn; 0 means no cap. A cap keeps its last call for conclusions (0-200).
+# max_agent_calls = 0
+# Longest report one agent may return, in characters (500-500000).
+# max_output_chars = 100000
+# Loop guard: an agent that repeats the same tool calls this many rounds in a row is stopped (2-50).
+# max_identical_tool_rounds = 3
+# Loop guard: an agent that keeps reading the same things this many rounds in a row is stopped (2-50).
+# max_repeated_exploration_rounds = 8
+# Times a stopped agent is told to narrow its scope and go on before it fails (0-10).
+# max_loop_recovery_attempts = 1
+# Fail an agent whose cloud model sends nothing for this long, in milliseconds (5000-1800000).
+# stream_idle_timeout_ms = 1200000
+# Same for local models (Ollama, LM Studio) (5000-1800000).
+# local_stream_idle_timeout_ms = 1200000

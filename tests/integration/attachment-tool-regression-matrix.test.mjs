@@ -9,7 +9,7 @@ import {
 } from '../../src/common/attachments/attachment-support-policy.mjs'
 import { resolveProviderModelTransform } from '../../src/main/api-clients/provider-model-transform.mjs'
 import { resolveProviderToolSurface } from '../../src/main/chat/tool-surface-selection.mjs'
-import { resolveProviderModelAdapter } from '../../src/main/api-clients/provider-model-adapters.mjs'
+import { resolveProviderModelAdapter } from '../../src/common/api-clients/provider-model-adapters.mjs'
 
 function buildTools(names = []) {
   return Object.fromEntries(
@@ -18,7 +18,7 @@ function buildTools(names = []) {
 }
 
 test('attachment and tool matrix keeps attachment acceptance model-driven', () => {
-  const moonshot = resolveRegistryModel('moonshot', 'kimi-k2.6')?.model
+  const moonshot = resolveRegistryModel('moonshot', 'kimi-k3.1-pro')?.model
   const openai = resolveRegistryModel('openai', 'gpt-5.4')?.model
 
   const moonshotAttachment = resolveModelAttachmentSupport(moonshot)
@@ -50,7 +50,7 @@ test('attachment and tool matrix keeps attachment acceptance model-driven', () =
 test('attachment and tool matrix sanitizes unsupported tool-result media without breaking canonical tool history', () => {
   const transform = resolveProviderModelTransform({
     providerId: 'gemini',
-    modelId: 'gemini-2.5-pro',
+    modelId: 'gemini-4-carbon',
   })
   const normalized = transform.normalizeMessages({
     messages: [{
@@ -86,12 +86,7 @@ test('attachment and tool matrix keeps tool-surface gating model-aware by family
   const openaiHosted = resolveProviderToolSurface({
     adapterProfile: resolveProviderModelAdapter('openai', 'gpt-5.4'),
     addomTools: buildTools(['read_file', 'write_file']),
-    providerTools: buildTools(['web_search']),
-  })
-  const moonshotFormula = resolveProviderToolSurface({
-    adapterProfile: resolveProviderModelAdapter('moonshot', 'kimi-k2.6'),
-    addomTools: buildTools(['read_file']),
-    providerTools: buildTools(['moonshot_formula__web_search__search']),
+    providerTools: buildTools(['file_search']),
   })
   const perplexitySearch = resolveProviderToolSurface({
     adapterProfile: resolveProviderModelAdapter('perplexity', 'sonar-pro'),
@@ -105,7 +100,6 @@ test('attachment and tool matrix keeps tool-surface gating model-aware by family
   })
 
   assert.equal(openaiHosted.toolSurfaceKind, 'openai_hosted')
-  assert.equal(moonshotFormula.toolSurfaceKind, 'moonshot_formula')
   assert.equal(perplexitySearch.toolSurfaceKind, 'perplexity_search')
   assert.equal(generic.toolSurfaceKind, 'addom_native')
 })
@@ -114,7 +108,7 @@ test('openrouter matrix keeps provider-native source families on plain ADDOM-nat
   const openrouterMoonshot = resolveProviderToolSurface({
     adapterProfile: resolveProviderModelAdapter('openrouter', 'moonshotai/kimi-k2.5'),
     addomTools: buildTools(['read_file']),
-    providerTools: buildTools(['moonshot_formula__web_search__search']),
+    providerTools: buildTools(['remote_search']),
   })
   const openrouterPerplexity = resolveProviderToolSurface({
     adapterProfile: resolveProviderModelAdapter('openrouter', 'perplexity/sonar-pro'),

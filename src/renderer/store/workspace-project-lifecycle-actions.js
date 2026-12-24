@@ -1,6 +1,7 @@
 import useAppStore from './useAppStore.js'
 import useChatStore from './useChatStore.js'
 import useTerminalStore from './useTerminalStore.js'
+import useBackgroundHelperWakeStore from './useBackgroundHelperWakeStore.js'
 
 function normalizeId(value) {
   const id = String(value ?? '').trim()
@@ -20,6 +21,28 @@ export function createWorkspaceProjectLifecycleActions({
   const resolveWorkspaceApi = () => workspaceApi || globalThis.window?.addom?.workspace
 
   return {
+    // Ids of projects whose folder is gone. Read from disk, so it is never saved with the store.
+    missingProjectIds: {},
+
+    refreshProjectFolders: async () => {
+      const status = await resolveWorkspaceApi().projectFolderStatus()
+      const ids = Array.isArray(status?.missingProjectIds) ? status.missingProjectIds : []
+      const current = get().missingProjectIds
+      if (ids.length === Object.keys(current).length && ids.every((id) => current[id])) return
+      set({ missingProjectIds: Object.fromEntries(ids.map((id) => [id, true])) })
+    },
+
+    locateProjectFolder: async (projectId, { title = '' } = {}) => {
+      const id = normalizeId(projectId)
+      if (!id) return { ok: false }
+      const result = await resolveWorkspaceApi().locateProject(id, { title })
+      if (!result?.ok) return result || { ok: false }
+      if (id === normalizeId(get().activeProjectId)) useAppStore.getState().setProjectFolder(result.project.path)
+      await get().loadProjects()
+      await get().refreshProjectFolders()
+      return result
+    },
+
     restoreProjectToRecent: (projectId) => {
       const id = normalizeId(projectId)
       if (!id) return false
@@ -67,6 +90,15 @@ export function createWorkspaceProjectLifecycleActions({
 
       const state = get()
       const wasActive = id === normalizeId(state.activeProjectId)
+      const wakeStore = useBackgroundHelperWakeStore.getState()
+      const removedThreads = [
+        ...(Array.isArray(result?.removedThreadIds) ? result.removedThreadIds : []),
+        ...(wasActive && Array.isArray(state.threads) ? state.threads.map((row) => row?.id) : []),
+        ...(wasActive && state.activeThreadId ? [state.activeThreadId] : []),
+      ]
+      for (const tid of new Set(removedThreads.map((entry) => normalizeId(entry)).filter(Boolean))) {
+        wakeStore.forgetThread(tid)
+      }
       const nextPreferred = id === normalizeId(state.preferredProjectId) ? null : state.preferredProjectId
       const lifecycleState = {
         preferredProjectId: nextPreferred,

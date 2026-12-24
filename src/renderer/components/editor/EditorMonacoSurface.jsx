@@ -1,6 +1,7 @@
 import React from 'react'
+import '../../monaco-setup.js'
 import Editor from '@monaco-editor/react'
-import { useMonacoLoadGuard } from './MonacoLoadGuard.jsx'
+import { useMonacoLoadGuard } from './use-monaco-load-guard.jsx'
 
 export default function EditorMonacoSurface({
   path,

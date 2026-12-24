@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { formatTurnUserMessageForModel } from '../../src/common/chat/turn-user-message.mjs'
 
 import {
   __setOpenAIResponsesWebSocketStreamTimeoutMsForTests,
@@ -54,14 +55,12 @@ test('openai websocket runtime streams text and reasoning, then returns normaliz
     apiKey: 'sk-test',
     messages: [
       { role: 'system', content: 'You are ADDOM.' },
-      { role: 'user', content: 'Continue.' },
+      { role: 'user', content: formatTurnUserMessageForModel('Continue.') },
     ],
     options: {
       model: 'gpt-5.4',
       providerRuntimeSettings: {
         transportMode: 'responses_websocket_experimental',
-        useServerSideCompaction: true,
-        serverSideCompactionThresholdTokens: 180_000,
       },
       requestContext: {
         projectId: 'project-runtime',
@@ -97,22 +96,13 @@ test('openai websocket runtime streams text and reasoning, then returns normaliz
   })
   socket.emit('message', {
     data: JSON.stringify({
-      type: 'response.output_item.added',
-      item: {
-        type: 'compaction',
-        id: 'cmp_auto_ws_1',
-      },
-    }),
-  })
-  socket.emit('message', {
-    data: JSON.stringify({
       type: 'response.completed',
       response: {
         id: 'resp_ws_1',
         model: 'gpt-5.4',
         status: 'completed',
         output_text: 'Hello',
-        output: [{ type: 'compaction', id: 'cmp_auto_ws_1' }],
+        output: [],
         usage: {
           input_tokens: 10,
           output_tokens: 4,
@@ -133,8 +123,6 @@ test('openai websocket runtime streams text and reasoning, then returns normaliz
   assert.equal(payload.providerResponseMeta.websocketPooledConnection, true)
   assert.equal(payload.providerResponseMeta.websocketReusedConnection, false)
   assert.equal(payload.providerResponseMeta.websocketReuseMode, 'thread_socket_fresh')
-  assert.equal(payload.providerResponseMeta.autoCompactionApplied, true)
-  assert.deepEqual(payload.providerResponseMeta.autoCompactionIds, ['cmp_auto_ws_1'])
 })
 
 test('openai websocket runtime resets stale timeout when progress keeps arriving', async () => {
@@ -145,7 +133,7 @@ test('openai websocket runtime resets stale timeout when progress keeps arriving
     apiKey: 'sk-test',
     messages: [
       { role: 'system', content: 'You are ADDOM.' },
-      { role: 'user', content: 'Continue.' },
+      { role: 'user', content: formatTurnUserMessageForModel('Continue.') },
     ],
     options: {
       model: 'gpt-5.4',
@@ -197,7 +185,7 @@ test('openai websocket runtime fails stale after silence following initial progr
     apiKey: 'sk-test',
     messages: [
       { role: 'system', content: 'You are ADDOM.' },
-      { role: 'user', content: 'Continue.' },
+      { role: 'user', content: formatTurnUserMessageForModel('Continue.') },
     ],
     options: {
       model: 'gpt-5.4',
@@ -255,7 +243,7 @@ test('openai websocket runtime can warm request state before creating the genera
     apiKey: 'sk-test',
     messages: [
       { role: 'system', content: 'You are ADDOM.' },
-      { role: 'user', content: 'Continue.' },
+      { role: 'user', content: formatTurnUserMessageForModel('Continue.') },
     ],
     options: {
       model: 'gpt-5.4',
@@ -270,8 +258,9 @@ test('openai websocket runtime can warm request state before creating the genera
   const warmupPayload = JSON.parse(socket.sent[0])
   assert.equal(warmupPayload.type, 'response.create')
   assert.equal(warmupPayload.generate, false)
+  assert.equal(warmupPayload.instructions, undefined)
   assert.deepEqual(warmupPayload.input, [
-    { type: 'message', role: 'system', content: 'You are ADDOM.' },
+    { type: 'message', role: 'developer', content: 'You are ADDOM.' },
   ])
 
   socket.emit('message', {
@@ -291,7 +280,7 @@ test('openai websocket runtime can warm request state before creating the genera
   assert.equal(createPayload.type, 'response.create')
   assert.equal(createPayload.previous_response_id, 'resp_warmup_1')
   assert.deepEqual(createPayload.input, [
-    { type: 'message', role: 'user', content: 'Continue.' },
+    { type: 'message', role: 'user', content: formatTurnUserMessageForModel('Continue.') },
   ])
 
   socket.emit('message', {
@@ -354,8 +343,9 @@ test('openai websocket runtime can warm request state for simple custom-tool tur
   const warmupPayload = JSON.parse(socket.sent[0])
   assert.equal(warmupPayload.generate, false)
   assert.equal(warmupPayload.tools?.[0]?.name, 'read_file')
+  assert.equal(warmupPayload.instructions, undefined)
   assert.deepEqual(warmupPayload.input, [
-    { type: 'message', role: 'system', content: 'You are ADDOM.' },
+    { type: 'message', role: 'developer', content: 'You are ADDOM.' },
   ])
 
   socket.emit('message', {
@@ -415,7 +405,7 @@ test('openai websocket runtime reconnects once when the connection limit is reac
     apiKey: 'sk-test',
     messages: [
       { role: 'system', content: 'You are ADDOM.' },
-      { role: 'user', content: 'Continue.' },
+      { role: 'user', content: formatTurnUserMessageForModel('Continue.') },
     ],
     options: {
       model: 'gpt-5.4',
@@ -485,7 +475,7 @@ test('openai websocket runtime reconnects once when the socket closes before a t
     apiKey: 'sk-test',
     messages: [
       { role: 'system', content: 'You are ADDOM.' },
-      { role: 'user', content: 'Continue.' },
+      { role: 'user', content: formatTurnUserMessageForModel('Continue.') },
     ],
     options: {
       model: 'gpt-5.4',
@@ -541,7 +531,7 @@ test('openai websocket runtime retries up to 6 times before surfacing reconnect 
     apiKey: 'sk-test',
     messages: [
       { role: 'system', content: 'You are ADDOM.' },
-      { role: 'user', content: 'Continue.' },
+      { role: 'user', content: formatTurnUserMessageForModel('Continue.') },
     ],
     options: {
       model: 'gpt-5.4',
@@ -613,7 +603,7 @@ test('openai websocket runtime keeps reconnects inside a single turn timeout bud
 
     const streamPromise = createExperimentalOpenAIResponsesWebSocketStream({
       apiKey: 'sk-test',
-      messages: [{ role: 'user', content: 'Continue.' }],
+      messages: [{ role: 'user', content: formatTurnUserMessageForModel('Continue.') }],
       options: {
         model: 'gpt-5.4',
         providerRuntimeSettings: {

@@ -11,15 +11,15 @@ const INTENT_ORDER = Object.freeze([
 
 const INTENT_NARROWING_POLICY = Object.freeze({
   exploration_only: Object.freeze({
-    preferExposed: Object.freeze(['read_file', 'view_file_range', 'grep_file', 'search_code', 'find_files', 'list_directory']),
+    preferExposed: Object.freeze(['read_file', 'file_outline', 'grep_file', 'search_code', 'find_files', 'list_directory']),
     hideByDefault: Object.freeze([]),
   }),
   targeted_edit: Object.freeze({
-    preferExposed: Object.freeze(['read_file', 'view_file_range', 'edit_file', 'write_file']),
+    preferExposed: Object.freeze(['read_file', 'file_outline', 'edit_file', 'write_file']),
     hideByDefault: Object.freeze(['apply_patch']),
   }),
   full_rewrite: Object.freeze({
-    preferExposed: Object.freeze(['read_file', 'view_file_range', 'write_file']),
+    preferExposed: Object.freeze(['read_file', 'file_outline', 'write_file']),
     hideByDefault: Object.freeze(['apply_patch', 'edit_file']),
   }),
   command_execution: Object.freeze({
@@ -79,8 +79,12 @@ function flattenUserTextContent(content) {
     .trim()
 }
 
+// A reply that does not restate the task ("continue", "powershell", "yes, the second one") still
+// belongs to the earlier request, so that request decides which tools the turn needs.
 function isRetryLikeUserMessage(text = '') {
-  return /^(?:retry|try again|again|continue|go ahead|do it|run it|rerun|resend)\b/i.test(String(text || '').trim())
+  const value = String(text || '').trim()
+  if (/^(?:retry|try again|again|continue|carry on|keep going|proceed|go ahead|do it|run it|rerun|resend)\b/i.test(value)) return true
+  return value.length <= 60 && value.split(/\s+/).length <= 8
 }
 
 function extractRecentUserText({ userMessage = '', history = [] } = {}) {

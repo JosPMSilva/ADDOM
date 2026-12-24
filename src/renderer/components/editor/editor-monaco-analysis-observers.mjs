@@ -10,6 +10,7 @@ import {
   normalizeProblemMarkers,
 } from './editor-monaco-helpers.mjs'
 import { registerEditorServiceLanguageProviders } from './editor-monaco-language-providers.mjs'
+import { readMonacoDocumentOutline } from './editor-monaco-document-outline.mjs'
 import {
   EMPTY_SERVICE_STATE,
   buildEditorServicePayload,
@@ -18,10 +19,15 @@ import {
   normalizeEditorServiceState,
 } from './editor-monaco-service-helpers.mjs'
 
+// Open views per model: one file can show in both editor groups on one model, and its markers and
+// the tab's problems, outline and service state belong to the file until its last view closes.
+const openViewsByModelUri = new Map()
+
 export function attachMonacoAnalysisObservers({
   editor,
   monaco,
   model,
+  documentSymbolProviders,
   projectFolder,
   tabFilePath,
   tabLanguage,
@@ -31,6 +37,8 @@ export function attachMonacoAnalysisObservers({
   onEditorApiChange,
   onServiceStateChange,
 }) {
+  const modelUri = String(model.uri)
+  openViewsByModelUri.set(modelUri, (openViewsByModelUri.get(modelUri) || 0) + 1)
   let inlineProviderDisposable = createInlineProviderDisposable()
   let languageProvidersDisposable = registerEditorServiceLanguageProviders({
     monaco,
@@ -50,6 +58,7 @@ export function attachMonacoAnalysisObservers({
   let outlineSeq = 0
   let outlineInFlight = false
   let rerunOutlineAfterCurrent = false
+  let symbolProviderListener = null
   let outlineState = emptyOutlineState()
   let latestOutlineItems = []
   let serviceState = EMPTY_SERVICE_STATE
@@ -163,6 +172,25 @@ export function attachMonacoAnalysisObservers({
     }
   }
 
+  // Re-read the outline once Monaco registers a document-symbol provider for this model, the
+  // way Monaco's own outline listens to its provider registry. The TypeScript mode fires the
+  // registry change before it stores its worker (monaco-editor esm/vs/languages/features/
+  // typescript/tsMode.js, setupTypeScript), so the read starts on the next microtask.
+  const readWhenSymbolProviderExists = () => {
+    if (disposed || !documentSymbolProviders.has(model)) return
+    symbolProviderListener?.dispose()
+    symbolProviderListener = null
+    queueMicrotask(() => {
+      if (!disposed) scheduleOutline(true)
+    })
+  }
+
+  const waitForSymbolProvider = () => {
+    if (symbolProviderListener || !documentSymbolProviders) return
+    symbolProviderListener = documentSymbolProviders.onDidChange(readWhenSymbolProviderExists)
+    readWhenSymbolProviderExists()
+  }
+
   const runOutline = async () => {
     if (outlineInFlight) {
       rerunOutlineAfterCurrent = true
@@ -174,6 +202,23 @@ export function attachMonacoAnalysisObservers({
     const seq = ++outlineSeq
     emitOutline({ supported: true, loading: true, reason: 'loading', message: '', available: outlineState.available })
 
+    const emitBundledOutline = async () => {
+      const outline = await readMonacoDocumentOutline(monaco, model, documentSymbolProviders)
+      if (disposed || seq !== outlineSeq) return true
+      if (outline?.loading) {
+        latestOutlineItems = []
+        emitOutline({ ...outline, activeId: null })
+        waitForSymbolProvider()
+        return true
+      }
+      if (outline?.available) {
+        latestOutlineItems = outline.items
+        const position = editor.getPosition()
+        emitOutline({ ...outline, activeId: position ? findActiveOutlineSymbolId(latestOutlineItems, model.getOffsetAt(position)) : null })
+        return true
+      }
+      return false
+    }
     try {
       const api = getEditorServiceApi()
       const payload = buildEditorServicePayload({
@@ -184,6 +229,7 @@ export function attachMonacoAnalysisObservers({
         tabLanguage,
       })
       if (!api || !payload) {
+        if (await emitBundledOutline()) return
         latestOutlineItems = []
         emitOutline({
           supported: true,
@@ -206,6 +252,7 @@ export function attachMonacoAnalysisObservers({
       const outline = result?.outline && typeof result.outline === 'object'
         ? result.outline
         : result
+      if (!outline?.available && await emitBundledOutline()) return
       const items = Array.isArray(outline?.items) ? outline.items : []
       latestOutlineItems = items
 
@@ -219,6 +266,7 @@ export function attachMonacoAnalysisObservers({
       })
     } catch (error) {
       if (disposed || seq !== outlineSeq) return
+      if (await emitBundledOutline()) return
       latestOutlineItems = []
       emitOutline({
         supported: true,
@@ -334,7 +382,7 @@ export function attachMonacoAnalysisObservers({
 
   scheduleDiagnostics(true)
   scheduleOutline(true)
-  const d1 = model.onDidChangeContent(() => scheduleDiagnostics(false))
+  const d1 = model.onDidChangeContent(() => { scheduleDiagnostics(false); scheduleOutline(false) })
   const d2 = model.onDidChangeLanguage(() => {
     scheduleDiagnostics(true)
     scheduleOutline(true)
@@ -372,8 +420,16 @@ export function attachMonacoAnalysisObservers({
     d2.dispose()
     d3.dispose()
     d4.dispose()
+    symbolProviderListener?.dispose()
     inlineProviderDisposable.dispose()
     languageProvidersDisposable.dispose()
+    onEditorApiChange?.(null)
+    const views = (openViewsByModelUri.get(modelUri) || 1) - 1
+    if (views > 0) {
+      openViewsByModelUri.set(modelUri, views)
+      return
+    }
+    openViewsByModelUri.delete(modelUri)
     try {
       clearCustomLintMarkers(monaco, model)
     } catch {
@@ -381,7 +437,6 @@ export function attachMonacoAnalysisObservers({
     }
     onProblemsChange?.([])
     onOutlineChange?.(emptyOutlineState())
-    onEditorApiChange?.(null)
     onServiceStateChange?.(EMPTY_SERVICE_STATE)
   })
 }

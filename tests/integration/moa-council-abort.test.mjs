@@ -3,14 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 import { executeCouncil, resolveCouncilMembers } from '../../src/main/moa/council-mode.mjs'
-
-const councilSource = fs.readFileSync(
-  path.join(process.cwd(), 'src/main/ipc-handlers/council.mjs'),
-  'utf8',
-)
 
 const roles = [
   { id: 'role_a', name: 'Security Reviewer', providerId: 'openai', model: 'gpt-5.4' },
@@ -23,29 +17,11 @@ const extendedRoles = [
   { id: 'role_d', name: 'Documentation Writer', providerId: 'openai', model: 'gpt-5.4-mini' },
 ]
 
-function createIpcMainHandleMock() {
-  const handlers = new Map()
-  return {
-    handle(channel, handler) {
-      handlers.set(String(channel || ''), handler)
-    },
-    async invoke(channel, ...args) {
-      const handler = handlers.get(String(channel || ''))
-      if (!handler) throw new Error(`No handler for ${channel}`)
-      return await handler(...args)
-    },
-  }
-}
-
 const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-council-hardening-'))
 process.env.ADDOM_USER_DATA_PATH = userDataPath
 
 test.after(() => {
   try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
-})
-
-test('council handler passes AbortController signal into executeCouncil', () => {
-  assert.match(councilSource, /abortSignal:\s*controller\.signal/)
 })
 
 test('executeCouncil returns aborted when the signal is already aborted', async () => {
@@ -156,41 +132,4 @@ test('executeCouncil excludes non-completed members even if they produced partia
   assert.equal(result.memberOutputs.length, 2)
   assert.match(String(result.synthesisPrompts?.userPrompt || ''), /Finding A/)
   assert.doesNotMatch(String(result.synthesisPrompts?.userPrompt || ''), /Partial failure text/)
-})
-
-test('council start returns an executionId immediately and exposes status polling', async () => {
-  const ipcMain = createIpcMainHandleMock()
-  const councilModule = await import(`${pathToFileURL(path.resolve('src/main/ipc-handlers/council.mjs')).href}?council-start=${Date.now()}`)
-  const settingsModule = await import(`${pathToFileURL(path.resolve('src/main/settings.mjs')).href}?council-settings=${Date.now()}`)
-  try {
-    await settingsModule.setSettingsPatch({ moaRoles: roles })
-    councilModule.registerCouncilHandlers(ipcMain)
-
-    const started = await ipcMain.invoke('v1:council:start', {
-      sender: { isDestroyed: () => true },
-    }, {
-      instruction: 'Review the project.',
-      projectFolder: process.cwd(),
-    })
-    assert.equal(started.ok, true)
-    assert.equal(typeof started.executionId, 'string')
-    assert.equal(started.status, 'running')
-
-    const firstStatus = await ipcMain.invoke('v1:council:get-status', {}, {
-      executionId: started.executionId,
-    })
-    assert.equal(firstStatus.ok, true)
-
-    let terminal = firstStatus
-    for (let attempt = 0; attempt < 80; attempt += 1) {
-      if (['completed', 'failed', 'aborted'].includes(String(terminal.status || ''))) break
-      await new Promise((resolve) => setTimeout(resolve, 20))
-      terminal = await ipcMain.invoke('v1:council:get-status', {}, {
-        executionId: started.executionId,
-      })
-    }
-    assert.equal(['completed', 'failed', 'aborted'].includes(String(terminal.status || '')), true)
-  } finally {
-    // settings temp root cleaned by test.after hook
-  }
 })

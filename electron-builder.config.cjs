@@ -1,5 +1,6 @@
 const path = require('path')
 const pkg = require('./package.json')
+const { PSEUDO_UI_LOCALE, SHIPPED_UI_LOCALES } = require('./src/common/i18n/locale-config.mjs')
 
 const OFFICIAL_GITHUB_UPDATE_PROVIDER = Object.freeze({
   provider: 'github',
@@ -15,6 +16,9 @@ const MICROSOFT_STORE_APPX = Object.freeze({
   capabilities: ['runFullTrust'],
   displayName: 'ADDOM',
   identityName: 'JosPMSilva.Addom',
+  languages: ['en-US', ...SHIPPED_UI_LOCALES
+    .filter((locale) => locale !== 'en' && locale !== PSEUDO_UI_LOCALE)
+    .sort()],
   publisher: 'CN=931991DE-381E-4CC4-92BD-C38FE9044DA5',
   publisherDisplayName: 'JosPMSilva',
   setBuildNumber: false,

@@ -3,12 +3,15 @@ import {
   deleteOpenAIProjectLocalAssets,
   deleteOpenAIProjectRemoteAssets,
 } from '../api-clients/openai-asset-service.mjs'
+import { deleteBrowserSnapshots } from '../tools/browser-snapshot-store.mjs'
+import { deleteTurnStateLedgersForThreads } from '../api-clients/provider-turn-state.mjs'
+import { deleteThreadFileRevisionContexts } from '../tools/file-revision-context.mjs'
+import { deleteThreadProjectContext } from '../chat/project-context.mjs'
 import {
   cleanupProjectAttachments,
   cleanupThreadAttachments,
 } from './workspace-store-cleanup.mjs'
 import {
-  markProjectGlobalProvenanceRemoved,
   markThreadRecoveryProvenanceDeleted,
 } from './workspace-lifecycle-memory.mjs'
 import {
@@ -22,13 +25,6 @@ import {
 
 function deleteRowsForThread(db, table, threadId) {
   return Number(db.prepare(`DELETE FROM ${table} WHERE thread_id = ?`).run(threadId).changes || 0)
-}
-
-function deleteRowsForThreadIfTableExists(db, table, threadId) {
-  const exists = db.prepare(`
-    SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?
-  `).get(table)
-  return exists ? deleteRowsForThread(db, table, threadId) : 0
 }
 
 function deleteRowsForProjectOrThreads(db, table, projectColumn, projectValue, threadIds = []) {
@@ -53,13 +49,6 @@ function deleteRowsForThreads(db, table, threadIds = []) {
   return Number(result.changes || 0)
 }
 
-function deleteRowsForThreadsIfTableExists(db, table, threadIds = []) {
-  const exists = db.prepare(`
-    SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?
-  `).get(table)
-  return exists ? deleteRowsForThreads(db, table, threadIds) : 0
-}
-
 function removeProjectDatabaseState(db, project) {
   const projectId = String(project.id || '').trim()
   const projectPath = String(project.path || '').trim()
@@ -67,40 +56,24 @@ function removeProjectDatabaseState(db, project) {
     .all(projectId)
     .map((row) => String(row.id || '').trim())
     .filter(Boolean)
-  const recovery = markProjectGlobalProvenanceRemoved(db, {
-    projectId,
-    projectName: project.name,
-    projectPath,
-  })
   const cleanup = {
     artifacts: Number(db.prepare('DELETE FROM artifacts WHERE project = ?').run(projectPath).changes || 0),
     attachments: deleteRowsForProjectOrThreads(db, 'chat_attachments', 'project_id', projectId, threadIds),
     backgroundJobs: deleteRowsForProjectOrThreads(db, 'openai_background_jobs', 'project_id', projectId, threadIds),
-    continuityFacts: deleteRowsForProjectOrThreads(db, 'continuity_facts', 'project', projectPath, threadIds),
-    continuityInvariants: deleteRowsForProjectOrThreads(db, 'continuity_invariants', 'project', projectPath, threadIds),
-    continuitySnapshots: deleteRowsForProjectOrThreads(db, 'continuity_snapshots', 'project', projectPath, threadIds),
-    continuityState: deleteRowsForProjectOrThreads(db, 'thread_continuity_state', 'project', projectPath, threadIds),
-    continuityTurns: deleteRowsForProjectOrThreads(db, 'thread_continuity_turns', 'project', projectPath, threadIds),
     agentRuns: deleteRowsForProjectOrThreads(db, 'agent_runs', 'project_id', projectId, threadIds),
-    legacyAgentBackups: deleteRowsForThreadsIfTableExists(
-      db,
-      'moa_transactions_legacy_backup_v21',
-      threadIds,
-    ),
     openAIThreadState: deleteRowsForProjectOrThreads(db, 'openai_thread_state', 'project_id', projectId, threadIds),
-    projectMemory: Number(db.prepare(`
-      DELETE FROM nodes
-      WHERE scope != 'global' AND (project = ? OR origin_project_id = ?)
-    `).run(projectPath, projectId).changes || 0),
+    turnStateLedgers: deleteTurnStateLedgersForThreads(threadIds),
+    browserSnapshots: deleteBrowserSnapshots(threadIds, db),
+    projectContext: deleteThreadProjectContext(threadIds, db),
     terminalArchives: deleteRowsForProjectOrThreads(db, 'terminal_session_archive', 'project', projectPath, threadIds),
   }
+  deleteThreadFileRevisionContexts(threadIds)
   cleanup.providerAssets = deleteOpenAIProjectLocalAssets(projectId)
   cleanup.events = deleteRowsForThreads(db, 'chat_events', threadIds)
   cleanup.threads = Number(db.prepare('DELETE FROM chat_threads WHERE project_id = ?').run(projectId).changes || 0)
-  cleanup.agentMemory = Number(db.prepare('DELETE FROM moa_agent_memory WHERE project_id = ?').run(projectId).changes || 0)
   cleanup.projects = Number(db.prepare('DELETE FROM workspace_projects WHERE id = ?').run(projectId).changes || 0)
   if (cleanup.projects !== 1) throw new Error('Project removal did not delete the workspace project.')
-  return { cleanup, projectId, projectPath, recovery, threadIds }
+  return { cleanup, projectId, projectPath, threadIds }
 }
 
 function deleteThreadDatabaseState(db, { threadId, threadTitle, deletedAt }) {
@@ -116,20 +89,14 @@ function deleteThreadDatabaseState(db, { threadId, threadTitle, deletedAt }) {
   })
   const cleanup = {
     backgroundJobs: deleteRowsForThread(db, 'openai_background_jobs', threadId),
-    continuityFacts: deleteRowsForThread(db, 'continuity_facts', threadId),
-    continuityInvariants: deleteRowsForThread(db, 'continuity_invariants', threadId),
-    continuitySnapshots: deleteRowsForThread(db, 'continuity_snapshots', threadId),
-    continuityState: deleteRowsForThread(db, 'thread_continuity_state', threadId),
-    continuityTurns: deleteRowsForThread(db, 'thread_continuity_turns', threadId),
     agentRuns: deleteRowsForThread(db, 'agent_runs', threadId),
-    legacyAgentBackups: deleteRowsForThreadIfTableExists(
-      db,
-      'moa_transactions_legacy_backup_v21',
-      threadId,
-    ),
     openAIThreadState: deleteRowsForThread(db, 'openai_thread_state', threadId),
+    turnStateLedgers: deleteTurnStateLedgersForThreads([threadId]),
+    browserSnapshots: deleteBrowserSnapshots([threadId], db),
+    projectContext: deleteThreadProjectContext([threadId], db),
     terminalArchives: deleteRowsForThread(db, 'terminal_session_archive', threadId),
   }
+  deleteThreadFileRevisionContexts([threadId])
   const providerFiles = db.prepare(`
     UPDATE provider_files
     SET thread_id = '', attachment_id = '', updated_at = ?
@@ -239,7 +206,6 @@ export async function removeWorkspaceProject(projectId) {
     deletedProjectPath: result.projectPath,
     cleanup: result.cleanup,
     remoteCleanup,
-    recovery: result.recovery,
     attachmentCleanup: await cleanupProjectAttachments(normalizedProjectId),
   }
 }

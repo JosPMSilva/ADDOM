@@ -11,33 +11,10 @@ export function toCamelCase(parts = []) {
 }
 
 export function mapCostFieldToPricingKey(fieldName = '') {
+  if (trimString(fieldName).toLowerCase() === 'size') return ''
   const parts = trimString(fieldName).toLowerCase().split('_').filter(Boolean)
   if (parts.length === 0) return ''
   return `${toCamelCase(parts)}UsdPer1M`
-}
-
-export function parsePromptTierBounds(tierId = '') {
-  const normalized = trimString(tierId).toLowerCase()
-  const overMatch = normalized.match(/(?:^|_)over_(\d+)k(?:$|_)/)
-  if (overMatch) {
-    return {
-      minPromptTokens: (Number(overMatch[1]) * 1000) + 1,
-      maxPromptTokens: null,
-    }
-  }
-
-  const upToMatch = normalized.match(/(?:^|_)(?:up_to|upto|under|through)_(\d+)k(?:$|_)/)
-  if (upToMatch) {
-    return {
-      minPromptTokens: null,
-      maxPromptTokens: Number(upToMatch[1]) * 1000,
-    }
-  }
-
-  return {
-    minPromptTokens: null,
-    maxPromptTokens: null,
-  }
 }
 
 export function buildBasePricing(cost = null) {
@@ -53,37 +30,23 @@ export function buildBasePricing(cost = null) {
   return Object.keys(pricing).length > 0 ? pricing : null
 }
 
-export function buildPricingTiers(cost = null) {
-  if (!cost || typeof cost !== 'object' || Array.isArray(cost)) return []
+// The v1 context_over_200k compatibility key duplicates a tier and loses its
+// actual threshold. Only the tiers array describes the price bands.
+export function buildPricingTiers(cost) {
+  if (!Array.isArray(cost?.tiers)) return []
   const tiers = []
-  for (const [tierId, tierValue] of Object.entries(cost)) {
-    if (!tierValue || typeof tierValue !== 'object' || Array.isArray(tierValue)) continue
-    const tier = {
-      id: trimString(tierId),
-      ...parsePromptTierBounds(tierId),
-    }
-    for (const [key, value] of Object.entries(tierValue)) {
-      if (key === 'notes') continue
-      if (!Number.isFinite(value)) continue
-      const pricingKey = mapCostFieldToPricingKey(key)
-      if (!pricingKey) continue
-      tier[pricingKey] = Number(value)
-    }
-    if (trimString(tierValue?.notes)) {
-      tier.notes = trimString(tierValue.notes)
-    }
-    if (
-      Object.keys(tier).some((key) => key !== 'id' && key !== 'minPromptTokens' && key !== 'maxPromptTokens' && key !== 'notes')
-    ) {
-      tiers.push(tier)
-    }
+  for (const { tier, ...prices } of cost.tiers) {
+    if (tier?.type !== 'context' || !Number.isFinite(tier.size)) continue
+    const pricing = buildBasePricing(prices)
+    if (!pricing) continue
+    tiers.push({
+      id: `context_${tier.inclusive ? 'from' : 'over'}_${tier.size}`,
+      minPromptTokens: tier.inclusive ? tier.size : tier.size + 1,
+      maxPromptTokens: null,
+      ...pricing,
+    })
   }
-
-  return tiers.sort((left, right) => {
-    const leftMin = Number.isFinite(left?.minPromptTokens) ? Number(left.minPromptTokens) : -1
-    const rightMin = Number.isFinite(right?.minPromptTokens) ? Number(right.minPromptTokens) : -1
-    return leftMin - rightMin
-  })
+  return tiers.sort((left, right) => left.minPromptTokens - right.minPromptTokens)
 }
 
 export function buildPricingFromRawCost(cost = null) {

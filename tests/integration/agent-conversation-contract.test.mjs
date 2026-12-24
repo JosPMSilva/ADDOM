@@ -11,7 +11,7 @@ import {
   validateAgentTurn,
 } from '../../src/common/agents/agent-conversation-contract.mjs'
 import { createAgentConversationRepository } from '../../src/main/agents/agent-conversation-repository.mjs'
-import { runMigrations, SCHEMA_VERSION } from '../../src/main/memory/db-migrations.mjs'
+import { runMigrations } from '../../src/main/memory/db-migrations.mjs'
 import {
   makeAgentAttempt,
   makeAgentEventDraft,
@@ -120,26 +120,15 @@ function promotionSnapshot(overrides = {}) {
   }
 }
 
-function createV23Database() {
+function createDatabase() {
   const db = new Database(':memory:')
   db.pragma('foreign_keys = ON')
   runMigrations(db)
-  db.exec(`
-    DROP TABLE agent_attempt_turn_bindings;
-    DROP TABLE agent_node_conversation_bindings;
-    DROP TABLE agent_promotion_snapshots;
-    DROP TABLE agent_mailbox_entries;
-    DROP TABLE agent_messages;
-    DROP TABLE agent_turns;
-    DROP TABLE agent_conversations;
-    DROP TABLE agent_conversation_legacy_forensics;
-  `)
-  db.pragma('user_version = 23')
   seedAgentWorkspace(db)
   return db
 }
 
-function seedLegacyRun(db) {
+function seedRun(db) {
   const store = createAgentEventStore(db)
   store.append(makeAgentEventDraft('agent_run_created', {
     policyProfileId: 'high',
@@ -163,99 +152,6 @@ function seedLegacyRun(db) {
   )
 }
 
-function seedHistoricalChildConversation(db) {
-  const store = createAgentEventStore(db)
-  const child = makeAgentNode({ id: 'agent_child', status: 'completed' })
-  const attempt = makeAgentAttempt('agent_child', { status: 'completed' })
-  store.append(makeAgentEventDraft('agent_spawned', {
-    spawnRequestId: 'spawn_agent_child',
-    childNodeId: child.id,
-    node: child,
-  }, {
-    nodeId: child.id,
-    attemptId: null,
-    eventId: 'event_agent_child_spawned',
-    idempotencyKey: 'run_01:agent-child-spawned',
-  }))
-  store.append(makeAgentEventDraft('agent_started', {
-    attemptId: attempt.id,
-    node: child,
-    attempt,
-  }, {
-    nodeId: child.id,
-    attemptId: attempt.id,
-    eventId: 'event_agent_child_started',
-    idempotencyKey: 'run_01:agent-child-started',
-  }))
-  for (const [eventId, kind, payload, sequence] of [
-    ['legacy_child_commentary', 'agent_commentary_delta', { text: '[object Object]' }, 3],
-    ['legacy_child_final', 'agent_final_message', {
-      text: 'Historical conclusion.',
-      finalDocument: { parts: [
-        { kind: 'markdown', text: 'Historical conclusion.', appendOrder: 1 },
-        { kind: 'citation', text: '\nSource: migration fixture.', appendOrder: 2 },
-      ] },
-    }, 4],
-  ]) {
-    const segment = {
-      eventId,
-      runId: 'run_01',
-      nodeId: child.id,
-      attemptId: attempt.id,
-      kind,
-      payload,
-      runSequence: sequence,
-      nodeSequence: sequence,
-      createdAt: NOW + sequence,
-    }
-    db.prepare(`
-      INSERT INTO agent_transcript_segments (
-        event_id, run_id, node_id, attempt_id, kind, run_sequence, node_sequence,
-        segment_json, content_hash, source_sequence_start, source_sequence_end, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      eventId, 'run_01', child.id, attempt.id, kind, sequence, sequence,
-      JSON.stringify(segment), `legacy-${eventId}`, sequence, sequence, NOW + sequence,
-    )
-  }
-
-  const grandchild = makeAgentNode({
-    id: 'agent_grandchild', parentNodeId: child.id, depth: 2,
-    branchPath: ['agent_root', child.id, 'agent_grandchild'], status: 'completed',
-  })
-  const grandchildAttempt = makeAgentAttempt(grandchild.id, {
-    parentAttemptId: attempt.id, status: 'completed',
-  })
-  store.append(makeAgentEventDraft('agent_spawned', {
-    spawnRequestId: 'spawn_agent_grandchild', childNodeId: grandchild.id, node: grandchild,
-  }, {
-    nodeId: grandchild.id, parentNodeId: child.id, attemptId: null,
-    eventId: 'event_agent_grandchild_spawned', idempotencyKey: 'run_01:agent-grandchild-spawned',
-  }))
-  store.append(makeAgentEventDraft('agent_started', {
-    attemptId: grandchildAttempt.id, node: grandchild, attempt: grandchildAttempt,
-  }, {
-    nodeId: grandchild.id, parentNodeId: child.id, attemptId: grandchildAttempt.id,
-    eventId: 'event_agent_grandchild_started', idempotencyKey: 'run_01:agent-grandchild-started',
-  }))
-  const final = {
-    eventId: 'legacy_grandchild_final', runId: 'run_01', nodeId: grandchild.id,
-    attemptId: grandchildAttempt.id, kind: 'agent_final_message',
-    payload: { text: 'Nested historical conclusion.' },
-    runSequence: 7, nodeSequence: 3, createdAt: NOW + 7,
-  }
-  db.prepare(`
-    INSERT INTO agent_transcript_segments (
-      event_id, run_id, node_id, attempt_id, kind, run_sequence, node_sequence,
-      segment_json, content_hash, source_sequence_start, source_sequence_end, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    final.eventId, final.runId, final.nodeId, final.attemptId, final.kind,
-    final.runSequence, final.nodeSequence, JSON.stringify(final), 'legacy-grandchild-final',
-    final.runSequence, final.runSequence, final.createdAt,
-  )
-}
-
 test('versioned conversation records validate explicit identity, provenance, ordering, and terminal timestamps', () => {
   assert.equal(validateAgentConversation(conversation()).id, 'conversation_01')
   assert.equal(validateAgentTurn(turn()).sequence, 1)
@@ -272,49 +168,10 @@ test('versioned conversation records validate explicit identity, provenance, ord
   )
 })
 
-test('current schema migrates historical child data into canonical conversations and quarantines object sentinels', () => {
-  const db = createV23Database()
-  try {
-    seedLegacyRun(db)
-    seedHistoricalChildConversation(db)
-    assert.equal(Number(db.pragma('user_version', { simple: true })), 23)
-    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'agent_conversations'").get().count, 0)
-
-    runMigrations(db)
-
-    assert.equal(SCHEMA_VERSION, 29)
-    assert.equal(Number(db.pragma('user_version', { simple: true })), SCHEMA_VERSION)
-    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM agent_node_conversation_bindings').get().count, 2)
-    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM agent_attempt_turn_bindings').get().count, 2)
-    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM agent_messages').get().count, 2)
-    const migrated = createAgentConversationRepository(db).getConversationProjection(
-      db.prepare('SELECT conversation_id FROM agent_node_conversation_bindings WHERE node_id = ?').get('agent_child').conversation_id,
-    )
-    assert.deepEqual(migrated.messages[0].contentParts.map((part) => part.text), [
-      'Historical conclusion.',
-      'Source: migration fixture.',
-    ])
-    const grandchildConversation = createAgentConversationRepository(db).getConversationProjection(
-      db.prepare('SELECT conversation_id FROM agent_node_conversation_bindings WHERE node_id = ?').get('agent_grandchild').conversation_id,
-    )
-    assert.equal(grandchildConversation.conversation.parentConversationId, migrated.conversation.id)
-    assert.equal(grandchildConversation.conversation.creatorTurnId, migrated.turns[0].id)
-    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM agent_conversation_legacy_forensics').get().count, 1)
-    assert.equal(db.prepare('SELECT reason FROM agent_conversation_legacy_forensics').get().reason, 'invalid_object_sentinel')
-    assert.deepEqual(
-      createAgentConversationRepository(db).getMigrationExpectation(),
-      { fromSchemaVersion: 23, toSchemaVersion: 27, backupRequired: true, rollback: 'restore_backup_with_prior_binary' },
-    )
-  } finally {
-    db.close()
-  }
-})
-
 test('conversation repository appends ordered idempotent records, binds new ownership, projects safely, and cascades', () => {
-  const db = createV23Database()
+  const db = createDatabase()
   try {
-    seedLegacyRun(db)
-    runMigrations(db)
+    seedRun(db)
     const repository = createAgentConversationRepository(db)
 
     assert.throws(() => repository.createConversation(conversation()), /nodeId is required/i)
@@ -354,10 +211,38 @@ test('conversation repository appends ordered idempotent records, binds new owne
   }
 })
 
-test('conversation bindings are foreign-key owned and reject cross-project node scope', () => {
-  const db = createV23Database()
+test('authoritative worker attempt cancellation closes its durable pending tool batch atomically', async () => {
+  const { registerAgentContextOwner } = await import('../../src/main/chat/continuity/context-owner-store.mjs')
+  const { createWorkerContextSources } = await import('../../src/main/chat/continuity/worker-context-sources.mjs')
+  const { readContinuitySources } = await import('../../src/main/chat/continuity/recorded-source-store.mjs')
+  const { pendingSourceEventIds } = await import('../../src/main/chat/continuity/context-source-policy.mjs')
+  const db = createDatabase()
   try {
-    seedLegacyRun(db)
+    seedRun(db)
+    const repository = createAgentConversationRepository(db)
+    repository.createConversation(conversation(), { nodeId: 'agent_root' })
+    repository.createTurn(turn())
+    repository.bindAttempt({ attemptId: 'attempt_agent_root_1', turnId: 'agent_turn_01' })
+    const owner = registerAgentContextOwner({ conversationId: 'conversation_01', rootThreadId: 'thread_01', db })
+    createWorkerContextSources({ ownerId: owner.id, turnId: 'agent_turn_01', db }).captureToolCall({ id: 'pending', name: 'read_file', input: {} })
+    db.exec(`CREATE TEMP TRIGGER reject_worker_closure BEFORE INSERT ON continuity_event_sources
+      WHEN json_extract(NEW.source_json,'$.meta.toolClosure') IS NOT NULL
+      BEGIN SELECT RAISE(ABORT, 'fixture worker closure failure'); END`)
+    assert.throws(() => repository.closeTurnForAttempt({ attemptId: 'attempt_agent_root_1', status: 'cancelled' }), /fixture worker closure failure/)
+    assert.equal(repository.getConversationProjection('conversation_01').turns[0].status, turn().status)
+    db.exec('DROP TRIGGER reject_worker_closure')
+    repository.closeTurnForAttempt({ attemptId: 'attempt_agent_root_1', status: 'cancelled' })
+    repository.closeTurnForAttempt({ attemptId: 'attempt_agent_root_1', status: 'cancelled' })
+    const sources = readContinuitySources({ threadId: owner.id, db }).sources
+    assert.deepEqual(pendingSourceEventIds(sources), [])
+    assert.equal(sources.filter(s => s.meta?.toolClosure).length, 1)
+    assert.equal(repository.getConversationProjection('conversation_01').turns[0].status, 'cancelled')
+  } finally { db.close() }
+})
+
+test('conversation bindings are foreign-key owned and reject cross-project node scope', () => {
+  const db = createDatabase()
+  try {
     db.prepare(`
       INSERT INTO workspace_projects (
         id, path, name, created_at, last_opened_at, last_worked_at, last_provider, last_model
@@ -367,7 +252,7 @@ test('conversation bindings are foreign-key owned and reject cross-project node 
       INSERT INTO chat_threads (id, project_id, title, created_at, updated_at, last_viewed_at)
       VALUES (?, ?, ?, ?, ?, ?)
     `).run('thread_02', 'project_02', 'Other project', NOW, NOW, NOW)
-    runMigrations(db)
+    seedRun(db)
     const repository = createAgentConversationRepository(db)
 
     assert.throws(
@@ -389,10 +274,9 @@ test('conversation bindings are foreign-key owned and reject cross-project node 
 })
 
 test('idempotency keys reject conflicting message and mailbox payloads', () => {
-  const db = createV23Database()
+  const db = createDatabase()
   try {
-    seedLegacyRun(db)
-    runMigrations(db)
+    seedRun(db)
     const repository = createAgentConversationRepository(db)
     repository.createConversation(conversation(), { nodeId: 'agent_root' })
     repository.createTurn(turn())

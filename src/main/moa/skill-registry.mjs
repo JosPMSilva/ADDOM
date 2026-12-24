@@ -185,17 +185,10 @@ export function skillToRole(skill, overrides = {}) {
         name,
         providerId,
         model,
-        canWriteFiles: false,
+        canWriteFiles: skill.suggestedCanWriteFiles === true,
         systemPrompt: clean(skill.defaultSystemPrompt).slice(0, 2000),
         templateId: clean(skill.id),
         templateVersion: skill.version || 1,
         templateLabel: clean(skill.label),
     }
-}
-
-/**
- * Invalidate the cached catalog (useful after importing new skills).
- */
-export function invalidateSkillCache() {
-    // Built-ins are immutable during an app session; local skills are read per call.
 }

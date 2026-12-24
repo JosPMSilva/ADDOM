@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react'
 import useSettingsStore from '../../store/useSettingsStore.js'
+import { useSettingsTranslator } from './settings-panel-ui-utils.mjs'
 
 export default function useSettingsOpenAIAssetsMcp({
   activeProjectId,
   showSettingsAlert,
   requestAppConfirm,
 }) {
+  const t = useSettingsTranslator(['settings', 'core'])
   const openAIProjectAssets = useSettingsStore((s) => s.openAIProjectAssets)
   const openAIMcpServers = useSettingsStore((s) => s.openAIMcpServers)
   const refreshOpenAIProjectAssetsFromStore = useSettingsStore((s) => s.refreshOpenAIProjectAssets)
@@ -365,24 +367,24 @@ export default function useSettingsOpenAIAssetsMcp({
 
   const handleRefreshOpenAIProjectAssets = useCallback(async () => {
     if (!activeProjectId) {
-      await showSettingsAlert('Project Required', 'No active project selected.', 'warning')
+      await showSettingsAlert(t('settings:blocks.dataReset.feedback.projectRequired.title'), t('settings:blocks.openAiKnowledgeBase.noActiveProjectSelected'), 'warning')
       return
     }
     try {
       await withOpenAIAssetAction(() => refreshOpenAIProjectAssets(true))
     } catch (err) {
-      await showSettingsAlert('Refresh Failed', `Failed to refresh Project knowledge: ${err.message}`, 'danger')
+      await showSettingsAlert(t('settings:blocks.openAiKnowledgeBase.feedback.failedTitle'), t('settings:blocks.openAiKnowledgeBase.feedback.refreshFailed', { error: err.message }), 'danger')
     }
-  }, [activeProjectId, refreshOpenAIProjectAssets, showSettingsAlert, withOpenAIAssetAction])
+  }, [activeProjectId, refreshOpenAIProjectAssets, showSettingsAlert, withOpenAIAssetAction, t])
 
   const handleEnsureOpenAIProjectVectorStore = useCallback(async () => {
     const openaiAssetsApi = window?.addom?.openaiAssets
     if (!openaiAssetsApi || typeof openaiAssetsApi.ensureProjectVectorStore !== 'function') {
-      await showSettingsAlert('Project Knowledge Unavailable', 'Project knowledge APIs are unavailable.', 'danger')
+      await showSettingsAlert(t('settings:blocks.openAiKnowledgeBase.feedback.unavailableTitle'), t('settings:blocks.openAiKnowledgeBase.feedback.apisUnavailable'), 'danger')
       return
     }
     if (!activeProjectId) {
-      await showSettingsAlert('Project Required', 'No active project selected.', 'warning')
+      await showSettingsAlert(t('settings:blocks.dataReset.feedback.projectRequired.title'), t('settings:blocks.openAiKnowledgeBase.noActiveProjectSelected'), 'warning')
       return
     }
     try {
@@ -391,23 +393,23 @@ export default function useSettingsOpenAIAssetsMcp({
         await refreshOpenAIProjectAssets(true)
       })
     } catch (err) {
-      await showSettingsAlert('Project Knowledge Failed', `Failed to prepare Project knowledge: ${err.message}`, 'danger')
+      await showSettingsAlert(t('settings:blocks.openAiKnowledgeBase.feedback.failedTitle'), t('settings:blocks.openAiKnowledgeBase.feedback.prepareFailed', { error: err.message }), 'danger')
     }
-  }, [activeProjectId, refreshOpenAIProjectAssets, showSettingsAlert, withOpenAIAssetAction])
+  }, [activeProjectId, refreshOpenAIProjectAssets, showSettingsAlert, withOpenAIAssetAction, t])
 
   const handleUploadOpenAIFiles = useCallback(async () => {
     const dialogApi = window?.addom?.dialog
     const openaiAssetsApi = window?.addom?.openaiAssets
     if (!dialogApi || typeof dialogApi.openFiles !== 'function' || !openaiAssetsApi || typeof openaiAssetsApi.uploadFiles !== 'function') {
-      await showSettingsAlert('Project Knowledge Unavailable', 'Project knowledge file upload APIs are unavailable.', 'danger')
+      await showSettingsAlert(t('settings:blocks.openAiKnowledgeBase.feedback.unavailableTitle'), t('settings:blocks.openAiKnowledgeBase.feedback.uploadUnavailable'), 'danger')
       return
     }
     if (!activeProjectId) {
-      await showSettingsAlert('Project Required', 'No active project selected.', 'warning')
+      await showSettingsAlert(t('settings:blocks.dataReset.feedback.projectRequired.title'), t('settings:blocks.openAiKnowledgeBase.noActiveProjectSelected'), 'warning')
       return
     }
     try {
-      const filePaths = await dialogApi.openFiles()
+      const filePaths = await dialogApi.openFiles({ title: t('settings:blocks.openAiKnowledgeBase.actions.uploadFiles') })
       const normalizedPaths = Array.isArray(filePaths)
         ? filePaths.map((value) => String(value || '').trim()).filter(Boolean)
         : []
@@ -427,30 +429,31 @@ export default function useSettingsOpenAIAssetsMcp({
         await refreshOpenAIProjectAssets(true)
       })
     } catch (err) {
-      await showSettingsAlert('Upload Failed', `Failed to upload Project knowledge files: ${err.message}`, 'danger')
+      await showSettingsAlert(t('settings:blocks.openAiKnowledgeBase.feedback.failedTitle'), t('settings:blocks.openAiKnowledgeBase.feedback.uploadFailed', { error: err.message }), 'danger')
     }
   }, [
     activeProjectId,
     refreshOpenAIProjectAssets,
     showSettingsAlert,
     withOpenAIAssetAction,
+    t,
   ])
 
   const handleAttachOpenAIProjectFiles = useCallback(async () => {
     const openaiAssetsApi = window?.addom?.openaiAssets
     if (!openaiAssetsApi || typeof openaiAssetsApi.attachFilesToProjectVectorStore !== 'function') {
-      await showSettingsAlert('Project Knowledge Unavailable', 'Project knowledge APIs are unavailable.', 'danger')
+      await showSettingsAlert(t('settings:blocks.openAiKnowledgeBase.feedback.unavailableTitle'), t('settings:blocks.openAiKnowledgeBase.feedback.apisUnavailable'), 'danger')
       return
     }
     if (!activeProjectId) {
-      await showSettingsAlert('Project Required', 'No active project selected.', 'warning')
+      await showSettingsAlert(t('settings:blocks.dataReset.feedback.projectRequired.title'), t('settings:blocks.openAiKnowledgeBase.noActiveProjectSelected'), 'warning')
       return
     }
     const assetIds = Array.isArray(openAIProjectAssets?.files)
       ? openAIProjectAssets.files.map((row) => String(row?.id || '').trim()).filter(Boolean)
       : []
     if (assetIds.length === 0) {
-      await showSettingsAlert('No Files', 'No uploaded Project knowledge files are available for attachment.', 'warning')
+      await showSettingsAlert(t('settings:blocks.openAiKnowledgeBase.feedback.noFilesTitle'), t('settings:blocks.openAiKnowledgeBase.emptyFiles'), 'warning')
       return
     }
     try {
@@ -462,7 +465,7 @@ export default function useSettingsOpenAIAssetsMcp({
         await refreshOpenAIProjectAssets(true)
       })
     } catch (err) {
-      await showSettingsAlert('Attach Failed', `Failed to attach files to Project knowledge: ${err.message}`, 'danger')
+      await showSettingsAlert(t('settings:blocks.openAiKnowledgeBase.feedback.failedTitle'), t('settings:blocks.openAiKnowledgeBase.feedback.attachFailed', { error: err.message }), 'danger')
     }
   }, [
     activeProjectId,
@@ -470,19 +473,20 @@ export default function useSettingsOpenAIAssetsMcp({
     refreshOpenAIProjectAssets,
     showSettingsAlert,
     withOpenAIAssetAction,
+    t,
   ])
 
   const handleRemoveOpenAIProjectAsset = useCallback(async (assetId) => {
     const openaiAssetsApi = window?.addom?.openaiAssets
     if (!openaiAssetsApi || typeof openaiAssetsApi.removeProjectAsset !== 'function') {
-      await showSettingsAlert('Project Knowledge Unavailable', 'Project knowledge APIs are unavailable.', 'danger')
+      await showSettingsAlert(t('settings:blocks.openAiKnowledgeBase.feedback.unavailableTitle'), t('settings:blocks.openAiKnowledgeBase.feedback.apisUnavailable'), 'danger')
       return
     }
     const confirmed = await requestAppConfirm({
-      title: 'Remove Project Knowledge File',
-      message: 'Delete this remote OpenAI file and remove it from Project knowledge?\n\nThis also removes the file from project retrieval.',
-      confirmLabel: 'Delete File',
-      cancelLabel: 'Cancel',
+      title: t('settings:blocks.openAiKnowledgeBase.feedback.removeTitle'),
+      message: t('settings:blocks.openAiKnowledgeBase.feedback.removeMessage'),
+      confirmLabel: t('settings:blocks.openAiKnowledgeBase.feedback.removeConfirm'),
+      cancelLabel: t('core:common.cancel'),
       tone: 'danger',
     })
     if (!confirmed) return
@@ -492,25 +496,25 @@ export default function useSettingsOpenAIAssetsMcp({
         await refreshOpenAIProjectAssets(true)
       })
     } catch (err) {
-      await showSettingsAlert('Delete Failed', `Failed to remove the Project knowledge file: ${err.message}`, 'danger')
+      await showSettingsAlert(t('settings:blocks.openAiKnowledgeBase.feedback.failedTitle'), t('settings:blocks.openAiKnowledgeBase.feedback.removeFailed', { error: err.message }), 'danger')
     }
-  }, [refreshOpenAIProjectAssets, requestAppConfirm, showSettingsAlert, withOpenAIAssetAction])
+  }, [refreshOpenAIProjectAssets, requestAppConfirm, showSettingsAlert, withOpenAIAssetAction, t])
 
   const handleDeleteOpenAIProjectVectorStore = useCallback(async () => {
     const openaiAssetsApi = window?.addom?.openaiAssets
     if (!openaiAssetsApi || typeof openaiAssetsApi.deleteProjectVectorStore !== 'function') {
-      await showSettingsAlert('Project Knowledge Unavailable', 'Project knowledge APIs are unavailable.', 'danger')
+      await showSettingsAlert(t('settings:blocks.openAiKnowledgeBase.feedback.unavailableTitle'), t('settings:blocks.openAiKnowledgeBase.feedback.apisUnavailable'), 'danger')
       return
     }
     if (!activeProjectId) {
-      await showSettingsAlert('Project Required', 'No active project selected.', 'warning')
+      await showSettingsAlert(t('settings:blocks.dataReset.feedback.projectRequired.title'), t('settings:blocks.openAiKnowledgeBase.noActiveProjectSelected'), 'warning')
       return
     }
     const confirmed = await requestAppConfirm({
-      title: 'Reset Project Knowledge',
-      message: 'Reset Project knowledge for this project?\n\nUploaded files remain in OpenAI storage unless you remove them individually.',
-      confirmLabel: 'Reset Project Knowledge',
-      cancelLabel: 'Cancel',
+      title: t('settings:blocks.openAiKnowledgeBase.actions.deleteVectorStore'),
+      message: t('settings:blocks.openAiKnowledgeBase.feedback.resetMessage'),
+      confirmLabel: t('settings:blocks.openAiKnowledgeBase.actions.deleteVectorStore'),
+      cancelLabel: t('core:common.cancel'),
       tone: 'danger',
     })
     if (!confirmed) return
@@ -520,9 +524,9 @@ export default function useSettingsOpenAIAssetsMcp({
         await refreshOpenAIProjectAssets(true)
       })
     } catch (err) {
-      await showSettingsAlert('Delete Failed', `Failed to reset Project knowledge: ${err.message}`, 'danger')
+      await showSettingsAlert(t('settings:blocks.openAiKnowledgeBase.feedback.failedTitle'), t('settings:blocks.openAiKnowledgeBase.feedback.resetFailed', { error: err.message }), 'danger')
     }
-  }, [activeProjectId, refreshOpenAIProjectAssets, requestAppConfirm, showSettingsAlert, withOpenAIAssetAction])
+  }, [activeProjectId, refreshOpenAIProjectAssets, requestAppConfirm, showSettingsAlert, withOpenAIAssetAction, t])
 
   return {
     openAIProjectAssets,

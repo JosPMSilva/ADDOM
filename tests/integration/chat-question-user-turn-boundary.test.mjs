@@ -65,7 +65,6 @@ test('runToolCallBatchForRound stops the turn after approved question_user', asy
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
       extractPrefixedMetaFromResultText: () => ({}),
-      buildToolRecoveryPrompt: () => '',
       recordInspectedPathForTurn: () => {},
     },
   })
@@ -73,6 +72,5 @@ test('runToolCallBatchForRound stops the turn after approved question_user', asy
   assert.equal(result.shouldBreakRoundLoop, true)
   assert.match(String(result.questionUserRequest?.assistantText || ''), /Need input:/)
   assert.match(String(result.questionUserRequest?.assistantText || ''), /Which path should be edited\?/)
-  assert.match(String(result.questionUserRequest?.assistantText || ''), /Reply with your choice or provide the missing detail/)
   assert.deepEqual(executedToolNames, ['question_user'])
 })

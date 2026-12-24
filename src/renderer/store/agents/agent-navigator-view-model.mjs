@@ -1,5 +1,6 @@
 import { nodeKey, presentationKey, scopeKey, TERMINAL_STATUSES } from './agent-run-normalizers.mjs'
-import { ATTENTION_PRIORITY } from './agent-run-selectors.mjs'
+import { agentConversationIdentity, ATTENTION_PRIORITY } from './agent-run-selectors.mjs'
+import { agentCutOffReason, agentDisplayStatus } from './agent-display-status.mjs'
 
 export const NAVIGATOR_VIRTUALIZE_MIN_ROWS = 40
 export const DEFAULT_COMPLETED_BATCH_SIZE = 5
@@ -37,13 +38,6 @@ function collectRunNodes(state, run) {
   return rows
 }
 
-function conversationIdentity(node) {
-  const conversationId = String(node?.conversationId || '').trim()
-  return conversationId
-    ? `conversation:${conversationId}`
-    : `node:${String(node?.runId || '')}:${String(node?.id || '')}`
-}
-
 function compareCreated(left, right) {
   return Number(left?.createdAt || 0) - Number(right?.createdAt || 0)
     || String(left?.id || '').localeCompare(String(right?.id || ''))
@@ -52,6 +46,8 @@ function compareCreated(left, right) {
 function compareLatest(left, right) {
   return Number(right?.finishedAt || right?.startedAt || right?.createdAt || 0)
     - Number(left?.finishedAt || left?.startedAt || left?.createdAt || 0)
+    || Number(right?.startedAt || right?.createdAt || 0) - Number(left?.startedAt || left?.createdAt || 0)
+    || Number(right?.createdAt || 0) - Number(left?.createdAt || 0)
     || String(right?.id || '').localeCompare(String(left?.id || ''))
 }
 
@@ -62,7 +58,7 @@ function compareLatest(left, right) {
  */
 function collectConversationGroups(state, runs) {
   const nodes = runs.flatMap((run) => collectRunNodes(state, run))
-  const identityByNodeId = new Map(nodes.map((node) => [node.id, conversationIdentity(node)]))
+  const identityByNodeId = new Map(nodes.map((node) => [node.id, agentConversationIdentity(node)]))
   const grouped = new Map()
   for (const node of nodes) {
     const identityKey = identityByNodeId.get(node.id)
@@ -78,6 +74,9 @@ function collectConversationGroups(state, runs) {
       .filter((node) => !TERMINAL_STATUSES.has(node.status))
       .sort(compareLatest)[0]
       || group.members.slice().sort(compareLatest)[0]
+    group.displayStatus = agentDisplayStatus(group.statusSource, state.attemptsById?.[group.statusSource.attemptId])
+    const attempt = state.attemptsById?.[group.statusSource.attemptId] || null
+    group.cutOffReason = agentCutOffReason(group.statusSource, attempt)
     group.parentIdentityKey = null
     for (const member of group.members) {
       const parentIdentityKey = identityByNodeId.get(member.parentNodeId) || null
@@ -130,9 +129,8 @@ function buildRow(group, { section, depth, expanded, selected, hasChildren, hidd
   const statusSource = group.statusSource
   const terminal = TERMINAL_STATUSES.has(statusSource.status)
   const capability = node.capabilitySnapshot || {}
-  const timestamp = Number(
-    statusSource.finishedAt || statusSource.startedAt || statusSource.createdAt || node.createdAt || 0,
-  )
+  const startedAt = Number(statusSource.startedAt || statusSource.createdAt || 0)
+  const endedAt = terminal ? Number(statusSource.finishedAt || 0) : Number(now)
   return {
     key: group.identityKey,
     runId: node.runId,
@@ -142,12 +140,18 @@ function buildRow(group, { section, depth, expanded, selected, hasChildren, hidd
     section,
     depth,
     indent: Math.min(depth, MAX_NAVIGATOR_INDENT),
-    label: node.roleLabel || node.taskSummary || node.id,
+    label: statusSource.metadata?.agentDefinition?.label || node.metadata?.agentDefinition?.label || node.roleLabel || node.taskSummary || node.id,
+    providerId: statusSource.providerId || node.providerId,
+    modelId: statusSource.modelId || node.modelId,
+    metadata: statusSource.metadata || node.metadata,
+    localModelWaitReason: statusSource.localModelWaitReason || null,
+    exclusiveUsage: statusSource.exclusiveUsage,
     preview: terminal
       ? statusSource.errorSummary || statusSource.resultSummary || statusSource.taskSummary || ''
       : statusSource.taskSummary || '',
-    status: statusSource.status,
-    attentionStatus: attentionOf(statusSource.status),
+    status: group.displayStatus,
+    cutOffReason: group.cutOffReason || '',
+    attentionStatus: attentionOf(group.displayStatus),
     selected,
     expanded,
     hasChildren,
@@ -155,7 +159,7 @@ function buildRow(group, { section, depth, expanded, selected, hasChildren, hidd
     hiddenAttentionStatus: hidden.attentionStatus,
     opaque: capability.mode === 'provider_opaque',
     visibilityReason: capability.visibilityReason || null,
-    ageMs: timestamp > 0 ? Math.max(0, Number(now) - timestamp) : null,
+    durationMs: startedAt > 0 && endedAt > 0 ? Math.max(0, endedAt - startedAt) : null,
   }
 }
 
@@ -189,7 +193,7 @@ function hiddenSummary(forest, group) {
     count += 1
     attentionStatus = higherAttention(
       attentionStatus,
-      attentionOf(descendant.statusSource.status),
+      attentionOf(descendant.displayStatus),
     )
     stack.push(...(forest.childrenByParent.get(descendant.identityKey) || []))
   }
@@ -275,11 +279,14 @@ export function selectAgentNavigatorModel(state, { projectId, threadId, now = Da
     }, rows)
     doneBranches.push({
       finishedAt: Number(group.statusSource.finishedAt || 0),
+      failed: rows.some((row) => row.status === 'failed' || row.hiddenAttentionStatus === 'failed'),
       rows,
     })
   }
 
-  doneBranches.sort((left, right) => right.finishedAt - left.finishedAt)
+  // A failure the header counts is never behind "Show more": failed branches
+  // come first, then the most recently finished.
+  doneBranches.sort((left, right) => (Number(right.failed) - Number(left.failed)) || (right.finishedAt - left.finishedAt))
   const visibleBatch = Math.max(batchSize, DEFAULT_COMPLETED_BATCH_SIZE)
   const done = doneBranches.slice(0, visibleBatch).flatMap((branch) => branch.rows)
   const visibleRowCount = active.length + done.length
@@ -289,6 +296,8 @@ export function selectAgentNavigatorModel(state, { projectId, threadId, now = Da
     done,
     runIds: runs.map((run) => run.id),
     doneTotal: doneBranches.length,
+    // The heading counts every finished agent, subagents included, not only the top-level branches.
+    doneAgentCount: groups.filter((group) => sectionOf(group.statusSource) === DONE).length,
     doneHidden: Math.max(0, doneBranches.length - visibleBatch),
     visibleRowCount,
     virtualize: visibleRowCount > NAVIGATOR_VIRTUALIZE_MIN_ROWS,

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { finalMessageMetaFromPayload } from '../../src/renderer/components/chat/chat-event-bridge-final-message.mjs'
 
 function readSource(relPath) {
   return fs.readFileSync(path.resolve(relPath), 'utf8')
@@ -19,23 +20,16 @@ test('question_user clarification flow is promoted into a composer-adjacent acti
   const chatPanelHelpersSource = readSource('src/renderer/components/chat/chat-panel-helpers.mjs')
 
   assert.match(chatTurnEventsSource, /questionUser:\s*normalizedQuestionUser/)
-  assert.match(chatEventBridgeSource, /questionUser:\s*payload\.questionUser/)
+  const questionUser = { question: 'Which fixture?', options: ['First', 'Second'] }
+  assert.equal(finalMessageMetaFromPayload({ questionUser }, 'fixture-thread').questionUser, questionUser)
   assert.match(chatEventBridgeSource, /import \{ normalizeQuestionUserRequest \} from '\.\.\/\.\.\/common\/chat\/question-user-request\.mjs'/)
   assert.match(chatEventBridgeSource, /String\(toolName \|\| ''\)\.trim\(\) === 'question_user'/)
-  assert.match(chatEventBridgeSource, /chatApi\.onQuestionUserRequested/)
-  assert.match(chatEventBridgeSource, /chatApi\.onQuestionUserCleared/)
   assert.match(chatEventBridgeSource, /useChatStore\.getState\(\)\.setPendingQuestionUser\(/)
-  assert.match(chatEventBridgeSource, /clearPendingQuestionUser\(\{ threadId: targetThreadId \}\)/)
   assert.match(chatPanelSource, /const pendingQuestionUser = useChatStore\(\(s\) => s\.pendingQuestionUser\)/)
-  assert.match(chatPanelSource, /const handleSubmitQuestionUserAnswer = useCallback\(async \(answer, meta = \{\}\) => \{/)
+  assert.match(chatPanelSource, /const handleSubmitQuestionUserAnswer = useCallback\(async \(answer\) => \{/)
   assert.match(chatPanelSource, /submitQuestionUserAnswer\(\{/)
-  assert.match(chatPanelSource, /window\.addom\.chat\.respondQuestionUser\(payload\)/)
-  assert.match(chatPanelSource, /window\.addom\.chat\.getPendingQuestionUser\(threadId\)/)
   assert.match(chatPanelSource, /pendingQuestionUser=\{pendingQuestionUser\}/)
   assert.match(chatPanelSource, /onSubmitQuestionUserAnswer=\{handleSubmitQuestionUserAnswer\}/)
-  assert.match(chatPanelHelpersSource, /if \(source === 'openai_account_bridge'\)/)
-  assert.match(chatPanelHelpersSource, /if \(normalizedRequest\?\.responsePending === true\) return false/)
-  assert.match(chatPanelHelpersSource, /await respondQuestionUser\(\{/)
   assert.match(chatPanelHelpersSource, /const sent = sendMessage\(normalizedAnswer, normalizeMode\(normalizedRequest\?\.originMode, 'execute'\)\)/)
   assert.match(composerAreaSource, /import QuestionUserCard from '\.\/QuestionUserCard\.jsx'/)
   assert.match(composerAreaSource, /resolveQuestionUserCardDisabled\(\{/)
@@ -52,7 +46,7 @@ test('question_user clarification flow is promoted into a composer-adjacent acti
   assert.match(questionCardSource, /data-ui="approval-shortcut-enter"/)
   assert.match(questionCardSource, /const \[isSubmitting, setIsSubmitting\] = React\.useState\(false\)/)
   assert.match(questionCardSource, /if \(!answer \|\| requestDisabled \|\| isSubmitting\) return/)
-  assert.match(questionCardSource, /const sending = request\?\.responsePending === true \|\| isSubmitting/)
+  assert.match(questionCardSource, /const sending = isSubmitting/)
   assert.match(questionCardSource, /core:chat\.questionUser\.sending/)
   assert.match(questionCardSource, /core:chat\.questionUser\.sendAnswer/)
 })

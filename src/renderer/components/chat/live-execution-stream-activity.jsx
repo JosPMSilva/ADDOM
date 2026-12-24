@@ -3,24 +3,15 @@ import CopyBlockButton from './CopyBlockButton.jsx'
 import AssistantRichContent from './AssistantRichContent.jsx'
 import { stripAnsiControlSequences } from './ansi-output.mjs'
 import { buildExecutionFileReferenceRenderState } from './chat-rich-content-renderer.jsx'
+import Icon from '../ui/Icon.jsx'
+import { currentSelectionText, shouldRowClickToggle } from './row-toggle-click.mjs'
 
 const EXECUTION_FILE_REFERENCE_CLASS_NAME = 'text-accent-soft underline decoration-accent-muted underline-offset-2 hover:text-text-primary'
 const DEFAULT_EXECUTION_ROW_TONE_CLASS = 'text-text-tertiary'
 
 function ChevronIcon({ open = false }) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={`h-3 w-3 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
-    >
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
+    <Icon name="caret-down" size={12} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
   )
 }
 
@@ -54,10 +45,10 @@ function PreviewToggle({ expanded = false }) {
 function StreamRowStatusIcon({ kind = '' }) {
   const normalized = String(kind || '').trim().toLowerCase()
   if (normalized === 'success') {
-    return <span aria-hidden="true" className="ph ph-check text-[14px] leading-none text-success" />
+    return <Icon name="check" className="text-[14px] text-success" />
   }
   if (normalized === 'error') {
-    return <span aria-hidden="true" className="ph ph-x text-[14px] leading-none text-danger" />
+    return <Icon name="x" className="text-[14px] text-danger" />
   }
   return null
 }
@@ -97,41 +88,12 @@ function buildExecutionLabelRenderState({ label = '', rowId = '', showDots = fal
   }
 }
 
-function CompactionMilestoneRow({ title = '', detail = '', tone = 'provider' }) {
-  const pillClass = tone === 'provider'
-    ? 'border-surface-border/80 bg-surface-panel/55 text-text-secondary'
-    : 'border-surface-border/80 bg-surface-panel-alt/70 text-text-secondary'
-  const lineClass = tone === 'provider'
-    ? 'bg-surface-border/70'
-    : 'bg-surface-border/70'
-
+function CompactionMilestoneRow({ title = '', detail = '' }) {
   return (
-    <div data-chat-render="timeline-compaction-milestone" className="py-2.5">
-      <div className="flex items-center gap-3">
-        <span className={`h-px flex-1 ${lineClass}`} />
-        <span className={`chat-typo-tool-activity-milestone-badge inline-flex items-center rounded-md border px-2.5 py-1 uppercase tracking-[0.14em] ${pillClass}`}>
-          {title}
-        </span>
-        <span className={`h-px flex-1 ${lineClass}`} />
-      </div>
-      {detail ? (
-        <p className="chat-typo-tool-activity-milestone-detail mt-2 text-center text-text-tertiary">
-          {detail}
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
-function CompactionActiveRow({ label = '', showDots = false }) {
-  return (
-    <div data-chat-render="timeline-compaction-active" className="py-0.5">
-      <div className="whitespace-pre-wrap break-words select-text chat-typo-exec-compaction-label text-text-secondary">
-        <span className="min-w-0">
-          {label}
-          {showDots ? <StreamLoopingDots /> : null}
-        </span>
-      </div>
+    <div data-chat-render="timeline-compaction-milestone" className="flex items-center gap-2 py-2 text-text-tertiary"
+      title={detail || undefined}>
+      <Icon name="arrows-in-line-vertical" size={14} className="shrink-0" />
+      <span className="chat-typo-tool-activity-milestone-badge">{title}</span>
     </div>
   )
 }
@@ -189,15 +151,6 @@ export default function StreamActivityRow({
       <CompactionMilestoneRow
         title={sanitizedLabel}
         detail={sanitizedDetail}
-        tone={String(row?.milestoneTone || '').trim().toLowerCase()}
-      />
-    )
-  }
-  if (row?.type === 'compaction') {
-    return (
-      <CompactionActiveRow
-        label={sanitizedLabel}
-        showDots={row.showDots === true}
       />
     )
   }
@@ -210,7 +163,14 @@ export default function StreamActivityRow({
 
   return (
     <div className={`py-1 group relative ${isChildRow ? 'ml-3 pl-2' : ''}`} data-chat-render="execution-row">
-      <div className={`flex items-center gap-2 whitespace-pre-wrap break-words select-text ${isChildRow ? 'chat-typo-agent-label' : 'chat-typo-exec-row-label'} ${rowToneClass}`}>
+      {/* A row that names files keeps its file links; the rest of the row toggles its details,
+          as a row without files does. The small toggle button stays the keyboard control. */}
+      <div
+        className={`flex items-center gap-2 whitespace-pre-wrap break-words select-text ${isChildRow ? 'chat-typo-agent-label' : 'chat-typo-exec-row-label'} ${rowToneClass} ${canTogglePreview && labelRenderState.hasFileReferences ? 'cursor-pointer' : ''}`}
+        onClick={canTogglePreview && labelRenderState.hasFileReferences ? (event) => {
+          if (shouldRowClickToggle(event, { selectionText: currentSelectionText() })) onTogglePreview?.()
+        } : undefined}
+      >
         <StreamRowStatusIcon kind={row.iconKind} />
         {canTogglePreview ? (
           labelRenderState.hasFileReferences ? (
@@ -219,7 +179,7 @@ export default function StreamActivityRow({
               <button
                 type="button"
                 onClick={onTogglePreview}
-                className="inline-flex align-[-0.125em] text-left text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:text-text-primary"
+                className="inline-flex align-[-0.125em] text-left text-text-secondary transition-colors hover:text-text-primary focus-visible:text-text-primary"
                 aria-expanded={previewExpanded}
                 aria-label={previewExpanded ? `Collapse ${sanitizedLabel} details` : `Expand ${sanitizedLabel} details`}
               >
@@ -231,7 +191,7 @@ export default function StreamActivityRow({
             <button
               type="button"
               onClick={onTogglePreview}
-              className="min-w-0 inline text-left transition-colors hover:text-text-secondary focus-visible:outline-none focus-visible:text-text-secondary"
+              className="min-w-0 inline text-left transition-colors hover:text-text-secondary focus-visible:text-text-secondary"
               aria-expanded={previewExpanded}
               aria-label={previewExpanded ? `Collapse ${sanitizedLabel} details` : `Expand ${sanitizedLabel} details`}
             >
@@ -251,8 +211,8 @@ export default function StreamActivityRow({
       {showTaskCard ? (
         <div className={`mt-1 ${childContentWidthClass}`}>
           <div className={`group/task relative overflow-hidden ${isChildRow
-            ? 'w-full rounded-lg rounded-tl-sm border border-surface-border/45 bg-surface-panel/20'
-            : 'w-full rounded-lg border border-surface-border/55 bg-surface-panel-alt/45'}`}
+            ? 'w-full rounded-lg rounded-tl-sm border border-divider bg-surface-panel/20'
+            : 'w-full rounded-lg border border-divider bg-surface-panel-alt/45'}`}
           >
             <div className="absolute right-2 top-2 opacity-0 transition-opacity group-hover/task:opacity-100 group-focus-within/task:opacity-100">
               <CopyBlockButton
@@ -276,10 +236,14 @@ export default function StreamActivityRow({
           </div>
         </div>
       ) : null}
-      <div className={`grid transition-all duration-300 ease-in-out ${previewPanelVisible ? `mt-1 ${nestedContentClass} grid-rows-[1fr]` : 'grid-rows-[0fr] opacity-0'}`}>
+      {/* Folded details stay out of the accessibility tree and the Tab order (their file links too). */}
+      <div
+        className={`grid transition-all duration-300 ease-in-out ${previewPanelVisible ? `mt-1 ${nestedContentClass} grid-rows-[1fr]` : 'grid-rows-[0fr] opacity-0'}`}
+        inert={previewPanelVisible ? undefined : true}
+      >
         <div className="overflow-hidden">
           {showPlainPreview ? (
-            <div className="max-h-72 overflow-y-auto rounded-md border border-surface-border/50 bg-surface-panel/30 p-1.5 pr-1 select-text">
+            <div className="max-h-72 overflow-y-auto rounded-md border border-divider bg-surface-panel/30 p-1.5 pr-1 select-text">
               {sanitizedDetail ? (
                 <div className="chat-typo-exec-row-detail whitespace-pre-wrap break-words text-text-secondary">
                   {detailRenderState.content}

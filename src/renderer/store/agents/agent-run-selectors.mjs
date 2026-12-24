@@ -1,8 +1,10 @@
-import { nodeKey, presentationKey, scopeKey, TERMINAL_STATUSES } from './agent-run-normalizers.mjs'
+import { agentDisplayStatus } from './agent-display-status.mjs'
+import { nodeKey, scopeKey, TERMINAL_STATUSES } from './agent-run-normalizers.mjs'
 
 export const ATTENTION_PRIORITY = Object.freeze({
   approval_required: 5,
   failed: 4,
+  cut_off: 3,
   waiting: 3,
   paused: 2,
   cancelling: 1,
@@ -12,6 +14,11 @@ function children(state, runId, nodeId) {
   return (state.childIdsByParent[nodeKey(runId, nodeId)] || [])
     .map((id) => state.nodesById[id])
     .filter(Boolean)
+}
+
+// A node stopped by a round or token limit stays `failed` in the graph; summaries show it as cut off.
+function displayStatus(state, node) {
+  return agentDisplayStatus(node, state.attemptsById?.[node.attemptId] || null)
 }
 
 function descendants(state, runId, nodeId) {
@@ -25,52 +32,117 @@ function descendants(state, runId, nodeId) {
   return result
 }
 
+// One addressable agent is one durable conversation: a follow-up runs as a new node in the same
+// conversation. Records without a binding (older runs) fall back to the node itself.
+export function agentConversationIdentity(node) {
+  const conversationId = String(node?.conversationId || '').trim()
+  return conversationId
+    ? `conversation:${conversationId}`
+    : `node:${String(node?.runId || '')}:${String(node?.id || '')}`
+}
+
+// Distinct helper conversations under a node that finished at least one task. Execution and
+// attempt counters stay per node; this answers "how many helpers did work".
+// Distinct helper conversations under a node that started, whatever their outcome: the turn's
+// whole team, so a cut-off or failed helper is still counted (its outcome shows on its own row).
+function distinctDescendantRows(state, runId, nodeId) {
+  const self = state.nodesById?.[nodeId] || null
+  const selfIdentity = self ? agentConversationIdentity(self) : ''
+  return descendants(state, runId, nodeId).filter((row) => !selfIdentity || agentConversationIdentity(row) !== selfIdentity)
+}
+
+export function selectStartedDescendantAgents(state, runId, nodeId) {
+  return new Set(distinctDescendantRows(state, runId, nodeId).map((row) => agentConversationIdentity(row)))
+}
+
+export function selectCompletedDescendantAgents(state, runId, nodeId) {
+  const identities = new Set()
+  for (const row of distinctDescendantRows(state, runId, nodeId)) {
+    if (displayStatus(state, row) === 'completed') identities.add(agentConversationIdentity(row))
+  }
+  return identities
+}
+
 export function selectAgentDescendantSummary(state, runId, nodeId) {
-  const rows = descendants(state, runId, nodeId)
+  const rows = distinctDescendantRows(state, runId, nodeId)
+  const grouped = new Map()
+  for (const row of rows) {
+    const identity = agentConversationIdentity(row)
+    const members = grouped.get(identity) || []
+    members.push(row)
+    grouped.set(identity, members)
+  }
   const result = {
+    // Execution counter stays per descendant node; attention reflects each conversation's latest state.
     total: rows.length,
     active: 0,
     completed: 0,
     failed: 0,
+    cutOff: 0,
     attentionStatus: null,
   }
   let highest = 0
-  for (const row of rows) {
-    if (row.status === 'completed') result.completed += 1
-    if (row.status === 'failed') result.failed += 1
+  for (const members of grouped.values()) {
+    const row = members.filter((candidate) => !TERMINAL_STATUSES.has(candidate.status)).sort(compareLatestNode)[0]
+      || members.slice().sort(compareLatestNode)[0]
+    const status = displayStatus(state, row)
+    if (status === 'completed') result.completed += 1
+    if (status === 'failed') result.failed += 1
+    if (status === 'cut_off') result.cutOff += 1
     if (!TERMINAL_STATUSES.has(row.status)) result.active += 1
-    const priority = ATTENTION_PRIORITY[row.status] || 0
+    const priority = ATTENTION_PRIORITY[status] || 0
     if (priority > highest) {
       highest = priority
-      result.attentionStatus = row.status
+      result.attentionStatus = status
     }
   }
   return result
 }
 
+function compareLatestNode(left, right) {
+  return Number(right?.finishedAt || right?.startedAt || right?.createdAt || 0)
+    - Number(left?.finishedAt || left?.startedAt || left?.createdAt || 0)
+    || Number(right?.startedAt || right?.createdAt || 0) - Number(left?.startedAt || left?.createdAt || 0)
+    || Number(right?.createdAt || 0) - Number(left?.createdAt || 0)
+    || String(right?.id || '').localeCompare(String(left?.id || ''))
+}
+
 /**
- * Header-trigger state taken from the canonical agent graph rather than the legacy delegation
- * projection, so the trigger tells the truth for every run in the thread including nested agents.
+ * Header-trigger state taken from the canonical agent graph so the trigger is right for every run
+ * in the thread including nested agents. Multi-turn follow-up executions collapse by durable
+ * conversation identity just like the navigator.
  */
 export function selectAgentCompanionStatus(state, { projectId, threadId } = {}) {
   const runIds = state.runIdsByScope?.[scopeKey(projectId, threadId)] || []
-  let total = 0
-  let activeCount = 0
-  let failedCount = 0
-  let attentionStatus = null
-  let highest = 0
+  const grouped = new Map()
   for (const runId of runIds) {
     const run = state.runsById[runId]
     if (!run) continue
     for (const node of descendants(state, runId, run.rootNodeId)) {
-      total += 1
-      if (!TERMINAL_STATUSES.has(node.status)) activeCount += 1
-      if (node.status === 'failed') failedCount += 1
-      const priority = ATTENTION_PRIORITY[node.status] || 0
-      if (priority > highest) {
-        highest = priority
-        attentionStatus = node.status
-      }
+      const identity = agentConversationIdentity(node)
+      const members = grouped.get(identity) || []
+      members.push(node)
+      grouped.set(identity, members)
+    }
+  }
+  let total = 0
+  let activeCount = 0
+  let failedCount = 0
+  let cutOffCount = 0
+  let attentionStatus = null
+  let highest = 0
+  for (const members of grouped.values()) {
+    const node = members.filter((candidate) => !TERMINAL_STATUSES.has(candidate.status)).sort(compareLatestNode)[0]
+      || members.slice().sort(compareLatestNode)[0]
+    const status = displayStatus(state, node)
+    total += 1
+    if (!TERMINAL_STATUSES.has(node.status)) activeCount += 1
+    if (status === 'failed') failedCount += 1
+    if (status === 'cut_off') cutOffCount += 1
+    const priority = ATTENTION_PRIORITY[status] || 0
+    if (priority > highest) {
+      highest = priority
+      attentionStatus = status
     }
   }
   return {
@@ -78,61 +150,8 @@ export function selectAgentCompanionStatus(state, { projectId, threadId } = {}) 
     total,
     activeCount,
     failedCount,
+    cutOffCount,
     attentionStatus,
-  }
-}
-
-export function selectVisibleAgentRows(state, { threadId, runId }) {
-  const run = state.runsById[runId]
-  if (!run || run.threadId !== threadId) return []
-  const presentation = state.presentationByScope[presentationKey(threadId, runId)] || {}
-  const expanded = new Set(presentation.expandedNodeIds || [])
-  const result = []
-  const visit = (nodeId) => {
-    const node = state.nodesById[nodeId]
-    if (!node || node.runId !== runId) return
-    result.push({
-      nodeId: node.id,
-      runId,
-      depth: node.depth,
-      status: node.status,
-      roleLabel: node.roleLabel,
-      taskSummary: node.taskSummary,
-      childCount: children(state, runId, node.id).length,
-      selected: presentation.selectedNodeId === node.id,
-    })
-    if (!expanded.has(node.id)) return
-    for (const child of children(state, runId, node.id)) visit(child.id)
-  }
-  visit(run.rootNodeId)
-  return result
-}
-
-export function selectParentStreamAgentReferences(state, runId, parentNodeId) {
-  return children(state, runId, parentNodeId).map((node) => ({
-    id: node.id,
-    runId,
-    parentNodeId,
-    roleLabel: node.roleLabel,
-    taskSummary: node.taskSummary,
-    status: node.status,
-    resultSummary: node.resultSummary,
-    errorSummary: node.errorSummary,
-    descendantSummary: selectAgentDescendantSummary(state, runId, node.id),
-  }))
-}
-
-export function selectSelectedAgentConversation(state, threadId, runId) {
-  const presentation = state.presentationByScope[presentationKey(threadId, runId)] || {}
-  const node = state.nodesById[presentation.selectedNodeId] || null
-  if (!node || node.runId !== runId) return null
-  return {
-    node,
-    transcript: state.transcriptByNode[nodeKey(runId, node.id)] || {
-      summaryHydrated: false,
-      itemIds: [],
-      itemsById: {},
-    },
   }
 }
 
@@ -171,20 +190,4 @@ export function selectAgentAncestry(state, runId, nodeId) {
     current = state.nodesById[current.parentNodeId]
   }
   return chain
-}
-
-export function selectAgentApprovals(state, runId) {
-  return (state.approvalIdsByRun[runId] || [])
-    .map((id) => state.approvalsById[id])
-    .filter(Boolean)
-}
-
-export function selectAgentArtifacts(state, runId) {
-  return (state.artifactIdsByRun[runId] || [])
-    .map((id) => state.artifactsById[id])
-    .filter(Boolean)
-}
-
-export function selectActiveAgentRunIds(state, projectId, threadId) {
-  return state.activeRunIdsByScope[scopeKey(projectId, threadId)] || []
 }

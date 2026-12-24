@@ -21,10 +21,10 @@ test('advanced composer code editor modal exports component and keeps required c
     path.resolve('src/renderer/components/chat/ComposerCodeBlockAdvancedEditorModal.jsx'),
     'utf8',
   )
-  assert.match(source, /Advanced Code Editor/i)
-  assert.match(source, /Ctrl\/Cmd\+Enter apply/i)
-  assert.match(source, /Cancel/i)
-  assert.match(source, /Apply/i)
+  assert.match(source, /t\('core:liveUi.advancedEditor'\)/)
+  assert.match(source, /t\('core:liveUi.editorShortcuts', \{ mod \}\)/)
+  assert.match(source, /t\('core:common.cancel'\)/)
+  assert.match(source, /t\('core:liveUi.apply'\)/)
   assert.match(source, /useDialogFocusTrap\(open,\s*dialogRef\)/)
   assert.match(source, /useDialogEscapeDismiss\(open,\s*dialogRef,\s*onCancel\)/)
   assert.match(source, /role="dialog"/)

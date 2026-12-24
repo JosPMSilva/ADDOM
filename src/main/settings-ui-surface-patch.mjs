@@ -15,6 +15,7 @@ import {
   DEFAULT_TERMINAL_SETTINGS,
   normalizeTerminalSettings,
 } from '../common/terminal/terminal-settings.mjs'
+import { normalizeBrowserSettings } from '../common/browser/browser-settings.mjs'
 
 export function applyUiSurfaceSettingsPatch(mergedPatch, patch, current) {
   if (patch?.chatTypography && typeof patch.chatTypography === 'object') {
@@ -68,5 +69,8 @@ export function applyUiSurfaceSettingsPatch(mergedPatch, patch, current) {
       },
       DEFAULT_TERMINAL_SETTINGS,
     )
+  }
+  if (patch?.browser && typeof patch.browser === 'object') {
+    mergedPatch.browser = normalizeBrowserSettings({ ...normalizeBrowserSettings(current.browser), ...patch.browser })
   }
 }

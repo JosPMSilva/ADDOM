@@ -10,9 +10,6 @@
  */
 
 import crypto from 'node:crypto'
-import { normalizeMoaPolicy } from './moa-policy.mjs'
-import { getSettings } from '../settings.mjs'
-import { enhanceTaskContext } from './prompt-enhancer.mjs'
 
 function cleanString(value) {
     return String(value ?? '').trim()
@@ -32,7 +29,7 @@ function normalizeStatus(value) {
  * @param {object} pipeline
  * @returns {{ ok: boolean, errors: string[] }}
  */
-export function validatePipeline(pipeline) {
+function validatePipeline(pipeline) {
     const errors = []
     if (!pipeline || typeof pipeline !== 'object') {
         errors.push('Pipeline must be an object.')
@@ -105,10 +102,10 @@ export async function executePipeline(pipeline, {
     const pipelineName = cleanString(pipeline.name) || 'Unnamed Pipeline'
     const steps = pipeline.steps
     const results = []
-    let previousOutput = cleanString(initialContext)
-
-    const settings = getSettings()
-    const policy = normalizeMoaPolicy(settings?.moaPolicy)
+    // Every step works on the user's request; a chained step also gets the previous step's output.
+    // Without it a step has no context and delegation preflight refuses it (missing_context).
+    const request = cleanString(initialContext) || 'No focus given: cover the whole project.'
+    let previousOutput = ''
 
     const emit = typeof emitMoaEvent === 'function'
         ? (channel, payload = {}) => emitMoaEvent(channel, { pipelineId, pipelineName, ...payload })
@@ -143,22 +140,21 @@ export async function executePipeline(pipeline, {
         emit('moa:pipeline-step-start', { stepIndex: i, stepId, roleName })
 
         // Build task with chained context
-        let task = {
+        const task = {
             task_id: stepId,
             agent_role: roleName,
             agent_role_id: roleId,
             instruction: cleanString(step.instruction),
-            injected_context: step.injectPreviousOutput !== false && previousOutput
-                ? `--- Previous Step Output (use this context) ---\n\n${previousOutput}`
-                : cleanString(step.injected_context || ''),
+            injected_context: [
+                `User request: ${request}`,
+                cleanString(step.injected_context || ''),
+                step.injectPreviousOutput !== false && previousOutput
+                    ? `--- Previous Step Output (use this context) ---\n\n${previousOutput}`
+                    : '',
+            ].filter(Boolean).join('\n\n'),
             expected_output_format: cleanString(
                 step.expected_output_format || 'Provide concise, actionable output. Include file references when relevant.'
             ),
-        }
-
-        // Apply prompt enhancement if enabled
-        if (policy.promptEnhancementEnabled && projectFolder) {
-            task = enhanceTaskContext(task, { projectFolder, enabled: true, memoryEnabled: policy.agentMemoryEnabled })
         }
 
         try {

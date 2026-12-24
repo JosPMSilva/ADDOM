@@ -40,16 +40,12 @@ export function stopCurrentTurnOptimistically({
   const targetThreadId = normalizeId(activeThreadId)
   const targetTurnId = resolveCancelableTurnId({ streamingMessage, liveExecutionTurns })
   const targetMessageId = normalizeId(streamingMessage?.id)
-  const stopNote = 'Stop requested. Stopping after current action.'
 
   cancel(targetThreadId, targetTurnId)
 
   if (targetThreadId && targetMessageId) {
     const currentContent = String(streamingMessage?.content || '')
-    const nextContent = currentContent.trim().length > 0
-      ? `${currentContent}\n\n[${stopNote}]`
-      : `[${stopNote}]`
-    finalizeMessage(targetMessageId, nextContent, { threadId: targetThreadId })
+    finalizeMessage(targetMessageId, currentContent, { threadId: targetThreadId, cancelled: true })
   }
 
   pushToolActivity({
@@ -63,6 +59,6 @@ export function stopCurrentTurnOptimistically({
     turnState: targetTurnId ? 'cancelled' : undefined,
     turnStatus: targetTurnId ? 'cancelled' : undefined,
     coalesce: Boolean(targetTurnId),
-    label: stopNote,
+    label: '',
   })
 }

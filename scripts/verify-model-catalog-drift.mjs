@@ -1,10 +1,15 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  declaresReasoningContract,
+  normalizeModelReasoningContract,
+  REASONING_CONTRACT_FIELDS,
+} from './lib/model-catalog-reasoning-contract.mjs'
 
 import {
   loadPortableModelsDevProvider,
-  listPortableModelsDevProviders,
+  listCuratedModelsDevProviders,
   mapModelsDevProviderId,
 } from './lib/models-dev-portable.mjs'
 import {
@@ -121,6 +126,7 @@ function normalizeNumber(value) {
 
 function normalizeModelsDevModel(model = {}) {
   return {
+    ...normalizeModelReasoningContract(model),
     id: trimString(model.id),
     label: trimString(model.name || model.id),
     family: trimString(model.family),
@@ -145,6 +151,7 @@ function normalizeCurrentRegistryModel(model = {}) {
     ? model.capabilities
     : {}
   return {
+    ...normalizeModelReasoningContract(model),
     id: trimString(model.id),
     label: trimString(model.label || model.id),
     family: trimString(model.group),
@@ -182,6 +189,16 @@ function normalizeComparableModel(model = {}) {
   }
 }
 
+function indexPricingTiers(tiers = []) {
+  return new Map(tiers.map(tier => {
+    const { minPromptTokens, maxPromptTokens } = tier
+    const key = minPromptTokens != null || maxPromptTokens != null
+      ? `context:${minPromptTokens ?? ''}:${maxPromptTokens ?? ''}`
+      : `id:${tier.id}`
+    return [key, tier]
+  }))
+}
+
 function pricingDiff(currentPricing = {}, upstreamPricing = {}) {
   const diffs = []
 
@@ -207,35 +224,23 @@ function pricingDiff(currentPricing = {}, upstreamPricing = {}) {
     })
   }
 
-  const currentTierMap = new Map(
-    Array.isArray(normalizedCurrent?.tiers)
-      ? normalizedCurrent.tiers.map((tier) => [trimString(tier?.id), tier]).filter(([tierId]) => Boolean(tierId))
-      : [],
-  )
-  const upstreamTierMap = new Map(
-    Array.isArray(normalizedUpstream?.tiers)
-      ? normalizedUpstream.tiers.map((tier) => [trimString(tier?.id), tier]).filter(([tierId]) => Boolean(tierId))
-      : [],
-  )
-  const tierIds = [...new Set([...currentTierMap.keys(), ...upstreamTierMap.keys()])].sort((left, right) => left.localeCompare(right))
-
-  for (const tierId of tierIds) {
-    const currentTier = currentTierMap.get(tierId) || {}
-    const upstreamTier = upstreamTierMap.get(tierId) || {}
+  const currentTierMap = indexPricingTiers(normalizedCurrent.tiers)
+  const upstreamTierMap = indexPricingTiers(normalizedUpstream.tiers)
+  const keys = [...new Set([...currentTierMap.keys(), ...upstreamTierMap.keys()])].sort()
+  for (const tierKey of keys) {
+    const currentTier = currentTierMap.get(tierKey) || {}
+    const upstreamTier = upstreamTierMap.get(tierKey) || {}
+    const tierId = upstreamTier.id || currentTier.id
     const tierKeys = [...new Set([
       ...Object.keys(currentTier),
       ...Object.keys(upstreamTier),
     ])]
-      .filter((key) => key !== 'id')
+      .filter((key) => key !== 'id' && key !== 'notes')
       .sort((left, right) => left.localeCompare(right))
 
     for (const key of tierKeys) {
-      const currentValue = key === 'notes'
-        ? (trimString(currentTier?.[key]) || null)
-        : normalizeNumber(currentTier?.[key])
-      const upstreamValue = key === 'notes'
-        ? (trimString(upstreamTier?.[key]) || null)
-        : normalizeNumber(upstreamTier?.[key])
+      const currentValue = normalizeNumber(currentTier[key])
+      const upstreamValue = normalizeNumber(upstreamTier[key])
       if (currentValue === upstreamValue) continue
       diffs.push({
         field: `pricing.tiers.${tierId}.${key}`,
@@ -295,6 +300,11 @@ function compareModels(currentModel = {}, upstreamModel = {}) {
     })
   }
 
+  for (const field of declaresReasoningContract(upstream) ? REASONING_CONTRACT_FIELDS : []) {
+    if (JSON.stringify(current[field]) === JSON.stringify(upstream[field])) continue
+    conflicts.push({ field, current: current[field], upstream: upstream[field], researchStatus: 'pending',
+      recommendedSources: RESEARCH_HINTS.reasoning })
+  }
   return [...conflicts, ...pricingDiff(current.pricing, upstream.pricing)]
 }
 
@@ -377,7 +387,7 @@ async function buildReport({ vendorRoot, providerIds = [] } = {}) {
       )
     }), vendorRoot)
   }
-  const availableVendorProviders = await listPortableModelsDevProviders(vendorRoot)
+  const availableVendorProviders = await listCuratedModelsDevProviders(vendorRoot)
   const selectedVendorProviders = providerIds.length > 0
     ? availableVendorProviders.filter((providerId) => providerIds.includes(mapModelsDevProviderId(providerId)))
     : availableVendorProviders

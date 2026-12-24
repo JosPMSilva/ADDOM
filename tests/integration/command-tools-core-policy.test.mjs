@@ -28,6 +28,16 @@ test('validateCommandPolicy blocks destructive PowerShell Remove-Item/ri recursi
 })
 
 test('validateCommandPolicy allows PowerShell Format-* display cmdlets but blocks disk-format executables', () => {
+  for (const command of ['git log --format=%H', 'git log --pretty=format:%H', 'prettier --format src/math.js', 'npm run format']) {
+    assert.doesNotThrow(() => validateCommandPolicy(command), command)
+  }
+  for (const command of [
+    'echo ready; format C:', 'cmd /c format /Q C:', '& "C:\\Windows\\System32\\format.com" C:',
+    'Format-Volume -DriveLetter D -FileSystem NTFS', 'Get-Disk 1 | Clear-Disk -RemoveData -Confirm:$false',
+    'Initialize-Disk -Number 2', 'Remove-Partition -DiskNumber 1 -PartitionNumber 2',
+  ]) {
+    assert.throws(() => validateCommandPolicy(command), /Refusing disk formatting commands/)
+  }
   assert.doesNotThrow(() => {
     validateCommandPolicy('Get-Process -Id $PID | Format-Table Id,ProcessName -AutoSize')
   })
@@ -80,6 +90,19 @@ test('validateCommandPolicy allows destructive absolute delete patterns only aft
     ),
     /targeting the home directory/i,
   )
+  // A folder below home written with a home variable runs once approved, as its literal path does.
+  for (const command of [
+    'Remove-Item -Recurse -Force "$env:USERPROFILE\\Documents\\work\\old-build"',
+    'Remove-Item -Recurse -Force ~\\Documents\\work\\old-build',
+    'rm -rf ~/work/old-build',
+    'rm -rf $HOME/work/old-build',
+  ]) {
+    assert.throws(() => validateCommandPolicy(command), /home directory|user-home paths/i, command)
+    assert.doesNotThrow(() => validateCommandPolicy(command, { hostFullAccessApproved: true }), command)
+  }
+  for (const command of ['Remove-Item -Recurse -Force "$env:USERPROFILE\\"', 'rm -rf ~/', 'rm -rf $HOME']) {
+    assert.throws(() => validateCommandPolicy(command, { hostFullAccessApproved: true }), /home directory|user-home paths/i, command)
+  }
 })
 
 test('validateCommandPolicy blocks blocklist evasions and overly complex chains', () => {

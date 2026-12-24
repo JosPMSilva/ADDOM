@@ -13,7 +13,6 @@ import {
   readFile,
   rollbackFile,
   searchCode,
-  viewFileRange,
 } from '../../src/main/tools/file-tools.mjs'
 
 const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-file-tools-read-rollback-userdata-'))
@@ -108,7 +107,7 @@ test('direct read helpers reject paths that traverse symlinked directories', asy
       /symbolic link/i,
     )
     await assert.rejects(
-      () => viewFileRange(projectRoot, { path: 'linked-files/note.txt', start_line: 1, end_line: 2 }),
+      () => readFile(projectRoot, { path: 'linked-files/note.txt', start_line: 1, end_line: 2 }),
       /symbolic link/i,
     )
     await assert.rejects(
@@ -160,6 +159,13 @@ test('recursive traversal helpers skip symlink entries inside a normal tree', as
 
     const findResult = await findFiles(projectRoot, { path: 'src', pattern: 'hidden' })
     assert.match(findResult, /No matches found/i)
+    // A miss names what was searched and how the pattern matched.
+    assert.match(findResult, /Searched files only \(type "directory" or "any" lists folders\) in "src", matching names that contain it, in any case/)
+    const globMiss = await findFiles(projectRoot, { pattern: '*.nothing', type: 'any' })
+    assert.match(globMiss, /Searched files and folders in the project, matching whole names, in any case/)
+    // An empty file says so instead of returning nothing.
+    fs.writeFileSync(path.join(projectRoot, 'empty.txt'), '')
+    assert.equal(await readFile(projectRoot, { path: 'empty.txt' }), '[empty.txt is empty (0 bytes).]')
   })
 })
 

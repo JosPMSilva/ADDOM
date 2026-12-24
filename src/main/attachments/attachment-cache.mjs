@@ -3,12 +3,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { getDb } from '../memory/db.mjs'
 import { getUserDataPath } from '../platform/electron-app.mjs'
+import { validateAttachmentOpenRequest } from '../utils/shell-open-guards.mjs'
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_STAGE_BATCH_SIZE } from '../../common/attachments/attachment-support-policy.mjs'
+import { isTurnVideoMediaType } from '../../common/chat/turn-file-media.mjs'
 
-const MAX_STAGE_ATTACHMENTS = 24
-const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 const EXPORT_BASE64_CHUNK_CHARS = 6_000
-const EXPORT_MAX_BASE64_CHUNKS = 4_000
+const EXPORT_MAX_BASE64_CHUNKS = Math.ceil((4 * Math.ceil(MAX_ATTACHMENT_BYTES / 3)) / EXPORT_BASE64_CHUNK_CHARS)
 const ORPHAN_CLEANUP_DETAIL_LIMIT = 25
+const WINDOWS_DEVICE_NAME = /^(con|prn|aux|nul|com\d|lpt\d)\./i
 export const ATTACHMENT_PREVIEW_SCHEME = 'addom-attachment'
 
 const ATTACHMENT_EXTENSION_BY_MIME = new Map([
@@ -20,6 +22,7 @@ const ATTACHMENT_EXTENSION_BY_MIME = new Map([
   ['image/webp', '.webp'],
   ['image/gif', '.gif'],
   ['image/svg+xml', '.svg'],
+  ['video/webm', '.webm'], ['video/mp4', '.mp4'], ['video/ogg', '.ogv'],
   ['text/plain', '.txt'],
   ['text/markdown', '.md'],
   ['application/json', '.json'],
@@ -161,6 +164,18 @@ async function isExistingFile(absolutePath = '') {
   }
 }
 
+async function readVerifiedAttachment(row) {
+  const absolutePath = resolveAbsolutePathFromRelative(row.relative_path || '')
+  if (!(await isExistingFile(absolutePath))) return { ok: false, error: 'attachment_missing' }
+  let bytes
+  try { bytes = await fs.promises.readFile(absolutePath) } catch { return { ok: false, error: 'attachment_unreadable' } }
+  if (bytes.length !== Number(row.size_bytes) || !/^[a-f0-9]{64}$/.test(String(row.sha256 || '')) ||
+    crypto.createHash('sha256').update(bytes).digest('hex') !== row.sha256) {
+    return { ok: false, error: 'attachment_integrity_mismatch' }
+  }
+  return { ok: true, absolutePath, bytes }
+}
+
 async function isExistingDirectory(absolutePath = '') {
   const target = String(absolutePath || '').trim()
   if (!target) return false
@@ -187,7 +202,7 @@ function attachmentRowToDescriptor(row = {}) {
     mediaType: normalizeMediaType(row.media_type || '', kind === 'image' ? 'image/png' : 'application/octet-stream'),
     fileName: String(row.file_name || ''),
     sizeBytes: Number(row.size_bytes || 0) || 0,
-    previewUrl: (kind === 'image' && absolutePath) ? toAttachmentPreviewUrl(row.id || '') : '',
+    previewUrl: ((kind === 'image' || isTurnVideoMediaType(row.media_type)) && absolutePath) ? toAttachmentPreviewUrl(row.id || '') : '',
     lastAccessedAt: Number(row.last_accessed_at || 0) || 0,
     createdAt: Number(row.created_at || 0) || 0,
   }
@@ -219,6 +234,7 @@ function touchAttachment(attachmentId = '') {
   db.prepare('UPDATE chat_attachments SET last_accessed_at = ? WHERE id = ?').run(now(), id)
 }
 
+// A folder of its own per attachment: other programs show the file under its plain name.
 function buildRelativeAttachmentPath({ projectId = '', threadId = '', attachmentId = '', fileName = '', mediaType = '', kind = 'file' } = {}) {
   const ext = resolveAttachmentExtension(mediaType, fileName, kind)
   const base = sanitizeAttachmentBaseName(fileName || 'attachment')
@@ -228,7 +244,8 @@ function buildRelativeAttachmentPath({ projectId = '', threadId = '', attachment
     safePathSegment(projectId, 'project'),
     'threads',
     safePathSegment(threadId, 'thread'),
-    `${safePathSegment(attachmentId, 'attachment')}_${finalName}`,
+    safePathSegment(attachmentId, 'attachment'),
+    WINDOWS_DEVICE_NAME.test(finalName) ? `_${finalName}` : finalName,
   )
 }
 
@@ -264,6 +281,16 @@ export async function stageAttachmentFromBytes({
     mediaType,
     resolvedKind === 'image' ? 'image/png' : 'application/octet-stream',
   )
+  const sha256 = crypto.createHash('sha256').update(bytes).digest('hex')
+  const db = getDb()
+  const existing = normalizeId(turnId) ? db.prepare(`SELECT * FROM chat_attachments
+    WHERE project_id = ? AND thread_id = ? AND turn_id = ? AND sha256 = ? AND kind = ? AND media_type = ?
+    ORDER BY created_at, id`).all(pid, tid, normalizeId(turnId), sha256, resolvedKind, resolvedMediaType) : []
+  for (const row of existing) {
+    if ((await readVerifiedAttachment(row)).ok) {
+      return { ok: true, descriptor: { ...attachmentRowToDescriptor(row), contentHash: sha256 } }
+    }
+  }
   const attachmentId = `att_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`
   const relativePath = normalizeRelativePath(buildRelativeAttachmentPath({
     projectId: pid,
@@ -283,9 +310,7 @@ export async function stageAttachmentFromBytes({
     return { ok: false, error: 'attachment_write_failed' }
   }
 
-  const sha256 = crypto.createHash('sha256').update(bytes).digest('hex')
   const ts = now()
-  const db = getDb()
   try {
     db.prepare(`
       INSERT INTO chat_attachments (
@@ -308,7 +333,7 @@ export async function stageAttachmentFromBytes({
     )
   } catch {
     try {
-      await fs.promises.rm(absolutePath, { force: true })
+      await fs.promises.rm(path.dirname(absolutePath), { recursive: true, force: true })
     } catch {
       /* best-effort cleanup after attachment database insert failure */
     }
@@ -317,7 +342,7 @@ export async function stageAttachmentFromBytes({
 
   return {
     ok: true,
-    descriptor: attachmentRowToDescriptor({
+    descriptor: { ...attachmentRowToDescriptor({
       id: attachmentId,
       kind: resolvedKind,
       media_type: resolvedMediaType,
@@ -326,7 +351,7 @@ export async function stageAttachmentFromBytes({
       relative_path: relativePath,
       created_at: ts,
       last_accessed_at: ts,
-    }),
+    }), contentHash: sha256 },
   }
 }
 
@@ -389,7 +414,7 @@ export async function stageAttachmentBatch({ projectId = '', threadId = '', turn
     return { ok: false, attachments: [], errors: [{ index: -1, error: 'project_or_thread_missing' }] }
   }
 
-  const source = Array.isArray(attachments) ? attachments.slice(0, MAX_STAGE_ATTACHMENTS) : []
+  const source = Array.isArray(attachments) ? attachments.slice(0, MAX_ATTACHMENT_STAGE_BATCH_SIZE) : []
   const staged = []
   const errors = []
 
@@ -441,16 +466,9 @@ export async function readCachedAttachmentBase64(attachmentId = '', scope = null
   if (!attachmentMatchesScope(row, scope)) {
     return { ok: false, error: 'attachment_scope_violation' }
   }
-  const absolutePath = resolveAbsolutePathFromRelative(row.relative_path || '')
-  if (!(await isExistingFile(absolutePath))) {
-    return { ok: false, error: 'attachment_missing' }
-  }
-  let bytes = null
-  try {
-    bytes = await fs.promises.readFile(absolutePath)
-  } catch {
-    return { ok: false, error: 'attachment_unreadable' }
-  }
+  const verified = await readVerifiedAttachment(row)
+  if (!verified.ok) return verified
+  const { absolutePath, bytes } = verified
   touchAttachment(attachmentId)
   return {
     ok: true,
@@ -470,10 +488,9 @@ export async function resolveCachedAttachmentFilePath(attachmentId = '', scope =
   if (!attachmentMatchesScope(row, scope)) {
     return { ok: false, error: 'attachment_scope_violation' }
   }
-  const absolutePath = resolveAbsolutePathFromRelative(row.relative_path || '')
-  if (!(await isExistingFile(absolutePath))) {
-    return { ok: false, error: 'attachment_missing' }
-  }
+  const verified = await readVerifiedAttachment(row)
+  if (!verified.ok) return verified
+  const { absolutePath } = verified
   touchAttachment(attachmentId)
   return {
     ok: true,
@@ -488,6 +505,8 @@ export async function resolveCachedAttachmentFilePath(attachmentId = '', scope =
 export async function openCachedAttachment(attachmentId = '', openPath = async () => '', scope = null) {
   const resolved = await readCachedAttachmentBase64(attachmentId, scope)
   if (!resolved.ok) return resolved
+  const allowed = validateAttachmentOpenRequest({ mediaType: resolved.mediaType, extension: path.extname(resolved.absolutePath) })
+  if (!allowed.ok) return allowed
   const openError = await openPath(resolved.absolutePath)
   if (openError) return { ok: false, error: String(openError) }
   return {
@@ -497,45 +516,44 @@ export async function openCachedAttachment(attachmentId = '', openPath = async (
   }
 }
 
-export async function exportCachedAttachmentsByIds(threadId = '', attachmentIds = []) {
+// Exports the intact files; every requested id left out is listed in `missing` with its reason.
+export async function exportThreadAttachments(threadId = '', attachmentIds = []) {
   const tid = normalizeId(threadId)
   const ids = Array.isArray(attachmentIds)
     ? [...new Set(attachmentIds.map((value) => normalizeId(value)).filter(Boolean))]
     : []
-  if (!tid || ids.length === 0) return []
-  const db = getDb()
-  const placeholders = ids.map(() => '?').join(',')
-  const rows = db.prepare(`
+  if (!tid || ids.length === 0) return { attachments: [], missing: [] }
+  const rows = getDb().prepare(`
     SELECT id, project_id, thread_id, turn_id, kind, media_type, file_name, size_bytes, sha256, relative_path, created_at, last_accessed_at
     FROM chat_attachments
-    WHERE thread_id = ? AND id IN (${placeholders})
+    WHERE thread_id = ? AND id IN (${ids.map(() => '?').join(',')})
   `).all(tid, ...ids)
-  const out = []
-  for (const row of rows) {
-    const absolutePath = resolveAbsolutePathFromRelative(row.relative_path || '')
-    if (!absolutePath || !(await isExistingFile(absolutePath))) continue
-    let bytes = null
-    try {
-      bytes = await fs.promises.readFile(absolutePath)
-    } catch {
+  const rowsById = new Map(rows.map((row) => [String(row.id || ''), row]))
+  const attachments = []
+  const missing = []
+  for (const id of ids) {
+    const row = rowsById.get(id)
+    const verified = row ? await readVerifiedAttachment(row) : { ok: false, error: 'attachment_missing' }
+    const chunks = verified.ok ? splitBase64ForExport(verified.bytes.toString('base64')) : []
+    if (chunks.length === 0) {
+      missing.push({ id, reason: verified.ok ? 'attachment_too_large' : verified.error })
       continue
     }
-    const base64 = bytes.toString('base64')
-    const chunks = splitBase64ForExport(base64)
-    if (chunks.length === 0) continue
-    out.push({
-      id: String(row.id || ''),
+    attachments.push({
+      id,
       kind: resolveAttachmentKind(row.kind || '', row.media_type || ''),
       mediaType: normalizeMediaType(row.media_type || '', 'application/octet-stream'),
       fileName: String(row.file_name || ''),
-      sizeBytes: Number(row.size_bytes || bytes.length || 0) || 0,
+      sizeBytes: verified.bytes.length,
       sha256: String(row.sha256 || ''),
-      ...(chunks.length === 1
-        ? { data: chunks[0] }
-        : { dataChunks: chunks }),
+      ...(chunks.length === 1 ? { data: chunks[0] } : { dataChunks: chunks }),
     })
   }
-  return out
+  return { attachments, missing }
+}
+
+export async function exportCachedAttachmentsByIds(threadId = '', attachmentIds = []) {
+  return (await exportThreadAttachments(threadId, attachmentIds)).attachments
 }
 
 export async function importThreadAttachmentPayloads({ projectId = '', threadId = '', turnId = '', attachments = [] } = {}) {
@@ -544,10 +562,12 @@ export async function importThreadAttachmentPayloads({ projectId = '', threadId 
   if (!pid || !tid) {
     return { ok: false, mapping: {}, attachments: [], errors: [{ index: -1, error: 'project_or_thread_missing' }] }
   }
-  const source = Array.isArray(attachments) ? attachments.slice(0, MAX_STAGE_ATTACHMENTS * 20) : []
+  const list = Array.isArray(attachments) ? attachments : []
+  const limit = MAX_ATTACHMENT_STAGE_BATCH_SIZE * 20
+  const source = list.slice(0, limit)
   const mapping = {}
   const imported = []
-  const errors = []
+  const errors = list.slice(limit).map((item, offset) => ({ index: limit + offset, id: normalizeId(item?.id), error: 'import_attachment_limit' }))
 
   for (let idx = 0; idx < source.length; idx += 1) {
     const item = source[idx] && typeof source[idx] === 'object' ? source[idx] : {}
@@ -561,6 +581,12 @@ export async function importThreadAttachmentPayloads({ projectId = '', threadId 
         .join('')
     }
     const bytes = decodeBase64Attachment(base64)
+    // An export records each file's size and hash: bytes that differ were truncated or edited.
+    if (bytes && ((Number(item.sizeBytes) > 0 && bytes.length !== Number(item.sizeBytes))
+      || (/^[a-f0-9]{64}$/.test(String(item.sha256 || '')) && crypto.createHash('sha256').update(bytes).digest('hex') !== item.sha256))) {
+      errors.push({ index: idx, id: sourceId, error: 'attachment_integrity_mismatch' })
+      continue
+    }
     const staged = await stageAttachmentFromBytes({
       projectId: pid,
       threadId: tid,
@@ -641,24 +667,6 @@ export async function clearCachedAttachmentsForProject(projectId = '') {
   return { ok: true, deletedRows, deletedDirs }
 }
 
-export function getMostRecentWorkspaceScope() {
-  const db = getDb()
-  try {
-    const row = db.prepare(`
-      SELECT id AS project_id, active_thread_id
-      FROM workspace_projects
-      ORDER BY last_opened_at DESC, last_worked_at DESC
-      LIMIT 1
-    `).get()
-    return normalizeScope({
-      projectId: row?.project_id || '',
-      threadId: row?.active_thread_id || '',
-    })
-  } catch {
-    return { projectId: '', threadId: '' }
-  }
-}
-
 export async function clearAllCachedAttachments() {
   const db = getDb()
   const deletedRows = Number(db.prepare('DELETE FROM chat_attachments').run().changes || 0)
@@ -673,6 +681,18 @@ export async function clearAllCachedAttachments() {
     }
   }
   return { ok: true, deletedRows, deletedDirs }
+}
+
+// A disposable sidecar shared by identical bytes in this thread. Bump v1 when extraction changes.
+function pdfSidecar(absolutePath, sha256) {
+  return path.join(path.dirname(path.dirname(absolutePath)), `pdf-text-v1-${sha256}.json`)
+}
+
+export function pdfTextCachePath({ attachmentId, contentHash }) {
+  const row = getAttachmentRowById(attachmentId)
+  const original = row && row.sha256 === contentHash && resolveAbsolutePathFromRelative(row.relative_path)
+  if (!original) throw new Error('PDF attachment is unavailable.')
+  return pdfSidecar(original, contentHash)
 }
 
 export async function cleanupAttachmentCacheOrphans() {
@@ -705,7 +725,7 @@ export async function cleanupAttachmentCacheOrphans() {
     }
   }
 
-  const rows = db.prepare('SELECT id, relative_path FROM chat_attachments').all()
+  const rows = db.prepare('SELECT id, relative_path, sha256 FROM chat_attachments').all()
   scannedRows = rows.length
   const validFiles = new Set()
   for (const row of rows) {
@@ -729,6 +749,7 @@ export async function cleanupAttachmentCacheOrphans() {
       continue
     }
     validFiles.add(path.resolve(absolutePath))
+    if (/^[a-f0-9]{64}$/.test(row.sha256)) validFiles.add(pdfSidecar(absolutePath, row.sha256))
   }
 
   const allFiles = await listFilesRecursively(root)
@@ -738,6 +759,7 @@ export async function cleanupAttachmentCacheOrphans() {
     if (validFiles.has(resolved)) continue
     try {
       await fs.promises.rm(resolved, { force: true })
+      await pruneEmptyDirectories(path.dirname(resolved), root)
       deletedFiles += 1
       pushDetail(deletedFilePaths, resolved)
     } catch (error) {

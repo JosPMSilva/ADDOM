@@ -2,40 +2,62 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createXai } from '@ai-sdk/xai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import { createMistral } from '@ai-sdk/mistral'
+import { createGroq } from '@ai-sdk/groq'
+import { generateText } from 'ai'
+import { toSdkPromptMessages } from '../../src/main/api-clients/provider-dispatch-preparation.mjs'
 
 import { toAISDKTools } from '../../src/main/tools/tool-definitions.mjs'
+import Ajv from 'ajv'
 import {
   replayInterleavedReasoningMessage,
   resolveInterleavedReasoningReplayTarget,
   resolveProviderModelTransform,
 } from '../../src/main/api-clients/provider-model-transform.mjs'
 
-test('provider model transform derives Gemini thinking config from curated model metadata', () => {
-  const reasoningTransform = resolveProviderModelTransform({
-    providerId: 'gemini',
-    modelId: 'gemini-2.5-pro',
+for (const providerId of ['anthropic', 'deepseek', 'openai']) {
+  test(`${providerId} tool schemas require only the fields its protocol needs`, async () => {
+    const source = toAISDKTools('ask', true)
+    const transform = resolveProviderModelTransform({ providerId })
+    const tools = transform.normalizeTools({ tools: source })
+    const browser = tools.browser_action.inputSchema.jsonSchema
+    const schema = tools.list_directory.inputSchema.jsonSchema
+    const ajv = new Ajv({ allErrors: true, strict: false })
+    const validate = ajv.compile(browser)
+    if (providerId === 'openai') {
+      assert.deepEqual(schema.required, Object.keys(schema.properties))
+      assert.equal(validate({ action: 'get_page_info' }), false)
+    } else {
+      assert.deepEqual(browser.required, ['action'])
+      assert.equal(validate({ action: 'get_page_info' }), true, JSON.stringify(validate.errors))
+      assert.equal(browser.required.includes('selector'), false)
+      const task = tools.delegate_tasks.inputSchema.jsonSchema.properties.tasks.items
+      assert.equal(task.required.includes('paths'), false)
+    }
+    assert.equal(browser.additionalProperties, false)
+    assert.equal(validate({ action: 'get_page_info', mode: 'null' }), false)
+    assert.equal((await tools.write_file.inputSchema.validate({ path: 'fixture.txt' })).success, false)
   })
-  const flashTransform = resolveProviderModelTransform({
+}
+
+test('provider model transform derives Gemini thinking config from curated model metadata', () => {
+  const hydrogenTransform = resolveProviderModelTransform({
     providerId: 'gemini',
-    modelId: 'gemini-3.5-flash',
+    modelId: 'gemini-4-hydrogen',
   })
 
+  assert.equal(hydrogenTransform.adapterProfile.optionFamily, 'google_thinking_config')
   assert.deepEqual(
-    reasoningTransform.buildProviderOptions(),
-    { google: { thinkingConfig: { includeThoughts: true } } },
+    hydrogenTransform.buildProviderOptions(),
+    { google: { thinkingConfig: { includeThoughts: true, thinkingLevel: 'high' } } },
   )
-  assert.equal(reasoningTransform.adapterProfile.optionFamily, 'google_thinking_config')
-  assert.deepEqual(
-    flashTransform.buildProviderOptions(),
-    { google: { thinkingConfig: { includeThoughts: true, thinkingLevel: 'medium' } } },
-  )
-  assert.equal(flashTransform.registryModel?.id, 'gemini-3.5-flash')
+  assert.equal(hydrogenTransform.registryModel?.id, 'gemini-4-hydrogen')
 })
 
 test('provider model transform derives Grok reasoning defaults and selected variants from curated metadata', () => {
   const transform = resolveProviderModelTransform({
     providerId: 'grok',
-    modelId: 'grok-4.5',
+    modelId: 'grok-4.3',
   })
   const defaultConfig = transform.resolveInvocationConfig()
   const fastConfig = transform.resolveInvocationConfig({
@@ -48,12 +70,14 @@ test('provider model transform derives Grok reasoning defaults and selected vari
   assert.deepEqual(defaultConfig.providerOptions, {
     xai: {
       reasoningEffort: 'high',
+      store: false,
     },
   })
   assert.equal(fastConfig.selectedVariantId, 'fast')
   assert.deepEqual(fastConfig.providerOptions, {
     xai: {
       reasoningEffort: 'low',
+      store: false,
     },
   })
 })
@@ -74,28 +98,6 @@ test('provider model transform maps all four Grok 4.6 effort variants exactly', 
     assert.equal(config.providerOptions?.xai?.reasoningEffort, effort)
   }
   assert.equal(transform.resolveInvocationConfig().selectedVariantId, 'deep')
-})
-
-test('provider model transform keeps standard and multi-agent Grok reasoning controls distinct', () => {
-  const standard = resolveProviderModelTransform({
-    providerId: 'grok',
-    modelId: 'grok-4.3',
-  })
-  const multiAgent = resolveProviderModelTransform({
-    providerId: 'grok',
-    modelId: 'grok-4.20-multi-agent-0309',
-  })
-
-  assert.deepEqual(standard.buildProviderOptions(), {
-    xai: { reasoningEffort: 'high' },
-  })
-  assert.equal(standard.registryModel?.variants?.some((variant) => variant.id === 'deep'), true)
-  assert.equal(standard.registryModel?.variants?.some((variant) => variant.id === 'fast'), true)
-  assert.deepEqual(multiAgent.buildProviderOptions(), {
-    xai: { reasoningEffort: 'high' },
-  })
-  assert.equal(multiAgent.registryModel?.variants?.some((variant) => variant.id === 'focused'), true)
-  assert.equal(multiAgent.registryModel?.variants?.some((variant) => variant.id === 'comprehensive'), true)
 })
 
 test('provider model transform derives Groq reasoning defaults and selected variants from curated metadata', () => {
@@ -131,7 +133,8 @@ test('provider model transform maps DeepSeek thinking mode and effort variants e
   })
 
   for (const [variantId, reasoningEffort, thinkingType] of [
-    ['none', 'none', 'disabled'],
+    // Off sends no effort field: reasoning_effort is a thinking-mode field.
+    ['none', undefined, 'disabled'],
     ['low', 'low', 'enabled'],
     ['high', 'high', 'enabled'],
     ['max', 'max', 'enabled'],
@@ -139,6 +142,7 @@ test('provider model transform maps DeepSeek thinking mode and effort variants e
     const config = transform.resolveInvocationConfig({ requestContext: { variantId } })
     assert.equal(config.providerOptions?.deepseek?.reasoningEffort, reasoningEffort)
     assert.equal(config.providerOptions?.deepseek?.thinking?.type, thinkingType)
+    if (variantId === 'none') assert.equal('reasoningEffort' in config.providerOptions.deepseek, false)
   }
 
   const defaultConfig = transform.resolveInvocationConfig()
@@ -146,10 +150,10 @@ test('provider model transform maps DeepSeek thinking mode and effort variants e
   assert.equal(defaultConfig.modelMaxOutputTokens, 393_216)
 })
 
-test('provider model transform maps Kimi K3 reasoning effort and replay metadata', () => {
+test('provider model transform maps Kimi K3.1 reasoning effort and replay metadata', () => {
   const transform = resolveProviderModelTransform({
     providerId: 'moonshot',
-    modelId: 'kimi-k3',
+    modelId: 'kimi-k3.1-pro',
   })
 
   for (const effort of ['low', 'high', 'max']) {
@@ -196,7 +200,7 @@ test('provider model transform keeps OpenAI processing mode independent from rea
 test('provider model transform omits Fast for unsupported OpenAI models', () => {
   const transform = resolveProviderModelTransform({
     providerId: 'openai',
-    modelId: 'gpt-5.3-codex',
+    modelId: 'gpt-5.2',
   })
 
   assert.equal(
@@ -244,7 +248,7 @@ test('provider model transform keeps Groq provider options model-scoped', () => 
 test('provider model transform preserves supported Gemini multimodal parts from catalog truth', () => {
   const transform = resolveProviderModelTransform({
     providerId: 'gemini',
-    modelId: 'gemini-2.5-pro',
+    modelId: 'gemini-4-carbon',
   })
   const messages = [
     {
@@ -267,11 +271,11 @@ test('provider model transform preserves supported Gemini multimodal parts from 
 test('provider model transform exposes attachment compatibility from curated metadata', () => {
   const gemini = resolveProviderModelTransform({
     providerId: 'gemini',
-    modelId: 'gemini-2.5-pro',
+    modelId: 'gemini-4-carbon',
   })
   const moonshot = resolveProviderModelTransform({
     providerId: 'moonshot',
-    modelId: 'kimi-k2.6',
+    modelId: 'kimi-k3.1-pro',
   })
 
   assert.equal(gemini.attachment.supportsVision, true)
@@ -340,7 +344,7 @@ test('provider model transform derives text-only user flattening from adapter tr
 test('provider model transform applies Gemini tool-schema normalization as a provider quirk', () => {
   const transform = resolveProviderModelTransform({
     providerId: 'gemini',
-    modelId: 'gemini-2.5-pro',
+    modelId: 'gemini-4-carbon',
   })
   const normalized = transform.normalizeTools({ tools: toAISDKTools('ask', true) })
   const fileExtensions = normalized.search_code?.inputSchema?.jsonSchema?.properties?.file_extensions
@@ -350,16 +354,10 @@ test('provider model transform applies Gemini tool-schema normalization as a pro
   assert.equal(Array.isArray(fileExtensions?.anyOf), true)
   assert.equal(fileExtensions.anyOf[0]?.type, 'array')
   assert.equal(fileExtensions.anyOf[1]?.type, 'null')
-  assert.equal(Array.isArray(delegateTaskItem?.anyOf), true)
-  for (const branch of delegateTaskItem.anyOf) {
-    assert.equal(branch?.type, 'object')
-    assert.equal(branch?.additionalProperties, false)
-    assert.equal(Array.isArray(branch?.required), true)
-    assert.equal(
-      Object.prototype.hasOwnProperty.call(branch?.properties || {}, branch.required[0]),
-      true,
-    )
-  }
+  // The context-or-paths choice is described, not sent as alternatives; ADDOM checks it on arrival.
+  assert.equal(delegateTaskItem?.type, 'object')
+  assert.equal(delegateTaskItem?.additionalProperties, false)
+  assert.equal(Object.hasOwn(delegateTaskItem, 'anyOf'), false)
 })
 
 test('tool definitions require apply_patch.patch for OpenAI function schema validity', () => {
@@ -374,7 +372,7 @@ test('tool definitions require apply_patch.patch for OpenAI function schema vali
 test('provider model transform keeps canonical tool history while sanitizing tool-result media payloads', () => {
   const transform = resolveProviderModelTransform({
     providerId: 'gemini',
-    modelId: 'gemini-2.5-pro',
+    modelId: 'gemini-4-carbon',
   })
   const normalized = transform.normalizeMessages({
     messages: [{
@@ -463,7 +461,7 @@ test('provider model transform keeps screenshot tool media only for vision-capab
 
   const curatedVision = resolveProviderModelTransform({
     providerId: 'gemini',
-    modelId: 'gemini-2.5-pro',
+    modelId: 'gemini-4-carbon',
   })
   assert.equal(curatedVision.attachment.supportsVision, true)
   assert.deepEqual(curatedVision.normalizeMessages({ messages: [message] })[0].content[0].output.value, [
@@ -472,7 +470,7 @@ test('provider model transform keeps screenshot tool media only for vision-capab
   ])
 })
 
-test('Grok and OpenRouter serialize screenshot tool results as image input instead of JSON base64 text', async () => {
+test('chat-style and xAI routes send screenshot tool results as image input instead of JSON base64 text', async () => {
   const base64Image = 'VE9PTC1JTUFHRS1QQVlMT0FE'
   const secondBase64Image = 'U0VDT05ELVRPT0wtSU1BR0U'
   const messages = [
@@ -522,13 +520,20 @@ test('Grok and OpenRouter serialize screenshot tool results as image input inste
     },
   ]
 
-  for (const providerId of ['grok', 'openrouter']) {
+  const transportFamilies = {
+    openrouter: 'openai_compatible',
+    deepseek: 'openai_compatible',
+    ollama: 'openai_compatible',
+    lmstudio: 'openai_compatible',
+    moonshot: 'openai_compatible',
+  }
+  for (const providerId of Object.keys(transportFamilies)) {
     const transform = resolveProviderModelTransform({
       providerId,
       modelId: 'vision-wire-fixture',
       adapterProfile: {
         providerId,
-        transportFamily: providerId === 'grok' ? 'xai_responses' : 'openai_compatible',
+        transportFamily: transportFamilies[providerId],
         attachment: { supportsVision: true },
       },
       registryModelOverride: {
@@ -545,16 +550,14 @@ test('Grok and OpenRouter serialize screenshot tool results as image input inste
         headers: { 'content-type': 'application/json' },
       })
     }
-    const model = providerId === 'grok'
-      ? createXai({ apiKey: 'test-key', fetch })('grok-4')
-      : createOpenAICompatible({
-          name: 'openrouter',
-          baseURL: 'https://openrouter.invalid/v1',
-          apiKey: 'test-key',
-          fetch,
-        })('openai/gpt-4o')
+    const model = createOpenAICompatible({
+      name: providerId,
+      baseURL: `https://${providerId}.invalid/v1`,
+      apiKey: 'test-key',
+      fetch,
+    })('openai/gpt-4o')
 
-    await assert.rejects(model.doGenerate({ prompt, maxOutputTokens: 16 }))
+    await assert.rejects(generateText({ model, messages: toSdkPromptMessages(prompt), allowSystemInMessages: true, maxRetries: 0, maxOutputTokens: 16 }))
 
     const wireMessages = requestBody?.input || requestBody?.messages
     assert.equal(Array.isArray(wireMessages), true)
@@ -569,12 +572,80 @@ test('Grok and OpenRouter serialize screenshot tool results as image input inste
       `data:image/png;base64,${secondBase64Image}`,
     ])
   }
+
+  // xAI Responses takes the image inside the function call output, so nothing is relocated.
+  const grokTransform = resolveProviderModelTransform({
+    providerId: 'grok',
+    modelId: 'vision-wire-fixture',
+    adapterProfile: { providerId: 'grok', transportFamily: 'xai_responses', attachment: { supportsVision: true } },
+    registryModelOverride: {
+      id: 'vision-wire-fixture',
+      attachment: { supported: true, supportsVision: true, kinds: ['image'] },
+    },
+  })
+  const grokPrompt = grokTransform.normalizeMessages({ messages })
+  assert.equal(grokPrompt.some((message) => message.role === 'user'), false)
+  let grokBody = null
+  const grokModel = createXai({
+    apiKey: 'test-key',
+    fetch: async (_url, init) => {
+      grokBody = JSON.parse(init.body)
+      return new Response(JSON.stringify({ error: { message: 'capture complete' } }), {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+      })
+    },
+  })('grok-4.6')
+  await assert.rejects(generateText({ model: grokModel, messages: toSdkPromptMessages(grokPrompt), allowSystemInMessages: true, maxRetries: 0, maxOutputTokens: 16 }))
+  assert.deepEqual(grokBody.input.map((item) => item.type || item.role), [
+    'function_call', 'function_call', 'function_call_output', 'function_call_output',
+  ])
+  const grokOutputs = grokBody.input.filter((item) => item.type === 'function_call_output')
+  assert.deepEqual(grokOutputs.map((item) => item.call_id), ['call_browser_wire', 'call_browser_wire_second'])
+  assert.deepEqual(grokOutputs.map((item) => item.output), [
+    [{ type: 'input_text', text: 'Screenshot captured.' }, { type: 'input_image', image_url: `data:image/jpeg;base64,${base64Image}` }],
+    [{ type: 'input_text', text: 'Second screenshot captured.' }, { type: 'input_image', image_url: `data:image/png;base64,${secondBase64Image}` }],
+  ])
 })
+
+for (const [providerId, transportFamily, createModel] of [
+  ['mistral', 'mistral_chat', (fetch) => createMistral({ apiKey: 'test-key', fetch })('mistral-large-4-0')],
+  ['groq', 'groq_chat', (fetch) => createGroq({ apiKey: 'test-key', fetch })('meta-llama/llama-4-scout-17b-16e-instruct')],
+]) {
+  test(`${providerId} sends a screenshot tool result as an image, never as base64 text in the tool message`, async () => {
+    const base64Image = 'TUlTVFJBTC1HUk9RLUlNQUdF'
+    const transform = resolveProviderModelTransform({
+      providerId,
+      modelId: 'vision-wire-fixture',
+      adapterProfile: { providerId, transportFamily, attachment: { supportsVision: true } },
+      registryModelOverride: { id: 'vision-wire-fixture', attachment: { supported: true, supportsVision: true, kinds: ['image'] } },
+    })
+    const prompt = transform.normalizeMessages({ messages: [
+      { role: 'assistant', content: [{ type: 'tool-call', toolCallId: 'callshot1', toolName: 'browser_action', input: {} }] },
+      { role: 'tool', content: [{ type: 'tool-result', toolCallId: 'callshot1', toolName: 'browser_action', output: {
+        type: 'content',
+        value: [{ type: 'text', text: 'Screenshot captured.' }, { type: 'media', data: base64Image, mediaType: 'image/jpeg' }],
+      } }] },
+    ] })
+    let requestBody = null
+    const fetch = async (_url, init) => {
+      requestBody = JSON.parse(init.body)
+      return new Response(JSON.stringify({ error: { message: 'capture complete' } }), { status: 400, headers: { 'content-type': 'application/json' } })
+    }
+    await assert.rejects(generateText({ model: createModel(fetch), messages: toSdkPromptMessages(prompt), allowSystemInMessages: true, maxRetries: 0, maxOutputTokens: 16 }))
+    const wireMessages = requestBody?.messages || []
+    const toolMessage = wireMessages.find((message) => message?.role === 'tool')
+    assert.ok(toolMessage)
+    assert.doesNotMatch(JSON.stringify(toolMessage), new RegExp(base64Image))
+    const userImage = wireMessages.filter((message) => message?.role === 'user').map((message) => JSON.stringify(message.content)).join('')
+    assert.match(userImage, new RegExp(`data:image/jpeg;base64,${base64Image}`))
+  })
+}
 
 test('provider model transform normalizes Mistral tool ids and repairs tool-to-user message sequencing', () => {
   const transform = resolveProviderModelTransform({
     providerId: 'mistral',
-    modelId: 'mistral-medium-2604',
+    modelId: 'mistral-large-4-0',
   })
   const normalized = transform.normalizeMessages({
     messages: [
@@ -610,7 +681,7 @@ test('provider model transform normalizes Mistral tool ids and repairs tool-to-u
 test('provider model transform keeps Mistral tool ids deterministic and distinct across colliding prefixes', () => {
   const transform = resolveProviderModelTransform({
     providerId: 'mistral',
-    modelId: 'mistral-medium-2604',
+    modelId: 'mistral-large-4-0',
   })
   const normalized = transform.normalizeMessages({
     messages: [
@@ -646,7 +717,7 @@ test('provider model transform keeps Mistral tool ids deterministic and distinct
 test('provider model transform keeps Mistral provider options generic and only inserts the sequence shim on direct tool-to-user adjacency', () => {
   const transform = resolveProviderModelTransform({
     providerId: 'mistral',
-    modelId: 'mistral-medium-2604',
+    modelId: 'mistral-large-4-0',
   })
   const adjacent = transform.normalizeMessages({
     messages: [
@@ -706,23 +777,6 @@ test('provider model transform resolves and applies the interleaved reasoning re
       reasoning_content: 'step one step two',
     },
   })
-})
-
-test('provider model transform exposes interleaved reasoning for OpenRouter Codex 5.3', () => {
-  const transform = resolveProviderModelTransform({
-    providerId: 'openrouter',
-    modelId: 'openai/gpt-5.3-codex',
-  })
-
-  assert.deepEqual(
-    resolveInterleavedReasoningReplayTarget(
-      transform.registryModel?.capabilities?.interleavedReasoning,
-    ),
-    {
-      providerNamespace: 'openaiCompatible',
-      field: 'reasoning_content',
-    },
-  )
 })
 
 test('provider model transform merges catalog defaults and variants into invocation config and clamps output limits', () => {
@@ -824,7 +878,7 @@ test('provider model transform leaves max output tokens unset when no explicit c
   })
   const geminiTransform = resolveProviderModelTransform({
     providerId: 'gemini',
-    modelId: 'gemini-3.5-flash',
+    modelId: 'gemini-4-hydrogen',
   })
 
   const openAIConfig = openAITransform.resolveInvocationConfig({

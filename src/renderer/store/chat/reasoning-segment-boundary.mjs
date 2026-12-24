@@ -5,6 +5,7 @@ import {
 } from '../../../common/chat/reasoning-segment.mjs'
 import { endsWithSentenceBoundary } from '../../../common/chat/reasoning-sentence-boundary.mjs'
 import { buildReasoningDisplayState } from './reasoning-stream-segmentation.mjs'
+import { turnMap } from './live-execution-draft.mjs'
 
 function normalizeStatus(value = '') {
   return String(value || '').trim().toLowerCase()
@@ -20,7 +21,7 @@ export function readActiveExecutionReasoningDetail(turn = {}) {
   const messageId = resolveExecutionReasoningMessageId({
     turnId,
     segment: readExecutionReasoningSegment(turn),
-    providerId: String(turn?.providerId || '').trim().toLowerCase() || 'cursor',
+    providerId: String(turn?.providerId || '').trim().toLowerCase(),
   })
   const preferred = turn.reasoningById[messageId]
   if (preferred && String(preferred.role || '').trim().toLowerCase() !== 'stage') {
@@ -51,10 +52,15 @@ export function flushActiveReasoningBeforeSegmentBump(turn = {}, { emittedAt = D
   let changed = false
 
   if (turn.eventsById && typeof turn.eventsById === 'object') {
+    let clonedEvents = false
     for (const eventId of Object.keys(turn.eventsById)) {
       const event = turn.eventsById[eventId]
       if (!event || String(event.kind || '').trim() !== 'reasoning' || event.archived === true) continue
       if (normalizeStatus(event.status) !== 'active') continue
+      if (!clonedEvents) {
+        turn.eventsById = turnMap(turn.eventsById)
+        clonedEvents = true
+      }
       const displayState = buildReasoningDisplayState(String(event.detail || ''), { terminal: true })
       turn.eventsById[eventId] = {
         ...event,
@@ -69,9 +75,14 @@ export function flushActiveReasoningBeforeSegmentBump(turn = {}, { emittedAt = D
   }
 
   if (turn.reasoningById && typeof turn.reasoningById === 'object') {
+    let clonedReasoning = false
     for (const [messageId, reasoning] of Object.entries(turn.reasoningById)) {
       if (String(reasoning?.role || '').trim().toLowerCase() === 'stage') continue
       if (normalizeStatus(reasoning?.state) === 'done') continue
+      if (!clonedReasoning) {
+        turn.reasoningById = turnMap(turn.reasoningById)
+        clonedReasoning = true
+      }
       turn.reasoningById[messageId] = {
         ...reasoning,
         id: reasoning?.id || messageId,
@@ -92,12 +103,6 @@ function applySegmentBump(turn = {}, { emittedAt = Date.now() } = {}) {
   flushActiveReasoningBeforeSegmentBump(turn, { emittedAt })
   bumpExecutionReasoningSegment(turn)
   turn.pendingReasoningSegmentBump = false
-}
-
-function isStandaloneReasoningHeadingChunk(detail = '') {
-  const text = String(detail || '').trim()
-  if (!text || text.includes('\n')) return false
-  return /^\*\*\S[\s\S]*\*\*$/.test(text)
 }
 
 /**
@@ -121,19 +126,9 @@ export function maybeBumpReasoningSegmentOnToolStarted(turn = {}, { emittedAt = 
  * After a reasoning chunk lands, apply a deferred bump once the open segment
  * ends on a sentence boundary (completing text stays in the current segment).
  */
-export function maybeApplyPendingReasoningSegmentBump(turn = {}, {
-  emittedAt = Date.now(),
-  nextDetail = '',
-} = {}) {
+export function maybeApplyPendingReasoningSegmentBump(turn = {}, { emittedAt = Date.now() } = {}) {
   if (!turn || typeof turn !== 'object') return false
   if (turn.pendingReasoningSegmentBump !== true) return false
-  // A complete standalone heading is a provider/language-neutral signal that
-  // the post-tool thought has begun. Move it after the tool instead of
-  // appending it to an unfinished pre-tool heading.
-  if (isStandaloneReasoningHeadingChunk(nextDetail)) {
-    applySegmentBump(turn, { emittedAt })
-    return true
-  }
   const detail = readActiveExecutionReasoningDetail(turn)
   if (!endsWithSentenceBoundary(detail)) return false
   applySegmentBump(turn, { emittedAt })

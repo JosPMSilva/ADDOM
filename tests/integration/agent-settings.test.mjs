@@ -23,7 +23,6 @@ test('Agents settings default to the existing balanced policy with required writ
     maxLiveAgents: balanced.limits.maxLiveAgents,
     maxDepth: balanced.limits.maxDepth,
     maxDescendants: balanced.limits.maxDescendants,
-    maxTotalTokens: balanced.limits.maxTotalTokens,
     maxCostUsd: balanced.limits.maxCostUsd,
     maxDurationMs: balanced.limits.maxDurationMs,
   })
@@ -41,7 +40,6 @@ test('Agents settings clamp every editable limit and provider cap to hard ceilin
       maxLiveAgents: 999,
       maxDepth: 999,
       maxDescendants: 999_999,
-      maxTotalTokens: 999_999_999,
       maxCostUsd: 999_999,
       maxDurationMs: 999_999_999,
     },
@@ -71,7 +69,6 @@ test('resolved Agents policy combines selected limits with narrower provider hin
       maxLiveAgents: 20,
       maxDepth: 5,
       maxDescendants: 120,
-      maxTotalTokens: 750_000,
       maxCostUsd: 125,
       maxDurationMs: 3_600_000,
     },

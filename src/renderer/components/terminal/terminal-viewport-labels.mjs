@@ -1,5 +1,7 @@
 export function getTerminalViewportLabels(t) {
   return {
+    inputLabel: t('core:terminal.viewport.aria.input'),
+    tooMuchOutput: t('core:terminal.viewport.aria.tooMuchOutput'),
     sessionArchived: t('core:terminal.viewport.sessionState.archived', { defaultValue: 'Archived' }),
     sessionEnded: t('core:terminal.viewport.sessionState.ended', { defaultValue: 'Ended' }),
     sessionClosed: t('core:terminal.viewport.sessionState.closed', { defaultValue: 'Closed' }),
@@ -31,7 +33,6 @@ export function getTerminalViewportLabels(t) {
     sendOutputToChat: t('core:terminal.viewport.context.sendOutputToChat', { defaultValue: 'Send output to chat' }),
     explainLastError: t('core:terminal.viewport.context.explainLastError', { defaultValue: 'Explain last error' }),
     summarizeSession: t('core:terminal.viewport.context.summarizeSession', { defaultValue: 'Summarize session' }),
-    saveSnapshotToMemory: t('core:terminal.viewport.context.saveSnapshotToMemory', { defaultValue: 'Save snapshot to Memory' }),
     paste: t('core:terminal.viewport.context.paste', { defaultValue: 'Paste' }),
     pasteAsSingleLine: t('core:terminal.viewport.context.pasteAsSingleLine', { defaultValue: 'Paste as single line' }),
     selectAll: t('core:terminal.viewport.context.selectAll', { defaultValue: 'Select all' }),
@@ -40,13 +41,17 @@ export function getTerminalViewportLabels(t) {
     zoomOut: t('core:terminal.viewport.context.zoomOut', { defaultValue: 'Zoom out' }),
     zoomReset: t('core:terminal.viewport.context.zoomReset', { defaultValue: 'Reset zoom' }),
     buffer: t('core:terminal.viewport.context.buffer', { defaultValue: 'Buffer' }),
-    terminalFontSize: t('core:terminal.viewport.context.terminalFontSize', { defaultValue: '{{size}}px' }),
+    terminalFontSize: (size) => t('core:terminal.viewport.context.terminalFontSize', { defaultValue: '{{size}}px', size }),
     searchPlaceholder: t('core:terminal.viewport.search.placeholder', { defaultValue: 'Search terminal output' }),
     searchPrevious: t('core:terminal.viewport.search.previous', { defaultValue: 'Previous match' }),
     searchNext: t('core:terminal.viewport.search.next', { defaultValue: 'Next match' }),
     searchClose: t('core:terminal.viewport.search.close', { defaultValue: 'Close search' }),
     searchNoMatches: t('core:terminal.viewport.search.noMatches', { defaultValue: 'No matches' }),
-    searchResultCount: t('core:terminal.viewport.search.resultCount', { defaultValue: '{{current}}/{{total}}' }),
+    searchResultCount: (current, total) => t('core:terminal.viewport.search.resultCount', {
+      defaultValue: '{{current}}/{{total}}',
+      current,
+      total,
+    }),
     cancel: t('core:terminal.common.cancel', { defaultValue: 'Cancel' }),
     largePasteTitle: t('core:terminal.viewport.pasteConfirm.title', { defaultValue: 'Confirm large paste' }),
     largePasteMessage: (lineCount) => t('core:terminal.viewport.pasteConfirm.message', {

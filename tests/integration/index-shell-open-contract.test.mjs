@@ -93,17 +93,15 @@ test('index installs main-frame navigation and deny-all web permission guards', 
   assert.match(source, /installMainWindowWebGuards\(mainWindow\.webContents/)
 })
 
-test('index main-process source uses guarded native menu for open containing folder', () => {
-  const source = fs.readFileSync(path.resolve('src/main/main-ipc-registration.mjs'), 'utf8')
-
-  assert.match(source, /handleVersioned\(ipcMain,\s*'shell:showOpenContainingFolderMenu',\s*async\s*\(event,\s*folderPath\)\s*=>\s*\{/)
-  assert.match(source, /const validation = await validateOpenDirectoryPath\(folderPath,\s*allowedProjectPaths\)/)
-  assert.match(source, /const browserWindow = BrowserWindow\.fromWebContents\(event\.sender\)/)
-  assert.match(source, /Menu\.buildFromTemplate\(\[\s*\{\s*label:\s*'Open containing folder'/)
-  assert.match(source, /menu\.popup\(\{\s*window:\s*browserWindow\s*\}\)/)
+test('a file link opens its folder from the app menu, through the guarded shell path', () => {
+  const main = fs.readFileSync(path.resolve('src/main/main-ipc-registration.mjs'), 'utf8')
+  assert.match(main, /'shell:openPath'[\s\S]*?validateOpenDirectoryPath\(folderPath,\s*allowedProjectPaths\)/)
+  const link = fs.readFileSync(path.resolve('src/renderer/components/chat/ProjectFileReferenceLink.jsx'), 'utf8')
+  assert.match(link, /<PointerMenu[\s\S]*?dataUi="file-reference-menu"/)
+  assert.match(link, /shell\?\.openPath\?\.\(menu\.directoryPath\)/)
 })
 
-test('index main-process source writes attachment temp files with owner-only mode', () => {
-  const source = fs.readFileSync(path.resolve('src/main/attachments/attachment-action-resource.mjs'), 'utf8')
-  assert.match(source, /await writeFile\(tempPath,\s*bytes,\s*\{\s*mode:\s*0o600\s*\}\)/)
+test('attachment copies for the clipboard are written with owner-only mode', () => {
+  const source = fs.readFileSync(path.resolve('src/main/attachments/attachment-actions-service.mjs'), 'utf8')
+  assert.match(source, /await writeFile\(filePath,\s*bytes,\s*\{\s*mode:\s*0o600\s*\}\)/)
 })

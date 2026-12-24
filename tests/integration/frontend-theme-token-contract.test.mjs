@@ -30,7 +30,6 @@ test('shared shells and dialogs use semantic token classes instead of raw palett
     'src/renderer/components/AppErrorBoundary.jsx': readSource('src/renderer/components/AppErrorBoundary.jsx'),
     'src/renderer/components/PanelErrorBoundary.jsx': readSource('src/renderer/components/PanelErrorBoundary.jsx'),
     'src/renderer/components/chat/ChatThreadModals.jsx': readSource('src/renderer/components/chat/ChatThreadModals.jsx'),
-    'src/renderer/components/chat/BackgroundJobsModal.jsx': readSource('src/renderer/components/chat/BackgroundJobsModal.jsx'),
     'src/renderer/components/chat/ComposerCodeBlockAdvancedEditorModal.jsx': readSource('src/renderer/components/chat/ComposerCodeBlockAdvancedEditorModal.jsx'),
     'src/renderer/components/chat/MessageBubbleUserAttachments.jsx': readSource('src/renderer/components/chat/MessageBubbleUserAttachments.jsx'),
     'src/renderer/components/settings/SettingsSection.jsx': readSource('src/renderer/components/settings/SettingsSection.jsx'),
@@ -47,8 +46,6 @@ test('shared shells and dialogs use semantic token classes instead of raw palett
   assert.match(sourceByPath['src/renderer/components/PanelErrorBoundary.jsx'], /bg-surface-raised[\s\S]*text-danger-soft/)
   assert.match(sourceByPath['src/renderer/components/chat/ChatThreadModals.jsx'], /bg-surface-raised/)
   assert.match(sourceByPath['src/renderer/components/chat/ChatThreadModals.jsx'], /text-text-primary/)
-  assert.match(sourceByPath['src/renderer/components/chat/BackgroundJobsModal.jsx'], /bg-surface-raised/)
-  assert.match(sourceByPath['src/renderer/components/chat/BackgroundJobsModal.jsx'], /text-text-primary/)
   assert.match(sourceByPath['src/renderer/components/chat/ComposerCodeBlockAdvancedEditorModal.jsx'], /bg-surface-panel\/80/)
   assert.match(sourceByPath['src/renderer/components/chat/ComposerCodeBlockAdvancedEditorModal.jsx'], /bg-surface\/30/)
   assert.match(sourceByPath['src/renderer/components/chat/ComposerCodeBlockAdvancedEditorModal.jsx'], /text-text-(?:muted|tertiary|subtle)/)
@@ -61,7 +58,7 @@ test('shared shells and dialogs use semantic token classes instead of raw palett
   assert.match(sourceByPath['src/renderer/components/settings/SettingsImportThreadModal.jsx'], /bg-overlay-scrim/)
   assert.doesNotMatch(sourceByPath['src/renderer/components/settings/SettingsExportPreflightModal.jsx'], /bg-warning-bg/)
   assert.match(sourceByPath['src/renderer/components/agents/AgentFanoutConfirmOverlay.jsx'], /bg-danger-bg/)
-  assert.match(sourceByPath['src/renderer/components/agents/AgentFanoutConfirmOverlay.jsx'], /bg-accent/)
+  assert.match(sourceByPath['src/renderer/components/agents/AgentFanoutConfirmOverlay.jsx'], /bg-primary-fill/)
 
   const rawPalettePattern = /#(?:0f1117|111827|0b1220|161b27|1e2535|334155|64748b|5b8dee|93c5fd|e2e8f0|cbd5e1|94a3b8|172554|1e3a8a|3b2a0f|4a3412|0f2f24|134032|7f1d1d|991b1b|fecaca|fee2e2)\b/i
 

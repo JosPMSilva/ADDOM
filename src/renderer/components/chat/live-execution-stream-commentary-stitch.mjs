@@ -29,6 +29,32 @@ export function isCrossToolCommentaryContinuation(previousLabel = '', nextLabel 
   return false
 }
 
+const stitchedCommentaryPairCache = new WeakMap()
+
+function stitchCommentaryPair(item, nextCommentary) {
+  const firstLabel = String(item.label || '')
+  const secondLabel = String(nextCommentary.label || '')
+  let bySecond = stitchedCommentaryPairCache.get(item)
+  if (bySecond) {
+    const hit = bySecond.get(nextCommentary)
+    if (hit && hit.firstLabel === firstLabel && hit.secondLabel === secondLabel) return hit.stitched
+  }
+  const mergedLabel = normalizeReasoningPreview([
+    firstLabel.trimEnd(),
+    secondLabel.trimStart(),
+  ].filter(Boolean).join(' '))
+  const stitched = {
+    ...item,
+    label: mergedLabel,
+  }
+  if (!bySecond) {
+    bySecond = new WeakMap()
+    stitchedCommentaryPairCache.set(item, bySecond)
+  }
+  bySecond.set(nextCommentary, { firstLabel, secondLabel, stitched })
+  return stitched
+}
+
 /**
  * Display-only stitch: merge commentary labels across tool-only gaps when the
  * later row continues the earlier clause. Tool rows stay in place after the
@@ -61,14 +87,7 @@ export function stitchCrossToolCommentaryItems(items = []) {
       && tools.length > 0
       && isCrossToolCommentaryContinuation(item.label, nextCommentary.label)
     ) {
-      const mergedLabel = normalizeReasoningPreview([
-        String(item.label || '').trimEnd(),
-        String(nextCommentary.label || '').trimStart(),
-      ].filter(Boolean).join(' '))
-      projected.push({
-        ...item,
-        label: mergedLabel,
-      })
+      projected.push(stitchCommentaryPair(item, nextCommentary))
       for (const tool of tools) projected.push(tool)
       index = cursor + 1
       continue

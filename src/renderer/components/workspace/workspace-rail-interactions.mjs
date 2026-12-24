@@ -7,6 +7,7 @@ import {
 
 export const WORKSPACE_RAIL_KEYBOARD_STEP = 16
 export const WORKSPACE_RAIL_OPEN_CONTROL_ID = 'workspace-rail-open-control'
+export const WORKSPACE_RAIL_SEARCH_ID = 'workspace-rail-search-row'
 
 function previewWidth(value) {
   const width = Number(value)

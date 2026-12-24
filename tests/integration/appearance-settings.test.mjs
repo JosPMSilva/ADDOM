@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { LIGHT_BACKGROUND_TONE_PRESETS } from '../../src/common/ui/background-tone-settings.mjs'
 
 import {
   APPEARANCE_MODE_DARK,
@@ -22,10 +23,9 @@ import {
 } from '../../src/renderer/theme/specialized-theme-adapters.mjs'
 
 test('appearance settings preserve dark as the existing default', () => {
-  assert.deepEqual(DEFAULT_APPEARANCE_SETTINGS, { mode: APPEARANCE_MODE_DARK })
+  assert.deepEqual(DEFAULT_APPEARANCE_SETTINGS, { mode: APPEARANCE_MODE_DARK, accent: 'clay', accentHue: 220, contrast: 'standard', syntax: 'matched', overrides: { dark: {}, light: {} }, schedule: { lightAt: '07:00', darkAt: '19:00' }, uiFont: 'default', codeFont: 'default' })
   assert.deepEqual(normalizeAppearanceSettings(null), DEFAULT_APPEARANCE_SETTINGS)
-  assert.deepEqual(normalizeAppearanceSettings('light'), { mode: APPEARANCE_MODE_LIGHT })
-  assert.deepEqual(normalizeAppearanceSettings({ mode: 'system' }), { mode: APPEARANCE_MODE_SYSTEM })
+  assert.equal(normalizeAppearanceSettings({ mode: 'system' }).mode, APPEARANCE_MODE_SYSTEM)
   assert.deepEqual(normalizeAppearanceSettings({ mode: 'unknown' }), DEFAULT_APPEARANCE_SETTINGS)
 })
 
@@ -64,10 +64,14 @@ test('light theme reaches specialized editor, diff, and terminal adapters', () =
   const terminal = buildTerminalTheme(APPEARANCE_MODE_LIGHT)
 
   assert.equal(editor.base, 'vs')
-  assert.equal(editor.colors['editor.background'], LIGHT_THEME_COLORS.surfaceRaised)
-  assert.equal(diff.colors['diffEditor.insertedLineBackground'], '#e4f0e252')
-  assert.equal(terminal.background, LIGHT_THEME_COLORS.surface)
-  assert.equal(terminal.foreground, LIGHT_THEME_COLORS.textPrimary)
+  assert.equal(editor.colors['editor.background'], LIGHT_BACKGROUND_TONE_PRESETS.paper.ladder.surface)
+  // Diff lines are the resolved success colour, as strong as the code on them stays readable.
+  assert.match(diff.colors['diffEditor.insertedLineBackground'], /^#[0-9a-f]{8}$/i)
+  assert.match(diff.colors['diffEditor.insertedTextBorder'], /^#[0-9a-f]{6}b3$/i)
+  // One theme covers every editor on screen: a comparison looks the same under the editor's.
+  for (const [key, value] of Object.entries(diff.colors).filter(([name]) => name.startsWith('diffEditor'))) assert.equal(editor.colors[key], value, key)
+  assert.equal(terminal.background, LIGHT_BACKGROUND_TONE_PRESETS.paper.ladder.surface)
+  assert.equal(terminal.foreground, LIGHT_BACKGROUND_TONE_PRESETS.paper.ladder.textPrimary)
   assert.equal(resolveAddomMonacoThemeId({ appearance: APPEARANCE_MODE_LIGHT }), 'addom-light')
   assert.equal(resolveAddomMonacoThemeId({ appearance: APPEARANCE_MODE_LIGHT, diff: true }), 'addom-light-diff')
 })

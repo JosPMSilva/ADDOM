@@ -1,15 +1,20 @@
 import crypto from 'node:crypto'
+import { collectNotStartedDelegationTasks } from '../moa/delegation-admission-facts.mjs'
+import { declineDisabledDelegation } from './delegation-disabled.mjs'
+import { applyRequestAgentLimit, recordRequestAgentsStarted, requestAgentsStarted, withRequestAgentScope } from './request-agent-limit.mjs'
+import { topologySubagentStep } from '../../common/agents/agent-delegation-topology.mjs'
 import {
   buildDelegationErrorEnvelope,
   summarizeResults,
 } from '../moa/delegation-summary.mjs'
 import { normalizeMoaPolicy, preflightDelegation } from '../moa/moa-policy.mjs'
+import { getDb } from '../memory/db.mjs'
+import { findRootHelper } from '../agents/root-helpers.mjs'
 import { createUsage } from '../moa/usage-math.mjs'
 import { trimText } from './tool-event-mapper.mjs'
 import { createMoaEventEmitter } from './moa-event-persistence.mjs'
 import { commitProjectedTimelineEvent } from './canonical-root-event-writer.mjs'
 import { planDelegation } from '../moa/delegation-planner.mjs'
-import { buildProjectSignals, buildRecentMoaStats } from '../moa/delegation-signals.mjs'
 import {
   applyFanoutDecision,
   evaluateFanoutConfirmation,
@@ -17,8 +22,9 @@ import {
 } from './fanout-confirmation.mjs'
 import { handleDelegationPreflightFailure } from '../moa/delegation-preflight-failure.mjs'
 import { emitDelegationToolResult } from '../moa/delegation-tool-result.mjs'
-import { resolveEffectivePricingProfiles } from '../moa/moa-budget-policy.mjs'
-import { finalizeDelegationForSynthesis } from './moa-synthesis-finalizer.mjs'
+import { deriveRegistryPricingProfiles } from '../moa/registry-pricing-profiles.mjs'
+import { finalizeDelegationResult } from './delegation-finalizer.mjs'
+import { launchRootAgentsAsync } from './background-helpers.mjs'
 import {
   buildMoaDelegationPreflightRepairPrompt,
   evaluateDelegationPreflightRepairability,
@@ -47,11 +53,12 @@ import {
   mergeUsageTotals,
 } from './moa-tool-flow-support.mjs'
 import { loadExecuteDelegation, normalizeText } from './moa-tool-flow-runtime.mjs'
-import { enhanceAllTasks } from '../moa/prompt-enhancer.mjs'
 import { resolveProviderAgentReadiness } from '../moa/provider-credential-readiness.mjs'
 import { buildAgentCatalogSnapshot } from '../moa/agent-catalog-service.mjs'
 import { resolveDelegationRequest } from '../moa/delegation-request-resolver.mjs'
 import { resolveDelegationRequestText } from './delegation-turn-intent.mjs'
+import { normalizeResponseLanguage } from '../../common/agents/agent-delegation-grant.mjs'
+import { combineDelegationNeeds, delegationApprovalNeed, delegationCostDecline, delegationCostNeed, delegationDispatchAuth, delegationStartDecline, requestDelegationApproval } from './delegation-approval.mjs'
 import {
   mergePartialDelegationPreflight,
   prepareRunnableDelegationPreflight,
@@ -62,9 +69,9 @@ import {
   planTurnSelectionContract,
 } from './moa-turn-selection-contract.mjs'
 
-export async function runDelegationToolCall({
+export const runDelegationToolCall = withRequestAgentScope(async function({
   tc,
-  toolInput,
+  toolInput: requestedToolInput,
   stepId,
   stepSequence,
   stepStartedAt,
@@ -75,7 +82,6 @@ export async function runDelegationToolCall({
   loop,
   moaRoles,
   moaPolicy,
-  moaBudgetPolicy,
   agentSettings = null,
   getApiKey,
   getCachedCapabilities = null,
@@ -92,27 +98,35 @@ export async function runDelegationToolCall({
   orchestratorIntent = '',
   delegationSelectionIntent = '',
   isPreflightRepairRetryAttempt = false,
+  pinnedTasks = false,
   executeDelegationFn = null,
 }) {
+  const toolInput = requestedToolInput
+  if (agentSettings?.enabled === false) return declineDisabledDelegation({ tc, toolInput, moaPolicy,
+    providerId: orchestratorProviderId, model: orchestratorModel,
+    activeThreadId, activeTurnId, stepId, stepSequence, stepStartedAt, history, turnToolResults, send, persistTimelineEvent })
   const modelFacingToolName = normalizeText(tc?.visibleToolName || tc?.name) || 'delegate_to_agents'
   const delegationRetryState = moaRetryState && typeof moaRetryState === 'object'
     ? moaRetryState
     : createMoaRetryState()
   const effectivePolicy = normalizeMoaPolicy(moaPolicy)
+  const agentRouteContext = { ...loop?.agentRouteContext, currentProviderId: orchestratorProviderId,
+    currentModel: orchestratorModel, providerRuntimeSettings, getCachedCapabilities }
+  const routeCatalog = buildAgentCatalogSnapshot({ ...agentRouteContext, moaRoles, moaPolicy: effectivePolicy,
+    getApiKey, getCachedCapabilities })
+  agentRouteContext.routes = routeCatalog.full_routes
   const userRequest = resolveDelegationRequestText('', { history })
-  const delegationRequest = modelFacingToolName === 'delegate_tasks'
+  // Tasks ADDOM built from the user's agent picks already name their role; only the model's
+  // compact briefs go through the resolver, which would route them by meaning instead.
+  const delegationRequest = modelFacingToolName === 'delegate_tasks' && pinnedTasks !== true
     ? resolveDelegationRequest(toolInput, {
-        catalog: buildAgentCatalogSnapshot({
-          moaRoles,
-          moaPolicy: effectivePolicy,
-          getApiKey,
-          getCachedCapabilities,
-          allowOpenAIAccountRuntime: true,
-        }),
+        catalog: routeCatalog,
         moaRoles,
         moaPolicy: effectivePolicy,
         selectionIntent: delegationSelectionIntent,
         userRequest,
+        // Only helpers this thread started can be continued.
+        findHelper: helperId => findRootHelper(getDb(), { threadId: activeThreadId, helperId }),
       })
     : null
   const selectionPlan = planTurnSelectionContract(delegationRetryState, delegationRequest)
@@ -120,6 +134,11 @@ export async function runDelegationToolCall({
     ? (delegationRequest.ok ? selectionPlan.tasks : [])
     : (Array.isArray(toolInput.tasks) ? toolInput.tasks : [])
   const delegationInput = buildDelegationInput(rawTasks, moaRoles)
+  const requestedSubagentStep = topologySubagentStep(rawTasks, toolInput?.subagent_step, agentSettings?.subagentStep)
+  const requestedTaskCount = delegationRequest?.ok === false
+    ? Number(delegationRequest.requestedTaskCount ?? toolInput?.tasks?.length ?? 0)
+    : rawTasks.length
+  if (delegationRequest?.ok === false) delegationInput.taskCount = requestedTaskCount
 
   const executingPayload = {
     threadId: activeThreadId,
@@ -130,15 +149,18 @@ export async function runDelegationToolCall({
     toolName: tc.name,
     toolInput: delegationInput,
   }
-  commitProjectedTimelineEvent({
+  const emitExecuting = () => commitProjectedTimelineEvent({
     persistTimelineEvent, send, kind: 'tool_executing',
     options: {
       role: 'assistant',
-      content: `Delegating ${delegationInput.taskCount} task(s) to agents.`,
+      content: delegationRequest?.ok === false
+        ? `Delegation rejected for ${requestedTaskCount} requested task(s).`
+        : `Delegating ${delegationInput.taskCount} task(s) to agents.`,
       meta: executingPayload,
     },
     channel: 'chat:tool-executing', payload: executingPayload,
   })
+  emitExecuting()
 
   const emitMoaEvent = createMoaEventEmitter({
     send,
@@ -171,7 +193,9 @@ export async function runDelegationToolCall({
       policy: moaPolicy,
       dispatchMeta: delegationDispatchMeta,
     })
+    finalizeDelegationResult({ delegationEnvelope, orchestratorIntent })
     emitDelegationToolResult({
+      providerId: orchestratorProviderId, model: orchestratorModel,
       tc, toolInput, delegationInput, delegationEnvelope,
       delegationIsError: false,
       activeThreadId, activeTurnId, stepId, stepSequence, stepStartedAt,
@@ -179,8 +203,7 @@ export async function runDelegationToolCall({
     })
     return {
       handled: true,
-      pendingSynthesisPrompt: 'The user-requested role selection contract was already dispatched in this turn. Do not call delegate_tasks again. Synthesize the existing agent results and report any failures.',
-      pendingSynthesisMessages: null,
+      pendingDelegationDirective: 'The user-requested role selection contract was already dispatched in this turn. Do not call delegate_tasks again. Use the existing agent results and report any failures.',
       preflightRepairTriggered: false,
       toolResult: delegationEnvelope.text,
       toolIsError: false,
@@ -188,12 +211,7 @@ export async function runDelegationToolCall({
   }
 
   const rawPreflight = delegationRequest && !delegationRequest.ok
-    ? {
-        ok: false,
-        tasks: [],
-        errors: delegationRequest.errors,
-        policy: effectivePolicy,
-      }
+    ? { ok: false, tasks: [], errors: delegationRequest.errors, policy: effectivePolicy }
     : preflightDelegation(
         rawTasks,
         moaRoles,
@@ -201,18 +219,20 @@ export async function runDelegationToolCall({
         effectivePolicy,
         (providerId, options = {}) => resolveProviderAgentReadiness(providerId, {
           ...options,
-          allowOpenAIAccountRuntime: true,
           getCachedCapabilities,
         }),
+        agentRouteContext,
       )
-  const { preflight, partialPreflight } = prepareRunnableDelegationPreflight(rawPreflight)
+  const limitedPreflight = applyRequestAgentLimit(rawPreflight, { state: delegationRetryState, policy: effectivePolicy, requested: requestedTaskCount })
+  const { preflight, partialPreflight } = prepareRunnableDelegationPreflight(limitedPreflight)
   let delegationEnvelope = null
   let delegationIsError = false
+  let delegationDecision = { decision: 'approved', denyReason: '' }
   let plannerPacket = null
-  let costDecision = 'proceed_planned'
   let fanoutDecision = FANOUT_CONFIRMATION_DECISIONS.launchAll
   let plannedTaskCount = 0
   let limitedTaskCount = 0
+  let limitedTasks = []
   let effectivePlannedTasks = Array.isArray(preflight?.tasks) ? preflight.tasks : []
   let preflightRepairPrompt = ''
   let preflightRepairTriggered = false
@@ -232,6 +252,7 @@ export async function runDelegationToolCall({
       }))
       delegationEnvelope = handleDelegationPreflightFailure({
         preflight,
+        requestedTaskCount,
         delegationId,
         activeThreadId,
         activeTurnId,
@@ -264,17 +285,10 @@ export async function runDelegationToolCall({
         isRepairRetryAttempt: !!isPreflightRepairRetryAttempt,
         delegationId,
       }))
-      const projectSignals = buildProjectSignals(preflight.tasks, projectFolder)
-      const recentMoaStats = buildRecentMoaStats(turnToolResults)
       plannerPacket = planDelegation({
         tasks: preflight.tasks,
         roles: moaRoles,
-        policy: moaPolicy,
-        projectSignals,
-        recentMoaStats,
-        pricingProfiles: resolveEffectivePricingProfiles(
-          Array.isArray(moaBudgetPolicy?.pricingProfiles) ? moaBudgetPolicy.pricingProfiles : [],
-        ),
+        pricingProfiles: deriveRegistryPricingProfiles(),
       })
       let plannedTasks = Array.isArray(plannerPacket?.plannedTasks) && plannerPacket.plannedTasks.length > 0
         ? plannerPacket.plannedTasks
@@ -288,8 +302,27 @@ export async function runDelegationToolCall({
         plannedTasks,
       }))
 
+      // Ends the request before any agent starts; only the code, text and decision differ.
+      const declineBeforeStart = (decline, decision = 'denied') => {
+        delegationDecision = { decision, denyReason: decline.denyReason }
+        delegationEnvelope = buildDelegationErrorEnvelope({
+          delegationId, threadId: activeThreadId, turnId: activeTurnId, stepId, ...delegationDispatchMeta,
+          policy: moaPolicy, tasks: [],
+          requestedTaskCount: rawTasks.length, plannedTaskCount, admittedTaskCount: 0, limitedTaskCount, fanoutDecision,
+          executedTaskCount: 0, skippedTaskCount: 0, status: 'cancelled',
+          errors: [{ code: decline.code, taskId: '', message: decline.message }],
+        })
+        emitDelegationMoaEvent('moa:delegation-done', buildDelegationCancelledPayload({
+          delegationEnvelope, rawTasks, plannerPacket, stepStartedAt, fanoutDecision,
+        }))
+        Object.assign(delegationEnvelope, delegationDispatchMeta)
+        delegationIsError = decline.isError
+        plannedTasks = []
+        effectivePlannedTasks = []
+      }
+
       const fanoutGate = evaluateFanoutConfirmation({
-        requestedCount: plannedTasks.length,
+        requestedCount: requestAgentsStarted(delegationRetryState) + plannedTasks.length,
         threshold: agentSettings?.fanoutConfirmationThreshold,
       })
       if (fanoutGate.shouldConfirm) {
@@ -304,10 +337,11 @@ export async function runDelegationToolCall({
         const decidedPlan = applyFanoutDecision({
           decision: response?.decision,
           tasks: plannedTasks,
-          threshold: fanoutGate.threshold,
+          threshold: fanoutGate.threshold, alreadyStarted: requestAgentsStarted(delegationRetryState),
         })
         fanoutDecision = decidedPlan.decision
         limitedTaskCount = decidedPlan.limitedTaskCount
+        limitedTasks = fanoutDecision === 'limit' ? plannedTasks.slice(decidedPlan.tasks.length) : []
         emitDelegationMoaEvent('moa:delegation-fanout-confirmed', {
           delegationId,
           decision: fanoutDecision,
@@ -315,45 +349,12 @@ export async function runDelegationToolCall({
           plannedTaskCount,
           admittedTaskCount: decidedPlan.tasks.length,
           limitedTaskCount,
+          notStartedTasks: collectNotStartedDelegationTasks(plannedTasks, decidedPlan.tasks, limitedTasks),
           threshold: fanoutGate.threshold,
         })
         if (decidedPlan.stopTurn) {
-          delegationEnvelope = buildDelegationErrorEnvelope({
-            delegationId,
-            threadId: activeThreadId,
-            turnId: activeTurnId,
-            stepId,
-            ...delegationDispatchMeta,
-            policy: moaPolicy,
-            tasks: [],
-            pattern: String(plannerPacket?.pattern || ''),
-            requestedTaskCount: rawTasks.length,
-            plannedTaskCount,
-            admittedTaskCount: 0,
-            limitedTaskCount,
-            fanoutDecision,
-            executedTaskCount: 0,
-            skippedTaskCount: 0,
-            errors: [{
-              code: 'fanout_confirmation_stopped_turn',
-              message: 'The user stopped the turn at the agent fanout confirmation.',
-              taskId: '',
-            }],
-            status: 'cancelled',
-          })
-          emitDelegationMoaEvent('moa:delegation-done', buildDelegationCancelledPayload({
-            delegationEnvelope,
-            rawTasks,
-            plannerPacket,
-            stepStartedAt,
-            fanoutDecision,
-          }))
-          if (delegationEnvelope && typeof delegationEnvelope === 'object') {
-            Object.assign(delegationEnvelope, delegationDispatchMeta)
-          }
-          delegationIsError = true
-          plannedTasks = []
-          effectivePlannedTasks = []
+          declineBeforeStart({ code: 'fanout_confirmation_stopped_turn', isError: false, denyReason: 'cancelled',
+            message: 'The user stopped the turn at the agent fanout confirmation.' }, 'cancelled')
           loop.cancelled = true
           loop.cancelReason = 'Turn stopped by user at agent fanout confirmation.'
           loop.abortController?.abort?.()
@@ -363,12 +364,21 @@ export async function runDelegationToolCall({
         }
       }
 
-      plannedTasks = enhanceAllTasks(plannedTasks, {
-        projectFolder,
-        enabled: moaPolicy?.promptEnhancementEnabled === true,
-        memoryEnabled: moaPolicy?.agentMemoryEnabled === true,
-      })
-      effectivePlannedTasks = plannedTasks
+      // One card before any agent starts, when the user asked for it or the stated subagent step is above
+      // the setting. A route with no known price cannot meet the cost limit, so the card names it,
+      // or asks on its own when no other card is due. Deny on a start or cost card answers without
+      // agents; Deny on a step card keeps the setting.
+      const canStart = !delegationEnvelope && plannedTasks.length > 0
+      const costNeed = canStart
+        ? delegationCostNeed({ agentSettings, tasks: plannedTasks, descriptors: plannedTasks.map(task => buildTaskDescriptor(task, moaRoles)),
+          resolveAuthMethod: delegationDispatchAuth({ getApiKey, requireConfiguredApiKey: effectivePolicy.requireConfiguredApiKey }) })
+        : null
+      const delegationNeed = combineDelegationNeeds(
+        canStart ? delegationApprovalNeed({ agentSettings, requestedStep: requestedSubagentStep, tasks: plannedTasks }) : null, costNeed)
+      const delegationApproval = await requestDelegationApproval({ loop, need: delegationNeed, stepId, stepSequence })
+      if (delegationNeed && delegationApproval.approved) emitExecuting()
+      if (delegationNeed?.kind === 'start' && !delegationApproval.approved) declineBeforeStart(delegationStartDecline(delegationApproval.denyReason))
+      if (delegationNeed?.kind === 'cost' && !delegationApproval.approved) declineBeforeStart(delegationCostDecline(delegationApproval.denyReason, costNeed.routes))
 
       if (!delegationEnvelope) {
         const executeDelegation = typeof executeDelegationFn === 'function'
@@ -429,21 +439,56 @@ export async function runDelegationToolCall({
             ...delegationDispatchMeta,
             sequence: stepSequence,
             policy: moaPolicy,
-            riskTier: String(plannerPacket?.riskTier || ''),
-            strategy: String(plannerPacket?.strategy || ''),
-            pattern: String(plannerPacket?.pattern || ''),
+            subagentStep: requestedSubagentStep,
+            approvedSubagentStep: delegationApproval.approvedStep,
+            subagentStepRaiseDenied: delegationNeed?.kind === 'step' && delegationApproval.denyReason === 'user_denied',
+            responseLanguage: normalizeResponseLanguage(toolInput?.response_language),
             estimatedTokens: Number(plannerPacket?.estimatedTokens || 0),
             estimatedUsd: Number.isFinite(Number(plannerPacket?.estimatedUsd))
               ? Number(plannerPacket.estimatedUsd)
               : null,
-            costDecision,
             fanoutDecision,
             providerRuntimeSettings,
+            agentRouteContext,
+            orchestratorProviderId,
+            orchestratorModel,
             agentSettings,
+            // Routes the user allowed past the cost limit; a spawned child on one is not asked again.
+            approvedUnpricedRoutes: costNeed?.routes || [],
             orchestratorIntent,
             suppressLifecycleEvents: true,
+            // Helpers ask the user through this turn before a gated tool runs.
+            requestHelperToolApproval: typeof loop?.requestHelperToolApproval === 'function'
+              ? loop.requestHelperToolApproval
+              : null,
           }
 
+          // Model-initiated delegations always launch asynchronously in parallel and return real agent_ids
+          // immediately; composer-pinned pre-delegations (`pinnedTasks === true`) await before round 1.
+          if (pinnedTasks !== true) {
+            const notStarted = [
+              ...(partialPreflight?.errors || []).map((error) => `${normalizeText(error?.taskId) || 'a task'}: ${normalizeText(error?.message) || 'refused before it started'}`),
+              ...skippedDescriptors.map((descriptor) => `${descriptor.task?.task_id}: not run again, it already ended in this turn`),
+              ...limitedTasks.map((task) => `${task?.task_id}: over this request's agent limit`),
+            ]
+            const launched = await launchRootAgentsAsync({
+              projectId: String(loop?.projectId || ''), tasks: executableDescriptors.map((descriptor) => descriptor.task),
+              notStarted, notStartedTasks: collectNotStartedDelegationTasks(rawTasks, effectivePlannedTasks, limitedTasks),
+              requestedTaskCount: rawTasks.length, plannedTaskCount, admittedTaskCount: requestedDescriptors.length,
+              skippedTaskCount: skippedDescriptors.length, limitedTaskCount, fanoutDecision,
+              delegationId, dispatchMeta: delegationDispatchMeta,
+              execute: (tasks, signal, hooks = {}) => executeDelegation(tasks, moaRoles, getApiKey, projectFolder, emitDelegationMoaEvent, signal, { ...attemptContext, ...hooks }),
+              plannerPacket, orchestratorIntent, tc, toolInput, delegationInput,
+              activeThreadId, activeTurnId, stepId, stepSequence, stepStartedAt,
+              providerId: orchestratorProviderId, model: orchestratorModel, history, turnToolResults,
+              send, persistTimelineEvent, trimText, emitMoaEvent: emitDelegationMoaEvent,
+            })
+            if (launched.launchedCount > 0) {
+              recordRequestAgentsStarted(delegationRetryState, launched.envelope)
+              noteTurnSelectionDispatched(delegationRetryState, executableDescriptors.map((descriptor) => descriptor.task), selectionPlan)
+            }
+            return launched
+          }
           const initialEnvelope = await executeDelegation(
             executableDescriptors.map((descriptor) => descriptor.task),
             moaRoles,
@@ -453,6 +498,7 @@ export async function runDelegationToolCall({
             loop.abortController.signal,
             attemptContext,
           )
+          recordRequestAgentsStarted(delegationRetryState, initialEnvelope)
           noteTurnSelectionDispatched(
             delegationRetryState,
             executableDescriptors.map((descriptor) => descriptor.task),
@@ -476,6 +522,7 @@ export async function runDelegationToolCall({
             }
             if (
               agent?.managedRetryExhausted !== true
+              && !agent?.managedRunId
               && loop?.abortController?.signal?.aborted !== true
               && loop?.cancelled !== true
               && shouldRetryMoaTask(delegationRetryState, descriptor.signature, status)
@@ -550,7 +597,6 @@ export async function runDelegationToolCall({
             skippedDescriptors,
             retryState: delegationRetryState,
             stepStartedAt,
-            costDecision,
             fanoutDecision,
             plannerPacket,
             policy: moaPolicy,
@@ -584,7 +630,6 @@ export async function runDelegationToolCall({
             skippedDescriptors,
             retryState: delegationRetryState,
             stepStartedAt,
-            costDecision,
             fanoutDecision,
             plannerPacket,
             policy: moaPolicy,
@@ -608,6 +653,14 @@ export async function runDelegationToolCall({
           })
         }
 
+        const spendPayload = { threadId: activeThreadId, turnId: activeTurnId, providerId: 'delegation', modelId: String(delegationEnvelope.delegationId || stepId),
+          round: 1, spendOnly: true, usage: delegationEnvelope.usage, providerUsageAvailable: Number(delegationEnvelope.usage?.totalTokens || 0) > 0,
+          costUsd: delegationEnvelope.usage?.costUsd ?? null, costAvailable: delegationEnvelope.usage?.costAvailable === true,
+          costBasis: String(delegationEnvelope.usage?.costBasis || 'unavailable'), authMethod: String(delegationEnvelope.usage?.authMethod || ''),
+          providerCachedReadTokens: Number(delegationEnvelope.usage?.cachedInputTokens || 0) }
+        commitProjectedTimelineEvent({ persistTimelineEvent, send, kind: 'chat_usage',
+          options: { role: 'system', content: 'Delegated usage recorded.', meta: spendPayload },
+          channel: 'chat:usage', payload: spendPayload })
         emitDelegationMoaEvent('moa:delegation-done', {
           delegationId: delegationEnvelope.delegationId,
           status: delegationEnvelope.status,
@@ -620,18 +673,15 @@ export async function runDelegationToolCall({
           limitedTaskCount: Number(delegationEnvelope.limitedTaskCount || 0),
           summary: delegationEnvelope.summary,
           usage: delegationEnvelope.usage,
-          riskTier: String(delegationEnvelope.riskTier || plannerPacket?.riskTier || ''),
-          strategy: String(delegationEnvelope.strategy || plannerPacket?.strategy || ''),
-          pattern: String(delegationEnvelope.pattern || plannerPacket?.pattern || ''),
           estimatedTokens: Number(delegationEnvelope.estimatedTokens || plannerPacket?.estimatedTokens || 0),
           actualTokens: Number(delegationEnvelope.actualTokens || delegationEnvelope?.usage?.totalTokens || 0),
           estimatedUsd: Number.isFinite(Number(delegationEnvelope.estimatedUsd))
             ? Number(delegationEnvelope.estimatedUsd)
             : null,
-          actualUsd: null,
-          costDecision,
+          actualUsd: delegationEnvelope.usage?.costAvailable === true ? Number(delegationEnvelope.usage.costUsd || 0) : null,
           fanoutDecision,
           results: delegationEnvelope.agents,
+          notStartedTasks: collectNotStartedDelegationTasks(rawTasks, effectivePlannedTasks, limitedTasks),
           startedAt: Number(delegationEnvelope.startedAt || stepStartedAt),
           finishedAt: Number(delegationEnvelope.finishedAt || Date.now()),
           durationMs: Number(delegationEnvelope.durationMs || 0),
@@ -652,6 +702,10 @@ export async function runDelegationToolCall({
       }
     }
   } catch (err) {
+    if (loop.cancelled) {
+      return { handled: true, pendingDelegationDirective: null,
+        preflightRepairTriggered, toolResult: 'Delegation stopped before it finished.', toolIsError: false }
+    }
     delegationEnvelope = buildDelegationErrorEnvelope({
       delegationId,
       threadId: activeThreadId,
@@ -660,7 +714,6 @@ export async function runDelegationToolCall({
       ...delegationDispatchMeta,
       policy: moaPolicy,
       tasks: effectivePlannedTasks,
-      pattern: String(plannerPacket?.pattern || ''),
       requestedTaskCount: rawTasks.length,
       plannedTaskCount: effectivePlannedTasks.length,
       executedTaskCount: 0,
@@ -672,22 +725,27 @@ export async function runDelegationToolCall({
   }
 
   if (delegationEnvelope && typeof delegationEnvelope === 'object') {
-    Object.assign(delegationEnvelope, delegationDispatchMeta)
+    Object.assign(delegationEnvelope, delegationDispatchMeta, {
+      notStartedTasks: collectNotStartedDelegationTasks(rawTasks, effectivePlannedTasks, limitedTasks,
+        { denialReason: delegationDecision.denyReason }),
+    })
   }
 
-  const finalized = finalizeDelegationForSynthesis({
+  const finalized = finalizeDelegationResult({
     delegationEnvelope,
     plannerPacket,
-    costDecision,
     orchestratorIntent,
+    preflightRepairOffered: Boolean(preflightRepairPrompt),
   })
   delegationEnvelope = finalized.delegationEnvelope
   emitDelegationToolResult({
+    providerId: orchestratorProviderId, model: orchestratorModel,
     tc,
     toolInput,
     delegationInput,
     delegationEnvelope,
     delegationIsError,
+    ...delegationDecision,
     activeThreadId,
     activeTurnId,
     stepId,
@@ -699,17 +757,12 @@ export async function runDelegationToolCall({
     persistTimelineEvent,
     trimText,
   })
-  const pendingSynthesisPrompt = preflightRepairPrompt || finalized.pendingSynthesisPrompt
-  const pendingSynthesisMessages = preflightRepairPrompt
-    ? null
-    : finalized.pendingSynthesisMessages
 
   return {
     handled: true,
-    pendingSynthesisPrompt,
-    pendingSynthesisMessages,
+    pendingDelegationDirective: preflightRepairPrompt || null,
     preflightRepairTriggered,
     toolResult: String(delegationEnvelope?.text || 'Delegation failed with no output.'),
     toolIsError: delegationIsError === true,
   }
-}
+})

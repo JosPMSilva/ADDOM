@@ -43,8 +43,8 @@ export function writeMarkdownPreviewRatio(value) {
 }
 
 const FILE_TREE_WIDTH_STORAGE_KEY = 'addom.editor.fileTree.width'
-const FILE_TREE_MIN_WIDTH = 160
-const FILE_TREE_MAX_WIDTH = 600
+export const FILE_TREE_MIN_WIDTH = 160
+export const FILE_TREE_MAX_WIDTH = 600
 
 export function clampFileTreeWidth(value) {
   const n = Number(value)

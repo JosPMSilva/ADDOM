@@ -13,23 +13,18 @@ test('root project docs exist', () => {
   assert.equal(fs.existsSync(path.resolve('CHANGELOG.md')), true)
 })
 
-test('README includes the required landing-page sections and links', () => {
+test('README says how to install, start, stay private and build from source', () => {
   const source = readFile('README.md')
 
-  assert.match(source, /^# ADDOM/m)
-  assert.match(source, /^## Project Status$/m)
-  assert.match(source, /^## Why ADDOM$/m)
-  assert.match(source, /^## Run From Source$/m)
-  assert.match(source, /^## First Run$/m)
-  assert.match(source, /^## Privacy And Provider Boundaries$/m)
-  assert.match(source, /^## Documentation$/m)
-  assert.match(source, /^## Architecture At A Glance$/m)
+  assert.match(source, /^\[!\[ADDOM, /, 'the banner names the app in its alternative text')
+  for (const section of ['Install', 'Start', 'Privacy', 'Run From Source', 'License']) {
+    assert.match(source, new RegExp(`^## ${section}$`, 'm'))
+  }
   assert.match(source, /Node\.js 24/)
   assert.match(source, /npm ci/)
-  assert.match(source, /\[docs\/README\.md\]\(\.\/docs\/README\.md\)/)
-  assert.match(source, /\[CONTRIBUTING\.md\]\(\.\/CONTRIBUTING\.md\)/)
-  assert.match(source, /\[CHANGELOG\.md\]\(\.\/CHANGELOG\.md\)/)
-  assert.doesNotMatch(source, /switch(?:es|ing)? `?better-sqlite3`?/i)
+  for (const target of ['docs/README.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'PRIVACY.md', 'SECURITY.md', 'LICENSE']) {
+    assert.ok(source.includes(`](./${target})`), `README links ${target}`)
+  }
 })
 
 test('CONTRIBUTING includes the contributor workflow commands', () => {
@@ -78,4 +73,11 @@ test('public documentation does not advertise removed surfaces or commands', () 
   assert.doesNotMatch(source, /delegate_to_workers|worker-runtime-tooling|worker-runtime\.mjs/)
   assert.doesNotMatch(source, /design:spec|design:diff|coverage-matrix\.md/)
   assert.doesNotMatch(source, /latest Phase \d|latest Windows validation machine|follow-up release|planned separately/i)
+})
+
+test('user cleanup guides point to available delete and reset controls', () => {
+  for (const file of ['chat-guide.md', 'command-palette-and-shortcuts.md', 'settings-reference.md', 'updates-backup-reset.md', 'workspace-threads-guide.md']) {
+    const source = readFile(`docs/${file}`)
+    assert.doesNotMatch(source, /Clear Current Conversation|\*\*Clear history\*\*| {3}- Clear history/, file)
+  }
 })

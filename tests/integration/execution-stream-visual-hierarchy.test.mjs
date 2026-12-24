@@ -25,7 +25,7 @@ after(async () => {
 })
 
 test('canonical stream shades reasoning brighter than tool verb/identity', () => {
-  assert.equal(typeof CanonicalExecutionStream, 'function')
+  assert.ok(CanonicalExecutionStream)
   const html = renderToStaticMarkup(
     React.createElement(CanonicalExecutionStream, {
       items: [
@@ -68,8 +68,8 @@ test('canonical stream shades reasoning brighter than tool verb/identity', () =>
   assert.doesNotMatch(html, /execution-evidence-row[\s\S]*text-text-primary/)
 })
 
-test('settled canonical stream collapses reasoning into Reasoned briefly rows', () => {
-  assert.equal(typeof CanonicalExecutionStream, 'function')
+test('settled canonical stream collapses reasoning into Reasoned rows', () => {
+  assert.ok(CanonicalExecutionStream)
   const html = renderToStaticMarkup(
     React.createElement(CanonicalExecutionStream, {
       collapseReasoning: true,
@@ -107,13 +107,13 @@ test('settled canonical stream collapses reasoning into Reasoned briefly rows', 
 
   assert.match(html, /data-thought-collapsed="true"/)
   assert.match(html, /chat-typo-exec-row-verb[^"]*">Reasoned</)
-  assert.match(html, /chat-typo-exec-row-identity[^"]*">briefly</)
+  assert.doesNotMatch(html, /briefly/)
   assert.doesNotMatch(html, /Preparing a concise summary/)
   assert.doesNotMatch(html, /data-ui="execution-thought-detail"/)
 })
 
 test('live canonical stream keeps commentary expanded', () => {
-  assert.equal(typeof CanonicalExecutionStream, 'function')
+  assert.ok(CanonicalExecutionStream)
   const html = renderToStaticMarkup(
     React.createElement(CanonicalExecutionStream, {
       collapseReasoning: false,
@@ -145,7 +145,37 @@ test('evidence duration values use exec output body typography', () => {
   assert.match(html, /data-ui="execution-evidence-detail"/)
   assert.match(html, /chat-typo-exec-row-label[^"]*text-text-tertiary[^"]*">Duration</)
   assert.match(html, /chat-typo-exec-output-body[^"]*text-text-secondary[^"]*">53ms</)
-  assert.match(html, /<pre class="chat-typo-exec-output-body[^"]*font-mono[^"]*">/)
+  // The output scrolls inside its box and fades at the bottom while more sits below (scroll-driven mask).
+  assert.match(html, /<pre data-ui="execution-evidence-output" class="exec-output-scroll chat-typo-exec-output-body[^"]*font-mono[^"]*">/)
+})
+
+test('evidence labels follow the interface language', async () => {
+  const { buildExecutionEvidenceSections } = await ssrLoadRendererModule('/components/chat/execution-evidence-view-model.mjs')
+  const { initializeRendererI18n, syncRendererUiLocale } = await ssrLoadRendererModule('/i18n/init.mjs')
+  const sections = buildExecutionEvidenceSections({
+    toolKind: 'command',
+    evidence: {
+      input: 'npm test',
+      outputs: [{ eventId: 'o1', stream: 'stdout', detail: 'ok' }, { eventId: 'e1', stream: 'stderr', detail: 'warn' }],
+      outputTruncated: true,
+      result: 'done',
+      exitCode: 1,
+      durationMs: 1500,
+    },
+  })
+  try {
+    await initializeRendererI18n({ uiLocale: 'pt-BR' })
+    await syncRendererUiLocale('pt-BR')
+    const html = renderToStaticMarkup(React.createElement(EvidenceDetail, { sections }))
+    for (const label of ['Comando', 'Saída', 'Saída de erro', 'Saída retida', 'Resultado', 'Código de saída', 'Duração']) {
+      assert.match(html, new RegExp(`>${label}<`))
+    }
+    assert.match(html, /A saída anterior foi omitida/)
+    assert.match(html, />\s*1,5\s?s\s*</)
+    assert.doesNotMatch(html, />(Command|Output|Stderr|Result|Exit code|Duration)</)
+  } finally {
+    await syncRendererUiLocale('en')
+  }
 })
 
 test('canonical file evidence makes only recognized filenames directly navigable', () => {
@@ -236,7 +266,9 @@ test('canonical file evidence makes only recognized filenames directly navigable
     assert.match(html, /data-chat-file-reference="true"[^>]*>package\.json<\/a>/)
     assert.match(html, /data-evidence-file-reference="true"[^>]*>SKILL\.md<\/a>/)
     assert.match(html, /data-evidence-file-reference="true"[^>]*>manifest\.json<\/a>/)
-    assert.equal((html.match(/cursor-pointer/g) || []).length, 4)
+    // Four file links, plus the two rows that name a file: a click on the rest of the row toggles its details.
+    assert.equal((html.match(/data-ui="execution-evidence-file-row"[^>]*cursor-pointer|cursor-pointer[^>]*data-ui="execution-evidence-file-row"/g) || []).length, 2)
+    assert.equal((html.match(/cursor-pointer/g) || []).length, 6)
     assert.match(html, /data-ui="execution-evidence-toggle"/)
   } finally {
     rendererUseAppStore.setState({
@@ -252,8 +284,20 @@ test('evidence disclosure uses icons instead of encoded chevron text', () => {
     'utf8',
   )
 
-  assert.match(source, /<Icon name=\{expanded \? 'caret-down' : 'caret-right'\}/)
+  assert.match(source, /<ExecutionRowCaret open=\{expanded\}/)
   assert.doesNotMatch(source, /â–|Ã¢|Â/)
+})
+
+test('reasoning and grouped tool rows use the same caret icon as a single tool row', () => {
+  const source = fs.readFileSync(
+    path.resolve('src/renderer/components/chat/CanonicalExecutionStream.jsx'),
+    'utf8',
+  )
+
+  // Every row's caret is the shared one, in a box on the status mark's midline.
+  assert.equal(source.match(/<ExecutionRowCaret open=\{expanded\}/g)?.length, 2)
+  assert.doesNotMatch(source, /caret-down' : 'caret-right'/)
+  assert.doesNotMatch(source, /'▸'|'▾'/)
 })
 
 test('truncated command rows expose the exact command on hover and keyboard focus', () => {
@@ -277,8 +321,13 @@ test('truncated command rows expose the exact command on hover and keyboard focu
     }),
   )
 
-  assert.match(html, /role="tooltip"/)
+  // Until the row's first hover or focus the full command is a hidden span the row points to;
+  // the popover tooltip mounts then.
+  assert.match(html, /<span id="execution-command-tooltip-tool-long-command" hidden="">/)
   assert.match(html, /aria-describedby="execution-command-tooltip-tool-long-command"/)
+  const source = fs.readFileSync(path.resolve('src/renderer/components/chat/ExecutionEvidenceDisclosure.jsx'), 'utf8')
+  assert.match(source, /setIdentityTooltipMounted\(true\)\s*\n\s*identityTooltipHoverTimerRef/)
+  assert.match(source, /setIdentityTooltipMounted\(true\)\s*\n\s*setIdentityTooltipOpen\(true\)/)
   assert.match(html, /a-very-long-command-name\.test\.mjs/)
 })
 
@@ -292,7 +341,8 @@ test('command identity tooltips dismiss on expansion and allow contained scrolli
   assert.match(source, /event\.key !== 'Escape'/)
   assert.match(source, /overflow-y-auto/)
   assert.match(source, /overscroll-contain/)
-  assert.match(source, /pointer-events-auto/)
+  assert.match(source, /popover="manual"/)
+  assert.match(source, /positionTryFallbacks: 'flip-block'/)
   assert.doesNotMatch(source, /group-focus-within:visible group-focus-within:opacity-100/)
 })
 
@@ -306,4 +356,22 @@ test('command identity tooltips wait before opening on pointer hover', () => {
   assert.match(source, /setTimeout\([\s\S]*IDENTITY_TOOLTIP_HOVER_DELAY_MS/)
   assert.match(source, /clearIdentityTooltipHoverTimer\(\)/)
   assert.match(source, /matches\(':focus-visible'\)/)
+})
+
+test('a refused delegation the agents then corrected is not the group outcome', () => {
+  const tool = (id, toolKind, state, label, extra = {}) => ({
+    id, kind: 'tool', toolKind, state, label, verb: label, identity: '', expandable: false, evidenceSections: [],
+    statusMark: state === 'failed' ? '×' : '✓', accessibleStatus: state === 'failed' ? 'Failed' : 'Succeeded', ...extra,
+  })
+  const items = [
+    tool('tool:list', 'file_list', 'succeeded', 'Listed folder'),
+    tool('tool:refused', 'agent', 'failed', 'Agents not started · Incomplete request', { failureReasonCode: 'schema_rejected' }),
+    { id: 'agents:tool:ran', kind: 'agents', references: [] },
+  ]
+  const html = renderToStaticMarkup(React.createElement(CanonicalExecutionStream, { items }))
+  assert.match(html, />Listed a folder<\/span>.*✓/)
+  assert.doesNotMatch(html, /1 (step )?failed/)
+  // Without the agents that followed, the refusal is still the group's failure.
+  const alone = renderToStaticMarkup(React.createElement(CanonicalExecutionStream, { items: items.slice(0, 2) }))
+  assert.match(alone, /1 step failed/)
 })

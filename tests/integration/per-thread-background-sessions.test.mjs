@@ -3,18 +3,6 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 
 // ---------------------------------------------------------------------------
-// 1. Settings — perThreadBackgroundSessions flag defaults on and normalizes correctly
-// ---------------------------------------------------------------------------
-
-test('perThreadBackgroundSessions defaults to true and normalizes as boolean', async () => {
-  const mod = await import(
-    `../../src/main/settings.mjs?ptbs_settings=${Date.now()}`
-  )
-  const defaults = mod.DEFAULT_SETTINGS
-  assert.equal(defaults.perThreadBackgroundSessions, true)
-})
-
-// ---------------------------------------------------------------------------
 // 2. Artifact store — recordWrite detects conflicts via expectedBaseRevId
 // ---------------------------------------------------------------------------
 
@@ -193,6 +181,7 @@ test('approval request payload includes threadId and turnId from approval contex
 
   let capturedPayload = null
   const requestApproval = createRequestApprovalHandler({
+    recordDecisionFn: () => {}, // Payload-only fixture, not a persisted approval decision.
     ipcMainRef: ipcMainMock,
     getToolMetaFn: () => ({ label: 'Write File' }),
     sendVersionedFn: (_sender, _channel, payload) => {
@@ -249,6 +238,7 @@ test('approval request payload omits threadId when not provided', async () => {
 
   let capturedPayload = null
   const requestApproval = createRequestApprovalHandler({
+    recordDecisionFn: () => {},
     ipcMainRef: ipcMainMock,
     getToolMetaFn: () => ({ label: 'Edit File' }),
     sendVersionedFn: (_sender, _channel, payload) => {

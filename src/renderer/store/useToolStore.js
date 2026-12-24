@@ -13,16 +13,6 @@ function normalizePendingApproval(input) {
   return { ...input }
 }
 
-export function resolvePendingApprovalForThread(pendingByThreadId = {}, threadId = '') {
-  const source = pendingByThreadId && typeof pendingByThreadId === 'object'
-    ? pendingByThreadId
-    : {}
-  const threadKey = normalizePendingThreadKey(threadId)
-  if (!threadKey) return null
-  const approvals = Array.isArray(source[threadKey]) ? source[threadKey] : []
-  return approvals[0] || null
-}
-
 export function resolvePendingApprovalsForThread(pendingByThreadId = {}, threadId = '') {
   const source = pendingByThreadId && typeof pendingByThreadId === 'object'
     ? pendingByThreadId
@@ -125,8 +115,9 @@ function respondToPendingApproval(get, set, approvalId, decision, denyReason = '
  * useToolStore manages pending tool approvals.
  *
  * When main process sends 'tool:approval-request', the approval is stored
- * per thread. The ToolApprovalOverlay renders the active thread's approval
- * and the user clicks Allow or Deny, which sends the response back to main.
+ * per thread. The chat panel renders the active thread's approval inline;
+ * approvals for other threads surface through the title-bar counter and a
+ * toast. Allow or Deny sends the response back to main.
  */
 const useToolStore = create((set, get) => ({
   pendingByThreadId: {},
@@ -135,12 +126,7 @@ const useToolStore = create((set, get) => ({
   // Log of completed tool calls in this session
   history: [],
 
-  getPendingForThread: (threadId = '') => resolvePendingApprovalForThread(get().pendingByThreadId, threadId),
   getPendingListForThread: (threadId = '') => resolvePendingApprovalsForThread(get().pendingByThreadId, threadId),
-  getApprovalAction: (approvalId = '') => {
-    const id = String(approvalId || '').trim()
-    return id ? (get().approvalActionsById?.[id] || null) : null
-  },
 
   setPending: (approval) => {
     const nextApproval = normalizePendingApproval(approval)
@@ -200,11 +186,15 @@ const useToolStore = create((set, get) => ({
     respondToPendingApproval(get, set, approvalId, 'approved', '', approvalMeta)
   },
 
-  approveForSession: (approvalId) => {
+  approveRestOfTurn: (approvalId) => {
     respondToPendingApproval(get, set, approvalId, 'approved', '', {
-      remoteApproval: {
-        decision: 'acceptForSession',
-      },
+      grant: { scope: 'rest_of_turn' },
+    })
+  },
+
+  approveAlwaysForCommand: (approvalId) => {
+    respondToPendingApproval(get, set, approvalId, 'approved', '', {
+      grant: { scope: 'always_allow_command' },
     })
   },
 
@@ -253,8 +243,6 @@ const useToolStore = create((set, get) => ({
         : next,
     }
   }),
-
-  clearHistory: () => set({ history: [] }),
 }))
 
 export default useToolStore

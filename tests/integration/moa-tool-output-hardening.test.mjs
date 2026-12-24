@@ -6,12 +6,6 @@ import {
   formatDelegationToolOutput,
   applyDelegationEnvelopeTexts,
 } from '../../src/main/moa/delegation-summary.mjs'
-import {
-  buildDelegationSynthesisPrompt,
-  buildMinimalDelegationSynthesisPrompt,
-  isCleanDelegationForMinimalSynthesis,
-} from '../../src/main/chat/moa-prompts.mjs'
-import { finalizeDelegationForSynthesis } from '../../src/main/chat/moa-synthesis-finalizer.mjs'
 
 const SAMPLE_ENVELOPE = {
   status: 'completed',
@@ -53,32 +47,6 @@ const SAMPLE_ENVELOPE = {
   errors: [],
 }
 
-const CLEAN_PARSED_ENVELOPE = {
-  ...SAMPLE_ENVELOPE,
-  agents: [
-    {
-      taskId: 'task_1',
-      role: 'Security Reviewer',
-      roleId: 'role_sec',
-      status: 'completed',
-      output: JSON.stringify({
-        summary: 'Security Reviewer is ALIVE.',
-        findings: [{ severity: 'info', file: 'a.ts', issue: 'ok', evidence: 'n/a', suggestion: 'keep' }],
-      }),
-    },
-    {
-      taskId: 'task_2',
-      role: 'Docs Writer',
-      roleId: 'role_docs',
-      status: 'completed',
-      output: JSON.stringify({
-        summary: 'Docs Writer is ALIVE.',
-        findings: [],
-      }),
-    },
-  ],
-}
-
 test('formatDelegationToolOutput is compact and omits the legacy ledger markers', () => {
   const text = formatDelegationToolOutput(SAMPLE_ENVELOPE)
   assert.match(text, /<delegation\b/)
@@ -89,7 +57,6 @@ test('formatDelegationToolOutput is compact and omits the legacy ledger markers'
   assert.doesNotMatch(text, /AGENT DELEGATION RESULTS/)
   assert.doesNotMatch(text, /Role ID:/)
   assert.doesNotMatch(text, /Token usage:/)
-  assert.match(text, /short prose|Agents/i)
 })
 
 test('applyDelegationEnvelopeTexts keeps ledger as debugText and compact as text', () => {
@@ -100,78 +67,41 @@ test('applyDelegationEnvelopeTexts keeps ledger as debugText and compact as text
   assert.equal(envelope.debugText, formatDelegationText(envelope))
 })
 
-test('isCleanDelegationForMinimalSynthesis accepts all-completed no-writes envelopes', () => {
-  assert.equal(isCleanDelegationForMinimalSynthesis({ ...CLEAN_PARSED_ENVELOPE, parsedOk: true }), true)
-  assert.equal(isCleanDelegationForMinimalSynthesis({
-    ...CLEAN_PARSED_ENVELOPE,
-    status: 'completed_with_errors',
-    summary: { ...CLEAN_PARSED_ENVELOPE.summary, failed: 1, completed: 1 },
+test('delegation text tells the orchestrator which provider and model ran each agent', () => {
+  const text = formatDelegationText({
+    status: 'completed',
     agents: [
-      CLEAN_PARSED_ENVELOPE.agents[0],
-      { ...CLEAN_PARSED_ENVELOPE.agents[1], status: 'failed', error: 'boom', output: '' },
+      { taskId: 'task_review', role: 'Reviewer', providerId: 'deepseek', model: 'deepseek-flash', status: 'completed', output: 'Done.' },
+      { taskId: 'task_tests', role: 'Test Author', status: 'completed', output: 'Done.' },
     ],
-  }), false)
-  assert.equal(isCleanDelegationForMinimalSynthesis({
-    ...CLEAN_PARSED_ENVELOPE,
-    parsedOk: true,
-    stagedChanges: [{ filePath: 'a.ts', revisionId: 'rev_1' }],
-  }), false)
-  assert.equal(isCleanDelegationForMinimalSynthesis({
-    ...CLEAN_PARSED_ENVELOPE,
-    parsedOk: false,
-  }), false)
-  assert.equal(isCleanDelegationForMinimalSynthesis({
-    ...CLEAN_PARSED_ENVELOPE,
-    parsedOk: true,
-    agents: [
-      CLEAN_PARSED_ENVELOPE.agents[0],
-      {
-        ...CLEAN_PARSED_ENVELOPE.agents[1],
-        stagedChanges: [{ filePath: 'b.ts', revisionId: 'rev_2' }],
-      },
-    ],
-  }), false)
-})
-
-test('clean-path synthesis uses minimal prompt with hard bans', () => {
-  const finalized = finalizeDelegationForSynthesis({
-    delegationEnvelope: { ...CLEAN_PARSED_ENVELOPE },
+    summary: { completed: 2 },
   })
-  const prompt = String(finalized.pendingSynthesisPrompt || '')
-  assert.equal(finalized.delegationEnvelope?.parsedOk, true)
-  assert.match(prompt, /concise, complete user-facing answer/i)
-  assert.doesNotMatch(prompt, /<delegation_summary_json>/)
-  assert.match(prompt, /never paste|must be user-facing prose|tool payload markup/i)
-  assert.match(prompt, /Role IDs|duration\/token|<delegation>/i)
+  assert.match(text, /\[AGENT: Reviewer\][^\n]*\n(?:[^\n]*\n)*?Provider \/ model: deepseek \/ deepseek-flash/)
+  assert.equal(text.match(/Provider \/ model:/g).length, 1)
 })
 
-test('dirty-path synthesis keeps structured packet and hard bans', () => {
-  const prompt = buildDelegationSynthesisPrompt({
-    ...CLEAN_PARSED_ENVELOPE,
-    status: 'completed_with_errors',
-    partialSuccess: true,
-    agents: [
-      CLEAN_PARSED_ENVELOPE.agents[0],
-      { ...CLEAN_PARSED_ENVELOPE.agents[1], status: 'failed', error: 'No output', output: '' },
-    ],
-    summary: { ...CLEAN_PARSED_ENVELOPE.summary, completed: 1, failed: 1 },
+test('a delegation with staged agent changes tells the orchestrator to review and apply them', () => {
+  const output = formatDelegationToolOutput({
+    status: 'completed',
+    summary: { completed: 1 },
+    agents: [{
+      role: 'Test Author',
+      status: 'completed',
+      output: 'Added tests.',
+      stagedChanges: [{ filePath: 'backend/tests/a.test.js', revisionId: 'a_1', changeType: 'write_file' }],
+    }],
   })
-  assert.match(prompt, /<delegation_summary_json>/)
-  assert.match(prompt, /never paste|must be user-facing prose|tool payload markup/i)
+  assert.match(output, /<staged_changes>\n- backend\/tests\/a\.test\.js by Test Author: revision a_1\n<\/staged_changes>/)
+  assert.match(output, /apply_artifact_revision/)
+  const plain = formatDelegationToolOutput({ status: 'completed', summary: { completed: 1 }, agents: [{ role: 'Reviewer', status: 'completed', output: 'Fine.' }] })
+  assert.doesNotMatch(plain, /staged_changes/)
 })
 
-test('parse-fail completed delegation uses structured salvage via finalizer', () => {
-  const finalized = finalizeDelegationForSynthesis({
-    delegationEnvelope: { ...SAMPLE_ENVELOPE },
+test('agents stopped by the user or an app quit are reported as stopped, not failed', () => {
+  const text = formatDelegationToolOutput({
+    ...SAMPLE_ENVELOPE,
+    status: 'cancelled',
+    summary: { ...SAMPLE_ENVELOPE.summary, completed: 0, failed: 0, aborted: 2 },
   })
-  assert.equal(finalized.delegationEnvelope?.parsedOk, false)
-  const prompt = String(finalized.pendingSynthesisPrompt || '')
-  assert.match(prompt, /<delegation_summary_json>/)
-  assert.doesNotMatch(prompt, /short paragraph summarizing outcomes/i)
-})
-
-test('minimal synthesis prompt helper stays free of ledger markers', () => {
-  const prompt = buildMinimalDelegationSynthesisPrompt(CLEAN_PARSED_ENVELOPE)
-  assert.doesNotMatch(prompt, /AGENT DELEGATION RESULTS/)
-  assert.doesNotMatch(prompt, /Token usage:/)
+  assert.match(text, /<summary>cancelled: 0 completed, 0 failed, 2 stopped, \d+ agent\(s\)\.<\/summary>/)
 })

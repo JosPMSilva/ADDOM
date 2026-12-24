@@ -19,7 +19,7 @@ function createHarness() {
       append(event) {
         if (
           (event.kind === 'agent_commentary_delta' || event.kind === 'agent_reasoning_delta' || event.kind === 'agent_assistant_delta')
-          && (typeof event.payload?.delta !== 'string' || !event.payload.delta.trim())
+          && (typeof event.payload?.delta !== 'string' || !event.payload.delta)
         ) {
           throw new TypeError('event.payload.delta must be a non-empty string')
         }
@@ -28,10 +28,10 @@ function createHarness() {
       },
     },
     repository: {
-      getRunGraph() {
+      getProviderEventScope() {
         return {
-          nodes: [{ id: 'node_1', parentNodeId: null }],
-          attempts: [{ id: 'attempt_1', providerCorrelationKey: 'corr_1' }],
+          parentNodeId: null,
+          providerCorrelationKey: 'corr_1',
         }
       },
     },
@@ -48,7 +48,7 @@ function createHarness() {
   }
 }
 
-test('managed provider event appender drops trim-empty commentary and reasoning deltas', () => {
+test('managed provider event appender drops empty deltas and keeps whitespace-only chunks between words', () => {
   const { appended, append } = createHarness()
 
   append({
@@ -56,18 +56,6 @@ test('managed provider event appender drops trim-empty commentary and reasoning 
     kind: 'commentary',
     occurredAt: 1,
     payload: { delta: '' },
-  })
-  append({
-    providerEventId: 'ws-1',
-    kind: 'reasoning',
-    occurredAt: 2,
-    payload: { delta: '\n' },
-  })
-  append({
-    providerEventId: 'ws-2',
-    kind: 'commentary',
-    occurredAt: 3,
-    payload: { delta: '   ' },
   })
   append({
     providerEventId: 'missing-1',
@@ -85,20 +73,11 @@ test('managed provider event appender drops trim-empty commentary and reasoning 
   assert.equal(appended.length, 1)
   assert.equal(appended[0].kind, 'agent_commentary_delta')
   assert.equal(appended[0].payload.delta, 'Alive.')
-})
 
-test('node discovery is projected only by the owning OpenAI native adapter', () => {
-  const { discovered, append } = createHarness()
-  const event = {
-    providerEventId: 'node-1',
-    kind: 'node_discovered',
-    occurredAt: 1,
-    payload: { providerThreadId: 'thread_child_1' },
+  for (const [n, kind] of ['assistant_delta', 'commentary', 'reasoning'].entries()) {
+    append({ providerEventId: `ws-${n}`, kind, occurredAt: 10 + n, payload: { delta: ' ' } })
   }
-
-  assert.throws(() => append(event, 'addom-managed'), /does not own node discovery/i)
-  append(event, 'openai-native')
-  assert.deepEqual(discovered, [event])
+  assert.deepEqual(appended.slice(1).map(row => row.payload.delta), [' ', ' ', ' '])
 })
 
 test('managed provider event appender maps provider text payloads onto delta', () => {
@@ -117,8 +96,9 @@ test('managed provider event appender maps provider text payloads onto delta', (
     payload: { text: '\n' },
   })
 
-  assert.equal(appended.length, 1)
+  assert.equal(appended.length, 2)
   assert.equal(appended[0].payload.delta, 'From native adapter.')
+  assert.equal(appended[1].payload.delta, '\n')
 })
 
 test('managed provider event appender keeps assistant answer deltas out of commentary', () => {

@@ -1,31 +1,36 @@
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 
-export function applyOwnerOnlyFilePermissions(targetPath, options = {}) {
+// Restricts a file to its owner. On Windows this spawns icacls, so it runs asynchronously and
+// never blocks the main process (database opens call it at startup). Resolves true on success.
+export async function applyOwnerOnlyFilePermissions(targetPath, options = {}) {
   const safeTargetPath = String(targetPath || '').trim()
   if (!safeTargetPath) return false
 
   const {
     platform = process.platform,
     username = safeResolveUsername(),
-    chmodSyncImpl = fs.chmodSync,
-    execFileSyncImpl = execFileSync,
+    chmodImpl = fs.promises.chmod,
+    execFileImpl = execFile,
   } = options
 
   try {
     if (platform === 'win32') {
       const safeUsername = String(username || '').trim()
       if (!safeUsername) return false
-      execFileSyncImpl(
-        'icacls',
-        [safeTargetPath, '/inheritance:r', '/grant:r', `${safeUsername}:(R,W)`],
-        { stdio: 'ignore' },
-      )
+      await new Promise((resolve, reject) => {
+        execFileImpl(
+          'icacls',
+          [safeTargetPath, '/inheritance:r', '/grant:r', `${safeUsername}:(R,W)`],
+          { windowsHide: true },
+          (error) => (error ? reject(error) : resolve()),
+        )
+      })
       return true
     }
 
-    chmodSyncImpl(safeTargetPath, 0o600)
+    await chmodImpl(safeTargetPath, 0o600)
     return true
   } catch {
     return false

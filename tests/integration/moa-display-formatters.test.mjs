@@ -3,9 +3,6 @@ import assert from 'node:assert/strict'
 
 import {
   buildMoaAgentReportMarkdown,
-  formatMoaDelegationLabel,
-  formatMoaDispatchLabel,
-  formatMoaEstimateConfidenceLabel,
   formatMoaRoleLabel,
   parseMoaStructuredOutput,
   summarizeMoaRoleLabels,
@@ -35,21 +32,6 @@ test('summarizeMoaRoleLabels deduplicates and truncates long agent lists', () =>
       { role: 'API Security Reviewer' },
     ], { maxVisible: 2 }),
     'API Security Reviewer, Architecture Reviewer +1 more',
-  )
-})
-
-test('MoA compact labels keep the stable suffix instead of the raw internal id', () => {
-  assert.equal(
-    formatMoaDelegationLabel('del_1773349438876_e07325e1'),
-    '#e07325e1',
-  )
-  assert.equal(
-    formatMoaDispatchLabel('del_1773349438876_e07325e1'),
-    'Run #e07325e1',
-  )
-  assert.equal(
-    formatMoaEstimateConfidenceLabel('token_only'),
-    'Token-only estimate',
   )
 })
 
@@ -105,6 +87,42 @@ test('buildMoaAgentReportMarkdown preserves plain text outputs', () => {
   })
 
   assert.equal(markdown, 'Inspected the file and found no issues.')
+})
+
+test('compact findings with unescaped code quotes remain readable without dropping fields', () => {
+  const raw = '{"summary":"Boundary review.","findings":[{"severity":"security","file":"src/path.mjs","issue":"Prefix bypass.","evidence":"A Windows example: " + "device path.","suggestion":"Check the separator."},{"severity":"info","file":"src/path.mjs","issue":"Second finding.","evidence":"Independent evidence.","suggestion":"Add a test."}]}'
+  assert.equal(parseMoaStructuredOutput(raw), null, 'malformed transport is never reported as valid JSON')
+  const markdown = buildMoaAgentReportMarkdown({ rawOutput: raw, outputContractType: 'findings' })
+  assert.ok(markdown.startsWith('Boundary review.'))
+  for (const text of ['Prefix bypass.', 'A Windows example: " + "device path.', 'Check the separator.', 'Second finding.', 'Independent evidence.', 'Add a test.']) {
+    assert.ok(markdown.includes(text), text)
+  }
+  assert.match(markdown, /## Findings/)
+  for (const invalid of [raw.slice(0, -2), raw.replace('"file":', '"unknown":')]) {
+    assert.equal(buildMoaAgentReportMarkdown({ rawOutput: invalid }), invalid, 'incomplete or unfamiliar compact contracts stay intact')
+  }
+})
+
+test('fenced JSON reports use the same display formatter', () => {
+  const raw = '```json\n{"summary":"Reviewed.","findings":[]}\n```'
+  assert.equal(buildMoaAgentReportMarkdown({ rawOutput: raw }), 'Reviewed.')
+})
+
+test('malformed Windows-path evidence preserves literal backslashes and every finding', () => {
+  const raw = String.raw`{"summary":"Two conclusions.","findings":[{"severity":"security","file":"C:\Users\test\project\src\file.js","issue":"First finding.","evidence":"Path C:\Users\test\project\src\file.js contains "unescaped quotes".","suggestion":"First conclusion."},{"severity":"info","file":"other.js","issue":"Second finding.","evidence":"Second evidence.","suggestion":"Second conclusion."}]}`
+  assert.equal(parseMoaStructuredOutput(raw), null)
+  const markdown = buildMoaAgentReportMarkdown({ rawOutput: raw })
+  assert.ok(markdown.includes(String.raw`C:\Users\test\project\src\file.js`))
+  for (const text of ['First finding.', 'First conclusion.', 'Second finding.', 'Second evidence.', 'Second conclusion.']) {
+    assert.ok(markdown.includes(text), text)
+  }
+  const valid = JSON.stringify({ summary: 'Valid report.', findings: [{ severity: 'info', file: String.raw`C:\Users\test\project\src\file.js`, issue: 'Valid finding.' }] })
+  assert.ok(parseMoaStructuredOutput(valid))
+  assert.ok(buildMoaAgentReportMarkdown({ rawOutput: valid }).includes(String.raw`C:\Users\test\project\src\file.js`))
+  const ambiguous = raw.replaceAll(String.raw`C:\Users\test\project\src\file.js`, String.raw`C:\temp\file.js`)
+  const ambiguousDisplay = buildMoaAgentReportMarkdown({ rawOutput: ambiguous })
+  assert.ok(ambiguousDisplay.includes(String.raw`C:\temp\file.js`))
+  assert.ok(!ambiguousDisplay.includes('\t') && !ambiguousDisplay.includes('\f'))
 })
 
 test('buildMoaAgentReportMarkdown normalizes JSON mistakenly stored in reportMarkdown', () => {

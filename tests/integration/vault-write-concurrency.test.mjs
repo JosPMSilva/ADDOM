@@ -30,12 +30,12 @@ const {
 
 function createMockSafeStorage({ available = true } = {}) {
   return {
-    isEncryptionAvailable: () => available,
-    encryptString: (raw = '') => Buffer.from(`enc:${String(raw || '')}`, 'utf8'),
-    decryptString: (buffer) => {
+    isAsyncEncryptionAvailable: async () => available,
+    encryptStringAsync: async (raw = '') => Buffer.from(`enc:${String(raw || '')}`, 'utf8'),
+    decryptStringAsync: async (buffer) => {
       const text = Buffer.isBuffer(buffer) ? buffer.toString('utf8') : String(buffer || '')
       if (!text.startsWith('enc:')) throw new Error('decrypt_failed')
-      return text.slice(4)
+      return { result: text.slice(4), shouldReEncrypt: false }
     },
   }
 }

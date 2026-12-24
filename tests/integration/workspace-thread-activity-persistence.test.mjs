@@ -6,8 +6,6 @@ import {
   normalizePersistedLifecycleEvent,
 } from '../../src/main/workspace/workspace-thread-activity.mjs'
 import {
-  createOpenAIAccountMcpElicitationBridge,
-  createOpenAIAccountQuestionUserBridge,
 } from '../../src/main/ipc-handlers/chat-stream-handler-round-context.mjs'
 
 test('persisted activity gives unresolved ordinary questions precedence over completion', () => {
@@ -91,70 +89,6 @@ test('canonical turn_state payloads project the durable lifecycle event', () => 
     createdAt: 500,
     meta: { status: 'ok', stopReason: 'stop' },
   })
-})
-
-test('OpenAI account question bridge persists request and clear evidence', () => {
-  const sent = []
-  const persisted = []
-  const bridge = createOpenAIAccountQuestionUserBridge({
-    activeThreadId: 'thread-openai',
-    activeTurnId: 'turn-openai',
-    send: (channel, payload) => sent.push({ channel, payload }),
-    persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
-  })
-
-  bridge.onQuestionUserRequest({
-    requestId: 'request-1',
-    question: 'Choose a release target',
-  })
-  bridge.onQuestionUserResolved({ requestId: 'request-1', reason: 'answered' })
-
-  assert.deepEqual(sent.map((row) => row.channel), [
-    'chat:question-user-requested',
-    'chat:question-user-cleared',
-  ])
-  assert.deepEqual(persisted.map((row) => row.kind), [
-    'question_user_requested',
-    'question_user_cleared',
-  ])
-  assert.equal(persisted[0].payload.meta.questionUser.requestId, 'request-1')
-  assert.equal(persisted[1].payload.meta.requestId, 'request-1')
-})
-
-test('OpenAI account MCP elicitation bridge persists decisions without submitted values', () => {
-  const sent = []
-  const persisted = []
-  const bridge = createOpenAIAccountMcpElicitationBridge({
-    activeThreadId: 'thread-openai',
-    activeTurnId: 'turn-openai',
-    senderId: 19,
-    send: (channel, payload) => sent.push({ channel, payload }),
-    persistTimelineEvent: (kind, payload) => persisted.push({ kind, payload }),
-  })
-
-  bridge.onRequest({
-    message: 'Choose a target',
-    serverName: 'example-mcp',
-    fields: [{ id: 'token', type: 'text' }],
-  })
-  bridge.onResolved({
-    action: 'accept',
-    reason: 'responded',
-    content: { token: 'must-not-persist' },
-  })
-
-  assert.equal(bridge.senderId, 19)
-  assert.deepEqual(sent.map((row) => row.channel), [
-    'chat:mcp-elicitation-requested',
-    'chat:mcp-elicitation-cleared',
-  ])
-  assert.deepEqual(persisted.map((row) => row.kind), [
-    'mcp_elicitation_requested',
-    'mcp_elicitation_resolved',
-  ])
-  assert.equal(persisted[0].payload.meta.fieldCount, 1)
-  assert.equal(persisted[1].payload.meta.action, 'accept')
-  assert.equal(JSON.stringify(persisted).includes('must-not-persist'), false)
 })
 
 test('workspace thread listing projects durable activity and acknowledges it on selection', async (t) => {

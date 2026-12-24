@@ -31,7 +31,7 @@ test('chat handler keeps stream/cancel contract while delegating to modular help
   assert.match(source, /onVersioned\(ipcMain,\s*'chat:stream'/)
   assert.match(source, /createChatRunRegistry\(\{ appendEvent \}\)/)
   assert.match(source, /handleChatStream\(event, payload, registry\)/)
-  assert.match(source, /registerChatCancelHandler\(\{ ipcMain, runRegistry: registry, appendEvent \}\)/)
+  assert.match(source, /registerChatCancelHandler\(\{ ipcMain, runRegistry: registry, appendEvent, readTurnEnding: getTurnEnding \}\)/)
   assert.match(source, /return registry/)
 
   assert.match(streamHandlerSource, /buildChatStreamRoundContext/)
@@ -56,6 +56,6 @@ test('chat handler keeps stream/cancel contract while delegating to modular help
   assert.match(precallSource, /resolveOpenAIThreadContinuation/)
   assert.match(
     roundRunnerSource,
-    /allowBlankAssistantCompletion:\s*Boolean\(turnOptions\?\.planAction\)/,
+    /allowBlankAssistantCompletion:\s*planActionSettled\(turnOptions\?\.planAction/,
   )
 })

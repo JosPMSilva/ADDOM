@@ -3,6 +3,18 @@ import assert from 'node:assert/strict'
 
 import { createTurnLifecycle } from '../../src/main/chat/turn-lifecycle.mjs'
 
+test('starting a turn records its route before a cancellation can leave stale last-model metadata', () => {
+  const recorded = []
+  const { sendTurnState, sendCancelled } = createTurnLifecycle({
+    send: () => {}, persistTimelineEvent: () => {}, loop: {}, threadId: 'route-thread', turnId: 'route-turn',
+    touchProjectUsageByThread: (...args) => recorded.push(args),
+  })
+  sendTurnState('started', { providerId: 'openai', model: 'gpt-6-luna' })
+  assert.deepEqual(recorded, [['route-thread', 'openai', 'gpt-6-luna']])
+  sendCancelled()
+  assert.equal(recorded.length, 1)
+})
+
 test('createTurnLifecycle emits started and completed turn state with stable startedAt and a single finalization', () => {
   const sent = []
   const persisted = []

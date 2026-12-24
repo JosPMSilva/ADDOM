@@ -27,7 +27,7 @@ const CURATED_PREFIXES = Object.freeze([
 
 const IMAGE_OR_MEDIA_PATTERN = /(flux|seedream|vision|vl-|tts|audio|speech|image|video|recraft|molmo)/i
 const PREVIEW_OR_EXP_PATTERN = /(preview|(?:^|[-_])exp(?:$|[-_])|beta)/i
-const FREE_OR_PROMO_PATTERN = /(:free|__58__free|__58__exacto)/i
+const FREE_OR_PROMO_PATTERN = /:(?:free|exacto)$/i
 const SNAPSHOT_OR_ALIAS_PATTERN = /(?:latest|-\d{8}|-\d{4}-\d{2}-\d{2}|-\d{6}|-\d{2}-\d{2})$/i
 
 const OPENROUTER_REVIEW_IDS = new Set([

@@ -1,7 +1,6 @@
 import React from 'react'
 import { useSettingsTranslator } from './settings-panel-ui-utils.mjs'
 import { formatOpenRouterNamespaceLabel } from '../../../common/api-clients/model-catalog-visibility.mjs'
-import { getLogoUrl } from '../../utils/model-logos.js'
 import OpenRouterModelRow from './OpenRouterModelRow.jsx'
 import { buildFixedSizeVirtualWindow } from '../../utils/fixed-size-virtual-window.mjs'
 
@@ -46,13 +45,12 @@ export function OpenRouterModelList({ models = [], namespace = '', onSetModelVis
 
 function OpenRouterNamespaceRow({ namespaceRow, onOpen, onToggleVisibility }) {
   const t = useSettingsTranslator(['settings'])
-  const logoUrl = namespaceRow.models.length > 0 ? getLogoUrl(namespaceRow.models[0].visibilityProviderLogoPath) : null
+  // No lab logos here: ADDOM only ships some, and a logo on a few rows reads as a recommendation.
   const label = namespaceRow.label || formatOpenRouterNamespaceLabel(namespaceRow.namespace)
 
   return (
-    <div className="flex min-h-12 items-center gap-3 border-b border-surface-border/55 py-2.5 last:border-b-0">
+    <div className="flex min-h-12 items-center gap-3 border-b border-divider py-2.5 last:border-b-0">
       <button type="button" onClick={() => onOpen(namespaceRow.namespace)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-        {logoUrl ? <img src={logoUrl} alt="" className="h-3.5 w-3.5 shrink-0 object-contain opacity-80 dark:invert" /> : null}
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-text-primary">{label}</span>
         <span className="text-[10px] text-text-muted">
           {t('settings:blocks.openRouterCatalogVisibility.namespaceRow.enabledCount', {
@@ -61,7 +59,7 @@ function OpenRouterNamespaceRow({ namespaceRow, onOpen, onToggleVisibility }) {
             total: namespaceRow.totalCount,
           })}
         </span>
-        <span className="text-text-muted" aria-hidden="true">›</span>
+        <span className="settings-chevron" data-dir="right" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -74,7 +72,7 @@ function OpenRouterNamespaceRow({ namespaceRow, onOpen, onToggleVisibility }) {
         onClick={() => onToggleVisibility(namespaceRow.namespace, !namespaceRow.effectiveVisible)}
         className={[
           'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-75',
-          namespaceRow.effectiveVisible ? 'border-accent-muted bg-accent' : 'border-surface-border bg-surface-panel',
+          namespaceRow.effectiveVisible ? 'border-accent-mark bg-accent-mark' : 'border-surface-border bg-surface-panel',
         ].join(' ')}
       >
         <span className={[

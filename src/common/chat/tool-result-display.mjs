@@ -2,6 +2,46 @@ function normalizeToolName(value = '') {
   return String(value || '').trim().toLowerCase()
 }
 
+const PLAN_MUTATION_TOOL_NAMES = new Set([
+  'plan_document_write',
+  'plan_direction_update',
+  'plan_direction_finalize',
+  'plan_implement',
+  'plan_drop',
+])
+
+// Plan tools return internal `event` payloads for lifecycle projection, and plan_document_write
+// returns `document.content` so the plan_document_ready ledger event keeps the written text.
+// Neither the model nor the step card needs those echoed back in tool_result (echoing a full
+// plan document doubles every plan write in context). Keep savedCopyPath first for row labels.
+export function compactPlanToolResult(toolName = '', result = null) {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return result
+  const normalizedToolName = normalizeToolName(toolName)
+  if (!PLAN_MUTATION_TOOL_NAMES.has(normalizedToolName)) return result
+
+  const { event, ...withoutEvent } = result
+  void event
+  if (normalizedToolName !== 'plan_document_write') return withoutEvent
+
+  const compact = { ...withoutEvent }
+  if (compact.plan && typeof compact.plan === 'object' && !Array.isArray(compact.plan)) {
+    const { direction, ...compactPlan } = compact.plan
+    void direction
+    compact.plan = compactPlan
+  }
+  if (compact.document && typeof compact.document === 'object' && !Array.isArray(compact.document)) {
+    const { content, ...compactDoc } = compact.document
+    compact.document = typeof content === 'string'
+      ? {
+          ...compactDoc,
+          contentChars: content.length,
+          contentLines: content ? content.split(/\r?\n/).length : 0,
+        }
+      : compactDoc
+  }
+  return compact
+}
+
 function stringifyStructured(value) {
   if (typeof value === 'string') return value
   try {
@@ -25,22 +65,9 @@ function formatQuestionResult(result = {}) {
       .filter(Boolean)
     : []
   return [
-    header ? `${header}:` : 'Clarification needed:',
+    header ? (/[?:.!…]$/u.test(header) ? header : `${header}:`) : 'Question:',
     question || 'The model needs user clarification before proceeding.',
     options.length > 0 ? options.join('\n') : '',
-  ].filter(Boolean).join('\n')
-}
-
-function formatTerminalMemorySuggestionResult(result = {}) {
-  const suggestion = result?.suggestion && typeof result.suggestion === 'object'
-    ? result.suggestion
-    : {}
-  const summary = String(suggestion?.summary || '').trim()
-  const reason = String(suggestion?.reason || '').trim()
-  return [
-    'Terminal memory suggestion prepared:',
-    summary ? `Summary: ${summary}` : '',
-    reason ? `Why it matters: ${reason}` : '',
   ].filter(Boolean).join('\n')
 }
 
@@ -51,10 +78,8 @@ export function formatToolResultForDisplay(toolName = '', result = null) {
 
   const normalizedToolName = normalizeToolName(toolName)
   if (
-    (normalizedToolName === 'todo_read'
-      || normalizedToolName === 'todo_write'
-      || normalizedToolName === 'plan_read'
-      || normalizedToolName === 'plan_update')
+    (normalizedToolName === 'task_list_write'
+      || normalizedToolName === 'plan_read')
     && typeof result.summary === 'string'
   ) {
     return String(result.summary || '').trim()
@@ -62,14 +87,18 @@ export function formatToolResultForDisplay(toolName = '', result = null) {
   if (normalizedToolName === 'question_user') {
     return formatQuestionResult(result)
   }
-  if (normalizedToolName === 'terminal_memory_suggest') {
-    return formatTerminalMemorySuggestionResult(result)
-  }
   if (typeof result.message === 'string' && result.message.trim()) {
     return result.message.trim()
   }
   if (typeof result.summary === 'string' && result.summary.trim()) {
     return result.summary.trim()
   }
-  return stringifyStructured(result)
+  // The plan state line is for the model; the card shows the result itself.
+  const withoutState = typeof result.addomState === 'string'
+    ? (({ addomState, ...rest }) => {
+        void addomState
+        return rest
+      })(result)
+    : result
+  return stringifyStructured(compactPlanToolResult(normalizedToolName, withoutState))
 }

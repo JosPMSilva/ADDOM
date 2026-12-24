@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-settings-'))
 process.env.ADDOM_USER_DATA_PATH = userDataPath
@@ -11,6 +10,7 @@ process.env.ADDOM_USER_DATA_PATH = userDataPath
 const settingsPath = path.join(userDataPath, 'settings.json')
 const settingsSecurityAuditPath = path.join(userDataPath, 'settings-security-audit.json')
 const {
+  acceptCurrentSettingsSecurity,
   consumePendingSettingsSecurityWarning,
   getSettings,
   setSettingsPatch,
@@ -24,12 +24,12 @@ test('settings writes atomically and persists the cleaned execution contract', a
   const next = await setSettingsPatch({
     permissionMode: 'autonomy',
     riskyActionPolicy: 'prompt_first_risky_use',
-    includeGlobalMemoryInContext: true,
+    inlineCompletionEnabled: false,
   })
 
   assert.equal(next.permissionMode, 'autonomy')
   assert.equal(next.riskyActionPolicy, 'prompt_first_risky_use')
-  assert.equal(next.includeGlobalMemoryInContext, true)
+  assert.equal(next.inlineCompletionEnabled, false)
 
   const onDisk = JSON.parse(fs.readFileSync(settingsPath, 'utf8'))
   assert.equal(onDisk.permissionMode, 'autonomy')
@@ -46,17 +46,17 @@ test('settings writes atomically and persists the cleaned execution contract', a
 test('settings patch writes are serialized for concurrent callers', async () => {
   await Promise.all([
     setSettingsPatch({ permissionMode: 'autonomy' }),
-    setSettingsPatch({ chatMode: 'plan' }),
+    setSettingsPatch({ inlineCompletionEnabled: false }),
   ])
   const merged = getSettings()
   assert.equal(merged.permissionMode, 'autonomy')
-  assert.equal(merged.chatMode, 'plan')
+  assert.equal(merged.inlineCompletionEnabled, false)
 })
 
 test('settings no-op patches do not rewrite settings.json', async () => {
   await setSettingsPatch({
     permissionMode: 'autonomy',
-    chatMode: 'plan',
+    inlineCompletionEnabled: false,
   })
 
   const before = fs.statSync(settingsPath).mtimeMs
@@ -64,7 +64,7 @@ test('settings no-op patches do not rewrite settings.json', async () => {
 
   await setSettingsPatch({
     permissionMode: 'autonomy',
-    chatMode: 'plan',
+    inlineCompletionEnabled: false,
   })
 
   const after = fs.statSync(settingsPath).mtimeMs
@@ -80,13 +80,13 @@ test('settings cache invalidates when settings.json mtime changes', async () => 
   const modified = {
     ...first,
     permissionMode: nextPermissionMode,
-    chatMode: 'plan',
+    inlineCompletionEnabled: false,
   }
   fs.writeFileSync(settingsPath, JSON.stringify(modified, null, 2), 'utf8')
 
   const afterExternalWrite = getSettings()
   assert.equal(afterExternalWrite.permissionMode, nextPermissionMode)
-  assert.equal(afterExternalWrite.chatMode, 'plan')
+  assert.equal(afterExternalWrite.inlineCompletionEnabled, false)
 })
 
 test('settings follow the active user-data path when it changes after module import', async () => {
@@ -99,7 +99,7 @@ test('settings follow the active user-data path when it changes after module imp
     process.env.ADDOM_USER_DATA_PATH = nextUserDataPath
     await setSettingsPatch({
       permissionMode: 'autonomy',
-      chatMode: 'plan',
+      inlineCompletionEnabled: false,
     })
 
     assert.equal(fs.existsSync(nextSettingsPath), true)
@@ -107,7 +107,7 @@ test('settings follow the active user-data path when it changes after module imp
 
     const persisted = JSON.parse(fs.readFileSync(nextSettingsPath, 'utf8'))
     assert.equal(persisted.permissionMode, 'autonomy')
-    assert.equal(persisted.chatMode, 'plan')
+    assert.equal(persisted.inlineCompletionEnabled, false)
   } finally {
     process.env.ADDOM_USER_DATA_PATH = userDataPath
     try { fs.rmSync(nextUserDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
@@ -129,87 +129,6 @@ test('settings writes a security audit file for permission and guardrail state',
   assert.equal(audit.securityFields.riskyActionPolicy, 'prompt_first_risky_use')
   assert.equal('commandAccessMode' in audit.securityFields.commandSafety, false)
   assert.equal(audit.securityFields.commandSafety.showDeveloperOptions, true)
-})
-
-test('settings silently refreshes legacy security audits that normalize to the current guarded state', async () => {
-  const isolatedUserDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-settings-legacy-audit-'))
-  const isolatedSettingsPath = path.join(isolatedUserDataPath, 'settings.json')
-  const isolatedAuditPath = path.join(isolatedUserDataPath, 'settings-security-audit.json')
-  const previousUserDataPath = process.env.ADDOM_USER_DATA_PATH
-
-  try {
-    fs.writeFileSync(isolatedSettingsPath, JSON.stringify({
-      runCommandEnabled: true,
-      webBrowsingEnabled: false,
-      toolPermissions: {
-        readFileEnabled: true,
-        writeFileEnabled: true,
-        gitWriteEnabled: false,
-      },
-      commandSafety: {
-        commandAccessMode: 'full_permissions',
-        showDeveloperOptions: true,
-        approvalRules: [],
-        trustedWorkspaceRoots: ['C:\\legacy\\workspace'],
-        defaultExecutionProfile: 'workspace_safe',
-        installSandboxEnabled: true,
-        allowHostInstalls: true,
-        preferredBackend: 'auto',
-        sandboxNetworkEnforcementMode: 'strict',
-        registryAllowlist: [],
-        cacheDirs: [],
-      },
-    }, null, 2), 'utf8')
-
-    fs.writeFileSync(isolatedAuditPath, JSON.stringify({
-      schemaVersion: 1,
-      updatedAt: Date.now() - 1_000,
-      securityHash: 'legacy_hash_that_should_be_rewritten',
-      securityFields: {
-        runCommandEnabled: true,
-        webBrowsingEnabled: false,
-        toolPermissions: {
-          readFileEnabled: true,
-          writeFileEnabled: true,
-          gitWriteEnabled: false,
-        },
-        commandSafety: {
-          commandAccessMode: 'full_permissions',
-          showDeveloperOptions: true,
-          approvalRules: [],
-          trustedWorkspaceRoots: ['C:\\legacy\\workspace'],
-          defaultExecutionProfile: 'workspace_safe',
-          installSandboxEnabled: true,
-          allowHostInstalls: true,
-          preferredBackend: 'auto',
-          sandboxNetworkEnforcementMode: 'strict',
-          registryAllowlist: [],
-          cacheDirs: [],
-        },
-      },
-    }, null, 2), 'utf8')
-
-    process.env.ADDOM_USER_DATA_PATH = isolatedUserDataPath
-    const isolatedSettingsModuleBaseUrl = pathToFileURL(path.join(process.cwd(), 'src/main/settings.mjs')).href
-    const isolatedSettingsModule = await import(`${isolatedSettingsModuleBaseUrl}?legacy-audit-refresh=${Date.now()}`)
-    const reloaded = isolatedSettingsModule.getSettings()
-    assert.equal(reloaded.permissionMode, 'ask')
-    assert.equal(reloaded.commandSafety.showDeveloperOptions, true)
-    assert.equal(isolatedSettingsModule.consumePendingSettingsSecurityWarning(), null)
-
-    const refreshedAudit = JSON.parse(fs.readFileSync(isolatedAuditPath, 'utf8'))
-    assert.equal(refreshedAudit.securityFields.permissionMode, 'ask')
-    assert.equal(refreshedAudit.securityFields.riskyActionPolicy, 'prompt_first_risky_use')
-    assert.equal('runCommandEnabled' in refreshedAudit.securityFields, false)
-    assert.equal('webBrowsingEnabled' in refreshedAudit.securityFields, false)
-    assert.equal('toolPermissions' in refreshedAudit.securityFields, false)
-    assert.equal('commandAccessMode' in refreshedAudit.securityFields.commandSafety, false)
-    assert.equal('approvalRules' in refreshedAudit.securityFields.commandSafety, false)
-    assert.equal('trustedWorkspaceRoots' in refreshedAudit.securityFields.commandSafety, false)
-  } finally {
-    process.env.ADDOM_USER_DATA_PATH = previousUserDataPath
-    try { fs.rmSync(isolatedUserDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
-  }
 })
 
 test('settings emits a warning when security-sensitive fields change outside the managed write flow', async () => {
@@ -243,6 +162,12 @@ test('settings emits a warning when security-sensitive fields change outside the
   assert.ok(warning.changedFields.includes('permissionMode'))
   assert.ok(warning.changedFields.includes('commandSafety'))
 
+  assert.equal(consumePendingSettingsSecurityWarning(), null)
+
+  acceptCurrentSettingsSecurity()
+  const accepted = JSON.parse(fs.readFileSync(settingsSecurityAuditPath, 'utf8'))
+  assert.equal(accepted.securityFields.permissionMode, 'autonomy')
+  getSettings()
   assert.equal(consumePendingSettingsSecurityWarning(), null)
 })
 

@@ -1,3 +1,4 @@
+import './renderer-locales-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -11,6 +12,7 @@ import {
   buildEditorSetupHints,
   isEditorSetupHintActionable,
   resolveEditorCapabilityProvider,
+  getEditorServiceNoticeKey,
 } from '../../src/renderer/components/editor/editor-setup-hints.mjs'
 
 const tEs = createRendererTranslator({ locale: 'es', namespaces: ['core'] })
@@ -157,9 +159,9 @@ test('setup-hint helper builds stable dismissible hints per workspace, capabilit
   }
   const codeActionsCapability = {
     available: false,
-    source: 'syntax-only',
-    reason: 'real_provider_missing',
-    message: 'Code actions require a project-configured ESLint provider.',
+    source: 'eslint-project-config',
+    reason: 'missing_provider_binary',
+    message: 'ESLint was not found in this project or on PATH.',
   }
 
   const formatHint = buildEditorSetupHint({
@@ -175,7 +177,7 @@ test('setup-hint helper builds stable dismissible hints per workspace, capabilit
 
   assert.equal(formatHint?.id, 'c:/Workspace/ADDOM::formatting::clang-format::clang_format_not_installed')
   assert.equal(formatHint?.providerLabel, 'clang-format')
-  assert.equal(fixHint?.id, 'c:/Workspace/ADDOM::codeActions::eslint-project-config::real_provider_missing')
+  assert.equal(fixHint?.id, 'c:/Workspace/ADDOM::codeActions::eslint-project-config::missing_provider_binary')
   assert.equal(fixHint?.providerLabel, 'ESLint')
 
   const visibleHints = buildEditorSetupHints({
@@ -203,10 +205,12 @@ test('setup-hint helper internals keep the expected provider inventory for curre
     'csharpier',
     'dotnet-format',
     'eslint-project-config',
+    'gopls',
     'jdtls',
     'prettier',
     'pyright',
     'ruff',
+    'rust-analyzer',
     'smol-toml',
     'tsserver',
   ])
@@ -221,7 +225,7 @@ test('setup and outline helper localize structured editor capability messages', 
       reason: 'real_provider_missing',
       message: 'Code actions require a project-configured ESLint provider.',
     },
-  }), 'Las code actions requieren un provider de ESLint configurado en el proyecto.')
+  }), 'Las acciones de código requieren un proveedor de ESLint configurado en el proyecto.')
 
   assert.equal(buildLocalizedEditorCapabilityMessage({
     t: tEs,
@@ -242,7 +246,7 @@ test('setup and outline helper localize structured editor capability messages', 
       reason: 'real_provider_missing',
       message: 'RAW ENGLISH SHOULD NOT LEAK',
     },
-  }), 'Este archivo se queda solo con sintaxis porque no hay ningún provider real disponible para este lenguaje.')
+  }), 'Este archivo solo muestra el resaltado de sintaxis porque no hay un servicio del editor configurado para este lenguaje.')
 })
 
 test('service notice helper localizes actionable provider health notices', () => {
@@ -260,6 +264,36 @@ test('service notice helper localizes actionable provider health notices', () =>
 
   assert.deepEqual(notice, {
     id: 'provider:clangd:degraded',
-    text: 'clangd está degradado. Las funciones del editor pueden estar limitadas.',
+    text: 'clangd tiene problemas. Algunas funciones del editor pueden estar limitadas.',
   })
+})
+
+test('missing-binary messages keep their subject when the provider is not in the known list', () => {
+  const capability = {
+    reason: 'missing_provider_binary',
+    source: '',
+    message: 'TypeScript language service was not found in this project or on PATH.',
+  }
+  for (const context of ['outline', 'setup']) {
+    const message = buildLocalizedEditorCapabilityMessage({ t: tEs, capabilityKey: 'formatting', capability, context })
+    assert.equal(message, capability.message, context)
+    assert.doesNotMatch(message, /^provider /)
+  }
+})
+
+test('dismissing the quiet bundled-features notice covers every tab, warnings stay per tab', () => {
+  const t = createRendererTranslator('en')
+  const notice = buildLocalizedEditorServiceNotice({
+    t,
+    serviceState: {
+      document: { language: 'javascript' },
+      health: { providers: [{ id: 'tsserver', status: 'unavailable' }] },
+    },
+  })
+  assert.equal(notice.quiet, true)
+  assert.equal(getEditorServiceNoticeKey('tab-a', notice), getEditorServiceNoticeKey('tab-b', notice))
+
+  const warning = { id: 'provider:eslint:degraded', text: 'ESLint is degraded.' }
+  assert.notEqual(getEditorServiceNoticeKey('tab-a', warning), getEditorServiceNoticeKey('tab-b', warning))
+  assert.equal(getEditorServiceNoticeKey('', notice), '')
 })

@@ -4,6 +4,7 @@ export function handleTerminalCollaborationEvent({
   normalizeLower = (value = '') => String(value || '').trim().toLowerCase(),
   useTerminalStore,
   useChatStore,
+  useAppStore,
 } = {}) {
   const terminalSession = payload?.terminalSession && typeof payload.terminalSession === 'object'
   ? payload.terminalSession
@@ -25,29 +26,16 @@ export function handleTerminalCollaborationEvent({
   threadId,
   status: String(terminalSession?.status || terminalSession?.lifecycleState || '').trim(),
   })
+  // Close results must not reopen a terminal that the session lifecycle just closed.
+  if (normalizeLower(terminalSession?.action) === 'close') return
   terminalState?.setActiveSessionId?.(sessionId)
   if (threadId) {
-  useChatStore.getState().setTerminalDockState?.({
-  collapsed: false,
-  selectedTabId: sessionId,
-  }, { threadId })
+  useChatStore.getState().setTerminalDockState?.({ selectedTabId: sessionId }, { threadId })
+  // Opening a shell or writing to it shows the terminal; reading it leaves the panel as it is.
+  if (panelIntent === 'open' || panelIntent === 'attention') useAppStore?.getState?.().openChatCompanionTerminal?.(threadId)
   }
   
   if (panelIntent !== 'open') return
   void terminalState?.ensureSessionConnected?.(sessionId)
   void terminalState?.requestSessionSurfaceFocus?.(sessionId, 'chat_dock')
-}
-
-export function refreshArchivedSuggestionsForThread({
-  threadId = '',
-  useAppStore,
-  useTerminalStore,
-} = {}) {
-  const normalizedThreadId = String(threadId || '').trim()
-  const projectFolder = String(useAppStore.getState?.().projectFolder || '').trim()
-  if (!normalizedThreadId || !projectFolder) return
-  void useTerminalStore.getState?.().refreshThreadSuggestionArchives?.({
-  projectFolder,
-  threadId: normalizedThreadId,
-  })
 }

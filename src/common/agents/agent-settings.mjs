@@ -4,12 +4,13 @@ import {
   resolveAgentPolicyProfile,
 } from './agent-policy-profile.mjs'
 import { deepFreeze } from './agent-contract-utils.mjs'
+import { normalizeSubagentStep } from './agent-delegation-grant.mjs'
+import { normalizeLocalModelLimits } from './agent-local-models.mjs'
 
 const EDITABLE_LIMIT_FIELDS = Object.freeze([
   'maxLiveAgents',
   'maxDepth',
   'maxDescendants',
-  'maxTotalTokens',
   'maxCostUsd',
   'maxDurationMs',
 ])
@@ -37,7 +38,7 @@ function normalizeLimits(raw = {}, selectedProfile = 'balanced') {
       AGENT_POLICY_HARD_CEILINGS[field],
       {
         integer: field !== 'maxCostUsd',
-        minimum: field === 'maxCostUsd' ? 0 : 1,
+        minimum: field === 'maxCostUsd' || field === 'maxDurationMs' ? 0 : 1,
       },
     )
   }
@@ -65,6 +66,12 @@ export function normalizeAgentSettings(raw = {}) {
   return deepFreeze({
     enabled: source.enabled !== false,
     defaultProfile,
+    // Extra agents helpers may start. Saved profiles never raise it.
+    subagentStep: normalizeSubagentStep(source.subagentStep),
+    // One card before any agent starts. Off unless the user turns it on.
+    askBeforeDelegating: source.askBeforeDelegating === true,
+    // Hard cap on agents using local models, across every run.
+    localModels: normalizeLocalModelLimits(source.localModels),
     fanoutConfirmationThreshold: boundedNumber(
       source.fanoutConfirmationThreshold,
       5,
@@ -91,8 +98,4 @@ export function resolveAgentPolicyFromSettings(raw = {}, providerHints = {}) {
       providerConcurrencyCaps: settings.providerConcurrencyCaps,
     },
   })
-}
-
-export function listEditableAgentLimitFields() {
-  return [...EDITABLE_LIMIT_FIELDS]
 }

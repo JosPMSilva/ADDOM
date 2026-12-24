@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { detectEditorLanguage } from '../../common/editor/file-languages.mjs'
 import {
   createAvailableCapability,
   createUnavailableCapability,
@@ -92,23 +93,8 @@ export function normalizeLanguageId(language = '', filePath = '') {
   const explicit = cleanString(language).toLowerCase()
   if (explicit) return NORMALIZED_LANGUAGE_ALIASES.get(explicit) || explicit
   const ext = path.extname(cleanString(filePath)).toLowerCase()
-  if (ext === '.js' || ext === '.jsx' || ext === '.mjs' || ext === '.cjs') return 'javascript'
-  if (ext === '.ts' || ext === '.tsx') return 'typescript'
-  if (ext === '.py' || ext === '.pyw') return 'python'
-  if (ext === '.c') return 'c'
-  if (ext === '.cc' || ext === '.cpp' || ext === '.cxx' || ext === '.h' || ext === '.hh' || ext === '.hpp' || ext === '.hxx') return 'cpp'
-  if (ext === '.cs') return 'csharp'
-  if (ext === '.java') return 'java'
-  if (ext === '.json') return 'json'
   if (ext === '.jsonc') return 'jsonc'
-  if (ext === '.yaml' || ext === '.yml') return 'yaml'
-  if (ext === '.toml') return 'toml'
-  if (ext === '.md' || ext === '.markdown') return 'markdown'
-  if (ext === '.css') return 'css'
-  if (ext === '.scss' || ext === '.sass') return 'scss'
-  if (ext === '.less') return 'less'
-  if (ext === '.html' || ext === '.htm') return 'html'
-  return 'plaintext'
+  return detectEditorLanguage(filePath)
 }
 
 export function normalizeWorkspaceRelativeFilePath(projectFolder = '', filePath = '') {
@@ -320,7 +306,7 @@ function mapLspDiagnosticSeverity(severity = 0) {
   return 0
 }
 
-export function normalizeLspDiagnosticMessage(diagnostic = {}) {
+export function normalizeLspDiagnosticMessage(diagnostic = {}, fallbackSource = 'pyright') {
   const startLine = Math.max(1, Number(diagnostic?.range?.start?.line ?? 0) + 1)
   const startColumn = Math.max(1, Number(diagnostic?.range?.start?.character ?? 0) + 1)
   const endLine = Math.max(1, Number(diagnostic?.range?.end?.line ?? diagnostic?.range?.start?.line ?? 0) + 1)
@@ -339,7 +325,7 @@ export function normalizeLspDiagnosticMessage(diagnostic = {}) {
     column: startColumn,
     endLine,
     endColumn,
-    source: cleanString(diagnostic?.source) || 'pyright',
+    source: cleanString(diagnostic?.source) || cleanString(fallbackSource) || 'pyright',
     suggestionCount: 0,
     hasFix: false,
   }
@@ -472,6 +458,11 @@ export function isBenignProviderFailure(providerId = '', message = '') {
   }
   if (normalizedProviderId === 'tsserver') {
     return /no content available\.?/i.test(normalizedMessage)
+  }
+  if (normalizedProviderId === 'rust-analyzer' || normalizedProviderId === 'gopls') {
+    // Log lines both servers print on stderr in normal use.
+    const lines = normalizedMessage.split(/\r?\n/).map((line) => cleanString(line)).filter(Boolean)
+    return lines.length > 0 && lines.every((line) => /^(?:\S+\s+)?\[?(?:INFO|WARN|DEBUG|TRACE)\b/i.test(line))
   }
   return false
 }

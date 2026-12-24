@@ -3,13 +3,16 @@ import { isOpenAILocalRuntimeToolName } from '../api-clients/openai-local-runtim
 
 const BASE_TOOL_IDENTITIES = Object.freeze({
   read_file: { canonicalToolName: 'read_file', family: 'file_read', label: 'Read File', risk: 'low' },
+  file_outline: { canonicalToolName: 'file_outline', family: 'file_read', label: 'File Outline', risk: 'low' },
   read_tool_result: { canonicalToolName: 'read_tool_result', family: 'file_read', label: 'Read Tool Result', risk: 'low' },
-  view_file_range: { canonicalToolName: 'view_file_range', family: 'file_read', label: 'View File Range', risk: 'low' },
+  read_source: { canonicalToolName: 'read_source', family: 'file_read', label: 'Read Source', risk: 'low' },
+  search_conversation: { canonicalToolName: 'search_conversation', family: 'file_read', label: 'Search Conversation', risk: 'low' },
   grep_file: { canonicalToolName: 'grep_file', family: 'file_read', label: 'Grep File', risk: 'low' },
   search_code: { canonicalToolName: 'search_code', family: 'file_read', label: 'Search Code', risk: 'low' },
   find_files: { canonicalToolName: 'find_files', family: 'file_read', label: 'Find Files', risk: 'low' },
   list_directory: { canonicalToolName: 'list_directory', family: 'file_read', label: 'List Directory', risk: 'low' },
   write_file: { canonicalToolName: 'write_file', family: 'file_write', label: 'Write File', risk: 'high' },
+  save_attachment: { canonicalToolName: 'save_attachment', family: 'file_write', label: 'Save Attachment', risk: 'high' },
   edit_file: { canonicalToolName: 'edit_file', family: 'file_write', label: 'Edit File', risk: 'high' },
   file_change: { canonicalToolName: 'file_change', family: 'file_write', label: 'Review File Changes', risk: 'high' },
   apply_patch: { canonicalToolName: 'apply_patch', family: 'file_write', label: 'Apply Patch', risk: 'critical' },
@@ -17,10 +20,13 @@ const BASE_TOOL_IDENTITIES = Object.freeze({
   rename_file: { canonicalToolName: 'rename_file', family: 'file_write', label: 'Rename File', risk: 'high' },
   create_directory: { canonicalToolName: 'create_directory', family: 'file_write', label: 'Create Directory', risk: 'high' },
   rollback_file: { canonicalToolName: 'rollback_file', family: 'file_write', label: 'Rollback File', risk: 'high' },
+  read_artifact_revision: { canonicalToolName: 'read_artifact_revision', family: 'file_read', label: 'Read Staged Revision', risk: 'low' },
   apply_artifact_revision: { canonicalToolName: 'apply_artifact_revision', family: 'file_write', label: 'Apply Artifact Revision', risk: 'high' },
   fetch_page: { canonicalToolName: 'fetch_page', family: 'web_fetch', label: 'Fetch Web Page', risk: 'medium' },
   browser_action: { canonicalToolName: 'browser_action', family: 'browser', label: 'Browser Action', risk: 'medium' },
   run_command: { canonicalToolName: 'run_command', family: 'shell', label: 'Run Command', risk: 'critical' },
+  list_background_commands: { canonicalToolName: 'list_background_commands', family: 'background_command', label: 'List Background Commands', risk: 'low' },
+  stop_background_command: { canonicalToolName: 'stop_background_command', family: 'background_command', label: 'Stop Background Command', risk: 'high' },
   local_shell: { canonicalToolName: 'run_command', family: 'shell', label: 'Run Command', risk: 'critical' },
   terminal_session_list: { canonicalToolName: 'terminal_session_list', family: 'terminal_session', label: 'List Terminal Sessions', risk: 'low' },
   terminal_session_open: { canonicalToolName: 'terminal_session_open', family: 'terminal_session', label: 'Open Terminal Session', risk: 'critical' },
@@ -34,16 +40,23 @@ const BASE_TOOL_IDENTITIES = Object.freeze({
   delegate_to_agents: { canonicalToolName: 'delegate_to_agents', family: 'delegation', label: 'Delegate to Agents', risk: 'low' },
   delegate_tasks: { canonicalToolName: 'delegate_to_agents', family: 'delegation', label: 'Delegate Tasks', risk: 'low' },
   agent_catalog: { canonicalToolName: 'agent_catalog', family: 'agent_catalog', label: 'Agent Catalog', risk: 'low' },
+  wait_agents: { canonicalToolName: 'wait_agents', family: 'delegation', label: 'Wait For Agents', risk: 'low' },
+  send_message: { canonicalToolName: 'send_message', family: 'delegation', label: 'Message Agent', risk: 'low' },
+  interrupt_agent: { canonicalToolName: 'interrupt_agent', family: 'delegation', label: 'Interrupt Agent', risk: 'low' },
+  task_list_write: { canonicalToolName: 'task_list_write', family: 'planning', label: 'Update Task List', risk: 'low' },
   plan_read: { canonicalToolName: 'plan_read', family: 'planning', label: 'Read Plan State', risk: 'low' },
-  plan_update: { canonicalToolName: 'plan_update', family: 'planning', label: 'Update Plan', risk: 'low' },
   plan_direction_update: { canonicalToolName: 'plan_direction_update', family: 'planning', label: 'Set Plan Direction', risk: 'low' },
   plan_direction_finalize: { canonicalToolName: 'plan_direction_finalize', family: 'planning', label: 'Finalize Plan Direction', risk: 'low' },
+  plan_implement: { canonicalToolName: 'plan_implement', family: 'planning', label: 'Implement Plan', risk: 'low' },
+  plan_drop: { canonicalToolName: 'plan_drop', family: 'planning', label: 'Drop Plan', risk: 'low' },
   plan_document_write: { canonicalToolName: 'plan_document_write', family: 'planning', label: 'Write Managed Plan Document', risk: 'low' },
   planning_skill_read: { canonicalToolName: 'planning_skill_read', family: 'planning', label: 'Read Planning Skill', risk: 'low' },
-  todo_read: { canonicalToolName: 'plan_read', family: 'planning', label: 'Read Plan State', risk: 'low' },
-  todo_write: { canonicalToolName: 'plan_update', family: 'planning', label: 'Update Plan', risk: 'low' },
+  chart_guide: { canonicalToolName: 'chart_guide', family: 'chart_guide', label: 'Chart Guide', risk: 'low' },
+  mockup_guide: { canonicalToolName: 'mockup_guide', family: 'mockup_guide', label: 'Mockup Guide', risk: 'low' },
+  update_instructions: { canonicalToolName: 'update_instructions', family: 'instructions', label: 'Update Instructions', risk: 'medium' },
   question_user: { canonicalToolName: 'question_user', family: 'question', label: 'Ask User Question', risk: 'low' },
-  terminal_memory_suggest: { canonicalToolName: 'terminal_memory_suggest', family: 'terminal_memory', label: 'Suggest Terminal Memory', risk: 'low' },
+  show_file: { canonicalToolName: 'show_file', family: 'file_show', label: 'Show File', risk: 'low' },
+  generate_image: { canonicalToolName: 'generate_image', family: 'image_generation', label: 'Generate Image', risk: 'high' },
   list_curated_skills: { canonicalToolName: 'list_curated_skills', family: 'skill', label: 'List Curated Skills', risk: 'medium' },
   install_curated_skill: { canonicalToolName: 'install_curated_skill', family: 'skill', label: 'Install Curated Skill', risk: 'medium' },
   git_status: { canonicalToolName: 'git_status', family: 'git', label: 'Git Status', risk: 'low' },
@@ -80,42 +93,7 @@ function buildDefaultIdentity(toolName = '') {
   }
 }
 
-function resolveProviderNativeIdentity(toolName = '', providerToolExecutionContext = null) {
-  const visibleToolName = normalizeName(toolName)
-  const toolMap = providerToolExecutionContext?.toolMap instanceof Map
-    ? providerToolExecutionContext.toolMap
-    : null
-  const mapping = toolMap?.get(visibleToolName) || null
-  const providerNativeFamily = normalizeName(providerToolExecutionContext?.family).toLowerCase()
-  if (!mapping && !providerNativeFamily) return null
-
-  if (providerNativeFamily === 'moonshot_formula' && String(mapping?.originalToolName || '').trim().toLowerCase() === 'search') {
-    return {
-      visibleToolName,
-      canonicalToolName: 'fetch_page',
-      family: 'web_fetch',
-      label: 'Fetch Web Page',
-      risk: 'medium',
-      backendToolName: visibleToolName,
-      backendFamily: providerNativeFamily,
-      executionRuntime: 'provider_native',
-    }
-  }
-
-  return {
-    visibleToolName,
-    canonicalToolName: visibleToolName,
-    family: providerNativeFamily || 'provider_native',
-    label: visibleToolName,
-    risk: 'low',
-    backendToolName: visibleToolName,
-    backendFamily: providerNativeFamily,
-    executionRuntime: 'provider_native',
-  }
-}
-
 export function resolveToolIdentity(toolName = '', {
-  providerToolExecutionContext = null,
   backendToolNameOverride = '',
 } = {}) {
   const visibleToolName = normalizeName(toolName)
@@ -124,7 +102,6 @@ export function resolveToolIdentity(toolName = '', {
   if (backendToolName && backendToolName !== visibleToolName) {
     const visibleBase = BASE_TOOL_IDENTITIES[visibleToolName]
     const backendIdentity = resolveToolIdentity(backendToolName, {
-      providerToolExecutionContext,
     })
     if (visibleBase) {
       return {
@@ -141,9 +118,6 @@ export function resolveToolIdentity(toolName = '', {
       backendToolName,
     }
   }
-
-  const providerNativeIdentity = resolveProviderNativeIdentity(visibleToolName, providerToolExecutionContext)
-  if (providerNativeIdentity) return providerNativeIdentity
 
   const base = BASE_TOOL_IDENTITIES[visibleToolName]
   if (base) {
@@ -172,9 +146,9 @@ export function resolveToolIdentity(toolName = '', {
   if (visibleToolName === 'web_search') {
     return {
       visibleToolName,
-      canonicalToolName: 'fetch_page',
+      canonicalToolName: 'web_search',
       family: 'web_fetch',
-      label: 'Fetch Web Page',
+      label: 'Web Search',
       risk: 'medium',
       backendToolName: visibleToolName,
       backendFamily: 'openai_hosted',

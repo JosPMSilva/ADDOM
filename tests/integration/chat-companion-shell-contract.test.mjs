@@ -17,40 +17,44 @@ test('App owns one Chat companion shell', () => {
   assert.doesNotMatch(shell, /CHAT_COMPANION_GIT|CHAT_COMPANION_AGENTS|CHAT_COMPANION_DOCUMENT/)
 })
 
-test('Chat companion resizing uses a wide hit target and commits after direct preview', () => {
+test('Chat companion resizing uses a grab zone beside the panel and commits after direct preview', () => {
   const app = read('src/renderer/App.jsx')
   const shell = read('src/renderer/components/chat/ChatCompanionShell.jsx')
   assert.match(shell, /createChatCompanionDragSession/)
   assert.match(shell, /startChatCompanionDragPresentation/)
   assert.match(shell, /style\.setProperty\('--chat-companion-inline-size'/)
-  assert.match(shell, /onCommit:\s*\(nextWidth\)[\s\S]{0,160}onResize\?\.\(nextWidth/)
-  assert.match(shell, /w-3[^"\n]*touch-none/)
+  assert.match(shell, /onCommit:\s*\(\)[\s\S]{0,300}onResize\?\.\(stage\.width/)
   assert.doesNotMatch(shell, /-translate-x-1\/2/)
+  // A 6 px grab zone over the chat, outside the panel: a native browser page is drawn above
+  // all app content, so a zone inside the panel would cut a strip off the page.
+  assert.match(shell, /data-companion-resizer[\s\S]{0,1200}absolute inset-y-0 -left-px[^"\n]*w-\[2px\][^"\n]*touch-none/)
+  assert.match(shell, /'chat-companion-shell relative[^']*overflow-visible/)
   assert.doesNotMatch(shell, /onResize\?\.\(state\.startWidth/)
   assert.match(app, /<ChatCompanionShell[\s\S]*workspaceRailOpen=\{workspaceRailOpen\}/)
 })
 
-test('Chat header derives its Agents control from canonical agent state', () => {
-  const header = read('src/renderer/components/chat/ChatPanelHeaderBar.jsx')
-  assert.match(header, /data-ui="git-companion-toggle"/)
-  assert.match(header, /data-ui="agents-companion-toggle"/)
-  assert.match(header, /aria-pressed=/)
-  assert.match(header, /selectAgentCompanionStatus/)
-  assert.match(header, /shouldShowAgentCompanionTrigger/)
-  assert.match(header, /formatAgentCompanionLabel/)
-  assert.doesNotMatch(header, /useMoaStore/)
+test('Chat companion resizing does not restyle or re-render every Git row', () => {
+  const styles = read('src/renderer/styles/globals-foundation.css')
+  // An inherited custom property restyles every descendant on each drag step; the Git list has thousands.
+  assert.match(styles, /@property --chat-companion-inline-size \{[^}]*syntax: '<length>';[^}]*inherits: false;[^}]*\}/)
+  const readers = [...styles.matchAll(/var\(--chat-companion-inline-size\)/g)]
+  assert.equal(readers.length, 3)
+  assert.match(styles, /\.chat-companion-shell \{\s*width: var\(--chat-companion-inline-size\);\s*min-width: var\(--chat-companion-inline-size\);\s*max-width: var\(--chat-companion-inline-size\);/)
+  // Committing the new width re-renders App; the Git list must not re-render every row with it.
+  const panel = read('src/renderer/components/SourceControlPanel.jsx')
+  assert.match(panel, /export default React\.memo\(SourceControlPanel\)/)
 })
 
 test('the shared companion header keeps the same chrome height as chat', () => {
   const chatHeader = read('src/renderer/components/chat/ChatPanelHeaderBar.jsx')
-  const shell = read('src/renderer/components/chat/ChatCompanionShell.jsx')
+  const shell = read('src/renderer/components/chat/ChatCompanionAreaHeader.jsx')
   const agentsHeader = read('src/renderer/components/agents/AgentNavigatorPanel.jsx')
 
-  // Shared workspace chrome rhythm (chat / rail / settings): 52px header band.
-  assert.match(chatHeader, /min-h-\[52px\]/)
+  // Shared workspace chrome rhythm (chat / rail / settings): panel-header band (44px token).
+  assert.match(chatHeader, /min-h-panel-header/)
   assert.match(
     shell,
-    /<header className="flex min-h-\[52px\]/,
+    /<header[\s\S]{0,1000}'flex min-h-panel-header/,
     'The shared dock header must match chat height so the bottom borders align',
   )
   assert.match(
@@ -64,16 +68,18 @@ test('the shared companion header keeps the same chrome height as chat', () => {
 
 test('companion tabs support closing and reordering without adding a second toolbar', () => {
   const app = read('src/renderer/App.jsx')
-  const shell = read('src/renderer/components/chat/ChatCompanionShell.jsx')
+  const shell = read('src/renderer/components/chat/ChatCompanionAreaHeader.jsx')
   const agents = read('src/renderer/components/agents/AgentNavigatorPanel.jsx')
 
   assert.match(app, /moveChatCompanionView/)
   assert.match(app, /headerAction=/)
   assert.match(shell, /onMoveView/)
-  assert.match(shell, /onDragStart/)
-  assert.match(shell, /onDragEnter/)
+  assert.match(shell, /onPointerDown=\{\(event\) => pressTab\(event, view\)\}/)
   assert.match(shell, /core:editor\.tabBar\.closeTabAriaLabel/)
-  assert.match(shell, /focus-within:bg-surface-panel/)
+  // Focus draws an outline; only the selected tab has the filled look.
+  const tabFocus = read('src/renderer/styles/globals-runtime.css').match(/\[data-companion-tab\] > \[role="tab"\]:focus-visible \{([^}]*)\}/)?.[1] || ''
+  assert.match(tabFocus, /background-color: transparent/)
+  assert.doesNotMatch(shell, /focus-within:bg-/)
   assert.doesNotMatch(shell, /focus-within:ring/)
   assert.doesNotMatch(agents, /embeddedInCompanion \? 'min-h-9/)
 })
@@ -94,4 +100,22 @@ test('document-to-document navigation restores the originating view before focus
   assert.match(link, /originViewKey/)
   assert.match(state, /originViewKey/)
   assert.match(shell, /requestAnimationFrame/)
+})
+
+test('App names the Agents and preview companion views in the UI language', () => {
+  const app = read('src/renderer/App.jsx')
+  // The dock stores no label for Agents or the preview, so the shell must receive the translated title, not the English fallback.
+  assert.match(app, /<ChatCompanionShell[\s\S]{0,120}views=\{chatCompanionShellViews\}/)
+  assert.match(app, /view\.type === CHAT_COMPANION_AGENTS\) return \{ \.\.\.view, label: t\('core:agentNavigator\.title'/)
+  // A page tab is named for its page; a blank browser tab falls back to the translated title.
+  assert.match(app, /label: page \? browserPreviewTabLabel\(t, page\) : t\('core:browserPreview\.title'/)
+  const ptBR = JSON.parse(read('src/renderer/i18n/locales/pt-BR/core.json'))
+  assert.equal(ptBR.agentNavigator.title, 'Agentes')
+  assert.equal(ptBR.browserPreview.title, 'Navegador')
+})
+
+test('Delete on the last tab keeps focus in the area', () => {
+  const header = read('src/renderer/components/chat/ChatCompanionAreaHeader.jsx')
+  // Views not shown carry class "hidden" and inert, so the fallback skips those, and disabled buttons.
+  assert.match(header, /document\.querySelector\(`\[data-companion-area="\$\{area\}"\]:not\(\[inert\]\):not\(\.hidden\) button:not\(:disabled\)`\)/)
 })

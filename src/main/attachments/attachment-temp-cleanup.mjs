@@ -1,5 +1,9 @@
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
+
+// Copies another app may still read, like a file on the clipboard. Cleaned daily, on reset and on uninstall.
+export const ATTACHMENT_TEMP_DIR = path.join(os.tmpdir(), 'addom-attachments')
 
 export const DEFAULT_ATTACHMENT_TEMP_MAX_AGE_MS = 24 * 60 * 60 * 1000
 

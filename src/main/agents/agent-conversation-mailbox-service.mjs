@@ -33,8 +33,8 @@ export function createAgentConversationMailboxService({
     throw new TypeError('leaseDurationMs must be a positive finite number')
   }
 
-  function enqueueInbound(input) {
-    return repository.enqueueInbound(input)
+  function enqueueInbound(input, options = {}) {
+    return repository.enqueueInbound(input, options)
   }
 
   function claimNext({ conversationId, leaseId = leaseIdFactory() } = {}) {
@@ -58,6 +58,10 @@ export function createAgentConversationMailboxService({
 
   function failClaim({ mailboxId, leaseId }) {
     return repository.failMailboxClaim({ mailboxId, leaseId, failedAt: now() })
+  }
+
+  function cancelQueuedTurn({ conversationId, turnId }) {
+    return repository.cancelQueuedMailboxTurn({ conversationId, turnId, cancelledAt: now() })
   }
 
   function admitClaimToScheduler({ claim, scheduler, schedulerEntry, attemptId = null, createOwnership = null }) {
@@ -122,7 +126,7 @@ export function createAgentConversationMailboxService({
         id: finalMessage.id,
         contentParts: Object.freeze(finalMessage.contentParts.map((part) => Object.freeze({ ...part }))),
       }) : null,
-      // Phase 3 intentionally carries descriptors only. Phase 6 decides synthesis policy.
+      // Carries descriptors only; whoever reads them decides how to combine the results.
       artifacts: Object.freeze([]),
     })
   }
@@ -133,6 +137,7 @@ export function createAgentConversationMailboxService({
     commitClaim,
     enqueueInbound,
     failClaim,
+    cancelQueuedTurn,
     packageTurnEvidence,
     recoverExpiredLeases,
     resolveContinuation,

@@ -59,17 +59,24 @@ function terminalResult(result) {
     : ['aborted', 'cancelled'].includes(result?.status)
       ? 'cancelled'
       : 'failed'
+  const partial = status === 'failed' && result?.partial === true
+  const errorSummary = resultText(result, ['error'], `Agent ${status}.`)
   return {
     status,
     summary: status === 'completed'
       ? resultText(result, ['reportMarkdown', 'output'], 'Agent completed.')
-      : resultText(result, ['error'], `Agent ${status}.`),
+      : partial && result?.userReport?.trim() ? result.userReport
+        : partial ? `${errorSummary}\n\nPartial results:\n${resultText(result, ['reportMarkdown', 'output'], 'No written findings.')}` : errorSummary,
+    ...(partial && typeof result?.userReport === 'string' ? { userReport: result.userReport } : {}),
+    ...(typeof result?.rawOutput === 'string' ? { rawOutput: result.rawOutput } : {}),
+    ...(partial ? { partial: true, stopReason: result.stopReason || null } : {}),
+    ...(status === 'completed' && result?.stopReason === 'max_tool_rounds' ? { stopReason: 'max_tool_rounds' } : {}),
     errorCode: status === 'completed'
       ? null
       : String(result?.status || 'AGENT_FAILED').toUpperCase(),
-    retryable: status === 'failed' && (
+    retryable: status === 'failed' && result?.retryable !== false && (
       result?.retryable === true
-      || ['rate_limited', 'stale', 'timeout'].includes(String(result?.status || ''))
+      || ['rate_limited', 'stale'].includes(String(result?.status || ''))
     ),
     usage: result?.usage ?? null,
     artifacts: Array.isArray(result?.stagedChanges) ? result.stagedChanges : [],
@@ -153,8 +160,10 @@ export function createAddomManagedAgentAdapter({
         throw new TypeError('ADDOM-managed agent attempts are retried as new attempts, not resumed')
       },
       async message({ controlHandle, input }) {
-        await controlHandle.context.onMessage?.(input)
-        return { delivered: true }
+        if (controlHandle.controller.signal.aborted) return { delivered: false, reason: 'session_stopped' }
+        if (typeof controlHandle.context.onMessage !== 'function') return { delivered: false, reason: 'message_handler_unavailable' }
+        await controlHandle.context.onMessage(input)
+        return { delivered: true, consumed: false }
       },
       async interrupt({ controlHandle, input }) {
         controlHandle.controller.abort(input?.reason || 'interrupted')

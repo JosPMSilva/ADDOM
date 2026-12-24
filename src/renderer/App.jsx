@@ -1,24 +1,32 @@
-import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import TitleBar from './components/TitleBar.jsx'
-import Sidebar from './components/Sidebar.jsx'
 import WorkspaceProjectEntry from './components/WorkspaceProjectEntry.jsx'
 import WorkspaceTargetDialog from './components/WorkspaceTargetDialog.jsx'
 import WorkspaceRail from './components/workspace/WorkspaceRail.jsx'
-import ToolApprovalOverlay from './components/ToolApprovalOverlay.jsx'
+import { WORKSPACE_RAIL_NARROW_MEDIA_QUERY } from './components/workspace/workspace-rail-state.mjs'
+import ToolApprovalBridge from './components/ToolApprovalOverlay.jsx'
+import TurnEndNotifier from './components/TurnEndNotifier.jsx'
+import StartupNotices from './components/StartupNotices.jsx'
 import ChatEventBridge from './components/ChatEventBridge.jsx'
 import ChatPanel from './components/ChatPanel.jsx'
 import ChatCompanionShell from './components/chat/ChatCompanionShell.jsx'
+import PanelLauncherEmptyState from './components/chat/PanelLauncherEmptyState.jsx'
+import { useChangesOpenAllStore, useChangesWrapStore } from './components/chat/changes-diff-wrap.mjs'
+import ChatTextSelectionMenu from './components/chat/ChatTextSelectionMenu.jsx'
 import PanelErrorBoundary from './components/PanelErrorBoundary.jsx'
 import AgentFanoutConfirmOverlay from './components/agents/AgentFanoutConfirmOverlay.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
+import ShortcutsDialog from './components/ShortcutsDialog.jsx'
+import { resolveShortcut } from './utils/keyboard-shortcut-input.mjs'
 import AppDecisionDialog from './components/ui/AppDecisionDialog.jsx'
+import AppTooltipLayer from './components/ui/AppTooltipLayer.jsx'
 import AppSecondInstanceNotice from './components/AppSecondInstanceNotice.jsx'
-import useAppStore, { requestAppAlert } from './store/useAppStore.js'
+import useAppStore, { requestAppAlert, selectChatCompanionPanelOpen } from './store/useAppStore.js'
 import useVaultStore from './store/useVaultStore.js'
 import useWorkspaceStore from './store/useWorkspaceStore.js'
-import useMemoryStore from './store/useMemoryStore.js'
 import useSettingsStore from './store/useSettingsStore.js'
 import useTerminalStore from './store/useTerminalStore.js'
+import useTerminalPanelHydration from './components/terminal/use-terminal-panel-hydration.mjs'
 import useWorkspaceBootStore from './store/useWorkspaceBootStore.js'
 import useUpdateStore from './store/useUpdateStore.js'
 import { useRendererTranslation } from './i18n/use-renderer-translation.mjs'
@@ -26,15 +34,28 @@ import { useShallow } from 'zustand/react/shallow'
 import { initializeRendererStateSync } from './startup/initialize-renderer-state-sync.mjs'
 import { signalStartupReady } from './startup/startup-splash.mjs'
 import useWorkspaceTargetTransition from './use-workspace-target-transition.js'
+import { useEditorQuitDecision } from './use-editor-quit-decision.mjs'
 import {
   CHAT_COMPANION_AGENTS,
+  CHAT_COMPANION_CHANGES,
+  CHAT_COMPANION_NOTES,
   CHAT_COMPANION_DOCUMENT,
   CHAT_COMPANION_GIT,
+  CHAT_COMPANION_JOBS,
   CHAT_COMPANION_MODE_FOCUSED,
+  CHAT_COMPANION_PREVIEW,
+  CHAT_COMPANION_TERMINAL,
+  isChatCompanionTerminalShown,
+  isChatCompanionViewVisible,
   shouldCloseAgentCompanionOnThreadChange,
 } from './components/chat/chat-companion-state.mjs'
+import { browserPreviewTabLabel, resolveBrowserPreviewAreaFit } from './components/chat/browser-preview-view-model.mjs'
+import useBrowserPreviewBridge from './components/chat/use-browser-preview-bridge.js'
+import useBrowserPreviewStore from './store/useBrowserPreviewStore.js'
 import useAgentRunStore from './store/useAgentRunStore.js'
 import { selectAgentCompanionStatus } from './store/agents/agent-run-selectors.mjs'
+import { getLoadedSourceControlPanel, getPanelLabels, loadSourceControlPanel, preloadSourceControlPanel } from './workspace-panel-loaders.mjs'
+import { WorkspaceBootErrorState, WorkspacePanelSkeleton } from './components/WorkspacePanelFallbacks.jsx'
 
 function scheduleIdleWarmup(callback, timeout = 600) {
   if (typeof window === 'undefined') return () => {}
@@ -50,50 +71,52 @@ function scheduleIdleWarmup(callback, timeout = 600) {
   return () => window.clearTimeout(timer)
 }
 
-function isPrimaryShortcut(event) {
-  return event?.metaKey === true || event?.ctrlKey === true
-}
-
 const loadEditorPanel = () => import('./components/EditorPanel.jsx')
-const loadSourceControlPanel = () => import('./components/SourceControlPanel.jsx')
 const loadArtifactsPanel = () => import('./components/ArtifactsPanel.jsx')
 const loadMemoryPanel = () => import('./components/MemoryPanel.jsx')
 const loadSettingsPanel = () => import('./components/SettingsPanel.jsx')
-const loadAgentNavigatorPanel = () => import('./components/agents/AgentNavigatorPanel.jsx')
+const loadAgentsCompanionView = () => import('./components/agents/AgentsCompanionView.jsx')
 const loadDocumentCompanionView = () => import('./components/chat/DocumentCompanionView.jsx')
-
-function getPanelLabels(t) {
-  return Object.freeze({
-    chat: t('core:app.panelLabels.chat', { defaultValue: 'Chat panel' }),
-    editor: t('core:app.panelLabels.editor', { defaultValue: 'Editor panel' }),
-    git: t('core:app.panelLabels.sourceControl', { defaultValue: 'Git details' }),
-    artifacts: t('core:app.panelLabels.artifacts', { defaultValue: 'Artifacts panel' }),
-    memory: t('core:app.panelLabels.memory', { defaultValue: 'Memory panel' }),
-    settings: t('core:app.panelLabels.settings', { defaultValue: 'Settings panel' }),
-    projectEntry: t('core:app.panelLabels.projectEntry', { defaultValue: 'Project entry' }),
-    agents: t('core:app.panelLabels.agents', { defaultValue: 'Agents panel' }),
-  })
-}
+const loadBrowserPreviewView = () => import('./components/chat/BrowserPreviewView.jsx')
+const loadChangesCompanionView = () => import('./components/chat/ChangesCompanionView.jsx')
+const loadBackgroundJobsCompanionView = () => import('./components/chat/BackgroundJobsCompanionView.jsx')
+const loadNotesCompanionView = () => import('./components/chat/NotesCompanionView.jsx')
+const loadTerminalCompanionView = () => import('./components/chat/ChatTerminalDock.jsx')
 
 const EditorPanelLazy = lazy(loadEditorPanel)
 const SourceControlPanelLazy = lazy(loadSourceControlPanel)
 const ArtifactsPanelLazy = lazy(loadArtifactsPanel)
 const MemoryPanelLazy = lazy(loadMemoryPanel)
 const SettingsPanelLazy = lazy(loadSettingsPanel)
-const AgentNavigatorPanelLazy = lazy(loadAgentNavigatorPanel)
+const AgentsCompanionViewLazy = lazy(loadAgentsCompanionView)
 const DocumentCompanionViewLazy = lazy(loadDocumentCompanionView)
+const BrowserPreviewViewLazy = lazy(loadBrowserPreviewView)
+const ChangesCompanionViewLazy = lazy(loadChangesCompanionView)
+const BackgroundJobsCompanionViewLazy = lazy(loadBackgroundJobsCompanionView)
+const NotesCompanionViewLazy = lazy(loadNotesCompanionView)
+const TerminalCompanionViewLazy = lazy(loadTerminalCompanionView)
+
+function SourceControlPanelEntry(props) {
+  const [Panel] = useState(() => getLoadedSourceControlPanel() || SourceControlPanelLazy)
+  return <Panel {...props} />
+}
 
 export default function App() {
   const { t } = useRendererTranslation(['core'])
+  const exiting = useEditorQuitDecision(t)
   const panelLabels = React.useMemo(() => getPanelLabels(t), [t])
   const {
     projectFolder,
     activeProjectId,
     activePanel,
     activeChatCompanion,
+    chatCompanionEmptyOpen,
     chatCompanionViews,
+    chatCompanionParkedByThread,
+    chatCompanionAreaKeys,
     chatCompanionMode,
     chatCompanionWidth,
+    chatCompanionSplitRatio,
     activeThreadId,
     permissionMode,
     workspaceViewMode,
@@ -105,18 +128,24 @@ export default function App() {
     setActiveChatCompanion,
     activateChatCompanionView,
     moveChatCompanionView,
+    moveChatCompanionViewToArea,
     closeChatCompanionView,
     openSettingsTarget,
     toggleChatCompanionMode,
     setChatCompanionWidth,
+    setChatCompanionSplitRatio,
   } = useAppStore(useShallow((s) => ({
     projectFolder: s.projectFolder,
     activeProjectId: s.activeProjectId,
     activePanel: s.activePanel,
     activeChatCompanion: s.activeChatCompanion,
+    chatCompanionEmptyOpen: s.chatCompanionEmptyOpen,
     chatCompanionViews: s.chatCompanionViews,
+    chatCompanionParkedByThread: s.chatCompanionParkedByThread,
+    chatCompanionAreaKeys: s.chatCompanionAreaKeys,
     chatCompanionMode: s.chatCompanionMode,
     chatCompanionWidth: s.chatCompanionWidth,
+    chatCompanionSplitRatio: s.chatCompanionSplitRatio,
     activeThreadId: s.activeThreadId,
     permissionMode: s.permissionMode,
     workspaceViewMode: s.workspaceViewMode,
@@ -128,19 +157,22 @@ export default function App() {
     setActiveChatCompanion: s.setActiveChatCompanion,
     activateChatCompanionView: s.activateChatCompanionView,
     moveChatCompanionView: s.moveChatCompanionView,
+    moveChatCompanionViewToArea: s.moveChatCompanionViewToArea,
     closeChatCompanionView: s.closeChatCompanionView,
     openSettingsTarget: s.openSettingsTarget,
     toggleChatCompanionMode: s.toggleChatCompanionMode,
     setChatCompanionWidth: s.setChatCompanionWidth,
+    setChatCompanionSplitRatio: s.setChatCompanionSplitRatio,
   })))
 
   const loadProviders = useVaultStore((s) => s.loadProviders)
-  const initializeOpenAIAccountBridge = useVaultStore((s) => s.initializeOpenAIAccountBridge)
-  const prepareOpenAIAccountRuntime = useVaultStore((s) => s.prepareOpenAIAccountRuntime)
-  const checkOpenAIAccountRuntimeUpdate = useVaultStore((s) => s.checkOpenAIAccountRuntimeUpdate)
+  const initializeOpenAIPlanBridge = useVaultStore((s) => s.initializeOpenAIPlanBridge)
   const bootstrapWorkspace = useWorkspaceStore((s) => s.bootstrap)
+  const workspaceInitialized = useWorkspaceStore((s) => s.initialized)
   const workspaceRailOpen = useWorkspaceStore((s) => s.workspaceRailOpen)
   const setWorkspaceRailOpen = useWorkspaceStore((s) => s.setWorkspaceRailOpen)
+  const foldedRailWidth = useWorkspaceStore((s) => s.workspaceRailFoldedWidth)
+  const foldRailForCompanion = useWorkspaceStore((s) => s.setWorkspaceRailFolded)
   const startWorkspaceBoot = useWorkspaceBootStore((s) => s.startWorkspaceBoot)
   const resetWorkspaceBoot = useWorkspaceBootStore((s) => s.resetBoot)
   const workspaceBootStatus = useWorkspaceBootStore((s) => s.status)
@@ -150,18 +182,22 @@ export default function App() {
     threadId: activeThreadId,
   }).activeCount)
   const updateInstalling = useUpdateStore((s) => s.snapshot.phase === 'installing')
-
-  const selectedOpenAIAuthMethod = useSettingsStore((s) => (
-    String(s.coreSettings?.providerAuthSettings?.openai?.authMethod || '').trim().toLowerCase() || 'api_key'
-  ))
+  // A preview with a fixed page size gives the top area its page shape.
+  const previewAreaFit = useBrowserPreviewStore(useShallow((s) => (
+    resolveBrowserPreviewAreaFit(s.statesByThreadId[activeThreadId || ''])
+  )))
+  useBrowserPreviewBridge()
+  const browserPages = useBrowserPreviewStore((s) => s.statesByThreadId[activeThreadId || '']?.tabs)
 
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
+  const shortcutsOpen = useAppStore((state) => state.shortcutsDialogOpen)
+  const setShortcutsOpen = useAppStore((state) => state.setShortcutsDialogOpen)
   const chatPanelRef = useRef(null)
   const activeWorkspacePanelRef = useRef(null)
   const previousWorkspacePanelRef = useRef('chat')
   const agentCompanionOwnerThreadRef = useRef('')
   const handleWorkspaceTargetActivated = useCallback(() => {
-    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches) {
+    if (typeof window !== 'undefined' && window.matchMedia?.(WORKSPACE_RAIL_NARROW_MEDIA_QUERY).matches) {
       setWorkspaceRailOpen(false)
     }
   }, [setWorkspaceRailOpen])
@@ -169,59 +205,54 @@ export default function App() {
     onTargetActivated: handleWorkspaceTargetActivated,
   })
   const { requestWorkspaceTarget } = workspaceTargetTransition
+  const pendingThreadTarget = useAppStore((state) => state.pendingThreadTarget)
+  useEffect(() => {
+    if (!pendingThreadTarget) return
+    const { projectId, threadId } = pendingThreadTarget
+    useAppStore.getState().clearPendingThreadTarget()
+    void Promise.resolve(requestWorkspaceTarget({ kind: 'select-thread', projectId, threadId })).then((selected) => {
+      if (selected) useAppStore.getState().setActivePanel('chat')
+    })
+  }, [pendingThreadTarget, requestWorkspaceTarget])
 
   useEffect(() => {
     const cleanupRendererSync = initializeRendererStateSync()
     const settingsState = useSettingsStore.getState()
     const cleanupSettingsBridge = settingsState.initializeBridge()
-    let cleanupStartupProbe = null
     void settingsState.ensureCoreSettingsHydrated()
-      .then((settings) => {
-        if (!settings) return null
-        cleanupStartupProbe?.()
-        cleanupStartupProbe = scheduleIdleWarmup(() => {
-          void settingsState.refreshStartupCommandSafetyProbe()
-        }, 220)
-        return null
-      })
     void bootstrapWorkspace()
     const cleanupNonCriticalHydration = [
       scheduleIdleWarmup(() => { void loadProviders() }, 120),
       scheduleIdleWarmup(() => { void settingsState.hydrateAppSettingsCaches() }, 320),
-      scheduleIdleWarmup(() => { void useMemoryStore.getState().refreshEmbedderStatus() }, 420),
     ]
     return () => {
       cleanupRendererSync?.()
       cleanupSettingsBridge?.()
-      cleanupStartupProbe?.()
       cleanupNonCriticalHydration.forEach((cleanup) => cleanup?.())
     }
   }, [loadProviders, bootstrapWorkspace])
 
   useEffect(() => {
-    signalStartupReady()
-  }, [])
+    if (workspaceInitialized) signalStartupReady()
+  }, [workspaceInitialized])
+
+  // A folder can go or come back while ADDOM is in the background, so it is read again on return.
+  const workspaceActiveProjectId = useWorkspaceStore((s) => s.activeProjectId)
+  const workspaceProjectCount = useWorkspaceStore((s) => s.projects.length)
+  useEffect(() => {
+    if (!workspaceInitialized) return undefined
+    const refresh = () => { void useWorkspaceStore.getState().refreshProjectFolders().catch(() => {}) }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [workspaceInitialized, workspaceActiveProjectId, workspaceProjectCount])
 
   useEffect(() => {
     void useUpdateStore.getState().initialize()
     return () => useUpdateStore.getState().dispose()
   }, [])
 
-  useEffect(() => {
-    const cleanupOpenAIAccountBridge = initializeOpenAIAccountBridge()
-    return () => {
-      cleanupOpenAIAccountBridge?.()
-    }
-  }, [initializeOpenAIAccountBridge])
-
-  useEffect(() => {
-    if (selectedOpenAIAuthMethod !== 'account') return
-    return scheduleIdleWarmup(() => {
-      void prepareOpenAIAccountRuntime({ background: true })
-        .then(() => checkOpenAIAccountRuntimeUpdate({ background: true }))
-        .catch(() => {})
-    }, 520)
-  }, [selectedOpenAIAuthMethod, prepareOpenAIAccountRuntime, checkOpenAIAccountRuntimeUpdate])
+  useEffect(() => initializeOpenAIPlanBridge(), [initializeOpenAIPlanBridge])
 
   useEffect(() => {
     if (!projectFolder || workspaceViewMode !== 'workspace') {
@@ -236,13 +267,16 @@ export default function App() {
 
   useEffect(() => {
     const cleanups = [
-      scheduleIdleWarmup(() => { void loadEditorPanel() }, 120),
-      scheduleIdleWarmup(() => { void loadSourceControlPanel() }, 180),
-      scheduleIdleWarmup(() => { void loadArtifactsPanel() }, 220),
+      scheduleIdleWarmup(() => { void preloadSourceControlPanel().catch(() => {}) }, 180),
+      scheduleIdleWarmup(() => { void loadBackgroundJobsCompanionView() }, 220),
+      scheduleIdleWarmup(() => { void loadTerminalCompanionView() }, 280),
       scheduleIdleWarmup(() => { void loadMemoryPanel() }, 340),
       scheduleIdleWarmup(() => { void loadSettingsPanel() }, 460),
-      scheduleIdleWarmup(() => { void loadAgentNavigatorPanel() }, 520),
+      scheduleIdleWarmup(() => { void loadAgentsCompanionView() }, 520),
       scheduleIdleWarmup(() => { void loadDocumentCompanionView() }, 560),
+      scheduleIdleWarmup(() => { void loadChangesCompanionView() }, 620),
+      scheduleIdleWarmup(() => { void loadNotesCompanionView() }, 680),
+      scheduleIdleWarmup(() => { void loadBrowserPreviewView() }, 740),
     ]
     return () => {
       cleanups.forEach((cleanup) => cleanup?.())
@@ -297,52 +331,85 @@ export default function App() {
       })
       return null
     }
-    const folder = await openFolder()
+    const folder = await openFolder({ title: t('core:projectEntry.openFolder', { defaultValue: 'Open folder' }) })
     return folder
       ? requestWorkspaceTarget({ projectPath: folder })
       : null
-  }, [requestWorkspaceTarget])
+  }, [requestWorkspaceTarget, t])
 
   useEffect(() => {
     const handleGlobalShortcut = (event) => {
-      const key = String(event.key || '').toLowerCase()
-      if (isPrimaryShortcut(event) && event.shiftKey && key === 'p') {
+      if (exiting) { event.preventDefault(); event.stopImmediatePropagation(); return }
+      const shortcut = resolveShortcut(['app.commandPalette', 'app.shortcuts', 'app.focusComposer', 'app.openTerminal', 'app.toggleProjects', 'app.toggleSidePanel'], event)
+      if (shortcut === 'app.commandPalette') {
         event.preventDefault()
         setCommandPaletteOpen(true)
         return
       }
-      if (!isPrimaryShortcut(event) || event.shiftKey || !event.altKey) return
-      if (key === 'c') {
+      if (shortcut === 'app.shortcuts') {
+        // Inside the code editor this key toggles a line comment, and the terminal keeps its keys.
+        if (event.target?.closest?.('.monaco-editor, .xterm')) return
+        event.preventDefault()
+        setShortcutsOpen(true)
+        return
+      }
+      if (shortcut === 'app.focusComposer') {
         event.preventDefault()
         setActivePanel('chat')
         emitCommandPaletteEvent('chat.focusComposer')
         return
       }
-      if (key === 't') {
+      if (shortcut === 'app.openTerminal') {
         event.preventDefault()
         setActivePanel('chat')
         void useTerminalStore.getState().openThreadTerminal({
           threadId: activeThreadId,
           projectFolder,
           cwd: projectFolder || '.',
-          permissionMode,
         })
+        return
+      }
+      // The project list and the side panel belong to the Chat page.
+      if ((useAppStore.getState().activePanel || 'chat') !== 'chat') return
+      if (shortcut === 'app.toggleProjects') {
+        // Shells use this key themselves.
+        if (event.target?.closest?.('.xterm')) return
+        event.preventDefault()
+        if (!event.repeat) setWorkspaceRailOpen(!useWorkspaceStore.getState().workspaceRailOpen)
+      }
+      if (shortcut === 'app.toggleSidePanel' && workspaceActive) {
+        event.preventDefault()
+        if (event.repeat) return
+        const fromPanel = Boolean(event.target?.closest?.('.chat-companion-shell'))
+        useAppStore.getState().toggleChatCompanionPanel()
+        if (fromPanel && !selectChatCompanionPanelOpen(useAppStore.getState())) emitCommandPaletteEvent('chat.focusComposer')
       }
     }
     window.addEventListener('keydown', handleGlobalShortcut, true)
     return () => window.removeEventListener('keydown', handleGlobalShortcut, true)
-  }, [activeThreadId, emitCommandPaletteEvent, permissionMode, projectFolder, setActivePanel])
+  }, [activeThreadId, emitCommandPaletteEvent, projectFolder, setActivePanel, setShortcutsOpen, setWorkspaceRailOpen, workspaceActive, exiting])
 
+  // The terminal view may be closed; the running shells still load so they can be offered again.
   const chatPanelActive = activePanel === 'chat' || !activePanel
-  const chatCompanionVisible = workspaceActive && chatPanelActive && Boolean(activeChatCompanion)
+  const chatCompanionVisible = workspaceActive && chatPanelActive && selectChatCompanionPanelOpen({ activeChatCompanion, chatCompanionEmptyOpen, chatCompanionViews })
+  useTerminalPanelHydration({
+    projectFolder: workspaceActive ? projectFolder : '',
+    permissionMode,
+    terminalShown: chatCompanionVisible && isChatCompanionTerminalShown({ activeThreadId, activeChatCompanion, chatCompanionAreaKeys }, activeThreadId),
+  })
   const chatCompanionFocused = chatCompanionVisible && chatCompanionMode === CHAT_COMPANION_MODE_FOCUSED
+  // Agents may sit in either area; it counts as open while its area shows it.
+  const agentsCompanionShown = isChatCompanionViewVisible({
+    activeKey: activeChatCompanion,
+    areaKeys: chatCompanionAreaKeys,
+  }, CHAT_COMPANION_AGENTS)
 
-  const renderCompanionView = (view) => {
+  const renderCompanionView = (view, chrome = null) => {
     if (view.type === CHAT_COMPANION_GIT) {
       return (
         <PanelErrorBoundary panelKey="workspace:git-companion" panelLabel={panelLabels.git}>
           <Suspense fallback={<WorkspacePanelSkeleton panelLabel={panelLabels.git} compact />}>
-            <SourceControlPanelLazy embeddedInCompanion />
+            <SourceControlPanelEntry embeddedInCompanion shown={chrome?.shown !== false} />
           </Suspense>
         </PanelErrorBoundary>
       )
@@ -351,7 +418,16 @@ export default function App() {
       return (
         <PanelErrorBoundary panelKey="workspace:agents-companion" panelLabel={panelLabels.agents}>
           <Suspense fallback={<WorkspacePanelSkeleton panelLabel={panelLabels.agents} compact />}>
-            <AgentNavigatorPanelLazy embeddedInCompanion />
+            <AgentsCompanionViewLazy />
+          </Suspense>
+        </PanelErrorBoundary>
+      )
+    }
+    if (view.type === CHAT_COMPANION_JOBS) {
+      return (
+        <PanelErrorBoundary panelKey="workspace:jobs-companion" panelLabel={view.label}>
+          <Suspense fallback={<WorkspacePanelSkeleton panelLabel={view.label} compact />}>
+            <BackgroundJobsCompanionViewLazy shown={chrome?.shown !== false} />
           </Suspense>
         </PanelErrorBoundary>
       )
@@ -360,13 +436,52 @@ export default function App() {
       return (
         <PanelErrorBoundary panelKey={`workspace:${view.key}`} panelLabel={view.label}>
           <Suspense fallback={<WorkspacePanelSkeleton panelLabel={view.label} compact />}>
-            <DocumentCompanionViewLazy view={view} />
+            <DocumentCompanionViewLazy view={view} shown={chrome?.shown !== false} />
+          </Suspense>
+        </PanelErrorBoundary>
+      )
+    }
+    if (view.type === CHAT_COMPANION_PREVIEW) {
+      return (
+        <PanelErrorBoundary panelKey={`workspace:${view.key}`} panelLabel={view.label}>
+          <Suspense fallback={<WorkspacePanelSkeleton panelLabel={view.label} compact />}>
+            <BrowserPreviewViewLazy view={view} shown={chrome?.shown !== false} />
+          </Suspense>
+        </PanelErrorBoundary>
+      )
+    }
+    if (view.type === CHAT_COMPANION_CHANGES) {
+      return (
+        <PanelErrorBoundary panelKey={`workspace:${view.key}`} panelLabel={view.label}>
+          <Suspense fallback={<WorkspacePanelSkeleton panelLabel={view.label} compact />}>
+            <ChangesCompanionViewLazy view={view} shown={chrome?.shown !== false} />
+          </Suspense>
+        </PanelErrorBoundary>
+      )
+    }
+    if (view.type === CHAT_COMPANION_NOTES) {
+      return (
+        <PanelErrorBoundary panelKey={`workspace:${view.key}`} panelLabel={view.label}>
+          <Suspense fallback={<WorkspacePanelSkeleton panelLabel={view.label} compact />}>
+            <NotesCompanionViewLazy view={view} />
+          </Suspense>
+        </PanelErrorBoundary>
+      )
+    }
+    if (view.type === CHAT_COMPANION_TERMINAL) {
+      return (
+        <PanelErrorBoundary panelKey={`workspace:${view.key}`} panelLabel={view.label}>
+          <Suspense fallback={<WorkspacePanelSkeleton panelLabel={view.label} compact />}>
+            <TerminalCompanionViewLazy activeThreadId={view.threadId} projectFolder={projectFolder} shown={chrome?.shown !== false} />
           </Suspense>
         </PanelErrorBoundary>
       )
     }
     return null
   }
+  const companionAreaFit = (view) => (
+    view.type === CHAT_COMPANION_PREVIEW && view.threadId === activeThreadId ? previewAreaFit : null
+  )
 
   useEffect(() => {
     if (!workspaceActive) {
@@ -375,7 +490,7 @@ export default function App() {
       return
     }
 
-    if (activeChatCompanion !== CHAT_COMPANION_AGENTS) {
+    if (!agentsCompanionShown) {
       agentCompanionOwnerThreadRef.current = ''
       return
     }
@@ -392,7 +507,7 @@ export default function App() {
       hasActiveAgents: agentCompanionActiveCount > 0,
     })) {
       agentCompanionOwnerThreadRef.current = ''
-      setActiveChatCompanion('')
+      closeChatCompanionView(CHAT_COMPANION_AGENTS)
       return
     }
 
@@ -403,6 +518,8 @@ export default function App() {
     activeChatCompanion,
     activeThreadId,
     agentCompanionActiveCount,
+    agentsCompanionShown,
+    closeChatCompanionView,
     setActiveChatCompanion,
     workspaceActive,
   ])
@@ -430,16 +547,84 @@ export default function App() {
     nextPanelElement.focus({ preventScroll: true })
   }, [activePanel, chatPanelActive, workspaceActive])
 
+
+  // The dock keeps no label for the Agents, preview and other views; name them in the UI language.
+  const chatCompanionShellViews = useMemo(() => chatCompanionViews.map((view) => {
+    if (view.type === CHAT_COMPANION_AGENTS) return { ...view, label: t('core:agentNavigator.title', { defaultValue: 'Agents' }) }
+    if (view.type === CHAT_COMPANION_PREVIEW) {
+      // A page tab is named for its page and wears its icon.
+      const page = view.tabId ? (browserPages || []).find((tab) => tab.id === view.tabId) : null
+      return { ...view, browserPage: true, iconUrl: page?.favicon || '', iconDark: page?.faviconDark === true, label: page ? browserPreviewTabLabel(t, page) : t('core:browserPreview.title', { defaultValue: 'Browser' }) }
+    }
+    if (view.type === CHAT_COMPANION_CHANGES) return { ...view, label: t('core:chat.changes.title', { defaultValue: 'Changes' }) }
+    if (view.type === CHAT_COMPANION_JOBS) return { ...view, label: t('core:backgroundJobs.title', { defaultValue: 'Commands' }) }
+    if (view.type === CHAT_COMPANION_NOTES) return { ...view, label: t('core:taskList.notes') }
+    if (view.type === CHAT_COMPANION_TERMINAL) return { ...view, label: t('core:terminal.common.terminalTitle', { defaultValue: 'Terminal' }) }
+    return view
+  }), [browserPages, chatCompanionViews, t])
+  // Keep recently shown heavy thread views (documents/plans and terminals) parked in the shell so returning never rebuilds them.
+  const chatCompanionParkedViews = useMemo(() => (
+    Object.values(chatCompanionParkedByThread || {})
+      .flatMap((entry) => (Array.isArray(entry?.views) ? entry.views : []))
+      .filter((view) => view && (view.type === CHAT_COMPANION_DOCUMENT || view.type === CHAT_COMPANION_TERMINAL))
+  ), [chatCompanionParkedByThread])
+  // A browser drag can fold the projects list; it comes back when the browser closes.
+  // Opening or closing the list by hand makes it the user's again (the store clears the fold).
+  const browserCompanionShown = chatCompanionVisible && chatCompanionViews.some((view) => (
+    view.type === CHAT_COMPANION_PREVIEW
+    && isChatCompanionViewVisible({ activeKey: activeChatCompanion, areaKeys: chatCompanionAreaKeys }, view.key)
+  ))
+  useEffect(() => {
+    if (foldedRailWidth > 0 && !browserCompanionShown) foldRailForCompanion(false)
+  }, [browserCompanionShown, foldRailForCompanion, foldedRailWidth])
+  const changesWrap = useChangesWrapStore((s) => s.value)
+  const setChangesWrap = useChangesWrapStore((s) => s.setValue)
+  const changesOpenAll = useChangesOpenAllStore()
+  const companionHeaderAction = (view) => {
+    if (view.type === CHAT_COMPANION_AGENTS) {
+      return {
+        key: 'agent-settings',
+        icon: 'gear',
+        label: t('core:agentNavigator.settings', { defaultValue: 'Agent settings' }),
+        onSelect: () => openSettingsTarget({ categoryId: 'agents', sectionId: 'moa-agents' }),
+      }
+    }
+    if (view.type === CHAT_COMPANION_CHANGES) {
+      return [
+        {
+          key: 'wrap-lines',
+          icon: 'lucide:text-wrap',
+          label: t('core:chat.changes.wrapLines', { defaultValue: 'Wrap long lines' }),
+          pressed: changesWrap,
+          onSelect: () => setChangesWrap(!changesWrap),
+        },
+        ...(changesOpenAll.available ? [{
+          key: 'open-all',
+          icon: changesOpenAll.allOpen ? 'lucide:chevrons-down-up' : 'lucide:chevrons-up-down',
+          label: changesOpenAll.allOpen
+            ? t('core:chat.changes.closeAll', { defaultValue: 'Close all files' })
+            : t('core:chat.changes.openAll', { defaultValue: 'Open all files' }),
+          onSelect: changesOpenAll.request,
+        }] : []),
+        {
+          key: 'open-git',
+          icon: 'git-branch',
+          label: t('core:chat.changes.openInGit', { defaultValue: 'Open in Git' }),
+          onSelect: () => setActiveChatCompanion(CHAT_COMPANION_GIT),
+        },
+      ]
+    }
+    return null
+  }
   return (
-    <div
+    <><div
       className="flex flex-col h-full bg-surface text-text-primary"
-      inert={updateInstalling ? true : undefined}
-      aria-busy={updateInstalling ? true : undefined}
+      inert={updateInstalling || exiting ? true : undefined}
+      aria-busy={updateInstalling || exiting ? true : undefined}
     >
       <TitleBar />
 
       <div className="chat-workspace-row flex flex-1 overflow-hidden">
-          <Sidebar />
           <WorkspaceRail
             activeProjectId={activeProjectId || ''}
             activeThreadId={activeThreadId || ''}
@@ -528,40 +713,29 @@ export default function App() {
           </main>
           <ChatCompanionShell
             activeCompanion={activeChatCompanion}
-            views={chatCompanionViews}
+            views={chatCompanionShellViews}
+            parkedViews={chatCompanionParkedViews}
+            areaKeys={chatCompanionAreaKeys}
             visible={chatCompanionVisible}
             mode={chatCompanionMode}
             width={chatCompanionWidth}
+            splitRatio={chatCompanionSplitRatio}
             workspaceRailOpen={workspaceRailOpen}
+            foldedRailWidth={foldedRailWidth}
+            onFoldRail={foldRailForCompanion}
             onActivate={activateChatCompanionView}
             onMoveView={moveChatCompanionView}
+            onMoveViewToArea={moveChatCompanionViewToArea}
             onClose={closeChatCompanionView}
             onToggleMode={toggleChatCompanionMode}
             onResize={setChatCompanionWidth}
-            headerAction={activeChatCompanion === CHAT_COMPANION_AGENTS
-              ? {
-                  key: 'agent-settings',
-                  icon: 'gear',
-                  label: t('core:agentNavigator.settings', { defaultValue: 'Agent settings' }),
-                  onSelect: () => openSettingsTarget({ categoryId: 'agents', sectionId: 'moa-agents' }),
-                }
-              : null}
-          >
-            {chatCompanionViews.map((view) => {
-              const active = view.key === activeChatCompanion
-              return (
-                <div
-                  key={view.key}
-                  data-companion-view-key={view.key}
-                  className={active ? 'h-full min-h-0' : 'hidden'}
-                  aria-hidden={active ? undefined : true}
-                  inert={active ? undefined : true}
-                >
-                  {renderCompanionView(view)}
-                </div>
-              )
-            })}
-          </ChatCompanionShell>
+            onResizeAreas={setChatCompanionSplitRatio}
+            headerAction={companionHeaderAction}
+            areaFit={companionAreaFit}
+            renderView={renderCompanionView}
+            emptyState={<PanelLauncherEmptyState />}
+            onHidePanel={() => useAppStore.getState().toggleChatCompanionPanel()}
+          />
         </div>
 
       <WorkspaceTargetDialog
@@ -575,68 +749,31 @@ export default function App() {
       />
 
       <ChatEventBridge />
-      <AppSecondInstanceNotice />
-      <ToolApprovalOverlay />
+      <ChatTextSelectionMenu threadId={activeThreadId} documentScope />
+      {/* Notices share one column, so none covers another; the approval, which has a deadline, is on top. */}
+      <div className="pointer-events-none fixed right-4 top-12 z-[65] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2">
+        <ToolApprovalBridge />
+        <TurnEndNotifier />
+        <AppSecondInstanceNotice />
+        <StartupNotices />
+      </div>
       <AgentFanoutConfirmOverlay />
       <CommandPalette
         open={commandPaletteOpen}
         onClose={() => setCommandPaletteOpen(false)}
         onOpenWorkspaceRail={openWorkspaceRail}
       />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+    </div>
+      {exiting && <div role="status" className="fixed inset-0 z-[1000] flex items-center justify-center bg-overlay-scrim" onKeyDown={(event) => event.stopPropagation()}>
+        {t('editor.panel.quit.closing')}
+      </div>}
       <AppDecisionDialog
         dialog={confirmDialog}
-        onConfirm={() => resolveConfirmDialog(true)}
+        onConfirm={(choice) => resolveConfirmDialog(choice ?? true)}
         onCancel={() => clearConfirmDialog()}
       />
-    </div>
-  )
-}
-
-function WorkspacePanelSkeleton({ panelLabel, compact = false }) {
-  const { t } = useRendererTranslation(['core'])
-  const resolvedPanelLabel = String(panelLabel || 'panel')
-  return (
-    <div
-      className={`w-full h-full flex items-center justify-center ${compact ? 'px-2' : 'px-6'} py-4 text-text-tertiary text-xs`}
-      aria-label={t('core:app.workspacePanelSkeleton.ariaLabel', {
-        defaultValue: 'Loading {{panelLabel}}',
-        panelLabel: resolvedPanelLabel,
-      })}
-      data-ui="workspace-panel-skeleton"
-    >
-      {t('core:app.workspacePanelSkeleton.text', {
-        defaultValue: 'Loading {{panelLabel}}...',
-        panelLabel: resolvedPanelLabel,
-      })}
-    </div>
-  )
-}
-
-function WorkspaceBootErrorState({ message, onRetry }) {
-  const { t } = useRendererTranslation(['core'])
-  return (
-    <div className="w-full h-full flex flex-col items-center justify-center gap-4 px-6 text-center">
-      <div className="space-y-2 max-w-md">
-        <p className="text-sm font-semibold text-danger-soft">
-          {t('core:app.workspaceBootError.title', {
-            defaultValue: 'Workspace boot failed',
-          })}
-        </p>
-        <p className="text-xs text-text-secondary">
-          {String(message || t('core:app.workspaceBootError.message', {
-            defaultValue: 'ADDOM could not prepare the workspace caches required for this panel.',
-          }))}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="px-3 py-1.5 text-xs rounded-lg border border-danger/30 bg-danger-bg/10 text-danger-soft hover:bg-danger-bg/20"
-      >
-        {t('core:app.workspaceBootError.retry', {
-          defaultValue: 'Retry boot',
-        })}
-      </button>
-    </div>
+      <AppTooltipLayer />
+    </>
   )
 }

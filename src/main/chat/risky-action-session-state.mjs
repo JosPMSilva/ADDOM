@@ -88,7 +88,7 @@ export function buildRiskyActionSessionCandidate({
   if (!policy || String(policy.type || '').trim() !== 'run_command_policy_v1') return null
 
   const commandClass = String(policy.commandClass || '').trim().toLowerCase()
-  if (!commandClass || policy.elevationRequired === true) return null
+  if (!commandClass || policy.elevationRequired === true || policy.confirmEachTime === true) return null
 
   if (commandClass === 'dependency_install_project') {
     return {
@@ -134,9 +134,3 @@ export function clearRiskyActionSessionState() {
   projectSessionApprovals.clear()
 }
 
-export function getRiskyActionSessionSnapshot() {
-  return Array.from(projectSessionApprovals.entries()).map(([projectKey, approvals]) => ({
-    projectKey,
-    approvals: Array.from(approvals instanceof Set ? approvals : []),
-  }))
-}

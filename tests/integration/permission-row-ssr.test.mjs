@@ -31,8 +31,9 @@ test('PermissionRow toggle renders switch semantics', () => {
   assert.match(html, /aria-checked="true"/)
   assert.match(html, /aria-label="Run shell commands"/)
   assert.match(html, /type="button"/)
-  assert.match(html, /md:items-center/)
-  assert.match(html, /duration-75/)
+  // A settings row with the shared Settings switch.
+  assert.match(html, /data-ui="settings-row"/)
+  assert.match(html, /inline-flex h-5 w-9/)
 })
 
 test('PermissionRow supports disabled state for unavailable toggles', () => {

@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import useAppStore, { requestAppAlert } from './store/useAppStore.js'
 import useEditorStore from './store/useEditorStore.js'
-import useTerminalStore from './store/useTerminalStore.js'
 import useWorkspaceStore from './store/useWorkspaceStore.js'
 import { createWorkspaceTargetTransitionController } from './workspace-target-transition.mjs'
 
@@ -34,11 +33,17 @@ export default function useWorkspaceTargetTransition({ onTargetActivated } = {})
       return useEditorStore.getState().saveAllDirtyTabs(projectFolder)
     },
     discardAllDirtyTabs: () => useEditorStore.getState().discardAllDirtyTabs(),
-    clearProjectPresentation: () => {
-      useEditorStore.getState().clearAllTabs()
-      useTerminalStore.getState().resetState?.()
+    clearProjectPresentation: ({ keepEditorTabs = false } = {}) => {
+      if (!keepEditorTabs) useEditorStore.getState().clearAllTabs()
     },
     onTargetActivated,
+    reportRetainedEdits: async (tabs) => {
+      const names = tabs.map((tab) => tab?.filePath).filter(Boolean).join(', ')
+      await requestAppAlert({
+        title: 'Unsaved changes kept',
+        message: `You edited ${tabs.length} file(s) while the workspace was switching. They stay open and unsaved${names ? `: ${names}` : ''}.`,
+      })
+    },
     reportSaveFailure: async (failed) => {
       const names = failed.map((row) => row.filePath).filter(Boolean).join('\n')
       await requestAppAlert({
@@ -62,10 +67,11 @@ export default function useWorkspaceTargetTransition({ onTargetActivated } = {})
       activateWorkspaceTarget: (target) => dependenciesRef.current.activateWorkspaceTarget(target),
       saveAllDirtyTabs: () => dependenciesRef.current.saveAllDirtyTabs(),
       discardAllDirtyTabs: () => dependenciesRef.current.discardAllDirtyTabs(),
-      clearProjectPresentation: () => dependenciesRef.current.clearProjectPresentation(),
+      clearProjectPresentation: (options) => dependenciesRef.current.clearProjectPresentation(options),
       onTargetActivated: (result) => dependenciesRef.current.onTargetActivated?.(result),
       reportSaveFailure: (failed) => dependenciesRef.current.reportSaveFailure(failed),
       reportActivationFailure: () => dependenciesRef.current.reportActivationFailure(),
+      reportRetainedEdits: (tabs) => dependenciesRef.current.reportRetainedEdits(tabs),
       onStateChange: setState,
     })
   }

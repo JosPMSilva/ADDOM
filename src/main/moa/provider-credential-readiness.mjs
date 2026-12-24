@@ -1,4 +1,7 @@
-import { resolveOpenAIExecutionAuth } from '../openai-account/openai-execution-auth.mjs'
+import { resolvePreferredOpenAIAgentAuth } from '../api-clients/openai-execution-auth.mjs'
+import { getLocalProviderAvailability } from './local-provider-availability.mjs'
+import { localAgentConnectionError } from '../../common/api-clients/local-agent-provider.mjs'
+import { readHiddenProviderIds } from './paused-providers.mjs'
 
 function cleanString(value) {
   return String(value ?? '').trim()
@@ -38,7 +41,8 @@ function readinessResult({
 export function resolveProviderCredentialReadiness(providerId = '', {
   requireConfiguredApiKey = true,
   getApiKey = null,
-  allowOpenAIAccountRuntime = false,
+  model = '',
+  hiddenProviderIds = null,
 } = {}) {
   const normalizedProviderId = cleanString(providerId).toLowerCase()
   if (!normalizedProviderId) {
@@ -49,16 +53,20 @@ export function resolveProviderCredentialReadiness(providerId = '', {
     })
   }
 
-  if (normalizedProviderId === 'cursor') {
+  if (readHiddenProviderIds(hiddenProviderIds).includes(normalizedProviderId)) {
     return readinessResult({
       ready: false,
       providerId: normalizedProviderId,
-      code: 'delegated_runtime_unavailable',
-      message: 'Cursor cannot run as a delegated agent until ADDOM can provide an isolated delegated workspace and enforce its permission policy.',
+      code: 'provider_paused',
+      message: `Provider "${normalizedProviderId}" is paused in ADDOM and cannot run agents. Choose another provider.`,
     })
   }
 
   if (!requireConfiguredApiKey || isLocalProvider(normalizedProviderId)) {
+    if (isLocalProvider(normalizedProviderId) && getLocalProviderAvailability(normalizedProviderId) === false) {
+      return readinessResult({ready:false,providerId:normalizedProviderId,authMethod:'local',code:'local_provider_unavailable',
+        message:localAgentConnectionError(normalizedProviderId,'connection refused')})
+    }
     return readinessResult({
       ready: true,
       providerId: normalizedProviderId,
@@ -67,8 +75,8 @@ export function resolveProviderCredentialReadiness(providerId = '', {
   }
 
   if (normalizedProviderId === 'openai') {
-    const auth = resolveOpenAIExecutionAuth({
-      allowAccountRuntime: allowOpenAIAccountRuntime,
+    const auth = resolvePreferredOpenAIAgentAuth({
+      model,
       getKey: (requestedProviderId = '') => (
         cleanString(requestedProviderId).toLowerCase() === 'openai'
         && typeof getApiKey === 'function'
@@ -121,7 +129,7 @@ export function resolveProviderAgentReadiness(providerId = '', {
   getCachedCapabilities = null,
   ...credentialOptions
 } = {}) {
-  const credentialReadiness = resolveProviderCredentialReadiness(providerId, credentialOptions)
+  const credentialReadiness = resolveProviderCredentialReadiness(providerId, { ...credentialOptions, model })
   if (!credentialReadiness.ready) return credentialReadiness
 
   const normalizedModel = cleanString(model)

@@ -1,32 +1,21 @@
 import React from 'react'
 
-const INPUT_SURFACE_CLASS = 'overflow-visible rounded-t-2xl rounded-b-none border border-b-0 border-surface-border/85 bg-surface-panel-alt/85 backdrop-blur-sm transition-colors focus-within:border-accent/50 shadow-[0_12px_36px_rgb(var(--theme-shadow-rgb)_/_0.26),inset_0_1px_0_rgb(var(--theme-highlight-rgb)_/_0.05)]'
-const CONTROL_SURFACE_CLASS = 'relative rounded-b-2xl border border-t-0 border-surface-border/85 bg-surface-panel-alt/80 px-3 py-1.5 backdrop-blur-sm shadow-[inset_0_1px_0_rgb(var(--theme-highlight-rgb)_/_0.035)]'
-const ACTION_BUTTON_CLASS = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-35'
+const INPUT_SURFACE_CLASS = 'overflow-visible rounded-2xl border border-surface-border bg-surface-panel-alt/85 backdrop-blur-sm transition-colors focus-within:border-accent/50'
+// 28 px inside a 2 px margin: the button keeps the 32 px slot, so its centre does not move.
+const ACTION_BUTTON_CLASS = 'm-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-35'
 
 function mergeClasses(baseClassName, className) {
   return `${baseClassName} ${className || ''}`.trim()
 }
 
+// The composer's box: the draft and its buttons on one row; the status line sits under it.
 export function ConversationComposerInputSurface({ className = '', children, ...props }) {
   return (
-    <div className={mergeClasses(INPUT_SURFACE_CLASS, className)} {...props}>
+    <div className={mergeClasses(INPUT_SURFACE_CLASS, className)} data-composer-surface="" {...props}>
       {children}
     </div>
   )
 }
-
-export const ConversationComposerControlSurface = React.forwardRef(function ConversationComposerControlSurface({
-  className = '',
-  children,
-  ...props
-}, ref) {
-  return (
-    <div ref={ref} className={mergeClasses(CONTROL_SURFACE_CLASS, className)} {...props}>
-      {children}
-    </div>
-  )
-})
 
 export const ConversationComposerActionButton = React.forwardRef(function ConversationComposerActionButton({
   tone = 'send',
@@ -36,8 +25,10 @@ export const ConversationComposerActionButton = React.forwardRef(function Conver
   ...props
 }, ref) {
   const toneClassName = tone === 'stop'
-    ? 'border-danger-border bg-danger text-white hover:bg-danger-strong'
-    : 'border-accent bg-accent text-surface hover:bg-accent-hover'
+    ? 'border-accent-key bg-accent-key text-on-accent enabled:hover:bg-accent-key-hover'
+    : props.disabled
+      ? 'border-surface-border bg-transparent text-text-muted hover:bg-transparent'
+      : 'border-accent-key bg-accent-key text-on-accent hover:bg-accent-key-hover'
   return (
     <button
       ref={ref}
@@ -54,7 +45,9 @@ export const ConversationComposerActionButton = React.forwardRef(function Conver
 export default function ConversationComposerFoundation({ variant = 'root', children }) {
   return (
     <div
-      className={variant === 'agent' ? 'shrink-0 bg-transparent' : 'contents'}
+      // The padding sits outside the column's width limit, so the box is as wide as the messages above it.
+      // Its bottom matches the main composer's, so the two boxes line up side by side.
+      className={variant === 'agent' ? 'shrink-0 bg-transparent px-4 pb-2 pt-4' : 'contents'}
       data-composer-variant={variant}
     >
       {children}

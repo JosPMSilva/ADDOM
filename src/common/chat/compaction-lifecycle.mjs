@@ -14,12 +14,7 @@ const COMPACTION_SOURCE_SET = new Set(['provider', 'local'])
 const COMPACTION_USAGE_REFRESH_STATE_SET = new Set(['verified', 'estimated', 'recalculating', 'none'])
 
 const COMPACTION_STRATEGY_METADATA = Object.freeze({
-  codex_thread_compaction: Object.freeze({ scope: 'thread_reset', source: 'provider' }),
-  provider_chain_compaction: Object.freeze({ scope: 'partial_reduce', source: 'provider' }),
-  provider_truncation: Object.freeze({ scope: 'partial_reduce', source: 'provider' }),
-  anthropic_context_management: Object.freeze({ scope: 'partial_reduce', source: 'provider' }),
   local_summary: Object.freeze({ scope: 'partial_reduce', source: 'local' }),
-  continuity_packet: Object.freeze({ scope: 'partial_reduce', source: 'local' }),
 })
 
 function resolveCompactionStatus(payload = {}, event = {}) {

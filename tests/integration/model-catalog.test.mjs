@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { getMergedCatalogProvider } from '../../src/common/api-clients/model-catalog-ids.mjs'
 
-const MODULE_PATH = '../../src/common/api-clients/model-catalog.mjs'
+const MODULE_PATH = '../../src/common/api-clients/model-catalog-merge.mjs'
 
 const GENERATED_SNAPSHOT_FIXTURE = Object.freeze([
   {
@@ -272,8 +273,7 @@ async function loadModuleContract() {
     assert.fail(`Expected merged catalog module at ${MODULE_PATH}: ${error?.message || String(error)}`)
   }
 
-  assert.equal(typeof loaded.mergeModelCatalog, 'function', 'model-catalog must export mergeModelCatalog')
-  assert.equal(typeof loaded.getMergedCatalogProvider, 'function', 'model-catalog must export getMergedCatalogProvider')
+  assert.equal(typeof loaded.mergeModelCatalog, 'function', 'model-catalog-merge must export mergeModelCatalog')
   return loaded
 }
 
@@ -427,11 +427,11 @@ test('getMergedCatalogProvider resolves canonical and alias provider ids', async
   const moduleExports = await loadModuleContract()
   const merged = buildMergedCatalog(moduleExports, LOOKUP_OVERRIDES_FIXTURE)
 
-  const geminiCanonical = moduleExports.getMergedCatalogProvider(merged, 'gemini')
-  const geminiAlias = moduleExports.getMergedCatalogProvider(merged, 'google')
-  const grokCanonical = moduleExports.getMergedCatalogProvider(merged, 'grok')
-  const grokAlias = moduleExports.getMergedCatalogProvider(merged, 'xai')
-  const unknown = moduleExports.getMergedCatalogProvider(merged, 'not-a-provider')
+  const geminiCanonical = getMergedCatalogProvider(merged, 'gemini')
+  const geminiAlias = getMergedCatalogProvider(merged, 'google')
+  const grokCanonical = getMergedCatalogProvider(merged, 'grok')
+  const grokAlias = getMergedCatalogProvider(merged, 'xai')
+  const unknown = getMergedCatalogProvider(merged, 'not-a-provider')
 
   assert.ok(geminiCanonical)
   assert.equal(geminiCanonical.providerId, 'gemini')

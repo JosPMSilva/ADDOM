@@ -1,8 +1,10 @@
+import { normalizeRequiredCommand } from '../chat/required-command-input.mjs'
+import { createStreamChunkCoalescer } from '../chat/stream-chunk-coalescer.mjs'
 import { sendVersioned } from '../ipc/ipc-versioning.mjs'
 import { applyAdaptiveBudgetDiagnosticsState } from '../chat/chat-runtime-diagnostics.mjs'
 import { applyDevToolSurfaceDiagnostics } from '../chat/dev-tool-surface-diagnostics.mjs'
 import { trimText } from '../chat/tool-event-mapper.mjs'
-import { listTimeline } from '../workspace/workspace-store.mjs'
+import { listTimeline, findCanonicalRootEvent } from '../workspace/workspace-store.mjs'
 import { createCanonicalRootEventWriter } from '../chat/canonical-root-event-writer.mjs'
 import { resolveRunbookErrorDetailMode } from '../chat/chat-error-hints.mjs'
 import {
@@ -10,9 +12,10 @@ import {
   buildPromptBudgetDiagnosticSnapshot,
 } from '../chat/provider-prompt-budget-profile.mjs'
 import { canExecuteResolvedToolSurface } from '../api-clients/ai-provider-capability-probes.mjs'
-import { CURSOR_AGENT_PROVIDER_ID } from '../../common/api-clients/cursor-agent-provider.mjs'
-import { getCursorAgentChatExecutor } from '../cursor-agent/cursor-agent-chat-execution.mjs'
 import { buildPersistedUserContentParts } from '../chat/chat-attachment-parts.mjs'
+import { composerRoleTargetsFromDelegation } from '../../common/chat/composer-role-targets.mjs'
+import { normalizeTimelineReviewNotes, normalizeTimelineUserAction, timelineActionKeepsNotes } from '../../common/chat/timeline-user-action.mjs'
+import { withHistoryExecutionContext } from '../../common/chat/history-execution-context.mjs'
 
 export function pushUniqueRuntimeValue(target, value, { maxItems = 8 } = {}) {
   if (!Array.isArray(target)) return
@@ -51,9 +54,10 @@ export function createChatStreamDelivery({
   transport = '',
   runtime = '',
   loop = null,
-  suppressAssistantFinal = false,
+  // Read when the final commits: a settled plan action ends without an assistant_final row.
+  quietFinal = () => false,
 } = {}) {
-  const send = (channel, data) => {
+  const sendNow = (channel, data) => {
     if (event.sender.isDestroyed()) return
     const base = {
       threadId: activeThreadId,
@@ -69,6 +73,10 @@ export function createChatStreamDelivery({
     }
     sendVersioned(event.sender, channel, data)
   }
+  // Streamed pieces of one stream are joined for a short window; every other message keeps its order.
+  const send = createStreamChunkCoalescer(sendNow)
+  // A stop is sent outside this sender, so it sends the held text first.
+  if (loop && typeof loop === 'object') loop.flushStreamedText = send.flush
   const canonicalWriter = createCanonicalRootEventWriter({
     projectId: activeProjectId,
     threadId: activeThreadId,
@@ -98,13 +106,20 @@ export function createChatStreamDelivery({
     const noticeSummary = summarizeRuntimeNotice({ ...source, meta })
     if (noticeSummary) pushUniqueRuntimeValue(errorDiagnostics.capabilityNotices, noticeSummary)
     if (String(meta.reason || '').trim()) pushUniqueRuntimeValue(errorDiagnostics.capabilityBlockReasons, String(meta.reason || '').trim())
-    send('chat:notice', {
+    const payload = {
       type,
       text,
-      meta,
+      meta: { ...meta, threadId: activeThreadId, turnId: activeTurnId },
       threadId: activeThreadId,
       turnId: activeTurnId,
-    })
+    }
+    if (meta.noticeType === 'image_request_resized' && meta.imageResizeKey && activeThreadId && activeTurnId) {
+      const canonicalEventId = `image-resize:${meta.imageResizeKey}`
+      if (findCanonicalRootEvent(activeThreadId, canonicalEventId)) return
+      canonicalWriter.commitAndProject('request_image_resized', {
+        role: 'system', content: text, canonicalEventId, meta: { ...payload.meta, type },
+      }, { channel: 'chat:notice', payload })
+    } else send('chat:notice', payload)
   }
   const failEarly = (message, { reason = 'preflight_failure', errorMeta = {} } = {}) => {
     canonicalWriter.commitFailureTurn({ message, reason, errorMeta })
@@ -114,12 +129,10 @@ export function createChatStreamDelivery({
     send,
     persistTimelineEvent,
     commitTurnState: canonicalWriter.commitTurnState,
-    commitFinalTurn: suppressAssistantFinal
-      ? ({ terminalPayload = {} } = {}) => canonicalWriter.commitTurnState('completed', {
-          status: 'ok',
-          ...terminalPayload,
-        })
-      : canonicalWriter.commitFinalTurn,
+    commitFinalTurn: (args = {}) => (quietFinal()
+      ? canonicalWriter.commitTurnState('completed', { status: 'ok', ...(args.terminalPayload || {}),
+          ...(String(args.donePayload?.full || '').trim() ? { droppedFinalTextChars: String(args.donePayload.full).trim().length } : {}) })
+      : canonicalWriter.commitFinalTurn(args)),
     commitCancellationTurn: canonicalWriter.commitCancellationTurn,
     commitFailureTurn: canonicalWriter.commitFailureTurn,
     createSendNotice,
@@ -131,9 +144,6 @@ export function applyResolvedToolSurfaceDiagnostics({
   errorDiagnostics = {},
   resolvedToolSurface = {},
   adaptiveBudgetRuntimeDiagnostics = {},
-  providerRuntimeSettings = null,
-  effectiveProviderRuntimeSettings = null,
-  openAIAccountCollaborationModeId = '',
 } = {}) {
   errorDiagnostics.toolSurfaceKind = resolvedToolSurface.toolSurfaceKind
   errorDiagnostics.toolSurfaceComponents = resolvedToolSurface.toolSurfaceComponents
@@ -142,17 +152,8 @@ export function applyResolvedToolSurfaceDiagnostics({
   errorDiagnostics.availableDelegationBackends = Array.isArray(resolvedToolSurface.delegationBackends)
     ? [...resolvedToolSurface.delegationBackends]
     : []
-  errorDiagnostics.delegationBackendPreference = String(
-    resolvedToolSurface.delegationBackendPreference
-    || providerRuntimeSettings?.openai?.delegationBackendPreference
-    || 'auto',
-  ).trim().toLowerCase() || 'auto'
   errorDiagnostics.delegationBackendReason = String(resolvedToolSurface.delegationBackendReason || '').trim().toLowerCase()
-  errorDiagnostics.nativeCollaborationModeId = String(
-    effectiveProviderRuntimeSettings?.openai?.nativeCollaborationModeId
-    || openAIAccountCollaborationModeId
-    || '',
-  ).trim()
+
   errorDiagnostics.excludedToolsWithReasons = Array.isArray(resolvedToolSurface.excludedToolsWithReasons)
     ? resolvedToolSurface.excludedToolsWithReasons
     : []
@@ -203,15 +204,7 @@ export function applyToolCapabilityDiagnostics({
   errorDiagnostics.modelCapabilitiesSource = String(modelCapabilities?.source || '').trim()
   if (String(providerId || '').trim().toLowerCase() === 'openai') {
     const runtimeSupport = adapterProfile?.openaiRuntimeSupport || {}
-    const accountHostedTools = runtimeSupport?.authMethod === 'account'
-      ? runtimeSupport?.accountCapabilityContract?.hostedTools
-      : null
-    const supportedToolMap = accountHostedTools && typeof accountHostedTools === 'object'
-      ? Object.fromEntries(Object.entries(accountHostedTools).map(([toolId, entry]) => [
-          toolId,
-          entry?.supported === true,
-        ]))
-      : (runtimeSupport.hostedToolSupport || {})
+    const supportedToolMap = runtimeSupport.hostedToolSupport || {}
     errorDiagnostics.supportedTools = Object.keys(supportedToolMap)
       .filter((toolId) => supportedToolMap?.[toolId] === true)
       .sort()
@@ -282,7 +275,7 @@ export function resolveEffectiveTurnUserMessage({
   hasExplicitCurrentUserMessage = false,
   messages = [],
 } = {}) {
-  const sourceHistoryMessages = Array.isArray(messages) ? messages : []
+  const sourceHistoryMessages = withHistoryExecutionContext(messages)
   const fallbackUserEntry = [...sourceHistoryMessages].reverse().find((row) => (
     String(row?.role || '').trim().toLowerCase() === 'user'
   )) || null
@@ -305,11 +298,10 @@ export function persistTurnUserMessage({
   meta = {},
   turnId = '',
 } = {}) {
-  const normalizedUserMessage = String(userMessage || '').trim()
   const persistedUserContentParts = buildPersistedUserContentParts(fallbackUserEntry?.content)
-  const content = normalizedUserMessage || extractUserTextFromContent(fallbackUserEntry?.content)
-  if (!String(content || '').trim() && persistedUserContentParts.length <= 0) return
-  persistTimelineEvent('user_message', {
+  const content = String(userMessage || '') || extractUserTextFromContent(fallbackUserEntry?.content)
+  if (!content.trim() && persistedUserContentParts.length <= 0) return 0
+  const recorded = persistTimelineEvent('user_message', {
     role: 'user',
     content,
     meta: {
@@ -318,56 +310,63 @@ export function persistTurnUserMessage({
     },
     turn: turnId,
   })
+  return Number(recorded?.event?.eventId) || 0
 }
 
-export async function handleCursorAgentProviderTurn({
-  payload = {}, mode = '', permissionMode = '', activeTurnId = '',
-  activeAssistantMessageId = '',
-  authoritativeProjectFolder = '', loop = null, send = () => {},
-  persistTimelineEvent = () => {}, commitFinalTurn = null,
-  sendTurnState = () => {}, sendCancelled = () => {},
-  executeCursorAgent = null, runPostTurn = () => {},
-} = {}) {
-  const providerId = String(payload?.providerId || '').trim().toLowerCase()
-  if (providerId !== CURSOR_AGENT_PROVIDER_ID) return false
-  const { userMessage, fallbackUserEntry } = resolveEffectiveTurnUserMessage({
-    currentUserMessage: payload?.currentUserMessage,
-    hasExplicitCurrentUserMessage: Object.prototype.hasOwnProperty.call(payload, 'currentUserMessage'),
-    messages: payload?.messages,
+export function persistCompactionCommandUserMessage({ persistTimelineEvent, turnOptions, threadId, turnId }) {
+  if (turnOptions?.openai?.forceManualCompaction !== true || turnOptions.openai.commandOnly !== true) return
+  persistTimelineEvent('user_message', {
+    role: 'user', content: '/compact', meta: { threadId }, turn: turnId,
   })
-  persistTurnUserMessage({
+}
+
+// The recorded event id of the action's request (its prompt as a user row), or 0 when it has none.
+export function persistTurnUserAction({ persistTimelineEvent, timelineAction, reviewNotes, content = '', threadId, turnId }) {
+  const action = normalizeTimelineUserAction(timelineAction)
+  if (!action) return 0
+  const notes = timelineActionKeepsNotes(action) ? normalizeTimelineReviewNotes(reviewNotes) : []
+  const prompt = String(content || '').trim()
+  const recorded = persistTimelineEvent('user_action', {
+    role: prompt ? 'user' : 'system',
+    ...(prompt ? { content: prompt } : {}),
+    meta: { timelineAction: action, threadId, turnId, ...(notes.length > 0 ? { reviewNotes: notes } : {}) },
+    turn: turnId,
+  })
+  return prompt ? Number(recorded?.event?.eventId) || 0 : 0
+}
+
+// Records what opened the turn: the typed message, /compact or a plan action. It runs before any check
+// that can end the turn, so a turn that fails or is stopped early still keeps what the user sent.
+// Returns the event id of the opening request, or 0 when the turn has none.
+export function recordTurnOpening({
+  persistTimelineEvent, messages = [], userMessage = '', userEntry = null, turnOptions = {},
+  projectId = '', threadId = '', turnId = '', providerId = '', model = '',
+} = {}) {
+  const last = Array.isArray(messages) ? messages.at(-1) : null
+  const ownTurn = !turnId || !last?.addomHistory?.turnId || String(last.addomHistory.turnId).trim() === turnId
+  const parts = typeof last?.content === 'string' ? [{ type: 'text', text: last.content }] : Array.isArray(last?.content) ? last.content : []
+  const actionEventId = persistTurnUserAction({
     persistTimelineEvent,
-    userMessage,
-    fallbackUserEntry,
-    turnId: activeTurnId,
+    timelineAction: turnOptions.timelineAction,
+    reviewNotes: turnOptions.planAction?.reviewNotes,
+    content: last?.role === 'user' && ownTurn
+      ? parts.filter((part) => part?.type === 'text').map((part) => String(part.text || '')).join('\n') : '',
+    threadId,
+    turnId,
+  })
+  persistCompactionCommandUserMessage({ persistTimelineEvent, turnOptions, threadId, turnId })
+  if (!userMessage || turnOptions.timelineAction) return actionEventId
+  return persistTurnUserMessage({
+    persistTimelineEvent, userMessage, fallbackUserEntry: userEntry, turnId,
     meta: {
-      projectId: String(payload?.projectId || '').trim(),
-      providerId,
-      model: String(payload?.model ?? ''),
-      threadId: String(payload?.threadId || '').trim(),
+      projectId,
+      composerRoleTargets: composerRoleTargetsFromDelegation(turnOptions.requiredAgentDelegation),
+      providerId: String(providerId ?? ''),
+      model: String(model ?? ''),
+      // A retry is the same request again: the transcript shows the request once.
+      ...(turnOptions.retryOfTurnId ? { retryOfTurnId: turnOptions.retryOfTurnId } : {}),
     },
   })
-  const execute = executeCursorAgent || getCursorAgentChatExecutor()
-  const result = await execute({
-    mode, permissionMode,
-    projectId: String(payload?.projectId || '').trim(),
-    threadId: String(payload?.threadId || '').trim(),
-    turnId: activeTurnId,
-    assistantMessageId: activeAssistantMessageId,
-    activeProjectPath: authoritativeProjectFolder,
-    requestedProjectPath: String(payload?.projectFolder || '').trim(),
-    prompt: userMessage,
-    model: payload?.model ?? '',
-    loop, send, persistTimelineEvent, commitFinalTurn, sendTurnState, sendCancelled,
-  })
-  if (result?.status === 'completed') {
-    runPostTurn({
-      userMessage,
-      assistantText: String(result.full || ''),
-      toolResults: Array.isArray(result.toolResults) ? result.toolResults : [],
-    })
-  }
-  return true
 }
 
 export function resolvePreviousThreadRuntimeContext(threadId = '') {
@@ -395,37 +394,18 @@ export function normalizeChatTurnOptions(value = {}) {
   const openai = source.openai && typeof source.openai === 'object' && !Array.isArray(source.openai)
     ? source.openai
     : {}
-  const anthropic = source.anthropic && typeof source.anthropic === 'object' && !Array.isArray(source.anthropic)
-    ? source.anthropic
-    : {}
   const command = source.command && typeof source.command === 'object' && !Array.isArray(source.command)
     ? source.command
     : {}
   const normalizedOpenAI = {}
-  const normalizedAnthropic = {}
   const normalizedCommand = {}
   const requiredAgentDelegation = normalizeRequiredAgentDelegation(source.requiredAgentDelegation)
+  const requiredCommand = normalizeRequiredCommand(source.requiredCommand)
   const processingMode = String(source.processingMode || '').trim().toLowerCase()
   const planAction = normalizePlanAction(source.planAction)
 
   if (openai.forceManualCompaction === true) normalizedOpenAI.forceManualCompaction = true
-  if (openai.forceServerSideCompaction === true) normalizedOpenAI.forceServerSideCompaction = true
   if (openai.commandOnly === true) normalizedOpenAI.commandOnly = true
-
-  const thresholdTokens = Number(openai.serverSideCompactionThresholdTokens || 0)
-  if (Number.isFinite(thresholdTokens) && thresholdTokens > 0) {
-    normalizedOpenAI.serverSideCompactionThresholdTokens = Math.round(thresholdTokens)
-  }
-
-  if (anthropic.forceContextManagementCompaction === true) normalizedAnthropic.forceContextManagementCompaction = true
-  const anthropicThresholdTokens = Number(anthropic.contextManagementCompactionThresholdTokens || 0)
-  if (Number.isFinite(anthropicThresholdTokens) && anthropicThresholdTokens > 0) {
-    normalizedAnthropic.contextManagementCompactionThresholdTokens = Math.round(anthropicThresholdTokens)
-  }
-  const anthropicInstructions = String(anthropic.contextManagementCompactionInstructions || '').trim()
-  if (anthropicInstructions) {
-    normalizedAnthropic.contextManagementCompactionInstructions = anthropicInstructions.slice(0, 4_000)
-  }
   if (command.disableTools === true) normalizedCommand.disableTools = true
 
   const normalized = {}
@@ -433,10 +413,14 @@ export function normalizeChatTurnOptions(value = {}) {
     normalized.processingMode = processingMode
   }
   if (Object.keys(normalizedOpenAI).length > 0) normalized.openai = normalizedOpenAI
-  if (Object.keys(normalizedAnthropic).length > 0) normalized.anthropic = normalizedAnthropic
   if (Object.keys(normalizedCommand).length > 0) normalized.command = normalizedCommand
   if (requiredAgentDelegation) normalized.requiredAgentDelegation = requiredAgentDelegation
+  if (requiredCommand) normalized.requiredCommand = requiredCommand
   if (planAction) normalized.planAction = planAction
+  const timelineAction = normalizeTimelineUserAction(source.timelineAction)
+  if (timelineAction) normalized.timelineAction = timelineAction
+  const retryOfTurnId = String(source.retryOfTurnId || '').trim().slice(0, 160)
+  if (retryOfTurnId) normalized.retryOfTurnId = retryOfTurnId
   return normalized
 }
 
@@ -452,6 +436,7 @@ function normalizePlanAction(value = {}) {
   if (!planId || !Number.isInteger(expectedRevision) || !Number.isInteger(expectedDirectionRevision)) return null
   if (kind === 'synthesize_direction' && (!requestId || !Number.isInteger(expectedAnswerRevision))) return null
   if (kind === 'revise_plan' && !requestId) return null
+  const reviewNotes = timelineActionKeepsNotes(kind) ? normalizeTimelineReviewNotes(source.reviewNotes) : []
   return {
     kind,
     planId,
@@ -459,6 +444,7 @@ function normalizePlanAction(value = {}) {
     expectedRevision,
     expectedDirectionRevision,
     ...(Number.isInteger(expectedAnswerRevision) ? { expectedAnswerRevision } : {}),
+    ...(reviewNotes.length > 0 ? { reviewNotes } : {}),
   }
 }
 
@@ -505,8 +491,6 @@ export function createChatStreamErrorDiagnostics({
   messages,
   settings,
   permissionMode,
-  persistedPermissionMode,
-  requestedPermissionMode,
   adapterProfile,
   workspaceDiagnostics,
 }) {
@@ -522,8 +506,6 @@ export function createChatStreamErrorDiagnostics({
     preCallOccupancyEstimateTokens: 0,
     promptOccupancyEstimateTokens: 0,
     rollingTotalTokens: 0,
-    continuityPacketTokens: 0,
-    continuitySourceRefs: 0,
     conversion_attempted: false,
     converted_count: 0,
     skipped_count: 0,
@@ -534,8 +516,6 @@ export function createChatStreamErrorDiagnostics({
     runbookDetailMode: resolveRunbookErrorDetailMode(settings),
     runtimeDiagnosticsVisible: settings?.commandSafety?.showDeveloperOptions === true,
     permissionMode,
-    persistedPermissionMode,
-    permissionModeInSync: !requestedPermissionMode || requestedPermissionMode === persistedPermissionMode,
     adapterSelection: adapterProfile.adapterSelection,
     adapterReason: adapterProfile.adapterReason,
     adapterId: adapterProfile.adapterId,
@@ -548,19 +528,13 @@ export function createChatStreamErrorDiagnostics({
     mixedToolSurfaceDetected: false,
     delegationBackend: 'none',
     availableDelegationBackends: [],
-    delegationBackendPreference: 'auto',
     delegationBackendReason: '',
-    nativeCollaborationModeId: '',
     modelSupportsTools: true,
     modelSupportsAnyToolSurface: true,
     modelToolSupportMode: '',
     modelCapabilitiesSource: '',
     capabilityBlockReasons: [],
     capabilityNotices: [],
-    accountRuntimeStatus: '',
-    openAIAuthParityStatus: '',
-    openAIAuthParityExceptions: [],
-    openAIAuthParityMismatches: [],
     supportedTools: [],
     defaultEnabledTools: [],
     usedTools: [],

@@ -117,5 +117,6 @@ export async function runPackagedTerminalRuntimeSmoke({
 export async function cleanupPackagedTerminalSmokeRun(run = {}) {
   const tempRoot = trimString(run?.tempRoot)
   if (!tempRoot) return
-  await rm(tempRoot, { recursive: true, force: true })
+  // Chromium helper processes can hold profile files for a moment after the app exits (EBUSY on CI).
+  await rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
 }

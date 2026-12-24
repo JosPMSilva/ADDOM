@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { readManagedPlanDocument } from '../chat/plan-runtime-state.mjs'
 import { isManagedPlanStoragePath } from '../chat/managed-plan-storage-paths.mjs'
+import { resolveProjectPlanCopy } from '../chat/managed-plan-project-copy.mjs'
 
 function readDocument(payload, { userDataPath } = {}) {
   const { projectRoot, threadId, planId } = payload
@@ -14,24 +15,27 @@ function readDocument(payload, { userDataPath } = {}) {
 export async function revealManagedPlan(payload = {}, deps = {}) {
   const document = readDocument(payload, deps)
   if (!document.ok) return document
-  await deps.showItemInFolder(document.document.filePath)
+  // The project copy is the one people can find again; the managed file is shown only when it is missing.
+  const copy = document.document.projectCopySaved ? resolveProjectPlanCopy(payload.projectRoot, document.document) : null
+  await deps.showItemInFolder(copy?.filePath || document.document.filePath)
   return { ok: true }
 }
 
 export async function saveManagedPlanCopy(payload = {}, deps = {}) {
-  // Capture the revision the user is viewing before opening the native dialog.
+  // Capture the document revision the user is viewing before opening the native dialog. The document's own
+  // revision, not the plan record's: a build's progress updates the record but never the document.
   const document = readDocument(payload, deps)
   if (!document.ok) return document
-  if (!Number.isInteger(payload.expectedRevision) || payload.expectedRevision !== document.revision) {
+  if (!Number.isInteger(payload.expectedRevision) || payload.expectedRevision !== document.document.revision) {
     return { ok: false, error: 'plan_revision_conflict' }
   }
   const result = await deps.showSaveDialog({
-    defaultPath: path.join(payload.projectRoot, 'Plan.md'),
+    defaultPath: path.join(payload.projectRoot, path.posix.basename(document.document.projectCopyPath || 'Plan.md')),
     filters: [{ name: 'Markdown', extensions: ['md'] }],
   })
   if (result.canceled || !result.filePath) return { ok: false, cancelled: true }
   const current = readDocument(payload, deps)
-  if (!current.ok || current.revision !== document.revision) {
+  if (!current.ok || current.document.revision !== document.document.revision) {
     return { ok: false, error: 'plan_revision_conflict' }
   }
   const destination = path.resolve(result.filePath)

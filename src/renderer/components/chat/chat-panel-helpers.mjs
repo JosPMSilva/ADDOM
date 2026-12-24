@@ -1,7 +1,6 @@
 import {
   createTextComposerBlock,
   createCodeComposerBlock,
-  serializeComposerBlocksAndDraft,
 } from './composer-segments.mjs'
 import { normalizeAssistantPhase } from '../../../common/chat/assistant-phase.mjs'
 import { normalizeProviderProcessingMode } from '../../../common/api-clients/provider-processing-mode.mjs'
@@ -11,7 +10,10 @@ import {
   summarizePendingAttachments,
 } from './chat-panel-attachment-utils.mjs'
 import { collectTurnFileChanges } from './turn-file-changes.mjs'
-import { cursorExecutionIsBlocked } from './cursor-agent-renderer-capabilities.mjs'
+import { attachTurnExecutionNotes } from './stopped-turn-history-note.mjs'
+import { isWakeTimelineAction } from '../../../common/chat/turn-user-message.mjs'
+import { normalizeTimelineUserAction } from '../../../common/chat/timeline-user-action.mjs'
+import { buildComposerRoleDelegation, composerRoleTargetsFromDelegation } from '../../../common/chat/composer-role-targets.mjs'
 export {
   isPdfAttachment,
   partitionAttachmentsByCapability,
@@ -30,43 +32,27 @@ export function normalizeComposerAgentRoles(rawRoles = []) {
       providerId: String(role.providerId || '').trim(),
       model: String(role.model || '').trim(),
       canWriteFiles: !!role.canWriteFiles,
+      reasoningEffort: String(role.reasoningEffort || '').trim(),
     }))
     .filter((role) => role.id && role.name)
-}
-
-export function formatRoleMention(role) {
-  const name = String(role?.name || '').replace(/\}/g, '').trim()
-  const id = String(role?.id || '').trim()
-  if (name) return `@{${name}}`
-  if (id) return `@${id}`
-  return ''
 }
 
 export function normalizeHiddenPreludePayload(value) {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     const text = String(value.text || '').trim()
     if (!text) return null
-    const kindValue = String(value.kind || '').trim().toLowerCase()
-    const kind = kindValue === 'editor_selection_prelude'
-      ? 'editor_selection_prelude'
-      : 'provider_switch_context'
-    return { kind, text }
+    return { kind: 'editor_selection_prelude', text }
   }
 
   const text = String(value || '').trim()
   if (!text) return null
-  return { kind: 'provider_switch_context', text }
+  return { kind: 'editor_selection_prelude', text }
 }
 
 export function resolveQuestionUserCardDisabled({
-  request = null,
   disabled = false,
   isStreaming = false,
 } = {}) {
-  const source = String(request?.source || 'local_tool').trim().toLowerCase()
-  if (source === 'openai_account_bridge') {
-    return disabled === true && isStreaming !== true
-  }
   return disabled === true || isStreaming === true
 }
 
@@ -74,21 +60,11 @@ export function buildHiddenPreludeHistoryMessage(payload) {
   const normalized = normalizeHiddenPreludePayload(payload)
   if (!normalized) return null
 
-  if (normalized.kind === 'editor_selection_prelude') {
-    return {
-      role: 'user',
-      content: `[Editor Selection Task Context]
-Use this hidden editor action context to answer the user's next visible message (which contains only the selected code snippet).
-Treat the visible snippet as the primary code to operate on, and use the metadata/context/diagnostics below to guide the response.
-
-${normalized.text}`,
-    }
-  }
-
   return {
     role: 'user',
-    content: `[Context Bootstrap]
-Use this retrieved workspace context to continue in the newly selected provider/model:
+    content: `[Editor Selection Task Context]
+Use this hidden editor action context to answer the user's next visible message (which contains only the selected code snippet).
+Treat the visible snippet as the primary code to operate on, and use the metadata/context/diagnostics below to guide the response.
 
 ${normalized.text}`,
   }
@@ -142,22 +118,27 @@ export function normalizeInjectedComposerBlocksPayload(rawBlocks = []) {
         return createCodeComposerBlock({
           language: block.language,
           code: block.code,
+          label: block.label,
         })
       }
-      return createTextComposerBlock(block.text || '')
+      return createTextComposerBlock(block.text || '', '', block.label)
     })
 }
 
-export function composerHasMeaningfulContent(blocks = [], draftText = '') {
-  const serialized = serializeComposerBlocksAndDraft({
-    blocks,
-    draftText,
-    trimOuterWhitespace: true,
-  })
-  return serialized.trim().length > 0
+function sameActivities(left = [], right = []) {
+  if (left.length !== right.length) return false
+  for (let index = left.length - 1; index >= 0; index -= 1) {
+    if (left[index] !== right[index]) return false
+  }
+  return true
 }
 
-export function buildTimelineTurnIndex(sourceTimeline = []) {
+// A turn whose steps did not change keeps its arrays and file changes, so a new
+// event costs one turn's work however long the thread is.
+// Shared empty rows: a turn without them keeps one identity across timeline rebuilds.
+const NO_TURN_ROWS = Object.freeze([])
+
+export function buildTimelineTurnIndex(sourceTimeline = [], previous = null) {
   const activitiesByTurn = new Map()
   const firstEventIdByTurn = new Map()
   const fileChangesByTurn = new Map()
@@ -175,6 +156,12 @@ export function buildTimelineTurnIndex(sourceTimeline = []) {
   }
 
   for (const [turnId, activities] of activitiesByTurn.entries()) {
+    const known = previous?.activitiesByTurn?.get(turnId)
+    if (known && sameActivities(known, activities)) {
+      activitiesByTurn.set(turnId, known)
+      fileChangesByTurn.set(turnId, previous.fileChangesByTurn.get(turnId))
+      continue
+    }
     fileChangesByTurn.set(turnId, collectTurnFileChanges(activities))
   }
 
@@ -185,9 +172,72 @@ export function buildTimelineTurnIndex(sourceTimeline = []) {
   }
 }
 
+function timelineMessageTurnId(message = null) {
+  return String(message?.streamMeta?.turnId || (message?.role === 'user' ? message.id : '') || '').trim()
+}
+
+// Fast check for streaming chunk updates: when timeline length is unchanged and only existing
+// message entries changed content/meta (same id, role, turnId), neither the turn index nor the
+// timeline block structure needs a full rebuild.
+function findMessageOnlyTimelineUpdates(previousTimeline = null, nextTimeline = []) {
+  if (!Array.isArray(previousTimeline) || !Array.isArray(nextTimeline)) return null
+  if (previousTimeline === nextTimeline) return []
+  if (previousTimeline.length !== nextTimeline.length) return null
+  const changedIndices = []
+  for (let index = 0; index < nextTimeline.length; index += 1) {
+    const prev = previousTimeline[index]
+    const next = nextTimeline[index]
+    if (prev === next) continue
+    if (prev?.kind !== 'message' || next?.kind !== 'message') return null
+    if (String(prev?.id || '') !== String(next?.id || '')) return null
+    if (String(prev?.message?.role || '') !== String(next?.message?.role || '')) return null
+    if (timelineMessageTurnId(prev?.message) !== timelineMessageTurnId(next?.message)) return null
+    changedIndices.push(index)
+  }
+  return changedIndices
+}
+
+const timelineBlocksCacheByTurnIndex = new WeakMap()
+
 export function buildTimelineBlocksWithMeta(renderedTimeline = [], { fullTimeline = null, turnIndex = null } = {}) {
+  const rows = Array.isArray(renderedTimeline) ? renderedTimeline : []
+  if (fullTimeline == null && turnIndex && typeof turnIndex === 'object') {
+    const cached = timelineBlocksCacheByTurnIndex.get(turnIndex)
+    if (cached) {
+      const changedIndices = findMessageOnlyTimelineUpdates(cached.timeline, rows)
+      if (changedIndices !== null) {
+        if (changedIndices.length === 0) {
+          cached.timeline = rows
+          return cached.result
+        }
+        let canPatch = true
+        const nextBlocks = cached.result.blocks.slice()
+        for (const timelineIndex of changedIndices) {
+          const blockIndex = cached.entryBlockIndexByTimelineIndex.get(timelineIndex)
+          const existing = Number.isInteger(blockIndex) ? nextBlocks[blockIndex] : null
+          if (!existing || existing.kind !== 'entry') {
+            canPatch = false
+            break
+          }
+          nextBlocks[blockIndex] = {
+            ...existing,
+            entry: rows[timelineIndex],
+          }
+        }
+        if (canPatch) {
+          cached.timeline = rows
+          cached.result = {
+            blocks: nextBlocks,
+            meta: cached.result.meta,
+          }
+          return cached.result
+        }
+      }
+    }
+  }
+
   const blocks = []
-  const sourceTimeline = Array.isArray(fullTimeline) ? fullTimeline : renderedTimeline
+  const sourceTimeline = Array.isArray(fullTimeline) ? fullTimeline : rows
   const resolvedTurnIndex = turnIndex && typeof turnIndex === 'object'
     ? turnIndex
     : buildTimelineTurnIndex(sourceTimeline)
@@ -201,7 +251,12 @@ export function buildTimelineBlocksWithMeta(renderedTimeline = [], { fullTimelin
     ? resolvedTurnIndex.fileChangesByTurn
     : new Map()
   const assistantMessageTurnIds = new Set()
-  for (const entry of renderedTimeline) {
+  const userMessageTurnIds = new Set()
+  for (const entry of rows) {
+    if (entry?.kind === 'message' && entry?.message?.role === 'user') {
+      const turnId = timelineMessageTurnId(entry.message)
+      if (turnId) userMessageTurnIds.add(turnId)
+    }
     if (!(entry?.kind === 'message' && entry?.message?.role === 'assistant')) continue
     const turnId = String(entry?.message?.streamMeta?.turnId || '').trim()
     if (turnId) assistantMessageTurnIds.add(turnId)
@@ -212,7 +267,7 @@ export function buildTimelineBlocksWithMeta(renderedTimeline = [], { fullTimelin
   const runbookTurnIds = []
   let lastRunbookIndex = -1
 
-  for (const entry of renderedTimeline) {
+  for (const entry of rows) {
     if (entry?.kind === 'tool' && entry?.activity) {
       const turnId = String(entry.activity.turnId || '').trim()
       if (turnId && !seenTurnIds.has(turnId)) {
@@ -221,19 +276,19 @@ export function buildTimelineBlocksWithMeta(renderedTimeline = [], { fullTimelin
           kind: 'runbook',
           id: `runbook:${turnId}:${firstEventIdByTurn.get(turnId) || String(entry.id || '') || blocks.length}`,
           turnId,
-          activities: activitiesByTurn.get(turnId) || [],
-          fileChanges: fileChangesByTurn.get(turnId) || [],
+          activities: activitiesByTurn.get(turnId) || NO_TURN_ROWS,
+          fileChanges: fileChangesByTurn.get(turnId) || NO_TURN_ROWS,
         }
-        const existingAssistantBlockIndex = blocks.findIndex((block) => (
+        const existingAnchorBlockIndex = blocks.findIndex((block) => (
           block?.kind === 'entry'
           && block?.entry?.kind === 'message'
-          && block?.entry?.message?.role === 'assistant'
-          && String(block.entry.message?.streamMeta?.turnId || '').trim() === turnId
+          && (block?.entry?.message?.role === 'assistant' || (!assistantMessageTurnIds.has(turnId) && block?.entry?.message?.role === 'user'))
+          && timelineMessageTurnId(block.entry.message) === turnId
         ))
-        if (existingAssistantBlockIndex >= 0) {
-          blocks.splice(existingAssistantBlockIndex + 1, 0, runbookBlock)
+        if (existingAnchorBlockIndex >= 0) {
+          blocks.splice(existingAnchorBlockIndex + 1, 0, runbookBlock)
           runbookTurnIds.push(turnId)
-        } else if (assistantMessageTurnIds.has(turnId)) pendingRunbooksByTurn.set(turnId, runbookBlock)
+        } else if (assistantMessageTurnIds.has(turnId) || userMessageTurnIds.has(turnId)) pendingRunbooksByTurn.set(turnId, runbookBlock)
         else {
           blocks.push(runbookBlock)
           runbookTurnIds.push(turnId)
@@ -248,9 +303,11 @@ export function buildTimelineBlocksWithMeta(renderedTimeline = [], { fullTimelin
       entry,
     })
 
-    if (entry?.kind === 'message' && entry?.message?.role === 'assistant') {
-      const turnId = String(entry?.message?.streamMeta?.turnId || '').trim()
+    if (entry?.kind === 'message') {
+      const isUser = entry?.message?.role === 'user'
+      const turnId = timelineMessageTurnId(entry.message)
       if (!turnId) continue
+      if (isUser && assistantMessageTurnIds.has(turnId)) continue
       const runbookBlock = pendingRunbooksByTurn.get(turnId)
       if (!runbookBlock) continue
       blocks.push(runbookBlock)
@@ -269,7 +326,7 @@ export function buildTimelineBlocksWithMeta(renderedTimeline = [], { fullTimelin
     -1,
   )
 
-  return {
+  const result = {
     blocks,
     meta: {
       assistantMessageTurnIds: Array.from(assistantMessageTurnIds),
@@ -277,30 +334,57 @@ export function buildTimelineBlocksWithMeta(renderedTimeline = [], { fullTimelin
       lastRunbookIndex,
     },
   }
+  if (fullTimeline == null && turnIndex && typeof turnIndex === 'object') {
+    const entryBlockIndexByTimelineIndex = new Map()
+    let rowCursor = 0
+    for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
+      const block = blocks[blockIndex]
+      if (block?.kind !== 'entry') continue
+      while (rowCursor < rows.length && rows[rowCursor] !== block.entry) {
+        rowCursor += 1
+      }
+      if (rowCursor < rows.length) {
+        if (block.entry?.kind === 'message') {
+          entryBlockIndexByTimelineIndex.set(rowCursor, blockIndex)
+        }
+        rowCursor += 1
+      }
+    }
+    timelineBlocksCacheByTurnIndex.set(turnIndex, {
+      timeline: rows,
+      result,
+      entryBlockIndexByTimelineIndex,
+    })
+  }
+  return result
 }
 
 export function buildTimelineBlocks(renderedTimeline = [], options = {}) {
   return buildTimelineBlocksWithMeta(renderedTimeline, options).blocks
 }
 
-export function buildChatTimelineViewModel(timeline = [], { visibleCount = 0 } = {}) {
-  const visibleTimeline = Array.isArray(timeline) ? timeline : []
+export function createTimelineTurnIndexer() {
+  let previousTimeline = null
+  let previous = null
+  return (sourceTimeline = []) => {
+    const rows = Array.isArray(sourceTimeline) ? sourceTimeline : []
+    if (previous && findMessageOnlyTimelineUpdates(previousTimeline, rows) !== null) {
+      previousTimeline = rows
+      return previous
+    }
+    previousTimeline = rows
+    previous = buildTimelineTurnIndex(rows, previous)
+    return previous
+  }
+}
 
-  const visibleTimelineLength = visibleTimeline.length
-  const normalizedVisibleCount = Math.max(0, Number(visibleCount || 0) || 0)
-  const hiddenTimelineCount = Math.max(0, visibleTimelineLength - normalizedVisibleCount)
-  const renderedTimeline = hiddenTimelineCount > 0
-    ? visibleTimeline.slice(hiddenTimelineCount)
-    : visibleTimeline
+export function buildChatTimelineViewModel(timeline = []) {
+  const visibleTimeline = Array.isArray(timeline) ? timeline : []
   const turnIndex = buildTimelineTurnIndex(visibleTimeline)
-  const { blocks, meta } = buildTimelineBlocksWithMeta(renderedTimeline, {
-    fullTimeline: visibleTimeline,
-    turnIndex,
-  })
+  const { blocks, meta } = buildTimelineBlocksWithMeta(visibleTimeline, { turnIndex })
 
   return {
-    visibleTimelineLength,
-    hiddenTimelineCount,
+    visibleTimelineLength: visibleTimeline.length,
     timelineBlocks: blocks,
     timelineBlockMeta: meta,
   }
@@ -316,63 +400,37 @@ function normalizeMode(mode, fallbackMode = 'execute') {
 export async function submitQuestionUserAnswer({
   request = null,
   answer = '',
-  selectedOptionId = '',
   activeThreadId = '',
   sendMessage = () => false,
-  respondQuestionUser = async () => ({}),
   clearPendingQuestionUser = () => {},
-  setPendingQuestionUser = () => {},
-  pushNotice = () => {},
 } = {}) {
   const normalizedAnswer = String(answer || '').trim()
   if (!normalizedAnswer) return false
 
   const normalizedRequest = request && typeof request === 'object' ? request : null
-  const source = String(normalizedRequest?.source || 'local_tool').trim().toLowerCase()
   const threadId = String(normalizedRequest?.threadId || activeThreadId || '').trim()
   const threadOptions = threadId ? { threadId } : undefined
-
-  if (source === 'openai_account_bridge') {
-    if (normalizedRequest?.responsePending === true) return false
-    const requestId = String(normalizedRequest?.requestId || '').trim()
-    if (!threadId || !requestId) {
-      pushNotice({
-        type: 'warning',
-        text: 'This clarification request is no longer valid. Retry the turn if it still needs input.',
-        ...(threadId ? { threadId } : {}),
-      })
-      clearPendingQuestionUser(threadOptions)
-      return false
-    }
-    setPendingQuestionUser({
-      ...(normalizedRequest || {}),
-      responsePending: true,
-    }, threadOptions)
-    try {
-      await respondQuestionUser({
-        threadId,
-        requestId,
-        answer: normalizedAnswer,
-        selectedOptionId: String(selectedOptionId || '').trim(),
-      })
-      return true
-    } catch (error) {
-      setPendingQuestionUser({
-        ...(normalizedRequest || {}),
-        responsePending: false,
-      }, threadOptions)
-      pushNotice({
-        type: 'warning',
-        text: String(error?.message || 'Could not send the clarification answer.'),
-        ...(threadId ? { threadId } : {}),
-      })
-      return false
-    }
-  }
-
   const sent = sendMessage(normalizedAnswer, normalizeMode(normalizedRequest?.originMode, 'execute'))
   if (sent) clearPendingQuestionUser(threadOptions)
   return sent
+}
+
+export async function confirmComposerTurnReplacement({
+  isStreaming = false,
+  activeThreadId = '',
+  getActiveThreadId = () => activeThreadId,
+  requestConfirm = async () => false,
+  t = (_key, options) => options.defaultValue,
+} = {}) {
+  if (!isStreaming) return true
+  const confirmed = await requestConfirm({
+    title: t('core:chat.sendReplacement.title', { defaultValue: 'Stop the current response?' }),
+    message: t('core:chat.sendReplacement.message', { defaultValue: 'Sending now stops the current response. Its work may be incomplete. Your draft and attachments will stay here if you keep it running.' }),
+    confirmLabel: t('core:chat.sendReplacement.confirm', { defaultValue: 'Stop and send' }),
+    cancelLabel: t('core:chat.sendReplacement.cancel', { defaultValue: 'Keep running' }),
+    tone: 'warning',
+  })
+  return confirmed === true && String(getActiveThreadId() || '') === String(activeThreadId || '')
 }
 
 export function executeSendMessage({
@@ -382,14 +440,10 @@ export function executeSendMessage({
   isStreaming = false,
   selectedProvider = '',
   selectedModel = '',
-  selectedProviderManifest = null,
   activeThreadId = '',
   projectFolder = '',
-  permissionMode = 'ask',
   chatMode = 'execute',
   processingMode = 'standard',
-  memoryCompressionEnabled = false,
-  memoryCompressionThreshold = 0,
   activeProjectId = '',
   attachedImagesRef = { current: [] },
   consumePendingContextPrefix = () => null,
@@ -403,18 +457,20 @@ export function executeSendMessage({
   void isStreaming
   if (!selectedProvider) return false
   if (!activeThreadId) return false
-  if (cursorExecutionIsBlocked(selectedProviderManifest, { chatMode: modeOverride || chatMode, permissionMode })) {
-    return false
-  }
 
   const content = String(rawContent ?? '').trim()
-  const pendingImagesSnapshot = Array.isArray(attachedImagesRef?.current)
-    ? attachedImagesRef.current
-    : []
-  if (!content && pendingImagesSnapshot.length === 0) return false
+  const pendingImagesSnapshot = Array.isArray(options.attachmentsOverride)
+    ? options.attachmentsOverride
+    : (options.preserveComposerContext !== true && Array.isArray(attachedImagesRef?.current)
+      ? attachedImagesRef.current
+      : [])
+  const hasOverrideAttachments = Array.isArray(options.historyContentOverride)
+    && options.historyContentOverride.some((part) => ['image', 'file', 'image_ref', 'file_ref'].includes(part?.type))
+  if (!content && pendingImagesSnapshot.length === 0 && !hasOverrideAttachments) return false
 
   const historyRole = options?.historyRole === 'system' ? 'system' : 'user'
   const echoUser = options?.echoUser !== false
+  const timelineAction = normalizeTimelineUserAction(options?.turnOptions?.timelineAction)
   const echoAssistant = options?.echoAssistant !== false
   const omitTurnHistoryMessage = options?.omitTurnHistoryMessage === true
   const currentUserMessage = Object.prototype.hasOwnProperty.call(options || {}, 'currentUserMessage')
@@ -425,15 +481,27 @@ export function executeSendMessage({
 
   const state = getChatState() || { messages: [] }
   const preserveHistory = options?.turnOptions?.command?.preserveHistory !== false
+  // Turns the provider declined before anything ran stay on screen but are not sent again.
+  const messageTurnId = (m) => String(m.streamMeta?.turnId || (m.role === 'user' ? m.id : '') || '').trim()
+  const refusedTurnIds = new Set((Array.isArray(state.messages) ? state.messages : [])
+    .filter((m) => m.leftOutOfHistory === true).map(messageTurnId).filter(Boolean))
   const priorMessages = Array.isArray(state.messages)
     && preserveHistory
-    ? state.messages
-      .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.status !== 'background_pending')
-      .map((m) => sanitizeHistoryMessageForModel(m))
-      .filter(Boolean)
+    ? attachTurnExecutionNotes(state.messages
+      .filter((m) => (m.role === 'user' || m.role === 'assistant' || m.backgroundJobNotice) && m.status !== 'background_pending'
+        && (m.backgroundJobNotice || isWakeTimelineAction(m.timelineAction) || !refusedTurnIds.has(messageTurnId(m))))
+      .map((m) => {
+        const sanitized = sanitizeHistoryMessageForModel(m)
+        const turnId = messageTurnId(m)
+        return sanitized && turnId
+          ? { ...sanitized, addomHistory: { ...sanitized.addomHistory, turnId, providerId: m.streamMeta?.providerId || '', authMethod: m.streamMeta?.authMethod || '',
+            ...(Number.isSafeInteger(m.sourceEventId) && m.sourceEventId > 0 ? { sourceEventId: m.sourceEventId } : {}) } }
+          : sanitized
+      })
+      .filter(Boolean), state.liveExecution)
     : []
   const activeMode = normalizeMode(modeOverride, chatMode)
-  const contextPrefix = consumePendingContextPrefix({ threadId: activeThreadId })
+  const contextPrefix = options.preserveComposerContext === true ? null : consumePendingContextPrefix({ threadId: activeThreadId })
   const hiddenPreludeMessage = buildHiddenPreludeHistoryMessage(contextPrefix)
   const extraHiddenPreludeMessages = Array.isArray(options.hiddenPreludeMessages)
     ? options.hiddenPreludeMessages.filter((m) => m && typeof m === 'object' && m.role && m.content)
@@ -463,21 +531,30 @@ export function executeSendMessage({
     : userContent
 
   const threadOptions = activeThreadId ? { threadId: activeThreadId } : undefined
-  const turnId = echoUser ? addUserMessage(echoedUserContent, threadOptions) : ''
-  setAttachedImages([])
+  const turnId = timelineAction
+    ? addUserMessage('', {
+      ...threadOptions,
+      timelineAction,
+      reviewNotes: options?.turnOptions?.planAction?.reviewNotes,
+      ...(!omitTurnHistoryMessage && historyRole === 'user' && userContent ? { modelContent: userContent } : {}),
+    })
+    : echoUser ? addUserMessage(echoedUserContent, { ...threadOptions, composerRoleTargets: composerRoleTargetsFromDelegation(options?.turnOptions?.requiredAgentDelegation), retryOfTurnId: options?.turnOptions?.retryOfTurnId }) : ''
+  if (options.preserveComposerContext !== true) setAttachedImages([])
   const assistantId = echoAssistant ? addAssistantPlaceholder(threadOptions) : ''
 
   const history = [
     ...priorMessages.map((m) => ({
       role: m.role,
       content: m.content,
+      ...(m.addomHistory ? { addomHistory: m.addomHistory } : {}),
       ...(m.role === 'assistant' && normalizeAssistantPhase(m.phase)
         ? { phase: normalizeAssistantPhase(m.phase) }
         : {}),
+      ...(m.providerHistoryParts ? { providerHistoryParts: m.providerHistoryParts } : {}),
     })),
     ...(hiddenPreludeMessage ? [hiddenPreludeMessage] : []),
     ...extraHiddenPreludeMessages,
-    ...(!omitTurnHistoryMessage ? [{ role: historyRole, content: userContent }] : []),
+    ...(!omitTurnHistoryMessage ? [{ role: historyRole, content: userContent, ...(turnId ? { addomHistory: { turnId } } : {}) }] : []),
   ]
 
   const mergedTurnOptions = {
@@ -490,10 +567,7 @@ export function executeSendMessage({
     selectedModel,
     history,
     projectFolder,
-    permissionMode,
     activeMode,
-    memoryCompressionEnabled,
-    memoryCompressionThreshold,
     activeProjectId || '',
     activeThreadId || '',
     turnId || '',
@@ -501,7 +575,7 @@ export function executeSendMessage({
     assistantId,
     mergedTurnOptions,
   )
-  if (historyRole === 'user' && echoUser && content && typeof autoTitleThread === 'function') {
+  if (historyRole === 'user' && echoUser && typeof autoTitleThread === 'function') {
     void Promise.resolve(autoTitleThread({
       projectId: activeProjectId,
       threadId: activeThreadId,
@@ -553,6 +627,8 @@ export async function executeCompactionCommand({
 
 export async function executeOrchestratedAgentCommand({
   rawContent,
+  roleTargets = [],
+  t,
   isStreaming = false,
   activeThreadId = '',
   projectFolder = '',
@@ -569,9 +645,9 @@ export async function executeOrchestratedAgentCommand({
   if (!projectFolder) return false
 
   const content = String(rawContent ?? '').trim()
-  if (!content || !isDirectAgentCommandTextFn(content)) return false
+  if (!content || (!roleTargets.length && !isDirectAgentCommandTextFn(content))) return false
 
-  const parsed = parseDirectAgentCommandFn(content, moaRoles)
+  const parsed = buildComposerRoleDelegation(content, roleTargets, moaRoles, t) || parseDirectAgentCommandFn(content, moaRoles)
   if (!parsed) return false
 
   if (!parsed.ok) {
@@ -582,7 +658,9 @@ export async function executeOrchestratedAgentCommand({
     return true
   }
 
-  await sendMessage(content, 'execute', {
+  // A typed /agent or @role command is sent like an agent pick: its agents travel as the delegation
+  // (shown as chips) and the message holds the instruction alone.
+  await sendMessage(String(parsed.instruction || content), 'execute', {
     turnOptions: {
       requiredAgentDelegation: {
         route: parsed.route,
@@ -593,16 +671,6 @@ export async function executeOrchestratedAgentCommand({
   return true
 }
 
-export function buildRequiredAgentDelegationTurnOptions(parsed = {}) {
-  if (!parsed?.ok || !Array.isArray(parsed?.tasks) || parsed.tasks.length === 0) return null
-  return {
-    requiredAgentDelegation: {
-      route: parsed.route,
-      tasks: parsed.tasks,
-    },
-  }
-}
-
 export function applyChatCommandPaletteEvent({
   event = null,
   handledEventIdRef,
@@ -611,7 +679,6 @@ export function applyChatCommandPaletteEvent({
   handleCreateThread = async () => {},
   handleRenameThread = async () => {},
   openDeleteThreadModal = () => {},
-  handleInjectSwitchContext = async () => {},
 } = {}) {
   const eventId = String(event?.id || '').trim()
   if (!eventId) return false
@@ -639,18 +706,6 @@ export function applyChatCommandPaletteEvent({
   }
   if (type === 'chat.thread.delete') {
     openDeleteThreadModal()
-    return true
-  }
-  if (type === 'chat.inject.memory') {
-    void handleInjectSwitchContext('memory')
-    return true
-  }
-  if (type === 'chat.inject.artifacts') {
-    void handleInjectSwitchContext('artifacts')
-    return true
-  }
-  if (type === 'chat.inject.both') {
-    void handleInjectSwitchContext('both')
     return true
   }
   return false

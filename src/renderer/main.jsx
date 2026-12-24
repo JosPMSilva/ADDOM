@@ -1,10 +1,7 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
-import '@xterm/xterm/css/xterm.css'
 import './styles/globals.css'
 import './theme/appearance-runtime.mjs'
-// Eager by design: editor surfaces should be ready immediately after workspace entry.
-import './monaco-setup.js'
 import App from './App.jsx'
 import AppErrorBoundary from './components/AppErrorBoundary.jsx'
 import rendererI18n, { initializeRendererI18n } from './i18n/init.mjs'
@@ -39,12 +36,18 @@ if (smokeStoresEnabled && typeof window !== 'undefined') {
   })
 }
 
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  // React's dev build records every component render as a performance measure and never clears
+  // them. In a long session the buffer runs out of memory, and that error stops React committing.
+  window.setInterval(() => performance.clearMeasures(), 60_000)
+}
+
 if (reactGrabEnabled) {
-  // React Grab + MCP bridge for local Codex context capture in development.
+  // React Grab + MCP bridge for pointing a coding agent at an element, in development only.
   void (async () => {
     await import('react-grab')
     await import('@react-grab/mcp/client')
-  })()
+  })().catch((error) => console.warn('[react-grab] not loaded:', error))
 }
 
 async function bootstrapRenderer() {

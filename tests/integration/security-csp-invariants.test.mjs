@@ -19,9 +19,10 @@ test('production CSP keeps required hardening invariants', () => {
   assert.match(cspArraySource, /"style-src 'self' 'unsafe-inline'"/)
   assert.match(cspArraySource, /"font-src 'self' data:"/)
   assert.match(cspArraySource, /img-src 'self' data: blob: \$\{attachmentPreviewScheme\}:/)
+  assert.match(cspArraySource, /media-src 'self' \$\{attachmentPreviewScheme\}:/)
   assert.match(cspArraySource, /"connect-src 'self'"/)
   assert.match(cspArraySource, /"object-src 'none'"/)
-  assert.match(cspArraySource, /"frame-src 'none'"/)
+  assert.match(cspArraySource, /`frame-src \$\{MOCKUP_SCHEME\}:`/)
   assert.match(cspArraySource, /"frame-ancestors 'none'"/)
   assert.match(cspArraySource, /"base-uri 'self'"/)
   assert.match(cspArraySource, /"form-action 'self'"/)
@@ -61,6 +62,7 @@ test('renderer CSP fallback is injected by Vite with a strict production branch'
   assert.doesNotMatch(viteSource, /"frame-ancestors 'none'"/)
   assert.match(rendererHtml, /fallback omits frame-ancestors because browsers ignore that directive/i)
   assert.doesNotMatch(viteSource, /unsafe-eval/)
+  assert.match(viteSource, /"media-src 'self' addom-attachment:"/)
 })
 
 test('renderer fallback keeps only localhost dev allowances in source contract', () => {

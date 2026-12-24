@@ -1,49 +1,60 @@
 # Quickstart
 
-This guide takes a fresh ADDOM checkout from launch to a first safe project task.
+This guide takes a fresh ADDOM installation or source checkout from launch to a first safe project task.
 
 ## Prerequisites
 
 - A local project folder.
-- One usable provider connection: an API key, a supported account connection, or an available local provider.
+- One model provider: a ChatGPT plan, an API key, or Ollama for local models.
 - Internet access when using a remote provider.
 
 ## 1. Start ADDOM
 
-From the repository root:
+If you installed ADDOM from Microsoft Store, WinGet, or a release package, launch it from your applications menu and continue with step 2. See [Windows Store and WinGet](./windows-store-and-winget.md) for installation options.
+
+To run from source instead, use the repository root:
 
 ```powershell
 npm ci
 npm run dev
 ```
 
-ADDOM opens directly into its normal shell. There is no separate setup wizard, and Settings is available before a project is opened.
+If `npm ci` stops because it cannot find Visual Studio, use the
+[install without a compiler](../README.md#run-from-source).
+
+On first use, ADDOM shows two setup steps: connect a provider and open a project.
 
 ## 2. Configure A Provider
 
-1. Open **Settings**.
-2. Select **Providers**.
-3. Configure an API key, connect a supported account, or confirm that a local provider is available.
-4. For OpenRouter, use **Manage visibility** to choose which catalog routes appear in the model selector.
+1. Open **Settings > Providers**.
+2. Choose one:
+   - **Continue with ChatGPT** signs in through your browser and uses your ChatGPT plan.
+   - An API key works for OpenAI, Anthropic, Google Gemini, DeepSeek, xAI Grok, Mistral, Moonshot AI and OpenRouter.
+   - Ollama runs models on your computer and needs no key.
+3. For OpenRouter, use **Manage visibility** to choose which catalog routes appear in the model selector. The bundled catalog is used until OpenRouter is configured or its models are explicitly refreshed; startup does not fetch OpenRouter models for a keyless profile.
 
 OpenAI Project Knowledge is a separate hosted feature. It currently requires OpenAI API-key authentication; normal local attachments do not become hosted knowledge unless you explicitly add them.
 
 ## 3. Open A Project And Thread
 
-1. Select **Projects > Open folder**.
-2. Choose the project ADDOM may inspect or modify.
+1. Select **New project** (the **+** button in the **Projects** sidebar).
+2. Choose the folder ADDOM may inspect or modify.
 3. Create or select a thread.
-4. Choose a provider and model from the composer controls.
+4. Choose a provider and model under the message box.
 
 ## 4. Choose Execution Boundaries
 
-Select a chat mode and permission mode in the composer:
+Select a chat mode in the composer. Each thread keeps its own:
 
-- **Plan** develops an approach without applying project changes.
 - **Execute** allows tools within the selected permission policy.
+- **Plan** researches and develops an approach; project changes are blocked.
+- **Thinking** uses read and research tools to explore ideas and tradeoffs; project changes are blocked.
+
+Select a permission mode with the **Permission** control in the chat header. It applies to Execute turns:
+
 - **Ask** requests approval for guarded actions and is the recommended starting permission.
-- **Autonomy** reduces routine interruptions inside the active project.
-- **Full Access** permits the broadest supported tool scope but does not bypass hard-deny policy.
+- **Autonomy** also runs other commands, renames and commits inside the project, and asks the first time in each app session before web access or dependency installs.
+- **Full access** can run destructive commands, perform global installs, and request elevated host access without asking. Deleting or moving anything outside the project still asks every time, in every mode; the system temporary folder is exempt in Full access. Protected locations and prohibited operations stay blocked. This setting applies to all projects until you change it.
 
 Review the active controls under **Settings > Safety**. Child agents inherit the root task's permission ceiling and cannot widen it.
 
@@ -57,10 +68,11 @@ For an editing task, name the expected outcome and any important constraints. AD
 
 ## 6. Review The Result
 
-1. Inspect the runbook and tool results in the timeline.
-2. Review **Files changed** and any generated artifacts.
+1. Select the turn header to inspect its actions and tool results.
+2. Open **Changes** in the side panel to read each file's diff, or undo the turn.
 3. Open the integrated editor to inspect or refine files.
-4. If agents were delegated, open the **Agents** panel to inspect role assignment, progress, and results returned to the root assistant.
+4. Open **Git** from the branch name in the chat header to stage and commit.
+5. If agents helped, open **Agents** in the side panel to read their work.
 
 ## Common Problems
 
@@ -73,6 +85,9 @@ For an editing task, name the expected outcome and any important constraints. AD
 ## Related Guides
 
 - [Chat Guide](./chat-guide.md)
+- [Plans Guide](./plans-guide.md)
+- [Git Guide](./git-guide.md)
+- [Browser Guide](./browser-guide.md)
 - [Tools and Approvals](./tools-and-approvals.md)
 - [Workspace and Threads](./workspace-threads-guide.md)
 - [Settings Reference](./settings-reference.md)

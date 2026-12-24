@@ -20,7 +20,8 @@ const chatPaletteAuditedFiles = [
   'src/renderer/components/chat/context-meter-view-model.mjs',
   'src/renderer/components/chat/ChatPanelTimelineArea.jsx',
   'src/renderer/components/chat/ToolActivityLine.jsx',
-  'src/renderer/components/chat/TurnFileChangesCard.jsx',
+  'src/renderer/components/chat/ChangesCompanionView.jsx',
+  'src/renderer/components/chat/ChangesDiffBlock.jsx',
 ]
 
 test('audited renderer files no longer start with a UTF-8 BOM', () => {

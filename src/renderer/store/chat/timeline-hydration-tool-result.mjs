@@ -1,9 +1,5 @@
 import { normalizeQuestionUserRequest } from '../../../common/chat/question-user-request.mjs'
 
-const HIDDEN_TOOL_RESULT_NAMES = new Set([
-  'terminal_memory_suggest',
-])
-
 function normalizeHydratedFileChange(fileChange = null) {
   return fileChange && typeof fileChange === 'object'
     ? {
@@ -23,22 +19,25 @@ function normalizeHydratedFileChange(fileChange = null) {
 
 export function applyHydratedToolResultActivity(activity, meta = {}, content = '') {
   const toolName = String(meta.toolName || '').trim()
-  if (HIDDEN_TOOL_RESULT_NAMES.has(toolName)) return false
   activity.type = 'result'
   activity.toolName = toolName
   activity.toolInput = meta.toolInput || {}
   activity.result = content || String(meta.resultPreview || '')
+  activity.capturedImageId = String(meta.capturedImageId || '')
   activity.isError = !!meta.isError || String(meta.status || '') === 'error'
   activity.errorSeverity = String(meta.errorSeverity || '').trim().toLowerCase()
+  activity.failureClass = String(meta.failureClass || '')
+  activity.failureStage = String(meta.failureStage || '')
+  activity.failureReasonCode = String(meta.failureReasonCode || '')
   activity.decision = String(meta.decision || 'approved')
   activity.denyReason = String(meta.denyReason || '')
   activity.missingDependencySuspected = !!meta.missingDependencySuspected
-  activity.exitCode = Number.isFinite(Number(meta.exitCode)) ? Number(meta.exitCode) : null
-  activity.stdoutPreview = String(meta.stdoutPreview || meta.trimmed_stdout || '')
-  activity.stderrPreview = String(meta.stderrPreview || meta.trimmed_stderr || '')
-  activity.hintFlags = Array.isArray(meta.hintFlags)
-    ? meta.hintFlags
-    : (Array.isArray(meta.error_hint_flags) ? meta.error_hint_flags : [])
+  // A missing code stays missing; Number(null) would read as a clean exit.
+  activity.exitCode = meta.exitCode !== null && meta.exitCode !== undefined && meta.exitCode !== ''
+    && Number.isFinite(Number(meta.exitCode)) ? Number(meta.exitCode) : null
+  activity.stdoutPreview = String(meta.stdoutPreview || '')
+  activity.stderrPreview = String(meta.stderrPreview || '')
+  activity.hintFlags = Array.isArray(meta.hintFlags) ? meta.hintFlags : []
   activity.runCommandPolicy = meta?.runCommandPolicy && typeof meta.runCommandPolicy === 'object'
     ? meta.runCommandPolicy
     : null
@@ -46,6 +45,7 @@ export function applyHydratedToolResultActivity(activity, meta = {}, content = '
     ? meta.browserActionPolicy
     : null
   activity.fileChange = normalizeHydratedFileChange(meta?.fileChange)
+  activity.fileChanges = Array.isArray(meta.fileChanges) ? meta.fileChanges.map(normalizeHydratedFileChange).filter(Boolean) : []
   activity.moa = meta?.moa && typeof meta.moa === 'object' ? meta.moa : null
   activity.questionUser = meta?.questionUser && typeof meta.questionUser === 'object'
     ? meta.questionUser

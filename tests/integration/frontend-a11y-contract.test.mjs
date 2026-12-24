@@ -26,18 +26,13 @@ test('modal overlays expose dialog semantics and focus trapping', () => {
   const appDecisionDialogSource = readSource('src/renderer/components/ui/AppDecisionDialog.jsx')
   const workspaceTargetDialogSource = readSource('src/renderer/components/WorkspaceTargetDialog.jsx')
   const chatThreadModalsSource = readSource('src/renderer/components/chat/ChatThreadModals.jsx')
-  const backgroundJobsSource = readSource('src/renderer/components/chat/BackgroundJobsModal.jsx')
-  const memoryPanelSource = [
-    readSource('src/renderer/components/MemoryPanel.jsx'),
-    readSource('src/renderer/components/memory/MemoryPanelLeafComponents.jsx'),
-  ].join('\n')
   const composerAdvancedEditorSource = readSource('src/renderer/components/chat/ComposerCodeBlockAdvancedEditorModal.jsx')
   const settingsExportSource = readSource('src/renderer/components/settings/SettingsExportPreflightModal.jsx')
   const settingsImportSource = readSource('src/renderer/components/settings/SettingsImportThreadModal.jsx')
   const dialogShellSource = readSource('src/renderer/components/ui/DialogShell.jsx')
   const agentOverlaySource = readSource('src/renderer/components/agents/AgentFanoutConfirmOverlay.jsx')
   const generatedImageSource = readSource(
-    'src/renderer/components/chat/final-document/GeneratedArtifactImage.jsx',
+    'src/renderer/components/chat/final-document/GeneratedImageViewer.jsx',
   )
 
   assert.match(workspaceTargetDialogSource, /useDialogFocusTrap\(open,\s*dialogRef\)/)
@@ -61,18 +56,6 @@ test('modal overlays expose dialog semantics and focus trapping', () => {
   assert.match(chatThreadModalsSource, /aria-modal="true"/)
   assert.match(chatThreadModalsSource, /aria-labelledby=\{titleId\}/)
 
-  assert.match(backgroundJobsSource, /useDialogFocusTrap\(true,\s*dialogRef\)/)
-  assert.match(backgroundJobsSource, /useDialogEscapeDismiss\(true,\s*dialogRef,\s*onClose\)/)
-  assert.match(backgroundJobsSource, /role="dialog"/)
-  assert.match(backgroundJobsSource, /aria-modal="true"/)
-  assert.match(backgroundJobsSource, /aria-labelledby="background-jobs-modal-title"/)
-
-  assert.match(memoryPanelSource, /useDialogFocusTrap\(true,\s*dialogRef\)/)
-  assert.match(memoryPanelSource, /useDialogEscapeDismiss\(true,\s*dialogRef,\s*onClose\)/)
-  assert.match(memoryPanelSource, /role="dialog"/)
-  assert.match(memoryPanelSource, /aria-modal="true"/)
-  assert.match(memoryPanelSource, /aria-labelledby="memory-edit-node-title"/)
-
   assert.match(composerAdvancedEditorSource, /useDialogFocusTrap\(open,\s*dialogRef\)/)
   assert.match(composerAdvancedEditorSource, /useDialogEscapeDismiss\(open,\s*dialogRef,\s*onCancel\)/)
   assert.match(composerAdvancedEditorSource, /role="dialog"/)
@@ -89,7 +72,7 @@ test('modal overlays expose dialog semantics and focus trapping', () => {
   assert.match(dialogShellSource, /aria-modal="true"/)
   assert.match(dialogShellSource, /aria-labelledby=\{titleId\}/)
 
-  assert.match(agentOverlaySource, /useDialogFocusTrap\(!!viewModel,\s*dialogRef\)/)
+  assert.match(agentOverlaySource, /useDialogFocusTrap\(!!viewModel,\s*dialogRef[,)]/)
   assert.match(agentOverlaySource, /role="dialog"/)
   assert.match(agentOverlaySource, /aria-modal="true"/)
   assert.match(agentOverlaySource, /aria-labelledby="agent-fanout-confirm-title"/)
@@ -104,9 +87,8 @@ test('chat controls expose the new accessibility attributes', () => {
   assert.match(turnRunbookSource, /aria-expanded=\{expanded\}/)
   assert.match(turnRunbookSource, /aria-pressed=\{filter === chip\.id\}/)
 
-  assert.match(liveExecutionSource, /panelId=\{turnPanelId\}/)
+  assert.match(liveExecutionSource, /panelId=\{canExpand \? turnPanelId : undefined\}/)
   assert.match(liveExecutionHeaderSource, /aria-controls=\{panelId\}/)
-  assert.match(liveExecutionSource, /aria-controls=\{detailPanelId\}/)
 })
 
 test('attachment actions provide keyboard context-menu access and nested menu semantics', () => {
@@ -129,9 +111,9 @@ test('icon-only controls expose labels and global motion/focus accessibility pol
   const railSource = [
     readSource('src/renderer/components/chat/ChatComposerControlRail.jsx'),
     readSource('src/renderer/components/chat/ChatComposerControlRailView.jsx'),
+    readSource('src/renderer/components/chat/ChatComposerSendButton.jsx'),
   ].join('\n')
   const slashMenuSource = readSource('src/renderer/components/chat/SlashCommandMenu.jsx')
-  const headerControlsSource = readSource('src/renderer/components/chat/ChatHeaderControls.jsx')
   const headerBarSource = readSource('src/renderer/components/chat/ChatPanelHeaderBar.jsx')
   const permissionToggleSource = readSource('src/renderer/components/chat/PermissionModeToggle.jsx')
   const globalStylesSource = [
@@ -139,23 +121,28 @@ test('icon-only controls expose labels and global motion/focus accessibility pol
     readSource('src/renderer/styles/globals-runtime.css'),
   ].join('\n')
 
-  assert.match(`${composerSource}\n${composerAddContentSource}`, /aria-label=\{t\('core:chat\.composer\.addContent', \{ defaultValue: 'Add content' \}\)\}/)
-  assert.match(composerAddContentSource, /disabled=\{attachDisabled\}/)
-  assert.match(railSource, /aria-label=\{t\('core:chat\.controlRail\.moreActions', \{ defaultValue: 'More actions' \}\)\}/)
+  assert.match(composerAddContentSource, /const label = attachButtonTitle \|\| t\('core:chat\.controlRail\.attach\.files', \{ defaultValue: 'Attach files' \}\)/)
+  assert.match(composerAddContentSource, /aria-label=\{label\}/)
+  assert.match(composerAddContentSource, /disabled=\{disabled \|\| attachDisabled\}/)
+  const agentMenu = readSource('src/renderer/components/chat/ComposerAgentQuickMenu.jsx')
+  assert.match(agentMenu, /role="dialog"/)
+  assert.match(agentMenu, /aria-label=\{t\('core:chat\.controlRail\.directAgentsMenu'\)\}/)
   assert.match(railSource, /aria-label=\{t\('core:chat\.controlRail\.stopResponse', \{ defaultValue: 'Stop response' \}\)\}/)
   assert.match(railSource, /aria-label=\{t\('core:chat\.controlRail\.sendMessage', \{ defaultValue: 'Send message' \}\)\}/)
   assert.match(composerSource, /<ChatComposerDraftTextarea/)
   assert.match(draftTextareaSource, /data-ui="chat-composer-input"/)
   assert.match(draftTextareaSource, /aria-haspopup="listbox"/)
-  assert.match(draftTextareaSource, /aria-expanded=\{slashMenuOpen\}/)
-  assert.match(draftTextareaSource, /aria-controls=\{slashMenuOpen \? slashListId : undefined\}/)
-  assert.match(draftTextareaSource, /aria-activedescendant=\{slashMenuOpen \? activeSlashOptionId : undefined\}/)
+  assert.match(draftTextareaSource, /aria-expanded=\{referencePicker\.open \|\| slashMenuOpen\}/)
+  assert.match(draftTextareaSource, /aria-controls=\{referencePicker\.open \? referencePicker\.listId : slashMenuOpen \? slashListId : undefined\}/)
+  assert.match(draftTextareaSource, /aria-activedescendant=\{referencePicker\.open \? referencePicker\.activeId : slashMenuOpen \? activeSlashOptionId : undefined\}/)
   assert.match(slashMenuSource, /role="listbox"/)
   assert.match(slashMenuSource, /role="option"/)
-  assert.match(headerControlsSource, /aria-label=\{activeThreadId \? 'Rename thread' : 'Select a thread to rename'\}/)
+  // Focus stays in the composer while these popups are open, so their options are not Tab stops.
+  assert.match(slashMenuSource, /role="option"[^>]{0,300}?tabIndex=\{-1\}/)
+  assert.match(readSource('src/renderer/components/chat/use-composer-reference-picker.jsx'), /role="option"[^>]{0,300}?tabIndex=\{-1\}/)
   assert.match(headerBarSource, /aria-label=\{workspaceRailOpenLabel\}/)
   assert.match(headerBarSource, /data-ui="workspace-rail-open"/)
-  assert.match(permissionToggleSource, /aria-label=\{t\('core:chat\.permissionMode\.groupAriaLabel', \{ defaultValue: '\[\[canon:permission_mode\]\]' \}\)\}/)
+  assert.match(permissionToggleSource, /aria-label=\{t\('core:chat\.permissionMode\.groupAriaLabel', \{ defaultValue: 'Permission mode' \}\)\}/)
   assert.match(permissionToggleSource, /aria-disabled=\{buttonsDisabled \? 'true' : undefined\}/)
   assert.match(permissionToggleSource, /aria-haspopup="listbox"/)
   assert.match(permissionToggleSource, /aria-expanded=\{menuOpen\}/)

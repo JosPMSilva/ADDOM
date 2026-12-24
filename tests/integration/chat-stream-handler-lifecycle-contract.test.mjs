@@ -1,3 +1,4 @@
+import { enableControlledClock, flushClockJobs } from '../helpers/controlled-clock.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -22,14 +23,16 @@ test('resolveModelCapabilitiesWithTimeout returns the probe result when it compl
   assert.equal(result, expected)
 })
 
-test('resolveModelCapabilitiesWithTimeout rejects stalled capability probes', async () => {
+test('resolveModelCapabilitiesWithTimeout rejects stalled capability probes', async (t) => {
+  enableControlledClock(t)
   let receivedSignal = null
-  await assert.rejects(
+  const rejected = assert.rejects(
     resolveModelCapabilitiesWithTimeout({
       providerId: 'openai',
       apiKey: 'sk-test',
       modelId: 'gpt-5.2',
       timeoutMs: 25,
+      failOnProbeError: true,
       resolveCapabilities: async (_providerId, _apiKey, _modelId, { abortSignal } = {}) => {
         receivedSignal = abortSignal
         return new Promise(() => {})
@@ -37,7 +40,35 @@ test('resolveModelCapabilitiesWithTimeout rejects stalled capability probes', as
     }),
     /Capability probe timed out/i,
   )
+  await flushClockJobs()
+  t.mock.timers.tick(999)
+  await flushClockJobs()
+  assert.equal(receivedSignal?.aborted, false, 'capability probe remains active before 1000 ms')
+  t.mock.timers.tick(1)
+  await rejected
   assert.equal(receivedSignal?.aborted, true)
+})
+
+test('tool-free optional capability probes can fail or time out without stopping chat', async (t) => {
+  enableControlledClock(t)
+  for (const resolveCapabilities of [async () => { throw new Error('Model is loading') }, async () => new Promise(() => {})]) {
+    const pending = resolveModelCapabilitiesWithTimeout({
+      providerId: 'ollama', modelId: 'fixture/local', timeoutMs: 1000,
+      failOnProbeError: false, resolveCapabilities,
+    })
+    let settled = false
+    pending.then(() => { settled = true })
+    await flushClockJobs()
+    if (!settled) {
+      t.mock.timers.tick(999)
+      await flushClockJobs()
+      assert.equal(settled, false, 'optional probe cannot time out before 1000 ms')
+      t.mock.timers.tick(1)
+    }
+    const result = await pending
+    assert.equal(result.probeFailed, true)
+    assert.equal(result.source, 'unknown')
+  }
 })
 
 test('resolveModelCapabilitiesWithTimeout aborts when the outer signal is cancelled', async () => {

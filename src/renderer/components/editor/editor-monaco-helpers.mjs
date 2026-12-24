@@ -8,11 +8,16 @@ export { bindMonacoAppearance, resolveAddomMonacoThemeId }
 
 export const MONACO_OPTIONS = {
   fontSize: 13,
-  fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
   fontLigatures: true,
   lineHeight: 21,
+  // Three digits before the gutter grows; Monaco widens it for longer files.
+  lineNumbersMinChars: 3,
+  // A little air between the tab line and the first line of code.
+  padding: { top: 8 },
   minimap: { enabled: true, scale: 1 },
-  scrollBeyondLastLine: true,
+  // No blank screen after the last line: the scrollbar's overview marks then sit level with their lines
+  // on a file shorter than the editor, and in proportion on a longer one.
+  scrollBeyondLastLine: false,
   wordWrap: 'off',
   renderWhitespace: 'selection',
   renderLineHighlight: 'all',
@@ -30,7 +35,18 @@ export const MONACO_OPTIONS = {
   automaticLayout: false,
   scrollbar: {
     useShadows: false,
+    // The same lane as the app's scrollbars: a 6px thumb, 2px clear of each edge.
+    verticalScrollbarSize: 10,
+    horizontalScrollbarSize: 10,
+    verticalSliderSize: 6,
+    horizontalSliderSize: 6,
   },
+}
+
+// Prose uses curly quotes and dashes, which Monaco boxes as look-alike characters. Markdown turns that
+// off, as VS Code does. Invisible characters stay marked: they can hide text.
+export function monacoUnicodeHighlight(language = '') {
+  return { ambiguousCharacters: language !== 'markdown' }
 }
 
 export function ensureTheme(monaco) {
@@ -45,28 +61,6 @@ export const OUTLINE_DEBOUNCE_MS = 250
 
 function normalizeEditorLanguageId(language = '') {
   return String(language || '').trim().toLowerCase()
-}
-
-function mapEslintSeverity(monaco, severity, fatal = false) {
-  if (fatal || Number(severity || 0) >= 2) return monaco.MarkerSeverity.Error
-  if (Number(severity || 0) <= 0) return monaco.MarkerSeverity.Info
-  return monaco.MarkerSeverity.Warning
-}
-
-export function mapEslintMessagesToMonaco(monaco, messages = []) {
-  return (Array.isArray(messages) ? messages : []).map((m) => ({
-    startLineNumber: Math.max(1, Number(m.line || 1) || 1),
-    startColumn: Math.max(1, Number(m.column || 1) || 1),
-    endLineNumber: Math.max(1, Number(m.endLine || m.line || 1) || 1),
-    endColumn: Math.max(
-      1,
-      Number(m.endColumn || (Number(m.column || 1) + 1)) || (Math.max(1, Number(m.column || 1) || 1) + 1),
-    ),
-    message: String(m.message || '').trim() || 'Lint issue',
-    code: String(m.ruleId || '').trim() || undefined,
-    source: 'eslint',
-    severity: mapEslintSeverity(monaco, m.severity, !!m.fatal),
-  }))
 }
 
 export function clearCustomLintMarkers(monaco, model) {
@@ -108,7 +102,7 @@ export function applyEditorServiceMarkers(monaco, model, diagnostics = []) {
 export function applyEditorServiceDiagnosticPolicy(monaco, language, mode = 'syntax-only') {
   const languageId = normalizeEditorLanguageId(language)
   if (languageId !== 'javascript' && languageId !== 'typescript') return
-  const ts = monaco?.languages?.typescript
+  const ts = monaco?.typescript
   if (!ts) return
   const defaults = languageId === 'typescript' ? ts.typescriptDefaults : ts.javascriptDefaults
   if (!defaults?.setDiagnosticsOptions) return
@@ -160,14 +154,32 @@ export function normalizeProblemMarkers(markers = []) {
     })
 }
 
-export function flattenOutlineRows(items = [], depth = 0, rows = []) {
+// isCollapsed(item) leaves a symbol's children out of the rows; each row says whether it has any.
+export function flattenOutlineRows(items = [], depth = 0, rows = [], isCollapsed = () => false) {
   for (const item of Array.isArray(items) ? items : []) {
-    rows.push({ ...item, depth })
-    if (Array.isArray(item.children) && item.children.length > 0) {
-      flattenOutlineRows(item.children, depth + 1, rows)
-    }
+    const hasChildren = Array.isArray(item.children) && item.children.length > 0
+    const collapsed = hasChildren && isCollapsed(item)
+    rows.push({ ...item, depth, hasChildren, collapsed })
+    if (hasChildren && !collapsed) flattenOutlineRows(item.children, depth + 1, rows, isCollapsed)
   }
   return rows
+}
+
+// A function's own symbols are its locals, so they start folded under it; a class or module shows its members.
+const OUTLINE_FOLDED_KINDS = new Set(['function', 'method', 'constructor', 'getter', 'setter'])
+export function outlineStartsFolded(item = {}) {
+  return OUTLINE_FOLDED_KINDS.has(String(item.kind || '').toLowerCase())
+}
+
+export function outlineContainsId(item = {}, id = '') {
+  if (!id) return false
+  return (Array.isArray(item.children) ? item.children : []).some((child) => child.id === id || outlineContainsId(child, id))
+}
+
+// The user's show or hide choice wins; without one, a symbol folds by its kind unless the cursor is inside it.
+export function outlineItemFolded(item = {}, choices = new Map(), activeId = '') {
+  if (choices.has(item.id)) return choices.get(item.id)
+  return outlineStartsFolded(item) && !outlineContainsId(item, activeId)
 }
 
 export function findActiveOutlineSymbolId(items = [], offset = 0) {
@@ -212,10 +224,21 @@ export function emptyOutlineState() {
   }
 }
 
+// TypeScript and language servers may list each level by name. The outline lists it in file order,
+// so a symbol sits where it is written.
+export function sortOutlineByPosition(items = []) {
+  const at = (item) => (Number.isFinite(item.rangeStartOffset) ? item.rangeStartOffset : Number.MAX_SAFE_INTEGER)
+  return (Array.isArray(items) ? items : []).filter(Boolean)
+    .map((item) => (Array.isArray(item.children) && item.children.length > 0
+      ? { ...item, children: sortOutlineByPosition(item.children) }
+      : item))
+    .sort((a, b) => at(a) - at(b))
+}
+
 export function normalizeOutlineState(outline) {
   const base = emptyOutlineState()
   if (!outline || typeof outline !== 'object') return base
-  const items = Array.isArray(outline.items) ? outline.items : []
+  const items = sortOutlineByPosition(outline.items)
   return {
     supported: !!outline.supported,
     available: !!outline.available,

@@ -1,8 +1,10 @@
-import { BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, session, shell } from 'electron'
+import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, Notification, session, shell } from 'electron'
 import fs from 'node:fs/promises'
+import path from 'node:path'
+import { registerAttentionNotifications } from './attention-notification.mjs'
 import { registerVaultHandlers }    from './ipc-handlers/vault.mjs'
 import { registerChatHandlers }     from './ipc-handlers/chat.mjs'
-import { registerMemoryHandlers }   from './ipc-handlers/memory.mjs'
+import { registerInstructionHandlers } from './ipc-handlers/instructions.mjs'
 import { registerArtifactHandlers } from './ipc-handlers/artifacts.mjs'
 import { registerFileHandlers }     from './ipc-handlers/file.mjs'
 import { registerDocumentHandlers } from './ipc-handlers/documents.mjs'
@@ -10,34 +12,42 @@ import { registerEditorServiceHandlers } from './ipc-handlers/editor-service.mjs
 import { registerEditorCompletionHandlers } from './ipc-handlers/editor-completion.mjs'
 import { registerUpdaterHandlers }  from './ipc-handlers/updater.mjs'
 import { registerSettingsHandlers } from './ipc-handlers/settings.mjs'
-import { registerAdvancedConfigHandlers } from './ipc-handlers/advanced-config.mjs'
+import { registerThemeFileHandlers } from './ipc-handlers/theme-file-handlers.mjs'
+import { registerStartupNoticeHandlers } from './ipc-handlers/startup-notices.mjs'
 import { registerProcessHandlers }  from './ipc-handlers/processes.mjs'
 import { registerTerminalSessionHandlers } from './ipc-handlers/terminal-session.mjs'
 import { registerTerminalSessionArchiveHandlers } from './ipc-handlers/terminal-session-archive.mjs'
 import { registerWorkspaceHandlers } from './ipc-handlers/workspace.mjs'
 import { registerAgentHandlers } from './ipc-handlers/agents.mjs'
-import { registerCreateRoleHandler } from './ipc-handlers/create-role-from-chat.mjs'
 import { registerSkillHandlers } from './ipc-handlers/skills.mjs'
 import { registerPipelineHandlers } from './ipc-handlers/pipelines.mjs'
-import { registerCouncilHandlers } from './ipc-handlers/council.mjs'
-import { registerAgentMemoryHandlers } from './ipc-handlers/agent-memory-handlers.mjs'
 import { registerAttachmentHandlers } from './ipc-handlers/attachments.mjs'
 import { registerLocalDataHandlers } from './ipc-handlers/local-data.mjs'
 import { registerOpenAIAssetHandlers } from './ipc-handlers/openai-assets.mjs'
 import { registerOpenAIMcpHandlers } from './ipc-handlers/openai-mcp.mjs'
-import { registerOpenAIAccountHandlers } from './ipc-handlers/openai-account.mjs'
-import { registerCursorAgentHandlers } from './ipc-handlers/cursor-agent.mjs'
+import { registerOpenAIPlanHandlers } from './ipc-handlers/openai-plan.mjs'
 import { registerAgentRunHandlers } from './ipc-handlers/agent-runs.mjs'
-import { getCursorAgentSessionRegistry } from './cursor-agent/cursor-agent-session-registry.mjs'
 import { registerGitHandlers } from './ipc-handlers/git.mjs'
-import { closeAllBrowserTools, closeBrowserTool } from './tools/browser-tool.mjs'
-import { listProjects } from './workspace/workspace-store.mjs'
+import { registerBrowserPreviewHandlers } from './ipc-handlers/browser-preview.mjs'
+import { closeAllBrowserTools, closeBrowserTool, configureBrowserTabStore, forgetBrowserThread, registerNativeBrowserHost } from './tools/browser-tool.mjs'
+import { createBrowserTabStore } from './tools/browser-tab-store.mjs'
+import { clearSavedBrowserPartition, clearSavedBrowserPartitions, createNativeBrowserHost } from './tools/browser-native-host.mjs'
+import { updateBrowserUserSettings } from './tools/browser-user-settings.mjs'
+import { getSettings } from './settings.mjs'
+import { appendEvent, listProjects, resolveWorkspaceProjectPath } from './workspace/workspace-store.mjs'
+import * as browserContextHost from './tools/browser-tool.mjs'
+import * as browserContextTabs from './tools/browser-tool-tabs.mjs'
+import { configureBrowserContextHost } from './tools/browser-context-host.mjs'
+import { loadBrowserSnapshots, saveBrowserSnapshots } from './tools/browser-snapshot-store.mjs'
+import { createBrowserContextWiring } from './tools/browser-context-wiring.mjs'
+import { createWorkspaceBackgroundJobs } from './ipc-handlers/workspace-background-jobs.mjs'
+import { clearBackgroundJobNotices, clearProjectBackgroundJobNotices, detachDeletedThreadBackgroundJobs, forgetFinishedBackgroundJobs, listBackgroundCommands, recoverBackgroundCommands, stopBackgroundCommand } from './tools/command-tools-background.mjs'
 import { onVersioned, handleVersioned } from './ipc/ipc-versioning.mjs'
-import { validateExternalHttpUrl, validateOpenDirectoryPath } from './utils/shell-open-guards.mjs'
+import { validateExternalHttpUrl, validateOpenDirectoryPath, validateOpenProjectPagePath } from './utils/shell-open-guards.mjs'
 import { getEditorLanguageServiceManager } from './editor/editor-language-service-manager.mjs'
-import { probeTerminalSessionRuntimeHealth } from './tools/terminal-session-runtime-health.mjs'
-import { registerAttachmentOpenHandler } from './attachment-open-handler.mjs'
+import { getProcessTerminalRuntimeHealth } from './tools/terminal-session-runtime-health.mjs'
 import { ensureAdvancedConfigBootstrap } from './advanced-config.mjs'
+import { getNativeDialogStrings } from './native-dialog-locale.mjs'
 
 export function registerMainProcessIpcHandlers({
   getMainWindow,
@@ -50,10 +60,12 @@ export function registerMainProcessIpcHandlers({
   setRendererStartupReady,
   tryFinishStartupTransition,
   resolveLegalDocumentPath,
+  onUiLocaleChange,
+  onHiddenToTray,
 } = {}) {
   registerVaultHandlers()
   const chatRunRegistry = registerChatHandlers()
-  registerMemoryHandlers(() => getMainWindow())
+  registerInstructionHandlers()
   registerArtifactHandlers()
   registerFileHandlers()
   registerDocumentHandlers({ listProjects })
@@ -67,8 +79,9 @@ export function registerMainProcessIpcHandlers({
     isPackaged: isPackagedSmoke ? false : undefined,
   })
   ensureAdvancedConfigBootstrap()
-  registerSettingsHandlers()
-  registerAdvancedConfigHandlers()
+  registerSettingsHandlers({ onUiLocaleChange })
+  registerThemeFileHandlers()
+  registerStartupNoticeHandlers({ shell })
   registerProcessHandlers()
   const terminalSessionHandlers = registerTerminalSessionHandlers({
     sessionManager: terminalSessionManager,
@@ -76,6 +89,12 @@ export function registerMainProcessIpcHandlers({
   registerTerminalSessionArchiveHandlers()
   registerWorkspaceHandlers({
     runRegistry: chatRunRegistry,
+    backgroundJobs: createWorkspaceBackgroundJobs({
+      resolveProjectPath: resolveWorkspaceProjectPath,
+      recover: recoverBackgroundCommands,
+      list: listBackgroundCommands,
+      stop: stopBackgroundCommand,
+    }),
     onActiveProjectPathChanged: (projectPath = '') => {
       workspaceFileWatcher.setProjectPath(projectPath)
       getEditorLanguageServiceManager().handleActiveWorkspaceChanged(projectPath)
@@ -89,14 +108,20 @@ export function registerMainProcessIpcHandlers({
         })
         await closeBrowserTool({ threadId: normalizedThreadId })
         if (String(action || '').trim() === 'delete-thread') {
-          getCursorAgentSessionRegistry().deleteThread(normalizedThreadId)
+          detachDeletedThreadBackgroundJobs(normalizedThreadId)
+          clearBackgroundJobNotices(normalizedThreadId)
+          forgetFinishedBackgroundJobs({ threadId: normalizedThreadId })
+          await forgetBrowserThread({ threadId: normalizedThreadId })
+          await clearSavedBrowserPartition(normalizedThreadId).catch(() => {})
         }
       }
     },
-    onWorkspaceReset: async ({ scope = '', projectId = '', projectPath = '' } = {}) => {
+    onWorkspaceReset: async ({ scope = '', projectPath = '' } = {}) => {
       const normalizedScope = String(scope || '').trim().toLowerCase()
       const normalizedProjectPath = String(projectPath || '').trim()
       if (normalizedScope === 'project' && normalizedProjectPath) {
+        clearProjectBackgroundJobNotices(normalizedProjectPath)
+        forgetFinishedBackgroundJobs({ projectRoot: normalizedProjectPath })
         terminalSessionManager.closeSessionsForProject(normalizedProjectPath, {
           closedBy: 'workspace_reset',
         })
@@ -106,20 +131,16 @@ export function registerMainProcessIpcHandlers({
         })
       }
       await closeAllBrowserTools()
-      if (normalizedScope === 'project' && String(projectId || '').trim()) {
-        getCursorAgentSessionRegistry().deleteProject(projectId)
-      }
     },
   })
   registerAgentHandlers()
-  registerCreateRoleHandler()
   registerSkillHandlers()
   registerPipelineHandlers()
-  registerCouncilHandlers()
-  registerAgentMemoryHandlers()
   registerAttachmentHandlers({
     clipboard,
+    ClipboardItem,
     dialog,
+    getDialogStrings: getNativeDialogStrings,
     getMainWindow,
     ipcMain,
     nativeImage,
@@ -130,12 +151,18 @@ export function registerMainProcessIpcHandlers({
     getTempAttachmentPath: () => attachmentTempDir,
     beforeReset: prepareForExit,
   })
-  registerOpenAIAccountHandlers()
-  registerCursorAgentHandlers()
+  registerOpenAIPlanHandlers()
   registerAgentRunHandlers({ ipcMain })
   registerOpenAIAssetHandlers()
   registerOpenAIMcpHandlers()
-  registerGitHandlers()
+  registerGitHandlers(undefined, { runRegistry: chatRunRegistry })
+  // Browser sessions render natively in the preview pane, over the main window.
+  updateBrowserUserSettings(getSettings().browser)
+  registerNativeBrowserHost((options) => createNativeBrowserHost({ ...options, window: getMainWindow() }))
+  configureBrowserTabStore(createBrowserTabStore({ file: path.join(app.getPath('userData'), 'browser-tabs.json') }))
+  configureBrowserContextHost(createBrowserContextWiring({ host: { ...browserContextHost, ...browserContextTabs }, appendEvent,
+    snapshotStore: { load: loadBrowserSnapshots, save: saveBrowserSnapshots } }))
+  registerBrowserPreviewHandlers({ ipcMain, getMainWindow, clearSavedData: clearSavedBrowserPartitions, listProjects })
 
   handleVersioned(ipcMain, 'clipboard:readText', () => clipboard.readText())
   handleVersioned(ipcMain, 'clipboard:writeText', (_event, value = '') => {
@@ -149,7 +176,15 @@ export function registerMainProcessIpcHandlers({
     if (getMainWindow()?.isMaximized()) getMainWindow().unmaximize()
     else getMainWindow()?.maximize()
   })
-  onVersioned(ipcMain, 'window:close', () => getMainWindow()?.hide()) // hide to tray, not quit
+  handleVersioned(ipcMain, 'window:is-maximized', () => getMainWindow()?.isMaximized() === true)
+  // Close hides to the tray, not quit; the first time, the tray says so.
+  onVersioned(ipcMain, 'window:close', () => {
+    const window = getMainWindow()
+    if (!window) return
+    window.hide()
+    onHiddenToTray?.()
+  })
+  registerAttentionNotifications({ ipcMain, app, Notification, getMainWindow })
   onVersioned(ipcMain, 'app:startup-ready', () => {
     setRendererStartupReady()
     logStartupEvent('renderer.startup-ready-ipc')
@@ -158,23 +193,26 @@ export function registerMainProcessIpcHandlers({
 
 
   handleVersioned(ipcMain, 'terminal:runtime-health', async () => {
-    return await probeTerminalSessionRuntimeHealth()
+    return await getProcessTerminalRuntimeHealth()
   })
 
   // Project folder selection
-  handleVersioned(ipcMain, 'dialog:openFolder', async () => {
+  handleVersioned(ipcMain, 'dialog:openFolder', async (_event, { title } = {}) => {
+    // The renderer passes the title in the interface language; the main process has no translations.
+    const localizedTitle = typeof title === 'string' ? title.trim().slice(0, 120) : ''
     const result = await dialog.showOpenDialog(getMainWindow(), {
       properties: ['openDirectory'],
-      title: 'Select Project Folder',
+      title: localizedTitle || 'Select Project Folder',
     })
     if (result.canceled || result.filePaths.length === 0) return null
     return result.filePaths[0]
   })
 
-  handleVersioned(ipcMain, 'dialog:openFiles', async () => {
+  handleVersioned(ipcMain, 'dialog:openFiles', async (_event, { title } = {}) => {
+    const localizedTitle = typeof title === 'string' ? title.trim().slice(0, 120) : ''
     const result = await dialog.showOpenDialog(getMainWindow(), {
       properties: ['openFile', 'multiSelections'],
-      title: 'Select Files',
+      title: localizedTitle || 'Select Files',
     })
     if (result.canceled || result.filePaths.length === 0) return []
     return result.filePaths
@@ -191,27 +229,13 @@ export function registerMainProcessIpcHandlers({
     return { ok: true, path: validation.path }
   })
 
-  handleVersioned(ipcMain, 'shell:showOpenContainingFolderMenu', async (event, folderPath) => {
+  // A web page from a project opens in the system's default app for it, normally the browser.
+  handleVersioned(ipcMain, 'shell:openProjectPage', async (_event, filePath) => {
     const allowedProjectPaths = listProjects().map((project) => String(project?.path || '').trim()).filter(Boolean)
-    const validation = await validateOpenDirectoryPath(folderPath, allowedProjectPaths)
+    const validation = await validateOpenProjectPagePath(filePath, allowedProjectPaths)
     if (!validation.ok) return validation
-
-    const browserWindow = BrowserWindow.fromWebContents(event.sender)
-    if (!browserWindow) return { ok: false, error: 'window_not_found' }
-
-    const menu = Menu.buildFromTemplate([
-      {
-        label: 'Open containing folder',
-        click: async () => {
-          const openError = await shell.openPath(validation.path)
-          if (openError) {
-            console.warn(`[shell] failed to open containing folder: ${String(openError)}`)
-          }
-        },
-      },
-    ])
-    menu.popup({ window: browserWindow })
-    return { ok: true, path: validation.path }
+    const openError = await shell.openPath(validation.path)
+    return openError ? { ok: false, error: String(openError) } : { ok: true, path: validation.path }
   })
 
   // Open a URL in the default OS browser
@@ -252,28 +276,6 @@ export function registerMainProcessIpcHandlers({
     }
   })
 
-  // Git status for the header bar — branch name and working-tree diff stat.
-  // Resolve the git global user name for welcome-screen personalisation.
-  handleVersioned(ipcMain, 'system:getGitUserName', async () => {
-    try {
-      const { execFile } = await import('node:child_process')
-      return new Promise((resolve) => {
-        execFile('git', ['config', '--global', 'user.name'], { timeout: 3000 }, (err, stdout) => {
-          if (err) return resolve('')
-          resolve(String(stdout || '').trim())
-        })
-      })
-    } catch {
-      return ''
-    }
-  })
-
-
-  registerAttachmentOpenHandler({
-    ipcMain,
-    attachmentTempDir,
-    openPath: (filePath) => shell.openPath(filePath),
-  })
   return {
     ...terminalSessionHandlers,
     chatRunRegistry,

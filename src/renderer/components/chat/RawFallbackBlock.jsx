@@ -6,7 +6,7 @@ export default function RawFallbackBlock({
 }) {
   const content = String(text ?? '')
   if (!content) return null
-  const showDevLabel = !!import.meta?.env?.DEV
+  const showDevLabel = !!import.meta.env.DEV
 
   return (
     <div className="my-2 overflow-hidden rounded-xl border border-raw-fallback-border bg-raw-fallback-surface">

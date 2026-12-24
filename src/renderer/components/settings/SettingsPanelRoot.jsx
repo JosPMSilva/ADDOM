@@ -13,7 +13,6 @@ import {
   COMPLIANCE_MODE_WARN_ONLY,
   normalizeComplianceMode,
 } from '../../../common/compliance/compliance-settings.mjs'
-import { normalizePermissionMode } from '../../../common/chat/permission-mode.mjs'
 import {
   SETTINGS_NAV_GROUPS,
   localizeSettingsNavGroups,
@@ -23,18 +22,15 @@ import {
 import {
   buildSettingsCategories,
   buildActiveSettingsSections,
-  SettingsInstructionsModal,
 } from './SettingsPanelSections.jsx'
-import { savePermissionModeSelection } from '../permission-mode-persistence.mjs'
+import SettingsInstructionsModal from '../SettingsInstructionsModal.jsx'
 import SettingsPanelContent from './SettingsPanelContent.jsx'
 import SettingsExportPreflightModal from './SettingsExportPreflightModal.jsx'
 import SettingsImportThreadModal from './SettingsImportThreadModal.jsx'
 import useSettingsPanelDataManagement from './use-settings-panel-data-management.mjs'
 import useSettingsOpenAIAssetsMcp from './use-settings-openai-assets-mcp.mjs'
 import {
-  DEFAULT_ANTHROPIC_RUNTIME_SETTINGS,
   DEFAULT_OPENAI_RUNTIME_SETTINGS,
-  normalizeAnthropicRuntimeSettingsForUi,
   normalizeOpenAIRuntimeSettingsForUi,
   readSettingsPanelActiveCategoryId,
   writeSettingsPanelActiveCategoryId,
@@ -60,6 +56,7 @@ import {
   DEFAULT_TERMINAL_SETTINGS,
   normalizeTerminalSettings,
 } from '../../../common/terminal/terminal-settings.mjs'
+import { normalizeBrowserSettings } from '../../../common/browser/browser-settings.mjs'
 import { runConfirmedSettingsUpdateInstall } from './settings-update-install-action.mjs'
 
 function mergeOpenAIMcpServersIntoRuntimeSettings(runtimeSettings = {}, openAIMcpServers = []) {
@@ -82,7 +79,6 @@ function buildSettingsDraftBootstrap(coreSettings = null, openAIMcpServers = [])
     ? coreSettings
     : readInitialSettingsPanelDrafts()
   return {
-    systemPromptAppendix: String(sourceSettings?.systemPromptAppendix ?? ''),
     moaRoles: Array.isArray(sourceSettings?.moaRoles) ? sourceSettings.moaRoles : [],
     agentSettings: normalizeAgentSettings(sourceSettings?.agentSettings),
     uiScalingSettings: normalizeUiScalingSettings(
@@ -93,9 +89,6 @@ function buildSettingsDraftBootstrap(coreSettings = null, openAIMcpServers = [])
     ),
     chatTypographySettings: normalizeChatTypographySettings(
       sourceSettings?.chatTypographySettings || sourceSettings?.chatTypography || DEFAULT_CHAT_TYPOGRAPHY_SETTINGS,
-    ),
-    anthropicRuntimeSettings: normalizeAnthropicRuntimeSettingsForUi(
-      sourceSettings?.anthropicRuntimeSettings || sourceSettings?.providerRuntimeSettings?.anthropic || DEFAULT_ANTHROPIC_RUNTIME_SETTINGS,
     ),
     openaiRuntimeSettings: mergeOpenAIMcpServersIntoRuntimeSettings(
       sourceSettings?.openaiRuntimeSettings || sourceSettings?.providerRuntimeSettings?.openai || DEFAULT_OPENAI_RUNTIME_SETTINGS,
@@ -113,7 +106,6 @@ export default function SettingsPanelRoot() {
   const {
     projectFolder,
     permissionMode,
-    setPermissionMode,
     modelCatalogVisibility,
     settingsTarget,
     clearSettingsTarget,
@@ -121,7 +113,6 @@ export default function SettingsPanelRoot() {
   } = useAppStore(useShallow((s) => ({
     projectFolder: s.projectFolder,
     permissionMode: s.permissionMode,
-    setPermissionMode: s.setPermissionMode,
     modelCatalogVisibility: s.modelCatalogVisibility,
     settingsTarget: s.settingsTarget,
     clearSettingsTarget: s.clearSettingsTarget,
@@ -153,7 +144,6 @@ export default function SettingsPanelRoot() {
     initialSettingsDrafts?.openaiRuntimeSettings?.hostedToolConfig?.mcp?.servers || [],
   ))
   const [instructionsOpen, setInstructionsOpen] = useState(false)
-  const [systemPromptAppendix, setSystemPromptAppendix] = useState(initialSettingsDrafts.systemPromptAppendix)
   const [moaRoles, setMoaRoles] = useState(initialSettingsDrafts.moaRoles)
   const [agentSettings, setAgentSettings] = useState(() => normalizeAgentSettings(initialSettingsDrafts.agentSettings))
   const [uiScalingSettings, setUiScalingSettings] = useState(
@@ -171,9 +161,6 @@ export default function SettingsPanelRoot() {
     ),
     [coreSettings?.complianceMode, initialSettingsDrafts.complianceMode],
   )
-  const [anthropicRuntimeSettings, setAnthropicRuntimeSettings] = useState(
-    () => normalizeAnthropicRuntimeSettingsForUi(initialSettingsDrafts.anthropicRuntimeSettings || DEFAULT_ANTHROPIC_RUNTIME_SETTINGS),
-  )
   const [openaiRuntimeSettings, setOpenAIRuntimeSettings] = useState(
     () => normalizeOpenAIRuntimeSettingsForUi(initialSettingsDrafts.openaiRuntimeSettings || DEFAULT_OPENAI_RUNTIME_SETTINGS),
   )
@@ -188,7 +175,6 @@ export default function SettingsPanelRoot() {
   const updateStatus = updatePresentation.status
   const updateInfo = updatePresentation.info
   const updatePct = updatePresentation.percent
-  const [permissionModeChangePending, setPermissionModeChangePending] = useState(false)
   const [activeCategoryId, setActiveCategoryId] = useState(readSettingsPanelActiveCategoryId)
   const backgroundToneRestartAlertShownRef = useRef(false)
   const commandSafety = useMemo(
@@ -205,13 +191,11 @@ export default function SettingsPanelRoot() {
     syncedOpenAIMcpServersSignatureRef.current = openAIMcpServersSignature
     const nextDrafts = buildSettingsDraftBootstrap(coreSettings, openAIMcpServers)
     startTransition(() => {
-      setSystemPromptAppendix(nextDrafts.systemPromptAppendix)
       setMoaRoles(nextDrafts.moaRoles)
       setAgentSettings(nextDrafts.agentSettings)
       setUiScalingSettings(nextDrafts.uiScalingSettings)
       setBackgroundToneSettings(nextDrafts.backgroundToneSettings)
       setChatTypographySettings(nextDrafts.chatTypographySettings)
-      setAnthropicRuntimeSettings(nextDrafts.anthropicRuntimeSettings)
       setOpenAIRuntimeSettings(nextDrafts.openaiRuntimeSettings)
     })
   }, [coreSettings, openAIMcpServers, openAIMcpServersSignature])
@@ -254,37 +238,6 @@ export default function SettingsPanelRoot() {
       install: () => useUpdateStore.getState().installUpdate(),
     })
   }, [t, updateSnapshot.version])
-  const handlePermissionModeChange = useCallback(async (nextMode) => {
-    if (permissionModeChangePending) return
-    const normalizedMode = normalizePermissionMode(nextMode)
-    if (normalizedMode === permissionMode) return
-
-    setPermissionModeChangePending(true)
-    try {
-      const result = await savePermissionModeSelection({
-        nextMode: normalizedMode,
-        currentPermissionMode: permissionMode,
-        settingsApi: window?.addom?.settings ?? null,
-      })
-      setPermissionMode(result.permissionMode)
-      if (result.status === 'failed') {
-        await requestAppAlert({
-          title: t('settings:alerts.executionModeSaveFailed.title', { defaultValue: 'Execution Mode Save Failed' }),
-          message: t('settings:alerts.executionModeSaveFailed.message', {
-            defaultValue: 'ADDOM could not persist the selected permission mode. The UI was reset to the last saved value.',
-          }),
-          tone: 'danger',
-        })
-      }
-    } finally {
-      setPermissionModeChangePending(false)
-    }
-  }, [permissionMode, permissionModeChangePending, setPermissionMode, t])
-  const handleSaveSystemPromptAppendix = useCallback((nextValue) => {
-    const normalized = String(nextValue ?? '')
-    setSystemPromptAppendix(normalized)
-    window.addom.settings.set({ systemPromptAppendix: normalized }).catch(() => { })
-  }, [])
   const showSettingsAlert = useCallback((title, message, tone = 'neutral') => (
       requestAppAlert({ title, message, tone })
   ), [])
@@ -292,6 +245,7 @@ export default function SettingsPanelRoot() {
     appearanceSettings,
     resolvedAppearance,
     handleAppearanceModeChange,
+    handleAppearancePatch,
   } = useAppearanceSettingsController({
     coreSettings,
     initialAppearanceSettings: initialSettingsDrafts.appearanceSettings,
@@ -351,24 +305,17 @@ export default function SettingsPanelRoot() {
     importThreadBusy,
     importThreadJson,
     localDataSummary,
-    providerBudgetSummary,
-    toolResultSpilloverSummary,
     localDataActionBusy,
     setExportPreserveCitations,
     setExportStrictConfirmed,
     setImportThreadJson,
     handleDeleteApiKeysNow,
     handleResetLocalDataAndRestart,
-    handleRefreshProviderBudgetSummary,
-    handleCleanupProviderBudgetProfiles,
-    handleResetProviderBudgetProfiles,
-    handleRefreshToolResultSpilloverSummary,
-    handleCleanupToolResultSpillover,
-    handleResetToolResultSpillover,
     handleExportCurrentThread,
     handleCancelExportPreflight,
     handleConfirmExportPreflight,
     handleOpenImportThreadModal,
+    handleChooseImportFile,
     handleCancelImportThreadModal,
     handleConfirmImportThreadModal,
   } = useSettingsPanelDataManagement({
@@ -381,16 +328,6 @@ export default function SettingsPanelRoot() {
     requestAppConfirm,
     showSettingsAlert,
   })
-  const handleOpenAIRuntimeSettingsChange = useCallback((nextSettings) => {
-    const normalized = normalizeOpenAIRuntimeSettingsForUi(nextSettings)
-    setOpenAIRuntimeSettings(normalized)
-    window.addom.settings.setProviderRuntimeSettings('openai', normalized).catch(() => { })
-  }, [])
-  const handleAnthropicRuntimeSettingsChange = useCallback((nextSettings) => {
-    const normalized = normalizeAnthropicRuntimeSettingsForUi(nextSettings)
-    setAnthropicRuntimeSettings(normalized)
-    window.addom.settings.setProviderRuntimeSettings('anthropic', normalized).catch(() => { })
-  }, [])
   const flushPendingModelCatalogVisibilityPersist = useCallback(() => {
     const pending = pendingModelCatalogVisibilityRef.current
     if (!pending) return
@@ -465,8 +402,10 @@ export default function SettingsPanelRoot() {
     })
   }, [persistUiScalingSettings, uiScalingSettings])
   const handleUiScalingScaleChange = useCallback((nextScale) => {
+    // Choosing a density means a fixed size instead of matching the display.
     persistUiScalingSettings({
       ...uiScalingSettings,
+      mode: 'manual',
       scale: nextScale,
     })
   }, [persistUiScalingSettings, uiScalingSettings])
@@ -524,7 +463,11 @@ export default function SettingsPanelRoot() {
           || typeof persistedSettings !== 'object'
           || !Object.prototype.hasOwnProperty.call(persistedSettings, 'backgroundTone')
         )
-        if (missingBackgroundTone || persistedBackgroundTone.tone !== normalized.tone) {
+        if (
+          missingBackgroundTone
+          || persistedBackgroundTone.tone !== normalized.tone
+          || persistedBackgroundTone.lightTone !== normalized.lightTone
+        ) {
           showBackgroundToneRestartAlert()
         }
       })
@@ -577,12 +520,18 @@ export default function SettingsPanelRoot() {
       terminal: source,
     }).catch(() => { })
   }, [])
+  const browserSettings = useMemo(() => normalizeBrowserSettings(coreSettings?.browser), [coreSettings?.browser])
+  const handleBrowserSettingsChange = useCallback((nextPatch = {}) => {
+    window.addom.settings.set({ browser: nextPatch && typeof nextPatch === 'object' ? nextPatch : {} }).catch(() => { })
+  }, [])
   const categories = useMemo(() => buildSettingsCategories({
     t,
     openaiRuntimeSettings,
+    providers,
   }), [
     t,
     openaiRuntimeSettings,
+    providers,
   ])
   const categoriesById = useMemo(
     () => Object.fromEntries(categories.map((category) => [category.id, category])),
@@ -634,8 +583,6 @@ export default function SettingsPanelRoot() {
     projectFolder,
     uiLocale,
     handleUiLocaleChange,
-    systemPromptAppendix,
-    handleSaveSystemPromptAppendix,
     updateStatus,
     updateInfo,
     updatePct,
@@ -651,10 +598,13 @@ export default function SettingsPanelRoot() {
     appearanceSettings,
     resolvedAppearance,
     handleAppearanceModeChange,
+    handleAppearancePatch,
     backgroundToneSettings,
     handleBackgroundToneChange,
     terminalSettings,
     handleTerminalSettingsChange,
+    browserSettings,
+    handleBrowserSettingsChange,
     chatTypographySettings,
     handleChatTypographyScaleChange,
     handleResetChatTypographyScale,
@@ -673,13 +623,8 @@ export default function SettingsPanelRoot() {
     handleDeleteOpenAIProjectVectorStore,
     handleModelCatalogVisibilityChange,
     permissionMode,
-    permissionModeChangePending,
-    handlePermissionModeChange,
     commandSafety,
-    anthropicRuntimeSettings,
-    handleAnthropicRuntimeSettingsChange,
     openaiRuntimeSettings,
-    handleOpenAIRuntimeSettingsChange,
     moaRoles,
     setMoaRoles,
     agentSettings,
@@ -688,47 +633,37 @@ export default function SettingsPanelRoot() {
     activeProjectId,
     activeThreadId,
     localDataSummary,
-    providerBudgetSummary,
-    toolResultSpilloverSummary,
     localDataActionBusy,
     handleExportCurrentThread,
     handleImportThread: handleOpenImportThreadModal,
-    handleRefreshProviderBudgetSummary,
-    handleCleanupProviderBudgetProfiles,
-    handleResetProviderBudgetProfiles,
-    handleRefreshToolResultSpilloverSummary,
-    handleCleanupToolResultSpillover,
-    handleResetToolResultSpillover,
     handleDeleteApiKeysNow,
     handleResetLocalDataAndRestart,
   }), [
     t,
     activeCategory?.id, setInstructionsOpen,
-    projectFolder, uiLocale, handleUiLocaleChange, systemPromptAppendix, handleSaveSystemPromptAppendix,
+    projectFolder, uiLocale, handleUiLocaleChange,
     updateStatus, updateInfo, updatePct, handleCheckUpdate, handleDownloadUpdate, handleInstallUpdate, appVersion,
     uiScale, uiScalingSettings, handleUiScalingModeChange, handleUiScalingScaleChange, handleResetUiScaling,
-    appearanceSettings, resolvedAppearance, handleAppearanceModeChange,
+    appearanceSettings, resolvedAppearance, handleAppearanceModeChange, handleAppearancePatch,
     backgroundToneSettings, handleBackgroundToneChange,
     terminalSettings, handleTerminalSettingsChange,
+    browserSettings, handleBrowserSettingsChange,
     chatTypographySettings, handleChatTypographyScaleChange, handleResetChatTypographyScale,
     providers, setKeyForProvider, setAuthMethodForProvider, deleteKeyForProvider, openAIProjectAssets, openAIAssetsBusy, modelCatalogVisibility, handleRefreshOpenAIProjectAssets,
     handleEnsureOpenAIProjectVectorStore, handleUploadOpenAIFiles, handleAttachOpenAIProjectFiles, handleRemoveOpenAIProjectAsset,
     handleDeleteOpenAIProjectVectorStore, handleModelCatalogVisibilityChange,
-    permissionMode, permissionModeChangePending, handlePermissionModeChange, commandSafety,
-    anthropicRuntimeSettings, handleAnthropicRuntimeSettingsChange,
-    openaiRuntimeSettings, handleOpenAIRuntimeSettingsChange,
+    permissionMode, commandSafety,
+    openaiRuntimeSettings,
     moaRoles, setMoaRoles, agentSettings, setAgentSettings,
-    roleTemplates, activeProjectId, activeThreadId, localDataSummary, providerBudgetSummary, toolResultSpilloverSummary, localDataActionBusy,
+    roleTemplates, activeProjectId, activeThreadId, localDataSummary, localDataActionBusy,
     handleExportCurrentThread, handleOpenImportThreadModal,
-    handleRefreshProviderBudgetSummary, handleCleanupProviderBudgetProfiles, handleResetProviderBudgetProfiles,
-    handleRefreshToolResultSpilloverSummary, handleCleanupToolResultSpillover, handleResetToolResultSpillover,
     handleDeleteApiKeysNow, handleResetLocalDataAndRestart,
   ])
   const navGroups = useMemo(() => localizeSettingsNavGroups(t, SETTINGS_NAV_GROUPS), [t])
 
   return (
     <div className="flex flex-col h-full min-h-0" data-ui="settings-shell">
-      <div className="flex min-h-[52px] shrink-0 items-center border-b border-surface-border/60 px-4">
+      <div data-surface-region="header" className="flex min-h-panel-header shrink-0 items-center border-b border-divider px-4">
         <h2 className="flex items-center gap-2 text-[13px] font-semibold text-text-primary">
           <Icon name="gear-six" className="text-[15px] text-text-muted" />
           {t('core:settings.title', { defaultValue: 'Settings' })}
@@ -762,6 +697,7 @@ export default function SettingsPanelRoot() {
         busy={importThreadBusy}
         importJson={importThreadJson}
         onImportJsonChange={setImportThreadJson}
+        onChooseFile={handleChooseImportFile}
         onCancel={handleCancelImportThreadModal}
         onConfirm={handleConfirmImportThreadModal}
       />

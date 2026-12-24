@@ -1,4 +1,4 @@
-const WRITE_TOOL_NAMES = new Set(['write_file', 'apply_patch', 'create_directory'])
+const WRITE_TOOL_NAMES = new Set(['write_file', 'edit_file', 'apply_patch', 'create_directory'])
 const EXECUTE_TOOL_NAMES = new Set([
   'run_command',
   'shell',

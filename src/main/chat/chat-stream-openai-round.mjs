@@ -1,13 +1,9 @@
-import { COMPACTION_MODES } from './continuity/compaction-mode-contract.mjs'
-import { applyCompactionDiagnostics } from '../../common/chat/compaction-diagnostics.mjs'
-import { buildCompactionUsageRefreshPayload } from './chat-compaction-usage-refresh.mjs'
-import { emitOpenAICompactionEvent } from './chat-stream-precall-compaction-helpers.mjs'
-import {
-  buildOpenAIRequestContextSnapshot,
-  resolveOpenAIRequestContextCompaction,
-} from '../api-clients/openai-request-context-compaction.mjs'
+import { outputLimitMetadata } from '../../common/chat/output-limit-stop.mjs'
+import { isRefusedStop, REPLY_REFUSED } from '../../common/chat/refused-reply.mjs'
+import { buildAssistantHistoryParts } from '../api-clients/ai-provider.mjs'
 import { buildCanonicalFinalDocument } from '../../common/chat/final-document-contract.mjs'
 import { commitProjectedTimelineEvent } from './canonical-root-event-writer.mjs'
+import { collectDelegationCompletionFailures } from '../../common/chat/delegation-completion.mjs'
 
 export function createOpenAIResponseMetaEmitter({
   activeProjectId = '',
@@ -23,7 +19,6 @@ export function createOpenAIResponseMetaEmitter({
   toolsetHash = '',
   systemPromptHash = '',
   continuitySignature = '',
-  getLastCompactionId = () => '',
   send = () => {},
   persistTimelineEvent = () => {},
   upsertOpenAIThreadState = () => {},
@@ -32,107 +27,7 @@ export function createOpenAIResponseMetaEmitter({
     const requestContextUsed = extraMeta?.requestContextUsed && typeof extraMeta.requestContextUsed === 'object'
       ? extraMeta.requestContextUsed
       : openAIContinuation
-    const requestCompaction = resolveOpenAIRequestContextCompaction(requestContextUsed)
-    const effectiveCompactionStrategy = requestCompaction.requestedCompactionMode || COMPACTION_MODES.NONE
-    const effectiveServerSideCompactionThresholdTokens = Number(
-      requestCompaction.providerTruncationThresholdTokens
-      || providerRuntimeSettings?.openai?.serverSideCompactionThresholdTokens
-      || 0,
-    ) || 0
-    const accountAuth = String(responseMeta?.authMethod || '').trim().toLowerCase() === 'account'
-    const effectiveServerSideCompactionEnabled = !accountAuth && (effectiveCompactionStrategy === COMPACTION_MODES.PROVIDER_TRUNCATION
-      || (
-        providerRuntimeSettings?.openai?.useServerSideCompaction === true
-        && effectiveServerSideCompactionThresholdTokens > 0
-      ))
-    const effectiveCompactionTransport = accountAuth
-      ? COMPACTION_MODES.CODEX_THREAD_COMPACTION
-      : (effectiveServerSideCompactionEnabled ? 'responses_server_compaction' : COMPACTION_MODES.NONE)
-    const accountAutoCompactionTokenLimit = Number(
-      providerRuntimeSettings?.openai?.codexAutoThreadCompactionTokenLimit || 0
-    ) || 0
-    const accountAutoCompactionMode = (
-      accountAuth
-      && providerRuntimeSettings?.openai?.codexAutoThreadCompactionEnabled === true
-      && accountAutoCompactionTokenLimit > 0
-    ) ? 'custom_threshold' : 'native_default'
-    const accountAutoCompactionEnabled = accountAuth
-    const accountAutoCompactionPromptConfigured = (
-      accountAuth
-      && String(providerRuntimeSettings?.openai?.codexAutoThreadCompactionInstructions || '').trim().length > 0
-    )
-    const accountCompaction = responseMeta?.accountCompaction && typeof responseMeta.accountCompaction === 'object'
-      ? responseMeta.accountCompaction
-      : null
-    const accountCompactionIds = Array.isArray(accountCompaction?.itemIds)
-      ? accountCompaction.itemIds.map((value) => String(value || '').trim()).filter(Boolean)
-      : []
-    const accountCompactionApplied = accountCompaction?.completed === true && accountCompactionIds.length > 0
-    const contextCompactionGeneration = Math.max(0, Number(
-      responseMeta?.contextCompactionGeneration
-      ?? openAIContinuation?.accountContextCompactionGeneration
-      ?? openAIContinuation?.state?.metadata?.accountContextCompactionGeneration
-      ?? 0,
-    ) || 0)
     const transportMode = String(responseMeta?.transportMode || 'responses_stream').trim().toLowerCase() || 'responses_stream'
-    const accountCompactionUsageRefreshPayload = accountCompactionApplied
-      ? buildCompactionUsageRefreshPayload({
-          threadId: activeThreadId,
-          turnId: activeTurnId,
-          usage: {},
-          modelLimit: responseMeta?.inputLimitTokens ?? null,
-          remainingContextTokens: (
-            responseMeta?.remainingContextTokens
-            ?? responseMeta?.contextRemainingTokens
-            ?? responseMeta?.remainingTokens
-          ),
-          threadOccupancyTokens: (
-            responseMeta?.threadOccupancyTokens
-            ?? responseMeta?.contextOccupancyTokens
-            ?? responseMeta?.occupancyTokens
-          ),
-          strategy: COMPACTION_MODES.CODEX_THREAD_COMPACTION,
-          scope: 'thread_reset',
-          compactionSource: 'provider',
-          status: 'applied',
-          authMethod: responseMeta?.authMethod,
-          transportMode,
-          providerUsageSemantics: responseMeta?.providerUsageSemantics || '',
-          accountBridgeThreadId: responseMeta?.accountBridgeThreadId || '',
-          accountBridgeTurnId: responseMeta?.accountBridgeTurnId || '',
-          contextCompactionGeneration,
-        })
-      : null
-    const autoCompactionIds = Array.isArray(responseMeta?.autoCompactionIds)
-      ? responseMeta.autoCompactionIds.map((value) => String(value || '').trim()).filter(Boolean)
-      : []
-    const effectiveAutoCompactionIds = autoCompactionIds.length > 0 ? autoCompactionIds : accountCompactionIds
-    const autoCompactionApplied = (
-      responseMeta?.autoCompactionApplied === true
-      || autoCompactionIds.length > 0
-      || accountCompactionApplied
-    )
-    const pendingProviderTruncationResume = (
-      effectiveCompactionStrategy === COMPACTION_MODES.PROVIDER_TRUNCATION
-      && autoCompactionApplied
-    )
-      ? {
-          eventType: 'provider_truncation',
-          eventPhase: 'resumed_after',
-          source: 'provider',
-          confidence: 'explicit',
-          providerId: 'openai',
-          turnId: String(activeTurnId || ''),
-          responseId: String(responseMeta?.responseId || ''),
-          compactionIds: effectiveAutoCompactionIds,
-          detectedAt: Date.now(),
-        }
-      : null
-    const accountBridgeThreadId = String(responseMeta?.accountBridgeThreadId || '').trim()
-    const accountBridgeProjectFolder = String(responseMeta?.accountBridgeProjectFolder || '').trim()
-    const accountDynamicToolSignature = String(responseMeta?.accountDynamicToolSignature || '').trim()
-    const accountDelegationBackend = String(responseMeta?.accountDelegationBackend || '').trim().toLowerCase()
-    const accountCollaborationModeId = String(responseMeta?.accountCollaborationModeId || '').trim()
     const continuityEpoch = Math.max(
       1,
       Number(
@@ -156,91 +51,6 @@ export function createOpenAIResponseMetaEmitter({
       || openAIContinuation?.modelSignature
       || '',
     ).trim()
-    const latestCodexThreadCompaction = accountCompactionApplied
-      ? {
-          eventType: 'codex_thread_compaction',
-          eventPhase: 'applied',
-          source: 'provider',
-          confidence: 'explicit',
-          providerId: 'openai',
-          turnId: String(activeTurnId || ''),
-          responseId: String(responseMeta?.responseId || ''),
-          compactionIds: accountCompactionIds,
-          detectedAt: Date.now(),
-        }
-      : null
-    const threadStateMetadata = {
-      ...(pendingProviderTruncationResume ? { pendingProviderTruncationResume } : {}),
-      ...(latestCodexThreadCompaction ? { latestCodexThreadCompaction } : {}),
-      ...(accountBridgeThreadId ? { accountBridgeThreadId } : {}),
-      ...(accountBridgeProjectFolder ? { accountBridgeProjectFolder } : {}),
-      ...(accountDynamicToolSignature ? { accountDynamicToolSignature } : {}),
-      ...(accountDelegationBackend ? { accountDelegationBackend } : {}),
-      ...(accountCollaborationModeId ? { accountCollaborationModeId } : {}),
-      ...(accountAuth ? { accountContextCompactionGeneration: contextCompactionGeneration } : {}),
-    }
-    const lastCompactionId = String(getLastCompactionId() || effectiveAutoCompactionIds[0] || '')
-    const responseCompactionEvent = (
-      effectiveCompactionStrategy === COMPACTION_MODES.PROVIDER_TRUNCATION
-      && autoCompactionApplied
-    )
-      ? {
-          compactionEventType: 'provider_truncation',
-          compactionEventPhase: 'applied',
-          compactionEventOccurred: true,
-        }
-      : (accountCompactionApplied
-        ? {
-            selectedCompactionMode: COMPACTION_MODES.CODEX_THREAD_COMPACTION,
-            candidateCompactionModes: [COMPACTION_MODES.CODEX_THREAD_COMPACTION, COMPACTION_MODES.LOCAL_SUMMARY],
-            compactionEventType: 'codex_thread_compaction',
-            compactionEventPhase: 'applied',
-            compactionEventOccurred: true,
-            strategy: accountCompactionUsageRefreshPayload?.compactionStrategy,
-            scope: accountCompactionUsageRefreshPayload?.compactionScope,
-            compactionSource: accountCompactionUsageRefreshPayload?.compactionSource,
-            usageRefreshState: accountCompactionUsageRefreshPayload?.usageRefreshState,
-            remainingContextTokens: accountCompactionUsageRefreshPayload?.contextRemainingTokens,
-            threadOccupancyTokens: accountCompactionUsageRefreshPayload?.threadOccupancyTokens,
-            estimatedAfterTokens: accountCompactionUsageRefreshPayload?.estimatedOccupancyTokens,
-            modelLimit: accountCompactionUsageRefreshPayload?.modelLimit,
-          }
-        : {})
-    const compactionDiagnostics = applyCompactionDiagnostics({}, {
-      ...requestCompaction,
-      ...responseCompactionEvent,
-    })
-    if (accountCompactionApplied) {
-      emitOpenAICompactionEvent({
-        send,
-        persistTimelineEvent,
-        threadId: activeThreadId,
-        turnId: activeTurnId,
-        providerId: String(providerId || ''),
-        model: String(model ?? ''),
-        status: 'applied',
-        mode: 'automatic',
-        reason: 'compacted',
-        compactionId: String(effectiveAutoCompactionIds[0] || ''),
-        selectedCompactionMode: COMPACTION_MODES.CODEX_THREAD_COMPACTION,
-        candidateCompactionModes: [COMPACTION_MODES.CODEX_THREAD_COMPACTION, COMPACTION_MODES.LOCAL_SUMMARY],
-        compactionEventType: 'codex_thread_compaction',
-        compactionEventPhase: 'applied',
-        compactionEventOccurred: true,
-        strategy: accountCompactionUsageRefreshPayload?.compactionStrategy,
-        scope: accountCompactionUsageRefreshPayload?.compactionScope,
-        compactionSource: accountCompactionUsageRefreshPayload?.compactionSource,
-        usageRefreshState: accountCompactionUsageRefreshPayload?.usageRefreshState,
-        remainingContextTokens: accountCompactionUsageRefreshPayload?.contextRemainingTokens,
-        threadOccupancyTokens: accountCompactionUsageRefreshPayload?.threadOccupancyTokens,
-        estimatedAfterTokens: accountCompactionUsageRefreshPayload?.estimatedOccupancyTokens,
-        modelLimit: accountCompactionUsageRefreshPayload?.modelLimit,
-        accountBridgeThreadId,
-        accountBridgeTurnId: String(responseMeta?.accountBridgeTurnId || ''),
-        contextCompactionGeneration,
-        emitLifecycleExpansion: false,
-      })
-    }
     try {
       upsertOpenAIThreadState({
         threadId: activeThreadId,
@@ -257,7 +67,6 @@ export function createOpenAIResponseMetaEmitter({
         continuityReducerVersion,
         modeSignature,
         modelSignature,
-        lastCompactionId,
         chainValid: extraMeta?.chainValid === false
           ? false
           : !!String(responseMeta?.responseId || '').trim(),
@@ -266,7 +75,6 @@ export function createOpenAIResponseMetaEmitter({
             ? ''
             : 'missing_response_id'
         ),
-        metadata: threadStateMetadata,
       })
     } catch {
       // Best-effort continuity scaffolding only.
@@ -279,27 +87,18 @@ export function createOpenAIResponseMetaEmitter({
       model: String(model ?? ''),
       continuityMode: providerRuntimeSettings?.openai?.continuityMode || 'local_first_hybrid',
       promptCachingEnabled: providerRuntimeSettings?.openai?.promptCachingEnabled !== false,
-      compactionStrategy: effectiveCompactionStrategy,
-      effectiveCompactionTransport,
-      serverSideCompactionEnabled: effectiveServerSideCompactionEnabled,
-      serverSideCompactionThresholdTokens: effectiveServerSideCompactionThresholdTokens,
       transportMode,
-      hostedToolIds: openaiHostedToolIds,
-      previousResponseIdUsed: String(requestContextUsed?.previousResponseId || ''),
+      // The request as the adapter sent it: the continuation it chained from (none when the
+      // adapter dropped it for a new turn) and every hosted tool, tool_search included.
+      hostedToolIds: Array.from(new Set([...openaiHostedToolIds, ...(Array.isArray(responseMeta?.hostedToolIdsSent) ? responseMeta.hostedToolIdsSent : [])])),
+      previousResponseIdUsed: String((responseMeta && 'previousResponseIdSent' in responseMeta
+        ? responseMeta.previousResponseIdSent : requestContextUsed?.previousResponseId) || ''),
       chainInvalidReason: String(
         extraMeta?.chainInvalidReason
         || openAIContinuation?.invalidReason
         || ''
       ),
       storeEnabled: shouldStoreOpenAIState,
-      lastCompactionId,
-      accountAutoCompactionEnabled,
-      accountAutoCompactionMode,
-      accountAutoCompactionTokenLimit,
-      accountAutoCompactionPromptConfigured,
-      ...compactionDiagnostics,
-      autoCompactionApplied,
-      autoCompactionIds: effectiveAutoCompactionIds,
       ...responseMeta,
     }
     commitProjectedTimelineEvent({
@@ -335,6 +134,7 @@ export async function maybeQueueOpenAIBackgroundTurn({
   emitOpenAIResponseMeta = () => {},
   rollingUsage = {},
   modelContext = {},
+  contextBudget = null,
   promptOccupancyEstimateTokens = 0,
   promptOccupancyEstimateConfidence = 'rough_estimate',
   promptOccupancyEstimateMethod = 'history_estimate',
@@ -348,13 +148,7 @@ export async function maybeQueueOpenAIBackgroundTurn({
   turnReasoningSegments = [],
   turnToolResults = [],
   userMessage = '',
-  continuityRuntime = null,
   mode = '',
-  memoryCompressionEnabled = false,
-  memoryCompressionThreshold = 0,
-  memoryCompressionCooldownMs = 0,
-  memoryCompressionMaxPerHour = 0,
-  memoryCompressionMinNewLogs = 0,
   loop,
   isAbortError = () => false,
   runPostTurnTasks = () => {},
@@ -375,11 +169,14 @@ export async function maybeQueueOpenAIBackgroundTurn({
     history,
     {
       ...options,
+      contextBudget: contextBudget || { modelWindowTokens: modelContext.limitTokens,
+        outputReserveTokens: options.maxOutputTokens || modelContext.maxOutputTokens || 0 },
       providerRuntimeSettings: providerRuntimeSettings?.openai,
       requestContext: {
         projectFolder,
         projectId: activeProjectId,
         threadId: activeThreadId,
+        turnId: activeTurnId,
         mode,
         toolNames: Object.keys(tools || {}),
         openai: openAIRequestContextForRound,
@@ -390,7 +187,11 @@ export async function maybeQueueOpenAIBackgroundTurn({
   const backgroundRequestContextUsed = (
     openAIRequestContextForRound && typeof openAIRequestContextForRound === 'object'
   )
-    ? buildOpenAIRequestContextSnapshot(openAIRequestContextForRound)
+    ? {
+      ...(openAIRequestContextForRound.previousResponseId ? { previousResponseId: String(openAIRequestContextForRound.previousResponseId).trim() } : {}),
+      ...(openAIRequestContextForRound.conversationId ? { conversationId: String(openAIRequestContextForRound.conversationId).trim() } : {}),
+      ...(typeof openAIRequestContextForRound.store === 'boolean' ? { store: openAIRequestContextForRound.store } : {}),
+    }
     : null
 
   const backgroundJob = await createOpenAIBackgroundJob({
@@ -405,6 +206,8 @@ export async function maybeQueueOpenAIBackgroundTurn({
     turnId: activeTurnId,
     messageId: activeAssistantMessageId,
     requestContextUsed: backgroundRequestContextUsed,
+    requestContext: backgroundTurn.requestContext || { openai: openAIRequestContextForRound },
+    round,
     onCompleted: async ({ job, payload: backgroundPayload }) => {
       const finalAssistantText = String(backgroundPayload.text || '')
       const backgroundFinalDocument = activeAssistantMessageId
@@ -425,7 +228,7 @@ export async function maybeQueueOpenAIBackgroundTurn({
       const backgroundUsageOutput = asTokenCount(backgroundPayload?.usage?.outputTokens)
       const backgroundUsageReasoning = asTokenCount(backgroundPayload?.usage?.reasoningTokens)
       const backgroundUsageTotal = asTokenCount(backgroundPayload?.usage?.totalTokens)
-        || (backgroundUsageInput + backgroundUsageOutput + backgroundUsageReasoning)
+        || (backgroundUsageInput + backgroundUsageOutput)
       rollingUsage.inputTokens += backgroundUsageInput
       rollingUsage.outputTokens += backgroundUsageOutput
       rollingUsage.reasoningTokens += backgroundUsageReasoning
@@ -436,30 +239,9 @@ export async function maybeQueueOpenAIBackgroundTurn({
         || backgroundUsageTotal > 0
         || backgroundUsageReasoning > 0
       )
-      const backgroundAccountThreadEstimate = (
-        String(providerId || '').trim().toLowerCase() === 'openai'
-        && String(backgroundPayload?.providerResponseMeta?.authMethod || '').trim().toLowerCase() === 'account'
-      )
-      const backgroundAccountProviderWindowTelemetry = backgroundAccountThreadEstimate && (
-        Number.isFinite(Number(backgroundPayload?.providerResponseMeta?.remainingContextTokens))
-        || Number.isFinite(Number(backgroundPayload?.providerResponseMeta?.contextRemainingTokens))
-        || Number.isFinite(Number(backgroundPayload?.providerResponseMeta?.remainingTokens))
-        || Number.isFinite(Number(backgroundPayload?.providerResponseMeta?.threadOccupancyTokens))
-        || Number.isFinite(Number(backgroundPayload?.providerResponseMeta?.contextOccupancyTokens))
-        || Number.isFinite(Number(backgroundPayload?.providerResponseMeta?.occupancyTokens))
-        || Number.isFinite(Number(backgroundPayload?.providerResponseMeta?.threadCumulativeTotalTokens))
-      )
-      if (
-        backgroundProviderUsageAvailable
-        || (
-          backgroundAccountThreadEstimate
-          && (
-            Number(promptOccupancyEstimateTokens || 0) > 0
-            || Number(modelContext?.limitTokens || 0) > 0
-          )
-        )
-      ) {
+      if (backgroundProviderUsageAvailable) {
         const usagePayload = buildChatUsagePayload({
+          model,
           threadId: activeThreadId,
           turnId: activeTurnId,
           providerId,
@@ -484,15 +266,19 @@ export async function maybeQueueOpenAIBackgroundTurn({
           promptOccupancyEstimateMethod,
           rollingUsage,
           round,
-          sourceOverride: backgroundAccountThreadEstimate && !backgroundAccountProviderWindowTelemetry ? 'account_thread_local_estimate' : '',
-          limitProvenanceOverride: backgroundAccountThreadEstimate && !backgroundAccountProviderWindowTelemetry ? 'account_thread_local_estimate' : '',
-          limitPrecisionOverride: backgroundAccountThreadEstimate && !backgroundAccountProviderWindowTelemetry ? 'estimated' : '',
-          occupancySourceOverride: backgroundAccountThreadEstimate && !backgroundAccountProviderWindowTelemetry ? 'thread_local_estimate' : '',
           providerUsageAvailable: backgroundProviderUsageAvailable,
           authMethod: backgroundPayload?.providerResponseMeta?.authMethod,
           transportMode: backgroundPayload?.providerResponseMeta?.transportMode,
         })
         emitUsageEvent({ usagePayload, send, persistTimelineEvent })
+      }
+      if (isRefusedStop(backgroundPayload.stopReason) && typeof commitFailureTurn === 'function') {
+        const message = 'The provider declined this reply.'
+        commitFailureTurn({ message, reason: REPLY_REFUSED,
+          errorMeta: { providerId: String(providerId || ''), model: String(model ?? ''), jobId: job.id } })
+        finalizeOpenAIBackgroundJob(job.id, { failureEventPersisted: true, completionEventPersisted: false,
+          errorCode: REPLY_REFUSED, errorMessage: message })
+        return
       }
       emitReasoningDone({
         send,
@@ -506,7 +292,13 @@ export async function maybeQueueOpenAIBackgroundTurn({
         model: model ?? '',
         turnReasoningSegments,
       })
+      const providerHistoryParts = backgroundPayload.providerReasoningParts?.length
+        ? buildAssistantHistoryParts(finalAssistantText, {
+            providerReasoningParts: backgroundPayload.providerReasoningParts, includeReasoningPart: false,
+          }) : null
+      const limitMeta = outputLimitMetadata(backgroundPayload.stopReason)
       const completedPayload = {
+        ...limitMeta,
         threadId: activeThreadId,
         turnId: activeTurnId,
         messageId: activeAssistantMessageId,
@@ -523,6 +315,7 @@ export async function maybeQueueOpenAIBackgroundTurn({
         stopReason: String(backgroundPayload.stopReason || 'stop'),
         phase: assistantFinalPhase,
         ...(backgroundFinalDocument ? { finalDocument: backgroundFinalDocument } : {}),
+        ...(providerHistoryParts ? { providerHistoryParts } : {}),
         completedAt: Date.now(),
       }
       persistTimelineEvent('background_response_completed', {
@@ -535,22 +328,34 @@ export async function maybeQueueOpenAIBackgroundTurn({
           responseId: String(backgroundPayload?.providerResponseMeta?.responseId || ''),
           model: String(model ?? ''),
           totalTokens: Number(backgroundPayload?.usage?.totalTokens || 0) || 0,
+          ...limitMeta,
         },
       })
       const assistantMeta = {
+        ...limitMeta,
         stopReason: String(backgroundPayload.stopReason || ''),
         providerId: String(providerId ?? ''),
         model: String(model ?? ''),
         phase: assistantFinalPhase,
         ...(activeAssistantMessageId ? { assistantMessageId: activeAssistantMessageId } : {}),
         ...(backgroundFinalDocument ? { finalDocument: backgroundFinalDocument } : {}),
+        ...(providerHistoryParts ? { providerHistoryParts } : {}),
+      }
+      const delegationFailures = collectDelegationCompletionFailures(turnToolResults)
+      const terminalPayload = {
+        status: delegationFailures.failed > 0 ? 'completed_with_errors' : 'ok',
+        reason: 'background_response_completed',
+        providerId: String(providerId || ''),
+        model: String(model || ''),
+        ...limitMeta,
+        ...(delegationFailures.failed > 0 ? { delegationFailures } : {}),
       }
       if (typeof commitFinalTurn === 'function') {
         commitFinalTurn({
           doneChannel: 'chat:background-response-completed',
           donePayload: completedPayload,
           assistantMeta,
-          terminalPayload: { status: 'ok', reason: 'background_response_completed' },
+          terminalPayload,
         })
       } else {
         persistTimelineEvent('assistant_message', {
@@ -559,7 +364,7 @@ export async function maybeQueueOpenAIBackgroundTurn({
           meta: assistantMeta,
         })
         send('chat:background-response-completed', completedPayload)
-        sendTurnState('completed', { status: 'ok', reason: 'background_response_completed' })
+        sendTurnState('completed', terminalPayload)
       }
       finalizeOpenAIBackgroundJob(job.id, {
         completionEventPersisted: true,
@@ -573,19 +378,10 @@ export async function maybeQueueOpenAIBackgroundTurn({
       })
       if (activeThreadId) {
         try {
-          touchProjectUsageByThread(activeThreadId, providerId, model ?? '')
+          touchProjectUsageByThread(activeThreadId, providerId, model ?? '', { keepThreadRoute: true })
         } catch (error) {
           console.warn('[chat-stream-handler] failed to update project usage after background response:', error?.message || error)
         }
-      }
-      try {
-        continuityRuntime?.persistTurnContinuity?.({
-          assistantText: finalAssistantText,
-          toolResults: turnToolResults,
-          userMessage,
-        })
-      } catch (error) {
-        console.warn('[chat-stream-handler] failed to persist background turn continuity:', error?.message || error)
       }
       runPostTurnTasks({
         projectFolder,
@@ -594,11 +390,6 @@ export async function maybeQueueOpenAIBackgroundTurn({
         reasoningSegments: turnReasoningSegments,
         turnToolResults,
         mode,
-        memoryCompressionEnabled,
-        memoryCompressionThreshold,
-        memoryCompressionCooldownMs,
-        memoryCompressionMaxPerHour,
-        memoryCompressionMinNewLogs,
         providerId,
         apiKey,
         model: model ?? '',

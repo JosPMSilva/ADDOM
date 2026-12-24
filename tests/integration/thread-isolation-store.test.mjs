@@ -75,6 +75,39 @@ async function withWorkspaceAndChatStores({
   }
 }
 
+test('new thread replaces an unavailable inherited provider with a usable one', async () => {
+  await withWorkspaceAndChatStores({ workspaceApi: { createThread: async () => ({ thread: { id: 'new_thread' } }) } }, async ({ chatStore, workspaceStore }) => {
+    chatStore.getState().setProviders([
+      { id: 'lmstudio', noKeyRequired: true, localAvailable: false },
+      { id: 'openai', hasCredential: true, defaultModel: 'gpt-5.4' },
+    ])
+    chatStore.getState().setSelectedProvider('lmstudio')
+    workspaceStore.setState({ activeProjectId: 'project' })
+    await workspaceStore.getState().createThread()
+    assert.equal(chatStore.getState().selectedProvider, 'openai')
+    assert.equal(chatStore.getState().selectedModel, 'gpt-5.4')
+  })
+})
+
+test('new-thread creation requests composer focus after rendering and ignores a stale selection', async () => {
+  await withWorkspaceAndChatStores({ workspaceApi: { createThread: async () => ({ thread: { id: 'new_thread' } }) } }, async ({ workspaceStore, appStore }) => {
+    const frames = []
+    globalThis.window.requestAnimationFrame = (callback) => frames.push(callback)
+    workspaceStore.setState({ activeProjectId: 'project' })
+    await workspaceStore.getState().createThread()
+    assert.equal(appStore.getState().commandPaletteEvent, null)
+    assert.equal(frames.length, 1)
+    frames.shift()()
+    assert.equal(appStore.getState().commandPaletteEvent?.type, 'chat.focusComposer')
+
+    appStore.setState({ commandPaletteEvent: null })
+    await workspaceStore.getState().createThread()
+    workspaceStore.setState({ activeThreadId: 'another_thread' })
+    frames.shift()()
+    assert.equal(appStore.getState().commandPaletteEvent, null)
+  })
+})
+
 test('loadTimeline preserves live in-memory streaming state for the target thread', async () => {
   await withWorkspaceAndChatStores({
     workspaceApi: {
@@ -104,6 +137,29 @@ test('loadTimeline preserves live in-memory streaming state for the target threa
     assert.equal(String(assistant?.status || ''), 'streaming')
     assert.equal(String(assistant?.content || ''), 'live chunk')
     assert.equal(next.messages.some((message) => String(message?.content || '') === 'persisted older content'), false)
+  })
+})
+
+test('a turn that was running during a reload gets the stored history once it ends', async () => {
+  const stored = [
+    { eventId: 1, createdAt: 1, kind: 'user_message', turnId: 'turn_old', content: 'older question', meta: { threadId: 'thread_reloaded' } },
+    { eventId: 2, createdAt: 2, kind: 'assistant_message', turnId: 'turn_old', content: 'older answer', meta: { threadId: 'thread_reloaded' } },
+  ]
+  await withWorkspaceAndChatStores({
+    workspaceApi: { listTimeline: async () => stored },
+  }, async ({ chatStore, workspaceStore, appStore }) => {
+    const chat = chatStore.getState()
+    appStore.getState().setActiveThreadId?.('thread_reloaded')
+    chat.setActiveThread('thread_reloaded')
+    const assistantId = chat.addAssistantPlaceholder({ threadId: 'thread_reloaded' })
+    chat.appendChunk(assistantId, 'live chunk', { threadId: 'thread_reloaded' })
+
+    await workspaceStore.getState().loadTimeline('thread_reloaded')
+    assert.equal(chatStore.getState().messages.some((message) => message?.content === 'older question'), false)
+
+    chatStore.getState().finalizeMessage(assistantId, 'live chunk', { threadId: 'thread_reloaded' })
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(chatStore.getState().messages.some((message) => message?.content === 'older question'), true)
   })
 })
 
@@ -256,6 +312,25 @@ test('loadTimeline still hydrates completed threads from persisted timeline', as
     assert.equal(next.streamingId, null)
     assert.equal(next.messages.length, 1)
     assert.equal(String(next.messages[0]?.content || ''), 'persisted final content')
+  })
+})
+
+test('a failed thread load is marked until a retry reads the thread', async () => {
+  let fail = true
+  await withWorkspaceAndChatStores({
+    workspaceApi: {
+      listTimeline: async () => {
+        if (fail) throw new Error('read failed')
+        return [{ eventId: 1, createdAt: Date.now(), kind: 'assistant_message', turnId: 'turn_saved', content: 'saved', meta: { threadId: 'thread_failed' } }]
+      },
+    },
+  }, async ({ chatStore, workspaceStore }) => {
+    await workspaceStore.getState().loadTimeline('thread_failed')
+    assert.equal(workspaceStore.getState().failedTimelineThreadId, 'thread_failed')
+    fail = false
+    await workspaceStore.getState().loadTimeline('thread_failed')
+    assert.equal(workspaceStore.getState().failedTimelineThreadId, '')
+    assert.equal(String(chatStore.getState().messages[0]?.content || ''), 'saved')
   })
 })
 
@@ -483,8 +558,6 @@ test('workspace target activation restores a cross-project thread route without 
         stopBackground: () => cancellationCalls.push('processes.stopBackground'),
         stopAllBackground: () => cancellationCalls.push('processes.stopAllBackground'),
       },
-      pipeline: { abort: () => cancellationCalls.push('pipeline.abort') },
-      council: { abort: () => cancellationCalls.push('council.abort') },
     },
   }, async ({ chatStore, workspaceStore, appStore }) => {
     chatStore.setState((state) => ({
@@ -532,10 +605,9 @@ test('workspace target activation restores a cross-project thread route without 
     assert.equal(chat.threadStateById.thread_a.selectedProvider, 'provider-a')
     assert.equal(chat.threadStateById.thread_a.selectedModel, 'model-a')
     assert.deepEqual(chat.threadStateById.thread_a.pendingContextPrefix, {
-      kind: 'provider_switch_context',
+      kind: 'editor_selection_prelude',
       text: 'source-session',
     })
-    assert.equal(appStore.getState().permissionMode, 'full_access')
     assert.deepEqual(cancellationCalls, [])
   })
 })
@@ -616,22 +688,6 @@ test('rapid cross-project targets keep the latest project and thread selection',
   })
 })
 
-test('thread selection restores permission mode independently for two threads', async () => {
-  await withWorkspaceAndChatStores({}, async ({ chatStore, appStore }) => {
-    chatStore.getState().setActiveThread('thread_a')
-    appStore.getState().setPermissionMode('ask')
-
-    chatStore.getState().setActiveThread('thread_b')
-    appStore.getState().setPermissionMode('full_access')
-
-    chatStore.getState().setActiveThread('thread_a')
-    assert.equal(appStore.getState().permissionMode, 'ask')
-
-    chatStore.getState().setActiveThread('thread_b')
-    assert.equal(appStore.getState().permissionMode, 'full_access')
-  })
-})
-
 function createStatefulActivationBackend({
   projects,
   threadsByProject,
@@ -693,8 +749,6 @@ function createStatefulActivationBackend({
         stopBackground: () => cancellationCalls.push('processes.stopBackground'),
         stopAllBackground: () => cancellationCalls.push('processes.stopAllBackground'),
       },
-      pipeline: { abort: () => cancellationCalls.push('pipeline.abort') },
-      council: { abort: () => cancellationCalls.push('council.abort') },
     },
   }
 }
@@ -884,7 +938,7 @@ for (const source of [{
         activeThreadId: '',
         selectedProvider: 'provider-source',
         selectedModel: 'model-source',
-        pendingContextPrefix: { kind: 'provider_switch_context', text: 'source-session' },
+        pendingContextPrefix: { kind: 'editor_selection_prelude', text: 'source-session' },
       })
       appStore.setState({
         activeProjectId: source.projectId,
@@ -1150,7 +1204,6 @@ test('deleting an inactive-project thread keeps the current route and explicit o
     assert.equal(toolStore.getState().pendingByThreadId.t1, undefined)
     assert.equal(toolStore.getState().history.some((entry) => entry.threadId === 't1'), false)
     assert.equal(terminalStore.getState().archivedSessions.some((entry) => entry.threadId === 't1'), false)
-    assert.equal(terminalStore.getState().threadSuggestionArchivesByThreadId.t1, undefined)
     assert.deepEqual(cancellationCalls, [])
   })
 })
@@ -1251,7 +1304,7 @@ test('loadTimeline ignores stale same-thread completions', async () => {
   })
 })
 
-test('loadTimeline pages beyond the first batch and keeps the latest retained events', async () => {
+test('loadTimeline loads every stored event, so a long thread keeps its first prompt', async () => {
   const pageCalls = []
   await withWorkspaceAndChatStores({
     workspaceApi: {
@@ -1269,7 +1322,7 @@ test('loadTimeline pages beyond the first batch and keeps the latest retained ev
           return {
             eventId,
             createdAt: eventId,
-            kind: 'assistant_message',
+            kind: eventId === 1 ? 'user_message' : 'assistant_message',
             turnId: `turn_${eventId}`,
             content: `event ${eventId}`,
             meta: { threadId: 'thread_paged' },
@@ -1284,12 +1337,13 @@ test('loadTimeline pages beyond the first batch and keeps the latest retained ev
     await workspaceStore.getState().loadTimeline('thread_paged')
 
     const next = chatStore.getState()
-    assert.ok(pageCalls.length >= 5)
+    assert.equal(pageCalls.length, 5)
     assert.equal(pageCalls[0]?.limit, 1000)
     assert.equal(pageCalls[0]?.afterEventId, 0)
     assert.equal(pageCalls[1]?.afterEventId, 1000)
-    assert.equal(next.timeline.length, 4000)
-    assert.equal(String(next.messages[0]?.content || ''), 'event 501')
+    assert.equal(next.messages.length, 4500)
+    assert.equal(String(next.messages[0]?.role || ''), 'user')
+    assert.equal(String(next.messages[0]?.content || ''), 'event 1')
     assert.equal(String(next.messages[next.messages.length - 1]?.content || ''), 'event 4500')
   })
 })
@@ -1364,8 +1418,10 @@ test('setActiveThread ignores stale overlapping completions', async () => {
 })
 
 test('workspace bootstrap restores the active project and thread when the last workspace session is still valid', async () => {
+  const activated = []
   await withWorkspaceAndChatStores({
     workspaceApi: {
+      setActiveProject: async (id, options) => { activated.push({ id, options }) },
       listProjects: async () => ([
         {
           id: 'project_restore',
@@ -1403,6 +1459,7 @@ test('workspace bootstrap restores the active project and thread when the last w
     })
 
     await workspaceStore.getState().bootstrap()
+    assert.deepEqual(activated, [{ id: 'project_restore', options: { notifyRenderer: false } }])
 
     const workspace = workspaceStore.getState()
     const app = appStore.getState()
@@ -1594,16 +1651,31 @@ test('workspace rail store defaults, clamps widths, and toggles visibility', asy
   await withWorkspaceAndChatStores({}, async ({ workspaceStore }) => {
     const initial = workspaceStore.getState()
     assert.equal(initial.workspaceRailOpen, true)
-    assert.equal(initial.workspaceRailWidth, 336)
+    assert.equal(initial.workspaceRailWidth, 288)
 
     initial.setWorkspaceRailWidth(900)
     assert.equal(workspaceStore.getState().workspaceRailWidth, 520)
 
-    workspaceStore.getState().toggleWorkspaceRail()
+    workspaceStore.getState().setWorkspaceRailOpen(false)
     assert.equal(workspaceStore.getState().workspaceRailOpen, false)
 
     workspaceStore.getState().setWorkspaceRailOpen(true)
     assert.equal(workspaceStore.getState().workspaceRailOpen, true)
+  })
+})
+
+test('a projects list folded by a browser drag is not saved as closed, and the user takes it back', async () => {
+  await withWorkspaceAndChatStores({}, async ({ workspaceStore }) => {
+    const { partialize } = workspaceStore.persist.getOptions()
+    workspaceStore.getState().setWorkspaceRailFolded(true, 336)
+    assert.equal(workspaceStore.getState().workspaceRailOpen, false)
+    assert.equal(workspaceStore.getState().workspaceRailFoldedWidth, 336)
+    assert.equal(partialize(workspaceStore.getState()).workspaceRailOpen, true)
+
+    workspaceStore.getState().setWorkspaceRailOpen(true)
+    assert.equal(workspaceStore.getState().workspaceRailFoldedWidth, 0)
+    workspaceStore.getState().setWorkspaceRailOpen(false)
+    assert.equal(partialize(workspaceStore.getState()).workspaceRailOpen, false)
   })
 })
 
@@ -1633,5 +1705,45 @@ test('workspace rail persisted merge normalizes state and preserves project arch
     assert.equal(merged.workspaceRailWidth, 520)
     assert.deepEqual(merged.projectEntryRestoredAtById, { kept: 120 })
     assert.deepEqual(merged.projectEntryArchivedAtById, { archived: 140 })
+  })
+})
+
+test('closed connection identity stays with the failed thread in the live store', async () => {
+  await withWorkspaceAndChatStores({}, async ({ chatStore }) => {
+    const chat = chatStore.getState()
+    chat.setActiveThread('thread-failed')
+    const id = chat.addAssistantPlaceholder({ threadId: 'thread-failed' })
+    chat.markError(id, 'Error: terminated', { threadId: 'thread-failed', providerErrorCode: 'connection_closed', partialAssistantText: 'Partial.' })
+    assert.equal(chatStore.getState().messages.find(row => row.id === id).providerErrorCode, 'connection_closed')
+    chat.setActiveThread('thread-other')
+    assert.equal(chatStore.getState().messages.length, 0)
+    chat.setActiveThread('thread-failed')
+    assert.equal(chatStore.getState().messages.find(row => row.id === id).partialAssistantText, 'Partial.')
+  })
+})
+
+test("a deleted thread's parked browser and plan views are dropped, whether it was in use or not", async () => {
+  await withWorkspaceAndChatStores({
+    workspaceApi: {
+      deleteThread: async (threadId) => ({ ok: true, projectId: 'p1', threadId, activeThread: { id: 't-next', projectId: 'p1' } }),
+    },
+  }, async ({ workspaceStore, appStore }) => {
+    workspaceStore.getState().loadTimeline = async () => []
+    workspaceStore.getState().loadThreads = async () => []
+    workspaceStore.getState().loadProjects = async () => []
+    const parkedView = { key: 'preview:t-other', kind: 'preview' }
+    appStore.setState({ chatCompanionParkedByThread: { 't-other': { views: [parkedView] } } })
+    // Another thread is deleted: its entry goes, the route stays.
+    workspaceStore.setState({ activeProjectId: 'p1', activeThreadId: 't-active' })
+    appStore.setState({ activeProjectId: 'p1', activeThreadId: 't-active' })
+    await workspaceStore.getState().deleteThread({ projectId: 'p1', threadId: 't-other' })
+    assert.deepEqual(appStore.getState().chatCompanionParkedByThread, {})
+    // The thread in use is deleted: leaving it parks its views, and they are dropped at once.
+    appStore.getState().openChatCompanionPreview('t-active')
+    assert.equal(appStore.getState().chatCompanionViews.some((view) => view.key === 'preview:t-active'), true)
+    await workspaceStore.getState().deleteThread({ projectId: 'p1', threadId: 't-active' })
+    assert.equal(appStore.getState().activeThreadId, 't-next')
+    assert.equal(Object.hasOwn(appStore.getState().chatCompanionParkedByThread, 't-active'), false)
+    assert.equal(appStore.getState().chatCompanionViews.some((view) => view.key === 'preview:t-active'), false)
   })
 })

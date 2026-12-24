@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'path'
-import { getLatestRevision, getRevision, recordWrite, getBaseRevisionId } from '../memory/artifact-store.mjs'
-import { countLineDelta } from './diff-math.mjs'
+import { getLatestRevision, getRevision, getTurnBaselineContent, recordWrite, getBaseRevisionId } from '../memory/artifact-store.mjs'
+import { countLineDelta } from '../../common/chat/diff-math.mjs'
 import { buildPreviewableUnifiedDiff } from '../tools/apply-patch-core.mjs'
 
 const MAX_PREVIEW_FILE_BYTES = 1_048_576
@@ -16,6 +16,18 @@ async function readFileIfSmall(absPath) {
   }
 }
 
+// A later write, restore or rollback can rewrite lines an earlier write of the same turn added, so
+// each row reports the turn's net change from the file's content before the turn rather than
+// adding its own counts to theirs.
+export function withTurnNetFromBaseline(fileChange, { projectFolder, filePath, turnId, finalContent }) {
+  if (!fileChange || typeof finalContent !== 'string') return fileChange
+  const baseline = getTurnBaselineContent(projectFolder, filePath, turnId)
+  if (baseline === null) return fileChange
+  const net = countLineDelta(baseline, finalContent)
+  return { ...fileChange, turnNetAddedLines: net.addedLines, turnNetRemovedLines: net.removedLines,
+    turnNetFromBaseline: true, turnNetUnchanged: baseline === finalContent }
+}
+
 function readKnownContent(value) {
   return typeof value === 'string' ? value : null
 }
@@ -25,6 +37,7 @@ function buildArtifactBackedFileChange({
   artifactRecord = null,
   fallbackBeforeContent = null,
   fallbackAfterContent = null,
+  exactBeforeContent = null,
   changeType = '',
   source = '',
   renamedFrom = '',
@@ -36,7 +49,10 @@ function buildArtifactBackedFileChange({
   const prevRevId = String(artifactRecord?.prevRevId || artifactRecord?.prev_rev_id || '').trim()
   const previousRevision = prevRevId ? getRevision(prevRevId) : null
   const nextRevision = newRevId ? getRevision(newRevId) : null
-  const previousContent = readKnownContent(previousRevision?.content) ?? readKnownContent(fallbackBeforeContent)
+  // A rename compares with its source file, not with older history stored under the new path.
+  const previousContent = readKnownContent(exactBeforeContent)
+    ?? readKnownContent(previousRevision?.content)
+    ?? readKnownContent(fallbackBeforeContent)
   const nextContent = readKnownContent(nextRevision?.content) ?? readKnownContent(fallbackAfterContent)
   const hasExactContent = previousContent !== null && nextContent !== null
   const lineDelta = hasExactContent ? countLineDelta(previousContent, nextContent) : null
@@ -78,6 +94,12 @@ function buildArtifactBackedFileChange({
   }
 }
 
+// A file is created when it was not there before. Older history under its path does not change that; a
+// link to an earlier revision of the same turn does, since the turn then started with the file.
+function createdOrModified(prevExisted, artifactRecord) {
+  return prevExisted === true || artifactRecord?.prevRevId ? 'modified' : 'created'
+}
+
 export async function resolveToolWriteArtifactMeta({
   tc = {},
   projectFolder = '',
@@ -91,6 +113,49 @@ export async function resolveToolWriteArtifactMeta({
 } = {}) {
   const toolName = String(tc?.name || '')
 
+  if (toolName === 'save_attachment' && execResult.attachmentSave) {
+    // A byte-for-byte copy is a proven file creation, not a text revision or invented diff.
+    // Replacing a text file records a revision so the change can be rolled back.
+    const saved = execResult.attachmentSave
+    if (saved.changeType === 'modified' && typeof execResult.prevContent === 'string' && projectFolder) {
+      try {
+        const newContent = await readFileIfSmall(path.resolve(projectFolder, saved.filePath))
+        if (typeof newContent === 'string') {
+          const artifactRecord = recordWrite({ project: projectFolder, filePath: saved.filePath, newContent,
+            prevContent: execResult.prevContent, prevExists: true, source: 'ai_write', expectedBaseRevId, threadId, turnId })
+          const lineDelta = countLineDelta(execResult.prevContent, newContent)
+          sendArtifactsUpdated(saved.filePath)
+          return withTurnNetFromBaseline({ ...saved, newRevId: artifactRecord?.newRevId ?? '', prevRevId: artifactRecord?.prevRevId ?? '',
+            rev: Number(artifactRecord?.rev || 0), addedLines: Number(lineDelta?.addedLines || 0), removedLines: Number(lineDelta?.removedLines || 0) },
+          { projectFolder, filePath: saved.filePath, turnId, finalContent: newContent })
+        }
+      } catch { /* non-fatal: the save stands without a rollback revision */ }
+    }
+    sendArtifactsUpdated(saved.filePath)
+    return saved
+  }
+
+  // A project instruction file is recorded like a write, so the turn shows it with its diff and Undo.
+  const instructionUpdate = toolName === 'update_instructions' ? execResult?.instructionUpdate : null
+  if (instructionUpdate?.relativePath && projectFolder) {
+    try {
+      const filePath = instructionUpdate.relativePath
+      const artifactRecord = recordWrite({ project: projectFolder, filePath, newContent: instructionUpdate.newContent,
+        prevContent: instructionUpdate.prevContent, prevExists: instructionUpdate.prevExisted === true, source: 'ai_write',
+        expectedBaseRevId, threadId, turnId })
+      const lineDelta = countLineDelta(instructionUpdate.prevContent ?? '', instructionUpdate.newContent)
+      sendArtifactsUpdated(filePath)
+      return withTurnNetFromBaseline({
+        filePath, newRevId: artifactRecord?.newRevId ?? '', prevRevId: artifactRecord?.prevRevId ?? '',
+        rev: Number(artifactRecord?.rev || 0), contentBytes: Buffer.byteLength(instructionUpdate.newContent, 'utf8'),
+        addedLines: Number(lineDelta?.addedLines || 0), removedLines: Number(lineDelta?.removedLines || 0),
+        changeType: instructionUpdate.prevExisted ? 'edited' : 'created', source: 'ai_write',
+      }, { projectFolder, filePath, turnId, finalContent: instructionUpdate.newContent })
+    } catch {
+      return null
+    }
+  }
+
   if ((toolName === 'write_file' || toolName === 'edit_file') && projectFolder && toolInput?.path) {
     try {
       const newContent = toolName === 'edit_file'
@@ -101,6 +166,7 @@ export async function resolveToolWriteArtifactMeta({
         filePath: toolInput.path,
         newContent,
         prevContent: execResult.prevContent,
+        prevExists: execResult.prevExisted === true,
         source: 'ai_write',
         expectedBaseRevId,
         threadId,
@@ -108,7 +174,7 @@ export async function resolveToolWriteArtifactMeta({
       })
       const lineDelta = countLineDelta(execResult.prevContent ?? '', newContent)
       sendArtifactsUpdated(toolInput.path)
-      return {
+      return withTurnNetFromBaseline({
         filePath: String(toolInput.path ?? '').trim(),
         newRevId: artifactRecord?.newRevId ?? '',
         prevRevId: artifactRecord?.prevRevId ?? '',
@@ -116,10 +182,10 @@ export async function resolveToolWriteArtifactMeta({
         contentBytes: Buffer.byteLength(String(newContent), 'utf8'),
         addedLines: Number(lineDelta?.addedLines || 0),
         removedLines: Number(lineDelta?.removedLines || 0),
-        changeType: toolName === 'edit_file' ? 'edited' : String(artifactRecord?.prevRevId ? 'modified' : 'created'),
+        changeType: toolName === 'edit_file' ? 'edited' : createdOrModified(execResult.prevExisted, artifactRecord),
         source: 'ai_write',
         ...(artifactRecord?.conflict ? { conflict: true, conflictBaseRevId: artifactRecord.conflictBaseRevId, conflictActualRevId: artifactRecord.conflictActualRevId } : {}),
-      }
+      }, { projectFolder, filePath: toolInput.path, turnId, finalContent: String(newContent) })
     } catch {
       return null
     }
@@ -151,19 +217,25 @@ export async function resolveToolWriteArtifactMeta({
         project: projectFolder,
         filePath: targetPath,
         newContent,
-        prevContent: execResult.prevContent,
+        prevContent: changeType === 'move_file' ? readKnownContent(patchMeta.targetPrevContent) : execResult.prevContent,
+        // An update or delete patch acts on a file that was there, so its empty content is an empty file.
+        prevExists: changeType === 'create_file' ? patchMeta.prevExisted === true : changeType === 'move_file' ? null : true,
         source: 'ai_write',
         expectedBaseRevId: patchExpectedBaseRevId,
         threadId,
         turnId,
         ...(changeType === 'delete_file' ? { note: 'Deleted via apply_patch' } : {}),
       })
+      if (changeType === 'move_file' && originalPath && originalPath !== targetPath) {
+        recordWrite({ project: projectFolder, filePath: originalPath, newContent: '', prevContent: execResult.prevContent, prevExists: true,
+          source: 'ai_write', note: `Moved to ${targetPath} via apply_patch`, threadId, turnId })
+      }
       const lineDelta = countLineDelta(execResult.prevContent ?? '', newContent)
       if (targetPath) sendArtifactsUpdated(targetPath)
       if (changeType === 'move_file' && originalPath && originalPath !== targetPath) {
         sendArtifactsUpdated(originalPath)
       }
-      return {
+      const patchFileChange = {
         filePath: targetPath,
         newRevId: artifactRecord?.newRevId ?? '',
         prevRevId: artifactRecord?.prevRevId ?? '',
@@ -177,15 +249,18 @@ export async function resolveToolWriteArtifactMeta({
           nextContent: newContent,
         }),
         changeType: changeType === 'create_file'
-          ? 'created'
+          ? createdOrModified(patchMeta.prevExisted, artifactRecord)
           : changeType === 'delete_file'
             ? 'deleted'
             : changeType === 'move_file'
               ? 'moved'
-              : String(artifactRecord?.prevRevId ? 'modified' : 'created'),
+              : 'modified',
         source: 'ai_write',
         ...(artifactRecord?.conflict ? { conflict: true, conflictBaseRevId: artifactRecord.conflictBaseRevId, conflictActualRevId: artifactRecord.conflictActualRevId } : {}),
       }
+      return changeType === 'move_file' || changeType === 'delete_file'
+        ? patchFileChange
+        : withTurnNetFromBaseline(patchFileChange, { projectFolder, filePath: targetPath, turnId, finalContent: newContent })
     } catch {
       return null
     }
@@ -230,6 +305,7 @@ export async function resolveToolWriteArtifactMeta({
       const renamedAbs = path.resolve(projectFolder, newPath)
       const renamedStat = await fs.stat(renamedAbs)
       let previousContent = readKnownContent(execResult.prevContent)
+      const sourcePrevContent = previousContent
       if (previousContent === null) {
         previousContent = readKnownContent(getLatestRevision(projectFolder, oldPath)?.content)
       }
@@ -258,7 +334,7 @@ export async function resolveToolWriteArtifactMeta({
         project: projectFolder,
         filePath: newPath,
         newContent,
-        prevContent: previousContent,
+        prevContent: readKnownContent(execResult.renameMeta?.destinationPrevContent),
         source: 'ai_write',
         note: `Renamed from ${oldPath}`,
         threadId,
@@ -269,7 +345,7 @@ export async function resolveToolWriteArtifactMeta({
           project: projectFolder,
           filePath: oldPath,
           newContent: '',
-          prevContent: previousContent,
+          prevContent: sourcePrevContent,
           source: 'ai_write',
           expectedBaseRevId,
           note: `Renamed to ${newPath}`,
@@ -284,11 +360,45 @@ export async function resolveToolWriteArtifactMeta({
         artifactRecord: createdRecord,
         fallbackBeforeContent: previousContent,
         fallbackAfterContent: newContent,
+        exactBeforeContent: previousContent,
         changeType: 'renamed',
         source: 'ai_write',
         renamedFrom: oldPath,
         contentBytes: Number(renamedStat.size || 0) || 0,
       })
+    } catch {
+      return null
+    }
+  }
+
+  if (toolName === 'git_checkout_file' && projectFolder && toolInput?.path && typeof execResult?.prevContent === 'string') {
+    try {
+      const filePath = String(toolInput.path ?? '').trim()
+      const absPath = path.resolve(projectFolder, filePath)
+      const restoredContent = await readFileIfSmall(absPath)
+      if (typeof restoredContent !== 'string' || restoredContent === execResult.prevContent) return null
+      const ref = String(toolInput.ref ?? 'HEAD').trim() || 'HEAD'
+      const artifactRecord = recordWrite({
+        project: projectFolder,
+        filePath,
+        newContent: restoredContent,
+        prevContent: execResult.prevContent,
+        source: 'ai_write',
+        note: `Restored from Git ${ref}`,
+        threadId,
+        turnId,
+      })
+      sendArtifactsUpdated(filePath)
+      return withTurnNetFromBaseline(buildArtifactBackedFileChange({
+        filePath,
+        artifactRecord,
+        fallbackBeforeContent: execResult.prevContent,
+        exactBeforeContent: execResult.prevContent,
+        fallbackAfterContent: restoredContent,
+        changeType: 'rolled_back',
+        source: 'ai_write',
+        contentBytes: Buffer.byteLength(restoredContent, 'utf8'),
+      }), { projectFolder, filePath, turnId, finalContent: restoredContent })
     } catch {
       return null
     }
@@ -305,15 +415,16 @@ export async function resolveToolWriteArtifactMeta({
         nextContent = await fs.readFile(absPath, 'utf8')
       }
       sendArtifactsUpdated(filePath)
-      return buildArtifactBackedFileChange({
+      return withTurnNetFromBaseline(buildArtifactBackedFileChange({
         filePath,
         artifactRecord: latestRevision,
         fallbackBeforeContent: readKnownContent(execResult.prevContent),
+        exactBeforeContent: readKnownContent(execResult.prevContent),
         fallbackAfterContent: nextContent,
         changeType: 'rolled_back',
         source: 'rollback',
         contentBytes: Number(fileStat.size || 0) || 0,
-      })
+      }), { projectFolder, filePath, turnId, finalContent: nextContent })
     } catch {
       return null
     }
@@ -321,7 +432,12 @@ export async function resolveToolWriteArtifactMeta({
 
   if (toolName === 'apply_artifact_revision' && execResult?.artifactApply) {
     const applyMeta = execResult.artifactApply
-    const lineDelta = countLineDelta(execResult.prevContent ?? '', applyPreviewContent ?? '')
+    const appliedRevision = applyMeta.newRevId ? getRevision(applyMeta.newRevId) : null
+    const actualContent = readKnownContent(appliedRevision?.content) ?? String(applyPreviewContent ?? '')
+    // The apply reports what it wrote (merged, line endings kept); the preview is only a fallback.
+    const lineDelta = Number.isFinite(applyMeta.addedLines) && Number.isFinite(applyMeta.removedLines)
+      ? { addedLines: applyMeta.addedLines, removedLines: applyMeta.removedLines }
+      : countLineDelta(execResult.prevContent ?? '', actualContent)
     const writeArtifactMeta = {
       filePath: String(applyMeta.filePath || '').trim(),
       newRevId: String(applyMeta.newRevId || ''),
@@ -330,6 +446,7 @@ export async function resolveToolWriteArtifactMeta({
       contentBytes: Number(applyMeta.contentBytes || 0) || 0,
       addedLines: Number(lineDelta?.addedLines || 0),
       removedLines: Number(lineDelta?.removedLines || 0),
+      diffText: buildPreviewableUnifiedDiff({ previousContent: execResult.prevContent ?? '', nextContent: actualContent }),
       changeType: String(applyMeta.changeType || 'applied').trim().toLowerCase() || 'applied',
       renamedFrom: String(applyMeta.renamedFrom || '').trim(),
       source: 'apply_artifact_revision',

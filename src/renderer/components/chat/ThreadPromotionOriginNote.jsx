@@ -15,7 +15,7 @@ export default function ThreadPromotionOriginNote({
   const artifactCount = Math.max(0, Number(origin.artifactCount || 0) || 0)
   return (
     <div
-      className="w-full border-b border-surface-border/55 px-1 pb-2 text-[11px] text-text-tertiary"
+      className="w-full border-b border-divider px-1 pb-2 text-[11px] text-text-tertiary"
       style={{ maxWidth: 'var(--app-chat-content-max-width)' }}
       data-ui="thread-promotion-origin"
     >
@@ -30,7 +30,7 @@ export default function ThreadPromotionOriginNote({
             type="button"
             disabled={busy}
             onClick={onInspectSource}
-            className="shrink-0 rounded px-1 py-0.5 text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:opacity-50"
+            className="shrink-0 rounded px-1 py-0.5 text-text-secondary hover:text-text-primary disabled:opacity-50"
           >
             {t('core:agentConversation.origin.inspect', { defaultValue: 'Inspect source' })}
           </button>

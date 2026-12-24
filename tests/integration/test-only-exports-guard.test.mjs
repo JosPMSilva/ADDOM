@@ -5,10 +5,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-function readSource(relPath) {
-  return fs.readFileSync(path.resolve(relPath), 'utf8')
-}
-
 test('vault test helpers reject non-test environments', async () => {
   const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-test-only-guards-'))
   const previousNodeEnv = process.env.NODE_ENV
@@ -35,13 +31,4 @@ test('vault test helpers reject non-test environments', async () => {
     else process.env.ADDOM_USER_DATA_PATH = previousUserDataPath
     try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
   }
-})
-
-test('editor completion test internals are wrapped in a test-only guard', () => {
-  const source = readSource('src/main/ipc-handlers/editor-completion.mjs')
-
-  assert.match(source, /function assertTestOnlyEditorCompletionAccess\(\)/)
-  assert.match(source, /missingApiKeyResponse:\s*\(\.\.\.args\)\s*=>\s*\{/)
-  assert.match(source, /requestInlineCompletion:\s*async\s*\(\.\.\.args\)\s*=>\s*\{/)
-  assert.match(source, /assertTestOnlyEditorCompletionAccess\(\)/)
 })

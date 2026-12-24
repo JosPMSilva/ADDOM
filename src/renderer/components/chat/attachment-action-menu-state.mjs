@@ -1,9 +1,6 @@
-export function resolveAttachmentActionKinds({ kind = 'file', descriptor = null } = {}) {
-  const cached = Boolean(String(descriptor?.attachmentId || '').trim())
-  const base = cached ? ['copy', 'show_in_folder', 'save_as'] : ['copy', 'save_as']
-  return String(kind || '').toLowerCase() === 'image'
-    ? base
-    : [...base, 'open_with']
+export function resolveAttachmentActionKinds({ kind = 'file' } = {}) {
+  const actions = ['copy', 'show_in_folder', 'save_as']
+  return String(kind || '').toLowerCase() === 'image' ? actions : [...actions, 'open_with']
 }
 
 export function resolveAttachmentMenuPosition(point = {}, menuSize = {}, viewport = {}, margin = 8) {
@@ -51,6 +48,5 @@ export function normalizeAttachmentMenuDescriptor(part = {}) {
     kind,
     mediaType,
     fileName: String(part?.fileName || part?.filename || '').trim(),
-    data: String(part?.data || part?.image || '').trim(),
   }
 }

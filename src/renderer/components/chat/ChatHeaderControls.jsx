@@ -1,35 +1,22 @@
 import React, { useRef, useState } from 'react'
-import { buildProviderModelSelectorViewModel } from './provider-model-selector-view-model.mjs'
+import { buildProviderModelSelectorViewModel, resolveOpenRouterUnavailableReason } from './provider-model-selector-view-model.mjs'
 import ProviderModelSelectorMenus from './ProviderModelSelectorMenus.jsx'
-import ProviderCustomModelInput from './provider-custom-model-input.jsx'
 import ProviderTermsNoticeModal from './ProviderTermsNoticeModal.jsx'
 import { SelectorBadge } from './chat-header-control-ornaments.jsx'
-import { requestAppConfirm } from '../../store/useAppStore.js'
+import useAppStore, { requestAppConfirm } from '../../store/useAppStore.js'
 import useSettingsStore from '../../store/useSettingsStore.js'
+import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
+import { formatProviderSwitchComplianceNotice } from './provider-switch-compliance-copy.mjs'
+import { PROVIDER_SETTINGS_TARGET } from './provider-settings-target.mjs'
 import { COMPLIANCE_MODE_STRICT, COMPLIANCE_MODE_WARN_ONLY, normalizeComplianceMode, normalizeProviderTermsAcknowledgements, isProviderTermsAcknowledged } from '../../../common/compliance/compliance-settings.mjs'
 
-export { default as ThreadSelector } from './ThreadSelector.jsx'
-export { default as ModeToggle } from './ModeToggle.jsx'
-export { default as TrashIcon } from './TrashIcon.jsx'
-// aria-label={activeThreadId ? 'Rename thread' : 'Select a thread to rename'}
 
-function getProviderRuntimeBadge(option = {}) {
+function getProviderRuntimeBadge(option = {}, t) {
   if (option?.supportsProviderNativeRuntime !== true) return null
-  const mode = String(option?.providerNativeRuntimeMode || '').trim().toLowerCase()
   const family = String(option?.providerNativeRuntimeFamily || '').trim()
-  if (mode === 'remote_tool_bundle') {
-    return {
-      label: 'Remote bundle',
-      title: family
-        ? `Uses provider-managed remote tool-bundle semantics (${family}).`
-        : 'Uses provider-managed remote tool-bundle semantics.',
-    }
-  }
   return {
-    label: 'Provider runtime',
-    title: family
-      ? `Uses provider-native runtime semantics (${family}).`
-      : 'Uses provider-native runtime semantics.',
+    label: t('core:chat.providerRuntimeBadge.nativeLabel', { defaultValue: 'Provider runtime' }),
+    title: t('core:chat.providerRuntimeBadge.nativeTitle', { defaultValue: 'Uses provider-native runtime semantics.' }) + (family ? ` (${family})` : ''),
   }
 }
 
@@ -86,17 +73,21 @@ export function ProviderModelSelector({
   onChangeModel,
   onRefresh,
   showRefreshButton = true,
-  showCustomModelInput = true,
-  customModelInputMode = 'always',
   showModelSourceBadge = true,
   allowWrap = true,
   modelMenuTopContent = null,
   modelMenuOpenOverride = undefined,
+  hideModelsWithoutTools = false,
+  trailingContent = null,
+  modelTriggerMark = null,
+  modelTriggerMarkLabel = '',
 }) {
-  const [customModel, setCustomModel] = useState('')
+  const { t } = useRendererTranslation(['core'])
+  const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
   const [providerMenuOpen, setProviderMenuOpen] = useState(false)
   const [modelMenuOpen, setModelMenuOpen] = useState(false)
   const [expandedGroup, setExpandedGroup] = useState('')
+  const [showModelsWithoutTools, setShowModelsWithoutTools] = useState(false)
   const [pendingProviderId, setPendingProviderId] = useState('')
   const [providerNoticeOpen, setProviderNoticeOpen] = useState(false)
   const [savingAcknowledgement, setSavingAcknowledgement] = useState(false)
@@ -134,35 +125,35 @@ export function ProviderModelSelector({
     }
   }, [providerMenuOpen, modelMenuOpen])
 
-  const selectorVm = buildProviderModelSelectorViewModel({
+  const selectorVm = React.useMemo(() => buildProviderModelSelectorViewModel({
     providers,
     loaded,
     selectedProvider,
     selectedModel,
     modelCatalogVisibility,
-  })
+    toolsOnly: hideModelsWithoutTools && !showModelsWithoutTools,
+  }), [
+    hideModelsWithoutTools,
+    loaded,
+    modelCatalogVisibility,
+    providers,
+    selectedModel,
+    selectedProvider,
+    showModelsWithoutTools,
+  ])
+  const toolLessHiddenCount = selectorVm.toolLessHiddenCount
   const configured = selectorVm.configuredProviders
   const activeProvider = selectorVm.activeProvider
   const modelList = selectorVm.modelList
   const selectedAdapterSelection = selectorVm.selectedAdapterSelection
   const selectedAdapterLabel = selectorVm.selectedAdapterLabel
-  const selectedCanonicalModelId = selectorVm.selectedCanonicalModelId
+  const selectedModelValue = selectorVm.selectedOptionId || ''
   const pendingProvider = configured.find((provider) => provider.id === pendingProviderId) || null
   const hasConfiguredProviders = configured.length > 0
   const activeProviderNeedsTermsReview = !!(
     activeProvider
     && complianceMode !== 'off'
     && !isProviderTermsAcknowledged(activeProvider, providerTermsAcknowledgements)
-  )
-  const customModelInputEnabled = (
-    showCustomModelInput === true
-    && (
-      customModelInputMode === 'always'
-      || (
-        customModelInputMode === 'openrouter_only'
-        && String(activeProvider?.id || '').trim().toLowerCase() === 'openrouter'
-      )
-    )
   )
 
   React.useEffect(() => {
@@ -356,12 +347,8 @@ export function ProviderModelSelector({
     const toProvider = String(toProviderId || '').trim() || 'new provider'
     const fromModel = String(fromModelId || '').trim()
     const toModel = String(toModelId || '').trim()
-    const fromLabel = fromModel ? `${fromProvider}/${fromModel}` : fromProvider
-    const toLabel = toModel ? `${toProvider}/${toModel}` : toProvider
-    const message = switchKind === 'model'
-      ? `Compliance reminder: model switched from ${fromLabel} to ${toLabel}. Review provider/model usage terms for this thread context.`
-      : `Compliance reminder: provider switched from ${fromLabel} to ${toLabel}. Review routing and provider terms for this thread context.`
     const noticeType = switchKind === 'model' ? 'provider_model_switch' : 'provider_switch'
+    const message = formatProviderSwitchComplianceNotice({ noticeType, fromProviderId: fromProvider, fromModelId: fromModel, toProviderId: toProvider, toModelId: toModel }, t)
     onComplianceNotice({
       type: 'warning',
       text: message,
@@ -430,10 +417,12 @@ export function ProviderModelSelector({
 
   const providerLabel = React.useMemo(() => {
     const selectedId = String(selectedProvider || '').trim()
-    if (!selectedId) return 'Provider'
+    if (!selectedId) return ''
     const match = configured.find((entry) => String(entry?.id || '').trim() === selectedId) || null
     return String(match?.name || match?.id || selectedId)
   }, [configured, selectedProvider])
+
+  const openRouterUnavailableReason = React.useCallback((entry) => resolveOpenRouterUnavailableReason(entry, t), [t])
 
   const modelGroups = React.useMemo(() => {
     const rows = Array.isArray(modelList) ? modelList : []
@@ -445,13 +434,15 @@ export function ProviderModelSelector({
           options: rows.map((entry) => ({
             id: String(entry?.id || '').trim(),
             label: String(entry?.label || entry?.id || '').trim(),
+            contextWindowTokens: entry?.contextWindowTokens,
+            pricing: entry?.pricing,
             supportsTools: entry?.supportsTools === true,
             supportsAnyToolSurface: entry?.supportsAnyToolSurface === true,
             supportsProviderNativeRuntime: entry?.supportsProviderNativeRuntime === true,
             providerNativeRuntimeMode: String(entry?.providerNativeRuntimeMode || '').trim(),
             providerNativeRuntimeFamily: String(entry?.providerNativeRuntimeFamily || '').trim(),
             selectable: entry?.selectable !== false,
-            unavailableReason: String(entry?.unavailableReason || '').trim(),
+            unavailableReason: openRouterUnavailableReason(entry) || String(entry?.unavailableReason || '').trim(),
           })).filter((entry) => entry.id),
         },
       ]
@@ -471,23 +462,25 @@ export function ProviderModelSelector({
       byGroup.get(group).push({
         id,
         label,
+        contextWindowTokens: entry?.contextWindowTokens,
+        pricing: entry?.pricing,
         supportsTools: entry?.supportsTools === true,
         supportsAnyToolSurface: entry?.supportsAnyToolSurface === true,
         supportsProviderNativeRuntime: entry?.supportsProviderNativeRuntime === true,
         providerNativeRuntimeMode: String(entry?.providerNativeRuntimeMode || '').trim(),
         providerNativeRuntimeFamily: String(entry?.providerNativeRuntimeFamily || '').trim(),
         selectable: entry?.selectable !== false,
-        unavailableReason: String(entry?.unavailableReason || '').trim(),
+        unavailableReason: openRouterUnavailableReason(entry) || String(entry?.unavailableReason || '').trim(),
       })
     }
 
+    // Groups keep the provider's order, which lists the newest models first.
     return groupOrder
-      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
       .map((group) => ({
         group,
         options: byGroup.get(group) || [],
       }))
-  }, [modelList])
+  }, [modelList, openRouterUnavailableReason])
 
   const modelOptionsFlat = React.useMemo(
     () => modelGroups.flatMap((entry) => entry.options),
@@ -499,21 +492,19 @@ export function ProviderModelSelector({
       options: (groupEntry.options || []).map((option) => ({
         ...option,
         displayLabel: stripGroupedModelPrefix(option.label, groupEntry.group),
-        providerRuntimeBadge: getProviderRuntimeBadge(option),
+        providerRuntimeBadge: getProviderRuntimeBadge(option, t),
       })),
     })),
-    [modelGroups],
+    [modelGroups, t],
   )
 
-  const selectedModelValue = String(selectedCanonicalModelId || selectedModel || activeProvider?.defaultModel || '').trim()
-  const customModelValue = String(customModel || '').trim()
   const selectedModelMeta = React.useMemo(
     () => modelOptionsFlat.find((entry) => entry.id === selectedModelValue) || null,
     [modelOptionsFlat, selectedModelValue],
   )
   const selectedModelProviderRuntimeBadge = React.useMemo(
-    () => getProviderRuntimeBadge(selectedModelMeta),
-    [selectedModelMeta],
+    () => getProviderRuntimeBadge(selectedModelMeta, t),
+    [selectedModelMeta, t],
   )
 
   const previousMenuStateRef = useRef(false)
@@ -531,11 +522,11 @@ export function ProviderModelSelector({
     previousMenuStateRef.current = effectiveModelMenuOpen
   }, [effectiveModelMenuOpen, selectedModelValue, modelGroups])
 
-  if (!loaded) return <span className="text-[11px] text-text-muted">Loading...</span>
+  if (!loaded) return <span className="text-[11px] text-text-muted">{t('core:editor.loadingPane')}</span>
 
   if (!hasConfiguredProviders) return (
     <span className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-surface-border bg-surface-panel-alt px-2.5 text-[11px] text-text-muted">
-      No keys configured
+      {t('core:liveUi.noKeysConfigured')}
     </span>
   )
 
@@ -554,22 +545,16 @@ export function ProviderModelSelector({
     setModelMenuOpen(false)
     void handleModelChange(id)
   }
-  const handleCustomModelSubmit = async (modelId) => {
-    const id = String(modelId || '').trim()
-    if (!id) return
-    await handleModelChange(id)
-    setCustomModel('')
-  }
 
   return (
     <div className={allowWrap ? 'relative flex min-w-0 flex-wrap items-center gap-2' : 'relative flex min-w-0 flex-nowrap items-center gap-2'}>
       {showRefreshButton && (
         <button
           onClick={onRefresh}
-          title="Refresh models"
+          title={t('core:chat.controlRail.refreshModels')}
           className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg border border-surface-border bg-surface-panel-alt px-2.5 text-[12px] font-medium text-text-secondary transition-colors hover:border-border-hover hover:text-text-primary"
         >
-          {refreshing ? 'Refreshing...' : 'Refresh'}
+          {refreshing ? t('core:chat.controlRail.refreshing') : t('core:sourceControl.refresh')}
         </button>
       )}
 
@@ -584,6 +569,25 @@ export function ProviderModelSelector({
         activeProvider={activeProvider}
         modelList={modelList}
         modelMenuTopContent={modelMenuTopContent}
+        modelMenuBottomContent={<>
+          {hideModelsWithoutTools && (toolLessHiddenCount > 0 || showModelsWithoutTools) ? (
+            <button
+              type="button"
+              data-ui="model-menu-tool-filter"
+              data-listbox-nav=""
+              tabIndex={-1}
+              onClick={() => setShowModelsWithoutTools((value) => !value)}
+              className="w-full rounded-md px-2 py-1.5 text-left text-[11px] text-text-tertiary hover:bg-surface-panel hover:text-text-secondary"
+            >
+              {showModelsWithoutTools
+                ? t('core:chat.modelMenu.hideModelsWithoutTools', { defaultValue: 'Hide models that cannot use tools' })
+                : t('core:chat.modelMenu.showModelsWithoutTools', {
+                  count: toolLessHiddenCount,
+                  defaultValue: 'Show models that cannot use tools ({{count}})',
+                })}
+            </button>
+          ) : null}
+        </>}
         modelGroups={renderedModelGroups}
         expandedGroup={expandedGroup}
         setProviderMenuOpen={setProviderMenuOpen}
@@ -593,15 +597,13 @@ export function ProviderModelSelector({
         selectedModelValue={selectedModelValue}
         onProviderOptionSelect={handleProviderOptionSelect}
         onModelOptionSelect={handleModelOptionSelect}
-      />
-
-      <ProviderCustomModelInput
-        activeProvider={activeProvider}
-        customModelInputEnabled={customModelInputEnabled}
-        customModel={customModel}
-        customModelValue={customModelValue}
-        onCustomModelChange={setCustomModel}
-        onSubmitCustomModel={handleCustomModelSubmit}
+        onManageProviders={typeof openSettingsTarget === 'function'
+          ? () => openSettingsTarget(PROVIDER_SETTINGS_TARGET)
+          : null}
+        manageProvidersLabel={t('core:chat.controlRail.manageProviders', { defaultValue: 'Manage providers…' })}
+        trailingContent={trailingContent}
+        modelTriggerMark={modelTriggerMark}
+        modelTriggerMarkLabel={modelTriggerMarkLabel}
       />
 
       {activeProvider && showModelSourceBadge && (
@@ -609,13 +611,13 @@ export function ProviderModelSelector({
           {selectedAdapterSelection === 'generic' && selectedAdapterLabel && (
             <span
               className="shrink-0 whitespace-nowrap rounded-md border border-surface-border bg-surface-panel-alt px-2 py-1 text-[10px] uppercase tracking-wide text-text-muted"
-              title="This model is using the conservative generic adapter profile."
+              title={t('core:liveUi.genericAdapter')}
             >
               {selectedAdapterLabel}
             </span>
           )}
           <span className="shrink-0 whitespace-nowrap text-[10px] uppercase tracking-wide text-text-muted">
-            {activeProvider.modelSource === 'dynamic' ? 'dynamic' : 'static'}
+            {activeProvider.modelSource === 'dynamic' ? t('core:liveUi.liveCatalog') : t('core:liveUi.builtinCatalog')}
           </span>
           {selectedModelProviderRuntimeBadge && (
             <SelectorBadge
@@ -639,9 +641,9 @@ export function ProviderModelSelector({
                 setProviderNoticeOpen(true)
               }}
               className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-warning-border/70 bg-surface-panel px-2 text-[10px] uppercase tracking-wide text-warning-soft transition-colors hover:border-warning-border hover:bg-surface-panel-alt"
-              title="Review provider terms notice"
+              title={t('core:liveUi.reviewTerms')}
             >
-              Terms review needed
+              {t('core:liveUi.termsReviewNeeded')}
             </button>
           )}
         </>

@@ -10,3 +10,4 @@ function resolveElectronApi(name) {
 export const ipcMain = resolveElectronApi('ipcMain')
 export const BrowserWindow = resolveElectronApi('BrowserWindow')
 export const nativeTheme = resolveElectronApi('nativeTheme')
+export const dialog = resolveElectronApi('dialog')

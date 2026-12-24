@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { resolveProviderModelAdapter } from '../../src/main/api-clients/provider-model-adapters.mjs'
+import { resolveProviderModelAdapter } from '../../src/common/api-clients/provider-model-adapters.mjs'
 import {
   applyConservativeIntentNarrowing,
   applyDelegationEntryPointCollapse,
@@ -16,41 +16,6 @@ function buildTools(names = []) {
   )
 }
 
-test('openai Codex-local provider surface keeps ADDOM-native delegation tools available before runtime-context narrowing', () => {
-  const resolved = resolveProviderToolSurface({
-    adapterProfile: resolveProviderModelAdapter('openai', 'gpt-5.3-codex'),
-    addomTools: buildTools([
-      'read_file',
-      'search_code',
-      'apply_patch',
-      'write_file',
-      'edit_file',
-      'run_command',
-      'delegate_tasks',
-      'delegate_to_agents',
-    ]),
-    providerTools: buildTools([
-      'local_shell',
-      'web_search',
-    ]),
-  })
-
-  assert.deepEqual(Object.keys(resolved.tools).sort(), [
-    'apply_patch',
-    'delegate_tasks',
-    'delegate_to_agents',
-    'edit_file',
-    'read_file',
-    'run_command',
-    'search_code',
-    'write_file',
-  ])
-  assert.equal(resolved.toolSurfaceKind, 'openai_codex_local')
-  assert.equal(resolved.mixedToolSurfaceDetected, false)
-  assert.deepEqual(resolved.removedAddomToolNames, [])
-  assert.deepEqual(resolved.toolExecutionMap, {})
-})
-
 test('delegation entry-point collapse hides raw delegate_to_agents by default and preserves backend routing', () => {
   const addomTools = buildTools([
     'read_file',
@@ -58,9 +23,9 @@ test('delegation entry-point collapse hides raw delegate_to_agents by default an
     'delegate_to_agents',
   ])
   const base = resolveProviderToolSurface({
-    adapterProfile: resolveProviderModelAdapter('openai', 'gpt-5.3-codex'),
+    adapterProfile: resolveProviderModelAdapter('openai', 'gpt-5.4'),
     addomTools,
-    providerTools: buildTools(['local_shell']),
+    providerTools: {},
   })
 
   const collapsed = applyDelegationEntryPointCollapse(base, {
@@ -102,43 +67,17 @@ test('openai hosted tool surface preserves ADDOM workspace tools when no local r
     'fetch_page',
     'read_file',
     'run_command',
+    'web_search',
     'write_file',
   ])
   assert.equal(resolved.toolSurfaceKind, 'openai_hosted')
   assert.equal(resolved.mixedToolSurfaceDetected, false)
-  assert.deepEqual(resolved.removedAddomToolNames, ['fetch_page', 'run_command'])
-  assert.deepEqual(resolved.toolExecutionMap, { fetch_page: 'web_search', run_command: 'shell' })
+  assert.deepEqual(resolved.removedAddomToolNames, ['run_command'])
+  assert.deepEqual(resolved.toolExecutionMap, { run_command: 'shell' })
   assert.equal(
     resolved.excludedToolsWithReasons.some((row) => row.toolName === 'run_command' && row.reason === 'excluded_due_to_provider_hosted_shell_alias'),
     true,
   )
-  assert.equal(
-    resolved.excludedToolsWithReasons.some((row) => row.toolName === 'fetch_page' && row.reason === 'excluded_due_to_provider_hosted_web_alias'),
-    true,
-  )
-})
-
-test('Moonshot Formula surface overlays provider-native tools onto the ADDOM tool set', () => {
-  const resolved = resolveProviderToolSurface({
-    adapterProfile: resolveProviderModelAdapter('moonshot', 'kimi-k2.6'),
-    addomTools: buildTools([
-      'fetch_page',
-      'read_file',
-      'run_command',
-    ]),
-    providerTools: buildTools([
-      'moonshot_formula__web_search__search',
-    ]),
-  })
-
-  assert.deepEqual(Object.keys(resolved.tools).sort(), [
-    'fetch_page',
-    'read_file',
-    'run_command',
-  ])
-  assert.equal(resolved.toolSurfaceKind, 'moonshot_formula')
-  assert.equal(resolved.mixedToolSurfaceDetected, false)
-  assert.deepEqual(resolved.toolExecutionMap, { fetch_page: 'moonshot_formula__web_search__search' })
 })
 
 test('Perplexity provider-owned runtime keeps ADDOM tools while exposing explicit surface kind', () => {
@@ -189,6 +128,7 @@ test('reliability-weighted write gating hides apply_patch for restricted targete
       'apply_patch',
       'edit_file',
       'write_file',
+      'rename_file', 'delete_file',
     ]),
     providerTools: {},
   })
@@ -205,6 +145,7 @@ test('reliability-weighted write gating hides apply_patch for restricted targete
       'apply_patch',
       'edit_file',
       'write_file',
+      'rename_file', 'delete_file',
     ]),
   })
 
@@ -215,6 +156,34 @@ test('reliability-weighted write gating hides apply_patch for restricted targete
     gated.excludedToolsWithReasons.some((row) => row.toolName === 'apply_patch' && row.reason === 'excluded_due_to_reliability_weighted_patch_gating'),
     true,
   )
+})
+
+test('reliability-weighted write gating keeps apply_patch when it is the only way to move or delete', () => {
+  const agentTools = buildTools(['read_file', 'apply_patch', 'write_file'])
+  const base = resolveProviderToolSurface({
+    adapterProfile: resolveProviderModelAdapter('openai', 'gpt-5.4'),
+    addomTools: agentTools,
+    providerTools: {},
+  })
+  const gate = (userMessage, addomTools = agentTools, selection = base) => applyReliabilityWeightedWriteGating(selection, {
+    reliabilityProfile: { patchExposure: 'restricted' },
+    shadowIntent: { intent: 'full_rewrite' },
+    addomTools,
+    userMessage,
+  })
+
+  assert.equal(Boolean(gate('Move notes/a.md to notes/b.md so notes/a.md no longer exists.').tools.apply_patch), true)
+  assert.equal(Boolean(gate('Delete notes/old.md').tools.apply_patch), true)
+  assert.equal(Boolean(gate('Rewrite notes/a.md with the new outline.').tools.apply_patch), true)
+
+  // With dedicated rename and delete tools, the safer surface still applies.
+  const rootTools = buildTools(['read_file', 'apply_patch', 'write_file', 'rename_file', 'delete_file'])
+  const rootBase = resolveProviderToolSurface({
+    adapterProfile: resolveProviderModelAdapter('openai', 'gpt-5.4'),
+    addomTools: rootTools,
+    providerTools: {},
+  })
+  assert.equal(Boolean(gate('Move notes/a.md to notes/b.md', rootTools, rootBase).tools.apply_patch), false)
 })
 
 test('reliability-weighted write gating keeps apply_patch for mixed turns', () => {
@@ -275,8 +244,7 @@ test('delegation entry point collapse keeps the compact semantic dispatcher for 
 test('delegation entry point collapse keeps canonical delegation visibility separate from backend metadata', () => {
   const collapsed = applyDelegationEntryPointCollapse({
     ...buildBaseSelectionForDelegation(),
-    delegationBackend: 'openai_native',
-    delegationBackendPreference: 'openai_native',
+    delegationBackend: 'addom_moa',
   }, {
     addomTools: buildTools([
       'read_file',
@@ -395,7 +363,7 @@ test('conservative intent narrowing keeps core write and shell tools visible for
   assert.equal(Boolean(narrowed.tools.delegate_tasks), true)
 })
 
-test('catalog-first budget policy keeps core tools and hides heavy families for fresh generic turns', () => {
+test('Execute budget policy preserves available capabilities independently of wording', () => {
   const addomTools = buildTools([
     'read_file',
     'search_code',
@@ -433,22 +401,8 @@ test('catalog-first budget policy keeps core tools and hides heavy families for 
     userMessage: 'Inspect this codebase.',
   })
 
-  assert.deepEqual(Object.keys(narrowed.tools).sort(), [
-    'delegate_tasks',
-    'edit_file',
-    'fetch_page',
-    'git_status',
-    'read_file',
-    'run_command',
-    'search_code',
-    'write_file',
-  ])
-  assert.deepEqual(narrowed.toolSurfaceHiddenFamilies, [
-    'browser',
-    'delegation',
-    'file_mutation_extra',
-    'git',
-  ])
+  assert.deepEqual(Object.keys(narrowed.tools).sort(), Object.keys(addomTools).filter(name => name !== 'delegate_to_agents').sort())
+  assert.deepEqual(narrowed.toolSurfaceHiddenFamilies, ['delegation'])
 })
 
 function buildBaseSelectionForDelegation() {
@@ -466,3 +420,92 @@ function buildBaseSelectionForDelegation() {
     toolExecutionMap: {},
   }
 }
+
+test('a short reply keeps the tools the earlier request needed', () => {
+  const addomTools = buildTools([
+    'read_file',
+    'run_command',
+    'terminal_session_open',
+    'terminal_session_write',
+    'browser_action',
+  ])
+  const select = (userMessage, history) => Object.keys(applyProviderPromptBudgetToolSurface({
+    tools: addomTools,
+    toolSurfaceKind: 'addom_native',
+    toolSurfaceComponents: ['addom_native'],
+    mixedToolSurfaceDetected: false,
+    removedAddomToolNames: [],
+    excludedToolsWithReasons: [],
+    toolExecutionMap: {},
+  }, {
+    providerId: 'anthropic',
+    promptBudgetProfile: { id: 'anthropic_strict', family: 'anthropic', mode: 'execute' },
+    addomTools,
+    shadowIntent: null,
+    userMessage,
+    history,
+  }).tools)
+
+  const history = [
+    { role: 'user', content: 'Open an interactive terminal session and start a Node REPL in it.' },
+    { role: 'assistant', content: 'Which shell should I use: cmd, powershell or pwsh?' },
+  ]
+  assert.ok(select('powershell', history).includes('terminal_session_open'))
+  assert.ok(select('Carry on from there.', history).includes('terminal_session_open'))
+
+  const unrelated = select('Now write a detailed summary of the import module for the project README file please.', history)
+  assert.equal(unrelated.includes('terminal_session_open'), true)
+})
+
+test('a terminal open in the thread keeps its controls when the reply does not name it', () => {
+  const addomTools = buildTools(['read_file', 'run_command', 'terminal_session_open', 'terminal_session_write'])
+  const select = (terminalSessionsOpen) => Object.keys(applyProviderPromptBudgetToolSurface({
+    tools: addomTools,
+    toolSurfaceKind: 'addom_native',
+    toolSurfaceComponents: ['addom_native'],
+    mixedToolSurfaceDetected: false,
+    removedAddomToolNames: [],
+    excludedToolsWithReasons: [],
+    toolExecutionMap: {},
+  }, {
+    providerId: 'openai',
+    promptBudgetProfile: { id: 'openai_default', family: 'openai', mode: 'execute' },
+    addomTools,
+    shadowIntent: null,
+    userMessage: 'send it',
+    history: [{ role: 'user', content: 'failed' }, { role: 'assistant', content: 'Use echo instead.' }],
+    terminalSessionsOpen,
+  }).tools)
+
+  assert.equal(select(false).includes('terminal_session_write'), true)
+  assert.ok(select(true).includes('terminal_session_write'))
+  assert.ok(select(true).includes('terminal_session_open'))
+})
+
+test('a delegation turn can apply the staged agent changes it receives', () => {
+  const addomTools = buildTools(['read_file', 'write_file', 'delegate_tasks', 'agent_catalog', 'apply_artifact_revision'])
+  const select = (userMessage, history = []) => Object.keys(applyProviderPromptBudgetToolSurface({
+    tools: addomTools,
+    toolSurfaceKind: 'addom_native',
+    toolSurfaceComponents: ['addom_native'],
+    mixedToolSurfaceDetected: false,
+    removedAddomToolNames: [],
+    excludedToolsWithReasons: [],
+    toolExecutionMap: {},
+  }, {
+    providerId: 'anthropic',
+    promptBudgetProfile: { id: 'anthropic_strict', family: 'anthropic', mode: 'execute' },
+    addomTools,
+    shadowIntent: null,
+    userMessage,
+    history,
+  }).tools)
+
+  assert.ok(select('Delegate these two tasks to agents and apply what is correct.').includes('apply_artifact_revision'))
+  const stagedHistory = [{
+    role: 'tool',
+    content: [{ type: 'tool-result', toolName: 'delegate_tasks', output: '<delegation state="completed">\n<staged_changes>\n- a.js by Test Author: revision a_1\n</staged_changes>\n</delegation>' }],
+  }]
+  assert.ok(select('Go ahead.', stagedHistory).includes('apply_artifact_revision'))
+  assert.ok(select('Explain this function.').includes('apply_artifact_revision'))
+})

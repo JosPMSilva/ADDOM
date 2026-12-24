@@ -170,6 +170,8 @@ export function normalizeToolCallIdsForProvider({
   if (!Array.isArray(message?.content)) return message
   if (provider !== 'anthropic' && provider !== 'mistral') return message
 
+  const stableMap = mistralIdMap instanceof Map ? mistralIdMap : new Map()
+  const usedMistralIds = provider === 'mistral' ? new Set(stableMap.values()) : null
   let changed = false
   const nextContent = message.content.map((part) => {
     const type = normalizePartType(part?.type)
@@ -180,12 +182,17 @@ export function normalizeToolCallIdsForProvider({
 
     let nextId = currentId
     if (provider === 'mistral') {
-      const stableMap = mistralIdMap instanceof Map ? mistralIdMap : null
-      if (stableMap?.has(currentId)) {
+      if (stableMap.has(currentId)) {
         nextId = stableMap.get(currentId)
       } else {
         nextId = sanitizeMistralToolCallId(currentId)
-        stableMap?.set(currentId, nextId)
+        // Reserve wire IDs across the transcript, including earlier collision
+        // resolutions. Base-36 probing stays within nine alphanumeric chars.
+        while (usedMistralIds.has(nextId)) {
+          nextId = (parseInt(nextId, 36) + 1).toString(36).padStart(9, '0').slice(-9)
+        }
+        stableMap.set(currentId, nextId)
+        usedMistralIds.add(nextId)
       }
     } else {
       nextId = sanitizeAnthropicToolCallId(currentId)

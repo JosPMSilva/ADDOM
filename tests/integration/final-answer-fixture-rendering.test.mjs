@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { buildNormalizedFinalDocumentSemanticSnapshot } from '../helpers/final-document-semantic-snapshot.mjs'
 import { closeViteSsrLoader, ssrLoadRendererModule } from '../helpers/vite-ssr-loader.mjs'
+import { inlineCodeCases, assertInlineCodeSpans } from '../helpers/inline-code-commonmark-fixtures.mjs'
 
 const fixtureRoot = path.resolve('tests/fixtures/cross-provider-final-answer')
 const manifest = JSON.parse(fs.readFileSync(path.join(fixtureRoot, 'manifest.json'), 'utf8'))
@@ -28,6 +29,17 @@ before(async () => {
 after(async () => {
   await closeViteSsrLoader()
 })
+
+for (const entry of inlineCodeCases) {
+  test(`chat answer inline code: ${entry.name}`, () => {
+    const html = renderToStaticMarkup(React.createElement(MessageBubble, {
+      message: { id: `code-spans:${entry.name}`, role: 'assistant', content: entry.text, status: 'done' },
+    }))
+    assertInlineCodeSpans(html, entry.spans)
+    if (entry.name === 'unequal runs without a matching closer are literal') assert.match(html, /`a``/)
+    if (entry.name === 'unmatched trailing backtick is literal') assert.match(html, /then unmatched `/)
+  })
+}
 
 for (const { meta, metaPath } of finalAnswerFixtures) {
   test(`final-answer fixture preserves authored semantics: ${meta.fixtureId}`, () => {

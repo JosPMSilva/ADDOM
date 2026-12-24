@@ -1,35 +1,62 @@
 import React from 'react'
-import {
-  AGENT_POLICY_HARD_CEILINGS,
-  AGENT_POLICY_PROFILE_IDS,
-  resolveAgentPolicyProfile,
-} from '../../../common/agents/agent-policy-profile.mjs'
+import { AGENT_POLICY_HARD_CEILINGS } from '../../../common/agents/agent-policy-profile.mjs'
 import { normalizeAgentSettings } from '../../../common/agents/agent-settings.mjs'
+import { SUBAGENT_STEPS } from '../../../common/agents/agent-delegation-grant.mjs'
 import { providerHasCredential } from '../../../common/api-clients/provider-credential-state.mjs'
 import { useSettingsTranslator } from './settings-panel-ui-utils.mjs'
+import FieldRow from '../ui/FieldRow.jsx'
+import SettingsSwitch from './SettingsSwitch.jsx'
+import SettingsUnitInput from './SettingsUnitInput.jsx'
+import { SETTINGS_BUTTON, SETTINGS_SELECT } from './settings-controls.mjs'
+import AgentStepSlider from './AgentStepSlider.jsx'
+import { LocalModelsAdvanced, LocalModelsRow } from './AgentLocalModelSettings.jsx'
+import { isLocalModelProvider } from '../../../common/agents/agent-local-models.mjs'
+import { createLatestAgentSettingsSave } from './agent-settings-save.mjs'
+import { profileForAgentControls, SUBAGENT_STOP_COUNTS } from './agent-controls-profile.mjs'
 
+// Subagent depth is not here: the Subagents per task setting decides it (saved
+// maxDepth is kept as is and applies only to runs without a delegation grant).
+// Agents at once controls concurrency; token usage is reported without an unproven cap.
+// Run time has no limit unless agents.max_duration_ms is set in advanced.toml.
 const LIMIT_ROWS = Object.freeze([
-  { field: 'maxLiveAgents', label: 'Active at once', unit: 'agents', min: 1 },
-  { field: 'maxDepth', label: 'Nesting depth', unit: 'levels', min: 1 },
-  { field: 'maxDescendants', label: 'Agents per run', unit: 'agents', min: 1 },
-  { field: 'maxTotalTokens', label: 'Token budget', unit: 'k tokens', min: 1, divisor: 1_000 },
-  { field: 'maxCostUsd', label: 'Cost budget', unit: 'USD', min: 0, step: 0.01 },
-  { field: 'maxDurationMs', label: 'Time budget', unit: 'minutes', min: 1, divisor: 60_000 },
+  { field: 'maxDescendants', label: 'Agents per request', unit: 'agents', min: 1 },
+  { field: 'maxCostUsd', label: 'Cost limit per turn', unit: 'usd', min: 0, step: 0.01 },
 ])
 
-const toTitleCase = (value) => `${value.charAt(0).toUpperCase()}${value.slice(1)}`
+// Stops for the Agents at once slider, up to the hard ceiling.
+const LIVE_AGENT_STOPS = Object.freeze([1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, AGENT_POLICY_HARD_CEILINGS.maxLiveAgents])
+// Subagents per task. Off is the switch, so the slider starts at +1.
+const SUBAGENT_STOPS = Object.freeze(SUBAGENT_STEPS.filter((step) => step !== 'off'))
+const DEFAULT_SUBAGENT_STEP = 'plus_2'
+
+// A row that only applies while the switch above it is on sits indented under that switch.
+function SwitchRow({ label, description, dataUi, nested = false, checked, disabled, onClick }) {
+  return (
+    <div data-ui={dataUi} data-nested={nested ? 'true' : undefined} className="contents">
+      <FieldRow label={label} description={description} className={nested ? 'pl-5' : ''}>
+        <SettingsSwitch checked={checked} disabled={disabled} label={label} onChange={() => onClick?.()} />
+      </FieldRow>
+    </div>
+  )
+}
+
+const UNIT_LABELS = Object.freeze({
+  agents: 'agents',
+  levels: 'levels',
+  usd: 'USD',
+})
 
 function buildLimitDraft(limits = {}) {
-  return Object.fromEntries(LIMIT_ROWS.map(({ field, divisor = 1 }) => [
+  return Object.fromEntries(LIMIT_ROWS.map(({ field }) => [
     field,
-    Number(limits[field]) / divisor,
+    Number(limits[field]),
   ]))
 }
 
 function buildLimitsFromDraft(draft = {}) {
-  return Object.fromEntries(LIMIT_ROWS.map(({ field, divisor = 1 }) => [
+  return Object.fromEntries(LIMIT_ROWS.map(({ field }) => [
     field,
-    Number(draft[field]) * divisor,
+    Number(draft[field]),
   ]))
 }
 
@@ -62,8 +89,22 @@ export default function AgentPolicySettings({
     () => settings.fanoutConfirmationThreshold,
   )
   const [capDraft, setCapDraft] = React.useState(() => ({ ...settings.providerConcurrencyCaps }))
+  const [runLimits, setRunLimits] = React.useState(null)
+  const lastSubagentStepRef = React.useRef(settings.subagentStep === 'off' ? DEFAULT_SUBAGENT_STEP : settings.subagentStep)
   const [dirty, setDirty] = React.useState(false)
   const [saveState, setSaveState] = React.useState('idle')
+  const unitLabel = (unit) => t(`settings:blocks.moaAgents.runtime.units.${unit}`, { defaultValue: UNIT_LABELS[unit] || unit })
+
+  React.useEffect(() => {
+    let cancelled = false
+    const api = typeof window !== 'undefined' ? window.addom?.settings : null
+    if (typeof api?.get !== 'function') return undefined
+    Promise.resolve(api.get()).then((current) => {
+      if (cancelled || !current?.moaPolicy) return
+      setRunLimits(current.moaPolicy)
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
 
   React.useEffect(() => {
     if (dirty) return
@@ -72,35 +113,49 @@ export default function AgentPolicySettings({
     setCapDraft({ ...settings.providerConcurrencyCaps })
   }, [dirty, settings])
 
-  const persistAgentSettings = React.useCallback(async (next, previous = settings) => {
-    const normalized = normalizeAgentSettings(next)
-    setAgentSettings(normalized)
-    setSaveState('saving')
-    try {
-      await window.addom.settings.set({ agentSettings: normalized })
-      setSaveState('saved')
-      return true
-    } catch {
-      setAgentSettings(previous)
-      setSaveState('error')
-      return false
-    }
-  }, [setAgentSettings, settings])
+  const [saveLatest] = React.useState(createLatestAgentSettingsSave)
+  const persistAgentSettings = React.useCallback((next, previous = settings) => saveLatest({
+    next: normalizeAgentSettings(next),
+    previous,
+    apply: setAgentSettings,
+    write: (agentSettings) => window.addom.settings.set({ agentSettings }),
+    onState: setSaveState,
+  }), [saveLatest, setAgentSettings, settings])
 
   const handleToggle = React.useCallback(() => {
     persistAgentSettings({ ...settings, enabled: !settings.enabled })
   }, [persistAgentSettings, settings])
 
-  const handleProfileChange = React.useCallback((event) => {
-    const defaultProfile = event.target.value
-    const next = {
+  const handleAskBeforeToggle = React.useCallback(() => {
+    persistAgentSettings({ ...settings, askBeforeDelegating: !settings.askBeforeDelegating })
+  }, [persistAgentSettings, settings])
+
+  const handleLiveAgentsCommit = React.useCallback((maxLiveAgents) => {
+    persistAgentSettings({
       ...settings,
-      defaultProfile,
-      limits: resolveAgentPolicyProfile(defaultProfile).limits,
-    }
-    setDirty(false)
-    setLimitDraft(buildLimitDraft(next.limits))
-    persistAgentSettings(next)
+      defaultProfile: profileForAgentControls(maxLiveAgents, settings.subagentStep),
+      limits: { ...settings.limits, maxLiveAgents },
+    })
+  }, [persistAgentSettings, settings])
+
+  const subagentsOn = settings.subagentStep !== 'off'
+  const handleSubagentsToggle = React.useCallback(() => {
+    if (subagentsOn) lastSubagentStepRef.current = settings.subagentStep
+    const subagentStep = subagentsOn ? 'off' : lastSubagentStepRef.current
+    persistAgentSettings({
+      ...settings,
+      subagentStep,
+      defaultProfile: profileForAgentControls(settings.limits.maxLiveAgents, subagentStep),
+    })
+  }, [persistAgentSettings, settings, subagentsOn])
+
+  const handleSubagentStepCommit = React.useCallback((subagentStep) => {
+    lastSubagentStepRef.current = subagentStep
+    persistAgentSettings({
+      ...settings,
+      subagentStep,
+      defaultProfile: profileForAgentControls(settings.limits.maxLiveAgents, subagentStep),
+    })
   }, [persistAgentSettings, settings])
 
   const configuredProviders = React.useMemo(() => (
@@ -112,19 +167,41 @@ export default function AgentPolicySettings({
       }))
       .filter((provider) => provider.id)
   ), [providers])
+  // Local providers need no key, so "set up" means ADDOM found one running. The cap applies either way.
+  const localProviderSetUp = (Array.isArray(providers) ? providers : [])
+    .some((provider) => isLocalModelProvider(provider?.id) && provider?.localAvailable === true)
+  const handleLocalModelsChange = React.useCallback((localModels) => {
+    persistAgentSettings({ ...settings, localModels })
+  }, [persistAgentSettings, settings])
 
   const providerNames = React.useMemo(() => new Map(
     configuredProviders.map((provider) => [provider.id, provider.name]),
   ), [configuredProviders])
   const availableProviders = configuredProviders.filter(({ id }) => !(id in capDraft))
+  const runLimitsAvailable = !!runLimits
+    && typeof window !== 'undefined'
+    && typeof window.addom?.settings?.setMoaAgentLimits === 'function'
   const draftValid = isDraftValid(limitDraft, capDraft, fanoutThresholdDraft)
+  const writeAccessEnabled = runLimits?.agentWriteAccessEnabled !== false
+
+  const handleWriteAccessToggle = React.useCallback(async () => {
+    if (!runLimitsAvailable) return
+    setSaveState('saving')
+    try {
+      const saved = await window.addom.settings.setMoaAgentLimits({ agentWriteAccessEnabled: !writeAccessEnabled })
+      setRunLimits((current) => ({ ...current, ...saved }))
+      setSaveState('saved')
+    } catch {
+      setSaveState('error')
+    }
+  }, [runLimitsAvailable, writeAccessEnabled])
 
   const handleAdvancedSave = React.useCallback(async () => {
     if (!draftValid) return
     const saved = await persistAgentSettings({
       ...settings,
       fanoutConfirmationThreshold: Number(fanoutThresholdDraft),
-      limits: buildLimitsFromDraft(limitDraft),
+      limits: { ...settings.limits, ...buildLimitsFromDraft(limitDraft) },
       providerConcurrencyCaps: capDraft,
     })
     if (saved) setDirty(false)
@@ -139,190 +216,195 @@ export default function AgentPolicySettings({
   }, [settings])
 
   return (
-    <section className="border-b border-surface-border/60" data-ui="agent-policy-settings">
-      <div className="flex min-h-14 items-center justify-between gap-4 border-b border-surface-border/55 py-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-text-primary">
-            {t('settings:blocks.moaAgents.runtime.delegation', { defaultValue: 'Agent delegation' })}
-          </p>
-          <p className="mt-0.5 text-[11px] leading-4 text-text-secondary">
-            {settings.enabled
-              ? t('settings:blocks.moaAgents.runtime.delegationEnabled', {
-                  defaultValue: 'ADDOM can delegate work to the roles below.',
-                })
-              : t('settings:blocks.moaAgents.runtime.delegationDisabled', {
-                  defaultValue: 'Roles stay available to configure while delegation is off.',
-                })}
-          </p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={settings.enabled}
-          aria-label={t('settings:blocks.moaAgents.runtime.enabled', { defaultValue: 'Enable agents' })}
-          disabled={saveState === 'saving'}
-          onClick={handleToggle}
-          className={[
-            'relative inline-flex h-5 w-9 items-center shrink-0 rounded-full transition-colors duration-75',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
-            settings.enabled ? 'bg-accent' : 'border border-surface-border bg-surface-panel',
-          ].join(' ')}
-        >
-          <span className={[
-            'inline-block h-3.5 w-3.5 rounded-full border bg-white transition-transform duration-75',
-            settings.enabled ? 'translate-x-4 border-accent' : 'translate-x-1 border-surface-border',
-          ].join(' ')} />
-        </button>
-      </div>
+    <section className="contents" data-ui="agent-policy-settings">
+      <SwitchRow
+        label={t('settings:blocks.moaAgents.runtime.delegation', { defaultValue: 'Agent delegation' })}
+        description={settings.enabled
+          ? t('settings:blocks.moaAgents.runtime.delegationEnabled', { defaultValue: 'The assistant can hand tasks to agents.' })
+          : t('settings:blocks.moaAgents.runtime.delegationDisabled', { defaultValue: 'Roles stay available to configure while delegation is off.' })}
+        checked={settings.enabled}
+        disabled={saveState === 'saving'}
+        onClick={handleToggle}
+      />
 
-      <label className="flex min-h-12 items-center justify-between gap-4 border-b border-surface-border/55 py-2.5">
-        <span className="min-w-0">
-          <span className="block text-xs font-medium text-text-primary">
-            {t('settings:blocks.moaAgents.runtime.profile', { defaultValue: 'Capacity' })}
-          </span>
-          <span className="mt-0.5 block text-[11px] text-text-secondary">
-            {t('settings:blocks.moaAgents.runtime.profileDescription', {
-              defaultValue: 'Sets sensible limits for parallel and nested agents.',
-            })}
-          </span>
-        </span>
-        <select
-          value={settings.defaultProfile}
+      {settings.enabled ? (
+        <SwitchRow
+          dataUi="agent-ask-before-delegating"
+          nested
+          label={t('settings:blocks.moaAgents.runtime.askBeforeDelegating', { defaultValue: 'Ask before delegating' })}
+          description={t('settings:blocks.moaAgents.runtime.askBeforeDelegatingDescription', {
+            defaultValue: 'The assistant asks you before it starts any agents.',
+          })}
+          checked={settings.askBeforeDelegating}
           disabled={saveState === 'saving'}
-          onChange={handleProfileChange}
-          className="h-8 w-36 shrink-0 rounded-md border border-surface-border bg-surface-panel px-2.5 text-xs text-text-primary outline-none focus:border-accent/70"
-        >
-          {AGENT_POLICY_PROFILE_IDS.map((profileId) => (
-            <option key={profileId} value={profileId}>{toTitleCase(profileId)}</option>
-          ))}
-        </select>
-      </label>
+          onClick={handleAskBeforeToggle}
+        />
+      ) : null}
+
+      {runLimitsAvailable ? (
+        <SwitchRow
+          dataUi="agent-write-access"
+          label={t('settings:blocks.moaAgents.runtime.writeAccess', { defaultValue: 'Agents can change files' })}
+          description={t('settings:blocks.moaAgents.runtime.writeAccessDescription', {
+            defaultValue: 'The assistant decides which tasks may change files and reviews agent changes before applying them.',
+          })}
+          checked={writeAccessEnabled}
+          disabled={saveState === 'saving'}
+          onClick={handleWriteAccessToggle}
+        />
+      ) : null}
+
+      <AgentStepSlider
+        dataUi="agent-live-agents"
+        label={t('settings:blocks.moaAgents.runtime.liveAgents', { defaultValue: 'Agents at once' })}
+        description={t('settings:blocks.moaAgents.runtime.liveAgentsDescription', {
+          defaultValue: 'How many agents can work at the same time, subagents included.',
+        })}
+        stops={LIVE_AGENT_STOPS}
+        value={settings.limits.maxLiveAgents}
+        disabled={saveState === 'saving'}
+        onCommit={handleLiveAgentsCommit}
+      />
+
+      <SwitchRow
+        dataUi="agent-subagents-enabled"
+        label={t('settings:blocks.moaAgents.runtime.subagentsEnabled', { defaultValue: 'Agents can start subagents' })}
+        description={t('settings:blocks.moaAgents.runtime.subagentsEnabledDescription', {
+          defaultValue: 'Agents can hand parts of their work to subagents.',
+        })}
+        checked={subagentsOn}
+        disabled={saveState === 'saving'}
+        onClick={handleSubagentsToggle}
+      />
+
+      {subagentsOn ? (
+        <AgentStepSlider
+          dataUi="agent-subagent-step"
+          nested
+          label={t('settings:blocks.moaAgents.runtime.subagentStep', { defaultValue: 'Subagents per task' })}
+          description={t('settings:blocks.moaAgents.runtime.subagentStepDescription', {
+            defaultValue: 'How many subagents your agents can start for one task.',
+          })}
+          stops={SUBAGENT_STOPS}
+          value={settings.subagentStep}
+          formatStop={(step) => SUBAGENT_STOP_COUNTS[step]
+            ?? t(`settings:blocks.moaAgents.runtime.subagentSteps.${step}`, { defaultValue: 'Very high' })}
+          disabled={saveState === 'saving'}
+          onCommit={handleSubagentStepCommit}
+        />
+      ) : null}
+
+      {localProviderSetUp ? (
+        <LocalModelsRow limits={settings.localModels} disabled={saveState === 'saving'} onChange={handleLocalModelsChange} />
+      ) : null}
 
       <div data-ui="agent-policy-advanced">
         <button
           type="button"
           aria-expanded={advancedOpen}
           onClick={() => setAdvancedOpen((open) => !open)}
-          className="flex min-h-12 w-full items-center justify-between gap-4 py-2.5 text-left"
+          className="flex min-h-[3.25rem] w-full items-center justify-between gap-4 border-t border-divider py-3 text-left"
         >
           <span>
-            <span className="block text-xs font-medium text-text-primary">
+            <span className="block text-[13px] font-medium text-text-primary">
               {t('settings:blocks.moaAgents.runtime.advanced', { defaultValue: 'Advanced limits' })}
             </span>
-            <span className="mt-0.5 block text-[11px] text-text-secondary">
-              {t('settings:blocks.moaAgents.runtime.advancedSummary', {
-                defaultValue: '{{count}} active · depth {{depth}}',
-                count: settings.limits.maxLiveAgents,
-                depth: settings.limits.maxDepth,
-              })}
-            </span>
           </span>
-          <span aria-hidden="true" className="text-xs text-text-muted">{advancedOpen ? '−' : '+'}</span>
+          <span aria-hidden="true" className="settings-chevron mr-2" data-dir={advancedOpen ? 'up' : 'down'} />
         </button>
 
         {advancedOpen ? (
-          <div className="space-y-4 border-t border-surface-border/55 pb-4 pt-3">
-            <div className="divide-y divide-surface-border/45">
-              <label className="flex min-h-10 items-center justify-between gap-4 py-2">
-                <span className="text-[11px] text-text-secondary">
-                  {t('settings:blocks.moaAgents.runtime.fanoutConfirmationThreshold', {
-                    defaultValue: 'Ask before launching more than',
-                  })}
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <input
-                    type="number"
-                    min="1"
-                    max={AGENT_POLICY_HARD_CEILINGS.maxDescendants}
-                    value={fanoutThresholdDraft}
-                    onChange={(event) => {
-                      setFanoutThresholdDraft(event.target.value)
-                      setDirty(true)
-                      setSaveState('idle')
-                    }}
-                    className="h-8 w-24 rounded-md border border-surface-border bg-surface-panel px-2.5 text-right text-xs text-text-primary outline-none focus:border-accent/70"
-                  />
-                  <span className="w-16 text-[10px] text-text-muted">
-                    {t('settings:blocks.moaAgents.runtime.agentsUnit', { defaultValue: 'agents' })}
-                  </span>
-                </span>
-              </label>
-              {LIMIT_ROWS.map(({ field, label, unit, min, step = 1 }) => (
-                <label key={field} className="flex min-h-10 items-center justify-between gap-4 py-2">
-                  <span className="text-[11px] text-text-secondary">
-                    {t(`settings:blocks.moaAgents.runtime.limits.${field}`, { defaultValue: label })}
-                  </span>
-                  <span className="flex shrink-0 items-center gap-2">
-                    <input
-                      type="number"
-                      min={min}
-                      step={step}
-                      value={limitDraft[field]}
-                      onChange={(event) => {
-                        setLimitDraft((current) => ({ ...current, [field]: event.target.value }))
-                        setDirty(true)
-                        setSaveState('idle')
-                      }}
-                      className="h-8 w-24 rounded-md border border-surface-border bg-surface-panel px-2.5 text-right text-xs text-text-primary outline-none focus:border-accent/70"
-                    />
-                    <span className="w-16 text-[10px] text-text-muted">{unit}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-
-            <div>
-              <p className="text-[11px] font-medium text-text-primary">
-                {t('settings:blocks.moaAgents.runtime.providerOverrides', {
-                  defaultValue: 'Provider overrides',
-                })}
-              </p>
-              {Object.keys(capDraft).length === 0 ? (
-                <p className="mt-1 text-[11px] text-text-muted">
-                  {t('settings:blocks.moaAgents.runtime.noProviderOverrides', {
-                    defaultValue: 'No provider-specific limits.',
-                  })}
-                </p>
-              ) : (
-                <div className="mt-2 divide-y divide-surface-border/45">
-                  {Object.entries(capDraft).map(([providerId, value]) => (
-                    <label key={providerId} className="flex min-h-10 items-center justify-between gap-4 py-2">
-                      <span className="truncate text-[11px] text-text-secondary">
-                        {providerNames.get(providerId) || providerId}
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          min="1"
-                          value={value}
-                          aria-label={`${providerNames.get(providerId) || providerId} concurrency`}
-                          onChange={(event) => {
-                            setCapDraft((current) => ({ ...current, [providerId]: event.target.value }))
-                            setDirty(true)
-                            setSaveState('idle')
-                          }}
-                          className="h-8 w-20 rounded-md border border-surface-border bg-surface-panel px-2.5 text-right text-xs text-text-primary outline-none focus:border-accent/70"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCapDraft((current) => {
-                              const next = { ...current }
-                              delete next[providerId]
-                              return next
-                            })
-                            setDirty(true)
-                            setSaveState('idle')
-                          }}
-                          className="text-[11px] text-text-muted hover:text-danger"
-                        >
-                          {t('settings:blocks.moaAgents.runtime.removeOverride', { defaultValue: 'Remove' })}
-                        </button>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
+          <div data-ui="agent-policy-advanced-body">
+            {localProviderSetUp ? (
+              <LocalModelsAdvanced
+                limits={settings.localModels}
+                subagentsOn={subagentsOn}
+                disabled={saveState === 'saving'}
+                onChange={handleLocalModelsChange}
+              />
+            ) : null}
+            <FieldRow
+              className="pl-5"
+              label={t('settings:blocks.moaAgents.runtime.fanoutConfirmationThreshold', {
+                defaultValue: 'Ask before launching more than',
+              })}
+            >
+              <SettingsUnitInput
+                min="1"
+                max={AGENT_POLICY_HARD_CEILINGS.maxDescendants}
+                value={fanoutThresholdDraft}
+                unit={t('settings:blocks.moaAgents.runtime.agentsUnit', { defaultValue: 'agents' })}
+                onChange={(event) => {
+                  setFanoutThresholdDraft(event.target.value)
+                  setDirty(true)
+                  setSaveState('idle')
+                }}
+              />
+            </FieldRow>
+            {LIMIT_ROWS.map(({ field, label, unit, min, step = 1 }) => (
+              <FieldRow
+                key={field}
+                className="pl-5"
+                label={t(`settings:blocks.moaAgents.runtime.limits.${field}`, { defaultValue: label })}
+                description={field === 'maxDescendants'
+                  ? t('settings:blocks.moaAgents.runtime.agentsPerRequestDescription', { defaultValue: 'How many agents the assistant can ask for in one request. Extra subagents can add more.' })
+                  : null}
+              >
+                <SettingsUnitInput
+                  min={min}
+                  step={step}
+                  value={limitDraft[field]}
+                  unit={unitLabel(unit)}
+                  onChange={(event) => {
+                    setLimitDraft((current) => ({ ...current, [field]: event.target.value }))
+                    setDirty(true)
+                    setSaveState('idle')
+                  }}
+                />
+              </FieldRow>
+            ))}
+            {Object.entries(capDraft).map(([providerId, value]) => (
+              <FieldRow
+                key={providerId}
+                className="pl-5"
+                label={providerNames.get(providerId) || providerId}
+                description={t('settings:blocks.moaAgents.runtime.providerOverrideDescription', { defaultValue: 'Agents at once for this provider.' })}
+              >
+                <SettingsUnitInput
+                  min="1"
+                  value={value}
+                  unit={unitLabel('agents')}
+                  aria-label={`${providerNames.get(providerId) || providerId} concurrency`}
+                  onChange={(event) => {
+                    setCapDraft((current) => ({ ...current, [providerId]: event.target.value }))
+                    setDirty(true)
+                    setSaveState('idle')
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCapDraft((current) => {
+                      const next = { ...current }
+                      delete next[providerId]
+                      return next
+                    })
+                    setDirty(true)
+                    setSaveState('idle')
+                  }}
+                  className={SETTINGS_BUTTON}
+                >
+                  {t('settings:blocks.moaAgents.runtime.removeOverride', { defaultValue: 'Remove' })}
+                </button>
+              </FieldRow>
+            ))}
+            <FieldRow
+              className="pl-5"
+              label={t('settings:blocks.moaAgents.runtime.providerOverrides', { defaultValue: 'Provider overrides' })}
+              description={Object.keys(capDraft).length === 0
+                ? t('settings:blocks.moaAgents.runtime.noProviderOverrides', { defaultValue: 'No provider-specific limits.' })
+                : null}
+            >
               {availableProviders.length > 0 ? (
                 <select
                   value=""
@@ -333,40 +415,37 @@ export default function AgentPolicySettings({
                     setDirty(true)
                     setSaveState('idle')
                   }}
-                  className="mt-2 h-8 w-52 rounded-md border border-surface-border bg-surface-panel px-2.5 text-xs text-text-secondary outline-none focus:border-accent/70"
+                  className={SETTINGS_SELECT}
                 >
                   <option value="">
-                    {t('settings:blocks.moaAgents.runtime.addProviderOverride', {
-                      defaultValue: 'Add provider override…',
-                    })}
+                    {t('settings:blocks.moaAgents.runtime.addOverrideShort', { defaultValue: 'Add…' })}
                   </option>
                   {availableProviders.map((provider) => (
                     <option key={provider.id} value={provider.id}>{provider.name}</option>
                   ))}
                 </select>
               ) : null}
-            </div>
+            </FieldRow>
 
-            <p className="text-[10px] leading-4 text-text-muted">
-              {t('settings:blocks.moaAgents.runtime.isolationDescription', {
-                defaultValue: 'Agent file changes stay isolated until the orchestrator integrates them.',
-              })}
-            </p>
+            {/* "Agents can change files" already says this when it is shown. */}
+            {runLimitsAvailable ? null : (
+              <p className="border-t border-divider py-3 pl-5 text-[12px] leading-[1.125rem] text-text-muted">
+                {t('settings:blocks.moaAgents.runtime.isolationDescription', {
+                  defaultValue: 'Agent file changes are kept apart until the assistant reviews and applies them.',
+                })}
+              </p>
+            )}
 
             {dirty ? (
-              <div className="flex items-center justify-end gap-2 border-t border-surface-border/55 pt-3">
-                <button
-                  type="button"
-                  onClick={handleDiscard}
-                  className="min-h-8 rounded-md px-3 text-xs text-text-secondary hover:bg-surface-panel hover:text-text-primary"
-                >
+              <div className="flex items-center justify-end gap-2 border-t border-divider py-3">
+                <button type="button" onClick={handleDiscard} className={SETTINGS_BUTTON}>
                   {t('settings:blocks.moaAgents.runtime.discard', { defaultValue: 'Discard' })}
                 </button>
                 <button
                   type="button"
                   onClick={handleAdvancedSave}
                   disabled={!draftValid || saveState === 'saving'}
-                  className="min-h-8 rounded-md bg-accent px-3 text-xs font-semibold text-surface hover:bg-accent-hover disabled:opacity-50"
+                  className="inline-flex h-7 items-center rounded-md bg-primary-fill px-2.5 text-[13px] font-medium text-on-primary hover:bg-primary-fill-hover disabled:opacity-50"
                 >
                   {saveState === 'saving'
                     ? t('core:common.saving', { defaultValue: 'Saving…' })
@@ -379,7 +458,7 @@ export default function AgentPolicySettings({
       </div>
 
       {saveState === 'error' ? (
-        <p role="status" className="pb-3 text-[11px] text-danger-soft">
+        <p role="status" className="pb-3 text-[12px] text-danger-soft">
           {t('core:common.saveFailed', { defaultValue: 'Could not save' })}
         </p>
       ) : null}

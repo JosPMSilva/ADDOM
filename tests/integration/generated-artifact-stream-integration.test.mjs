@@ -6,8 +6,8 @@ import path from 'node:path'
 
 const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-generated-artifact-stream-'))
 const projectFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-generated-artifact-project-'))
-const sourcePath = path.join(projectFolder, 'generated-hero.png')
-fs.writeFileSync(sourcePath, Buffer.from('generated-image-bytes'))
+// A 1x1 PNG, as a provider's native image_generation result carries it.
+const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 process.env.ADDOM_USER_DATA_PATH = userDataPath
 
 const { executeProviderModelStream } = await import('../../src/main/chat/chat-stream-model-step.mjs')
@@ -42,17 +42,16 @@ test('provider image output is cached before the final stream result is returned
       options.onProviderToolOutput({
         type: 'tool-output-available',
         toolCallId: 'image-call-1',
-        toolName: 'vendor_image',
+        toolName: 'image_generation',
         output: {
           status: 'completed',
-          savedPath: sourcePath,
-          resultAvailable: true,
+          result: PNG_BASE64,
         },
         providerExecuted: true,
       })
       return {
         stopReason: 'stop',
-        text: `![Generated hero](<${sourcePath.replace(/\\/g, '/')}>)`,
+        text: 'Here is the hero image.',
         toolCalls: [],
         usage: null,
         reasoning: '',
@@ -62,14 +61,14 @@ test('provider image output is cached before the final stream result is returned
 
   assert.equal(streamResult.generatedArtifacts.length, 1)
   const [artifact] = streamResult.generatedArtifacts
-  assert.equal(artifact.sourcePath, sourcePath)
+  assert.ok(streamResult.providerToolHistoryText.includes(artifact.attachmentId))
+  assert.match(streamResult.providerToolHistoryText, /save_attachment/)
   assert.match(artifact.previewUrl, /^addom-attachment:\/\/attachment\//)
   const cached = await resolveCachedAttachmentFilePath(artifact.attachmentId, {
     projectId: 'project-generated',
     threadId: 'thread-generated',
   })
   assert.equal(cached.ok, true)
-  assert.notEqual(path.resolve(cached.absolutePath), path.resolve(sourcePath))
   assert.equal(
     sent.some((entry) => (
       entry.channel === 'chat:provider-tool-output'

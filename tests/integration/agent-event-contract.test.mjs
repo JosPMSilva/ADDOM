@@ -7,12 +7,16 @@ import {
   validateAgentEventSequence,
 } from '../../src/common/agents/agent-event-contract.mjs'
 import { makeAgentArtifact } from '../helpers/agent-runtime-fixtures.mjs'
+import { resolveDelegationPolicy } from '../../src/common/agents/agent-delegation-grant.mjs'
+import { createAgentRunParticipants } from '../../src/common/agents/agent-run-participants.mjs'
 
 const TS = 1_752_600_000_000
 
 const VALID_PAYLOADS = Object.freeze({
   agent_run_created: { policyProfileId: 'balanced' },
   agent_run_started: {},
+  agent_run_delegation_updated: { delegationPolicy: resolveDelegationPolicy({ tasks: [{ task_id: 'branch' }] }) },
+  agent_run_participants_updated: { participantLedger: createAgentRunParticipants({ runId: 'run_01' }) },
   agent_spawn_requested: { spawnRequestId: 'spawn_01', parentAttemptId: 'attempt_root_1', taskSummary: 'Review code' },
   agent_spawn_queued: { spawnRequestId: 'spawn_01' },
   agent_spawned: { spawnRequestId: 'spawn_01', childNodeId: 'agent_child' },
@@ -28,6 +32,7 @@ const VALID_PAYLOADS = Object.freeze({
   agent_tool_completed: { toolCallId: 'tool_01', status: 'completed' },
   agent_message_sent: { messageId: 'message_01', peerNodeId: 'agent_child', text: 'Please inspect this.' },
   agent_message_received: { messageId: 'message_02', peerNodeId: 'agent_child', text: 'Inspection complete.' },
+  agent_message_delivery: { messageId: 'message_02', peerNodeId: 'agent_child', deliveryState: 'consumed' },
   agent_orchestration_continuation_sent: {
     messageId: 'continuation_01', peerNodeId: 'agent_child', continuation: {
       schemaVersion: 1, kind: 'child_turn_final',
@@ -55,6 +60,16 @@ const VALID_PAYLOADS = Object.freeze({
     peerNodeId: 'agent_root',
     packetHash: 'd'.repeat(64),
     packet: { packetId: 'context_01' },
+  },
+  agent_context_compaction: {
+    phase: 'applied',
+    compactionId: 'compaction_01',
+    result: { status: 'compacted', summarizedSteps: 12 },
+  },
+  agent_user_turn_message: {
+    clientMessageId: 'turn_msg_01',
+    text: 'Focus on the lockfile first.',
+    delivery: 'inbox',
   },
   agent_final_message: { text: 'Completed the review.\n\n- No blockers found.' },
   agent_waiting: { reason: 'waiting_for_children' },
@@ -133,6 +148,7 @@ const VALID_PAYLOADS = Object.freeze({
   agent_run_completed: { finalAuthorityNodeId: 'agent_root', completionReason: 'root_final_emitted' },
   agent_run_failed: { errorSummary: 'Root attempt failed.' },
   agent_run_cancelled: { completionReason: 'user_cancelled' },
+  agent_provider_result_recorded: { summary: 'Completed findings.', rawOutput: null },
   agent_reconciliation_recorded: {
     state: 'provider_ahead',
     reason: 'Provider emitted a late event.',
@@ -311,4 +327,12 @@ test('resultSummary and broker message text accept TAB/LF/CR but reject other co
     })),
     /exceeds 200000/i,
   )
+})
+
+test('delta events keep a whitespace-only chunk but still refuse an empty one', () => {
+  for (const kind of ['agent_commentary_delta', 'agent_assistant_delta', 'agent_reasoning_delta']) {
+    assert.equal(validateAgentEvent(event(kind, { payload: { delta: ' \n' } })).payload.delta, ' \n')
+    assert.throws(() => validateAgentEvent(event(kind, { payload: { delta: '' } })), /non-empty/i)
+  }
+  assert.throws(() => validateAgentEvent(event('agent_final_message', { payload: { text: '  ' } })), /non-empty/i)
 })

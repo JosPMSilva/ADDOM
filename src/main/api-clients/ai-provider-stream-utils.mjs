@@ -1,4 +1,4 @@
-import { isOllamaCloudAliasModelId } from './ai-provider-model-utils.mjs'
+import { isOllamaCloudAliasModelId } from '../../common/api-clients/ai-provider-model-utils.mjs'
 
 function asNumber(value) {
   const n = Number(value)
@@ -51,6 +51,25 @@ function applyDetailAlias(target, key, ...values) {
   const numberValue = pickFirstNumber(target?.[key], ...values)
   if (numberValue === undefined) return
   target[key] = numberValue
+}
+
+// Chat-completions APIs report cache hits as prompt_tokens_details.cached_tokens.
+// Some SDKs keep that object in raw but report no cache read (Groq), so the raw
+// count is used when the normalized usage has none. DeepSeek reports hits as
+// prompt_cache_hit_tokens instead, and its SDK turns the missing standard field
+// into 0, so its raw hit count is used when the standard field is absent.
+function resolvePromptCacheHitFallback(rawUsage = null, inputTokenDetails = null) {
+  if (!rawUsage || typeof rawUsage !== 'object' || Array.isArray(rawUsage)) return null
+  const rawCached = rawUsage.prompt_tokens_details?.cached_tokens
+  const standardHits = rawCached == null ? undefined : asNumber(rawCached)
+  if (standardHits !== undefined) {
+    const reportedHits = pickFirstNumber(inputTokenDetails?.cacheReadTokens, inputTokenDetails?.cachedTokens)
+    if (reportedHits !== undefined && !(reportedHits === 0 && standardHits > 0)) return null
+    return { hitTokens: standardHits, missTokens: undefined }
+  }
+  const hitTokens = asNumber(rawUsage.prompt_cache_hit_tokens)
+  if (hitTokens === undefined) return null
+  return { hitTokens, missTokens: asNumber(rawUsage.prompt_cache_miss_tokens) }
 }
 
 function extractInputTokenDetails(raw = {}) {
@@ -195,12 +214,30 @@ export function normalizeUsage(raw = {}) {
       )
       : undefined,
   )
-  const inputTokenDetails = extractInputTokenDetails(raw)
+  const rawUsage = raw.raw && typeof raw.raw === 'object' ? raw.raw : raw
+  let inputTokenDetails = extractInputTokenDetails(raw)
+  // Compatible SDKs can retain provider cache writes only in their raw usage.
+  // A normalized value, including zero, takes precedence over raw aliases.
+  if (rawUsage !== raw && inputTokenDetails?.cacheWriteTokens === undefined) {
+    const rawWrites = extractInputTokenDetails(rawUsage)?.cacheWriteTokens
+    if (rawWrites !== undefined) inputTokenDetails = { ...(inputTokenDetails || {}), cacheWriteTokens: rawWrites }
+  }
+  const cacheHitFallback = resolvePromptCacheHitFallback(rawUsage, inputTokenDetails)
+  if (cacheHitFallback) {
+    const { hitTokens, missTokens } = cacheHitFallback
+    const noCacheTokens = missTokens ?? (inputTokens !== undefined ? Math.max(0, inputTokens - hitTokens) : undefined)
+    inputTokenDetails = {
+      ...(inputTokenDetails || {}),
+      cachedTokens: hitTokens,
+      cacheReadTokens: hitTokens,
+      ...(noCacheTokens !== undefined ? { noCacheTokens } : {}),
+    }
+  }
   const outputTokenDetails = extractOutputTokenDetails(raw, {
     outputTokens: inputTokens === undefined && outputTokens === undefined ? 0 : (outputTokens ?? 0),
     reasoningTokens,
   })
-  const cachedInputTokens = pickFirstNumber(
+  const cachedInputTokens = cacheHitFallback ? cacheHitFallback.hitTokens : pickFirstNumber(
     raw.cachedInputTokens,
     raw.cached_input_tokens,
     raw.cachedTokens,
@@ -234,6 +271,8 @@ export function normalizeUsage(raw = {}) {
   const normalized = {
     inputTokens: inputTokens ?? 0,
     outputTokens: outputTokens ?? 0,
+    ...(inputTokens === undefined || raw.inputTokensReported === false ? { inputTokensReported: false } : {}),
+    ...(outputTokens === undefined || raw.outputTokensReported === false ? { outputTokensReported: false } : {}),
     reasoningTokens,
     totalTokens: totalTokens ?? ((inputTokens ?? 0) + (outputTokens ?? 0)),
   }
@@ -248,12 +287,30 @@ export function normalizeUsage(raw = {}) {
     normalized.outputTokenDetails = outputTokenDetails
   }
 
-  const rawUsage = raw.raw && typeof raw.raw === 'object' ? raw.raw : raw
   if (rawUsage && typeof rawUsage === 'object' && !Array.isArray(rawUsage)) {
     normalized.raw = rawUsage
   }
 
   return normalized
+}
+
+// Some SDKs validate stream chunks against a usage schema that drops fields
+// such as prompt_tokens_details (Mistral). The raw chunks keep them, so the last
+// raw usage is merged back into the SDK usage and normalized once more.
+export function createRawUsageStreamCollector() {
+  let rawUsage = null
+  return {
+    handleRawChunk(rawChunk = null) {
+      const usage = rawChunk && typeof rawChunk === 'object' ? rawChunk.usage : null
+      if (usage && typeof usage === 'object' && !Array.isArray(usage)) rawUsage = usage
+    },
+    extractFinalUsage(sdkUsage = null) {
+      if (!rawUsage || !sdkUsage || typeof sdkUsage !== 'object') return sdkUsage
+      const sdkRaw = sdkUsage.raw && typeof sdkUsage.raw === 'object' && !Array.isArray(sdkUsage.raw) ? sdkUsage.raw : {}
+      const merged = normalizeUsage({ ...sdkUsage, raw: { ...sdkRaw, ...rawUsage } })
+      return merged ? { ...sdkUsage, ...merged } : sdkUsage
+    },
+  }
 }
 
 export function extractReasoningTextFromParts(parts) {

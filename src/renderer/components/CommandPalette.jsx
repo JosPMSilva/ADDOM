@@ -1,83 +1,32 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import useAppStore, { requestAppAlert } from '../store/useAppStore.js'
+import useAppStore from '../store/useAppStore.js'
+import useWorkspaceStore from '../store/useWorkspaceStore.js'
 import useChatStore from '../store/useChatStore.js'
 import useEditorStore from '../store/useEditorStore.js'
 import { DIALOG_Z_IMMERSIVE } from './dialog-layering.mjs'
+import { restoreDialogFocus, useDialogFocusTrap } from './use-dialog-focus-trap.mjs'
 import { buildEditorCapabilityActionTitle } from './editor/editor-setup-hints.mjs'
 import { useShallow } from 'zustand/react/shallow'
 import { useRendererTranslation } from '../i18n/use-renderer-translation.mjs'
 import { useCommandPaletteTerminalActions } from './command-palette-terminal-actions.mjs'
+import { createPanelCommands } from './command-palette-panel-commands.mjs'
 import Icon from './ui/Icon.jsx'
+import { primaryShortcut } from '../utils/primary-shortcut.mjs'
+import { shortcutAria, shortcutLabel } from '../utils/keyboard-shortcut-input.mjs'
+import {
+  MAX_RECENT_COMMANDS,
+  commandResult,
+  compareCommandPaletteItems,
+  findFirstEnabledIndex,
+  isWorkspaceActive,
+  normalizeCommandPaletteKey,
+  readRecentCommands,
+  scoreCommand,
+  writeRecentCommands,
+} from './command-palette-ordering.mjs'
 
-const RECENT_COMMANDS_STORAGE_KEY = 'addom.commandPalette.recent'
-const MAX_RECENT_COMMANDS = 8
 const ALL_CATEGORY_FILTER = 'all'
 const RECENT_CATEGORY_FILTER = 'recent'
-
-function readRecentCommands() {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return []
-    const raw = window.localStorage.getItem(RECENT_COMMANDS_STORAGE_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed)
-      ? parsed.map((id) => String(id || '').trim()).filter(Boolean).slice(0, MAX_RECENT_COMMANDS)
-      : []
-  } catch {
-    return []
-  }
-}
-
-function writeRecentCommands(ids) {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return
-    window.localStorage.setItem(
-      RECENT_COMMANDS_STORAGE_KEY,
-      JSON.stringify((Array.isArray(ids) ? ids : []).slice(0, MAX_RECENT_COMMANDS)),
-    )
-  } catch {
-    // Ignore localStorage failures.
-  }
-}
-
-function isWorkspaceActive(workspaceViewMode, projectFolder) {
-  return workspaceViewMode === 'workspace' && !!projectFolder
-}
-
-function scoreCommand(command, query, recentIndexMap) {
-  const q = String(query || '').trim().toLowerCase()
-  const title = String(command.title || '').toLowerCase()
-  const aliases = Array.isArray(command.aliases) ? command.aliases.map((v) => String(v).toLowerCase()) : []
-  const recentIndex = recentIndexMap.get(command.id)
-  const recencyBoost = recentIndex === undefined ? 0 : (MAX_RECENT_COMMANDS - recentIndex) * 5
-
-  if (!q) {
-    return (recentIndex === undefined ? 0 : 1000 + recencyBoost) + title.charCodeAt(0)
-  }
-
-  if (title === q) return 5000 + recencyBoost
-  if (title.startsWith(q)) return 4000 + recencyBoost
-  if (title.includes(q)) return 3000 + recencyBoost
-
-  for (const alias of aliases) {
-    if (alias === q) return 2500 + recencyBoost
-    if (alias.startsWith(q)) return 2000 + recencyBoost
-    if (alias.includes(q)) return 1500 + recencyBoost
-  }
-
-  return -1
-}
-
-function commandResult(enabled, reason = '') {
-  return { visible: true, enabled: !!enabled, reason: enabled ? '' : reason }
-}
-
-function normalizeCommandPaletteKey(value = '') {
-  return String(value || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-}
 
 export default function CommandPalette({
   open,
@@ -87,8 +36,12 @@ export default function CommandPalette({
   const { t } = useRendererTranslation(['core'])
   const inputRef = useRef(null)
   const listRef = useRef(null)
+  const dialogRef = useRef(null)
+  const openerRef = useRef(null)
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
+  // Set when the result list is replaced so selection lands on the first runnable command.
+  const selectionResetPendingRef = useRef(true)
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY_FILTER)
   const [recentCommandIds, setRecentCommandIds] = useState(readRecentCommands)
 
@@ -97,27 +50,20 @@ export default function CommandPalette({
     activeProjectId,
     activeThreadId,
     activePanel,
-    permissionMode,
     workspaceViewMode,
-    sidebarCollapsed,
     setActivePanel,
-    toggleSidebar,
     emitCommandPaletteEvent,
   } = useAppStore(useShallow((s) => ({
     projectFolder: s.projectFolder,
     activeProjectId: s.activeProjectId,
     activeThreadId: s.activeThreadId,
     activePanel: s.activePanel,
-    permissionMode: s.permissionMode,
     workspaceViewMode: s.workspaceViewMode,
-    sidebarCollapsed: s.sidebarCollapsed,
     setActivePanel: s.setActivePanel,
-    toggleSidebar: s.toggleSidebar,
     emitCommandPaletteEvent: s.emitCommandPaletteEvent,
   })))
   const timeline = useChatStore((s) => s.timeline)
   const chatMode = useChatStore((s) => s.chatMode)
-  const providerSwitchHint = useChatStore((s) => s.providerSwitchHint)
   const streamingId = useChatStore((s) => s.streamingId)
   const { tabs, activeTabId, serviceStateByTab } = useEditorStore(useShallow((s) => ({
     tabs: s.tabs,
@@ -143,22 +89,15 @@ export default function CommandPalette({
     workspaceActive,
     activeThreadId,
     projectFolder,
-    permissionMode,
     setActivePanel,
     emitCommandPaletteEvent,
   })
 
   const localizeCommandTitle = useCallback(
     (command) => {
-      if (command.id === 'nav.sidebar.toggle') {
-        const titleKey = sidebarCollapsed
-          ? 'core:commandPalette.commands.nav.sidebar.toggle.expandTitle'
-          : 'core:commandPalette.commands.nav.sidebar.toggle.collapseTitle'
-        return t(titleKey, { defaultValue: command.title })
-      }
       return t(`core:commandPalette.commands.${command.id}.title`, { defaultValue: command.title })
     },
-    [sidebarCollapsed, t],
+    [t],
   )
 
   const localizeCommandCategory = useCallback(
@@ -183,24 +122,35 @@ export default function CommandPalette({
 
   useEffect(() => {
     if (!open) return
+    openerRef.current = document.activeElement
     setQuery('')
+    selectionResetPendingRef.current = true
     setSelectedIndex(0)
     setSelectedCategory(ALL_CATEGORY_FILTER)
     const timer = setTimeout(() => inputRef.current?.focus(), 0)
     return () => clearTimeout(timer)
   }, [open])
+  // Tab and Shift+Tab stay inside the modal palette. Focus return stays with `dismiss`,
+  // so a command that ran keeps the focus it set.
+  useDialogFocusTrap(open, dialogRef, { restoreFocus: false })
+
+  // Dismissing returns focus to where the user was; a command that ran keeps the focus it set.
+  const dismiss = useCallback(() => {
+    onClose?.()
+    restoreDialogFocus(openerRef.current, { closingDialog: dialogRef.current })
+  }, [onClose])
 
   useEffect(() => {
     if (!open) return
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose?.()
+        dismiss()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, onClose])
+  }, [open, dismiss])
 
   const emitPanelCommand = useCallback((targetPanel, type, payload = {}) => {
     if (targetPanel) setActivePanel(targetPanel)
@@ -218,6 +168,9 @@ export default function CommandPalette({
     disabledFallbackTitle: 'Code actions are unavailable for the current file',
   }).replace(/^Fix unavailable:\s*/i, '')
   const commands = useMemo(() => {
+    // The palette stays mounted while closed, and terminal sessions change with every output
+    // chunk; building and translating every command then would block the window.
+    if (!open) return []
     const defs = []
     const push = (def) => defs.push(def)
 
@@ -261,19 +214,22 @@ export default function CommandPalette({
       getState: () => commandResult(workspaceActive, 'Open a project first'),
       run: () => setActivePanel('memory'),
     })
+    const inThread = () => commandResult(
+      workspaceActive && hasActiveThread,
+      !workspaceActive
+        ? 'Open a project first'
+        : 'Open/select a thread first',
+    )
     push({
       id: 'chat.openTerminal',
       title: 'Open Terminal',
       category: 'Chat',
+      shortcut: 'app.openTerminal',
       aliases: ['terminal', 'shell', 'console', 'open terminal', 'live shell', 'chat terminal', 'terminal browser'],
-      getState: () => commandResult(
-        workspaceActive && hasActiveThread,
-        !workspaceActive
-          ? 'Open a project first'
-          : 'Open/select a thread first',
-      ),
+      getState: inThread,
       run: openChatTerminal,
     })
+    createPanelCommands({ threadId: activeThreadId, getState: inThread, t }).forEach(push)
     terminalCommands.forEach(push)
     push({
       id: 'nav.settings',
@@ -284,20 +240,42 @@ export default function CommandPalette({
       run: () => setActivePanel('settings'),
     })
     push({
+      id: 'nav.shortcuts',
+      title: 'Keyboard Shortcuts',
+      category: 'Navigation',
+      shortcut: 'app.shortcuts',
+      aliases: ['shortcuts', 'keys', 'keybindings', 'hotkeys', 'keyboard'],
+      getState: () => commandResult(true),
+      run: () => useAppStore.getState().setShortcutsDialogOpen(true),
+    })
+    push({
+      id: 'nav.toggleProjects',
+      title: 'Show or Hide Project List',
+      category: 'Navigation',
+      shortcut: 'app.toggleProjects',
+      aliases: ['sidebar', 'collapse sidebar', 'expand sidebar', 'hide projects', 'threads'],
+      getState: () => commandResult((activePanel || 'chat') === 'chat', 'Go to Chat first'),
+      run: () => {
+        const rail = useWorkspaceStore.getState()
+        rail.setWorkspaceRailOpen(!rail.workspaceRailOpen)
+      },
+    })
+    push({
+      id: 'nav.toggleSidePanel',
+      title: 'Show or Hide Side Panel',
+      category: 'Navigation',
+      shortcut: 'app.toggleSidePanel',
+      aliases: ['right panel', 'hide panel', 'show panel', 'companion'],
+      getState: () => commandResult(workspaceActive && (activePanel || 'chat') === 'chat', workspaceActive ? 'Go to Chat first' : 'Open a project first'),
+      run: () => useAppStore.getState().toggleChatCompanionPanel(),
+    })
+    push({
       id: 'nav.openProjectFolder',
       title: 'Open Project Folder',
       category: 'Navigation',
       aliases: ['open folder', 'reveal project', 'workspace folder', 'project path'],
       getState: () => commandResult(!!projectFolder, 'Open a project first'),
       run: () => window.addom?.shell?.openPath?.(projectFolder),
-    })
-    push({
-      id: 'nav.sidebar.toggle',
-      title: sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar',
-      category: 'Navigation',
-      aliases: ['toggle sidebar', 'sidebar', 'expand sidebar', 'collapse sidebar'],
-      getState: () => commandResult(true),
-      run: () => toggleSidebar(),
     })
 
     push({
@@ -318,6 +296,7 @@ export default function CommandPalette({
     })
     push({
       id: 'chat.thread.delete',
+      destructive: true,
       title: 'Delete Current Thread',
       category: 'Chat',
       aliases: ['delete thread', 'remove thread'],
@@ -328,6 +307,7 @@ export default function CommandPalette({
       id: 'chat.focusComposer',
       title: 'Focus Chat Composer',
       category: 'Chat',
+      shortcut: 'app.focusComposer',
       aliases: ['focus input', 'chat input', 'type prompt'],
       getState: () => commandResult(hasActiveThread, 'Open/select a thread first'),
       run: () => emitPanelCommand('chat', 'chat.focusComposer'),
@@ -350,7 +330,7 @@ export default function CommandPalette({
     })
     push({
       id: 'chat.openBackgroundJobs',
-      title: t('core:commandPalette.commands.chat.openBackgroundJobs.title', { defaultValue: 'Open Background Jobs' }),
+      title: t('core:commandPalette.commands.chat.openBackgroundJobs.title', { defaultValue: 'Open Commands' }),
       category: 'Chat',
       aliases: ['background jobs', 'jobs', 'running jobs'],
       getState: () => commandResult(!!activeProjectId, 'Open a project first'),
@@ -371,34 +351,11 @@ export default function CommandPalette({
       ),
       run: () => emitPanelCommand('chat', 'chat.openDirectAgents'),
     })
-    push({
-      id: 'chat.inject.memory',
-      title: 'Inject Memory Into Chat',
-      category: 'Chat',
-      aliases: ['inject memory', 'memory context'],
-      getState: () => commandResult(!!providerSwitchHint, 'Provider/model switch context banner is not active'),
-      run: () => emitPanelCommand('chat', 'chat.inject.memory'),
-    })
-    push({
-      id: 'chat.inject.artifacts',
-      title: 'Inject Artifacts Into Chat',
-      category: 'Chat',
-      aliases: ['inject artifacts', 'artifact context', 'inject files'],
-      getState: () => commandResult(!!providerSwitchHint, 'Provider/model switch context banner is not active'),
-      run: () => emitPanelCommand('chat', 'chat.inject.artifacts'),
-    })
-    push({
-      id: 'chat.inject.both',
-      title: 'Inject Memory + Artifacts',
-      category: 'Chat',
-      aliases: ['inject both', 'inject context', 'bootstrap context'],
-      getState: () => commandResult(!!providerSwitchHint, 'Provider/model switch context banner is not active'),
-      run: () => emitPanelCommand('chat', 'chat.inject.both'),
-    })
 
     push({
       id: 'editor.formatDocument',
       title: 'Format Document',
+      shortcut: 'editor.format',
       category: 'Editor',
       aliases: ['format', 'project format', 'pretty'],
       getState: () => commandResult(
@@ -441,6 +398,7 @@ export default function CommandPalette({
     push({
       id: 'editor.markdownPreview.toggle',
       title: 'Markdown: Toggle Preview',
+      shortcut: 'editor.markdownPreview',
       category: 'Editor',
       aliases: ['markdown preview', 'toggle markdown', 'preview markdown'],
       getState: () => commandResult(activePanel === 'editor' && editorMarkdownOpen, 'Open a Markdown file in Editor first'),
@@ -488,41 +446,6 @@ export default function CommandPalette({
     })
 
     push({
-      id: 'memory.exportProjectJson',
-      title: 'Export Project Context JSON',
-      category: 'Memory',
-      aliases: ['export context', 'export memory', 'backup context', 'json export'],
-      getState: () => commandResult(!!projectFolder, 'Open a project first'),
-      run: async () => {
-        const result = await window.addom.memory.exportProjectJson(projectFolder)
-        if (result?.cancelled) return
-        if (!result?.ok) {
-          await requestAppAlert({
-            title: t('core:commandPalette.commands.memory.exportProjectJson.alerts.failedTitle', {
-              defaultValue: 'Export failed',
-            }),
-            message: t('core:commandPalette.commands.memory.exportProjectJson.alerts.failedMessage', {
-              defaultValue: 'Failed to export context JSON: {{error}}',
-              error: String(result?.error || 'Export failed'),
-            }),
-          })
-          return
-        }
-        await requestAppAlert({
-          title: t('core:commandPalette.commands.memory.exportProjectJson.alerts.completedTitle', {
-            defaultValue: 'Export complete',
-          }),
-          message: t('core:commandPalette.commands.memory.exportProjectJson.alerts.completedMessage', {
-            defaultValue: 'Exported context JSON.\n\nFile: {{filePath}}\nMemory nodes: {{memoryNodeCount}}\nArtifact files: {{artifactFileCount}}\nArtifact revisions: {{artifactRevisionCount}}',
-            filePath: result.filePath,
-            memoryNodeCount: Number(result.memoryNodeCount || 0),
-            artifactFileCount: Number(result.artifactFileCount || 0),
-            artifactRevisionCount: Number(result.artifactRevisionCount || 0),
-          }),
-        })
-      },
-    })
-    push({
       id: 'memory.openPanel',
       title: 'Open Memory Panel',
       category: 'Memory',
@@ -548,15 +471,13 @@ export default function CommandPalette({
     hasActiveThread,
     hasTimeline,
     onOpenWorkspaceRail,
+    open,
     openChatTerminal,
     projectFolder,
-    providerSwitchHint,
-    sidebarCollapsed,
     streamingId,
     setActivePanel,
     t,
     terminalCommands,
-    toggleSidebar,
   ])
 
   const recentIndexMap = useMemo(() => {
@@ -592,12 +513,7 @@ export default function CommandPalette({
         }
       })
       .filter((item) => item.visible && item._score >= 0)
-      .sort((a, b) => {
-        if (b._score !== a._score) return b._score - a._score
-        if (a._recent !== b._recent) return a._recent ? -1 : 1
-        if (a._recent && b._recent && a._recentIndex !== b._recentIndex) return a._recentIndex - b._recentIndex
-        return a.title.localeCompare(b.title)
-      })
+      .sort(compareCommandPaletteItems)
       .slice(0, 40)
   }, [localizedCommands, localizeCommandReason, query, recentIndexMap])
 
@@ -630,6 +546,11 @@ export default function CommandPalette({
     if (!open) return
     if (filteredItems.length === 0) {
       setSelectedIndex(0)
+      return
+    }
+    if (selectionResetPendingRef.current) {
+      selectionResetPendingRef.current = false
+      setSelectedIndex(findFirstEnabledIndex(filteredItems))
       return
     }
     setSelectedIndex((prev) => {
@@ -668,12 +589,16 @@ export default function CommandPalette({
     <div
       className={`fixed inset-0 ${DIALOG_Z_IMMERSIVE} bg-black/35 px-4 py-10 backdrop-blur-[1px]`}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose?.()
+        if (event.target !== event.currentTarget) return
+        // Without this the click would move focus to the page after it has been returned.
+        event.preventDefault()
+        dismiss()
       }}
       data-ui="command-palette-backdrop"
     >
       <div
         className="mx-auto w-full max-w-xl overflow-hidden rounded-xl border border-border-strong bg-surface-raised text-text-primary shadow-[0_18px_46px_rgb(var(--theme-shadow-rgb)_/_0.34)]"
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t('core:commandPalette.title', { defaultValue: 'Command palette' })}
@@ -688,6 +613,7 @@ export default function CommandPalette({
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value)
+                selectionResetPendingRef.current = true
                 setSelectedIndex(0)
               }}
               onKeyDown={(event) => {
@@ -708,18 +634,22 @@ export default function CommandPalette({
                 }
               }}
               placeholder={t('core:commandPalette.searchPlaceholder', { defaultValue: 'Type a command or search...' })}
-              className="h-8 flex-1 appearance-none rounded-md border border-surface-border/70 bg-surface/35 px-2 text-[13px] text-text-primary outline-none transition-colors placeholder:text-text-tertiary focus:border-border-hover focus:bg-surface-panel/45"
+              className="h-8 flex-1 appearance-none rounded-md border border-surface-border bg-surface/35 px-2 text-[13px] text-text-primary outline-none transition-colors placeholder:text-text-tertiary focus:border-border-hover focus:bg-surface-panel/45"
               aria-label={t('core:commandPalette.searchAriaLabel', { defaultValue: 'Search commands' })}
+              role="combobox"
+              aria-expanded="true"
+              aria-autocomplete="list"
               aria-activedescendant={filteredItems[selectedIndex] ? `command-palette-item-${filteredItems[selectedIndex].id}` : undefined}
               aria-controls="command-palette-results"
               data-ui="command-palette-search"
             />
             <div className="shrink-0 rounded border border-surface-border px-1.5 py-0.5 text-[10px] text-text-tertiary">
-              Ctrl+Shift+P
+              {primaryShortcut('Shift+P')}
             </div>
           </div>
           <div
             className="mt-1 flex gap-1 overflow-x-auto"
+            data-focus-inside=""
             aria-label={t('core:commandPalette.categories.ariaLabel', { defaultValue: 'Command categories' })}
             data-ui="command-palette-category-filters"
           >
@@ -731,6 +661,7 @@ export default function CommandPalette({
                   type="button"
                   onClick={() => {
                     setSelectedCategory(filter.id)
+                    selectionResetPendingRef.current = true
                     setSelectedIndex(0)
                   }}
                   className={[
@@ -776,6 +707,7 @@ export default function CommandPalette({
                   query.trim().length === 0 && item._recent ? recentLabel : '',
                 ].filter(Boolean).join(' / ')
                 const title = metadata ? `${item.title} - ${metadata}` : item.title
+                const keys = item.shortcut ? shortcutLabel(item.shortcut) : ''
                 return (
                   <button
                     key={item.id}
@@ -783,6 +715,9 @@ export default function CommandPalette({
                     id={`command-palette-item-${item.id}`}
                     data-cmd-item-index={index}
                     data-ui="command-palette-item"
+                    // Options are reached with the arrow keys from the search field, not with Tab.
+                    tabIndex={-1}
+                    onMouseDown={(event) => event.preventDefault()}
                     onMouseEnter={() => setSelectedIndex(index)}
                     onClick={() => {
                       if (item.enabled) void executeCommand(item)
@@ -797,6 +732,7 @@ export default function CommandPalette({
                     aria-disabled={!item.enabled}
                     aria-selected={selected}
                     aria-label={title}
+                    aria-keyshortcuts={item.shortcut ? shortcutAria(item.shortcut) || undefined : undefined}
                     role="option"
                     title={title}
                   >
@@ -815,9 +751,15 @@ export default function CommandPalette({
                         {metadata}
                       </span>
                     )}
-                    <span className={`shrink-0 text-[10px] ${selected && item.enabled ? 'text-text-muted' : 'text-transparent'}`}>
-                      {item.enabled ? t('core:commandPalette.hint.enter', { defaultValue: 'Enter' }) : ''}
-                    </span>
+                    {keys ? (
+                      <kbd className="shrink-0 rounded border border-surface-border bg-surface px-1 font-sans text-[10px] text-text-tertiary" data-ui="command-palette-item-keys">
+                        {keys}
+                      </kbd>
+                    ) : (
+                      <span className={`shrink-0 text-[10px] ${selected && item.enabled ? 'text-text-muted' : 'text-transparent'}`}>
+                        {item.enabled ? t('core:commandPalette.hint.enter', { defaultValue: 'Enter' }) : ''}
+                      </span>
+                    )}
                   </button>
                 )
               })}

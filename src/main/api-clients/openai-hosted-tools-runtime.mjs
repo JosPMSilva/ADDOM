@@ -6,9 +6,11 @@ import {
 import {
   normalizeOpenAIProviderRuntimeSettings,
   sanitizeOpenAIHostedToolsForModel,
-} from './openai-runtime-types.mjs'
-import { resolveProviderModelAdapter } from './provider-model-adapters.mjs'
+} from '../../common/api-clients/openai-runtime-types.mjs'
+import { resolveProviderModelAdapter } from '../../common/api-clients/provider-model-adapters.mjs'
 import { resolveOpenAIMcpRuntimeServers } from './openai-mcp-config.mjs'
+import { isOpenAIDeferLoadingTool } from './openai-tool-search.mjs'
+import { resolveModeCapability } from '../chat/turn-mode.mjs'
 
 function normalizeLowerString(value = '') {
   return String(value || '').trim().toLowerCase()
@@ -101,6 +103,8 @@ function buildUnsupportedHostedToolSelectionState({
       || 'The selected model does not expose this OpenAI hosted tool through ADDOM.',
     ).trim()
     excludedToolReasons.push({ toolId, reason, detail })
+    // Web search is on by default, so a model without it needs no notice.
+    if (toolId === 'web_search') continue
     notices.push({
       type: 'info',
       text: detail,
@@ -251,6 +255,7 @@ function resolveOpenAIHostedToolExposureState({
         reason,
         detail,
       })
+      if (toolId === 'web_search') continue
       notices.push({
         type: 'info',
         text: detail,
@@ -348,13 +353,14 @@ export function buildOpenAIHostedToolBundle({
   runtimeSettings = null,
   vectorStoreIds = [],
   includeLocalRuntimeTools = true,
+  authMethod = 'api_key',
 } = {}) {
   const exposure = resolveOpenAIHostedToolExposureState({
     modelId,
     runtimeSettings,
     vectorStoreIds,
     includeLocalRuntimeTools,
-    authMethod: 'api_key',
+    authMethod,
   })
   const {
     toolFamily,
@@ -451,4 +457,40 @@ export function buildOpenAIHostedToolBundle({
     defaultSupportedToolIds,
     excludedToolReasons,
   }
+}
+
+// Tools OpenAI runs itself never reach ADDOM's per-call mode gate. ADDOM runs local_shell and
+// apply_patch, and tool_search only loads definitions, so the gate covers those.
+const ADDOM_GATED_OPENAI_TOOL_IDS = new Set(['tool_search', 'local_shell', 'apply_patch'])
+// The provider tool types tool_choice.allowed_tools can name (@ai-sdk/openai).
+const ALLOW_LISTABLE_OPENAI_TOOL_IDS = new Set(['mcp', 'file_search', 'web_search', 'web_search_preview', 'image_generation',
+  'code_interpreter', 'computer', 'apply_patch', 'shell', 'local_shell'])
+
+function openAIProviderToolId(definition = null) {
+  const id = definition?.type === 'provider' ? String(definition.id || '') : ''
+  return id.startsWith('openai.') ? id.slice('openai.'.length) : ''
+}
+
+/**
+ * Keep the tools list the same in every mode while the mode ceiling still holds for tools OpenAI runs.
+ * Null unless the list holds such a tool the mode denies; then every other listable tool goes in
+ * `allowedTools`, or, when none can be listed, the denied tools leave this request.
+ */
+export function resolveOpenAIModeAllowedTools(tools = {}, mode = 'execute') {
+  const entries = Object.entries(tools && typeof tools === 'object' ? tools : {})
+  const denied = entries.filter(([name, definition]) => {
+    const toolId = openAIProviderToolId(definition)
+    return toolId && !ADDOM_GATED_OPENAI_TOOL_IDS.has(toolId)
+      && !resolveModeCapability(name, mode, { backendToolName: toolId }).allowed
+  }).map(([name]) => name)
+  if (denied.length === 0) return null
+  const toolNames = entries.filter(([name, definition]) => {
+    if (denied.includes(name)) return false
+    const toolId = openAIProviderToolId(definition)
+    if (toolId) return ALLOW_LISTABLE_OPENAI_TOOL_IDS.has(toolId)
+    // Deferred and namespaced functions are invisible to allowed_tools.
+    return !isOpenAIDeferLoadingTool(definition) && !definition?.providerOptions?.openai?.namespace
+  }).map(([name]) => name)
+  if (toolNames.length > 0) return { tools, allowedTools: { toolNames, mode: 'auto' }, denied }
+  return { tools: Object.fromEntries(entries.filter(([name]) => !denied.includes(name))), allowedTools: null, denied }
 }

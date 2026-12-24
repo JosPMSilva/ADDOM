@@ -1,12 +1,21 @@
 import { shutdownManagedAgentRuntimeIfActive } from './agents/managed-agent-runtime-singleton.mjs'
-import { getCursorAgentAuthService } from './cursor-agent/cursor-agent-auth-service.mjs'
-import { killAllTrackedCursorAgentProcesses } from './cursor-agent/cursor-agent-process.mjs'
+import { persistBackgroundCommandsForShutdown } from './tools/command-tools-background.mjs'
+import { disposeForegroundJobSupervisor } from './tools/windows-foreground-job-supervisor.mjs'
+import { stopAllBackgroundHelpers } from './chat/background-helper-runs.mjs'
 
-export function prepareAppRuntimeShutdown(chatRunRegistry = null) {
-  return Promise.allSettled([
+export async function prepareAppRuntimeShutdown(chatRunRegistry = null) {
+  const results = await Promise.allSettled([
+    persistBackgroundCommandsForShutdown(),
     chatRunRegistry?.interruptAndWait({}, { reason: 'Application quit.' }),
-    getCursorAgentAuthService().shutdown(),
-    killAllTrackedCursorAgentProcesses(),
+    stopAllBackgroundHelpers(),
     shutdownManagedAgentRuntimeIfActive('application_quit'),
   ])
+  if (process.platform === 'win32') {
+    await disposeForegroundJobSupervisor({ keepRunningLeftovers: true }).catch(() => {})
+  }
+  return {
+    ok: results.every(result => result.status === 'fulfilled'
+      && result.value?.ok !== false && !result.value?.timedOut),
+    results,
+  }
 }

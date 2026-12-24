@@ -44,15 +44,60 @@ function isBareRuntimeImport(specifier, builtins) {
   )
 }
 
+function stripComments(sourceText) {
+  let out = ''
+  let i = 0
+  const n = sourceText.length
+  let quote = ''
+  while (i < n) {
+    const ch = sourceText[i]
+    const next = sourceText[i + 1]
+    if (quote) {
+      out += ch
+      if (ch === '\\' && i + 1 < n) {
+        out += sourceText[i + 1]
+        i += 2
+        continue
+      }
+      if (ch === quote) quote = ''
+      i += 1
+      continue
+    }
+    if (ch === '/' && next === '/') {
+      while (i < n && sourceText[i] !== '\n') i += 1
+      continue
+    }
+    if (ch === '/' && next === '*') {
+      i += 2
+      while (i < n && !(sourceText[i] === '*' && sourceText[i + 1] === '/')) {
+        if (sourceText[i] === '\n') out += '\n'
+        i += 1
+      }
+      i += 2
+      continue
+    }
+    if (ch === '\'' || ch === '"' || ch === '`') {
+      quote = ch
+      out += ch
+      i += 1
+      continue
+    }
+    out += ch
+    i += 1
+  }
+  return out
+}
+
 function collectSpecifiers(sourceText) {
+  const cleaned = stripComments(sourceText)
   const specifiers = new Set()
-  const importExportPattern = /(?:import|export)\s+(?:[^'"`]*?from\s*)?['"]([^'"\n]+)['"]/g
-  const dynamicImportPattern = /import\(\s*['"]([^'"\n]+)['"]\s*\)/g
-  const requirePattern = /require\(\s*['"]([^'"\n]+)['"]\s*\)/g
+  const importExportPattern = /(?:^|[;\n])\s*(?:import|export)\s+(?:[^'"`\n;]*?\bfrom\s+)?['"]([^'"\n]+)['"]/g
+  const dynamicImportPattern = /\bimport\(\s*['"]([^'"\n]+)['"]\s*\)/g
+  const requirePattern = /\b(?:require|lazyRequire)\(\s*['"]([^'"\n]+)['"]\s*\)/g
 
   for (const pattern of [importExportPattern, dynamicImportPattern, requirePattern]) {
     let match
-    while ((match = pattern.exec(sourceText))) {
+    while ((match = pattern.exec(cleaned))) {
       specifiers.add(match[1])
     }
   }

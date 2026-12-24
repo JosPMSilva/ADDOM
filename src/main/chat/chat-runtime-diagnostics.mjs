@@ -115,7 +115,7 @@ export function classifyToolWorkflowFamily(toolName = '') {
   if (!name) return ''
   if ([
     'read_file',
-    'view_file_range',
+    'file_outline',
     'grep_file',
     'search_code',
     'find_files',
@@ -294,99 +294,6 @@ export function recordToolResultSpilloverOutcome(errorDiagnostics = {}, toolResu
   for (const reason of Array.isArray(source.spilloverFailureReasons) ? source.spilloverFailureReasons : []) {
     incrementCount(diagnostics.toolResultSpilloverFailureReasonCounts, reason)
   }
-}
-
-export function buildToolWorkflowTelemetryPayload(errorDiagnostics = {}, {
-  threadId = '',
-  turnId = '',
-} = {}) {
-  const diagnostics = errorDiagnostics && typeof errorDiagnostics === 'object' ? errorDiagnostics : {}
-  const payload = {
-    threadId: String(threadId || '').trim(),
-    turnId: String(turnId || '').trim(),
-    version: 2,
-    providerId: String(diagnostics.providerId || '').trim().toLowerCase(),
-    model: String(diagnostics.model || '').trim(),
-    authMethod: String(diagnostics.authMethod || '').trim().toLowerCase(),
-    toolSurfaceKind: String(diagnostics.toolSurfaceKind || '').trim().toLowerCase(),
-    delegationBackend: String(diagnostics.delegationBackend || '').trim().toLowerCase(),
-    delegationBackendPreference: String(diagnostics.delegationBackendPreference || '').trim().toLowerCase(),
-    availableDelegationBackends: Array.isArray(diagnostics.availableDelegationBackends)
-      ? diagnostics.availableDelegationBackends.map((value) => String(value || '').trim().toLowerCase()).filter(Boolean)
-      : [],
-    nativeCollaborationModeId: String(diagnostics.nativeCollaborationModeId || '').trim(),
-    lintRejectCount: Number(diagnostics.toolWorkflowLintRejectCount || 0) || 0,
-    lintWarnCount: Number(diagnostics.toolWorkflowLintWarnCount || 0) || 0,
-    rerouteCount: Number(diagnostics.toolWorkflowRerouteCount || 0) || 0,
-    wrongToolRetryCount: Number(diagnostics.toolWorkflowWrongToolRetryCount || 0) || 0,
-    shadowIntent: String(diagnostics.toolShadowIntent || '').trim().toLowerCase(),
-    shadowIntentConfidence: String(diagnostics.toolShadowIntentConfidence || '').trim().toLowerCase(),
-    requestedToolCount: Number(diagnostics.requestedToolCount || 0) || 0,
-    activeToolCount: Number(diagnostics.activeToolCount || 0) || 0,
-    surfaceNarrowed: diagnostics.toolWorkflowSurfaceNarrowed === true,
-    suppressedToolCount: Number(diagnostics.toolWorkflowSuppressedToolCount || 0) || 0,
-    writeIntentDetected: diagnostics.toolWorkflowWriteIntentDetected === true,
-    applyPatchFailureCount: Number(diagnostics.toolWorkflowApplyPatchFailureCount || 0) || 0,
-    applyPatchRetryAllowedCount: Number(diagnostics.toolWorkflowApplyPatchRetryAllowedCount || 0) || 0,
-    applyPatchHardBlockCount: Number(diagnostics.toolWorkflowApplyPatchHardBlockCount || 0) || 0,
-    rawDelegationExposureCount: Number(diagnostics.toolWorkflowRawDelegationExposureCount || 0) || 0,
-    compactDelegationOnlyExposureCount: Number(diagnostics.toolWorkflowCompactDelegationOnlyExposureCount || 0) || 0,
-    fetchBrowserCoexposureCount: Number(diagnostics.toolWorkflowFetchBrowserCoexposureCount || 0) || 0,
-    firstSuccessfulMutationLatencyMs: Number(diagnostics.toolWorkflowFirstSuccessfulMutationLatencyMs || 0) || 0,
-    failureClassCounts: diagnostics.toolWorkflowFailureClassCounts && typeof diagnostics.toolWorkflowFailureClassCounts === 'object'
-      ? { ...diagnostics.toolWorkflowFailureClassCounts }
-      : {},
-    failureStageCounts: diagnostics.toolWorkflowFailureStageCounts && typeof diagnostics.toolWorkflowFailureStageCounts === 'object'
-      ? { ...diagnostics.toolWorkflowFailureStageCounts }
-      : {},
-    failureReasonCounts: diagnostics.toolWorkflowFailureReasonCounts && typeof diagnostics.toolWorkflowFailureReasonCounts === 'object'
-      ? { ...diagnostics.toolWorkflowFailureReasonCounts }
-      : {},
-    toolIdentityFailureCounts: diagnostics.toolWorkflowToolIdentityFailureCounts && typeof diagnostics.toolWorkflowToolIdentityFailureCounts === 'object'
-      ? { ...diagnostics.toolWorkflowToolIdentityFailureCounts }
-      : {},
-    executionPathFailureCounts: diagnostics.toolWorkflowExecutionPathFailureCounts && typeof diagnostics.toolWorkflowExecutionPathFailureCounts === 'object'
-      ? { ...diagnostics.toolWorkflowExecutionPathFailureCounts }
-      : {},
-    toolAttemptCounts: diagnostics.toolWorkflowToolAttemptCounts && typeof diagnostics.toolWorkflowToolAttemptCounts === 'object'
-      ? { ...diagnostics.toolWorkflowToolAttemptCounts }
-      : {},
-    toolFailureCounts: diagnostics.toolWorkflowToolFailureCounts && typeof diagnostics.toolWorkflowToolFailureCounts === 'object'
-      ? { ...diagnostics.toolWorkflowToolFailureCounts }
-      : {},
-    writeToolFailureCounts: diagnostics.toolWorkflowWriteFailureCounts && typeof diagnostics.toolWorkflowWriteFailureCounts === 'object'
-      ? { ...diagnostics.toolWorkflowWriteFailureCounts }
-      : {},
-    lintCodeCounts: diagnostics.toolWorkflowLintCodeCounts && typeof diagnostics.toolWorkflowLintCodeCounts === 'object'
-      ? { ...diagnostics.toolWorkflowLintCodeCounts }
-      : {},
-    toolFamilyCounts: diagnostics.toolWorkflowFamilyCounts && typeof diagnostics.toolWorkflowFamilyCounts === 'object'
-      ? { ...diagnostics.toolWorkflowFamilyCounts }
-      : {},
-  }
-  const hasSignal = (
-    payload.requestedToolCount > 0
-    || payload.activeToolCount > 0
-    || payload.lintRejectCount > 0
-    || payload.lintWarnCount > 0
-    || payload.rerouteCount > 0
-    || payload.wrongToolRetryCount > 0
-    || payload.writeIntentDetected
-    || payload.applyPatchFailureCount > 0
-    || payload.applyPatchRetryAllowedCount > 0
-    || payload.applyPatchHardBlockCount > 0
-    || payload.rawDelegationExposureCount > 0
-    || payload.compactDelegationOnlyExposureCount > 0
-    || payload.fetchBrowserCoexposureCount > 0
-    || payload.firstSuccessfulMutationLatencyMs > 0
-    || Object.keys(payload.failureClassCounts).length > 0
-    || Object.keys(payload.failureStageCounts).length > 0
-    || Object.keys(payload.failureReasonCounts).length > 0
-    || Object.keys(payload.toolFailureCounts).length > 0
-    || Object.keys(payload.writeToolFailureCounts).length > 0
-    || Object.keys(payload.lintCodeCounts).length > 0
-  )
-  return hasSignal ? payload : null
 }
 
 export function hasWriteIntentWithoutMutation(diagnostics = {}, {
@@ -623,13 +530,6 @@ export function summarizeRuntimeDiagnostics(diagnostics = {}) {
     return {
       type: 'warning',
       label: 'Runtime diagnostics: adaptive budget fell back to safe defaults',
-    }
-  }
-  const openAIAuthParityStatus = String(source.openAIAuthParityStatus || '').trim().toLowerCase()
-  if (openAIAuthParityStatus === 'mismatch') {
-    return {
-      type: 'warning',
-      label: 'Runtime diagnostics: openai_auth_surface_mismatch',
     }
   }
   const surfaceResolutionFailure = String(source.surfaceResolutionFailure || '').trim()

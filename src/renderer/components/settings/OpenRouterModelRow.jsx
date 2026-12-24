@@ -6,7 +6,7 @@ function OpenRouterModelRow({ model, namespace, onToggleVisibility }) {
   const effectiveVisible = model.visibilityBaseVisible
 
   return (
-    <div className="flex min-h-[48px] items-center gap-3 border-b border-surface-border/55 py-2 last:border-b-0">
+    <div className="flex min-h-[48px] items-center gap-3 border-b border-divider py-2 last:border-b-0">
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xs font-medium text-text-primary">{model.label || model.id}</span>
         <span className="mt-0.5 block truncate font-mono text-[10px] text-text-muted">{model.id}</span>
@@ -22,7 +22,7 @@ function OpenRouterModelRow({ model, namespace, onToggleVisibility }) {
         onClick={() => onToggleVisibility(model.id, namespace, !effectiveVisible)}
         className={[
           'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-75',
-          effectiveVisible ? 'border-accent-muted bg-accent' : 'border-surface-border bg-surface-panel',
+          effectiveVisible ? 'border-accent-mark bg-accent-mark' : 'border-surface-border bg-surface-panel',
         ].join(' ')}
       >
         <span className={[

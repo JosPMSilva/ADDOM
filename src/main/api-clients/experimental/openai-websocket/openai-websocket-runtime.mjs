@@ -5,7 +5,7 @@ import {
   createProgressTimeoutMonitor,
   createProviderStreamStaleError,
 } from '../../provider-policy.mjs'
-import { resolveOpenAIBaseUrl } from '../../openai-runtime-types.mjs'
+import { resolveOpenAIBaseUrl } from '../../../../common/api-clients/openai-runtime-types.mjs'
 import {
   buildOpenAIBackgroundClientForResume,
   buildOpenAIBackgroundResponsePayload,
@@ -260,6 +260,7 @@ export async function createExperimentalOpenAIResponsesWebSocketStream({
     : prepareOpenAIResponsesWebSocketRequest({
       messages,
       options,
+      record: true,
     })
   if (!resolvedRequestPreparation.eligible) {
     const error = new Error(`OpenAI Responses WebSocket transport is not eligible for this turn (${resolvedRequestPreparation.reason || 'unknown_reason'}).`)
@@ -329,6 +330,7 @@ export async function createExperimentalOpenAIResponsesWebSocketStream({
     return new Promise((resolve, reject) => {
       const responseState = createOpenAIResponsesWebSocketResponseState({
         modelId: resolvedRequestPreparation.modelId,
+        requestContext: resolvedRequestPreparation.requestContext,
         onChunk,
         onReasoning,
         onProviderToolStatus: typeof options?.onProviderToolStatus === 'function'
@@ -387,6 +389,7 @@ export async function createExperimentalOpenAIResponsesWebSocketStream({
             ? basePayload.providerResponseMeta
             : {}),
           ...buildTransportMeta(transportMetaPatch),
+          maxOutputTokens: resolvedRequestPreparation.maxOutputTokens,
         }
         settled = true
         cleanup()

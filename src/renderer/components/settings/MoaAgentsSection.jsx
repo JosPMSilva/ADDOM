@@ -2,9 +2,12 @@ import React from 'react'
 import { useSettingsTranslator } from './settings-panel-ui-utils.mjs'
 import { requestAppConfirm } from '../../store/useAppStore.js'
 import MoaRoleForm from './MoaRoleForm.jsx'
+import { SETTINGS_BUTTON } from './settings-controls.mjs'
 import MoaRolesSection from './MoaRolesSection.jsx'
+import AgentStarterRoles from './AgentStarterRoles.jsx'
+import { availableStarterRoles } from './agent-starter-roles.mjs'
+import Icon from '../ui/Icon.jsx'
 import MoaTemplateGallery from './MoaTemplateGallery.jsx'
-import SettingsDetailView from './SettingsDetailView.jsx'
 import {
   EMPTY_ROLE_FORM,
   ROLE_FORM_MODES,
@@ -12,9 +15,10 @@ import {
   createRoleFormFromExisting,
   validateRoleForm,
   toPersistedRole,
+  resolveRoleFormSaveError,
 } from './moa-role-editor.mjs'
 import { buildProviderModelSelectionList } from '../../../common/api-clients/model-catalog-visibility.mjs'
-import { providerHasCredential } from '../../../common/api-clients/provider-credential-state.mjs'
+import { providerIsSelectable, providerIsUsable, sortProvidersByAvailability } from '../../../common/api-clients/provider-readiness.mjs'
 
 const VIEW_ROLES = 'roles'
 const VIEW_CATALOG = 'catalog'
@@ -26,8 +30,6 @@ export default function MoaAgentsSection({
   providers,
   modelCatalogVisibility,
   roleTemplates,
-  onClose = () => {},
-  children = null,
 }) {
   const t = useSettingsTranslator(['settings', 'core'])
   const [view, setView] = React.useState(VIEW_ROLES)
@@ -35,19 +37,25 @@ export default function MoaAgentsSection({
   const [form, setForm] = React.useState(EMPTY_ROLE_FORM)
   const [formError, setFormError] = React.useState('')
   const [showSystemPrompt, setShowSystemPrompt] = React.useState(false)
+  // Add role opens a blank role or a starter template; with no roles yet it starts open.
+  const [addOpen, setAddOpen] = React.useState(() => moaRoles.length === 0)
+  const addPanelId = React.useId()
+  const starters = availableStarterRoles(roleTemplates, moaRoles)
 
-  const configuredProviders = (providers ?? []).filter((provider) => providerHasCredential(provider))
+  const configuredProviders = sortProvidersByAvailability((providers ?? []).filter(providerIsSelectable))
   const activeFormProvider = configuredProviders.find((provider) => provider.id === form.providerId)
   const activeFormModels = React.useMemo(() => buildProviderModelSelectionList({
     providerId: activeFormProvider?.id,
     models: activeFormProvider?.models ?? [],
     modelCatalogVisibility,
     selectedModel: form.model,
+    // Agents work only through tool calls, so audio, image and other tool-less routes are left out.
+    toolsOnly: true,
   }), [activeFormProvider?.id, activeFormProvider?.models, form.model, modelCatalogVisibility])
   const customModelInputEnabled = String(activeFormProvider?.id || '').trim().toLowerCase() === 'openrouter'
 
   const persistRoles = React.useCallback((nextRoles) => {
-    const finalRoles = (Array.isArray(nextRoles) ? nextRoles : []).map((role) => ({ ...role, canWriteFiles: false }))
+    const finalRoles = (Array.isArray(nextRoles) ? nextRoles : []).map((role) => ({ ...role, canWriteFiles: role.canWriteFiles === true }))
     setMoaRoles(finalRoles)
     window.addom.settings.setMoaRoles(finalRoles).catch(() => {})
   }, [setMoaRoles])
@@ -57,6 +65,7 @@ export default function MoaAgentsSection({
     setForm(EMPTY_ROLE_FORM)
     setFormError('')
     setShowSystemPrompt(false)
+    setAddOpen(false)
     setView(VIEW_ROLES)
   }, [])
 
@@ -72,7 +81,7 @@ export default function MoaAgentsSection({
     setEditingId(existingRole?.id || null)
     setForm(createRoleFormFromTemplate(template, { existingRole }))
     setFormError('')
-    setShowSystemPrompt(false)
+    setShowSystemPrompt(true)
     setView(VIEW_ROLE_FORM)
   }, [])
 
@@ -95,8 +104,18 @@ export default function MoaAgentsSection({
       persistedRoleKey,
       mode: ROLE_FORM_MODES.basic,
     })
-    if (error) {
-      setFormError(error)
+    const saveError = resolveRoleFormSaveError({
+      validationError: error,
+      providerUsable: providerIsUsable(activeFormProvider),
+    })
+    if (saveError?.kind === 'validation') {
+      setFormError(saveError.i18nKey
+        ? t(`core:chat.roleConfirmation.errors.${saveError.i18nKey}`, { defaultValue: saveError.error })
+        : saveError.error)
+      return
+    }
+    if (saveError) {
+      setFormError(t('core:agentFailureNotice.providerUnavailable', { defaultValue: 'This provider is unavailable. Start the local service or choose another provider.' }))
       return
     }
     const nextRoles = editingId
@@ -112,7 +131,7 @@ export default function MoaAgentsSection({
       })]
     persistRoles(nextRoles)
     returnToRoles()
-  }, [editingId, form, moaRoles, persistRoles, returnToRoles])
+  }, [activeFormProvider, editingId, form, moaRoles, persistRoles, returnToRoles, t])
 
   const handleDelete = React.useCallback(async (id) => {
     const confirmed = await requestAppConfirm({
@@ -128,49 +147,56 @@ export default function MoaAgentsSection({
     }
   }, [moaRoles, persistRoles, returnToRoles, t])
 
-  const closeLabel = t('settings:blocks.moaAgents.backToAgents', { defaultValue: 'Back to Agents' })
   const backToRolesLabel = t('settings:blocks.moaAgents.backToRoles', { defaultValue: 'Back to roles' })
-  const title = t('settings:blocks.moaAgents.title', { defaultValue: 'Agent roles' })
 
   return (
-    <SettingsDetailView
-      title={title}
-      description={t('settings:blocks.moaAgents.description', {
-        defaultValue: 'Create and manage the agent roles ADDOM can delegate work to.',
-      })}
-      closeLabel={closeLabel}
-      onClose={onClose}
-    >
-      {view === VIEW_ROLES ? children : null}
+    <div data-ui="settings-subagents-manager">
       {view === VIEW_ROLES ? (
         <>
-          <div className="flex items-center justify-between gap-3 pb-3 pt-4">
-            <p className="text-xs text-text-muted">
-              {t('settings:shell.badges.rolesCount', { defaultValue: '{{count}} roles', count: moaRoles.length })}
-            </p>
+          <div className="flex items-center justify-between gap-3 pb-2.5" data-ui="agent-roles-header">
+            <span className="px-1 text-[12px] text-text-secondary">
+              {moaRoles.length > 0 ? t('core:agentSetup.roles', { defaultValue: 'Roles: {{total}}', total: moaRoles.length }) : null}
+            </span>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setView(VIEW_CATALOG)} className="min-h-7 rounded-md px-2.5 text-xs text-text-secondary hover:bg-surface-panel hover:text-text-primary">
-                {t('settings:blocks.moaAgents.templateGallery.title', { defaultValue: 'Skill Catalog' })}
+              {/* Both header actions share one weight and carry an icon, so neither reads as a plain label. */}
+              <button type="button" className={SETTINGS_BUTTON} onClick={() => setView(VIEW_CATALOG)} data-ui="agent-skill-catalog">
+                <Icon name="books" size={14} />
+                {t('settings:blocks.moaAgents.roles.skills', { defaultValue: 'Skills' })}
               </button>
-              <button type="button" onClick={openAddForm} className="min-h-7 rounded-md border border-surface-border px-2.5 text-xs font-medium text-text-secondary hover:bg-surface-panel hover:text-text-primary">
-                {t('settings:blocks.moaAgents.roles.addRoleTitle', { defaultValue: 'Add agent role' })}
+              <button
+                type="button"
+                className={SETTINGS_BUTTON}
+                onClick={() => setAddOpen((open) => !open)}
+                aria-expanded={addOpen}
+                aria-controls={addPanelId}
+                data-ui="agent-add-role"
+              >
+                <Icon name="plus" size={14} />
+                {t('settings:blocks.moaAgents.roles.addRole', { defaultValue: 'Add role' })}
+                {/* Shows whether the starter list below is open. */}
+                <span aria-hidden="true" className="settings-chevron" data-dir={addOpen ? 'up' : 'down'} />
               </button>
             </div>
           </div>
-          <MoaRolesSection moaRoles={moaRoles} onEdit={openEditForm} />
+          {addOpen ? (
+            <AgentStarterRoles id={addPanelId} starters={starters} onBlank={openAddForm} onChoose={openTemplateForm} />
+          ) : null}
+          <MoaRolesSection moaRoles={moaRoles} providers={providers} onEdit={openEditForm} />
         </>
       ) : null}
 
       {view === VIEW_CATALOG ? (
-        <>
-          <button type="button" onClick={returnToRoles} className="mb-3 text-xs text-text-secondary hover:text-text-primary">
+        <div className="rounded-lg bg-surface-panel/55 px-4 py-3">
+          <button type="button" onClick={returnToRoles} className={`${SETTINGS_BUTTON} mb-3 -ml-1 !border-transparent !px-1.5`} data-ui="agent-skill-catalog-back">
+            <Icon name="arrow-left" size={14} />
             {backToRolesLabel}
           </button>
           <MoaTemplateGallery roleTemplates={roleTemplates} onUseTemplate={openTemplateForm} existingRoles={moaRoles} />
-        </>
+        </div>
       ) : null}
 
       {view === VIEW_ROLE_FORM ? (
+        <div className="rounded-lg bg-surface-panel/55 px-4 py-3">
         <MoaRoleForm
           form={form}
           editingId={editingId}
@@ -179,17 +205,19 @@ export default function MoaAgentsSection({
           setShowSystemPrompt={setShowSystemPrompt}
           setForm={setForm}
           configuredProviders={configuredProviders}
+          allProviders={providers}
           activeFormProvider={activeFormProvider}
           activeFormModels={activeFormModels}
           customModelInputEnabled={customModelInputEnabled}
-          allowWriteToggle={false}
+          allowWriteToggle
           allowSystemPrompt
           onSave={handleSave}
           onCancel={returnToRoles}
           onDelete={() => handleDelete(editingId)}
           embedded
         />
+        </div>
       ) : null}
-    </SettingsDetailView>
+    </div>
   )
 }

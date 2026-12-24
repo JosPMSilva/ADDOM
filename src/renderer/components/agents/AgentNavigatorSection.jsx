@@ -44,7 +44,7 @@ export default function AgentNavigatorSection({
   return (
     <>
       <div
-        className="px-2 pb-1 pt-3 font-display text-[10px] font-semibold uppercase tracking-wide text-text-tertiary"
+        className="px-2 pb-1 pt-3 font-display text-[11px] font-medium text-text-tertiary"
         data-ui="agent-navigator-section-label"
       >
         {label}

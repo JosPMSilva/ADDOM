@@ -1,0 +1,18 @@
+/* Formulas follow the surrounding text colour; a display formula wider than the column scrolls
+   sideways inside its own block instead of widening the message. */
+.katex {
+  color: inherit;
+  font-size: 1.1em;
+}
+
+.katex-display {
+  margin: 0.75em 0;
+  padding: 0.25em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+}
+
+.katex-display > .katex {
+  white-space: nowrap;
+}

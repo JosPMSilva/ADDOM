@@ -50,7 +50,7 @@ class AppErrorBoundaryInner extends React.Component {
             })}
           </p>
           <details className="mt-2 text-[11px] text-text-muted">
-            <summary className="cursor-pointer rounded-sm font-display text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-strong">
+            <summary className="cursor-pointer rounded-sm font-display text-text-secondary">
               {t('core:errorBoundary.technicalDetails', { defaultValue: 'Technical details' })}
             </summary>
             <p className="mt-1.5 max-h-24 overflow-auto break-words font-mono leading-4 text-text-muted">{technicalError}</p>

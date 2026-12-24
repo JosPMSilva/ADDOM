@@ -33,9 +33,6 @@ export function isLocalOpenAIStreamedReasoningEvent(event = {}) {
   const transportMode = normalizeSourceToken(streamMeta?.transportMode || reasoningMeta?.transportMode)
   if (transportMode !== 'responses_stream') return false
 
-  const authMethod = normalizeSourceToken(streamMeta?.authMethod || reasoningMeta?.authMethod)
-  if (authMethod === 'account') return false
-
   const mode = normalizeSourceToken(reasoningMeta?.mode)
   const chunkCount = Math.max(0, Number(reasoningMeta?.chunkCount || 0) || 0)
   const status = normalizeSourceToken(event?.status)

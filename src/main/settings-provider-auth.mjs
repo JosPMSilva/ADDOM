@@ -1,14 +1,15 @@
+const PROVIDER_AUTH_METHODS = new Set(['api_key', 'chatgpt_plan'])
+
 function normalizeProviderAuthMethod(value, { fallback = 'api_key' } = {}) {
   const normalized = String(value || '').trim().toLowerCase()
-  if (normalized === 'account') return 'account'
-  if (normalized === 'api_key') return 'api_key'
-  return fallback === 'account' ? 'account' : 'api_key'
+  if (PROVIDER_AUTH_METHODS.has(normalized)) return normalized
+  return PROVIDER_AUTH_METHODS.has(fallback) ? fallback : 'api_key'
 }
 
 export function normalizeProviderAuthSettings(raw = {}, fallback = {}) {
   const source = raw && typeof raw === 'object' ? raw : {}
   const base = fallback && typeof fallback === 'object' ? fallback : {}
-  return Object.fromEntries(['openai', 'cursor'].map((providerId) => {
+  return Object.fromEntries(['openai'].map((providerId) => {
     const providerBase = base[providerId] && typeof base[providerId] === 'object'
       ? base[providerId]
       : {}

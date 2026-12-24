@@ -70,18 +70,14 @@ function seedDockState({
   resetStore(useChatStore, {
     activeThreadId,
     terminalDock: {
-      collapsed: false,
       selectedTabId: '',
-      height: 260,
       ...terminalDock,
     },
     threadStateById: {
       [activeThreadId]: {
         ...(typeof useChatStore.getState === 'function' ? useChatStore.getState().threadStateById?.[activeThreadId] : {}),
         terminalDock: {
-          collapsed: false,
           selectedTabId: '',
-          height: 260,
           ...terminalDock,
         },
       },
@@ -119,7 +115,6 @@ test('chat terminal dock SSR renders successful terminal action feedback when ta
       hasUnreadOutput: false,
     }],
     terminalDock: {
-      collapsed: false,
       selectedTabId: 'term_notice_1',
       height: 280,
     },
@@ -154,7 +149,6 @@ test('chat terminal dock SSR renders a blocked pending-approval tab without an i
       }],
     },
     terminalDock: {
-      collapsed: false,
       selectedTabId: 'approval:approval_1',
       height: 280,
     },
@@ -191,7 +185,6 @@ test('chat terminal dock SSR hides the tab strip for a single live session and k
       hasUnreadOutput: false,
     }],
     terminalDock: {
-      collapsed: false,
       selectedTabId: 'term_1',
       height: 280,
     },
@@ -203,7 +196,7 @@ test('chat terminal dock SSR hides the tab strip for a single live session and k
     permissionMode: 'ask',
   }))
 
-  assert.match(html, /api \(pwsh\)/)
+  assert.match(html, /data-ui="terminal-dock-identity"><div[^>]*><span[^>]*>pwsh<\/span>/)
   assert.match(html, /Take over/)
   assert.match(html, /AI controls this shell/)
   assert.match(html, /aria-label="Terminal menu"/)
@@ -212,7 +205,7 @@ test('chat terminal dock SSR hides the tab strip for a single live session and k
   assert.doesNotMatch(html, /uppercase tracking-\[0\.12em\]/)
 })
 
-test('chat terminal dock SSR shows tabs only when multiple sessions share the active thread', () => {
+test('chat terminal dock SSR shows the shell picker only when multiple sessions share the active thread', () => {
   seedDockState({
     sessions: [
       {
@@ -241,7 +234,6 @@ test('chat terminal dock SSR shows tabs only when multiple sessions share the ac
       },
     ],
     terminalDock: {
-      collapsed: false,
       selectedTabId: 'term_1',
       height: 280,
     },
@@ -253,12 +245,10 @@ test('chat terminal dock SSR shows tabs only when multiple sessions share the ac
     permissionMode: 'ask',
   }))
 
-  assert.match(html, /role="tablist"/)
-  assert.match(html, /api \(pwsh\)/)
-  assert.match(html, /web \(bash\)/)
+  assert.match(html, /data-ui="terminal-dock-shell-picker-trigger"><span class="min-w-0 truncate">pwsh<\/span>/)
 })
 
-test('chat terminal dock SSR prefers renamed session titles in tabs and compact headers', () => {
+test('chat terminal dock SSR prefers renamed session titles in the shell picker', () => {
   seedDockState({
     sessions: [
       {
@@ -288,7 +278,6 @@ test('chat terminal dock SSR prefers renamed session titles in tabs and compact 
       },
     ],
     terminalDock: {
-      collapsed: false,
       selectedTabId: 'term_named_1',
       height: 280,
     },
@@ -300,8 +289,7 @@ test('chat terminal dock SSR prefers renamed session titles in tabs and compact 
     permissionMode: 'ask',
   }))
 
-  assert.match(html, /Build watcher/)
-  assert.match(html, /web \(bash\)/)
+  assert.match(html, /data-ui="terminal-dock-shell-picker-trigger"><span class="min-w-0 truncate">Build watcher<\/span>/)
 })
 
 test('chat terminal dock SSR keeps state chips explicit for takeover, ended, and failed sessions without showing irrelevant ownership controls', () => {
@@ -321,7 +309,7 @@ test('chat terminal dock SSR keeps state chips explicit for takeover, ended, and
         closeCapability: true,
         terminateCapability: true,
       },
-      expectedStateLabel: /User takeover/,
+      expectedStateLabel: /You are in control/,
       expectedAction: /Hand back to AI/,
     },
     {
@@ -363,7 +351,6 @@ test('chat terminal dock SSR keeps state chips explicit for takeover, ended, and
     seedDockState({
       sessions: [sample.session],
       terminalDock: {
-        collapsed: false,
         selectedTabId: sample.session.id,
         height: 280,
       },
@@ -385,13 +372,15 @@ test('chat terminal dock SSR keeps state chips explicit for takeover, ended, and
   }
 })
 
-test('chat terminal dock SSR renders the expanded browser with exactly Current Thread, Other Live, and History sections', () => {
+test('chat terminal dock SSR renders the expanded browser with exactly This thread, Other threads, and History sections', () => {
   seedDockState({
     sessions: [
       {
         id: 'term_current_1',
         threadId: 'thread_1',
         openedBy: 'model',
+        createdAt: Date.UTC(2025, 0, 2),
+        updatedAt: Date.UTC(2026, 5, 3),
         cwd: 'C:\\repo\\packages\\api',
         shellKind: 'pwsh',
         controlOwner: 'model',
@@ -428,7 +417,6 @@ test('chat terminal dock SSR renders the expanded browser with exactly Current T
       { id: 'thread_3', title: 'History thread' },
     ],
     terminalDock: {
-      collapsed: false,
       browserOpen: true,
       browserSection: 'current_thread',
       browserSelectionSessionId: 'term_current_1',
@@ -444,12 +432,20 @@ test('chat terminal dock SSR renders the expanded browser with exactly Current T
   }))
 
   assert.match(html, /chat-terminal-browser/)
-  assert.match(html, />Current Thread</)
-  assert.match(html, />Other Live</)
+  assert.match(html, />This thread</)
+  assert.match(html, />Other threads</)
   assert.match(html, />History</)
-  assert.match(html, /api \(pwsh\)/)
+  assert.match(html, />pwsh</)
   assert.match(html, /terminal-viewport-shell/)
-  assert.match(html, /aria-label="Hide terminal"/)
+  // One calm header: a back arrow by the title, one actions menu (on the selected session), no blank collapse button.
+  assert.match(html, /aria-label="Back to terminal"[^>]*><svg[^>]*data-icon="arrow-left"/)
+  assert.doesNotMatch(html, />Back to terminal</)
+  assert.doesNotMatch(html, /Collapse terminal browser|data-icon="(?:caret|chevron)-/)
+  assert.doesNotMatch(html, /aria-label="Terminal menu"/)
+  assert.ok((html.match(/data-icon="dots-three-vertical"/g) || []).length <= 1)
+  const identity = html.match(/<p[^>]*data-ui="chat-terminal-browser-identity"[^>]*>/)?.[0] || ''
+  assert.match(identity, /title="[^"]*Started [^"]*2025/)
+  assert.doesNotMatch(identity, /2026/)
 })
 
 test('chat terminal dock SSR keeps archive browsing in the expanded browser and renders archived sessions read-only', () => {
@@ -463,14 +459,11 @@ test('chat terminal dock SSR keeps archive browsing in the expanded browser and 
       status: 'ended',
       openedAt: 10,
       closedAt: 20,
-      memoryCandidateStatus: 'pending',
-      memoryCandidateSummary: 'Keep the failure tail for later.',
       outputTail: [{ sequence: 1, at: 11, data: 'history\\n' }],
       archived: true,
     }],
     threads: [{ id: 'thread_2', title: 'History thread' }],
     terminalDock: {
-      collapsed: false,
       browserOpen: true,
       browserSection: 'history',
       browserSelectionSessionId: 'archive_1',
@@ -485,11 +478,14 @@ test('chat terminal dock SSR keeps archive browsing in the expanded browser and 
   }))
 
   assert.match(html, /Terminal actions/)
-  assert.match(html, /Keep the failure tail for later/)
   assert.doesNotMatch(html, /Timeline suggestion cards stay separate from this browser/)
   assert.match(html, /Archived/)
   assert.match(html, /Read-only/)
   assert.match(html, /Open thread/)
+  // States read as one quiet phrase beside the name, apart from the actions.
+  assert.match(html, /data-ui="chat-terminal-browser-state">Read-only</)
+  const identity = html.match(/<p[^>]*data-ui="chat-terminal-browser-identity"[^>]*>/)?.[0] || ''
+  assert.match(identity, /title="[^"]*Closed /)
 })
 
 test('chat terminal browser omits unavailable archive actions and explanatory filler', () => {
@@ -505,7 +501,6 @@ test('chat terminal browser omits unavailable archive actions and explanatory fi
     }],
     threads: [{ id: 'thread_2', title: 'History thread' }],
     terminalDock: {
-      collapsed: false,
       browserOpen: true,
       browserSection: 'history',
       browserSelectionSessionId: 'archive_without_memory',
@@ -519,6 +514,8 @@ test('chat terminal browser omits unavailable archive actions and explanatory fi
   }))
 
   assert.match(html, /Terminal actions/)
+  // An unusual end state and read-only read as one phrase.
+  assert.match(html, /data-ui="chat-terminal-browser-state">[^<]+ · Read-only</)
   assert.doesNotMatch(html, /No Memory summary/)
   assert.doesNotMatch(html, /Timeline suggestion cards stay separate from this browser/)
 })
@@ -538,9 +535,7 @@ test('chat terminal dock SSR keeps a launcher visible when only browser history 
       archived: true,
     }],
     terminalDock: {
-      collapsed: false,
       browserOpen: false,
-      height: 260,
     },
   })
 
@@ -550,52 +545,29 @@ test('chat terminal dock SSR keeps a launcher visible when only browser history 
     permissionMode: 'ask',
   }))
 
-  assert.match(html, /Terminal browser/)
+  assert.match(html, /Terminal sessions/)
   assert.match(html, /Browse sessions/)
-  assert.match(html, /aria-label="Hide terminal"/)
   assert.doesNotMatch(html, /role="tablist"/)
   assert.doesNotMatch(html, /chat-terminal-browser/)
 })
 
-test('chat terminal dock SSR stays fully hidden for a fresh thread until the user opens it', () => {
-  seedDockState({
-    terminalDock: {
-      collapsed: true,
-      browserOpen: false,
-      selectedTabId: '',
-      browserSelectionSessionId: '',
-      height: 260,
-    },
-    sessions: [],
-    archivedSessions: [],
-    pendingByThreadId: {},
-  })
-
-  const html = renderToStaticMarkup(React.createElement(ChatTerminalDock, {
-    activeThreadId: 'thread_1',
-    projectFolder: 'C:\\repo',
-    permissionMode: 'ask',
-  }))
-
-  assert.equal(html, '')
-})
-
-test('chat terminal dock source keeps tabs, takeover handoff, and destructive controls explicit', () => {
+test('chat terminal dock source keeps the shell picker, takeover handoff, and destructive controls explicit', () => {
   const source = [
     readSource('src/renderer/components/chat/ChatTerminalDock.jsx'),
     readSource('src/renderer/components/chat/ChatTerminalDockTitleArea.jsx'),
+    readSource('src/renderer/components/chat/ChatTerminalDockShellPicker.jsx'),
     readSource('src/renderer/components/chat/ChatTerminalDockToolbar.jsx'),
     readSource('src/renderer/components/chat/chat-terminal-dock-labels.mjs'),
   ].join('\n')
 
-  assert.match(source, /role="tablist"/)
-  assert.match(source, /onKeyDown=\{\(event\) => handleTabKeyDown\(event, tabs\.indexOf\(tab\)\)\}/)
-  assert.match(source, /event\.key === 'ArrowRight'/)
-  assert.match(source, /event\.key === 'ArrowLeft'/)
-  assert.match(source, /event\.key === 'Home'/)
-  assert.match(source, /event\.key === 'End'/)
-  assert.match(source, /tabIndex=\{active \? 0 : -1\}/)
-  assert.match(source, /role="tabpanel"/)
+  // The shells sit behind an APG menu button: arrows open it, the shared popup keyboard moves
+  // between shells, Delete closes the focused one.
+  assert.match(source, /aria-haspopup="menu"/)
+  assert.match(source, /role="menuitemradio"/)
+  assert.match(source, /usePopupKeyboard\(\{ open, kind: POPUP_MENU, popupRef, triggerRef, onClose: close \}\)/)
+  assert.match(source, /event\.key !== 'ArrowDown' && event\.key !== 'ArrowUp'/)
+  assert.match(source, /event\.key !== 'Delete' \|\| !closable/)
+  assert.match(source, /role="group"/)
   assert.match(source, /Hand back to AI/)
   assert.match(source, /Take over/)
   assert.match(source, /Confirm takeover/)
@@ -604,9 +576,6 @@ test('chat terminal dock source keeps tabs, takeover handoff, and destructive co
   assert.match(source, /requestAppConfirm/)
   assert.doesNotMatch(source, /window\.confirm/)
   assert.match(source, /requestSessionSurfaceFocus\(tab\.id,\s*'chat_dock'\)/)
-  assert.match(source, /aria-label=\{labels\.hideTerminal\}/)
-  assert.match(source, /onClick=\{\(\) => onHideTerminal\?\.\(\)\}/)
-  assert.doesNotMatch(source, /<TerminalMenuItem\s+label=\{labels\.hideTerminal\}/)
 })
 
 test('chat terminal dock source renames sessions with an inline editor instead of a blocking browser prompt', () => {
@@ -623,11 +592,17 @@ test('chat terminal dock source renames sessions with an inline editor instead o
   assert.match(toolbarSource, /onRenameSession\?\.\(renameDraftTitle\)/)
   assert.match(labelSource, /renamePrompt/)
   assert.match(labelSource, /save/)
+  // A menu holds only menu items (APG Menu): while the rename field is open the popup is a
+  // group and its items drop the menuitem role; both return when the field closes.
+  assert.match(toolbarSource, /role=\{renameEditorOpen \? 'group' : 'menu'\}/)
+  assert.match(toolbarSource, /<MenuItemRoleContext\.Provider value=\{renameEditorOpen \? '' : 'menuitem'\}>/)
+  assert.match(toolbarSource, /role=\{role \|\| undefined\}/)
 })
 
 test('chat terminal dock source includes duplicate-label disambiguation and unread signaling', () => {
   const dockSource = readSource('src/renderer/components/chat/ChatTerminalDock.jsx')
   const titleAreaSource = readSource('src/renderer/components/chat/ChatTerminalDockTitleArea.jsx')
+  const pickerSource = readSource('src/renderer/components/chat/ChatTerminalDockShellPicker.jsx')
   const toolbarSource = readSource('src/renderer/components/chat/ChatTerminalDockToolbar.jsx')
   const labelSource = readSource('src/renderer/components/chat/chat-terminal-dock-labels.mjs')
   const browserSource = readSource('src/renderer/components/chat/ChatTerminalDockBrowser.jsx')
@@ -638,29 +613,23 @@ test('chat terminal dock source includes duplicate-label disambiguation and unre
   const combinedSource = [dockSource, titleAreaSource, toolbarSource, labelSource, browserSource, utilsSource].join('\n')
 
   assert.match(utilsSource, /buildDisambiguatedTabLabel/)
-  assert.match(labelSource, /Terminal browser/)
+  assert.match(labelSource, /Terminal sessions/)
   assert.match(labelSource, /Browse sessions/)
-  assert.match(combinedSource, /Current Thread/)
-  assert.match(combinedSource, /Other Live/)
+  assert.match(combinedSource, /This thread/)
+  assert.match(combinedSource, /Other threads/)
   assert.match(combinedSource, /History/)
   assert.doesNotMatch(browserSource, /Timeline suggestion cards stay separate from this browser/)
-  assert.match(titleAreaSource, /Unread/)
+  assert.match(pickerSource, /labels\.unread/)
   assert.match(utilsSource, /approvalSuffix/)
   assert.match(dockSource, /useToolStore\(useShallow\(\(state\) => state\.getPendingListForThread\(activeThreadId\)\)\)/)
   assert.match(dockSource, /useChatStore\(useShallow\(\(state\) => state\.getThreadState\(activeThreadId\)\?\.terminalDock \|\| \{\}\)\)/)
-  assert.match(dockSource, /void hydratePanel\(\{ projectFolder, permissionMode \}\)/)
+  assert.match(readSource('src/renderer/components/terminal/use-terminal-panel-hydration.mjs'), /void hydratePanel\(\{ projectFolder, permissionMode \}\)/)
   assert.match(dockSource, /requestViewportFocus\('chat_terminal_compact'\)/)
   assert.match(dockSource, /handleToggleBrowser/)
   assert.match(dockSource, /openThreadInChat/)
-  assert.match(composerAreaSource, /useChatStore\(useShallow\(\(state\) => \{/)
-  assert.match(composerAreaSource, /terminalDockBrowserOpen:\s*terminalDock\?\.browserOpen === true/)
-  assert.match(composerAreaSource, /terminalDockBrowserSelectionSessionId:\s*String\(terminalDock\?\.browserSelectionSessionId \|\| ''\)\.trim\(\)/)
-  assert.match(composerAreaSource, /terminalDockSelectedTabId:\s*String\(terminalDock\?\.selectedTabId \|\| ''\)\.trim\(\)/)
   assert.match(composerAreaSource, /commandPaletteEvent=\{commandPaletteEvent\}/)
-  assert.match(composerAreaSource, /<ChatTerminalDock[\s\S]*commandPaletteEvent=\{commandPaletteEvent\}/)
-  assert.match(composerAreaSource, /browserOpen:\s*true/)
-  assert.match(composerAreaSource, /browserSection:\s*'current_thread'/)
-  assert.match(composerAreaSource, /hasDockTarget/)
+  // The side panel renders the thread's terminal view.
+  assert.match(readSource('src/renderer/App.jsx'), /<TerminalCompanionViewLazy activeThreadId=\{view\.threadId\}/)
   assert.match(chatStoreSource, /import \{ providersEqual, terminalDockStatesEqual, toolActivityRenderFieldsEqual \} from '\.\/chat\/store-render-equality\.mjs'/)
   assert.match(storeEqualitySource, /export function terminalDockStatesEqual/)
   assert.match(chatStoreSource, /if \(terminalDockStatesEqual\(currentTerminalDock, nextTerminalDock\)\) return null/)
@@ -673,22 +642,17 @@ test('chat terminal dock source exposes explicit terminal output promotion actio
   const contextMenuSource = readSource('src/renderer/components/terminal/TerminalContextMenu.jsx')
   const outputActionSource = readSource('src/renderer/components/terminal/use-terminal-output-actions.mjs')
   const outputContextSource = readSource('src/renderer/components/terminal/terminal-output-context.mjs')
-  const memoryActionSource = readSource('src/renderer/store/terminal-store-memory-actions.js')
 
   for (const source of [toolbarSource, browserSource, contextMenuSource]) {
     assert.match(source, /sendOutputToChat/)
     assert.match(source, /explainLastError/)
     assert.match(source, /summarizeSession/)
-    assert.match(source, /saveSnapshotToMemory/)
   }
   assert.match(viewportSource, /getTerminalOutputSnapshot/)
   assert.match(outputActionSource, /queueChatDraftInjection/)
   assert.match(outputActionSource, /setActivePanel\?\.\('chat'\)/)
   assert.match(outputContextSource, /TERMINAL_CHAT_OUTPUT_MAX_CHARS/)
   assert.match(outputContextSource, /buildTerminalChatDraftInjection/)
-  assert.match(outputContextSource, /source:\s*'terminal_summary'/)
-  assert.match(memoryActionSource, /saveLiveSessionSnapshotToMemory/)
-  assert.match(memoryActionSource, /save_live_snapshot_to_memory/)
 })
 
 test('terminal action resolver explains command palette availability', () => {
@@ -709,7 +673,7 @@ test('terminal action resolver explains command palette availability', () => {
     projectFolder: 'C:\\repo',
     selectedSession: modelOwnedSession,
     hasTerminalDockTarget: true,
-    terminalDockCollapsed: false,
+    terminalShown: true,
   })
 
   assert.equal(modelStates.focus.enabled, true)
@@ -780,7 +744,7 @@ test('chat terminal shell menu uses runtime availability before platform fallbac
   assert.deepEqual(getTerminalShellChoices({ platform: 'win32' }), ['default', 'cmd', 'powershell', 'pwsh'])
 })
 
-test('chat terminal dock source keeps the Phase 4.5 session smoke path wired', () => {
+test('the terminal toolbar renames, duplicates, switches and opens sessions, with the shells this computer has', () => {
   const dockSource = readSource('src/renderer/components/chat/ChatTerminalDock.jsx')
   const toolbarSource = readSource('src/renderer/components/chat/ChatTerminalDockToolbar.jsx')
   const shellChoiceSource = readSource('src/renderer/components/chat/chat-terminal-shell-choices.mjs')
@@ -795,6 +759,17 @@ test('chat terminal dock source keeps the Phase 4.5 session smoke path wired', (
   assert.match(dockSource, /onSwitchPreviousSessionRequest=\{\(\) => handleSwitchSession\('previous'\)\}/)
   assert.match(dockSource, /onSwitchNextSessionRequest=\{\(\) => handleSwitchSession\('next'\)\}/)
   assert.match(shellChoiceSource, /availableShells/)
+})
+
+test('every terminal dock menu item closes the menu when chosen', () => {
+  const toolbarSource = readSource('src/renderer/components/chat/ChatTerminalDockToolbar.jsx')
+  const items = toolbarSource.split('<TerminalMenuItem').slice(1).map((chunk) => chunk.slice(0, chunk.indexOf('/>')))
+  assert.ok(items.length > 5)
+  for (const item of items) {
+    // Rename opens its form inside the menu, so it keeps the menu open.
+    if (item.includes('handleBeginRename()')) continue
+    assert.match(item, /setUtilityMenuOpen\(false\)/, item.slice(0, 120))
+  }
 })
 
 test('command palette exposes terminal lifecycle entries backed by terminal action state', () => {
@@ -834,23 +809,14 @@ test('command palette exposes terminal lifecycle entries backed by terminal acti
   assert.match(coreLocale, /"no_terminal_session_selected":\s*"No terminal session selected"/)
 })
 
-test('live execution stream terminal metadata uses chat dock aware surface labels', () => {
-  const source = readSource('src/renderer/components/chat/live-execution-stream-tooling.mjs')
-
-  assert.match(source, /function resolveTerminalSurfaceLabel/)
-  assert.match(source, /if \(normalizedSurface === 'chat_dock'\) return 'Chat dock'/)
-  assert.match(source, /if \(normalizedSurface === 'terminal_panel'\) return 'Terminal browser'/)
-})
-
-test('global live-terminal indicator source exposes cross-thread status and open-thread affordance', () => {
-  const dockSource = readSource('src/renderer/components/chat/ChatTerminalDock.jsx')
+test('global live-terminal indicator source exposes cross-thread status', () => {
+  const headerSource = readSource('src/renderer/components/chat/ChatPanelHeaderBar.jsx')
   const indicatorSource = readSource('src/renderer/components/chat/ChatTerminalDockGlobalIndicator.jsx')
 
-  assert.match(dockSource, /ChatTerminalDockGlobalIndicator/)
+  assert.match(headerSource, /import ChatTerminalGlobalIndicator from '\.\/ChatTerminalDockGlobalIndicator\.jsx'/)
   assert.match(indicatorSource, /chat-terminal-global-indicator/)
   assert.match(indicatorSource, /Approval needed/)
   assert.match(indicatorSource, /Waiting for user/)
-  assert.match(indicatorSource, /Open thread/)
 })
 
 test('tool approval store keeps multiple terminal approvals for the same thread', () => {
@@ -942,12 +908,10 @@ test('workspace store openThreadInChat preserves the selected live terminal when
       thread_2: {
         ...(useChatStore.getState().threadStateById?.thread_2 || {}),
         terminalDock: {
-          collapsed: true,
           selectedTabId: '',
           browserOpen: true,
           browserSection: 'other_live',
           browserSelectionSessionId: '',
-          height: 260,
         },
       },
     },
@@ -980,7 +944,7 @@ test('workspace store openThreadInChat preserves the selected live terminal when
   const threadTwoDock = useChatStore.getState().getThreadState('thread_2')?.terminalDock || {}
   assert.equal(result?.id, 'thread_2')
   assert.equal(useAppStore.getState().activePanel, 'chat')
-  assert.equal(threadTwoDock.collapsed, false)
+  assert.equal(useAppStore.getState().chatCompanionViews.some((view) => view.key === 'terminal:thread_2'), true)
   assert.equal(threadTwoDock.browserOpen, false)
   assert.equal(threadTwoDock.selectedTabId, 'term_thread_2_b')
   assert.equal(useTerminalStore.getState().activeSessionId, 'term_thread_2_b')
@@ -1017,12 +981,10 @@ test('workspace store openThreadInChat can reopen archive browsing on the owning
       thread_2: {
         ...(useChatStore.getState().threadStateById?.thread_2 || {}),
         terminalDock: {
-          collapsed: true,
           selectedTabId: '',
           browserOpen: false,
           browserSection: 'current_thread',
           browserSelectionSessionId: '',
-          height: 260,
         },
       },
     },
@@ -1051,10 +1013,16 @@ test('workspace store openThreadInChat can reopen archive browsing on the owning
   const threadTwoDock = useChatStore.getState().getThreadState('thread_2')?.terminalDock || {}
   assert.equal(result?.id, 'thread_2')
   assert.equal(useAppStore.getState().activePanel, 'chat')
-  assert.equal(threadTwoDock.collapsed, false)
+  assert.equal(useAppStore.getState().chatCompanionViews.some((view) => view.key === 'terminal:thread_2'), true)
   assert.equal(threadTwoDock.browserOpen, true)
   assert.equal(threadTwoDock.browserSection, 'history')
   assert.equal(threadTwoDock.browserSelectionSessionId, 'archive_thread_2')
   assert.equal(useTerminalStore.getState().activeArchivedSessionId, 'archive_thread_2')
   assert.ok(Number(useTerminalStore.getState().focusRequestKeyByMode?.chat_terminal_expanded || 0) > 0)
+})
+
+test('the shell picker measures the room below it whether it opens by click or by arrow key', () => {
+  const picker = readSource('src/renderer/components/chat/ChatTerminalDockShellPicker.jsx')
+  assert.match(picker, /onClick=\{\(\) => \{\s*measureRoom\(\)\s*setOpen/)
+  assert.match(picker, /event\.preventDefault\(\)\s*measureRoom\(\)\s*setOpen\(true\)/)
 })

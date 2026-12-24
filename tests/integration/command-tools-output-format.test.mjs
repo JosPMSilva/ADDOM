@@ -52,3 +52,67 @@ test('formatFailureOutput summarizes truncated stderr independently', () => {
   assert.match(output, /stderr: captured 6 \/ \d+ chars/)
   assert.match(output, /final-error-line/)
 })
+
+test('final command output strips split colour and hyperlink controls without changing captured diagnostics', () => {
+  const stdout = { text: '', truncated: false }, stderr = { text: '', truncated: false }
+  const esc = String.fromCharCode(27), csi = String.fromCharCode(155)
+  const raw = esc + '[31merror: café' + esc + '[0m\n' + csi + '32m測試' + csi + '0m'
+  appendOutput(stdout, esc + ']8;;https://example.com' + esc + '\\link' + esc + ']8;;' + esc + '\\')
+  appendOutput(stderr, raw.slice(0, 2)); appendOutput(stderr, raw.slice(2))
+  for (const format of [formatSuccessOutput, formatFailureOutput]) {
+    const result = format(stdout, stderr)
+    assert.match(result, /stdout:\nlink/)
+    assert.match(result, /stderr:\nerror: café\n測試/)
+    assert.equal(result.includes(esc), false)
+    assert.equal(result.includes(csi), false)
+  }
+  assert.equal(stderr.text, raw)
+})
+
+test('truncation previews and cut control sequences stay plain text', () => {
+  const stdout = { text: '', truncated: false }, stderr = { text: '', truncated: false }
+  const esc = String.fromCharCode(27)
+  appendOutput(stderr, 'abc' + esc + '[31mfirst\n' + esc + '[32mfinal error' + esc + '[0m', 6)
+  for (const format of [formatSuccessOutput, formatFailureOutput]) {
+    const result = format(stdout, stderr)
+    assert.match(result, /final error/)
+    assert.equal(result.includes(esc), false)
+    assert.match(result, /truncated at 6 chars/)
+  }
+})
+
+test('the result keeps the last frame of a progress line and text after a cursor save', () => {
+  const stdout = { text: '', truncated: false }, stderr = { text: '', truncated: false }
+  const esc = String.fromCharCode(27)
+  appendOutput(stdout, 'starting\n\r' + esc + '[Kbuild 10%\r' + esc + '[Kbuild 100%\n')
+  appendOutput(stdout, esc + '[1G' + esc + '[2K| checking' + esc + '[1G' + esc + '[2K' + esc + '7checked' + esc + '8\n')
+  for (const format of [formatSuccessOutput, formatFailureOutput]) {
+    assert.equal(format(stdout, stderr), 'stdout:\nstarting\nbuild 100%\nchecked')
+  }
+})
+
+test('one very long output line is cleaned in linear time', () => {
+  const stdout = { text: '', truncated: false }, stderr = { text: '', truncated: false }
+  appendOutput(stdout, '{"items":[' + '1,'.repeat(100_000) + '0]}\r\n')
+  const started = performance.now()
+  const result = formatSuccessOutput(stdout, stderr)
+  assert.ok(performance.now() - started < 500, 'formatting a 200K-character line must not take seconds')
+  assert.match(result, /^stdout:\n\{"items":\[1,1,/)
+})
+
+test('a cut tail preview starts at its first full line, without escape leftovers', () => {
+  const stdout = { text: '', truncated: false }, stderr = { text: '', truncated: false }
+  const esc = String.fromCharCode(27)
+  const filler = ('x'.repeat(30) + '\n').repeat(80)
+  appendOutput(stderr, filler + esc + '[31mlong red line that the preview cuts' + esc + '[0m\nfinal error\n', 100)
+  const result = formatFailureOutput(stdout, stderr)
+  assert.match(result, /final error/)
+  assert.doesNotMatch(result, /\d+m|\[0m/)
+})
+
+test('a truncated output that is one long line keeps its tail preview', () => {
+  const stdout = { text: '', truncated: false }, stderr = { text: '', truncated: false }
+  appendOutput(stdout, '{"data":"' + 'z'.repeat(5_000) + '"}\n', 100)
+  const result = formatSuccessOutput(stdout, stderr)
+  assert.match(result, /tail preview \(1 line\):\n {4}z+"\}/)
+})

@@ -153,7 +153,8 @@ test('promoted project threads import canonical dialogue once without fabricatin
           { id: 'turn_02', sequence: 2, status: 'completed', finishedAt: NOW, finalMessageId: 'message_04' },
         ],
         messages: [
-          message({ id: 'message_01', turnId: 'turn_01', sequence: 1, kind: 'authored', authorKind: 'orchestrator', contentParts: [{ kind: 'markdown', text: 'Review this.' }] }),
+          // A brief from a parent agent is what this agent was asked, not its answer.
+          message({ id: 'message_01', turnId: 'turn_01', sequence: 1, kind: 'authored', authorKind: 'agent', authorId: 'node_parent', contentParts: [{ kind: 'markdown', text: 'Review this.' }] }),
           message({ id: 'message_02', turnId: 'turn_01', sequence: 2, kind: 'final', contentParts: [{ kind: 'markdown', text: 'First result.' }] }),
           message({ id: 'message_03', turnId: 'turn_02', sequence: 3, kind: 'authored', authorKind: 'user', contentParts: [{ kind: 'markdown', text: 'Check one detail.' }] }),
           message({ id: 'message_04', turnId: 'turn_02', sequence: 4, kind: 'final', contentParts: [{ kind: 'markdown', text: 'Final result.' }] }),

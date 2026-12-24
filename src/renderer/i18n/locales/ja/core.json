@@ -1,8 +1,119 @@
 {
+  "slashCommands": {
+    "descriptions": {
+      "compact": "この会話を要約します。",
+      "agent": "保存したエージェント1つにタスクを渡します。",
+      "agents": "保存した複数のエージェントにタスクを渡します。",
+      "pipeline": "保存したワークフローを一覧表示または実行します。",
+      "council": "複数のモデルの回答を比較します。",
+      "review": "コードレビューを実行します。",
+      "auto-compact": "このプロバイダーが会話を圧縮するタイミングを設定します。",
+      "shortcuts": "キーボードショートカットを表示します。"
+    },
+    "categories": {
+      "Context": "コンテキスト",
+      "Agents": "エージェント",
+      "Automation": "自動化",
+      "Review": "レビュー",
+      "Help": "ヘルプ"
+    },
+    "menu": "スラッシュコマンド",
+    "invalidCompact": "/compact または /compact :: <prompt> を使ってください。",
+    "pipelineSteps": "{{total}} ステップ",
+    "localCommandBusy": "このコマンドを使う前に、実行中のターンが終了するまで待ってください。",
+    "autoCompact": {
+      "unsupported": "/auto-compact を使う前にプロバイダーを選んでください。",
+      "invalid": "設定は /auto-compact 300k、既定に戻すには /auto-compact off、確認は /auto-compact を使います。",
+      "showDefault": "{{provider}} は既定の位置で圧縮します。",
+      "show": "{{provider}} は {{tokens}} トークンで圧縮します。",
+      "showAboveWindow": "{{provider}} は {{tokens}} トークンに設定されていますが、このモデルは遅くとも {{max}} で圧縮するため、そこで圧縮します。",
+      "aboveWindow": "{{tokens}} はこのモデルの上限（{{max}} トークン）を超えています。コンテキストウィンドウの残りは返答と次のターンのために確保されます。{{max}} 以下を選んでください。",
+      "saveFailed": "自動圧縮の設定を保存できませんでした。もう一度お試しください。",
+      "cleared": "{{provider}} は既定の圧縮位置に戻りました。",
+      "saved": "{{provider}} は次のラウンドから {{tokens}} トークンで圧縮します。",
+      "savedPending": "{{provider}} は {{tokens}} トークンで圧縮します。このモデルのコンテキストウィンドウはまだ不明です。この値はウィンドウより小さい場合にのみ適用されます。",
+      "showPending": "{{provider}} は {{tokens}} トークンに設定されています。このモデルのコンテキストウィンドウはまだ不明です。この値はウィンドウより小さい場合にのみ適用されます。"
+    }
+  },
+  "messageActions": {
+    "copy": "コピー",
+    "copied": "コピーしました",
+    "copyFailed": "コピーに失敗しました",
+    "edit": "新しいメッセージとして編集",
+    "retry": "再試行",
+    "retryHint": "このリクエストを最初からもう一度実行します",
+    "replaceTitle": "現在の下書きを置き換えますか？",
+    "replaceDescription": "現在の下書きと添付ファイルがこのメッセージに置き換わります。送信前に確認してください。",
+    "replace": "下書きを置き換える",
+    "selectionActions": "選択したテキスト",
+    "addToComposer": "メッセージ入力欄に追加"
+  },
+  "webSources": {
+    "title": "情報源",
+    "opened": "開いたページ",
+    "found": "検索結果"
+  },
+  "editorBrowser": {
+    "quickOpen": "クイックオープン ({{shortcut}})",
+    "searchProject": "プロジェクトを検索 ({{shortcut}})",
+    "newFile": "新規ファイル",
+    "newFolder": "新規フォルダー",
+    "rename": "名前を変更",
+    "delete": "削除",
+    "open": "開く",
+    "revealInExplorer": "エクスプローラーで表示",
+    "copyPath": "パスをコピーする",
+    "copyRelativePath": "相対パスをコピーする",
+    "fileActions": "ファイル操作",
+    "filePath": "プロジェクト内のパス",
+    "query": "検索",
+    "scope": "依存関係と生成されたフォルダーは除外されます。テキスト検索ではバイナリと 2 MB を超えるファイルを除外します。",
+    "resultsLimit": "一部の結果が省略されました。検索条件を絞ってください。",
+    "noResults": "結果がありません。",
+    "unsavedWarning": "対象タブの未保存の編集は破棄されます。",
+    "failed": "ファイル操作を完了できませんでした。プロジェクト内のパスと未使用の移動先を確認してください。",
+    "confirmPermanentDelete": "{{filePath}}を完全に削除しますか？この操作は取り消せません。",
+    "confirmRename": "{{filePath}}を{{newPath}}に名前変更しますか？"
+  },
+  "gitCommitDetails": {
+    "localScope": "ローカルのステージング、コミット、ブランチ。pull と push はこのパネルの外で行います。",
+    "authorIdentity": "作成者: {{name}} <{{email}}>",
+    "committerIdentity": "コミット実行者: {{name}} <{{email}}>",
+    "missingIdentity": "Git の識別情報を取得できません。コミット前に Git の名前とメールアドレスを設定してください。"
+  },
+  "systemLanguage": "システムの既定",
+  "providerAvailability": "利用不可",
+  "planProgress": {
+    "title": "実装の進捗",
+    "steps": "{{total}} ステップ中 {{completed}} 完了",
+    "unrecorded": "実装が承認されました。進捗はまだ記録されていません。",
+    "running": "進行中"
+  },
+  "planProfileDescriptions": {
+    "implementation": "順序立てたコード変更と検証。",
+    "technicalDesign": "アーキテクチャ、契約、トレードオフ。",
+    "investigation": "疑問、証拠、判断基準。",
+    "deepImplementation": "依存関係、移行、展開、テスト層。"
+  },
+  "artifactReview": {
+    "editor": "あなた（エディター）",
+    "change": "変更",
+    "rollbackTitle": "リビジョンを復元しますか？",
+    "rollbackMessage": "リビジョン{{rev}}を{{filePath}}に復元しますか？ディスク上の現在のファイルを置き換えます。エディターの未保存の変更は含まれません。",
+    "restore": "リビジョンを復元"
+  },
+  "threadTransfer": {
+    "saved": "会話のエクスポートを保存しました。",
+    "chooseFile": "ファイルを選択…",
+    "importedTitle": "{{title}}（インポート済み）"
+  },
   "app": {
     "singleInstanceNotice": {
       "message": "ADDOM はすでに開いています。既存のウィンドウに切り替えました。",
       "dismiss": "通知を閉じる"
+    },
+    "rendererRecoveredNotice": {
+      "message": "表示のクラッシュ後、ADDOM がウィンドウを再読み込みしました。"
     },
     "workspacePanelSkeleton": {
       "ariaLabel": "{{panelLabel}}を読み込み中",
@@ -15,12 +126,12 @@
     },
     "leaveWorkspace": {
       "title": "未保存の変更",
-      "message": "You have unsaved files. Choose how to proceed before switching projects.",
+      "message": "未保存のファイルがあります。プロジェクトを切り替える前に、保存するか破棄するかを選んでください。",
       "noUnsavedFiles": "未保存のファイルはありません。",
       "cancel": "キャンセル",
-      "discardAndLeave": "Discard & Switch",
+      "discardAndLeave": "破棄して切り替え",
       "saving": "保存中...",
-      "saveAllAndLeave": "Save All & Switch"
+      "saveAllAndLeave": "すべて保存して切り替え"
     },
     "confirmDialog": {
       "messageFallback": "続行してもよろしいですか？",
@@ -35,15 +146,27 @@
       "memory": "Memoryパネル",
       "settings": "設定パネル",
       "agents": "エージェントパネル",
-      "projectEntry": "Project entry"
+      "projectEntry": "プロジェクト一覧"
     }
   },
   "companionDock": {
-    "resize": "コンパニオンのサイズを変更",
-    "views": "コンパニオンビュー",
+    "resize": "パネルのサイズを変更",
+    "views": "開いているパネル",
     "restoreSplit": "分割表示に戻す",
-    "focus": "コンパニオンを最大表示",
-    "close": "コンパニオンビューを閉じる",
+    "focus": "パネルを広げる",
+    "backToChat": "チャットに戻る",
+    "viewsBottom": "開いているパネル (下)",
+    "moveToTop": "上に移動",
+    "moveToBottom": "下に移動",
+    "tabActions": "パネルタブの操作",
+    "morePanels": "その他のパネル ({{number}})",
+    "hiddenPanels": "非表示のパネル",
+    "resizeAreas": "上下のパネルのサイズを変更",
+    "resizeAreasHint": "ドラッグしてサイズを変更します。ダブルクリックでリセットします。",
+    "releaseToExpand": "離すと展開します",
+    "resizeBrowserHint": "ドラッグでサイズを変更。ダブルクリックで展開します。",
+    "dropBelow": "ここにドロップすると下に表示します",
+    "dropHere": "ここにドロップするとここに移動します",
     "document": {
       "search": "ドキュメントを検索",
       "missing": "このドキュメントは存在しません。",
@@ -56,103 +179,264 @@
       "savedCopy": "コピーを保存しました: {{path}}",
       "saveCopyFailed": "コピーを保存できませんでした。別の場所を選んで、もう一度お試しください。",
       "stalePlan": "プランが変更されました。コピーを保存する前に再読み込みしてください。",
+      "planChanged": "このビューを開いている間にプランが変更されました。最新版を表示しています。確認してからもう一度お試しください。",
       "openInEditor": "エディターで開く",
       "reveal": "ファイルエクスプローラーで表示",
       "reload": "ドキュメントを再読み込み",
       "loading": "ドキュメントを読み込み中…",
       "retry": "再試行",
-        "implementPlan": "Implement",
-        "changePlaceholder": "Describe the change…",
-        "resizeChangeEditor": "Resize change editor",
-        "addChange": "Add change",
-        "annotateChange": "Annotate change",
-        "reviewHint": "Hover a paragraph to suggest a change.",
-        "changeCount": "{{count}} changes",
-        "undoLastChange": "Undo latest change",
-        "submitChanges": "Submit changes",
-        "pendingChanges": "Pending plan changes",
-        "removeChange": "Remove change"
+      "implementPlan": "実装",
+      "terminatePlan": "計画を終了",
+      "changePlaceholder": "変更内容を説明…",
+      "resizeChangeEditor": "変更エディターのサイズを変更",
+      "addChange": "変更を追加",
+      "annotateChange": "変更に注釈を付ける",
+      "revisionChanged": "{count, plural, one {この版で # か所が変更されました。下に印を付けています。} other {この版で # か所が変更されました。下に印を付けています。}}",
+      "revisionRemoved": "{count, plural, one {# か所が削除されました。} other {# か所が削除されました。}}",
+      "showRemovedText": "削除されたテキストを表示",
+      "hideRemovedText": "削除されたテキストを隠す",
+      "reviewHint": "段落にカーソルを合わせて変更を提案できます。",
+      "planCopyBehind": "このリビジョンはプロジェクト内のコピーに保存されていません。",
+      "changeCount": "{count, plural, one {# 件の変更} other {# 件の変更}}",
+      "undoLastChange": "直前の変更を取り消す",
+      "submitChanges": "変更を送信",
+      "pendingChanges": "未送信の計画変更",
+      "removeChange": "変更を削除"
     }
   },
   "startup": {
     "bootstrapFailure": {
-      "eyebrow": "Startup failed",
-      "title": "ADDOM could not finish starting.",
-      "messageFallback": "Renderer bootstrap failed",
-      "reload": "Reload app"
+      "eyebrow": "起動に失敗しました",
+      "title": "ADDOM を起動できませんでした。",
+      "messageFallback": "レンダラーの初期化に失敗しました",
+      "reload": "アプリを再読み込み"
     }
   },
   "sourceControl": {
     "openProject": "プロジェクト フォルダーを開いて変更を確認します。",
     "navigationFailed": "Source Control から選択したファイルを開けませんでした。",
-    "refresh": "リフレッシュ",
+    "refresh": "更新",
     "loading": "変更を読み込んでいます...",
     "noRepo": "この workspace は、git リポジトリ内にありません。",
-    "clean": "作業ツリーはきれいです。",
+    "clean": "変更はありません",
+    "cleanDetail": "このプロジェクトはすべてコミット済みです。",
     "emptyFilter": "現在のフィルターに一致するファイルはありません。",
     "filters": {
       "all": "全て",
-      "staged": "Staged",
-      "unstaged": "Unstaged",
-      "conflicted": "紛争",
-      "untracked": "未追跡"
+      "staged": "ステージ済み",
+      "conflicted": "競合",
+      "untracked": "未追跡",
+      "menuLabel": "変更を絞り込む"
     },
     "search": {
       "label": "変更されたファイルの検索",
-      "placeholder": "変更されたファイルの検索"
+      "placeholder": "変更されたファイルの検索",
+      "close": "検索を閉じる"
     },
     "groups": {
-      "staged": "Staged",
-      "unstaged": "Unstaged"
+      "staged": "ステージ済み",
+      "changed": "変更済み"
     },
     "actions": {
       "stageFile": "ファイルをステージ",
       "unstageFile": "ファイルのステージを解除",
+      "discardFile": "変更を破棄",
       "stageAll": "すべてステージ",
       "unstageAll": "すべてのステージを解除"
     },
+    "discard": {
+      "title": "変更を破棄しますか？",
+      "message": "{{path}} は最後にステージまたはコミットされた版に戻ります。ステージされていない変更は失われ、元に戻せません。"
+    },
     "summary": {
       "title": "変更点",
-      "branch": "Branch: {{branch}}",
+      "branch": "ブランチ: {{branch}}",
       "repoState": "{{repoRoot}}",
       "chips": {
-        "staged": "Staged",
-        "unstaged": "Unstaged",
-        "conflicts": "紛争"
+        "staged": "ステージ済み",
+        "unstaged": "未ステージ",
+        "conflicts": "競合"
       }
     },
     "commit": {
-      "title": "Commit",
+      "title": "コミット",
       "description": "staged の変更のみから commit を作成します。",
-      "pending": "Committing...",
-      "action": "Commit",
+      "pending": "コミット中…",
+      "action": "コミット",
       "placeholder": "Commit メッセージ",
-      "disabledPlaceholder": "Stage files to enable commit authoring"
+      "disabledPlaceholder": "コミットするファイルをステージしてください",
+      "stagedCount": "{count, plural, =0 {ステージなし} other {# 件のファイルをステージ済み}}",
+      "committed": "コミット済み:",
+      "resolveFirst": "先に競合を解決してください",
+      "rebaseMessage": "Git は各コミットのメッセージをそのまま使います",
+      "continueRebase": "リベースを続行",
+      "continueCherryPick": "チェリーピックを続行",
+      "continueRevert": "リバートを続行",
+      "commitAndContinue": "コミットして続行",
+      "skip": "このコミットをスキップ",
+      "nothingToCommit": "このコミット用にステージされた変更はありません"
     },
     "entry": {
-      "renameFrom": "{{path}}から"
+      "renameFrom": "{{path}}から",
+      "status": {
+        "conflicted": "競合",
+        "submodule": "サブモジュール",
+        "binary": "バイナリ",
+        "renamed": "名前変更",
+        "copied": "コピー",
+        "deleted": "削除",
+        "untracked": "未追跡",
+        "added": "追加",
+        "modified": "修正",
+        "changed": "変更"
+      }
     },
     "detail": {
-      "stage": "Stage: {{scope}}",
+      "kinds": {
+        "deletedStaged": {
+          "title": "削除されたファイル",
+          "summary": "ステージした削除でインデックスから外れたため、最後のコミットの内容を表示しています。"
+        },
+        "deletedUnstaged": {
+          "title": "削除されたファイル",
+          "summary": "作業ツリーからファイルが削除されたため、インデックスの内容を表示しています。"
+        },
+        "renamed": {
+          "title": "名前を変更したファイル",
+          "summary": "この変更は名前の変更として追跡されています。古いパスと新しいパスが一緒に表示されます。"
+        },
+        "copied": {
+          "title": "コピーしたファイル",
+          "summary": "この変更はコピーとして追跡されています。テキストの差分でパスの変化が明示されます。"
+        },
+        "binary": {
+          "title": "バイナリファイル",
+          "summary": "バイナリファイルはエディターでテキストの差分として表示されません。"
+        },
+        "submodule": {
+          "title": "サブモジュール",
+          "summary": "サブモジュールの変更はテキストの差分ではなく、コミットへの参照として追跡されます。"
+        },
+        "tooLarge": {
+          "title": "大きな変更",
+          "summary": "この変更は大きすぎるため、差分として表示できません。"
+        }
+      },
       "loading": "SCM の詳細を読み込み中...",
-      "title": "SCMの詳細",
+      "back": "戻る",
       "path": "パス：",
       "previousPath": "以前のパス:",
       "previewSource": "プレビューソース:",
       "indexCommit": "インデックス commit:",
-      "worktreeCommit": "Worktree commit:",
-      "dirtyWorktree": "Dirty worktree:",
+      "worktreeCommit": "ワークツリーのコミット:",
+      "dirtyWorktree": "未コミットの変更があるワークツリー:",
       "actions": {
         "restoring": "復元中...",
         "restoreFile": "ファイルを復元する",
-        "unstaging": "Unstaging...",
-        "unstageDeletion": "Unstage deletion",
-        "unstageRename": "Unstage 名前変更"
+        "unstaging": "ステージ解除中…",
+        "unstageDeletion": "削除のステージを解除",
+        "unstageRename": "名前変更のステージを解除"
       }
     },
     "common": {
       "yes": "はい",
       "no": "いいえ"
+    },
+    "conflict": {
+      "yours": "自分側",
+      "incoming": "取り込み側",
+      "keepMenu": "残す…",
+      "markResolved": "解決済みにする",
+      "markResolvedAnyway": "このまま解決済みにする",
+      "readyHint": "競合マーカーは残っていません",
+      "readyLabel": "準備完了",
+      "text": "両方の側が同じ行を変更しました。各競合で「残す…」から残す内容を選ぶか、ファイルを編集して {{open}}、{{middle}}、{{close}} の行を削除してください。その後、解決済みにします。",
+      "ready": "競合マーカーは残っていません。ファイルの内容を確認してから、解決済みにしてください。",
+      "tooLarge": "このファイルは大きすぎてここに表示できません。エディターで開いて残したい内容を残し、競合マーカーを削除してから解決済みにしてください。",
+      "askAgent": "エージェントに依頼",
+      "left": "{count, plural, other {残りの競合 # 件}}",
+      "bothDeleted": "両方の側でこのファイルが削除されています。",
+      "deleteChange": "{{deleter}} がこのファイルを削除し、{{changer}} が変更しています。変更されたファイルを残すか、削除してください。",
+      "keepFile": "ファイルを残す",
+      "deleteFile": "ファイルを削除",
+      "binary": "両方の側でこのバイナリファイルが変更されています。どちらか一方をそのまま残してください。",
+      "keepSide": "{{side}} を残す",
+      "agentRequest": "{{path}} のマージ競合を解決してください（{{from}}）。両方の側を合わせられる所は合わせ、競合マーカーを削除し、それぞれの側から何を残したか教えてください。ファイルはステージしないでください。私が確認して解決済みにします。",
+      "agentFrom": {
+        "merge": "{{incoming}} を {{current}} にマージ中",
+        "rebase": "{{current}} を {{incoming}} にリベース中",
+        "cherryPickFrom": "{{incoming}} のコミット {{commit}} を適用中",
+        "cherryPick": "コミット {{commit}} を適用中",
+        "revert": "コミット {{commit}} を取り消し中",
+        "stash": "スタッシュした変更を適用中",
+        "conflicts": "Git コマンドが残したもの"
+      },
+      "keepBoth": "両方を残す",
+      "oneSideOnly": "このファイルは {{side}} だけにあります。多くは名前の変更によるものです。残すか削除してください。"
+    },
+    "operation": {
+      "merge": "{{incoming}} を {{current}} にマージしています。",
+      "rebase": "{{current}} を {{incoming}} にリベースしています。",
+      "cherryPickFrom": "{{incoming}} のコミット {{commit}} を適用しています。",
+      "cherryPick": "コミット {{commit}} を適用しています。",
+      "revert": "コミット {{commit}} を取り消しています。",
+      "stash": "スタッシュした変更を適用しています。",
+      "left": "{count, plural, other {コミットする前に、あと # 件のファイルを解決してください。}}",
+      "leftContinue": "{count, plural, other {リベースを続ける前に、あと # 件のファイルを解決してください。}}",
+      "resolved": "すべての競合が解決されました。",
+      "more": "その他の操作",
+      "abort": {
+        "merge": "マージを中止",
+        "rebase": "リベースを中止",
+        "cherryPick": "チェリーピックを中止",
+        "revert": "リバートを中止"
+      },
+      "abortTitle": {
+        "merge": "マージを中止しますか？",
+        "rebase": "リベースを中止しますか？",
+        "cherryPick": "チェリーピックを中止しますか？",
+        "revert": "リバートを中止しますか？"
+      },
+      "abortMessage": "Git はブランチとファイルを開始前の状態に戻します。解決中に行った変更は失われます。",
+      "abortConfirm": "中止",
+      "stashKept": "スタッシュした変更を適用しました。必要なときのために Git はスタッシュを残しています。",
+      "keepStash": "残す",
+      "dropStash": "スタッシュを削除",
+      "dropStashTitle": "スタッシュを削除しますか？",
+      "dropStashMessage": "Git は適用したスタッシュを削除します。その変更はすでにファイルに入っています。",
+      "dropStashConfirm": "削除",
+      "conflicts": "Git が競合で停止しました。",
+      "pausedCherryPick": "{count, plural, other {チェリーピックは一時停止中です。残り # 件のコミットを適用します。}}",
+      "pausedRevert": "{count, plural, other {リバートは一時停止中です。残り # 件のコミットを取り消します。}}",
+      "waitTurn": "ここでエージェントが作業中です。片側の保持、続行、中止は、終わるまで待ちます。"
+    },
+    "branch": {
+      "menu": "ブランチ",
+      "newName": "新しいブランチ名",
+      "newNamePlaceholder": "{{branch}} から新しいブランチ",
+      "waitTurn": "ここでエージェントのターンが実行中です。終わるまで切り替えは待ちます。",
+      "waitOperation": {
+        "merge": "ブランチを切り替えるには、マージを完了するか中止してください。",
+        "rebase": "ブランチを切り替えるには、リベースを完了するか中止してください。",
+        "cherryPick": "ブランチを切り替えるには、チェリーピックを完了するか中止してください。",
+        "revert": "ブランチを切り替えるには、リバートを完了するか中止してください。"
+      },
+      "waitUnsaved": "ブランチを切り替えるには、エディターの未保存のタブを保存してください。",
+      "loading": "ブランチを読み込み中…",
+      "otherWorktrees": "別のワークツリーで開いています",
+      "missingFolder": "フォルダーがありません",
+      "create": "{{branch}} からブランチを作成…",
+      "createHere": "このコミットからブランチを作成…",
+      "copy": "ブランチ名をコピー",
+      "detachedAt": "{{commit}} で分離"
+    },
+    "dismissError": "閉じる",
+    "selection": {
+      "selected": "選択中",
+      "count": "{{count}} 件選択中",
+      "stage": "選択したファイルをステージ",
+      "unstage": "選択したファイルのステージを解除",
+      "hint": "{{key}}+クリックまたは Shift+クリックで複数のファイルを選択"
     }
   },
   "terminal": {
@@ -162,34 +446,24 @@
       "ai": "AI",
       "session": "セッション",
       "host": "ホスト",
-      "workspace": "Workspace",
-      "shell": "shell",
-      "terminal": "terminal",
-      "terminalTitle": "Terminal",
-      "threadPrefix": "Thread",
+      "workspace": "ワークスペース",
+      "shell": "シェル",
+      "terminal": "ターミナル",
+      "terminalTitle": "ターミナル",
+      "threadPrefix": "スレッド",
       "status": {
-        "closing": "終わりに",
-        "ended": "終了しました",
-        "closed": "閉店",
-        "live": "ライブ",
-        "failed": "失敗した",
-        "terminated": "終了しました"
+        "closing": "終了中",
+        "ended": "終了",
+        "closed": "閉じました",
+        "live": "実行中",
+        "failed": "失敗",
+        "terminated": "強制終了"
       },
       "timestamp": {
         "closedPrefix": "閉店",
         "startedPrefix": "開始しました"
       },
-      "suggestion": {
-        "dismissed": "解雇された",
-        "suggested": "提案された",
-        "none": "提案なし"
-      }
-    },
-    "memorySuggestion": {
-      "title": "ターミナルの知見を保存しますか？",
-      "scopeLabel": "メモリの範囲",
-      "projectMemory": "プロジェクトメモリ",
-      "save": "知見を保存"
+      "save": "保存"
     },
     "banner": {
       "thisPlatform": "このプラットフォーム",
@@ -214,11 +488,11 @@
     "viewport": {
       "sessionState": {
         "archived": "アーカイブ済み",
-        "ended": "終了しました",
-        "closed": "閉店",
-        "live": "ライブ"
+        "ended": "終了",
+        "closed": "閉じました",
+        "live": "実行中"
       },
-      "workspaceShell": "Workspace shell",
+      "workspaceShell": "ワークスペースのシェル",
       "startTitle": "terminal セッションを開始する",
       "unavailableTitle": "Chat terminal は使用できません",
       "startDescription": "ここで terminal を開いて、ログを検査したり、プロジェクト コマンドを実行したり、AI が同じ shell から継続できるようにします。",
@@ -226,7 +500,7 @@
       "startingSession": "セッションを開始しています...",
       "createSession": "セッションの作成",
       "readOnly": "読み取り専用",
-      "model": "Model",
+      "model": "モデル",
       "workspaceRoot": "workspaceルート",
       "trimmed": "トリミング済み",
       "clickToFocus": "クリックしてフォーカスする",
@@ -234,38 +508,39 @@
       "aria": {
         "archivedViewport": "アーカイブされた terminal ビューポート",
         "interactiveViewport": "インタラクティブな terminal ビューポート",
-        "terminalActions": "Terminal アクション"
+        "terminalActions": "Terminal アクション",
+        "input": "ターミナル入力",
+        "tooMuchOutput": "読み上げるには出力が多すぎます。ターミナルの行を移動して読んでください。"
       },
       "context": {
         "copy": "コピー",
         "paste": "ペースト",
         "selectAll": "すべて選択",
         "buffer": "バッファ",
-        "copyVisibleOutput": "Copy visible output",
-        "copyFullScrollback": "Copy full scrollback",
-        "pasteAsSingleLine": "Paste as single line",
-        "clear": "Clear",
-        "zoomIn": "Zoom in",
-        "zoomOut": "Zoom out",
-        "zoomReset": "Reset zoom",
+        "copyVisibleOutput": "表示されている出力をコピーする",
+        "copyFullScrollback": "スクロールバックをすべてコピー",
+        "pasteAsSingleLine": "1 行として貼り付け",
+        "clear": "クリア",
+        "zoomIn": "拡大",
+        "zoomOut": "縮小",
+        "zoomReset": "ズームをリセット",
         "terminalFontSize": "{{size}}px",
-        "sendOutputToChat": "Send output to chat",
-        "explainLastError": "Explain last error",
-        "summarizeSession": "Summarize session",
-        "saveSnapshotToMemory": "Save snapshot to notes",
-        "cut": "Cut selection"
+        "sendOutputToChat": "出力をチャットに送信",
+        "explainLastError": "直近のエラーを説明",
+        "summarizeSession": "セッションを要約",
+        "cut": "選択範囲を切り取り"
       },
       "search": {
-        "placeholder": "Search terminal output",
-        "previous": "Previous match",
-        "next": "Next match",
-        "close": "Close search",
-        "noMatches": "No matches",
+        "placeholder": "ターミナル出力を検索",
+        "previous": "前の一致",
+        "next": "次の一致",
+        "close": "検索を閉じる",
+        "noMatches": "一致するものがありません",
         "resultCount": "{{current}}/{{total}}"
       },
       "pasteConfirm": {
-        "title": "Confirm large paste",
-        "message": "Paste {{count}} lines into the terminal? This can run multiple commands at once."
+        "title": "大量の貼り付けを確認",
+        "message": "ターミナルに {{count}} 行を貼り付けますか？複数のコマンドが同時に実行される可能性があります。"
       }
     },
     "dock": {
@@ -273,99 +548,91 @@
         "approval": "承認",
         "approvalSuffix": "承認",
         "denied": "拒否されました",
-        "userTakeover": "ユーザー操作中",
+        "userTakeover": "あなたが操作中",
         "aiWaiting": "AIが待機中",
         "aiControlling": "AI操作中",
-        "running": "ランニング"
+        "running": "実行中"
       },
       "announcements": {
         "userTakeoverActive": "この shell はユーザーが操作しています。",
         "takeoverRequired": "この terminal を引き継いで入力を開始してください。"
       },
-      "resize": "terminal ドックのサイズを変更する",
-      "tablistAriaLabel": "Thread terminal セッション",
+      "shellsMenu": "シェル",
       "unread": "未読",
       "terminalSessions": "Terminal セッション",
       "workspaceRoot": "workspaceルート",
       "control": {
-        "aiControlsShell": "このshellをAIが制御しています。入力する前に引き継ぎます。",
-        "userControlsShell": "あなたは現在、この shell を管理しています。",
+        "aiControlsShell": "AI がこのシェルを操作しています。入力する前に引き継いでください。",
+        "takeoverActiveNotice": "操作を引き継ぎました。キーボード入力はこのセッションに送られます。",
+        "yourShell": "あなたのシェル",
+        "userControlsShell": "このシェルはあなたが操作しています。",
         "typingBlockedUntilTakeover": "引き継ぎを確認するまで入力はブロックされます。",
-        "aiWaitingForUser": "AI は続行する前にユーザーの確認を待ちます。"
+        "aiWaitingForUser": "AI は続行する前にあなたの確認を待っています。",
+        "letAiUseShellDescription": "AI がこのシェルに入力し、コマンドを実行できるようにします。いつでも操作を引き継げます。"
       },
       "browser": {
-        "title": "Terminalブラウザ",
-        "subtitle": "現在のThread / その他のライブ / 履歴",
+        "title": "ターミナルセッション",
+        "subtitle": "この会話 · 他の会話 · 履歴",
         "sections": {
-          "currentThread": "現在のThread",
-          "otherLive": "その他のライブ",
-          "history": "歴史"
+          "currentThread": "この会話",
+          "otherLive": "他の会話",
+          "history": "履歴"
         },
         "empty": {
-          "currentThread": "この thread には、ライブまたは保留中の terminal セッションがまだ接続されていません。",
-          "otherLive": "現在、他に threads でライブ terminal アクティビティがあるものはありません。",
+          "currentThread": "この スレッド には、ライブまたは保留中の terminal セッションがまだ接続されていません。",
+          "otherLive": "現在、他に スレッド でライブ terminal アクティビティがあるものはありません。",
           "history": "この workspace については、アーカイブされた terminal 履歴はまだありません。"
         },
         "fields": {
-          "thread": "Thread",
+          "thread": "スレッド",
           "scope": "範囲",
           "updated": "更新されました"
         },
         "requestedIn": "{{section}}でリクエストされました",
-        "suggestionFallback": "タイムラインの提案カードは、このブラウザーとは別に残ります。",
         "crossThread": {
-          "title": "クロス thread セッション",
-          "description": "ここでメタデータを参照し、{{openThreadLabel}} を使用して、所有する chat thread から検査または対話します。"
+          "title": "クロス スレッド セッション",
+          "description": "ここでメタデータを参照し、{{openThreadLabel}} を使用して、所有する chat スレッド から検査または対話します。"
         },
         "selectSession": "terminal セッションを選択します",
         "actions": {
-          "openThread": "Open thread",
-          "savedToMemory": "Memoryに保存されました",
-          "noMemorySummary": "Memory の概要はありません",
-          "saveToThreadMemory": "Save to conversation notes",
-          "saveToProjectMemory": "Save to project notes",
+          "openThread": "スレッドを開く",
           "deletingArchive": "削除中...",
           "deleteArchive": "アーカイブの削除",
-          "openTerminal": "terminalを開く",
+          "openTerminal": "ターミナルを開く",
           "backToDock": "ドックに戻る",
           "browseSessions": "セッションを参照する",
           "handBackToAi": "AI に戻す",
           "confirmTakeover": "引き継ぎの確認",
           "takeOver": "引き継ぐ",
-          "expandBrowser": "terminal ブラウザを展開します",
-          "collapseBrowser": "terminal ブラウザを折りたたむ",
-          "expand": "拡大する",
-          "collapse": "崩壊",
-          "openTerminalActions": "Terminal menu",
-          "terminalDockActions": "Terminal ドック アクション",
-          "closeBrowser": "ブラウザを閉じる",
-          "interrupt": "割り込み",
+          "expandBrowser": "ターミナルセッション一覧を展開",
+          "collapseBrowser": "ターミナルセッション一覧を折りたたむ",
+          "expand": "展開",
+          "collapse": "折りたたむ",
+          "openTerminalActions": "ターミナルメニュー",
+          "terminalDockActions": "ターミナルパネルの操作",
+          "closeBrowser": "セッション一覧を閉じる",
+          "interrupt": "中断",
           "stopInput": "入力停止",
           "closeSession": "セッションを閉じる",
-          "archiveSession": "アーカイブセッション",
+          "archiveSession": "セッションをアーカイブ",
           "hideTerminal": "terminalを隠す",
-          "dismiss": "却下する",
+          "dismiss": "閉じる",
           "forceTerminate": "強制終了",
           "killProcess": "プロセスを強制終了する",
-          "renameSession": "Rename session",
-          "editTitle": "Edit title",
-          "duplicateSession": "Duplicate session",
-          "sameCwdShell": "Same cwd and shell",
-          "newAtProjectRoot": "New at project root",
-          "newFromCurrentCwd": "New from current cwd",
-          "newFromEditorCwd": "New from editor folder",
-          "currentCwd": "Current cwd",
-          "editorFolder": "Editor folder",
-          "defaultShell": "Default shell",
-          "newWithShell": "New with shell",
-          "sendOutputToChat": "Send output to chat",
-          "explainLastError": "Explain last error",
-          "summarizeSession": "Summarize session",
-          "saveSnapshotToMemory": "Save snapshot to notes",
-          "prefillComposer": "Prefill composer",
-          "recentOutput": "Recent output",
-          "boundedOutput": "Bounded output",
-          "threadMemory": "Conversation notes"
+          "renameSession": "セッション名を変更",
+          "editTitle": "タイトルを編集",
+          "duplicateSession": "セッションを複製",
+          "sameCwdShell": "同じフォルダーとシェル",
+          "newAtProjectRoot": "プロジェクトルートで新規作成",
+          "newFromCurrentCwd": "現在のフォルダーで新規作成",
+          "newFromEditorCwd": "エディターのフォルダーで新規作成",
+          "currentCwd": "現在のフォルダー",
+          "editorFolder": "エディタフォルダー",
+          "defaultShell": "既定のシェル",
+          "newWithShell": "シェルを指定して新規作成",
+          "sendOutputToChat": "出力をチャットに送信",
+          "explainLastError": "直近のエラーを説明",
+          "summarizeSession": "セッションを要約"
         }
       },
       "confirm": {
@@ -384,58 +651,54 @@
         }
       },
       "prompts": {
-        "renameSession": "Rename terminal session"
+        "renameSession": "ターミナルセッション名を変更"
       },
       "actions": {
-        "openTerminal": "Open terminal",
-        "backToDock": "Back to dock",
-        "browseSessions": "Browse sessions",
+        "letAiUseShell": "AI にこのシェルを使わせる",
+        "openTerminal": "ターミナルを開く",
+        "backToDock": "ターミナルに戻る",
+        "browseSessions": "セッションを参照する",
         "handBackToAi": "AI に戻す",
-        "confirmTakeover": "Confirm takeover",
-        "takeOver": "Take over",
-        "expandBrowser": "Expand terminal browser",
-        "collapseBrowser": "Collapse terminal browser",
-        "expand": "Expand",
-        "collapse": "Collapse",
-        "openTerminalActions": "Terminal menu",
-        "terminalDockActions": "Terminal dock actions",
-        "closeBrowser": "Close browser",
-        "renameSession": "Rename session",
-        "editTitle": "Edit title",
-        "duplicateSession": "Duplicate session",
-        "sameCwdShell": "Same cwd and shell",
-        "newAtProjectRoot": "New at project root",
-        "newFromCurrentCwd": "New from current cwd",
-        "newFromEditorCwd": "New from editor folder",
-        "currentCwd": "Current cwd",
-        "editorFolder": "Editor folder",
-        "defaultShell": "Default shell",
-        "newWithShell": "New with shell",
-        "interrupt": "Interrupt",
-        "stopInput": "Stop input",
-        "closeSession": "Close session",
-        "archiveSession": "Archive session",
-        "hideTerminal": "Hide terminal",
-        "dismiss": "Dismiss",
-        "forceTerminate": "Force terminate",
-        "killProcess": "Kill process"
+        "confirmTakeover": "引き継ぎの確認",
+        "takeOver": "引き継ぐ",
+        "expandBrowser": "ターミナルセッション一覧を展開",
+        "collapseBrowser": "ターミナルセッション一覧を折りたたむ",
+        "expand": "展開",
+        "collapse": "折りたたむ",
+        "openTerminalActions": "ターミナルメニュー",
+        "terminalDockActions": "ターミナルパネルの操作",
+        "closeBrowser": "セッション一覧を閉じる",
+        "renameSession": "セッション名を変更",
+        "duplicateSession": "セッションを複製",
+        "newAtProjectRoot": "プロジェクトルートで新規作成",
+        "newFromCurrentCwd": "現在のフォルダーで新規作成",
+        "newFromEditorCwd": "エディターのフォルダーで新規作成",
+        "newWithShell": "シェルを指定して新規作成",
+        "interrupt": "中断",
+        "closeSession": "セッションを閉じる",
+        "closeNamedSession": "{{name}} を閉じる",
+        "archiveSession": "セッションをアーカイブ",
+        "dismiss": "閉じる",
+        "forceTerminate": "強制終了",
+        "newTerminal": "新しいターミナル"
       }
     },
     "globalIndicator": {
-      "threadCount": "{{count}} conversation{{suffix}}",
-      "liveCount": "{{count}} live terminal{{suffix}}",
+      "title": "他のチャットのターミナル",
+      "terminalCount": "ターミナル：{count, number}",
       "priority": {
         "approval": "承認が必要です",
         "waiting": "ユーザーを待っています"
-      }
+      },
+      "ariaLabel": "他のチャットのターミナル活動を表示（{{count}}）。"
     },
     "pendingApproval": {
-      "title": "Terminal waiting for approval",
-      "scopeLabel": "Scope",
-      "scopeHost": "Host access",
-      "scopeWorkspace": "Workspace",
-      "directoryLabel": "Directory",
-      "workspaceRoot": "workspace root"
+      "title": "ターミナルが承認を待っています",
+      "scopeLabel": "実行場所",
+      "scopeHost": "このコンピューター",
+      "scopeWorkspace": "このプロジェクト",
+      "directoryLabel": "ディレクトリ",
+      "workspaceRoot": "プロジェクトフォルダー"
     }
   },
   "editor": {
@@ -445,13 +708,18 @@
       "openProjectFolder": "プロジェクトフォルダーを開く",
       "refresh": "ファイルツリーを更新する",
       "ariaLabel": "{{projectName}} ファイル",
+      "generatedFolderHint": "依存関係またはビルド出力です。開いたときに内容を読み込みます。",
+      "loadingFolder": "読み込み中…",
+      "moreItemsNotShown": "表示されていない項目: {{total}}",
+      "folderLoadFailed": "このフォルダーを読み込めませんでした。",
       "loading": "読み込み中...",
       "emptyProject": "空のプロジェクト。",
-      "binaryTitle": "{{path}} (バイナリファイルを開けません)"
+      "binaryTitle": "{{path}} (バイナリファイルを開けません)",
+      "projectFolderPath": "プロジェクトフォルダー: {{path}}"
     },
     "emptyState": {
       "title": "ツリーからファイルを選択して開きます",
-      "shortcutHint": "保存する Ctrl+S | 「×」をクリックしてタブを閉じます"
+      "shortcutHint": "保存する {{shortcut}} | 「×」をクリックしてタブを閉じます"
     },
     "loadingPane": "読み込み中...",
     "panel": {
@@ -459,64 +727,81 @@
       "closeDirty": {
         "title": "未保存の変更",
         "message": "閉じる前に {{fileLabel}} への変更を保存しますか？",
-        "confirm": "保存して閉じる",
-        "cancel": "その他のオプション"
+        "cancel": "キャンセル",
+        "save": "保存",
+        "dontSave": "保存しない"
       },
       "saveFailed": {
         "title": "保存に失敗しました",
         "message": "ファイルを保存できませんでした。"
       },
-      "discard": {
-        "title": "変更を破棄しますか？",
-        "message": "{{fileLabel}} の未保存の変更を破棄して閉じますか？",
-        "confirm": "変更の破棄",
-        "cancel": "編集を続ける"
-      },
-      "formatActionTitle": "アクティブなフォーマッタ ルート (Shift+Alt+F) を使用してドキュメントをフォーマットします。",
+      "formatActionTitle": "このファイルをフォーマット (Shift+Alt+F)",
       "formatUnavailableTitle": "現在のファイルではフォーマットを使用できません",
-      "fixActionTitle": "アクティブなコードアクション provider から自動修正可能な問題を適用します",
+      "fixActionTitle": "このファイルで使える自動修正を適用",
       "fixUnavailableTitle": "コードアクションは現在のファイルでは使用できません",
       "serviceNotice": {
-        "providerDegraded": "{{providerLabel}} は劣化しています。エディターの機能が制限される場合があります。",
+        "providerDegraded": "{{providerLabel}} で問題が発生しています。エディター機能の一部が制限される場合があります。",
         "providerUnavailable": "{{providerLabel}} は使用できません。エディターの機能が制限される場合があります。",
         "genericUnavailable": "一部のエディター サービスは現在利用できません。"
       },
       "emptyProject": "エディターを使用するには、プロジェクト フォルダーを開いてください。",
       "resizeFileTree": "ファイルツリーのサイズを変更する",
       "fileWatcherCap": "ファイル ウォッチャーがディレクトリの上限 ({{watchedCount}}/{{maxDirectories}}) に達しました。一部のフォルダーは外部編集を積極的に監視していません。",
-      "dismiss": "却下する",
+      "dismiss": "閉じる",
       "externalChangeDetected": "{{filePath}} の外部変更が検出されました。保存されていない編集内容は保存されました。",
       "reloadFromDisk": "ディスクからリロード",
+      "compare": "比較",
+      "compareHint": "左がディスク上のファイル、右があなたのテキストです。矢印でディスクの変更を取り込めます。",
+      "compareDone": "完了",
+      "compareTake": "この変更をディスクから取り込む",
+      "compareUndoMine": "ここでの自分の変更を元に戻す",
+      "compareReplaceMine": "自分の行をディスクの行に置き換える",
       "resizeMarkdownPreview": "マークダウン プレビュー ペインのサイズを変更する",
       "errors": {
         "noProjectOrTabSelected": "プロジェクトまたはタブが選択されていません。"
-      }
+      },
+      "deletedOnDisk": "{{filePath}} はディスクから削除されました。エディターの内容は保持され、自動保存は無効です。「保存」で再作成できます。",
+      "saveNotText": "ディスク上の {{filePath}} はバイナリか有効な UTF-8 テキストではないため、ADDOM は上書きしませんでした。編集内容は保持されています。",
+      "saveConflict": {
+        "title": "ディスク上のファイルが変更されました",
+        "message": "{{filePath}} は読み込み後に変更されました。編集内容でディスク上のファイルを上書きするか、編集内容を破棄して再読み込みするか、キャンセルしてください。",
+        "changedAgain": "選択中に {{filePath}} が再び変更されました。ディスク上の最新バージョンを編集内容で上書きするか、再読み込みして編集内容を破棄するか、キャンセルしてください。",
+        "overwrite": "上書き"
+      },
+      "quit": {
+        "message": "ADDOM を終了する前に、エディターの未保存ファイルを保存しますか？",
+        "closing": "ADDOM を終了しています…"
+      },
+      "linkOutsideProject": "このリンクはプロジェクト外を指しています。ADDOM は開きませんでした。",
+      "pathOutsideProject": "このパスはプロジェクト外にあります。ADDOM は開きませんでした。",
+      "resizeGroups": "エディターグループのサイズを変更"
     },
     "tabBar": {
-      "openTabsAriaLabel": "エディターのタブを開く",
+      "openTabsAriaLabel": "開いているエディタータブ",
       "fallbackFileLabel": "ファイル",
       "fallbackTabLabel": "タブ",
       "saveTabAriaLabel": "{{fileLabel}}を保存",
       "unsavedChangesTitle": "未保存の変更 - クリックして保存",
       "externalChangedTitle": "外部ファイルの変更が検出されました",
-      "problemSummaryTitle": "{{count}} 問題{{suffix}} ({{error}} エラー{{errorSuffix}}、{{warning}} 警告{{warningSuffix}}、{{info}} 情報)",
+      "problemSummaryTitle": "問題: {{total}} (エラー: {{error}}, 警告: {{warning}}, 情報: {{info}})",
       "closeTabAriaLabel": "{{tabLabel}}を閉じる",
       "aiActionsTitle": "選択したコードに対する AI アクション",
+      "ai": "AI",
       "aiDraftHint": "現在の選択範囲と近くのコンテキストを使用して、Chat にドラフトします。",
       "preview": "プレビュー",
-      "fix": "修理",
-      "format": "形式",
-      "auto": "Auto",
-      "togglePreviewTitle": "マークダウン プレビューの切り替え (Ctrl/Cmd+Shift+V)",
-      "toggleFormatOnSaveTitle": "現在のファイルにアクティブなフォーマッタ ルートがある場合、保存時にフォーマットを切り替えます",
+      "fix": "修正",
+      "format": "フォーマット",
+      "auto": "保存時にフォーマット",
+      "togglePreviewTitle": "マークダウン プレビューの切り替え ({{shortcut}})",
+      "toggleFormatOnSaveTitle": "フォーマッターが使える場合、保存のたびにこのファイルをフォーマットします",
       "aiSelection": {
         "explain": {
-          "label": "説明する",
+          "label": "説明",
           "title": "Chat で選択されたコードを説明します",
           "description": "行動、仮定、リスクについて説明します。"
         },
         "fix": {
-          "label": "修理",
+          "label": "修正",
           "title": "Chat で選択したコードを修正します",
           "description": "選択したコードのバグ/問題を修正します。"
         },
@@ -530,14 +815,24 @@
           "title": "Chat で選択したコードのテストを生成します",
           "description": "選択したコードのテストを作成します。"
         }
+      },
+      "modified": "変更あり",
+      "deletedOnDisk": "ディスク上で削除済み",
+      "formatMenuTitle": "書式設定のオプション",
+      "menu": {
+        "openToSide": "横に開く",
+        "openLeft": "左側に開く",
+        "label": "タブの操作",
+        "close": "閉じる",
+        "closeOthers": "他を閉じる",
+        "closeRight": "右側を閉じる",
+        "closeSaved": "保存済みを閉じる",
+        "closeAll": "すべて閉じる",
+        "reopenClosed": "閉じたタブを再度開く"
       }
     },
     "diagnostics": {
-      "currentFile": "現在のファイル",
-      "common": {
-        "expand": "拡大する",
-        "collapse": "崩壊"
-      },
+      "common": {},
       "filters": {
         "all": "全て",
         "errors": "エラー",
@@ -551,14 +846,9 @@
         "hint": "ヒント"
       },
       "problems": {
-        "title": "問題点",
-        "errorCount": "{{count}} エラー{{suffix}}",
-        "warningCount": "{{count}} 警告{{suffix}}",
+        "errorCount": "エラー: {{total}}",
+        "warningCount": "警告: {{total}}",
         "infoCount": "{{count}} 情報",
-        "none": "問題ありません",
-        "expandTitle": "「問題」パネルを展開します",
-        "collapseTitle": "「問題」パネルを折りたたむ",
-        "setDefaultStateTitle": "「問題」パネルのデフォルト状態を設定する",
         "preferences": "問題パネルの設定",
         "defaultCollapsed": "デフォルトの折りたたまれた状態",
         "noMatch": "現在のフィルターに一致する問題はありません。",
@@ -566,13 +856,15 @@
       },
       "outline": {
         "title": "概要",
-        "expandTitle": "アウトラインを拡大する",
-        "collapseTitle": "アウトラインを折りたたむ",
-        "filterSymbols": "フィルターシンボル",
-        "symbolCount": "{{count}} シンボル{{suffix}}",
-        "refreshing": "爽やかな...",
+        "expandTitle": "アウトラインを展開",
+        "expand": "{{name}} のシンボルを表示",
+        "collapse": "{{name}} のシンボルを非表示",
+        "resizeHint": "ドラッグでサイズを変更します。端より先までドラッグすると折りたたみます。",
+        "filterSymbols": "シンボルを絞り込む",
+        "closeFilter": "絞り込みを閉じる",
+        "symbolCount": "シンボル: {{total}}",
         "setupTitle": "設定",
-        "hintCount": "{{count}} ヒント{{suffix}}",
+        "hintCount": "ヒント：{{total}}",
         "dismissSetupHintTitle": "{{actionLabel}} セットアップ ヒントを閉じる",
         "unavailableForFileType": "このファイル タイプではアウトラインはまだ使用できません。",
         "loadingSymbols": "シンボルを読み込んでいます...",
@@ -580,14 +872,28 @@
         "noMatch": "現在のフィルターに一致するシンボルはありません。",
         "noneDetected": "このファイルにはシンボルが検出されませんでした。",
         "symbolFallback": "シンボル",
+        "kinds": {
+          "type": "型",
+          "function": "関数",
+          "class": "クラス",
+          "interface": "インターフェイス",
+          "enum": "列挙型",
+          "module": "モジュール",
+          "const": "定数",
+          "var": "変数",
+          "property": "プロパティ",
+          "constructor": "コンストラクター",
+          "import": "インポート"
+        },
         "messages": {
           "serviceUnavailable": "エディター サービスの準備ができていないため、シンボルは使用できません。",
           "loadFailed": "シンボルのロードに失敗しました。",
-          "realProviderMissing": "この言語では実際の provider が使用できないため、このファイルは構文のみのままです。",
+          "realProviderMissing": "この言語向けのエディター機能が設定されていないため、このファイルには構文の強調表示のみ表示されます。",
+          "projectFileRequired": "概要には、次のいずれかのプロジェクト ファイルが必要です: {{files}}。",
           "formatOnlyLanguage": "現時点では、この言語はエディターで構文のみのままです。",
           "missingBinary": "{{providerLabel}} は、このプロジェクトまたは PATH で見つかりませんでした。",
           "providerUnavailable": "{{providerLabel}} は、このファイルのシンボルでは使用できません。",
-          "providerDegraded": "このファイル内のシンボルでは、{{providerLabel}} の性能が低下します。",
+          "providerDegraded": "このファイルのシンボルを取得するときに {{providerLabel}} で問題が発生しました。",
           "providerRequestFailed": "このファイルのシンボルをロード中に {{providerLabel}} が失敗しました。",
           "unsupportedFile": "このファイル タイプではアウトラインは使用できません。",
           "unsupported": "このファイルではアウトラインを使用できません。"
@@ -596,7 +902,7 @@
       "setupHints": {
         "messages": {
           "formatting": {
-            "realProviderMissing": "フォーマットするには、このファイルに実際の provider が必要です。",
+            "realProviderMissing": "このファイルを整形するには、エディター機能を設定してください。",
             "biomeConfigRequired": "フォーマットにはプロジェクト Biome 構成が必要です。",
             "ruffConfigRequired": "フォーマットにはプロジェクト Ruff 構成が必要です。",
             "clangFormatConfigRequired": "フォーマットには、プロジェクト.clang-format または _clang-format 構成が必要です。",
@@ -604,13 +910,20 @@
             "dotnetProjectRequired": "フォーマットには実際の.csproj または.sln コンテキストが必要です。",
             "missingBinary": "{{providerLabel}} は、このプロジェクトまたは PATH で見つかりませんでした。",
             "providerUnavailable": "{{providerLabel}} はこのファイルでは使用できません。",
-            "providerDegraded": "このファイルの {{providerLabel}} は劣化しています。",
+            "providerDegraded": "このファイルで {{providerLabel}} に問題が発生しています。",
             "providerRequestFailed": "このファイルの提供中に {{providerLabel}} が失敗しました。",
-            "formatOnlyLanguage": "この言語は現在フォーマットのみです。"
+            "formatOnlyLanguage": "この言語はフォーマットできますが、自動修正はありません。",
+            "clangCompileContextRequired": "コードアクションには compile_commands.json または compile_flags.txt が必要です。",
+            "clangTidyConfigRequired": "コードアクションにはプロジェクトの .clang-tidy 設定が必要です。",
+            "dotnetNotInstalled": "PATH に dotnet が見つかりませんでした。",
+            "eslintProjectRequired": "コードアクションにはプロジェクトで設定した ESLint プロバイダーが必要です。",
+            "javaNotInstalled": "PATH または JAVA_HOME に利用可能な JDK が見つかりませんでした。jdtls には Java が必要です。",
+            "rustProjectRequired": "フォーマットには Cargo プロジェクト (Cargo.toml, rust-project.json) が必要です。",
+            "goProjectRequired": "フォーマットには Go モジュール (go.mod, go.work) が必要です。"
           },
           "codeActions": {
-            "realProviderMissing": "コードアクションには、このファイルに実際の provider が必要です。",
-            "eslintProjectRequired": "コードアクションには、プロジェクトで構成された ESLint provider が必要です。",
+            "realProviderMissing": "このファイルに自動修正を適用するには、エディター機能を設定してください。",
+            "eslintProjectRequired": "コードアクションには、プロジェクトで構成された ESLint プロバイダーが必要です。",
             "ruffConfigRequired": "コードアクションには、プロジェクト Ruff 構成が必要です。",
             "clangTidyConfigRequired": "コードアクションにはプロジェクトの.clang-tidy 構成が必要です。",
             "clangCompileContextRequired": "コードアクションには、compile_commands.json または COMPILE_flags.txt が必要です。",
@@ -620,12 +933,106 @@
             "dotnetNotInstalled": "dotnet が PATH に見つかりませんでした。",
             "missingBinary": "{{providerLabel}} は、このプロジェクトまたは PATH で見つかりませんでした。",
             "providerUnavailable": "{{providerLabel}} はこのファイルでは使用できません。",
-            "providerDegraded": "このファイルの {{providerLabel}} は劣化しています。",
+            "providerDegraded": "このファイルで {{providerLabel}} に問題が発生しています。",
             "providerRequestFailed": "このファイルの提供中に {{providerLabel}} が失敗しました。",
-            "formatOnlyLanguage": "この言語は現在フォーマットのみです。"
+            "formatOnlyLanguage": "この言語はフォーマットできますが、自動修正はありません。",
+            "biomeConfigRequired": "フォーマットにはプロジェクトの Biome 設定が必要です。",
+            "clangFormatConfigRequired": "フォーマットにはプロジェクトの .clang-format または _clang-format 設定が必要です。"
           }
         }
       }
+    },
+    "git": {
+      "overlay": {
+        "binaryFile": "バイナリファイルの変更はソース管理に表示されますが、インラインの SCM プレビューは利用できません。",
+        "deletedFile": "削除済みのファイルにはインラインの Git 表示を出せません。",
+        "inlineUnavailable": "このファイルの状態ではインラインの SCM プレビューを利用できません。",
+        "mergeConflict": "このファイルにはマージ競合があります。Git パネルで解決してください。解決後にインライン差分が戻ります。",
+        "noRepo": "このファイルは Git のワークツリー内にありません。",
+        "noStagedChanges": "このファイルにステージ済みの変更はありません。",
+        "rename": "名前を変更したファイルはソース管理に表示されますが、インラインの SCM プレビューは利用できません。",
+        "submodule": "サブモジュールの変更はソース管理に表示されますが、インラインの SCM プレビューは利用できません。"
+      },
+      "scope": {
+        "ariaLabel": "Git 差分の範囲",
+        "selectAriaLabel": "Git 差分の範囲を選択",
+        "staged": "ステージ済み",
+        "unstaged": "未ステージ"
+      },
+      "selection": {
+        "actionableRange": "操作可能な範囲: {{labels}}",
+        "actionableRanges": "操作可能な範囲: {{labels}}",
+        "changed": "選択範囲: 変更された行 {{lineLabel}}",
+        "includesContext": "選択範囲に変更のない前後の行が含まれています。{{hint}}",
+        "moreRangesSuffix": "、ほか {{count}} 件",
+        "noMatch": "選択範囲は変更された部分と一致しません。{{hint}}",
+        "noMatchPlain": "選択範囲は変更された部分と一致しません。",
+        "reason": "選択範囲: {{reason}}。",
+        "staged": "選択範囲: ステージ済みの行 {{lineLabel}}"
+      },
+      "widget": {
+        "close": "閉じる",
+        "discard": "破棄",
+        "discarding": "破棄中…",
+        "discardLines": "行を破棄",
+        "hunkPrefix": "変更ブロック",
+        "more": "その他",
+        "moreHunkActions": "変更ブロックのその他の操作",
+        "noLineDelta": "行の差分なし",
+        "stage": "ステージ",
+        "stageLines": "行をステージ",
+        "staging": "ステージ中…",
+        "unstage": "ステージを解除",
+        "unstageLines": "行のステージを解除",
+        "unstaging": "ステージ解除中…"
+      }
+    },
+    "breadcrumb": {
+      "ariaLabel": "ファイルのパス"
+    },
+    "statusBar": {
+      "ariaLabel": "エディターの状態",
+      "toggleProblems": "問題を表示または非表示",
+      "position": "行 {{line}}、列 {{column}}",
+      "spaces": "スペース: {{size}}",
+      "tabSize": "タブのサイズ: {{size}}",
+      "indentSpaces": "スペースでインデント",
+      "indentTabs": "タブでインデント",
+      "tabWidth": "タブ幅: {{size}}",
+      "detectIndentation": "内容から検出",
+      "convertToSpaces": "インデントをスペースに変換",
+      "convertToTabs": "インデントをタブに変換",
+      "goToLine": "行へ移動",
+      "indentationMenu": "インデント",
+      "encodingMenu": "エンコードを指定して保存",
+      "eolMenu": "改行コード",
+      "languagePicker": "言語モード",
+      "languageSearch": "言語を検索",
+      "languageNoMatch": "一致する言語がありません",
+      "languageAuto": "自動検出",
+      "wordWrap": "折り返し",
+      "wordWrapTitle": "折り返し ({{shortcut}})"
+    },
+    "imagePreview": {
+      "fit": "ペインに合わせる",
+      "cannotShow": "この画像は表示できません。システムのアプリで開いてください。"
+    },
+    "pdfPreview": {
+      "label": "PDF プレビュー",
+      "loading": "PDF を開いています…",
+      "previousPage": "前のページ",
+      "nextPage": "次のページ",
+      "pageNumber": "ページ番号",
+      "pageCount": "/ {{count}}",
+      "pageLabel": "{{page}} ページ",
+      "autoZoom": "自動ズーム",
+      "passwordPrompt": "この PDF はパスワードで保護されています。表示するにはパスワードを入力してください。",
+      "passwordLabel": "パスワード",
+      "passwordWrong": "パスワードが正しくありません。もう一度お試しください。",
+      "unlock": "PDF を開く",
+      "tooLarge": "この PDF はプレビューの上限 (20 MB) を超えています。システムのアプリケーションで開いてください。",
+      "cannotShow": "この PDF を表示できませんでした。破損している可能性があります。システムのアプリケーションで開いてください。",
+      "pageFailed": "一部のページを描画できませんでした。システムのアプリケーションでファイルを開いて確認してください。"
     }
   },
   "settings": {
@@ -635,12 +1042,6 @@
     "controls": {
       "expandAll": "すべて展開",
       "collapseAll": "すべて折りたたむ"
-    },
-    "counts": {
-      "sectionOne": "1セクション",
-      "sectionOther": "{{count}} セクション",
-      "visibleSectionOne": "1 つの表示セクション",
-      "visibleSectionOther": "{{count}} 表示セクション"
     },
     "common": {
       "yes": "はい",
@@ -653,6 +1054,9 @@
       "unknown": "未知",
       "checking": "チェック中...",
       "disabled": "無効"
+    },
+    "instructions": {
+      "topicsLabel": "ガイドのトピック"
     }
   },
   "artifacts": {
@@ -664,6 +1068,7 @@
       "thisThread": "スレッド",
       "resultCount": "{{count}} ファイル"
     },
+    "resizeFileList": "ファイル一覧のサイズを変更",
     "loadingTrackedFiles": "追跡されたファイルをロードしています...",
     "emptyTrackedFiles": "バージョン管理されたファイルはまだありません。 AI ファイルの書き込みとコードの提案がここに表示されます。",
     "deleteRevisionDialog": {
@@ -679,15 +1084,7 @@
       "cancel": "キャンセル"
     },
     "selectFile": "ファイルを選択すると、そのリビジョン履歴が表示されます。",
-    "labels": {
-      "fromBase": "(ベース)から",
-      "toHead": "へ（頭）",
-      "base": "ベース",
-      "head": "頭"
-    },
-    "deleteRevisionTitle": "このリビジョンを削除",
     "deleteFileHistoryTitle": "このファイルの履歴をすべて削除します",
-    "selectRevisions": "比較するには上記のリビジョンを選択してください。",
     "revisionSource": {
       "baseline": "ベースライン",
       "rollback": "ロールバック",
@@ -695,36 +1092,72 @@
       "aiWrite": "AI書き込み"
     },
     "revisionOrigin": {
-      "thread": "スレッド {{threadTitle}}",
-      "deletedThread": "削除済みスレッド {{threadTitle}} · {{date}}"
+      "thread": "スレッド「{{threadTitle}}」",
+      "deletedThread": "削除済みスレッド「{{threadTitle}}」 · {{date}}"
     },
     "suggestionBadge": "提案",
-    "revisionCountOne": "{{count}} 回転",
-    "revisionCountOther": "{{count}} 回転数",
+    "deletedBadge": "削除済み",
     "footer": {
       "suggestionPending": "このリビジョンはまだディスクに書き込まれていません",
       "apply": "ディスクに適用",
-      "applying": "申請中...",
-      "rollbackNotice": "ロールバックにより、リビジョン {{rev}} がディスクに復元されます",
-      "rollback": "ベースへのロールバック",
-      "rollingBack": "ロールバック中..."
-    },
-    "picker": {
-      "placeholder": "- {{label}} -",
-      "empty": "- 新しいファイル (空) -",
-      "notOnDisk": "ディスク上にない",
-      "option": "rev {{rev}} - {{source}}{{notOnDisk}} - {{date}}",
-      "optionWithProvenance": "rev {{rev}} - {{source}}{{notOnDisk}} - {{date}} · {{provenance}}"
+      "applying": "適用中..."
     },
     "action": {
       "rollbackSuccess": "リビジョン {{rev}} にロールバックされました。新しいリビジョン {{newRev}} が記録されました。",
       "rollbackFailed": "ロールバックに失敗しました。",
-      "applySuccess": "ディスクに適用されます。新しいリビジョン {{newRev}} が記録されました。",
+      "applySuccess": "ディスクに適用しました。新しいリビジョン {{newRev}} を記録しました。",
       "applyFailed": "適用に失敗しました。",
-      "revisionDeleted": "リビジョン {{rev}} が削除されました。"
+      "revisionDeleted": "リビジョン {{rev}} が削除されました。",
+      "revisionLoadFailed": "このリビジョンを読み込めませんでした。",
+      "revisionDeleteFailed": "リビジョン {{rev}} を削除できませんでした。"
     },
     "diffLoading": "差分を読み込み中...",
-    "diffTimeout": "差分 runtime の初期化に失敗しました。アプリをリロードします。"
+    "diffTimeout": "差分 runtime の初期化に失敗しました。アプリをリロードします。",
+    "fileRow": {
+      "menuTitle": "ファイル操作",
+      "openInEditor": "エディターで開く"
+    },
+    "revisionCount": "{{count}}件のリビジョン",
+    "bar": {
+      "rev": "リビジョン {{rev}}",
+      "older": "前のリビジョン",
+      "newer": "次のリビジョン",
+      "created": "ファイル作成",
+      "comparingFrom": "リビジョン {{rev}} · {{moment}} から比較中",
+      "comparingFromEmpty": "空のファイルから比較中",
+      "clearCompare": "比較を終了",
+      "lineCounts": "{{added}} 行追加、{{removed}} 行削除",
+      "requestChanged": "このリクエストによる変更",
+      "editChanged": "この編集による変更",
+      "changedOnDisk": "その後ファイルが変更されました",
+      "changedOnDiskHint": "このバージョンの後に、コマンドまたは別のプログラムがファイルを変更しました。現在の内容はエディターで開いて確認してください。"
+    },
+    "timeline": {
+      "label": "リビジョン履歴",
+      "noThread": "チャット外の編集",
+      "edits": "{count, plural, one {# 件の編集} other {# 件の編集}}",
+      "notOnDisk": "未保存",
+      "latest": "最新",
+      "compareTitle": "表示中のリビジョンと比較（Shift+クリック）",
+      "original": "元のファイル",
+      "outside": "ADDOM の外部で変更",
+      "restored": "リビジョン {{rev}} を復元",
+      "restore": "復元",
+      "yourEdits": "{count, plural, one {あなたの編集} other {あなたの編集}}",
+      "latestRecorded": "最後の記録"
+    },
+    "menu": {
+      "label": "リビジョンの操作",
+      "openThread": "スレッドへ移動",
+      "restore": "リビジョン {{rev}} をディスクに復元…",
+      "delete": "リビジョン {{rev}} を履歴から削除…"
+    },
+    "view": {
+      "layout": "差分のレイアウト",
+      "sideBySide": "左右に並べる",
+      "inline": "インライン",
+      "changesOnly": "変更のみ"
+    }
   },
   "workspaceDisposal": {
     "activeMessage": "このデータを削除する前に、実行中の作業を停止する必要があります。",
@@ -732,11 +1165,16 @@
     "stopAndDelete": "停止して削除",
     "stopAndRemove": "停止して除去",
     "stopAndClear": "停止してクリア",
-    "stopAndArchive": "停止してアーカイブ"
+    "stopAndArchive": "停止してアーカイブ",
+    "backgroundJobsWillStop": "次のバックグラウンドコマンドが停止されます:",
+    "backgroundJobsStillRunning": "まだ実行中:",
+    "backgroundJobsStopFailed": "一部のバックグラウンドコマンドを停止できなかったため、何も変更されませんでした。",
+    "backgroundJobsKeepRunning": "ADDOM はこれらを停止できないため、実行されたままになります:",
+    "threadDeleteStopFailedTitle": "[[canon:thread]]を削除できませんでした",
+    "threadDeleteFailed": "何も削除されませんでした。もう一度お試しください。"
   },
   "threadDrawer": {
-    "title": "Threads",
-    "threadCount": "{{count}} threads",
+    "threadCount": "{{count}} 件のスレッド",
     "previewRole": {
       "user": "あなた",
       "assistant": "AI"
@@ -751,19 +1189,26 @@
       "sessionBlocked": "セッションがブロックされました",
       "idle": "アイドル状態",
       "pendingBadge": "保留中",
-      "blockedBadge": "ブロックされました"
+      "blockedBadge": "ブロックされました",
+      "needsApproval": "承認が必要"
     },
-    "fallbackTitle": "無題 thread",
-    "renameTitle": "thread の名前を変更",
-    "deleteTitle": "threadを削除",
-    "searchPlaceholder": "threadsを検索...",
-    "newThreadTitle": "新しいthread",
-    "newThread": "新しい",
-    "emptySearch": "検索に一致する threads はありません。",
-    "empty": "threads はまだありません。",
-    "createThread": "thread を作成する",
-    "loadMore": "さらに threads をロード ({{count}} は非表示)",
-    "resizeTitle": "ドラッグしてサイズを変更します"
+    "fallbackTitle": "無題のスレッド",
+    "renameTitle": "スレッド名を変更",
+    "renameLimit": "スレッド名は最大{{max}}文字です。",
+    "deleteTitle": "スレッドを削除",
+    "searchPlaceholder": "スレッドを検索…",
+    "newThreadTitle": "新しいスレッド",
+    "emptySearch": "検索に一致するスレッドはありません。",
+    "empty": "スレッドはまだありません。",
+    "createThread": "スレッドを作成",
+    "loadMore": "さらに {{count}} 件",
+    "loadMoreTitle": "さらに会話を表示",
+    "resizeTitle": "ドラッグしてサイズを変更します",
+    "actionsTitle": "チャットの操作",
+    "defaultTitle": "新しいスレッド",
+    "loadFailedTitle": "このスレッドを開けませんでした",
+    "loadFailedBody": "メッセージは保存されたままです。読み込まれるまで送信はできません。",
+    "retry": "再試行"
   },
   "backgroundJobs": {
     "status": {
@@ -773,33 +1218,63 @@
       "failed": "失敗した",
       "cancelled": "キャンセル",
       "orphaned": "孤児",
-      "queued": "キューに入れられました"
+      "queued": "キューに入れられました",
+      "running": "実行中",
+      "stopped": "停止済み",
+      "exited": "終了",
+      "exitedCode": "コード {{code}} で終了"
     },
-    "title": "[[canon:background_jobs]]",
-    "runningJobs": "実行中のジョブ: {{count}}",
-    "updated": "{{time}}を更新しました",
-    "refresh": "リフレッシュ",
-    "close": "近い",
-    "description": "長時間実行されるローカル コマンドや分離された OpenAI バックグラウンド応答が必要なくなったら、停止します。",
+    "title": "コマンド",
     "stopAll": "すべて停止",
     "stopping": "停止中...",
-    "loading": "バックグラウンド ジョブを読み込んでいます...",
-    "empty": "現在実行中のバックグラウンド ジョブはありません。",
-    "table": {
-      "job": "仕事",
-      "task": "タスク",
-      "runtime": "Runtime",
-      "context": "コンテクスト",
-      "action": "アクション"
-    },
-    "statusLabel": "ステータス: {{status}}",
+    "loading": "コマンドを読み込んでいます...",
+    "empty": "実行中のものはありません。",
     "openAiResponse": "OpenAI バックグラウンド応答",
     "detachedOpenAiResponse": "切り離された OpenAI 応答",
     "emptyCommand": "（空の）",
-    "stop": "停止"
+    "stop": "停止",
+    "recoveredProgram": "復元済み: {{program}}",
+    "recoveredUnknown": "復元されたバックグラウンドコマンド",
+    "listeningPorts": "ポート {{ports}}",
+    "startedAt": "開始 {{time}}",
+    "ranFor": "実行時間 {{duration}}",
+    "thisThread": "このスレッド",
+    "untitledThread": "無題のスレッド",
+    "otherProject": "プロジェクト {{name}}",
+    "otherThread": "別のスレッド",
+    "unknownThread": "スレッドの記録なし",
+    "tabAll": "全て",
+    "scopeLabel": "表示するタスク",
+    "emptyRecent": "最近のコマンドはありません。",
+    "emptyThread": "この会話にはまだコマンドがありません。",
+    "showOutput": "出力",
+    "hideOutput": "出力を隠す",
+    "outputLoading": "出力を読み込んでいます...",
+    "outputUnavailable": "ADDOM の再起動前の出力は利用できません。",
+    "outputEmpty": "まだ出力はありません。",
+    "outputOmitted": "以前の出力は保持されていません ({{count}} 文字)。",
+    "outputLabel": "コマンドの出力",
+    "outputGone": "このタスクはもう利用できません。",
+    "otherThreadsRunning": "他のスレッドで {{count}} 件が実行中です。",
+    "showAll": "すべて表示",
+    "runningHeading": "実行中",
+    "runningInOtherThreads": "他のスレッドで実行中",
+    "failedCount": "{count, plural, other {# 件失敗}}",
+    "clearFinished": "完了分を消去",
+    "clearFinishedTitle": "完了分を消去しますか？",
+    "clearFinishedMessage": "完了したコマンドとタスクはこの一覧から消えます。コマンドの出力はチャットに残り（エージェントの出力はそのエージェントのビューに残ります）、バックグラウンドタスクの保存された出力は削除されます。",
+    "helperWorktree": "エージェント {{label}} が専用の worktree で実行",
+    "helperProjectFolder": "エージェント {{label}} がプロジェクトフォルダーで実行",
+    "helperCommand": "エージェント {{label}} が実行",
+    "clearFinishedConfirm": "消去",
+    "leftRunning": "このコマンドの後も実行中",
+    "commandLabel": "コマンド",
+    "outputNotRecorded": "このコマンドの出力はチャットに残っていません。",
+    "outputStopped": "完了前に停止しました。出力は保存されていません。"
   },
   "chat": {
     "planDirection": {
+      "open": "プランを開く",
       "questionNavigation": "計画方針の質問",
       "goToQuestion": "質問 {{count}} に移動",
       "continue": "続行",
@@ -809,6 +1284,8 @@
       "recommendedShort": "推奨",
       "synthesizing": "選択内容から方向性を更新しています…",
       "synthesisFailed": "方向性を更新できませんでした。",
+      "planUpdateFailed": "計画は更新されませんでした。現在の計画は変更されていません。",
+      "keepPlan": "現在の計画を維持",
       "retryDraft": "計画ドラフトを再試行",
       "retry": "再試行",
       "reviewChoices": "選択を確認",
@@ -817,6 +1294,9 @@
       "changePlaceholder": "この方向性の何を変更しますか？",
       "updateDirection": "方向性を更新",
       "creating": "管理された Markdown 計画を作成しています…",
+      "chosenProfile": "計画の種類: {{profile}}",
+      "draftStopped": "計画が書き込まれる前に下書きが停止しました。",
+      "chooseAnotherProfile": "計画の種類を変更",
       "recommended": "推奨:",
       "recommendationDetail": "{{profile}} - {{rationale}}",
       "create": "計画を作成",
@@ -828,72 +1308,94 @@
         "deepImplementation": "詳細実装計画"
       },
       "errors": {
-        "answerSave": "The direction answer could not be saved.",
-        "profileUnavailable": "The selected plan profile was unavailable.",
-        "changeFailed": "The direction feedback could not be saved.",
-        "retryFailed": "The direction update could not be retried."
-      }
+        "answerSave": "方針への回答を保存できませんでした。",
+        "profileUnavailable": "選択した計画プロファイルを利用できませんでした。",
+        "changeFailed": "方針へのフィードバックを保存できませんでした。",
+        "retryFailed": "方針の更新を再試行できませんでした。",
+        "keepFailed": "現在の計画を維持できませんでした。"
+      },
+      "draftOutputLimit": "計画を書き終える前に、下書きがモデルの出力上限に達しました。続けるには再試行してください。"
     },
     "emptyState": {
+      "connectProvider": "プロバイダーを接続",
       "title": "まだメッセージはありません",
-      "planDescription": "[[canon:plan]] モードがアクティブです。構造化された計画の場合は [[canon:ask]] と入力し、応答で対話型の選択肢を使用してパスを導きます。",
-      "thinkingDescription": "[[canon:thinking]] モードがアクティブです。ここでオプションとトレードオフをブレインストーミングし、実装の準備ができたら [[canon:execute]] に切り替えます。",
-      "executeDescription": "provider を選択してチャットを開始してください。ヘッダーの [[canon:permission_mode]] コントロールを使用して、実行ターンの [[canon:ask]]、[[canon:autonomy]]、および [[canon:full_access]] を切り替えます。",
-      "needsProviderSetup": "OpenAI アカウント認証を接続するか、設定で API key を追加し、provider を選択して開始します。"
+      "greeting": "何に取り組みますか？",
+      "greetingInProject": "{{name}} で何に取り組みますか？",
+      "starters": {
+        "reviewChanges": "保留中の変更をレビュー",
+        "reviewChangesPrompt": "このプロジェクトの未コミットの変更をレビューし、コミット前に直すべき点を教えてください。",
+        "explainStructure": "プロジェクト構成を説明",
+        "explainStructurePrompt": "このプロジェクトの構成を説明してください。主なフォルダー、エントリーポイント、各部分のつながりを含めてください。",
+        "planFeature": "機能を計画",
+        "planFeaturePrompt": "計画したいこと:"
+      },
+      "needsProviderSetup": "OpenAI アカウント認証を接続するか、設定で API key を追加し、プロバイダーを選択して開始します。"
     },
     "composer": {
       "placeholder": {
-        "selectProvider": "provider を選択して開始します...",
-        "selectThread": "Select or create a conversation to continue...",
+        "selectProvider": "プロバイダーを選択して開始します...",
+        "selectThread": "続行するにはスレッドを選択または作成してください…",
         "streaming": "AIは考えています...",
-        "plan": "計画を頼んでください... (送信は Enter、改行は Shift+Enter)",
-        "thinking": "アイデア、トレードオフ、方向性をブレインストーミングします... (送信するには Enter、改行は Shift+Enter)",
-        "execute": "プロジェクトについて何でも聞いてください... (送信は Enter、改行は Shift+Enter)"
-      },
-      "blockLabels": {
-        "code": "コード",
-        "text": "文章"
+        "plan": "計画を頼んでください...",
+        "thinking": "アイデア、トレードオフ、方向性をブレインストーミングします...",
+        "execute": "プロジェクトについて何でも聞いてください...",
+        "streamingSendIntoTurn": "Enter でこのターンに追加、Tab で後に送信",
+        "streamingQueue": "Enter で後に送信",
+        "waitingSendIntoTurn": "上のリクエストに答えるか、ここに入力してこのターンに追加 (Tab で後に送信)",
+        "waitingQueue": "上のリクエストに答えるか、ここに入力してこのターンの後に送信"
       },
       "codeLanguage": "コード言語",
-      "openAdvancedEditor": "高度なコードエディタを開く",
-      "advanced": "高度な",
-      "removeBlock": "ブロックを削除する",
-      "removeCodeBlock": "コードブロックを削除する",
-      "removeTextBlock": "テキストブロックを削除する",
-      "codePlaceholder": "コード...",
-      "insertSnippet": "スニペットを挿入",
-      "codeSnippet": "コードスニペット",
-      "textSnippet": "テキストのスニペット"
+      "chips": {
+        "listLabel": "メッセージに追加済み",
+        "lines": "{count, plural, other {#行}}",
+        "open": "{{name}} を開く",
+        "remove": "{{name}} を削除"
+      }
     },
     "controlRail": {
-      "quickActionsTitle": "[[canon:quick_actions]]",
       "refreshModels": "modelsをリフレッシュ",
-      "refreshingModels": "爽やかなmodels",
-      "refreshing": "爽やかな...",
-      "openBackgroundJobs": "[[canon:background_jobs]]を開く",
-      "backgroundJobs": "[[canon:background_jobs]]",
+      "refreshing": "更新中...",
       "agents": "エージェント",
       "directAgentsMenu": "エージェント選択メニュー",
-      "moreActions": "さらなるアクション",
+      "hidePanel": "パネルを隠す",
+      "showPanel": "パネルを表示",
+      "chatModeGroup": "チャットモード",
+      "manageProviders": "プロバイダーを管理…",
+      "gitOpenDetails": "Git の詳細を開く",
+      "gitCloseDetails": "Git の詳細を閉じる",
+      "gitLineChanges": "追加行: {{added}}、削除行: {{removed}}",
+      "moreActions": "その他の操作",
       "stopResponse": "応答停止",
       "sendMessage": "メッセージを送信する",
-      "sendEnter": "送信（入力）",
+      "sendEnter": "送信（Enter）",
       "attach": {
-        "filesImagesDisabled": "ファイルを添付します (この model では画像が無効になっています)",
+        "filesImagesDisabled": "ファイルを添付 (このモデルでは画像は無効)",
         "images": "画像を添付する",
         "files": "ファイルを添付する"
       },
       "collaborationMode": {
-        "defaultLabel": "[[canon:native_collaboration_mode]]",
-        "buttonTitle": "[[canon:native_collaboration_mode]]: {{value}}",
-        "optionsAriaLabel": "[[canon:native_collaboration_mode]] オプション"
+        "defaultLabel": "ネイティブ連携モード",
+        "buttonTitle": "ネイティブ連携モード: {{value}}",
+        "optionsAriaLabel": "ネイティブ連携モード オプション"
       },
       "reasoningEffort": {
-        "providerDefault": "Provider デフォルト",
-        "xhigh": "サイハイ",
-        "buttonTitle": "[[canon:reasoning_effort]]: {{value}}。 model が適用される推論の量を制御します。",
-        "buttonAriaLabel": "[[canon:reasoning_effort]]: {{value}}",
-        "optionsAriaLabel": "[[canon:reasoning_effort]] オプション"
+        "providerDefault": "プロバイダーデフォルト",
+        "none": "なし",
+        "default": "オン",
+        "minimal": "最小",
+        "low": "軽め",
+        "medium": "中",
+        "high": "高",
+        "xhigh": "非常に高い",
+        "max": "最大",
+        "on": "オン",
+        "off": "オフ",
+        "ultra": "ウルトラ",
+        "buttonTitle": "推論の強度: {{value}}。モデルがどの程度推論するかを制御します。",
+        "buttonAriaLabel": "推論の強度: {{value}}",
+        "optionsAriaLabel": "推論の強度 オプション",
+        "chipLabel": "推論",
+        "chipDefault": "デフォルト"
       },
       "processingMode": {
         "fast": "高速",
@@ -901,15 +1403,48 @@
         "enable": "高速処理を使用",
         "disable": "標準処理を使用",
         "pricingNote": "高速処理にはプレミアム料金が適用される場合があります。",
+        "planUsageNote": "Fast は ChatGPT プランの上限を標準の 2.5 倍の速さで消費します。",
         "returnedMode": "直前の応答は{{mode}}処理を使用しました。"
       },
       "rateLimits": {
-        "title": "[[canon:rate_limits]]",
-        "remainingTitle": "OpenAI アカウントのレート制限が残っています",
+        "resetCredit": "使用量リセット",
+        "availableResets": "{count, plural, other {利用可能なリセット: # 件}}",
+        "doesNotExpire": "有効期限なし",
+        "confirmReset": "リセットクレジット「{{title}}」を{{expiry}}使用しますか？このクレジットを消費します。",
+        "creditExpires": "有効期限: {{date}}",
+        "expiryUnknown": "有効期限は不明です",
+        "applyReset": "リセットを適用",
+        "applyingReset": "適用中…",
+        "resetAction": "リセット",
+        "confirmResetPrompt": "今すぐ使用量の上限をリセットしますか？このクレジットを使用し、元に戻せません。",
+        "confirmResetAction": "リセットする",
+        "loadingResetDetails": "リセットの詳細を読み込み中…",
+        "resetUnsupported": "このランタイムはリセットクレジットに対応していません。",
+        "resetFailed": "リセットを適用できませんでした。もう一度お試しください。",
+        "resetOutcome": {
+          "reset": "リセットを適用しました。",
+          "nothingToReset": "現在リセットできる項目はありません。",
+          "noCredit": "利用可能なリセットクレジットはありません。",
+          "alreadyRedeemed": "このリセットクレジットはすでに使用されています。"
+        },
+        "title": "使用量の上限",
         "weekly": "毎週",
         "primary": "主要な",
-        "secondary": "二次"
-      }
+        "secondary": "二次",
+        "remaining": "残り {{percent}}%",
+        "resets": "{{date}} にリセット"
+      },
+      "extendedThinking": {
+        "description": "思考機能に対応する Anthropic モデルでのみ有効にしてください。",
+        "disabled": "オフ",
+        "enabled": "オン",
+        "providerDefault": "プロバイダーの既定値",
+        "title": "拡張思考"
+      },
+      "terminal": "ターミナル",
+      "plan": "[[canon:plan]]",
+      "replaceCurrentTurn": "現在のターンを置き換える",
+      "runSettings": "実行設定"
     },
     "moaToggle": {
       "activeTitle": "[[canon:moa]] モードがアクティブ - クリックして無効にします",
@@ -917,39 +1452,27 @@
     },
     "threadModals": {
       "common": {
-        "close": "近い",
+        "close": "閉じる",
         "closeModal": "[[canon:thread]] モーダルを閉じる",
         "cancel": "キャンセル"
       },
       "create": {
         "title": "[[canon:thread]]を作成する",
-        "description": "新しい会話のタイトル「[[canon:thread]]」を入力します。",
+        "description": "新しい会話のタイトルを入力します。",
         "placeholder": "新しい[[canon:thread]]",
-        "confirm": "作成する"
+        "confirm": "作成"
       },
       "rename": {
         "title": "[[canon:thread]] の名前を変更",
-        "description": "現在の会話のタイトル [[canon:thread]] を更新します。",
+        "description": "現在の会話のタイトルを更新します。",
         "placeholder": "[[canon:thread]] タイトル",
         "confirm": "保存"
       },
       "clear": {
-        "deleteTitle": "[[canon:thread]]を削除",
-        "deleteMessage": "この [[canon:thread]]{{threadTitle}} を削除しますか？会話、添付ファイル、[[canon:thread]] のアクティビティが削除されます。プロジェクト ファイル、成果物、保持されたメモリは残ります。",
-        "deleteConfirm": "[[canon:thread]]を削除"
+        "deleteTitle": "スレッドを削除",
+        "deleteMessage": "このスレッド{{threadTitle}} を削除しますか？会話、添付ファイル、スレッドのアクティビティが削除されます。プロジェクト ファイル、成果物、保持されたメモリは残ります。",
+        "deleteConfirm": "スレッドを削除"
       }
-    },
-    "providerSwitchContextBanner": {
-      "title": "Provider/Model 切り替え",
-      "previousProvider": "前 provider",
-      "newProvider": "新しいprovider",
-      "movedFrom": "から移動しました",
-      "movedTo": "に",
-      "continuityHint": "プロジェクトの継続性が失われないように、次のターンの前にコンテキストを挿入します。",
-      "injectMemory": "Memoryを注入",
-      "injectArtifacts": "[[canon:artifacts]]を注入",
-      "injectBoth": "両方を注入",
-      "dismiss": "却下する"
     },
     "contextMeter": {
       "toggleDetails": "コンテキストの詳細を切り替えます",
@@ -963,104 +1486,113 @@
       "title": {
         "available": "最新ターン {{turnTokens}}/{{modelLimit}} tokens ({{percent}}%)",
         "unavailable": "最新ターン使用不可 ({{modelLimit}} token 制限)",
-        "limitUnavailable": "この model ではコンテキスト制限を使用できません",
+        "limitUnavailable": "このモデルのコンテキスト上限は不明です",
         "contextLeftAvailable": "コンテキスト左 {{remaining}}/{{modelLimit}} tokens ({{percent}}%)",
-        "contextLeftFallback": "コンテキスト左 {{remaining}}/{{modelLimit}} tokens ({{percent}}%、空の thread)",
-        "contextLeftUnavailable": "コンテキストが使用できないままになっています ({{modelLimit}} token 制限、thread 占有が使用不可)",
-        "contextLeftRecalculating": "圧縮後のコンテキスト残量を再計算中です (上限 {{modelLimit}} token)"
+        "contextLeftFallback": "コンテキスト左 {{remaining}}/{{modelLimit}} tokens ({{percent}}%、空の スレッド)",
+        "contextLeftUnavailable": "コンテキストが使用できないままになっています ({{modelLimit}} token 制限、スレッド 占有が使用不可)",
+        "contextLeftRecalculating": "圧縮後のコンテキスト残量を再計算中です (上限 {{modelLimit}} token)",
+        "contextWindow": "コンテキストウィンドウ: {{usedPercent}}% 使用（{{remainingPercent}}% 残り）、{{used}}/{{modelLimit}} トークン使用",
+        "compactionLimit": "圧縮まで: {{usedPercent}}% 使用（残り {{remainingPercent}}%）、{{used}}/{{limit}} トークン使用",
+        "contextWindowEmptyThread": "コンテキストウィンドウ: 0% 使用（100% 残り）、空のスレッド",
+        "contextWindowInitialTurn": "コンテキストウィンドウ: 0% 使用（100% 残り）、最初のターン",
+        "contextWindowRecalculating": "圧縮後のコンテキストウィンドウを再計算中（上限 {{modelLimit}} トークン）",
+        "contextWindowUnavailable": "コンテキストウィンドウを取得できません（上限 {{modelLimit}} トークン、スレッド使用率は不明）"
       },
       "values": {
         "left": "左",
-        "occupancyUnavailable": "thread 占有不可",
+        "occupancyUnavailable": "スレッド 占有不可",
         "limitUnknown": "限界は不明",
         "notAvailable": "該当なし",
         "recalculating": "再計算中..."
       },
       "metrics": {
-        "used": "Thread occ.",
-        "usedEstimated": "Thread occ. （EST（東部基準時。）",
-        "usedMapped": "Thread occ. (mapped)",
-        "remaining": "左のコンテキスト",
+        "used": "スレッド使用率",
+        "usedEstimated": "スレッド使用率（推定）",
+        "usedMapped": "スレッド使用率（換算済み）",
+        "remaining": "コンテキスト残量",
         "limit": "限界",
         "turn": "最新ターン",
         "spendRoll": "セッション費用",
         "inputNoCache": "入力 (キャッシュなし)",
         "cacheRead": "キャッシュ読み取り",
         "cacheWrite": "キャッシュ書き込み",
-        "turnEstTok": "ターンエストトク",
-        "turnEstUsd": "米ドルを返す",
-        "costConf": "コスト会議",
+        "turnEstTok": "ターンの推定トークン数",
+        "turnEstUsd": "ターンの推定費用（USD）",
+        "costConf": "費用推定の信頼度",
         "continuity": "連続",
         "packet": "パケット",
         "drift": "ドリフト",
         "compactionDelta": "圧縮デルタ"
-      }
-    },
-    "cursor": {
-      "fullAccessRequired": "Cursor runs only with Full Access.",
-      "useFullAccess": "Use Full Access"
+      },
+      "tooltipEstimatedLimit": "推定ウィンドウです。プロバイダーが異なる実効上限を報告する場合があります。",
+      "tooltipPercent": "{{usedPercent}}% 使用（{{remainingPercent}}% 残り）",
+      "tooltipTitle": "コンテキストウィンドウ",
+      "tooltipTitleCompaction": "圧縮まで",
+      "tooltipTokensUsed": "{{used}} / {{modelLimit}} トークン使用",
+      "tooltipUnavailable": "利用不可",
+      "compactionSettings": "圧縮の設定",
+      "compactAt": "圧縮の開始点",
+      "compactAtCapped": "{{max}} で圧縮します（このモデルの上限）。",
+      "aboutUsage": "コンテキストウィンドウに含まれるもの",
+      "breakdown": {
+        "label": "コンテキストの内訳",
+        "fixed": "システムとツール",
+        "summary": "要約",
+        "conversation": "会話"
+      },
+      "compactedBy": "圧縮の担当"
     },
     "composerArea": {
-      "selectProvider": "チャットを開始するには、以下の provider を選択してください。",
-      "selectThread": "メッセージを送信する前に、thread を選択または作成します。",
-      "selectedModelMissing": "選択された model は使用できない可能性があります。アクション メニューから厳選された models を更新します。",
-      "addApiKey": "設定に API key を追加して開始します。",
+      "openProviders": "プロバイダーを開く",
+      "selectProvider": "チャットを開始するには、以下のプロバイダーを選択してください。",
+      "selectThread": "メッセージを送信する前に、スレッド を選択または作成します。",
+      "selectedModelMissing": "選択したモデルは使用できない可能性があります。モデル一覧を開くと、最新のモデルが読み込まれます。",
+      "connectProvider": "開始するにはプロバイダーを接続してください: API キーを追加するか、アカウントでサインインするか、ローカルモデルを起動します。",
       "switchToExecute": "[[canon:execute]]に切り替える",
-      "imagesDisabled": "この model では画像が無効になっています。ファイル添付は引き続き有効になります。",
-      "pipeline": {
-        "stepRunning": "Pipeline step {{currentStep}}/{{totalSteps}}: {{stepName}}",
-        "completed": "Pipeline complete",
-        "failedAt": "Pipeline failed at {{stepName}}",
-        "cancelled": "Pipeline cancelled",
-        "starting": "Starting pipeline ({{totalSteps}} steps)..."
-      },
-      "council": {
-        "completed": "評議会完了 ({{successCount}}/{{memberCount}} 成功)",
-        "failed": "評議会は失敗した",
-        "cancelled": "評議会は中止されました",
-        "running": "評議会運営中 ({{memberCount}} メンバー {{suffix}})..."
-      }
+      "imagesDisabled": "このモデルでは画像は無効です。ファイルの添付は引き続き使用できます。"
     },
     "permissionMode": {
-      "planActive": "[[canon:plan]] モード: 調査・計画ツールを利用できます。プロジェクトの変更はブロックされます。",
-      "thinkingActive": "[[canon:thinking]] モード: 読み取り・調査ツールを利用できます。プロジェクトの変更はブロックされます。",
-      "planDormant": "[[canon:plan]] モードでは、このターンのツールの実行が無効になります。",
-      "thinkingDormant": "[[canon:thinking]] モードでは、このターンのツールの実行が無効になります。",
+      "scopeNote": "このスレッドにのみ適用されます。",
+      "confirmFullAccessTitle": "[[canon:full_access]] に切り替えますか?",
+      "confirmFullAccessMessage": "[[canon:full_access]]では、確認なしで破壊的なコマンドの実行、グローバルインストール、ホストの権限昇格の要求ができます。 プロジェクト外の削除や移動は、すべてのモードで毎回承認を求めます。[[canon:full_access]] ではシステムの一時フォルダーが例外です。保護された場所と禁止された操作は引き続きブロックされます。",
+      "confirmFullAccessAction": "[[canon:full_access]] を使用",
       "label": "許可",
       "groupAriaLabel": "許可モード",
       "optionsAriaLabel": "許可モードのオプション",
       "helpers": {
-        "ask": "危険な行動の前にプロンプ​​トを表示",
-        "autonomy": "Act inside workspace Guardrails",
-        "fullAccess": "ホストレベルのツールの実行"
+        "ask": "プロジェクト内の編集と安全なコマンドは自動で実行されます。危険な操作、ネットワークアクセス、プロジェクト外へのアクセスの前に確認します。",
+        "autonomy": "通常の確認なしでプロジェクトのコマンドを実行します。プロジェクトのセッションで最初にネットワークを利用する際やインストールする際に承認を求めます。プロジェクト外へのアクセスや保護された変更には引き続き承認が必要です。",
+        "fullAccess": "コマンドの実行とファイルの変更を直接行います。プロジェクト外の削除や移動には引き続き承認が必要です。ただし、システムの一時フォルダーは除きます。禁止された操作は引き続きブロックされます。"
       }
     },
-    "dispatchConfirmation": {
-      "dispatchFailed": "派遣に失敗しました。",
-      "executed": "ディスパッチが実行されました",
-      "executedDescription": "{{count}} エージェント{{suffix}} が派遣されました。エージェントが完了すると、結果が下に表示されます。",
-      "failed": "派遣失敗",
-      "unknownError": "不明なエラー。",
-      "retry": "リトライ",
-      "title": "タスクのディスパッチ計画",
-      "selected": "{{selected}}/{{total}} が選択されました",
-      "dispatching": "派遣中...",
-      "executeTasks": "{{count}}タスク{{suffix}}を実行"
+    "timelineActions": {
+      "synthesize_direction": "計画の方向性への回答を送信しました",
+      "draft_plan": "実装計画を作成",
+      "revise_plan": "実装計画を修正",
+      "implement_plan": "計画を実装",
+      "terminate_plan": "計画を終了",
+      "continue_helpers": "結果を使う"
     },
-    "timeline": {
-      "showEarlier": "前の {{count}} 件を表示",
-      "showEarlierAriaLabel": "タイムラインの前の項目を最大 {{count}} 件表示します。{{hiddenCount}} 件が非表示です。"
+    "turnReasons": {
+      "helpersReported": "ヘルパーから報告",
+      "commandFinished": "バックグラウンドコマンドが終了"
+    },
+    "sendReplacement": {
+      "title": "現在の応答を停止しますか？",
+      "message": "今送信すると現在の応答が停止し、作業が未完了になる可能性があります。応答を続ける場合、下書きと添付ファイルはここに残ります。",
+      "confirm": "停止して送信",
+      "cancel": "実行を続ける"
     },
     "questionUser": {
       "clarificationNeeded": "説明が必要です",
-      "waitingOnYou": "ウェイティング・オン・ユー",
       "recommended": "推奨",
       "yourAnswer": "あなたの答え",
       "answerPlaceholder": "答えを入力…",
       "answerHint": "ここに簡単な回答を送信するか、以下のコンポーザーで編集を続けてください。",
       "sending": "送信中...",
       "sendAnswer": "送信",
-      "sendAnswerTitle": "回答を送信（Enter）"
+      "sendAnswerTitle": "回答を送信（Enter）",
+      "questionBody": "質問"
     },
     "runbook": {
       "status": {
@@ -1068,7 +1600,8 @@
         "finishedWithErrors": "エラーで終了しました",
         "finishedWithWarnings": "警告が出て終了しました",
         "finished": "終了した",
-        "running": "走っている"
+        "running": "実行中",
+        "interrupted": "中断"
       },
       "filters": {
         "all": "全て",
@@ -1078,8 +1611,8 @@
         "approvals": "承認"
       },
       "aria": {
-        "collapse": "コラプスターン runbook",
-        "expand": "展開ターン runbook"
+        "collapse": "ターンの実行記録を折りたたむ",
+        "expand": "ターンの実行記録を展開"
       },
       "summary": {
         "actions": "アクション {{count}}",
@@ -1095,6 +1628,7 @@
     },
     "fileChanges": {
       "header": "変更されたファイル: {{count}}",
+      "conflictCount": "{count, plural, one {# 件の競合} other {# 件の競合}}",
       "unknownFile": "不明なファイル",
       "updatedAgo": "{{time}}を更新しました",
       "changeType": {
@@ -1109,17 +1643,29 @@
       "syncStatus": {
         "deleted": "削除されました",
         "undone": "元に戻した",
-        "conflict": "対立"
+        "conflict": "対立",
+        "discardedDraft": "破棄した下書き",
+        "draftUntracked": "ADDOM に記録されていません",
+        "draftUntrackedTitle": "ADDOM はこの変更の保存版を持っていないため、ここから元に戻せません。",
+        "changedLater": "後で変更",
+        "changedOutside": "ADDOM の外で変更",
+        "conflictTitle": "このターンの編集中に、別の変更がこのファイルに加わりました。差分を確認してください。",
+        "changedOutsideTitle": "このターンの後、ADDOM の外でファイルが変更されました。その変更を残すため、元に戻すはオフです。",
+        "changedLaterThreadTitle": "後のターンがこのファイルを再び変更しました。そのターンから元に戻してください。",
+        "changedLaterOtherThreadTitle": "このターンの後、別のスレッドがこのファイルを変更しました。そちらから元に戻してください。",
+        "changedLaterYouTitle": "このターンの後にあなたがこのファイルを編集したため、元に戻すはオフです。",
+        "changedLaterRestoredTitle": "このターンの後、このファイルの以前のバージョンが復元されました。"
       },
       "reason": {
         "changedSinceTurn": "このターンから変更されました",
-        "missingRevisionMetadata": "リビジョンメタデータが欠落しています"
+        "missingRevisionMetadata": "リビジョンメタデータが欠落しています",
+        "renameNotUndoable": "名前の変更はここでは元に戻せません"
       },
       "actions": {
         "fallbackAction": "アクション",
         "openInEditor": "エディタで開く",
         "openInDocumentViewer": "ドキュメントビューアーで開く",
-        "openArtifacts": "[[canon:artifacts]]を開く",
+        "openArtifacts": "成果物を開く",
         "copyPath": "パスをコピーする",
         "deleting": "削除中...",
         "deleteFile": "ファイルの削除",
@@ -1136,29 +1682,30 @@
         "expandForFile": "{{path}} のプレビューを展開する",
         "fileChangeFallback": "ファイル変更",
         "limited": "プレビュー限定",
-        "limitWithLineCount": "ファイル サイズがプレビュー制限 ({{lineCount}} 行) を超えています。エディターまたは [[canon:artifacts]] で開いて変更を確認します。",
-        "limitNoLineCount": "ファイル サイズがプレビュー制限を超えています。プレビューは、{{maxLines}} 行より上では無効になります。"
+        "limitWithLineCount": "ファイル サイズがプレビュー制限 ({{lineCount}} 行) を超えています。エディターまたは 成果物 で開いて変更を確認します。",
+        "limitNoLineCount": "ファイル サイズがプレビュー制限を超えています。プレビューは、{{maxLines}} 行より上では無効になります。",
+        "collapsedRegions": "折りたたまれた領域：{{total}}",
+        "partialShown": "プレビューに +{{shownAdded}} −{{shownRemoved}} を表示中",
+        "scrollForMore": "スクロールして続きを表示"
       },
       "dialogs": {
         "undoOne": {
-          "title": "ファイルの変更を元に戻す",
-          "message": "{{path}} の前のバージョンを復元しますか？",
-          "confirm": "変更を元に戻す"
+          "title": "この変更を元に戻しますか？",
+          "message": "{{path}} を以前のバージョンに戻します。",
+          "confirm": "元に戻す"
         },
         "deleteOne": {
-          "title": "作成したファイルを削除する",
-          "message": "{{path}}を削除しますか？これにより、このターンに作成されたファイルがディスクから削除されます。",
-          "confirm": "ファイルの削除"
+          "title": "このファイルを削除しますか？",
+          "message": "{{path}} はアシスタントが作成しました。削除するとディスクから消去されます。",
+          "confirm": "削除"
         },
         "undoAll": {
-          "title": "ファイルの変更を元に戻す",
-          "message": "{{count}} ファイル {{suffix}} の前のバージョンを復元しますか？",
-          "confirm": "変更を元に戻す"
+          "title": "これらの変更を元に戻しますか？",
+          "message": "{count, plural, other {# 件のファイルを以前のバージョンに戻します。}}"
         },
         "deleteAll": {
-          "title": "作成したファイルを削除する",
-          "message": "このターンに作成された{{count}}ファイル{{suffix}}を削除しますか？これにより、それらがディスクから削除されます。",
-          "confirm": "ファイルの削除"
+          "title": "作成されたファイルを削除しますか？",
+          "message": "{count, plural, other {アシスタントが作成した # 件のファイルをディスクから削除します。}}"
         }
       },
       "feedback": {
@@ -1174,17 +1721,17 @@
         "conflict": "{{path}}: このターンから変更されました。",
         "actionFailed": "{{path}}: {{message}}",
         "undoAllUnavailable": "使用できないものをすべて元に戻します (リビジョン メタデータが欠落しています)。",
-        "undoAllSummary": "すべて元に戻す: {{success}} 件成功{{conflicts}}{{failed}}{{skipped}}。",
-        "undoAllFailed": "すべて元に戻すことができませんでした。",
+        "undoAllSummary": "{count, plural, other {# 件のファイルの変更を元に戻しました。}}",
+        "undoAllFailed": "変更を元に戻せませんでした。",
         "deleteAllUnavailable": "使用できないもの (リビジョン メタデータが欠落しているもの) をすべて削除します。",
-        "deleteAllSummary": "作成されたファイルを削除: {{success}} 件成功{{conflicts}}{{failed}}{{skipped}}。",
-        "deleteAllFailed": "作成したファイルの削除に失敗しました。"
+        "deleteAllSummary": "{count, plural, other {# 件のファイルを削除しました。}}",
+        "bulkConflicts": "{count, plural, other {# 件のファイルはその後変更されたため、そのままにしました。}}",
+        "bulkFailed": "{count, plural, other {# 件のファイルを変更できませんでした。}}",
+        "deleteAllFailed": "ファイルを削除できませんでした。"
       },
       "activity": {
         "undoOne": "ファイル変更の取り消し: {{path}}",
-        "deleteOne": "削除された作成ファイル：{{path}}",
-        "undoAll": "すべてのファイル変更を元に戻す ({{success}} 件成功{{conflicts}}{{failed}}{{skipped}})",
-        "deleteAll": "作成されたファイルを削除 ({{success}} 件成功{{conflicts}}{{failed}}{{skipped}})"
+        "deleteOne": "削除された作成ファイル：{{path}}"
       },
       "bulkActions": {
         "undoingTitle": "ファイルの変更を元に戻す",
@@ -1194,24 +1741,24 @@
       }
     },
     "roleConfirmation": {
-      "title": "[[canon:ai_generated_agent_role]]",
-      "saveRole": "[[canon:save_role]]",
-      "saveRoleAndContinue": "[[canon:save_role_continue]]",
-      "useForDelegation": "[[canon:use_for_delegation]]",
+      "title": "AIが生成したエージェントの役割",
+      "saveRole": "役割を保存",
+      "saveRoleAndContinue": "役割を保存して続行",
+      "useForDelegation": "この委任で使用",
       "saving": "保存中...",
       "starting": "起動...",
       "saved": "ロール「{{name}}」が保存されました",
       "usedForDelegation": "この委任に使用されるロール「{{name}}」",
       "savedDescription": "すぐに委任可能です。",
       "usedTemporaryDescription": "この一時的な役割は、委任が終了すると自動的に削除されます。",
-      "roleName": "[[canon:role_name]]",
+      "roleName": "役割名",
       "instructions": "説明書",
       "noInstructions": "指示なし",
-      "provider": "Provider",
-      "model": "Model",
-      "selectProvider": "providerを選択...",
-      "selectModel": "modelを選択...",
-      "modelIdPlaceholder": "Model ID",
+      "provider": "プロバイダー",
+      "model": "モデル",
+      "selectProvider": "プロバイダーを選択...",
+      "selectModel": "モデルを選択...",
+      "modelIdPlaceholder": "モデル ID",
       "emptyValue": "—",
       "stagedWrites": {
         "title": "Staged ファイルの書き込み",
@@ -1224,7 +1771,7 @@
       },
       "preview": "プレビュー",
       "edit": "編集",
-      "dismiss": "却下する",
+      "dismiss": "閉じる",
       "errors": {
         "roleNameRequired": "ロール名は必須です。",
         "providerRequired": "Providerは必須です。",
@@ -1244,13 +1791,13 @@
       "loadingPreviews": "プレビューを読み込んでいます...",
       "previewUnavailable": "プレビューは利用できません。",
       "aiMerge": "AI マージ",
-      "dismiss": "却下する",
-      "confirm": "確認する",
-      "noModelSelected": "model が選択されていません",
+      "dismiss": "閉じる",
+      "confirm": "確認",
+      "noModelSelected": "モデルが選択されていません",
       "generatingMerge": "マージを生成中...",
-      "retry": "リトライ",
+      "retry": "再試行",
       "tryAgain": "もう一度やり直してください",
-      "accept": "受け入れる",
+      "accept": "承認",
       "labels": {
         "yoursVsBase": "あなたの変更とベース",
         "theirsVsBase": "基本とのその他の変更点"
@@ -1280,14 +1827,12 @@
         "openWithFailed": "選択したアプリでこの添付ファイルを開けませんでした。"
       },
       "common": {
-        "close": "近い",
+        "close": "閉じる",
         "cancel": "キャンセル"
       },
       "errors": {
-        "cachedOpenFailed": "キャッシュされた添付ファイルを開けません。",
-        "unavailable": "このビルドでは添付ファイルを開くことはできません。",
-        "historyUnavailable": "この添付ファイルのデータはタイムライン履歴で利用できないため、再度開くことができません。",
-        "openFailed": "添付ファイルを開けません。"
+        "blockedType": "ADDOM はプログラムやスクリプトを開きません。ファイルを右クリックして、保存するかフォルダーで表示してください。",
+        "cachedOpenFailed": "キャッシュされた添付ファイルを開けません。"
       },
       "labels": {
         "pdfAttachment": "PDF添付ファイル",
@@ -1306,7 +1851,7 @@
         "openPdfAttachment": "PDF 添付ファイルを開く",
         "openFileAttachment": "添付ファイルを開く",
         "clickOpenViewer": "クリックするとビューアで開きます",
-        "clickOpenFile": "クリックしてファイルを開きます"
+        "openInPlayer": "動画プレーヤーで開く"
       },
       "dialogs": {
         "openFileAriaLabel": "ファイルを開く確認",
@@ -1314,26 +1859,14 @@
         "closeFileOpenAriaLabel": "ファイルオープン確認を閉じる",
         "openPdfDescription": "このファイルは、システム PDF アプリケーションを使用して ADDOM の外部で開きます。",
         "openPdfConfirm": "PDFを開く"
-      }
-    },
-    "planRequests": {
-      "label": {
-        "memoryReview": "Inject saved context",
-        "artifactReview": "[[canon:artifacts]] コンテキストの挿入",
-        "webIngest": "Web サイトの取り込み",
-        "runRequest": "リクエストの実行"
       },
-      "summary": {
-        "from": "#{{value}} から",
-        "to": "#{{value}} まで",
-        "tags": "タグ： {{value}}",
-        "sources": "ソース: {{value}}",
-        "limit": "制限 {{value}}",
-        "files": "ファイル: {{value}}",
-        "latestOnly": "最新のみ",
-        "revisionsPerFile": "リビジョン/ファイル: {{value}}",
-        "fromRev": "リビジョン {{value}} から",
-        "toRev": "{{value}} をリビジョンアップします"
+      "gallery": {
+        "previous": "前の画像",
+        "next": "次の画像",
+        "position": "{{current}} / {{total}}"
+      },
+      "turnFiles": {
+        "label": "このターンのファイル"
       }
     },
     "toolExecution": {
@@ -1364,128 +1897,395 @@
     "providerTerms": {
       "providerFallback": "このプロバイダー",
       "title": "{{providerName}} を使う前に",
-      "lead": "このプロバイダーの利用規約はあなたが責任を持ちます。プロンプトやツールの操作がこのマシンから送信される場合があります。",
+      "lead": "このプロバイダーの利用規約はあなたが責任を持ちます。プロンプトやツールの操作がこのマシンから送信される場合があります。回答はAIモデルによって生成され、誤りを含む場合があります。",
       "cancel": "キャンセル",
       "openTerms": "規約を開く",
       "continue": "続ける"
+    },
+    "providerSelector": {
+      "localProviderHelp": "{{name}} を起動してローカルサーバーを有効にしてください。「設定 → プロバイダー」でアドレスを設定します。",
+      "localProviderSettings": "{{name}} を設定",
+      "notRunning": "未起動",
+      "noModelsLoaded": "モデルが読み込まれていません",
+      "contextTokens": "コンテキスト: {{formattedCount}} トークン",
+      "catalogRates": "カタログ基本料金 USD / 100万トークン: 入力 {{input}}、出力 {{output}}",
+      "ratesUnknown": "料金情報なし",
+      "planIncluded": "プランに含まれます"
+    },
+    "compliance": {
+      "modelSwitch": "コンプライアンスの確認: モデルが {{from}} から {{to}} に切り替わりました。このスレッドのコンテキストに適用されるプロバイダーとモデルの利用規約を確認してください。",
+      "muteSession": "このセッションでは通知しない",
+      "muteSessionTitle": "このアプリセッション中は、この通知を再表示しない",
+      "newProvider": "新しいプロバイダー",
+      "previousProvider": "以前のプロバイダー",
+      "providerSwitch": "コンプライアンスの確認: プロバイダーが {{from}} から {{to}} に切り替わりました。このスレッドのコンテキストに適用されるルーティングとプロバイダーの利用規約を確認してください。"
+    },
+    "modelMenu": {
+      "showModelsWithoutTools": "ツールを使えないモデルを表示 ({{count}})",
+      "hideModelsWithoutTools": "ツールを使えないモデルを非表示",
+      "openrouterClassifierRoute": "安全性分類器で、チャットモデルではありません。",
+      "openrouterOutputUnknown": "OpenRouter はこのモデルの出力形式を公開していません。",
+      "openrouterNoTextOutput": "プレーンテキストの応答を返さないため、チャットのターンを実行できません。"
+    },
+    "turnMessages": {
+      "sentDuringTurn": "あなた（このターン中）",
+      "queueFull": "キューには最大 {{count}} 件まで入ります。1 件削除するか、ターンの終了を待ってください。",
+      "tooLongForTurn": "実行中のターンに追加できるメッセージは最大 {{count}} 文字です。このメッセージはキューに入り、独自のターンを開始します。",
+      "tooLongItem": "{{count}} 文字超: 独自のターンを開始します",
+      "statusSending": "このターンに送信中…",
+      "inTurnHeading": "このターンに送信しました。次のステップで読み込まれます。先にターンが終わった場合は、その後に送信されます。",
+      "editInTurnItem": "このターンに送信したメッセージ {{index}} を編集",
+      "removeInTurnItem": "このターンに送信したメッセージ {{index}} を削除",
+      "alreadyRead": "このメッセージはすでにターンに読み込まれたため、送信したままになります。",
+      "turnEnding": "ターンが終了しようとしています。このメッセージはキューに戻り、そこで編集や削除ができます。",
+      "queuePausedStopped": "キュー中。ターンが停止されたため一時停止しています。",
+      "queuePausedFailed": "キュー中。ターンが失敗したため一時停止しています。",
+      "queuePausedQuestion": "キュー中。質問に回答するまで一時停止しています。",
+      "queuePausedAway": "キュー中。このチャットを開いていない間にターンが終了したため一時停止しています。",
+      "queuePausedRestart": "キュー中。ターンが終わる前に ADDOM が再起動されたため一時停止しています。",
+      "queueAfterTurn": "キュー中。このターンの終了後に、1 件ずつ別のターンで送信します。",
+      "queueSending": "キュー中。次のメッセージを送信しています。",
+      "sendIntoTurn": "このターンに送信",
+      "sendNow": "今すぐ送信",
+      "regionLabel": "ターン中に送信したメッセージ",
+      "queueCount": "{{max}} 件中 {{count}} 件がキュー中",
+      "sendNext": "次を送信",
+      "editItem": "キューのメッセージ {{index}} を編集",
+      "edit": "編集",
+      "removeItem": "キューのメッセージ {{index}} を削除",
+      "remove": "削除",
+      "escapeAgain": "もう一度 Esc を押すと停止します",
+      "sendIntoTurnEnter": "このターンに送信（Enter）。Tab でターン終了後のキューに追加します。Esc を 2 回押すとターンを停止します。",
+      "queueEnter": "このターンの後にキューへ追加（Enter）。Esc を 2 回押すとターンを停止します。",
+      "inTurnHeadingDecision": "このターンに送信しました。あなたの判断の後に再開すると読み込まれ、ターンが終了した場合はその後に送信されます。",
+      "helperWakeFailed": "エージェントが完了しました。前のターンが失敗したため、結果は待機中です。",
+      "helperWakeStopped": "エージェントが終了しました。ターンを停止したため、結果は待機中です。",
+      "helperWakeLimit": "エージェントが完了しました。自動ターンが3回続いたため、ADDOMは一時停止しました。",
+      "wakeUseResult": "{count, plural, one {結果を使う} other {結果を使う}}",
+      "commandWakeFailedNamed": "{{command}} は完了しましたが、前回のターンは失敗しました。",
+      "commandWakeStoppedNamed": "ターンの停止後に {{command}} が完了しました。",
+      "commandWakeBlockedNamed": "{{command}} が完了しました。ADDOM は結果を扱うターンを開始できませんでした。",
+      "commandWakeLimitNamed": "{{command}} が完了しました。自動ターンが 3 回続いたため、ADDOM は一時停止しました。",
+      "commandWakeStoppedByUserNamed": "{{command}} は停止されました。結果が待機しています。",
+      "helperRunning": "エージェントが実行中です。",
+      "helperStop": "エージェントを停止",
+      "helperWakeHelpersStopped": "エージェントを停止しました。途中までの結果が待機中です。",
+      "helperWakeBlocked": "エージェントが完了しました。結果を処理するターンを開始できませんでした。",
+      "commandRunning": "バックグラウンドのコマンドが実行中です。完了するとADDOMが続行します。",
+      "commandStop": "コマンドを停止",
+      "commandWakeFailed": "{count, plural, other {バックグラウンドのコマンドが完了しました。前のターンが失敗したため、結果は待機中です。}}",
+      "commandWakeStopped": "{count, plural, other {バックグラウンドのコマンドが完了しました。ターンを停止したため、結果は待機中です。}}",
+      "commandWakeLimit": "{count, plural, other {バックグラウンドのコマンドが完了しました。自動ターンが3回続いたため、ADDOMは一時停止しました。}}",
+      "commandWakeBlocked": "{count, plural, other {バックグラウンドのコマンドが完了しました。結果を処理するターンを開始できませんでした。}}",
+      "commandRunningPaused": "バックグラウンドのコマンドが実行中です。自動続行は一時停止しています。",
+      "commandWakeStoppedByUser": "{count, plural, other {バックグラウンドのコマンドが停止しました。結果は待機中です。}}"
+    },
+    "providerRuntimeBadge": {
+      "nativeLabel": "プロバイダーの実行環境",
+      "nativeTitle": "プロバイダーの実行環境を使用します。"
+    },
+    "noActionNotice": {
+      "title": "このターンでは操作は実行されませんでした。",
+      "declined": "承認が得られませんでした。",
+      "blocked": "ADDOMが要求された操作をブロックしました。",
+      "invalid": "要求された操作の引数が無効でした。",
+      "mixed": "一部の操作は承認が得られず、残りはADDOMがブロックしました。"
+    },
+    "fileReference": {
+      "notInProject": "このプロジェクトにこの名前のファイルはありません"
+    },
+    "userMessage": {
+      "showFull": "メッセージ全体を表示（{count, plural, other {残り#行}}）",
+      "showLess": "折りたたむ"
+    },
+    "changes": {
+      "title": "変更",
+      "scope": {
+        "turn": "このターン",
+        "all": "すべてのターン"
+      },
+      "scopeLabel": "表示する変更",
+      "undoTurn": "ターンを元に戻す",
+      "undoTurnTitle": "このターンの変更のうち現在も有効なものを元に戻す",
+      "deleteCreated": "作成したファイルを削除",
+      "deleteCreatedTitle": "このターンで作成したファイルを削除",
+      "pickTurn": "ターンを選択",
+      "turnFallback": "ターン {{index}}",
+      "fileCount": "{count, plural, one {# ファイル} other {# ファイル}}",
+      "turnCount": "{count, plural, one {# ターン} other {# ターン}}",
+      "expandFile": "{{path}} の変更を表示",
+      "collapseFile": "{{path}} の変更を隠す",
+      "empty": "このスレッドにはまだファイルの変更がありません。",
+      "unchangedLines": "{count, plural, one {変更のない # 行} other {変更のない # 行}}",
+      "openInGit": "Git で開く",
+      "wrapLines": "長い行を折り返す",
+      "combined": "すべてのターンをまとめて表示",
+      "showFullLine": "{count, plural, one {… 行全体を表示（# 文字）} other {… 行全体を表示（# 文字）}}",
+      "foldLine": "行を折りたたむ",
+      "badgeNew": "新規",
+      "badgeDeleted": "削除済み",
+      "openAll": "すべてのファイルを開く",
+      "closeAll": "すべてのファイルを閉じる",
+      "filterFiles": "ファイルを絞り込む",
+      "noFilterMatch": "このフィルターに一致するファイルはありません。",
+      "clearFilter": "フィルターをクリア"
+    },
+    "modeMenu": {
+      "executeDescription": "プロジェクトで作業します：権限の範囲でツールを実行し、ファイルを変更します。",
+      "planDescription": "タスクを調査して計画を書きます。プロジェクトは変更しません。",
+      "thinkingDescription": "質問を調べたり説明したりします。プロジェクトは変更しません。",
+      "executeOnly": "このプロバイダーは [[canon:execute]] モードでのみ動作します。",
+      "nextMode": "次のモード（メッセージ欄から）",
+      "changed": "{{mode}} モード"
+    },
+    "fileOpen": {
+      "browser": "ADDOM のブラウザーで開く",
+      "systemBrowser": "システムのブラウザーで開く"
     }
   },
   "toolApprovalOverlay": {
-    "header": {
-      "title": "AI は次のことを望んでいます。",
-      "reviewFileChanges": "提案されたファイル変更を確認し、承認または拒否します。",
-      "reviewDiff": "以下の差分を確認して、承認または拒否します。",
-      "approveFilesystem": "ファイルシステム上でこのアクションを許可するには承認してください",
-      "expiresIn": "期限切れ: {{time}}"
-    },
     "footer": {
-      "expired": "Approval expired",
-      "enterDisabled": "昇格された承認に対して無効になっているショートカットを入力してください",
-      "shortcuts": "ショートカット: 「allow」と入力し、「Esc」で「deny」と入力します。",
-      "submitting": "Submitting approval..."
+      "expired": "承認の期限切れ",
+      "submitting": "承認を送信中…"
     },
     "actions": {
       "deny": "拒否 (Esc)",
-      "allowForSession": "セッションを許可する",
-      "allowForSessionTitle": "サポートされている場合、現在のアプリセッションに対するこの承認を許可し、記憶します",
-      "openGuardrails": "Open Guardrails settings",
-      "openGuardrailsTitle": "Cancel this approval and open Guardrails settings",
-      "allowHostFallback": "ホストのフォールバックを許可する",
-      "allowHostFallbackTitle": "ホストのフォールバックを許可する (ワンショット)",
-      "allowHostFullAccessThisTurn": "ホストのフルアクセスを許可する (このターン)",
-      "allowHostFullAccessThisTurnTitle": "このターンの残りの間、ホストのフルアクセスを許可する",
-      "allowHostFullAccess": "ホストのフルアクセスを許可する",
-      "allowHostFullAccessTitle": "ホストのフルアクセスを許可 (ワンショット)",
-      "allowWslCompatibility": "WSL 互換性の実行を許可する",
-      "allowWslCompatibilityTitle": "ワンショットの WSL 互換性実行を許可する",
-      "allowDisabledWslTitle": "このコマンドには明示的な WSL 互換性承認を使用してください",
-      "allowDisabledHostTitle": "このコマンドには明示的なホスト フル アクセス アクションを使用します",
-      "allowTitle": "許可（入力）",
-      "allowDisabled": "許可（無効）",
-      "allowCaution": "許可する（注意）",
-      "allow": "許可する"
+      "openGuardrailsTitle": "このリクエストを拒否し、設定 › ガードレールを開きます。",
+      "allowHostFallbackTitle": "このインストールを分離環境の外、このコンピューターで一度だけ実行します。",
+      "allowHostFullAccessThisTurnTitle": "このターンが終わるまで、コンピューターへのフルアクセスでコマンドを実行します。",
+      "allowHostFullAccessTitle": "このコマンドをコンピューターへのフルアクセスで一度だけ実行します。",
+      "allowWslCompatibilityTitle": "このインストールを WSL で一度だけ実行します。",
+      "allowTitle": "許可（Enter）",
+      "alwaysAllowCommandTitle": "このプロジェクトでは、このコマンドをそのまま確認なしで実行します。設定 > 安全性 からいつでも削除できます。",
+      "allowRestOfTurnTitle": "このターンでは、以降のプロジェクト内コマンドを確認なしで実行します。ネットワーク利用、インストール、プロジェクト外の操作は引き続き確認します。",
+      "allowBrowserRestOfTurnTitle": "このターンでは同じオリジンでの通常のブラウザー操作を許可します。アップロード、JavaScript、録画には引き続き承認が必要です。",
+      "allowFetchRestOfTurnTitle": "このターンでは、このサイトの他のページを確認なしで取得します。他のサイトには引き続き承認が必要です。",
+      "confirmOnceTitle": "この操作だけを許可します。次回も確認します。"
     },
     "review": {
-      "grantedRoot": "付与されたルート",
+      "grantedRoot": "許可されたフォルダー",
       "empty": "この承認リクエストにはファイルの変更は含まれませんでした。",
       "file": "ファイル",
-      "unknownPath": "(不明なパス)",
+      "unknownPath": "(パスの指定なし)",
       "noDiff": "このファイル変更には差分が提供されませんでした。"
     },
     "policy": {
-      "runCommandTitle": "実行コマンドポリシー",
-      "browserActionTitle": "ブラウザアクションポリシー",
-      "warnings": "警告",
-      "hints": "ヒント",
-      "explicitHostElevation": "明示的なホスト昇格が必要です",
-      "explicitHostElevationDescription": "このコマンドは `workspace_safe` ポリシーを超えています。専用のワンショット host_full_access アクションを使用して続行します。",
-      "explicitWslApproval": "明示的な WSL 互換性承認が必要です",
-      "explicitWslApprovalDescription": "WSL はセキュリティ境界ではありません。この承認は、含まれている sandbox ではなく、ホスト ファイル システムの到達可能性との互換性実行を承認します。"
+      "terminalVisibleOpen": "承認すると、ADDOM がこのチャットに表示されるターミナルを開きます。アシスタントは同じターミナルを使い続けます。",
+      "terminalVisibleReuse": "このチャットですでに開いているターミナルを使います ({{sessionId}})。"
     },
     "diff": {
       "file": "ファイル",
       "newFile": "新しいファイル",
       "noChanges": "変化は検出されませんでした。"
     },
-    "risk": {
-      "readOnly": "読み取り専用",
-      "writesFile": "ファイルを書き込みます",
-      "runsCode": "コードを実行します"
-    },
     "intent": {
-      "runCommand": "Run command",
-      "localShell": "Run local shell command",
-      "openTerminal": "Open terminal",
-      "useTerminal": "Use terminal",
-      "useBrowser": "Use browser",
-      "reviewFileChanges": "Review file changes",
-      "createDirectory": "Create directory",
-      "scopeSandboxUnavailable": "Sandbox unavailable; host fallback is available.",
-      "scopeInstallSandbox": "Runs in the install sandbox.",
-      "scopeHostAccess": "Requires host access.",
-      "scopeWorkspaceShell": "Runs in the workspace shell.",
-      "scopeBrowserTarget": "Target: {{target}}",
-      "scopeTerminalHostPath": "Opens against a host path.",
-      "scopeWorkingDirectory": "Working directory: {{cwd}}",
-      "warningExplicitHost": "This needs an explicit host access decision.",
-      "warningExplicitWsl": "WSL can reach host files. Use the explicit WSL action only if that is intended.",
-      "warningSandboxFallback": "The sandbox route is unavailable. Host fallback is a one-time exception.",
-      "warningPrivateNetwork": "This targets a local or private network address.",
-      "warningTerminalOutsideWorkspace": "This terminal opens outside the workspace."
+      "runCommand": "コマンドを実行",
+      "localShell": "ローカルのシェルコマンドを実行",
+      "openTerminal": "ターミナルを開く",
+      "useTerminal": "ターミナルを使用",
+      "useBrowser": "ブラウザーを使用",
+      "browser": {
+        "inspect": "ページを調べる",
+        "readText": "ページのテキストを読み取る",
+        "click": "クリック",
+        "type": "入力",
+        "press": "キーを押す",
+        "findElements": "ページ内を検索",
+        "listOptions": "選択肢を一覧表示",
+        "consoleMessages": "ページのコンソールを読み取る",
+        "networkErrors": "ネットワークエラーを読み取る",
+        "screenshot": "スクリーンショットを撮る",
+        "scroll": "スクロール",
+        "waitFor": "ページを待つ",
+        "pageInfo": "ページの情報を読み取る",
+        "fillForm": "フォームに入力",
+        "selectOption": "選択",
+        "hover": "ポインターを合わせる",
+        "accessibilityTree": "ページの構造を読み取る",
+        "startRecording": "動画の録画を開始",
+        "doubleClick": "ダブルクリック",
+        "rightClick": "右クリック",
+        "drag": "ドラッグ",
+        "answerDialog": "ページの質問に答える",
+        "answerDownload": "ダウンロードを保存"
+      },
+      "reviewFileChanges": "ファイルの変更を確認",
+      "createDirectory": "ディレクトリを作成",
+      "closeTerminal": "ターミナルを閉じる",
+      "readFile": "ファイルを読み取る",
+      "outlineFile": "ファイルのアウトラインを取得",
+      "readFileLines": "ファイルの行を読み取る",
+      "searchInFile": "ファイル内を検索",
+      "searchCode": "コードを検索",
+      "findFiles": "ファイルを探す",
+      "listDirectory": "ディレクトリの内容を一覧表示",
+      "readToolResult": "保存されたツール出力を読み取る",
+      "readSource": "以前のソースを再度開く",
+      "searchConversation": "以前の会話を検索",
+      "writeFile": "ファイルに書き込む",
+      "editFile": "ファイルを編集",
+      "editFiles": "複数のファイルを編集",
+      "deleteFile": "ファイルを削除",
+      "deletePlan": "計画を削除",
+      "renameFile": "ファイル名を変更",
+      "restoreFileVersion": "ファイルのバージョンを復元",
+      "applyAgentChange": "エージェントの変更を適用",
+      "gitStatus": "Gitの状態を確認",
+      "gitDiff": "Gitの変更を表示",
+      "gitLog": "Gitの履歴を表示",
+      "gitCommit": "変更をコミット",
+      "gitRestoreFile": "Gitからファイルを復元",
+      "fetchPage": "Webページを取得",
+      "webSearch": "Webを検索",
+      "listBackgroundJobs": "バックグラウンドタスクを一覧表示",
+      "stopBackgroundJob": "バックグラウンドタスクを停止",
+      "listSkills": "スキルを一覧表示",
+      "installSkill": "スキルをインストール",
+      "delegateToAgents": "エージェントに委任",
+      "grantAccess": "追加のアクセスを許可",
+      "scopeSandboxUnavailable": "分離環境を利用できません。代わりにこのコンピューターでインストールを実行できます。",
+      "scopeInstallSandbox": "分離環境内でインストールします。",
+      "scopeInstallWsl": "WSL でインストールします。",
+      "scopeHostAccess": "プロジェクトだけでなく、コンピューター全体にフルアクセスして実行します。",
+      "scopeOutsideProject": "プロジェクト外: {{folder}}",
+      "scopeWorkspaceShell": "プロジェクトフォルダーで実行します。",
+      "scopeBackground": "バックグラウンドで開始し、このターンの後も実行を続けます。",
+      "scopeBrowserTarget": "対象: {{target}}",
+      "scopeBrowserForm": "対象: {{target}}\n許可すると、このフォームの他の入力欄も対象になります。送信時にはもう一度確認します。",
+      "scopeTerminalHostPath": "プロジェクト外のフォルダーで開きます。",
+      "scopeWorkingDirectory": "作業ディレクトリ: {{cwd}}",
+      "scopeCommitAll": "すべての変更をステージしてからコミットします。",
+      "scopeCommitPaths": "ステージしてコミット: {{paths}}",
+      "scopeCommitStaged": "ステージ済みの変更をコミットします。",
+      "warningExplicitHost": "プロジェクトだけでなく、コンピューター全体にフルアクセスして実行します。",
+      "warningExplicitWsl": "WSL はこのコンピューターのファイルにアクセスできるため、このインストールは分離されません。問題がない場合のみ許可してください。",
+      "warningPrivateNetwork": "このページはこのコンピューターまたはローカルネットワーク上にあります。",
+      "warningFileUpload": "ページはこのファイルを受け取り、すぐに送信する場合があります。",
+      "warningExecuteJs": "このスクリプトはページ内で実行されます。ページの表示内容を読み取り・変更し、ページとしてリクエストを送信できます。",
+      "scopeLocalServer": "ローカルサーバーにアクセスします: {{target}}",
+      "scopeAddomData": "ADDOM の保護されたデータフォルダーにアクセスします。",
+      "saveAttachment": "添付ファイルを保存",
+      "startAgents": "これらのエージェントを開始しますか？",
+      "runWithoutCostLimit": "コスト上限なしで実行しますか？",
+      "allowMoreSubagents": "サブエージェントを増やしますか？",
+      "allowSubagents": "サブエージェントを許可しますか？",
+      "allowMoreAgents": "エージェントを増やしますか？",
+      "instructionFile": {
+        "global": {
+          "change": "すべてのプロジェクト用の ADDOM.md を変更しますか？",
+          "create": "すべてのプロジェクト用の ADDOM.md を作成しますか？"
+        },
+        "agents": {
+          "change": "このプロジェクトの AGENTS.md を変更しますか？",
+          "create": "このプロジェクトの AGENTS.md を作成しますか？"
+        },
+        "project": {
+          "change": "このプロジェクトの ADDOM.md を変更しますか？",
+          "create": "このプロジェクトの ADDOM.md を作成しますか？"
+        }
+      },
+      "warningDownload": "このサイトのファイルを「ダウンロード」フォルダーに保存します。"
     },
     "production": {
-      "deny": "Deny",
-      "allowForSession": "Allow for session",
-      "openGuardrails": "Settings",
-      "allowHostFallback": "Host fallback",
-      "allowHostFullAccessThisTurn": "Host this turn",
-      "allowHostFullAccess": "Host once",
-      "allowWslCompatibility": "WSL once",
-      "allowDisabled": "Choose explicit action",
-      "allowCaution": "Allow",
-      "allow": "Allow",
-      "explicitActionRequired": "Use an explicit approval action for this request.",
-      "browserRisk": "External action",
-      "reviewRisk": "Review",
-      "details": "Details",
-      "requestData": "Request data"
+      "deny": "拒否",
+      "openGuardrails": "拒否してガードレールを開く",
+      "allowHostFallback": "このコンピューターで実行",
+      "allowHostFullAccessThisTurn": "このターンは許可",
+      "allowHostFullAccess": "今回のみ許可",
+      "allowWslCompatibility": "WSL で今回のみ許可",
+      "allow": "許可",
+      "details": "詳細",
+      "alwaysAllowCommand": "このコマンドを常に許可",
+      "allowRestOfTurn": "このターンは許可",
+      "allowSiteRestOfTurn": "このターンはこのサイトを許可",
+      "allowOnce": "今回のみ許可",
+      "confirmOnceWarning": "プロジェクト外のファイルを削除または移動します。ADDOM はどのモードでも毎回確認します。",
+      "confirmOnceWarnings": {
+        "projectWipe": "プロジェクトのファイルを削除したり Git の履歴を書き換えたりする可能性があります。Ask と Autonomy では ADDOM が毎回確認し、ターン単位の許可は適用されません。",
+        "publish": "プロジェクトの外に公開します。Ask と Autonomy では ADDOM が毎回確認します。",
+        "hostConfiguration": "システム設定、サービス、またはスケジュールされたタスクを変更します。Ask と Autonomy では ADDOM が毎回確認します。",
+        "processStop": "ADDOM が起動していない可能性のある実行中のプロセスを停止します。Ask と Autonomy では毎回確認します。",
+        "processStopOwn": "ADDOM が起動した {{job}} を停止します。Ask と Autonomy では毎回確認します。",
+        "dataFolder": "ADDOM 自身のデータフォルダーを使用します。Ask と Autonomy では ADDOM が毎回確認します。",
+        "unresolvedDelete": "コマンドの実行時にしか ADDOM が特定できないパスを削除または移動します。ADDOM はどのモードでも毎回確認します。",
+        "generic": "この種類の操作では ADDOM が毎回確認します。",
+        "delegation": "この選択はこのリクエストにのみ適用されます。"
+      }
     },
-    "productionPolicy": {
-      "command": "Command policy",
-      "browser": "Browser policy",
-      "terminal": "Terminal policy",
-      "hostAccessRequired": "Host access required",
-      "hostAccessDescription": "Use an explicit host action if this should run outside workspace-safe limits.",
-      "wslCompatibility": "WSL compatibility",
-      "wslDescription": "WSL can reach host files. Use the WSL action only when that is intended.",
-      "notes": "Notes"
+    "expiresIn": "{{time}} 後に自動拒否",
+    "inline": {
+      "ariaLabel": "承認が必要です: {{label}}",
+      "announce": "承認が必要です: {{label}}。Enter で許可、Esc で拒否します。",
+      "moreWaiting": "このスレッドで待機中の他のリクエスト: {{count}}",
+      "askedByAgent": "依頼元のエージェント: {{name}}",
+      "askedByUnnamedAgent": "エージェントからの依頼"
+    },
+    "plainDetails": {
+      "touch": {
+        "folder": "フォルダー: {{value}}",
+        "outside": "プロジェクト外: {{value}}",
+        "network": "ネットワーク: {{value}}",
+        "packages": "パッケージ: {{value}}"
+      },
+      "reason": {
+        "outsideDelete": "プロジェクト外のものを削除します。",
+        "unresolvedDelete": "コマンドの実行時にしか ADDOM が特定できないものを削除または移動します。",
+        "outsideChange": "プロジェクト外のファイルを変更します。",
+        "outsidePath": "プロジェクト外のパスを使用します。",
+        "outsideFolder": "プロジェクト外のフォルダーで実行します。",
+        "dataFolder": "ADDOM の保護されたデータフォルダーにアクセスします。保存済みキーの保管庫へのアクセスは禁止されています。",
+        "unknownCommand": "このコマンドは ADDOM の既知の安全なコマンドの一覧にありません。",
+        "network": "インターネットに接続する可能性があります。",
+        "privateNetwork": "ローカルまたはプライベートネットワークのアドレスに接続します。",
+        "systemInstall": "システム全体にソフトウェアをインストールします。",
+        "projectInstall": "このプロジェクトにパッケージをインストールします。",
+        "packageDownload": "パッケージをダウンロードして実行する可能性があります。",
+        "privileged": "管理者権限が必要、またはシステムを変更します。",
+        "gitMetadata": "Git の履歴または設定を変更します。",
+        "projectWipe": "プロジェクトを消去したり、Git の履歴を書き換えたりする可能性があります。",
+        "publish": "このコンピューターの外部に何かを公開します。",
+        "hostConfiguration": "環境変数、レジストリ、サービス、スケジュールされたタスクなどのシステム構成を変更します。",
+        "processStop": "実行中のプロセスを停止します。",
+        "longRunning": "バックグラウンドで実行を続けます。",
+        "generic": "現在の権限モードでは、この種の操作の前に確認します。"
+      }
+    },
+    "delegation": {
+      "agentCount": "このリクエストのエージェント数: {{agents}}。",
+      "subagentStep": "許可するサブエージェント数: {{step}}。",
+      "settingStep": "現在の設定: {{step}}。",
+      "stepOff": "オフ",
+      "stepVeryHigh": "非常に多い",
+      "raiseAgents": "このリクエストは追加エージェントをすべて使いました（{{used}}）。許可すると上限が {{next}} になります。",
+      "unpricedRoutes": "{{routes}} の価格が不明なため、コスト上限を適用できません。許可すると、この上限なしでこのリクエストを実行します。その他の上限はそのままです。"
+    },
+    "repeatedCall": {
+      "warning": "ADDOM が結果は変わっていないと伝えた後も、モデルは同じ呼び出しを {{count}} 回続けて行いました。",
+      "continue": "もう 1 ラウンド続ける",
+      "continueTitle": "この呼び出しをもう一度実行します。モデルがまた繰り返すと、ADDOM は再度確認します。",
+      "endTurn": "ターンを終了",
+      "endTurnTitle": "このターンを終了 (Esc)"
+    },
+    "instructionFile": {
+      "keptOutOfGit": "git の管理外に保たれます。",
+      "onlyBlankLines": "空行または空白のみが変わります。",
+      "willKeepOutOfGit": "ADDOM はこのファイルを git の管理外にします。",
+      "trackedByGit": "git がこのファイルを追跡しているため、変更をコミットできます。",
+      "notIgnoredByGit": "git はこのファイルを無視していません。",
+      "partial": "変更されたすべての行が表示されているわけではありません。",
+      "showWhole": "変更後のファイル全体を表示",
+      "hideWhole": "ファイル全体を非表示"
     }
   },
   "common": {
-    "close": "近い",
+    "close": "閉じる",
     "clear": "クリア",
     "clearAll": "すべてクリア",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "no": "いいえ",
+    "saveFailed": "保存できませんでした",
+    "saving": "保存中...",
+    "yes": "はい"
   },
   "errorBoundary": {
     "technicalDetails": "技術的な詳細",
@@ -1505,116 +2305,6 @@
       "retry": "パネルを再試行"
     }
   },
-  "settingsInstructions": {
-    "title": "ADDOMの使用",
-    "updated": "最終更新日 {{date}}",
-    "description": "現在の ADDOM の動作、安全性のデフォルト、再確認が必要な場合の参照先についての簡潔なガイド。",
-    "sections": {
-      "chat-modes": {
-        "title": "Chat モード",
-        "items": {
-          "0": "`[[canon:execute]]` を使用すると、ADDOM は、選択した [[canon:permission_mode]] (`[[canon:ask]]`、`[[canon:autonomy]]`、または `[[canon:full_access]]`) で有効なツールを使用できます。",
-          "1": "`[[canon:plan]]` は回転工具を使用せず、オプション、質問、次のステップに重点を置いています。",
-          "2": "`[[canon:thinking]]` は、ツールを実行せずにブレインストーミングとトレードオフを行うためのものです。",
-          "3": "`[[canon:implement_plan]]` を選択すると、送信前に chat が `[[canon:execute]]` に戻ります。"
-        }
-      },
-      "tool-approvals": {
-        "title": "ツールの承認",
-        "items": {
-          "0": "`[[canon:ask]]` は危険なアクションの前にプロンプ​​トを表示し、`[[canon:autonomy]]` は日常的なプロンプトを抑制し、`[[canon:full_access]]` はそのターンのホストレベルのツールの実行を許可します。",
-          "1": "`[[canon:full_access]]` でも、明らかに危険なホスト操作には依然として破壊的なコマンドのブロックリストが適用されます。",
-          "2": "コマンド要求は、実行前にコマンド セーフティ ポリシーに対してチェックされます。",
-          "3": "バックグラウンド コマンドは `[[canon:background_jobs]]` に表示され、そこで検査または停止できます。"
-        }
-      },
-      "memory": {
-        "title": "Memory の動作",
-        "items": {
-          "0": "プロジェクト memory は、メモ、概要、および自動ログに記録されたコンテキストを SQLite にローカルに保存します。",
-          "1": "古い自動ログは、設定で設定したしきい値を超えると圧縮できます。",
-          "2": "圧縮されたエントリは削除されずにアーカイブされ、引き続き確認できます。",
-          "3": "Memory アクティビティは、chat および Memory パネルに表示されます。"
-        }
-      },
-      "continuity": {
-        "title": "[[canon:continuity_engine]]",
-        "items": {
-          "0": "継続性により、ターン全体で目標、決定、オープンループ、エラー、ファイル参照が追跡されます。",
-          "1": "取得範囲のデフォルトは `thread + project` で、設定で調整できます。",
-          "2": "`economy`、`balanced`、`deep` などのプロファイルは、注入される連続性の量を制御します。",
-          "3": "連続性イベントは、取得、パケット構築、または圧縮の実行時にタイムラインに表示されます。",
-          "4": "ドリフト チェックでは、新しいターンが確立されたコンテキストと矛盾しているように見える場合に警告できます。"
-        }
-      },
-      "artifacts": {
-        "title": "[[canon:artifacts]] の動作",
-        "items": {
-          "0": "承認された AI ファイルの書き込みごとに、そのファイルのアーティファクト リビジョンが作成されます。",
-          "1": "[[canon:artifacts]] は、差分レビュー、ロールバック/適用、およびリビジョン メタデータをサポートします。",
-          "2": "アーティファクト コンテキストには、最新バージョンだけでなく、限定されたリビジョン履歴を含めることができます。"
-        }
-      },
-      "workspace": {
-        "title": "[[canon:workspace]] 永続性",
-        "items": {
-          "0": "プロジェクト、threads、およびタイムライン イベントは SQLite でローカルに保持されます。",
-          "1": "provider または model を切り替えると、アクティブな thread が維持され、コンテキスト ブートストラップ アクションを提供できます。",
-          "2": "リセット コントロールは、thread レベル、プロジェクト レベル、および完全な workspace クリアをサポートします。"
-        }
-      },
-      "commands": {
-        "title": "[[canon:background_jobs]]",
-        "items": {
-          "0": "開発サーバー、ウォッチャー、分離された OpenAI 応答などの長時間実行タスクは、chat が続行できるようにバックグラウンドで実行される場合があります。",
-          "1": "`[[canon:background_jobs]]` を使用して、出力を検査したり、タスクを停止したり、バックグラウンド アクティビティを確認したりできます。",
-          "2": "永続的なコマンド出力は、タイムラインの応答性を維持するためにトリミングされます。"
-        }
-      },
-      "command-palette": {
-        "title": "[[canon:command_palette]]",
-        "items": {
-          "0": "ADDOM 全体でアクションを検索するには、グローバル `[[canon:command_palette]]` を `Ctrl+Shift+P` で開きます。",
-          "1": "`Up` および `Down` を使用して移動し、`Enter` を使用して実行し、`Esc` を使用して閉じます。",
-          "2": "コマンドは、タイトルと `switch project`、`autofix`、`outline` などのエイリアスで検索できます。",
-          "3": "無効なコマンドは、アクティブな thread がない、開いているエディター タブがないなどの理由で表示されたままになります。",
-          "4": "繰り返しワークフローを高速化するために、検索が空の場合は最近のコマンドが表示されます。"
-        }
-      },
-      "streaming-responses": {
-        "title": "ストリーミング応答",
-        "items": {
-          "0": "アシスタントの回答は、完全なターンが終了するのを待つのではなく、応答チャンクとして chat にストリーミングされます。",
-          "1": "チャンク サイズとケイデンスは provider と model に依存し、正確な tokenizer ユニットではありません。",
-          "2": "ADDOM は、UI でのチャンク配信をスムーズにし、リアルタイムの進行状況を維持しながらちらつきを軽減します。",
-          "3": "推論テキストは、provider が公開する場合にのみ表示されます。 ADDOM は、隠された思考連鎖を捏造しません。"
-        }
-      },
-      "runbook": {
-        "title": "[[canon:runbook]] 透明度を回す",
-        "items": {
-          "0": "各 model ターンは、時系列のアクションを持つ chat 内の折りたたまれた `Turn [[canon:runbook]]` にグループ化されます。",
-          "1": "[[canon:runbook]] には、承認、コマンド ステップ、ファイル変更、使用状況の更新、ターン ステートが含まれます。",
-          "2": "ファイル書き込みを伴うターンでは、ファイルごとの +/- カウント、プレビュー、レビュー アクションを含む `Files changed` カードが表示されます。",
-          "3": "元に戻すアクションには、安全でない取り消しを回避するための `Changed since this turn` などの競合ガードが含まれています。",
-          "4": "UI に表示される推論テキストは provider のみです。 ADDOM は、隠された思考連鎖を決して捏造しません。"
-        }
-      },
-      "moa": {
-        "title": "[[canon:moa]]モード",
-        "items": {
-          "0": "`[[canon:moa]]` は、オーケストレーターが最終的な権限を保持しながら、並列エージェント タスクを委任します。",
-          "1": "エージェント ロールは [設定] で構成され、編集可能な開始点としてテンプレートを使用できます。",
-          "2": "委任は、タスクの上限、タイムアウト、token の予算、出力の切り捨てなどの制限を強制します。",
-          "3": "予算の警告では、高価な委任を続行する前に明示的な選択が必要になる場合があります。",
-          "4": "エージェント ファイルの書き込みはオプションで、デフォルトでは無効になっており、直接ディスク書き込みではなくアーティファクトの提案として staged が使用されます。",
-          "5": "オーケストレーターのみが、明示的な適用アクションを通じて staged エージェント リビジョンを最終決定できます。",
-          "6": "[[canon:moa]] ライフサイクル イベントは、[[canon:runbook]] パネルと [[canon:moa]] パネルの両方に表示されます。",
-          "7": "[[canon:moa]] は、単一エージェントのターンよりも大幅に多くの tokens を消費する可能性があるため、ポリシーと使用状況のメトリクスを監視してください。"
-        }
-      }
-    }
-  },
   "commandPalette": {
     "searchPlaceholder": "コマンドを入力するか検索...",
     "results": {
@@ -1630,45 +2320,51 @@
     "categories": {
       "ariaLabel": "コマンドのカテゴリ",
       "navigation": "ナビゲーション",
-      "chat": "Chat",
+      "chat": "チャット",
       "editor": "エディタ",
-      "memory": "Memory",
-      "terminal": "Terminal"
+      "memory": "Memoryを注入",
+      "terminal": "ターミナル"
     },
     "empty": {
       "title": "検索に一致するコマンドはありません。",
       "description": "別のキーワードまたはエイリアスを試してください。"
     },
     "hint": {
-      "enter": "入力"
+      "enter": "Enterキー"
     },
     "reasons": {
       "open_a_project_first": "まずプロジェクトを開きます",
-      "no_active_thread": "アクティブな thread がありません",
+      "no_active_thread": "アクティブな スレッド がありません",
       "thread_has_no_messages_yet": "[[canon:thread]] にはまだメッセージがありません",
-      "open_select_a_thread_first": "まず thread を開いて選択します",
+      "open_select_a_thread_first": "まず スレッド を開いて選択します",
       "direct_agents_are_only_available_in_execute_mode": "エージェントは [[canon:execute]] モードでのみ利用可能です",
       "enable_moa_first": "まず [[canon:moa]] を有効にしてください",
       "wait_for_the_current_response_to_finish": "現在の応答が完了するまで待ちます",
-      "provider_model_switch_context_banner_is_not_active": "Provider/model スイッチ コンテキスト バナーがアクティブではありません",
+      "provider_model_switch_context_banner_is_not_active": "プロバイダーまたはモデルを切り替えた直後に使用できます",
       "open_a_file_in_editor_first": "まずエディタでファイルを開きます",
       "open_a_markdown_file_in_editor_first": "まずエディタで Markdown ファイルを開きます",
       "open_the_editor_and_select_code_first": "エディタを開いて最初にコードを選択します",
       "formatting_is_unavailable_for_the_current_file": "現在のファイルではフォーマットを使用できません",
       "code_actions_are_unavailable_for_the_current_file": "コードアクションは現在のファイルでは使用できません",
-      "no_terminal_session_selected": "No terminal session selected",
-      "terminal_session_is_not_running": "Terminal session is not running",
-      "terminal_is_already_controlled_by_you": "Terminal is already controlled by you",
-      "terminal_is_already_controlled_by_ai": "Terminal is already controlled by AI",
-      "terminal_is_not_controlled_by_you": "Terminal is not controlled by you",
-      "terminal_is_not_controlled_by_ai": "Terminal is not controlled by AI",
-      "terminal_cannot_be_interrupted": "Terminal cannot be interrupted",
-      "terminal_cannot_be_closed": "Terminal cannot be closed",
-      "terminal_cannot_be_terminated": "Terminal cannot be terminated",
-      "no_terminal_dock_open": "No terminal dock open"
+      "no_terminal_session_selected": "ターミナルセッションが選択されていません",
+      "terminal_session_is_not_running": "ターミナルセッションは実行されていません",
+      "terminal_is_already_controlled_by_you": "ターミナルはすでにあなたが操作しています",
+      "terminal_is_already_controlled_by_ai": "ターミナルはすでに AI が操作しています",
+      "terminal_is_not_controlled_by_you": "ターミナルはあなたが操作していません",
+      "terminal_is_not_controlled_by_ai": "ターミナルは AI が操作していません",
+      "terminal_cannot_be_interrupted": "ターミナルを中断できません",
+      "terminal_cannot_be_closed": "ターミナルを閉じられません",
+      "terminal_cannot_be_terminated": "ターミナルを終了できません",
+      "no_terminal_dock_open": "ターミナルドックが開いていません"
     },
     "commands": {
       "nav": {
+        "toggleProjects": {
+          "title": "プロジェクト一覧の表示/非表示"
+        },
+        "toggleSidePanel": {
+          "title": "サイドパネルの表示/非表示"
+        },
         "chat": {
           "title": "Chatに行く"
         },
@@ -1676,7 +2372,7 @@
           "title": "エディターに移動"
         },
         "artifacts": {
-          "title": "[[canon:artifacts]]に行く"
+          "title": "成果物に行く"
         },
         "memory": {
           "title": "Memoryに行く"
@@ -1687,59 +2383,57 @@
         "openProjectFolder": {
           "title": "プロジェクトフォルダーを開く"
         },
-        "sidebar": {
-          "toggle": {
-            "expandTitle": "サイドバーを展開する",
-            "collapseTitle": "サイドバーを折りたたむ"
-          }
-        },
         "projectEntry": {
-          "title": "Open Projects"
+          "title": "プロジェクトを開く"
+        },
+        "shortcuts": {
+          "title": "キーボードショートカット"
         }
       },
       "chat": {
         "thread": {
           "new": {
-            "title": "新しいThread"
+            "title": "新しい会話"
           },
           "rename": {
-            "title": "現在の Thread の名前を変更"
+            "title": "現在の スレッド の名前を変更"
           },
           "delete": {
-            "title": "現在の Thread を削除"
+            "title": "現在の スレッド を削除"
           },
           "clear": {
             "title": "現在の会話をクリアする"
           }
         },
         "focusComposer": {
-          "title": "フォーカス Chat 作曲家"
+          "title": "チャット入力欄にフォーカス"
         },
         "jumpToLatest": {
           "title": "最新のメッセージにジャンプ"
         },
         "openThreadSelector": {
-          "title": "Thread セレクターを開く"
+          "title": "スレッド セレクターを開く"
+        },
+        "openTerminal": {
+          "title": "ターミナルを開く"
+        },
+        "openGit": {
+          "title": "Gitを開く"
+        },
+        "openChanges": {
+          "title": "変更を開く"
+        },
+        "openBrowser": {
+          "title": "ブラウザーを開く"
         },
         "openBackgroundJobs": {
-          "title": "[[canon:background_jobs]]を開く"
+          "title": "コマンドを開く"
         },
         "openDirectAgents": {
           "title": "ダイレクトエージェントメニューを開く"
         },
         "toggleMoa": {
           "title": "[[canon:moa]] モードの切り替え"
-        },
-        "inject": {
-          "memory": {
-            "title": "Memory を Chat に注入"
-          },
-          "artifacts": {
-            "title": "[[canon:artifacts]] を Chat に注入"
-          },
-          "both": {
-            "title": "Memory + [[canon:artifacts]] を注入"
-          }
         }
       },
       "editor": {
@@ -1747,7 +2441,7 @@
           "title": "ドキュメントのフォーマット"
         },
         "fixAutofixable": {
-          "title": "Auto で修正可能な問題を修正する"
+          "title": "自動修正可能な問題を修正"
         },
         "toggleProblemsPanel": {
           "title": "問題パネルの切り替え"
@@ -1779,68 +2473,145 @@
         }
       },
       "memory": {
-        "exportProjectJson": {
-          "title": "プロジェクト コンテキストのエクスポート JSON",
-          "alerts": {
-            "failedTitle": "エクスポートに失敗しました",
-            "failedMessage": "コンテキスト JSON のエクスポートに失敗しました: {{error}}",
-            "completedTitle": "エクスポートが完了しました",
-            "completedMessage": "コンテキスト JSON をエクスポートしました。\n\nファイル: {{filePath}}\nMemory ノード: {{memoryNodeCount}}\nアーティファクト ファイル: {{artifactFileCount}}\nアーティファクトのリビジョン: {{artifactRevisionCount}}"
-          }
-        },
         "openPanel": {
-          "title": "Open notes panel"
+          "title": "メモリパネルを開く"
         }
       },
       "terminal": {
         "focus": {
-          "title": "Focus Terminal"
+          "title": "ターミナルにフォーカス"
         },
         "new": {
-          "title": "New Terminal"
+          "title": "新しいターミナル"
         },
         "browseSessions": {
-          "title": "Browse Terminal Sessions"
+          "title": "ターミナルセッションを一覧表示"
         },
         "takeOver": {
-          "title": "Take Over Terminal"
+          "title": "ターミナルの操作を引き継ぐ"
         },
         "handBack": {
-          "title": "Hand Back Terminal to AI"
+          "title": "AI にこのシェルの使用を許可"
         },
         "interrupt": {
-          "title": "Interrupt Terminal"
+          "title": "ターミナルを中断"
         },
         "close": {
-          "title": "Close Terminal Session"
+          "title": "ターミナルセッションを閉じる"
         },
         "hide": {
-          "title": "Hide Terminal Dock"
+          "title": "ターミナルドックを隠す"
         }
       }
+    },
+    "searchAriaLabel": "コマンドを検索",
+    "title": "コマンドパレット"
+  },
+  "agentReport": {
+    "findings": "検出事項",
+    "recommendations": "推奨事項",
+    "stagedChanges": "準備済みの変更",
+    "scorecard": "評価",
+    "summary": "概要",
+    "finding": "検出事項",
+    "file": "ファイル",
+    "evidence": "根拠",
+    "suggestion": "提案",
+    "priority": "優先度",
+    "rationale": "理由",
+    "change": "変更",
+    "score": "スコア",
+    "recommendationNumber": "推奨事項 {number}",
+    "changeNumber": "変更 {number}",
+    "scoreNumber": "スコア {number}",
+    "level": {
+      "info": "情報",
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "critical": "重大"
+    },
+    "changeType": {
+      "create": "作成",
+      "update": "更新",
+      "delete": "削除",
+      "rename": "名前の変更"
     }
   },
   "executionStream": {
-    "showEarlier": "{{count}} 以前のイベント{{suffix}} を表示",
+    "evidence": {
+      "command": "コマンド",
+      "path": "パス",
+      "query": "クエリ",
+      "url": "アドレス",
+      "input": "入力",
+      "output": "出力",
+      "stderr": "エラー出力",
+      "outputStream": "出力 ({{stream}})",
+      "outputRetention": "保持された出力",
+      "outputRetentionDetail": "この限定プレビューでは以前の出力が省略されています。",
+      "result": "結果",
+      "resultMissing": "このステップの結果は記録されていません。",
+      "exitCode": "終了コード",
+      "duration": "所要時間",
+      "approvalWait": "承認待ち時間",
+      "jumpToLatest": "最新へ移動",
+      "backgroundStarted": "バックグラウンドで開始 · ジョブ {{job}}"
+    },
+    "status": {
+      "deniedByYou": "あなたが拒否",
+      "approvalExpired": "承認の期限切れ",
+      "actionDenied": "操作が拒否されました",
+      "delegationOff": "エージェントへの委任はオフ",
+      "budgetReached": "予算に達しました",
+      "notAvailable": "このエージェントでは使用できません",
+      "running": "実行中",
+      "succeeded": "成功",
+      "failed": "失敗",
+      "cancelled": "キャンセル済み",
+      "interrupted": "中断",
+      "completed": "完了",
+      "working": "作業中…",
+      "waitingForYou": "あなたの判断を待っています",
+      "noActions": "操作は実行されませんでした",
+      "outputLimitReached": "出力上限に達しました",
+      "loadingModel": "モデルを読み込み中…",
+      "readingConversation": "会話を読み取り中…"
+    },
+    "showEarlier": "以前のイベントを表示（{{total}}）",
     "thought": {
       "verb": "推論",
-      "briefly": "短く",
       "show": "推論を表示",
-      "hide": "推論を隠す"
+      "hide": "推論を隠す",
+      "thinking": "思考中…"
     },
     "transport": {
       "startingTurn": "開始ターン"
     },
     "compaction": {
-      "requested": "コンテキストを圧縮中...",
       "running": "コンテキストを圧縮中...",
-      "applied": "OpenAI 圧縮が適用されました",
-      "failed": "OpenAI 圧縮に失敗しました",
-      "milestoneTitle": "次のターンの前にコンテキストが圧縮される",
+      "failedTitle": "コンテキストの圧縮に失敗しました",
+      "milestoneTitle": "コンテキストを圧縮しました",
       "milestoneDetail": {
-        "codexThreadCompaction": "Codex アカウント thread の圧縮",
-        "providerServerSide": "OpenAI サーバー側の圧縮",
-        "manualServerSide": "OpenAI サーバー側の手動圧縮"
+        "localSummary": "ローカルの継続性サマリー",
+        "stepsSummarized": "{{count}} 件のステップを要約",
+        "stepsSummarizedOne": "1 件のステップを要約"
+      },
+      "notice": {
+        "tokens": "{{before}} → {{after}} トークン",
+        "summaryLabel": "圧縮の要約",
+        "estimateHint": "≈ は準備したコンテキストの推定値を示します。",
+        "part": "パート {{n}}/{{total}}"
+      },
+      "automaticTitle": "コンテキストを自動的に圧縮しました",
+      "manualTitle": "コンテキストを手動で圧縮しました",
+      "label": {
+        "contextCompacted": "コンテキストを圧縮しました（以前のステップ {{count}} 件を要約）",
+        "contextCompactedOne": "コンテキストを圧縮しました（以前のステップ 1 件を要約）"
+      },
+      "wait": {
+        "waiting": "圧縮はプロバイダーのレート制限の解除を待っています",
+        "retryIn": "{{count}} 秒後に再試行"
       }
     },
     "progress": {
@@ -1851,21 +2622,22 @@
       "screenshot": "スクリーンショットのキャプチャ",
       "runningTool": "{{toolName}} を実行中",
       "working": "働く",
-      "terminalOpen": "Opening terminal",
-      "terminalOpenNamed": "Opening {{terminalLabel}}",
-      "terminalRead": "Reading terminal output",
-      "terminalReadNamed": "Reading output from {{terminalLabel}}",
-      "terminalAttach": "Reusing terminal session",
-      "terminalWrite": "Writing to terminal",
-      "terminalWriteNamed": "Writing to {{terminalLabel}}",
-      "terminalWait": "Waiting for terminal output",
-      "terminalWaitNamed": "Waiting for output from {{terminalLabel}}",
-      "terminalResize": "Resizing terminal session",
-      "terminalResizeNamed": "Resizing {{terminalLabel}}",
-      "terminalSignal": "Signaling terminal session",
-      "terminalSignalNamed": "Signaling {{terminalLabel}}",
-      "terminalClose": "Closing terminal session",
-      "terminalCloseNamed": "Closing {{terminalLabel}}"
+      "terminalOpen": "ターミナルを起動中",
+      "terminalOpenNamed": "{{terminalLabel}} を起動中",
+      "terminalRead": "ターミナル出力を読み取り中",
+      "terminalReadNamed": "{{terminalLabel}} の出力を読み取り中",
+      "terminalAttach": "ターミナルセッションを再利用中",
+      "terminalWrite": "ターミナルに書き込み中",
+      "terminalWriteNamed": "{{terminalLabel}} に書き込み中",
+      "terminalWait": "ターミナル出力を待機中",
+      "terminalWaitNamed": "{{terminalLabel}} の出力を待機中",
+      "terminalResize": "ターミナルセッションのサイズを変更中",
+      "terminalResizeNamed": "{{terminalLabel}} のサイズを変更中",
+      "terminalSignal": "ターミナルセッションにシグナルを送信中",
+      "terminalSignalNamed": "{{terminalLabel}} にシグナルを送信中",
+      "backgroundStop": "バックグラウンドコマンドを停止しています",
+      "terminalClose": "ターミナルセッションを閉じています",
+      "terminalCloseNamed": "{{terminalLabel}} を閉じています"
     },
     "result": {
       "listDirectory": "{{pathLabel}}に{{countPrefix}}を上場",
@@ -1873,6 +2645,7 @@
       "writeFile": "{{pathLabel}} を書き込みました",
       "editFile": "{{pathLabel}}を更新しました",
       "readFile": "{{pathLabel}}を読む",
+      "fileOutline": "{{pathLabel}}のアウトラインを取得",
       "deleteFile": "{{pathLabel}}を削除しました",
       "rollbackFile": "{{pathLabel}} をロールバックしました",
       "renameFile": "{{oldPath}} から {{newPath}} に名前変更されました",
@@ -1889,7 +2662,7 @@
       "gitStatusFailed": "Git ステータスが失敗しました",
       "gitStatusDone": "Git ステータス完了",
       "gitDiffFailed": "Git の差分が失敗しました",
-      "gitDiffReady": "Git デフ対応",
+      "gitDiffReady": "Git 差分を準備しました",
       "gitLogFailed": "Git ログが失敗しました",
       "gitLogReady": "Git 履歴がロードされました",
       "gitCommitFailed": "Commit が失敗しました",
@@ -1900,31 +2673,30 @@
       "commandDenied": "{{commandScope}} でコマンドが拒否されました",
       "revisionApplyFailed": "リビジョンの適用に失敗しました",
       "revisionApplied": "適用されたリビジョン",
-      "planUpdated": "プランを更新しました",
-      "planUpdatedBatch": "プランを更新しました（{{count}}件の変更）",
       "genericToolResult": "{{toolName}} {{verb}}",
       "actionFinished": "アクションが終了しました",
       "ranCommand": "実行コマンド",
-      "terminalOpen": "Opened terminal",
-      "terminalOpenNamed": "Opened {{terminalLabel}}",
-      "terminalRead": "Read terminal output",
-      "terminalReadNamed": "Read output from {{terminalLabel}}",
-      "terminalAttach": "Reused terminal session in chat terminal dock",
-      "terminalAttachNamed": "Reused {{terminalLabel}} in chat terminal dock",
-      "terminalWrite": "Wrote to terminal",
-      "terminalWriteNamed": "Wrote to {{terminalLabel}}",
-      "terminalWait": "Waited for terminal output",
-      "terminalWaitNamed": "Waited for output in {{terminalLabel}}",
-      "terminalWaitMatched": "Matched expected terminal output",
-      "terminalWaitMatchedNamed": "Matched expected output in {{terminalLabel}}",
-      "terminalWaitTimedOut": "Timed out waiting for terminal output",
-      "terminalWaitTimedOutNamed": "Timed out waiting for {{terminalLabel}}",
-      "terminalResize": "Terminal session resized",
-      "terminalResizeNamed": "Resized {{terminalLabel}}",
-      "terminalSignal": "Terminal session signaled",
-      "terminalSignalNamed": "Signaled {{terminalLabel}}",
-      "terminalClose": "Closed terminal",
-      "terminalCloseNamed": "Closed {{terminalLabel}}"
+      "terminalOpen": "ターミナルを起動しました",
+      "terminalOpenNamed": "{{terminalLabel}} を起動しました",
+      "terminalRead": "ターミナル出力を読み取りました",
+      "terminalReadNamed": "{{terminalLabel}} の出力を読み取りました",
+      "terminalAttach": "チャットのターミナルドックでセッションを再利用しました",
+      "terminalAttachNamed": "チャットのターミナルドックで {{terminalLabel}} を再利用しました",
+      "terminalWrite": "ターミナルに書き込みました",
+      "terminalWriteNamed": "{{terminalLabel}} に書き込みました",
+      "terminalWait": "ターミナル出力を待機しました",
+      "terminalWaitNamed": "{{terminalLabel}} の出力を待機しました",
+      "terminalWaitMatched": "期待したターミナル出力に一致しました",
+      "terminalWaitMatchedNamed": "{{terminalLabel}} の出力が期待した内容に一致しました",
+      "terminalWaitTimedOut": "ターミナル出力の待機がタイムアウトしました",
+      "terminalWaitTimedOutNamed": "{{terminalLabel}} の待機がタイムアウトしました",
+      "terminalResize": "ターミナルセッションのサイズを変更しました",
+      "terminalResizeNamed": "{{terminalLabel}} のサイズを変更しました",
+      "terminalSignal": "ターミナルセッションにシグナルを送信しました",
+      "terminalSignalNamed": "{{terminalLabel}} にシグナルを送信しました",
+      "backgroundStop": "バックグラウンドコマンドを停止しました",
+      "terminalClose": "ターミナルを閉じました",
+      "terminalCloseNamed": "{{terminalLabel}} を閉じました"
     },
     "warning": {
       "compactionFailed": "コンテキストの圧縮に失敗しました",
@@ -1936,8 +2708,8 @@
     },
     "header": {
       "title": "実行ストリーム",
-      "show": "ライブ実行ストリームを表示する",
-      "hide": "ライブ実行ストリームを非表示にする",
+      "show": "実行の詳細を表示",
+      "hide": "実行の詳細を非表示",
       "awaitingFirstEvent": "初イベント待ち",
       "eventCount": "{{count}}イベント{{suffix}}",
       "hiddenSummary": "最新の {{visibleItemCount}} イベントを表示します。 {{hiddenItemCount}} 以前のイベント{{eventSuffix}} は非表示になりました。",
@@ -1945,33 +2717,27 @@
       "status": {
         "failed": "失敗した",
         "completed": "完成した",
-        "started": "始めました",
+        "started": "開始",
         "generic": "{{status}}"
-      }
+      },
+      "stoppedByYou": "あなたが停止しました",
+      "failedSteps": "{count, plural, other {# 件のステップが失敗}}",
+      "fileCount": "{count, plural, one {# ファイル} other {# ファイル}}",
+      "showChanges": "変更を表示",
+      "undone": "元に戻しました"
     },
     "output": {
       "openCopyOptions": "コピー オプションを開く",
-      "copyCommand": "コピーコマンド",
+      "copyCommand": "コマンドをコピー",
       "copyVisibleOutput": "表示されている出力をコピーする",
       "copyPersistedPreview": "永続的なプレビューをコピーする",
       "commandOutput": "コマンド出力",
-      "showCommandOutput": "コマンド出力を表示",
-      "hideCommandOutput": "コマンド出力を非表示にする",
       "truncated": "出力が切り捨てられる"
     },
     "bridge": {
       "native": {
-        "activity": "Codex アプリサーバーアクティビティ",
-        "webSearch": "Codex アプリサーバー Web 検索",
-        "command": "Codex アプリサーバーコマンド: {{commandName}}",
         "commandSummary": "{{total}} 件のコマンド · {{completed}} 件完了 · {{failed}} 件失敗",
-        "commandSummaryPending": "{{total}} 件のコマンド · 結果の詳細は利用できません",
-        "fileChangeOne": "Codex アプリサーバー ファイルの変更",
-        "fileChangeOther": "Codex アプリサーバー ファイルの変更",
-        "mcpTool": "Codex アプリサーバー MCP ツール: {{toolName}}",
-        "imageView": "Codex アプリサーバーのイメージ ビュー",
-        "planGenerated": "Codex アプリサーバー プランが生成されました",
-        "reviewMode": "Codex レビュー モード アクティビティ"
+        "commandSummaryPending": "{{total}} 件のコマンド · 結果の詳細は利用できません"
       },
       "source": {
         "urlTitle": "出典: {{title}}",
@@ -1985,11 +2751,11 @@
         "hook": "フック",
         "autoApprovalReview": "自動承認レビュー",
         "providerError": "プロバイダーエラー",
-        "input": "Provider ツール入力: {{toolName}}",
-        "running": "Provider ツール実行中: {{toolName}}",
-        "collectingInput": "provider ツール入力を収集しています...",
-        "imageGenerated": "OpenAI provider ツールによって生成された画像。",
-        "output": "Provider ツール出力: {{toolName}}"
+        "input": "プロバイダーツール入力: {{toolName}}",
+        "running": "プロバイダーツール実行中: {{toolName}}",
+        "collectingInput": "プロバイダーツール入力を収集しています...",
+        "imageGenerated": "OpenAI プロバイダーツールによって生成された画像。",
+        "output": "プロバイダーツール出力: {{toolName}}"
       },
       "continuity": {
         "responseTracked": "OpenAI 追跡された応答: {{responseId}}",
@@ -2002,7 +2768,6 @@
         "recoveredStoredResponse": "保存された状態から最終応答を回復しました",
         "storedRecoveryFailed": "保存された応答の回復に失敗しました",
         "recovered": "再試行後、再接続されました {{attempt}}/{{maxAttempts}}",
-        "bypassed": "このターンでは標準の OpenAI トランスポートを使用します",
         "fallback": "標準の OpenAI ストリームへのフォールバック",
         "exhausted": "再接続が枯渇した ({{attempt}}/{{maxAttempts}})",
         "cancelled": "再接続がキャンセルされました ({{attempt}}/{{maxAttempts}})"
@@ -2016,124 +2781,758 @@
         "noTextOutput": "OpenAI バックグラウンド応答が完了しましたが、テキスト出力はありませんでした。",
         "errorPrefix": "エラー: {{message}}"
       }
+    },
+    "toolLabels": {
+      "verbs": {
+        "command": {
+          "active": "実行中",
+          "completed": "実行済み",
+          "failed": "失敗"
+        },
+        "file_read": {
+          "active": "読み込み中",
+          "completed": "読み込み済み",
+          "failed": "読み込み失敗"
+        },
+        "file_outline": {
+          "active": "アウトライン取得中",
+          "completed": "アウトライン取得済み",
+          "failed": "アウトライン取得失敗"
+        },
+        "file_list": {
+          "active": "一覧表示中",
+          "completed": "一覧表示済み",
+          "failed": "一覧表示失敗"
+        },
+        "folder_create": {
+          "active": "フォルダーを作成中",
+          "completed": "フォルダーを作成しました",
+          "failed": "フォルダーを作成できませんでした"
+        },
+        "file_write": {
+          "active": "書き込み中",
+          "completed": "書き込み済み",
+          "failed": "書き込み失敗"
+        },
+        "file_edit": {
+          "active": "編集中",
+          "completed": "編集済み",
+          "failed": "編集失敗"
+        },
+        "file_delete": {
+          "active": "削除中",
+          "completed": "削除済み",
+          "failed": "削除失敗"
+        },
+        "search": {
+          "active": "検索中",
+          "completed": "検索済み",
+          "failed": "検索失敗"
+        },
+        "conversation_search": {
+          "active": "以前の会話を検索中:",
+          "completed": "以前の会話を検索:",
+          "failed": "会話の検索に失敗しました"
+        },
+        "conversation_read": {
+          "active": "以前のソースを再度開いています",
+          "completed": "以前のソースを再度開きました",
+          "failed": "以前のソースを再度開けませんでした"
+        },
+        "tool_lookup": {
+          "active": "ツールを検索中",
+          "completed": "ツールを検索しました",
+          "failed": "ツールの検索に失敗しました"
+        },
+        "plan": {
+          "active": "計画を更新中",
+          "completed": "計画を更新済み",
+          "failed": "計画の更新失敗"
+        },
+        "plan_read": {
+          "active": "計画を読み込み中",
+          "completed": "計画を読み込み済み",
+          "failed": "計画の読み込み失敗"
+        },
+        "task_list": {
+          "active": "タスクリストを更新中",
+          "completed": "タスクリストを更新済み",
+          "failed": "タスクリストの更新失敗"
+        },
+        "web_search": {
+          "active": "ウェブを検索中:",
+          "completed": "ウェブを検索済み:",
+          "failed": "ウェブ検索に失敗しました"
+        },
+        "web": {
+          "active": "取得中",
+          "completed": "取得済み",
+          "failed": "取得失敗"
+        },
+        "browser": {
+          "active": "ブラウザーを使用中",
+          "completed": "ブラウザーを使用済み",
+          "failed": "ブラウザー操作失敗"
+        },
+        "agent": {
+          "active": "エージェントを実行中",
+          "completed": "エージェントを実行済み",
+          "failed": "エージェント失敗"
+        },
+        "tool": {
+          "active": "ツールを実行中",
+          "completed": "ツールを実行済み",
+          "failed": "ツール失敗"
+        }
+      },
+      "fallbacks": {
+        "command": {
+          "active": "コマンドを実行中",
+          "completed": "コマンドを実行しました",
+          "failed": "コマンドが失敗しました"
+        },
+        "file_read": {
+          "active": "ファイルを読み込み中",
+          "completed": "ファイルを読み込みました",
+          "failed": "ファイルを読み込めませんでした"
+        },
+        "file_outline": {
+          "active": "ファイルのアウトラインを取得中",
+          "completed": "ファイルのアウトラインを取得しました",
+          "failed": "ファイルのアウトラインを取得できませんでした"
+        },
+        "file_list": {
+          "active": "フォルダーを一覧表示中",
+          "completed": "フォルダーを一覧表示しました",
+          "failed": "フォルダーを一覧表示できませんでした"
+        },
+        "folder_create": {
+          "active": "フォルダーを作成中",
+          "completed": "フォルダーを作成しました",
+          "failed": "フォルダーを作成できませんでした"
+        },
+        "file_write": {
+          "active": "ファイルに書き込み中",
+          "completed": "ファイルに書き込みました",
+          "failed": "ファイルに書き込めませんでした"
+        },
+        "file_edit": {
+          "active": "ファイルを編集中",
+          "completed": "ファイルを編集しました",
+          "failed": "ファイルを編集できませんでした"
+        },
+        "file_delete": {
+          "active": "ファイルを削除中",
+          "completed": "ファイルを削除しました",
+          "failed": "ファイルを削除できませんでした"
+        },
+        "search": {
+          "active": "ファイルを検索中",
+          "completed": "ファイルを検索しました",
+          "failed": "検索に失敗しました"
+        },
+        "conversation_search": {
+          "active": "以前の会話を検索中",
+          "completed": "以前の会話を検索しました",
+          "failed": "会話の検索に失敗しました"
+        },
+        "conversation_read": {
+          "active": "以前のソースを再度開いています",
+          "completed": "以前のソースを再度開きました",
+          "failed": "以前のソースを再度開けませんでした"
+        },
+        "tool_lookup": {
+          "active": "ツールを検索中",
+          "completed": "ツールを検索しました",
+          "failed": "ツールの検索に失敗しました"
+        },
+        "plan": {
+          "active": "計画を更新中",
+          "completed": "計画を更新済み",
+          "failed": "計画の更新失敗"
+        },
+        "plan_read": {
+          "active": "計画を読み込み中",
+          "completed": "計画を読み込み済み",
+          "failed": "計画の読み込み失敗"
+        },
+        "task_list": {
+          "active": "タスクリストを更新中",
+          "completed": "タスクリストを更新済み",
+          "failed": "タスクリストの更新失敗"
+        },
+        "web_search": {
+          "active": "ウェブを検索中",
+          "completed": "ウェブを検索しました",
+          "failed": "ウェブ検索に失敗しました"
+        },
+        "web": {
+          "active": "ページを取得中",
+          "completed": "ページを取得しました",
+          "failed": "ページを取得できませんでした"
+        },
+        "browser": {
+          "active": "ブラウザーを使用中",
+          "completed": "ブラウザーを使用済み",
+          "failed": "ブラウザー操作失敗"
+        },
+        "agent": {
+          "active": "エージェントを実行中",
+          "completed": "エージェントを実行済み",
+          "failed": "エージェント失敗"
+        },
+        "tool": {
+          "active": "ツールを実行中",
+          "completed": "ツールを実行済み",
+          "failed": "ツール失敗"
+        }
+      },
+      "stopped": {
+        "command": {
+          "cancelled": "キャンセル済み · コマンド",
+          "interrupted": "中断 · コマンド"
+        },
+        "file_read": {
+          "cancelled": "キャンセル済み · ファイル読み込み",
+          "interrupted": "中断 · ファイル読み込み"
+        },
+        "file_outline": {
+          "cancelled": "キャンセル済み · ファイルアウトライン",
+          "interrupted": "中断 · ファイルアウトライン"
+        },
+        "file_list": {
+          "cancelled": "キャンセル済み · フォルダー一覧",
+          "interrupted": "中断 · フォルダー一覧"
+        },
+        "folder_create": {
+          "cancelled": "キャンセル済み · フォルダー作成",
+          "interrupted": "中断 · フォルダー作成"
+        },
+        "file_write": {
+          "cancelled": "キャンセル済み · ファイル書き込み",
+          "interrupted": "中断 · ファイル書き込み"
+        },
+        "file_edit": {
+          "cancelled": "キャンセル済み · ファイル編集",
+          "interrupted": "中断 · ファイル編集"
+        },
+        "file_delete": {
+          "cancelled": "キャンセル済み · ファイル削除",
+          "interrupted": "中断 · ファイル削除"
+        },
+        "search": {
+          "cancelled": "キャンセル済み · 検索",
+          "interrupted": "中断 · 検索"
+        },
+        "conversation_search": {
+          "cancelled": "会話の検索をキャンセルしました",
+          "interrupted": "会話の検索が中断されました"
+        },
+        "conversation_read": {
+          "cancelled": "ソースの参照をキャンセルしました",
+          "interrupted": "ソースの参照が中断されました"
+        },
+        "tool_lookup": {
+          "cancelled": "ツールの検索をキャンセルしました",
+          "interrupted": "ツールの検索が中断されました"
+        },
+        "plan": {
+          "cancelled": "キャンセル済み · 計画の更新",
+          "interrupted": "中断 · 計画の更新"
+        },
+        "plan_read": {
+          "cancelled": "キャンセル済み · 計画の読み込み",
+          "interrupted": "中断 · 計画の読み込み"
+        },
+        "task_list": {
+          "cancelled": "キャンセル済み · タスクリストの更新",
+          "interrupted": "中断 · タスクリストの更新"
+        },
+        "web_search": {
+          "cancelled": "キャンセル済み · ウェブ検索",
+          "interrupted": "中断 · ウェブ検索"
+        },
+        "web": {
+          "cancelled": "キャンセル済み · 取得",
+          "interrupted": "中断 · 取得"
+        },
+        "browser": {
+          "cancelled": "キャンセル済み · ブラウザー操作",
+          "interrupted": "中断 · ブラウザー操作"
+        },
+        "agent": {
+          "cancelled": "キャンセル済み · エージェント",
+          "interrupted": "中断 · エージェント"
+        },
+        "agent_start": {
+          "cancelled": "キャンセル済み · エージェントの開始",
+          "interrupted": "中断 · エージェントの開始"
+        },
+        "agent_wait": {
+          "cancelled": "キャンセル済み · エージェントの待機",
+          "interrupted": "中断 · エージェントの待機"
+        },
+        "agent_message": {
+          "cancelled": "キャンセル済み · エージェントへのメッセージ",
+          "interrupted": "中断 · エージェントへのメッセージ"
+        },
+        "agent_message_received": {
+          "cancelled": "キャンセル済み · エージェントからのメッセージ",
+          "interrupted": "中断 · エージェントからのメッセージ"
+        },
+        "agent_stop": {
+          "cancelled": "エージェントの停止をキャンセル",
+          "interrupted": "エージェントの停止を中断"
+        },
+        "agent_change": {
+          "cancelled": "エージェントの変更をキャンセルしました",
+          "interrupted": "エージェントの変更が中断されました"
+        },
+        "agent_list": {
+          "cancelled": "キャンセル済み · エージェントの確認",
+          "interrupted": "中断 · エージェントの確認"
+        },
+        "agent_catalog": {
+          "cancelled": "エージェントの確認をキャンセルしました",
+          "interrupted": "エージェントの確認が中断されました"
+        },
+        "tool": {
+          "cancelled": "キャンセル済み · ツール",
+          "interrupted": "中断 · ツール"
+        }
+      },
+      "agentsNotStarted": "エージェント未開始",
+      "incompleteRequest": "不完全なリクエスト",
+      "taskListUnchanged": "タスクリストの変更なし",
+      "taskListNotesUpdated": "メモを更新済み",
+      "taskListAndNotesUpdated": "タスクリストとメモを更新済み",
+      "agentLimitExceeded": "エージェント上限を超過",
+      "waitingForApproval": "承認待ち",
+      "gitStatus": "Gitの状態",
+      "gitDiff": "Gitの差分",
+      "gitLog": "Gitの履歴",
+      "operations": {
+        "file_save_attachment": {
+          "active": "添付ファイルを保存中",
+          "completed": "添付ファイルを保存しました",
+          "failed": "添付ファイルの保存に失敗しました"
+        },
+        "file_rename": {
+          "active": "名前を変更中",
+          "completed": "名前を変更",
+          "failed": "名前の変更に失敗"
+        },
+        "file_rollback": {
+          "active": "ロールバック中",
+          "completed": "ロールバック",
+          "failed": "ロールバックに失敗"
+        },
+        "git_commit": {
+          "active": "コミット中",
+          "completed": "コミット",
+          "failed": "コミットに失敗"
+        },
+        "git_restore": {
+          "active": "復元中",
+          "completed": "復元",
+          "failed": "復元に失敗"
+        },
+        "file_show": {
+          "active": "表示中",
+          "completed": "表示しました",
+          "failed": "表示できませんでした",
+          "made": {
+            "screenshot": {
+              "active": "スクリーンショットを表示中",
+              "completed": "スクリーンショットを表示しました",
+              "failed": "スクリーンショットを表示できませんでした"
+            },
+            "print": {
+              "active": "印刷ページを表示中",
+              "completed": "印刷ページを表示しました",
+              "failed": "印刷ページを表示できませんでした"
+            },
+            "recording": {
+              "active": "録画を表示中",
+              "completed": "録画を表示しました",
+              "failed": "録画を表示できませんでした"
+            }
+          }
+        },
+        "image_generate": {
+          "active": "画像を生成中",
+          "completed": "画像を生成しました",
+          "failed": "画像を生成できませんでした"
+        },
+        "agent_start": {
+          "active": "エージェントを開始中",
+          "completed": "エージェントを開始しました",
+          "failed": "エージェントを開始できませんでした",
+          "named": {
+            "active": "{{name}} を開始しています",
+            "completed": "{{name}} を開始しました",
+            "failed": "{{name}} を開始できませんでした"
+          }
+        },
+        "agent_wait": {
+          "active": "エージェントを待機中",
+          "completed": "エージェントを待機しました",
+          "failed": "エージェントの待機に失敗しました",
+          "named": {
+            "active": "{{name}} を待機しています",
+            "completed": "{{name}} を待機しました",
+            "failed": "{{name}} の待機に失敗しました"
+          }
+        },
+        "agent_message": {
+          "active": "エージェントにメッセージを送信中",
+          "completed": "エージェントにメッセージを送信しました",
+          "failed": "エージェントへのメッセージに失敗しました",
+          "named": {
+            "active": "{{name}} にメッセージを送信しています",
+            "completed": "{{name}} にメッセージを送信しました",
+            "failed": "{{name}} へのメッセージに失敗しました"
+          }
+        },
+        "agent_message_received": {
+          "active": "エージェントからメッセージを受信中",
+          "completed": "エージェントからメッセージを受信しました",
+          "failed": "エージェントからのメッセージに失敗しました",
+          "named": {
+            "active": "{{name}} からメッセージを受信しています",
+            "completed": "{{name}} からメッセージを受信しました",
+            "failed": "{{name}} からのメッセージに失敗しました"
+          }
+        },
+        "agent_stop": {
+          "active": "エージェントを停止中",
+          "completed": "エージェントを停止済み",
+          "failed": "エージェントを停止できませんでした",
+          "named": {
+            "active": "{{name}} を停止中",
+            "completed": "{{name}} を停止済み",
+            "failed": "{{name}} を停止できませんでした"
+          }
+        },
+        "agent_change": {
+          "active": "エージェントの変更を適用中",
+          "completed": "エージェントの変更を適用しました",
+          "failed": "エージェントの変更を適用できませんでした"
+        },
+        "agent_list": {
+          "active": "エージェントを確認しています",
+          "completed": "エージェントを確認しました",
+          "failed": "エージェントを確認できませんでした"
+        },
+        "agent_catalog": {
+          "active": "利用可能なエージェントを確認中",
+          "completed": "利用可能なエージェントを確認しました",
+          "failed": "利用可能なエージェントを確認できませんでした"
+        }
+      },
+      "browserActions": {
+        "fill": {
+          "active": "フォームに入力中",
+          "completed": "フォームに入力しました",
+          "partial": "{{total}} 項目中 {{done}} 項目を入力",
+          "failed": "フォームに入力できませんでした"
+        },
+        "open": {
+          "active": "オープン中",
+          "completed": "オープン済み",
+          "failed": "オープン失敗"
+        },
+        "screenshot": {
+          "active": "スクリーンショット取得中",
+          "completed": "スクリーンショット取得済み",
+          "failed": "スクリーンショット取得失敗"
+        },
+        "inspect": {
+          "active": "ページ検査中",
+          "completed": "ページ検査済み",
+          "failed": "ページ検査失敗"
+        },
+        "click": {
+          "active": "クリック中",
+          "completed": "クリック済み",
+          "failed": "クリック失敗",
+          "plain": {
+            "active": "ページをクリック中",
+            "completed": "ページをクリックしました"
+          }
+        },
+        "type": {
+          "active": "入力中",
+          "completed": "入力済み",
+          "failed": "入力失敗",
+          "plain": {
+            "active": "欄に入力中",
+            "completed": "欄に入力しました"
+          }
+        },
+        "select": {
+          "active": "選択中",
+          "completed": "選択済み",
+          "failed": "選択失敗",
+          "plain": {
+            "active": "オプションを選択中",
+            "completed": "オプションを選択しました"
+          }
+        },
+        "interact": {
+          "active": "ページ操作中",
+          "completed": "ページ操作済み",
+          "failed": "ページ操作失敗"
+        },
+        "script": {
+          "active": "ページスクリプト実行中",
+          "completed": "ページスクリプト実行済み",
+          "failed": "ページスクリプト失敗"
+        },
+        "tabs": {
+          "active": "タブ操作中",
+          "completed": "タブ操作済み",
+          "failed": "タブ操作失敗"
+        },
+        "viewport": {
+          "active": "ページサイズ設定中",
+          "completed": "ページサイズ設定済み",
+          "failed": "ページサイズ設定失敗"
+        },
+        "conditions": {
+          "active": "テスト条件を設定中",
+          "completed": "テスト条件を設定済み",
+          "failed": "テスト条件の設定失敗"
+        },
+        "download": {
+          "active": "ダウンロードに応答しています",
+          "completed": "ダウンロードに応答しました",
+          "failed": "ダウンロードに失敗しました"
+        },
+        "upload": {
+          "active": "添付中",
+          "completed": "添付済み",
+          "failed": "添付失敗"
+        },
+        "read": {
+          "active": "ページのテキストを読み取り中",
+          "completed": "ページのテキストを読み取り済み",
+          "failed": "ページのテキストの読み取り失敗"
+        },
+        "find": {
+          "active": "検索中",
+          "completed": "検索済み",
+          "failed": "ページ内の検索失敗",
+          "plain": {
+            "active": "ページ内の要素を検索中",
+            "completed": "ページ内の要素を検索済み"
+          }
+        }
+      }
+    },
+    "clusters": {
+      "command": "{count, plural, one {# 件のコマンドを実行済み} other {# 件のコマンドを実行済み}}",
+      "file_read": "{count, plural, one {# 件のファイルを読み込み済み} other {# 件のファイルを読み込み済み}}",
+      "file_outline": "{count, plural, one {# 件のファイルのアウトラインを取得済み} other {# 件のファイルのアウトラインを取得済み}}",
+      "file_list": "{count, plural, one {# 件のフォルダーを一覧表示済み} other {# 件のフォルダーを一覧表示済み}}",
+      "folder_create": "{count, plural, one {# 件のフォルダーを作成済み} other {# 件のフォルダーを作成済み}}",
+      "file_show": "{count, plural, one {# 件のファイルを表示済み} other {# 件のファイルを表示済み}}",
+      "image_generate": "{count, plural, one {# 枚の画像を生成済み} other {# 枚の画像を生成済み}}",
+      "file_write": "{count, plural, one {# 件のファイルに書き込み済み} other {# 件のファイルに書き込み済み}}",
+      "file_edit": "{count, plural, one {# 件のファイルを編集済み} other {# 件のファイルを編集済み}}",
+      "file_delete": "{count, plural, one {# 件のファイルを削除済み} other {# 件のファイルを削除済み}}",
+      "search": "{count, plural, one {# 件の検索を実行済み} other {# 件の検索を実行済み}}",
+      "conversation_search": "{count, plural, one {以前の会話を検索しました} other {以前の会話を # 回検索しました}}",
+      "conversation_read": "{count, plural, one {以前のソースを再度開きました} other {以前のソースを # 件再度開きました}}",
+      "tool_lookup": "{count, plural, other {ツールを # 回検索しました}}",
+      "plan": "計画を更新済み",
+      "plan_read": "{count, plural, other {計画を # 回読み込みました}}",
+      "task_list": "タスクリストを更新済み",
+      "web_search": "{count, plural, one {ウェブを # 回検索済み} other {ウェブを # 回検索済み}}",
+      "web": "{count, plural, one {# 件のページを取得済み} other {# 件のページを取得済み}}",
+      "browser": "{count, plural, one {# 件のブラウザー操作を実行済み} other {# 件のブラウザー操作を実行済み}}",
+      "agent": "{count, plural, one {# 件のエージェントを実行済み} other {# 件のエージェントを実行済み}}",
+      "agent_start": "{count, plural, one {# 件のエージェントを開始済み} other {# 件のエージェントを開始済み}}",
+      "agent_wait": "{count, plural, one {# 件のエージェントを待機済み} other {# 件のエージェントを待機済み}}",
+      "agent_message": "{count, plural, one {エージェントに # 件のメッセージを送信済み} other {エージェントに # 件のメッセージを送信済み}}",
+      "agent_message_received": "{count, plural, one {エージェントから # 件のメッセージを受信済み} other {エージェントから # 件のメッセージを受信済み}}",
+      "agent_stop": "{count, plural, one {# 件のエージェントを停止済み} other {# 件のエージェントを停止済み}}",
+      "agent_change": "{count, plural, one {エージェントの変更を # 件適用しました} other {エージェントの変更を # 件適用しました}}",
+      "agent_list": "{count, plural, one {エージェントを確認しました} other {エージェントを # 回確認しました}}",
+      "agent_catalog": "{count, plural, one {利用可能なエージェントを確認しました} other {利用可能なエージェントを # 回確認しました}}",
+      "tool": "{count, plural, one {# 件のツールを実行済み} other {# 件のツールを実行済み}}",
+      "allFailed": "{count, plural, one {# 件のツールが失敗} other {# 件のツールが失敗}}",
+      "failed": "失敗: {{count}}",
+      "rateLimited": "レート制限: {{count}}",
+      "siteBlocked": "サイトでブロック: {{count}}",
+      "withBreakdown": "{{summary}}（{{breakdown}}）",
+      "denied": "拒否: {{count}}",
+      "allCancelled": "{count, plural, one {# 件のツールをキャンセル済み} other {# 件のツールをキャンセル済み}}",
+      "cancelled": "キャンセル済み: {{count}}",
+      "allInterrupted": "{count, plural, one {# 件のツールが中断} other {# 件のツールが中断}}",
+      "interrupted": "中断: {{count}}",
+      "agentStopped": "{count, plural, other {# 個のエージェントを停止}}",
+      "agentCutOff": "{count, plural, other {# 個のエージェントを打ち切り}}",
+      "agentFailed": "{count, plural, other {# 個のエージェントが失敗}}",
+      "commandFailed": "{count, plural, other {# 件のコマンドが失敗}}",
+      "subagents": "{count, plural, other {# サブエージェント}}"
+    },
+    "actions": {
+      "continue": "入力欄で続ける",
+      "continueDraft": "保存されたコンテキストから続行します。",
+      "continueWithAgents": "中断された作業を続けてください。以下の保存済みエージェント要約を使ってください。未完了のタスクを終え、完了済みのタスクは入力が変わった場合や検証が必要な場合にのみ繰り返してください。要約は短縮されている場合があります。詳細は保存済みのエージェント会話を確認してください。",
+      "agentSummariesUnavailable": "保存済みのエージェント要約を読み込めませんでした。タスクを繰り返す前に、作業を完了したエージェントの会話を確認してください。"
     }
   },
   "memoryPanel": {
-    "title": "Memory",
+    "title": "Memoryを注入",
     "visibleCount": {
-      "eventOne": "{{count}}イベント",
-      "eventOther": "{{count}} イベント",
-      "nodeOne": "{{count}} ノード",
-      "nodeOther": "{{count}} ノード"
-    },
-    "controls": {
-      "showArchived": "アーカイブ済みを表示",
-      "includeGlobal": "グローバルを含める",
-      "exportJsonTitle": "memory ログと artifacts を JSON にエクスポート",
-      "exporting": "エクスポート中...",
-      "exportJson": "JSONをエクスポート",
-      "addNode": "Nodeを追加"
+      "eventOne": "{{count}} 件のイベント",
+      "eventOther": "{{count}} 件のイベント"
     },
     "tabs": {
-      "memory": "耐久性のあるMemory",
-      "history": "[[canon:thread_history]]"
-    },
-    "export": {
-      "completedTitle": "エクスポートが完了しました",
-      "completedMessage": "コンテキスト JSON をエクスポートしました。\n\nファイル: {{filePath}}\nMemory ノード: {{memoryNodeCount}}\nアーティファクト ファイル: {{artifactFileCount}}\nアーティファクトのリビジョン: {{artifactRevisionCount}}",
-      "failedTitle": "エクスポートに失敗しました",
-      "failedMessage": "コンテキスト JSON のエクスポートに失敗しました: {{message}}"
-    },
-    "search": {
-      "placeholder": "memoryを検索...",
-      "searching": "検索中...",
-      "resultOne": "{{count}} 結果",
-      "resultOther": "{{count}}の結果"
-    },
-    "compression": {
-      "latestBatchTitle": "最新の圧縮バッチ",
-      "summary": "ログ #{{rangeStart}} から #{{rangeEnd}} をサマリー ノードに圧縮しました ({{archivedCount}} はアーカイブされました)。",
-      "jumpToSummary": "概要に移動",
-      "dismiss": "却下する"
+      "history": "履歴",
+      "instructions": "指示"
     },
     "loading": {
-      "memory": "memoryを読み込み中...",
-      "threadHistory": "thread 履歴を読み込んでいます..."
+      "threadHistory": "スレッド 履歴を読み込んでいます..."
     },
-    "sections": {
-      "pinned": "固定された",
-      "allNodes": "すべての Memory ノード"
-    },
-    "embedder": {
-      "downloading": "model {{progress}}% をダウンロード中",
-      "loading": "modelを読み込み中...",
-      "unavailable": "埋め込みは利用できません"
-    },
-    "source": {
-      "userMemory": "ユーザー memory",
-      "workspaceEvent": "Workspaceイベント",
-      "terminalSummary": "Terminalの概要",
-      "validatedDecision": "検証された決定",
-      "referenceNote": "参考文献"
-    },
-    "provenance": {
-      "ariaLabel": "Memory の由来",
-      "origin": "起源",
-      "terminalSession": "承認された terminal の概要",
-      "session": "セッション",
-      "thread": "Thread",
-      "saved": "保存されました"
-    },
-    "badges": {
-      "global": "グローバル",
-      "archived": "アーカイブされた",
-      "deletedThread": "削除済みスレッド"
-    },
-    "meta": {
-      "deletedThreadOrigin": "{{threadTitle}} · {{time}} に削除"
-    },
-    "actions": {
-      "unpin": "固定を解除する",
-      "pin": "ピン",
-      "edit": "編集",
-      "delete": "消去",
-      "showLess": "表示を少なくする",
-      "showMore": "もっと見る",
-      "continue": "続行",
-      "continueDraft": "保存されたコンテキストから続行します。"
-    },
-    "scoreRef": "{{score}}% 参照",
     "history": {
       "userMessage": "ユーザーメッセージ",
       "assistantMessage": "アシスタントメッセージ",
-      "emptyTitle": "thread 履歴はまだありません",
-      "noActiveThreadTitle": "アクティブな thread が選択されていません",
-      "emptyDescription": "この thread のユーザーおよびアシスタントのトランスクリプト イベントがここに表示されます。",
-      "noActiveThreadDescription": "thread を開くか作成して、トランスクリプト履歴を検査します。"
+      "emptyTitle": "スレッド 履歴はまだありません",
+      "noActiveThreadTitle": "アクティブな スレッド が選択されていません",
+      "emptyDescription": "この スレッド のユーザーおよびアシスタントのトランスクリプト イベントがここに表示されます。",
+      "noActiveThreadDescription": "スレッド を開くか作成して、トランスクリプト履歴を検査します。",
+      "you": "あなた",
+      "assistant": "アシスタント",
+      "selectHint": "メッセージを選ぶと全文を表示します。"
     },
-    "addForm": {
-      "title": "新規 Memory Node を追加",
-      "topicPlaceholder": "トピック/タイトル",
-      "contentPlaceholder": "コンテキスト、事実、または指示を書き留めます...",
-      "tagsPlaceholder": "タグ (カンマ区切り)",
-      "saveAsGlobal": "永続的なグローバル memory として保存",
-      "saving": "保存中...",
-      "saveNode": "Nodeを保存"
+    "detail": {
+      "ariaLabel": "詳細",
+      "back": "戻る"
     },
-    "editForm": {
-      "title": "Memory Node を編集",
-      "closeAriaLabel": "memory ノード エディタを閉じる",
-      "topicPlaceholder": "トピック",
-      "contentPlaceholder": "コンテンツ",
-      "tagsPlaceholder": "タグ (カンマ区切り)",
-      "saving": "保存中...",
-      "saveChanges": "変更を保存"
-    },
-    "empty": {
-      "searchTitle": "一致する記憶はありません",
-      "title": "まだ思い出はありません",
-      "searchDescription": "別の検索語を試すか、検索をクリアして、すべての memory ノードを表示します。",
-      "description": "耐久性のある memory は、明示的なメモ、workspace イベント、承認された terminal 概要、検証された決定、および参照メモを保存します。生の chat ターンは、代わりに thread 履歴にライブされるようになりました。"
+    "instructions": {
+      "titleGlobal": "ADDOM.md · すべてのプロジェクト",
+      "titleAgents": "AGENTS.md · このプロジェクト",
+      "titleProject": "ADDOM.md · このプロジェクト",
+      "metaGlobal": "すべてのプロジェクト向けのルール",
+      "metaAgents": "ほかのコーディングツールも読み込みます",
+      "metaProject": "このプロジェクト向けのルール",
+      "metaDeleted": "ADDOM の外で削除 · {{time}}",
+      "metaError": "ADDOM が読み込めません",
+      "metaMissing": "未作成",
+      "unsavedMark": "未保存",
+      "pill": {
+        "large": "大きい",
+        "keptOutOfGit": "git の対象外",
+        "trackedByGit": "git で追跡中",
+        "notKeptOut": "git で無視されていない",
+        "sharedInGit": "git で共有",
+        "notInGitYet": "まだ git にない",
+        "ignoredByGit": "git で無視"
+      },
+      "loadNone": "次の返信：指示ファイルなし",
+      "loadOne": "次の返信：1 ファイル、{{tokens}} トークン",
+      "loadOther": "次の返信：{{count}} ファイル、{{tokens}} トークン",
+      "loadShare": "圧縮までの余裕の {{share}}%",
+      "loadWarn": "{{warn}}% で警告",
+      "order": {
+        "intro": "ルールが食い違うときは、上にあるものが優先されます：",
+        "chat": "チャットで伝えたこと",
+        "project": "このプロジェクトの ADDOM.md",
+        "agents": "AGENTS.md",
+        "global": "すべてのプロジェクト向けの ADDOM.md",
+        "none": " · なし",
+        "permissions": "これらのファイルはモデルへの指針です。操作を許可したりブロックしたりはしません。それは権限の役割です。"
+      },
+      "git": {
+        "global": "ローカルに保存し、選択したモデルに送信",
+        "noRepository": "git リポジトリ外",
+        "keptOut": "git の対象外",
+        "projectTracked": "git で追跡中：リポジトリを持つ全員に届きます",
+        "projectUntracked": "git で無視されていない",
+        "agentsTracked": "git で追跡中 · チームと共有",
+        "agentsUntracked": "まだコミットされていません",
+        "agentsIgnored": "git で無視"
+      },
+      "last": {
+        "outside": "最終変更：ADDOM の外で編集",
+        "user": "最終変更：あなた、{{time}}、このパネル",
+        "model": "最終変更：モデル、{{time}}",
+        "modelThread": "最終変更：モデル、{{time}}、「{{thread}}」 ›",
+        "threadTitle": "この変更が行われたスレッドを開きます。そこで確認と取り消しができます。"
+      },
+      "bothCaption": "ディスク上 (−) とあなたの編集 (+)",
+      "empty": {
+        "keepShort": "返信のたびにファイル全体が送られるので、短く保ってください。",
+        "project": {
+          "title": "このプロジェクトにはまだ ADDOM.md がありません",
+          "body": "このプロジェクトのすべてのスレッドが従うルールを書きます：コマンド、規約、避けること。",
+          "point1": "git の対象外になります：ADDOM は書き込む前に、このリポジトリの exclude ファイルに追加します。",
+          "point2": "チームで共有するルールには AGENTS.md を使ってください。",
+          "create": "ADDOM.md を作成"
+        },
+        "agents": {
+          "title": "このプロジェクトにはまだ AGENTS.md がありません",
+          "body": "このプロジェクトに関わる全員向けのルールを書きます：チーム、ADDOM、AGENTS.md を読むほかのコーディングツール。",
+          "point1": "コミットする前提のファイルです：ADDOM は git の対象外にしません。",
+          "point2": "自分だけが必要なルールには、このプロジェクトの ADDOM.md を使ってください。",
+          "create": "AGENTS.md を作成"
+        },
+        "global": {
+          "title": "すべてのプロジェクト向けの ADDOM.md はまだありません",
+          "body": "すべてのプロジェクトが従うルールを書きます：好みの回答の仕方、いつも使うツール、避けること。",
+          "point1": "ADDOM はこのファイルをローカルに保存し、クラウドプロバイダーのモデルを含め、使用するモデルに内容を送信します。",
+          "point2": "食い違うときはプロジェクトのファイルが優先されます。",
+          "create": "ADDOM.md を作成"
+        }
+      },
+      "save": {
+        "button": "保存",
+        "saveNotKeptOut": "ADDOM はこのファイルを git の対象外にできないため、何も書き込んでいません。",
+        "saveTooLarge": "ファイルが 4 MiB を超えているため、何も書き込んでいません。",
+        "saveOutsideFolder": "ファイルがフォルダー外のファイルへのリンクのため、何も書き込んでいません。",
+        "saveNoProject": "このファイルを保存するにはプロジェクトを開いてください。",
+        "saveFailed": "ADDOM はファイルを保存できませんでした。",
+        "saveLinked": "このファイルはシンボリックリンクです。リンク先を直接編集してください。"
+      },
+      "readError": {
+        "outsideFolder": "このファイルはフォルダー外のファイルへのリンクのため、ADDOM は読み込みません。使うにはリンクをファイル本体に置き換えてください。",
+        "tooLarge": "このファイルは 4 MiB を超えているため、ADDOM は読み込みません。ADDOM の外で短くしてください。",
+        "notFile": "この名前のものがファイルではないため、ADDOM は読み込みません。",
+        "unreadable": "ADDOM はこのファイルを読み込めませんでした。"
+      },
+      "conflict": {
+        "showBoth": "両方を表示",
+        "discard": "自分の編集を破棄",
+        "overwrite": "上書き",
+        "byModel": "開いた後にモデルがファイルを変更しました（{{time}}）。あなたの編集は保存されていません。",
+        "outside": "開いた後にディスク上のファイルが変わりました（ADDOM の外で編集、{{time}}）。あなたの編集は保存されていません。"
+      },
+      "deleted": {
+        "discard": "破棄",
+        "create": "再作成",
+        "text": "ファイルは {{time}} に ADDOM の外で削除されました。スレッドは次のメッセージから従わなくなります。未保存の編集はここに残っています。"
+      },
+      "tooBig": "これらのファイルは、このスレッドが圧縮されるまでの余裕の {{share}}% を占めています。編集のたびに全体が再送されます。モデルがあまり使わない詳細は、必要なときに読める別のファイルに移してください。",
+      "footer": {
+        "notOnDisk": "未保存の編集 · ディスクにありません",
+        "unsaved": "未保存の編集",
+        "savedGlobal": "保存しました。スレッドには次のメッセージで反映されます。",
+        "savedProject": "保存しました。このプロジェクトのスレッドには次のメッセージで反映されます。"
+      },
+      "groupAll": "すべてのプロジェクト",
+      "groupProject": "このプロジェクト",
+      "noProject": "ファイルを見るにはプロジェクトを開いてください。",
+      "globalPath": "ADDOM のデータフォルダー",
+      "notCreated": " · 未作成",
+      "deletedSuffix": " · 削除済み",
+      "openInEditor": "エディターで開く",
+      "lineOne": "行",
+      "lines": "行",
+      "tokens": "トークン",
+      "revert": "元に戻す"
     }
   },
   "workspaceRail": {
@@ -2148,78 +3547,114 @@
   },
   "projectEntry": {
     "browserPreviewLimitation": {
-      "title": "Desktop workspace required",
-      "message": "Opening a project requires the Electron workspace bridge. Use the desktop app or an Electron-backed smoke run for this flow."
+      "title": "デスクトップのワークスペースが必要です",
+      "message": "プロジェクトを開くには Electron のワークスペースブリッジが必要です。この操作にはデスクトップアプリか、Electron を使用したスモークテストを利用してください。"
     },
     "clearProjectHistoryDialog": {
-      "title": "Clear project transcript history",
-      "message": "Clear transcript history for project \"{{name}}\"?\n\nThis does not delete project files.",
-      "confirm": "Clear history",
-      "cancel": "Cancel"
+      "title": "プロジェクトの会話履歴を消去",
+      "message": "プロジェクト「{{name}}」の会話履歴を消去しますか？\n\nプロジェクトのファイルは削除されません。",
+      "confirm": "履歴を消去",
+      "cancel": "キャンセル"
     },
     "archiveProjectDialog": {
       "title": "進行中の作業を停止してプロジェクトをアーカイブしますか？",
       "message": "「{{name}}」の進行中の作業を停止してから、プロジェクトをアーカイブへ移動します。",
-      "cancel": "キャンセル"
+      "cancel": "キャンセル",
+      "stopFailedTitle": "プロジェクトをアーカイブできませんでした"
+    },
+    "folderMissing": {
+      "badge": "フォルダーがありません",
+      "title": "このプロジェクトのフォルダーが見つかりません",
+      "locate": "フォルダーを指定",
+      "remove": "プロジェクトを削除",
+      "locateDialogTitle": "プロジェクトフォルダーを指定",
+      "locateFailed": "そのフォルダーは使用できません",
+      "inUse": "そのフォルダーはすでに ADDOM のプロジェクトです。別のフォルダーを選択してください。",
+      "activeWork": "このプロジェクトでは作業が実行中です。停止してからもう一度お試しください。",
+      "notFolder": "存在するフォルダーを選択してください。"
     },
     "removeProjectDialog": {
-      "title": "Remove from ADDOM?",
-      "message": "\"{{name}}\" and all of its ADDOM history, Memory, Artifacts, and recovery data will be removed. Project files are unchanged.",
-      "path": "Folder: {{path}}",
-      "confirm": "Remove from ADDOM",
-      "failureTitle": "Could not remove from ADDOM",
-      "failureMessage": "Nothing was removed from ADDOM. Try again.",
-      "cancel": "Cancel"
+      "title": "ADDOM から削除しますか？",
+      "message": "「{{name}}」と、その ADDOM の履歴、メモリ、成果物、復元データをすべて削除します。プロジェクトのファイルは変更されません。",
+      "path": "フォルダー: {{path}}",
+      "confirm": "ADDOM から削除",
+      "failureTitle": "ADDOM から削除できませんでした",
+      "failureMessage": "ADDOM からは何も削除されませんでした。もう一度お試しください。",
+      "cancel": "キャンセル"
     },
-    "eyebrow": "Workspace",
-    "title": "Open a project",
+    "eyebrow": "ワークスペース",
+    "title": "プロジェクトを開く",
     "newProject": "新しいプロジェクト",
     "newThreadInProject": "{{name}} に新しいスレッド",
-    "openFolder": "Open folder",
+    "openFolder": "フォルダーを開く",
     "projectActions": {
-      "openFolder": "Open folder",
+      "openFolder": "フォルダーを開く",
       "archiveProject": "プロジェクトをアーカイブ",
-      "clearHistory": "Clear history",
-      "removeProject": "Remove from ADDOM",
-      "ariaLabel": "Project actions for {{name}}",
-      "restoreToRecent": "Restore to Recent"
+      "clearHistory": "履歴を消去",
+      "removeProject": "ADDOM から削除",
+      "ariaLabel": "{{name}} のプロジェクト操作",
+      "restoreToRecent": "最近のプロジェクトに戻す"
     },
     "archive": {
-      "title": "Archive",
-      "toggle": "Toggle Archive"
+      "title": "アーカイブ",
+      "toggle": "アーカイブを開閉"
     },
     "projectDisclosure": {
-      "expand": "Expand {{name}}",
-      "collapse": "Collapse {{name}}"
+      "expand": "{{name}} を展開",
+      "collapse": "{{name}} を折りたたむ"
     },
     "recentProjects": {
-      "title": "Recent projects",
-      "description": "Pick up a workspace with its threads and local context.",
+      "title": "最近のプロジェクト",
+      "description": "スレッドやローカルのコンテキストとともに、ワークスペースでの作業を再開します。",
       "projectCount": "{count, plural, other {# プロジェクト}}",
-      "fallbackProjectName": "Project",
-      "recent": "Recent",
-      "threadCount": "{count, plural, other {# thread}}",
-      "open": "Open"
+      "fallbackProjectName": "プロジェクト",
+      "recent": "最近の",
+      "threadCount": "{count, plural, other {# 件のスレッド}}",
+      "open": "開く"
     },
     "empty": {
-      "title": "No recent projects",
-      "description": "Open a folder to start working in the main workspace."
+      "title": "最近のプロジェクトはありません"
     },
     "home": {
+      "providerMissing": "プロバイダーが接続されていません",
       "placeholder": "タスクを記述して作業を開始",
       "noProject": "プロジェクトなし",
       "projectMenu": "対象プロジェクトを選択",
       "start": "タスクを開始",
-      "commandsHint": "コマンド"
+      "recent": "最近",
+      "searchProjects": "プロジェクトを検索",
+      "noProjectsFound": "一致するプロジェクトはありません",
+      "setupLedeTwo": "2 つのステップで準備完了です。",
+      "setupLedeOne": "あと 1 ステップです。",
+      "setupLabel": "セットアップ手順",
+      "stepModelTitle": "モデルを接続",
+      "stepModelBody": "API キー、アカウント、ローカルモデルのいずれかを使います。",
+      "stepModelDone": "モデル接続済み",
+      "stepConnect": "接続",
+      "stepChange": "変更",
+      "stepFolderTitle": "プロジェクトフォルダーを開く",
+      "stepFolderBody": "作業するフォルダーを選びます。",
+      "stepFolderDone": "プロジェクトフォルダー準備完了",
+      "keysLocal": "API キーは暗号化され、このコンピューターに保存されます。"
+    },
+    "search": {
+      "label": "プロジェクトとチャットを検索",
+      "placeholder": "プロジェクトとチャットを検索",
+      "noResults": "一致するプロジェクトやチャットはありません",
+      "clear": "検索をクリア",
+      "noResultsDescription": "検索をクリアして最近のプロジェクトに戻ります。"
+    },
+    "threads": {
+      "loading": "スレッドを読み込み中"
     }
   },
   "agents": {
     "fanoutConfirmation": {
-      "title": "Launch {{count}} agents?",
-      "description": "The orchestrator requested more agents than your {{limit}}-agent confirmation limit.",
-      "stopTurn": "Stop turn",
-      "limit": "Limit to {{count}}",
-      "launch": "Launch {{count}}"
+      "title": "{{count}} 個のエージェントを起動しますか？",
+      "description": "アシスタントが、確認を必要とする上限の {{limit}} 個を超えるエージェントを要求しました。",
+      "stopTurn": "ターンを停止",
+      "limit": "{{count}} 個に制限",
+      "launch": "{{count}} 個を起動"
     }
   },
   "agentNavigator": {
@@ -2227,7 +3662,6 @@
     "close": "エージェントを閉じる",
     "settings": "エージェント設定",
     "sectionActive": "実行中",
-    "sectionDone": "完了 · {{count}}",
     "emptyActive": "実行中のエージェントはありません",
     "emptyThread": "このスレッドにエージェントはありません。",
     "showMore": "他 {{count}} 件を表示",
@@ -2247,19 +3681,36 @@
       "waiting": "待機中",
       "paused": "一時停止",
       "approval_required": "承認が必要",
-      "cancelling": "キャンセル中",
+      "cancelling": "停止中",
       "completed": "完了",
       "failed": "失敗",
-      "cancelled": "キャンセル済み"
+      "cancelled": "停止済み",
+      "cut_off": "上限により終了"
+    },
+    "cutOffLine": {
+      "toolRounds": "ツールラウンドの上限に達したため停止しました。",
+      "costLimit": "コスト上限に達したため停止しました。",
+      "loopGuard": "同じ呼び出しを繰り返していたため停止しました。",
+      "stalled": "プロバイダーが応答しなくなったため停止しました。",
+      "withPartial": "{{stop}}部分的な結果は下にあります。",
+      "withoutPartial": "{{stop}}部分的な結果は書かれていません。",
+      "timeLimit": "制限時間に達したため停止しました。"
     },
     "live": {
       "selected": "{{label}} · {{status}}",
-      "attention": "{{label}} needs attention · {{status}}"
-    }
+      "attention": "{{label}} への対応が必要 · {{status}}"
+    },
+    "sectionFinished": "終了 · {{count}}",
+    "waitingLocalModel": "ローカルモデルが空くのを待っています"
   },
   "agentConversation": {
+    "failed": "このエージェントはタスクを完了できませんでした。詳細を確認してください。",
     "back": "戻る",
+    "backToAgents": "エージェント一覧に戻る",
+    "openFull": "全体表示で開く",
+    "openInPanel": "サイドパネルに表示",
     "rootLabel": "スレッド",
+    "parentLabel": "親",
     "regionLabel": "エージェントの会話",
     "loading": "トランスクリプトを読み込み中…",
     "empty": "トランスクリプトはまだ記録されていません。",
@@ -2279,7 +3730,8 @@
       "failure": "エージェント操作を完了できませんでした。",
       "interrupt": "中断",
       "retry": "再試行",
-      "promote": "プロジェクトスレッドとして続ける"
+      "promote": "プロジェクトスレッドとして続ける",
+      "stopping": "停止中…"
     },
     "origin": {
       "label": "{{role}} から分岐 · ターン {{turn}}",
@@ -2287,6 +3739,23 @@
       "unavailable": "元のエージェントは利用できません",
       "artifacts": "未統合の元アーティファクト {{count}} 件",
       "failure": "元のエージェントを開けませんでした。"
+    },
+    "author": {
+      "orchestrator": "アシスタントから",
+      "agentNamed": "{{name}} から",
+      "agent": "親エージェントから",
+      "system": "ADDOM から"
+    },
+    "usage": "使用量",
+    "fileScope": {
+      "read_only": {
+        "label": "ファイルの読み取りのみ",
+        "description": "このエージェントはプロジェクトのファイルを読み取れますが、変更はできません。"
+      },
+      "staged_changes": {
+        "label": "ファイル変更を提案できます",
+        "description": "このエージェントによるファイル変更は提案として保持され、プロジェクトに直接書き込まれることはありません。"
+      }
     }
   },
   "agentStream": {
@@ -2295,11 +3764,561 @@
     "delegationEchoSuppressed": "委任が完了しました。詳細は Agents を開いてください。"
   },
   "agentTrigger": {
-    "idle": "Agents",
-    "active": "Agents · {{count}} active",
-    "approval": "Agents · needs approval",
-    "failed": "Agents · {{count}} failed",
-    "open": "Open Agents",
-    "close": "Close Agents"
+    "idle": "エージェント",
+    "active": "エージェント · {{count}} 個が稼働中",
+    "approval": "エージェント · 承認が必要",
+    "failed": "エージェント · {{count}} 個が失敗",
+    "cutOff": "エージェント · {{count}} 個が上限で終了"
+  },
+  "chatRecoveryInterrupted": "中断 — アプリが閉じられました",
+  "agentFailureNotice": {
+    "completedWithErrors": "エラーありで完了",
+    "allFailed": "委任されたエージェントは失敗しました。親エージェントは独自の回答を続けました。",
+    "partialFailed": "一部の委任されたエージェントが失敗しました。「エージェント」でエラーを確認してください。",
+    "providerUnavailable": "このプロバイダーは利用できません。ローカルサービスを起動するか、別のプロバイダーを選択してください。",
+    "modelId": "このプロバイダーのモデルID",
+    "localUnavailable": "{{endpoint}} の {{provider}} に接続できません。サービスを起動するか、このロールのプロバイダーを変更してください。"
+  },
+  "agentSetup": {
+    "openSettings": "エージェントを設定",
+    "empty": "エージェントのロールを追加するか、テンプレートから始めてください。",
+    "starter": "テンプレートから始める",
+    "reviewer": "レビュアー",
+    "tester": "テスター",
+    "architect": "アーキテクト",
+    "name": "ロール名",
+    "description": "継続的な指示を設定し、エージェントのロールを管理します。",
+    "roles": "ロール数：{{total}}"
+  },
+  "editorBundledFeatures": "組み込みのエディター機能を利用できます。オプションのTypeScriptサービスはインストールされていません。",
+  "attachmentPreviewUnavailable": "プレビューは利用できません。",
+  "contextSafety": {
+    "overflowKnown": "この会話はモデルの{{limit}}トークンの上限を超えています。再試行する前に圧縮するか、新しい会話を開始してください。",
+    "overflowUnknown": "この会話はモデルのコンテキスト上限を超えています。再試行する前に圧縮するか、新しい会話を開始してください。",
+    "toolsUnavailable": "このモデルはプロジェクトのツールを使用できません。実行モードは会話の内容だけで回答します。",
+    "toolsUnverified": "ツール対応は未確認です。実行モードはファイルを読まずに回答する場合があります。",
+    "accountOverhead": "会話履歴、指示、ツールを含みます。圧縮すると古い履歴は減りますが、指示とツールは毎ターン領域を使用します。",
+    "partialResponse": "途中までの応答",
+    "retryingIn": "{{seconds}} 秒後に再接続（{{attempts}} 回中 {{attempt}} 回目）",
+    "waitingForNetwork": "ネットワークに接続できません。{{seconds}} 秒後に再試行します",
+    "nothingToCompact": "圧縮できる以前のメッセージはまだありません。",
+    "compactThread": "会話を圧縮",
+    "localBudgetStopped": "ADDOM は送信前にこのリクエストを停止しました。",
+    "localBudgetCounts": "入力予算: {{input}} / {{limit}} トークン。",
+    "compactionPoint": "ウィンドウの約 {{percent}}% に達すると、古いメッセージが要約されます。",
+    "exceedsWindow": "この会話は選択したモデルのウィンドウを超えています。送信前に圧縮してください。",
+    "localCompactionResult": "過去のメッセージ{{total}}件を要約しました。推定トークン数: {{before}} → {{after}}。",
+    "noReduction": "圧縮してもこのコンテキストは小さくならないため、既存の履歴を保持しました。",
+    "connectionClosed": "応答が完了する前にモデルとの接続が切れました。少し待ってから、もう一度お試しください。",
+    "toolRoundLimit": "このターンはツール実行の上限（{{count}}回）に達しました。完了した操作とファイルの変更は保持されています。「続行」を選ぶと、保存されたコンテキストから再開できます。",
+    "unverifiedExecution": "モデルは対応するツール結果のない操作を報告しました。詳細を確認し、再試行してください。",
+    "repeatedToolFailure": "同じ操作が繰り返し失敗したため、このターンは停止しました。詳細を確認し、再試行してください。",
+    "providerFailure": "モデルはこのターンを完了できませんでした。詳細を確認し、再試行してください。",
+    "providerBilling": "このリクエストに使えるプロバイダーアカウントのクレジットが残っていません。プロバイダーでクレジットを追加するか、別のプロバイダーまたはモデルを選んでから、もう一度送信してください。",
+    "accountPlanLimit": "OpenAI アカウントがプランの利用上限に達しました。上限がリセットされた後に再試行してください。",
+    "accountPlanLimitReset": "プロバイダーからのリセット情報: {{reset}}",
+    "openrouterClassifierRoute": "この OpenRouter モデルは安全性分類器で、チャットモデルではありません。別のモデルを選んでから、もう一度送信してください。",
+    "openrouterNoTextOutput": "この OpenRouter モデルはプレーンテキストの応答を返さないため、チャットのターンを実行できません。別のモデルを選んでから、もう一度送信してください。",
+    "repeatedToolLoop": "モデルが進展のないまま同じ操作を繰り返したため、このターンを停止しました。完了した操作は保持されています。依頼を言い換えるか別のモデルを選んでから、もう一度送信してください。",
+    "compactionHelp": "このサイズに達すると、古いメッセージが要約されます。",
+    "compactionHelpPrice": "上位の料金帯に入る前、このサイズに達すると、古いメッセージが要約されます。",
+    "compactionRateLimit": {
+      "stopped": "プロバイダーのレート制限により圧縮を停止しました。会話はそのまま保持されています。",
+      "retryAt": "プロバイダーは {{time}} 以降の再試行を許可しています。",
+      "retryNow": "プロバイダーの待機時間は過ぎました。今すぐ再試行してください。",
+      "retrySoon": "しばらく待ってから再試行してください。"
+    },
+    "compactionFailure": {
+      "default": "コンパクションを完了できませんでした。既存の会話はそのまま保持されています。",
+      "compaction_stalled": "要約モデルから 5 分間何も送られてこなかったため、コンパクションを停止しました。保存済みの会話は保持されています。",
+      "context_checkpoint_read_failed": "保存済みの要約を読み込めませんでした。保存済みの会話は保持されています。",
+      "checkpoint_rebuild_no_progress": "置き換え用の要約では保存済みの会話を縮小できませんでした。保存済みの会話は保持されています。",
+      "compaction_no_progress": "これ以上会話をコンパクションできません。前回以降、新しい記録がありません。",
+      "summary_route_unavailable": "選択したコンパクションのルートは利用できません。既存の会話はそのまま保持されています。",
+      "summary_provider_failed": "会話の要約中にプロバイダーがエラーを返しました。保存済みの会話は保持されています。もう一度お試しください。",
+      "summary_template_missing": "モデルが要約を所定の形式で書きませんでした。保存済みの会話は保持されています。もう一度試すか、別のモデルに切り替えてください。",
+      "summary_completion_unverified": "モデルが要約を書き終えませんでした。保存済みの会話は保持されています。もう一度試すか、別のモデルに切り替えてください。",
+      "summary_input_exceeds_window": "要約する会話は短くしてもこのモデルの入力ウィンドウに収まりません。より大きいウィンドウのモデルを選んでください。",
+      "summary_limits_unavailable": "このモデルには要約を書く余地がありません。より大きいウィンドウのモデルを選んでください。",
+      "context_source_pending": "この会話のステップがまだ実行中だったため、コンパクションを完了できませんでした。終了後にもう一度お試しください。",
+      "context_checkpoint_conflict": "この会話の別のコンパクションが先に完了しました。もう一度お試しください。",
+      "context_plan_changed": "コンパクション中に会話が変更されました。もう一度お試しください。",
+      "incomplete_tool_batch": "保存済みのツール呼び出しに結果が保存されていないため、会話を組み立てられませんでした。",
+      "context_checkpoint_operation_failed": "内部エラーによりコンパクションを停止しました。保存済みの会話は保持されています。",
+      "required_context_exceeds_window": "必須の指示、現在のリクエスト、必要な記録済みの事実がこのモデルの入力ウィンドウに収まりません。",
+      "recent_context_exceeds_window": "最近の会話がこのモデルの入力ウィンドウに収まりません。",
+      "context_source_gaps": "必要な過去の記録が欠けているため、コンパクションを安全に完了できませんでした。",
+      "native_tool_reasoning_missing": "以前のツール呼び出しに必要なプロバイダーの推論が保存されていません。この会話でプロバイダーを切り替えるか、新しい会話を始めてください。再試行しても復元できません。",
+      "native_tool_capture_invalid": "保存済みのプロバイダーの推論を検証できませんでした。プロバイダーを切り替えるか、新しい会話を始めてください。再試行しても修復できません。",
+      "native_tool_part_unsupported": "このプロバイダーは ADDOM が安全に再生できない履歴部分を返しました。プロバイダーを切り替えるか、新しい会話を始めてください。"
+    },
+    "replyRefused": "プロバイダーがこの回答を拒否したため、テキストを削除しました。メッセージを言い換えるか、別のモデルを選んでください。",
+    "replyRefusedLeftOut": "以降のリクエストにこのメッセージは含まれません。",
+    "turnFailure": {
+      "model_unavailable": "このモデルは利用できません。別のモデルを選んで、もう一度送信してください。",
+      "key_rejected": "プロバイダーが API キーまたはサインインを受け付けませんでした。設定 › プロバイダーで確認してから、再試行してください。",
+      "rate_limited": "プロバイダーのリクエスト上限に達しました。時間をおいて再試行するか、別のモデルを選んでください。",
+      "provider_down": "現在、プロバイダー側で問題が発生しています。少し待ってから再試行するか、別のモデルを選んでください。",
+      "model_silent": "モデルが応答しなくなりました。再試行するか、別のモデルを選んでください。",
+      "local_server_off": "ローカルモデルのサーバーが起動していません。Ollama または LM Studio を起動してから、再試行してください。",
+      "addom_storage_failed": "ADDOM はこのターンを保存できなかったため、停止しました。モデルやキーが原因ではありません。詳細を確認し、再試行してください。",
+      "network_unreachable": "ADDOM はプロバイダーに接続できませんでした。インターネット接続を確認してから、再試行してください。",
+      "missing_api_key": "このプロバイダーの API キーが保存されていません。設定 › プロバイダーで追加してから、再試行してください。",
+      "chatgpt_plan_sign_in_required": "ChatGPT にサインインしていません。設定 › プロバイダーでサインインしてから、再試行してください。",
+      "project_folder_missing": "このプロジェクトのフォルダーが見つかりません。フォルダーの場所を指定するか、プロジェクトを削除してください。",
+      "stream_setup_failed": "ADDOM はこのターンを開始できませんでした。再試行してください。",
+      "model_capability_probe_failed": "このモデルがツールを使えるか確認できなかったため、何も送信していません。再試行するか、別のモデルを選んでください。",
+      "model_delegation_unsupported": "このモデルはエージェントを利用できません。別のモデルを選んで、もう一度送信してください。",
+      "no_output": "モデルは回答せずに終了しました。再試行するか、別のモデルを選んでください。",
+      "textual_tool_call": "モデルが操作をただのテキストとして書いたため、ADDOM は実行しませんでした。再試行するか、別のモデルを選んでください。",
+      "attachment_unreadable": "ADDOM は添付ファイルを読み取れませんでした。もう一度添付するか、添付せずに送信してください。"
+    }
+  },
+  "turnEndNotification": {
+    "finished": "ADDOMの作業が完了しました",
+    "failed": "エラーのためADDOMが停止しました",
+    "question": "ADDOMから質問があります"
+  },
+  "approvalAttention": {
+    "runCommand": "実行: {{command}}",
+    "useFile": "{{path}} を使用",
+    "useTool": "{{tool}} を使用",
+    "useGenericTool": "ツールを使用",
+    "otherThread": "別のスレッド",
+    "heading": "承認が必要です",
+    "systemTitle": "ADDOM があなたの承認を待っています",
+    "review": "確認",
+    "dismiss": "承認の通知を閉じる",
+    "waiting": "承認待ち: {{count}}"
+  },
+  "costUsage": {
+    "details": "ターンの詳細",
+    "tokens": "{{tokens}}トークン",
+    "preTurnCompactionFirst": "送信前：まずコンテキストを要約し、その後で推定を更新します",
+    "input": "入力：{{tokens}}",
+    "output": "出力：{{tokens}}",
+    "estimatedCost": "推定費用：{{cost}}",
+    "partialCost": "一部の推定費用：{{cost}}",
+    "included": "プランに含まれます",
+    "unavailable": "費用情報なし",
+    "local": "ローカル、料金なし",
+    "accountIncluded": "アカウントでログインしたターンはプランに含まれます",
+    "apiUsage": "APIの使用量",
+    "accountUsage": "アカウントプランの使用量",
+    "localUsage": "ローカルの使用量",
+    "unknownUsage": "接続情報なし",
+    "byAgentModel": "エージェントとモデル別",
+    "mainChat": "メインチャット",
+    "delegatedAgents": "委任したエージェント",
+    "rows": {
+      "input": "入力",
+      "cacheRead": "キャッシュ読み取り",
+      "cacheWrite": "キャッシュ書き込み",
+      "output": "出力",
+      "total": "合計トークン",
+      "cost": "費用",
+      "estimatedCost": "推定費用",
+      "partialCost": "一部の推定費用",
+      "notAvailable": "情報なし",
+      "estimate": "送信前の推定",
+      "estimateWithCompaction": "送信前の推定（要約を含む）"
+    }
+  },
+  "composerReferences": {
+    "removeRole": "{{name}} の役割を削除",
+    "picker": "プロジェクトファイルとエージェントの役割",
+    "files": "プロジェクトファイル",
+    "roles": "エージェントの役割",
+    "noMatches": "一致するファイルや役割はありません。",
+    "attachUnavailable": "選択したモデルではファイルを添付できません。",
+    "attachError": "ファイルを添付できませんでした。下書きは保持されています。",
+    "largeDraft": "大きな下書き：約 {{tokens}} トークンです。コンテキストウィンドウの大部分を使用する場合があります。",
+    "attachDraft": "下書きをファイルとして添付",
+    "editorTooLarge": "このファイルはエディターの上限 2 MB を超えています。システムのアプリで開いてください。",
+    "editorNotText": "このファイルはバイナリか有効な UTF-8 テキストではないため、エディターでは編集用に開きません。システムのアプリで開くか、別のエンコードのテキストであれば UTF-8 に変換してください。",
+    "openExternal": "システムのアプリで開く",
+    "externalOpenError": "このファイルを開けませんでした。システムのアプリで開けるのはテキスト文書、画像、PDF、音声、動画のみです。",
+    "sensitiveFileTitle": "機密情報を含む可能性があるファイルを添付しますか？",
+    "sensitiveFileDescription": "{{filePath}} には秘密情報や非公開の設定が含まれている可能性があります。このメッセージを送信すると、ファイルの全内容が {{provider}} を通じて {{model}} に送信されます。その内容を共有する意図がある場合にのみ添付してください。",
+    "sensitiveFileConfirm": "ファイルを添付",
+    "unsupportedFiles": "{{model}} がこの形式に対応していないため、ファイルは添付されませんでした。対応するファイルまたは別のモデルを選んでください。",
+    "rejectedEmpty": "{{fileName}} は空のファイルのため添付されませんでした。",
+    "rejectedTextTooLarge": "{{fileName}} はテキスト添付の上限 {{limit}} KiB を超えているため添付されませんでした。",
+    "rejectedTooLarge": "{{fileName}} は添付ファイルの上限 {{limit}} MB を超えているため添付されませんでした。",
+    "rejectedImagesDisabled": "{{model}} は画像を受け付けないため、{{fileName}} は添付されませんでした。",
+    "rejectedImageUndecodable": "{{fileName}} は画像として読み込めなかったため添付されませんでした。",
+    "rejectedImageTooLarge": "{{fileName}} は {{width}}×{{height}} px のため添付されませんでした。{{model}} の上限は 1 辺 {{limit}} px です。",
+    "rejectedFormat": "{{model}} がこの形式に対応していないため、{{fileName}} は添付されませんでした。",
+    "imageDownscaled": "{{model}} の上限 {{limit}} px に合わせて、{{fileName}} を {{width}}×{{height}} から {{toWidth}}×{{toHeight}} px に縮小しました。",
+    "selectedRoleMissing": "選択したエージェントの役割は利用できなくなりました。削除するか、別の役割を選択してください。",
+    "selectedRoleInstructionMissing": "選択したエージェントへの指示を入力してください。",
+    "storageLimit": "この下書きは大きすぎるため送信できません。書式を含むメッセージの上限は {{limit}} 文字です。短くするか、複数のメッセージに分割してください。下書きは保持されています。",
+    "contextLimit": "この下書きは約 {{tokens}} トークンで、モデルのコンテキストウィンドウ（{{limit}} トークン）を超えています。短くするか、複数のメッセージに分割してください。下書きは保持されています。",
+    "textAttachmentLimit": "テキスト添付の上限は {{limit}} KiB です。",
+    "draftStorageTitle": "下書きを保存できませんでした",
+    "draftStorageError": "ADDOM は再読み込み用にこの下書きを保存できませんでした。このウィンドウを開いたままにして、再起動する前にテキストをファイルにコピーしてください。",
+    "requestImageInvalid": "{{fileName}}を画像として読み取れなかったため、リクエストを送信しませんでした。再試行する前にファイルを削除するか置き換えてください。",
+    "requestImageTooLarge": "{{fileName}}を各辺{{limit}} pxの上限に縮小できなかったため、リクエストを送信しませんでした。再試行する前にファイルを削除するか置き換えてください。",
+    "requestImagesResized": "{{model}} 向けに画像{{count}}枚を縮小しました（最大 {{limit}} px）。",
+    "requestImagesOptimized": "画像{{count}}枚を{{model}}向けに最適化し、画像とリクエストのサイズ制限内に収めました。",
+    "requestImageByteLimit": "エンコード後の画像を{{limit}} MBの制限内に収められなかったため、リクエストを送信しませんでした。より小さい画像を使用してください。",
+    "requestByteLimit": "リクエストが{{limit}} MBを超えているため、送信しませんでした。会話を短くするか、新しい会話を開始してください。"
+  },
+  "uiLabels": {
+    "provider": "プロバイダー",
+    "model": "モデル",
+    "chat": "チャット",
+    "editor": "エディター",
+    "settings": "設定",
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "元に戻す",
+    "close": "閉じる",
+    "artifacts": "成果物",
+    "memory": "メモリ",
+    "pages": "ページ"
+  },
+  "agentQuickMenu": {
+    "title": "エージェント",
+    "refresh": "設定からエージェントの役割を更新",
+    "single": "1 つのロール",
+    "singleHint": "ロールを選ぶとメッセージでメンションします。",
+    "fanout": "複数のロール",
+    "fanoutHint": "複数のロールを選び、メンションを挿入すると並行して実行します。",
+    "loading": "エージェントの役割を読み込み中...",
+    "write": "書き込み",
+    "selected": "選択済み",
+    "showingFirst": "最初の{{count}}件の役割を表示しています。",
+    "selectedOne": "{{count}}件の役割を選択済み",
+    "selectedOther": "{{count}}件の役割を選択済み",
+    "clear": "クリア",
+    "insert": "メンションを挿入",
+    "delegationOff": "エージェントへの委任がオフのため、エージェントは開始されません。",
+    "openAgentSettings": "エージェント設定を開く",
+    "noRoles": "エージェントロールはまだありません。アシスタントは自分でヘルパーを起動できます。ロールではモデル、ツール、指示を設定します。",
+    "setUpRoles": "ロールを設定"
+  },
+  "toolApprovalPolicy": {
+    "browser": {
+      "warnings": {
+        "blocked": "ADDOM はこのアドレスをブロックします。開くのが安全でないネットワーク上の場所を指しています。",
+        "recording": "録画が止まるまでブラウザーの動画を記録します。"
+      }
+    },
+    "runCommand": {
+      "warnings": {
+        "hostFullAccess": "このコマンドはプロジェクトの外に及ぶため、ADDOM は実行前に確認します。",
+        "packageDownload": "{{package}} をパッケージレジストリからダウンロードして実行する可能性があります。このプロジェクトにはインストールされていません。",
+        "packageCache": "{{package}} をパッケージキャッシュから実行します。このプロジェクトにはインストールされていません。",
+        "strictEgressUnsupported": "インストール中のネットワークアクセスのブロックが求められていますが、この環境では強制できません。"
+      }
+    }
+  },
+  "backgroundJobsNotice": {
+    "unknownProgram": "コマンド",
+    "more": "{count, plural, one {ほかに # 件のコマンド} other {ほかに # 件のコマンド}}。すべて [コマンド] パネルで確認できます。",
+    "moreInThreads": "{others, plural, one {ほかの # 件の会話に} other {ほかの # 件の会話に}}、さらに {count, plural, one {# 件のコマンド} other {# 件のコマンド}}。すべて [コマンド] パネルで確認できます。"
+  },
+  "backgroundJobsQuit": {
+    "title": "コマンドがまだ実行中です",
+    "message": "ADDOM で開始したコマンドがまだ実行中です。終了する前に停止しますか、それとも実行したままにしますか？実行したままのコマンドは、次回 ADDOM を開いたときに再び一覧表示されます。",
+    "cancel": "キャンセル",
+    "leave": "実行したまま終了",
+    "stop": "すべて停止して終了",
+    "stillRunningTitle": "一部のコマンドがまだ実行中です",
+    "stillRunningMessage": "これらのバックグラウンドコマンドを停止できなかったため、ADDOM は開いたままです。[コマンド] パネルで停止するか、実行したまま再度終了してください。",
+    "uncheckedTitle": "ADDOM はバックグラウンドコマンドを確認できませんでした",
+    "uncheckedMessage": "エージェントのバックグラウンドコマンドがまだ実行中の可能性があります。このまま終了するか、キャンセルして少ししてから再試行してください。",
+    "quitAnyway": "このまま終了",
+    "unconfirmedTitle": "ADDOM はコマンドの停止を確認できませんでした",
+    "unconfirmedMessage": "ADDOM はこれらのバックグラウンドコマンドに停止を要求しましたが、結果を確認できませんでした。ADDOM は終了し、まだ実行中のコマンドを次回開いたときに再び一覧表示します。"
+  },
+  "liveUi": {
+    "noKeysConfigured": "接続済みのプロバイダーはありません",
+    "genericAdapter": "このモデルは汎用の互換性プロファイルを使用します。",
+    "reviewTerms": "プロバイダーの利用規約を確認",
+    "termsReviewNeeded": "利用規約の確認が必要",
+    "liveCatalog": "最新のカタログ",
+    "builtinCatalog": "内蔵カタログ",
+    "missingDependency": "必要なプログラムが見つからない可能性があります。",
+    "sandbox": "隔離環境",
+    "host": "このコンピューター",
+    "hostFallback": "このコンピューターでの実行",
+    "elevated": "管理者権限",
+    "attachment": "添付ファイル",
+    "removeAttachment": "添付ファイルを削除",
+    "removeAttachmentNamed": "{{name}}を削除",
+    "advancedEditor": "高度なコードエディター",
+    "editorShortcuts": "{{mod}}+I: AI の提案 · Alt+→ で採用",
+    "apply": "適用",
+    "markdownPreview": "Markdown プレビュー",
+    "showEditor": "エディターを表示",
+    "hideEditor": "エディターを非表示",
+    "localImageUnavailable": "ローカル画像のプレビューにはまだ対応していません。",
+    "markdownImage": "Markdown の画像"
+  },
+  "browserPreview": {
+    "agentControl": {
+      "message": "ADDOM がこのページを操作しています",
+      "stop": "停止"
+    },
+    "title": "ブラウザー",
+    "toggle": "ブラウザー",
+    "back": "戻る",
+    "forward": "進む",
+    "reload": "再読み込み",
+    "stop": "読み込みを中止",
+    "newTab": "新しいタブ",
+    "address": "ページのアドレス",
+    "addressPlaceholder": "アドレスを入力 (例: localhost:5173)",
+    "pageSize": "ページサイズ: {{size}}、{{percent}}% で表示",
+    "pageSizeMenu": "ページサイズ",
+    "presets": {
+      "fit": "パネルに合わせる",
+      "desktop": "デスクトップ",
+      "laptop": "ノート PC",
+      "tablet": "タブレット",
+      "phone": "スマートフォン"
+    },
+    "openExternal": "ブラウザーで開く",
+    "pageMenu": "ページの操作",
+    "copyAddress": "ページのアドレスをコピー",
+    "attachScreenshot": "スクリーンショットをメッセージに追加",
+    "saveScreenshot": "スクリーンショットを保存…",
+    "openFile": "HTML ファイルを開く…",
+    "page": "Web ページ",
+    "pageTitled": "Web ページ: {{title}}",
+    "keyboardHint": "キー入力はページに送られます。F6 でアドレスバーに移動します。",
+    "emptyTitle": "ページが開かれていません",
+    "emptyBody": "上にアドレスを入力するか、エージェントにページを開くよう依頼してください。あなたとエージェントは同じページを見て操作します。",
+    "errors": {
+      "blocked": "このアドレスはブラウザーで開けません。",
+      "generic": "ページを開けませんでした: {{message}}",
+      "cantConnect": "このアドレスに接続できません。サーバーが停止した可能性があります。",
+      "cantConnectHost": "{{host}} に接続できません。サーバーが停止した可能性があります。",
+      "edit": "テキスト操作を完了できませんでした。テキストを選択し直して、もう一度お試しください。",
+      "tabsNotSaved": "ブラウザーのタブを保存できなかったため、新しいタブは開かれませんでした。",
+      "blockedSite": "このサイトはブラウザ設定でブロックされています。"
+    },
+    "settings": "ブラウザ設定…",
+    "deleteData": {
+      "menu": "閲覧データを削除…",
+      "title": "閲覧データを削除しますか？",
+      "message": "すべてのスレッドのブラウザから、Cookie、サイトデータ、キャッシュされたファイル、ページ履歴が削除されます。サイトからはサインアウトされます。開いているページはそのままです。この操作は元に戻せません。",
+      "confirm": "削除",
+      "cancel": "キャンセル",
+      "failedTitle": "閲覧データを削除できませんでした",
+      "failed": "ブラウザがデータを削除できませんでした。もう一度お試しください。"
+    },
+    "blankTitle": "新しいページ",
+    "newPageFailed": "新しいページを開けませんでした",
+    "requests": {
+      "leaveDetail": "変更内容が保存されない可能性があります。",
+      "leaveTitle": "このページを離れますか？",
+      "leave": "離れる",
+      "stay": "とどまる",
+      "thisPage": "このページ",
+      "ok": "OK",
+      "saveQuestion": "{{name}} を保存しますか？",
+      "save": "保存",
+      "dontSave": "保存しない",
+      "saving": "{{name}} を保存しています…",
+      "saved": "{{name}} を保存しました",
+      "failed": "{{name}} を保存できませんでした",
+      "showInFolder": "フォルダーに表示",
+      "downloads": "ダウンロード",
+      "clearList": "一覧を消去"
+    }
+  },
+  "agentDelegationNotice": {
+    "delegating": "{count, plural, other {# 個のエージェントに委任中}}",
+    "subagents": "サブエージェント: {{step}}",
+    "subagentsUsed": "サブエージェント: {{limit}} 中 {{used}} 使用",
+    "effortLowered": "{count, plural, other {# 個のエージェントの推論量を下げました}}",
+    "change": "変更",
+    "changeHint": "エージェント設定を開きます。変更は次のリクエストから適用されます。"
+  },
+  "chartBlock": {
+    "drawing": "グラフを描画中…",
+    "invalid": "このグラフは描画できません（{{reason}}）。",
+    "showData": "データ",
+    "showChart": "グラフ",
+    "copyData": "データをコピー",
+    "copied": "コピーしました",
+    "copyFailed": "コピーに失敗しました",
+    "ariaName": "グラフ: {{title}}",
+    "explore": "グラフの値。矢印キーで各値を読み上げます。",
+    "columnLabel": "ラベル",
+    "columnValue": "値",
+    "columnSize": "サイズ",
+    "columnGroup": "グループ",
+    "columnChange": "変化"
+  },
+  "mockupBlock": {
+    "drawing": "モックアップを描画中…",
+    "untitled": "モックアップ",
+    "showCode": "コード",
+    "showMockup": "モックアップ",
+    "copyCode": "コードをコピー",
+    "stuck": "このモックアップは応答しなくなったため、閉じられました。",
+    "runAgain": "もう一度実行"
+  },
+  "answerContent": {
+    "table": "表",
+    "expand": "表を拡大",
+    "copy": "表をコピー",
+    "markdown": "Markdown としてコピー",
+    "spreadsheet": "表計算用にコピー",
+    "diagram": "図を拡大",
+    "wrap": "行を折り返す",
+    "close": "閉じる"
+  },
+  "markdownDiagram": {
+    "title": "Mermaid 図",
+    "showCode": "コードを表示",
+    "showDiagram": "図を表示"
+  },
+  "markdownAlert": {
+    "note": "注記",
+    "tip": "ヒント",
+    "important": "重要",
+    "warning": "警告",
+    "caution": "注意"
+  },
+  "taskList": {
+    "label": "タスクリスト",
+    "notes": "メモ",
+    "count": "タスク {{done}}/{{total}}",
+    "showNotes": "メモを表示 ({{count}})",
+    "notesScope": "このスレッド · {{count}}",
+    "noNotes": "このスレッドにメモはありません。",
+    "clearNotes": "メモをすべて削除",
+    "deleteNote": "メモを削除",
+    "earlierNotes": "以前のメモ",
+    "earlierNotesHint": "アシスタントが置き換えた、または削除したメモです。表示されるのはあなただけで、アシスタントは現在のメモを使います。",
+    "replacedAt": "置き換え: {{time}}",
+    "status": {
+      "completed": "完了",
+      "in_progress": "進行中",
+      "pending": "未着手"
+    },
+    "commandsRunning": "{count, plural, other {# 件のコマンドを実行中}}"
+  },
+  "startupNotices": {
+    "dismiss": "通知を閉じる",
+    "openFile": "ファイルを開く",
+    "ignored": {
+      "title": "advanced.toml は無視されました",
+      "body": "修正されるまで既定値が使われます。",
+      "showErrors": "すべてのエラーを表示 ({{total}})",
+      "hideErrors": "エラーを隠す",
+      "unknownKey": "不明なキー"
+    },
+    "security": {
+      "title": "ADDOM の外でセキュリティ設定が変更されました",
+      "keep": "このままにする",
+      "body": "{{file}}: {{fields}}。",
+      "bodyMore": "{{file}}: {{fields}} ほか {{extra}} 件。",
+      "bodyUnnamed": "{{file}} が ADDOM の最後の保存内容と一致しなくなりました。"
+    }
+  },
+  "panelLauncher": {
+    "add": "パネルで開く",
+    "shellsRunning": "{count, plural, other {# 個のシェルを実行中}}",
+    "agents": {
+      "active": "{count, plural, other {# 件実行中}}",
+      "approval": "承認が必要",
+      "failed": "{count, plural, other {# 件失敗}}",
+      "cutOff": "{count, plural, other {# 件中断}}",
+      "finished": "{count, plural, other {# 件完了}}"
+    },
+    "aiUsingShell": "AI が使用中",
+    "openShell": "新しいシェル",
+    "newPage": "新しいページ",
+    "openPage": "ページを開く",
+    "planReview": "レビュー中",
+    "earlierNotes": "以前のメモ",
+    "thisThread": "このスレッド",
+    "tools": "ツール",
+    "openField": "検索または URL を入力",
+    "threadEmptyShort": "変更、メモ、コマンドがここに表示されます。",
+    "planSteps": "{total} ステップ中 {done}",
+    "files": "{count, plural, other {# ファイル}}",
+    "running": "{count, plural, other {# 件実行中}}",
+    "git": "Git",
+    "pageLimit": "{count, plural, other {最大 # ページ}}"
+  },
+  "shortcuts": {
+    "title": "キーボードショートカット",
+    "searchPlaceholder": "ショートカットを検索...",
+    "close": "閉じる",
+    "or": "または",
+    "empty": "一致するショートカットはありません。",
+    "areas": {
+      "app": "アプリ",
+      "composer": "入力欄",
+      "chat": "チャット",
+      "browser": "ブラウザー",
+      "editor": "エディター",
+      "terminal": "ターミナル"
+    },
+    "items": {
+      "app": {
+        "commandPalette": "コマンドパレットを開く",
+        "shortcuts": "キーボードショートカットを表示",
+        "focusComposer": "チャットの入力欄へ移動",
+        "openTerminal": "スレッドのターミナルを開く",
+        "toggleProjects": "プロジェクト一覧の表示/非表示",
+        "toggleSidePanel": "サイドパネルの表示/非表示",
+        "zoomIn": "拡大",
+        "zoomOut": "縮小",
+        "zoomReset": "ズームをリセット"
+      },
+      "composer": {
+        "send": "メッセージを送信",
+        "newLine": "改行",
+        "queue": "ターン中にメッセージをキューに入れる",
+        "recall": "最後のメッセージを呼び出す",
+        "stop": "ターンを停止（2 回押す）",
+        "nextMode": "次の入力モード",
+        "menus": "@ と / のメニューで移動して選択"
+      },
+      "chat": {
+        "approve": "要求を承認",
+        "deny": "要求を拒否",
+        "contextMenu": "メッセージのメニューを開く",
+        "closeTab": "選択したタブを閉じる",
+        "moveTab": "選択したタブを移動",
+        "findNext": "次または前の一致"
+      },
+      "browser": {
+        "focusAddress": "アドレスバーへ移動"
+      },
+      "editor": {
+        "save": "ファイルを保存",
+        "quickOpen": "名前でファイルを開く",
+        "searchProject": "プロジェクトを検索",
+        "openToSide": "ファイルを横に開く",
+        "reopenTab": "閉じたタブを再び開く",
+        "format": "ドキュメントを整形",
+        "markdownPreview": "Markdown プレビューを切り替え",
+        "suggest": "インライン候補を求める",
+        "acceptSuggestion": "候補の一部を受け入れる",
+        "wordWrap": "折り返しを切り替え",
+        "moveTab": "選択したタブを移動",
+        "closeTab": "選択したタブを閉じる"
+      },
+      "terminal": {
+        "cutSelection": "選択範囲を切り取り",
+        "copySelection": "選択範囲をコピー",
+        "pasteClipboard": "貼り付け",
+        "find": "ターミナル内を検索",
+        "clear": "ターミナルをクリア",
+        "newTerminal": "新しいターミナル",
+        "closeTerminal": "ターミナルを閉じる",
+        "previousSession": "前のターミナル",
+        "nextSession": "次のターミナル"
+      }
+    }
   }
 }

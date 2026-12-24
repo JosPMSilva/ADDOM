@@ -65,7 +65,7 @@ test.after(() => {
   try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
 })
 
-test('recovered background completion enables next-turn previous_response_id and keeps system instructions', (t) => {
+test('recovered background completion remains saved while the next user turn rebuilds history', (t) => {
   try {
     const fixture = createFixture('recovered-previous-response')
     const toolsetHash = 'tool-hash-1'
@@ -172,9 +172,10 @@ test('recovered background completion enables next-turn previous_response_id and
 
   assert.deepEqual(reduced.messages, [
     { role: 'system', content: 'You are ADDOM.' },
+    { role: 'assistant', content: 'Recovered answer content.' },
     { role: 'user', content: 'What changed since last turn?' },
   ])
-    assert.equal(reduced.openAIContext.previousResponseId, 'resp_prev_1')
+    assert.equal(reduced.openAIContext.previousResponseId, '')
   } catch (err) {
     if (isNativeDbLoadError(err)) {
       t.skip('better-sqlite3 native binding is unavailable for this Node runtime')
@@ -244,6 +245,7 @@ test('conversation-state mode is exclusive and suppresses previous_response_id i
     continuitySignature: 'sig-3',
     chainValid: true,
     chainInvalidReason: '',
+    storeEnabled: true,
   })
 
   const continuation = resolveOpenAIThreadContinuation({

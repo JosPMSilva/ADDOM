@@ -23,14 +23,32 @@ Attachments let you include image or file inputs in prompts, with independent ca
 - If images are blocked but files are allowed, attach remains available for files.
 - Unsupported pending items are blocked at send-time with clear notices.
 
-### 3. Understand Local Fallback Extraction
+### 3. Read PDFs
+
+Routes with native PDF input keep using it. On other routes, ADDOM extracts
+text locally without a separate installation. The selected model receives
+small extracts in the message. Larger documents stay in the thread and the
+model can use `read_source` to search or read a page. Ask for a page number
+or a phrase to narrow the read. A cloud model receives the text it reads.
+
+For a scan, chart or table layout, use a vision model with file tools and
+ask it to inspect a specific page. ADDOM renders that page locally when the
+model requests it. A cloud model receives the page image, including anything
+visible in the margins. The model can request the page again later.
+
+Pages without text are flagged. A text-only model needs a searchable copy
+to read them. For a password-protected PDF, attach an unlocked copy. Without
+file tools, local extraction can send only complete text that fits the message
+budget.
+
+### 4. Understand Local Fallback Extraction for Other Formats
 
 Local text extraction exists as an advanced runtime capability, but the current
 Settings interface does not expose a control for enabling it. When the profile has
 the capability enabled and its runtime is ready, supported files can be converted to
 bounded text for models without native file input.
 
-### 4. Runtime Dependency (MarkItDown)
+### 5. Runtime Dependency (MarkItDown)
 - Windows:
   - `py -m pip install --user markitdown`
 - macOS/Linux:
@@ -38,8 +56,7 @@ bounded text for models without native file input.
 - Verify:
   - `python -c "import markitdown; print('ok')"`
 
-### 5. Supported Fallback File Types
-- `.pdf`
+### 6. Supported MarkItDown File Types
 - `.docx`
 - `.pptx`
 - `.xlsx`
@@ -50,7 +67,7 @@ bounded text for models without native file input.
 - `.html`
 - `.xml`
 
-## Fallback Limits
+## MarkItDown Limits
 - Mode: fallback only.
 - Max chars per attachment: 12,000 (default).
 - Max chars per turn: 60,000 (default).

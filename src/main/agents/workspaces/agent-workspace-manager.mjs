@@ -128,11 +128,14 @@ export function createAgentWorkspaceManager({
   const overlays = overlayManager || createAgentStagedOverlay({
     storageRoot: path.join(root, 'overlays'),
   })
+  // Captured artifact bytes, outside every workspace's write scope.
+  const captureRoot = path.join(root, 'captures')
   const artifacts = createAgentWorkspaceArtifacts({
     db,
     eventStore,
     now,
     idFactory: artifactIdFactory,
+    captureRoot,
   })
   const preparedSurfaces = new Map()
   const inFlightPreparations = new Set()
@@ -383,7 +386,7 @@ export function createAgentWorkspaceManager({
     return get(workspace.id)
   }
 
-  function markInterrupted({ workspaceId, reason = 'runtime_interrupted' } = {}) {
+  function markInterrupted({ workspaceId, reason = 'runtime_interrupted', detail = '' } = {}) {
     const workspace = get(text(workspaceId, 'workspaceId', 256))
     if (!workspace) return null
     db.prepare(`
@@ -395,6 +398,7 @@ export function createAgentWorkspaceManager({
         ...workspace.recovery,
         interruptedAt: now(),
         reason: String(reason || 'runtime_interrupted').slice(0, 1_000),
+        ...(detail ? { detail: String(detail).slice(0, 1_000) } : {}),
       }),
       now(),
       workspace.id,
@@ -416,6 +420,7 @@ export function createAgentWorkspaceManager({
     acquire,
     activate,
     beginShutdown,
+    captureRoot,
     captureArtifacts({ workspaceId } = {}) {
       return artifacts.capture(text(workspaceId, 'workspaceId', 256))
     },

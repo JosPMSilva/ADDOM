@@ -1,13 +1,12 @@
 import React from 'react'
 
-import { useRendererFormattingLocale } from '../../i18n/formatters.mjs'
+import { useRendererFormattingLocale } from '../../i18n/use-formatting-locale.mjs'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import TerminalStatusBanner from '../terminal/TerminalStatusBanner.jsx'
 import TerminalViewport from '../terminal/TerminalViewport.jsx'
 import { useTerminalOutputActions } from '../terminal/use-terminal-output-actions.mjs'
 import {
   getTerminalArchiveOutputText,
-  getTerminalArchiveSuggestionLabel,
   getTerminalExactTimestampLabel,
   getTerminalScopeLabel,
 } from '../terminal/terminal-session-display.mjs'
@@ -15,11 +14,12 @@ import Icon from '../ui/Icon.jsx'
 import { MenuRow, MenuSurface } from '../ui/MenuSurface.jsx'
 import { PendingApprovalViewport } from './ChatTerminalDockPendingApproval.jsx'
 import { getThreadTitle } from './chat-terminal-dock-utils.mjs'
+import { firstEchoedCommand } from './chat-terminal-dock-browser-entries.mjs'
 
 function buildTerminalDockBrowserLabels(t) {
   return {
-    currentThread: t('core:terminal.dock.browser.sections.currentThread', { defaultValue: 'Current Thread' }),
-    otherLive: t('core:terminal.dock.browser.sections.otherLive', { defaultValue: 'Other Live' }),
+    currentThread: t('core:terminal.dock.browser.sections.currentThread', { defaultValue: 'This thread' }),
+    otherLive: t('core:terminal.dock.browser.sections.otherLive', { defaultValue: 'Other threads' }),
     history: t('core:terminal.dock.browser.sections.history', { defaultValue: 'History' }),
     emptyCurrentThread: t('core:terminal.dock.browser.empty.currentThread', {
       defaultValue: 'No live or pending terminal sessions are attached to this thread yet.',
@@ -31,12 +31,9 @@ function buildTerminalDockBrowserLabels(t) {
       defaultValue: 'No archived terminal history is available for this workspace yet.',
     }),
     openThread: t('core:terminal.dock.browser.actions.openThread', { defaultValue: 'Open thread' }),
-    saveToThreadMemory: t('core:terminal.dock.browser.actions.saveToThreadMemory', { defaultValue: 'Save to thread memory' }),
-    saveToProjectMemory: t('core:terminal.dock.browser.actions.saveToProjectMemory', { defaultValue: 'Save to project memory' }),
     sendOutputToChat: t('core:terminal.dock.browser.actions.sendOutputToChat', { defaultValue: 'Send output to chat' }),
     explainLastError: t('core:terminal.dock.browser.actions.explainLastError', { defaultValue: 'Explain last error' }),
     summarizeSession: t('core:terminal.dock.browser.actions.summarizeSession', { defaultValue: 'Summarize session' }),
-    saveSnapshotToMemory: t('core:terminal.dock.browser.actions.saveSnapshotToMemory', { defaultValue: 'Save snapshot to Memory' }),
     deletingArchive: t('core:terminal.dock.browser.actions.deletingArchive', { defaultValue: 'Deleting...' }),
     deleteArchive: t('core:terminal.dock.browser.actions.deleteArchive', { defaultValue: 'Delete archive' }),
     terminalActions: t('core:terminal.viewport.aria.terminalActions', { defaultValue: 'Terminal actions' }),
@@ -51,7 +48,7 @@ function buildTerminalDockBrowserLabels(t) {
     workspaceRoot: t('core:terminal.dock.workspaceRoot', { defaultValue: 'workspace root' }),
     requestedIn: t('core:terminal.dock.browser.requestedIn', {
       defaultValue: 'Requested in {{section}}',
-      section: t('core:terminal.dock.browser.sections.currentThread', { defaultValue: 'Current Thread' }),
+      section: t('core:terminal.dock.browser.sections.currentThread', { defaultValue: 'This thread' }),
     }),
     terminalSessionLabels: {
       user: t('core:terminal.common.user', { defaultValue: 'User' }),
@@ -70,10 +67,6 @@ function buildTerminalDockBrowserLabels(t) {
       terminated: t('core:terminal.common.status.terminated', { defaultValue: 'Terminated' }),
       closedPrefix: t('core:terminal.common.timestamp.closedPrefix', { defaultValue: 'Closed' }),
       startedPrefix: t('core:terminal.common.timestamp.startedPrefix', { defaultValue: 'Started' }),
-      savedToMemory: t('core:terminal.dock.browser.actions.savedToMemory', { defaultValue: 'Saved to Memory' }),
-      dismissed: t('core:terminal.common.suggestion.dismissed', { defaultValue: 'Dismissed' }),
-      suggested: t('core:terminal.common.suggestion.suggested', { defaultValue: 'Suggested' }),
-      noSuggestion: t('core:terminal.common.suggestion.none', { defaultValue: 'No suggestion' }),
     },
     dockStateLabels: {
       terminal: t('core:terminal.common.terminalTitle', { defaultValue: 'Terminal' }),
@@ -83,15 +76,23 @@ function buildTerminalDockBrowserLabels(t) {
       failed: t('core:terminal.common.status.failed', { defaultValue: 'Failed' }),
       closing: t('core:terminal.common.status.closing', { defaultValue: 'Closing' }),
       ended: t('core:terminal.common.status.ended', { defaultValue: 'Ended' }),
-      userTakeover: t('core:terminal.dock.state.userTakeover', { defaultValue: 'User takeover' }),
+      userTakeover: t('core:terminal.dock.state.userTakeover', { defaultValue: 'You are in control' }),
       aiWaiting: t('core:terminal.dock.state.aiWaiting', { defaultValue: 'AI waiting' }),
       aiControlling: t('core:terminal.dock.state.aiControlling', { defaultValue: 'AI controlling' }),
       running: t('core:terminal.dock.state.running', { defaultValue: 'Running' }),
-      currentThread: t('core:terminal.dock.browser.sections.currentThread', { defaultValue: 'Current Thread' }),
-      otherLive: t('core:terminal.dock.browser.sections.otherLive', { defaultValue: 'Other Live' }),
+      currentThread: t('core:terminal.dock.browser.sections.currentThread', { defaultValue: 'This thread' }),
+      otherLive: t('core:terminal.dock.browser.sections.otherLive', { defaultValue: 'Other threads' }),
       history: t('core:terminal.dock.browser.sections.history', { defaultValue: 'History' }),
     },
   }
+}
+
+function getBrowserTimeLabel(liveSession, archivedSession, { labels = {}, locale } = {}) {
+  const closedAt = Number(archivedSession?.closedAt || 0)
+  const prefix = !liveSession && closedAt > 0 ? labels.closedPrefix : labels.startedPrefix
+  const time = liveSession ? liveSession.createdAt : (closedAt || archivedSession?.openedAt)
+  const exact = time ? getTerminalExactTimestampLabel(time, { locale }) : ''
+  return exact ? `${prefix} ${exact}` : ''
 }
 
 function BrowserSectionButton({
@@ -105,7 +106,7 @@ function BrowserSectionButton({
       type="button"
       onClick={() => onClick?.()}
       className={[
-        'flex shrink-0 items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left transition-colors md:w-full',
+        'flex shrink-0 items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left transition-colors @2xl:w-full',
         active
           ? 'bg-surface-panel/70 text-text-primary'
           : 'text-text-secondary hover:bg-surface-panel/45 hover:text-text-primary',
@@ -123,12 +124,25 @@ function BrowserEntryRow({
   active = false,
   onClick = null,
 }) {
+  const [command, setCommand] = React.useState('')
+  React.useEffect(() => {
+    let active = true
+    setCommand('')
+    if (entry?.archive) {
+      void firstEchoedCommand(entry.archive).then(value => {
+        if (active) setCommand(value)
+      }).catch(() => {})
+    }
+    return () => { active = false }
+  }, [entry?.archive])
   if (!entry) return null
+  const detail = entry.detail
+  const tooltip = entry.tooltip || [entry.label, detail, entry.meta].filter(Boolean).join(' · ')
   return (
     <button
       type="button"
       onClick={() => onClick?.(entry)}
-      title={[entry.label, entry.detail, entry.meta].filter(Boolean).join(' · ')}
+      title={[tooltip, command && !tooltip.includes(command) ? command : ''].filter(Boolean).join(' · ')}
       className={[
         'w-full rounded-md px-2.5 py-2 text-left transition-colors',
         active
@@ -139,8 +153,11 @@ function BrowserEntryRow({
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-xs font-medium text-text-primary">{entry.label}</p>
-          {entry.detail && (
-            <p className="mt-0.5 truncate text-[11px] text-text-tertiary">{entry.detail}</p>
+          {detail && (
+            <p className="mt-0.5 truncate text-[11px] text-text-tertiary">{detail}</p>
+          )}
+          {entry.meta && (
+            <p className="mt-0.5 truncate text-[11px] text-text-tertiary">{entry.meta}</p>
           )}
         </div>
         {entry.stateLabel && (
@@ -186,7 +203,7 @@ function BrowserActionsMenu({ label = '', items = [] }) {
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="flex h-7 w-7 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-panel/60 hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-strong"
+        className="flex h-7 w-7 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-panel/60 hover:text-text-primary"
         aria-label={label}
         title={label}
         aria-haspopup="menu"
@@ -195,7 +212,7 @@ function BrowserActionsMenu({ label = '', items = [] }) {
         <Icon name="dots-three-vertical" className="text-[15px]" />
       </button>
       {open && (
-        <div ref={menuRef} className="absolute right-0 top-[calc(100%+4px)] z-40 min-w-44">
+        <div ref={menuRef} className="absolute right-0 top-[calc(100%+4px)] z-40 w-max min-w-[8rem] max-w-[min(20rem,calc(100vw-16px))]">
           <MenuSurface
             role="menu"
             aria-label={label}
@@ -239,7 +256,6 @@ export default function ChatTerminalDockBrowser({
   runtimeHealth = null,
   runtimeStatus = '',
   actionError = '',
-  browserHeight = 360,
   browserSections = [],
   browserSection = 'current_thread',
   browserSectionEntries = [],
@@ -251,15 +267,15 @@ export default function ChatTerminalDockBrowser({
   selectedBrowserSession = null,
   selectedArchivedBrowserSession = null,
   selectedBrowserRawOutput = '',
+  selectedBrowserOutputPosition = null,
   selectedBrowserOutputTruncated = false,
   threads = [],
   showBrowserOpenThreadAction = false,
   onOpenOwningThread = null,
-  archiveSaveAction = null,
-  saveArchivedSessionToMemory = null,
   archiveDeletePendingBySessionId = {},
   onDeleteArchivedBrowserSession = null,
   focusRequestKeyByMode = {},
+  onClaimViewportFocus = null,
   onViewportInput = null,
   onResizeSession = null,
   onRequestSessionSurfaceFocus = null,
@@ -271,10 +287,20 @@ export default function ChatTerminalDockBrowser({
   const { t } = useRendererTranslation(['core'])
   const locale = useRendererFormattingLocale()
   const labels = React.useMemo(() => buildTerminalDockBrowserLabels(t), [t])
+  const [archiveOutput, setArchiveOutput] = React.useState('')
+  React.useEffect(() => {
+    let active = true
+    setArchiveOutput('')
+    if (selectedArchivedBrowserSession) {
+      void getTerminalArchiveOutputText(selectedArchivedBrowserSession).then(text => {
+        if (active) setArchiveOutput(text)
+      }).catch(() => {})
+    }
+    return () => { active = false }
+  }, [selectedArchivedBrowserSession])
   const browserOutputActions = useTerminalOutputActions({
     session: selectedBrowserSession,
     rawOutput: selectedBrowserRawOutput,
-    projectFolder: selectedBrowserSession?.project,
   })
   const browserMetadata = [
     getThreadTitle(threads, selectedBrowserThreadId),
@@ -283,44 +309,24 @@ export default function ChatTerminalDockBrowser({
       : (selectedArchivedBrowserSession
         ? getTerminalScopeLabel(selectedArchivedBrowserSession, { labels: labels.terminalSessionLabels })
         : ''),
-    selectedBrowserSession
-      ? getTerminalExactTimestampLabel(selectedBrowserSession?.updatedAt || selectedBrowserSession?.createdAt, { locale })
-      : (selectedArchivedBrowserSession
-        ? getTerminalExactTimestampLabel(selectedArchivedBrowserSession?.closedAt || selectedArchivedBrowserSession?.openedAt, { locale })
-        : ''),
+    // Name the time, so it is not read as a second start time next to the row's.
+    getBrowserTimeLabel(selectedBrowserSession, selectedArchivedBrowserSession, { labels: labels.terminalSessionLabels, locale }),
   ].filter(Boolean)
   const browserContext = [
     selectedBrowserSession?.cwd || selectedArchivedBrowserSession?.cwd || selectedBrowserEntry?.detail,
     ...browserMetadata,
   ].filter(Boolean)
+  // One quiet status phrase, e.g. "Interrupted · read-only", so states are not mistaken for buttons.
+  const browserStateText = [
+    selectedBrowserEntry?.stateLabel,
+    selectedArchivedBrowserSession ? labels.readOnly : '',
+  ].filter(Boolean).join(' · ')
   const browserActions = [
     ...(selectedBrowserSession && selectedBrowserEntry?.section === 'current_thread' && selectedBrowserRawOutput
       ? [
           { id: 'send-output', label: labels.sendOutputToChat, onSelect: () => browserOutputActions.sendOutputToChat() },
           { id: 'explain-error', label: labels.explainLastError, onSelect: () => browserOutputActions.explainLastError() },
           { id: 'summarize', label: labels.summarizeSession, onSelect: () => browserOutputActions.summarizeSession() },
-          {
-            id: 'save-snapshot',
-            label: labels.saveSnapshotToMemory,
-            disabled: browserOutputActions.memoryPending,
-            onSelect: () => browserOutputActions.saveSnapshotToMemory(),
-          },
-        ]
-      : []),
-    ...(selectedArchivedBrowserSession && !archiveSaveAction?.missing && !archiveSaveAction?.saved
-      ? [
-          {
-            id: 'save-thread',
-            label: labels.saveToThreadMemory,
-            disabled: archiveSaveAction?.disabled,
-            onSelect: () => saveArchivedSessionToMemory?.(selectedArchivedBrowserSession.sessionId, { targetScope: 'thread' }),
-          },
-          {
-            id: 'save-project',
-            label: labels.saveToProjectMemory,
-            disabled: archiveSaveAction?.disabled,
-            onSelect: () => saveArchivedSessionToMemory?.(selectedArchivedBrowserSession.sessionId, { targetScope: 'project' }),
-          },
         ]
       : []),
     ...(selectedArchivedBrowserSession
@@ -336,13 +342,13 @@ export default function ChatTerminalDockBrowser({
       : []),
   ]
   return (
-    <div
-      style={{ height: `${browserHeight}px` }}
-      className="min-h-0"
-    >
-      <div className="flex h-full min-h-0 flex-col md:flex-row" data-ui="chat-terminal-browser">
-        <aside className="flex w-full shrink-0 flex-col border-b border-surface-border/20 bg-surface-panel/12 md:w-[18.5rem] md:border-b-0 md:border-r">
-          <div className="flex gap-1 overflow-x-auto px-2 py-2 md:flex-col md:overflow-x-visible">
+    <div className="h-full min-h-0">
+      {/* The list sits beside the output only when the panel is wide enough (a container query on the
+          terminal view, not the window); a narrower panel stacks it above. */}
+      <div className="flex h-full min-h-0 flex-col @2xl:flex-row" data-ui="chat-terminal-browser">
+        {/* Rows are a name and a time, so the list stays narrow and the terminal gets the width; longer names truncate into the tooltip. */}
+        <aside className="flex w-full shrink-0 flex-col border-b border-divider bg-surface-panel/12 @2xl:w-52 @2xl:border-b-0 @2xl:border-r">
+          <div className="flex gap-1 overflow-x-auto px-2 py-2 @2xl:flex-col @2xl:overflow-x-visible">
             {browserSections.map((section) => (
               <BrowserSectionButton
                 key={section.key}
@@ -353,7 +359,7 @@ export default function ChatTerminalDockBrowser({
               />
             ))}
           </div>
-          <div className="min-h-0 max-h-28 overflow-y-auto border-t border-surface-border/20 px-2 py-2 md:max-h-none md:flex-1">
+          <div className="min-h-0 max-h-28 overflow-y-auto border-t border-divider px-2 py-2 @2xl:max-h-none @2xl:flex-1">
             {browserSectionEntries.length > 0 ? (
               <div className="space-y-1">
                 {browserSectionEntries.map((entry) => (
@@ -378,51 +384,37 @@ export default function ChatTerminalDockBrowser({
         </aside>
 
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="border-b border-surface-border/20 px-3 py-2">
+          <div className="border-b border-divider px-3 py-2">
             <TerminalStatusBanner runtimeHealth={runtimeHealth} actionError={actionError} />
             {selectedBrowserEntry && (
               <div className={actionError || runtimeStatus !== 'supported' ? 'mt-2' : ''}>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 lg:flex-nowrap">
-                  <p className="min-w-0 w-full truncate text-xs font-semibold text-text-primary lg:w-auto lg:flex-1" title={selectedBrowserEntry.label}>
-                    {selectedBrowserEntry.label}
+                <div className="flex min-w-0 items-center gap-2">
+                  {/* Name and state read as one line on the left; only actions sit on the right. Folder, thread, scope and time stay in the tooltip. */}
+                  <p
+                    className="flex min-w-0 flex-1 items-baseline gap-2 text-xs"
+                    title={[selectedBrowserEntry.label, ...browserContext].join(' · ')}
+                    data-ui="chat-terminal-browser-identity"
+                  >
+                    <span className="min-w-0 truncate font-semibold text-text-primary">{selectedBrowserEntry.label}</span>
+                    {browserStateText && (
+                      <span className="shrink-0 text-[11px] text-text-tertiary" data-ui="chat-terminal-browser-state">{browserStateText}</span>
+                    )}
+                    {selectedBrowserOutputTruncated && (
+                      <span className="shrink-0 text-[11px] text-warning-soft">{labels.trimmed}</span>
+                    )}
                   </p>
-                  {selectedBrowserEntry.stateLabel && (
-                    <span className="shrink-0 text-[11px] text-text-tertiary">{selectedBrowserEntry.stateLabel}</span>
-                  )}
-                  {selectedArchivedBrowserSession && (
-                    <span className="shrink-0 text-[11px] text-text-tertiary">{labels.readOnly}</span>
-                  )}
-                  {selectedBrowserOutputTruncated && (
-                    <span className="shrink-0 text-[11px] text-warning-soft">{labels.trimmed}</span>
-                  )}
                   {showBrowserOpenThreadAction && (
                     <button
                       type="button"
                       onClick={() => void onOpenOwningThread?.(selectedBrowserThreadId)}
-                      className="shrink-0 rounded px-1.5 py-1 text-[11px] text-text-secondary hover:bg-surface-panel/60 hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-strong"
+                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-text-secondary transition-colors hover:bg-surface-panel-alt hover:text-text-primary"
                     >
+                      <Icon name="arrow-square-out" className="text-[13px]" />
                       {labels.openThread}
                     </button>
                   )}
                   <BrowserActionsMenu key={selectedBrowserEntry.selectionId} label={labels.terminalActions} items={browserActions} />
                 </div>
-                {browserContext.length > 0 && (
-                  <p
-                    className="mt-0.5 truncate text-[11px] leading-4 text-text-tertiary"
-                    title={browserContext.join(' · ')}
-                    data-ui="chat-terminal-browser-metadata"
-                  >
-                    {browserContext.join(' · ')}
-                  </p>
-                )}
-                {selectedArchivedBrowserSession?.memoryCandidateSummary && (
-                  <p className="mt-1 truncate text-[11px] text-text-tertiary" title={selectedArchivedBrowserSession.memoryCandidateSummary}>
-                    {getTerminalArchiveSuggestionLabel(selectedArchivedBrowserSession.memoryCandidateStatus, {
-                      labels: labels.terminalSessionLabels,
-                    })}
-                    {`: ${selectedArchivedBrowserSession.memoryCandidateSummary}`}
-                  </p>
-                )}
               </div>
             )}
           </div>
@@ -441,8 +433,10 @@ export default function ChatTerminalDockBrowser({
                     modelSessionId=""
                     surfaceKey="chat_dock"
                     rawOutput={selectedBrowserRawOutput}
+                    outputPosition={selectedBrowserOutputPosition}
                     outputTruncated={selectedBrowserOutputTruncated}
                     focusRequestKey={Number(focusRequestKeyByMode?.chat_terminal_expanded || 0)}
+                    onClaimFocusRequest={(key) => onClaimViewportFocus?.('chat_terminal_expanded', key)}
                     onInput={onViewportInput}
                     onResize={onResizeSession}
                     onRequestSurfaceFocus={(sessionId) => onRequestSessionSurfaceFocus?.(sessionId, 'chat_dock')}
@@ -479,7 +473,7 @@ export default function ChatTerminalDockBrowser({
                     modelSessionId=""
                     surfaceKey="chat_dock"
                     hideChromeHeader
-                    rawOutput={getTerminalArchiveOutputText(selectedArchivedBrowserSession)}
+                    rawOutput={archiveOutput}
                     outputTruncated={selectedBrowserOutputTruncated}
                   />
                 </div>

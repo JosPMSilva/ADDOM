@@ -7,7 +7,6 @@ import {
   normalizeProviderTermsAcknowledgements,
   isProviderTermsAcknowledged,
 } from '../../src/common/compliance/compliance-settings.mjs'
-import { getProviderTermsGuidance } from '../../src/common/compliance/provider-terms-guidance.mjs'
 
 test('normalizeComplianceMode keeps warn_only default and validates strict/off', () => {
   assert.equal(normalizeComplianceMode(undefined, COMPLIANCE_MODE_WARN_ONLY), COMPLIANCE_MODE_WARN_ONLY)
@@ -68,20 +67,4 @@ test('isProviderTermsAcknowledged enforces version match and skips local provide
     noKeyRequired: true,
     termsVersion: '2026-02-28',
   }, {}), true)
-})
-
-test('getProviderTermsGuidance returns provider-specific and fallback guidance', () => {
-  const perplexity = getProviderTermsGuidance({ id: 'perplexity' })
-  assert.equal(perplexity.providerId, 'perplexity')
-  assert.ok(Array.isArray(perplexity.bullets))
-  assert.ok(perplexity.bullets.some((row) => String(row).toLowerCase().includes('citation')))
-
-  const openai = getProviderTermsGuidance({ id: 'openai' })
-  assert.ok(openai.bullets.some((row) => String(row).toLowerCase().includes('mcp')))
-
-  const fallback = getProviderTermsGuidance({ id: 'unknown-provider' })
-  assert.equal(fallback.providerId, 'unknown-provider')
-  assert.ok(Array.isArray(fallback.bullets))
-  assert.ok(fallback.bullets.length >= 3)
-  assert.ok(fallback.bullets.some((row) => String(row).toLowerCase().includes('provider-hosted tool activity')))
 })

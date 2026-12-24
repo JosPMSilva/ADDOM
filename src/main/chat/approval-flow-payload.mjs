@@ -13,6 +13,7 @@ export function buildApprovalRequestPayload({
   executionTarget,
   elevationRequired,
   threadId,
+  threadLocation,
   turnId,
   availableDecisions,
   approvalKind,
@@ -20,6 +21,8 @@ export function buildApprovalRequestPayload({
   changes,
   originSurface,
   originLabel,
+  originAgentRole,
+  grantOptions,
 } = {}) {
   return {
     approvalId,
@@ -34,6 +37,9 @@ export function buildApprovalRequestPayload({
     ...(executionTarget ? { executionTarget: String(executionTarget) } : {}),
     ...(typeof elevationRequired === 'boolean' ? { elevationRequired } : {}),
     ...(threadId ? { threadId: String(threadId) } : {}),
+    // The thread's project and title, so a notice can name and open a thread in a project that is not open.
+    ...(threadLocation?.projectId ? { threadProjectId: String(threadLocation.projectId) } : {}),
+    ...(threadLocation?.title ? { threadTitle: String(threadLocation.title) } : {}),
     ...(turnId ? { turnId: String(turnId) } : {}),
     ...(Array.isArray(availableDecisions)
       ? {
@@ -46,6 +52,15 @@ export function buildApprovalRequestPayload({
     ...(grantRoot ? { grantRoot: String(grantRoot) } : {}),
     ...(originSurface ? { originSurface: String(originSurface) } : {}),
     ...(originLabel ? { originLabel: String(originLabel) } : {}),
+    ...(originAgentRole ? { originAgentRole: String(originAgentRole) } : {}),
+    ...(grantOptions && typeof grantOptions === 'object'
+      ? {
+          grantOptions: {
+            restOfTurn: grantOptions.restOfTurn === true,
+            alwaysAllowCommand: grantOptions.alwaysAllowCommand === true,
+          },
+        }
+      : {}),
     ...(Array.isArray(changes)
       ? {
           changes: changes.map((change) => (

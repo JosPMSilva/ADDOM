@@ -1,26 +1,9 @@
 import { isReasoningPhaseBoundary } from '../../../common/chat/reasoning-phase-boundary.mjs'
-import { endsWithSentenceBoundary } from '../../../common/chat/reasoning-sentence-boundary.mjs'
 import { buildReasoningDisplayState } from './reasoning-stream-segmentation.mjs'
 import { stripLeakedAssistantAnswerFromExecutionDetail } from './execution-answer-leak.mjs'
 
-const MAX_LIVE_EVENTS_PER_TURN = 256
-const MAX_LIVE_SESSIONS_PER_TURN = 96
 const MAX_VISIBLE_REASONING_BLOCKS = 50
 const MAX_VISIBLE_REASONING_CHARS = 50000
-
-const REASONING_HEADING_CONNECTORS = new Set([
-  'a',
-  'an',
-  'and',
-  'for',
-  'in',
-  'of',
-  'on',
-  'or',
-  'the',
-  'to',
-  'with',
-])
 
 function normalizeId(value = '') {
   return String(value || '').trim()
@@ -31,106 +14,33 @@ function normalizeNumber(value = 0, fallback = 0) {
   return n > 0 ? n : fallback
 }
 
-function unwrapReasoningHeadingMarkers(detail = '') {
-  return String(detail || '')
-    .trim()
-    .replace(/^\*\*(.+?)\*\*$/s, '$1')
-    .trim()
+function appendReasoningPartBreak(merged = '') {
+  if (!merged || merged.endsWith('\n\n')) return merged
+  return merged.endsWith('\n') ? `${merged}\n` : `${merged}\n\n`
 }
 
-export function isReasoningSectionHeading(detail = '') {
-  const text = unwrapReasoningHeadingMarkers(detail)
-  if (!text || text.includes('\n')) return false
-  if (text.length > 80) return false
-  if (/[`"':;,.!?()[\]{}]/.test(text)) return false
-  const words = text.split(/\s+/).filter(Boolean)
-  if (words.length < 3 || words.length > 8) return false
-  const [firstWord = ''] = words
-  if (firstWord.length < 3) return false
-  if (!/^[A-Z][A-Za-z-]+$/.test(firstWord)) return false
-  if (!/ing$/i.test(firstWord)) return false
-  return words.every((word, index) => {
-    if (!word) return false
-    const lower = word.toLowerCase()
-    if (index === 0) return /^[A-Z][A-Za-z-]*$/.test(word)
-    if (REASONING_HEADING_CONNECTORS.has(lower)) return true
-    return /^[A-Za-z][A-Za-z0-9/-]*$/.test(word)
-  })
-}
-
-/** True when a heading is finished (not mid-stream ending on a connector like "and"/"for"). */
-export function isCompleteReasoningSectionHeading(detail = '') {
-  if (!isReasoningSectionHeading(detail)) return false
-  const words = unwrapReasoningHeadingMarkers(detail).split(/\s+/).filter(Boolean)
-  const lastWord = String(words[words.length - 1] || '').toLowerCase()
-  return !REASONING_HEADING_CONNECTORS.has(lastWord)
-}
-
-function appendReasoningPhaseBreak(merged = '') {
-  const text = String(merged || '')
-  if (!text) return '\n\n'
-  if (text.endsWith('\n\n')) return text
-  if (text.endsWith('\n')) return `${text}\n`
-  return `${text}\n\n`
-}
-
-/** Soft-join mid-clause text across a phase boundary instead of forcing `\n\n`. */
-function appendSoftReasoningPhaseJoin(merged = '') {
-  const text = String(merged || '')
-  if (!text) return ''
-  if (/\s$/.test(text)) return text
-  return `${text} `
-}
-
-export function mergeReasoningChunks(chunks = [], { startsWithHeading = false } = {}) {
-  const parts = (Array.isArray(chunks) ? chunks : [])
-    .map((chunk) => String(chunk || ''))
-    .filter((chunk) => isReasoningPhaseBoundary(chunk) || chunk.length > 0)
-  if (parts.length === 0) return ''
-  let merged = isReasoningPhaseBoundary(parts[0]) ? '' : parts[0]
-  let pendingBoldOpen = false
-  for (const part of parts.slice(1)) {
-    if (isReasoningPhaseBoundary(part)) {
-      merged = endsWithSentenceBoundary(merged)
-        ? appendReasoningPhaseBreak(merged)
-        : appendSoftReasoningPhaseJoin(merged)
-      continue
-    }
-    const trimmedPart = part.trimStart()
-    const strippedPart = trimmedPart.trim()
-    if (strippedPart === '```' || strippedPart === '`') {
-      merged += part
-      continue
-    }
-    if (strippedPart === '**') {
-      pendingBoldOpen = true
-      continue
-    }
-    if (strippedPart === '.**' || strippedPart === '**.') {
-      merged += '**'
-      pendingBoldOpen = false
-      continue
-    }
-    if (pendingBoldOpen) {
-      pendingBoldOpen = false
-      merged += `\n\n**${trimmedPart}`
-      continue
-    }
-    if (trimmedPart.startsWith('```') || trimmedPart.startsWith('**')) {
-      merged += `\n\n${trimmedPart}`
-      continue
-    }
-    merged += part
+/**
+ * Joins streamed reasoning chunks exactly as the provider sent them. The only thing added is the
+ * paragraph break that marks a new reasoning part (the stream's part marker), so a part never runs
+ * into the one before it. Chunks are never reshaped by guessing at their wording.
+ */
+export function mergeReasoningChunks(chunks = []) {
+  let merged = ''
+  for (const chunk of Array.isArray(chunks) ? chunks : []) {
+    const part = String(chunk ?? '')
+    if (isReasoningPhaseBoundary(part)) merged = appendReasoningPartBreak(merged)
+    else merged += part
   }
-  if (pendingBoldOpen) {
-    merged += '**'
-  }
-  if (!startsWithHeading || parts.length === 1) return merged
-  const rest = merged.slice(parts[0].length)
-  if (/[A-Za-z0-9]$/.test(parts[0]) && /^[a-z0-9]/.test(String(rest || '').trimStart())) {
-    return merged
-  }
-  return `${parts[0].trim()}\n\n${rest.trimStart()}`.trim()
+  return merged
+}
+
+/**
+ * Adds one streamed chunk to text already merged by mergeReasoningChunks, with the same result as
+ * merging every chunk again, so a long thought costs one append per chunk instead of a full re-merge.
+ */
+export function appendReasoningChunk(merged = '', chunk = '') {
+  const part = String(chunk ?? '')
+  return isReasoningPhaseBoundary(part) ? appendReasoningPartBreak(String(merged || '')) : `${String(merged || '')}${part}`
 }
 
 export function buildReasoningActivity({
@@ -162,50 +72,9 @@ function buildReasoningDisplayFields(detail = '', status = 'active') {
   }
 }
 
-function buildLegacyCollapsedReasoningBlocks(turn = {}) {
-  const turnId = normalizeId(turn?.turnId)
-  const threadId = normalizeId(turn?.threadId)
-  const rawText = String(turn?.collapsedReasoningText || '')
-  const parts = rawText
-    .split(/\n{2,}---\n{2,}/)
-    .map((part) => String(part || ''))
-    .filter((part) => part.trim().length > 0)
-  return parts.map((detail, index) => {
-    const createdAt = normalizeNumber(turn?.createdAt, Date.now())
-    const updatedAt = normalizeNumber(turn?.updatedAt, createdAt)
-    const id = `reasoning:${turnId || 'turn'}:archive-block:${index + 1}`
-    return {
-      id,
-      turnId,
-      threadId,
-      stepId: '',
-      sessionId: '',
-      kind: 'reasoning',
-      status: 'done',
-      createdAt,
-      updatedAt,
-      summary: 'Reasoning',
-      detail,
-      archived: false,
-      collapsedOrigin: true,
-      reasoningBlock: true,
-      reasoningChunks: [detail],
-      startsWithHeading: isReasoningSectionHeading(detail),
-      messageId: '',
-      truncated: false,
-      ...buildReasoningDisplayFields(detail, 'done'),
-      activity: buildReasoningActivity({
-        eventId: id,
-        turnId,
-        threadId,
-        detail,
-        createdAt,
-      }),
-    }
-  })
-}
-
-function cloneReasoningBlock(block = {}) {
+// An archived block is built once when its event leaves the visible list and is never changed after,
+// so turn copies share it instead of re-normalizing every archived thought on each store update.
+function buildArchivedReasoningBlock(block = {}) {
   const createdAt = normalizeNumber(block?.createdAt, Date.now())
   const detail = String(block?.detail || '')
   const reasoningChunks = Array.isArray(block?.reasoningChunks) && block.reasoningChunks.length > 0
@@ -219,7 +88,7 @@ function cloneReasoningBlock(block = {}) {
     stepId: normalizeId(block?.stepId),
     sessionId: normalizeId(block?.sessionId),
     kind: 'reasoning',
-    status: String(block?.status || 'done').trim() || 'done',
+    status: 'done',
     createdAt,
     updatedAt: normalizeNumber(block?.updatedAt, createdAt),
     summary: String(block?.summary || 'Reasoning').trim() || 'Reasoning',
@@ -227,10 +96,9 @@ function cloneReasoningBlock(block = {}) {
     archived: false,
     reasoningBlock: true,
     reasoningChunks,
-    startsWithHeading: block?.startsWithHeading === true,
     messageId: normalizeId(block?.messageId),
     truncated: false,
-    ...buildReasoningDisplayFields(detail, String(block?.status || 'done').trim() || 'done'),
+    ...buildReasoningDisplayFields(detail, 'done'),
     reasoningMeta: block?.reasoningMeta && typeof block.reasoningMeta === 'object'
       ? { ...block.reasoningMeta }
       : null,
@@ -247,11 +115,9 @@ function cloneReasoningBlock(block = {}) {
   }
 }
 
+// The list is replaced, never changed in place, so turn copies share it.
 export function getCollapsedReasoningBlocks(turn = {}) {
-  if (Array.isArray(turn?.collapsedReasoningBlocks) && turn.collapsedReasoningBlocks.length > 0) {
-    return turn.collapsedReasoningBlocks.map(cloneReasoningBlock)
-  }
-  return buildLegacyCollapsedReasoningBlocks(turn)
+  return Array.isArray(turn?.collapsedReasoningBlocks) ? turn.collapsedReasoningBlocks : []
 }
 
 function getReasoningArchiveEventId(turnId = '') {
@@ -260,44 +126,31 @@ function getReasoningArchiveEventId(turnId = '') {
   return `reasoning:${normalizedTurnId}:archive`
 }
 
-function syncCollapsedReasoningLegacyFields(turn) {
-  const blocks = getCollapsedReasoningBlocks(turn)
-  turn.collapsedReasoningBlocks = blocks
-  turn.collapsedReasoningCount = blocks.length
-  turn.collapsedReasoningText = blocks
-    .map((block) => String(block?.detail || ''))
-    .filter((detail) => detail.trim().length > 0)
-    .join('\n\n---\n\n')
-}
-
 function appendCollapsedReasoningBlock(turn, block = {}) {
-  const nextBlock = cloneReasoningBlock({
-    ...block,
-    status: 'done',
-    archived: false,
-  })
+  const nextBlock = buildArchivedReasoningBlock(block)
   if (!String(nextBlock.detail || '').trim()) return
-  turn.collapsedReasoningBlocks = [
-    ...getCollapsedReasoningBlocks(turn),
-    nextBlock,
-  ]
-  syncCollapsedReasoningLegacyFields(turn)
+  turn.collapsedReasoningBlocks = [...getCollapsedReasoningBlocks(turn), nextBlock]
+  turn.collapsedReasoningCount = turn.collapsedReasoningBlocks.length
 }
 
 function removeTurnEvent(turn, eventId = '') {
   const normalizedEventId = normalizeId(eventId)
   if (!normalizedEventId) return null
   const existing = turn?.eventsById?.[normalizedEventId] || null
-  turn.eventOrder = (Array.isArray(turn?.eventOrder) ? turn.eventOrder : []).filter((id) => id !== normalizedEventId)
-  delete turn.eventsById[normalizedEventId]
+  const hasOrderEntry = Array.isArray(turn?.eventOrder) && turn.eventOrder.includes(normalizedEventId)
+  if (!existing && !hasOrderEntry) return null
+  if (hasOrderEntry) {
+    turn.eventOrder = turn.eventOrder.filter((id) => id !== normalizedEventId)
+  }
+  if (existing) delete turn.eventsById[normalizedEventId]
   return existing
 }
 
 function syncReasoningArchiveEvent(turn) {
   const archiveId = getReasoningArchiveEventId(turn?.turnId)
   if (!archiveId) return
-  syncCollapsedReasoningLegacyFields(turn)
   const blocks = getCollapsedReasoningBlocks(turn)
+  turn.collapsedReasoningCount = blocks.length
   if (blocks.length === 0) {
     removeTurnEvent(turn, archiveId)
     return
@@ -376,41 +229,15 @@ function trimVisibleReasoning(turn) {
 
 export function trimTurnBucket(turn) {
   const archiveId = getReasoningArchiveEventId(turn?.turnId)
+  const isActive = String(turn?.status || '').trim().toLowerCase() === 'active'
+  if (isActive && getCollapsedReasoningBlocks(turn).length === 0 && (!archiveId || !turn?.eventsById?.[archiveId])) {
+    turn.collapsedReasoningCount = 0
+    return turn
+  }
   removeTurnEvent(turn, archiveId)
   trimVisibleReasoning(turn)
 
-  while (turn.eventOrder.length > MAX_LIVE_EVENTS_PER_TURN) {
-    const removableNonReasoningId = turn.eventOrder.find((eventId) => {
-      const event = turn.eventsById[eventId]
-      return event && String(event?.kind || '').trim() !== 'reasoning'
-    })
-    if (removableNonReasoningId) {
-      removeTurnEvent(turn, removableNonReasoningId)
-      continue
-    }
-    const oldestReasoningId = getVisibleReasoningEventIds(turn)[0]
-    if (!oldestReasoningId) break
-    archiveReasoningEvent(turn, oldestReasoningId)
-  }
-
   syncReasoningArchiveEvent(turn)
-  let settledEvidenceToCompact = Math.max(0, turn.sessionOrder.length - MAX_LIVE_SESSIONS_PER_TURN)
-  for (const sessionId of turn.sessionOrder) {
-    if (settledEvidenceToCompact <= 0) break
-    const session = turn.sessionsById[sessionId]
-    const status = String(session?.status || '').trim().toLowerCase()
-    if (!session || ['queued', 'active', 'running', 'pending'].includes(status)) continue
-    const hasOutput = Object.values(session.output || {}).some((entry) => String(entry?.text || '').length > 0)
-    turn.sessionsById[sessionId] = {
-      ...session,
-      output: {
-        stdout: { text: '', truncated: hasOutput, updatedAt: Number(session?.updatedAt || 0) || 0 },
-        stderr: { text: '', truncated: hasOutput, updatedAt: Number(session?.updatedAt || 0) || 0 },
-      },
-      evidenceCompacted: hasOutput || session?.evidenceCompacted === true,
-    }
-    settledEvidenceToCompact -= 1
-  }
   return turn
 }
 
@@ -427,7 +254,6 @@ export function buildReasoningEvent({
   streamMeta = null,
   status = 'active',
 } = {}) {
-  const startsWithHeading = isReasoningSectionHeading(detail)
   return {
     id: eventId,
     turnId: normalizeId(turnId),
@@ -448,7 +274,6 @@ export function buildReasoningEvent({
     archived: false,
     reasoningBlock: true,
     reasoningChunks: [detail],
-    startsWithHeading,
     ...buildReasoningDisplayFields(detail, status),
     activity: buildReasoningActivity({
       eventId,
@@ -460,115 +285,8 @@ export function buildReasoningEvent({
   }
 }
 
-export function shouldStartNewReasoningBlock(previousEvent = null, nextChunk = '') {
-  if (!previousEvent || String(previousEvent?.kind || '').trim() !== 'reasoning' || previousEvent?.archived === true) {
-    return true
-  }
-  const detail = String(nextChunk || '')
-  if (!detail.trim()) return false
-  const previousDetail = String(previousEvent?.detail || '').trim()
-  if (!previousDetail) return false
-  const nextIsHeading = isReasoningSectionHeading(detail)
-  const previousEndsSentence = /[.!?]\s*$/.test(previousDetail)
-  const previousIsHeading = (
-    previousEvent?.startsWithHeading === true
-    || isReasoningSectionHeading(previousDetail)
-  )
-  const previousIsCompleteHeading = isCompleteReasoningSectionHeading(previousDetail)
-    || (
-      previousEvent?.startsWithHeading === true
-      && isCompleteReasoningSectionHeading(previousDetail)
-    )
-  // Completed thinking title followed by non-title prose (often final-answer leak).
-  if (previousIsCompleteHeading && !nextIsHeading) return true
-  if (!nextIsHeading) return false
-  return previousEndsSentence || previousIsHeading
-}
-
-/**
- * Split a single chunk that glues a thinking title onto answer prose:
- * `**Creating simple electrical calculator**Done — I created...`
- */
-export function splitSmashedReasoningHeadingProse(chunk = '') {
-  const raw = String(chunk || '')
-  if (!raw.trim()) return null
-
-  const boldMatch = raw.match(/^(\*\*[^*\n]+\*\*)([\s\S]*)$/)
-  if (boldMatch && isReasoningSectionHeading(boldMatch[1]) && String(boldMatch[2] || '').trim()) {
-    return {
-      heading: boldMatch[1],
-      prose: boldMatch[2],
-    }
-  }
-
-  const plainMatch = raw.match(/^([A-Z][^\n]{8,80}?)([A-Z][\s\S]+)$/)
-  if (
-    plainMatch
-    && isReasoningSectionHeading(plainMatch[1])
-    && !isReasoningSectionHeading(plainMatch[2])
-    && String(plainMatch[2] || '').trim()
-  ) {
-    return {
-      heading: plainMatch[1],
-      prose: plainMatch[2],
-    }
-  }
-
-  return null
-}
-
-/** Mid-stream or complete OpenRouter-style short thinking titles (not final-answer prose). */
-export function looksLikeOpenRouterReasoningTitleChunk(chunk = '') {
-  const text = String(chunk || '').trim()
-  if (!text) return false
-  if (isReasoningSectionHeading(text)) return true
-  if (text.length > 80) return false
-  if (/[.!?—–]/.test(text)) return false
-  if (/^(Done\b|I(?:'|’)?ll\b|Here(?:'|’)?s\b)/i.test(text)) return false
-  // Bold title in progress: **Creating... or **Creating title**
-  if (/^\*\*[^*\n]*\*{0,2}$/.test(text)) return true
-  // Plain -ing title in progress / complete without requiring full word count yet
-  if (/^[A-Z][A-Za-z-]*ing\b/.test(text) && !/[0-9]/.test(text)) return true
-  return false
-}
-
-/**
- * OpenRouter Codex streams short thinking titles on the reasoning lane, then often
- * also emits final-answer prose there (especially after tools seal the last title).
- * Drop non-title prose so it never flashes in the execution stream before prune.
- */
-export function shouldDropOpenRouterAnswerReasoningChunk({
-  chunk = '',
-  previousEvent = null,
-  smashed = null,
-} = {}) {
-  if (smashed?.heading) return false
-  const detail = String(chunk || '').trim()
-  if (!detail) return false
-  if (isReasoningSectionHeading(detail) || looksLikeOpenRouterReasoningTitleChunk(detail)) {
-    return false
-  }
-  const previousDetail = String(previousEvent?.detail || '').trim()
-  const previousIsIncompleteTitle = (
-    !!previousEvent
-    && previousDetail
-    && !isCompleteReasoningSectionHeading(previousDetail)
-    && (
-      previousEvent?.startsWithHeading === true
-      || looksLikeOpenRouterReasoningTitleChunk(previousDetail)
-      || isReasoningSectionHeading(previousDetail)
-    )
-  )
-  // Allow tiny continuations that finish an in-progress title (" calculator**").
-  if (
-    previousIsIncompleteTitle
-    && detail.length <= 40
-    && !/^(Done\b|I(?:'|’)?ll\b|Here(?:'|’)?s\b)/i.test(detail)
-    && !/[.!?—–]/.test(detail)
-  ) {
-    return false
-  }
-  return true
+export function shouldStartNewReasoningBlock(previousEvent = null) {
+  return !previousEvent || String(previousEvent?.kind || '').trim() !== 'reasoning' || previousEvent?.archived === true
 }
 
 export function getReasoningEventIds(turn, {
@@ -676,12 +394,13 @@ export function pruneTrailingDuplicateReasoningEvents(turn = {}, {
     }
   }
 
-  // Strip answer suffixes from any remaining reasoning events (mashed title+answer).
+  // Strip answer text that commentary repeats. Reasoning is the model's own thought and stays whole.
   const eventOrder = Array.isArray(turn?.eventOrder) ? turn.eventOrder : []
   for (const eventId of eventOrder) {
     const event = turn?.eventsById?.[eventId]
     if (!event || event.archived === true) continue
     if (String(event.kind || '').trim() !== 'reasoning') continue
+    if (normalizeId(event.reasoningRole).toLowerCase() === 'reasoning') continue
     const detail = String(event.detail || '')
     const stripped = stripLeakedAssistantAnswerFromExecutionDetail(detail, assistantText)
     if (stripped === detail) continue

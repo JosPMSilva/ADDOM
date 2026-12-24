@@ -18,16 +18,13 @@ export function emitReasoningDone({
   persistExecutionChunk = false,
 } = {}) {
   const emittedAt = Date.now()
-  const { current: recordedReasoning, full: fullReasoning } = recordReasoningDoneSegment(
-    turnReasoningSegments,
-    reasoningBuffer,
-  )
+  const recordedReasoning = recordReasoningDoneSegment(turnReasoningSegments, reasoningBuffer)
   const normalizedReasoning = String(currentReasoningBuffer || recordedReasoning || '').trim()
   const resolvedReasoningSegment = reasoningSegment == null
     ? Math.max(0, Number(round || 0) - 1)
     : Math.max(0, Number(reasoningSegment) || 0)
   const reasoningPayload = {
-    full: fullReasoning, current: normalizedReasoning, threadId, turnId, round,
+    current: normalizedReasoning, threadId, turnId, round,
     reasoningSegment: resolvedReasoningSegment, emittedAt,
     reasoningTokens: Number(usageReasoningTokens || 0),
     providerId: String(providerId || ''), model: String(model || ''),
@@ -51,7 +48,7 @@ export function emitReasoningDone({
       meta: {
         threadId, turnId, round, reasoningSegment: resolvedReasoningSegment,
         providerId: String(providerId || ''), model: String(model || ''),
-        full: fullReasoning, current: normalizedReasoning,
+        current: normalizedReasoning,
         assistantMessageId: String(assistantMessageId || ''),
         reasoningTokens: normalizedReasoningTokens,
       },

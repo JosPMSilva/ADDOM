@@ -1,3 +1,7 @@
+import { recordLocalProviderAvailability } from '../moa/local-provider-availability.mjs'
+import { readHiddenProviderIds } from '../moa/paused-providers.mjs'
+import { recordOpenRouterLiveModels, readOpenRouterLiveSnapshot, resetOpenRouterLiveModels } from '../../common/api-clients/openrouter-live-model-cache.mjs'
+import { __resetLocalContextCache, findLocalContext, readLMStudioLoadedContexts, readOllamaLoadedContexts, readOllamaModelDetails, readOllamaConfiguredContext } from './local-model-context.mjs'
 import {
   PROVIDER_POLICY,
   fetchJsonWithPolicy,
@@ -17,7 +21,7 @@ import {
   isLikelyOllamaThinkingModelId,
   isOllamaCloudAliasModelId,
   normalizeModelList,
-} from './ai-provider-model-utils.mjs'
+} from '../../common/api-clients/ai-provider-model-utils.mjs'
 import {
   buildMergedCatalogCapabilities,
   buildOpenRouterLiveCapabilities,
@@ -39,8 +43,12 @@ const MODEL_CAPABILITY_CACHE_TTL_MS = 10 * 60 * 1000
 export { canExecuteResolvedToolSurface }
 
 export function __resetDynamicModelCache() {
+  resetOpenRouterLiveModels()
+  __resetLocalContextCache()
   dynamicRemoteModelCache.clear()
   modelCapabilityCache.clear()
+  localProbeSnapshots.clear()
+  localProbesInFlight.clear()
 }
 
 function isAbortError(error, abortSignal = null) {
@@ -71,7 +79,9 @@ async function resolveOpenRouterLiveCapabilities({
   if (models.length === 0) {
     try {
       models = await fetchOpenRouterManifestModels({ abortSignal })
-      if (models.length > 0) {
+      // An empty list means the fetch or row format failed; keep the curated routes usable.
+      if (Array.isArray(models) && models.length > 0) {
+        recordOpenRouterLiveModels(models)
         dynamicRemoteModelCache.set(dynamicModelCacheKey('openrouter', apiKey), {
           models: cloneModels(models),
           fetchedAt: Date.now(),
@@ -84,10 +94,7 @@ async function resolveOpenRouterLiveCapabilities({
   }
 
   if (models.length === 0) return null
-  let match = models.find((row) => String(row?.id || '').trim().toLowerCase() === normalizedModelId.toLowerCase())
-  if (!match && cachedModels.length > 0) {
-    match = cachedModels.find((row) => String(row?.id || '').trim().toLowerCase() === normalizedModelId.toLowerCase())
-  }
+  const match = models.find((row) => String(row?.id || '').trim().toLowerCase() === normalizedModelId.toLowerCase())
   if (!match) return null
   return buildOpenRouterLiveCapabilities(normalizedModelId, match)
 }
@@ -119,6 +126,10 @@ function writeCachedCapabilities(providerId, modelId, capabilities, { authMethod
   return normalized
 }
 
+// A live model list is read again once it is this old, so models a provider adds show up without a manual
+// refresh. A failed read keeps the last list.
+export const REMOTE_MODEL_LIST_TTL_MS = 60 * 60 * 1000
+
 export async function applyDynamicRemoteModels(entry, {
   apiKey = '',
   forceRefresh = false,
@@ -132,16 +143,17 @@ export async function applyDynamicRemoteModels(entry, {
 
   const fallbackModels = normalizeModelList(entry.models)
   const cacheKey = dynamicModelCacheKey(providerId, apiKey)
-  const cached = dynamicRemoteModelCache.get(cacheKey)
+  const cached = providerId === 'openrouter' ? readOpenRouterLiveSnapshot() : dynamicRemoteModelCache.get(cacheKey)
 
-  if (!forceRefresh && cached && Array.isArray(cached.models) && cached.models.length > 0) {
+  const cachedFresh = (Date.now() - Number(cached?.fetchedAt || 0)) < REMOTE_MODEL_LIST_TTL_MS
+  if (!forceRefresh && cachedFresh && Array.isArray(cached?.models) && cached.models.length > 0) {
+    if (providerId === 'openrouter') recordOpenRouterLiveModels(cached.models, cached.fetchedAt)
     entry.models = mergeDynamicDiscoveredModels(
       providerId,
       cloneModels(cached.models),
       fallbackModels,
     )
     entry.modelSource = 'dynamic'
-    entry.modelsFetchedAt = Number(cached.fetchedAt || 0) || Date.now()
     applyContextMetadataToEntry(entry)
     return
   }
@@ -156,6 +168,7 @@ export async function applyDynamicRemoteModels(entry, {
     const discoveredModels = normalizeModelList(Array.isArray(rawModels) ? rawModels : [])
     if (discoveredModels.length > 0) {
       const fetchedAt = Date.now()
+      if (providerId === 'openrouter') recordOpenRouterLiveModels(discoveredModels, fetchedAt)
       dynamicRemoteModelCache.set(cacheKey, {
         models: cloneModels(discoveredModels),
         fetchedAt,
@@ -166,7 +179,6 @@ export async function applyDynamicRemoteModels(entry, {
         fallbackModels,
       )
       entry.modelSource = 'dynamic'
-      entry.modelsFetchedAt = fetchedAt
       applyContextMetadataToEntry(entry)
       return
     }
@@ -174,9 +186,10 @@ export async function applyDynamicRemoteModels(entry, {
     // Non-fatal: keep curated fallback.
   }
 
-  entry.models = fallbackModels
-  entry.modelSource = 'static'
-  entry.modelsFetchedAt = null
+  // A failed read keeps the last list the provider gave, however old.
+  const retained = Array.isArray(cached?.models) && cached.models.length > 0 ? cached : null
+  entry.models = retained ? mergeDynamicDiscoveredModels(providerId, retained.models, fallbackModels) : fallbackModels
+  entry.modelSource = retained ? 'dynamic' : 'static'
   applyContextMetadataToEntry(entry)
 }
 
@@ -188,32 +201,51 @@ async function fetchJson(url, init = {}) {
   return fetchJsonWithPolicy(url, init, PROVIDER_POLICY.modelFetch)
 }
 
+// Ollama and LM Studio on this machine: a refused connection means the server is not running.
+async function fetchLocalJson(url, init = {}) {
+  return fetchJsonWithPolicy(url, init, PROVIDER_POLICY.localProbe)
+}
+
 export async function probeOllamaModelCapabilities(modelId, { abortSignal = null } = {}) {
   const model = String(modelId || '').trim()
   if (!model) return null
   try {
-    const data = await fetchJson('http://localhost:11434/api/show', {
+    const data = await fetchLocalJson('http://localhost:11434/api/show', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ name: model }),
       signal: abortSignal,
     })
+    recordLocalProviderAvailability('ollama', true)
     const rawCaps = Array.isArray(data?.capabilities) ? data.capabilities : []
     const caps = rawCaps.map((value) => String(value || '').trim().toLowerCase()).filter(Boolean)
-    if (!caps.length) return null
+    const thinkingValues = Array.isArray(data?.thinking?.values) ? data.thinking.values : null
+    const reasoningEvidence = thinkingValues ? 'provider_thinking_values' : caps.length ? 'provider_capabilities' : 'unknown'
+    const reasoningEffortLevels = thinkingValues
+      ? [...new Set(thinkingValues.flatMap(value => value === false ? ['none'] : value === true ? ['on'] : typeof value === 'string' ? [value] : []))] : []
+    const loaded = findLocalContext(await readOllamaLoadedContexts(fetchLocalJson, abortSignal), model)
+    const configured = readOllamaConfiguredContext(data)
+    const context = loaded.localContextActive || !configured.contextWindowTokens ? loaded : configured
+    if (!caps.length && !thinkingValues) return { ...resolveDefaultCapabilities('ollama', model), ...context,
+      reasoningEvidence, reasoningEffortLevels, reasoningProbeAttempted: true, checkedAt: Date.now() }
     const supportsTools = caps.includes('tools')
-    const supportsReasoning = caps.includes('thinking') || inferReasoning('ollama', model) || isLikelyOllamaThinkingModelId(model)
+    const supportsReasoning = thinkingValues ? thinkingValues.some(value => value !== false) : caps.includes('thinking')
     return {
       providerId: 'ollama',
       modelId: model,
+      ...context,
       supportsTools,
+      supportsVision: caps.includes('vision'),
       supportsReasoning,
+      reasoningEvidence, reasoningEffortLevels, reasoningProbeAttempted: true,
       source: 'provider_probe',
       checkedAt: Date.now(),
       note: `Ollama capabilities: ${caps.join(', ')}`,
     }
   } catch (err) {
     if (isAbortError(err, abortSignal)) throw err
+    const localAvailable = Number(err?.statusCode || err?.status || 0) > 0
+    recordLocalProviderAvailability('ollama', localAvailable)
     if (!isOllamaCloudAliasModelId(model)) throw err
     return {
       providerId: 'ollama',
@@ -221,6 +253,7 @@ export async function probeOllamaModelCapabilities(modelId, { abortSignal = null
       supportsTools: false,
       supportsReasoning: isLikelyOllamaThinkingModelId(model),
       source: 'unknown',
+      localAvailable,
       checkedAt: Date.now(),
       note: 'Ollama cloud alias detected via local Ollama; /api/show probe unavailable, tool support left unverified.',
     }
@@ -230,15 +263,46 @@ export async function probeOllamaModelCapabilities(modelId, { abortSignal = null
 export async function probeLMStudioModelCapabilities(modelId, { abortSignal = null } = {}) {
   const model = String(modelId || '').trim()
   if (!model) return null
-  const data = await fetchJson('http://localhost:1234/v1/models', { signal: abortSignal })
+  let data
+  try {
+    data = await fetchLocalJson('http://localhost:1234/v1/models', { signal: abortSignal })
+    recordLocalProviderAvailability('lmstudio', true)
+  } catch (error) {
+    if (!isAbortError(error, abortSignal)) recordLocalProviderAvailability('lmstudio', false)
+    throw error
+  }
   const rows = Array.isArray(data?.data) ? data.data : []
   const match = rows.find((row) => String(row?.id || '').trim().toLowerCase() === model.toLowerCase())
+  const context = findLocalContext(await readLMStudioLoadedContexts(fetchLocalJson, abortSignal), model)
+  let nativeModel = null
+  try {
+    const native = await fetchLocalJson('http://localhost:1234/api/v1/models', { signal: abortSignal })
+    nativeModel = (Array.isArray(native?.models) ? native.models : []).find((row) => row.key === model
+      || row.loaded_instances?.some((instance) => instance.id === model))
+  } catch (error) {
+    if (isAbortError(error, abortSignal)) throw error
+  }
+  const allowed = nativeModel?.capabilities?.reasoning?.allowed_options
+  const reasoningEffortLevels = Array.isArray(allowed)
+    ? [...new Set(allowed.filter((value) => typeof value === 'string'))] : []
+  if (nativeModel) return {
+    providerId: 'lmstudio', modelId: model, ...context,
+    supportsVision: nativeModel.capabilities?.vision === true,
+    supportsTools: typeof nativeModel.capabilities?.trained_for_tool_use === 'boolean'
+      ? nativeModel.capabilities.trained_for_tool_use : Array.isArray(match?.capabilities) ? match.capabilities.includes('tools') : true,
+    supportsReasoning: Array.isArray(allowed) ? reasoningEffortLevels.some((level) => level !== 'off')
+      : match?.capabilities?.includes('thinking') || inferReasoning('lmstudio', model),
+    reasoningEffortLevels, reasoningEvidence: Array.isArray(allowed) ? 'provider_capabilities' : 'unknown',
+    reasoningProbeAttempted: true, source: 'provider_probe', checkedAt: Date.now(),
+  }
   if (!match || !Array.isArray(match.capabilities)) {
     return {
       providerId: 'lmstudio',
       modelId: model,
+      ...context,
       supportsTools: true,
       supportsReasoning: inferReasoning('lmstudio', model),
+      reasoningEvidence: 'unknown', reasoningEffortLevels: [], reasoningProbeAttempted: true,
       source: 'provider_default',
       checkedAt: Date.now(),
       note: 'LM Studio docs state all models support at least some degree of tool use, but this model did not expose a capabilities array; tool quality remains unverified.',
@@ -250,8 +314,10 @@ export async function probeLMStudioModelCapabilities(modelId, { abortSignal = nu
   return {
     providerId: 'lmstudio',
     modelId: model,
+    ...context,
     supportsTools,
     supportsReasoning,
+    reasoningEvidence: caps.length ? 'provider_capabilities' : 'unknown', reasoningEffortLevels: [], reasoningProbeAttempted: true,
     source: 'provider_probe',
     checkedAt: Date.now(),
     note: `LM Studio capabilities: ${caps.join(', ')}`,
@@ -279,9 +345,9 @@ export async function resolveProviderCapabilities({
   const cached = readCachedCapabilities(modelCapabilityCache, provider, model, {
     forceRefresh,
     authMethod,
-    ttlMs: MODEL_CAPABILITY_CACHE_TTL_MS,
+    ttlMs: ['lmstudio', 'ollama'].includes(provider) ? 30000 : MODEL_CAPABILITY_CACHE_TTL_MS,
   })
-  if (cached) {
+  if (cached && !(cached.probeFailed === true && ['lmstudio', 'ollama'].includes(provider))) {
     if (failOnProbeError && cached.probeFailed === true) {
       throw new Error(String(cached.note || `Capability probe failed for ${provider}:${model}.`))
     }
@@ -308,7 +374,7 @@ export async function resolveProviderCapabilities({
   } catch (err) {
     if (isAbortError(err, abortSignal)) throw err
     if (failOnProbeError) {
-      throw new Error(String(err?.message || `Capability probe failed for ${provider}:${model}.`))
+      throw new Error(String(err?.message || `Capability probe failed for ${provider}:${model}.`), { cause: err })
     }
     return writeCachedCapabilities(provider, model, {
       ...fallback,
@@ -345,39 +411,58 @@ export function markToolsUnsupported(providerId, modelId, err = null, { authMeth
   }, { authMethod })
 }
 
+function invalidateLocalCapabilityCache(providerId) {
+  for (const key of modelCapabilityCache.keys()) {
+    if (key.startsWith(`${providerId}::`)) modelCapabilityCache.delete(key)
+  }
+}
+
 async function probeOllamaManifestEntry(entry) {
   if (!entry) return
   try {
-    const data = await fetchJson('http://localhost:11434/api/tags')
+    const data = await fetchLocalJson('http://localhost:11434/api/tags')
+    const contexts = await readOllamaLoadedContexts(fetchLocalJson)
     entry.localAvailable = true
-    entry.models = normalizeModelList((data.models || []).map((row) => ({ id: row.name, label: row.name })))
+    invalidateLocalCapabilityCache('ollama')
+    // A loaded model's window is the one it runs with; any other gets the window it would be served
+    // with, or its last loaded one when Ollama reports none (as the per-model probe does).
+    // An embedding-only model cannot answer a chat, so it is not offered as one.
+    entry.models = normalizeModelList((await Promise.all((data.models || []).map(async (row) => {
+      const loaded = findLocalContext(contexts, row.name)
+      const { chatUnavailable, ...details } = await readOllamaModelDetails(fetchLocalJson, row.name)
+      if (chatUnavailable) return null
+      return { id: row.name, label: row.name, ...details, ...(loaded.localContextActive || !details.contextWindowTokens ? loaded : {}) }
+    }))).filter(Boolean))
     applyContextMetadataToEntry(entry)
     entry.modelSource = 'dynamic'
-    entry.modelsFetchedAt = Date.now()
     if (entry.models.length > 0) entry.defaultModel = entry.models[0].id
   } catch {
     entry.localAvailable = false
   }
+  recordLocalProviderAvailability('ollama', entry.localAvailable)
 }
 
 async function probeLMStudioManifestEntry(entry) {
   if (!entry) return
   try {
-    const data = await fetchJson('http://localhost:1234/v1/models')
+    const data = await fetchLocalJson('http://localhost:1234/v1/models')
+    const contexts = await readLMStudioLoadedContexts(fetchLocalJson)
     entry.localAvailable = true
-    entry.models = normalizeModelList((data.data || []).map((row) => ({ id: row.id, label: row.id })))
+    invalidateLocalCapabilityCache('lmstudio')
+    entry.models = normalizeModelList((data.data || []).map((row) => ({ id: row.id, label: row.id, ...findLocalContext(contexts, row.id) })))
     applyContextMetadataToEntry(entry)
     entry.modelSource = 'dynamic'
-    entry.modelsFetchedAt = Date.now()
     if (entry.models.length > 0) entry.defaultModel = entry.models[0].id
   } catch {
     entry.localAvailable = false
   }
+  recordLocalProviderAvailability('lmstudio', entry.localAvailable)
 }
 
 async function fetchOpenRouterManifestModels({ abortSignal = null } = {}) {
   const data = await fetchJson('https://openrouter.ai/api/v1/models', { signal: abortSignal })
-  const rows = Array.isArray(data?.data) ? data.data : []
+  if (!Array.isArray(data?.data)) throw new Error('Invalid OpenRouter model list.')
+  const rows = data.data
   return normalizeModelList(
     rows
       .map((row) => normalizeOpenRouterLiveModelRow(row))
@@ -395,6 +480,14 @@ async function fetchOpenAIManifestModels(apiKey = '') {
       authorization: `Bearer ${normalizedApiKey}`,
     },
   })
+  // The ChatGPT plan answers with Codex's catalog ({models:[{slug, visibility, …}]}); its
+  // selectable models are the listed ones the API route serves.
+  if (Array.isArray(data?.models)) {
+    return normalizeModelList(data.models
+      .filter((row) => row?.visibility === 'list' && row?.supported_in_api !== false)
+      .map((row) => ({ id: String(row?.slug || '').trim(), label: String(row?.display_name || row?.slug || '').trim(),
+        listingSource: 'chatgpt_plan' })))
+  }
   const rows = Array.isArray(data?.data) ? data.data : []
   return normalizeModelList(rows.map((row) => ({
     id: String(row?.id || '').trim(),
@@ -402,19 +495,52 @@ async function fetchOpenAIManifestModels(apiKey = '') {
   })))
 }
 
-export async function getProviderManifest({ forceRefresh = false } = {}) {
+// Local servers (Ollama, LM Studio): a recent probe answers at once and a new probe refreshes it in
+// the background, so the burst of listings at startup does not wait on localhost each time. An
+// older answer, the first listing, and a forced refresh wait for the probe, so a server started a
+// moment ago still shows up.
+const LOCAL_PROBE_REUSE_MS = 15_000
+const localProbeSnapshots = new Map()
+const localProbesInFlight = new Map()
+
+const copyProbedEntry = (entry) => ({ ...entry, models: (entry.models || []).map((model) => ({ ...model })) })
+
+function refreshLocalProbe(entry, probe) {
+  if (!localProbesInFlight.has(entry.id)) {
+    const fresh = copyProbedEntry(entry)
+    const pending = probe(fresh)
+      .then(() => {
+        localProbeSnapshots.set(entry.id, { entry: fresh, probedAt: Date.now() })
+        return fresh
+      })
+      .finally(() => localProbesInFlight.delete(entry.id))
+    localProbesInFlight.set(entry.id, pending)
+  }
+  return localProbesInFlight.get(entry.id)
+}
+
+async function applyLocalProbe(entry, probe, { forceRefresh = false } = {}) {
+  if (!entry) return
+  const cached = localProbeSnapshots.get(entry.id)
+  const recent = !forceRefresh && cached && (Date.now() - cached.probedAt) < LOCAL_PROBE_REUSE_MS
+  const pending = refreshLocalProbe(entry, probe)
+  pending.catch(() => {})
+  Object.assign(entry, copyProbedEntry(recent ? cached.entry : await pending))
+}
+
+export async function getProviderManifest({ forceRefresh = false, discoverOpenRouter = false } = {}) {
   const manifest = CURATED_MANIFEST.map(cloneManifestEntry)
   const openrouterEntry = manifest.find((provider) => provider.id === 'openrouter')
   const ollamaEntry = manifest.find((provider) => provider.id === 'ollama')
   const lmstudioEntry = manifest.find((provider) => provider.id === 'lmstudio')
 
   await Promise.all([
-    applyDynamicRemoteModels(openrouterEntry, {
+    discoverOpenRouter || readOpenRouterLiveSnapshot() ? applyDynamicRemoteModels(openrouterEntry, {
       forceRefresh,
       fetcher: fetchOpenRouterManifestModels,
-    }),
-    probeOllamaManifestEntry(ollamaEntry),
-    probeLMStudioManifestEntry(lmstudioEntry),
+    }) : null,
+    applyLocalProbe(ollamaEntry, probeOllamaManifestEntry, { forceRefresh }),
+    readHiddenProviderIds().includes('lmstudio') ? null : applyLocalProbe(lmstudioEntry, probeLMStudioManifestEntry, { forceRefresh }),
   ])
 
   for (const entry of manifest) {

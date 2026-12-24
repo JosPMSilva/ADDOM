@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { readOutlineWidth, writeOutlineWidth } from './editor-diagnostics-panel-utils.mjs'
 import {
   clampFileTreeWidth,
   clampMarkdownPreviewRatio,
+  FILE_TREE_MAX_WIDTH,
+  FILE_TREE_MIN_WIDTH,
   writeFileTreeWidth,
   writeMarkdownPreviewRatio,
 } from './editor-panel-state-helpers.mjs'
@@ -18,6 +21,12 @@ export function useEditorPanelResizers({
   const fileTreeContainerRef = useRef(null)
   const treeDragRef = useRef(null)
   const handleTreeDragPointerMoveRef = useRef(null)
+  const [outlineWidth, setOutlineWidthState] = useState(readOutlineWidth)
+  // A drag previews widths live; only where it ends is remembered.
+  const setOutlineWidth = useCallback((width, { preview = false } = {}) => {
+    setOutlineWidthState(width)
+    if (!preview) writeOutlineWidth(width)
+  }, [])
 
   const handlePreviewSplitPointerMove = useCallback((event) => {
     const drag = previewSplitDragRef.current
@@ -128,10 +137,29 @@ export function useEditorPanelResizers({
     }
   }, [endTreeDrag, fileTreeWidth])
 
+  // Window splitter (WAI-ARIA APG): the arrows move the handle, Home/End go to the smallest and
+  // largest widths.
+  const handleTreeKeyDown = useCallback((event) => {
+    const next = {
+      ArrowLeft: fileTreeWidth - 16,
+      ArrowRight: fileTreeWidth + 16,
+      Home: FILE_TREE_MIN_WIDTH,
+      End: FILE_TREE_MAX_WIDTH,
+    }[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    const width = clampFileTreeWidth(next)
+    setFileTreeWidth(width)
+    writeFileTreeWidth(width)
+  }, [fileTreeWidth, setFileTreeWidth])
+
   return {
     previewSplitHostRef,
     fileTreeContainerRef,
     handlePreviewSplitPointerDown,
     handleTreePointerDown,
+    handleTreeKeyDown,
+    outlineWidth,
+    setOutlineWidth,
   }
 }

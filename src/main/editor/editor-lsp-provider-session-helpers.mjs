@@ -5,10 +5,6 @@ function cleanString(value = '') {
   return String(value || '').trim()
 }
 
-function shouldUseWindowsShell(command = '') {
-  return process.platform === 'win32' && /\.(cmd|bat)$/i.test(cleanString(command))
-}
-
 function encodeMessage(payload = {}) {
   const body = Buffer.from(JSON.stringify(payload), 'utf8')
   const header = Buffer.from(`Content-Length: ${body.length}\r\n\r\n`, 'utf8')
@@ -244,9 +240,32 @@ function extractWorkspaceEditTextEdits(workspaceEdit = null, documentUri = '') {
   return []
 }
 
+// A WorkspaceEdit that reaches beyond the open document (other files, or create/rename/delete operations)
+// cannot be applied through a single-buffer fix; applying only the current-file part would leave the project inconsistent.
+function workspaceEditReachesBeyondDocument(workspaceEdit = null, documentUri = '') {
+  if (!workspaceEdit || typeof workspaceEdit !== 'object') return false
+  const normalizedUri = cleanString(documentUri)
+  if (workspaceEdit.changes && typeof workspaceEdit.changes === 'object') {
+    for (const [uri, edits] of Object.entries(workspaceEdit.changes)) {
+      if (cleanString(uri) !== normalizedUri && Array.isArray(edits) && edits.length > 0) return true
+    }
+  }
+  const documentChanges = Array.isArray(workspaceEdit.documentChanges) ? workspaceEdit.documentChanges : []
+  for (const change of documentChanges) {
+    if (!change || typeof change !== 'object') continue
+    if (cleanString(change.kind)) return true
+    const uri = cleanString(change?.textDocument?.uri)
+    if (uri && uri !== normalizedUri) return true
+  }
+  return false
+}
+
 function buildWorkspaceEditResult(workspaceEdit = null, document = null) {
   const documentUri = cleanString(document?.uri)
   if (!documentUri) return null
+  if (workspaceEditReachesBeyondDocument(workspaceEdit, documentUri)) {
+    return { unsupported: true, reason: 'multi_file_edit' }
+  }
   const edits = extractWorkspaceEditTextEdits(workspaceEdit, documentUri)
   if (!Array.isArray(edits) || edits.length === 0) return null
   const fullText = applyTextEdits(document?.content, edits)
@@ -348,6 +367,7 @@ function normalizeWorkspaceFolders(workspaceRoot = '') {
 export {
   applyTextEdits,
   buildWorkspaceEditResult,
+  workspaceEditReachesBeyondDocument,
   cleanString,
   createDefaultInitializeParams,
   createLineMap,
@@ -362,6 +382,5 @@ export {
   normalizeHoverContents,
   normalizeWorkspaceFolders,
   parseContentLength,
-  shouldUseWindowsShell,
   toLspPosition,
 }

@@ -78,7 +78,10 @@ test('assistant final renders only explicitly embedded generated images through 
   assert.match(visibleHtml, /aria-haspopup="dialog"/)
   assert.match(visibleHtml, /max-h-48/)
   assert.match(visibleHtml, /src="addom-attachment:\/\/attachment\/att-1"/)
-  assert.doesNotMatch(projectOnlyHtml, /data-chat-render="assistant-generated-image"/)
+  assert.doesNotMatch(visibleHtml, /data-chat-render="assistant-turn-files"/)
+  // An image the turn created but did not embed shows under the answer, not inline.
+  assert.doesNotMatch(projectOnlyHtml, /max-h-48/)
+  assert.match(projectOnlyHtml, /data-chat-render="assistant-turn-files"[\s\S]*src="addom-attachment:\/\/attachment\/att-1"/)
 })
 
 test('assistant final resolves provider-authored Windows image paths without requiring Markdown angle brackets', () => {
@@ -429,7 +432,7 @@ test('user fenced code renders framed code block with language header', () => {
   assert.equal(typeof MessageBubble, 'function')
   const html = renderToStaticMarkup(
     React.createElement(MessageBubble, {
-      message: { id: 'u1', role: 'user', content: '```python\nprint(1)\n```', status: 'done' },
+      message: { id: 'u1', role: 'user', content: '```python\nprint(1)\nprint(2)\n```', status: 'done' },
       actionsDisabled: false,
       planState: null,
       onPlanBundleSubmit: () => {},
@@ -499,6 +502,9 @@ test('single-line code snippets use compact width layout', () => {
   assert.equal(compactBlocks.length, 1)
   assert.match(html, /data-chat-code-layout="compact"[\s\S]*python calculator\.py/)
   assert.doesNotMatch(html, /data-chat-code-layout="panel"/)
+  // No "powershell · 1 line" row over a one-line block; its copy button sits after it.
+  assert.doesNotMatch(html, /chat-typo-code-label/)
+  assert.match(html, /python calculator\.py[\s\S]*<button/)
 })
 
 test('two-line code snippets keep full-width panel layout', () => {
@@ -523,6 +529,7 @@ test('two-line code snippets keep full-width panel layout', () => {
 
   assert.match(html, /data-chat-code-layout="panel"/)
   assert.doesNotMatch(html, /data-chat-code-layout="compact"/)
+  assert.match(html, /chat-typo-code-label[\s\S]*2 lines/)
 })
 
 test('long single-line code snippets stay compact but cap width for scrolling', () => {
@@ -1203,6 +1210,47 @@ test('settled assistant replaces echo-only delegation XML with calm fallback cop
   assert.doesNotMatch(html, /<delegation\b/i)
 })
 
+test('user Markdown lists render compact bullets while plain user line breaks stay pre-wrapped', () => {
+  assert.equal(typeof MessageBubble, 'function')
+  const markdownHtml = renderToStaticMarkup(
+    React.createElement(MessageBubble, {
+      message: {
+        id: 'user-markdown-list',
+        role: 'user',
+        content: 'Rules:\n\n- First item\n- Second item',
+        status: 'done',
+      },
+    }),
+  )
+  const markdownContainer = markdownHtml.match(/<div class="([^"]*)" data-ui="user-message-markdown">([\s\S]*?)<\/div>/)
+  assert.ok(markdownContainer)
+  assert.match(markdownContainer[1], /\bwhitespace-normal\b/)
+  assert.doesNotMatch(markdownContainer[1], /\bwhitespace-pre-wrap\b/)
+  assert.match(markdownHtml, /class="[^"]*(?:chat-typo-user-body[^"]*text-chat-user-text|text-chat-user-text[^"]*chat-typo-user-body)/)
+  assert.match(markdownContainer[2], /<ul class="[^"]*chat-list[^"]*chat-list-ul/)
+  assert.match(markdownContainer[2], /<li[^>]*>First item<\/li>/)
+  assert.match(markdownContainer[2], /<li[^>]*>Second item<\/li>/)
+  assert.equal((markdownContainer[2].match(/<li\b/g) || []).length, 2)
+
+  const proseCss = readFileSync(path.resolve(__dirname, '../../src/renderer/styles/chat-prose.css'), 'utf8')
+  assert.match(proseCss, /\.prose-chat \.chat-list-ul\s*\{\s*list-style-type: disc;/)
+  const typographyCss = readFileSync(path.resolve(__dirname, '../../src/renderer/styles/chat-typography-map.css'), 'utf8')
+  assert.match(typographyCss, /\.prose-chat\.chat-user-markdown-prose\s*\{[^}]*color: inherit;[^}]*font-family: inherit;[^}]*font-size: inherit;[^}]*line-height: inherit;/)
+
+  const plainHtml = renderToStaticMarkup(
+    React.createElement(MessageBubble, {
+      message: {
+        id: 'user-plain-multiline',
+        role: 'user',
+        content: 'First line\nSecond line',
+        status: 'done',
+      },
+    }),
+  )
+  assert.match(plainHtml, /class="[^"]*whitespace-pre-wrap[^"]*chat-typo-user-body/)
+  assert.doesNotMatch(plainHtml, /data-ui="user-message-markdown"/)
+})
+
 test('user markdown table path renders table and sanitizes unsafe links', () => {
   assert.equal(typeof MessageBubble, 'function')
   const content = [
@@ -1265,10 +1313,9 @@ test('user message renders file attachment card for file parts', () => {
   )
   assert.match(html, /data-chat-render="user-file-attachment"/)
   assert.match(html, /notes\.pdf/)
-  assert.match(html, />PDF</)
 })
 
-test('user file attachment card shows filename extension badge instead of MIME type', () => {
+test('user file attachment shows its filename instead of MIME type', () => {
   assert.equal(typeof MessageBubble, 'function')
   const html = renderToStaticMarkup(
     React.createElement(MessageBubble, {
@@ -1297,7 +1344,6 @@ test('user file attachment card shows filename extension badge instead of MIME t
   )
   assert.match(html, /data-chat-render="user-file-attachment"/)
   assert.match(html, /test\.docx/)
-  assert.match(html, />DOCX</)
   assert.doesNotMatch(html, /application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document/i)
 })
 
@@ -1329,6 +1375,27 @@ test('user message renders image attachment as clickable preview trigger', () =>
   )
   assert.match(html, /data-chat-render="user-image-attachment"/)
   assert.match(html, /Attached image/)
+  // The bubble is a stretching flex column; the frame must hug a height-limited image instead.
+  assert.match(html, /class="[^"]* self-start [^"]*"[^>]*data-chat-render="user-image-attachment"/)
+})
+
+test('a user message groups several attachments: text, an image grid, then wrapped file chips', () => {
+  const image = (name) => ({ type: 'image', mediaType: 'image/png', filename: name, image: 'iVBORw0KGgo=' })
+  const file = (name) => ({ type: 'file', mediaType: 'text/plain', filename: name, data: 'c2FtcGxl' })
+  const html = renderToStaticMarkup(
+    React.createElement(MessageBubble, {
+      message: {
+        id: 'u-many',
+        role: 'user',
+        content: [file('one.txt'), image('a.png'), { type: 'text', text: 'Compare these.' }, file('two.txt'), image('b.png')],
+        status: 'done',
+      },
+      actionsDisabled: false,
+    }),
+  )
+  assert.match(html, /Compare these\.[\s\S]*data-ui="user-message-images"[\s\S]*data-ui="user-message-files"/)
+  assert.equal((html.match(/size-20 shrink-0/g) || []).length, 2)
+  assert.match(html, /one\.txt[\s\S]*two\.txt/)
 })
 
 test('user message renders cached image attachment previewUrl when attachmentId is present', () => {
@@ -1360,4 +1427,42 @@ test('user message renders cached image attachment previewUrl when attachmentId 
   )
   assert.match(html, /data-chat-render="user-image-attachment"/)
   assert.match(html, /addom-attachment:\/\/attachment\/att_image_1/)
+})
+
+test('closed connection cards render localized guidance and preserve partial answers', async () => {
+  const { initializeRendererI18n, syncRendererUiLocale } = await ssrLoadRendererModule('/i18n/init.mjs')
+  await initializeRendererI18n({ uiLocale: 'en' })
+  try {
+    await syncRendererUiLocale('pt-BR')
+    const html = renderToStaticMarkup(React.createElement(MessageBubble, { message: {
+      id: 'closed-connection', role: 'assistant', status: 'error', content: 'Error: terminated',
+      providerErrorCode: 'connection_closed', partialAssistantText: 'Partial answer preserved.',
+    } }))
+    assert.match(html, /A conexão com o modelo foi encerrada/)
+    assert.match(html, /Partial answer preserved/)
+    assert.match(html, /<pre [^>]*hidden=""[^>]*data-ui="turn-error-details"[^>]*>Error: terminated</)
+    assert.equal(html.split('Error: terminated').length, 2)
+  } finally { await syncRendererUiLocale('en') }
+})
+
+test('a failed compaction card names its reason in the reader language, with a general text for an unknown one', async () => {
+  const { initializeRendererI18n, syncRendererUiLocale } = await ssrLoadRendererModule('/i18n/init.mjs')
+  await initializeRendererI18n({ uiLocale: 'en' })
+  const { COMPACTION_FAILURE_REASONS } = await import('../../src/main/chat/continuity/compaction-failure.mjs')
+  const locales = ['de', 'en', 'es', 'fr', 'id', 'it', 'ja', 'ko', 'nl', 'pl', 'pt-BR', 'tr', 'uk', 'vi', 'zh-CN']
+  for (const locale of locales) {
+    const texts = JSON.parse(readFileSync(path.resolve(__dirname, `../../src/renderer/i18n/locales/${locale}/core.json`), 'utf8').trimStart()).contextSafety.compactionFailure
+    for (const reason of ['default', ...COMPACTION_FAILURE_REASONS]) assert.ok(texts[reason], `${locale}: ${reason}`)
+  }
+  const card = (compactionFailureReason) => renderToStaticMarkup(React.createElement(MessageBubble, { message: {
+    id: `compaction-${compactionFailureReason}`, role: 'assistant', status: 'error', compactionFailureReason,
+    content: 'Error: The provider returned an error while the conversation was being summarized.',
+  } }))
+  try {
+    await syncRendererUiLocale('de')
+    const html = card('summary_provider_failed')
+    assert.match(html, /Der Anbieter hat beim Zusammenfassen einen Fehler gemeldet/)
+    assert.ok(html.indexOf('Error: The provider') > html.indexOf('data-ui="turn-error-details"'), 'the English explanation stays in the technical details')
+    assert.match(card('a_reason_without_text'), /Die Komprimierung konnte nicht abgeschlossen werden/)
+  } finally { await syncRendererUiLocale('en') }
 })

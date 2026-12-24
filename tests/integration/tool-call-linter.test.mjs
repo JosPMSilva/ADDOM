@@ -4,7 +4,6 @@ import assert from 'node:assert/strict'
 import {
   buildLintBlockedResult,
   lintToolCall,
-  resolveToolLintTaskAuthorization,
   TOOL_CALL_FAILURE_CLASSES,
   TOOL_CALL_LINT_CODES,
   TOOL_CALL_LINT_DECISIONS,
@@ -85,7 +84,7 @@ test('lintToolCall warns when browser_action navigate likely should use fetch_pa
   assert.equal(result.rerouteToolName, 'fetch_page')
 })
 
-test('lintToolCall still rejects direct shell-based file write workarounds', () => {
+test('lintToolCall allows shell commands that write files instead of blocking them as workarounds', () => {
   const result = lintToolCall({
     toolName: 'run_command',
     toolInput: {
@@ -93,11 +92,25 @@ test('lintToolCall still rejects direct shell-based file write workarounds', () 
     },
   })
 
-  assert.equal(result.decision, TOOL_CALL_LINT_DECISIONS.REJECT)
-  assert.equal(result.lintCode, TOOL_CALL_LINT_CODES.RUN_COMMAND_FILE_WRITE_WORKAROUND)
+  assert.equal(result.decision, TOOL_CALL_LINT_DECISIONS.PASS)
+  for (const [shell, command] of [['powershell', 'Set-Content notes.txt "x"'], ['bash', 'cat <<EOF > f.txt\nhi\nEOF'],
+    ['bash', 'cd src && echo hi > f.txt'], ['bash', 'curl -s https://x.test | cat > f.txt']]) {
+    assert.equal(lintToolCall({ toolName: 'run_command', toolInput: { command, shell } }).decision,
+      TOOL_CALL_LINT_DECISIONS.PASS, command)
+  }
 })
 
-test('lintToolCall rejects generic Playwright test runner for browser automation', () => {
+test('lintToolCall lets a command that writes no file through, whatever its text says', () => {
+  // A read-only HTTP check: "Content-Type" holds the word type, and the quoted '<title>' a ">".
+  const command = `$r = Invoke-WebRequest -Uri http://127.0.0.1:8765/ -UseBasicParsing; "Content-Type: $($r.Headers['Content-Type'])"; "Title: $($r.Content -match '<title>Notes</title>')"`
+  // A download into a file is not a write workaround, whatever its headers are called.
+  for (const [shell, text] of [['powershell', command], ['bash', 'grep -c ">" index.html'], ['bash', 'cat README.md'],
+    ['bash', 'curl -H "Content-Type: application/json" https://x.test > resp.json']]) {
+    assert.equal(lintToolCall({ toolName: 'run_command', toolInput: { command: text, shell } }).decision, TOOL_CALL_LINT_DECISIONS.PASS, text)
+  }
+})
+
+test('lintToolCall warns on generic Playwright tests before command confirmation', () => {
   const plain = lintToolCall({
     toolName: 'run_command',
     toolInput: {
@@ -123,14 +136,14 @@ test('lintToolCall rejects generic Playwright test runner for browser automation
     },
   })
 
-  assert.equal(plain.decision, TOOL_CALL_LINT_DECISIONS.REJECT)
+  assert.equal(plain.decision, TOOL_CALL_LINT_DECISIONS.WARN)
   assert.equal(plain.lintCode, TOOL_CALL_LINT_CODES.RUN_COMMAND_PLAYWRIGHT_TEST_RUNNER_MISUSE)
   assert.equal(plain.rerouteToolName, 'browser_action')
   assert.match(plain.message, /browser_action/i)
-  assert.match(plain.message, /inspect or find_elements/i)
-  assert.match(plain.message, /console_messages\/network_errors/i)
-  assert.equal(ui.decision, TOOL_CALL_LINT_DECISIONS.REJECT)
-  assert.equal(npmExec.decision, TOOL_CALL_LINT_DECISIONS.REJECT)
+  assert.match(plain.message, /integrated UI diagnostics/i)
+  assert.match(plain.message, /browser_action/i)
+  assert.equal(ui.decision, TOOL_CALL_LINT_DECISIONS.WARN)
+  assert.equal(npmExec.decision, TOOL_CALL_LINT_DECISIONS.WARN)
   assert.equal(specific.decision, TOOL_CALL_LINT_DECISIONS.PASS)
 })
 
@@ -150,22 +163,17 @@ test('lintToolCall recognizes scoped Playwright config and project selectors', (
   }
 })
 
-test('lintToolCall makes explicitly requested generic Playwright tests advisory', () => {
-  const taskAuthorization = resolveToolLintTaskAuthorization({
-    userMessage: 'Please run the Playwright tests and report any failures.',
-  })
+test('lintToolCall makes proposed generic Playwright tests advisory', () => {
   const result = lintToolCall({
     toolName: 'run_command',
     toolInput: { command: 'npx playwright test --ui' },
-    taskAuthorization,
   })
 
-  assert.equal(taskAuthorization.playwrightTestsRequested, true)
   assert.equal(result.decision, TOOL_CALL_LINT_DECISIONS.WARN)
   assert.equal(result.lintCode, TOOL_CALL_LINT_CODES.RUN_COMMAND_PLAYWRIGHT_TEST_RUNNER_MISUSE)
   assert.equal(result.failureClass, '')
   assert.equal(result.rerouteToolName, 'browser_action')
-  assert.match(result.message, /explicitly requested/i)
+  assert.match(result.message, /require approval/i)
 })
 
 test('lintToolCall rejects direct Playwright browser install for browser automation', () => {
@@ -197,7 +205,7 @@ test('lintToolCall rejects direct Playwright browser install for browser automat
   assert.equal(appScript.decision, TOOL_CALL_LINT_DECISIONS.PASS)
 })
 
-test('lintToolCall rejects Playwright CLI browser automation bypasses', () => {
+test('lintToolCall warns on Playwright CLI before command confirmation', () => {
   for (const command of [
     'npx playwright open http://localhost:5173',
     'npm exec playwright open http://localhost:5173',
@@ -212,7 +220,7 @@ test('lintToolCall rejects Playwright CLI browser automation bypasses', () => {
       toolName: 'run_command',
       toolInput: { command },
     })
-    assert.equal(result.decision, TOOL_CALL_LINT_DECISIONS.REJECT, command)
+    assert.equal(result.decision, TOOL_CALL_LINT_DECISIONS.WARN, command)
     assert.equal(result.lintCode, TOOL_CALL_LINT_CODES.RUN_COMMAND_PLAYWRIGHT_CLI_BROWSER_MISUSE, command)
     assert.equal(result.rerouteToolName, 'browser_action', command)
     assert.match(result.message, /inspect\/find_elements/i, command)
@@ -228,60 +236,37 @@ test('lintToolCall rejects Playwright CLI browser automation bypasses', () => {
   assert.equal(debugScript.decision, TOOL_CALL_LINT_DECISIONS.PASS)
 })
 
-test('lintToolCall makes explicitly requested Playwright CLI browser automation advisory', () => {
-  const taskAuthorization = resolveToolLintTaskAuthorization({
-    userMessage: 'Use the Playwright CLI screenshot command for this check.',
-  })
+test('lintToolCall makes proposed Playwright CLI browser automation advisory', () => {
   const result = lintToolCall({
     toolName: 'run_command',
     toolInput: {
       command: 'npx playwright screenshot https://example.com output.png',
     },
-    taskAuthorization,
   })
 
-  assert.equal(taskAuthorization.playwrightCliRequested, true)
   assert.equal(result.decision, TOOL_CALL_LINT_DECISIONS.WARN)
   assert.equal(result.lintCode, TOOL_CALL_LINT_CODES.RUN_COMMAND_PLAYWRIGHT_CLI_BROWSER_MISUSE)
   assert.equal(result.failureClass, '')
   assert.equal(result.rerouteToolName, 'browser_action')
 })
 
-test('Playwright authorization never bypasses runtime-install or shell-write policy', () => {
-  const taskAuthorization = {
-    playwrightTestsRequested: true,
-    playwrightCliRequested: true,
-  }
+test('Playwright advisory lint never bypasses runtime-install or apply_patch misuse policy', () => {
   const install = lintToolCall({
     toolName: 'run_command',
     toolInput: { command: 'npx playwright install chromium' },
-    taskAuthorization,
   })
-  const write = lintToolCall({
+  const shellPatch = lintToolCall({
     toolName: 'run_command',
-    toolInput: { command: 'echo unsafe > result.txt' },
-    taskAuthorization,
+    toolInput: { command: 'apply_patch patch.txt' },
   })
 
   assert.equal(install.decision, TOOL_CALL_LINT_DECISIONS.REJECT)
   const installDeps = lintToolCall({
     toolName: 'run_command',
     toolInput: { command: 'playwright install-deps chromium' },
-    taskAuthorization,
   })
   assert.equal(installDeps.decision, TOOL_CALL_LINT_DECISIONS.REJECT)
-  assert.equal(write.decision, TOOL_CALL_LINT_DECISIONS.REJECT)
-})
-
-test('resolveToolLintTaskAuthorization ignores negated Playwright requests', () => {
-  const authorization = resolveToolLintTaskAuthorization({
-    userMessage: "Do not run Playwright tests or use the Playwright CLI.",
-  })
-
-  assert.deepEqual(authorization, {
-    playwrightTestsRequested: false,
-    playwrightCliRequested: false,
-  })
+  assert.equal(shellPatch.decision, TOOL_CALL_LINT_DECISIONS.REJECT)
 })
 
 test('lintToolCall warns on browser automation package installs without blocking dependency work', () => {

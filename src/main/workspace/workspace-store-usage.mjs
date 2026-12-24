@@ -4,6 +4,12 @@ import {
   now,
 } from './workspace-store-utils.mjs'
 
+export function findCanonicalRootEvent(threadId, canonicalEventId) {
+  const row = getDb().prepare('SELECT * FROM chat_events WHERE thread_id = ? AND canonical_event_id = ?')
+    .get(String(threadId || ''), String(canonicalEventId || ''))
+  return row ? mapEventRow(row) : null
+}
+
 export function listTimeline(threadId, { limit = 1500, afterEventId = 0 } = {}) {
   const db = getDb()
   const tid = String(threadId ?? '').trim()
@@ -15,14 +21,14 @@ export function listTimeline(threadId, { limit = 1500, afterEventId = 0 } = {}) 
     ? db.prepare(`
       SELECT *
       FROM chat_events
-      WHERE thread_id = ? AND event_id > ?
+      WHERE thread_id = ? AND event_id > ? AND kind NOT IN ('approval_decision','browser_action')
       ORDER BY event_id ASC
       LIMIT ?
     `).all(tid, after, cap)
     : db.prepare(`
       SELECT *
       FROM chat_events
-      WHERE thread_id = ?
+      WHERE thread_id = ? AND kind NOT IN ('approval_decision','browser_action')
       ORDER BY event_id ASC
       LIMIT ?
     `).all(tid, cap)
@@ -48,7 +54,20 @@ export function touchProjectUsage(projectId, provider = '', model = '') {
   return true
 }
 
-export function touchProjectUsageByThread(threadId, provider = '', model = '') {
+// The route the user picked in a thread, saved at once so the thread shows it again after a switch.
+// Only the route changes: the thread does not move up the list for a pick.
+export function setThreadRoute(threadId, provider = '', model = '') {
+  const tid = String(threadId ?? '').trim()
+  const providerId = String(provider ?? '').trim()
+  if (!tid || !providerId) return false
+  const result = getDb().prepare('UPDATE chat_threads SET last_provider = ?, last_model = ? WHERE id = ?')
+    .run(providerId, String(model ?? '').trim(), tid)
+  return Number(result?.changes || 0) > 0
+}
+
+// A turn records its route on the thread when it starts. Writes after that pass keepThreadRoute, so a
+// model the user picks while the turn runs stays the thread's pick.
+export function touchProjectUsageByThread(threadId, provider = '', model = '', { keepThreadRoute = false } = {}) {
   const db = getDb()
   const tid = String(threadId ?? '').trim()
   if (!tid) return false
@@ -56,6 +75,8 @@ export function touchProjectUsageByThread(threadId, provider = '', model = '') {
   const providerId = String(provider ?? '').trim()
   const modelId = String(model ?? '').trim()
   const ts = now()
+  const routeProvider = keepThreadRoute ? '' : providerId
+  const routeModel = keepThreadRoute ? '' : modelId
   db.prepare(`
     UPDATE chat_threads
     SET
@@ -63,7 +84,7 @@ export function touchProjectUsageByThread(threadId, provider = '', model = '') {
       last_provider = CASE WHEN LENGTH(?) > 0 THEN ? ELSE last_provider END,
       last_model = CASE WHEN LENGTH(?) > 0 THEN ? ELSE last_model END
     WHERE id = ?
-  `).run(ts, providerId, providerId, modelId, modelId, tid)
+  `).run(ts, routeProvider, routeProvider, routeModel, routeModel, tid)
 
   const row = db.prepare('SELECT project_id FROM chat_threads WHERE id = ?').get(tid)
   if (!row?.project_id) return false

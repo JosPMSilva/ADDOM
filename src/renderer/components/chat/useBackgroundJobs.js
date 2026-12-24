@@ -1,37 +1,27 @@
 import { useCallback, useEffect, useState } from 'react'
+import { refreshBackgroundJobList, subscribeBackgroundJobs } from './background-jobs-poller.js'
 
 export default function useBackgroundJobs({
-  jobsModalOpen,
   pushToolActivity,
+  enabled = true,
 }) {
-  const [backgroundJobs, setBackgroundJobs] = useState([])
-  const [jobsLoading, setJobsLoading] = useState(false)
-  const [jobsError, setJobsError] = useState('')
-  const [jobsLastUpdated, setJobsLastUpdated] = useState(0)
+  const [list, setList] = useState({ jobs: [], loaded: false, error: '' })
+  const [actionError, setActionError] = useState('')
   const [jobsStoppingId, setJobsStoppingId] = useState('')
 
-  const refreshBackgroundJobs = useCallback(async () => {
-    setJobsLoading(true)
-    try {
-      const payload = await window.addom.processes.listBackground('')
-      setBackgroundJobs(Array.isArray(payload?.jobs) ? payload.jobs : [])
-      setJobsLastUpdated(Number(payload?.serverTime) || Date.now())
-      setJobsError('')
-    } catch (err) {
-      setJobsError(String(err?.message ?? 'Failed to load background jobs.'))
-    } finally {
-      setJobsLoading(false)
-    }
-  }, [])
-
+  // Every view shares one poll; only the first load shows as loading.
   useEffect(() => {
-    if (!jobsModalOpen) return undefined
-    refreshBackgroundJobs()
-    const timer = setInterval(() => {
-      refreshBackgroundJobs()
-    }, 3000)
-    return () => clearInterval(timer)
-  }, [jobsModalOpen, refreshBackgroundJobs])
+    if (!enabled) return undefined
+    return subscribeBackgroundJobs((next) => {
+      setList(next)
+      // A later good load clears a failed stop's message, as a reload always has.
+      if (next.loaded && !next.error) setActionError('')
+    })
+  }, [enabled])
+  const refreshBackgroundJobs = useCallback(() => refreshBackgroundJobList(), [])
+  const backgroundJobs = list.jobs
+  const jobsLoading = !list.loaded
+  const jobsError = actionError || list.error
 
   const handleStopBackgroundJob = useCallback(async (jobId) => {
     const id = String(jobId ?? '').trim()
@@ -50,25 +40,42 @@ export default function useBackgroundJobs({
       })
       await refreshBackgroundJobs()
     } catch (err) {
-      setJobsError(String(err?.message ?? 'Failed to stop background job.'))
+      setActionError(String(err?.message ?? 'Failed to stop background job.'))
     } finally {
       setJobsStoppingId('')
     }
   }, [refreshBackgroundJobs, pushToolActivity])
 
-  const handleStopAllBackgroundJobs = useCallback(async () => {
+  // With ids, stops only those jobs (the ones the current view shows); without, every job.
+  const handleStopAllBackgroundJobs = useCallback(async (ids) => {
     setJobsStoppingId('__all__')
     try {
-      const result = await window.addom.processes.stopAllBackground('')
+      let requested = 0
+      let stopped = 0
+      if (Array.isArray(ids)) {
+        for (const id of ids) {
+          requested += 1
+          try {
+            const result = await window.addom.processes.stopBackground(id)
+            if (result?.stopped) stopped += 1
+          } catch {
+            /* keep stopping the remaining jobs */
+          }
+        }
+      } else {
+        const result = await window.addom.processes.stopAllBackground('')
+        requested = Number(result?.requested ?? 0)
+        stopped = Number(result?.stopped ?? 0)
+      }
       pushToolActivity({
         type: 'result',
-        isError: false,
+        isError: stopped < requested,
         decision: 'approved',
-        label: `Stop all requested: ${result?.requested ?? 0}, stopped: ${result?.stopped ?? 0}`,
+        label: `Stop all requested: ${requested}, stopped: ${stopped}`,
       })
       await refreshBackgroundJobs()
     } catch (err) {
-      setJobsError(String(err?.message ?? 'Failed to stop background jobs.'))
+      setActionError(String(err?.message ?? 'Failed to stop background jobs.'))
     } finally {
       setJobsStoppingId('')
     }
@@ -78,9 +85,7 @@ export default function useBackgroundJobs({
     backgroundJobs,
     jobsLoading,
     jobsError,
-    jobsLastUpdated,
     jobsStoppingId,
-    refreshBackgroundJobs,
     handleStopBackgroundJob,
     handleStopAllBackgroundJobs,
   }

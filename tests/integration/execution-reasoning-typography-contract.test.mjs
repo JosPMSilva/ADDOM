@@ -62,10 +62,10 @@ test('AssistantRichContent wires muted plain prose class for exec-reasoning', ()
 test('exec-reasoning bold-only paragraphs keep the execution body tone and weight', () => {
   const prose = fs.readFileSync('src/renderer/styles/chat-prose.css', 'utf8')
   const paragraphRule = prose.match(
-    /\.prose-chat\.chat-typo-exec-reasoning-prose > p\.chat-section-label,[\s\S]*?\{([^}]+)\}/,
+    /\.prose-chat\.chat-typo-exec-reasoning-prose > p\.chat-section-label[^{]*\{([^}]+)\}/,
   )?.[1] || ''
   const strongRule = prose.match(
-    /\.prose-chat\.chat-typo-exec-reasoning-prose > p\.chat-section-label > strong:first-child:last-child,[\s\S]*?\{([^}]+)\}/,
+    /\.prose-chat\.chat-typo-exec-reasoning-prose > p\.chat-section-label > strong:first-child:last-child[^{]*\{([^}]+)\}/,
   )?.[1] || ''
 
   assert.match(paragraphRule, /color:\s*var\(--color-text-secondary\)/)

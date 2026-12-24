@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import {
   buildOpenRouterVisibilityView,
+  buildProviderModelSelectionList,
   normalizeOpenRouterModelCatalogVisibility,
   resolveOpenRouterVisibilityMetadata,
 } from '../../src/common/api-clients/model-catalog-visibility.mjs'
@@ -133,14 +134,14 @@ test('openrouter toolsOnly filter uses retained reviewed route capabilities', ()
   const view = buildOpenRouterVisibilityView({
     models: [
       { id: 'openai/gpt-5.4', label: 'GPT-5.4', group: 'OpenAI', supportsTools: false },
-      { id: 'openai/gpt-5.3-codex', label: 'GPT-5.3 Codex', group: 'OpenAI', supportsTools: true },
+      { id: 'openai/gpt-5.5', label: 'GPT-5.5', group: 'OpenAI', supportsTools: true },
     ],
     visibility,
   })
 
   assert.deepEqual(
     view.visibleModels.map((model) => model.id),
-    ['openai/gpt-5.3-codex'],
+    ['openai/gpt-5.5'],
   )
 })
 
@@ -261,4 +262,24 @@ test('openrouter visibility view keeps enabled counts separate from filtered sho
   assert.equal(view.visibleModels.length, 0)
   assert.equal(view.namespaceRows[0].baseVisibleCount, 1)
   assert.equal(view.namespaceRows[0].shownCount, 0)
+})
+
+test('agent role model lists keep only tool-capable OpenRouter routes plus the current choice', () => {
+  const models = [
+    { id: 'example-lab/tool-model', label: 'Tool model', openrouterInferredCapabilities: { supportsTools: true }, capabilities: { outputModalities: ['text'] } },
+    { id: 'example-lab/tool-model:batch', label: 'Tool model batch', openrouterInferredCapabilities: { supportsTools: true }, capabilities: { outputModalities: ['text'] } },
+    { id: 'example-lab/audio-model', label: 'Audio model', openrouterInferredCapabilities: { supportsTools: null } },
+    { id: 'example-lab/image-model', label: 'Image model' },
+    {
+      id: 'example-lab/voice-model',
+      label: 'Voice model',
+      openrouterInferredCapabilities: { supportsTools: true },
+      openrouterLive: { architecture: { outputModalities: ['text', 'audio'] } },
+    },
+  ]
+  const ids = (options) => buildProviderModelSelectionList({ providerId: 'openrouter', models, ...options }).map((row) => row.id)
+  assert.deepEqual(ids({}), ['example-lab/tool-model', 'example-lab/tool-model:batch'])
+  assert.deepEqual(ids({ toolsOnly: true }), ['example-lab/tool-model'])
+  assert.deepEqual(ids({ toolsOnly: true, selectedModel: 'example-lab/image-model' }), ['example-lab/tool-model', 'example-lab/image-model'])
+  assert.deepEqual(ids({ toolsOnly: true, selectedModel: 'example-lab/tool-model:batch' }), ['example-lab/tool-model', 'example-lab/tool-model:batch'])
 })

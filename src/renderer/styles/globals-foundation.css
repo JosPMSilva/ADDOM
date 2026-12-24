@@ -41,56 +41,105 @@
   font-display: swap;
 }
 
+/* Optional interface fonts (Settings → Appearance → Fonts); loaded only when used. */
 @font-face {
-  font-family: 'Phosphor';
-  src: url('./phosphor/Phosphor.woff2') format('woff2');
-  font-weight: normal;
+  font-family: 'IBM Plex Sans';
+  src: url('./fonts/IBMPlexSans-Variable.woff2') format('woff2');
+  font-weight: 100 700;
   font-style: normal;
-  font-display: block;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Sans 3';
+  src: url('./fonts/SourceSans3-Variable.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('./fonts/AtkinsonHyperlegibleNext-Variable.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Figtree';
+  src: url('./fonts/Figtree-Variable.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
 }
 
 /* ── ADDOM design tokens (Tailwind v4 @theme) ────────────────────────────── */
 @theme {
+  /* Wide layouts (Projects beside chat, the Settings nav, the Memory detail) start at 58rem, not
+     Tailwind's 64rem: a 1024px window, even at 110% zoom (about 931 CSS px), still fits
+     them. workspace-rail-state.mjs pairs its narrow query with this value. */
+  --breakpoint-lg: 58rem;
+
+  /* The header band every pane shares (chat, rail, side panels, settings, artifacts), so their
+     bottom borders line up across the window: h-panel-header / min-h-panel-header. */
+  --spacing-panel-header: 44px;
+
   /* Surface palette */
-  --color-surface: #0b0c0c;
-  --color-terminal-background: #0b0c0c;
-  --color-surface-raised: #101211;
-  --color-surface-border: #2e312d;
-  --color-surface-panel: #1a1c1a;
-  --color-surface-panel-alt: #151715;
-  --color-surface-panel-muted: rgb(26 28 26 / 0.55);
-  --color-surface-panel-muted-strong: rgb(26 28 26 / 0.72);
+  --color-surface: #0d0c0b;
+  --color-surface-top-bar: #0d0c0b;
+  --color-surface-header: #0d0c0b;
+  --color-surface-sidebar: #0d0c0b;
+  --color-surface-side-panel: #0d0c0b;
+  --color-terminal-background: #0d0c0b;
+  --color-surface-raised: #121110;
+  --color-surface-border: #312f2e;
+  --color-divider: #232120;
+  --color-surface-panel: #1d1b1a;
+  --color-surface-panel-alt: #181615;
+  --color-surface-selected: #282625;
+  --color-surface-panel-muted: rgb(29 27 26 / 0.55);
+  --color-surface-panel-muted-strong: rgb(29 27 26 / 0.72);
   --color-overlay-scrim: rgb(0 0 0 / 0.6);
   --color-overlay-scrim-strong: rgb(0 0 0 / 0.7);
 
   /* Accent */
-  --color-accent: #b8b3a4;
-  --color-accent-hover: #d5d0c1;
-  --color-accent-muted: #5f625a;
-  --color-accent-soft: #d5d0c1;
-  --color-accent-strong: #d5d0c1;
+  --color-accent: #b7b2b0;
+  --color-accent-hover: #d5cfcd;
+  --color-accent-muted: #63605f;
+  --color-accent-soft: #d5cfcd;
+  --color-accent-strong: #d5cfcd;
+  /* The Send button, the one button in the accent, and its icon. */
+  --color-accent-key: #c7c2c0;
+  --color-accent-key-hover: #d5d0ce;
+  --color-on-accent: #0d0c0b;
+  /* Every other main button and its text. */
+  --color-primary-fill: #f4eeec1a;
+  --color-primary-fill-hover: #f4eeec26;
+  --color-on-primary: #f4eeec;
+  /* The accent as a state mark (switches on, slider fills): a soft mid tone for both modes. */
+  --color-accent-mark: oklch(from var(--color-accent) 0.75 c h);
 
   /* Text */
-  --color-text-primary: #f1f0e8;
-  --color-text-secondary: #a7aaa0;
-  --color-text-muted: #73786e;
-  --color-text-subtle: #8d9187;
-  --color-text-tertiary: #73786e;
+  --color-text-primary: #f4eeec;
+  --color-text-secondary: #aca7a5;
+  --color-text-muted: #787574;
+  --color-text-subtle: #938e8c;
+  --color-text-tertiary: #787574;
 
   /* Chat semantic palette */
-  --color-chat-surface: #151715;
-  --color-chat-border: #2e312d;
-  --color-chat-text: #f1f0e8;
-  --color-chat-text-muted: #a7aaa0;
-  --color-chat-meta: #73786e;
-  --color-chat-user-surface: #1a1c1a;
-  --color-chat-user-border: #44483f;
-  --color-chat-user-text: #f1f0e8;
+  --color-chat-surface: #181615;
+  --color-chat-text: #e0dad8;
+  --color-chat-text-muted: #aca7a5;
+  --color-chat-meta: #787574;
+  --color-chat-user-surface: #1d1b1a;
+  --color-chat-user-border: #484544;
+  --color-chat-user-text: #e0dad8;
 
   /* Status */
   --color-success: #a5c9a3;
   --color-warning: #d6b56d;
-  --color-danger: #e08a7d;
+  --color-danger: #f28082;
   --color-success-bg: #162717;
   --color-success-bg-hover: #1c321d;
   --color-success-soft: #c7dfc3;
@@ -99,19 +148,19 @@
   --color-warning-bg-hover: #3a3018;
   --color-warning-soft: #ead29a;
   --color-warning-border: rgb(214 181 109 / 0.42);
-  --color-info-bg: #20231f;
-  --color-info-bg-hover: #272a25;
-  --color-info-soft: #d5d0c1;
-  --color-info-border: rgb(184 179 164 / 0.32);
+  --color-info-bg: #232120;
+  --color-info-bg-hover: #2b2827;
+  --color-info-soft: #d5cfcd;
+  --color-info-border: rgb(183 178 176 / 0.32);
   --color-danger-bg: #341816;
   --color-danger-bg-hover: #431e1b;
   --color-danger-strong: #6f2a24;
   --color-danger-strong-hover: #813129;
-  --color-danger-soft: #f0b3aa;
-  --color-danger-softer: #f3cac4;
-  --color-danger-border: rgb(224 138 125 / 0.44);
-  --color-border-strong: #44483f;
-  --color-border-hover: #5e6258;
+  --color-danger-soft: #f49191;
+  --color-danger-softer: #f7c6c5;
+  --color-danger-border: rgb(242 128 130 / 0.44);
+  --color-border-strong: #484544;
+  --color-border-hover: #625f5e;
 
   /* Specialized surface palettes */
   --color-code-caret: #e2e8f0;
@@ -135,98 +184,104 @@
   --color-syntax-deletion: #ffdcd7;
   --color-syntax-deletion-background: #67060c;
 
-  /* Typography */
-  --font-mono: 'Geist Mono', 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-display: 'Geist Sans', 'Inter Tight', 'Inter', system-ui, sans-serif;
+  /* Typography: the default fonts. Settings → Appearance → Fonts may override these on the root. */
+  --font-mono: var(--font-default-mono);
+  --font-sans: var(--font-default-sans);
+  --font-display: var(--font-default-display);
 }
 
 :root {
+  --font-default-mono: 'Geist Mono', 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+  /* The system font: Segoe UI Variable on Windows 11, Segoe UI on Windows 10, the platform font
+     elsewhere. Chromium resolves the named Text instance, not the bare 'Segoe UI Variable'. */
+  --font-default-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-default-display: var(--font-default-sans);
+
   /* RGB channels preserve existing alpha effects while remaining theme-owned. */
-  --theme-surface-rgb: 11 12 12;
-  --theme-surface-raised-rgb: 16 18 17;
-  --theme-surface-reference-rgb: 18 20 18;
-  --theme-surface-panel-alt-rgb: 21 23 21;
-  --theme-surface-panel-rgb: 26 28 26;
-  --theme-surface-panel-hover-rgb: 32 35 31;
-  --theme-surface-border-rgb: 46 49 45;
+  --theme-surface-rgb: 13 12 11;
+  --theme-surface-raised-rgb: 18 17 16;
+  --theme-surface-reference-rgb: 21 19 18;
+  --theme-surface-panel-alt-rgb: 24 22 21;
+  --theme-surface-panel-rgb: 29 27 26;
+  --theme-surface-panel-hover-rgb: 35 33 32;
+  --theme-surface-border-rgb: 49 47 46;
   --theme-shadow-rgb: 0 0 0;
   --theme-cool-shadow-rgb: 2 6 23;
   --theme-deep-cool-shadow-rgb: 3 8 20;
   --theme-highlight-rgb: 255 255 255;
-  --theme-accent-rgb: 184 179 164;
-  --theme-accent-strong-rgb: 213 208 193;
-  --theme-accent-muted-rgb: 95 98 90;
-  --theme-text-secondary-rgb: 167 170 160;
+  --theme-accent-rgb: 183 178 176;
+  --theme-accent-strong-rgb: 213 207 205;
+  --theme-accent-muted-rgb: 99 96 95;
+  --theme-text-secondary-rgb: 172 167 165;
   --theme-success-rgb: 165 201 163;
   --theme-success-background-rgb: 22 39 23;
   --theme-warning-rgb: 214 181 109;
-  --theme-danger-rgb: 224 138 125;
+  --theme-danger-rgb: 242 128 130;
   --theme-danger-background-rgb: 52 24 22;
   --theme-color-scheme: dark;
 
   --app-ui-scale: 1;
-  --app-sidebar-collapsed-width: 56px;
-  --app-sidebar-expanded-width: 160px;
   --app-thread-drawer-min-width: 180px;
   --app-thread-drawer-max-width: 520px;
   --app-thread-drawer-default-width: 260px;
   --app-chat-companion-width: 300px;
-  --app-chat-content-max-width: 980px;
-  --app-chat-header-max-width: 1280px;
-  --app-chat-composer-max-width: 1028px;
+  --app-chat-content-max-width: 768px;
+  --app-chat-composer-max-width: 768px;
 }
 
-/* The title yields first; secondary controls move below only when this header is narrow. */
-[data-ui='chat-header'] {
-  container-type: inline-size;
+/* While a side panel tab is dragged, the bars around it do not react to the pointer. */
+[data-companion-tab-drag] [data-ui='chat-header'],
+[data-companion-tab-drag] .titlebar-drag {
+  pointer-events: none;
 }
 
-[data-ui='chat-header-overflow-trigger'] {
-  display: none;
+/* A project whose folder is gone: still readable, one step quieter. */
+[data-folder-missing] [data-ui='project-entry-disclosure'],
+[data-folder-missing] [data-ui='project-entry-thread-row']:not([data-active='true']) {
+  color: var(--color-text-tertiary);
 }
 
-@container (max-width: 760px) {
-  [data-ui='chat-header-overflow-trigger'] {
-    display: flex;
-  }
+[data-companion-tab-drag],
+[data-companion-tab-drag] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
 
-  [data-ui='chat-header-content']:not(:has([data-ui='chat-terminal-global-indicator'], [data-ui='git-companion-toggle'], [data-ui='agents-companion-toggle'])) [data-ui='chat-header-overflow-trigger'] {
-    display: none;
-  }
+/* The copy of a side panel tab that follows the pointer. */
+[data-companion-tab-floating] {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  will-change: transform;
+  color: var(--color-text-primary);
+  background: var(--color-surface-panel);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
 
-  [data-ui='chat-header-secondary'] {
-    display: none;
-    position: absolute;
-    z-index: 40;
-    top: calc(100% + 6px);
-    right: 0;
-    width: min(260px, calc(100cqw - 32px));
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-    padding: 8px;
-    border: 1px solid var(--color-surface-border);
-    border-radius: 8px;
-    background: var(--color-surface-panel);
-    box-shadow: 0 12px 28px rgb(var(--theme-shadow-rgb) / 0.24);
-  }
+/* Where a dragged side panel tab will land. */
+[data-companion-tab][data-drop-side]::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--color-accent);
+}
 
-  [data-ui='chat-header-secondary'][data-open='true'] {
-    display: flex;
-  }
+[data-companion-tab][data-drop-side='before']::before {
+  left: 0;
+}
 
-  [data-ui='chat-header-secondary'] > [data-ui='git-companion-toggle'],
-  [data-ui='chat-header-secondary'] > [data-ui='agents-companion-toggle'] {
-    width: 100%;
-    max-width: none;
-    justify-content: flex-start;
-  }
+[data-companion-tab][data-drop-side='after']::before {
+  right: 0;
+}
 
-  [data-ui='chat-header-secondary'] [data-ui='chat-terminal-global-indicator'] {
-    width: 100%;
-    justify-content: flex-start;
-  }
+/* Only the shell reads its width. Not inherited, so a resize does not restyle every row inside the panel. */
+@property --chat-companion-inline-size {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
 }
 
 .chat-companion-shell {
@@ -241,7 +296,7 @@
   max-width: none;
 }
 
-.chat-workspace-row:has(> .chat-companion-shell[data-takeover='true'][data-visible='true'])
+.chat-workspace-row[data-companion-takeover='true']
   > [data-chat-workspace-main='true'] {
   display: none;
 }
@@ -258,23 +313,36 @@
   display: none !important;
 }
 
-@media (max-width: 1099px) {
-  [data-chat-workspace-main='true'][data-companion-visible='true'] {
-    display: none;
-  }
-
-  .chat-companion-shell[data-visible='true'] {
-    flex: 1 1 auto;
-    width: auto;
-    min-width: 0;
-    max-width: none;
-    border-left: 0;
-  }
-
-  .chat-companion-shell [data-companion-resizer] {
-    display: none !important;
-  }
+/* A browser drag past its last width: releasing expands it over the chat. */
+[data-chat-workspace-main='true'][data-companion-expand-preview='true']::after {
+  content: attr(data-companion-expand-label);
+  position: absolute;
+  inset: 8px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid rgb(var(--theme-accent-rgb) / 0.55);
+  border-radius: 10px;
+  /* Nearly opaque: the chat it covers is what releasing hides. */
+  background:
+    linear-gradient(rgb(var(--theme-accent-rgb) / 0.07), rgb(var(--theme-accent-rgb) / 0.07)),
+    rgb(var(--theme-surface-rgb) / 0.9);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  pointer-events: none;
 }
+
+/* A drag past the panel's narrowest width fades the panel: releasing there hides it. The drag
+   turns off the shell's own transition, so the fade runs on its children. */
+.chat-companion-shell > * { transition: opacity 150ms ease-out; }
+.chat-companion-shell[data-drag-stage='hide'] > * { opacity: 0.3; }
+@media (prefers-reduced-motion: reduce) {
+  .chat-companion-shell > * { transition: none; }
+}
+
+/* Narrow windows: ChatCompanionShell measures the real workspace and sets data-takeover. */
 
 @layer utilities {
   .bg-success-bg\/10 {
@@ -352,11 +420,11 @@
 
   /* Primary Action */
   .btn-primary {
-    @apply bg-accent-hover text-surface border border-transparent;
+    @apply bg-primary-fill text-on-primary border border-transparent;
   }
 
   .btn-primary:hover {
-    @apply bg-accent-soft;
+    @apply bg-primary-fill-hover;
   }
 
   .btn-primary:active {

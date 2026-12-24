@@ -1,270 +1,311 @@
 'use strict'
 /**
- * make-icon.js — generates desktop, tray, and Microsoft Store package icons
- *
- * No external dependencies — uses only built-in Node.js modules.
- * The ICO contains two BMP images: 16x16 and 32x32.
+ * make-icon.js — generates desktop, tray, Microsoft Store AppX, macOS iconset, and NSIS installer
+ * sidebar assets from the ADDOM mark.
  */
-const fs   = require('fs')
-const zlib = require('zlib')
+const fs = require('fs')
 const path = require('path')
 const cp = require('child_process')
+const sharp = require('sharp')
 
 const ASSETS = path.join(__dirname, '..', 'assets')
 const ICONSET = path.join(ASSETS, 'icon.iconset')
 const APPX_ASSETS = path.join(ASSETS, 'appx')
+const TILE_BG = '#181615'
+const TILE_BORDER = '#363331'
+const TRAY_INK = '#f4eeec'
+const WINDOWS_MARK_INK = '#fff7f2'
 fs.mkdirSync(ASSETS, { recursive: true })
 
-// ── PNG helpers ───────────────────────────────────────────────────────────────
+// ── SVG templates ─────────────────────────────────────────────────────────────
 
-function crc32(buf) {
-  let crc = 0xffffffff
-  const table = []
-  for (let n = 0; n < 256; n++) {
-    let c = n
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-    table[n] = c
-  }
-  for (let i = 0; i < buf.length; i++) crc = table[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8)
-  return (crc ^ 0xffffffff) >>> 0
+// Windows icons are a colored tile with a light mark: a dark tile blends into a dark taskbar, which leaves
+// only the mark visible and makes the icon look smaller than its neighbours.
+const WINDOWS_TASKBAR_MAX_SIZE = 96
+
+function windowsTileFill(width, height, rx = 0) {
+  return `<defs><linearGradient id="windows-tile" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#e39a88"/><stop offset="0.55" stop-color="#aa7183"/><stop offset="1" stop-color="#806093"/>
+  </linearGradient></defs>
+  <rect width="${width}" height="${height}" rx="${rx}" fill="url(#windows-tile)"/>`
 }
 
-function pngChunk(type, data) {
-  const t = Buffer.from(type, 'ascii')
-  const l = Buffer.alloc(4); l.writeUInt32BE(data.length, 0)
-  const c = Buffer.alloc(4); c.writeUInt32BE(crc32(Buffer.concat([t, data])), 0)
-  return Buffer.concat([l, t, data, c])
+function lightMark(mark, x, y, box) {
+  return `<svg x="${x}" y="${y}" width="${box}" height="${box}" viewBox="${mark.ADDOM_MARK_VIEWBOX}">
+    <path d="${mark.ADDOM_MARK_PATH}" fill="${WINDOWS_MARK_INK}"/>
+  </svg>`
 }
 
-function makePNG(pixels, w, h) {
-  const ihdr = Buffer.alloc(13)
-  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4)
-  ihdr[8] = 8; ihdr[9] = 6  // 8-bit RGBA
+function buildWindowsTileSvg(mark, size) {
+  const pad = size * (size <= WINDOWS_TASKBAR_MAX_SIZE ? 0.09 : 0.135)
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+  ${windowsTileFill(size, size, Number((size * 0.22).toFixed(2)))}
+  ${lightMark(mark, pad, pad, size - pad * 2)}
+</svg>`
+}
 
-  const raw = Buffer.alloc(h * (1 + w * 4))
+function buildTileSvg(mark, size) {
+  const tight = size <= 20
+  const rx = Number((size * 0.22).toFixed(2))
+  const pad = tight ? size * 0.085 : size * 0.135
+  const inner = size - pad * 2
+  const strokeW = tight ? 0 : Math.max(1, size * 0.022)
+  const inset = strokeW / 2
+  const borderRect = tight
+    ? `<rect width="${size}" height="${size}" rx="${rx}" fill="${TILE_BG}"/>`
+    : `<rect x="${inset}" y="${inset}" width="${size - strokeW}" height="${size - strokeW}" rx="${rx}" fill="${TILE_BG}" stroke="${TILE_BORDER}" stroke-width="${strokeW}"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+  ${borderRect}
+  <svg x="${pad}" y="${pad}" width="${inner}" height="${inner}" viewBox="${mark.ADDOM_MARK_VIEWBOX}">
+    ${mark.buildAddomDuskSvgMarkup({ idPrefix: `tile-${size}` })}
+  </svg>
+</svg>`
+}
+
+function buildTraySvg(mark, size) {
+  const pad = size * 0.06
+  const inner = size - pad * 2
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+  <svg x="${pad}" y="${pad}" width="${inner}" height="${inner}" viewBox="${mark.ADDOM_MARK_VIEWBOX}">
+    <path d="${mark.ADDOM_MARK_PATH}" fill="${TRAY_INK}"/>
+  </svg>
+</svg>`
+}
+
+function buildAppxSvg(mark, width, height) {
+  const base = Math.min(width, height)
+  const markBox = base * 0.68
+  const x = (width - markBox) / 2
+  const y = (height - markBox) / 2
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  ${windowsTileFill(width, height)}
+  ${lightMark(mark, x, y, markBox)}
+</svg>`
+}
+
+function buildInstallerSidebarSvg(mark, width, height) {
+  const tileSize = 96
+  const x = Math.round((width - tileSize) / 2)
+  // Top edge level with the first line of the page heading beside it (finish and uninstall pages).
+  const y = 18
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <rect width="${width}" height="${height}" fill="#0d0c0b"/>
+  <g transform="translate(${x}, ${y})">
+    ${buildWindowsTileSvg(mark, tileSize)}
+  </g>
+</svg>`
+}
+
+// ── Raster & binary format helpers ────────────────────────────────────────────
+
+async function renderPngBuffer(svg, width, height) {
+  return sharp(Buffer.from(svg), { density: 300 })
+    .resize(width, height, { fit: 'fill' })
+    .png()
+    .toBuffer()
+}
+
+async function renderRgbaPixels(svg, width, height) {
+  const { data } = await sharp(Buffer.from(svg), { density: 300 })
+    .resize(width, height, { fit: 'fill' })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  return data
+}
+
+// NSIS reads plain 24-bit bitmaps: BGR pixels, rows bottom-to-top, each padded to 4 bytes.
+function makeBMP(pixels, w, h) {
+  const rowBytes = Math.ceil((w * 3) / 4) * 4
+  const pixelData = Buffer.alloc(rowBytes * h)
   for (let y = 0; y < h; y++) {
-    raw[y * (1 + w * 4)] = 0
+    const srcRow = h - 1 - y
     for (let x = 0; x < w; x++) {
-      const pi = (y * w + x) * 4
-      const ri = y * (1 + w * 4) + 1 + x * 4
-      raw[ri]   = pixels[pi]
-      raw[ri+1] = pixels[pi+1]
-      raw[ri+2] = pixels[pi+2]
-      raw[ri+3] = pixels[pi+3]
+      const src = (srcRow * w + x) * 4
+      const dst = y * rowBytes + x * 3
+      pixelData[dst] = pixels[src + 2]
+      pixelData[dst + 1] = pixels[src + 1]
+      pixelData[dst + 2] = pixels[src]
     }
   }
-  const compressed = zlib.deflateSync(raw)
-  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
-  return Buffer.concat([sig, pngChunk('IHDR', ihdr), pngChunk('IDAT', compressed), pngChunk('IEND', Buffer.alloc(0))])
+  const header = Buffer.alloc(54)
+  header.write('BM', 0, 'ascii')
+  header.writeUInt32LE(54 + pixelData.length, 2)
+  header.writeUInt32LE(54, 10)
+  header.writeInt32LE(40, 14)
+  header.writeInt32LE(w, 18)
+  header.writeInt32LE(h, 22)
+  header.writeInt16LE(1, 26)
+  header.writeInt16LE(24, 28)
+  header.writeUInt32LE(pixelData.length, 34)
+  header.writeInt32LE(2835, 38)
+  header.writeInt32LE(2835, 42)
+  return Buffer.concat([header, pixelData])
 }
 
-// ── Icon drawing ──────────────────────────────────────────────────────────────
-
-function drawAddomIcon(size) {
-  const pixels = new Uint8Array(size * size * 4)
-
-  // Background #0b0c0c fully opaque
-  for (let i = 0; i < size * size; i++) {
-    pixels[i*4] = 0x0b; pixels[i*4+1] = 0x0c; pixels[i*4+2] = 0x0c; pixels[i*4+3] = 0xff
-  }
-
-  function sp(x, y) {
-    if (x < 0 || x >= size || y < 0 || y >= size) return
-    const i = (y * size + x) * 4
-    pixels[i] = 0xd5; pixels[i+1] = 0xd0; pixels[i+2] = 0xc1; pixels[i+3] = 0xff
-  }
-
-  // Scale the 16x16 design proportionally
-  const s = size / 16
-  const round = (v) => Math.round(v)
-
-  // Left leg
-  for (let y = round(3*s); y <= round(13*s); y++) {
-    for (let dx = 0; dx < Math.max(1, round(2*s)); dx++) sp(round(3*s) + dx, y)
-  }
-  // Right leg
-  for (let y = round(3*s); y <= round(13*s); y++) {
-    for (let dx = 0; dx < Math.max(1, round(2*s)); dx++) sp(round(11*s) + dx, y)
-  }
-  // Top cap
-  for (let x = round(4*s); x <= round(11*s); x++) {
-    for (let dy = 0; dy < Math.max(1, round(2*s)); dy++) sp(x, round(3*s) + dy)
-  }
-  // Crossbar
-  for (let x = round(4*s); x <= round(11*s); x++) {
-    for (let dy = 0; dy < Math.max(1, round(2*s)); dy++) sp(x, round(8*s) + dy)
-  }
-
-  return pixels
-}
-
-function drawAddomWideIcon(width, height) {
-  const pixels = new Uint8Array(width * height * 4)
-  for (let i = 0; i < width * height; i++) {
-    pixels[i*4] = 0x0b; pixels[i*4+1] = 0x0c; pixels[i*4+2] = 0x0c; pixels[i*4+3] = 0xff
-  }
-
-  const size = Math.min(width, height)
-  const square = drawAddomIcon(size)
-  const offsetX = Math.floor((width - size) / 2)
-  const offsetY = Math.floor((height - size) / 2)
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const source = (y * size + x) * 4
-      const target = ((offsetY + y) * width + offsetX + x) * 4
-      pixels[target] = square[source]
-      pixels[target+1] = square[source+1]
-      pixels[target+2] = square[source+2]
-      pixels[target+3] = square[source+3]
-    }
-  }
-  return pixels
-}
-
-// ── ICO helpers ───────────────────────────────────────────────────────────────
-
-/**
- * Build a BMP-format image data block suitable for embedding in an ICO file.
- * ICO BMPs use BITMAPINFOHEADER (40 bytes) + RGBA pixels (BGRA order),
- * with rows in bottom-to-top order, and a 1-bit XOR mask appended.
- */
+// Build a 32-bit BGRA BMP image data block + 1-bit transparency AND mask for ICO.
 function makeBMPForICO(pixels, w, h) {
-  // BITMAPINFOHEADER
   const bih = Buffer.alloc(40)
-  bih.writeInt32LE(40, 0)          // biSize
-  bih.writeInt32LE(w, 4)           // biWidth
-  bih.writeInt32LE(h * 2, 8)       // biHeight — doubled (ICO convention: includes AND mask)
-  bih.writeInt16LE(1, 12)          // biPlanes
-  bih.writeInt16LE(32, 14)         // biBitCount (32-bit BGRA)
-  bih.writeInt32LE(0, 16)          // biCompression (BI_RGB)
-  bih.writeInt32LE(w * h * 4, 20) // biSizeImage
-  // Remaining fields stay 0
+  bih.writeInt32LE(40, 0)
+  bih.writeInt32LE(w, 4)
+  bih.writeInt32LE(h * 2, 8)
+  bih.writeInt16LE(1, 12)
+  bih.writeInt16LE(32, 14)
+  bih.writeInt32LE(0, 16)
+  bih.writeInt32LE(w * h * 4, 20)
 
-  // Pixel data — bottom-to-top, BGRA
   const pixelData = Buffer.alloc(w * h * 4)
+  const maskRowBytes = Math.ceil(w / 32) * 4
+  const mask = Buffer.alloc(maskRowBytes * h, 0)
+
   for (let y = 0; y < h; y++) {
-    const srcRow = h - 1 - y  // flip
+    const srcRow = h - 1 - y
     for (let x = 0; x < w; x++) {
       const src = (srcRow * w + x) * 4
       const dst = (y * w + x) * 4
-      pixelData[dst]   = pixels[src+2]  // B
-      pixelData[dst+1] = pixels[src+1]  // G
-      pixelData[dst+2] = pixels[src]    // R
-      pixelData[dst+3] = pixels[src+3]  // A
+      const alpha = pixels[src + 3]
+      pixelData[dst] = pixels[src + 2]
+      pixelData[dst + 1] = pixels[src + 1]
+      pixelData[dst + 2] = pixels[src]
+      pixelData[dst + 3] = alpha
+      if (alpha === 0) {
+        mask[y * maskRowBytes + (x >> 3)] |= 0x80 >> (x & 7)
+      }
     }
   }
-
-  // AND mask — 1 bit per pixel, rows padded to 4-byte boundary, bottom-to-top
-  // All zeros = fully opaque (we have RGBA in the pixel data)
-  const maskRowBytes = Math.ceil(w / 32) * 4
-  const mask = Buffer.alloc(maskRowBytes * h, 0)
 
   return Buffer.concat([bih, pixelData, mask])
 }
 
-function makeICO(sizes) {
-  // sizes: array of { size, pixels }
-  const bmps = sizes.map(({ size, pixels }) => makeBMPForICO(pixels, size, size))
-
-  const numImages = sizes.length
-  // ICO header: 6 bytes
-  // Directory entries: 16 bytes each
+function makeICO(entries) {
+  const payloads = entries.map(({ size, pixels }) => makeBMPForICO(pixels, size, size))
+  const numImages = entries.length
   const headerSize = 6 + numImages * 16
   let offset = headerSize
 
   const header = Buffer.alloc(6)
-  header.writeUInt16LE(0, 0)          // reserved
-  header.writeUInt16LE(1, 2)          // type: 1 = ICO
-  header.writeUInt16LE(numImages, 4)  // count
+  header.writeUInt16LE(0, 0)
+  header.writeUInt16LE(1, 2)
+  header.writeUInt16LE(numImages, 4)
 
   const dirs = []
   for (let i = 0; i < numImages; i++) {
     const dir = Buffer.alloc(16)
-    const sz = sizes[i].size
-    dir[0] = sz === 256 ? 0 : sz  // width (0 = 256)
-    dir[1] = sz === 256 ? 0 : sz  // height
-    dir[2] = 0     // color count (0 = more than 256)
-    dir[3] = 0     // reserved
-    dir.writeUInt16LE(1, 4)         // planes
-    dir.writeUInt16LE(32, 6)        // bit count
-    dir.writeUInt32LE(bmps[i].length, 8)  // size of image data
-    dir.writeUInt32LE(offset, 12)         // offset to image data
-    offset += bmps[i].length
+    const sz = entries[i].size
+    dir[0] = sz === 256 ? 0 : sz
+    dir[1] = sz === 256 ? 0 : sz
+    dir[2] = 0
+    dir[3] = 0
+    dir.writeUInt16LE(1, 4)
+    dir.writeUInt16LE(32, 6)
+    dir.writeUInt32LE(payloads[i].length, 8)
+    dir.writeUInt32LE(offset, 12)
+    offset += payloads[i].length
     dirs.push(dir)
   }
 
-  return Buffer.concat([header, ...dirs, ...bmps])
+  return Buffer.concat([header, ...dirs, ...payloads])
 }
 
 // ── Generate ──────────────────────────────────────────────────────────────────
 
-const sizes = [16, 32, 48, 256]
-const icoEntries = sizes.map(s => ({ size: s, pixels: drawAddomIcon(s) }))
-const pngSizes = [16, 32, 64, 128, 256, 512, 1024]
+async function main() {
+  const mark = await import('../src/common/ui/addom-mark.mjs')
 
-// PNG tray icon (16x16)
-const trayPng = makePNG(icoEntries[0].pixels, 16, 16)
-fs.writeFileSync(path.join(ASSETS, 'tray-icon.png'), trayPng)
-console.log('Wrote assets/tray-icon.png (' + trayPng.length + ' bytes)')
+  // Monochrome 16x16 tray icon
+  const trayPng = await renderPngBuffer(buildTraySvg(mark, 16), 16, 16)
+  fs.writeFileSync(path.join(ASSETS, 'tray-icon.png'), trayPng)
+  console.log(`Wrote assets/tray-icon.png (${trayPng.length} bytes)`)
 
-// ICO for NSIS installer
-const ico = makeICO(icoEntries)
-fs.writeFileSync(path.join(ASSETS, 'icon.ico'), ico)
-console.log('Wrote assets/icon.ico (' + ico.length + ' bytes)')
+  // Windows ICO, with the exact taskbar sizes for each display scale so none is resized.
+  const icoSizes = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 96, 256]
+  const icoEntries = []
+  for (const size of icoSizes) {
+    const pixels = await renderRgbaPixels(buildWindowsTileSvg(mark, size), size, size)
+    icoEntries.push({ size, pixels })
+  }
+  const ico = makeICO(icoEntries)
+  fs.writeFileSync(path.join(ASSETS, 'icon.ico'), ico)
+  console.log(`Wrote assets/icon.ico (${ico.length} bytes)`)
 
-for (const size of pngSizes) {
-  const png = makePNG(drawAddomIcon(size), size, size)
-  fs.writeFileSync(path.join(ASSETS, `icon-${size}.png`), png)
-  console.log(`Wrote assets/icon-${size}.png (${png.length} bytes)`)
+  // Desktop & web PNG sizes
+  const pngSizes = [16, 32, 64, 128, 256, 512, 1024]
+  const pngCache = new Map()
+  for (const size of pngSizes) {
+    const png = await renderPngBuffer(buildTileSvg(mark, size), size, size)
+    pngCache.set(size, png)
+    fs.writeFileSync(path.join(ASSETS, `icon-${size}.png`), png)
+    console.log(`Wrote assets/icon-${size}.png (${png.length} bytes)`)
+  }
+
+  const linuxPng = pngCache.get(512)
+  fs.writeFileSync(path.join(ASSETS, 'icon.png'), linuxPng)
+  console.log(`Wrote assets/icon.png (${linuxPng.length} bytes)`)
+
+  // NSIS installer sidebar (164x314 24-bit BMP)
+  const sidebarPixels = await renderRgbaPixels(buildInstallerSidebarSvg(mark, 164, 314), 164, 314)
+  const sidebar = makeBMP(sidebarPixels, 164, 314)
+  fs.writeFileSync(path.join(ASSETS, 'installerSidebar.bmp'), sidebar)
+  console.log(`Wrote assets/installerSidebar.bmp (${sidebar.length} bytes)`)
+
+  // Microsoft Store AppX tiles
+  fs.mkdirSync(APPX_ASSETS, { recursive: true })
+  const appxAssets = [
+    ['StoreLogo.png', 50, 50],
+    ['Square44x44Logo.png', 44, 44],
+    ['Square150x150Logo.png', 150, 150],
+    ['Wide310x150Logo.png', 310, 150],
+  ]
+  for (const [filename, width, height] of appxAssets) {
+    const png = await renderPngBuffer(buildAppxSvg(mark, width, height), width, height)
+    fs.writeFileSync(path.join(APPX_ASSETS, filename), png)
+    console.log(`Wrote assets/appx/${filename} (${png.length} bytes)`)
+  }
+
+  // Taskbar and Start icons. Without the unplated files Windows shrinks the icon onto a plate.
+  // Microsoft Learn, "Construct your Windows app's icon", updated 2026-08-05.
+  for (const size of [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256]) {
+    const tile = await renderPngBuffer(buildWindowsTileSvg(mark, size), size, size)
+    const plated = await renderPngBuffer(buildAppxSvg(mark, size, size), size, size)
+    const name = `Square44x44Logo.targetsize-${size}`
+    fs.writeFileSync(path.join(APPX_ASSETS, `${name}.png`), plated)
+    fs.writeFileSync(path.join(APPX_ASSETS, `${name}_altform-unplated.png`), tile)
+    fs.writeFileSync(path.join(APPX_ASSETS, `${name}_altform-lightunplated.png`), tile)
+  }
+  console.log('Wrote assets/appx/Square44x44Logo target sizes')
+
+  // macOS iconset
+  fs.rmSync(ICONSET, { recursive: true, force: true })
+  fs.mkdirSync(ICONSET, { recursive: true })
+  const macIconsetEntries = [
+    ['icon_16x16.png', 16],
+    ['icon_16x16@2x.png', 32],
+    ['icon_32x32.png', 32],
+    ['icon_32x32@2x.png', 64],
+    ['icon_128x128.png', 128],
+    ['icon_128x128@2x.png', 256],
+    ['icon_256x256.png', 256],
+    ['icon_256x256@2x.png', 512],
+    ['icon_512x512.png', 512],
+    ['icon_512x512@2x.png', 1024],
+  ]
+  for (const [filename, size] of macIconsetEntries) {
+    const png = pngCache.get(size) || await renderPngBuffer(buildTileSvg(mark, size), size, size)
+    fs.writeFileSync(path.join(ICONSET, filename), png)
+  }
+  console.log('Wrote assets/icon.iconset')
+
+  if (process.platform === 'darwin') {
+    const icnsPath = path.join(ASSETS, 'icon.icns')
+    cp.execFileSync('iconutil', ['-c', 'icns', ICONSET, '-o', icnsPath])
+    const stat = fs.statSync(icnsPath)
+    console.log(`Wrote assets/icon.icns (${stat.size} bytes)`)
+  } else {
+    console.log('Skipped assets/icon.icns generation because iconutil is only available on macOS')
+  }
 }
 
-const linuxPng = makePNG(drawAddomIcon(512), 512, 512)
-fs.writeFileSync(path.join(ASSETS, 'icon.png'), linuxPng)
-console.log('Wrote assets/icon.png (' + linuxPng.length + ' bytes)')
-
-fs.mkdirSync(APPX_ASSETS, { recursive: true })
-const appxAssets = [
-  ['StoreLogo.png', 50, 50],
-  ['Square44x44Logo.png', 44, 44],
-  ['Square150x150Logo.png', 150, 150],
-  ['Wide310x150Logo.png', 310, 150],
-]
-for (const [filename, width, height] of appxAssets) {
-  const pixels = width === height
-    ? drawAddomIcon(width)
-    : drawAddomWideIcon(width, height)
-  const png = makePNG(pixels, width, height)
-  fs.writeFileSync(path.join(APPX_ASSETS, filename), png)
-  console.log(`Wrote assets/appx/${filename} (${png.length} bytes)`)
-}
-
-fs.rmSync(ICONSET, { recursive: true, force: true })
-fs.mkdirSync(ICONSET, { recursive: true })
-
-const macIconsetEntries = [
-  ['icon_16x16.png', 16],
-  ['icon_16x16@2x.png', 32],
-  ['icon_32x32.png', 32],
-  ['icon_32x32@2x.png', 64],
-  ['icon_128x128.png', 128],
-  ['icon_128x128@2x.png', 256],
-  ['icon_256x256.png', 256],
-  ['icon_256x256@2x.png', 512],
-  ['icon_512x512.png', 512],
-  ['icon_512x512@2x.png', 1024],
-]
-
-for (const [filename, size] of macIconsetEntries) {
-  const png = makePNG(drawAddomIcon(size), size, size)
-  fs.writeFileSync(path.join(ICONSET, filename), png)
-}
-console.log('Wrote assets/icon.iconset')
-
-if (process.platform === 'darwin') {
-  const icnsPath = path.join(ASSETS, 'icon.icns')
-  cp.execFileSync('iconutil', ['-c', 'icns', ICONSET, '-o', icnsPath])
-  const stat = fs.statSync(icnsPath)
-  console.log('Wrote assets/icon.icns (' + stat.size + ' bytes)')
-} else {
-  console.log('Skipped assets/icon.icns generation because iconutil is only available on macOS')
-}
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})

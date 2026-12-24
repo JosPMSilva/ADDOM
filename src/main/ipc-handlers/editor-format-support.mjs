@@ -26,6 +26,7 @@ const RUFF_FORMAT_LANGS = new Set([
 const MARKUP_FORMAT_EXTS = new Set([
   '.md',
   '.markdown',
+  '.mdx',
   '.html',
   '.htm',
 ])
@@ -33,6 +34,7 @@ const MARKUP_FORMAT_EXTS = new Set([
 const MARKUP_FORMAT_LANGS = new Set([
   'markdown',
   'md',
+  'mdx',
   'html',
 ])
 
@@ -78,6 +80,7 @@ const FORMAT_ONLY_FORMAT_EXTS = new Set([
   '.toml',
   '.md',
   '.markdown',
+  '.mdx',
   '.html',
   '.htm',
   '.css',
@@ -93,6 +96,7 @@ const FORMAT_ONLY_FORMAT_LANGS = new Set([
   'toml',
   'markdown',
   'md',
+  'mdx',
   'html',
   'css',
   'scss',

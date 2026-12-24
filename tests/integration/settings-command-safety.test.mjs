@@ -64,23 +64,7 @@ test('normalizeCommandSafety normalizes backend and dedupes allowlist/cache entr
   assert.equal('approvalRules' in normalized, false)
 })
 
-test('normalizeCommandSafety accepts non-mode legacy aliases and clamps unsupported values safely', () => {
-  const fromLegacy = normalizeCommandSafety({
-    commandAccess: 'off',
-    developerOptionsVisible: true,
-    commandExecutionProfile: 'host_full_access',
-    installSandboxBackend: 'wsl',
-    ignoreScriptsFirstPass: true,
-    networkEnforcementMode: 'strict',
-  })
-  assert.equal('commandAccessMode' in fromLegacy, false)
-  assert.equal('defaultExecutionProfile' in fromLegacy, false)
-  assert.equal('allowHostInstalls' in fromLegacy, false)
-  assert.equal(fromLegacy.showDeveloperOptions, true)
-  assert.equal(fromLegacy.preferredBackend, 'wsl')
-  assert.equal(fromLegacy.installSandboxIgnoreScriptsFirstPass, true)
-  assert.equal(fromLegacy.sandboxNetworkEnforcementMode, 'strict')
-
+test('normalizeCommandSafety clamps unsupported values safely', () => {
   const invalid = normalizeCommandSafety({
     commandAccessMode: 'always',
     preferredBackend: 'podman',

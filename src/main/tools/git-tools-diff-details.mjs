@@ -1,5 +1,10 @@
+import { createHash } from 'node:crypto'
+import fs from 'node:fs/promises'
+import { parseConflictBlocks } from './git-conflict-blocks.mjs'
+import { isBinaryContent, MAX_CONFLICT_TEXT_BYTES, readConflictMarkerSize } from './git-tools-operation-state.mjs'
 import {
   GIT_FILE_DIFF_CONTEXT_LINES,
+  MAX_GIT_OUTPUT_CHARS,
   runGitInCwd,
 } from './git-tools-runtime.mjs'
 import {
@@ -7,7 +12,6 @@ import {
   readGitBlobContent,
   readStageEntriesForRepoPath,
   readSubmoduleStatusSummary,
-  readUnmergedStageEntriesForRepoPath,
   readWorktreeFileContent,
   statWorktreeFile,
 } from './git-tools-status.mjs'
@@ -121,6 +125,7 @@ async function buildDeletedFileDetail(repoInfo, fileStatus, scope) {
     repoInfo.absolutePath,
   )
   return buildDetailResult(repoInfo, scope, fileStatus, 'deleted_file', {
+    messageKey: scope === 'staged' ? 'deletedStaged' : 'deletedUnstaged',
     title: 'Deleted file',
     summary: scope === 'staged'
       ? 'Showing the last committed file content because the staged delete removed it from the index.'
@@ -142,6 +147,7 @@ async function buildRenameDetail(repoInfo, fileStatus, scope) {
     repoInfo.absolutePath,
   )
   return buildDetailResult(repoInfo, scope, fileStatus, 'rename', {
+    messageKey: fileStatus?.isCopied ? 'copied' : 'renamed',
     title: fileStatus?.isCopied ? 'Copied file' : 'Renamed file',
     summary: fileStatus?.isCopied
       ? 'Source Control is tracking this change as a copy. Inline text diff stays explicit about the path transition.'
@@ -160,12 +166,23 @@ async function buildRenameDetail(repoInfo, fileStatus, scope) {
 async function buildBinaryFileDetail(repoInfo, fileStatus, scope) {
   const stat = await statWorktreeFile(repoInfo.absolutePath)
   return buildDetailResult(repoInfo, scope, fileStatus, 'binary_file', {
+    messageKey: 'binary',
     title: 'Binary file',
     summary: 'Binary files do not render as inline text diffs in the editor.',
     projectRelativePath: repoInfo.projectRelativePath,
     previousProjectRelativePath: String(fileStatus?.previousProjectRelativePath || '').trim(),
     worktreeSizeBytes: stat.size,
     hasWorktreeFile: stat.ok && (stat.isFile || stat.isDirectory),
+  })
+}
+
+export function buildTooLargeDetail(repoInfo, fileStatus, scope) {
+  return buildDetailResult(repoInfo, scope, fileStatus, 'too_large', {
+    messageKey: 'tooLarge',
+    title: 'Large change',
+    summary: 'This change is too large to show as a diff.',
+    projectRelativePath: repoInfo.projectRelativePath,
+    previousProjectRelativePath: String(fileStatus?.previousProjectRelativePath || '').trim(),
   })
 }
 
@@ -176,6 +193,7 @@ async function buildSubmoduleDetail(repoInfo, fileStatus, scope) {
   ])
   const indexEntry = stageEntries.find((entry) => entry.stage === 0) || null
   return buildDetailResult(repoInfo, scope, fileStatus, 'submodule', {
+    messageKey: 'submodule',
     title: 'Submodule',
     summary: 'Submodule changes are tracked as commit pointers, not normal text hunks.',
     projectRelativePath: repoInfo.projectRelativePath,
@@ -188,19 +206,48 @@ async function buildSubmoduleDetail(repoInfo, fileStatus, scope) {
   })
 }
 
+// The card reads the working file as it is, markers and all.
 async function buildConflictDetail(repoInfo, fileStatus, scope) {
-  const unmergedEntries = await readUnmergedStageEntriesForRepoPath(repoInfo.repoRoot, repoInfo.relativePath)
+  const stat = await statWorktreeFile(repoInfo.absolutePath)
+  const hasWorktreeFile = stat.ok && stat.isFile
+  let binary = false
+  let previewContent = ''
+  // Each conflict region by its 1-based marker lines, and the hash a Keep… choice must still match.
+  let contentHash = ''
+  let blocks = []
+  const tooLarge = hasWorktreeFile && stat.size > MAX_CONFLICT_TEXT_BYTES
+  if (hasWorktreeFile && !tooLarge) {
+    try {
+      const buffer = await fs.readFile(repoInfo.absolutePath)
+      binary = isBinaryContent(buffer)
+      if (!binary) {
+        previewContent = buffer.toString('utf8')
+        contentHash = createHash('sha256').update(buffer).digest('hex')
+        const markerSize = await readConflictMarkerSize(repoInfo.repoRoot, repoInfo.relativePath, previewContent)
+        blocks = parseConflictBlocks(previewContent, { markerSize }).blocks.map((block) => ({
+          index: block.index,
+          start: block.start + 1,
+          base: block.baseAt >= 0 ? block.baseAt + 1 : 0,
+          middle: block.middle + 1,
+          end: block.end + 1,
+        }))
+      }
+    } catch {
+      previewContent = ''
+    }
+  }
   return buildDetailResult(repoInfo, scope, fileStatus, 'merge_conflict', {
+    messageKey: 'conflict',
     title: 'Merge conflict',
-    summary: 'Conflict resolution is not implemented in inline SCM yet. Stage metadata is shown to make the conflict explicit.',
+    summary: '',
     projectRelativePath: repoInfo.projectRelativePath,
-    unmergedStages: unmergedEntries.map((entry) => ({
-      stage: entry.stage,
-      mode: entry.mode,
-      oid: entry.oid,
-      repoRelativePath: entry.repoRelativePath,
-      label: entry.stage === 1 ? 'base' : entry.stage === 2 ? 'ours' : entry.stage === 3 ? 'theirs' : `stage_${entry.stage}`,
-    })),
+    conflictKind: String(fileStatus?.conflictKind || ''),
+    hasWorktreeFile,
+    binary,
+    tooLarge,
+    previewContent,
+    contentHash,
+    blocks,
   })
 }
 
@@ -224,6 +271,9 @@ export async function buildAdvancedDetailResult(repoInfo, fileStatus, scope) {
 
 export async function readDiffTextForScope(repoInfo, fileStatus, scope) {
   if (scope === 'unstaged' && fileStatus?.unstagedKind === 'untracked') {
+    // A new file's diff is the whole file: one past Git's own output limit gets the same card.
+    const size = await fs.stat(repoInfo.absolutePath).then((info) => info.size, () => 0)
+    if (size > MAX_GIT_OUTPUT_CHARS) return { ok: true, truncated: true, stdout: '', stderr: '', exitCode: 0 }
     const result = await readWorktreeFileContent(repoInfo.absolutePath)
     if (!result.ok) {
       return {

@@ -75,11 +75,12 @@ export function liveExecutionTurnEqual(left = null, right = null) {
     || left.status !== right.status
     || left.createdAt !== right.createdAt
     || left.updatedAt !== right.updatedAt
+    || left.completedAt !== right.completedAt
     || left.nextReasoningSeq !== right.nextReasoningSeq
-    || left.collapsedReasoningText !== right.collapsedReasoningText
     || left.collapsedReasoningCount !== right.collapsedReasoningCount
     || !arrayEqual(left.eventOrder || [], right.eventOrder || [])
     || !arrayEqual(left.sessionOrder || [], right.sessionOrder || [])
+    || !arrayEqual(left.collapsedReasoningBlocks || [], right.collapsedReasoningBlocks || [])
   ) {
     return false
   }

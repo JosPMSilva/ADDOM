@@ -13,9 +13,11 @@ function createHarness({
   saveError = null,
 } = {}) {
   const calls = []
+  // Mirrors the editor: a successful save or a discard leaves nothing dirty.
+  let liveDirtyTabs = dirtyTabs
   const controller = createWorkspaceTargetTransitionController({
     getActiveProjectId: () => activeProjectId,
-    getDirtyTabs: () => dirtyTabs,
+    getDirtyTabs: () => liveDirtyTabs,
     activateWorkspaceTarget: async (target) => {
       calls.push(['activate', target])
       return activationResult
@@ -23,9 +25,13 @@ function createHarness({
     saveAllDirtyTabs: async () => {
       calls.push(['save'])
       if (saveError) throw saveError
+      if (saveResults.every((row) => row?.ok === true)) liveDirtyTabs = []
       return saveResults
     },
-    discardAllDirtyTabs: () => calls.push(['discard']),
+    discardAllDirtyTabs: () => {
+      calls.push(['discard'])
+      liveDirtyTabs = []
+    },
     clearProjectPresentation: () => calls.push(['clear-presentation']),
     reportSaveFailure: async (failed) => calls.push(['save-failure', failed.map((row) => row.filePath)]),
     reportActivationFailure: async () => calls.push(['activation-failure']),
@@ -213,7 +219,7 @@ test('Discard uses editor discard semantics and continues to the captured target
 })
 
 test('Discard is single-flight while target activation is pending', async () => {
-  const dirtyTabs = [{ id: 'tab-a', filePath: 'src/a.js' }]
+  let dirtyTabs = [{ id: 'tab-a', filePath: 'src/a.js' }]
   let releaseActivation
   const activation = new Promise((resolve) => {
     releaseActivation = resolve
@@ -226,7 +232,10 @@ test('Discard is single-flight while target activation is pending', async () => 
       calls.push(['activate', target])
       return activation
     },
-    discardAllDirtyTabs: () => calls.push(['discard']),
+    discardAllDirtyTabs: () => {
+      calls.push(['discard'])
+      dirtyTabs = []
+    },
     clearProjectPresentation: () => calls.push(['clear-presentation']),
   })
   await controller.requestTarget({ projectId: 'project-b', threadId: 'thread-b' })
@@ -273,4 +282,80 @@ test('activation failure retains approved source presentation and never invokes 
     ['activation-failure'],
   ])
   assert.equal(calls.some(([name]) => /cancel|stop|abort/i.test(name)), false)
+})
+
+test('Save does not clear the editor when a tab became dirty again during the save', async () => {
+  const calls = []
+  let live = [{ id: 'tab-a', filePath: 'src/a.js' }]
+  const controller = createWorkspaceTargetTransitionController({
+    getActiveProjectId: () => 'project-a',
+    getDirtyTabs: () => live,
+    activateWorkspaceTarget: async () => {
+      calls.push(['activate'])
+      return { project: { id: 'project-b' }, thread: { id: 'thread-b' } }
+    },
+    saveAllDirtyTabs: async () => {
+      calls.push(['save'])
+      live = [{ id: 'tab-a', filePath: 'src/a.js' }] // typed C while B was being written
+      return [{ ok: true, filePath: 'src/a.js' }]
+    },
+    clearProjectPresentation: () => calls.push(['clear-presentation']),
+  })
+  await controller.requestTarget({ projectId: 'project-b', threadId: 'thread-b' })
+
+  const result = await controller.saveAndContinue()
+
+  assert.equal(result, null)
+  assert.deepEqual(calls, [['save']])
+  assert.equal(controller.getState().pendingTarget?.projectId, 'project-b')
+  assert.deepEqual(controller.getState().dirtyTabs, live)
+  assert.match(controller.getState().error, /changed/i)
+  assert.equal(controller.getState().busy, false)
+})
+
+test('Discard does not clear the editor when a tab became dirty again after the discard', async () => {
+  const calls = []
+  let live = [{ id: 'tab-a', filePath: 'src/a.js' }]
+  const controller = createWorkspaceTargetTransitionController({
+    getActiveProjectId: () => 'project-a',
+    getDirtyTabs: () => live,
+    activateWorkspaceTarget: async () => {
+      calls.push(['activate'])
+      return { project: { id: 'project-b' }, thread: { id: 'thread-b' } }
+    },
+    discardAllDirtyTabs: () => {
+      calls.push(['discard'])
+      live = [{ id: 'tab-b', filePath: 'src/b.js' }]
+    },
+    clearProjectPresentation: () => calls.push(['clear-presentation']),
+  })
+  await controller.requestTarget({ projectId: 'project-b', threadId: 'thread-b' })
+
+  assert.equal(await controller.discardAndContinue(), null)
+  assert.deepEqual(calls, [['discard']])
+  assert.equal(controller.getState().pendingTarget?.projectId, 'project-b')
+})
+
+test('edits made while activation is pending are kept: editor tabs stay, other resets still run, and the user is told', async () => {
+  const calls = []
+  let live = []
+  let releaseActivation
+  const controller = createWorkspaceTargetTransitionController({
+    getActiveProjectId: () => 'project-a',
+    getDirtyTabs: () => live,
+    activateWorkspaceTarget: () => new Promise((resolve) => {
+      releaseActivation = () => resolve({ project: { id: 'project-b' }, thread: { id: 'thread-b' } })
+    }),
+    clearProjectPresentation: (options) => calls.push(['clear-presentation', options.keepEditorTabs]),
+    reportRetainedEdits: async (tabs) => calls.push(['retained', tabs.map((tab) => tab.filePath)]),
+    onTargetActivated: (result) => calls.push(['target-activated', result.project.id]),
+  })
+
+  const pending = controller.requestTarget({ projectId: 'project-b', threadId: 'thread-b' })
+  live = [{ id: 'tab-a', filePath: 'src/a.js' }] // user types during activation
+  releaseActivation()
+  const result = await pending
+
+  assert.equal(result?.project?.id, 'project-b')
+  assert.deepEqual(calls, [['clear-presentation', true], ['retained', ['src/a.js']], ['target-activated', 'project-b']])
 })

@@ -115,29 +115,53 @@ function mapPersistedActivityRow(row = {}) {
   })
 }
 
+const BRIDGE_QUESTION_KINDS = ['question_user_requested', 'question_user_cleared']
+
+// The newest event of one kind is a single-argument MAX(event_id) over the (kind, thread_id, event_id)
+// index, a seek. Several kinds take the larger of those seeks: multi-argument max() is NULL when any
+// argument is NULL, hence the COALESCE (sqlite.org/lang_corefunc.html#max_scalar, read 2026-12-02).
+// A `kind IN (...) ORDER BY event_id DESC` lookup instead walked every event of the thread when no row
+// matched (16 ms each on a 9,600-event thread).
+function latestEventIdOfKinds(kinds) {
+  const seeks = kinds.map((kind) => `COALESCE((SELECT MAX(event_id) FROM chat_events WHERE kind = '${kind}' AND thread_id = t.id), 0)`)
+  return seeks.length === 1 ? seeks[0] : `MAX(${seeks.join(', ')})`
+}
+
 export function listWorkspaceThreadsFromDb(db, projectId) {
   if (!db) throw new TypeError('db is required')
   const id = String(projectId ?? '').trim()
   if (!id) return []
-  const lifecycleKinds = LIFECYCLE_KINDS.map(() => '?').join(', ')
-  const lifecycleArgs = [...LIFECYCLE_KINDS]
   const rows = db.prepare(`
+    WITH latest AS (
+      SELECT
+        t.id AS thread_id,
+        -- The newest event by id, a backward seek on (thread_id, event_id); MAX(created_at) read every event.
+        (SELECT created_at FROM chat_events WHERE thread_id = t.id ORDER BY event_id DESC LIMIT 1) AS last_event_at,
+        (SELECT content FROM chat_events WHERE kind = 'user_message' AND thread_id = t.id AND LENGTH(TRIM(content)) > 0 ORDER BY event_id DESC LIMIT 1) AS latest_user_preview,
+        (SELECT content FROM chat_events WHERE kind = 'assistant_message' AND thread_id = t.id AND LENGTH(TRIM(content)) > 0 ORDER BY event_id DESC LIMIT 1) AS latest_assistant_preview,
+        ${latestEventIdOfKinds(['user_message'])} AS latest_user_event_id,
+        ${latestEventIdOfKinds(['assistant_message'])} AS latest_assistant_event_id,
+        ${latestEventIdOfKinds(LIFECYCLE_KINDS)} AS latest_lifecycle_event_id,
+        ${latestEventIdOfKinds(BRIDGE_QUESTION_KINDS)} AS latest_bridge_question_event_id
+      FROM chat_threads t
+      WHERE t.project_id = ? AND t.archived = 0
+    )
     SELECT
       t.*,
-      (SELECT MAX(created_at) FROM chat_events ce WHERE ce.thread_id = t.id) AS last_event_at,
-      (SELECT ce.content FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind = 'user_message' AND LENGTH(TRIM(ce.content)) > 0 ORDER BY ce.event_id DESC LIMIT 1) AS latest_user_preview,
-      (SELECT ce.content FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind = 'assistant_message' AND LENGTH(TRIM(ce.content)) > 0 ORDER BY ce.event_id DESC LIMIT 1) AS latest_assistant_preview,
-      (SELECT ce.event_id FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind = 'user_message' ORDER BY ce.event_id DESC LIMIT 1) AS latest_user_event_id,
-      (SELECT ce.event_id FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind = 'assistant_message' ORDER BY ce.event_id DESC LIMIT 1) AS latest_assistant_event_id,
-      (SELECT ce.created_at FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind = 'assistant_message' ORDER BY ce.event_id DESC LIMIT 1) AS latest_assistant_created_at,
-      (SELECT ce.meta_json FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind = 'assistant_message' ORDER BY ce.event_id DESC LIMIT 1) AS latest_assistant_meta_json,
-      (SELECT ce.kind FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind IN (${lifecycleKinds}) ORDER BY ce.event_id DESC LIMIT 1) AS latest_lifecycle_kind,
-      (SELECT ce.created_at FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind IN (${lifecycleKinds}) ORDER BY ce.event_id DESC LIMIT 1) AS latest_lifecycle_created_at,
-      (SELECT ce.meta_json FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind IN (${lifecycleKinds}) ORDER BY ce.event_id DESC LIMIT 1) AS latest_lifecycle_meta_json,
-      (SELECT ce.payload_json FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind IN (${lifecycleKinds}) ORDER BY ce.event_id DESC LIMIT 1) AS latest_lifecycle_payload_json,
-      (SELECT ce.event_id FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind IN ('question_user_requested', 'question_user_cleared') ORDER BY ce.event_id DESC LIMIT 1) AS latest_bridge_question_event_id,
-      (SELECT ce.kind FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind IN ('question_user_requested', 'question_user_cleared') ORDER BY ce.event_id DESC LIMIT 1) AS latest_bridge_question_kind,
-      (SELECT ce.created_at FROM chat_events ce WHERE ce.thread_id = t.id AND ce.kind IN ('question_user_requested', 'question_user_cleared') ORDER BY ce.event_id DESC LIMIT 1) AS latest_bridge_question_created_at,
+      latest.last_event_at,
+      latest.latest_user_preview,
+      latest.latest_assistant_preview,
+      latest.latest_user_event_id,
+      latest.latest_assistant_event_id,
+      assistant.created_at AS latest_assistant_created_at,
+      assistant.meta_json AS latest_assistant_meta_json,
+      lifecycle.kind AS latest_lifecycle_kind,
+      lifecycle.created_at AS latest_lifecycle_created_at,
+      lifecycle.meta_json AS latest_lifecycle_meta_json,
+      lifecycle.payload_json AS latest_lifecycle_payload_json,
+      bridge.event_id AS latest_bridge_question_event_id,
+      bridge.kind AS latest_bridge_question_kind,
+      bridge.created_at AS latest_bridge_question_created_at,
       origins.snapshot_id AS origin_snapshot_id,
       origins.source_conversation_id AS origin_source_conversation_id,
       origins.source_turn_id AS origin_source_turn_id,
@@ -158,12 +182,15 @@ export function listWorkspaceThreadsFromDb(db, projectId) {
           AND conversations.project_id = origins.source_project_id
           AND conversations.root_thread_id = origins.source_thread_id
       ) THEN 1 ELSE 0 END AS origin_source_available
-    FROM chat_threads t
+    FROM latest
+    INNER JOIN chat_threads t ON t.id = latest.thread_id
+    LEFT JOIN chat_events AS assistant ON assistant.event_id = latest.latest_assistant_event_id
+    LEFT JOIN chat_events AS lifecycle ON lifecycle.event_id = latest.latest_lifecycle_event_id
+    LEFT JOIN chat_events AS bridge ON bridge.event_id = latest.latest_bridge_question_event_id
     LEFT JOIN project_thread_origins AS origins ON origins.thread_id = t.id
     LEFT JOIN agent_promotion_snapshots AS snapshots ON snapshots.id = origins.snapshot_id
-    WHERE t.project_id = ? AND t.archived = 0
     ORDER BY t.updated_at DESC, t.created_at DESC
-  `).all(...lifecycleArgs, ...lifecycleArgs, ...lifecycleArgs, ...lifecycleArgs, id)
+  `).all(id)
   return rows.map((row) => ({
     ...mapThreadRow(row),
     persistedActivity: mapPersistedActivityRow(row),

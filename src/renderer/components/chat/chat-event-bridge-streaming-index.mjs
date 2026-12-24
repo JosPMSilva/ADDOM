@@ -145,6 +145,8 @@ export function createChatEventBridgeStreamingIndex({
         useChatStore.getState().ensureAssistantPlaceholder({
           messageId: mid,
           threadId: tid,
+          // Its turn, so the reply lines up with the turn's row from the start.
+          turnId: normalizedTurnId,
         })
         bindMessageThread(tid, mid)
         if (bindThread) bindThreadStreamingMessage(tid, mid)
@@ -156,6 +158,11 @@ export function createChatEventBridgeStreamingIndex({
         const turnId = normalizeTurnId(payload?.turnId)
         const currentId = getStreamingId(tid)
         const assistantMessageId = normalizeMessageId(payload?.assistantMessageId)
+        const currentThread = useChatStore.getState().getThreadState?.(tid) || useChatStore.getState()
+        const currentTurnId = normalizeTurnId(currentThread.messages?.find((message) => message.id === currentId)?.streamMeta?.turnId)
+        if (currentId && turnId && currentTurnId && currentTurnId !== turnId && !assistantMessageId) {
+          return resolveTurnStreamingMessage(tid, turnId)
+        }
         if (currentId && assistantMessageId && assistantMessageId !== currentId && tid) {
           return ensurePlaceholderForMessage({
             threadId: tid,
@@ -192,7 +199,11 @@ export function createChatEventBridgeStreamingIndex({
         }
         const turnMessageId = resolveTurnStreamingMessage(tid, turnId)
         if (turnMessageId) return turnMessageId
-        return getStreamingId(tid)
+        const currentId = getStreamingId(tid)
+        if (!turnId || !currentId) return currentId
+        const currentThread = useChatStore.getState().getThreadState?.(tid) || useChatStore.getState()
+        const currentTurnId = normalizeTurnId(currentThread.messages?.find((message) => message.id === currentId)?.streamMeta?.turnId)
+        return currentTurnId === turnId ? currentId : null
       }
   const resolveThreadIdForMessage = (messageId = '') => normalizeThreadId(streamingThreadByMessageId.get(normalizeMessageId(messageId)))
 

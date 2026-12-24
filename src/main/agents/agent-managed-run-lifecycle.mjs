@@ -1,11 +1,29 @@
-import { resolveAgentPolicyProfile } from '../../common/agents/agent-policy-profile.mjs'
+import { AGENT_POLICY_HARD_CEILINGS, resolveAgentPolicyProfile } from '../../common/agents/agent-policy-profile.mjs'
 import { resolveAgentPolicyFromSettings } from '../../common/agents/agent-settings.mjs'
+import { normalizeSubagentStep, validateDelegationPolicy } from '../../common/agents/agent-delegation-grant.mjs'
+import { clipAgentLabel } from './agent-managed-runtime-values.mjs'
 
 const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled'])
 
-function clip(value, maxLength = 4_000) {
-  const text = String(value || '').trim()
-  return text.slice(0, maxLength) || 'Agent completed.'
+// The Extra subagents setting alone decides how many subagent levels a run may
+// create; the grant counts them by logical level. The node tree also grows one
+// level per follow-up turn, so its depth cap stays, but the Capacity profile can
+// no longer set it below what the setting allows. A provider hint still narrows.
+// The node depth a grant's subagent levels need: the root's agents are depth 1.
+export function delegationLevelsDepth(delegation) {
+  return Math.min(AGENT_POLICY_HARD_CEILINGS.maxDepth, Number(delegation?.maxSubagentLevels || 0) + 1)
+}
+
+export function delegationRunLimits(policy, delegation) {
+  if (!delegation) return policy.effectiveLimits
+  const levelsDepth = delegationLevelsDepth(delegation)
+  const depth = Math.max(Number(policy.limits?.maxDepth ?? policy.effectiveLimits.maxDepth), levelsDepth)
+  const hint = policy.providerHints?.maxDepthHint
+  return Object.freeze({ ...policy.effectiveLimits,
+    // The ledger counts logical agents. Retrying/following up creates execution
+    // nodes but must not spend another granted agent slot or hit Capacity's total.
+    maxDescendants: AGENT_POLICY_HARD_CEILINGS.maxDescendants,
+    maxDepth: hint === null || hint === undefined ? depth : Math.min(depth, hint) })
 }
 
 export function createManagedRunLifecycle({
@@ -23,8 +41,12 @@ export function createManagedRunLifecycle({
     turnId,
     policyProfileId,
     policySettings = null,
+    delegationPolicy = null,
+    authorityOwnerRunId = null,
+    authoritySourceConversationId = null,
     rootTaskSummary,
     snapshots,
+    rootSnapshot = snapshots[0],
   }) {
     const runId = idFactory('run')
     const rootNodeId = idFactory('agent')
@@ -32,7 +54,11 @@ export function createManagedRunLifecycle({
     const policy = policySettings
       ? resolveAgentPolicyFromSettings(policySettings)
       : resolveAgentPolicyProfile(policyProfileId)
-    const firstSnapshot = snapshots[0]
+    // The grant is part of the durable run, so a reload or a continuation
+    // reads the same authority instead of an in-memory copy.
+    const delegation = delegationPolicy ? validateDelegationPolicy(delegationPolicy) : null
+    const effectiveLimits = delegationRunLimits(policy, delegation)
+    const firstSnapshot = rootSnapshot
     const rootNode = {
       schemaVersion: 1,
       id: rootNodeId,
@@ -46,7 +72,8 @@ export function createManagedRunLifecycle({
       roleId: 'root',
       roleLabel: 'Primary agent',
       taskId: `root_task_${runId}`,
-      taskSummary: clip(rootTaskSummary, 1_000),
+      // A label: its first line, like a helper's own summary; a follow-up's text may span lines.
+      taskSummary: clipAgentLabel(rootTaskSummary, 1_000),
       depth: 0,
       branchPath: [rootNodeId],
       generation: 0,
@@ -80,14 +107,17 @@ export function createManagedRunLifecycle({
       createdAt,
       startedAt: null,
       finishedAt: null,
-      providerMix: [...new Set(snapshots.map((snapshot) => snapshot.providerId))],
-      providerCapabilitySnapshots: snapshots,
+      providerMix: [...new Set([rootSnapshot, ...snapshots].map((snapshot) => snapshot.providerId).filter(id => id !== 'unknown'))],
+      providerCapabilitySnapshots: [rootSnapshot, ...snapshots].filter(snapshot => snapshot.providerId !== 'unknown').filter((snapshot, index, all) =>
+        all.findIndex(candidate => candidate.providerId === snapshot.providerId && candidate.modelId === snapshot.modelId) === index),
       activeNodeCount: 0,
       queuedNodeCount: 0,
       terminalNodeCount: 0,
       exclusiveUsage: null,
       inclusiveUsage: null,
-      budgetSnapshot: policy.effectiveLimits,
+      budgetSnapshot: effectiveLimits,
+      delegationPolicy: delegation,
+      authorityOwnerRunId, authoritySourceConversationId,
       finalAuthorityNodeId: rootNodeId,
       completionReason: null,
       reconciliationStatus: 'matched',
@@ -112,7 +142,8 @@ export function createManagedRunLifecycle({
       },
       suffix: runId,
     }))
-    runPolicies.set(runId, policy)
+    runPolicies.set(runId, { ...policy, effectiveLimits, delegation,
+      subagentSettingStep: policySettings ? normalizeSubagentStep(policySettings.subagentStep) : null })
     return repository.getRunGraph(runId)
   }
 

@@ -4,7 +4,8 @@ import { performance } from 'node:perf_hooks'
 
 import { recordAgentRuntimeDiagnostic } from '../agent-runtime-diagnostics.mjs'
 
-const REVIEWABLE_ARTIFACT_STATUSES = new Set(['staged', 'conflicted'])
+// A failed Apply never wrote its bytes, so the workspace stays until the artifact is discarded.
+const REVIEWABLE_ARTIFACT_STATUSES = new Set(['staged', 'conflicted', 'failed'])
 const RECOVERABLE_WORKSPACE_STATUSES = new Set(['preparing', 'active', 'interrupted'])
 
 function parseJson(value, fallback = {}) {
@@ -74,6 +75,7 @@ function assertStoredRootOwned(storageRoot, workspaceRoot) {
 export function createAgentWorkspaceCleanup({
   db,
   storageRoot,
+  captureRoot = null,
   now = Date.now,
   removeWorktree = null,
   diagnostics = null,
@@ -115,6 +117,9 @@ export function createAgentWorkspaceCleanup({
   }
 
   async function removeOwnedRoot(workspace) {
+    if (captureRoot) {
+      await fs.rm(resolveOwnedWorkspacePath(captureRoot, workspace.id), { recursive: true, force: true })
+    }
     if (!workspace.workspaceRoot) return
     const target = assertStoredRootOwned(ownedRoot, workspace.workspaceRoot)
     if (workspace.mode === 'local_worktree' && typeof removeWorktree === 'function') {

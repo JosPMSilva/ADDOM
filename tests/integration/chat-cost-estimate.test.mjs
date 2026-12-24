@@ -4,6 +4,31 @@ import {
   estimateSingleTurnCost,
   resolveEffectiveTokenPricing,
 } from '../../src/main/chat/chat-cost-estimator.mjs'
+import { estimateDispatchedPromptOccupancy } from '../../src/main/chat/context-occupancy-estimator.mjs'
+import { measureDispatchEnvelope } from '../../src/main/chat/dispatch-envelope-snapshot.mjs'
+
+test('pre-turn cost counts dispatched system text and tool schemas and the measured input of the same request', () => {
+  const request = { providerId: 'deepseek', model: 'deepseek-chat', authMethod: 'api_key',
+    history: [{ role: 'system', content: 'Follow the project instructions. '.repeat(200) }, { role: 'user', content: 'Read the file' }],
+    activeToolDefinitions: { read_file: { description: 'Read a file. '.repeat(500), inputSchema: { type: 'object', properties: { path: { type: 'string' } } } } } }
+  const raw = estimateDispatchedPromptOccupancy(request).diagnostics.rawTokenEstimate
+  const dispatchEnvelope = measureDispatchEnvelope({ messages: request.history, tools: request.activeToolDefinitions,
+    providerId: request.providerId, model: request.model, threadId: 'cost-thread', turnId: 'measured' })
+  const providerTokens = Math.ceil(dispatchEnvelope.inputTokens * 0.85)
+  // The same request again: the measured input, no reply and no change.
+  const countAnchor = { providerId: request.providerId, model: request.model, authMethod: request.authMethod, providerTokens,
+    estimateTokens: dispatchEnvelope.inputTokens, outputTokens: 0, reasoningTokens: 0, checkpointId: '', replyEventIds: null }
+  const prompt = estimateDispatchedPromptOccupancy({ ...request, countAnchor, threadId: 'cost-thread' })
+  const cost = estimateSingleTurnCost({ ...request, countAnchor, threadId: 'cost-thread' })
+  assert.equal(prompt.countSource, 'anchored')
+  assert.equal(prompt.occupancyConfidence, 'calibrated_estimate')
+  assert.equal(cost.estimatedInputTokens, prompt.tokenEstimate)
+  assert.equal(cost.estimatedInputTokens, providerTokens)
+  assert.equal(estimateSingleTurnCost({ ...request, authMethod: 'account', countAnchor }).estimatedInputTokens,
+    estimateDispatchedPromptOccupancy({ ...request, authMethod: 'account' }).tokenEstimate, 'another route is not anchored')
+  assert.equal(cost.promptRawInputEstimateTokens, raw)
+  assert.ok(cost.estimatedInputTokens > estimateSingleTurnCost({ ...request, activeToolDefinitions: {} }).estimatedInputTokens)
+})
 
 test('estimateSingleTurnCost returns pricing-backed USD estimate for curated models', () => {
   const estimate = estimateSingleTurnCost({
@@ -49,7 +74,7 @@ test('estimateSingleTurnCost falls back to token-only estimate for unknown model
   assert.equal(estimate.estimateConfidence, 'token_only')
 })
 
-test('estimateSingleTurnCost marks Perplexity pricing as partial request-fee estimate', () => {
+test('estimateSingleTurnCost leaves a Perplexity turn unpriced: the Agent API bills the whole run', () => {
   const estimate = estimateSingleTurnCost({
     providerId: 'perplexity',
     model: 'sonar-pro',
@@ -61,9 +86,10 @@ test('estimateSingleTurnCost marks Perplexity pricing as partial request-fee est
     },
   })
 
-  assert.equal(estimate.usdAvailable, true)
-  assert.ok(Number(estimate.estimatedUsd) > 0)
-  assert.equal(estimate.estimateConfidence, 'partial_request_fee')
+  assert.equal(estimate.usdAvailable, false)
+  assert.equal(estimate.estimatedUsd, null)
+  assert.ok(estimate.estimatedInputTokens > 0)
+  assert.equal(estimate.estimateConfidence, 'token_only')
   assert.match(String(estimate.pricingWarning), /request-fee/i)
 })
 

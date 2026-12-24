@@ -11,7 +11,6 @@ export function bumpExecutionReasoningSegment(turn = {}) {
 export function resolveExecutionReasoningMessageId({
   turnId = '',
   segment = 0,
-  providerId = '',
   reasoningRole = '',
   explicitMessageId = '',
 } = {}) {
@@ -26,7 +25,6 @@ export function resolveExecutionReasoningMessageId({
 
   const useSegmentedExecutionReasoning = (
     normalizedSegment > 0
-    || String(providerId || '').trim().toLowerCase() === 'cursor'
     || explicit.startsWith('execution_reasoning:')
     || !explicit
   )
@@ -38,12 +36,3 @@ export function resolveExecutionReasoningMessageId({
   return `execution_reasoning:${normalizedTurnId}:${normalizedSegment}`
 }
 
-export function parseExecutionReasoningSegment(messageId = '') {
-  const normalized = String(messageId || '').trim()
-  const match = normalized.match(/^execution_reasoning:([^:]+)(?::(\d+))?$/)
-  if (!match) return { turnId: '', segment: 0 }
-  return {
-    turnId: match[1],
-    segment: match[2] == null ? 0 : Math.max(0, Number(match[2]) || 0),
-  }
-}

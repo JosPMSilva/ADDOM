@@ -1,8 +1,6 @@
 import {
   getGeneratedModelCatalogModelLookup,
-  getGeneratedModelCatalogModelProvenance,
   getGeneratedModelCatalogProviderLookup,
-  getGeneratedModelCatalogProviderProvenance,
   getMergedModelCatalogSnapshot,
   getModelCatalogProviderLogo,
 } from './model-catalog.mjs'
@@ -76,7 +74,6 @@ function catalogModelSupportsProviderNativeRuntime(model = {}) {
 
 function normalizeRegistryModelFromCatalog(providerId = '', model = {}) {
   const generatedLookup = getGeneratedModelCatalogModelLookup(providerId, model.id)
-  const generatedProvenance = getGeneratedModelCatalogModelProvenance(providerId, model.id)
   const normalized = {
     id: normalizeModelId(model.id),
     label: String(model.label || model.id || '').trim(),
@@ -93,7 +90,6 @@ function normalizeRegistryModelFromCatalog(providerId = '', model = {}) {
     availability: model?.availability && typeof model.availability === 'object' ? cloneJson(model.availability) : null,
     provenance: model?.provenance && typeof model.provenance === 'object' ? cloneJson(model.provenance) : null,
     ...(generatedLookup?.sourceFile ? { sourceFile: String(generatedLookup.sourceFile).trim() } : {}),
-    ...(generatedProvenance ? { generatedProvenance: cloneJson(generatedProvenance) } : {}),
     capabilities: model?.capabilities && typeof model.capabilities === 'object' ? cloneJson(model.capabilities) : null,
     defaultProviderOptions: model?.defaultProviderOptions && typeof model.defaultProviderOptions === 'object' && !Array.isArray(model.defaultProviderOptions)
       ? cloneJson(model.defaultProviderOptions)
@@ -160,10 +156,15 @@ function normalizeRegistryModelFromCatalog(providerId = '', model = {}) {
   return normalized
 }
 
+// The local providers are not in the generated catalog; their logos ship with the app.
+const APP_PROVIDER_LOGO_PATHS = Object.freeze({
+  ollama: 'provider-logos/ollama.svg',
+  lmstudio: 'provider-logos/lmstudio.svg',
+})
+
 function normalizeRegistryProviderFromCatalog(provider = {}) {
   const providerId = normalizeProviderId(provider.providerId || provider.id)
   const generatedLookup = getGeneratedModelCatalogProviderLookup(providerId)
-  const generatedProvenance = getGeneratedModelCatalogProviderProvenance(providerId)
   const logo = getModelCatalogProviderLogo(providerId)
   return {
     providerId,
@@ -180,8 +181,7 @@ function normalizeRegistryProviderFromCatalog(provider = {}) {
     ...(provider.availability && typeof provider.availability === 'object' ? { availability: cloneJson(provider.availability) } : {}),
     ...(provider.provenance && typeof provider.provenance === 'object' ? { provenance: cloneJson(provider.provenance) } : {}),
     ...(generatedLookup?.sourceFile ? { sourceFile: String(generatedLookup.sourceFile).trim() } : {}),
-    ...(logo?.path ? { logoPath: String(logo.path).trim() } : {}),
-    ...(generatedProvenance ? { generatedProvenance: cloneJson(generatedProvenance) } : {}),
+    ...(logo?.path || APP_PROVIDER_LOGO_PATHS[providerId] ? { logoPath: String(logo?.path || APP_PROVIDER_LOGO_PATHS[providerId]).trim() } : {}),
     models: Array.isArray(provider.models)
       ? provider.models.map((model) => normalizeRegistryModelFromCatalog(providerId, model))
       : [],

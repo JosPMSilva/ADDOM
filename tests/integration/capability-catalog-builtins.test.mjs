@@ -23,8 +23,12 @@ const REQUIRED_PAGE_SLUGS = [
   'delegation',
   'planning',
   'question',
+  'show-files',
+  'charts',
+  'mockups',
+  'instructions',
+  'image-generation',
   'web-fetch',
-  'terminal-memory',
 ]
 
 function toolNamesFromDefinitions() {
@@ -56,7 +60,7 @@ test('built-in catalog derives every ADDOM tool from definitions and identity me
   assert.equal(summaries.every((tool) => tool.identityFamily && tool.riskClass && tool.summary), true)
 })
 
-test('git status stays default visible while heavier git tools are activated later', () => {
+test('Git tools stay default visible independently of request wording', () => {
   const gitEntry = buildBuiltInCapabilityEntries().find((entry) => entry.slug === 'git')
   assert.ok(gitEntry)
 
@@ -64,10 +68,10 @@ test('git status stays default visible while heavier git tools are activated lat
     gitEntry.toolSummaries.map((tool) => [tool.name, tool.defaultExposure]),
   )
   assert.equal(exposures.git_status, 'default_visible')
-  assert.equal(exposures.git_diff, 'intent_activated')
-  assert.equal(exposures.git_log, 'intent_activated')
-  assert.equal(exposures.git_commit, 'intent_activated')
-  assert.equal(exposures.git_checkout_file, 'intent_activated')
+  assert.equal(exposures.git_diff, 'default_visible')
+  assert.equal(exposures.git_log, 'default_visible')
+  assert.equal(exposures.git_commit, 'default_visible')
+  assert.equal(exposures.git_checkout_file, 'default_visible')
 })
 
 test('built-in catalog pages stay compact and do not dump schemas', () => {
@@ -92,7 +96,7 @@ test('browser catalog summarizes diagnostics without dumping action schemas', ()
   assert.doesNotMatch(browserPage, /console_messages.*network_errors.*properties/s)
 })
 
-test('built-in family entries validate against the Phase 1 schema', () => {
+test('built-in family entries validate against the catalog schema', () => {
   const entries = buildBuiltInCapabilityEntries()
 
   assert.equal(entries.every((entry) => entry.source === 'built_in'), true)

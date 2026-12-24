@@ -55,7 +55,21 @@ test('markdown preview SSR shows placeholder for local workspace image paths', (
     projectFolder: 'C:/repo',
     onOpenWorkspaceFile: async () => ({ ok: true }),
   }))
-  assert.match(html, /Local workspace image preview will be supported in a follow-up/i)
+  assert.match(html, /Local image previews are not available here yet\./)
+})
+
+test('markdown preview heading and editor controls follow the interface language', async () => {
+  const { initializeRendererI18n } = await ssrLoadRendererModule('/i18n/init.mjs')
+  try {
+    await initializeRendererI18n({ uiLocale: 'pt-BR' })
+    const html = renderToStaticMarkup(React.createElement(EditorMarkdownPreviewPane, {
+      markdownText: '![Diagrama](./image.png)', onToggleMonaco() {}, monacoHidden: true,
+    }))
+    assert.match(html, /Prévia de Markdown/)
+    assert.match(html, /aria-label="Mostrar editor"/)
+    assert.match(html, /A prévia de imagens locais ainda não está disponível aqui\./)
+    assert.doesNotMatch(html, /Markdown Preview|Show Monaco editor/)
+  } finally { await initializeRendererI18n({ uiLocale: 'en' }) }
 })
 
 test('markdown preview SSR inline code does not serialize react-markdown node onto the DOM', () => {

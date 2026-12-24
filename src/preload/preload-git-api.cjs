@@ -1,5 +1,5 @@
 function createGitApi(deps) {
-  const { invokeVersioned, asTrimmedString, asOptionalRoundedNumber } = deps
+  const { invokeVersioned, asTrimmedString, asOptionalRoundedNumber, asStringArray } = deps
   return {
     getHeaderStatus: (projectFolder) => invokeVersioned('git:getHeaderStatus', {
       projectFolder: String(projectFolder || '').trim(),
@@ -41,8 +41,45 @@ function createGitApi(deps) {
       filePath: asTrimmedString(filePath),
       previousFilePath: asTrimmedString(payload?.previousFilePath || payload?.previousPath),
     }),
-    stageAll: (projectFolder) => invokeVersioned('git:stageAll', {
+    keepConflictSide: (projectFolder, filePath, payload = {}) => invokeVersioned('git:keepConflictSide', {
       projectFolder: asTrimmedString(projectFolder),
+      filePath: asTrimmedString(filePath),
+      index: Number.isInteger(payload?.index) ? payload.index : -1,
+      choice: asTrimmedString(payload?.choice),
+      hash: asTrimmedString(payload?.hash),
+    }),
+    markResolved: (projectFolder, filePath, payload = {}) => invokeVersioned('git:markResolved', {
+      projectFolder: asTrimmedString(projectFolder),
+      filePath: asTrimmedString(filePath),
+      choice: asTrimmedString(payload?.choice),
+      force: payload?.force === true,
+      stamp: asTrimmedString(payload?.stamp),
+    }),
+    listBranches: (projectFolder) => invokeVersioned('git:listBranches', {
+      projectFolder: asTrimmedString(projectFolder),
+    }),
+    switchBranch: (projectFolder, name) => invokeVersioned('git:switchBranch', {
+      projectFolder: asTrimmedString(projectFolder),
+      name: typeof name === 'string' ? name : '',
+    }),
+    createBranch: (projectFolder, name) => invokeVersioned('git:createBranch', {
+      projectFolder: asTrimmedString(projectFolder),
+      name: asTrimmedString(name),
+    }),
+    finishOperation: (projectFolder, action, payload = {}) => invokeVersioned('git:finishOperation', {
+      projectFolder: asTrimmedString(projectFolder),
+      action: asTrimmedString(action),
+      operationId: asTrimmedString(payload?.operationId),
+      stashId: asTrimmedString(payload?.stashId),
+    }),
+    stageAll: (projectFolder, payload = {}) => invokeVersioned('git:stageAll', {
+      projectFolder: asTrimmedString(projectFolder),
+      only: asTrimmedString(payload?.only),
+    }),
+    setFilesStaged: (projectFolder, files = [], staged = true) => invokeVersioned('git:setFilesStaged', {
+      projectFolder: asTrimmedString(projectFolder),
+      files: asStringArray(files),
+      staged: staged === true,
     }),
     unstageAll: (projectFolder) => invokeVersioned('git:unstageAll', {
       projectFolder: asTrimmedString(projectFolder),
@@ -68,9 +105,10 @@ function createGitApi(deps) {
       startLine: asOptionalRoundedNumber(payload?.startLine),
       endLine: asOptionalRoundedNumber(payload?.endLine),
     }),
-    commitStaged: (projectFolder, message) => invokeVersioned('git:commitStaged', {
+    commitStaged: (projectFolder, message, payload = {}) => invokeVersioned('git:commitStaged', {
       projectFolder: asTrimmedString(projectFolder),
       message: asTrimmedString(message),
+      branch: asTrimmedString(payload?.branch),
     }),
   }
 }
@@ -114,80 +152,9 @@ function createSkillsApi({ invokeVersioned, asTrimmedString, asPlainObject }) {
   }
 }
 
-function createPipelineApi({ invokeVersioned, asTrimmedString, asPlainObject }) {
+function createPipelineApi({ invokeVersioned }) {
   return {
     list: () => invokeVersioned('pipeline:list', {}),
-    get: (pipelineId) => invokeVersioned('pipeline:get', { pipelineId: asTrimmedString(pipelineId) }),
-    start: (payload = {}) => {
-      const source = asPlainObject(payload)
-      return invokeVersioned('pipeline:start', {
-        pipelineId: asTrimmedString(source.pipelineId || source.id),
-        projectFolder: asTrimmedString(source.projectFolder),
-        initialContext: asTrimmedString(source.initialContext || source.context),
-        pipeline: source.pipeline || undefined,
-        threadId: asTrimmedString(source.threadId),
-        turnId: asTrimmedString(source.turnId),
-        stepId: asTrimmedString(source.stepId),
-      })
-    },
-    execute: (payload = {}) => {
-      const source = asPlainObject(payload)
-      return invokeVersioned('pipeline:execute', {
-        pipelineId: asTrimmedString(source.pipelineId || source.id),
-        projectFolder: asTrimmedString(source.projectFolder),
-        initialContext: asTrimmedString(source.initialContext || source.context),
-        pipeline: source.pipeline || undefined,
-      })
-    },
-    getStatus: (executionId) => invokeVersioned('pipeline:get-status', { executionId: asTrimmedString(executionId) }),
-    abort: (executionId) => invokeVersioned('pipeline:abort', { executionId: asTrimmedString(executionId) }),
-    save: (pipeline) => invokeVersioned('pipeline:save', { pipeline: asPlainObject(pipeline) }),
-    delete: (pipelineId) => invokeVersioned('pipeline:delete', { pipelineId: asTrimmedString(pipelineId) }),
-  }
-}
-
-function createCouncilApi({ invokeVersioned, asTrimmedString, asPlainObject }) {
-  return {
-    execute: (payload = {}) => {
-      const source = asPlainObject(payload)
-      return invokeVersioned('council:execute', {
-        instruction: asTrimmedString(source.instruction),
-        projectFolder: asTrimmedString(source.projectFolder),
-        councilRoleIds: Array.isArray(source.councilRoleIds)
-          ? source.councilRoleIds.map(asTrimmedString).filter(Boolean)
-          : undefined,
-        maxMembers: source.maxMembers || undefined,
-      })
-    },
-    start: (payload = {}) => {
-      const source = asPlainObject(payload)
-      return invokeVersioned('council:start', {
-        instruction: asTrimmedString(source.instruction),
-        projectFolder: asTrimmedString(source.projectFolder),
-        councilRoleIds: Array.isArray(source.councilRoleIds)
-          ? source.councilRoleIds.map(asTrimmedString).filter(Boolean)
-          : undefined,
-        maxMembers: source.maxMembers || undefined,
-        threadId: asTrimmedString(source.threadId),
-        turnId: asTrimmedString(source.turnId),
-        stepId: asTrimmedString(source.stepId),
-      })
-    },
-    getStatus: (executionId) => invokeVersioned('council:get-status', { executionId: asTrimmedString(executionId) }),
-    abort: (executionId) => invokeVersioned('council:abort', { executionId: asTrimmedString(executionId) }),
-  }
-}
-
-function createAgentMemoryApi({ invokeVersioned, asTrimmedString }) {
-  return {
-    list: (projectFolder) => invokeVersioned('agentMemory:list', { projectFolder: asTrimmedString(projectFolder) }),
-    clear: (projectFolder, roleId) => invokeVersioned('agentMemory:clear', {
-      projectFolder: asTrimmedString(projectFolder),
-      roleId: asTrimmedString(roleId),
-    }),
-    clearAll: (projectFolder) => invokeVersioned('agentMemory:clearAll', {
-      projectFolder: asTrimmedString(projectFolder),
-    }),
   }
 }
 
@@ -220,8 +187,6 @@ module.exports = {
   createGitApi,
   createSkillsApi,
   createPipelineApi,
-  createCouncilApi,
-  createAgentMemoryApi,
   createOpenAIAssetsApi,
   createOpenAIMcpApi,
 }

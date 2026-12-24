@@ -63,7 +63,7 @@ test('moonshot runtime streams reasoning before text and requests usage-inclusiv
       id: 'chatcmpl_1',
       object: 'chat.completion.chunk',
       created: 1,
-      model: 'kimi-k2.7-code-highspeed',
+      model: 'kimi-k3.1-pro',
       choices: [{
         index: 0,
         delta: { reasoning_content: 'Consider options. ' },
@@ -74,7 +74,7 @@ test('moonshot runtime streams reasoning before text and requests usage-inclusiv
       id: 'chatcmpl_1',
       object: 'chat.completion.chunk',
       created: 1,
-      model: 'kimi-k2.7-code-highspeed',
+      model: 'kimi-k3.1-pro',
       choices: [{
         index: 0,
         delta: { content: 'Hello' },
@@ -85,7 +85,7 @@ test('moonshot runtime streams reasoning before text and requests usage-inclusiv
       id: 'chatcmpl_1',
       object: 'chat.completion.chunk',
       created: 1,
-      model: 'kimi-k2.7-code-highspeed',
+      model: 'kimi-k3.1-pro',
       choices: [{
         index: 0,
         delta: { content: ' world' },
@@ -102,7 +102,7 @@ test('moonshot runtime streams reasoning before text and requests usage-inclusiv
       id: 'chatcmpl_1',
       object: 'chat.completion.chunk',
       created: 1,
-      model: 'kimi-k2.7-code-highspeed',
+      model: 'kimi-k3.1-pro',
       choices: [{
         index: 0,
         delta: {},
@@ -121,9 +121,8 @@ test('moonshot runtime streams reasoning before text and requests usage-inclusiv
       'moonshot-secret',
       [{ role: 'user', content: 'Say hello.' }],
       {
-        model: 'kimi-k2.7-code',
+        model: 'kimi-k3.1-pro',
         tools: {},
-        requestContext: { processingMode: 'fast' },
       },
       (chunk) => {
         eventOrder.push(`text:${chunk}`)
@@ -136,20 +135,20 @@ test('moonshot runtime streams reasoning before text and requests usage-inclusiv
     assert.match(String(eventOrder[0] || ''), /^reason:/)
     assert.equal(payload.stopReason, 'stop')
     assert.equal(payload.text, 'Hello world')
-    assert.equal(payload.reasoning, 'Consider options.')
+    assert.equal(payload.reasoning, 'Consider options. ')
     assert.deepEqual(payload.toolCalls, [])
     assert.equal(payload.usage.inputTokens, 4)
     assert.equal(payload.usage.outputTokens, 2)
     assert.ok(payload.usage.totalTokens >= 6)
     assert.equal(requestBodies[0]?.stream_options?.include_usage, true)
-    assert.equal(requestBodies[0]?.model, 'kimi-k2.7-code-highspeed')
+    assert.equal(requestBodies[0]?.model, 'kimi-k3.1-pro')
   } finally {
     await server.close()
     restoreMoonshotBaseUrl()
   }
 })
 
-test('moonshot runtime sends Kimi K3 default max reasoning effort on the wire', async () => {
+test('moonshot runtime sends Kimi K3.1 default max reasoning effort on the wire', async () => {
   let requestBody = null
   const server = await startServer(async (req, res) => {
     requestBody = await readJsonBody(req)
@@ -162,14 +161,14 @@ test('moonshot runtime sends Kimi K3 default max reasoning effort on the wire', 
       id: 'chatcmpl_k3',
       object: 'chat.completion.chunk',
       created: 1,
-      model: 'kimi-k3',
+      model: 'kimi-k3.1-pro',
       choices: [{ index: 0, delta: { content: 'Ready' }, finish_reason: null }],
     })
     writeSse(res, {
       id: 'chatcmpl_k3',
       object: 'chat.completion.chunk',
       created: 1,
-      model: 'kimi-k3',
+      model: 'kimi-k3.1-pro',
       choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
     })
     res.end('data: [DONE]\n\n')
@@ -182,12 +181,12 @@ test('moonshot runtime sends Kimi K3 default max reasoning effort on the wire', 
       'moonshot',
       'moonshot-secret',
       [{ role: 'user', content: 'Say hello.' }],
-      { model: 'kimi-k3', tools: {} },
+      { model: 'kimi-k3.1-pro', tools: {} },
       () => {},
       () => {},
     )
 
-    assert.equal(requestBody?.model, 'kimi-k3')
+    assert.equal(requestBody?.model, 'kimi-k3.1-pro')
     assert.equal(requestBody?.reasoning_effort, 'max')
   } finally {
     await server.close()
@@ -212,7 +211,7 @@ test('moonshot runtime reconstructs streamed tool calls', async () => {
       id: 'chatcmpl_2',
       object: 'chat.completion.chunk',
       created: 1,
-      model: 'kimi-k2.6',
+      model: 'kimi-k3.1-pro',
       choices: [{
         index: 0,
         delta: { reasoning_content: 'Need search.' },
@@ -223,7 +222,7 @@ test('moonshot runtime reconstructs streamed tool calls', async () => {
       id: 'chatcmpl_2',
       object: 'chat.completion.chunk',
       created: 1,
-      model: 'kimi-k2.6',
+      model: 'kimi-k3.1-pro',
       choices: [{
         index: 0,
         delta: {
@@ -244,7 +243,7 @@ test('moonshot runtime reconstructs streamed tool calls', async () => {
       id: 'chatcmpl_2',
       object: 'chat.completion.chunk',
       created: 1,
-      model: 'kimi-k2.6',
+      model: 'kimi-k3.1-pro',
       choices: [{
         index: 0,
         delta: {
@@ -268,7 +267,7 @@ test('moonshot runtime reconstructs streamed tool calls', async () => {
       id: 'chatcmpl_2',
       object: 'chat.completion.chunk',
       created: 1,
-      model: 'kimi-k2.6',
+      model: 'kimi-k3.1-pro',
       choices: [{
         index: 0,
         delta: {},
@@ -286,7 +285,7 @@ test('moonshot runtime reconstructs streamed tool calls', async () => {
       'moonshot-secret',
       [{ role: 'user', content: 'Search for the weather.' }],
       {
-        model: 'kimi-k2.6',
+        model: 'kimi-k3.1-pro',
         tools: {
           search: {
             description: 'Search the web',

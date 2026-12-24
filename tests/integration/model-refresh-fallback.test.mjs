@@ -14,7 +14,6 @@ function baseEntry() {
       { id: 'gemini-static', label: 'Gemini Static', group: 'Gemini' },
     ],
     modelSource: 'static',
-    modelsFetchedAt: null,
   }
 }
 
@@ -31,7 +30,6 @@ test('dynamic model discovery enriches provider models', async () => {
   })
 
   assert.equal(entry.modelSource, 'dynamic')
-  assert.ok(Number.isFinite(entry.modelsFetchedAt))
   assert.ok(entry.models.some((m) => m.id === 'gemini-live'))
   assert.ok(entry.models.some((m) => m.id === 'gemini-static'))
 })
@@ -47,7 +45,6 @@ test('dynamic fetch failure keeps static fallback models', async () => {
   })
 
   assert.equal(entry.modelSource, 'static')
-  assert.equal(entry.modelsFetchedAt, null)
   assert.deepEqual(
     entry.models.map((m) => m.id),
     ['gemini-static'],

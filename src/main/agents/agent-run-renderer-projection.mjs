@@ -1,3 +1,11 @@
+import { validateDelegationPolicy } from '../../common/agents/agent-delegation-grant.mjs'
+import { countExtraParticipants } from '../../common/agents/agent-run-participants.mjs'
+import { LOCAL_MODEL_WAIT_REASONS } from '../../common/agents/agent-local-models.mjs'
+import { agentToolInputSummary } from '../../common/agents/agent-tool-input-summary.mjs'
+import { normalizeAgentToolOutcome } from '../../common/agents/agent-tool-outcome.mjs'
+import { AGENT_FILE_SCOPES } from '../../common/agents/agent-permissions.mjs'
+import { normalizeReasoningEventMetadata } from '../../common/chat/reasoning-event-metadata.mjs'
+
 function usage(value) {
   if (!value || typeof value !== 'object') return null
   const safe = { ...value }
@@ -32,6 +40,9 @@ export function projectAgentRun(run = {}) {
     createdAt: Number(run.createdAt || 0),
     startedAt: run.startedAt == null ? null : Number(run.startedAt),
     finishedAt: run.finishedAt == null ? null : Number(run.finishedAt),
+    ...(run.delegationPolicy ? { delegationPolicy: validateDelegationPolicy(run.delegationPolicy) } : {}),
+    ...(run.authorityOwnerRunId ? { authorityOwnerRunId: run.authorityOwnerRunId } : {}),
+    ...(run.participantLedger ? { consumedExtraAgents: countExtraParticipants(run.participantLedger) } : {}),
   }
 }
 
@@ -45,6 +56,11 @@ export function projectAgentNode(node = {}, { conversationIdsByNode = {} } = {})
     rootNodeId: node.rootNodeId,
     providerId: node.providerId,
     modelId: node.modelId,
+    localModelWaitReason: LOCAL_MODEL_WAIT_REASONS.includes(node.metadata?.localModelWaitReason) ? node.metadata.localModelWaitReason : null,
+    metadata: node.metadata?.agentDefinition ? { agentDefinition: {
+      kind: node.metadata.agentDefinition.kind, label: node.metadata.agentDefinition.label,
+      reasoningEffort: node.metadata.agentDefinition.reasoningEffort,
+    } } : {},
     roleId: node.roleId,
     roleLabel: node.roleLabel,
     taskId: node.taskId,
@@ -56,6 +72,7 @@ export function projectAgentNode(node = {}, { conversationIdsByNode = {} } = {})
     status: node.status,
     attemptId: node.attemptId || null,
     capabilitySnapshot: capabilities(node.capabilitySnapshot),
+    fileScope: AGENT_FILE_SCOPES.includes(node.fileScope) ? node.fileScope : null,
     workspaceMode: node.workspaceMode,
     createdAt: Number(node.createdAt || 0),
     startedAt: node.startedAt == null ? null : Number(node.startedAt),
@@ -91,7 +108,7 @@ export function projectAgentAttempt(attempt = {}) {
   }
 }
 
-export function projectAgentApproval(approval = {}) {
+function projectAgentApproval(approval = {}) {
   return {
     id: approval.id,
     runId: approval.runId,
@@ -154,21 +171,34 @@ export function projectAgentWorkspace(workspace = {}) {
 }
 
 function projectEventPayload(payload = {}, options = {}) {
-  const result = {}
+  const result = normalizeReasoningEventMetadata(payload)
   const scalarFields = [
-    'attemptId', 'boundary', 'childNodeId', 'completionReason', 'delta', 'errorSummary',
-    'finalAuthorityNodeId', 'messageId', 'operation', 'operationSummary', 'peerNodeId',
-    'reason', 'resolutionScope', 'resultSummary', 'scope', 'spawnRequestId', 'status',
-    'targetNodeId', 'taskSummary', 'text', 'toolCallId', 'toolClass', 'toolName',
+    'attemptId', 'boundary', 'childNodeId', 'clientMessageId', 'compactionId', 'completionReason', 'delivery', 'delta', 'entity', 'error', 'errorSummary',
+    'finalAuthorityNodeId', 'messageId', 'operation', 'operationSummary', 'peerNodeId', 'parentAttemptId', 'phase',
+    'reason', 'resolutionScope', 'resultSummary', 'scope', 'spawnRequestId', 'status', 'stopReason',
+    'targetNodeId', 'taskSummary', 'text', 'toolCallId', 'providerToolCallId', 'toolClass', 'toolName',
   ]
   for (const field of scalarFields) {
     if (Object.hasOwn(payload, field)) result[field] = payload[field]
   }
   if (Object.hasOwn(payload, 'output')) result.output = payload.output
+  if (payload.result && typeof payload.result === 'object' && !Array.isArray(payload.result)) result.result = payload.result
+  if (Object.hasOwn(payload, 'toolInput')) result.toolInput = agentToolInputSummary(payload.toolInput)
+  if (Object.hasOwn(payload, 'toolOutcome')) result.toolOutcome = normalizeAgentToolOutcome(payload.toolOutcome)
   if (payload.run) result.run = projectAgentRun(payload.run)
+  if (payload.participantLedger) result.consumedExtraAgents = countExtraParticipants(payload.participantLedger)
+  for (const field of ['decision', 'decisionId', 'choice', 'outcome', 'participantIds', 'results']) {
+    if (Object.hasOwn(payload, field)) result[field] = payload[field]
+  }
+  if (payload.delegationPolicy) result.delegationPolicy = validateDelegationPolicy(payload.delegationPolicy)
   if (payload.rootNode) result.rootNode = projectAgentNode(payload.rootNode, options)
   if (payload.node) result.node = projectAgentNode(payload.node, options)
   if (payload.attempt) result.attempt = projectAgentAttempt(payload.attempt)
+  if (payload.snapshot && typeof payload.snapshot === 'object') {
+    if (payload.entity === 'run') result.snapshot = projectAgentRun(payload.snapshot)
+    if (payload.entity === 'node') result.snapshot = projectAgentNode(payload.snapshot, options)
+    if (payload.entity === 'attempt') result.snapshot = projectAgentAttempt(payload.snapshot)
+  }
   if (payload.artifact) result.artifact = projectAgentArtifact(payload.artifact)
   if (Array.isArray(payload.artifactIds)) result.artifactIds = [...payload.artifactIds]
   if (payload.approvalId) result.approvalId = payload.approvalId

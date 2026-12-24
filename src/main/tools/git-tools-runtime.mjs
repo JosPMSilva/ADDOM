@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -6,7 +7,9 @@ import { promisify } from 'node:util'
 const execFileAsync = promisify(execFile)
 
 const DEFAULT_GIT_TIMEOUT_MS = 15_000
-const MAX_GIT_OUTPUT_CHARS = 120_000
+// Commits run repository hooks; keep reads short without killing a healthy hook.
+const COMMIT_GIT_TIMEOUT_MS = 120_000
+export const MAX_GIT_OUTPUT_CHARS = 120_000
 const MAX_GIT_BUFFER_BYTES = 2 * 1024 * 1024
 
 export const GIT_FILE_DIFF_CONTEXT_LINES = 3
@@ -71,7 +74,8 @@ export function normalizeRepoPaths(projectRoot, rawPaths) {
 export function normalizeCommitMessage(message) {
   const text = String(message || '').trim()
   if (!text) throw new Error('Commit message is required.')
-  if (text.length > 300) throw new Error('Commit message is too long (max 300 chars).')
+  if (text.includes('\0')) throw new Error('Commit message cannot contain a null character.')
+  if (text.length > 16_384) throw new Error('Commit message is too long (max 16384 chars).')
   return text
 }
 
@@ -98,36 +102,81 @@ export function isGitNotRepositoryError(message = '') {
   return /not a git repository/i.test(String(message || ''))
 }
 
-function toGitErrorResult(opName, err) {
+/**
+ * A plain headline, then Git's own reason: no command line, and none of the marks Git writes for a
+ * terminal (its locale is not pinned, so the reason itself is not parsed). A run that Git did not end
+ * itself (a timeout, no Git) keeps ADDOM's own explanation.
+ */
+export function gitSays(headline, run) {
+  const said = Number.isInteger(run?.exitCode)
+    ? String(run.stderr || '').trim() || String(run.stdout || '').trim()
+    : String(run?.error || '').trim()
+  const reason = said.replace(/^(?:error|fatal): /gm, '').replace(/\n+Aborting$/, '')
+  return reason ? `${headline}\n${reason}` : headline
+}
+
+function toGitErrorResult(opName, err, { cwd, timedOut, timeoutMs }) {
   const code = String(err?.code || '').trim().toUpperCase()
   if (code === 'ENOENT') {
+    // A missing working folder fails the same way as a missing program.
+    if (!existsSync(cwd)) return `This folder no longer exists: ${cwd}`
     return 'Git is not available on this system PATH.'
   }
   const stderr = trimOutput(String(err?.stderr || '').trim(), 12_000)
   const stdout = trimOutput(String(err?.stdout || '').trim(), 12_000)
   const message = String(err?.message || `git ${opName} failed`).trim()
-  const parts = [`git ${opName} failed: ${message}`]
+  const reason = timedOut
+    ? `git ${opName} timed out after ${timeoutMs / 1000} s.`
+    : err?.killed || err?.signal
+      ? `git ${opName} was terminated${err.signal ? ` by ${err.signal}` : ''}: ${message}`
+      : `git ${opName} failed: ${message}`
+  const parts = [reason]
+  if (timedOut && opName === 'commit') {
+    parts.push('Hook child processes may still be running after Git times out. Check for those processes and check git status and git log before retrying; a hook may have run after the commit was created.')
+  }
   if (stderr) parts.push(`stderr:\n${stderr}`)
   if (stdout) parts.push(`stdout:\n${stdout}`)
   return parts.join('\n\n')
 }
 
-async function runGitCommand(cwd, args, opName, { allowedExitCodes = [0] } = {}) {
+async function runGitCommand(cwd, args, opName, { allowedExitCodes = [0], protocolOutput = false, env = null } = {}) {
   const normalizedCwd = path.resolve(String(cwd || '').trim() || '.')
+  const commandIndex = args.findIndex(arg => !arg.startsWith('-'))
+  const command = args[commandIndex]
+  // Commits and a rebase's next step run hooks, so both get the commit timeout.
+  const timeoutMs = command === 'commit' || command === 'rebase' ? COMMIT_GIT_TIMEOUT_MS : DEFAULT_GIT_TIMEOUT_MS
+  const startedAt = performance.now()
   try {
-    const { stdout, stderr } = await execFileAsync('git', args, {
+    // Repository-local configuration must not execute code during automatic reads.
+    const readOnly = ['status', 'diff', 'diff-index', 'diff-tree', 'log', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'cat-file', 'var', 'config', 'check-ignore'].includes(command)
+    // Helper checkouts sit under a longer root than the project, so a path that fits there can pass 260 characters here.
+    const safeArgs = ['-c', 'core.fsmonitor=false', ...(process.platform === 'win32' ? ['-c', 'core.longpaths=true'] : []), ...(readOnly ? ['-c', 'core.hooksPath=/dev/null'] : []), ...args]
+    if (['diff', 'log', 'show'].includes(command)) {
+      safeArgs.splice(safeArgs.length - args.length + commandIndex + 1, 0, '--no-ext-diff', '--no-textconv')
+    }
+    const { stdout, stderr } = await execFileAsync('git', safeArgs, {
       cwd: normalizedCwd,
-      timeout: DEFAULT_GIT_TIMEOUT_MS,
+      timeout: timeoutMs,
       windowsHide: true,
       maxBuffer: MAX_GIT_BUFFER_BYTES,
+      // A read must not rewrite the index: that takes its lock, which can make a commit or stage
+      // running at the same moment (an agent's, a terminal's) fail (git-status, BACKGROUND REFRESH).
+      ...(env || readOnly ? { env: { ...process.env, ...(readOnly ? { GIT_OPTIONAL_LOCKS: '0' } : {}), ...env } } : {}),
     })
     return {
       ok: true,
-      stdout: normalizeNewlines(trimOutput(String(stdout || '').trimEnd())),
+      stdout: protocolOutput ? String(stdout || '') : normalizeNewlines(trimOutput(String(stdout || '').trimEnd())),
       stderr: normalizeNewlines(trimOutput(String(stderr || '').trimEnd())),
       exitCode: 0,
+      truncated: !protocolOutput && String(stdout || '').trimEnd().length > MAX_GIT_OUTPUT_CHARS,
     }
   } catch (err) {
+    // execFile reports its timeout as killed + SIGTERM, without ETIMEDOUT.
+    // A buffer overflow or an early external kill must not be called a timeout.
+    const timedOut = err?.code === 'ETIMEDOUT' || (
+      err?.code == null && err?.killed === true && err?.signal === 'SIGTERM'
+      && performance.now() - startedAt >= timeoutMs
+    )
     const exitCode = Number.isInteger(err?.code) ? Number(err.code) : null
     if (exitCode != null && allowedExitCodes.includes(exitCode)) {
       return {
@@ -139,13 +188,20 @@ async function runGitCommand(cwd, args, opName, { allowedExitCodes = [0] } = {})
     }
     return {
       ok: false,
-      error: toGitErrorResult(opName, err),
+      error: toGitErrorResult(opName, err, { cwd: normalizedCwd, timedOut, timeoutMs }),
+      exitCode: timedOut || err?.killed ? null : exitCode,
+      truncated: err?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER',
+      stdout: normalizeNewlines(trimOutput(String(err?.stdout || '').trim(), 12_000)),
+      // Git's own words, for messages shown to the user without the command line.
+      stderr: normalizeNewlines(trimOutput(String(err?.stderr || '').trim(), 12_000)),
+      timedOut,
+      timeoutMs,
     }
   }
 }
 
-export async function runGit(projectRoot, args, opName) {
-  return runGitCommand(normalizeProjectRoot(projectRoot), args, opName)
+export async function runGit(projectRoot, args, opName, options = {}) {
+  return runGitCommand(normalizeProjectRoot(projectRoot), args, opName, options)
 }
 
 export async function runGitInCwd(cwd, args, opName, options = {}) {

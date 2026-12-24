@@ -32,7 +32,7 @@ test('provider occupancy mapping uses provider-backed semantics for verified and
       providerId: 'grok',
       usage: getProviderUsageFixture('xai')?.expected,
       expected: {
-        providerOccupancyTokens: 160,
+        providerOccupancyTokens: 175,
         providerInputNoCacheTokens: 60,
         providerCachedReadTokens: 40,
         occupancySource: 'provider_last_request',
@@ -141,68 +141,24 @@ test('anthropic occupancy mapping separates current-turn occupancy from billed t
   assert.equal(mapped.occupancyConfidence, 'provider_mapped')
 })
 
-test('estimate-backed compatible providers do not promote provider usage into occupancy', () => {
+test('DeepSeek maps reported request usage into occupancy', () => {
   const deepseekMapped = mapProviderContextUsage({
     providerId: 'deepseek',
     usage: getProviderUsageFixture('openaiCompatible')?.expected,
     promptOccupancyEstimateTokens: 4321,
   })
 
-  assert.equal(deepseekMapped.providerOccupancyTokens, null)
-  assert.equal(deepseekMapped.effectiveOccupancyTokens, 4321)
-  assert.equal(deepseekMapped.occupancySource, 'estimated_history')
-  assert.equal(deepseekMapped.occupancyConfidence, 'rough_estimate')
+  assert.equal(deepseekMapped.providerOccupancyTokens, getProviderUsageFixture('openaiCompatible')?.expected.totalTokens)
+  assert.equal(deepseekMapped.effectiveOccupancyTokens, deepseekMapped.providerOccupancyTokens)
+  assert.equal(deepseekMapped.occupancySource, 'provider_last_request')
+  assert.equal(deepseekMapped.occupancyConfidence, 'provider_mapped')
   assert.equal(deepseekMapped.providerUsageAvailable, true)
-})
-
-test('openai account mapping uses provider-backed thread context when token usage telemetry supplies current occupancy', () => {
-  const mapped = mapProviderContextUsage({
-    providerId: 'openai',
-    usage: getProviderUsageFixture('openai')?.expected,
-    authMethod: 'account',
-    providerResponseMeta: {
-      authMethod: 'account',
-      inputLimitTokens: 8192,
-      threadOccupancyTokens: 2304,
-      providerUsageSemantics: 'openai_account_provider_context',
-    },
-    promptOccupancyEstimateTokens: 5432,
-  })
-
-  assert.equal(mapped.providerOccupancyTokens, 2304)
-  assert.equal(mapped.effectiveOccupancyTokens, 2304)
-  assert.equal(mapped.occupancySource, 'provider_thread_context')
-  assert.equal(mapped.occupancyConfidence, 'provider_verified')
-  assert.equal(mapped.providerUsageSemantics, 'openai_account_provider_context')
-})
-
-test('openai account mapping does not promote last-request or cumulative totals into context occupancy', () => {
-  const mapped = mapProviderContextUsage({
-    providerId: 'openai',
-    usage: getProviderUsageFixture('openai')?.expected,
-    authMethod: 'account',
-    providerResponseMeta: {
-      authMethod: 'account',
-      inputLimitTokens: 8192,
-      threadCumulativeTotalTokens: 5120,
-      providerUsageSemantics: 'openai_account_provider_context_unavailable',
-    },
-    promptOccupancyEstimateTokens: 5432,
-  })
-
-  assert.equal(mapped.providerOccupancyTokens, null)
-  assert.equal(mapped.estimatedOccupancyTokens, 5432)
-  assert.equal(mapped.effectiveOccupancyTokens, 5432)
-  assert.equal(mapped.occupancySource, 'thread_local_estimate')
-  assert.equal(mapped.occupancyConfidence, 'rough_estimate')
-  assert.equal(mapped.occupancyMethod, 'history_estimate')
-  assert.equal(mapped.providerUsageSemantics, 'openai_account_provider_context_unavailable')
 })
 
 test('estimate-backed providers can surface calibrated estimate confidence without inventing provider occupancy', () => {
   const mapped = mapProviderContextUsage({
     providerId: 'deepseek',
-    usage: getProviderUsageFixture('openaiCompatible')?.expected,
+    usage: null,
     promptOccupancyEstimateTokens: 2400,
     promptOccupancyEstimateConfidence: 'calibrated_estimate',
     promptOccupancyEstimateMethod: 'transformed_history_plus_tool_schema',

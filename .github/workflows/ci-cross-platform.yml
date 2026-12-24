@@ -1,9 +1,10 @@
 name: CI Cross Platform
 
+# Not on every push: on pull requests, or run by hand (Actions > Run workflow, or
+# `gh workflow run ci-cross-platform.yml --ref main`).
 on:
-  push:
-    branches: [ main, master ]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -24,12 +25,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Only what the app ships, read from the shipped inventory: Vite-bundled renderer packages and
+      # Electron are dev dependencies, so `--omit=dev` would skip them. Packaging tools stay out.
       - name: Reject high-severity dependency advisories
-        run: |
-          npm audit --audit-level=high --json > npm-audit.json || {
-            cat npm-audit.json
-            exit 1
-          }
+        run: npm run check:audit
 
       - name: Rebuild Native Modules
         run: npm run native:node
@@ -48,6 +47,12 @@ jobs:
 
       - name: Check runtime deps
         run: npm run check:runtime-deps
+
+      - name: Check test tiers
+        run: npm run check:test-tiers
+
+      - name: Check translations
+        run: npm run i18n:check
 
       - name: Build renderer
         env:
@@ -82,16 +87,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Prepare bundled browser runtime
+        run: npm run browser:prepare-runtime
+
       - name: Run integration tests
         run: npm run test:integration
 
   package:
     needs: [validate, integration]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+    # ADDOM launches on Windows first, so CI packages Windows only. The manual release
+    # workflow can still build macOS and Linux development packages on request.
+    runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -104,12 +110,16 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-        
-      - name: Rebuild Native Modules
-        run: npm run native:node
 
+      # The packaged app runs on Electron and the packager does not rebuild native modules
+      # (npmRebuild is false), so they must stay built for Electron, as npm ci left them.
+      - name: Native modules for Electron
+        run: npm run native:electron
+
+      # A pwsh step reports only its last command's exit code, which once hid a failed browser smoke
+      # test; bash runs with set -e and pipefail, so the first failing command fails the step.
       - name: Build Windows app
-        if: matrix.os == 'windows-latest'
+        shell: bash
         env:
           NODE_OPTIONS: "--max-old-space-size=4096"
         run: |
@@ -119,27 +129,6 @@ jobs:
           npx cross-env CSC_IDENTITY_AUTO_DISCOVERY=false ADDOM_ELECTRON_BUILDER_FORCE_TRAVERSAL=1 electron-builder --win --config electron-builder.config.cjs --publish never
           npm run test:live-smoke:packaged
           npm run test:live-smoke:packaged:terminal
-
-      - name: Build macOS app
-        if: matrix.os == 'macos-latest'
-        env:
-          NODE_OPTIONS: "--max-old-space-size=4096"
-        run: |
-          npm run build:runtime-assets
-          npm run make-icon
-          npx vite build
-          npx cross-env CSC_IDENTITY_AUTO_DISCOVERY=false ADDOM_ELECTRON_BUILDER_FORCE_TRAVERSAL=1 electron-builder --mac --config electron-builder.config.cjs --publish never
-
-      - name: Build Linux app
-        if: matrix.os == 'ubuntu-latest'
-        env:
-          NODE_OPTIONS: "--max-old-space-size=4096"
-        run: |
-          npm run build:runtime-assets
-          npm run make-icon
-          npx vite build
-          npx cross-env CSC_IDENTITY_AUTO_DISCOVERY=false ADDOM_ELECTRON_BUILDER_FORCE_TRAVERSAL=1 electron-builder --linux --config electron-builder.config.cjs --publish never
-          xvfb-run -a npm run test:live-smoke:packaged
 
       - name: Verify compiled app
         run: node scripts/check-ci-package-output.mjs

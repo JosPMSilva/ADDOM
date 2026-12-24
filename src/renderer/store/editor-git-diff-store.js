@@ -4,7 +4,6 @@ import {
   isModelRegistryDirty,
   normalizeEditorProjectFolder,
 } from './editor-model-registry.js'
-import useSourceControlStore from './useSourceControlStore.js'
 
 function getRendererGitApi() {
   if (typeof window === 'undefined') return null
@@ -102,12 +101,13 @@ function getTabScopedGitUiValue(uiByTab = {}, scopeByTab = {}, tabId = '', reque
   return uiByTab[normalizedId]?.[scope] ?? createEmptyGitUiScopeState()
 }
 
+// The source control store registers how it refreshes when it loads; without it there is no status to refresh.
+let refreshSourceControlStatus = null
+export const registerSourceControlStatusRefresh = (refresh) => { refreshSourceControlStatus = typeof refresh === 'function' ? refresh : null }
+
 function syncSourceControlStatus(projectFolder = '') {
   const normalizedProjectFolder = normalizeEditorProjectFolder(projectFolder)
-  if (!normalizedProjectFolder) return
-  const sourceControlState = useSourceControlStore.getState()
-  if (String(sourceControlState?.projectFolder || '').trim() !== normalizedProjectFolder) return
-  void sourceControlState.refreshStatus(normalizedProjectFolder)
+  if (normalizedProjectFolder) refreshSourceControlStatus?.(normalizedProjectFolder)
 }
 
 export function createInitialEditorGitDiffState() {

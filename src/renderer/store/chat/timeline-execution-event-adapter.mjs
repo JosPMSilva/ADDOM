@@ -65,10 +65,21 @@ function buildPersistedActivity(record = {}) {
     threadId: text(meta?.threadId),
     stepId: text(meta?.stepId || meta?.toolCallId),
     toolName: text(meta?.toolName),
+    ...(meta?.agentName ? { agentName: text(meta.agentName) } : {}),
+    ...(meta?.status || meta?.type ? { status: text(meta.status || meta.type).toLowerCase() } : {}),
     providerId: text(meta?.providerId),
     detail: String(record?.content ?? meta?.detail ?? ''),
     result: meta?.result ?? meta?.output,
     isError: meta?.isError === true,
+    toolInput: meta?.toolInput,
+    capturedImageId: meta?.capturedImageId,
+    failureClass: meta?.failureClass,
+    failureStage: meta?.failureStage,
+    failureReasonCode: meta?.failureReasonCode,
+    fileChange: meta?.fileChange,
+    fileChanges: meta?.fileChanges,
+    decision: meta?.decision,
+    denyReason: meta?.denyReason,
     turnState: text(meta?.turnState || (kind === 'turn_completed' ? 'completed' : '')),
     turnStatus: text(meta?.turnStatus),
     sequence: number(meta?.sequence),
@@ -100,6 +111,19 @@ export function mapPersistedTimelineRecordToExecutionEvents(record = {}) {
       ...(meta?.reasoningSegment != null
         ? { reasoningSegment: Math.max(0, number(meta.reasoningSegment)) }
         : {}),
+    }]
+  }
+  if (kind === 'midturn_user_message') {
+    const attachments = Array.isArray(meta?.userContentParts) ? meta.userContentParts.filter(Boolean) : []
+    return [{
+      kind: 'user_message',
+      threadId: text(meta?.threadId),
+      turnId,
+      eventId,
+      messageId: text(meta?.clientMessageId) || eventId,
+      detail: String(record?.content ?? ''),
+      ...(attachments.length > 0 ? { attachments } : {}),
+      emittedAt,
     }]
   }
   if (kind === 'execution_reasoning_chunk') {

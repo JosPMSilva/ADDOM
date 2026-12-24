@@ -613,62 +613,46 @@ test('finalizeMessage preserves streamed assistant text when done payload is bla
   })
 })
 
-test('finalizeMessage keeps OpenAI account commentary in live execution and synthesizes a non-blank fallback when the final payload is empty', async () => {
+
+test('a flushed text or reasoning piece and its stream figures are one store update', async () => {
   await withChatStore(async ({ store }) => {
     const api = store.getState()
-    api.setActiveThread('thread-openai-account-empty-final')
-    const id = api.addAssistantPlaceholder({ threadId: 'thread-openai-account-empty-final' })
-
-    api.markStreamStarted(id, {
-      startedAt: 4_000,
-      threadId: 'thread-openai-account-empty-final',
-      turnId: 'turn-openai-account-empty-final',
-      providerId: 'openai',
-      model: 'gpt-5.4',
-      authMethod: 'account',
-      transportMode: 'codex_app_server_chatgpt',
-    })
-    api.appendExecutionCommentary({
-      threadId: 'thread-openai-account-empty-final',
-      turnId: 'turn-openai-account-empty-final',
-      chunk: 'Inspecting the workspace first.',
-      emittedAt: 4_020,
-      streamMeta: {
-        threadId: 'thread-openai-account-empty-final',
-        turnId: 'turn-openai-account-empty-final',
-        authMethod: 'account',
-        transportMode: 'codex_app_server_chatgpt',
-      },
-    })
-
-    api.finalizeMessage(id, '   ', {
-      threadId: 'thread-openai-account-empty-final',
-      providerId: 'openai',
-      model: 'gpt-5.4',
-      authMethod: 'account',
-      transportMode: 'codex_app_server_chatgpt',
-    })
-    api.markExecutionCommentaryDone({
-      threadId: 'thread-openai-account-empty-final',
-      turnId: 'turn-openai-account-empty-final',
-      streamMeta: {
-        threadId: 'thread-openai-account-empty-final',
-        turnId: 'turn-openai-account-empty-final',
-        completedAt: 4_040,
-      },
-    })
-
-    const msg = store.getState().messages.find((entry) => entry.id === id)
-    assert.ok(msg)
-    assert.equal(msg?.status, 'done')
-    assert.equal(msg?.content, 'Completed, but no final answer text was returned.')
-
-    const turn = store.getState().liveExecution.turnsById['turn-openai-account-empty-final']
-    assert.ok(turn)
-    const reasoningEvents = turn.eventOrder
-      .map((eventId) => turn.eventsById[eventId])
-      .filter((event) => event?.kind === 'reasoning' && event?.archived !== true)
-    assert.equal(reasoningEvents.length, 1)
-    assert.equal(String(reasoningEvents[0]?.detail || ''), 'Inspecting the workspace first.')
+    const id = api.addAssistantPlaceholder()
+    api.markStreamStarted(id, { startedAt: 1_000, threadId: 'thread-fold', turnId: 'turn-fold' })
+    let updates = 0
+    const stop = store.subscribe(() => { updates += 1 })
+    api.appendChunk(id, 'Answer text', { streamMeta: { textFlushCount: 3, lastFlushAt: 2_000 } })
+    api.appendReasoning(id, 'Thinking it through.', { streamMeta: { reasoningFlushCount: 2, lastFlushAt: 2_100 } })
+    stop()
+    assert.equal(updates, 2)
+    const msg = store.getState().messages.find((m) => m.id === id)
+    assert.equal(msg.content, 'Answer text')
+    assert.equal(msg.streamMeta.textFlushCount, 3)
+    assert.equal(msg.streamMeta.reasoningFlushCount, 2)
+    assert.equal(msg.streamMeta.lastFlushAt, 2_100)
+    assert.equal(msg.streamMeta.turnId, 'turn-fold')
   })
+})
+
+test('a reply slot made for a late answer belongs to its turn', async () => {
+  await withChatStore(async ({ store }) => {
+    store.getState().ensureAssistantPlaceholder({ messageId: 'late-answer', turnId: 'turn-late' })
+    store.getState().finalizeMessage('late-answer', 'The change failed.')
+    const message = store.getState().messages.find((entry) => entry.id === 'late-answer')
+    assert.equal(message.streamMeta.turnId, 'turn-late')
+  })
+})
+
+test('a late turn event leaves a finished answer finished', async () => {
+  for (const finish of ['finalizeMessage', 'markError']) {
+    await withChatStore(async ({ store }) => {
+      const api = store.getState()
+      api.ensureAssistantPlaceholder({ messageId: 'late' })
+      assert.equal(store.getState().streamingId, 'late', 'a running answer holds the id')
+      api[finish]('late', 'text')
+      api.ensureAssistantPlaceholder({ messageId: 'late' })
+      assert.equal(store.getState().streamingId, null)
+      assert.equal(store.getState().messages.length, 1)
+    })
+  }
 })

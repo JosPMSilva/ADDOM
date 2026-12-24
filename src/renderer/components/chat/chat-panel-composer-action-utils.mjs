@@ -27,9 +27,14 @@ export function normalizeStagedAttachmentDescriptor(descriptor = {}) {
   }
 }
 
-export function buildAttachmentCapabilityNoticeMessage({ blocked = [], providerLabel = 'selected provider', modelLabel = 'selected model' } = {}) {
+export function buildAttachmentCapabilityNoticeMessage({ blocked = [], providerLabel = 'selected provider', modelLabel = 'selected model', atSelection = false, t } = {}) {
   const blockedRows = Array.isArray(blocked) ? blocked : []
   if (blockedRows.length === 0) return ''
+  if (atSelection) {
+    const options = { model: modelLabel || providerLabel }
+    return typeof t === 'function' ? t('core:composerReferences.unsupportedFiles', options)
+      : `These files were not attached because ${options.model} does not support their format. Choose a supported file or another model.`
+  }
   const blockedImages = blockedRows.filter((row) => row?.reason === 'images_disabled').length
   const blockedFiles = blockedRows.filter((row) => row?.reason === 'files_disabled').length
   if (blockedImages > 0 && blockedFiles === 0) return `Image attachments are not supported by ${providerLabel}/${modelLabel}. File attachments remain enabled.`
@@ -89,40 +94,4 @@ export function logComplianceEvent({
     sessionSuppressKey: String(sessionSuppressKey || '').trim().toLowerCase(),
     repeatedCount: Number(repeatedCount || 0) || 0,
   })
-}
-
-function isMoaExecutionTerminalStatus(value = '') {
-  const normalized = String(value || '').trim().toLowerCase()
-  return normalized === 'completed' || normalized === 'failed' || normalized === 'aborted'
-}
-
-export async function waitForMoaExecutionResult({
-  getStatus = async () => ({ ok: false }),
-  executionId = '',
-  maxAttempts = 1200,
-  intervalMs = 500,
-} = {}) {
-  const normalizedExecutionId = String(executionId || '').trim()
-  if (!normalizedExecutionId) return { ok: false, error: 'missing_id', message: 'Execution ID is required.' }
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    let status = null
-    try {
-      status = await getStatus(normalizedExecutionId)
-    } catch (error) {
-      return { ok: false, error: 'status_error', message: String(error?.message || 'Failed to read execution status.') }
-    }
-    if (!status?.ok) return status || { ok: false, error: 'status_error', message: 'Failed to read execution status.' }
-    if (isMoaExecutionTerminalStatus(status.status)) {
-      if (status.status === 'completed') {
-        return status.result && typeof status.result === 'object'
-          ? { ...status.result, executionId: normalizedExecutionId, status: status.status }
-          : { ok: true, executionId: normalizedExecutionId, status: status.status }
-      }
-      return status.result && typeof status.result === 'object'
-        ? { ...status.result, executionId: normalizedExecutionId, status: status.status }
-        : { ok: false, error: status.error || status.status || 'execution_error', message: status.message || `Execution ${status.status || 'failed'}.`, executionId: normalizedExecutionId, status: status.status }
-    }
-    await new Promise((resolve) => setTimeout(resolve, intervalMs))
-  }
-  return { ok: false, error: 'status_timeout', message: 'Timed out while waiting for execution result.', executionId: normalizedExecutionId }
 }

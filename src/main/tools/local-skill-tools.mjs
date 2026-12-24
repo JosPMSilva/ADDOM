@@ -2,12 +2,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { getUserDataPath } from '../platform/electron-app.mjs'
-import { ensureManagedOpenAIAccountCodexHomeAssets } from '../openai-account/openai-account-codex-home-assets.mjs'
+import { discoverSkills } from './discovered-skills.mjs'
+import { ensureSkillInstallerAssets } from './skill-installer-assets.mjs'
 import {
   installSkillFromGitHub,
   listSkills,
   parseGitHubTreeUrl,
-} from '../openai-account/codex-home-template/skills/.system/skill-installer/scripts/github-skill-installer-lib.mjs'
+} from './skill-installer-template/skills/.system/skill-installer/scripts/github-skill-installer-lib.mjs'
 
 const OPENAI_LOCAL_SKILL_ROOT_DIR_NAME = 'openai-local'
 const OPENAI_LOCAL_CODEX_HOME_DIR_NAME = 'codex-home'
@@ -33,10 +34,20 @@ export function resolveOpenAILocalSkillCodexHomePath(options = {}) {
   return path.join(userDataPath, OPENAI_LOCAL_SKILL_ROOT_DIR_NAME, OPENAI_LOCAL_CODEX_HOME_DIR_NAME)
 }
 
+// Installed skills are listed on every route from the next turn (see discovered-skills.mjs).
+export function resolveInstalledSkillsDir(options = {}) {
+  return path.join(resolveOpenAILocalSkillCodexHomePath(options), 'skills')
+}
+
+// The SKILL.md skills a turn lists and may read, with the installed folder as the last root.
+export function discoverTurnSkills({ projectFolder = '' } = {}) {
+  return discoverSkills({ projectFolder, installedSkillsDir: resolveInstalledSkillsDir() })
+}
+
 function ensureOpenAILocalSkillCodexHome(options = {}) {
   const codexHomePath = resolveOpenAILocalSkillCodexHomePath(options)
   fs.mkdirSync(codexHomePath, { recursive: true })
-  ensureManagedOpenAIAccountCodexHomeAssets(codexHomePath)
+  ensureSkillInstallerAssets(codexHomePath)
   return codexHomePath
 }
 
@@ -122,12 +133,12 @@ export async function installCuratedSkill(toolInput = {}, options = {}) {
     fetchJsonImpl: options?.skillFetchJsonImpl,
     gitRunnerImpl: options?.skillGitRunnerImpl,
   })
-  const message = `Installed curated skill "${installed.skillName}" to ${installed.destinationPath}. Restart ADDOM to pick up new skills.`
+  const message = `Installed curated skill "${installed.skillName}" to ${installed.destinationPath}. ADDOM lists it from the next turn.`
   return {
     ok: true,
     message,
     summary: message,
-    restartRequired: true,
+    restartRequired: false,
     skillName: installed.skillName,
     destinationPath: installed.destinationPath,
     repo: installed.repo,

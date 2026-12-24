@@ -220,11 +220,6 @@ function sanitizeStatus(status = {}) {
   }
 }
 
-export function clearMarkItDownRuntimeStatusCache() {
-  runtimeStatusCache = null
-  runtimeStatusCheckedAt = 0
-}
-
 export function resolveMarkItDownConvertScriptPath() {
   return MARKITDOWN_CONVERT_SCRIPT_PATH
 }

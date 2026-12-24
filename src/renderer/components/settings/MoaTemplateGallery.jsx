@@ -41,6 +41,14 @@ function getCategoryLabel(category, t) {
   })
 }
 
+// Built-in templates have translated labels and descriptions; custom or newer catalog entries fall
+// back to the text they ship with.
+function getSkillText(item, field, t) {
+  const fallback = String(item?.[field] || '')
+  if (!item?.id) return fallback
+  return t(`settings:blocks.moaAgents.templateGallery.skills.${item.id}.${field}`, { defaultValue: fallback })
+}
+
 function CategoryIcon({ category, className = 'text-[11px]', size = 14 }) {
   return (
     <Icon
@@ -53,6 +61,7 @@ function CategoryIcon({ category, className = 'text-[11px]', size = 14 }) {
 
 export default function MoaTemplateGallery({ roleTemplates, onUseTemplate, existingRoles = [] }) {
   const t = useSettingsTranslator(['settings'])
+  const idBase = React.useId()
   const [skills, setSkills] = useState([])
   const [categories, setCategories] = useState([])
   const [searchQuery, setSearchQuery] = useState('')
@@ -105,6 +114,8 @@ export default function MoaTemplateGallery({ roleTemplates, onUseTemplate, exist
         const searchable = [
           s.label || '',
           s.description || '',
+          getSkillText(s, 'label', t),
+          getSkillText(s, 'description', t),
           s.defaultName || '',
           ...(s.tags || []),
           ...(s.recommendedUseCases || []),
@@ -113,7 +124,7 @@ export default function MoaTemplateGallery({ roleTemplates, onUseTemplate, exist
       })
     }
     return filtered
-  }, [useSkillsApi, skills, roleTemplates, activeCategory, searchQuery])
+  }, [useSkillsApi, skills, roleTemplates, activeCategory, searchQuery, t])
 
   const handleUse = useCallback((item, existingRole = null) => {
     if (typeof onUseTemplate === 'function') {
@@ -137,7 +148,7 @@ export default function MoaTemplateGallery({ roleTemplates, onUseTemplate, exist
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <p className="text-xs font-semibold text-text-primary">
-            {t('settings:blocks.moaAgents.templateGallery.title', { defaultValue: 'Skill Catalog' })}
+            {t('settings:blocks.moaAgents.templateGallery.title', { defaultValue: 'Skill catalog' })}
           </p>
           <span className="text-[10px] text-text-tertiary">
             {t('settings:blocks.moaAgents.templateGallery.skillCount', { defaultValue: '{{count}} skills', count: allItems.length })}
@@ -200,9 +211,8 @@ export default function MoaTemplateGallery({ roleTemplates, onUseTemplate, exist
       {searchQuery && (
         <p className="text-[10px] text-text-tertiary">
           {t('settings:blocks.moaAgents.templateGallery.searchResults', {
-            defaultValue: '{{count}} result{{suffix}} for "{{query}}"{{categorySuffix}}',
-            count: displayItems.length,
-            suffix: displayItems.length !== 1 ? 's' : '',
+            defaultValue: 'Results for "{{query}}"{{categorySuffix}}: {{total}}',
+            total: displayItems.length,
             query: searchQuery,
             categorySuffix: activeCategory !== 'all'
               ? ` ${t('settings:blocks.moaAgents.templateGallery.inCategory', {
@@ -214,13 +224,15 @@ export default function MoaTemplateGallery({ roleTemplates, onUseTemplate, exist
         </p>
       )}
 
-      <div className="divide-y divide-surface-border/55 border-y border-surface-border/55">
+      <div className="divide-y divide-divider border-y border-divider">
         {displayItems.length === 0 && (
           <p className="text-[10px] text-text-tertiary py-2 text-center">
             {t('settings:blocks.moaAgents.templateGallery.emptySearch', { defaultValue: 'No skills match your search.' })}
           </p>
         )}
-        {displayItems.map((item) => {
+        {displayItems.map((item, index) => {
+          const labelId = `${idBase}-label-${index}`
+          const actionId = `${idBase}-action-${index}`
           const installState = getRoleTemplateInstallState(item, existingRoles)
           const isAdded = installState.state === 'added'
           const hasUpdate = installState.state === 'update_available'
@@ -237,9 +249,9 @@ export default function MoaTemplateGallery({ roleTemplates, onUseTemplate, exist
                         <CategoryIcon category={item.category} className="text-[11px]" size={11} />
                       </span>
                     )}
-                    <p className="text-xs text-text-primary font-medium truncate">{item.label}</p>
+                    <p id={labelId} className="text-xs text-text-primary font-medium truncate">{getSkillText(item, 'label', t)}</p>
                   </div>
-                  <p className="text-[10px] text-text-tertiary mt-0.5 line-clamp-2">{item.description}</p>
+                  <p className="text-[10px] text-text-tertiary mt-0.5 line-clamp-2">{getSkillText(item, 'description', t)}</p>
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
                     {item.category && (
                       <span className="inline-flex items-center gap-1 text-[9px] text-text-tertiary bg-surface px-1.5 py-0.5 rounded">
@@ -247,9 +259,12 @@ export default function MoaTemplateGallery({ roleTemplates, onUseTemplate, exist
                         <span>{getCategoryLabel(item.category, t)}</span>
                       </span>
                     )}
+                    {/* Since agents may change files, a template's default access is shown as it is. */}
                     <span className="inline-flex items-center gap-1 text-[9px] text-text-tertiary">
-                      <Icon name="eye" size={10} />
-                      <span>{t('settings:blocks.moaAgents.templateGallery.readOnly', { defaultValue: 'Read-only' })}</span>
+                      <Icon name={item.suggestedCanWriteFiles === true ? 'pencil-simple' : 'eye'} size={10} />
+                      <span>{item.suggestedCanWriteFiles === true
+                        ? t('settings:blocks.moaAgents.roles.canWriteFiles', { defaultValue: 'Can change files' })
+                        : t('settings:blocks.moaAgents.templateGallery.readOnly', { defaultValue: 'Read-only' })}</span>
                     </span>
                     {item.source && item.source !== 'addom/built-in' && item.source !== 'addom/built-in-template' && (
                       <span className="inline-flex items-center gap-1 text-[9px] text-text-tertiary">
@@ -260,6 +275,8 @@ export default function MoaTemplateGallery({ roleTemplates, onUseTemplate, exist
                   </div>
                 </div>
                 <button
+                  type="button"
+                  aria-labelledby={`${actionId} ${labelId}`}
                   onClick={() => handleUse(item, installState.role)}
                   disabled={isAdded}
                   className={[
@@ -271,7 +288,7 @@ export default function MoaTemplateGallery({ roleTemplates, onUseTemplate, exist
                 >
                   <span className="inline-flex items-center gap-1">
                     <Icon name={isAdded ? 'check' : hasUpdate ? 'arrow-clockwise' : 'plus'} size={10} />
-                    <span>{isAdded
+                    <span id={actionId}>{isAdded
                       ? t('settings:blocks.moaAgents.templateGallery.added', { defaultValue: 'Added' })
                       : hasUpdate
                         ? t('settings:blocks.moaAgents.templateGallery.update', { defaultValue: 'Update' })

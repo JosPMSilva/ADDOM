@@ -6,42 +6,46 @@
 
 import Database from 'better-sqlite3'
 import path from 'path'
-import { getUserDataPath } from '../platform/electron-app.mjs'
+import { cleanupEphemeralTestUserDataPath, getUserDataPath } from '../platform/electron-app.mjs'
 import { hardenDatabaseFiles } from './db-hardening.mjs'
-import { createVerifiedPreMigrationBackup } from './db-migration-backup.mjs'
 import { runMigrations, SCHEMA_VERSION } from './db-migrations.mjs'
+import { inspectProfileFile, profileNewerError } from './db-profile-guard.mjs'
 
 let _db = null
+
+const memoryDbPath = () => path.join(getUserDataPath(), 'memory.db')
+
+// Startup asks this before any window opens: a profile written by a newer
+// build is refused with a dialog instead of a failure deep in some feature.
+// A file that cannot be read here is left to getDb, which reports it.
+export function inspectMemoryProfile() {
+  try { return inspectProfileFile(memoryDbPath(), SCHEMA_VERSION) } catch { return null }
+}
 
 export function getDb() {
   if (_db) return _db
 
-  const userDataPath = getUserDataPath()
-  const dbPath = path.join(userDataPath, 'memory.db')
+  const dbPath = memoryDbPath()
+  // Refuse a profile from a newer build before a read-write connection exists.
+  const newer = inspectProfileFile(dbPath, SCHEMA_VERSION)
+  if (newer) throw profileNewerError(newer)
   _db = new Database(dbPath)
   try {
-    hardenDatabaseFiles(dbPath)
-
     _db.pragma('journal_mode = WAL')
-    hardenDatabaseFiles(dbPath)
+    // WAL with synchronous=NORMAL stays consistent and survives an app crash; only a power loss or OS
+    // crash may drop the last commits (sqlite.org/pragma.html#pragma_synchronous, read 2026-12-02).
+    // The bundled build already opens a WAL file at NORMAL, but the connection that switches a new
+    // file to WAL keeps FULL, so it is set here for every connection.
+    _db.pragma('synchronous = NORMAL')
+    _db.pragma('temp_store = MEMORY')
+    _db.pragma('cache_size = -32000')
     _db.pragma('foreign_keys = ON')
 
-    const schemaVersion = Number(_db.pragma('user_version', { simple: true }) || 0)
-    if (schemaVersion >= 23 && schemaVersion < SCHEMA_VERSION) {
-      createVerifiedPreMigrationBackup({
-        db: _db,
-        dbPath,
-        backupRoot: path.join(userDataPath, 'migration-backups'),
-        fromSchemaVersion: schemaVersion,
-        toSchemaVersion: SCHEMA_VERSION,
-      })
-    }
-
     runMigrations(_db)
-    hardenDatabaseFiles(dbPath)
+    void hardenDatabaseFiles(dbPath)
     return _db
   } catch (error) {
-    try { _db.close() } catch { /* Preserve the migration failure. */ }
+    try { _db.close() } catch { /* Preserve the schema failure. */ }
     _db = null
     throw error
   }
@@ -57,3 +61,8 @@ export function closeDb() {
   _db = null
   return true
 }
+
+process.once('exit', () => {
+  closeDb()
+  cleanupEphemeralTestUserDataPath()
+})

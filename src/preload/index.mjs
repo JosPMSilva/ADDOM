@@ -4,18 +4,14 @@ const { contextBridge, ipcRenderer } = electron
 const {
   resolveAppVersion,
   resolveInitialAppearance,
+  resolveInitialBackgroundTone,
   asTrimmedString,
   asString,
   asPlainObject,
   notifyRendererOption,
-  hasOwn,
   asBoolean,
   asOptionalRoundedNumber,
-  asOptionalNumber,
   asStringArray,
-  normalizeMemoryListPayload,
-  normalizeMemorySearchPayload,
-  normalizeMemoryScopeMutationPayload,
   sanitizeOpenAIAssetPayload,
   normalizeChatTurnOptions,
   requireNonEmptyString,
@@ -27,15 +23,14 @@ const {
   createAttachmentsApi,
   createVaultApi,
   createChatApi,
-  createOpenAIAccountApi,
-  createCursorAgentApi,
+  createOpenAIPlanApi,
 } = require('./preload-chat-api.cjs')
 const {
   createWorkspaceApi,
   createDocumentsApi,
   createProcessesApi,
   createToolApi,
-  createMemoryApi,
+  createInstructionsApi,
 } = require('./preload-workspace-api.cjs')
 const { createFileApi, createEditorApi } = require('./preload-editor-api.cjs')
 const {
@@ -47,20 +42,18 @@ const {
   createUpdaterApi,
   createSettingsApi,
   createLocalDataApi,
-  createSystemApi,
 } = require('./preload-misc-apis.cjs')
 const {
   createGitApi,
   createSkillsApi,
   createPipelineApi,
-  createCouncilApi,
-  createAgentMemoryApi,
   createOpenAIAssetsApi,
   createOpenAIMcpApi,
 } = require('./preload-git-api.cjs')
 const { createAgentsApi } = require('./preload-agents-api.cjs')
 const { createArtifactsApi } = require('./preload-artifacts-api.cjs')
 const { createAgentRunsApi } = require('./preload-agent-runs-api.cjs')
+const { createBrowserPreviewApi } = require('./preload-browser-preview-api.cjs')
 
 const IPC_API_VERSION = 'v1'
 const MAX_SUBSCRIPTIONS_PER_CHANNEL = 10
@@ -69,6 +62,7 @@ const warnedSubscriptionLimitChannels = new Set()
 
 const APP_VERSION = resolveAppVersion()
 const INITIAL_APPEARANCE = resolveInitialAppearance()
+const INITIAL_BACKGROUND_TONE = resolveInitialBackgroundTone()
 
 function toVersionedChannel(channel) {
   const raw = String(channel || '').trim()
@@ -93,34 +87,25 @@ function subVersioned(channel, cb) {
   return sub(toVersionedChannel(channel), cb)
 }
 
-async function invokeOpenAIAccountVersioned(channel, payload) {
-  return invokeVersioned(channel, payload)
-}
-
 /*
 Source contract anchors kept in the composition root for source-level integration tests:
 openLegalDocument: (documentId) => invokeVersioned('app:openLegalDocument'
 getProviderModels: (providerId, forceRefresh = false) =>
 invokeVersioned('vault:getProviderModels'
 onArtifactTracking: (cb) => subVersioned('chat:artifact-tracking', cb)
-saveFile: (project, filePath, content, encoding = '')
+saveFile: (project, filePath, content, encoding = '', expectedDiskRevision = '')
 onTreeChanged: (cb) => subVersioned('file:tree-changed', cb)
 refreshRuntime: (payload = {}) => invokeVersioned(
 'editor:service:refresh-runtime'
-Rejected invalid tool approval response channel
-return false
-sendVersioned(channel, payload)
-return true
-sendVersioned('tool:approval-response', payload)
-return true
 */
 
 contextBridge.exposeInMainWorld('addom', {
   _version: APP_VERSION,
   _initialAppearance: INITIAL_APPEARANCE,
+  _initialBackgroundTone: INITIAL_BACKGROUND_TONE,
   _ipcVersion: IPC_API_VERSION,
   app: createAppApi({ invokeVersioned, sendVersioned, subVersioned, requireNonEmptyString }),
-  window: createWindowApi({ sendVersioned }),
+  window: createWindowApi({ invokeVersioned, sendVersioned, subVersioned }),
   dialog: createDialogApi({ invokeVersioned }),
   shell: createShellApi({ invokeVersioned, requireNonEmptyString, normalizeHttpUrl }),
   clipboard: createClipboardApi({ invokeVersioned, asString }),
@@ -158,62 +143,29 @@ contextBridge.exposeInMainWorld('addom', {
   documents: createDocumentsApi({ invokeVersioned, asTrimmedString, asPlainObject }),
   processes: createProcessesApi({ invokeVersioned, asTrimmedString }),
   tool: createToolApi({ sendVersioned, subVersioned }),
-  memory: createMemoryApi({
-    invokeVersioned,
-    subVersioned,
-    asTrimmedString,
-    asString,
-    asPlainObject,
-    hasOwn,
-    asBoolean,
-    asOptionalRoundedNumber,
-    asOptionalNumber,
-    asStringArray,
-    normalizeMemoryListPayload,
-    normalizeMemorySearchPayload,
-    normalizeMemoryScopeMutationPayload,
-    normalizeHttpUrl,
-  }),
+  instructions: createInstructionsApi({ invokeVersioned, subVersioned, asTrimmedString }),
   file: createFileApi({ invokeVersioned, subVersioned }),
   editor: createEditorApi({ invokeVersioned, asPlainObject }),
   updater: createUpdaterApi({ invokeVersioned, subVersioned, normalizeUpdateInstallPreflight }),
   settings: createSettingsApi({ invokeVersioned, subVersioned }),
   localData: createLocalDataApi({ invokeVersioned }),
-  openaiAccount: createOpenAIAccountApi({
-    invokeOpenAIAccountVersioned,
-    subVersioned,
-    asTrimmedString,
-  }),
-  cursorAgent: createCursorAgentApi({ invokeVersioned }),
-  system: createSystemApi({ invokeVersioned }),
-  git: createGitApi({ invokeVersioned, asTrimmedString, asOptionalRoundedNumber }),
+  openaiPlan: createOpenAIPlanApi({ invokeVersioned, subVersioned, asTrimmedString }),
+  git: createGitApi({ invokeVersioned, asTrimmedString, asOptionalRoundedNumber, asStringArray }),
   skills: createSkillsApi({ invokeVersioned, asTrimmedString, asPlainObject }),
-  pipeline: createPipelineApi({ invokeVersioned, asTrimmedString, asPlainObject }),
-  council: createCouncilApi({ invokeVersioned, asTrimmedString, asPlainObject }),
-  agentMemory: createAgentMemoryApi({ invokeVersioned, asTrimmedString }),
+  pipeline: createPipelineApi({ invokeVersioned }),
   openaiAssets: createOpenAIAssetsApi({
     invokeVersioned,
     asTrimmedString,
     sanitizeOpenAIAssetPayload,
   }),
   openaiMcp: createOpenAIMcpApi({ invokeVersioned, asTrimmedString, asPlainObject }),
-  agents: createAgentsApi({
-    invokeVersioned,
-    sendVersioned,
-    subVersioned,
-    asTrimmedString,
-    asString,
-    asPlainObject,
-    asBoolean,
-    asOptionalRoundedNumber,
-  }),
+  agents: createAgentsApi({ invokeVersioned, sendVersioned, subVersioned }),
   artifacts: createArtifactsApi({
     invokeVersioned,
     subVersioned,
     asTrimmedString,
     asPlainObject,
     asStringArray,
-    asOptionalRoundedNumber,
   }),
   agentRuns: createAgentRunsApi({
     invokeVersioned,
@@ -221,8 +173,14 @@ contextBridge.exposeInMainWorld('addom', {
     asTrimmedString,
     asPlainObject,
     asString,
-    asBoolean,
     asOptionalRoundedNumber,
+  }),
+  browserPreview: createBrowserPreviewApi({
+    invokeVersioned,
+    sendVersioned,
+    subVersioned,
+    asTrimmedString,
+    asPlainObject,
   }),
 })
 

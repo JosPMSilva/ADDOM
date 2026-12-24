@@ -1,13 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import hljs from 'highlight.js/lib/common'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { highlightCode, useHighlightLanguagesVersion } from './composer-highlight.mjs'
 import { computeLineDiff } from '../diff/line-diff.mjs'
-import { DiffLine, DiffStats, DIFF_LINE_RAIL_TRACK, inferLanguage } from '../diff/DiffComponents.jsx'
+import { DiffLine, DiffStats } from '../diff/DiffComponents.jsx'
+import { DIFF_LINE_RAIL_TRACK } from '../diff/diff-hunk-grouping.mjs'
+import { inferLanguage } from '../diff/diff-line-format.mjs'
 import { buildMergePreviewSections } from './write-conflict-preview.mjs'
 import { getBlockRenderMetrics } from './code-block-rendering.mjs'
 import { formatRelativeTime as formatLocalizedRelativeTime } from '../../i18n/formatters.mjs'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import ActionButton from '../ui/ActionButton.jsx'
 import PromptSurface from '../ui/PromptSurface.jsx'
+import { ShortcutEnterChip, ShortcutEscChip } from '../ui/ShortcutChips.jsx'
+import { useCardShortcuts } from '../use-card-shortcuts.mjs'
+import Icon from '../ui/Icon.jsx'
 
 const SHOW_DEV_CONFLICT_DEBUG = import.meta.env.DEV
 
@@ -20,19 +25,6 @@ function formatRelativeTime(timestamp) {
   })
 }
 
-function highlightCode(text, language = 'text') {
-  const content = String(text ?? '')
-  const lang = String(language || 'text').trim().toLowerCase()
-  try {
-    if (lang && hljs.getLanguage(lang)) {
-      return hljs.highlight(content, { language: lang, ignoreIllegals: true }).value
-    }
-    return hljs.highlightAuto(content).value
-  } catch {
-    return ''
-  }
-}
-
 function MergeDiffView({ prevContent, newContent, label, noChangesLabel = 'No changes detected.', filePath = '' }) {
   const { t } = useRendererTranslation(['core'])
   const diff = useMemo(
@@ -41,6 +33,7 @@ function MergeDiffView({ prevContent, newContent, label, noChangesLabel = 'No ch
   )
 
   const codeLanguage = useMemo(() => inferLanguage(filePath), [filePath])
+  const grammarVersion = useHighlightLanguagesVersion()
 
   const [expandedSet, setExpandedSet] = useState(() => new Set())
 
@@ -68,6 +61,7 @@ function MergeDiffView({ prevContent, newContent, label, noChangesLabel = 'No ch
             oldLine: line.oldLine,
             newLine: line.newLine,
             text: line.text,
+            unchangedCount: seg.hiddenLines?.length || 0,
             expandable: seg.type === 'ellipsis' && Array.isArray(seg.hiddenLines) && seg.hiddenLines.length > 0,
             segIndex: si,
           })
@@ -94,7 +88,9 @@ function MergeDiffView({ prevContent, newContent, label, noChangesLabel = 'No ch
         highlightedHtml: canHighlight ? highlightCode(row.text, codeLanguage) : '',
       }
     }),
-    [baseRows, highlightEnabled, codeLanguage],
+    // grammarVersion: rows shown plain are highlighted once their grammar loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [baseRows, highlightEnabled, codeLanguage, grammarVersion],
   )
 
   const lineNumberDigits = useMemo(() => {
@@ -126,6 +122,7 @@ function MergeDiffView({ prevContent, newContent, label, noChangesLabel = 'No ch
                   oldLine={row.oldLine}
                   newLine={row.newLine}
                   text={row.text}
+                  unchangedCount={row.unchangedCount}
                   highlightedHtml={row.highlightedHtml}
                   gridTemplate={gridTemplate}
                   expandable={row.expandable}
@@ -148,18 +145,13 @@ function MergeDiffView({ prevContent, newContent, label, noChangesLabel = 'No ch
 
 function SpinnerIcon() {
   return (
-    <svg className="w-4 h-4 animate-spin text-accent" viewBox="0 0 24 24" fill="none">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-    </svg>
+    <Icon name="circle-notch" size={16} className="animate-spin text-accent" />
   )
 }
 
 function CheckIcon() {
   return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 text-success-soft">
-      <polyline points="3 8 7 12 13 4" />
-    </svg>
+    <Icon name="check" size={14} className="text-success-soft" />
   )
 }
 
@@ -419,6 +411,20 @@ export default function WriteConflictCard({
     onDismiss?.(conflict?.id)
   }, [conflict?.id, onDismiss, confirmDismiss])
 
+  // Enter takes the step the card offers now; Escape dismisses, or backs out of a dismiss that is
+  // waiting for its confirmation. The card does not take focus: it answers once the user is in it.
+  const cardRef = useRef(null)
+  const enterStep = confirmDismiss ? 'confirm'
+    : status === 'idle' ? (providerId && model ? 'merge' : '')
+    : status === 'error' ? (isStaleMergeError ? '' : errorKind === 'apply_failed' ? 'apply' : 'merge')
+    : status === 'ready' && mergedContent ? 'apply' : ''
+  useCardShortcuts(cardRef, {
+    active: !isResolved && status !== 'loading',
+    onEnter: { confirm: handleDismiss, merge: handleRequestMerge, apply: handleAcceptMerge }[enterStep] || null,
+    onEscape: confirmDismiss ? () => setConfirmDismiss(false) : handleDismiss,
+  })
+  const enterChip = (step) => (enterStep === step ? <ShortcutEnterChip /> : null)
+
   if (isResolved) {
     return (
       <PromptSurface tone="success" className="my-2 px-3 py-2">
@@ -431,7 +437,7 @@ export default function WriteConflictCard({
   }
 
   return (
-    <PromptSurface tone="warning" className="my-2 space-y-2 px-3 py-2.5">
+    <PromptSurface ref={cardRef} tabIndex={-1} tone="warning" className="my-2 space-y-2 px-3 py-2.5 focus:outline-none">
       {/* Header row */}
       <div className="flex items-center gap-2 min-w-0">
         <span className="chat-typo-conflict-header-path truncate font-mono text-text-primary">{conflict.filePath}</span>
@@ -452,11 +458,7 @@ export default function WriteConflictCard({
               ? t('core:chat.writeConflict.hideDebugInfo', { defaultValue: 'Hide debug info' })
               : t('core:chat.writeConflict.showDebugInfo', { defaultValue: 'Show debug info' })}
           >
-            <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5">
-              <circle cx="8" cy="3" r="1.5" />
-              <circle cx="8" cy="8" r="1.5" />
-              <circle cx="8" cy="13" r="1.5" />
-            </svg>
+            <Icon name="dots-three-vertical" size={14} />
           </button>
         ) : null}
       </div>
@@ -478,16 +480,6 @@ export default function WriteConflictCard({
       {/* Idle state */}
       {status === 'idle' && (
         <div className="space-y-2">
-          <button
-            type="button"
-            onClick={() => setShowPreMergePreview(!showPreMergePreview)}
-            className="chat-typo-conflict-toggle text-text-secondary transition-colors hover:text-text-primary"
-          >
-            {showPreMergePreview
-              ? t('core:chat.writeConflict.hideDetails', { defaultValue: 'Hide details' })
-              : t('core:chat.writeConflict.viewChanges', { defaultValue: 'View what changed' })}
-          </button>
-
           {showPreMergePreview && preMergeContext.status === 'loading' && (
             <p className="chat-typo-conflict-status text-text-muted">{t('core:chat.writeConflict.loading', { defaultValue: 'Loading...' })}</p>
           )}
@@ -523,36 +515,53 @@ export default function WriteConflictCard({
             </div>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <ActionButton
               onClick={handleRequestMerge}
               disabled={!providerId || !model}
+              aria-keyshortcuts={enterStep === 'merge' ? 'Enter' : undefined}
               variant="primary"
               className="chat-typo-conflict-action"
             >
               {t('core:chat.writeConflict.aiMerge', { defaultValue: 'AI Merge' })}
+              {enterChip('merge')}
             </ActionButton>
             <ActionButton
               onClick={handleDismiss}
+              aria-keyshortcuts={confirmDismiss ? 'Enter' : 'Escape'}
               variant={confirmDismiss ? 'danger' : 'ghost'}
               className="chat-typo-conflict-action"
             >
               {confirmDismiss
                 ? t('core:chat.writeConflict.confirm', { defaultValue: 'Confirm' })
                 : t('core:chat.writeConflict.dismiss', { defaultValue: 'Dismiss' })}
+              {confirmDismiss ? enterChip('confirm') : <ShortcutEscChip />}
             </ActionButton>
             {confirmDismiss && (
               <ActionButton
                 onClick={() => setConfirmDismiss(false)}
+                aria-keyshortcuts="Escape"
                 variant="ghost"
                 className="chat-typo-conflict-action px-1.5"
               >
                 {t('core:common.cancel', { defaultValue: 'Cancel' })}
+                <ShortcutEscChip />
               </ActionButton>
             )}
             {(!providerId || !model) && (
               <span className="chat-typo-conflict-hint text-text-muted">{t('core:chat.writeConflict.noModelSelected', { defaultValue: 'No model selected' })}</span>
             )}
+            {/* On the action row, so the idle card needs no row of its own for it. */}
+            <button
+              type="button"
+              aria-expanded={showPreMergePreview}
+              onClick={() => setShowPreMergePreview(!showPreMergePreview)}
+              className="chat-typo-conflict-toggle ml-auto shrink-0 text-text-secondary transition-colors hover:text-text-primary"
+            >
+              {showPreMergePreview
+                ? t('core:chat.writeConflict.hideDetails', { defaultValue: 'Hide details' })
+                : t('core:chat.writeConflict.viewChanges', { defaultValue: 'View what changed' })}
+            </button>
           </div>
         </div>
       )}
@@ -573,37 +582,45 @@ export default function WriteConflictCard({
             {!isStaleMergeError && errorKind !== 'apply_failed' && (
               <ActionButton
                 onClick={handleRequestMerge}
+                aria-keyshortcuts={enterStep === 'merge' ? 'Enter' : undefined}
                 variant="primary"
                 className="chat-typo-conflict-action"
               >
                 {t('core:chat.writeConflict.retry', { defaultValue: 'Retry' })}
+                {enterChip('merge')}
               </ActionButton>
             )}
             {!isStaleMergeError && errorKind === 'apply_failed' && (
               <ActionButton
                 onClick={handleAcceptMerge}
+                aria-keyshortcuts={enterStep === 'apply' ? 'Enter' : undefined}
                 variant="secondary"
                 className="chat-typo-conflict-action"
               >
                 {t('core:chat.writeConflict.tryAgain', { defaultValue: 'Try Again' })}
+                {enterChip('apply')}
               </ActionButton>
             )}
             <ActionButton
               onClick={handleDismiss}
+              aria-keyshortcuts={confirmDismiss ? 'Enter' : 'Escape'}
               variant={confirmDismiss ? 'danger' : 'ghost'}
               className="chat-typo-conflict-action"
             >
               {confirmDismiss
                 ? t('core:chat.writeConflict.confirm', { defaultValue: 'Confirm' })
                 : t('core:chat.writeConflict.dismiss', { defaultValue: 'Dismiss' })}
+              {confirmDismiss ? enterChip('confirm') : <ShortcutEscChip />}
             </ActionButton>
             {confirmDismiss && (
               <ActionButton
                 onClick={() => setConfirmDismiss(false)}
+                aria-keyshortcuts="Escape"
                 variant="ghost"
                 className="chat-typo-conflict-action px-1.5"
               >
                 {t('core:common.cancel', { defaultValue: 'Cancel' })}
+                <ShortcutEscChip />
               </ActionButton>
             )}
           </div>
@@ -649,27 +666,33 @@ export default function WriteConflictCard({
           <div className="flex items-center gap-2">
             <ActionButton
               onClick={handleAcceptMerge}
+              aria-keyshortcuts={enterStep === 'apply' ? 'Enter' : undefined}
               variant="primary"
               className="chat-typo-conflict-action"
             >
               {t('core:chat.writeConflict.accept', { defaultValue: 'Accept' })}
+              {enterChip('apply')}
             </ActionButton>
             <ActionButton
               onClick={handleDismiss}
+              aria-keyshortcuts={confirmDismiss ? 'Enter' : 'Escape'}
               variant={confirmDismiss ? 'danger' : 'ghost'}
               className="chat-typo-conflict-action"
             >
               {confirmDismiss
                 ? t('core:chat.writeConflict.confirm', { defaultValue: 'Confirm' })
                 : t('core:chat.writeConflict.dismiss', { defaultValue: 'Dismiss' })}
+              {confirmDismiss ? enterChip('confirm') : <ShortcutEscChip />}
             </ActionButton>
             {confirmDismiss && (
               <ActionButton
                 onClick={() => setConfirmDismiss(false)}
+                aria-keyshortcuts="Escape"
                 variant="ghost"
                 className="chat-typo-conflict-action px-1.5"
               >
                 {t('core:common.cancel', { defaultValue: 'Cancel' })}
+                <ShortcutEscChip />
               </ActionButton>
             )}
           </div>

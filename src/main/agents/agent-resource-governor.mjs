@@ -39,16 +39,11 @@ export function createAgentResourceGovernor({
     if (snapshot.nodeAttemptCount >= maxAttemptsPerNode) {
       return { admitted: false, reason: 'max_attempts' }
     }
-    if (snapshot.reservedTokens + entry.tokenReservation > limits.maxTotalTokens) {
-      return { admitted: false, reason: 'token_budget' }
-    }
-    if (snapshot.reservedCostUsd + entry.costReservationUsd > limits.maxCostUsd) {
+    // Only measured spend counts: a turn at its cost limit starts no more helpers.
+    if (limits.maxCostUsd > 0 && Number(snapshot.spentCostUsd || 0) >= limits.maxCostUsd) {
       return { admitted: false, reason: 'cost_budget' }
     }
-    if (snapshot.reservedToolCalls + entry.toolCallReservation > limits.maxToolCalls) {
-      return { admitted: false, reason: 'tool_budget' }
-    }
-    if (now - snapshot.runCreatedAt > limits.maxDurationMs) {
+    if (limits.maxDurationMs > 0 && now - snapshot.runCreatedAt > limits.maxDurationMs) {
       return { admitted: false, reason: 'duration_budget' }
     }
     return { admitted: true, reason: null }

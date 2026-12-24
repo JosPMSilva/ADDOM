@@ -11,8 +11,25 @@ import { resolveToolApprovalPromptDecision } from '../../src/main/chat/tool-appr
 import { resolveModeCapability } from '../../src/main/chat/turn-mode.mjs'
 import {
   persistToolResultSpillover,
+  readToolResultSpillover,
   retrieveToolResultSpillover,
 } from '../../src/main/tools/tool-result-spillover.mjs'
+
+test('corrupt spillovers are rejected for ranges, search, compaction and direct reads', async () => {
+  await withTempUserData((userDataPath) => {
+    const scope = { userDataPath, projectRoot: 'fixture-project', threadId: 'thread-a', turnId: 'turn-a' }
+    const saved = persistToolResultSpillover({ ...scope, resultText: 'original' })
+    const record = JSON.parse(fs.readFileSync(saved.persistedOutputPath, 'utf8'))
+    record.output = 'modified'
+    fs.writeFileSync(saved.persistedOutputPath, JSON.stringify(record))
+    const request = { ...scope, handle: saved.persistedOutputHandle }
+    for (const options of [{}, { query: 'modified' }, { completeForCompaction: true }]) {
+      assert.equal(retrieveToolResultSpillover({ ...request, ...options }).code, 'spillover_integrity_mismatch')
+    }
+    assert.equal(readToolResultSpillover(saved.persistedOutputPath), null)
+    assert.equal(retrieveToolResultSpillover({ ...request, threadId: 'other' }).code, 'spillover_unavailable')
+  })
+})
 
 async function withTempUserData(run) {
   const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-spillover-retrieval-'))
@@ -96,6 +113,49 @@ test('spillover retrieval supports Unicode-safe bounded ranges and search', asyn
     assert.match(searched.content, new RegExp(marker))
     assert.equal(searched.content.length <= 80, true)
     assert.equal('path' in searched, false)
+
+    // A query that is not found reads nothing, so reading goes on from the same offset.
+    const missed = retrieveToolResultSpillover({
+      handle: persisted.persistedOutputHandle,
+      projectRoot: 'C:/workspace/project-a',
+      threadId: 'thread-a',
+      turnId: 'turn-a',
+      offset: 2,
+      query: 'offset: 2',
+      maxChars: 80,
+      userDataPath,
+    })
+    assert.deepEqual([missed.queryFound, missed.hasMore, missed.nextOffset], [false, true, 2])
+  })
+})
+
+test('preview boundaries keep Unicode characters intact and head continuation does not skip them', async () => {
+  await withTempUserData((userDataPath) => {
+    const scope = { userDataPath, projectRoot: 'fixture-project', threadId: 'thread-unicode', turnId: 'turn-unicode' }
+    const make = (result, isError = false) => budgetToolResultForModel({
+      ...scope, providerId: 'openai', model: 'fixture', toolName: isError ? 'run_command' : 'read_file',
+      result, isError, budgetChars: 1_000,
+    })
+    const plain = 'x'.repeat(3_000)
+    const headControl = make(plain)
+    const offset = Number(headControl.resultText.match(/Shown: 0-(\d+)/)[1])
+    const headRaw = `${plain.slice(0, offset - 1)}😀${plain.slice(offset + 1)}`
+    const head = make(headRaw)
+    const shown = Number(head.resultText.match(/Shown: 0-(\d+)/)[1])
+    assert.equal(head.resultText.isWellFormed(), true)
+    const next = retrieveToolResultSpillover({ ...scope, handle: head.truncationMetadata.persistedOutputHandle, offset: shown, maxChars: 3 })
+    assert.equal(next.content, '😀xx')
+    const controlNext = retrieveToolResultSpillover({ ...scope, handle: headControl.truncationMetadata.persistedOutputHandle, offset, maxChars: 3 })
+    assert.equal(controlNext.content, 'xxx')
+
+    const tailControl = make(plain, true)
+    const tailBody = tailControl.resultText.split(/spillover_cleanup_deleted_bytes: \d+\n/)[1].split('\n\n[Full output:')[0]
+    const boundary = plain.length - tailBody.length
+    const tailRaw = `${plain.slice(0, boundary - 1)}😀${plain.slice(boundary + 1)}`
+    const tail = make(tailRaw, true)
+    assert.equal(tail.resultText.isWellFormed(), true)
+    assert.ok(tail.resultText.length <= 1_000)
+    assert.equal(tailControl.resultText.isWellFormed(), true)
   })
 })
 
@@ -178,16 +238,15 @@ test('read_tool_result is a validated read-only native tool', async () => {
     assert.match(executed.result, /next_offset: 12/)
     assert.equal(executed.result.includes(userDataPath), false)
 
-    await assert.rejects(
-      () => executeTool(projectRoot, 'read_tool_result', {
-        handle: persisted.persistedOutputHandle,
-        max_chars: 50_000,
-      }, {
-        threadId: 'thread-a',
-        turnId: 'turn-a',
-        userDataPath,
-      }),
-      /must be <= 12000/,
-    )
+    // A page size past the limit reads up to the limit instead of failing the call.
+    const capped = await executeTool(projectRoot, 'read_tool_result', {
+      handle: persisted.persistedOutputHandle,
+      max_chars: 50_000,
+    }, {
+      threadId: 'thread-a',
+      turnId: 'turn-a',
+      userDataPath,
+    })
+    assert.match(capped.result, /first\nsecond\nthird/)
   })
 })

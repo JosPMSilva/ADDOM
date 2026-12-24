@@ -17,23 +17,6 @@ after(async () => {
   await closeViteSsrLoader()
 })
 
-test('ToolActivityLine renders continuity violations as warning styling even for legacy error-shaped entries', () => {
-  assert.equal(typeof ToolActivityLine, 'function')
-  const html = renderToStaticMarkup(React.createElement(ToolActivityLine, {
-    activity: {
-      type: 'result',
-      isError: true,
-      decision: 'approved',
-      eventKind: 'continuity_invariant_violated',
-      label: 'Continuity invariant violated',
-      detail: 'violations: 1',
-    },
-  }))
-
-  assert.match(html, /\[warn\]/)
-  assert.doesNotMatch(html, /\[err\]/)
-})
-
 test('ToolActivityLine keeps regular tool errors as error styling', () => {
   const html = renderToStaticMarkup(React.createElement(ToolActivityLine, {
     activity: {
@@ -48,23 +31,6 @@ test('ToolActivityLine keeps regular tool errors as error styling', () => {
   }))
 
   assert.match(html, /\[err\]/)
-})
-
-test('ToolActivityLine hides provider compaction activities so they only render in the execution stream', () => {
-  const html = renderToStaticMarkup(React.createElement(ToolActivityLine, {
-    activity: {
-      type: 'info',
-      eventKind: 'openai_compaction_event',
-      label: 'OpenAI manual compaction applied',
-      detail: 'compaction mode: provider chain compaction',
-      compactionMilestone: true,
-      compactionMilestoneTitle: 'Context compacted before the next turn',
-      compactionMilestoneDetail: 'OpenAI manual server-side compaction',
-      compactionMilestoneTone: 'provider',
-    },
-  }))
-
-  assert.equal(html, '')
 })
 
 test('ToolActivityLine strips ANSI control sequences from detail output', () => {

@@ -6,14 +6,14 @@ import {
   resolveOpenAIHostedToolExposure,
 } from '../../src/main/api-clients/openai-hosted-tools-runtime.mjs'
 
-test('openai hosted tool bundle keeps curated models disabled until hosted tools are explicitly enabled', () => {
+test('openai hosted tool bundle offers only web search until other hosted tools are enabled', () => {
   const bundle = buildOpenAIHostedToolBundle({
-    modelId: 'gpt-5.4',
+    modelId: 'gpt-5.6-sol',
     runtimeSettings: {},
   })
 
-  assert.deepEqual(Object.keys(bundle.tools), [])
-  assert.deepEqual(bundle.enabledToolIds, [])
+  assert.deepEqual(Object.keys(bundle.tools), ['web_search'])
+  assert.deepEqual(bundle.enabledToolIds, ['web_search'])
   assert.equal(bundle.defaultSupportedToolIds.includes('apply_patch'), true)
   assert.equal(bundle.defaultSupportedToolIds.includes('shell'), true)
   assert.equal(bundle.defaultSupportedToolIds.includes('mcp'), true)
@@ -24,7 +24,7 @@ test('openai hosted tool bundle keeps curated models disabled until hosted tools
 
 test('openai hosted tool bundle adds file_search when the project already has a vector store', () => {
   const bundle = buildOpenAIHostedToolBundle({
-    modelId: 'gpt-5.4',
+    modelId: 'gpt-5.6-sol',
     runtimeSettings: {
       hostedToolsEnabled: true,
       enabledHostedTools: ['code_interpreter', 'file_search'],
@@ -49,7 +49,7 @@ test('openai hosted tool bundle adds file_search when the project already has a 
 
 test('openai hosted tool bundle disables local runtime tools when the caller requests hosted-only mode', () => {
   const bundle = buildOpenAIHostedToolBundle({
-    modelId: 'gpt-5.4',
+    modelId: 'gpt-5.6-sol',
     runtimeSettings: {
       hostedToolsEnabled: true,
       enabledHostedTools: ['apply_patch', 'code_interpreter', 'web_search'],
@@ -73,7 +73,7 @@ test('openai hosted tool bundle disables local runtime tools when the caller req
 
 test('openai hosted tool bundle only emits prerequisite notices for explicitly selected tools', () => {
   const bundle = buildOpenAIHostedToolBundle({
-    modelId: 'gpt-5.4',
+    modelId: 'gpt-5.6-sol',
     runtimeSettings: {
       hostedToolsEnabled: true,
       enabledHostedTools: ['file_search', 'mcp'],
@@ -84,29 +84,6 @@ test('openai hosted tool bundle only emits prerequisite notices for explicitly s
   assert.equal(bundle.excludedToolReasons.some((row) => row.toolId === 'file_search' && row.reason === 'missing_vector_store'), true)
   assert.equal(bundle.excludedToolReasons.some((row) => row.toolId === 'mcp' && row.reason === 'missing_mcp_server'), true)
   assert.equal(bundle.notices.length, 2)
-})
-
-test('openai hosted tool bundle keeps gpt-5.3-codex restricted', () => {
-  const bundle = buildOpenAIHostedToolBundle({
-    modelId: 'gpt-5.3-codex',
-    runtimeSettings: {
-      hostedToolsEnabled: true,
-      enabledHostedTools: ['apply_patch', 'web_search'],
-    },
-    includeLocalRuntimeTools: true,
-  })
-
-  assert.deepEqual(Object.keys(bundle.tools), [])
-  assert.equal(bundle.defaultSupportedToolIds.includes('apply_patch'), false)
-  assert.equal(
-    bundle.excludedToolReasons.some((row) => (
-      row.toolId === 'web_search'
-      && row.reason === 'model_not_eligible'
-      && /model.*not eligible/i.test(row.detail)
-    )),
-    true,
-  )
-  assert.equal(bundle.notices.some((row) => row.meta?.reason === 'model_not_eligible'), true)
 })
 
 test('openai hosted tool bundle refuses provider-native tools for generic OpenAI models', () => {
@@ -128,12 +105,12 @@ test('openai hosted tool exposure keeps the same effective enabled tool ids and 
   }
 
   const apiKeyExposure = resolveOpenAIHostedToolExposure({
-    modelId: 'gpt-5.4',
+    modelId: 'gpt-5.6-sol',
     authMethod: 'api_key',
     runtimeSettings,
   })
   const accountExposure = resolveOpenAIHostedToolExposure({
-    modelId: 'gpt-5.4',
+    modelId: 'gpt-5.6-sol',
     authMethod: 'account',
     runtimeSettings,
   })
@@ -150,19 +127,19 @@ test('openai hosted tool exposure keeps the same effective enabled tool ids and 
   )
 })
 
-test('openai hosted tool exposure keeps curated advanced tools disabled in both auth modes until the user enables them', () => {
+test('openai hosted tool exposure offers only web search in both auth modes until the user enables more', () => {
   const apiKeyExposure = resolveOpenAIHostedToolExposure({
-    modelId: 'gpt-5.4',
+    modelId: 'gpt-5.6-sol',
     authMethod: 'api_key',
     runtimeSettings: {},
   })
   const accountExposure = resolveOpenAIHostedToolExposure({
-    modelId: 'gpt-5.4',
+    modelId: 'gpt-5.6-sol',
     authMethod: 'account',
     runtimeSettings: {},
   })
 
-  assert.deepEqual(accountExposure.enabledToolIds, [])
+  assert.deepEqual(accountExposure.enabledToolIds, ['web_search'])
   assert.deepEqual(accountExposure.enabledToolIds, apiKeyExposure.enabledToolIds)
   assert.deepEqual(
     accountExposure.defaultSupportedToolIds.sort(),

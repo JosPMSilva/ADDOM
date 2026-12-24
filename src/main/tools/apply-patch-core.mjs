@@ -1,8 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { splitContentLines } from '../chat/diff-math.mjs'
-import { deleteFile, writeFile } from './file-tools.mjs'
+import { assertDiskInspection } from './file-revision-context.mjs'
+import { splitContentLines } from '../../common/chat/diff-math.mjs'
+import { buildExactUnifiedDiffRows } from './apply-patch-exact-diff.mjs'
+import { deleteFile, MAX_WRITE_FILE_BYTES, writeFile } from './file-tools.mjs'
+import { resolveToolPath, validateWritablePath } from './file-tools-path-utils.mjs'
+import { assertUtf8TextBytes, isUtf8TextBytes } from '../utils/text-file-bytes.mjs'
+import { parsePatchOperationHeader } from '../../common/chat/patch-target-headers.mjs'
 
 const PATCH_BEGIN_MARKER = '*** Begin Patch'
 const PATCH_END_MARKER = '*** End Patch'
@@ -31,13 +36,13 @@ function normalizeApplyPatchPath(projectRoot = '', rawPath = '', options = {}) {
   const absolutePath = path.resolve(root, candidate)
   const relativePath = path.relative(root, absolutePath)
   const staysInsideWorkspace = !(relativePath.startsWith('..') || path.isAbsolute(relativePath))
-  if (staysInsideWorkspace) {
-    return relativePath.replace(/\\/g, '/')
+  if (!staysInsideWorkspace && options?.fileSystemHostFullAccess !== true) {
+    throw new Error('Patch paths must stay inside the active workspace.')
   }
-  if (options?.fileSystemHostFullAccess === true) {
-    return path.normalize(absolutePath)
-  }
-  throw new Error('Patch paths must stay inside the active workspace.')
+  // The preview reads the file before approval, so it resolves links as the write will:
+  // a path that leaves the project through a symlink or junction is refused here too.
+  resolveToolPath(root, candidate, options)
+  return staysInsideWorkspace ? relativePath.replace(/\\/g, '/') : path.normalize(absolutePath)
 }
 
 function resolvePatchAbsolutePath(projectRoot = '', normalizedPath = '') {
@@ -64,14 +69,17 @@ function parseUnifiedDiff(diffText = '') {
   let sawNoNewlineMarker = false
 
   for (const line of lines) {
+    if (line === PATCH_END_OF_FILE_MARKER) {
+      if (currentHunk) currentHunk.endOfFile = true
+      continue
+    }
     if (line.startsWith('@@ ')) {
       const match = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/)
-      if (!match) {
+      currentHunk = match
+        ? { kind: 'numbered', oldStart: Number(match[1] || 0) || 0, lines: [] }
+        : { kind: 'anchor', anchor: line.slice(3), lines: [] }
+      if ((!currentHunk.anchor?.trim() || line.startsWith('@@ -')) && currentHunk.kind === 'anchor') {
         throw new Error('Unsupported apply_patch hunk header.')
-      }
-      currentHunk = {
-        oldStart: Number(match[1] || 0) || 0,
-        lines: [],
       }
       hunks.push(currentHunk)
       continue
@@ -79,7 +87,7 @@ function parseUnifiedDiff(diffText = '') {
 
     if (line === '@@') {
       currentHunk = {
-        oldStart: 1,
+        kind: 'search',
         lines: [],
       }
       hunks.push(currentHunk)
@@ -121,7 +129,7 @@ function getHunkConsumedLineCount(hunk = null) {
   return count
 }
 
-function tryApplyHunkAt(sourceLines = [], hunk = null, startIndex = 0) {
+function tryApplyHunkAt(sourceLines = [], hunk = null, startIndex = 0, ignoreTrailingWhitespace = false) {
   const outputLines = []
   let sourceIndex = startIndex
 
@@ -130,10 +138,12 @@ function tryApplyHunkAt(sourceLines = [], hunk = null, startIndex = 0) {
     const prefix = line[0]
     const text = line.slice(1)
     if (prefix === ' ') {
-      if (sourceLines[sourceIndex] !== text) {
+      const actual = sourceLines[sourceIndex]
+      if (actual !== text && !(ignoreTrailingWhitespace && actual?.replace(/\s+$/, '') === text.replace(/\s+$/, ''))) {
         return {
           ok: false,
           reason: 'Patch context did not match the current file content.',
+          mismatch: 'context',
         }
       }
       outputLines.push(sourceLines[sourceIndex])
@@ -141,10 +151,12 @@ function tryApplyHunkAt(sourceLines = [], hunk = null, startIndex = 0) {
       continue
     }
     if (prefix === '-') {
-      if (sourceLines[sourceIndex] !== text) {
+      const actual = sourceLines[sourceIndex]
+      if (actual !== text && !(ignoreTrailingWhitespace && actual?.replace(/\s+$/, '') === text.replace(/\s+$/, ''))) {
         return {
           ok: false,
           reason: 'Patch removal did not match the current file content.',
+          mismatch: 'removal',
         }
       }
       sourceIndex += 1
@@ -162,7 +174,63 @@ function tryApplyHunkAt(sourceLines = [], hunk = null, startIndex = 0) {
   }
 }
 
+function resolveForwardHunkMatch(sourceLines = [], hunk = null, sourceIndex = 0) {
+  const firstAttempt = tryApplyHunkAt(sourceLines, hunk, sourceIndex)
+  if (firstAttempt.ok) return { targetIndex: sourceIndex, match: firstAttempt }
+  const maxStartIndex = Math.max(sourceIndex, sourceLines.length - getHunkConsumedLineCount(hunk))
+  // Ascending candidates make repeated context deterministic: use the first match after the cursor.
+  for (let targetIndex = sourceIndex + 1; targetIndex <= maxStartIndex; targetIndex += 1) {
+    const match = tryApplyHunkAt(sourceLines, hunk, targetIndex)
+    if (match.ok) return { targetIndex, match }
+  }
+  for (let targetIndex = sourceIndex; targetIndex <= maxStartIndex; targetIndex += 1) {
+    const match = tryApplyHunkAt(sourceLines, hunk, targetIndex, true)
+    if (match.ok) return { targetIndex, match }
+  }
+  return { targetIndex: sourceIndex, match: firstAttempt }
+}
+
+const isContextFreeAddition = (hunk) => hunk?.lines?.some((line) => line !== '\\ No newline at end of file')
+  && hunk.lines.filter((line) => line !== '\\ No newline at end of file').every((line) => line.startsWith('+'))
+
+function resolveEndOfFileHunk(sourceLines = [], hunk = null, sourceIndex = 0) {
+  const targetIndex = sourceLines.length - getHunkConsumedLineCount(hunk)
+  if (targetIndex < sourceIndex) return { targetIndex: sourceIndex, match: { ok: false, reason: 'Patch context did not match the current file content.' } }
+  const exact = tryApplyHunkAt(sourceLines, hunk, targetIndex)
+  const match = exact.ok ? exact : tryApplyHunkAt(sourceLines, hunk, targetIndex, true)
+  return { targetIndex, match: match.ok ? match : exact }
+}
+
 function resolveHunkStartIndex(sourceLines = [], hunk = null, sourceIndex = 0) {
+  if (hunk?.kind === 'anchor') {
+    const anchorMatchers = [
+      (line) => line === hunk.anchor,
+      (line) => line.replace(/\s+$/, '') === hunk.anchor.replace(/\s+$/, ''),
+      (line) => line.trim() === hunk.anchor.trim(),
+    ]
+    let anchorIndex = -1
+    for (const matchesAnchor of anchorMatchers) {
+      anchorIndex = sourceLines.findIndex((line, index) => index >= sourceIndex && matchesAnchor(line))
+      if (anchorIndex >= 0) break
+    }
+    if (anchorIndex < 0) {
+      return {
+        targetIndex: sourceIndex,
+        match: { ok: false, reason: 'Patch context did not match the current file content.' },
+      }
+    }
+    if (hunk.endOfFile) return resolveEndOfFileHunk(sourceLines, hunk, anchorIndex + 1)
+    if (isContextFreeAddition(hunk)) return { targetIndex: sourceLines.length, match: tryApplyHunkAt(sourceLines, hunk, sourceLines.length) }
+    return resolveForwardHunkMatch(sourceLines, hunk, anchorIndex + 1)
+  }
+
+  if (hunk?.endOfFile) return resolveEndOfFileHunk(sourceLines, hunk, sourceIndex)
+
+  if (hunk?.kind === 'search') {
+    if (isContextFreeAddition(hunk)) return { targetIndex: sourceLines.length, match: tryApplyHunkAt(sourceLines, hunk, sourceLines.length) }
+    return resolveForwardHunkMatch(sourceLines, hunk, sourceIndex)
+  }
+
   const targetIndex = Math.max(sourceIndex, Math.max(0, Number(hunk?.oldStart || 1) - 1))
   const consumedLineCount = getHunkConsumedLineCount(hunk)
   const firstAttempt = tryApplyHunkAt(sourceLines, hunk, targetIndex)
@@ -206,6 +274,17 @@ function resolveHunkStartIndex(sourceLines = [], hunk = null, sourceIndex = 0) {
     }
   }
 
+  // When exact placement fails, retry the same bounded numbered-header search ignoring trailing whitespace.
+  const whitespaceFirst = tryApplyHunkAt(sourceLines, hunk, targetIndex, true)
+  if (whitespaceFirst.ok) return { targetIndex, match: whitespaceFirst }
+  for (let offset = 1; offset <= searchWindow; offset += 1) {
+    for (const candidate of [targetIndex + offset, targetIndex - offset]) {
+      if (candidate < sourceIndex || candidate > maxStartIndex) continue
+      const match = tryApplyHunkAt(sourceLines, hunk, candidate, true)
+      if (match.ok) return { targetIndex: candidate, match }
+    }
+  }
+
   return {
     targetIndex,
     match: firstAttempt,
@@ -218,7 +297,7 @@ export function applyUnifiedDiffToText(sourceText = '', diffText = '', { default
   const output = []
   let sourceIndex = 0
 
-  for (const hunk of parsed.hunks) {
+  for (const [hunkIndex, hunk] of parsed.hunks.entries()) {
     const { targetIndex, match } = resolveHunkStartIndex(source.lines, hunk, sourceIndex)
     while (sourceIndex < targetIndex && sourceIndex < source.lines.length) {
       output.push(source.lines[sourceIndex])
@@ -226,7 +305,11 @@ export function applyUnifiedDiffToText(sourceText = '', diffText = '', { default
     }
 
     if (!match.ok) {
-      throw new Error(match.reason || 'Patch context did not match the current file content.')
+      throw Object.assign(new Error(match.reason || 'Patch context did not match the current file content.'), {
+        code: 'apply_patch_hunk_mismatch',
+        hunkNumber: hunkIndex + 1,
+        mismatch: match.mismatch || 'context',
+      })
     }
     output.push(...match.outputLines)
     sourceIndex = match.nextSourceIndex
@@ -243,10 +326,24 @@ export function applyUnifiedDiffToText(sourceText = '', diffText = '', { default
   return output.join('\n') + (shouldEndWithNewline ? '\n' : '')
 }
 
-function readWorkspaceFile(projectRoot = '', relativePath = '') {
+// A patch is computed on text, so it refuses files whose bytes are not UTF-8 text, and files over the
+// edit_file limit, which are never read whole. Deleting one only drops it, and its history content stays
+// empty instead of a lossy decoding or an unbounded read.
+function readWorkspaceFile(projectRoot = '', relativePath = '', { displayPath = relativePath, forDelete = false } = {}) {
   const absolutePath = path.resolve(projectRoot, relativePath)
   if (!fs.existsSync(absolutePath)) return null
-  return fs.readFileSync(absolutePath, 'utf8')
+  const stat = fs.statSync(absolutePath)
+  if (stat.isFile() && stat.size > MAX_WRITE_FILE_BYTES) {
+    if (forDelete) return ''
+    throw Object.assign(new Error(
+      `apply_patch refused ${displayPath}: the file is ${stat.size} bytes and patching is limited to 1 MB. `
+      + 'Use read_file with start_line and end_line to inspect it. No files were changed.',
+    ), { code: 'apply_patch_file_too_large', path: displayPath })
+  }
+  const raw = fs.readFileSync(absolutePath)
+  if (forDelete) return isUtf8TextBytes(raw) ? raw.toString('utf8') : ''
+  assertUtf8TextBytes(raw, displayPath, 'apply_patch')
+  return raw.toString('utf8')
 }
 
 function nextNonEmptyIndex(lines = [], startIndex = 0, endIndex = lines.length) {
@@ -302,22 +399,18 @@ function parsePatchText(patchText = '') {
     const headerIndex = nextNonEmptyIndex(lines, index, lastIndex)
     if (headerIndex < 0) break
     index = headerIndex
-    const header = String(lines[index] || '').trim()
-    let kind = ''
-    let filePath = ''
+    const headerLine = String(lines[index] || '')
+    const operationHeader = parsePatchOperationHeader(headerLine)
+    let kind = operationHeader?.operation === 'create' ? 'add' : operationHeader?.operation
+    let filePath = operationHeader?.path || ''
 
-    if (header.startsWith('*** Add File: ')) {
-      kind = 'add'
-      filePath = header.slice('*** Add File: '.length).trim()
-    } else if (header.startsWith('*** Update File: ')) {
-      kind = 'update'
-      filePath = header.slice('*** Update File: '.length).trim()
-    } else if (header.startsWith('*** Delete File: ')) {
-      kind = 'delete'
-      filePath = header.slice('*** Delete File: '.length).trim()
-    } else {
+    if (!operationHeader) {
+      const header = headerLine.trimStart()
       throw new Error(`Unsupported apply_patch block header: ${header || 'unknown'}`)
     }
+
+    if (kind !== 'delete') validateWritablePath(filePath)
+    filePath = filePath.trim()
 
     if (!filePath) {
       throw new Error('apply_patch file headers require a non-empty path.')
@@ -326,9 +419,11 @@ function parsePatchText(patchText = '') {
     index += 1
     let moveTo = ''
     if (kind === 'update' && index < lastIndex) {
-      const maybeMove = String(lines[index] || '').trim()
+      const maybeMove = String(lines[index] || '').trimStart()
       if (maybeMove.startsWith('*** Move to: ')) {
-        moveTo = maybeMove.slice('*** Move to: '.length).trim()
+        moveTo = maybeMove.slice('*** Move to: '.length)
+        validateWritablePath(moveTo)
+        moveTo = moveTo.trim()
         if (!moveTo) {
           throw new Error('apply_patch move targets require a non-empty destination path.')
         }
@@ -348,6 +443,7 @@ function parsePatchText(patchText = '') {
       }
       if (candidate === PATCH_END_MARKER) break
       if (candidate === PATCH_END_OF_FILE_MARKER) {
+        body.push(lines[index])
         index += 1
         continue
       }
@@ -369,7 +465,8 @@ function parsePatchText(patchText = '') {
       continue
     }
 
-    const normalizedBody = body.filter((line) => line !== PATCH_END_OF_FILE_MARKER)
+    const normalizedBody = body
+    const contentBody = normalizedBody.filter((line) => String(line || '').trim() !== PATCH_END_OF_FILE_MARKER)
     const hasHunks = normalizedBody.some((line) => /^@@(?: |$)/.test(String(line || '')))
 
     if (kind === 'add' && !hasHunks) {
@@ -378,16 +475,17 @@ function parsePatchText(patchText = '') {
         path: filePath,
         newPath: '',
         diffText: '',
-        contentText: buildContentFromAddLines(normalizedBody),
+        contentText: buildContentFromAddLines(contentBody),
       })
       continue
     }
 
-    const diffText = normalizedBody.join('\n')
-    if (!hasHunks) {
+    const diffText = hasHunks ? normalizedBody.join('\n') : ''
+    // A move may carry no hunks: the file keeps its content under the new path.
+    if (!hasHunks && (!moveTo || contentBody.some((line) => String(line || '').trim()))) {
       throw new Error('apply_patch update blocks require unified diff hunks.')
     }
-    parseUnifiedDiff(diffText)
+    if (hasHunks) parseUnifiedDiff(diffText)
     operations.push({
       type: moveTo ? 'move_file' : (kind === 'add' ? 'create_file' : 'update_file'),
       path: filePath,
@@ -412,59 +510,6 @@ function normalizePreviewableDiffText(value = '') {
   } catch {
     return ''
   }
-}
-
-function buildExactUnifiedDiffRows(beforeLines = [], afterLines = []) {
-  const a = Array.isArray(beforeLines) ? beforeLines : []
-  const b = Array.isArray(afterLines) ? afterLines : []
-  const maxCells = 1_200_000
-  const cells = (a.length + 1) * (b.length + 1)
-
-  if (cells > maxCells) {
-    return [
-      ...a.map((line) => ({ kind: 'delete', text: line })),
-      ...b.map((line) => ({ kind: 'add', text: line })),
-    ]
-  }
-
-  const dp = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1))
-  for (let i = a.length - 1; i >= 0; i -= 1) {
-    for (let j = b.length - 1; j >= 0; j -= 1) {
-      if (a[i] === b[j]) {
-        dp[i][j] = dp[i + 1][j + 1] + 1
-      } else {
-        dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1])
-      }
-    }
-  }
-
-  const rows = []
-  let i = 0
-  let j = 0
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      rows.push({ kind: 'context', text: b[j] })
-      i += 1
-      j += 1
-      continue
-    }
-    if (dp[i + 1][j] >= dp[i][j + 1]) {
-      rows.push({ kind: 'delete', text: a[i] })
-      i += 1
-      continue
-    }
-    rows.push({ kind: 'add', text: b[j] })
-    j += 1
-  }
-  while (i < a.length) {
-    rows.push({ kind: 'delete', text: a[i] })
-    i += 1
-  }
-  while (j < b.length) {
-    rows.push({ kind: 'add', text: b[j] })
-    j += 1
-  }
-  return rows
 }
 
 export function buildPreviewableUnifiedDiff({
@@ -532,6 +577,19 @@ export function resolveApplyPatchTargetPaths({
     .filter(Boolean)
 }
 
+// Previews resolve before any write, so a hunk that does not match leaves every file unchanged.
+function applyPatchDiffToFile(relativePath, sourceText, diffText, options) {
+  try {
+    return applyUnifiedDiffToText(sourceText, diffText, options)
+  } catch (error) {
+    if (error?.code !== 'apply_patch_hunk_mismatch') throw error
+    throw Object.assign(new Error(
+      `Patch ${error.mismatch} did not match ${relativePath}, update hunk ${error.hunkNumber}. `
+      + 'Re-read that file and rebuild the hunk from its current text. No files were changed.',
+    ), { code: error.code, hunkNumber: error.hunkNumber, mismatch: error.mismatch, path: relativePath })
+  }
+}
+
 function resolveSingleApplyPatchPreview({
   projectRoot = '',
   entry = null,
@@ -545,7 +603,10 @@ function resolveSingleApplyPatchPreview({
   const relativePath = normalizeApplyPatchPath(projectRoot, entry.path, {
     fileSystemHostFullAccess,
   })
-  const existingContent = readWorkspaceFile(projectRoot, resolvePatchAbsolutePath(projectRoot, relativePath))
+  const existingContent = readWorkspaceFile(projectRoot, resolvePatchAbsolutePath(projectRoot, relativePath), {
+    displayPath: relativePath,
+    forDelete: type === 'delete_file',
+  })
 
   if (type === 'delete_file') {
     const previousContent = existingContent ?? ''
@@ -571,7 +632,7 @@ function resolveSingleApplyPatchPreview({
     })
     const hasDiff = String(entry.diffText || '').trim().length > 0
     const nextContent = hasDiff
-      ? applyUnifiedDiffToText(existingContent, entry.diffText, {
+      ? applyPatchDiffToFile(relativePath, existingContent, entry.diffText, {
         defaultTrailingNewline: true,
       })
       : existingContent
@@ -599,7 +660,7 @@ function resolveSingleApplyPatchPreview({
   const hasInlineContent = Object.prototype.hasOwnProperty.call(entry, 'contentText') && String(entry.contentText || '') !== ''
   const nextContent = hasInlineContent
     ? String(entry.contentText || '')
-    : applyUnifiedDiffToText(existingContent || '', entry.diffText, {
+    : applyPatchDiffToFile(relativePath, existingContent || '', entry.diffText, {
       defaultTrailingNewline: type === 'create_file',
     })
 
@@ -611,6 +672,7 @@ function resolveSingleApplyPatchPreview({
       nextContent,
     }),
     previousContent: existingContent ?? '',
+    previousExisted: existingContent != null,
     nextContent,
   }
 }
@@ -662,6 +724,8 @@ function buildApplyPatchChangeMeta(preview = null) {
     diffText: String(preview.diffText || '').trim(),
     newContent: String(preview.nextContent ?? ''),
     prevContent: String(preview.previousContent ?? ''),
+    ...(preview.type === 'move_file' ? { targetPrevContent: preview.targetPrevContent ?? null } : {}),
+    ...(preview.type === 'create_file' ? { prevExisted: preview.previousExisted === true } : {}),
   }
 }
 
@@ -670,32 +734,46 @@ export async function executeApplyPatchOperation({
   toolInput = null,
   signal = undefined,
   fileSystemHostFullAccess = false,
+  fileRevisionContext,
 } = {}) {
   const normalized = normalizeApplyPatchInput({ toolInput })
-  const previews = []
+  const previews = normalized.operations.map(entry => resolveSingleApplyPatchPreview({
+    projectRoot, entry, fileSystemHostFullAccess,
+  }))
 
-  for (const entry of normalized.operations) {
-    const preview = resolveSingleApplyPatchPreview({
-      projectRoot,
-      entry,
-      fileSystemHostFullAccess,
-    })
-    previews.push(preview)
-
-    if (preview.type === 'delete_file') {
-      await deleteFile(projectRoot, { path: preview.relativePath }, { signal, fileSystemHostFullAccess })
-      continue
-    }
+  // Every inspection requirement is checked before the first mutation, so a patch that is going to be
+  // refused for an uninspected file changes nothing.
+  for (const preview of previews) {
+    await assertDiskInspection(fileRevisionContext, resolvePatchAbsolutePath(projectRoot, preview.relativePath), preview.relativePath)
     if (preview.type === 'move_file') {
-      await writeFile(
-        projectRoot,
-        { path: preview.targetRelativePath, content: preview.nextContent },
-        { signal, fileSystemHostFullAccess },
-      )
-      await deleteFile(projectRoot, { path: preview.relativePath }, { signal, fileSystemHostFullAccess })
-      continue
+      await assertDiskInspection(fileRevisionContext, resolvePatchAbsolutePath(projectRoot, preview.targetRelativePath), preview.targetRelativePath)
     }
-    await writeFile(projectRoot, { path: preview.relativePath, content: preview.nextContent }, { signal, fileSystemHostFullAccess })
+  }
+
+  const completed = []
+  const baseOpts = { signal, fileSystemHostFullAccess, fileRevisionContext }
+  for (const preview of previews) {
+    try {
+      if (preview.type === 'delete_file') {
+        await deleteFile(projectRoot, { path: preview.relativePath }, baseOpts)
+      } else if (preview.type === 'move_file') {
+        const written = await writeFile(projectRoot, { path: preview.targetRelativePath, content: preview.nextContent }, { ...baseOpts, requireFullRead: false, revisionScope: 'preserve' })
+        preview.targetPrevContent = written.prevContent
+        completed.push(`${preview.targetRelativePath} (created)`)
+        await deleteFile(projectRoot, { path: preview.relativePath }, baseOpts)
+      } else {
+        const isUpdate = preview.type === 'update_file'
+        await writeFile(projectRoot, { path: preview.relativePath, content: preview.nextContent }, { ...baseOpts, requireFullRead: !isUpdate, revisionScope: isUpdate ? 'preserve' : 'full' })
+      }
+      completed.push(preview.type === 'move_file' ? `${preview.relativePath} (moved)` : preview.relativePath)
+    } catch (error) {
+      if (completed.length > 0) {
+        error.partialMutation = true
+        error.appliedPaths = completed.slice()
+        error.message = `${error.message} The patch was only partly applied; these changes are already on disk and were not rolled back: ${completed.join(', ')}.`
+      }
+      throw error
+    }
   }
 
   const primary = previews[0] || null

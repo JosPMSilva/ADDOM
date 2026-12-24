@@ -1,0 +1,93 @@
+/* Changes panel and Git panel diff lines: the theme's own addition and deletion backgrounds (the ones its
+   syntax colours use for diffs), solid, with a bar at the line's left edge in the full success or danger
+   colour. Code keeps its normal colours on both, so a removed line stays readable. */
+.changes-diff-line[data-kind='add'] {
+  background: rgb(var(--theme-success-background-rgb));
+}
+
+.changes-diff-line[data-kind='delete'] {
+  background: rgb(var(--theme-danger-background-rgb));
+}
+
+/* A new file keeps only the bar: a tint on every line says nothing. */
+[data-new-file='true'] .changes-diff-line[data-kind='add'] {
+  background: none;
+}
+
+/* Line numbers in the full tertiary text colour, so they stay legible on the tinted rows too. */
+.changes-diff-gutter {
+  color: var(--color-text-tertiary);
+}
+
+/* The bar sits on the first number cell, so it stays put when unwrapped code scrolls sideways. */
+.changes-diff-line[data-kind='add'] > .changes-diff-gutter:first-child {
+  box-shadow: inset 3px 0 0 rgb(var(--theme-success-rgb));
+}
+
+.changes-diff-line[data-kind='delete'] > .changes-diff-gutter:first-child {
+  box-shadow: inset 3px 0 0 rgb(var(--theme-danger-rgb));
+}
+
+/* A narrow diff or a new file shows one number column (the second cell); the bar moves onto it. */
+:is([data-narrow='true'], [data-new-file='true']) .changes-diff-line > .changes-diff-gutter:first-child {
+  box-shadow: none;
+}
+
+:is([data-narrow='true'], [data-new-file='true']) .changes-diff-line[data-kind='add'] > .changes-diff-gutter:nth-child(2) {
+  box-shadow: inset 3px 0 0 rgb(var(--theme-success-rgb));
+}
+
+[data-narrow='true'] .changes-diff-line[data-kind='delete'] > .changes-diff-gutter:nth-child(2) {
+  box-shadow: inset 3px 0 0 rgb(var(--theme-danger-rgb));
+}
+
+/* Unwrapped lines scroll sideways under pinned line numbers, so the numbers need a solid fill. */
+[data-wrap='false'] .changes-diff-gutter {
+  background: rgb(var(--theme-surface-panel-alt-rgb));
+}
+
+[data-wrap='false'] .changes-diff-line[data-kind='add'] .changes-diff-gutter {
+  background: rgb(var(--theme-success-background-rgb));
+}
+
+[data-wrap='false'][data-new-file='true'] .changes-diff-line[data-kind='add'] .changes-diff-gutter {
+  background: rgb(var(--theme-surface-panel-alt-rgb));
+}
+
+[data-wrap='false'] .changes-diff-line[data-kind='delete'] .changes-diff-gutter {
+  background: rgb(var(--theme-danger-background-rgb));
+}
+
+.changes-count-add {
+  color: color-mix(in srgb, rgb(var(--theme-success-rgb)) 85%, rgb(var(--theme-text-secondary-rgb)));
+}
+
+.changes-count-del {
+  color: color-mix(in srgb, rgb(var(--theme-danger-rgb)) 85%, rgb(var(--theme-text-secondary-rgb)));
+}
+
+/* "New" or "Deleted" beside a file name in the Changes and Git panels. */
+.changes-badge {
+  flex-shrink: 0;
+  border-radius: 4px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.changes-badge-new {
+  color: color-mix(in srgb, rgb(var(--theme-success-rgb)) 85%, rgb(var(--theme-text-secondary-rgb)));
+  background: rgb(var(--theme-success-rgb) / 0.12);
+}
+
+.changes-badge-deleted {
+  color: color-mix(in srgb, rgb(var(--theme-danger-rgb)) 85%, rgb(var(--theme-text-secondary-rgb)));
+  background: rgb(var(--theme-danger-rgb) / 0.12);
+}
+
+/* "Renamed" or "Copied" in the Git panel. */
+.changes-badge-moved {
+  color: color-mix(in srgb, rgb(var(--theme-accent-rgb)) 85%, rgb(var(--theme-text-secondary-rgb)));
+  background: rgb(var(--theme-accent-rgb) / 0.12);
+}

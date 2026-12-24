@@ -58,6 +58,9 @@ export function installMainWindowWebGuards(webContents, {
     throw new TypeError('Window web contents and an external opener are required.')
   }
 
+  // The app uses no WebRTC; a chat mockup's frame must not reach out through it.
+  webContents.setWebRTCIPHandlingPolicy?.('disable_non_proxied_udp')
+
   webContents.on('will-navigate', (event, url) => {
     if (isAllowedMainFrameNavigation(url, { isDev })) return
     event.preventDefault()

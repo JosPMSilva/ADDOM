@@ -35,7 +35,7 @@ test('command palette includes markdown preview commands with editor event routi
 test('editor panel handles markdown preview command events and renders preview pane', () => {
   assert.match(editorPanelSource, /type === 'editor\.markdownPreview\.toggle'/)
   assert.match(editorPanelSource, /type === 'editor\.markdownPreview\.open'/)
-  assert.match(editorPanelSource, /String\(currentTab\.language \|\| ''\)\.trim\(\)\.toLowerCase\(\) === 'markdown'/)
+  assert.match(editorPanelSource, /isMarkdownLanguage\(currentTab\.language\)/)
   assert.match(editorPanelViewSource, /<EditorTabBar/)
   assert.match(editorPanelViewSource, /onTogglePreview=\{/)
   assert.match(editorPanelViewSource, /<EditorMarkdownPreviewPane/)

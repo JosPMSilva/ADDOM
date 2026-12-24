@@ -1,29 +1,15 @@
 import { SETTINGS_NAV_GROUPS } from './settings-panel-ui-utils.mjs'
-import {
-  isSupportedMoonshotFormulaUri,
-  normalizeMoonshotFormulaUri,
-} from '../../../common/api-clients/moonshot-formula-catalog.mjs'
 import { isSupportedOpenAIHostedToolId } from '../../../common/api-clients/openai-hosted-tool-catalog.mjs'
 import {
-  DEFAULT_ANTHROPIC_PROVIDER_RUNTIME_SETTINGS,
-  normalizeAnthropicProviderRuntimeSettings,
   normalizeOpenAIProviderRuntimeSettings,
-} from '../../../main/api-clients/openai-runtime-types.mjs'
-
-export const DEFAULT_MOONSHOT_RUNTIME_SETTINGS = Object.freeze({
-  remoteToolsEnabled: false,
-  enabledFormulaUris: [],
-  remoteToolWarningAcknowledgedAt: 0,
-})
+} from '../../../common/api-clients/openai-runtime-types.mjs'
 
 export const DEFAULT_OPENAI_RUNTIME_SETTINGS = Object.freeze({
   transportMode: 'responses_auto',
-  delegationBackendPreference: 'auto',
-  nativeCollaborationModeId: '',
   websocketFallbackToStream: true,
   websocketWarmupEnabled: false,
-  hostedToolsEnabled: false,
-  enabledHostedTools: [],
+  hostedToolsEnabled: true,
+  enabledHostedTools: ['web_search'],
   backgroundJobPersistenceEnabled: true,
   backgroundRecoveryMode: 'auto_resume',
   reasoningSummary: 'auto',
@@ -35,22 +21,11 @@ export const DEFAULT_OPENAI_RUNTIME_SETTINGS = Object.freeze({
   continuityMode: 'local_first_hybrid',
   usePreviousResponseId: true,
   useConversationState: false,
-  useResponseCompaction: false,
-  useServerSideCompaction: false,
-  serverSideCompactionThresholdTokens: 0,
-  providerTruncationSoftTriggerPercent: 85,
-  codexAutoThreadCompactionEnabled: true,
-  codexAutoThreadCompactionTokenLimit: 0,
-  codexAutoThreadCompactionInstructions: '',
-  serverSideCompactionBackgroundParity: true,
-  allowPromptCompactionCommands: false,
-  allowPromptCompactionThresholdOverride: false,
+  autoCompactTokenLimit: 0,
   enableBackgroundMode: false,
   webSearchContextSize: 'medium',
   webSearchApproximateLocationEnabled: false,
   fileHandlingMode: 'persistent_reusable',
-  autoCreateProjectVectorStore: true,
-  autoAttachProjectVectorStore: true,
   fileSearchMaxNumResults: 8,
   imageGenerationOutputFormat: 'webp',
   imageGenerationQuality: 'medium',
@@ -76,10 +51,6 @@ export const DEFAULT_OPENAI_RUNTIME_SETTINGS = Object.freeze({
       workspaceOnly: true,
     },
   },
-})
-
-export const DEFAULT_ANTHROPIC_RUNTIME_SETTINGS = Object.freeze({
-  ...DEFAULT_ANTHROPIC_PROVIDER_RUNTIME_SETTINGS,
 })
 
 const SETTINGS_PANEL_ACTIVE_CATEGORY_STORAGE_KEY = 'addom.settings.activeCategory.v1'
@@ -118,31 +89,6 @@ export function writeSettingsPanelActiveCategoryId(rawValue = SETTINGS_PANEL_DEF
   }
 }
 
-export function normalizeMoonshotRuntimeSettingsForUi(rawValue = {}, fallback = DEFAULT_MOONSHOT_RUNTIME_SETTINGS) {
-  const source = rawValue && typeof rawValue === 'object' ? rawValue : {}
-  const base = fallback && typeof fallback === 'object'
-    ? fallback
-    : DEFAULT_MOONSHOT_RUNTIME_SETTINGS
-  const seen = new Set()
-  const enabledFormulaUris = []
-  for (const value of Array.isArray(source.enabledFormulaUris) ? source.enabledFormulaUris : []) {
-    const normalized = normalizeMoonshotFormulaUri(value)
-    if (!normalized || seen.has(normalized) || !isSupportedMoonshotFormulaUri(normalized)) continue
-    seen.add(normalized)
-    enabledFormulaUris.push(normalized)
-  }
-  const acknowledgedAt = Number(source.remoteToolWarningAcknowledgedAt)
-  return {
-    remoteToolsEnabled: typeof source.remoteToolsEnabled === 'boolean'
-      ? source.remoteToolsEnabled
-      : !!base.remoteToolsEnabled,
-    enabledFormulaUris,
-    remoteToolWarningAcknowledgedAt: Number.isFinite(acknowledgedAt) && acknowledgedAt > 0
-      ? Math.round(acknowledgedAt)
-      : Math.max(0, Number(base.remoteToolWarningAcknowledgedAt || 0) || 0),
-  }
-}
-
 export function normalizeOpenAIRuntimeSettingsForUi(rawValue = {}, fallback = DEFAULT_OPENAI_RUNTIME_SETTINGS) {
   const normalized = normalizeOpenAIProviderRuntimeSettings({
     ...(fallback && typeof fallback === 'object' ? fallback : DEFAULT_OPENAI_RUNTIME_SETTINGS),
@@ -155,16 +101,6 @@ export function normalizeOpenAIRuntimeSettingsForUi(rawValue = {}, fallback = DE
     ...normalized,
     enabledHostedTools,
   }
-}
-
-export function normalizeAnthropicRuntimeSettingsForUi(
-  rawValue = {},
-  fallback = DEFAULT_ANTHROPIC_RUNTIME_SETTINGS,
-) {
-  return normalizeAnthropicProviderRuntimeSettings({
-    ...(fallback && typeof fallback === 'object' ? fallback : DEFAULT_ANTHROPIC_RUNTIME_SETTINGS),
-    ...(rawValue && typeof rawValue === 'object' ? rawValue : {}),
-  })
 }
 
 /**

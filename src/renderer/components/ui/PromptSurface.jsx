@@ -1,13 +1,11 @@
 import React from 'react'
 
-const ELEVATION = 'shadow-[0_10px_28px_rgb(var(--theme-shadow-rgb)_/_0.22)]'
-
 const TONE_CLASS = Object.freeze({
-  neutral: `bg-surface-panel-alt ${ELEVATION}`,
-  decision: `bg-surface-panel ${ELEVATION}`,
-  success: `bg-surface-panel-alt ${ELEVATION}`,
-  warning: `bg-surface-panel-alt ${ELEVATION}`,
-  danger: `bg-surface-panel-alt ${ELEVATION}`,
+  neutral: 'bg-surface-panel-alt',
+  decision: 'bg-surface-panel',
+  success: 'bg-surface-panel-alt',
+  warning: 'bg-surface-panel-alt',
+  danger: 'bg-surface-panel-alt',
 })
 
 function cx(...parts) {
@@ -20,7 +18,7 @@ export default function PromptSurface({ tone = 'neutral', className = '', ...pro
     <section
       data-tone={resolvedTone}
       className={cx(
-        'rounded-xl border-0 px-3.5 py-3 text-text-primary',
+        'rounded-lg border-0 px-2.5 py-2 text-text-primary',
         TONE_CLASS[resolvedTone],
         className,
       )}

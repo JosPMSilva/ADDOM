@@ -10,9 +10,35 @@ export const DEFAULT_OPENROUTER_MODEL_CATALOG_VISIBILITY = Object.freeze({
   },
 })
 
+// Providers paused for now: their code, keys and stored threads stay, but
+// they are left out of the provider list, model pickers and agent routes.
+// advanced.toml can show one again ([model_catalog.paused_providers]).
+export const PAUSED_PROVIDER_IDS = Object.freeze(['groq', 'perplexity', 'lmstudio'])
+
+export const DEFAULT_PAUSED_PROVIDER_VISIBILITY = Object.freeze(
+  Object.fromEntries(PAUSED_PROVIDER_IDS.map((providerId) => [providerId, false])),
+)
+
 export const DEFAULT_MODEL_CATALOG_VISIBILITY = Object.freeze({
   openrouter: DEFAULT_OPENROUTER_MODEL_CATALOG_VISIBILITY,
+  pausedProviders: DEFAULT_PAUSED_PROVIDER_VISIBILITY,
 })
+
+export function normalizePausedProviderVisibility(raw = {}) {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  return Object.fromEntries(PAUSED_PROVIDER_IDS.map((providerId) => [providerId, source[providerId] === true]))
+}
+
+// The paused providers that stay hidden under these visibility settings.
+export function listHiddenProviderIds(modelCatalogVisibility = null) {
+  const shown = normalizePausedProviderVisibility(modelCatalogVisibility?.pausedProviders)
+  return PAUSED_PROVIDER_IDS.filter((providerId) => shown[providerId] !== true)
+}
+
+export function isProviderHidden(providerId = '', modelCatalogVisibility = null) {
+  const id = String(providerId || '').trim().toLowerCase()
+  return !!id && listHiddenProviderIds(modelCatalogVisibility).includes(id)
+}
 
 export function cloneJson(value) {
   return JSON.parse(JSON.stringify(value))
@@ -80,6 +106,7 @@ export function normalizeModelCatalogVisibility(raw = {}) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   return {
     openrouter: normalizeOpenRouterModelCatalogVisibility(source.openrouter),
+    pausedProviders: normalizePausedProviderVisibility(source.pausedProviders),
   }
 }
 
@@ -103,5 +130,5 @@ export function areModelCatalogVisibilityEqual(left = null, right = null) {
   return areOpenRouterModelCatalogVisibilityEqual(
     normalizedLeft.openrouter,
     normalizedRight.openrouter,
-  )
+  ) && areBooleanRecordsEqual(normalizedLeft.pausedProviders, normalizedRight.pausedProviders)
 }

@@ -34,4 +34,8 @@ test('attachment menu source uses approved menu and submenu semantics', () => {
   assert.match(source, /ArrowRight/)
   assert.match(source, /ArrowLeft/)
   assert.match(source, /Escape/)
+  // Escape inside the Open with submenu closes only the submenu and returns to its parent item
+  // (APG Menu); the window-level Escape that closes the whole menu skips the handled key.
+  assert.match(source, /event\.key === 'ArrowLeft' \|\| event\.key === 'Escape'\) \{[^}]*event\.preventDefault\(\)\s+setSubmenuOpen\(false\)\s+openWithRef\.current\?\.focus\(\)/)
+  assert.match(source, /event\.key === 'Escape' && !event\.defaultPrevented\) close\(true\)/)
 })

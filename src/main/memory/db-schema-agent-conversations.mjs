@@ -83,9 +83,7 @@ export function ensureAgentConversationTables(db) {
       source_sequence       INTEGER NOT NULL,
       idempotency_key       TEXT NOT NULL UNIQUE,
       contract_json         TEXT NOT NULL,
-      created_at            INTEGER NOT NULL,
-      FOREIGN KEY(source_conversation_id, source_turn_id)
-        REFERENCES agent_turns(conversation_id, id) ON DELETE CASCADE
+      created_at            INTEGER NOT NULL
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_nodes_id_run
@@ -128,15 +126,6 @@ export function ensureAgentConversationTables(db) {
       ON agent_mailbox_entries(conversation_id, enqueue_sequence ASC);
     CREATE INDEX IF NOT EXISTS idx_agent_attempt_turn_bindings_turn
       ON agent_attempt_turn_bindings(turn_id, attempt_id);
-  `)
-}
-
-export function ensureAgentConversationMailboxDeliveryColumns(db) {
-  const columns = new Set(db.prepare('PRAGMA table_info(agent_mailbox_entries)').all().map((row) => row.name))
-  if (!columns.has('delivery_lease_id')) db.exec('ALTER TABLE agent_mailbox_entries ADD COLUMN delivery_lease_id TEXT')
-  if (!columns.has('delivery_lease_expires_at')) db.exec('ALTER TABLE agent_mailbox_entries ADD COLUMN delivery_lease_expires_at INTEGER')
-  if (!columns.has('delivery_attempts')) db.exec('ALTER TABLE agent_mailbox_entries ADD COLUMN delivery_attempts INTEGER NOT NULL DEFAULT 0')
-  db.exec(`
     CREATE INDEX IF NOT EXISTS idx_agent_mailbox_delivery_claim
       ON agent_mailbox_entries(conversation_id, delivery_state, enqueue_sequence ASC);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_turns_one_active_per_conversation
@@ -146,26 +135,6 @@ export function ensureAgentConversationMailboxDeliveryColumns(db) {
 }
 
 export function ensureAgentPromotionRetentionTables(db) {
-  const promotionForeignKeys = db.prepare('PRAGMA foreign_key_list(agent_promotion_snapshots)').all()
-  if (promotionForeignKeys.some((row) => row.table === 'agent_turns')) {
-    db.exec(`
-      ALTER TABLE agent_promotion_snapshots RENAME TO agent_promotion_snapshots_legacy;
-      CREATE TABLE agent_promotion_snapshots (
-        id                    TEXT PRIMARY KEY,
-        source_conversation_id TEXT NOT NULL,
-        source_turn_id        TEXT NOT NULL,
-        source_sequence       INTEGER NOT NULL,
-        idempotency_key       TEXT NOT NULL UNIQUE,
-        contract_json         TEXT NOT NULL,
-        created_at            INTEGER NOT NULL
-      );
-      INSERT INTO agent_promotion_snapshots (
-        id, source_conversation_id, source_turn_id, source_sequence, idempotency_key, contract_json, created_at
-      ) SELECT id, source_conversation_id, source_turn_id, source_sequence, idempotency_key, contract_json, created_at
-        FROM agent_promotion_snapshots_legacy;
-      DROP TABLE agent_promotion_snapshots_legacy;
-    `)
-  }
   db.exec(`
     CREATE TABLE IF NOT EXISTS project_thread_origins (
       thread_id              TEXT PRIMARY KEY,
@@ -186,14 +155,4 @@ export function ensureAgentPromotionRetentionTables(db) {
     CREATE INDEX IF NOT EXISTS idx_project_thread_origins_source
       ON project_thread_origins(source_conversation_id, source_turn_id);
   `)
-  const originColumns = new Set(db.prepare('PRAGMA table_info(project_thread_origins)').all().map((row) => row.name))
-  for (const [name, type] of [
-    ['source_sequence', 'INTEGER'],
-    ['source_project_id', 'TEXT'],
-    ['source_thread_id', 'TEXT'],
-    ['source_run_id', 'TEXT'],
-    ['source_node_id', 'TEXT'],
-  ]) {
-    if (!originColumns.has(name)) db.exec(`ALTER TABLE project_thread_origins ADD COLUMN ${name} ${type}`)
-  }
 }

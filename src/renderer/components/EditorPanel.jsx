@@ -1,4 +1,5 @@
 import React, { useEffect, useCallback, useMemo, useRef, useState } from 'react'
+import { isMarkdownLanguage } from '../../common/editor/file-languages.mjs'
 import { useRendererTranslation } from '../i18n/use-renderer-translation.mjs'
 import {
   problemSeverityMeta,
@@ -12,12 +13,16 @@ import {
   buildEditorSetupHints,
   readDismissedEditorSetupHintIds,
   writeDismissedEditorSetupHintIds,
+  getEditorServiceNoticeKey,
 } from './editor/editor-setup-hints.mjs'
 import {
   emptyOutlineState,
   normalizeOutlineState,
 } from './editor/editor-monaco-helpers.mjs'
 import EditorPanelView from './editor/EditorPanelView.jsx'
+import { reconcileOpenEditorFiles } from './editor/editor-disk-reconciliation.mjs'
+import { useEditorUnsavedDecision } from './editor/use-editor-unsaved-decision.mjs'
+import { closeEditorTabWithDecision } from './editor/editor-close-tab.mjs'
 import {
   OPTIONAL_EDITOR_SERVICE_WARNING_PROVIDER_IDS,
   getActionableServiceNotice,
@@ -27,27 +32,40 @@ import {
   readMarkdownPreviewRatio,
   resolveStateValue,
 } from './editor/editor-panel-state-helpers.mjs'
+import { planArtifactUpdateReload, planEditorSaveReload } from './editor/editor-reload-policy.mjs'
 import { useEditorPanelResizers } from './editor/use-editor-panel-resizers.mjs'
 import {
   buildAiSelectionVisibleDraft,
   buildAiSelectionVisibleComposerSegments,
   buildAiSelectionHiddenPrelude,
 } from './editor/editor-ai-selection-helpers.mjs'
-import useAppStore, { requestAppAlert, requestAppConfirm } from '../store/useAppStore.js'
+import useAppStore, { requestAppAlert } from '../store/useAppStore.js'
+import {
+  beginServiceRequest,
+  finishServiceRequest,
+  shouldApplyServiceResult,
+} from './editor/editor-service-result-guard.mjs'
 import useChatStore from '../store/useChatStore.js'
 import useEditorStore from '../store/useEditorStore.js'
+import { buildEditorGroupViews, editorApiKey } from '../store/editor-groups.mjs'
+import { useEditorTabCommands } from './editor/use-editor-tab-commands.mjs'
 import { useShallow } from 'zustand/react/shallow'
+import { matchesShortcut } from '../utils/keyboard-shortcut-input.mjs'
 
-/**
- * EditorPanel is the main IDE-style editor surface.
- *
- * Features:
- *   - Recursive collapsible file tree
- *   - Multi-tab editing with dirty indicators
- *   - Ctrl+S / Cmd+S to save
- *   - Language auto-detection from extension
- *   - Auto-reloads open tabs when AI writes them
- */
+// Main IDE-style editor surface: file tree, multi-tab editing, save, language detection, and auto-reload.
+function applyGuardedServiceResult(request, tabId) {
+  const currentTab = useEditorStore.getState().getTabSnapshot(tabId)
+  const verdict = shouldApplyServiceResult(request, currentTab, useAppStore.getState().projectFolder)
+  if (verdict.apply) return true
+  if (verdict.reason === 'buffer_changed') {
+    requestAppAlert({
+      title: 'Result not applied',
+      message: 'The file changed while the editor service was working, so its result was discarded. Run it again to use the latest text.',
+    })
+  }
+  return false
+}
+
 export default function EditorPanel() {
   const { t } = useRendererTranslation(['core'])
   const {
@@ -70,6 +88,11 @@ export default function EditorPanel() {
   const {
     tabs,
     activeTab,
+    groupTabs,
+    groupActive,
+    focusedGroup,
+    focusEditorGroup,
+    moveTabToGroup,
     serviceStateByTab,
     setActiveTab,
     moveTab,
@@ -81,6 +104,8 @@ export default function EditorPanel() {
     reloadTab,
     handleExternalFileChange,
     dismissExternalChangeFlag,
+    compareWithDisk,
+    finishDiskCompare,
     pendingReveal,
     consumePendingReveal,
     setTabServiceState,
@@ -90,6 +115,11 @@ export default function EditorPanel() {
   } = useEditorStore(useShallow((s) => ({
     tabs: s.tabs,
     activeTab: s.activeTab,
+    groupTabs: s.groupTabs,
+    groupActive: s.groupActive,
+    focusedGroup: s.focusedGroup,
+    focusEditorGroup: s.focusEditorGroup,
+    moveTabToGroup: s.moveTabToGroup,
     serviceStateByTab: s.serviceStateByTab,
     setActiveTab: s.setActiveTab,
     moveTab: s.moveTab,
@@ -101,6 +131,8 @@ export default function EditorPanel() {
     reloadTab: s.reloadTab,
     handleExternalFileChange: s.handleExternalFileChange,
     dismissExternalChangeFlag: s.dismissExternalChangeFlag,
+    compareWithDisk: s.compareWithDisk,
+    finishDiskCompare: s.finishDiskCompare,
     pendingReveal: s.pendingReveal,
     consumePendingReveal: s.consumePendingReveal,
     setTabServiceState: s.setTabServiceState,
@@ -131,6 +163,9 @@ export default function EditorPanel() {
     fileTreeContainerRef,
     handlePreviewSplitPointerDown,
     handleTreePointerDown,
+    handleTreeKeyDown,
+    outlineWidth,
+    setOutlineWidth,
   } = useEditorPanelResizers({
     previewSplitRatio,
     setPreviewSplitRatio,
@@ -161,6 +196,21 @@ export default function EditorPanel() {
     void loadTree(projectFolder)
   }, [projectFolder, loadTree])
 
+  // File-change events are only heard while this panel is open, so anything
+  // written while another panel was showing has to be picked up here.
+  useEffect(() => {
+    if (!projectFolder) return
+    void reconcileOpenEditorFiles(projectFolder, useEditorStore.getState())
+  }, [projectFolder])
+
+  const refreshProjectFiles = useCallback(async () => {
+    if (!projectFolder) return
+    await Promise.allSettled([
+      loadTree(projectFolder),
+      reconcileOpenEditorFiles(projectFolder, useEditorStore.getState()),
+    ])
+  }, [projectFolder, loadTree])
+
   const refreshActiveTabRuntimeAvailability = useCallback(async () => {
     if (!projectFolder || !activeTab) return
     if (!window.addom?.editor?.service?.refreshRuntime) return
@@ -184,12 +234,11 @@ export default function EditorPanel() {
 
   // Reload open tabs when AI writes a file.
   useEffect(() => {
-    const unsub = window.addom.artifacts.onUpdated(({ filePath }) => {
+    const unsub = window.addom.artifacts.onUpdated((payload = {}) => {
       scheduleTreeReload()
       void refreshActiveTabRuntimeAvailability()
-      if (filePath && projectFolder) {
-        reloadTab(projectFolder, filePath.replace(/\\/g, '/'), { force: true })
-      }
+      const plan = planArtifactUpdateReload(payload, projectFolder)
+      if (plan) void reloadTab(projectFolder, plan.filePath, plan.options)
     })
     return unsub
   }, [projectFolder, refreshActiveTabRuntimeAvailability, reloadTab, scheduleTreeReload])
@@ -223,13 +272,10 @@ export default function EditorPanel() {
       if (!activeProjectPath) return
       const eventProjectPath = normalizeFsPath(payload.projectPath || '')
       if (eventProjectPath && eventProjectPath !== activeProjectPath) return
-      const filePath = String(payload.filePath || '').trim()
-      const source = String(payload.source || '').trim().toLowerCase()
       scheduleTreeReload()
       void refreshActiveTabRuntimeAvailability()
-      if (filePath && source === 'editor-save') {
-        void reloadTab(projectFolder, filePath, { force: true })
-      }
+      const plan = planEditorSaveReload(payload, projectFolder)
+      if (plan) void reloadTab(projectFolder, plan.filePath, plan.options)
     })
     return typeof unsub === 'function' ? unsub : () => { }
   }, [projectFolder, refreshActiveTabRuntimeAvailability, reloadTab, scheduleTreeReload])
@@ -265,10 +311,12 @@ export default function EditorPanel() {
   useEffect(() => {
     const handleWindowFocus = () => {
       void refreshActiveTabRuntimeAvailability()
+      void refreshProjectFiles()
     }
     const handleVisibilityChange = () => {
       if (document.visibilityState !== 'visible') return
       void refreshActiveTabRuntimeAvailability()
+      void refreshProjectFiles()
     }
 
     window.addEventListener('focus', handleWindowFocus)
@@ -277,7 +325,7 @@ export default function EditorPanel() {
       window.removeEventListener('focus', handleWindowFocus)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [refreshActiveTabRuntimeAvailability])
+  }, [refreshActiveTabRuntimeAvailability, refreshProjectFiles])
 
   const handleFormatTab = useCallback(async (tabId) => {
     const tab = useEditorStore.getState().getTabSnapshot(tabId)
@@ -288,6 +336,7 @@ export default function EditorPanel() {
       return { ok: true, available: false, reason: 'editor_service_unavailable' }
     }
 
+    const request = beginServiceRequest(tab, projectFolder)
     try {
       const result = await window.addom.editor.service.request({
         kind: 'formatting',
@@ -301,7 +350,7 @@ export default function EditorPanel() {
         setTabServiceState(tab.id, result.serviceState)
       }
       if (result?.ok && result?.available && typeof result.formatted === 'string') {
-        if (result.formatted !== tab.content) {
+        if (result.formatted !== tab.content && applyGuardedServiceResult(request, tab.id)) {
           updateContent(tab.id, result.formatted)
         }
       } else if (result?.message) {
@@ -311,6 +360,8 @@ export default function EditorPanel() {
     } catch (err) {
       if (import.meta.env.DEV) console.warn('[editor-format] formatText failed', err)
       return { ok: false, available: false, reason: 'format_call_failed', error: String(err?.message || err) }
+    } finally {
+      finishServiceRequest(request)
     }
   }, [projectFolder, setTabServiceState, updateContent])
 
@@ -323,6 +374,7 @@ export default function EditorPanel() {
       return { ok: true, available: false, reason: 'editor_service_unavailable' }
     }
 
+    const request = beginServiceRequest(tab, projectFolder)
     try {
       const result = await window.addom.editor.service.request({
         kind: 'codeActions',
@@ -339,7 +391,7 @@ export default function EditorPanel() {
         ? result.actions.find((action) => action?.isPreferred && typeof action?.edit?.fullText === 'string')
           || result.actions.find((action) => typeof action?.edit?.fullText === 'string')
         : null
-      if (result?.ok && result?.available && preferredAction?.edit?.fullText && preferredAction.edit.fullText !== tab.content) {
+      if (result?.ok && result?.available && preferredAction?.edit?.fullText && preferredAction.edit.fullText !== tab.content && applyGuardedServiceResult(request, tab.id)) {
         updateContent(tab.id, preferredAction.edit.fullText)
       } else if (result?.message) {
         if (import.meta.env.DEV) console.warn(`[editor-fix] ${result.message}`)
@@ -350,6 +402,8 @@ export default function EditorPanel() {
     } catch (err) {
       if (import.meta.env.DEV) console.warn('[editor-fix] codeActions failed', err)
       return { ok: false, available: false, reason: 'code_actions_call_failed', error: String(err?.message || err) }
+    } finally {
+      finishServiceRequest(request)
     }
   }, [projectFolder, setTabServiceState, updateContent])
 
@@ -370,61 +424,31 @@ export default function EditorPanel() {
     return saveTab(projectFolder, tabId)
   }, [formatOnSaveEnabled, handleFormatTab, projectFolder, saveTab, t])
 
-  const handleCloseTab = useCallback(async (tabId) => {
-    const tab = useEditorStore.getState().getTabSnapshot(tabId)
-    if (!tab) return { ok: false, reason: 'tab_not_found' }
-
-    const closeResult = closeTab(tabId)
-    if (closeResult?.ok || closeResult?.reason !== 'dirty_tab') {
-      return closeResult
-    }
-
-    const fileLabel = tab.label || tab.filePath || t('editor.panel.thisFile', { defaultValue: 'this file' })
-    const shouldSave = await requestAppConfirm({
-      title: t('editor.panel.closeDirty.title', { defaultValue: 'Unsaved changes' }),
-      message: t('editor.panel.closeDirty.message', {
-        defaultValue: 'Save changes to {{fileLabel}} before closing?',
-        fileLabel,
-      }),
-      confirmLabel: t('editor.panel.closeDirty.confirm', { defaultValue: 'Save & Close' }),
-      cancelLabel: t('editor.panel.closeDirty.cancel', { defaultValue: 'More Options' }),
-      tone: 'warning',
+  const unsavedDecision = useEditorUnsavedDecision(projectFolder)
+  const handleCloseTab = useCallback((tabId, group = '') => {
+    const closingTab = useEditorStore.getState().getTabSnapshot(tabId)
+    return closeEditorTabWithDecision({
+      tabId, tab: closingTab,
+      closeTab: (id, options = {}) => closeTab(id, { ...options, group }),
+      isCurrent: () => useAppStore.getState().projectFolder === projectFolder
+        && Boolean(closingTab?.modelUri)
+        && useEditorStore.getState().getTabSnapshot(tabId)?.modelUri === closingTab.modelUri,
+      isDirty: () => useEditorStore.getState().isTabDirty(tabId),
+      choose: unsavedDecision.choose, save: handleSaveTab,
+      alert: (result) => requestAppAlert({
+        title: t('editor.panel.saveFailed.title', { defaultValue: 'Save failed' }),
+        message: String(result?.error || result?.reason || t('editor.panel.saveFailed.message', {
+          defaultValue: 'The file could not be saved.',
+        })),
+    }),
     })
-    if (shouldSave) {
-      const saveResult = await handleSaveTab(tabId)
-      if (!saveResult?.ok) {
-        await requestAppAlert({
-          title: t('editor.panel.saveFailed.title', { defaultValue: 'Save failed' }),
-          message: String(saveResult?.error || saveResult?.reason || t('editor.panel.saveFailed.message', {
-            defaultValue: 'The file could not be saved.',
-          })),
-        })
-        return saveResult
-      }
-      return closeTab(tabId, { force: true })
-    }
-
-    const shouldDiscard = await requestAppConfirm({
-      title: t('editor.panel.discard.title', { defaultValue: 'Discard changes?' }),
-      message: t('editor.panel.discard.message', {
-        defaultValue: 'Discard unsaved changes in {{fileLabel}} and close it?',
-        fileLabel,
-      }),
-      confirmLabel: t('editor.panel.discard.confirm', { defaultValue: 'Discard Changes' }),
-      cancelLabel: t('editor.panel.discard.cancel', { defaultValue: 'Keep Editing' }),
-      tone: 'danger',
-    })
-    if (!shouldDiscard) {
-      return { ok: false, reason: 'close_cancelled', tabId }
-    }
-
-    return closeTab(tabId, { force: true })
-  }, [closeTab, handleSaveTab, t])
+  }, [closeTab, handleSaveTab, projectFolder, t, unsavedDecision.choose])
+  const tabCommands = useEditorTabCommands({ projectFolder, handleCloseTab, openFile })
 
   // Global Ctrl+S / Cmd+S save
   useEffect(() => {
     const handler = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+      if (matchesShortcut('editor.save', e)) {
         e.preventDefault()
         if (activeTab) handleSaveTab(activeTab)
       }
@@ -434,6 +458,8 @@ export default function EditorPanel() {
   }, [activeTab, handleSaveTab])
 
   const tabSnapshots = tabs.map((tab) => ({ ...tab, dirty: !!tab.dirty }))
+  const editorGroups = buildEditorGroupViews({ tabs: tabSnapshots, groupTabs, groupActive, focusedGroup,
+    getTabSnapshot: (id) => useEditorStore.getState().getTabSnapshot(id) })
   const activeTabBase = activeTab ? (tabs.find((tab) => tab.id === activeTab) ?? null) : null
   const currentTab = activeTabBase ? (useEditorStore.getState().getTabSnapshot(activeTabBase.id) ?? activeTabBase) : null
   const currentProblems = useMemo(
@@ -441,13 +467,13 @@ export default function EditorPanel() {
     [currentTab, problemsByTab],
   )
   const currentOutline = currentTab ? (outlineByTab[currentTab.id] ?? emptyOutlineState()) : emptyOutlineState()
-  const currentEditorApi = currentTab ? (editorApiByTab[currentTab.id] ?? null) : null
+  const currentEditorApi = currentTab ? (editorApiByTab[editorApiKey(focusedGroup, currentTab.id)] ?? null) : null
   const currentServiceState = currentTab ? (serviceStateByTab[currentTab.id] ?? null) : null
   const currentCapabilities = useMemo(
     () => (currentServiceState?.capabilities || {}),
     [currentServiceState],
   )
-  const markdownPreviewEligible = !!currentTab && String(currentTab.language || '').trim().toLowerCase() === 'markdown'
+  const markdownPreviewEligible = !!currentTab && isMarkdownLanguage(currentTab.language)
   const markdownPreviewOpen = markdownPreviewEligible && !!previewOpenByTabId[currentTab.id]
   const currentPreviewContent = currentTab
     ? (markdownPreviewOpen
@@ -465,7 +491,7 @@ export default function EditorPanel() {
     capabilityKey: 'formatting',
     capability: currentCapabilities.formatting,
     enabledTitle: t('editor.panel.formatActionTitle', {
-      defaultValue: 'Format document with the active formatter route (Shift+Alt+F)',
+      defaultValue: 'Format this file (Shift+Alt+F)',
     }),
     disabledFallbackTitle: t('editor.panel.formatUnavailableTitle', {
       defaultValue: 'Formatting is unavailable for the current file',
@@ -476,7 +502,7 @@ export default function EditorPanel() {
     capabilityKey: 'codeActions',
     capability: currentCapabilities.codeActions,
     enabledTitle: t('editor.panel.fixActionTitle', {
-      defaultValue: 'Apply auto-fixable issues from the active code-action provider',
+      defaultValue: 'Apply the automatic fixes available for this file',
     }),
     disabledFallbackTitle: t('editor.panel.fixUnavailableTitle', {
       defaultValue: 'Code actions are unavailable for the current file',
@@ -488,9 +514,7 @@ export default function EditorPanel() {
     serviceState: getActionableServiceNotice(currentServiceState),
     optionalUnavailableProviderIds: OPTIONAL_EDITOR_SERVICE_WARNING_PROVIDER_IDS,
   }), [currentServiceState, t])
-  const currentLanguageServiceNoticeKey = currentTab && currentLanguageServiceNotice?.id
-    ? `${currentTab.id}:${currentLanguageServiceNotice.id}`
-    : ''
+  const currentLanguageServiceNoticeKey = getEditorServiceNoticeKey(currentTab?.id, currentLanguageServiceNotice)
   const currentLanguageServiceNoticeVisible = !!currentLanguageServiceNoticeKey
     && !dismissedServiceNoticeByTabKey[currentLanguageServiceNoticeKey]
 
@@ -539,8 +563,7 @@ export default function EditorPanel() {
 
   const toggleMarkdownPreviewForCurrentTab = useCallback((forced = null) => {
     if (!currentTab) return false
-    const isMarkdown = String(currentTab.language || '').trim().toLowerCase() === 'markdown'
-    if (!isMarkdown) return false
+    if (!isMarkdownLanguage(currentTab.language)) return false
     const currentOpen = !!previewOpenByTabId[currentTab.id]
     const nextOpen = forced == null ? !currentOpen : !!forced
     if (nextOpen) {
@@ -596,7 +619,7 @@ export default function EditorPanel() {
       return
     }
     const visibleDraft = buildAiSelectionVisibleDraft(selection)
-    const visibleComposerSegments = buildAiSelectionVisibleComposerSegments(selection)
+    const visibleComposerSegments = buildAiSelectionVisibleComposerSegments(selection, currentTab)
     const hiddenPrelude = buildAiSelectionHiddenPrelude({
       actionId,
       tab: currentTab,
@@ -697,20 +720,25 @@ export default function EditorPanel() {
   return (
     <EditorPanelView
       t={t}
+      unsavedDecision={unsavedDecision}
       projectFolder={projectFolder}
       fileTreeContainerRef={fileTreeContainerRef}
       fileTreeWidth={fileTreeWidth}
       handleTreePointerDown={handleTreePointerDown}
+      handleTreeKeyDown={handleTreeKeyDown}
       tree={tree}
       treeLoading={treeLoading}
       openFile={openFile}
-      loadTree={loadTree}
+      loadTree={refreshProjectFiles}
       currentTab={currentTab}
-      tabs={tabs}
-      tabSnapshots={tabSnapshots}
-      activeTab={activeTab}
+      editorApiByTab={editorApiByTab}
       problemsByTab={problemsByTab}
       outlinePanelCollapsed={outlinePanelCollapsed}
+      outlineWidth={outlineWidth}
+      setOutlineWidth={setOutlineWidth}
+      editorGroups={editorGroups}
+      focusEditorGroup={focusEditorGroup}
+      moveTabToGroup={moveTabToGroup}
       formatSupportedForCurrentTab={formatSupportedForCurrentTab}
       fixSupportedForCurrentTab={fixSupportedForCurrentTab}
       currentEditorApi={currentEditorApi}
@@ -721,7 +749,8 @@ export default function EditorPanel() {
       fixActionTitle={fixActionTitle}
       setActiveTab={setActiveTab}
       moveTab={moveTab}
-      handleCloseTab={handleCloseTab}
+      handleCloseTab={tabCommands.closeTab}
+      tabCommands={tabCommands}
       handleSaveTab={handleSaveTab}
       handleFormatTab={handleFormatTab}
       handleFixTab={handleFixTab}
@@ -735,6 +764,8 @@ export default function EditorPanel() {
       setDismissedServiceNoticeByTabKey={setDismissedServiceNoticeByTabKey}
       reloadTab={reloadTab}
       dismissExternalChangeFlag={dismissExternalChangeFlag}
+      compareWithDisk={compareWithDisk}
+      finishDiskCompare={finishDiskCompare}
       previewSplitHostRef={previewSplitHostRef}
       monacoHiddenInPreview={monacoHiddenInPreview}
       previewSplitRatio={previewSplitRatio}
@@ -759,7 +790,6 @@ export default function EditorPanel() {
       setOutlinePanelCollapsed={setOutlinePanelCollapsed}
       currentSetupHints={currentSetupHints}
       dismissSetupHint={dismissSetupHint}
-      currentProblems={currentProblems}
       problemsPanelCollapsed={problemsPanelCollapsed}
       setProblemsPanelCollapsed={setProblemsPanelCollapsed}
     />

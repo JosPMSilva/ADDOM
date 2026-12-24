@@ -1,55 +1,97 @@
-# ADDOM
+[![ADDOM, a coding workspace for local and cloud models](./docs/media/addom-banner.png)](https://www.addom.app)
 
-Local-first desktop workspace for multi-provider AI coding, with guarded tools, an integrated editor, memory, and delegated agents. No telemetry or data collection by the ADDOM developer.
+ADDOM is an open-source Windows app. Work in your own project folders, switch models in a thread, and
+give helper agents their own models and permissions. The developer collects no data through the app.
 
-[Website](https://www.addom.app) · [Microsoft Store](https://apps.microsoft.com/detail/9N3MG7BJRSRB) · [Releases](https://github.com/JosPMSilva/ADDOM/releases)
+[Website](https://www.addom.app) · [Microsoft Store](https://apps.microsoft.com/detail/9N3MG7BJRSRB) · [Releases](https://github.com/JosPMSilva/ADDOM/releases) · [Documentation](./docs/README.md)
 
-![ADDOM desktop workspace showing a project-aware AI coding conversation with permission mode, provider selection, and thread history in one window](./docs/media/addom-workspace.png)
+![The ADDOM workspace: the project's threads, a conversation that fixes a valve wheel and a pressure gauge in a game, the game open in the side panel browser, and the changed lines below it](./docs/media/addom-chat.png)
 
-## Project Status
+<sub>Fixing the pump house in Mining Tycoon, a Godot game, with OpenAI GPT-6 Luna. [Watch the 45-second demo](https://www.addom.app). Click a screenshot to see it at full size.</sub>
 
-The current ADDOM release is `0.2.0-beta`. ADDOM remains beta software. Preview builds are prepared for Windows, macOS, and Linux; the Windows installer has been qualified locally, while macOS and Linux builds need broader platform testing. GitHub-hosted packages are currently unsigned. Windows builds distributed through GitHub can check, download, and install updates from ADDOM's official published GitHub releases. Packages acquired through Microsoft Store are signed and updated by Microsoft instead; the in-app update controls identify that managed channel. macOS and Linux updates remain manual while their packaging paths are hardened.
+## Install
 
-Non-English UI coverage is still incomplete in `0.2.0-beta`. The language setting translates supported renderer copy, but some newer and less common surfaces still fall back to English. Commands, file paths, provider and model identifiers, protocol names, and other support-critical technical tokens remain canonical English by design. Provider and model paths have automated coverage, but live qualification with paid API credits is incomplete.
-
-## Install on Windows
-
-[Get ADDOM from Microsoft Store](https://apps.microsoft.com/detail/9N3MG7BJRSRB)
-for a signed Windows package with Store-managed updates. The same package is
-available from the terminal through WinGet:
+Get ADDOM from the [Microsoft Store](https://apps.microsoft.com/detail/9N3MG7BJRSRB), or with WinGet:
 
 ```powershell
 winget install --id 9N3MG7BJRSRB --exact --source msstore
 ```
 
-The Store package is signed and updated by Microsoft. The GitHub release also
-provides an unsigned Windows installer for users who prefer the independent
-GitHub distribution and its in-app update channel. See
-[Windows Store and WinGet](./docs/windows-store-and-winget.md) for installation,
-updates, channel differences, and troubleshooting.
+The Store package is signed and updates itself. An unsigned installer with in-app updates is on the
+[Releases](https://github.com/JosPMSilva/ADDOM/releases) page. See
+[Windows Store and WinGet](./docs/windows-store-and-winget.md) for the differences.
 
-## Why ADDOM
+Official downloads are Windows-only for now;
+[here is why](#a-note-from-the-developer-about-macos-and-linux).
 
-ADDOM keeps the coding workspace on your computer while letting you choose among supported cloud and local model providers. It combines conversation, project-aware tools, reviewable changes, and agent delegation in one Electron application.
+## Start
 
-Current capabilities include:
+1. Connect a model. **Continue with ChatGPT** uses your ChatGPT plan, an API key works for the other
+   cloud providers, and Ollama needs no key.
+2. Open the folder you want to work in.
+3. Ask for something small, such as "explain how this project is organized".
 
-- multi-provider chat with provider and model selection per thread
-- guarded filesystem, search, command, and terminal tools
-- an integrated Monaco editor, change review, and artifact history
-- local thread history, project memory, attachments, and settings
-- configurable agent roles with bounded permissions and isolated write workflows
-- API-key, supported account-authentication, and local-provider connections
+The [Quickstart](./docs/quickstart.md) covers the rest.
+
+## What It Does
+
+**Plan before changing anything.** Plan mode researches the project and writes a plan you can comment on.
+**Implement** runs it with your current permissions. [Plans](./docs/plans-guide.md)
+
+![A plan for a journal entry in the game, open beside the conversation that refined it, with the Implement button above it](./docs/media/addom-plan.png)
+
+**Hand work to helpers.** Helper agents work in parallel, each with its own model. Their file changes are
+kept apart until the main assistant reviews and applies them. [Agents](./docs/agents-guide.md)
+
+![A conversation that started two helper reviews and sums up their verdicts, with the review by Gemini 4 Hydrogen open in the side panel](./docs/media/addom-agents.png)
+
+**Edit beside the conversation.** Open two files side by side, with diagnostics, formatting, previews and
+Git changes marked line by line. [Editor](./docs/editor-guide.md)
+
+![The editor with the project's files, a script whose new lines are marked in green, and its symbol outline](./docs/media/addom-editor.png)
+
+**Review and commit.** See what each turn changed and undo it. Stage, commit, switch branches and resolve
+merge conflicts in the Git panel. [Git](./docs/git-guide.md)
+
+![The Git panel beside the conversation, with one changed file open as a diff above the untracked files](./docs/media/addom-git.png)
+
+**Share a browser and a terminal.** You and the assistant use the same pages, so it can test what it built.
+[Browser](./docs/browser-guide.md)
+
+**Keep long conversations going.** Before the context fills, ADDOM summarizes earlier work and rereads your
+instructions. The full conversation stays, and the model can search it.
+[Chat](./docs/chat-guide.md#long-conversations)
+
+**Choose when it asks.** Ask, Autonomy and Full access decide which actions need your approval.
+[Tools and approvals](./docs/tools-and-approvals.md)
+
+## Models
+
+| Provider | Connect with |
+|---|---|
+| OpenAI | ChatGPT plan or API key |
+| Anthropic, Google Gemini, DeepSeek, xAI Grok, Mistral, Moonshot AI, OpenRouter | API key |
+| Ollama | A local or configured Ollama server, no key |
+
+Making images needs an OpenAI API key.
+
+## Before You Install
+
+- ADDOM is beta software, built and tested mainly on Windows by one developer. Not every provider and
+  model has been tested with a paid account.
+- Commands do not run in a sandbox. They run with your own permissions, so review them before allowing them.
+  See [command permissions and private data](./SECURITY.md#command-permissions-and-private-data).
+- The interface supports 15 languages. Some screens still use English.
+
+## Privacy
+
+Conversations, settings, credentials and file history stay on your computer. A remote model receives your
+prompts and the project context it needs, including your `ADDOM.md` and `AGENTS.md` instructions, even when
+Git ignores those files. See the [Privacy Policy](./PRIVACY.md).
 
 ## Run From Source
 
-### Prerequisites
-
-- Node.js 24
-- npm
-- Git
-- platform build prerequisites required by Electron native dependencies
-  - On Windows, install Python and Visual Studio Build Tools with the **Desktop development with C++** workload if npm needs to compile a native dependency locally.
+You need Node.js 24, npm and Git.
 
 ```powershell
 git clone https://github.com/JosPMSilva/ADDOM.git
@@ -58,73 +100,53 @@ npm ci
 npm run dev
 ```
 
-`npm ci` installs Electron and validates the portable native assets used by development, tests, and packaging.
-
-## First Run
-
-1. Open **Settings > Providers** and configure an API key, a supported account connection, or an available local provider.
-2. Select **Projects > Open folder** and choose the project ADDOM may work with.
-3. Create or select a thread.
-4. Choose the provider, model, chat mode, and permission mode in the composer.
-5. Start with a scoped request, such as asking ADDOM to inspect a file and explain an issue.
-
-For approval behavior and a fuller walkthrough, see the [Quickstart](./docs/quickstart.md).
-
-## Privacy And Provider Boundaries
-
-Project records, thread history, credentials, settings, attachments, and local memory are stored on the device. ADDOM does not include remote telemetry.
-
-Using a remote model still sends the prompt and selected context to that provider. Tool results, hosted provider tools, MCP integrations, and files explicitly added to Project Knowledge may also leave the device according to the selected provider or service. Review provider terms and the active permission mode before working with sensitive repositories.
-
-See the [ADDOM Privacy Policy](./PRIVACY.md) for local-data controls, provider boundaries, and Microsoft Store distribution details.
-
-## Verification And Builds
+On Windows, `npm ci` compiles a native dependency. That needs Python and Visual Studio Build Tools with
+**Desktop development with C++**. Without them, replace it with the two commands below; the Windows
+binaries already come with the packages.
 
 ```powershell
-npm run check:syntax
-npm run check:eslint
-npm run i18n:check
-npm run check:docs-links
-npm run check:public-docs
-npm run test:integration
-npm run build:renderer
+npm ci --ignore-scripts
+npm run postinstall
 ```
 
-Platform package commands are `npm run build:win`, `npm run build:mac`, and `npm run build:linux`. Build a platform target on its native host; generated packages are unsigned unless signing is configured externally. The separate `npm run build:store:win` flavor uses Microsoft Store identity and update ownership; see [Windows Store and WinGet](./docs/windows-store-and-winget.md).
+[CONTRIBUTING.md](./CONTRIBUTING.md) covers checks, tests and packaging. The
+[documentation index](./docs/README.md) links the architecture and API references.
 
-## Screenshots
+## A note from the developer about macOS and Linux
 
-**Integrated editor** — project source, symbol outline, problems, and reviewable changes next to the conversation that produced them.
+ADDOM is a project I'm building from scratch as a solo developer. From the beginning, I wanted to make it available on Windows, macOS and Linux.
 
-![ADDOM integrated Monaco editor displaying project source with repository navigation, outline pane, and problems panel](./docs/media/addom-editor.png)
+I released packages for all three before I could give them the same level of testing. Most development and hands-on testing have happened on Windows. Publishing macOS and Linux builds alongside it created an expectation of comparable reliability that I couldn't substantiate. That was my decision, and I should have made the limitations clearer.
 
-**Agent roles** — delegate bounded tasks to specialist roles, each with its own provider, model, skills, and working scope.
+Starting with **0.3.0-beta, official downloads will be Windows-only**. Previously released macOS and Linux packages will remain available, but they won't receive this update.
 
-![ADDOM agent settings showing specialist reviewer roles with per-role provider and model assignments](./docs/media/addom-agents.png)
+This is a temporary pause in distribution. The cross-platform code, build configurations and [source-build instructions](#run-from-source) will remain. I intend to resume official macOS and Linux releases when I can give them comparable testing, either directly or with help from [community contributors](./CONTRIBUTING.md).
 
-**Provider connections** — configure supported cloud and local providers once, then choose per thread.
+I can't promise a date yet. I would rather be honest about what I can validate than ask you to trust packages I haven't properly tested.
 
-![ADDOM provider settings showing multiple configured AI provider connections including local model paths](./docs/media/addom-providers.png)
+## Project Links
 
-## Documentation
+- [Changelog](./CHANGELOG.md)
+- [Report a vulnerability](./SECURITY.md)
+- [Code signing policy](./docs/code-signing-policy.md)
 
-- [docs/README.md](./docs/README.md) — documentation index
-- [CONTRIBUTING.md](./CONTRIBUTING.md) — contributor workflow
-- [SECURITY.md](./SECURITY.md) — security reporting policy
-- [PRIVACY.md](./PRIVACY.md) — privacy policy and provider boundaries
-- [Code signing policy](./docs/code-signing-policy.md) — release provenance,
-  signing roles, and current signing status
-- [CHANGELOG.md](./CHANGELOG.md) — release notes
+## Support ADDOM
 
-## Architecture At A Glance
+ADDOM is free, open source and built by one developer. Developing and testing it
+across providers comes at a cost: API keys, model accounts and tooling. If ADDOM
+is useful to you, a sponsorship or a one-off tip helps keep it moving forward.
 
-- `src/main` owns Electron integration, persistence, providers, tools, agents, credentials, and privileged operations.
-- `src/preload` exposes the narrow, versioned `window.addom` bridge.
-- `src/renderer` contains the React interface, editor, settings, and projected application state.
-- `src/common` contains cross-process contracts and shared policy logic.
-
-See [Agent Orchestration Architecture](./docs/architecture/agent-orchestration.md) and the [window.addom API reference](./docs/reference/window-addom-api.md) for deeper implementation detail.
+[Sponsor on GitHub](https://github.com/sponsors/JosPMSilva) · [Tip on Ko-fi](https://ko-fi.com/jospmsilva)
 
 ## License
 
-ADDOM is released under the MIT License. See [LICENSE](./LICENSE).
+ADDOM's original material in 0.3.0-beta and subsequent covered releases is
+licensed under the Mozilla Public License 2.0 (`MPL-2.0`).
+Copyright (c) 2026 JosPMSilva. See [LICENSE](./LICENSE) for the full terms and
+[NOTICE](./NOTICE) for coverage and third-party exceptions. Files and copies
+previously distributed under MIT remain under their original terms.
+
+Packaged builds include the license and third-party notices. In
+**Settings > General > About**, **Project license** opens the full terms and **Corresponding source**
+opens the exact source revision and archive links for that build. Distributors
+must make that matching source available when distributing a binary.

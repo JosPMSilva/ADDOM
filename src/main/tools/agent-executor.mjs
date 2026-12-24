@@ -14,131 +14,46 @@ import {
 import { resolveProviderCredentialReadiness } from '../moa/provider-credential-readiness.mjs'
 import { resolveMoaRoleKey } from '../../common/moa/moa-role-keys.mjs'
 import { createUsage, normalizeUsage, addUsage } from '../moa/usage-math.mjs'
+import { usageBreakdown } from '../../common/chat/usage-breakdown.mjs'
 import {
   formatDelegationText,
   applyDelegationEnvelopeTexts,
   buildDelegationErrorEnvelope,
   summarizeResults,
 } from '../moa/delegation-summary.mjs'
-import { parseAgentOutputContract } from '../moa/agent-output-contract.mjs'
-import { resolveOpenAIExecutionAuth } from '../openai-account/openai-execution-auth.mjs'
+import { STOPPED_AGENT_MESSAGE } from '../moa/agent-runtime-provider-runtime.mjs'
 import {
   getManagedAgentRuntime,
   resolveManagedAgentProjectId,
 } from '../agents/managed-agent-runtime-singleton.mjs'
 import { normalizeAgentSettings } from '../../common/agents/agent-settings.mjs'
+import { createLocalQueueClock, withDelegationUserWait } from '../agents/local-model-activity.mjs'
+import { createAgentChildRouteResolver } from '../moa/agent-child-route-resolver.mjs'
+import { prepareAgentRoleReasoning } from '../moa/agent-route-reasoning.mjs'
+import { RESOLVED_AGENT_ROLE } from '../moa/agent-definition-resolver.mjs'
+import { buildAgentRouteCatalog } from '../moa/agent-route-catalog.mjs'
+import { resolveDelegationPolicy, withResponseLanguage } from '../../common/agents/agent-delegation-grant.mjs'
+import { assertHelperEffortWithinRequest, requestedHelperEffort } from '../agents/agent-managed-spawn-grant.mjs'
+import { createSpawnStepApprover, guardUnpricedChildRoutes } from '../chat/delegation-approval.mjs'
+import { subscribeManagedRuntimeRootMessages } from '../chat/background-helpers.mjs'
+import { continueRootHelper } from '../agents/root-helpers.mjs'
+import { createAgentConversationContinuationRouteResolver } from '../agents/agent-conversation-continuation-route.mjs'
+import { projectManagedAgentOutcome } from '../agents/managed-agent-outcome.mjs'
+import { canRoleStageWrites } from '../moa/agent-file-scope.mjs'
+import { getDb } from '../memory/db.mjs'
+import { getSettings } from '../settings.mjs'
 import {
   buildOrchestratorSynthesis,
   extractRootChildContinuations,
 } from '../agents/agent-orchestrator-synthesis.mjs'
 
-export { formatDelegationText, applyDelegationEnvelopeTexts, buildDelegationErrorEnvelope, shouldUseSequentialPattern, buildRuntimeHandoff }
+export { formatDelegationText, applyDelegationEnvelopeTexts, buildDelegationErrorEnvelope }
 
 function cleanString(value) {
   return String(value ?? '').trim()
 }
 
-function taskAllowsAgentWrites(task = {}) {
-  const constraints = Array.isArray(task?.constraints)
-    ? task.constraints.map((entry) => cleanString(entry).toLowerCase())
-    : []
-  if (constraints.includes('read_only')) return false
-  return true
-}
-
-function shouldUseSequentialPattern(pattern = '') {
-  const normalized = cleanString(pattern).toLowerCase()
-  return normalized === 'sequential_pipeline' || normalized === 'review_gate'
-}
-
-const MAX_RUNTIME_HANDOFF_STEPS = 3
-const MAX_RUNTIME_HANDOFF_ITEMS = 4
-const MAX_RUNTIME_HANDOFF_SUMMARY_CHARS = 600
-const MAX_RUNTIME_HANDOFF_RAW_PREVIEW_CHARS = 500
-
-function clipText(value, maxChars) {
-  return cleanString(value).slice(0, Math.max(0, Number(maxChars || 0)))
-}
-
-function summarizeRuntimeHandoffContract(parsed = {}) {
-  return {
-    findings: Array.isArray(parsed?.findings)
-      ? parsed.findings.slice(0, MAX_RUNTIME_HANDOFF_ITEMS).map((row) => ({
-          severity: cleanString(row?.severity),
-          file: clipText(row?.file, 200),
-          issue: clipText(row?.issue, 320),
-          suggestion: clipText(row?.suggestion, 320),
-        }))
-      : [],
-    recommendations: Array.isArray(parsed?.recommendations)
-      ? parsed.recommendations.slice(0, MAX_RUNTIME_HANDOFF_ITEMS).map((row) => ({
-          priority: cleanString(row?.priority),
-          title: clipText(row?.title, 240),
-          file: clipText(row?.file, 200),
-          rationale: clipText(row?.rationale, 320),
-        }))
-      : [],
-    stagedChanges: Array.isArray(parsed?.stagedChanges)
-      ? parsed.stagedChanges.slice(0, MAX_RUNTIME_HANDOFF_ITEMS).map((row) => ({
-          filePath: clipText(row?.filePath, 260),
-          changeType: cleanString(row?.changeType),
-          rationale: clipText(row?.rationale, 320),
-        }))
-      : [],
-    scorecard: Array.isArray(parsed?.scorecard)
-      ? parsed.scorecard.slice(0, MAX_RUNTIME_HANDOFF_ITEMS).map((row) => ({
-          label: clipText(row?.label, 200),
-          score: Number.isFinite(Number(row?.score)) ? Number(row.score) : 0,
-          rationale: clipText(row?.rationale, 320),
-        }))
-      : [],
-  }
-}
-
-function buildRuntimeHandoff(pattern = '', priorAgents = []) {
-  const completedAgents = (Array.isArray(priorAgents) ? priorAgents : [])
-    .filter((agent) => cleanString(agent?.status).toLowerCase() === 'completed')
-    .slice(-MAX_RUNTIME_HANDOFF_STEPS)
-    .map((agent) => {
-      const parsed = parseAgentOutputContract(agent?.output, {
-        type: agent?.outputContractType,
-      })
-      const contract = summarizeRuntimeHandoffContract(parsed)
-      return {
-        taskId: cleanString(agent?.taskId),
-        roleId: cleanString(agent?.roleId),
-        role: cleanString(agent?.role),
-        status: cleanString(agent?.status || 'completed'),
-        outputContractType: cleanString(parsed?.contractType || agent?.outputContractType || 'findings'),
-        parsedOk: parsed?.parsedOk === true,
-        summary: clipText(parsed?.summary || agent?.output, MAX_RUNTIME_HANDOFF_SUMMARY_CHARS),
-        findings: contract.findings,
-        recommendations: contract.recommendations,
-        stagedChanges: contract.stagedChanges,
-        scorecard: contract.scorecard,
-        rawPreview: parsed?.parsedOk ? '' : clipText(agent?.output, MAX_RUNTIME_HANDOFF_RAW_PREVIEW_CHARS),
-      }
-    })
-    .filter((agent) => (
-      agent.taskId
-      || agent.role
-      || agent.summary
-      || agent.findings.length > 0
-      || agent.recommendations.length > 0
-      || agent.stagedChanges.length > 0
-      || agent.scorecard.length > 0
-      || agent.rawPreview
-    ))
-
-  if (completedAgents.length === 0) return ''
-  return JSON.stringify({
-    version: 1,
-    pattern: cleanString(pattern),
-    previousSteps: completedAgents,
-  }, null, 2)
-}
-
-function buildSkippedSequentialAgent(task, role) {
+function buildStoppedAgent(task, role) {
   return {
     taskId: cleanString(task?.task_id),
     roleKey: resolveMoaRoleKey(role),
@@ -147,7 +62,7 @@ function buildSkippedSequentialAgent(task, role) {
     providerId: cleanString(role?.providerId),
     model: cleanString(role?.model),
     status: 'aborted',
-    error: 'Skipped: upstream sequential step did not complete successfully.',
+    error: STOPPED_AGENT_MESSAGE,
     output: null,
     usage: createUsage(),
     tokenUsage: createUsage(),
@@ -157,7 +72,7 @@ function buildSkippedSequentialAgent(task, role) {
     startedAt: 0,
     finishedAt: Date.now(),
     durationMs: 0,
-    attempted: false,
+    attempted: true,
   }
 }
 
@@ -182,23 +97,20 @@ export async function executeDelegation(tasks, moaRoles, vaultGetKey, projectFol
   const dispatchId = String(context.dispatchId || context.delegationId || '')
   const initiatorTurnId = String(context.initiatorTurnId || turnId || '')
   const initiatorMessageId = String(context.initiatorMessageId || initiatorTurnId || '')
-  const riskTier = String(context.riskTier || '')
-  const strategy = String(context.strategy || '')
-  const pattern = String(context.pattern || '')
   const estimatedTokens = Number(context.estimatedTokens || 0) || 0
   const estimatedUsd = Number.isFinite(Number(context.estimatedUsd)) ? Number(context.estimatedUsd) : null
-  const costDecision = String(context.costDecision || '')
   const policy = normalizeMoaPolicy(context.policy || DEFAULT_MOA_POLICY)
   const suppressLifecycleEvents = context?.suppressLifecycleEvents === true
   const resolveProviderApiKey = (providerId = '') => {
-    if (cleanString(providerId).toLowerCase() === 'openai') {
-      const openAIAuth = resolveOpenAIExecutionAuth()
-      if (openAIAuth?.authMethod === 'account') return ''
-    }
     return typeof vaultGetKey === 'function'
       ? String(vaultGetKey(providerId) || '')
       : ''
   }
+  const routeContext = { ...context.agentRouteContext, currentProviderId: context.orchestratorProviderId ?? context.agentRouteContext?.currentProviderId,
+    currentModel: context.orchestratorModel ?? context.agentRouteContext?.currentModel, providerRuntimeSettings: context.providerRuntimeSettings }
+  routeContext.routes ||= buildAgentRouteCatalog({ ...routeContext, moaRoles,
+    requireConfiguredApiKey: policy.requireConfiguredApiKey,
+    getApiKey: providerId => { try { return resolveProviderApiKey(providerId) } catch { return '' } } })
   const preflight = preflightDelegation(
     tasks,
     moaRoles,
@@ -206,8 +118,8 @@ export async function executeDelegation(tasks, moaRoles, vaultGetKey, projectFol
     policy,
     (providerId, options = {}) => resolveProviderCredentialReadiness(providerId, {
       ...options,
-      allowOpenAIAccountRuntime: true,
     }),
+    routeContext,
   )
 
   const delegationId = String(context.delegationId || `del_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`)
@@ -240,42 +152,33 @@ export async function executeDelegation(tasks, moaRoles, vaultGetKey, projectFol
       initiatorMessageId,
       policy,
       tasks: preflight.tasks,
-      pattern,
       errors: preflight.errors,
       status: 'preflight_failed',
     })
   }
 
-  const preparedTasks = preflight.tasks
+  const preparedTasks = withResponseLanguage(preflight.tasks, context.responseLanguage)
   const startedAt = Date.now()
-  const delegationDeadlineAt = policy.maxDelegationDurationMs > 0
-    ? startedAt + policy.maxDelegationDurationMs
-    : 0
-  const usageState = {
-    totalTokens: 0,
-    limit: Number(policy.maxTotalTokensPerDelegation || 0),
-  }
+  const localQueueClock = createLocalQueueClock()
+  const helperToolApproval = typeof context.requestHelperToolApproval === 'function'
+    ? request => withDelegationUserWait(localQueueClock, () => context.requestHelperToolApproval(request)) : null
   const stagedState = {
     totalFiles: 0,
     totalBytes: 0,
     byTask: new Map(),
   }
   const stagedChanges = []
-  const delegationState = {
-    stopReason: '',
-  }
-
   const delegationController = new AbortController()
   const abortDelegation = (reason = 'aborted') => {
     if (delegationController.signal.aborted) return
-    delegationState.stopReason = String(reason || 'aborted')
-    delegationController.abort()
+    delegationController.abort(String(reason || 'aborted'))
   }
 
+  const onParentAbort = () => abortDelegation(abortSignal?.reason || 'aborted')
   if (abortSignal?.aborted) {
-    abortDelegation('aborted')
+    onParentAbort()
   } else if (abortSignal?.addEventListener) {
-    abortSignal.addEventListener('abort', () => abortDelegation('aborted'), { once: true })
+    abortSignal.addEventListener('abort', onParentAbort, { once: true })
   }
 
   const agentSummary = preparedTasks.map((task) => {
@@ -293,12 +196,7 @@ export async function executeDelegation(tasks, moaRoles, vaultGetKey, projectFol
       roleFitScore: Number(task?.role_fit_score || 0),
       roleFitMargin: Number(task?.role_fit_margin || 0),
       roleFitTerms: Array.isArray(task?.role_fit_terms) ? task.role_fit_terms : [],
-      canWriteFiles: !!(
-        policy.agentWriteAccessEnabled
-        && policy.agentWriteMode === 'staged'
-        && role?.canWriteFiles
-        && taskAllowsAgentWrites(task)
-      ),
+      canWriteFiles: task.read_only !== true && canRoleStageWrites(role, policy),
     }
   })
 
@@ -312,84 +210,72 @@ export async function executeDelegation(tasks, moaRoles, vaultGetKey, projectFol
     })
   }
 
-  let timeoutHandle = null
-  if (policy.maxDelegationDurationMs > 0) {
-    timeoutHandle = setTimeout(() => {
-      abortDelegation('timeout')
-    }, policy.maxDelegationDurationMs)
-  }
-
   const buildUnexpectedAgentFailure = (task, errorLike) => {
     const role = resolveRoleByIdentity(task, moaRoles)
-    const startedAt = Date.now()
-    const finishedAt = startedAt
-    const status = delegationState.stopReason === 'timeout'
-      ? 'timeout'
-      : delegationState.stopReason === 'stale'
-        ? 'stale'
-      : delegationState.stopReason === 'budget_exceeded'
-        ? 'budget_exceeded'
-        : 'failed'
+    const nowTs = Date.now()
     const payload = {
-      taskId: String(task?.task_id || ''),
-      roleKey: resolveMoaRoleKey(role),
-      roleId: String(role?.id || task?.agent_role_id || ''),
-      role: String(role?.name || task?.agent_role || '(unknown)'),
-      providerId: String(role?.providerId || ''),
-      model: String(role?.model || ''),
-      outputContractType: cleanString(task?.outputContractType),
-      routingStrategy: cleanString(task?.role_resolution_strategy),
-      roleFitConfidence: cleanString(task?.role_fit_confidence),
-      roleFitScore: Number(task?.role_fit_score || 0),
-      roleFitMargin: Number(task?.role_fit_margin || 0),
-      roleFitTerms: Array.isArray(task?.role_fit_terms) ? task.role_fit_terms : [],
-      status,
-      error: String(errorLike?.message || 'Unknown agent failure'),
-      output: null,
-      usage: createUsage(),
-      tokenUsage: createUsage(),
-      rounds: 0,
-      truncated: false,
-      stagedChanges: [],
-      startedAt,
-      finishedAt,
-      durationMs: 0,
-      attempted: true,
+      taskId: String(task?.task_id || ''), roleKey: resolveMoaRoleKey(role),
+      roleId: String(role?.id || task?.agent_role_id || ''), role: String(role?.name || task?.agent_role || '(unknown)'),
+      providerId: String(role?.providerId || ''), model: String(role?.model || ''),
+      outputContractType: cleanString(task?.outputContractType), routingStrategy: cleanString(task?.role_resolution_strategy),
+      roleFitConfidence: cleanString(task?.role_fit_confidence), roleFitScore: Number(task?.role_fit_score || 0),
+      roleFitMargin: Number(task?.role_fit_margin || 0), roleFitTerms: Array.isArray(task?.role_fit_terms) ? task.role_fit_terms : [],
+      status: 'failed', error: String(errorLike?.message || 'Unknown agent failure'),
+      output: null, usage: createUsage(), tokenUsage: createUsage(), rounds: 0, truncated: false,
+      stagedChanges: [], startedAt: nowTs, finishedAt: nowTs, durationMs: 0, attempted: true,
     }
     emit('moa:agent-error', {
-      taskId: payload.taskId,
-      agentRole: payload.role,
-      agentRoleId: payload.roleId,
-      providerId: payload.providerId,
-      model: payload.model,
-      agentCanWriteFiles: !!(
-        policy.agentWriteAccessEnabled
-        && policy.agentWriteMode === 'staged'
-        && role?.canWriteFiles
-        && taskAllowsAgentWrites(task)
-      ),
-      status: payload.status,
-      error: payload.error,
-      startedAt,
-      finishedAt,
-      durationMs: 0,
+      taskId: payload.taskId, agentRole: payload.role, agentRoleId: payload.roleId,
+      providerId: payload.providerId, model: payload.model,
+      agentCanWriteFiles: canRoleStageWrites(role, policy),
+      status: payload.status, error: payload.error, startedAt: nowTs, finishedAt: nowTs, durationMs: 0,
     })
     return payload
   }
 
+  // This turn's limits, approvals and stop state, shared by new helpers, continued helpers and their children.
+  const turnRuntime = {
+    policy,
+    stagedState,
+    stagedChanges,
+    abortDelegation,
+    delegationId,
+    threadId,
+    turnId,
+    stepId,
+    stepSequence: Number(context.sequence || 0),
+    ...(helperToolApproval ? { requestHelperToolApproval: helperToolApproval } : {}),
+    getApiKey: resolveProviderApiKey,
+    providerRuntimeSettings: context.providerRuntimeSettings,
+    localQueueClock,
+    emitLegacy: emit,
+  }
   const agents = []
   const managedTasks = []
   const managedTaskIndexes = []
+  const continuedTaskIndexes = []
   for (const [index, task] of preparedTasks.entries()) {
+    // A continued helper runs beside the new helpers below, on its saved route or the one it moves
+    // to; runContinuedTask prepares its effort.
+    if (task.continue_helper_id) {
+      continuedTaskIndexes.push(index)
+      continue
+    }
     try {
-      const role = resolveRoleByIdentity(task, moaRoles)
+      let role = resolveRoleByIdentity(task, moaRoles)
       if (!role) throw new TypeError(`Role "${task.agent_role || task.agent_role_id || ''}" is not configured`)
+      const preparedReasoning = await prepareAgentRoleReasoning({ role, routes: routeContext.routes,
+        ceiling: requestedHelperEffort(task, role), abortSignal: delegationController.signal })
+      role = preparedReasoning.role
+      task[RESOLVED_AGENT_ROLE] = role
+      task.agent_adjustments = [...(task.agent_adjustments || []), ...preparedReasoning.adjustments]
+      assertHelperEffortWithinRequest(task, role)
       const providerId = String(role.providerId || '')
       const apiKey = resolveProviderApiKey(providerId)
       const credentialReadiness = resolveProviderCredentialReadiness(providerId, {
+        model: role.model,
         requireConfiguredApiKey: policy.requireConfiguredApiKey,
         getApiKey: resolveProviderApiKey,
-        allowOpenAIAccountRuntime: true,
       })
       if (!credentialReadiness.ready) {
         throw new TypeError(
@@ -408,25 +294,13 @@ export async function executeDelegation(tasks, moaRoles, vaultGetKey, projectFol
       managedTaskIndexes.push(index)
       managedTasks.push({
         task,
-        role: taskAllowsAgentWrites(task) ? role : { ...role, canWriteFiles: false },
+        // A read_only task runs read-only (the shared project folder, no write tools); later tasks
+        // for the same helper keep the role's own write access.
+        role: task.read_only === true ? { ...role, canWriteFiles: false, standingCanWriteFiles: role.canWriteFiles === true } : role,
         apiKey,
         projectFolder,
         agentRuntime: {
-          policy,
-          usageState,
-          stagedState,
-          stagedChanges,
-          getStopReason: () => delegationState.stopReason,
-          abortDelegation,
-          delegationId,
-          threadId,
-          turnId,
-          stepId,
-          getApiKey: resolveProviderApiKey,
-          providerRuntimeSettings: context.providerRuntimeSettings,
-          agentWriteAccessRequested: taskAllowsAgentWrites(task),
-          delegationDeadlineAt,
-          emitLegacy: emit,
+          ...turnRuntime,
           ...(openAIExecutionAuthSnapshot ? { openAIExecutionAuthSnapshot } : {}),
         },
       })
@@ -436,10 +310,158 @@ export async function executeDelegation(tasks, moaRoles, vaultGetKey, projectFol
   }
   let agentRunId = ''
   let childSynthesis = null
-  if (managedTasks.length > 0) {
+  const agentSettings = normalizeAgentSettings(context.agentSettings)
+  const rootRoute = { providerId: context.orchestratorProviderId, modelId: context.orchestratorModel }
+  // A child on a route the cost limit cannot measure asks first; routes allowed at the start are not asked again.
+  const childRouteResolver = guardUnpricedChildRoutes(createAgentChildRouteResolver({
+    moaRoles, routes: routeContext.routes, policy, projectFolder, getApiKey: resolveProviderApiKey, agentRuntime: turnRuntime,
+  }), { agentSettings, approvedRoutes: context.approvedUnpricedRoutes, requestHelperToolApproval: helperToolApproval })
+  const runtimeFor = () => {
+    const rt = context.managedAgentRuntime || getManagedAgentRuntime()
+    subscribeManagedRuntimeRootMessages(rt)
+    return rt
+  }
+  const childContinuations = []
+  const expectedSpawnCount = managedTasks.length + continuedTaskIndexes.length
+  const spawnedRunIds = []
+  const spawnedAgents = []
+  let spawnAccountedCount = 0
+  let allInitialSpawnedNotified = false
+  const finishInitialSpawnNotice = () => {
+    if (allInitialSpawnedNotified || spawnAccountedCount < expectedSpawnCount) return
+    allInitialSpawnedNotified = true
+    context.onAllInitialAgentsSpawned?.({ runIds: [...spawnedRunIds], agents: [...spawnedAgents] })
+  }
+  const shortIdFor = (conversationId = '') => {
+    const id = cleanString(conversationId)
+    if (!id || !threadId) return ''
     try {
-      const managedRuntime = context.managedAgentRuntime || getManagedAgentRuntime()
-      const agentSettings = normalizeAgentSettings(context.agentSettings)
+      return cleanString(runtimeFor().conversationRepository?.getRootHelperShortId?.(threadId, id))
+    } catch {
+      return ''
+    }
+  }
+  const noteSpawnBatch = ({ runId = '', nodes = [] } = {}) => {
+    if (runId && !spawnedRunIds.includes(runId)) spawnedRunIds.push(runId)
+    const batch = (Array.isArray(nodes) ? nodes : []).map((node) => {
+      const helperId = cleanString(node?.conversationId)
+      const shortId = shortIdFor(helperId)
+      return {
+        agentId: cleanString(helperId || node?.nodeId),
+        helperId,
+        ...(shortId ? { shortId } : {}),
+        nodeId: cleanString(node?.nodeId),
+        managedRunId: cleanString(runId),
+        taskId: cleanString(node?.taskId),
+        role: cleanString(node?.roleLabel) || 'Agent',
+        providerId: cleanString(node?.providerId),
+        model: cleanString(node?.modelId),
+        reasoningEffort: cleanString(node?.reasoningEffort),
+        status: 'running',
+        startedAt: Date.now(),
+      }
+    })
+    spawnedAgents.push(...batch)
+    spawnAccountedCount += batch.length
+    if (batch.length > 0) context.onAgentsSpawned?.({ runId, agents: batch })
+    finishInitialSpawnNotice()
+  }
+  const buildManagedOutcome = ({ task, role, node, providerResult, runId, conversationId = '', attemptCount = 1, isContinued = false, subagentActivity = null, subagentResults = null }) => {
+    const legacy = providerResult?.legacyResult
+    const resolvedRole = role || resolveRoleByIdentity(task, moaRoles)
+    const resolvedHelperId = cleanString(conversationId || task?.continue_helper_id)
+    const outcome = projectManagedAgentOutcome({
+      providerResult,
+      node,
+      runId,
+      helperId: resolvedHelperId,
+      shortId: shortIdFor(resolvedHelperId),
+      subagentActivity,
+      subagentResults,
+      fallback: () => (
+        node?.status === 'cancelled'
+          ? buildStoppedAgent(task, resolvedRole)
+          : buildUnexpectedAgentFailure(task, new Error(node?.errorSummary || (isContinued ? 'The helper returned no result' : 'Managed agent returned no result')))
+      ),
+    })
+    if (legacy && !isContinued) {
+      outcome.managedAttemptCount = Number(attemptCount || 1)
+      outcome.managedRetryExhausted = node?.status === 'failed' && legacy.status !== 'provider_unavailable'
+    }
+    if (!isContinued && task?.subagent_count !== undefined) outcome.requiredSubagentCount = task.subagent_count
+    outcome.adjustments = task?.agent_adjustments || []
+    outcome.reasoningEffort = resolvedRole?.reasoningEffort || ''
+    if (typeof node?.inclusiveUsage?.costAvailable === 'boolean') {
+      outcome.usage = node.inclusiveUsage
+      outcome.tokenUsage = node.inclusiveUsage
+    }
+    if (isContinued ? outcome.status !== 'completed' : (node?.status === 'failed' && outcome.status !== 'provider_unavailable')) {
+      outcome.managedRetryExhausted = true
+    }
+    return outcome
+  }
+  const runContinuedTask = async (index) => {
+    const task = preparedTasks[index]
+    let spawnedThisTask = false
+    let continuedRole = null
+    try {
+      const role = resolveRoleByIdentity(task, moaRoles)
+      if (role) {
+        const prepared = await prepareAgentRoleReasoning({ role, routes: routeContext.routes,
+          ceiling: requestedHelperEffort(task, role), abortSignal: delegationController.signal })
+        task[RESOLVED_AGENT_ROLE] = prepared.role
+        task.agent_adjustments = [...(task.agent_adjustments || []), ...prepared.adjustments]
+        assertHelperEffortWithinRequest(task, prepared.role)
+      }
+      const allowWrites = policy.agentWriteAccessEnabled !== false
+      const result = await continueRootHelper({
+        managedRuntime: runtimeFor(),
+        resolveRoute: context.resolveHelperRoute || createAgentConversationContinuationRouteResolver({
+          db: getDb(), getSettings, getKey: resolveProviderApiKey }),
+        threadId, task, rootRoute, childRouteResolver, policySettings: agentSettings,
+        moveTo: resolveRoleByIdentity(task, moaRoles), allowWrites,
+        agentRuntime: { ...turnRuntime, agentWriteAccessRequested: allowWrites },
+        abortSignal: delegationController.signal,
+        onInitialTasksSpawned: ({ runId, nodes }) => {
+          spawnedThisTask = true
+          noteSpawnBatch({ runId, nodes })
+        },
+        onNodeSettled: ({ runId, nodeId, conversationId, node, providerResult, subagentActivity, subagentResults }) => {
+          const settled = buildManagedOutcome({
+            task, role: continuedRole || resolveRoleByIdentity(task, moaRoles), node, providerResult, runId,
+            conversationId: conversationId || task.continue_helper_id, isContinued: true,
+            subagentActivity, subagentResults,
+          })
+          context.onAgentSettled?.({ runId, nodeId, agentId: settled.helperId || nodeId, agent: settled })
+        },
+      })
+      continuedRole = result.role
+      const entry = result.results?.[0]
+      agents[index] = buildManagedOutcome({
+        task, role: result.role, node: entry?.node, providerResult: entry?.providerResult, runId: result.runId,
+        conversationId: task.continue_helper_id, isContinued: true,
+        subagentActivity: entry?.subagentActivity, subagentResults: entry?.subagentResults,
+      })
+      agentRunId ||= result.runId
+      if (result.runId) childContinuations.push(...extractRootChildContinuations(runtimeFor().repository?.getRunGraph?.(result.runId)))
+    } catch (error) {
+      agents[index] = delegationController.signal.aborted
+        ? buildStoppedAgent(task, resolveRoleByIdentity(task, moaRoles))
+        : buildUnexpectedAgentFailure(task, error)
+      if (error?.managedRunId) agents[index].managedRunId = String(error.managedRunId)
+      if (!spawnedThisTask) { spawnAccountedCount += 1; finishInitialSpawnNotice() }
+    }
+    if (agents[index].status !== 'completed') agents[index].managedRetryExhausted = true
+    agents[index].helperId = task.continue_helper_id
+  }
+  // New helpers at these positions of `managedTasks`, as one parallel run.
+  const runManaged = async (positions) => {
+    const indexes = positions.map((position) => managedTaskIndexes[position])
+    const runTasks = positions.map((position) => managedTasks[position])
+    const taskIndexByNodeId = new Map()
+    let spawnedThisBatch = false
+    try {
+      const managedRuntime = runtimeFor()
       const graphResult = await managedRuntime.executeTaskGraph({
         projectId: context.managedAgentRuntime
           ? String(context.projectId || 'project_01')
@@ -448,111 +470,93 @@ export async function executeDelegation(tasks, moaRoles, vaultGetKey, projectFol
         turnId: turnId || delegationId,
         policyProfileId: agentSettings.defaultProfile,
         policySettings: agentSettings,
+        delegationPolicy: resolveDelegationPolicy({
+          tasks: runTasks.map(({ task, role }) => ({
+            task_id: task.task_id, reasoning_effort: requestedHelperEffort(task, role), effective_effort: role.reasoningEffort,
+          })),
+          requestedStep: context.subagentStep,
+          settingStep: agentSettings.subagentStep,
+          // The user approved this exact step on the delegation card.
+          approvedStep: context.approvedSubagentStep,
+          stepRaiseDenied: context.subagentStepRaiseDenied === true,
+          responseLanguage: context.responseLanguage,
+        }),
         rootTaskSummary: `Delegation ${delegationId}`,
-        tasks: managedTasks,
-        sequential: shouldUseSequentialPattern(pattern),
-        prepareSequentialInput: ({ input, priorResults }) => {
-          const runtimeHandoff = buildRuntimeHandoff(
-            pattern,
-            priorResults.map((result) => result?.providerResult?.legacyResult).filter(Boolean),
-          )
-          return runtimeHandoff
-            ? { ...input, task: { ...input.task, runtime_handoff: runtimeHandoff } }
-            : input
-        },
+        rootRoute,
+        tasks: runTasks,
         abortSignal: delegationController.signal,
-        childRouteResolver: async ({
-          providerId,
-          modelId,
-          role: roleLabel,
-          parentRole,
-        }) => {
-          const routedRole = moaRoles.find((candidate) => (
-            ((providerId || modelId)
-              && (!providerId || candidate.providerId === providerId)
-              && (!modelId || candidate.model === modelId))
-            || candidate.id === roleLabel
-            || candidate.name === roleLabel
-          )) || ((!providerId && !modelId) ? parentRole : null)
-          if (!routedRole) {
-            throw new TypeError(`No configured agent role matches ${roleLabel || `${providerId}/${modelId}`}`)
-          }
-          const resolvedRole = roleLabel
-            ? { ...routedRole, name: roleLabel }
-            : { ...routedRole }
-          if (parentRole?.canWriteFiles === false) resolvedRole.canWriteFiles = false
-          return {
-            role: resolvedRole,
-            apiKey: resolveProviderApiKey(resolvedRole.providerId),
-            projectFolder,
-            agentRuntime: {
-              policy,
-              usageState,
-              stagedState,
-              stagedChanges,
-              getStopReason: () => delegationState.stopReason,
-              abortDelegation,
-              delegationId,
-              threadId,
-              turnId,
-              stepId,
-              getApiKey: resolveProviderApiKey,
-              providerRuntimeSettings: context.providerRuntimeSettings,
-              agentWriteAccessRequested: parentRole?.canWriteFiles !== false,
-              delegationDeadlineAt,
-              emitLegacy: emit,
-            },
-          }
+        // Asks to raise a used-up grant one step (Allow once, never remembered).
+        spawnStepApprover: createSpawnStepApprover(helperToolApproval, { settingStep: agentSettings.subagentStep }),
+        childRouteResolver,
+        onTaskSpawned: ({ nodeId, index }) => {
+          if (nodeId && indexes[index] !== undefined) taskIndexByNodeId.set(nodeId, indexes[index])
+        },
+        onInitialTasksSpawned: ({ runId, nodes }) => {
+          spawnedThisBatch = true
+          ;(Array.isArray(nodes) ? nodes : []).forEach((node, pos) => {
+            if (node?.nodeId && indexes[pos] !== undefined) taskIndexByNodeId.set(node.nodeId, indexes[pos])
+          })
+          noteSpawnBatch({ runId, nodes })
+        },
+        onNodeSettled: ({ runId, nodeId, conversationId, node, providerResult, subagentActivity, subagentResults }) => {
+          const taskIndex = taskIndexByNodeId.get(nodeId)
+          if (taskIndex === undefined) return
+          const settled = buildManagedOutcome({
+            task: preparedTasks[taskIndex], node, providerResult, runId,
+            conversationId: conversationId || managedRuntime.conversationRepository?.getConversationBindingForNode?.(nodeId)?.conversationId || '',
+            subagentActivity, subagentResults,
+          })
+          context.onAgentSettled?.({ runId, nodeId, agentId: settled.helperId || nodeId, agent: settled })
         },
       })
-      agentRunId = graphResult.runId
-      const childContinuations = extractRootChildContinuations(
-        managedRuntime.repository?.getRunGraph?.(agentRunId),
-      )
-      if (childContinuations.length > 0) {
-        childSynthesis = buildOrchestratorSynthesis({
-          continuations: childContinuations,
-          orchestratorIntent: cleanString(context.orchestratorIntent) || 'follow_original_request',
+      agentRunId ||= graphResult.runId
+      childContinuations.push(...extractRootChildContinuations(managedRuntime.repository?.getRunGraph?.(graphResult.runId)))
+      for (const [resultIndex, result] of graphResult.results.entries()) {
+        const taskIndex = indexes[resultIndex]
+        const conversationId = managedRuntime.conversationRepository?.getConversationBindingForNode?.(result.node?.id)?.conversationId || ''
+        agents[taskIndex] = buildManagedOutcome({
+          task: preparedTasks[taskIndex], node: result.node, providerResult: result.providerResult,
+          runId: graphResult.runId, conversationId, attemptCount: result.attemptCount,
+          subagentActivity: result.subagentActivity, subagentResults: result.subagentResults,
         })
       }
-      for (const [resultIndex, result] of graphResult.results.entries()) {
-        const taskIndex = managedTaskIndexes[resultIndex]
-        const legacy = result.providerResult?.legacyResult
-        const task = preparedTasks[taskIndex]
-        agents[taskIndex] = legacy
-          ? {
-              ...legacy,
-              managedAttemptCount: Number(result.attemptCount || 1),
-              managedRetryExhausted: (
-                Number(result.attemptCount || 1) > 1
-                && result.node?.status === 'failed'
-              ),
-            }
-          : (
-              shouldUseSequentialPattern(pattern) && result.node?.status === 'cancelled'
-                ? buildSkippedSequentialAgent(task, resolveRoleByIdentity(task, moaRoles))
-                : buildUnexpectedAgentFailure(
-                    task,
-                    new Error(result.node?.errorSummary || 'Managed agent returned no result'),
-                  )
-            )
-      }
     } catch (error) {
-      for (const taskIndex of managedTaskIndexes) {
+      for (const taskIndex of indexes) {
         if (!agents[taskIndex]) {
-          agents[taskIndex] = buildUnexpectedAgentFailure(preparedTasks[taskIndex], error)
+          agents[taskIndex] = abortSignal?.aborted
+            ? buildStoppedAgent(preparedTasks[taskIndex], resolveRoleByIdentity(preparedTasks[taskIndex], moaRoles))
+            : buildUnexpectedAgentFailure(preparedTasks[taskIndex], error)
         }
+        // A failed run keeps its ID so the turn does not start a second run for a retry.
+        if (error?.managedRunId) agents[taskIndex].managedRunId = String(error.managedRunId)
       }
+      if (!spawnedThisBatch) { spawnAccountedCount += indexes.length; finishInitialSpawnNotice() }
     }
   }
-  if (timeoutHandle) clearTimeout(timeoutHandle)
+  if (expectedSpawnCount === 0) finishInitialSpawnNotice()
+  // New helpers run concurrently in one graph, beside any continued helpers.
+  await Promise.all([
+    managedTasks.length > 0 ? runManaged(managedTasks.map((_, position) => position)) : null,
+    ...continuedTaskIndexes.map((index) => runContinuedTask(index)),
+  ])
+  if (childContinuations.length > 0) {
+    childSynthesis = buildOrchestratorSynthesis({
+      continuations: childContinuations,
+      orchestratorIntent: cleanString(context.orchestratorIntent) || 'follow_original_request',
+    })
+  }
+  abortSignal?.removeEventListener?.('abort', onParentAbort)
 
   const allStagedChanges = agents.flatMap((agent) => (
     Array.isArray(agent?.stagedChanges) ? agent.stagedChanges : []
   ))
 
   const totalUsage = agents.reduce((acc, agent) => {
-    addUsage(acc, normalizeUsage(agent?.usage))
+    const usage = normalizeUsage(agent?.usage)
+    usage.breakdown = usageBreakdown(usage, {
+      agentId: agent?.taskId, agentLabel: agent?.role, providerId: agent?.providerId, modelId: agent?.model,
+    })
+    addUsage(acc, usage)
     return acc
   }, createUsage())
 
@@ -561,11 +565,10 @@ export async function executeDelegation(tasks, moaRoles, vaultGetKey, projectFol
   const durationMs = Math.max(0, finishedAt - startedAt)
 
   let status = 'completed'
-  if (delegationState.stopReason === 'timeout') status = 'timeout'
-  else if (delegationState.stopReason === 'stale') status = 'stale'
-  else if (delegationState.stopReason === 'budget_exceeded') status = 'budget_exceeded'
+  if (abortSignal?.aborted) status = 'cancelled'
   else if (agents.some((agent) => String(agent.status || '') !== 'completed')) status = 'completed_with_errors'
 
+  const actualUsd = totalUsage.costAvailable === true ? Number(totalUsage.costUsd || 0) : null
   const envelope = {
     delegationId,
     agentRunId,
@@ -584,14 +587,10 @@ export async function executeDelegation(tasks, moaRoles, vaultGetKey, projectFol
     durationMs,
     policy,
     usage: totalUsage,
-    riskTier,
-    strategy,
-    pattern,
     estimatedTokens,
     actualTokens: Number(totalUsage.totalTokens || 0),
     estimatedUsd,
-    actualUsd: null,
-    costDecision,
+    actualUsd,
     summary,
     agents,
     ...(childSynthesis ? { childSynthesis } : {}),
@@ -610,14 +609,10 @@ export async function executeDelegation(tasks, moaRoles, vaultGetKey, projectFol
       taskCount: envelope.taskCount,
       summary,
       usage: totalUsage,
-      riskTier,
-      strategy,
-      pattern,
       estimatedTokens,
       actualTokens: Number(totalUsage.totalTokens || 0),
       estimatedUsd,
-      actualUsd: null,
-      costDecision,
+      actualUsd,
       results: agents,
       startedAt,
       finishedAt,

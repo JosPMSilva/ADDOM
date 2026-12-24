@@ -1,3 +1,5 @@
+import { outputLimitMetadata } from '../../common/chat/output-limit-stop.mjs'
+import { isNativeToolPart } from '../chat/native-tool-capture.mjs'
 import { appendEvent, touchProjectUsageByThread } from '../workspace/workspace-store.mjs'
 import {
   finalizeOpenAIBackgroundJob,
@@ -10,9 +12,10 @@ import {
   upsertOpenAIThreadState,
 } from './openai-thread-state-service.mjs'
 import { resolveAssistantPhaseForTurn } from '../chat/assistant-phase-policy.mjs'
-import { applyCompactionDiagnostics } from '../../common/chat/compaction-diagnostics.mjs'
-import { COMPACTION_MODES } from '../chat/continuity/compaction-mode-contract.mjs'
-import { resolveOpenAIRequestContextCompaction } from './openai-request-context-compaction.mjs'
+import { buildChatUsagePayload } from '../chat/chat-usage-payload.mjs'
+import { normalizeUsage } from './ai-provider-stream-utils.mjs'
+import { getDb } from '../memory/db.mjs'
+import { buildAssistantHistoryParts } from './ai-provider.mjs'
 
 function now() {
   return Date.now()
@@ -35,7 +38,7 @@ function appendThreadEvent(threadId, payload = {}) {
   const normalizedThreadId = normalizeId(threadId)
   if (!normalizedThreadId) return
   try {
-    appendEvent(normalizedThreadId, payload)
+    return appendEvent(normalizedThreadId, payload)
   } catch {
     // Best-effort only.
   }
@@ -52,12 +55,6 @@ function buildRecoveredOpenAIContinuityStatusPayload({
   const requestContextUsed = resultSummary.requestContextUsed && typeof resultSummary.requestContextUsed === 'object'
     ? resultSummary.requestContextUsed
     : null
-  const requestCompaction = resolveOpenAIRequestContextCompaction(requestContextUsed)
-  const compactionStrategy = String(requestCompaction.requestedCompactionMode || COMPACTION_MODES.NONE)
-  const serverSideCompactionThresholdTokens = Number(requestCompaction.providerTruncationThresholdTokens || 0) || 0
-  const autoCompactionIds = Array.isArray(payload?.providerResponseMeta?.autoCompactionIds)
-    ? payload.providerResponseMeta.autoCompactionIds.map((value) => normalizeId(value)).filter(Boolean)
-    : []
   return {
     threadId: persisted?.threadId,
     turnId: normalizeId(resultSummary.turnId),
@@ -73,16 +70,6 @@ function buildRecoveredOpenAIContinuityStatusPayload({
     cachedTokens: Number(payload?.providerResponseMeta?.cachedTokens || 0) || 0,
     previousResponseIdUsed: normalizeId(requestContextUsed?.previousResponseId),
     chainInvalidReason: normalizeId(chainInvalidReason),
-    compactionStrategy,
-    serverSideCompactionEnabled: (
-      compactionStrategy === COMPACTION_MODES.PROVIDER_TRUNCATION
-      || serverSideCompactionThresholdTokens > 0
-    ),
-    serverSideCompactionThresholdTokens,
-    autoCompactionApplied: payload?.providerResponseMeta?.autoCompactionApplied === true,
-    autoCompactionIds,
-    lastCompactionId: autoCompactionIds[0] || '',
-    ...applyCompactionDiagnostics({}, requestCompaction),
   }
 }
 
@@ -98,6 +85,12 @@ export function finalizeRecoveredOpenAIBackgroundJobSuccess({
     providerId: 'openai',
     modelId: persisted.model,
   })
+  const providerHistoryParts = payload.providerReasoningParts?.length
+    ? buildAssistantHistoryParts(String(payload?.text || ''), {
+      providerReasoningParts: payload.providerReasoningParts,
+      includeReasoningPart: false,
+    }) : null
+  const limitMeta = outputLimitMetadata(payload.stopReason)
   const delivery = resolveOpenAIBackgroundJobDeliveryState({
     threadId: persisted.threadId,
     turnId,
@@ -171,12 +164,14 @@ export function finalizeRecoveredOpenAIBackgroundJobSuccess({
         responseId: normalizeId(payload?.providerResponseMeta?.responseId || persisted.remoteResponseId),
         model: persisted.model,
         totalTokens: Number(payload?.usage?.totalTokens || 0) || 0,
+        ...limitMeta,
         recovered: true,
       },
     })
   }
+  let assistantSourceEventId = null
   if (!delivery.assistantMessageExists) {
-    appendThreadEvent(persisted.threadId, {
+    const assistantEvent = appendThreadEvent(persisted.threadId, {
       kind: 'assistant_message',
       turnId,
       role: 'assistant',
@@ -185,10 +180,13 @@ export function finalizeRecoveredOpenAIBackgroundJobSuccess({
         providerId: 'openai',
         model: persisted.model,
         stopReason: normalizeId(payload?.stopReason || 'stop'),
+        ...limitMeta,
         recoveredBackgroundJob: true,
         phase: assistantPhase,
+        ...(providerHistoryParts ? { providerHistoryParts } : {}),
       },
     })
+    assistantSourceEventId = assistantEvent?.eventId
   }
   if (String(payload?.reasoning || '').trim()) {
     appendThreadEvent(persisted.threadId, {
@@ -201,25 +199,33 @@ export function finalizeRecoveredOpenAIBackgroundJobSuccess({
         turnId,
         providerId: 'openai',
         model: persisted.model,
-        full: String(payload.reasoning || '').trim(),
+        current: String(payload.reasoning || '').trim(),
       },
     })
   }
-  if (Number(payload?.usage?.totalTokens || 0) > 0) {
+  const recoveredUsage = normalizeUsage(payload?.usage)
+  const usageAlreadyDelivered = getDb().prepare(`
+    SELECT 1 FROM chat_events WHERE thread_id = ? AND turn_id = ? AND kind = 'chat_usage'
+      AND json_extract(meta_json, '$.source') = 'openai_background_recovery' LIMIT 1
+  `).get(persisted.threadId, turnId)
+  if (recoveredUsage && !usageAlreadyDelivered) {
+    const usagePayload = {
+      ...buildChatUsagePayload({
+        threadId: persisted.threadId, turnId, providerId: 'openai', model: persisted.model,
+        authMethod: 'api_key', usage: { ...recoveredUsage, webSearchCalls: payload.usage?.webSearchCalls }, providerResponseMeta: payload.providerResponseMeta,
+        round: persisted.resultSummary?.round || 1,
+        sourceOverride: 'openai_background_recovery', usagePlane: 'provider_request_spend',
+      }),
+      spendOnly: true,
+    }
     appendThreadEvent(persisted.threadId, {
       kind: 'chat_usage',
       turnId,
       role: 'system',
       content: '',
-      meta: {
-        threadId: persisted.threadId,
-        turnId,
-        source: 'openai_background_recovery',
-        providerId: 'openai',
-        model: persisted.model,
-        usage: payload.usage,
-      },
+      meta: usagePayload,
     })
+    emitBackgroundEvent(broadcast, 'chat:usage', usagePayload)
   }
   const continuityStatusPayload = buildRecoveredOpenAIContinuityStatusPayload({
     persisted,
@@ -236,7 +242,7 @@ export function finalizeRecoveredOpenAIBackgroundJobSuccess({
     meta: continuityStatusPayload,
   })
   try {
-    touchProjectUsageByThread(persisted.threadId, 'openai', persisted.model)
+    touchProjectUsageByThread(persisted.threadId, 'openai', persisted.model, { keepThreadRoute: true })
   } catch {
     // Best-effort only.
   }
@@ -268,6 +274,9 @@ export function finalizeRecoveredOpenAIBackgroundJobSuccess({
     providerId: 'openai',
     model: persisted.model,
     full: String(payload?.text || ''),
+    ...(Number.isSafeInteger(assistantSourceEventId) && assistantSourceEventId > 0 ? { sourceEventId: assistantSourceEventId } : {}),
+    ...limitMeta,
+    ...(providerHistoryParts ? { providerHistoryParts: providerHistoryParts.filter(part => !isNativeToolPart(part)) } : {}),
     reasoning: String(payload?.reasoning || ''),
     reasoningTokens: Number(payload?.usage?.reasoningTokens || 0) || 0,
     usage: payload?.usage || null,

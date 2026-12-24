@@ -1,7 +1,7 @@
 import React from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
-import { requestAppConfirm } from '../../store/useAppStore.js'
+import useAppStore, { requestAppConfirm } from '../../store/useAppStore.js'
 import useChatStore from '../../store/useChatStore.js'
 import useEditorStore from '../../store/useEditorStore.js'
 import useTerminalStore from '../../store/useTerminalStore.js'
@@ -9,23 +9,22 @@ import useToolStore from '../../store/useToolStore.js'
 import useWorkspaceStore from '../../store/useWorkspaceStore.js'
 import ChatTerminalDockBrowser from './ChatTerminalDockBrowser.jsx'
 import { buildBrowserSessionEntries } from './chat-terminal-dock-browser-entries.mjs'
-import ChatTerminalGlobalIndicator from './ChatTerminalDockGlobalIndicator.jsx'
 import { PendingApprovalViewport } from './ChatTerminalDockPendingApproval.jsx'
 import ChatTerminalDockTitleArea from './ChatTerminalDockTitleArea.jsx'
 import ChatTerminalDockToolbar from './ChatTerminalDockToolbar.jsx'
+import Icon from '../ui/Icon.jsx'
 import {
   buildTerminalDockBrowserEntryLabels,
   buildTerminalDockLabels,
 } from './chat-terminal-dock-labels.mjs'
+import { resolveTerminalDockControlState, resolveTerminalDockInput } from './chat-terminal-dock-control-state.mjs'
 import { getTerminalShellChoices } from './chat-terminal-shell-choices.mjs'
 import {
+  assignDockTabNumbers,
   asTrimmedString,
   buildDisambiguatedTabLabel,
   dirnameFromPath,
-  getArchiveSaveActionState,
   getDockPanelDomId,
-  getDockTabDomId,
-  getPendingTabLabel,
   getSelectedTabDetail,
   getSessionTabLabel,
   getTabPriority,
@@ -34,10 +33,6 @@ import {
 } from './chat-terminal-dock-utils.mjs'
 import TerminalStatusBanner from '../terminal/TerminalStatusBanner.jsx'
 import TerminalViewport from '../terminal/TerminalViewport.jsx'
-
-const MIN_DOCK_HEIGHT = 180
-const MAX_DOCK_HEIGHT = 520
-const DEFAULT_DOCK_HEIGHT = 260
 
 function DockAnnouncement({ message = '' }) {
   return (
@@ -50,8 +45,11 @@ function DockAnnouncement({ message = '' }) {
 function useDockTabs(activeThreadId, labels) {
   const sessions = useTerminalStore(useShallow((state) => state.getSessions?.() || []))
   const pendingApprovals = useToolStore(useShallow((state) => state.getPendingListForThread(activeThreadId)))
+  const tabNumbersRef = React.useRef(new Map())
+  // Oldest first, so tabs read in the order they were opened.
   const liveTabs = (Array.isArray(sessions) ? sessions : [])
     .filter((session) => asTrimmedString(session?.threadId) === asTrimmedString(activeThreadId))
+    .sort((left, right) => Number(left.createdAt || 0) - Number(right.createdAt || 0))
     .map((session) => ({
       id: session.id,
       key: `session:${session.id}`,
@@ -64,11 +62,12 @@ function useDockTabs(activeThreadId, labels) {
     .map((approval) => ({
       id: `approval:${approval.approvalId}`,
       key: `approval:${approval.approvalId}`,
-      baseLabel: getPendingTabLabel(approval, { labels }),
+      baseLabel: labels.approval,
       kind: 'pending',
       approval,
     }))
   const mergedTabs = [...pendingTabs, ...liveTabs]
+  tabNumbersRef.current = assignDockTabNumbers(tabNumbersRef.current, mergedTabs, { labels })
   const countsByBaseLabel = new Map()
   for (const tab of mergedTabs) {
     const baseLabel = asTrimmedString(tab.baseLabel) || labels.terminal
@@ -81,28 +80,29 @@ function useDockTabs(activeThreadId, labels) {
     seenByBaseLabel.set(baseLabel, duplicateIndex + 1)
     return {
       ...tab,
-      label: buildDisambiguatedTabLabel(baseLabel, tab, duplicateIndex, Number(countsByBaseLabel.get(baseLabel) || 0), { labels }),
+      label: buildDisambiguatedTabLabel(baseLabel, { ...tab, tabNumber: tabNumbersRef.current.get(tab.key)?.number }, duplicateIndex, Number(countsByBaseLabel.get(baseLabel) || 0), { labels }),
     }
   })
 }
 
+const noopResizeSession = () => {}
+
 function ChatTerminalDockInner({
   activeThreadId = '',
   projectFolder = '',
-  permissionMode = '',
+  shown = true,
 }) {
   const { t } = useRendererTranslation(['core'])
   const labels = React.useMemo(() => buildTerminalDockLabels(t), [t])
+  // Sessions change with every output chunk; translating these labels each time blocks the window.
+  const browserEntryLabels = React.useMemo(() => buildTerminalDockBrowserEntryLabels(t, labels), [labels, t])
   const tabs = useDockTabs(activeThreadId, labels)
   const {
     runtimeHealth,
-    hydratedProjectFolder,
-    hydratedPermissionMode,
     sessions,
     activeSessionId,
     activeArchivedSessionId,
     archivedSessions,
-    archiveMemoryActionPendingBySessionId,
     archiveDeletePendingBySessionId,
     actionError,
     actionNotice,
@@ -118,27 +118,22 @@ function ChatTerminalDockInner({
     switchThreadSession,
     requestSessionSurfaceFocus,
     requestViewportFocus,
-    setActiveSessionId,
+    claimViewportFocus,
+setActiveSessionId,
     ensureSessionConnected,
-    hydratePanel,
     openThreadTerminal,
     openNewThreadTerminal,
     selectArchivedSession,
-    saveArchivedSessionToMemory,
     deleteArchivedSession,
     writeInput,
     resizeSession,
     setViewportMetricsForMode,
-    recordTelemetryEvent,
   } = useTerminalStore(useShallow((state) => ({
     runtimeHealth: state.runtimeHealth,
-    hydratedProjectFolder: state.hydratedProjectFolder,
-    hydratedPermissionMode: state.hydratedPermissionMode,
     sessions: state.getSessions?.() || [],
     activeSessionId: state.activeSessionId,
     activeArchivedSessionId: state.activeArchivedSessionId,
     archivedSessions: state.getArchivedSessions?.() || [],
-    archiveMemoryActionPendingBySessionId: state.archiveMemoryActionPendingBySessionId,
     archiveDeletePendingBySessionId: state.archiveDeletePendingBySessionId,
     actionError: state.actionError,
     actionNotice: state.actionNotice,
@@ -154,18 +149,16 @@ function ChatTerminalDockInner({
     switchThreadSession: state.switchThreadSession,
     requestSessionSurfaceFocus: state.requestSessionSurfaceFocus,
     requestViewportFocus: state.requestViewportFocus,
+    claimViewportFocus: state.claimViewportFocus,
     setActiveSessionId: state.setActiveSessionId,
     ensureSessionConnected: state.ensureSessionConnected,
-    hydratePanel: state.hydratePanel,
     openThreadTerminal: state.openThreadTerminal,
     openNewThreadTerminal: state.openNewThreadTerminal,
     selectArchivedSession: state.selectArchivedSession,
-    saveArchivedSessionToMemory: state.saveArchivedSessionToMemory,
     deleteArchivedSession: state.deleteArchivedSession,
     writeInput: state.writeInput,
     resizeSession: state.resizeSession,
     setViewportMetricsForMode: state.setViewportMetricsForMode,
-    recordTelemetryEvent: state.recordTelemetryEvent,
   })))
   const terminalDock = useChatStore(useShallow((state) => state.getThreadState(activeThreadId)?.terminalDock || {}))
   const setTerminalDockState = useChatStore((state) => state.setTerminalDockState)
@@ -179,7 +172,6 @@ function ChatTerminalDockInner({
   }))
   const [pendingTakeoverSessionId, setPendingTakeoverSessionId] = React.useState('')
   const [announcement, setAnnouncement] = React.useState('')
-  const [dragState, setDragState] = React.useState(null)
 
   const selectedTabId = asTrimmedString(terminalDock?.selectedTabId)
   const selectedLiveSessionId = tabs.some((tab) => tab.kind === 'session' && tab.id === activeSessionId)
@@ -189,71 +181,26 @@ function ChatTerminalDockInner({
   const selectedTab = tabs.find((tab) => tab.id === resolvedSelectedTabId) || tabs[0] || null
   const selectedSession = selectedTab?.kind === 'session' ? selectedTab.session : null
   const showTabs = tabs.length > 1
-  const dockHeight = Number(terminalDock?.height || DEFAULT_DOCK_HEIGHT) || DEFAULT_DOCK_HEIGHT
-  const collapsed = terminalDock?.collapsed === true
+  const hasThreadSession = tabs.some((tab) => tab.kind === 'session')
   const browserOpen = terminalDock?.browserOpen === true
   const browserSection = asTrimmedString(terminalDock?.browserSection) || 'current_thread'
   const browserSelectionSessionId = asTrimmedString(terminalDock?.browserSelectionSessionId)
   const runtimeStatus = asTrimmedString(runtimeHealth?.status).toLowerCase()
 
   React.useEffect(() => {
-    if (!projectFolder) return
-    const needsHydration = (
-      runtimeStatus === 'idle'
-      || asTrimmedString(hydratedProjectFolder) !== asTrimmedString(projectFolder)
-      || asTrimmedString(hydratedPermissionMode) !== asTrimmedString(permissionMode)
-    )
-    if (!needsHydration) return
-    void hydratePanel({ projectFolder, permissionMode })
-  }, [
-    hydratePanel,
-    hydratedPermissionMode,
-    hydratedProjectFolder,
-    permissionMode,
-    projectFolder,
-    runtimeStatus,
-  ])
-
-  React.useEffect(() => {
-    if (!selectedSession?.id) return
+    if (!shown || !selectedSession?.id) return
     void ensureSessionConnected(selectedSession.id)
-  }, [ensureSessionConnected, selectedSession?.id])
-
-  React.useEffect(() => {
-    if (!dragState) return undefined
-    const onPointerMove = (event) => {
-      const delta = Number(dragState.startY || 0) - Number(event.clientY || 0)
-      const nextHeight = Math.max(MIN_DOCK_HEIGHT, Math.min(MAX_DOCK_HEIGHT, Number(dragState.startHeight || DEFAULT_DOCK_HEIGHT) + delta))
-      setTerminalDockState({ height: nextHeight }, { threadId: activeThreadId })
-    }
-    const onPointerUp = () => setDragState(null)
-    window.addEventListener('pointermove', onPointerMove)
-    window.addEventListener('pointerup', onPointerUp, { once: true })
-    return () => {
-      window.removeEventListener('pointermove', onPointerMove)
-      window.removeEventListener('pointerup', onPointerUp)
-    }
-  }, [activeThreadId, dragState, setTerminalDockState])
+  }, [ensureSessionConnected, selectedSession?.id, shown])
 
   const handleSelectTab = React.useCallback((tab) => {
     if (!tab) return
-    setTerminalDockState({ collapsed: false }, { threadId: activeThreadId })
     setTerminalDockSelectedTab(tab.id, { threadId: activeThreadId })
     if (tab.kind === 'session') {
       setActiveSessionId(tab.id)
       void requestSessionSurfaceFocus(tab.id, 'chat_dock')
       requestViewportFocus('chat_terminal_compact')
     }
-  }, [activeThreadId, requestSessionSurfaceFocus, requestViewportFocus, setActiveSessionId, setTerminalDockSelectedTab, setTerminalDockState])
-
-  const handleResizeKeyDown = React.useCallback((event) => {
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-    event.preventDefault()
-    const delta = event.key === 'ArrowUp' ? 24 : -24
-    setTerminalDockState({
-      height: Math.max(MIN_DOCK_HEIGHT, Math.min(MAX_DOCK_HEIGHT, dockHeight + delta)),
-    }, { threadId: activeThreadId })
-  }, [activeThreadId, dockHeight, setTerminalDockState])
+  }, [activeThreadId, requestSessionSurfaceFocus, requestViewportFocus, setActiveSessionId, setTerminalDockSelectedTab])
 
   const confirmTakeover = React.useCallback(async () => {
     if (!selectedSession?.id) return
@@ -267,8 +214,9 @@ function ChatTerminalDockInner({
 
   const handleViewportInput = React.useCallback(async (sessionId, data) => {
     const session = selectedSession && selectedSession.id === sessionId ? selectedSession : null
-    if (!session) return false
-    if (session.controlOwner !== 'user') {
+    const action = resolveTerminalDockInput(session, data)
+    if (action === 'drop') return false
+    if (action === 'takeover') {
       setPendingTakeoverSessionId(sessionId)
       setAnnouncement(labels.takeoverRequiredAnnouncement)
       return false
@@ -279,8 +227,20 @@ function ChatTerminalDockInner({
   const handleClose = React.useCallback(async (sessionId = '') => {
     const targetSessionId = asTrimmedString(sessionId || selectedSession?.id)
     if (!targetSessionId) return
-    await closeSession(targetSessionId)
-  }, [closeSession, selectedSession])
+    const closed = await closeSession(targetSessionId)
+    if (closed) {
+      const remaining = useTerminalStore.getState().sessions.filter((session) => (
+        session.threadId === activeThreadId && session.id !== targetSessionId && session.status === 'running'
+      ))
+      const nextSession = remaining.find((session) => session.id === selectedSession?.id) || remaining[0]
+      if (nextSession) {
+        setTerminalDockSelectedTab(nextSession.id, { threadId: activeThreadId })
+        setActiveSessionId(nextSession.id)
+        requestViewportFocus('chat_terminal_compact')
+      } else useAppStore.getState().emitCommandPaletteEvent('chat.focusComposer')
+    }
+    return closed
+  }, [activeThreadId, closeSession, requestViewportFocus, selectedSession, setActiveSessionId, setTerminalDockSelectedTab])
 
   const handleTerminate = React.useCallback(async () => {
     if (!selectedSession?.id) return
@@ -308,8 +268,8 @@ function ChatTerminalDockInner({
     archivedSessions,
     threads,
     activeThreadId,
-    labels: buildTerminalDockBrowserEntryLabels(t, labels),
-  }), [activeThreadId, archivedSessions, labels, sessions, tabs, t, threads])
+    labels: browserEntryLabels,
+  }), [activeThreadId, archivedSessions, browserEntryLabels, sessions, tabs, threads])
 
   const browserSections = React.useMemo(() => ([
     { key: 'current_thread', label: labels.currentThread, count: currentThreadBrowserEntries.length },
@@ -342,22 +302,12 @@ function ChatTerminalDockInner({
     || selectedBrowserEntry?.approval?.threadId,
   )
   const showBrowserOpenThreadAction = !!selectedBrowserThreadId && selectedBrowserThreadId !== asTrimmedString(activeThreadId)
-  const hasDockContent = (
-    tabs.length > 0
-    || browserOpen
-    || otherLiveBrowserEntries.length > 0
-    || historyBrowserEntries.length > 0
-    || runtimeStatus !== 'supported'
-    || !!actionError
-  )
-
   const handleToggleBrowser = React.useCallback((nextOpen) => {
     const shouldOpen = nextOpen !== undefined ? nextOpen === true : browserOpen !== true
     const nextSection = browserSection || 'current_thread'
     const nextEntries = browserEntriesBySection[nextSection] || []
     const nextSelectionId = asTrimmedString(nextEntries[0]?.selectionId)
     setTerminalDockState({
-      collapsed: shouldOpen ? false : collapsed,
       browserOpen: shouldOpen,
       browserSection: nextSection,
       browserSelectionSessionId: shouldOpen
@@ -370,7 +320,6 @@ function ChatTerminalDockInner({
     browserOpen,
     browserSection,
     browserSelectionSessionId,
-    collapsed,
     setTerminalDockState,
   ])
 
@@ -382,7 +331,6 @@ function ChatTerminalDockInner({
       browserOpen: true,
       browserSection: nextSection,
       browserSelectionSessionId: nextSelectionId,
-      collapsed: false,
     }, { threadId: activeThreadId })
   }, [activeThreadId, browserEntriesBySection, setTerminalDockState])
 
@@ -392,7 +340,6 @@ function ChatTerminalDockInner({
       browserOpen: true,
       browserSection: entry.section,
       browserSelectionSessionId: entry.selectionId,
-      collapsed: false,
     }, { threadId: activeThreadId })
     if (entry.section === 'current_thread' && entry.kind === 'session' && entry.session?.id) {
       setTerminalDockSelectedTab(entry.session.id, { threadId: activeThreadId })
@@ -447,17 +394,17 @@ function ChatTerminalDockInner({
 
   const handleOpenTerminal = React.useCallback(async () => {
     if (!activeThreadId || !projectFolder) return
-    await openThreadTerminal({
+    const openTerminal = hasThreadSession ? openNewThreadTerminal : openThreadTerminal
+    await openTerminal({
       threadId: activeThreadId,
       projectFolder,
-      permissionMode,
       launchContext: {
         editorCwd,
         sessionCwd: selectedSession?.cwd,
       },
       telemetrySource: 'chat_terminal_dock',
     })
-  }, [activeThreadId, editorCwd, openThreadTerminal, permissionMode, projectFolder, selectedSession?.cwd])
+  }, [activeThreadId, editorCwd, hasThreadSession, openNewThreadTerminal, openThreadTerminal, projectFolder, selectedSession?.cwd])
 
   const handleOpenNewTerminal = React.useCallback(async ({
     cwd = '',
@@ -470,14 +417,13 @@ function ChatTerminalDockInner({
       projectFolder,
       cwd: asTrimmedString(cwd),
       shell,
-      permissionMode,
       launchContext: {
         editorCwd,
         sessionCwd: selectedSession?.cwd,
       },
       telemetrySource,
     })
-  }, [activeThreadId, editorCwd, openNewThreadTerminal, permissionMode, projectFolder, selectedSession?.cwd])
+  }, [activeThreadId, editorCwd, openNewThreadTerminal, projectFolder, selectedSession?.cwd])
 
   const handleRenameSession = React.useCallback(async (nextTitle = '') => {
     if (!selectedSession?.id) return
@@ -489,9 +435,8 @@ function ChatTerminalDockInner({
     await duplicateSession(selectedSession.id, {
       threadId: activeThreadId,
       projectFolder,
-      permissionMode,
     })
-  }, [activeThreadId, duplicateSession, permissionMode, projectFolder, selectedSession?.id])
+  }, [activeThreadId, duplicateSession, projectFolder, selectedSession?.id])
 
   const handleSwitchSession = React.useCallback(async (direction = 'next') => {
     await switchThreadSession({
@@ -520,15 +465,26 @@ function ChatTerminalDockInner({
     selectedBrowserSession?.id,
   ])
 
-  if (!hasDockContent) return null
-  if (collapsed) return null
-
-  const rawOutput = selectedSession?.id
-    ? String(rawOutputBySessionId?.[selectedSession.id]?.rawOutput || '')
-    : ''
+  const outputState = selectedSession?.id ? rawOutputBySessionId?.[selectedSession.id] || null : null
+  const rawOutput = String(outputState?.rawOutput || '')
   const outputTruncated = selectedSession?.id
     ? rawOutputBySessionId?.[selectedSession.id]?.truncated === true
     : false
+  // When parked in another thread/project, freeze the mounted viewport state so xterm stays alive.
+  const frozenViewportRef = React.useRef(null)
+  if (shown) {
+    frozenViewportRef.current = selectedSession
+      ? { runtimeHealth, runtimeStatus, selectedTab, selectedSession, outputState, rawOutput, outputTruncated }
+      : null
+  }
+  const frozen = !shown && frozenViewportRef.current?.selectedSession ? frozenViewportRef.current : null
+  const renderedRuntimeHealth = frozen ? frozen.runtimeHealth : runtimeHealth
+  const renderedRuntimeStatus = frozen ? frozen.runtimeStatus : runtimeStatus
+  const renderedSelectedTab = frozen ? frozen.selectedTab : selectedTab
+  const renderedSelectedSession = frozen ? frozen.selectedSession : selectedSession
+  const renderedOutputState = frozen ? frozen.outputState : outputState
+  const renderedRawOutput = frozen ? frozen.rawOutput : rawOutput
+  const renderedOutputTruncated = frozen ? frozen.outputTruncated : outputTruncated
   const stateLabel = getTabStateLabel(selectedTab, { labels })
   const priority = getTabPriority(selectedTab)
   const selectedPanelId = selectedTab ? getDockPanelDomId(selectedTab.id) : undefined
@@ -538,83 +494,35 @@ function ChatTerminalDockInner({
       : (selectedTab?.baseLabel || selectedTab?.label),
   ) || labels.terminal
   const selectedIdentityDetail = getSelectedTabDetail(selectedTab)
-  const sessionOwnedByUser = selectedSession?.takeoverState === 'user_takeover' || selectedSession?.controlOwner === 'user'
-  const sessionOwnedByModel = selectedSession?.controlOwner === 'model'
-  const pendingTakeover = pendingTakeoverSessionId === selectedSession?.id
-  const lifecycleState = asTrimmedString(selectedSession?.lifecycleState || selectedSession?.status).toLowerCase()
-  const controlActionsBlocked = !!selectedSession && (
-    selectedSession?.approvalState === 'denied'
-    || asTrimmedString(selectedSession?.failureReason).length > 0
-    || ['closing', 'ended', 'exited', 'closed'].includes(lifecycleState)
-  )
-  const showHandBackAction = !!selectedSession && sessionOwnedByUser && !controlActionsBlocked
-  const showTakeOverAction = !!selectedSession && sessionOwnedByModel && !controlActionsBlocked
-  const controlBoundaryMessage = sessionOwnedByModel
-    ? labels.aiControlsShell
-    : (sessionOwnedByUser ? labels.userControlsShell : '')
-  const canExplainControlState = (
-    !!selectedSession
-    && (
-      showTakeOverAction
-      || showHandBackAction
-      || selectedSession?.pendingAiControlRequest === true
-      || pendingTakeover
-    )
-  )
-  const controlDetailMessage = pendingTakeover
-    ? labels.typingBlockedUntilTakeover
-    : (selectedSession?.pendingAiControlRequest === true
-        ? labels.aiWaitingForUser
-        : controlBoundaryMessage)
-  const resolvedActionNotice = actionNotice || (
-    sessionOwnedByUser
-      ? {
-          tone: 'success',
-          message: 'Takeover active. Keyboard input now goes to this session.',
-        }
-      : null
-  )
+  const {
+    pendingTakeover,
+    showHandBackAction,
+    showTakeOverAction,
+    canExplainControlState,
+    controlDetailMessage,
+    sessionOpenedByUser,
+    resolvedActionNotice,
+  } = resolveTerminalDockControlState({ selectedSession, pendingTakeoverSessionId, actionNotice, labels })
   const showCompactSessionChrome = !browserOpen && !!selectedTab
-  const browserHeight = Math.max(dockHeight, 360)
-  const selectedBrowserRawOutput = selectedBrowserSession?.id
-    ? String(rawOutputBySessionId?.[selectedBrowserSession.id]?.rawOutput || '')
-    : ''
+  const selectedBrowserOutputState = selectedBrowserSession?.id ? rawOutputBySessionId?.[selectedBrowserSession.id] || null : null
+  const selectedBrowserRawOutput = String(selectedBrowserOutputState?.rawOutput || '')
   const selectedBrowserOutputTruncated = selectedBrowserSession?.id
     ? rawOutputBySessionId?.[selectedBrowserSession.id]?.truncated === true
     : (selectedArchivedBrowserSession?.outputTruncated === true)
-  const archiveSaveAction = getArchiveSaveActionState(
-    selectedArchivedBrowserSession,
-    archiveMemoryActionPendingBySessionId?.[selectedArchivedBrowserSession?.sessionId] === true,
-  )
   const shellChoices = getTerminalShellChoices(runtimeHealth)
 
   return (
+    // The thread's terminal fills its side panel area; the panel's divider and width set its size.
     <section
-      className="mt-2 overflow-visible rounded-t-xl bg-surface-panel shadow-[0_-8px_28px_rgb(var(--theme-shadow-rgb)_/_0.22)]"
+      className="@container flex h-full min-h-0 flex-col bg-surface"
       data-ui="chat-terminal-dock"
     >
       <DockAnnouncement message={announcement} />
-      <div className="relative px-3 pb-2 pt-2.5">
-        <div
-          role="separator"
-          tabIndex={0}
-          aria-label={labels.resizeDock}
-          aria-orientation="horizontal"
-          onKeyDown={handleResizeKeyDown}
-          onPointerDown={(event) => {
-            setDragState({
-              startY: Number(event.clientY || 0),
-              startHeight: dockHeight,
-            })
-          }}
-          className="group absolute inset-x-0 top-0 z-10 mx-auto flex h-3 w-full max-w-md cursor-row-resize touch-none items-start justify-center"
-        >
-          <div aria-hidden="true" className="mt-[2px] h-[3px] w-12 rounded-full bg-surface-border/40 transition-colors group-hover:bg-text-tertiary/60" />
-        </div>
-        <div className="relative z-20 flex items-start justify-between gap-3">
+      {/* The panel header's padding, so this row's buttons sit in the same columns as the header's. */}
+      <div className="relative shrink-0 py-2 pl-3 pr-2" data-ui="chat-terminal-dock-header">
+        <div className="relative z-20 flex min-w-0 flex-1 items-center justify-between gap-3">
           <ChatTerminalDockTitleArea
             browserOpen={browserOpen}
-            browserSection={browserSection}
             labels={labels}
             selectedTab={selectedTab}
             showTabs={showTabs}
@@ -623,12 +531,14 @@ function ChatTerminalDockInner({
             selectedIdentityLabel={selectedIdentityLabel}
             selectedIdentityDetail={selectedIdentityDetail}
             onSelectTab={handleSelectTab}
+            onBackToDock={() => handleToggleBrowser(false)}
+            onCloseTab={handleClose}
           />
           <ChatTerminalDockToolbar
             activeThreadId={activeThreadId}
             browserOpen={browserOpen}
             canExplainControlState={canExplainControlState}
-            collapsed={collapsed}
+            hasThreadSession={hasThreadSession}
             controlDetailMessage={controlDetailMessage}
             labels={labels}
             pendingTakeover={pendingTakeover}
@@ -637,19 +547,13 @@ function ChatTerminalDockInner({
             selectedSession={selectedSession}
             showCompactSessionChrome={showCompactSessionChrome}
             showHandBackAction={showHandBackAction}
+            sessionOpenedByUser={sessionOpenedByUser}
             showTakeOverAction={showTakeOverAction}
             stateLabel={stateLabel}
             onCloseSession={handleClose}
             onConfirmTakeover={confirmTakeover}
             onDuplicateSession={handleDuplicateSession}
             onHandBackSession={(sessionId) => handBackSession(sessionId)}
-            onHideTerminal={() => {
-              setTerminalDockState({ collapsed: true }, { threadId: activeThreadId })
-              recordTelemetryEvent('dock_visibility', {
-                threadId: activeThreadId,
-                collapsed: true,
-              })
-            }}
             onInterruptSession={(sessionId) => interruptSession(sessionId)}
             onOpenTerminal={handleOpenTerminal}
             onOpenTerminalAtEditorCwd={editorCwd ? () => handleOpenNewTerminal({
@@ -672,120 +576,123 @@ function ChatTerminalDockInner({
             onRenameSession={handleRenameSession}
             onTerminateSession={handleTerminate}
             onToggleBrowser={handleToggleBrowser}
-            onToggleCollapsed={(nextCollapsed) => setTerminalDockState({ collapsed: nextCollapsed }, { threadId: activeThreadId })}
             shellChoices={shellChoices}
           />
         </div>
       </div>
 
-      {!collapsed && (
-        <div
-          style={{ height: `${browserOpen ? browserHeight : dockHeight}px` }}
-          className="min-h-0"
-        >
-          {browserOpen ? (
-            <ChatTerminalDockBrowser
-              runtimeHealth={runtimeHealth}
-              runtimeStatus={runtimeStatus}
-              actionError={actionError}
-              actionNotice={actionNotice}
-              browserHeight={browserHeight}
-              browserSections={browserSections}
-              browserSection={browserSection}
-              browserSectionEntries={browserSectionEntries}
-              resolvedBrowserSelectionId={resolvedBrowserSelectionId}
-              onSelectBrowserSection={handleSelectBrowserSection}
-              onSelectBrowserEntry={handleSelectBrowserEntry}
-              selectedBrowserEntry={selectedBrowserEntry}
-              selectedBrowserThreadId={selectedBrowserThreadId}
-              selectedBrowserSession={selectedBrowserSession}
-              selectedArchivedBrowserSession={selectedArchivedBrowserSession}
-              selectedBrowserRawOutput={selectedBrowserRawOutput}
-              selectedBrowserOutputTruncated={selectedBrowserOutputTruncated}
-              threads={threads}
-              showBrowserOpenThreadAction={showBrowserOpenThreadAction}
-              onOpenOwningThread={handleOpenOwningThread}
-              archiveSaveAction={archiveSaveAction}
-              saveArchivedSessionToMemory={saveArchivedSessionToMemory}
-              archiveDeletePendingBySessionId={archiveDeletePendingBySessionId}
-              onDeleteArchivedBrowserSession={handleDeleteArchivedBrowserSession}
-              focusRequestKeyByMode={focusRequestKeyByMode}
-              onViewportInput={handleViewportInput}
-              onResizeSession={resizeSession}
-              onRequestSessionSurfaceFocus={requestSessionSurfaceFocus}
-              onSetViewportMetricsForMode={setViewportMetricsForMode}
-              onOpenNewTerminal={handleOpenNewTerminal}
-              onCloseCurrentSession={handleClose}
-              onSwitchSession={handleSwitchSession}
-            />
-          ) : (
-            <>
-              {selectedTab?.kind === 'pending' && (
-                <div
-                  id={selectedPanelId}
-                  role="tabpanel"
-                  aria-labelledby={getDockTabDomId(selectedTab.id)}
-                  className="h-full"
-                >
-                  <PendingApprovalViewport approval={selectedTab.approval} />
-                </div>
-              )}
-              {selectedSession && (
-                <div
-                  id={selectedPanelId}
-                  role="tabpanel"
-                  aria-labelledby={getDockTabDomId(selectedSession.id)}
-                  className="flex h-full min-h-0 flex-col"
-                >
-                  {(actionError || resolvedActionNotice || runtimeStatus !== 'supported') && (
-                    <div className="shrink-0 px-3 pb-1 pt-1">
-                      <TerminalStatusBanner runtimeHealth={runtimeHealth} actionError={actionError} actionNotice={resolvedActionNotice} />
-                    </div>
-                  )}
-                  <div className="relative min-h-0 flex-1">
-                    <TerminalViewport
-                      runtimeHealth={runtimeHealth}
-                      session={selectedSession}
-                      modelSessionId=""
-                      surfaceKey="chat_dock"
-                      rawOutput={rawOutput}
-                      outputTruncated={outputTruncated}
-                      focusRequestKey={Number(focusRequestKeyByMode?.chat_terminal_compact || 0)}
-                      onInput={handleViewportInput}
-                      onResize={resizeSession}
-                      onRequestSurfaceFocus={(sessionId) => requestSessionSurfaceFocus(sessionId, 'chat_dock')}
-                      onMetricsChange={(metrics) => setViewportMetricsForMode('chat_terminal_compact', metrics)}
-                      onNewTerminalRequest={() => handleOpenNewTerminal({
-                        telemetrySource: 'terminal_shortcut',
-                      })}
-                      onCloseTerminalRequest={handleClose}
-                      onSwitchPreviousSessionRequest={() => handleSwitchSession('previous')}
-                      onSwitchNextSessionRequest={() => handleSwitchSession('next')}
-                    />
+      <div className="min-h-0 flex-1">
+        {browserOpen ? (
+          <ChatTerminalDockBrowser
+            runtimeHealth={runtimeHealth}
+            runtimeStatus={runtimeStatus}
+            actionError={actionError}
+            actionNotice={actionNotice}
+            browserSections={browserSections}
+            browserSection={browserSection}
+            browserSectionEntries={browserSectionEntries}
+            resolvedBrowserSelectionId={resolvedBrowserSelectionId}
+            onSelectBrowserSection={handleSelectBrowserSection}
+            onSelectBrowserEntry={handleSelectBrowserEntry}
+            selectedBrowserEntry={selectedBrowserEntry}
+            selectedBrowserThreadId={selectedBrowserThreadId}
+            selectedBrowserSession={selectedBrowserSession}
+            selectedArchivedBrowserSession={selectedArchivedBrowserSession}
+            selectedBrowserRawOutput={selectedBrowserRawOutput}
+            selectedBrowserOutputPosition={selectedBrowserOutputState}
+            selectedBrowserOutputTruncated={selectedBrowserOutputTruncated}
+            threads={threads}
+            showBrowserOpenThreadAction={showBrowserOpenThreadAction}
+            onOpenOwningThread={handleOpenOwningThread}
+            archiveDeletePendingBySessionId={archiveDeletePendingBySessionId}
+            onDeleteArchivedBrowserSession={handleDeleteArchivedBrowserSession}
+            focusRequestKeyByMode={focusRequestKeyByMode}
+            onClaimViewportFocus={claimViewportFocus}
+            onViewportInput={handleViewportInput}
+            onResizeSession={resizeSession}
+            onRequestSessionSurfaceFocus={requestSessionSurfaceFocus}
+            onSetViewportMetricsForMode={setViewportMetricsForMode}
+            onOpenNewTerminal={handleOpenNewTerminal}
+            onCloseCurrentSession={handleClose}
+            onSwitchSession={handleSwitchSession}
+          />
+        ) : (
+          <>
+            {selectedTab?.kind === 'pending' && (
+              <div
+                id={selectedPanelId}
+                role="group"
+                aria-label={selectedTab.label}
+                className="h-full"
+              >
+                <PendingApprovalViewport approval={selectedTab.approval} />
+              </div>
+            )}
+            {renderedSelectedSession && (
+              <div
+                id={selectedPanelId}
+                role="group"
+                aria-label={renderedSelectedTab?.label || labels.terminal}
+                className="flex h-full min-h-0 flex-col"
+              >
+                {(actionError || resolvedActionNotice || renderedRuntimeStatus !== 'supported') && (
+                  <div className="shrink-0 px-3 pb-1 pt-1">
+                    <TerminalStatusBanner runtimeHealth={renderedRuntimeHealth} actionError={actionError} actionNotice={resolvedActionNotice} />
                   </div>
+                )}
+                <div className="relative min-h-0 flex-1">
+                  <TerminalViewport
+                    runtimeHealth={renderedRuntimeHealth}
+                    session={renderedSelectedSession}
+                    modelSessionId=""
+                    surfaceKey="chat_dock"
+                    rawOutput={renderedRawOutput}
+                    outputPosition={renderedOutputState}
+                    outputTruncated={renderedOutputTruncated}
+                    focusRequestKey={Number(focusRequestKeyByMode?.chat_terminal_compact || 0)}
+                    onClaimFocusRequest={(key) => claimViewportFocus('chat_terminal_compact', key)}
+                    onInput={handleViewportInput}
+                    onResize={shown ? resizeSession : noopResizeSession}
+                    onRequestSurfaceFocus={(sessionId) => requestSessionSurfaceFocus(sessionId, 'chat_dock')}
+                    onMetricsChange={(metrics) => setViewportMetricsForMode('chat_terminal_compact', metrics)}
+                    onNewTerminalRequest={() => handleOpenNewTerminal({
+                      telemetrySource: 'terminal_shortcut',
+                    })}
+                    onCloseTerminalRequest={handleClose}
+                    onSwitchPreviousSessionRequest={() => handleSwitchSession('previous')}
+                    onSwitchNextSessionRequest={() => handleSwitchSession('next')}
+                  />
                 </div>
-              )}
-              {!selectedTab && (
-                <div className="flex h-full items-center justify-center px-6 py-8">
-                  <div className="max-w-xs text-center">
-                    <TerminalStatusBanner runtimeHealth={runtimeHealth} actionError={actionError} actionNotice={actionNotice} />
-                    <p className={`text-sm font-semibold text-text-primary ${actionError || runtimeStatus !== 'supported' ? 'mt-3' : ''}`}>
-                      {labels.terminalSessions}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleBrowser(true)}
-                      className="mt-3 inline-flex h-7 items-center justify-center rounded-md px-2.5 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-panel-alt hover:text-text-primary"
-                    >
-                      {labels.browseSessions}
-                    </button>
-                  </div>
+              </div>
+            )}
+            {!renderedSelectedTab && (
+              <div className="flex h-full items-center justify-center px-6 py-8">
+                <div className="max-w-xs text-center">
+                  <TerminalStatusBanner runtimeHealth={runtimeHealth} actionError={actionError} actionNotice={actionNotice} />
+                  {/* No shell open: the next step is a new one; past sessions stay one quiet link away. */}
+                  <button
+                    type="button"
+                    data-ui="terminal-empty-new-shell"
+                    onClick={() => void handleOpenTerminal()}
+                    disabled={runtimeStatus !== 'supported'}
+                    className={`inline-flex h-8 items-center justify-center gap-2 rounded-md bg-text-primary/8 px-3 text-xs font-medium text-text-primary transition-colors hover:bg-text-primary/12 disabled:opacity-50 ${actionError || runtimeStatus !== 'supported' ? 'mt-3' : ''}`}
+                  >
+                    <Icon name="plus" size={13} aria-hidden="true" />
+                    {labels.newTerminal}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleBrowser(true)}
+                    className="mt-2 block w-full text-center text-[11.5px] text-text-tertiary transition-colors hover:text-text-secondary"
+                  >
+                    {labels.browseSessions}
+                  </button>
                 </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </section>
   )
 }
@@ -793,5 +700,3 @@ function ChatTerminalDockInner({
 export default function ChatTerminalDock(props) {
   return <ChatTerminalDockInner {...props} />
 }
-
-export { ChatTerminalGlobalIndicator }

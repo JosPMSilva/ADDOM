@@ -1,8 +1,9 @@
 import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
+import { buildAssistantToolUseMessage, buildToolResultMessage } from '../../src/main/api-clients/ai-provider.mjs'
 
 import { runSingleStreamRound } from '../../src/main/chat/chat-stream-round-runner.mjs'
-import { runStreamRounds } from '../../src/main/chat/chat-stream-rounds.mjs'
+import { runStreamRounds } from '../../src/main/chat/chat-stream-turn-rounds.mjs'
 import {
   emitReasoningDone,
   finalizeRoundWithoutTools,
@@ -52,10 +53,7 @@ function createToolBatchHelpers({ executeTool = async () => ({ result: 'ok' }) }
     toToolEventInput: (_toolName, input) => input,
     shouldBlockEditFileWithoutInspection: () => ({ blocked: false, message: '' }),
     recordToolStepOutcome,
-    buildToolResultMessage: (_id, toolName, result) => ({
-      role: 'tool',
-      content: `${String(toolName || '').trim()}: ${String(result ?? '')}`.trim(),
-    }),
+    buildToolResultMessage,
     trimText: (value) => String(value ?? ''),
     extractRunCommandMeta: () => ({}),
     runDelegationToolCall: async () => ({ handled: false }),
@@ -81,9 +79,7 @@ function createToolBatchHelpers({ executeTool = async () => ({ result: 'ok' }) }
     getBaseRevisionId: () => '',
     buildMissingDependencyInstallHint: () => '',
     isAbortError: () => false,
-    executeProviderNativeToolCall: async () => null,
     extractPrefixedMetaFromResultText: () => '',
-    buildToolRecoveryPrompt: () => '',
     recordInspectedPathForTurn: () => {},
   }
 }
@@ -124,12 +120,7 @@ function createRoundHelpers({
     resolveOpenAIContinuationPersistence: () => ({}),
     recordRepeatedToolCallBatch: () => ({ blocked: false }),
     finalizeRoundWithoutTools,
-    buildAssistantToolUseMessage: (text, toolCalls, options = {}) => ({
-      role: 'assistant',
-      content: String(text || '').trim(),
-      toolCalls,
-      reasoningText: String(options.reasoningText || ''),
-    }),
+    buildAssistantToolUseMessage,
     createStreamWithTools,
     detectTextualApprovalRequestWithoutToolCall: () => false,
     touchProjectUsageByThread: () => {},
@@ -139,6 +130,19 @@ function createRoundHelpers({
     toolBatchHelpers,
   }
 }
+
+test('a final answer on the last permitted model round does not also fail the turn', async () => {
+  const failures = []
+  await runStreamRounds({
+    loop: { cancelled: false, abortController: new AbortController() },
+    history: [{ role: 'user', content: 'Finish.' }], rollingUsage: { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, totalTokens: 0 },
+    providerId: 'anthropic', model: 'fixture', errorDiagnostics: createErrorDiagnostics(), maxToolRounds: 1,
+    helpers: { ...createRoundHelpers({ createStreamWithTools: async () => ({ stopReason: 'stop', text: 'Done.', toolCalls: [], usage: null, reasoning: '' }) }),
+      commitFailureTurn: (failure) => failures.push(failure),
+    },
+  })
+  assert.deepEqual(failures, [])
+})
 
 test('runSingleStreamRound emits reasoning_done before the final assistant message for no-tool turns', async () => {
   const sent = []
@@ -190,7 +194,7 @@ test('runSingleStreamRound emits reasoning_done before the final assistant messa
   const finalDoneIndex = sent.findIndex((entry) => entry.channel === 'chat:done')
   assert.ok(reasoningDoneIndex >= 0)
   assert.ok(finalDoneIndex > reasoningDoneIndex)
-  assert.equal(sent[reasoningDoneIndex]?.payload?.full, 'Final reasoning summary.')
+  assert.equal(sent[reasoningDoneIndex]?.payload?.current, 'Final reasoning summary.')
   assert.equal(sent[reasoningDoneIndex]?.payload?.reasoningTokens, 11)
 
   const persistedKinds = persisted.map((entry) => entry.kind)
@@ -198,7 +202,7 @@ test('runSingleStreamRound emits reasoning_done before the final assistant messa
   const persistedAssistantIndex = persistedKinds.indexOf('assistant_message')
   assert.ok(persistedReasoningIndex >= 0)
   assert.ok(persistedAssistantIndex > persistedReasoningIndex)
-  assert.equal(String(persisted[persistedReasoningIndex]?.payload?.meta?.full || ''), 'Final reasoning summary.')
+  assert.equal(String(persisted[persistedReasoningIndex]?.payload?.meta?.current || ''), 'Final reasoning summary.')
 })
 
 test('runSingleStreamRound preserves provider-declared reasoning phase boundaries in root chat', async () => {
@@ -261,7 +265,7 @@ test('runStreamRounds forwards toolExecutionMap so compact delegation executes t
     permissionMode: 'ask',
     projectFolder: process.cwd(),
     providerId: 'anthropic',
-    model: 'claude-haiku-4-5',
+    model: 'claude-haiku-5-5',
     apiKey: 'test-key',
     options: {},
     tools: {
@@ -321,7 +325,7 @@ test('runStreamRounds forwards toolExecutionMap so compact delegation executes t
           delegationCalls.push({ tc, toolInput })
           return {
             handled: true,
-            pendingSynthesisPrompt: '',
+            pendingDelegationDirective: '',
             preflightRepairTriggered: false,
           }
         },
@@ -386,7 +390,7 @@ test('runSingleStreamRound preserves final-only reasoning for openrouter openai/
   assert.ok(finalDoneIndex > reasoningDoneIndex)
   assert.equal(sent[reasoningDoneIndex]?.payload?.providerId, 'openrouter')
   assert.equal(sent[reasoningDoneIndex]?.payload?.model, 'openai/gpt-5.4')
-  assert.equal(sent[reasoningDoneIndex]?.payload?.full, 'OpenRouter final reasoning summary.')
+  assert.equal(sent[reasoningDoneIndex]?.payload?.current, 'OpenRouter final reasoning summary.')
   assert.equal(sent[reasoningDoneIndex]?.payload?.reasoningTokens, 13)
   assert.equal(sent[finalDoneIndex]?.payload?.providerId, 'openrouter')
   assert.equal(sent[finalDoneIndex]?.payload?.model, 'openai/gpt-5.4')
@@ -399,7 +403,7 @@ test('runSingleStreamRound preserves final-only reasoning for openrouter openai/
   assert.ok(persistedAssistantIndex > persistedReasoningIndex)
   assert.equal(persisted[persistedReasoningIndex]?.payload?.meta?.providerId, 'openrouter')
   assert.equal(persisted[persistedReasoningIndex]?.payload?.meta?.model, 'openai/gpt-5.4')
-  assert.equal(String(persisted[persistedReasoningIndex]?.payload?.meta?.full || ''), 'OpenRouter final reasoning summary.')
+  assert.equal(String(persisted[persistedReasoningIndex]?.payload?.meta?.current || ''), 'OpenRouter final reasoning summary.')
 })
 
 test('runSingleStreamRound preserves final-only reasoning for openai gpt-5.4 before the final assistant message', async () => {
@@ -454,7 +458,7 @@ test('runSingleStreamRound preserves final-only reasoning for openai gpt-5.4 bef
   assert.ok(finalDoneIndex > reasoningDoneIndex)
   assert.equal(sent[reasoningDoneIndex]?.payload?.providerId, 'openai')
   assert.equal(sent[reasoningDoneIndex]?.payload?.model, 'gpt-5.4')
-  assert.equal(sent[reasoningDoneIndex]?.payload?.full, 'OpenAI final reasoning summary.')
+  assert.equal(sent[reasoningDoneIndex]?.payload?.current, 'OpenAI final reasoning summary.')
   assert.equal(sent[reasoningDoneIndex]?.payload?.reasoningTokens, 12)
   assert.equal(sent[finalDoneIndex]?.payload?.providerId, 'openai')
   assert.equal(sent[finalDoneIndex]?.payload?.model, 'gpt-5.4')
@@ -467,7 +471,7 @@ test('runSingleStreamRound preserves final-only reasoning for openai gpt-5.4 bef
   assert.ok(persistedAssistantIndex > persistedReasoningIndex)
   assert.equal(persisted[persistedReasoningIndex]?.payload?.meta?.providerId, 'openai')
   assert.equal(persisted[persistedReasoningIndex]?.payload?.meta?.model, 'gpt-5.4')
-  assert.equal(String(persisted[persistedReasoningIndex]?.payload?.meta?.full || ''), 'OpenAI final reasoning summary.')
+  assert.equal(String(persisted[persistedReasoningIndex]?.payload?.meta?.current || ''), 'OpenAI final reasoning summary.')
 })
 
 test('runSingleStreamRound preserves full_access for host-scoped terminal_session_open', async () => {
@@ -598,7 +602,6 @@ test('runStreamRounds preserves reasoning across a tool round and the final answ
     activeThreadId: 'thread_loop_reasoning',
     activeTurnId: 'turn_loop_reasoning',
     activeAssistantMessageId: 'message_loop_reasoning',
-    providerToolExecutionContext: null,
     assistantFinalPhase: 'final_answer',
     assistantCommentaryPhase: 'commentary',
     repeatedToolCallState: { lastSignature: '', repeatedCount: 0 },
@@ -655,11 +658,8 @@ test('runStreamRounds preserves reasoning across a tool round and the final answ
 
   const reasoningDoneEvents = sent.filter((entry) => entry.channel === 'chat:reasoning-done')
   assert.equal(reasoningDoneEvents.length, 2)
-  assert.equal(reasoningDoneEvents[0]?.payload?.full, 'Plan the inspection.')
-  assert.equal(
-    reasoningDoneEvents[1]?.payload?.full,
-    'Plan the inspection.\n\n---\n\nThe file confirms the answer.',
-  )
+  assert.equal(reasoningDoneEvents[0]?.payload?.current, 'Plan the inspection.')
+  assert.equal(Object.hasOwn(reasoningDoneEvents[1]?.payload || {}, 'full'), false)
   assert.equal(reasoningDoneEvents[1]?.payload?.current, 'The file confirms the answer.')
 
   const commentaryIndex = sent.findIndex((entry) => entry.channel === 'chat:assistant-commentary')

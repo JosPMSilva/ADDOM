@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-07-18T00:00:00Z",
+  "generatedAt": "2026-10-15T00:00:00Z",
   "fixtures": [
     {
       "fixtureId": "long-answer-agent-lifecycle",
@@ -55,10 +55,6 @@
       "metaFile": "provider-streams/openai-account-append-delta/meta.json"
     },
     {
-      "fixtureId": "provider-cursor-cumulative-replay",
-      "metaFile": "provider-streams/cursor-cumulative-replay/meta.json"
-    },
-    {
       "fixtureId": "provider-openrouter-anthropic-final-replacement",
       "metaFile": "provider-streams/openrouter-anthropic-final-replacement/meta.json"
     },
@@ -69,10 +65,6 @@
     {
       "fixtureId": "provider-openai-live-reload",
       "metaFile": "provider-streams/openai-live-reload/meta.json"
-    },
-    {
-      "fixtureId": "provider-cursor-duplicate",
-      "metaFile": "provider-streams/cursor-duplicate/meta.json"
     },
     {
       "fixtureId": "provider-openrouter-delayed",
@@ -91,7 +83,6 @@
     "F-02": [
       "long-answer-agent-lifecycle",
       "provider-openai-account-append-delta",
-      "provider-cursor-cumulative-replay",
       "provider-openrouter-anthropic-final-replacement"
     ],
     "F-03": [
@@ -105,7 +96,6 @@
     ],
     "F-05": [
       "provider-openai-live-reload",
-      "provider-cursor-duplicate",
       "provider-openrouter-delayed",
       "provider-opaque-out-of-order"
     ],
@@ -131,5 +121,11 @@
       "provider-opaque-mixed-opaque"
     ]
   },
-  "runbookFile": "runbook.md"
+  "runbookFile": "runbook.md",
+  "longAnswerProvenance": {
+    "sourceClass": "synthetic-repo-authored",
+    "license": "MPL-2.0",
+    "generator": "scripts/generate-synthetic-final-answer-fixtures.mjs",
+    "description": "Original repository-authored fictional simulator review; no captured model response or database data."
+  }
 }

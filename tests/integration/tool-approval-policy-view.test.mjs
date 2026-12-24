@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 
 import { getRunCommandPolicyView } from '../../src/renderer/components/tool-approval-policy-view.mjs'
 
-test('getRunCommandPolicyView returns normalized rows, badges, warnings, and hints for run_command approvals', () => {
+test('getRunCommandPolicyView returns the normalized policy, warnings and actions the card reads', () => {
   const view = getRunCommandPolicyView({
     toolName: 'run_command',
     policy: {
@@ -33,12 +33,39 @@ test('getRunCommandPolicyView returns normalized rows, badges, warnings, and hin
   })
 
   assert.ok(view)
-  assert.ok(view.badges.some((badge) => badge.label.includes('profile: host_full_access')))
-  assert.ok(view.badges.some((badge) => /Dependency Install Global Or System/i.test(badge.label)))
-  assert.ok(view.rows.some((row) => row.key === 'resolvedCwd' && /ADDOM/i.test(String(row.value))))
-  assert.ok(view.rows.some((row) => row.key === 'networkHosts' && /example\.com/.test(String(row.value))))
-  assert.ok(view.warnings.some((msg) => /Global\/system install detected/i.test(msg)))
-  assert.ok(view.hintCallouts.some((msg) => /elevated host approval/i.test(msg)))
+  // The raw badge, row and hint lists fed the removed Technical details layer, so the view no longer builds them.
+  assert.deepEqual(Object.keys(view).sort(), ['actionsVariant', 'localServerTargets', 'policy', 'warnings'])
+  assert.equal(view.policy.resolvedCwd, 'C:\\Users\\example\\Documents\\ADDOM')
+  assert.deepEqual(view.policy.networkHosts, ['example.com'])
+  assert.ok(view.warnings.includes('It installs software for the whole system.'))
+  assert.ok(view.warnings.includes('It may connect to the internet.'))
+})
+
+test('a command ADDOM has no class for, with absolute or .. paths inside the project, gets no card warning', () => {
+  const view = getRunCommandPolicyView({
+    toolName: 'run_command',
+    policy: {
+      type: 'run_command_policy_v1',
+      commandClass: 'unknown_or_high_risk',
+      pathScope: 'root_only',
+      pathRefs: { hasAbsolutePathRef: true, hasTraversalRef: true, externalPathHints: [], resolvedExternalPaths: [] },
+      networkIntent: 'none',
+      install: { isInstallLike: false, isGlobalOrSystemInstall: false },
+      policyDecision: 'allow_with_warning',
+      executionTarget: 'host',
+    },
+  })
+  assert.deepEqual(view.warnings, [])
+  const outside = getRunCommandPolicyView({
+    toolName: 'run_command',
+    policy: {
+      type: 'run_command_policy_v1',
+      commandClass: 'unknown_or_high_risk',
+      pathRefs: { hasAbsolutePathRef: true, resolvedExternalPaths: ['C:\\elsewhere\\file.txt'] },
+      install: {},
+    },
+  })
+  assert.deepEqual(outside.warnings, ['It uses paths outside the project.'])
 })
 
 test('getRunCommandPolicyView exposes sandbox-unavailable host fallback action for project installs', () => {
@@ -81,10 +108,6 @@ test('getRunCommandPolicyView exposes sandbox-unavailable host fallback action f
 
   assert.ok(view)
   assert.equal(view.actionsVariant?.showHostInstallFallback, true)
-  assert.ok(view.badges.some((badge) => /target: install_sandbox/i.test(badge.label)))
-  assert.ok(view.badges.some((badge) => /sandbox: none \(unavailable\)/i.test(badge.label)))
-  assert.ok(view.warnings.some((msg) => /Install sandbox is unavailable/i.test(msg)))
-  assert.ok(view.hintCallouts.some((msg) => /No install sandbox backend configured/i.test(msg)))
 })
 
 test('getRunCommandPolicyView exposes explicit host_full_access action and disables default allow for elevated host commands', () => {
@@ -120,7 +143,8 @@ test('getRunCommandPolicyView exposes explicit host_full_access action and disab
   assert.equal(view.actionsVariant?.showHostFullAccessTurnApproval, true)
   assert.equal(view.actionsVariant?.disableDefaultAllow, true)
   assert.equal(view.actionsVariant?.requireExplicitHostFullAccess, true)
-  assert.ok(view.warnings.some((msg) => /one-shot host_full_access approval/i.test(msg)))
+  // The scope line says it needs host access; the warning names what to check.
+  assert.deepEqual(view.warnings, ['It may connect to the internet.'])
 })
 
 test('getRunCommandPolicyView exposes explicit WSL compatibility action and disables default allow for WSL sandbox installs', () => {
@@ -159,9 +183,8 @@ test('getRunCommandPolicyView exposes explicit WSL compatibility action and disa
   assert.equal(view.actionsVariant?.showWslCompatibilityApproval, true)
   assert.equal(view.actionsVariant?.requireExplicitWslCompatibilityApproval, true)
   assert.equal(view.actionsVariant?.disableDefaultAllow, true)
-  assert.ok(view.rows.some((row) => row.key === 'sandboxCompatibilityMode' && /wsl/i.test(String(row.value))))
-  assert.ok(view.rows.some((row) => row.key === 'sandboxSecurityBoundary' && /no/i.test(String(row.value))))
-  assert.ok(view.warnings.some((msg) => /WSL is not a security boundary/i.test(msg)))
+  assert.equal(view.policy.sandbox.compatibilityMode, 'wsl')
+  assert.equal(view.policy.sandbox.securityBoundary, false)
 })
 
 test('getRunCommandPolicyView returns null for non-run_command tool or missing policy', () => {
@@ -187,8 +210,9 @@ test('getRunCommandPolicyView tolerates sparse policy payloads and ignores unkno
   })
 
   assert.ok(view)
-  assert.ok(view.rows.some((row) => row.key === 'resolvedCwd' && /\(unresolved\)/.test(String(row.value))))
-  assert.ok(view.rows.some((row) => row.key === 'sandboxStrictEgressImpl' && /best_effort_only/i.test(String(row.value))))
-  assert.ok(view.badges.some((badge) => /profile: workspace_safe/i.test(badge.label)))
+  assert.equal(view.policy.profileHint, 'workspace_safe')
+  assert.equal(view.policy.resolvedCwd, '')
+  assert.equal(view.policy.sandbox.strictEgressImplementationMode, 'best_effort_only')
+  assert.equal('weirdExtra' in view.policy.sandbox, false)
   assert.equal(view.actionsVariant.showHostInstallFallback, false)
 })

@@ -1,32 +1,12 @@
 import React from 'react'
+import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import Icon from '../ui/Icon.jsx'
+import AttachmentFileName from './AttachmentFileName.jsx'
+import AttachmentPreviewImage from './AttachmentPreviewImage.jsx'
 
 function RemoveIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3">
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  )
-}
-
-function PdfIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-4 h-4"
-    >
-      <path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z" />
-      <path d="M14 2v5h5" />
-      <path d="M8 14h8" />
-      <path d="M8 18h5" />
-    </svg>
+    <Icon name="x" size={12} />
   )
 }
 
@@ -100,7 +80,7 @@ function getKnowledgeBaseStatusClass(tone = 'muted') {
 }
 
 /**
- * Horizontal strip of image thumbnails with remove buttons.
+ * Wrapping tray of attachment chips. It stops at three rows and scrolls, so the input stays in view.
  *
  * Props:
  *   images: Array<{ id: string, attachmentId?: string, kind?: 'image'|'file', previewUrl?: string, dataUrl?: string, mediaType: string, fileName: string }>
@@ -114,6 +94,7 @@ function AttachedImagePreview({
   openAIKnowledgeBaseBusyAttachmentIds = [],
   onAddToOpenAIKnowledgeBase = null,
 }) {
+  const { t } = useRendererTranslation(['core'])
   if (!Array.isArray(images) || images.length === 0) return null
   const knowledgeBaseStateLookup = openAIKnowledgeBaseStateByAttachmentId && typeof openAIKnowledgeBaseStateByAttachmentId === 'object'
     ? openAIKnowledgeBaseStateByAttachmentId
@@ -126,16 +107,13 @@ function AttachedImagePreview({
 
   return (
     <div
-      className="flex flex-wrap gap-2 px-1 py-1.5"
+      className="flex max-h-[108px] flex-wrap gap-1.5 overflow-y-auto py-1.5"
       data-ui="attached-image-preview"
     >
       {images.map((img, index) => {
         const imageAttachment = isImageAttachment(img)
         const pdfAttachment = isPdfAttachment(img)
         const imageSrc = resolveAttachmentImageSrc(img)
-        const badgeText = pdfAttachment
-          ? 'PDF'
-          : (imageAttachment ? 'Image' : 'File')
         const displayName = String(img.fileName || img.filename || '').trim()
         const attachmentId = String(img.attachmentId || img.id || '').trim()
         const knowledgeBaseState = String(knowledgeBaseStateLookup[attachmentId] || '').trim().toLowerCase()
@@ -153,40 +131,35 @@ function AttachedImagePreview({
           && !!attachmentId
           && typeof onAddToOpenAIKnowledgeBase === 'function'
         )
+        const removeLabel = t('core:liveUi.removeAttachmentNamed', { name: displayName || t('core:liveUi.attachment') })
         return (
           <div
             key={img.id || img.attachmentId || `attachment-${index}`}
-            className="relative group shrink-0"
+            className="min-w-0 max-w-full"
             title={displayName || img.mediaType || (pdfAttachment ? 'PDF attachment' : (imageAttachment ? 'Image' : 'File attachment'))}
             data-ui="attached-preview-item"
             data-attachment-id={attachmentId || undefined}
             data-attachment-kind={imageAttachment ? 'image' : 'file'}
             data-knowledge-state={canAddToKnowledgeBase ? knowledgeBaseStateAttribute : undefined}
           >
-            {imageAttachment && imageSrc ? (
-              <img
-                src={imageSrc}
-                alt={displayName || 'Attached image'}
-                className="h-14 w-auto max-w-[116px] rounded-md border border-surface-border bg-surface-panel object-cover"
-                draggable={false}
-              />
-            ) : (
-              <div
-                className="flex h-14 w-[128px] flex-col justify-between rounded-md border border-surface-border bg-surface-panel px-2 py-1.5"
-                data-ui={pdfAttachment ? 'attached-pdf-preview' : 'attached-file-preview'}
+            <div
+                className={`flex h-7 max-w-full items-center gap-1.5 rounded-md border border-surface-border bg-surface-panel pr-0.5 text-[11px] text-text-primary ${imageAttachment && imageSrc ? 'pl-1' : 'pl-2'} ${canAddToKnowledgeBase ? 'sm:max-w-[26rem]' : 'sm:max-w-60'}`}
+                data-ui={imageAttachment ? 'attached-image-chip' : (pdfAttachment ? 'attached-pdf-preview' : 'attached-file-preview')}
               >
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1 text-[10px] text-text-secondary">
-                    <PdfIcon />
-                    <span>{pdfAttachment ? 'Document' : 'Attachment'}</span>
-                  </span>
-                  <span className="rounded border border-surface-border px-1 py-0.5 text-[9px] text-text-muted">{badgeText}</span>
-                </div>
-                <div className="text-[10px] text-text-secondary truncate">
-                  {displayName || (pdfAttachment ? 'Attachment.pdf' : 'Attachment')}
-                </div>
+                {imageAttachment && imageSrc ? (
+                  <AttachmentPreviewImage
+                    src={imageSrc}
+                    alt={displayName || t('core:liveUi.attachment')}
+                    className="size-5 shrink-0 rounded-sm object-cover"
+                    draggable={false}
+                    compact
+                  />
+                ) : (
+                  <Icon name="file-text" size={13} className="shrink-0 text-text-tertiary" aria-hidden="true" />
+                )}
+                <AttachmentFileName name={displayName || (pdfAttachment ? 'Attachment.pdf' : t('core:liveUi.attachment'))} />
                 {canAddToKnowledgeBase && (
-                  <div className="mt-1.5 flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1">
                     <span
                       className={[
                         'inline-flex h-5 items-center rounded border bg-transparent px-1.5 text-[9px] leading-none',
@@ -214,22 +187,16 @@ function AttachedImagePreview({
                     </button>
                   </div>
                 )}
+                <button
+                  type="button"
+                  onClick={() => onRemove?.(img.id || img.attachmentId)}
+                  className="flex size-6 shrink-0 items-center justify-center rounded text-text-muted outline-none transition-colors hover:bg-surface-border/40 hover:text-text-primary focus-visible:ring-1 focus-visible:ring-accent"
+                  title={t('core:liveUi.removeAttachment')}
+                  aria-label={removeLabel}
+                >
+                  <RemoveIcon />
+                </button>
               </div>
-            )}
-            <button
-              type="button"
-              onClick={() => onRemove?.(img.id || img.attachmentId)}
-              className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-surface-border bg-surface-panel text-text-muted opacity-0 transition-colors hover:border-danger hover:bg-danger hover:text-surface group-hover:opacity-100 focus:opacity-100"
-              title="Remove attachment"
-              aria-label={`Remove ${displayName || 'attachment'}`}
-            >
-              <RemoveIcon />
-            </button>
-            {!pdfAttachment && imageAttachment && displayName && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 truncate rounded-b-md bg-black/50 px-1 py-0.5 text-[9px] text-text-secondary opacity-0 transition-opacity group-hover:opacity-100">
-                {displayName}
-              </div>
-            )}
           </div>
         )
       })}

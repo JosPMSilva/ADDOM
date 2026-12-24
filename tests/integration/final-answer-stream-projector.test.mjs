@@ -259,3 +259,35 @@ test('all provider-stream fixtures project only canonical final-document events 
     }
   }
 })
+
+test('stream projector judges document context from the new text only and matches a full parse at every chunk', () => {
+  const fixtures = [
+    ['Read [the docs][docs].', '', '| a | b |', '| - | - |', '| 1 | 2 |', '', '[docs]: https://example.com/docs', '', 'After.'],
+    ['[docs]: https://example.com/docs', '', 'Plain paragraph.', '', 'Later [the docs][docs] link.'],
+    ['A note[^one].', '', '```js', 'const x = "[^one]: not a definition"', '```', '', '[^one]: Footnote body.'],
+    ['Term [x] with no definition.', '', '```', '[x]: inside a fence', '```', '', 'Done.'],
+    ['# Heading', '', '- item [ref]', '- item two', '', '![img][pic]', '', '[pic]: https://example.com/p.png', '', '[ref]: https://example.com'],
+  ].map((lines) => lines.join('\n'))
+  for (const [fixtureIndex, text] of fixtures.entries()) {
+    for (const chunkSize of [1, 3, 7, 16]) {
+      const messageId = `assistant_context_${fixtureIndex}_${chunkSize}`
+      let previous = null
+      for (let end = chunkSize; end < text.length + chunkSize; end += chunkSize) {
+        const prefix = text.slice(0, Math.min(end, text.length))
+        previous = projectStreamingFinalDocument({ previous, messageId, text: prefix })
+        const full = projectStreamingFinalDocument({ messageId: `${messageId}:full`, text: prefix })
+        assert.equal(previous.requiresDocumentContext, full.requiresDocumentContext,
+          `fixture ${fixtureIndex}, chunk ${chunkSize}, at ${prefix.length}`)
+      }
+      const settled = projectStreamingFinalDocument({ previous, messageId, text, settled: true })
+      assert.equal(settled.requiresDocumentContext, projectStreamingFinalDocument({ messageId: `${messageId}:settled`, text, settled: true }).requiresDocumentContext)
+    }
+  }
+})
+
+test('stream projector parses only the text after its stable blocks', () => {
+  const source = fs.readFileSync(path.resolve('src/common/chat/final-document-stream-projector.mjs'), 'utf8')
+  assert.equal(source.match(/markdownParseCache\.parse\(/g)?.length, 1)
+  assert.match(source, /const parseSource = prepareMarkdownMathForBlockParse\(source,/)
+  assert.match(source, /markdownParseCache\.parse\(normalizedMessageId, parseSource,/)
+})

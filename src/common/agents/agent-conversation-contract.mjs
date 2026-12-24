@@ -55,6 +55,7 @@ function validateContentPart(value, index) {
     return { kind, text: validateString(part.text, `message.contentParts[${index}].text`, {
       maxLength: 200_000,
       allowWhitespaceControl: true,
+      preserveWhitespace: index === 0,
     }), ...metadata }
   }
   if (kind === 'link') {
@@ -84,6 +85,9 @@ export function validateAgentConversation(input) {
   return deepFreeze({
     schemaVersion: 1,
     id: validateInternalId(source.id, 'conversation.id'),
+    ...(source.shortId == null || source.shortId === ''
+      ? {}
+      : { shortId: validateOptionalString(source.shortId, 'conversation.shortId', { maxLength: 64 }) }),
     projectId: validateInternalId(source.projectId, 'conversation.projectId'),
     rootThreadId: validateInternalId(source.rootThreadId, 'conversation.rootThreadId'),
     parentConversationId: validateOptionalString(source.parentConversationId, 'conversation.parentConversationId', { maxLength: 256 }),

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { access } from 'node:fs/promises'
 import path from 'node:path'
+import { validateAttachmentOpenRequest } from '../utils/shell-open-guards.mjs'
 
 const PUBLIC_DEFAULT_APPLICATION = Object.freeze({
   id: 'default',
@@ -168,6 +169,8 @@ export async function openAttachmentWith(resource, applicationId, options = {}) 
   const filePath = String(resource?.path || '')
   if (!filePath) return { ok: false, error: 'attachment_unavailable' }
   if (applicationId === 'default') {
+    // The default app of a program or script runs it.
+    if (!validateAttachmentOpenRequest({ mediaType: resource.mediaType, extension: path.extname(filePath) }).ok) return { ok: false, error: 'open_with_failed' }
     try {
       const error = await options.shellOpenPath(filePath)
       return error ? { ok: false, error: 'open_with_failed' } : { ok: true }

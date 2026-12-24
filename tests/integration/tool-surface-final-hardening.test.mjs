@@ -9,8 +9,9 @@ import { buildBuiltInCapabilityEntries } from '../../src/main/tools/capability-c
 import { buildMcpCapabilityEntries } from '../../src/main/tools/capability-catalog-mcp.mjs'
 import { buildSkillCapabilityEntries } from '../../src/main/tools/capability-catalog-skills.mjs'
 import { resolveRuntimeToolSurface } from '../../src/main/chat/runtime-tool-surface.mjs'
-import { resolveProviderModelAdapter } from '../../src/main/api-clients/provider-model-adapters.mjs'
+import { resolveProviderModelAdapter } from '../../src/common/api-clients/provider-model-adapters.mjs'
 import { toAISDKTools } from '../../src/main/tools/tool-definitions.mjs'
+import { SUPPORTED_TERMINAL_HEALTH, routeSchemaMeasurement, schemaBudgetFailures } from './tool-schema-budget-helpers.mjs'
 
 test('final capability catalog pages stay capped after built-in MCP and skill composition', () => {
   const entries = [
@@ -30,8 +31,11 @@ test('final capability catalog pages stay capped after built-in MCP and skill co
   }
 })
 
-test('final fresh generic runtime surfaces remain inside the catalog-first budget target', async () => {
-  const addomTools = toAISDKTools('ask', true)
+test('stable Execute runtime surfaces retain browser tools within each route budget', async () => {
+  // Terminal sessions listed, as Windows ships.
+  const terminalSessionRuntimeHealth = SUPPORTED_TERMINAL_HEALTH
+  const addomTools = toAISDKTools('ask', true, { terminalSessionRuntimeHealth })
+  const measurements = []
   const rows = [
     ['openai', 'gpt-5.4'],
     ['openrouter', 'openai/gpt-5.1-codex-max'],
@@ -47,13 +51,13 @@ test('final fresh generic runtime surfaces remain inside the catalog-first budge
       userMessage: 'Inspect this codebase.',
       addomTools,
       adapterProfile: resolveProviderModelAdapter(providerId, modelId),
+      terminalSessionRuntimeHealth,
     })
-    const schemaChars = JSON.stringify(surface.resolvedToolSurface.tools).length
-    const roughSchemaTokens = Math.ceil(schemaChars / 4)
+    measurements.push(routeSchemaMeasurement(providerId, modelId, surface.resolvedToolSurface.tools))
     assert.equal(Boolean(surface.resolvedToolSurface.tools.read_file), true, `${providerId} keeps read_file`)
     assert.equal(Boolean(surface.resolvedToolSurface.tools.search_code), true, `${providerId} keeps search_code`)
-    assert.equal(Boolean(surface.resolvedToolSurface.tools.browser_action), false, `${providerId} hides browser schema`)
+    assert.equal(Boolean(surface.resolvedToolSurface.tools.browser_action), true, `${providerId} keeps browser schema`)
     assert.equal(Boolean(surface.resolvedToolSurface.tools.delegate_to_agents), false, `${providerId} hides raw delegation schema`)
-    assert.ok(roughSchemaTokens <= 5_000, `${providerId}/${modelId} rough schema tokens ${roughSchemaTokens}`)
   }
+  assert.deepEqual(schemaBudgetFailures(measurements), [])
 })

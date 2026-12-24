@@ -11,6 +11,7 @@ export default function SettingsImportThreadModal({
   busy = false,
   importJson = '',
   onImportJsonChange = () => {},
+  onChooseFile = () => {},
   onCancel = () => {},
   onConfirm = () => {},
 } = {}) {
@@ -28,7 +29,7 @@ export default function SettingsImportThreadModal({
       <ActionButton variant="primary" onClick={onConfirm} disabled={busy || !String(importJson || '').trim()}>
         {busy
           ? t('settings:blocks.dataReset.importThread.importing', { defaultValue: 'Importing...' })
-          : t('settings:blocks.dataReset.importThread.confirm', { defaultValue: 'Import Thread' })}
+          : t('settings:blocks.dataReset.importThread.confirm', { defaultValue: 'Import conversation' })}
       </ActionButton>
     </div>
   )
@@ -37,18 +38,21 @@ export default function SettingsImportThreadModal({
     <div className={`fixed inset-0 ${DIALOG_Z_ELEVATED} flex items-center justify-center bg-overlay-scrim px-4`} onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel() }}>
       <div ref={dialogRef} tabIndex={-1} className="w-full max-w-2xl outline-none">
         <DialogShell
-          title={t('settings:blocks.dataReset.importThread.title', { defaultValue: 'Import thread JSON' })}
+          title={t('settings:blocks.dataReset.importThread.title', { defaultValue: 'Import a conversation' })}
           description={t('settings:blocks.dataReset.importThread.description', {
-            defaultValue: 'Paste a previously exported thread payload to import it into the active project.',
+            defaultValue: 'Choose a file you exported from ADDOM, or paste its contents. The conversation is added to the active project.',
           })}
           footer={footer}
         >
+          <ActionButton onClick={onChooseFile} disabled={busy} className="mb-3">
+            {t('core:threadTransfer.chooseFile', { defaultValue: 'Choose file…' })}
+          </ActionButton>
           <label className="block">
-            <span className="text-xs text-text-secondary">{t('settings:blocks.dataReset.importThread.fieldLabel', { defaultValue: 'Thread export JSON' })}</span>
+            <span className="text-xs text-text-secondary">{t('settings:blocks.dataReset.importThread.fieldLabel', { defaultValue: 'File contents' })}</span>
             <textarea
               value={importJson}
               onChange={(event) => onImportJsonChange(event.target.value)}
-              rows={14}
+              rows={6}
               spellCheck={false}
               className="mt-2 w-full resize-y rounded-md border border-surface-border bg-surface px-3 py-2.5 font-mono text-xs text-text-primary outline-none transition-colors focus:border-accent"
               placeholder={t('settings:blocks.dataReset.importThread.placeholder', {

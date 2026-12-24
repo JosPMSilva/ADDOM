@@ -24,7 +24,7 @@ test('ai-provider facade delegates through the adapter registry instead of embed
   assert.doesNotMatch(facadeSource, /createOpenAICompatible\(/)
   assert.doesNotMatch(facadeSource, /createOpenAI\(/)
   assert.doesNotMatch(facadeSource, /createAnthropic\(/)
-  assert.match(adapterCoreSource, /const PROVIDER_ADAPTERS = Object\.freeze/)
+  assert.match(adapterCoreSource, /const providerAdapters = \(\) => \(adapterMap \|\|= Object\.freeze\(/)
 })
 
 test('openai-specific continuation and response helpers live outside the facade', () => {

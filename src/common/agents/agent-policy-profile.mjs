@@ -16,10 +16,8 @@ export const AGENT_POLICY_HARD_CEILINGS = deepFreeze({
   maxQueuedNodes: 1_024,
   maxSpawnsPerMinute: 240,
   maxAttemptsPerNode: 16,
-  maxTotalTokens: 2_000_000,
   maxCostUsd: 1_000,
   maxDurationMs: 14_400_000,
-  maxToolCalls: 10_000,
   cancellationDeadlineMs: 60_000,
 })
 
@@ -32,10 +30,8 @@ const AGENT_POLICY_PROFILES = deepFreeze({
     maxQueuedNodes: 32,
     maxSpawnsPerMinute: 12,
     maxAttemptsPerNode: 2,
-    maxTotalTokens: 120_000,
     maxCostUsd: 20,
-    maxDurationMs: 600_000,
-    maxToolCalls: 200,
+    maxDurationMs: 0,
     cancellationDeadlineMs: 15_000,
   },
   balanced: {
@@ -46,10 +42,8 @@ const AGENT_POLICY_PROFILES = deepFreeze({
     maxQueuedNodes: 128,
     maxSpawnsPerMinute: 30,
     maxAttemptsPerNode: 3,
-    maxTotalTokens: 400_000,
     maxCostUsd: 75,
-    maxDurationMs: 1_800_000,
-    maxToolCalls: 600,
+    maxDurationMs: 0,
     cancellationDeadlineMs: 20_000,
   },
   high: {
@@ -60,13 +54,11 @@ const AGENT_POLICY_PROFILES = deepFreeze({
     maxQueuedNodes: 320,
     maxSpawnsPerMinute: 90,
     maxAttemptsPerNode: 5,
-    maxTotalTokens: 1_000_000,
     maxCostUsd: 250,
-    maxDurationMs: 7_200_000,
-    maxToolCalls: 2_000,
+    maxDurationMs: 0,
     cancellationDeadlineMs: 30_000,
   },
-  ultra: { ...AGENT_POLICY_HARD_CEILINGS },
+  ultra: { ...AGENT_POLICY_HARD_CEILINGS, maxDurationMs: 0 },
 })
 
 function validateLimits(input) {
@@ -74,7 +66,7 @@ function validateLimits(input) {
   for (const [field, ceiling] of Object.entries(AGENT_POLICY_HARD_CEILINGS)) {
     const value = field === 'maxCostUsd'
       ? validateNumber(input[field], `policy.${field}`, { min: 0, max: ceiling })
-      : validateInteger(input[field], `policy.${field}`, { min: 1, max: ceiling })
+      : validateInteger(input[field], `policy.${field}`, { min: field === 'maxDurationMs' ? 0 : 1, max: ceiling })
     if (value > ceiling) throw new TypeError(`policy.${field} exceeds its hard ceiling`)
     result[field] = value
   }
@@ -118,4 +110,9 @@ export function resolveAgentPolicyProfile(profileId, { overrides, providerHints 
       : Math.min(limits.maxLiveAgents, hints.maxConcurrencyHint),
   }
   return deepFreeze({ id: profileId, limits, providerHints: hints, effectiveLimits })
+}
+
+/** Leases need an end time; a run with no time limit records the hard ceiling. */
+export function agentLeaseExpiresAt(start, maxDurationMs) {
+  return start + (maxDurationMs > 0 ? maxDurationMs : AGENT_POLICY_HARD_CEILINGS.maxDurationMs)
 }

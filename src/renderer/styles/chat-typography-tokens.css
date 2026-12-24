@@ -25,12 +25,9 @@
   /* Message bubbles */
   --chat-user-body-size: 14px;
   --chat-user-body-line: 1.7142857143;
-  --chat-user-attachment-badge-size: 10px;
   --chat-user-attachment-title-size: 12px;
   --chat-user-attachment-meta-size: 10px;
 
-  --chat-error-body-size: 14px;
-  --chat-error-body-line: 1.7142857143;
 
   --chat-plan-toggle-size: 11px;
   --chat-plan-toggle-line: 1.25rem;

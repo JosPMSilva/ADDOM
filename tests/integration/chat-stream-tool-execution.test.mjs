@@ -19,61 +19,6 @@ afterEach(() => {
   clearGlobalRunCommandPolicyTelemetry()
 })
 
-test('executeApprovedToolStep prefers provider-native execution when a Moonshot Formula context is present', async () => {
-  let genericExecuteCalled = false
-
-  const result = await executeApprovedToolStep({
-    tc: { name: 'fetch_page' },
-    toolInput: { query: 'moonshot news' },
-    toolExecutionMap: {
-      fetch_page: 'moonshot_formula__web_search__search',
-    },
-    providerId: 'moonshot',
-    apiKey: 'moonshot-secret',
-    providerToolExecutionContext: {
-      family: 'moonshot_formula',
-      toolMap: new Map([
-        ['moonshot_formula__web_search__search', {
-          formulaUri: 'moonshot/web-search:latest',
-          originalToolName: 'search',
-        }],
-      ]),
-    },
-    projectFolder: 'C:\\Users\\example\\Documents\\ADDOM',
-    activeThreadId: 'thread_1',
-    activeTurnId: 'turn_1',
-    loop: {
-      abortController: new AbortController(),
-      cancelled: false,
-    },
-    helpers: {
-      takeShellWriteSnapshot: async () => null,
-      detectShellWriteArtifactChanges: async () => [],
-      executeOpenAILocalRuntimeTool: async () => {
-        throw new Error('unexpected openai local runtime execution')
-      },
-      isOpenAILocalRuntimeToolName: () => false,
-      executeTool: async () => {
-        genericExecuteCalled = true
-        return { result: 'generic tool result' }
-      },
-      executeProviderNativeToolCall: async () => ({
-        ok: true,
-        result: 'provider-native result',
-      }),
-      resolveToolWriteArtifactMeta: async () => null,
-      buildMissingDependencyInstallHint: () => '',
-      isAbortError: () => false,
-    },
-  })
-
-  assert.equal(result.result, 'provider-native result')
-  assert.equal(result.isError, false)
-  assert.equal(result.toolExecutionPath, 'provider_native')
-  assert.equal(result.canonicalToolName, 'moonshot_formula__web_search__search')
-  assert.equal(genericExecuteCalled, false)
-})
-
 test('executeApprovedToolStep rejects malformed apply_patch before executor dispatch', async () => {
   let genericExecuteCalled = false
 
@@ -105,7 +50,6 @@ test('executeApprovedToolStep rejects malformed apply_patch before executor disp
         genericExecuteCalled = true
         return { result: 'generic tool result' }
       },
-      executeProviderNativeToolCall: async () => null,
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
@@ -119,12 +63,11 @@ test('executeApprovedToolStep rejects malformed apply_patch before executor disp
   assert.match(result.result, /^Tool error: pre-execution lint/)
 })
 
-test('executeApprovedToolStep preserves trusted Playwright task authorization at the execution boundary', async () => {
+test('executeApprovedToolStep runs a Playwright command after approval without wording authorization', async () => {
   let genericExecuteCalled = false
   const result = await executeApprovedToolStep({
     tc: { name: 'run_command' },
     toolInput: { command: 'npx playwright test --ui' },
-    taskAuthorization: { playwrightTestsRequested: true },
     projectFolder: 'C:\\Users\\example\\Documents\\ADDOM',
     activeThreadId: 'thread_playwright_authorized',
     activeTurnId: 'turn_playwright_authorized',
@@ -143,7 +86,6 @@ test('executeApprovedToolStep preserves trusted Playwright task authorization at
         genericExecuteCalled = true
         return { result: 'authorized Playwright result' }
       },
-      executeProviderNativeToolCall: async () => null,
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
@@ -175,7 +117,6 @@ test('executeApprovedToolStep assigns monotonic identities to local output chunk
       detectShellWriteArtifactChanges: async () => [],
       executeOpenAILocalRuntimeTool: async () => { throw new Error('unexpected local runtime') },
       isOpenAILocalRuntimeToolName: () => false,
-      executeProviderNativeToolCall: async () => null,
       executeTool: async (_projectRoot, _toolName, _toolInput, options) => {
         options.onOutputChunk({ stream: 'stdout', chunk: 'A', emittedAt: 100 })
         options.onOutputChunk({ stream: 'stderr', chunk: 'B', emittedAt: 100 })
@@ -205,11 +146,9 @@ test('executeApprovedToolStep preserves bounded browser screenshot media for the
       detectShellWriteArtifactChanges: async () => [],
       executeOpenAILocalRuntimeTool: async () => { throw new Error('unexpected local runtime') },
       isOpenAILocalRuntimeToolName: () => false,
-      executeProviderNativeToolCall: async () => null,
       executeTool: async () => ({
         result: 'Screenshot captured.',
-        screenshotBase64: 'aW1hZ2UtYnl0ZXM=',
-        screenshotMediaType: 'image/jpeg',
+        toolResultMedia: { type: 'image', data: 'aW1hZ2UtYnl0ZXM=', mediaType: 'image/jpeg' },
         screenshotFilepath: 'C:\\private\\capture.jpg',
       }),
       resolveToolWriteArtifactMeta: async () => null,
@@ -240,11 +179,9 @@ test('executeApprovedToolStep replaces oversized screenshot media with an explic
       detectShellWriteArtifactChanges: async () => [],
       executeOpenAILocalRuntimeTool: async () => { throw new Error('unexpected local runtime') },
       isOpenAILocalRuntimeToolName: () => false,
-      executeProviderNativeToolCall: async () => null,
       executeTool: async () => ({
         result: 'Screenshot captured.',
-        screenshotBase64: 'A'.repeat(4_000_001),
-        screenshotMediaType: 'image/jpeg',
+        toolResultMedia: { type: 'image', data: 'A'.repeat(4_000_001), mediaType: 'image/jpeg' },
       }),
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
@@ -284,7 +221,6 @@ test('executeApprovedToolStep rejects edit_file no-op before executor dispatch',
         genericExecuteCalled = true
         return { result: 'generic tool result' }
       },
-      executeProviderNativeToolCall: async () => null,
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
@@ -361,7 +297,6 @@ test('executeApprovedToolStep routes terminal_session tools through the dedicate
         genericExecuteCalled = true
         return { result: 'generic tool result' }
       },
-      executeProviderNativeToolCall: async () => null,
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
@@ -473,7 +408,6 @@ test('executeApprovedToolStep lists visible terminal sessions through the dedica
       executeTool: async () => {
         throw new Error('unexpected generic tool execution')
       },
-      executeProviderNativeToolCall: async () => null,
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
@@ -566,7 +500,6 @@ test('executeApprovedToolStep returns bounded terminal text in terminal_session_
       executeTool: async () => {
         throw new Error('unexpected generic tool execution')
       },
-      executeProviderNativeToolCall: async () => null,
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
@@ -673,7 +606,6 @@ test('executeApprovedToolStep routes terminal_session_read_snapshot through the 
       executeTool: async () => {
         throw new Error('unexpected generic tool execution')
       },
-      executeProviderNativeToolCall: async () => null,
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
@@ -799,7 +731,6 @@ test('executeApprovedToolStep routes terminal_session_wait_for_output through th
       executeTool: async () => {
         throw new Error('unexpected generic tool execution')
       },
-      executeProviderNativeToolCall: async () => null,
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
@@ -904,7 +835,6 @@ test('executeApprovedToolStep blocks terminal_session_wait_for_output after repe
       executeTool: async () => {
         throw new Error('unexpected generic tool execution')
       },
-      executeProviderNativeToolCall: async () => null,
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
@@ -997,7 +927,6 @@ test('executeApprovedToolStep blocks terminal_session_write when the same comman
       executeTool: async () => {
         throw new Error('unexpected generic tool execution')
       },
-      executeProviderNativeToolCall: async () => null,
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
@@ -1062,7 +991,6 @@ test('executeApprovedToolStep preserves full_access for host-scoped terminal ses
       executeTool: async () => {
         throw new Error('unexpected generic tool execution')
       },
-      executeProviderNativeToolCall: async () => null,
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
@@ -1249,7 +1177,6 @@ test('executeApprovedToolStep denies terminal snapshot reads while the user cont
       executeTool: async () => {
         throw new Error('unexpected generic tool execution')
       },
-      executeProviderNativeToolCall: async () => null,
       resolveToolWriteArtifactMeta: async () => null,
       buildMissingDependencyInstallHint: () => '',
       isAbortError: () => false,
@@ -1259,4 +1186,23 @@ test('executeApprovedToolStep denies terminal snapshot reads while the user cont
   assert.equal(readSnapshotCalled, false)
   assert.equal(result.isError, true)
   assert.match(result.result || '', /policy denied terminal_session_read_snapshot/i)
+})
+
+
+test('an approved PowerShell step carries structured host errors even with a zero process exit', async () => {
+  const result = await executeApprovedToolStep({
+    tc: { name: 'run_command' }, toolInput: { command: 'Write-Error earlier; Write-Output ok' },
+    projectFolder: process.cwd(), activeThreadId: 'thread', activeTurnId: 'turn',
+    loop: { abortController: new AbortController(), cancelled: false },
+    helpers: {
+      takeShellWriteSnapshot: async () => null, detectShellWriteArtifactChanges: async () => [],
+      isOpenAILocalRuntimeToolName: () => false,
+      executeTool: async () => { throw Object.assign(new Error('PowerShell reported shell errors.'), {
+        code: 'powershell_error_stream', shellErrorStream: true, exitCode: 0 }) },
+      resolveToolWriteArtifactMeta: async () => null, buildMissingDependencyInstallHint: () => '', isAbortError: () => false,
+    },
+  })
+  assert.equal(result.isError, true)
+  assert.equal(result.toolErrorCode, 'powershell_error_stream')
+  assert.deepEqual(result.shellErrorFacts, { source: 'powershell_clixml', errorStream: true, exitCode: 0 })
 })

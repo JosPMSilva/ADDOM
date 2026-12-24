@@ -43,30 +43,6 @@ function filterScopedBudgetRows(rows = [], {
   ))
 }
 
-export function withOpenAIAccountNativeCollaborationMode(providerRuntimeSettings = null, nativeCollaborationModeId = '') {
-  const normalizedModeId = String(nativeCollaborationModeId || '').trim()
-  const source = providerRuntimeSettings && typeof providerRuntimeSettings === 'object'
-    ? providerRuntimeSettings
-    : null
-  if (!source) {
-    return normalizedModeId
-      ? { openai: { nativeCollaborationModeId: normalizedModeId } }
-      : null
-  }
-  const openaiSettings = source.openai && typeof source.openai === 'object'
-    ? source.openai
-    : {}
-  if (String(openaiSettings.nativeCollaborationModeId || '').trim() === normalizedModeId) {
-    return source
-  }
-  return {
-    ...source,
-    openai: {
-      ...openaiSettings,
-      nativeCollaborationModeId: normalizedModeId,
-    },
-  }
-}
 
 export async function resolveLearnedBudgetProfileWithRuntimeDiagnostics({
   providerId = '',

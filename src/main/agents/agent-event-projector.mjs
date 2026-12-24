@@ -1,3 +1,4 @@
+import { prepared } from './prepared-statements.mjs'
 import { createHash } from 'node:crypto'
 
 import { validateAgentArtifact } from '../../common/agents/agent-artifact-contract.mjs'
@@ -5,9 +6,12 @@ import { validateAgentAttempt } from '../../common/agents/agent-attempt-contract
 import { validateAgentEventSequence } from '../../common/agents/agent-event-contract.mjs'
 import { validateAgentNode } from '../../common/agents/agent-node-contract.mjs'
 import { validateAgentRun } from '../../common/agents/agent-run-contract.mjs'
+import { assertNewerDelegationPolicy, validateDelegationPolicy } from '../../common/agents/agent-delegation-grant.mjs'
+import { validateAgentRunParticipants } from '../../common/agents/agent-run-participants.mjs'
 import { readAgentRunEvents } from './agent-event-log.mjs'
 
 const TRANSCRIPT_KINDS = new Set([
+  'agent_spawn_requested',
   'agent_commentary_delta',
   'agent_assistant_delta',
   'agent_reasoning_delta',
@@ -21,6 +25,8 @@ const TRANSCRIPT_KINDS = new Set([
   'agent_orchestration_continuation_received',
   'agent_context_sent',
   'agent_context_received',
+  'agent_context_compaction',
+  'agent_user_turn_message',
   'agent_final_message',
 ])
 const RECONCILIATION_BLOCKED_TERMINAL_STATES = new Set([
@@ -31,12 +37,16 @@ const RECONCILIATION_BLOCKED_TERMINAL_STATES = new Set([
 ])
 const TERMINAL_RUN_STATUSES = new Set(['completed', 'failed', 'cancelled'])
 const TERMINAL_SAFE_EVENT_KINDS = new Set([
+  'agent_message_delivery',
   'agent_approval_resolved',
   'agent_approval_consumed',
   'agent_artifact_staged',
   'agent_merge_requested',
   'agent_merge_completed',
   'agent_reconciliation_recorded',
+  'agent_run_participants_updated',
+  // The case below requires a bound active continuation before changing a completed owner.
+  'agent_run_delegation_updated',
 ])
 
 function stringify(value) {
@@ -48,7 +58,7 @@ function hash(value) {
 }
 
 function upsertUsage(db, runId, ownerType, ownerId, exclusiveUsage, inclusiveUsage, sequence) {
-  db.prepare(`
+  prepared(db, `
     INSERT INTO agent_usage_projections (
       run_id, owner_type, owner_id, exclusive_usage_json, inclusive_usage_json, updated_sequence
     ) VALUES (?, ?, ?, ?, ?, ?)
@@ -66,9 +76,15 @@ function upsertUsage(db, runId, ownerType, ownerId, exclusiveUsage, inclusiveUsa
   )
 }
 
-function upsertRun(db, input, sequence, updatedAt) {
-  const run = validateAgentRun(input)
-  db.prepare(`
+function upsertRun(db, input, sequence, updatedAt, { replaceAuthority = false } = {}) {
+  const validated = validateAgentRun(input)
+  const stored = prepared(db, 'SELECT contract_json FROM agent_runs WHERE id = ?').get(validated.id)
+  const current = stored ? JSON.parse(stored.contract_json) : null
+  const authority = current && !replaceAuthority ? Object.fromEntries([
+    'delegationPolicy', 'authorityOwnerRunId', 'authoritySourceConversationId', 'participantLedger',
+  ].map(field => [field, current[field] ?? null])) : {}
+  const run = validateAgentRun({ ...validated, ...authority })
+  prepared(db, `
     INSERT INTO agent_runs (
       id, project_id, thread_id, turn_id, root_node_id, status, contract_json,
       last_run_sequence, created_at, updated_at
@@ -96,7 +112,7 @@ function upsertRun(db, input, sequence, updatedAt) {
 
 function upsertNode(db, input, sequence, updatedAt) {
   const node = validateAgentNode(input)
-  db.prepare(`
+  prepared(db, `
     INSERT INTO agent_nodes (
       id, run_id, parent_node_id, status, provider_id, model_id, depth, contract_json,
       last_node_sequence, created_at, updated_at
@@ -125,7 +141,7 @@ function upsertNode(db, input, sequence, updatedAt) {
 
 function upsertAttempt(db, input, sequence, updatedAt) {
   const attempt = validateAgentAttempt(input)
-  db.prepare(`
+  prepared(db, `
     INSERT INTO agent_attempts (
       id, run_id, node_id, attempt_number, status, reconciliation_state,
       workspace_mode, contract_json, created_at, updated_at
@@ -184,7 +200,7 @@ function insertTranscriptSegment(db, event) {
     createdAt: event.createdAt,
   }
   const segmentJson = stringify(segment)
-  db.prepare(`
+  prepared(db, `
     INSERT OR IGNORE INTO agent_transcript_segments (
       event_id, run_id, node_id, attempt_id, kind, run_sequence, node_sequence,
       segment_json, content_hash, source_sequence_start, source_sequence_end, created_at
@@ -203,6 +219,25 @@ function insertTranscriptSegment(db, event) {
     event.runSequence,
     event.createdAt,
   )
+}
+
+function projectMessageDelivery(db, event) {
+  const rows = prepared(db, `SELECT event_id, segment_json FROM agent_transcript_segments
+    WHERE run_id = ? AND kind IN ('agent_message_sent', 'agent_message_received')
+    AND json_extract(segment_json, '$.payload.messageId') = ?`).all(event.runId, event.payload.messageId)
+  for (const row of rows) {
+    const segment = JSON.parse(row.segment_json)
+    if (segment.payload.consumed === true) continue
+    const consumed = event.payload.deliveryState === 'consumed'
+    segment.payload = { ...segment.payload, persisted: true, deliveryState: event.payload.deliveryState,
+      delivered: consumed || event.payload.deliveryState === 'delivered', consumed,
+      ...(event.payload.reason ? { reason: event.payload.reason } : {}),
+      ...(consumed ? { consumedAt: event.createdAt } : { deliveredAt: event.payload.deliveryState === 'delivered' ? event.createdAt : null }) }
+    if (segment.payload.delivered) delete segment.payload.reason
+    const value = stringify(segment)
+    prepared(db, 'UPDATE agent_transcript_segments SET segment_json = ?, content_hash = ? WHERE event_id = ?')
+      .run(value, hash(value), row.event_id)
+  }
 }
 
 function projectApproval(db, event) {
@@ -234,7 +269,7 @@ function projectApproval(db, event) {
       createdAt: event.createdAt,
       updatedAt: event.createdAt,
     }
-    db.prepare(`
+    prepared(db, `
       INSERT INTO agent_approval_projections (
         approval_id, run_id, node_id, attempt_id, status, projection_json,
         updated_sequence, created_at, updated_at
@@ -253,7 +288,7 @@ function projectApproval(db, event) {
     return
   }
 
-  const row = db.prepare(`
+  const row = prepared(db, `
     SELECT projection_json FROM agent_approval_projections WHERE approval_id = ?
   `).get(approvalId)
   if (!row) throw new TypeError(`Approval ${approvalId} was resolved before it was requested`)
@@ -275,7 +310,7 @@ function projectApproval(db, event) {
       : event.payload.grant,
     updatedAt: event.createdAt,
   }
-  db.prepare(`
+  prepared(db, `
     UPDATE agent_approval_projections
     SET status = ?, projection_json = ?, updated_sequence = ?, updated_at = ?
     WHERE approval_id = ?
@@ -287,7 +322,7 @@ function projectArtifact(db, event) {
   if (artifact.id !== event.payload.artifactId) {
     throw new TypeError('agent_artifact_staged artifactId must match payload.artifact.id')
   }
-  db.prepare(`
+  prepared(db, `
     INSERT INTO agent_artifact_projections (
       artifact_id, run_id, node_id, attempt_id, status, projection_json,
       updated_sequence, created_at, updated_at
@@ -311,7 +346,7 @@ function projectArtifact(db, event) {
 
 function projectArtifactMerge(db, event) {
   for (const artifactId of event.payload.artifactIds) {
-    const row = db.prepare(`
+    const row = prepared(db, `
       SELECT status, projection_json
       FROM agent_artifact_projections
       WHERE artifact_id = ? AND run_id = ?
@@ -336,7 +371,7 @@ function projectArtifactMerge(db, event) {
           mergedAt: event.createdAt,
         }
     const status = projection.status || row.status
-    db.prepare(`
+    prepared(db, `
       UPDATE agent_artifact_projections
       SET status = ?, projection_json = ?, updated_sequence = ?, updated_at = ?
       WHERE artifact_id = ? AND run_id = ?
@@ -352,7 +387,7 @@ function projectArtifactMerge(db, event) {
 }
 
 function assertFinalizedRunMutationAllowed(db, event, { replay = false } = {}) {
-  const status = db.prepare(`SELECT status FROM agent_runs WHERE id = ?`).get(event.runId)?.status
+  const status = prepared(db, `SELECT status FROM agent_runs WHERE id = ?`).get(event.runId)?.status
   const replayReset = replay && event.kind === 'agent_run_created'
   if (
     TERMINAL_RUN_STATUSES.has(status)
@@ -370,9 +405,53 @@ export function projectAgentEvent(db, event, options = {}) {
   const payload = event.payload
   switch (event.kind) {
     case 'agent_run_created':
-      upsertRun(db, payload.run, event.runSequence, event.createdAt)
+      upsertRun(db, payload.run, event.runSequence, event.createdAt, { replaceAuthority: true })
       upsertNode(db, payload.rootNode, event.nodeSequence, event.createdAt)
       break
+    case 'agent_run_delegation_updated': {
+      const stored = prepared(db, 'SELECT contract_json FROM agent_runs WHERE id = ?').get(event.runId)
+      if (!stored) throw new TypeError('delegation update run not found')
+      const current = validateAgentRun(JSON.parse(stored.contract_json))
+      if (event.nodeId !== current.rootNodeId) throw new TypeError('delegation update must be owned by the run root')
+      if (TERMINAL_RUN_STATUSES.has(current.status)) {
+        const row = payload.sourceRunId && prepared(db, 'SELECT contract_json FROM agent_runs WHERE id = ?').get(payload.sourceRunId)
+        const source = row && validateAgentRun(JSON.parse(row.contract_json))
+        const historical = options.replay && source?.startedAt <= event.createdAt
+          && (source?.finishedAt === null || source?.finishedAt >= event.createdAt)
+        const bound = source && (prepared(db, 'SELECT 1 FROM agent_node_conversation_bindings WHERE run_id = ? AND conversation_id = ?')
+          .get(current.id, source.authoritySourceConversationId) || (options.replay && options.conversationBindings?.some(
+          row => row.run_id === current.id && row.conversation_id === source.authoritySourceConversationId)))
+        if (current.status !== 'completed' || !source || source.id === current.id || source.authorityOwnerRunId !== current.id
+          || source.projectId !== current.projectId || source.threadId !== current.threadId || !bound
+          || (!historical && TERMINAL_RUN_STATUSES.has(source.status))
+          || !current.participantLedger?.participants.some(row => row.participantId === source.authoritySourceConversationId)) {
+          throw new TypeError('delegation update cannot mutate finalized run without a bound active continuation')
+        }
+      }
+      const delegationPolicy = validateDelegationPolicy(payload.delegationPolicy)
+      assertNewerDelegationPolicy(current.delegationPolicy, delegationPolicy)
+      if (current.delegationPolicy && (current.delegationPolicy.requestedCount !== delegationPolicy.requestedCount
+        || current.delegationPolicy.branches.some((branch, index) => branch.taskId !== delegationPolicy.branches[index]?.taskId
+          || branch.copies !== delegationPolicy.branches[index]?.copies))) {
+        throw new TypeError('delegation update cannot replace initial participant identities')
+      }
+      upsertRun(db, { ...current, delegationPolicy }, event.runSequence, event.createdAt, { replaceAuthority: true })
+      break
+    }
+    case 'agent_run_participants_updated': {
+      const stored = prepared(db, 'SELECT contract_json FROM agent_runs WHERE id = ?').get(event.runId)
+      if (!stored) throw new TypeError('participants owner run not found')
+      const current = validateAgentRun(JSON.parse(stored.contract_json))
+      if (event.nodeId !== current.rootNodeId) throw new TypeError('participants update must be owned by the run root')
+      const participantLedger = validateAgentRunParticipants(payload.participantLedger)
+      if (participantLedger.runId !== current.id
+        || (current.participantLedger && participantLedger.revision !== current.participantLedger.revision + 1)) {
+        throw new TypeError('participants update must advance the owner record by one revision')
+      }
+      upsertRun(db, { ...current, authorityOwnerRunId: current.id, participantLedger },
+        event.runSequence, event.createdAt, { replaceAuthority: true })
+      break
+    }
     case 'agent_run_started':
     case 'agent_run_finalizing':
     case 'agent_run_completed':
@@ -417,6 +496,9 @@ export function projectAgentEvent(db, event, options = {}) {
     case 'agent_approval_consumed':
       projectApproval(db, event)
       break
+    case 'agent_message_delivery':
+      projectMessageDelivery(db, event)
+      break
     case 'agent_artifact_staged':
       projectArtifact(db, event)
       break
@@ -425,7 +507,7 @@ export function projectAgentEvent(db, event, options = {}) {
       projectArtifactMerge(db, event)
       break
     case 'agent_reconciliation_recorded':
-      db.prepare(`
+      prepared(db, `
         UPDATE agent_runs
         SET recovery_json = ?, updated_at = MAX(updated_at, ?)
         WHERE id = ?
@@ -441,12 +523,12 @@ export function projectAgentEvent(db, event, options = {}) {
   }
 
   if (TRANSCRIPT_KINDS.has(event.kind)) insertTranscriptSegment(db, event)
-  db.prepare(`
+  prepared(db, `
     UPDATE agent_runs
     SET last_run_sequence = MAX(last_run_sequence, ?), updated_at = MAX(updated_at, ?)
     WHERE id = ?
   `).run(event.runSequence, event.createdAt, event.runId)
-  db.prepare(`
+  prepared(db, `
     UPDATE agent_nodes
     SET last_node_sequence = MAX(last_node_sequence, ?), updated_at = MAX(updated_at, ?)
     WHERE id = ? AND run_id = ?
@@ -458,24 +540,29 @@ export function rebuildAgentRunProjection(db, runId) {
   if (events.length === 0) throw new TypeError(`Agent run ${runId} has no canonical events to replay`)
 
   const rebuild = db.transaction(() => {
-    db.prepare(`DELETE FROM agent_attempts WHERE run_id = ?`).run(runId)
-    db.prepare(`DELETE FROM agent_transcript_segments WHERE run_id = ?`).run(runId)
-    db.prepare(`DELETE FROM agent_approval_projections WHERE run_id = ?`).run(runId)
-    db.prepare(`DELETE FROM agent_artifact_projections WHERE run_id = ?`).run(runId)
-    db.prepare(`DELETE FROM agent_usage_projections WHERE run_id = ?`).run(runId)
-    db.prepare(`DELETE FROM agent_nodes WHERE run_id = ?`).run(runId)
-    db.prepare(`
+    // These durable conversation identities reference projection rows with CASCADE.
+    // Rebuilding execution rows must not delete their independent conversation bindings.
+    const conversationBindings = prepared(db, 'SELECT * FROM agent_node_conversation_bindings WHERE run_id = ?').all(runId)
+    const turnBindings = prepared(db, `SELECT binding.* FROM agent_attempt_turn_bindings binding
+      JOIN agent_nodes node ON node.id = binding.node_id WHERE node.run_id = ?`).all(runId)
+    prepared(db, `DELETE FROM agent_attempts WHERE run_id = ?`).run(runId)
+    prepared(db, `DELETE FROM agent_transcript_segments WHERE run_id = ?`).run(runId)
+    prepared(db, `DELETE FROM agent_approval_projections WHERE run_id = ?`).run(runId)
+    prepared(db, `DELETE FROM agent_artifact_projections WHERE run_id = ?`).run(runId)
+    prepared(db, `DELETE FROM agent_usage_projections WHERE run_id = ?`).run(runId)
+    prepared(db, `DELETE FROM agent_nodes WHERE run_id = ?`).run(runId)
+    prepared(db, `
       UPDATE agent_runs
       SET last_run_sequence = 0, recovery_json = '{}'
       WHERE id = ?
     `).run(runId)
-    for (const event of events) projectAgentEvent(db, event, { replay: true })
+    for (const event of events) projectAgentEvent(db, event, { replay: true, conversationBindings })
+    const restoreNode = prepared(db, 'INSERT INTO agent_node_conversation_bindings (node_id, run_id, conversation_id, created_at) VALUES (?, ?, ?, ?)')
+    for (const row of conversationBindings) restoreNode.run(row.node_id, row.run_id, row.conversation_id, row.created_at)
+    const restoreTurn = prepared(db, 'INSERT INTO agent_attempt_turn_bindings (attempt_id, node_id, conversation_id, turn_id, created_at) VALUES (?, ?, ?, ?, ?)')
+    for (const row of turnBindings) restoreTurn.run(row.attempt_id, row.node_id, row.conversation_id, row.turn_id, row.created_at)
     return events.length
   })
 
   return { replayedEvents: rebuild() }
-}
-
-export function getAgentTranscriptKinds() {
-  return new Set(TRANSCRIPT_KINDS)
 }

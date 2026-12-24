@@ -47,12 +47,15 @@ test('EditorTabBar enables Format and keeps Fix disabled for format-only toolbar
     canPreviewActive: true,
   })
 
-  assert.match(html, /<button[^>]*disabled=""[^>]*title="Apply auto-fixable issues from the active code-action provider"/)
-  assert.doesNotMatch(html, /title="Format document with the active formatter route \(Shift\+Alt\+F\)"[^>]*disabled=""/)
+  assert.match(html, /<button[^>]*disabled=""[^>]*title="Apply the automatic fixes available for this file"/)
+  assert.doesNotMatch(html, /title="Format this file \(Shift\+Alt\+F\)"[^>]*disabled=""/)
   assert.match(html, /role="tablist"/)
   assert.match(html, /<button[^>]*role="tab"[^>]*aria-selected="true"/)
-  assert.match(html, />Fix<\/button>/)
-  assert.match(html, />Format<\/button>/)
+  // Icon buttons: the label is the accessible name, the tooltip explains the action.
+  assert.match(html, /<button[^>]*aria-label="Fix"[^>]*disabled=""/)
+  assert.match(html, /<button[^>]*aria-label="Format"/)
+  assert.match(html, /aria-label="Format options" aria-haspopup="menu"/)
+  assert.doesNotMatch(html, />Format on save</, 'Format on save lives in the Format menu')
 })
 
 test('EditorTabBar keeps Format and Fix enabled when semantic languages expose both actions', () => {
@@ -61,8 +64,15 @@ test('EditorTabBar keeps Format and Fix enabled when semantic languages expose b
     canFixActive: true,
   })
 
-  assert.doesNotMatch(html, /title="Apply auto-fixable issues from the active code-action provider"[^>]*disabled=""/)
-  assert.doesNotMatch(html, /title="Format document with the active formatter route \(Shift\+Alt\+F\)"[^>]*disabled=""/)
+  assert.doesNotMatch(html, /title="Apply the automatic fixes available for this file"[^>]*disabled=""/)
+  assert.doesNotMatch(html, /title="Format this file \(Shift\+Alt\+F\)"[^>]*disabled=""/)
+  assert.doesNotMatch(html, /Toggle markdown preview/)
+})
+
+test('EditorTabBar puts AI menu attributes on the trigger rather than its style expression', () => {
+  const html = renderTabBar({ canAiSelectionActive: true })
+  assert.match(html, /<button[^>]*aria-label="AI actions for selected code"[^>]*aria-haspopup="menu"/)
+  assert.doesNotMatch(html, /ref=\{|role="menuitem"[^>]*<\/div>/)
 })
 
 test('EditorTabBar surfaces provider-aware disabled titles for setup gaps', () => {
@@ -91,4 +101,28 @@ test('EditorTabBar identifies read-only documents without weakening the tab labe
   assert.match(html, /data-ui="editor-read-only-indicator"/)
   assert.match(html, /title="Read-only"/)
   assert.match(html, /aria-label="Close Plan\.md"/)
+})
+
+test('EditorTabBar hides the tool rail where there is no code to act on, and pins it right otherwise', () => {
+  assert.doesNotMatch(renderTabBar({ showEditorActions: false }), /aria-label="Format"/)
+  assert.match(renderTabBar({ showEditorActions: false }), /role="tablist"/)
+  const html = renderTabBar()
+  assert.ok(html.includes('justify-end') && html.indexOf('justify-end') < html.indexOf('aria-label="Format"'))
+})
+
+test('EditorTabBar never shows two separators in a row when Preview is hidden', () => {
+  for (const canPreviewActive of [false, true]) {
+    const html = renderTabBar({ canFormatActive: true, canFixActive: true, canPreviewActive })
+    assert.doesNotMatch(html, /\|<\/span><span[^>]*>\|<\/span>/, `canPreviewActive=${canPreviewActive}`)
+    assert.equal(html.includes('aria-label="Preview"'), canPreviewActive)
+  }
+})
+
+test('EditorTabBar marks Format on save on the Format menu button, and the open tab keeps its close button', () => {
+  const off = renderTabBar({ formatOnSaveEnabled: false })
+  const on = renderTabBar({ formatOnSaveEnabled: true })
+  assert.doesNotMatch(off, /data-ui="editor-format-on-save-dot"/)
+  assert.match(on, /data-ui="editor-format-on-save-dot"/)
+  assert.match(on, /aria-label="Close editor_fixture_markdown\.md"[^>]*class="[^"]*opacity-100/)
+  assert.doesNotMatch(on, /border-t-2 border-t-accent/)
 })

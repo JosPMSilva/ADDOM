@@ -1,4 +1,6 @@
 import React from 'react'
+// The terminal view's stylesheet: imported in main.jsx it pulled the terminal-xterm chunk into every boot.
+import '@xterm/xterm/css/xterm.css'
 import { requestAppConfirm } from '../../store/useAppStore.js'
 import {
   TERMINAL_FONT_SIZE_DEFAULT,
@@ -13,7 +15,7 @@ import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import useAppStore from '../../store/useAppStore.js'
 import useSettingsStore from '../../store/useSettingsStore.js'
 import {
-  openExternalTerminalUrl,
+  openTerminalUrl,
   openTerminalWorkspaceFileReference,
 } from './terminal-link-actions.mjs'
 import {
@@ -25,10 +27,10 @@ import {
   resolveTerminalKeyAction,
 } from './terminal-keymap.mjs'
 import { getTerminalViewportLabels } from './terminal-viewport-labels.mjs'
+import { offerTerminalScreenText } from './terminal-screen-text.mjs'
 import {
   TERMINAL_CHAT_OUTPUT_MAX_CHARS,
   TERMINAL_ERROR_OUTPUT_MAX_CHARS,
-  TERMINAL_MEMORY_OUTPUT_MAX_CHARS,
   TERMINAL_SUMMARY_OUTPUT_MAX_CHARS,
   extractTerminalOutputContext,
 } from './terminal-output-context.mjs'
@@ -79,10 +81,6 @@ function getRendererClipboardApi() {
   return null
 }
 
-function clampContextMenuOffset(value, min, max) {
-  return Math.max(min, Math.min(max, value))
-}
-
 function normalizeSingleLinePasteText(value = '') {
   return String(value || '').replace(/[\r\n]+/g, ' ').trim()
 }
@@ -118,11 +116,10 @@ export class TerminalViewportView extends React.Component {
       document.addEventListener('pointerdown', this.handleGlobalPointerDown, true)
       document.addEventListener('keydown', this.handleGlobalKeyDown, true)
     }
-    if (typeof window !== 'undefined') {
-      window.addEventListener('blur', this.closeContextMenu)
-    }
+    if (typeof window !== 'undefined') window.addEventListener('blur', this.closeContextMenu)
     this.syncController()
     this.applyFocusRequest()
+    this.withdrawScreenText = offerTerminalScreenText(String(this.props.session?.id || '').trim(), this.readScreenText)
   }
 
   componentDidUpdate(prevProps) {
@@ -132,6 +129,10 @@ export class TerminalViewportView extends React.Component {
     const nextSessionId = String(this.props.session?.id || '').trim()
     if (previousSessionId !== nextSessionId && this.state.contextMenu) {
       this.closeContextMenu()
+    }
+    if (previousSessionId !== nextSessionId) {
+      this.withdrawScreenText?.()
+      this.withdrawScreenText = offerTerminalScreenText(nextSessionId, this.readScreenText)
     }
     const previouslyInteractive = this.canSurfaceInteract(prevProps)
     const nowInteractive = this.canSurfaceInteract(this.props)
@@ -158,10 +159,9 @@ export class TerminalViewportView extends React.Component {
       document.removeEventListener('pointerdown', this.handleGlobalPointerDown, true)
       document.removeEventListener('keydown', this.handleGlobalKeyDown, true)
     }
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('blur', this.closeContextMenu)
-    }
+    if (typeof window !== 'undefined') window.removeEventListener('blur', this.closeContextMenu)
     this.clearVisibleSnapshot(String(this.props.session?.id || '').trim(), this.props.surfaceKey)
+    this.withdrawScreenText?.()
     this.disposeController()
   }
 
@@ -238,22 +238,10 @@ export class TerminalViewportView extends React.Component {
     const containerBounds = event.currentTarget?.getBoundingClientRect?.()
     if (!containerBounds) return
     const selectionText = String(this.controller?.getSelectionText?.() || this.lastSelectionText || '')
-    const estimatedWidth = 196
-    const estimatedHeight = 360
-    const x = clampContextMenuOffset(
-      event.clientX - containerBounds.left,
-      12,
-      Math.max(12, containerBounds.width - estimatedWidth - 12),
-    )
-    const y = clampContextMenuOffset(
-      event.clientY - containerBounds.top,
-      12,
-      Math.max(12, containerBounds.height - estimatedHeight - 12),
-    )
     this.setState({
       contextMenu: {
-        x,
-        y,
+        x: event.clientX - containerBounds.left,
+        y: event.clientY - containerBounds.top,
         canCut: !!selectionText && this.controller?.canDeleteSelection?.() === true,
         canCopy: !!selectionText,
         selectionText,
@@ -344,12 +332,16 @@ export class TerminalViewportView extends React.Component {
     }
   }
 
+  readScreenText = () => ({
+    selectedText: this.controller?.getSelectionText?.() || '',
+    visibleText: this.controller?.getVisibleText?.() || '',
+    fullScrollbackText: this.controller?.getFullScrollbackText?.() || '',
+  })
+
   getTerminalOutputSnapshot(mode = 'selected_or_visible', maxChars = TERMINAL_CHAT_OUTPUT_MAX_CHARS) {
     return extractTerminalOutputContext({
       mode,
-      selectedText: this.controller?.getSelectionText?.() || '',
-      visibleText: this.controller?.getVisibleText?.() || '',
-      fullScrollbackText: this.controller?.getFullScrollbackText?.() || '',
+      ...this.readScreenText(),
       rawOutput: this.props.rawOutput || '',
       maxChars,
     })
@@ -486,15 +478,15 @@ export class TerminalViewportView extends React.Component {
     return clampTerminalFontSize(baseFontSize + Number(state?.zoomOffset || 0))
   }
 
-  handleZoomInShortcut = () => {
+  handleZoomIn = () => {
     this.setState((state) => ({ zoomOffset: Number(state.zoomOffset || 0) + 1 }))
   }
 
-  handleZoomOutShortcut = () => {
+  handleZoomOut = () => {
     this.setState((state) => ({ zoomOffset: Number(state.zoomOffset || 0) - 1 }))
   }
 
-  handleZoomResetShortcut = () => {
+  handleZoomReset = () => {
     this.setState({ zoomOffset: 0 })
   }
 
@@ -580,7 +572,7 @@ export class TerminalViewportView extends React.Component {
         onVisibleTextChange: (sessionId, snapshot) => this.publishVisibleSnapshot(sessionId, snapshot),
         onFocusChange: this.setFocused,
         onSearchResultsChange: this.setSearchResults,
-        onOpenUrlLink: openExternalTerminalUrl,
+        onOpenUrlLink: openTerminalUrl,
         onOpenWorkspaceFileLink: this.openWorkspaceFileReference,
         onCutSelection: this.handleCutShortcut,
         onCopySelection: this.handleCopyShortcut,
@@ -591,9 +583,6 @@ export class TerminalViewportView extends React.Component {
         onCloseTerminalRequest: this.handleCloseTerminalShortcut,
         onSwitchPreviousSessionRequest: this.handleSwitchPreviousSessionShortcut,
         onSwitchNextSessionRequest: this.handleSwitchNextSessionShortcut,
-        onZoomInRequest: this.handleZoomInShortcut,
-        onZoomOutRequest: this.handleZoomOutShortcut,
-        onZoomResetRequest: this.handleZoomResetShortcut,
         onSelectionChange: this.handleSelectionChange,
         projectFolder: this.props.projectFolder,
         windowsPtyBuildNumber: Number(this.props.session?.windowsPtyBuildNumber || 0),
@@ -619,10 +608,12 @@ export class TerminalViewportView extends React.Component {
     controller.update({
       nextSessionId: String(this.props.session?.id || '').trim(),
       nextRawOutput: String(this.props.rawOutput || ''),
+      nextOutputPosition: this.props.outputPosition || null,
       nextCanInteract: this.canSurfaceInteract(),
       nextProjectFolder: this.props.projectFolder,
       nextFontSize: this.getEffectiveTerminalFontSize(),
       nextTerminalSettings: this.props.terminalSettings,
+      nextAccessibilityLabels: this.props.labels,
       nextWindowsPtyBuildNumber: Number(this.props.session?.windowsPtyBuildNumber || 0),
     })
   }
@@ -630,9 +621,10 @@ export class TerminalViewportView extends React.Component {
   applyFocusRequest() {
     const nextFocusRequestKey = Number(this.props.focusRequestKey) || 0
     if (!nextFocusRequestKey || nextFocusRequestKey === this.lastFocusRequestKey) return
-    this.lastFocusRequestKey = nextFocusRequestKey
     if (!this.state.ready) return
     if (!this.canSurfaceInteract()) return
+    this.lastFocusRequestKey = nextFocusRequestKey
+    if (this.props.onClaimFocusRequest?.(nextFocusRequestKey) === false) return
     this.focusTerminal()
   }
 
@@ -709,7 +701,7 @@ export class TerminalViewportView extends React.Component {
     return (
       <section className="flex h-full min-h-0 flex-col" data-ui={showEmptyState ? 'terminal-viewport-empty' : 'terminal-viewport'}>
         {!showEmptyState && !compactHeader && (
-          <div className="flex items-center justify-between gap-3 border-b border-surface-border/20 bg-surface-panel/10 px-4 py-2">
+          <div className="flex items-center justify-between gap-3 border-b border-divider bg-surface-panel/10 px-4 py-2">
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                 <p className="truncate text-[13px] font-semibold text-text-primary">{sessionTitle}</p>
                 <div className="flex items-center gap-1.5">
@@ -766,7 +758,7 @@ export class TerminalViewportView extends React.Component {
           >
             {!compactHeader && <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/14 to-transparent" />}
             {!showEmptyState && !focused && liveSessionAvailable && ready && (
-              <div data-ui="terminal-viewport-focus-hint" className="pointer-events-none absolute right-3 top-2 z-10 text-[10px] text-text-tertiary opacity-0 transition-opacity group-hover/terminal-viewport:opacity-100">
+              <div data-ui="terminal-viewport-focus-hint" className="pointer-events-none absolute right-5 top-2 z-10 rounded-md border border-surface-border bg-surface-raised px-1.5 py-0.5 text-[11px] text-text-secondary opacity-0 shadow-[0_4px_12px_rgb(var(--theme-shadow-rgb)_/_0.25)] transition-opacity group-hover/terminal-viewport:opacity-100">
                 {canInteract ? (labels.clickToFocus || 'Click to focus') : (labels.activateSurface || 'Activate surface')}
               </div>
             )}
@@ -775,7 +767,6 @@ export class TerminalViewportView extends React.Component {
                 ref={this.setHostElement}
                 className="h-full w-full cursor-text"
                 data-ui="terminal-xterm-host"
-                title={!focused && liveSessionAvailable && ready ? (canInteract ? (labels.clickToFocus || 'Click to focus') : (labels.activateSurface || 'Activate surface')) : undefined}
                 aria-label={archived
                   ? (labels.archivedViewport || 'Archived terminal viewport')
                   : (labels.interactiveViewport || 'Interactive terminal viewport')}
@@ -783,7 +774,7 @@ export class TerminalViewportView extends React.Component {
             </div>
             {showEmptyState
               ? (
-                <div className="absolute inset-0 flex items-center justify-center bg-[linear-gradient(180deg,rgba(11,12,12,0.88),rgba(11,12,12,0.96))] px-6 py-8">
+                <div className="absolute inset-0 flex items-center justify-center bg-surface px-6 py-8">
                   <div className="max-w-md text-center">
                     <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-surface-border bg-surface-panel text-2xl text-text-tertiary">
                       <span aria-hidden="true">&gt;_</span>
@@ -836,15 +827,13 @@ export class TerminalViewportView extends React.Component {
                       onSendOutputToChat={this.createTerminalOutputMenuHandler('sendOutputToChat', 'selected_or_visible', TERMINAL_CHAT_OUTPUT_MAX_CHARS)}
                       onExplainLastError={this.createTerminalOutputMenuHandler('explainLastError', 'recent_tail', TERMINAL_ERROR_OUTPUT_MAX_CHARS)}
                       onSummarizeSession={this.createTerminalOutputMenuHandler('summarizeSession', 'full_bounded', TERMINAL_SUMMARY_OUTPUT_MAX_CHARS)}
-                      onSaveSnapshotToMemory={this.createTerminalOutputMenuHandler('saveSnapshotToMemory', 'full_bounded', TERMINAL_MEMORY_OUTPUT_MAX_CHARS)}
-                      memoryPending={this.props.terminalOutputActions?.memoryPending === true}
                       onPaste={this.createClipboardMenuHandler(this.pasteClipboardIntoTerminal)}
                       onPasteSingleLine={this.createClipboardMenuHandler(this.pasteClipboardIntoTerminalAsSingleLine)}
                       onSelectAll={this.createTerminalMenuHandler(() => this.controller?.selectAll?.())}
                       onClear={this.handleClearShortcut}
-                      onZoomIn={this.createTerminalMenuHandler(this.handleZoomInShortcut)}
-                      onZoomOut={this.createTerminalMenuHandler(this.handleZoomOutShortcut)}
-                      onZoomReset={this.createTerminalMenuHandler(this.handleZoomResetShortcut)}
+                      onZoomIn={this.createTerminalMenuHandler(this.handleZoomIn)}
+                      onZoomOut={this.createTerminalMenuHandler(this.handleZoomOut)}
+                      onZoomReset={this.createTerminalMenuHandler(this.handleZoomReset)}
                     />
                   )}
                 </>
@@ -870,7 +859,6 @@ export default function TerminalViewport(props) {
   const terminalOutputActions = useTerminalOutputActions({
     session: props.session,
     rawOutput: props.rawOutput,
-    projectFolder,
   })
   return (
     <TerminalViewportView

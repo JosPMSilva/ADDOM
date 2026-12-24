@@ -137,17 +137,42 @@ test('settings:set persists and broadcasts background tone patches', async () =>
 
   assert.deepEqual(result.backgroundTone, {
     tone: 'ash',
+    lightTone: 'paper',
   })
 
   const persisted = getSettings()
   assert.deepEqual(persisted.backgroundTone, {
     tone: 'ash',
+    lightTone: 'paper',
   })
   assert.equal(sent.length, 1)
   assert.equal(sent[0].channel, 'v1:settings:updated')
   assert.deepEqual(sent[0].payload.changedKeys, ['backgroundTone'])
   assert.deepEqual(sent[0].payload.settings?.backgroundTone, {
     tone: 'ash',
+    lightTone: 'paper',
+  })
+})
+
+test('settings:set changes one mode tone without resetting the other', async () => {
+  sent.length = 0
+
+  const result = await ipcMain.invoke('v1:settings:set', {}, {
+    patch: {
+      backgroundTone: {
+        lightTone: 'linen',
+      },
+    },
+  })
+
+  // The dark tone from the previous test survives a light-only patch.
+  assert.deepEqual(result.backgroundTone, {
+    tone: 'ash',
+    lightTone: 'linen',
+  })
+  assert.deepEqual(getSettings().backgroundTone, {
+    tone: 'ash',
+    lightTone: 'linen',
   })
 })
 
@@ -196,7 +221,6 @@ test('settings:set persists and broadcasts canonical agent settings', async () =
           maxLiveAgents: 12,
           maxDepth: 5,
           maxDescendants: 120,
-          maxTotalTokens: 750_000,
           maxCostUsd: 125,
           maxDurationMs: 3_600_000,
         },
@@ -221,7 +245,7 @@ test('settings:set persists and broadcasts canonical agent settings', async () =
   assert.deepEqual(sent[0].payload.settings?.agentSettings, result.agentSettings)
 })
 
-test('settings:set rejects advanced runtime objects on the public settings surface', async () => {
+test('settings:set rejects advanced runtime objects and saves the terminal values Settings shows', async () => {
   sent.length = 0
 
   await assert.rejects(
@@ -229,18 +253,21 @@ test('settings:set rejects advanced runtime objects on the public settings surfa
       patch: {
         providerRuntimeSettings: {
           anthropic: {
-            contextManagementCompactionThresholdTokens: 50_000,
           },
         },
-        terminal: {
-          scrollback: 12000,
-        },
+        liveExecutionStreamEnabled: false,
       },
     }),
-    /settings:set cannot mutate advanced or dedicated settings: providerRuntimeSettings, terminal.scrollback/,
+    /settings:set cannot mutate advanced or dedicated settings: liveExecutionStreamEnabled, providerRuntimeSettings/,
   )
-
   assert.equal(sent.length, 0)
+
+  const saved = await ipcMain.invoke('v1:settings:set', {}, {
+    patch: { terminal: { scrollback: 12000, pasteConfirmationLineThreshold: 30 } },
+  })
+  assert.equal(saved.terminal.scrollback, 12000)
+  assert.equal(saved.terminal.pasteConfirmationLineThreshold, 30)
+  assert.equal(getSettings().terminal.scrollback, 12000)
 })
 
 test('provider-auth:set-method persists and broadcasts the dedicated OpenAI auth choice', async () => {
@@ -248,30 +275,17 @@ test('provider-auth:set-method persists and broadcasts the dedicated OpenAI auth
 
   const result = await ipcMain.invoke('v1:provider-auth:set-method', {}, {
     providerId: 'openai',
-    authMethod: 'account',
-  })
-
-  assert.deepEqual(result, { authMethod: 'account' })
-
-  const persisted = getSettings()
-  assert.equal(persisted.providerAuthSettings.openai.authMethod, 'account')
-  assert.equal(sent.length, 1)
-  assert.equal(sent[0].channel, 'v1:settings:updated')
-  assert.deepEqual(sent[0].payload.changedKeys, ['providerAuthSettings'])
-  assert.equal(sent[0].payload.settings?.providerAuthSettings?.openai?.authMethod, 'account')
-})
-
-test('provider-auth:set-method persists the dedicated Cursor auth choice', async () => {
-  sent.length = 0
-
-  const result = await ipcMain.invoke('v1:provider-auth:set-method', {}, {
-    providerId: 'cursor',
     authMethod: 'api_key',
   })
 
   assert.deepEqual(result, { authMethod: 'api_key' })
-  assert.equal(getSettings().providerAuthSettings.cursor.authMethod, 'api_key')
-  assert.equal(sent[0].payload.settings.providerAuthSettings.cursor.authMethod, 'api_key')
+
+  const persisted = getSettings()
+  assert.equal(persisted.providerAuthSettings.openai.authMethod, 'api_key')
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].channel, 'v1:settings:updated')
+  assert.deepEqual(sent[0].payload.changedKeys, ['providerAuthSettings'])
+  assert.equal(sent[0].payload.settings?.providerAuthSettings?.openai?.authMethod, 'api_key')
 })
 
 test('provider-runtime-settings:set persists and broadcasts a scoped reasoning-effort change', async () => {
@@ -287,6 +301,32 @@ test('provider-runtime-settings:set persists and broadcasts a scoped reasoning-e
   assert.equal(sent.length, 1)
   assert.deepEqual(sent[0].payload.changedKeys, ['providerRuntimeSettings'])
   assert.equal(sent[0].payload.settings.providerRuntimeSettings.openai.reasoningEffort, 'medium')
+})
+
+test('provider-runtime-settings:set keeps a catalog route effort and refuses it where no route offers one', async () => {
+  sent.length = 0
+  const deepseek = await ipcMain.invoke('v1:provider-runtime-settings:set', {}, {
+    providerId: 'deepseek',
+    runtimeSettings: { reasoningEffort: 'none' },
+  })
+  assert.equal(deepseek.reasoningEffort, 'none')
+  assert.equal(getSettings().providerRuntimeSettings.deepseek.reasoningEffort, 'none')
+  const kimi = await ipcMain.invoke('v1:provider-runtime-settings:set', {}, {
+    providerId: 'moonshot',
+    runtimeSettings: { reasoningEffort: 'max' },
+  })
+  assert.equal(kimi.reasoningEffort, 'max')
+  for (const providerId of ['mistral', 'openrouter', 'ollama', 'lmstudio']) {
+    const result = await ipcMain.invoke('v1:provider-runtime-settings:set', {}, {
+      providerId, runtimeSettings: { reasoningEffort: 'high' },
+    })
+    assert.equal(result.reasoningEffort, 'high')
+    assert.equal(getSettings().providerRuntimeSettings[providerId].reasoningEffort, 'high')
+  }
+  await assert.rejects(() => ipcMain.invoke('v1:provider-runtime-settings:set', {}, {
+    providerId: 'unregistered',
+    runtimeSettings: { reasoningEffort: 'high' },
+  }), /Unsupported provider runtime setting/)
 })
 
 test('moa-roles:set persists and broadcasts dedicated role changes', async () => {
@@ -305,11 +345,37 @@ test('moa-roles:set persists and broadcasts dedicated role changes', async () =>
   assert.equal(result.ok, true)
   assert.equal(result.moaRoles.length, 1)
   assert.equal(result.moaRoles[0].name, 'IPC Reviewer')
-  assert.equal(result.moaRoles[0].canWriteFiles, false)
+  assert.equal(result.moaRoles[0].canWriteFiles, true)
 
   const persisted = getSettings()
   assert.equal(persisted.moaRoles.some((role) => role.id === 'role_ipc_reviewer'), true)
   assert.equal(sent.length, 1)
   assert.equal(sent[0].channel, 'v1:settings:updated')
   assert.deepEqual(sent[0].payload.changedKeys, ['moaRoles'])
+})
+
+test('moa-agent-limits:set saves only file access and keeps the rest of the policy', async () => {
+  sent.length = 0
+  const before = getSettings().moaPolicy
+
+  const result = await ipcMain.invoke('v1:moa-agent-limits:set', {}, {
+    maxAgentCalls: 8,
+    agentWriteAccessEnabled: false,
+    maxAgentStagedFilesPerTask: 99,
+  })
+
+  assert.deepEqual(result, { agentWriteAccessEnabled: false })
+  const persisted = getSettings().moaPolicy
+  // The user's off switch is kept across reloads; the limits belong to advanced.toml.
+  assert.equal(persisted.agentWriteAccessEnabled, false)
+  assert.equal(persisted.maxAgentCalls, before.maxAgentCalls)
+  assert.equal(persisted.maxAgentStagedFilesPerTask, before.maxAgentStagedFilesPerTask)
+  assert.deepEqual(sent[0].payload.changedKeys, ['moaPolicy'])
+
+  for (const value of [undefined, null, 'false', 0]) {
+    await assert.rejects(
+      ipcMain.invoke('v1:moa-agent-limits:set', {}, { agentWriteAccessEnabled: value }),
+      /agentWriteAccessEnabled must be true or false/,
+    )
+  }
 })

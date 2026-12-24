@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import useAgentRunStore from '../../store/useAgentRunStore.js'
+import { openAgentConversation } from '../agents/agent-conversation-placement.mjs'
 
 export function useThreadPromotionOrigin({
   threads,
@@ -33,9 +34,8 @@ export function useThreadPromotionOrigin({
         threadId: route.threadId,
         runId: route.runId,
       })
-      const agents = useAgentRunStore.getState()
-      agents.hydrateRun(snapshot)
-      agents.selectNavigatorNode({
+      useAgentRunStore.getState().hydrateRun(snapshot)
+      openAgentConversation({
         threadId: route.threadId,
         runId: route.runId,
         nodeId: route.nodeId,

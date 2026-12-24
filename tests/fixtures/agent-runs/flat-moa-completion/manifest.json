@@ -6,7 +6,7 @@
   "providerRuntimeClass": "addom_managed_flat_moa",
   "synthetic": false,
   "networkRequired": false,
-  "sourceReferences": ["tests/integration/moa-agent-executor.test.mjs", "tests/integration/agent-legacy-migration.test.mjs"],
+  "sourceReferences": ["tests/integration/moa-agent-executor.test.mjs"],
   "sanitization": { "method": "manual_shape_extraction", "privatePromptRemoved": true, "identifiersPlaceholdered": true, "pathsNormalized": true },
   "contentHashAlgorithm": "sha256-canonical-json-v1",
   "contentHash": "fdb4769e4a31d193bed61df852874d3aa5da1e63e1092c025c116dc891522016",

@@ -6,6 +6,8 @@ import {
 } from './agent-fanout-confirm-view-model.mjs'
 import { DIALOG_Z_ELEVATED } from '../dialog-layering.mjs'
 import { useDialogFocusTrap } from '../use-dialog-focus-trap.mjs'
+import { useCardShortcuts } from '../use-card-shortcuts.mjs'
+import { ShortcutEnterChip, ShortcutEscChip } from '../ui/ShortcutChips.jsx'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 
 export default function AgentFanoutConfirmOverlay() {
@@ -14,14 +16,24 @@ export default function AgentFanoutConfirmOverlay() {
   const clearRequest = useChatStore((state) => state.clearAgentFanoutConfirmRequest)
   const viewModel = buildFanoutConfirmViewModel(request)
   const dialogRef = React.useRef(null)
-  useDialogFocusTrap(!!viewModel, dialogRef)
-
-  if (!viewModel) return null
-
+  // The dialog itself takes focus, so Enter launches and Escape stops until a button is chosen.
+  useDialogFocusTrap(!!viewModel, dialogRef, { initialFocus: 'container' })
+  const submitted = React.useRef('')
   const submit = (decision) => {
+    // A key and a click on the same request answer it once.
+    if (!viewModel || submitted.current === viewModel.requestId) return
+    submitted.current = viewModel.requestId
     window.addom.agents.respondFanoutConfirm(viewModel.requestId, decision)
     clearRequest(request?.threadId)
   }
+  // Enter launches what was asked; Escape stops the turn, as an unanswered request does.
+  useCardShortcuts(dialogRef, {
+    active: !!viewModel,
+    onEnter: () => submit(FANOUT_CONFIRM_DECISIONS.launchAll),
+    onEscape: () => submit(FANOUT_CONFIRM_DECISIONS.stopTurn),
+  })
+
+  if (!viewModel) return null
 
   const title = t('core:agents.fanoutConfirmation.title', {
     defaultValue: 'Launch {{count}} agents?',
@@ -45,23 +57,26 @@ export default function AgentFanoutConfirmOverlay() {
         </h3>
         <p id="agent-fanout-confirm-description" className="mt-1 text-xs leading-5 text-text-secondary">
           {t('core:agents.fanoutConfirmation.description', {
-            defaultValue: 'The orchestrator requested more agents than your {{limit}}-agent confirmation limit.',
+            defaultValue: 'The assistant asked for more agents than your {{limit}}-agent confirmation limit.',
             limit: viewModel.threshold,
           })}
         </p>
 
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+          {/* Stop sits apart on the left, so a hurried click aimed at Launch does not land on it. */}
           <button
             type="button"
             onClick={() => submit(FANOUT_CONFIRM_DECISIONS.stopTurn)}
-            className="min-h-8 rounded-md px-3 text-xs text-danger-soft hover:bg-danger-bg"
+            aria-keyshortcuts="Escape"
+            className="-ml-3 mr-auto inline-flex min-h-8 items-center gap-1.5 rounded-md px-3 text-xs text-danger-soft hover:bg-danger-bg"
           >
             {t('core:agents.fanoutConfirmation.stopTurn', { defaultValue: 'Stop turn' })}
+            <ShortcutEscChip />
           </button>
           <button
             type="button"
             onClick={() => submit(FANOUT_CONFIRM_DECISIONS.limit)}
-            className="min-h-8 rounded-md bg-surface-panel px-3 text-xs text-text-primary hover:bg-surface-panel-alt"
+            className="min-h-8 rounded-md border border-surface-border px-3 text-xs text-text-secondary transition-colors hover:border-border-hover hover:text-text-primary"
           >
             {t('core:agents.fanoutConfirmation.limit', {
               defaultValue: 'Limit to {{count}}',
@@ -71,12 +86,14 @@ export default function AgentFanoutConfirmOverlay() {
           <button
             type="button"
             onClick={() => submit(FANOUT_CONFIRM_DECISIONS.launchAll)}
-            className="min-h-8 rounded-md bg-accent px-3 text-xs font-semibold text-surface hover:bg-accent-hover"
+            aria-keyshortcuts="Enter"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-md bg-primary-fill px-3 text-xs font-semibold text-on-primary hover:bg-primary-fill-hover"
           >
             {t('core:agents.fanoutConfirmation.launch', {
               defaultValue: 'Launch {{count}}',
               count: viewModel.requestedCount,
             })}
+            <ShortcutEnterChip />
           </button>
         </div>
       </div>

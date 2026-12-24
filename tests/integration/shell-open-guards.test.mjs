@@ -8,6 +8,7 @@ import {
   validateAttachmentOpenRequest,
   validateExternalHttpUrl,
   validateOpenDirectoryPath,
+  validateOpenProjectPagePath,
 } from '../../src/main/utils/shell-open-guards.mjs'
 
 function createTempDir(prefix) {
@@ -26,7 +27,8 @@ test('validateOpenDirectoryPath only allows existing directories under known pro
 
   assert.deepEqual(
     await validateOpenDirectoryPath(nestedDir, [projectRoot]),
-    { ok: true, path: path.resolve(nestedDir) },
+    // The guard opens the real folder, so a short 8.3 temp path (as on CI) comes back in full.
+    { ok: true, path: fs.realpathSync.native(nestedDir) },
   )
 
   const outsideRoot = createTempDir('addom-shell-open-outside-')
@@ -41,6 +43,17 @@ test('validateOpenDirectoryPath only allows existing directories under known pro
     await validateOpenDirectoryPath(filePath, [projectRoot]),
     { ok: false, error: 'not_a_directory' },
   )
+
+  // With no project, nothing opens; outside a project, missing and existing folders answer alike.
+  assert.deepEqual(await validateOpenDirectoryPath(outsideRoot, []), { ok: false, error: 'path_not_allowed' })
+  assert.deepEqual(
+    await validateOpenDirectoryPath(path.join(outsideRoot, 'missing'), [projectRoot]),
+    { ok: false, error: 'path_not_allowed' },
+  )
+  // A junction (a directory link elsewhere) inside the project to a folder outside it does not open.
+  const link = path.join(projectRoot, 'escape')
+  fs.symlinkSync(outsideRoot, link, process.platform === 'win32' ? 'junction' : 'dir')
+  assert.deepEqual(await validateOpenDirectoryPath(link, [projectRoot]), { ok: false, error: 'path_not_allowed' })
 })
 
 test('validateAttachmentOpenRequest blocks executable attachment types by extension or MIME type', () => {
@@ -66,6 +79,37 @@ test('validateAttachmentOpenRequest blocks executable attachment types by extens
       detail: 'Extension .ps1 is not allowed.',
     },
   )
+})
+
+test('an attached script or program is not opened from the cache, whatever type it claims', async () => {
+  const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-open-guard-'))
+  const previous = process.env.ADDOM_USER_DATA_PATH
+  process.env.ADDOM_USER_DATA_PATH = userDataPath
+  const { closeDb } = await import('../../src/main/memory/db.mjs')
+  const { openCachedAttachment, stageAttachmentBatch } = await import('../../src/main/attachments/attachment-cache.mjs')
+  try {
+    const opened = []
+    const files = [['run.bat', ''], ['tool.exe', 'application/octet-stream'], ['task.py', 'text/x-python'], ['setup.msix', ''], ['notes.csv', 'text/csv'], ['clip.webm', 'video/webm']]
+    const staged = await stageAttachmentBatch({ projectId: 'p', threadId: 't', attachments: files.map(([fileName, mediaType]) => ({ kind: 'file', mediaType, fileName, data: Buffer.from(fileName).toString('base64') })) })
+    const results = []
+    for (const { attachmentId } of staged.attachments) results.push((await openCachedAttachment(attachmentId, async (file) => { opened.push(path.extname(file)); return '' })).error || 'opened')
+    assert.deepEqual(results, ['blocked_extension', 'blocked_extension', 'blocked_extension', 'blocked_extension', 'opened', 'opened'])
+    assert.deepEqual(opened, ['.csv', '.webm'])
+  } finally {
+    closeDb()
+    if (previous === undefined) delete process.env.ADDOM_USER_DATA_PATH
+    else process.env.ADDOM_USER_DATA_PATH = previous
+    fs.rmSync(userDataPath, { recursive: true, force: true })
+  }
+})
+
+test('the default app never gets a script; a chosen app may', async () => {
+  const { openAttachmentWith } = await import('../../src/main/attachments/attachment-open-with.mjs')
+  const opened = []
+  const open = (file) => openAttachmentWith({ path: file }, 'default', { shellOpenPath: async (value) => { opened.push(value); return '' } })
+  assert.deepEqual(await open('C:/files/run.ps1'), { ok: false, error: 'open_with_failed' })
+  assert.deepEqual(await open('C:/files/notes.txt'), { ok: true })
+  assert.deepEqual(opened, ['C:/files/notes.txt'])
 })
 
 test('validateExternalHttpUrl accepts normalized http/https URLs and rejects other input', () => {
@@ -98,4 +142,27 @@ test('validateExternalHttpUrl accepts normalized http/https URLs and rejects oth
     validateExternalHttpUrl('javascript:alert(1)'),
     { ok: false, error: 'unsupported_protocol' },
   )
+})
+
+test('a project page opens in the system browser only as a real page file inside a project', async () => {
+  const projectRoot = createTempDir('addom-shell-page-')
+  const page = path.join(projectRoot, 'site', 'index.html')
+  fs.mkdirSync(path.dirname(page), { recursive: true })
+  fs.writeFileSync(page, '<p>hi</p>', 'utf8')
+  assert.deepEqual(await validateOpenProjectPagePath(page, [projectRoot]), { ok: true, path: fs.realpathSync.native(page) })
+
+  // Anything a double click would run, or any other type, stays shut.
+  for (const name of ['run.exe', 'build.bat', 'notes.md', 'script.js']) {
+    const file = path.join(projectRoot, name)
+    fs.writeFileSync(file, 'x', 'utf8')
+    assert.deepEqual(await validateOpenProjectPagePath(file, [projectRoot]), { ok: false, error: 'not_a_page' }, name)
+  }
+  const outsideRoot = createTempDir('addom-shell-page-outside-')
+  const outsidePage = path.join(outsideRoot, 'index.html')
+  fs.writeFileSync(outsidePage, 'x', 'utf8')
+  assert.deepEqual(await validateOpenProjectPagePath(outsidePage, [projectRoot]), { ok: false, error: 'path_not_allowed' })
+  assert.deepEqual(await validateOpenProjectPagePath(path.join(projectRoot, 'gone.html'), [projectRoot]), { ok: false, error: 'path_not_found' })
+  fs.mkdirSync(path.join(projectRoot, 'folder.html'))
+  assert.deepEqual(await validateOpenProjectPagePath(path.join(projectRoot, 'folder.html'), [projectRoot]), { ok: false, error: 'not_a_file' })
+  assert.deepEqual(await validateOpenProjectPagePath('', [projectRoot]), { ok: false, error: 'path_required' })
 })

@@ -1,38 +1,4 @@
 {
-  "shell": {
-    "badges": {
-      "projectRootSet": "project root set",
-      "projectRootMissing": "project root missing",
-      "languageSystem": "language: system",
-      "languageNamed": "language: {{label}}",
-      "updatesNamed": "updates: {{status}}",
-      "updatesIdle": "updates idle",
-      "uiScale": "ui {{percent}}%{{modeSuffix}}",
-      "uiScaleAutoSuffix": " auto",
-      "typographyScale": "text {{percent}}%",
-      "providersCount": "{{count}} providers",
-      "configuredCount": "{{count}} configured",
-      "noProvidersConfigured": "no providers configured",
-      "permissionMode": "permission: {{mode}}",
-      "liveStreamOn": "live stream on",
-      "liveStreamOff": "live stream off",
-      "debugVisible": "debug visible",
-      "debugHidden": "debug hidden",
-      "compressionOn": "compression on",
-      "compressionOff": "compression off",
-      "threshold": "threshold {{value}}",
-      "globalMemoryContextOn": "global memory context on",
-      "globalMemoryContextOff": "global memory context off",
-      "enabled": "enabled",
-      "disabled": "disabled",
-      "rolesCount": "{{count}} roles",
-      "tier": "tier: {{tier}}",
-      "projectSelected": "project selected",
-      "noActiveProject": "no active project",
-      "threadSelected": "thread selected",
-      "noActiveThread": "no active thread"
-    }
-  },
   "categories": {
     "general": {
       "label": "General",
@@ -44,7 +10,7 @@
     },
     "terminal": {
       "label": "Terminal",
-      "description": "Configure terminal type, shell, working folder, and interaction behavior."
+      "description": "Configure the terminal font, shell, working folder, and interaction behavior."
     },
     "agents": {
       "label": "Agents",
@@ -52,81 +18,103 @@
     },
     "providers": {
       "label": "Providers",
-      "description": "Provider connections, credentials, OpenAI account access, and Project Knowledge when enabled."
+      "description": "Sign in to accounts, save API keys and check local models."
     },
     "toolsSafety": {
       "label": "Safety",
-      "description": "Execution mode and concise guardrail behavior."
+      "description": "Execution mode, guardrails, and always-allowed commands."
     },
     "dataPrivacy": {
       "label": "Data",
-      "description": "Export, restore, delete, or reset local ADDOM data."
+      "description": "Export, import, delete, or reset local ADDOM data."
+    },
+    "browser": {
+      "label": "Browser",
+      "description": "Search engine, cookies, blocked sites and browsing data."
     }
   },
   "sections": {
     "general": {
-      "instructions": {
-        "title": "Usage Guide",
-        "summary": "Open the in-app guide for current behavior, safety defaults, and workflows."
-      },
       "language": {
-        "title": "Language",
-        "summary": "Select the ADDOM app language."
+        "title": "Language"
       },
       "projectFolder": {
         "title": "Project Folder",
         "summary": "Choose the active project root for file tools and shell commands."
       },
-      "assistantPrompt": {
-        "title": "Custom instructions",
-        "summary": "Add persistent guidance to each chat turn."
-      },
       "uiScaling": {
-        "title": "UI Scaling",
-        "summary": "Adjust shell density and chat text size."
+        "title": "Size & zoom"
       },
       "appearanceMode": {
-        "title": "Theme",
-        "summary": "Choose light, dark, or system appearance."
+        "title": "Theme"
       },
       "backgroundTone": {
-        "title": "Background",
-        "summary": "Choose a gray workspace tone."
+        "title": "Background"
       },
-      "updates": {
-        "title": "Updates",
-        "summary": "Check, download, and install ADDOM updates."
+      "accent": {
+        "title": "Accent"
+      },
+      "syntaxScheme": {
+        "title": "Code highlighting"
+      },
+      "fonts": {
+        "title": "Fonts"
+      },
+      "customColors": {
+        "title": "Custom colors"
       },
       "about": {
-        "title": "About",
-        "summary": "Version and build information."
+        "title": "About"
       },
       "terminal": {
-        "title": "Terminal",
-        "summary": "Set terminal font, shell, start folder, and copy behavior."
+        "title": "Terminal"
+      },
+      "fontsAndCode": {
+        "title": "Fonts and code"
       }
     },
     "providers": {
       "apiKeys": {
-        "title": "API Keys",
-        "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+        "title": "API keys",
+        "summary": "Keys are encrypted and stay on this device."
       },
       "openAiKnowledgeBase": {
         "title": "Project Knowledge",
         "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+      },
+      "autoCompact": {
+        "title": "Automatic compaction",
+        "summary": "When a conversation reaches this size, older messages are condensed so the model has room to keep working. In chat, /auto-compact does the same."
+      },
+      "accounts": {
+        "title": "Accounts",
+        "summary": "Sign in with your subscription, or use an API key instead."
+      },
+      "local": {
+        "title": "Local",
+        "summary": "Models that run on this computer."
       }
     },
     "toolsSafety": {
       "executionMode": {
-        "title": "Execution Mode",
-        "summary": "Choose how much ADDOM should pause before running tools."
+        "title": "Execution mode"
       },
       "commandSafety": {
-        "title": "Guardrails",
-        "summary": "Hard guardrails and first-risky-use behavior."
+        "title": "Guardrails"
+      },
+      "alwaysAllowed": {
+        "title": "Always allowed commands",
+        "description": "Commands you chose to \"Always allow\" from an approval. They run in their project without asking. Remove one to be asked again.",
+        "empty": "No commands are always allowed.",
+        "currentProject": "Current project",
+        "remove": "Remove",
+        "removeAria": "Stop always allowing {{command}}"
       }
     },
     "moa": {
+      "policy": {
+        "title": "Delegation"
+      },
       "agents": {
         "title": "Agent roles",
         "summary": "Configure agent roles, models, skills, and instructions."
@@ -134,8 +122,7 @@
     },
     "dataPrivacy": {
       "resetCleanup": {
-        "title": "Reset & Cleanup",
-        "summary": "Export/import thread JSON and perform cleanup at thread, project, or workspace scope."
+        "title": "Reset & Cleanup"
       }
     }
   },
@@ -143,16 +130,10 @@
     "permissionRow": {
       "alwaysOn": "Always on",
       "toggleSetting": "Toggle setting",
-      "unavailable": "Unavailable",
-      "clickToDisable": "Click to disable",
-      "clickToEnable": "Click to enable"
+      "unavailable": "Unavailable"
     }
   },
   "alerts": {
-    "executionModeSaveFailed": {
-      "title": "Execution Mode Save Failed",
-      "message": "ADDOM could not persist the selected permission mode. The UI was reset to the last saved value."
-    },
     "languageSaveFailed": {
       "title": "Language Save Failed",
       "message": "ADDOM could not persist the selected app language."
@@ -178,15 +159,6 @@
     }
   },
   "blocks": {
-    "instructions": {
-      "title": "Usage Guide",
-      "description": "Review current ADDOM behavior, safety defaults, and workflow guidance.",
-      "guideLabel": "In-App Guide",
-      "guideVersion": "Version {{version}}",
-      "guideUpdated": "Updated {{date}}",
-      "openGuide": "Open Guide",
-      "note": "Use this guide as a quick reference for how chat modes, approvals, memory, [[canon:artifacts]], and [[canon:moa]] currently behave."
-    },
     "projectFolder": {
       "title": "Project Root Folder",
       "description": "Choose the active project root ADDOM uses for file tools and shell commands.",
@@ -195,36 +167,26 @@
       "changeFolder": "Change Folder"
     },
     "executionMode": {
-      "title": "Execution Mode",
-      "description": "Secondary surface for the default [[canon:ask]] / [[canon:autonomy]] / [[canon:full_access]] mode used by execute turns.",
-      "noticeLabel": "[[canon:info]]",
-      "currentDefault": "Current default:",
+      "title": "Execution mode",
+      "description": "Each thread keeps its own mode; change it with the mode picker in the chat header.",
       "mode": {
         "ask": "[[canon:ask]]",
         "autonomy": "[[canon:autonomy]]",
         "fullAccess": "[[canon:full_access]]"
       },
       "summary": {
-        "ask": "Execute turns continue normally for workspace-safe actions and pause when riskier network, install, or host-affecting steps need approval.",
-        "autonomy": "Execute turns can act inside workspace guardrails without routine confirmation. Hard blocks and out-of-scope actions still surface explicitly.",
-        "fullAccess": "Execute turns auto-approve tools for this session while explicit hard policy denies still block dangerous paths."
+        "ask": "Project edits and safe commands run automatically. Asks before risky actions, network access, or access outside the project.",
+        "autonomy": "Runs project commands without routine prompts. Asks on the first network or install use in the project session; outside access and protected changes still ask.",
+        "fullAccess": "[[canon:full_access]] can run destructive commands, perform global installs, and request elevated host access without asking. Deleting or moving outside the project asks every time, in every mode; the system temporary folder is exempt in [[canon:full_access]]. Protected locations and prohibited operations stay blocked."
       },
-      "notice": "Execute turns use this saved default. Plan and Thinking mode keep the same default visible in chat but do not execute tools blindly."
-    },
-    "assistantPrompt": {
-      "title": "Custom instructions",
-      "description": "Add persistent guidance to each chat turn.",
-      "placeholder": "Example: Prefer TypeScript. Keep code changes minimal and test-first. Do not use Tailwind.",
-      "save": "Save instructions"
+      "defaultLabel": "Default for new threads"
     },
     "language": {
       "title": "Language",
-      "description": "Choose the ADDOM app language for renderer UI surfaces only.",
+      "description": "Choose the language of ADDOM’s interface.",
       "appLanguage": "App language",
-      "systemDefaultDescription": "System default follows your OS language. Assistant replies, [[canon:backend]] behavior, commands, and technical tokens stay canonical English.",
-      "savedSetting": "Saved setting",
-      "currentRendererLocale": "Current renderer locale",
-      "systemResolvedNotice": "Your system language currently resolves to {{label}}. If that locale is not shipped yet, ADDOM falls back to English.",
+      "systemDefaultDescription": "System default follows your operating system language. Assistant replies depend on your request; command output may use another language.",
+      "systemResolvedNotice": "Following your system: {{label}}.",
       "validationOnlyNotice": "{{label}} is a validation locale. It stays hidden from normal release settings and should only be enabled during localization checks.",
       "savedOnlyNotice": "{{label}} is saved, but ADDOM currently ships English renderer strings only. The UI stays in English until that locale ships."
     },
@@ -232,95 +194,84 @@
       "title": "API Keys & Identities",
       "description": "Configure remote provider credentials and identities. Local providers like Ollama may not require keys.",
       "noProviders": "No providers available to configure.",
-      "cursor": {
-        "accountMethod": "Cursor account",
-        "runtimeReady": "Runtime {{version}} is ready",
-        "runtimeMissing": "Cursor Agent runtime is not installed.",
-        "installRuntime": "Install runtime",
-        "installingRuntime": "Installing runtime",
-        "checkRuntime": "Check runtime",
-        "executionScope": "Composer 2.5 runs in Chat Execute with Full Access.",
-        "accountConnected": "Cursor account connected",
-        "accountDisconnected": "Cursor account not connected",
-        "connect": "Connect account",
-        "disconnect": "Disconnect",
-        "disconnectTitle": "Disconnect Cursor?",
-        "disconnectMessage": "ADDOM will stop using this Cursor account until you reconnect. Your API key and project files are unchanged.",
-        "apiKeyLabel": "Cursor API key",
-        "actionFailed": "Cursor could not complete this action."
-      },
-      "loginErrors": {
-        "callbackPortInUse": "The local OpenAI login callback port is already in use. Retry the login flow or close the conflicting process and try again.",
-        "consentDenied": "The OpenAI browser consent step was cancelled or denied. Start the login flow again to retry.",
-        "callbackNotCompleted": "The OpenAI browser sign-in did not complete the localhost callback. Retry the login flow and finish consent before returning to ADDOM.",
-        "browserOpenFailed": "ADDOM could not open the OpenAI login page automatically. Use Open browser again or Copy login link.",
-        "missingAuthUrl": "The OpenAI login link is no longer available. Start the login flow again to request a fresh browser link.",
-        "bridgeProcessExited": "The local Codex runtime stopped while waiting for the OpenAI browser callback. Start the login flow again.",
-        "loginTimedOut": "The OpenAI login flow timed out before the browser callback completed. Start the login flow again to retry."
-      },
-      "loginAlerts": {
-        "unavailable": "OpenAI Account Login Unavailable",
-        "callbackPortInUse": "Local Callback Port Busy",
-        "consentDenied": "Browser Consent Denied",
-        "callbackNotCompleted": "Browser Callback Incomplete",
-        "browserOpenFailed": "Browser Launch Failed",
-        "missingAuthUrl": "Login Link Unavailable",
-        "bridgeProcessExited": "Codex Runtime Stopped",
-        "loginTimedOut": "Login Timed Out"
-      },
       "account": {
-        "connected": "OpenAI account session is connected.",
-        "waitingForCallback": "Finish sign-in and consent in the browser, then return after the localhost callback completes.",
-        "waitingForBrowser": "ADDOM is waiting for the browser login flow to begin.",
-        "notCompleted": "OpenAI account login has not been completed yet.",
-        "storedKeyInactive": "Stored API key remains available but inactive.",
-        "preparingRuntime": "Preparing Codex runtime",
         "reconnect": "Reconnect",
-        "continueInBrowser": "Continue in browser",
-        "openBrowserAgain": "Open browser again",
-        "copyLoginLink": "Copy login link",
         "copiedLink": "Copied link"
       },
       "accessMethod": {
         "label": "Sign in with",
         "apiKey": "API key",
-        "openAiAccount": "OpenAI account",
-        "selectedAccount": "Using your OpenAI account.",
-        "selectedApiKey": "Using an API key."
+        "chatgptPlan": "ChatGPT plan"
       },
       "localProvider": {
-        "label": "Local provider",
         "downloadTitle": "Download {{name}}",
-        "running": "Running - {{count}} model{{suffix}}",
-        "notRunning": "Not running"
+        "notRunning": "Not running",
+        "modelCount": "Models: {{total}}"
       },
       "removeDialog": {
         "title": "Remove API Key",
         "message": "Remove API key for {{name}}?",
         "confirm": "Remove Key"
       },
-      "disconnectDialog": {
-        "title": "Disconnect OpenAI Account",
-        "message": "Disconnect the stored OpenAI account session for this ADDOM profile?",
-        "confirm": "Disconnect"
-      },
       "copyFailed": {
-        "title": "Copy Failed",
-        "message": "ADDOM could not copy the OpenAI account login link to the clipboard."
+        "title": "Copy Failed"
       },
       "apiKeyInput": {
         "placeholder": "Paste your API key...",
+        "inputLabel": "{{name}} API key",
         "save": "Save key",
-        "getKeyTitle": "Get API key from {{name}}"
+        "saveFor": "Save {{name}} key",
+        "getKeyTitle": "Get API key from {{name}}",
+        "getKey": "Get key"
       },
-      "configured": "Configured",
       "saved": "Saved",
       "replaceKey": "Replace key",
-      "recommendedAccount": {
-        "title": "Recommended for OpenAI",
-        "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-        "action": "Use OpenAI account"
-      }
+      "replaceKeyFor": "Replace {{name}} key",
+      "removeKeyFor": "Remove {{name}} key",
+      "status": {
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "signingIn": "Signing in",
+        "keySaved": "Key saved",
+        "notSet": "Not set",
+        "running": "Running"
+      },
+      "chatgptPlan": {
+        "addImageKey": "Add key",
+        "imageKeyMissing": "On the ChatGPT plan, image generation needs an OpenAI API key and is billed to it. Chats stay on your plan.",
+        "imageKeySaved": "On the ChatGPT plan, image generation is billed to your saved OpenAI API key.",
+        "continue": "Continue with ChatGPT",
+        "using": "Using ChatGPT plan",
+        "switched": "Switched to this account",
+        "accountMenu": "Account",
+        "accountMenuLabel": "ChatGPT accounts",
+        "switchTo": "Switch",
+        "signOutOthers": "Sign out of other accounts",
+        "signOutOthersTitle": "Sign out of other accounts",
+        "signOutOthersMessage": "{count, plural, one {Remove # other ChatGPT account from ADDOM? The account in use stays signed in.} other {Remove # other ChatGPT accounts from ADDOM? The account in use stays signed in.}}",
+        "waiting": "Finish signing in in your browser.",
+        "workspaceHint": "Use the workspace you connected before. For another account or workspace, choose Add account.",
+        "copyLink": "Copy sign-in link",
+        "copyFailed": "ADDOM could not copy the sign-in link.",
+        "account": "ChatGPT account",
+        "signInAgain": "This sign-in has ended. Sign in again to keep using your plan.",
+        "addAccount": "Add account",
+        "signOut": "Sign out",
+        "signOutTitle": "Sign out of ChatGPT",
+        "signOutMessage": "Remove {{email}} from ADDOM? You can sign in again at any time.",
+        "use": "Use",
+        "welcomeTitle": "You're using your ChatGPT plan",
+        "welcomeMessage": "Eligible usage in ADDOM now uses your ChatGPT plan. You can manage it in ChatGPT settings.",
+        "welcomeDismiss": "Got it"
+      },
+      "keyHintTitle": "Saved key",
+      "keyCheck": {
+        "works": "Set",
+        "rejected": "Rejected by OpenAI",
+        "unreachable": "Could not check"
+      },
+      "usage": "Usage",
+      "usageTitle": "See usage and spend on OpenAI"
     },
     "chatTypography": {
       "title": "Chat Text",
@@ -333,47 +284,152 @@
       "notice": "The scale applies to the mapped text tokens already used across user messages, orchestrator output, agents, execution stream, and chat-adjacent cards."
     },
     "uiScaling": {
-      "description": "Control ADDOM shell density and chat text scaling from one place.",
-      "appShellDensity": "App shell density",
-      "appShellDensityDescription": "[[canon:auto]] mode follows the effective viewport after OS scaling. [[canon:manual]] mode pins a shell density across displays.",
-      "effective": "Effective {{percent}}%",
-      "auto": "[[canon:auto]]",
-      "manual": "[[canon:manual]]",
-      "autoModeDescription": "[[canon:auto]] mode keeps the shell geometry aligned across 1080p and 4K setups by reacting to the actual CSS viewport.",
-      "manualModeDescription": "[[canon:manual]] mode is useful if you want one fixed shell density regardless of display scaling.",
-      "shellScale": "Shell scale",
-      "shellScaleDescription": "This scales the shell geometry tokens used by the sidebar, thread drawer, [[canon:moa]] rail, and chat content widths.",
-      "chatTypographyScale": "Text scale",
-      "chatTypographyScaleDescription": "Adjust chat text size alongside shell density so both layers can be tuned together.",
-      "range": "Range {{min}}% to {{max}}%",
+      "description": "Make everything larger or smaller, choose how compact the layout is, and set the chat text size.",
+      "applicationZoom": "Application zoom",
+      "applicationZoomDescription": "Enlarge the entire interface. Use {{modifier}} + plus, minus, or 0 to zoom in, out, or reset.",
+      "applicationZoomSaveFailed": "Could not save application zoom. Try again.",
+      "density": "Interface density",
+      "densityDescription": "How much room the sidebar, panels, and chat column take. Lower is more compact.",
+      "matchDisplay": "Match my display",
+      "matchDisplayOn": "Adjusts for screen size and system scaling. Now {{percent}}%.",
+      "matchDisplayOff": "Uses the size you choose on every display.",
+      "chatTypographyScale": "Text size",
+      "chatTypographyScaleDescription": "Size of chat messages and the message box.",
       "reset": "Reset",
-      "notice": "Anchored panels stay aligned because the shell widths and content rails scale from the same shared settings model instead of collapsing independently."
+      "resetTo": "Reset to {{percent}}%"
     },
     "appearanceMode": {
       "description": "Choose a light or dark interface, or follow your system setting.",
       "mode": "Color theme",
       "modeDescription": "Updates the entire app, including editors and terminals.",
-      "selected": "Selected {{name}}",
       "systemResolved": "System currently uses {{name}}.",
+      "scheduledResolved": "Now using {{name}}.",
+      "schedule": {
+        "label": "Schedule",
+        "description": "Light between these times and Dark the rest of the day, using your computer’s clock.",
+        "lightAt": "Light from",
+        "darkAt": "Dark from"
+      },
       "modes": {
         "dark": "Dark",
         "light": "Light",
-        "system": "System"
+        "system": "System",
+        "scheduled": "Scheduled"
+      },
+      "contrast": {
+        "label": "Contrast",
+        "description": "Soft narrows the gaps between panels. High strengthens borders and secondary text.",
+        "options": {
+          "soft": "Soft",
+          "standard": "Standard",
+          "high": "High"
+        }
       }
     },
     "backgroundTone": {
-      "darkOnly": "Workspace tones are available when the resolved theme is Dark.",
-      "description": "Choose a gray workspace tone. Graphite matches the current ADDOM default.",
+      "perModeDescription": "Choose a workspace tone. Dark and Light each remember their own; {{name}} is the default.",
       "tone": "Workspace tone",
+      "darkTone": "Dark workspace tone",
+      "lightTone": "Light workspace tone",
       "toneDescription": "Shifts the shared surface, panel, and border stack together.",
-      "selected": "Selected {{name}}",
       "tones": {
         "obsidian": "Obsidian",
         "charcoal": "Charcoal",
         "graphite": "Graphite",
         "slate": "Slate",
-        "ash": "Ash"
+        "ash": "Ash",
+        "smoke": "Smoke",
+        "porcelain": "Porcelain",
+        "paper": "Paper",
+        "linen": "Linen",
+        "mist": "Mist",
+        "stone": "Stone",
+        "pebble": "Pebble"
       }
+    },
+    "accent": {
+      "description": "Color for selections, focus rings, active tabs, and primary buttons. Every option keeps text readable.",
+      "label": "Accent color",
+      "hue": "Hue",
+      "options": {
+        "neutral": "Neutral",
+        "sage": "Sage",
+        "amber": "Amber",
+        "clay": "Clay",
+        "iris": "Iris",
+        "teal": "Teal",
+        "custom": "Custom"
+      }
+    },
+    "syntaxScheme": {
+      "description": "Colors for code in chat and in the editor. Matched follows your theme, tone, and accent.",
+      "label": "Color scheme",
+      "hint": "Every scheme keeps code readable on its background.",
+      "schemes": {
+        "matched": "Matched",
+        "github": "GitHub",
+        "one": "Atom One"
+      }
+    },
+    "fonts": {
+      "description": "System uses the fonts of your operating system. A missing font falls back to the next one.",
+      "uiLabel": "Interface font",
+      "uiHint": "Chat, sidebar, menus, and settings. Default is the system font (Segoe UI on Windows).",
+      "codeLabel": "Code font",
+      "codeHint": "The editor, plus code blocks, inline code, and commands in chat.",
+      "default": "Default",
+      "system": "System"
+    },
+    "customColors": {
+      "description": "Fine-tune individual colors. Custom colors win over tone, accent, and contrast, so check the contrast badges.",
+      "toneColors": "{{tone}} colors",
+      "toneHint": "Each tone keeps its own custom colors. Pick another tone to edit its set.",
+      "customized": "{count, plural, one {# color customized} other {# colors customized}}",
+      "keys": {
+        "surface": "Background",
+        "surfacePanel": "Panels",
+        "surfaceTopBar": "Top bar",
+        "surfaceHeader": "Headers",
+        "surfaceSidebar": "Project list",
+        "surfaceSidePanel": "Side panel",
+        "surfaceBorder": "Borders",
+        "textPrimary": "Primary text",
+        "textSecondary": "Secondary text",
+        "textMuted": "Muted text",
+        "accent": "Accent",
+        "success": "Success",
+        "warning": "Warning",
+        "danger": "Danger"
+      },
+      "contrastHint": "Contrast ratio; 4.5:1 or more is readable for text (WCAG AA).",
+      "contrastPass": "Readable {{ratio}}:1",
+      "contrastLow": "Low {{ratio}}:1",
+      "resetColor": "Reset",
+      "resetAll": "Reset all custom colors",
+      "undo": "Undo",
+      "unreadable": "These colors would make text hard to read (under 3:1), so they are not applied or saved.",
+      "adjustedDark": "Darkened to {{color}} so text stays readable in the dark theme.",
+      "adjustedLight": "Lightened to {{color}} so text stays readable in the light theme.",
+      "themeFile": "Theme file",
+      "themeFileDescription": "Save your tones, accent, contrast, code colors, and custom colors to share or restore later. Light/dark mode is not included.",
+      "export": "Export theme…",
+      "import": "Import theme…",
+      "exportDialogTitle": "Export ADDOM theme",
+      "importDialogTitle": "Import ADDOM theme",
+      "exported": "Saved to {{path}}",
+      "imported": "Applied {{name}}",
+      "errors": {
+        "invalid_json": "That file is not valid JSON.",
+        "not_a_theme": "That file is not an ADDOM theme.",
+        "unsupported_version": "That theme was made by a newer version of ADDOM.",
+        "too_large": "That file is too large to be a theme.",
+        "write_failed": "The theme could not be saved there. Choose another location and try again.",
+        "read_failed": "That file could not be read. Check that it still exists and try again.",
+        "unreadable": "That theme's custom colors would make text hard to read, so it was not applied.",
+        "failed": "That file could not be used as a theme."
+      },
+      "done": "Done",
+      "edit": "Edit colors"
     },
     "commandSafety": {
       "title": "Guardrails & Diagnostics",
@@ -398,18 +454,24 @@
       },
       "riskyActionApprovals": {
         "title": "Risky-action approvals",
-        "description": "First risky network fetches and project dependency installs can be remembered for the active project during this app session. Outside-workspace paths, destructive actions, global installs, and elevated host access still require explicit approval.",
-        "activeProjectScope": "Active project session scope:",
+        "everyModeTerm": "Every mode",
+        "gitTerm": "Git metadata",
+        "rules": {
+          "ask": "Asks before every risky action.",
+          "autonomy": "Runs routine project work on its own. Asks the first time a risky network or install step comes up.",
+          "fullAccess": "Runs destructive commands, global installs and elevated host steps without asking.",
+          "everyMode": "Deleting or moving anything outside the project asks every time ([[canon:full_access]] may use the system temporary folder). Protected locations and prohibited operations stay blocked.",
+          "git": "Changes need approval in [[canon:ask]] and [[canon:autonomy]]."
+        },
+        "activeProjectScope": "Active project session scope",
         "noActiveWorkspace": "No active workspace detected yet. Session-scoped risky-action memory starts once a project root is open."
       },
-      "modeEffect": {
-        "title": "Mode effect",
-        "description": "[[canon:ask]] pauses on risky actions. [[canon:autonomy]] keeps routine workspace work moving and only interrupts on first risky network/install use or hard guardrail blocks. [[canon:full_access]] auto-approves routine execution while explicit hard-deny policy outcomes still block."
-      }
+      "productionDescription": "Hard guardrails stay on in all permission modes. Approvals only change when a turn pauses for risk-sensitive actions.",
+      "productionTitle": "Guardrails"
     },
     "moaAgents": {
       "title": "Agent roles",
-      "description": "Create and manage the agent roles ADDOM can delegate work to.",
+      "description": "ADDOM's assistant can create its own agents for a task; saved roles are optional presets.",
       "roles": {
         "guidance": "Role names must be unique. Role IDs are generated and immutable.",
         "idLabel": "id:",
@@ -418,33 +480,49 @@
         "edit": "Edit",
         "delete": "Delete",
         "newRole": "New agent role",
-        "addRole": "+ Add agent role",
+        "addRole": "Add role",
+        "providerNotSetUp": "Provider not set up",
         "removeDialog": {
           "title": "Remove Agent Role",
           "message": "Remove this agent role?",
           "confirm": "Remove Role"
         },
-        "editRoleTitle": "Edit agent role",
-        "addRoleTitle": "Add agent role",
         "namePlaceholder": "Role name (e.g. Security Reviewer)",
         "providerPlaceholder": "Select provider...",
         "modelPlaceholder": "Select model...",
         "modelIdPlaceholder": "Model ID (e.g. gpt-4o)",
         "openRouterRoutePlaceholder": "Or enter a custom OpenRouter route ID",
-        "sourceTemplateLabel": "Source template:",
-        "hideAdvancedInstructions": "Hide advanced role instructions",
-        "showAdvancedInstructions": "Advanced role instructions",
         "instructionsPlaceholder": "Optional instructions for this agent role (max 2000 chars)",
         "saveChanges": "Save changes",
-        "addRoleAction": "Add role"
+        "addRoleAction": "Add role",
+        "canWriteFiles": "Can change files",
+        "canWriteFilesDescription": "Its changes are reviewed before they reach your project.",
+        "searchModels": "Search models…",
+        "noModelMatches": "No models match your search.",
+        "skills": "Skills",
+        "blankRole": "Blank role",
+        "effortLabel": "Reasoning effort",
+        "effortHint": "when the assistant does not set one",
+        "effortDefault": "Default effort",
+        "blankRoleDescription": "Start with empty fields.",
+        "create": "Create",
+        "starterDescription": "A prefilled role you can adjust before adding it.",
+        "effortHintSentence": "Used when the assistant does not set one.",
+        "fromTemplate": "From the {{name}} template",
+        "instructionsLabel": "Role instructions",
+        "instructionsOptional": "Optional. Added to every task this role gets.",
+        "instructionsSet": "{{count}} characters",
+        "namePlaceholderShort": "e.g. Security Reviewer",
+        "providerNotSetUpHint": "{{name}} is not set up on this device. Add a key or sign in under Providers to pick from its models.",
+        "removeRole": "Remove role"
       },
       "templateGallery": {
         "loading": "Loading skill catalog...",
-        "title": "Skill Catalog",
+        "title": "Skill catalog",
         "skillCount": "{{count}} skills",
         "searchPlaceholder": "Search skills...",
         "clearSearch": "Clear skill search",
-        "searchResults": "{{count}} result{{suffix}} for \"{{query}}\"{{categorySuffix}}",
+        "searchResults": "Results for \"{{query}}\"{{categorySuffix}}: {{total}}",
         "inCategory": "in {{category}}",
         "emptySearch": "No skills match your search.",
         "canWrite": "Can write",
@@ -466,6 +544,168 @@
           "performance": "Performance",
           "desktop": "Desktop",
           "general": "General"
+        },
+        "skills": {
+          "security-web-owasp": {
+            "label": "OWASP Web Security Auditor",
+            "description": "Read-only OWASP-focused reviewer for web, renderer, IPC-adjacent, auth, input, and data-exposure risks."
+          },
+          "api-security-reviewer": {
+            "label": "API and IPC Security Reviewer",
+            "description": "Read-only reviewer for API, IPC, preload bridge, tool, and provider-call security contracts."
+          },
+          "react-specialist": {
+            "label": "React Renderer Specialist",
+            "description": "React reviewer for renderer state flow, hooks, rendering cost, accessibility side effects, and bundle impact."
+          },
+          "css-ui-polish": {
+            "label": "CSS and UI Polish Expert",
+            "description": "UI specialist for responsive layout, design tokens, motion, overflow, and visual consistency."
+          },
+          "node-backend-reviewer": {
+            "label": "Node Runtime Reviewer",
+            "description": "Node/Electron-main reviewer for async correctness, resource cleanup, filesystem safety, and process lifecycle."
+          },
+          "database-reviewer": {
+            "label": "SQLite and Data Integrity Reviewer",
+            "description": "Reviewer for SQLite schemas, migrations, transactions, query shape, and local persistence integrity."
+          },
+          "typescript-strictness": {
+            "label": "Type and Contract Auditor",
+            "description": "Audits TypeScript/JavaScript contract clarity, schema boundaries, runtime validation, and unsafe type assumptions."
+          },
+          "error-handling-reviewer": {
+            "label": "Error Handling Reviewer",
+            "description": "Reviewer for error boundaries, diagnostic clarity, retry behavior, user-facing failures, and swallowed errors."
+          },
+          "refactoring-agent": {
+            "label": "Scoped Refactoring Agent",
+            "description": "Refactoring specialist for small, behavior-preserving SRP and readability improvements; proposes the edits, and makes them only when agent write access is on."
+          },
+          "dependency-auditor": {
+            "label": "Dependency Auditor",
+            "description": "Dependency reviewer for security, bundle size, native runtime risk, licensing, and package ownership."
+          },
+          "electron-specialist": {
+            "label": "Electron Runtime Specialist",
+            "description": "Electron specialist for main/preload/renderer boundaries, secure IPC, packaging, updater, and desktop runtime behavior."
+          },
+          "test-coverage-analyst": {
+            "label": "Test Coverage Analyst",
+            "description": "Finds high-value test gaps and writes deterministic regression coverage when write access is available."
+          },
+          "migration-planner": {
+            "label": "Migration Planner",
+            "description": "Plans framework, dependency, schema, or architecture migrations with impact, sequencing, and rollback risk."
+          },
+          "i18n-reviewer": {
+            "label": "Internationalization Reviewer",
+            "description": "Audits i18n keys, ICU placeholders, locale coverage, pseudo-locale behavior, and hardcoded UI text."
+          },
+          "git-workflow-agent": {
+            "label": "Git Workflow Agent",
+            "description": "Read-only git assistant for summarizing diffs, commit boundaries, branch names, and PR descriptions."
+          },
+          "seo-auditor": {
+            "label": "SEO and Web Semantics Auditor",
+            "description": "SEO and semantic HTML auditor for public web pages, docs sites, landing pages, and metadata-heavy renderer surfaces."
+          },
+          "copywriting-reviewer": {
+            "label": "UX Copywriting Reviewer",
+            "description": "UX writing reviewer for product copy, errors, empty states, labels, tooltips, and user-facing diagnostics."
+          },
+          "memory-leak-hunter": {
+            "label": "Memory Leak Hunter",
+            "description": "Leak investigator for listeners, timers, subscriptions, caches, streams, observers, and long-lived Electron state."
+          },
+          "api-design-reviewer": {
+            "label": "API and Contract Design Reviewer",
+            "description": "Reviewer for IPC, preload, tool, settings, and module API consistency, compatibility, and developer experience."
+          },
+          "documentation-writer": {
+            "label": "Documentation Writer",
+            "description": "Drafts accurate, concise docs, runbooks, migration notes, API references, and implementation handoffs from source evidence."
+          },
+          "ui-ux-reviewer": {
+            "label": "UI/UX Reviewer",
+            "description": "Read-only UX reviewer for workflow clarity, hierarchy, interaction states, accessibility, and clean product feel."
+          },
+          "vite-build-specialist": {
+            "label": "Vite Build Specialist",
+            "description": "Specialist for Vite renderer build, dev server, assets, plugins, env handling, and Electron packaging interactions."
+          },
+          "agent-skill-designer": {
+            "label": "Agent Skill Designer",
+            "description": "Designs focused agent roles, skill metadata, triggers, output contracts, and MoA delegation instructions."
+          },
+          "tool-surface-architect": {
+            "label": "Tool Surface Architect",
+            "description": "Architect for agent tool exposure, capability catalogs, activation state, token budgets, and provider parity."
+          },
+          "security-reviewer": {
+            "label": "Security Reviewer",
+            "description": "Evidence-led reviewer for exploitable vulnerabilities, unsafe trust assumptions, authorization failures, and sensitive-data exposure."
+          },
+          "correctness-reviewer": {
+            "label": "Correctness Reviewer",
+            "description": "Read-only reviewer for logic defects, broken invariants, edge cases, stale state, concurrency, and regression risk."
+          },
+          "performance-analyst": {
+            "label": "Performance Analyst",
+            "description": "Measurement-minded analyst for hot paths, memory growth, redundant work, payload cost, and scaling bottlenecks."
+          },
+          "test-author": {
+            "label": "Test Author",
+            "description": "Test specialist for focused regression, contract, integration, and boundary coverage; writes the tests only when agent write access is on."
+          },
+          "docs-dx-writer": {
+            "label": "Docs and DX Writer",
+            "description": "Source-grounded writer for developer documentation, migration notes, runbooks, setup, and troubleshooting guidance."
+          },
+          "systematic-debugger": {
+            "label": "Systematic Debugger",
+            "description": "Root-cause investigator that reproduces, isolates, ranks hypotheses, verifies evidence, and repairs confirmed defects."
+          },
+          "accessibility-auditor": {
+            "label": "Accessibility Auditor",
+            "description": "Read-only WCAG-oriented auditor for semantics, keyboard operation, focus, screen readers, contrast, motion, and forms."
+          },
+          "architecture-reviewer": {
+            "label": "Architecture Reviewer",
+            "description": "Read-only reviewer for ownership boundaries, dependency direction, coupling, contracts, and long-term design coherence."
+          },
+          "codebase-explorer": {
+            "label": "Codebase Explorer",
+            "description": "Fast read-only mapper for locating ownership, execution paths, contracts, tests, and likely change surfaces without proposing broad edits."
+          },
+          "implementation-engineer": {
+            "label": "Implementation Engineer",
+            "description": "General-purpose delivery agent for scoped features and fixes that need production code, tests, and end-to-end verification."
+          },
+          "release-readiness-reviewer": {
+            "label": "Release Readiness Reviewer",
+            "description": "Read-only release gate reviewer for acceptance coverage, migrations, packaging, rollout, rollback, observability, and operator risk."
+          },
+          "product-requirements-analyst": {
+            "label": "Product Requirements Analyst",
+            "description": "Product-to-engineering analyst for turning goals and messy inputs into bounded behavior, acceptance criteria, states, and open decisions."
+          },
+          "data-pipeline-engineer": {
+            "label": "Data Pipeline Engineer",
+            "description": "Data specialist for ingestion, transformation, schema evolution, idempotency, lineage, quality, and recovery in batch or streaming paths."
+          },
+          "llm-evaluation-engineer": {
+            "label": "LLM Evaluation Engineer",
+            "description": "Evaluation specialist for model-backed features, agent trajectories, tool behavior, graders, datasets, and regression gates."
+          },
+          "multi-agent-coordinator": {
+            "label": "Multi-Agent Coordinator",
+            "description": "Coordinator for decomposing complex work into non-overlapping agent tasks with dependencies, ownership, stop conditions, and integration gates."
+          },
+          "provider-runtime-investigator": {
+            "label": "Provider Runtime Investigator",
+            "description": "Cross-provider investigator for authentication, model capability, request shaping, streaming events, tool surfaces, and parity failures."
+          }
         }
       },
       "runtime": {
@@ -473,32 +713,62 @@
         "description": "Control delegation and capacity without changing your saved roles.",
         "enabled": "Enable agents",
         "disabled": "Agent delegation is disabled.",
-        "summary": "{{profile}} capacity · {{count}} active at once",
         "delegation": "Agent delegation",
-        "delegationEnabled": "ADDOM can delegate work to the roles below.",
+        "delegationEnabled": "The assistant can hand tasks to agents.",
         "delegationDisabled": "Roles stay available to configure while delegation is off.",
-        "profile": "Capacity",
-        "profileDescription": "Sets sensible limits for parallel and nested agents.",
         "advanced": "Advanced limits",
-        "advancedSummary": "{{count}} active · depth {{depth}}",
         "fanoutConfirmationThreshold": "Ask before launching more than",
         "agentsUnit": "agents",
         "providerOverrides": "Provider overrides",
         "noProviderOverrides": "No provider-specific limits.",
-        "addProviderOverride": "Add provider override…",
         "removeOverride": "Remove",
         "discard": "Discard",
         "saveChanges": "Save changes",
-        "isolationDescription": "Agent file changes stay isolated until the orchestrator integrates them.",
+        "isolationDescription": "Agent file changes are kept apart until the assistant reviews and applies them.",
         "limits": {
-          "maxLiveAgents": "Active at once",
           "maxDepth": "Nesting depth",
-          "maxDescendants": "Agents per run",
-          "maxTotalTokens": "Token budget",
-          "maxCostUsd": "Cost budget",
-          "maxDurationMs": "Time budget"
-        }
-      }
+          "maxDescendants": "Agents per request",
+          "maxCostUsd": "Cost limit per turn"
+        },
+        "units": {
+          "agents": "agents",
+          "levels": "levels",
+          "usd": "USD"
+        },
+        "writeAccess": "Agents can change files",
+        "writeAccessDescription": "The assistant decides which tasks may change files and reviews agent changes before applying them.",
+        "subagentStep": "Subagents per task",
+        "subagentStepDescription": "How many subagents your agents can start for one task.",
+        "subagentSteps": {
+          "off": "Off",
+          "plus_1": "+1",
+          "plus_2": "+2",
+          "plus_4": "+4",
+          "plus_8": "+8",
+          "plus_16": "+16",
+          "very_high": "Very high"
+        },
+        "agentsPerRequestDescription": "How many agents the assistant can ask for in one request. Subagents can add more.",
+        "subagentsEnabled": "Agents can start subagents",
+        "subagentsEnabledDescription": "Agents can hand parts of their work to subagents.",
+        "liveAgents": "Agents at once",
+        "liveAgentsDescription": "How many agents can work at the same time, subagents included.",
+        "localModels": {
+          "label": "Local models at once",
+          "description": "Ollama and LM Studio agents, plus a local chat reply. Others wait their turn so your computer stays responsive.",
+          "noLimit": "No limit",
+          "agents": "Of these, agents",
+          "subagents": "Of these, subagents",
+          "splitHint": "These only split “{{total}}”; they never add to it.",
+          "onlyTotal": "Only the total"
+        },
+        "askBeforeDelegating": "Ask before delegating",
+        "askBeforeDelegatingDescription": "The assistant asks you before it starts any agents.",
+        "addOverrideShort": "Add…",
+        "providerOverrideDescription": "Agents at once for this provider."
+      },
+      "backToAgents": "Back to Agents",
+      "backToRoles": "Back to roles"
     },
     "openRouterCatalogVisibility": {
       "title": "OpenRouter Catalog Visibility",
@@ -540,101 +810,28 @@
       "inlineTitle": "Catalog visibility",
       "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
       "showInlineAction": "Manage visibility",
-      "hideInlineAction": "Hide controls"
+      "hideInlineAction": "Hide controls",
+      "backToCatalog": "Back to OpenRouter catalog",
+      "backToProviders": "Back to Providers",
+      "catalogTitle": "OpenRouter catalog",
+      "rulesTitle": "Rules"
     },
     "dataReset": {
       "title": "Data Reset & Cleanup",
       "description": "Transfer thread backups, manage credentials, or reset local ADDOM data.",
-      "migrationTitle": "Active Thread Migration",
-      "migrationDescription": "Export your active chat directly to a portable JSON backup, or restore histories locally.",
-      "exportCurrentThread": "Export Current Thread",
-      "restoreFromJson": "Restore from JSON",
+      "migrationTitle": "Export and import conversations",
+      "migrationDescription": "Save the open conversation to a file, or import one you saved before.",
+      "exportNotice": "Exports keep sources and attribution. Use them within your providers' terms.",
       "noActiveConversation": "No active conversation is selected to export.",
-      "localProfileResetTitle": "Local Profile Reset",
-      "localProfileResetDescription": "Remove saved provider keys, or fully reset ADDOM's local profile. A full reset deletes local history, cached models, attachments, and saved settings, then restarts the app.",
-      "profile": "Profile:",
-      "providers": "Providers:",
-      "providersStored": "{{count}} stored",
-      "memoryIndex": "Memory Index:",
-      "indexed": "Indexed",
-      "empty": "Empty",
-      "settings": "Settings:",
-      "present": "Present",
-      "attachments": "Attachments:",
-      "cached": "Cached",
-      "modelCache": "Model Cache:",
-      "mounted": "Mounted",
-      "providerBudget": {
-        "title": "Adaptive Provider Budgets",
-        "description": "Inspect learned provider budget state and remove stale adaptive budget history without exposing raw provider headers or credential identities.",
-        "refresh": "Refresh",
-        "total": "{{count}} learned",
-        "active": "{{count}} active",
-        "stale": "{{count}} stale",
-        "expired": "{{count}} expired",
-        "pruneEligible": "{{count}} cleanup-ready",
-        "lastObserved": "Last observed: {{value}}",
-        "lastResolved": "Last resolved: {{value}}",
-        "emptyState": "No learned provider budget profiles have been recorded for this profile yet.",
-        "cleanupAction": "Cleanup learned budgets",
-        "resetAction": "Reset learned budgets",
-        "never": "Never",
-        "recent": "Recent"
-      },
-      "spillover": {
-        "title": "Tool Result Spillover",
-        "description": "Inspect persisted tool result spillover storage, prune expired entries, and clear the spillover root without exposing raw output bodies.",
-        "refresh": "Refresh",
-        "files": "{{count}} files",
-        "zeroBytes": "0 B",
-        "bytesValue": "{{count}} {{unit}}",
-        "retentionValue": "{{files}} files / {{bytes}} / {{days}} days",
-        "sessionCleanupAt": "This session cleanup: {{value}}",
-        "sessionCleanupResult": "This session cleanup removed {{files}} file(s) / {{bytes}}.",
-        "sessionEmptyState": "No spillover cleanup has run in this app session yet.",
-        "emptyState": "No persisted tool result spillover files exist for this profile right now.",
-        "cleanupAction": "Prune spillover",
-        "resetAction": "Clear spillover",
-        "rootPath": "Spillover root: {{path}}",
-        "states": {
-          "none": "No session cleanup state",
-          "sessionNone": "No cleanup run this session",
-          "pruned": "Pruned",
-          "prunedWithFailures": "Pruned with failures",
-          "retentionExceeded": "Retention exceeded",
-          "prunedRetentionExceeded": "Pruned, retention still exceeded",
-          "failed": "Cleanup failed",
-          "cleared": "Cleared"
-        }
-      },
+      "localProfileResetTitle": "Local profile reset",
+      "localProfileResetDescription": "Delete ADDOM’s local history, saved provider keys, cached models, attachments, and settings, then restart the app.",
       "deleteSavedApiKeys": "Delete saved API keys",
-      "resetLocalProfileAndRestart": "Reset local profile & restart",
       "importFallbackTitle": "Imported Thread",
       "dialogs": {
         "deleteApiKeys": {
           "title": "Delete API Keys",
           "message": "Delete all stored API keys from this device now? Conversations, memory, artifacts, and settings will remain. This cannot be undone.",
           "confirm": "Delete API Keys"
-        },
-        "cleanupProviderBudgets": {
-          "title": "Cleanup Learned Budgets",
-          "message": "Delete invalid or long-unused expired learned provider budget profiles? Recent active profiles will remain.",
-          "confirm": "Cleanup"
-        },
-        "resetProviderBudgets": {
-          "title": "Reset Learned Budgets",
-          "message": "Delete all learned provider budget profiles from this profile? This removes adaptive budget history until new observations are recorded.",
-          "confirm": "Reset Budgets"
-        },
-        "cleanupToolResultSpillover": {
-          "title": "Prune Spillover",
-          "message": "Prune expired or over-budget tool result spillover files from this profile? Recent spillovers needed by current retention policy will remain.",
-          "confirm": "Prune Spillover"
-        },
-        "resetToolResultSpillover": {
-          "title": "Clear Spillover",
-          "message": "Delete all persisted tool result spillover files from this profile? This does not change retention policy and cannot be undone.",
-          "confirm": "Clear Spillover"
         },
         "deleteAllLocalData": {
           "title": "Delete All Local Data",
@@ -646,47 +843,18 @@
         "deleteFailed": {
           "title": "Delete Failed"
         },
-        "refreshFailed": {
-          "title": "Refresh Failed",
-          "providerBudgetDefaultMessage": "Unable to refresh learned provider budget summary.",
-          "spilloverDefaultMessage": "Unable to refresh tool result spillover summary."
-        },
         "localDataApiUnavailable": "Local data API is unavailable.",
         "apiKeysDeleted": {
           "title": "API Keys Deleted",
           "message": "Stored API keys were deleted from this device."
         },
         "deleteApiKeysFailed": "Failed to delete API keys: {{message}}",
-        "refreshProviderBudgetFailed": "Failed to refresh learned provider budgets: {{message}}",
-        "refreshToolResultSpilloverFailed": "Failed to refresh tool result spillover: {{message}}",
-        "providerBudgetCleanupComplete": {
-          "title": "Cleanup Complete",
-          "message": "Removed {{count}} learned budget profile(s)."
-        },
-        "providerBudgetCleanupFailed": "Failed to cleanup learned provider budgets: {{message}}",
-        "toolResultSpilloverCleanupComplete": {
-          "title": "Prune Complete",
-          "message": "Removed {{count}} spillover file(s)."
-        },
-        "toolResultSpilloverCleanupFailed": "Failed to prune tool result spillover: {{message}}",
         "resetFailed": {
           "title": "Reset Failed"
         },
         "deleteLocalDataFailed": "Failed to delete local data: {{message}}",
-        "providerBudgetResetComplete": {
-          "title": "Reset Complete",
-          "message": "Removed {{count}} learned budget profile(s)."
-        },
-        "providerBudgetResetFailed": "Failed to reset learned provider budgets: {{message}}",
-        "toolResultSpilloverResetComplete": {
-          "title": "Spillover Cleared",
-          "message": "Removed {{count}} spillover file(s)."
-        },
-        "toolResultSpilloverResetFailed": "Failed to clear tool result spillover: {{message}}",
         "exportComplete": {
-          "title": "Export Complete",
-          "copiedMessage": "Thread exported. JSON copied to clipboard and download started.",
-          "downloadMessage": "Thread export created and download started."
+          "title": "Export Complete"
         },
         "exportFailed": {
           "title": "Export Failed",
@@ -704,6 +872,14 @@
         "importFailed": {
           "title": "Import Failed",
           "message": "Failed to import thread: {{message}}"
+        },
+        "projectRequired": {
+          "message": "No active project selected.",
+          "title": "Project Required"
+        },
+        "threadRequired": {
+          "message": "No active thread selected.",
+          "title": "Thread Required"
         }
       },
       "exportPreflight": {
@@ -719,17 +895,20 @@
       },
       "importThread": {
         "kicker": "Thread import",
-        "title": "Import thread JSON",
-        "description": "Paste a previously exported thread payload to import it into the active project.",
-        "fieldLabel": "Thread export JSON",
+        "title": "Import a conversation",
+        "description": "Choose a file you exported from ADDOM, or paste its contents. The conversation is added to the active project.",
+        "fieldLabel": "File contents",
         "placeholder": "{\"thread\": {...}, \"events\": [...]}",
         "importing": "Importing...",
-        "confirm": "Import Thread"
-      }
+        "confirm": "Import conversation"
+      },
+      "deleteApiKeysDescription": "Remove all saved API keys from this device. Conversations, memory, artifacts, and settings remain.",
+      "deleteShort": "Delete keys",
+      "exportShort": "Export",
+      "importShort": "Import…",
+      "resetShort": "Reset and restart"
     },
     "updates": {
-      "title": "Updates",
-      "description": "ADDOM checks for updates automatically on launch. You control when updates are downloaded and installed.",
       "status": {
         "upToDate": "Up to date",
         "unavailable": "Updates are unavailable in this build.",
@@ -747,7 +926,8 @@
       "actions": {
         "checkForUpdates": "Check for updates",
         "download": "Download v{{version}}",
-        "restartAndInstall": "Restart and Install"
+        "restartAndInstall": "Restart and Install",
+        "retryDownload": "Retry download"
       },
       "sidebar": {
         "labels": {
@@ -763,14 +943,21 @@
     },
     "about": {
       "title": "About",
-      "tagline": "Local-first AI coding assistant | BYOK | No telemetry",
-      "copyright": "Copyright (c) 2026 ADDOM contributors.",
-      "licenseLineOne": "Licensed under the MIT License.",
-      "licenseLineTwo": "See LICENSE for details.",
+      "tagline": "Local-first AI coding workspace · Your keys or accounts · No developer telemetry",
+      "copyright": "Copyright (c) 2026 JosPMSilva.",
+      "licenseLineOne": "Licensed under the Mozilla Public License 2.0 (MPL-2.0).",
+      "feedback": "Feedback",
+      "feedbackDescription": "Report a bug or an inappropriate AI reply on GitHub. Reports are public, so leave out private details.",
+      "reportProblem": "Report a problem",
+      "projectLicense": "Project license",
+      "correspondingSource": "Corresponding source",
       "openSourceNotices": "Open source notices",
       "thirdPartyInventory": "Third-party inventory",
       "openLegalDocumentError": "Unable to open legal document.",
-      "legalDocumentsUnavailable": "Legal documents unavailable: {{error}}"
+      "legalDocumentsUnavailable": "Legal documents unavailable: {{error}}",
+      "license": "License",
+      "thirdParty": "Third-party software",
+      "thirdPartyDescription": "Notices and the full inventory of open source components."
     },
     "openAiKnowledgeBase": {
       "title": "Project knowledge",
@@ -828,31 +1015,47 @@
         "uploadedOnly": "Uploaded only"
       },
       "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly.",
-      "attachedFilesLabel": "Attached files"
+      "attachedFilesLabel": "Attached files",
+      "feedback": {
+        "unavailableTitle": "Project knowledge unavailable",
+        "apisUnavailable": "Project knowledge APIs are unavailable.",
+        "uploadUnavailable": "Project knowledge file upload APIs are unavailable.",
+        "failedTitle": "Project knowledge failed",
+        "refreshFailed": "Failed to refresh project knowledge: {{error}}",
+        "prepareFailed": "Failed to prepare project knowledge: {{error}}",
+        "uploadFailed": "Failed to upload project knowledge files: {{error}}",
+        "attachFailed": "Failed to attach files to project knowledge: {{error}}",
+        "removeFailed": "Failed to remove the project knowledge file: {{error}}",
+        "resetFailed": "Failed to reset project knowledge: {{error}}",
+        "noFilesTitle": "No files",
+        "removeTitle": "Remove project knowledge file",
+        "removeMessage": "Delete this remote OpenAI file and remove it from project knowledge?\n\nThis also removes the file from project retrieval.",
+        "removeConfirm": "Delete file",
+        "resetMessage": "Reset project knowledge for this project?\n\nUploaded files remain in OpenAI storage unless you remove them individually."
+      }
     },
     "terminal": {
       "title": "Terminal",
-      "description": "Persist conservative terminal defaults without changing global app typography.",
+      "description": "Choose how terminals look and where they start.",
       "fontSizeLabel": "Font size",
-      "fontSizeDescription": "Base xterm font size for new and active terminal surfaces.",
+      "fontSizeDescription": "Text size in new and open terminals.",
       "fontFamilyLabel": "Font family",
-      "fontFamilyDescription": "Choose the terminal font preset used by xterm.",
-      "scrollbackLabel": "Scrollback lines",
-      "scrollbackDescription": "How much terminal history xterm keeps in memory.",
+      "fontFamilyDescription": "Font used in the terminal.",
+      "scrollbackLabel": "Saved output lines",
+      "scrollbackDescription": "Number of output lines kept for scrolling back.",
       "scrollbackHint": "lines",
       "defaultShellLabel": "Default shell",
       "defaultShellDescription": "Default shell used when a new terminal does not explicitly request one.",
-      "defaultCwdBehaviorLabel": "Default cwd behavior",
-      "defaultCwdBehaviorDescription": "Choose where new terminals start when no explicit cwd is provided.",
+      "defaultCwdBehaviorLabel": "Starting folder",
+      "defaultCwdBehaviorDescription": "Where a new terminal starts when no folder is specified.",
       "copyOnSelectionLabel": "Copy on selection",
       "copyOnSelectionDescription": "Copy terminal selections to the clipboard immediately after selecting text.",
       "pasteConfirmationLabel": "Large paste confirmation",
       "pasteConfirmationDescription": "Confirm multi-line pastes once they reach this many lines.",
-      "zeroDisablesHint": "0 disables the prompt",
       "cwdBehavior": {
         "project_root": "Project root",
         "editor_folder": "Editor folder",
-        "session_cwd": "Current session cwd"
+        "session_cwd": "Current terminal folder"
       },
       "fontFamilyOptions": {
         "geist_mono": "Geist Mono",
@@ -871,7 +1074,42 @@
         "git_bash": "Git Bash",
         "wsl": "WSL"
       },
-      "advancedDetailsTitle": "Terminal history and paste safety"
+      "advancedDetailsTitle": "Terminal history and paste safety",
+      "zeroTurnsOff": "0 turns it off."
+    },
+    "autoCompact": {
+      "placeholder": "Default",
+      "unit": "tokens",
+      "invalid": "Enter a token count from 4k to 2m, such as 300k, or leave it empty for the default.",
+      "saveFailed": "Could not save. Try again.",
+      "windowUnknown": "This model’s context window is not known, so set a token count.",
+      "defaultWindow": "Default: compacts at about {{tokens}} tokens, leaving room for replies.",
+      "defaultWindowOnly": "Default: the model’s full context window.",
+      "defaultPriceStep": "Default: about {{tokens}} tokens, before the higher price tier.",
+      "customHint": "Older messages are condensed once the conversation reaches this size.",
+      "aboveWindow": "{{model}} compacts at {{max}} tokens at the latest, so this value compacts there.",
+      "sliderLabel": "{{provider}}: compact at this percent of the context window",
+      "reset": "Use default",
+      "windowSize": "{{model}} has a context window of {{window}} tokens."
+    },
+    "browser": {
+      "title": "Browser",
+      "description": "The browser you and the agent share in the side panel.",
+      "searchEngineLabel": "Search engine",
+      "searchEngineDescription": "Words typed in the address bar that aren’t an address are searched here.",
+      "keepCookiesLabel": "Keep cookies and site data",
+      "keepCookiesDescription": "Kept for each chat, so you stay signed in and pages keep what they saved, or deleted when the chat’s browser closes. Applies the next time a chat’s browser starts.",
+      "keepCookiesAlways": "Always",
+      "keepCookiesSession": "While the browser is open",
+      "blockedSitesLabel": "Blocked sites",
+      "blockedSitesDescription": "Neither you nor the agent can open these sites or their subdomains.",
+      "blockedSitesInvalid": "Enter a site address, like example.com.",
+      "blockedSitesAdd": "Block",
+      "blockedSitesRemove": "Unblock {{site}}",
+      "deleteDataLabel": "Browsing data",
+      "deleteDataDescription": "Cookies, site data, cached files and page history, in every chat.",
+      "deleteDataDone": "Deleted. Sites will ask you to sign in again.",
+      "deleteData": "Delete…"
     }
   },
   "settings": {
@@ -894,17 +1132,10 @@
     "blocks": {
       "apiKeys": {
         "accessMethod": {
-          "label": "Sign in with",
-          "selectedAccount": "Using your OpenAI account.",
-          "selectedApiKey": "Using an API key."
+          "label": "Sign in with"
         },
         "localProvider": {
-          "running": "Running - {{count}} model{{suffix}}"
-        },
-        "recommendedAccount": {
-          "title": "Recommended for OpenAI",
-          "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-          "action": "Use OpenAI account"
+          "running": "Running · models: {{total}}"
         }
       },
       "openRouterCatalogVisibility": {
@@ -947,6 +1178,75 @@
           "uploadedOnly": "Uploaded only"
         },
         "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly."
+      }
+    }
+  },
+  "usageGuide": {
+    "title": "Using ADDOM",
+    "description": "A short guide to projects, conversations and everyday controls.",
+    "guideBlock": {
+      "sectionTitle": "Usage guide",
+      "sectionDescription": "A short guide to projects, conversations and everyday controls.",
+      "openGuide": "Open guide"
+    },
+    "sections": {
+      "workspace-basics": {
+        "title": "Projects and threads",
+        "items": [
+          "Add a project folder with + at the top of the projects list, and start a thread with + beside a project. A thread’s menu renames or deletes it.",
+          "The icons at the top left switch between Chat, Editor, Artifacts, Memory and Settings. Ctrl+Shift+P opens the command palette, and Ctrl+/ lists every keyboard shortcut."
+        ]
+      },
+      "chat-composer": {
+        "title": "Messages and modes",
+        "items": [
+          "Pick the provider, model and effort under the message box. Use Execute for work, Plan to prepare a plan, or Thinking to explore a question. Plan and Thinking can read and research but don’t change the project.",
+          "Add files or images with +. Enter sends; Shift+Enter adds a line. While a turn runs, Enter adds your message to it and Tab queues it for after.",
+          "Type / for commands such as /compact or /shortcuts, and @ to point at a project file."
+        ]
+      },
+      "plans-and-tasks": {
+        "title": "Plans and progress",
+        "items": [
+          "In Plan mode, ADDOM writes a plan you can read in the side panel, ask to revise, and run with Implement. Plans are saved in the project under .addom/plans/.",
+          "During longer work the model keeps a task list with notes above the message box. You can stop a turn at any time; Continue picks it up again."
+        ]
+      },
+      "execution-and-terminal": {
+        "title": "Approvals and commands",
+        "items": [
+          "Choose Ask, Autonomy or Full access from Permission in the chat header; the choice applies to the current thread only. Ask runs project edits and safe commands and asks before risky actions, network access or anything outside the project. Autonomy runs project commands without routine prompts. Full access runs commands directly and asks you to confirm when you switch to it.",
+          "Read the exact request on an approval card before you allow it. Deleting or moving files outside the project asks in every mode.",
+          "Show panel in the chat header opens the side panel: the thread’s changes, plan, notes, commands and agents, plus Git, terminals and browser pages. Commands shows a command’s output and can stop it."
+        ]
+      },
+      "editor-and-reviews": {
+        "title": "Files and revisions",
+        "items": [
+          "Open a file in the Editor and press Ctrl+S to save. If it changed elsewhere, choose to reload or overwrite.",
+          "The branch chip in the chat header opens Git to review, stage and commit. Changes in the side panel shows what a turn changed, and Artifacts keeps each file’s revisions to compare or restore; deleting a file’s history there does not delete the file."
+        ]
+      },
+      "memory-and-continuity": {
+        "title": "Instructions and context",
+        "items": [
+          "Memory › Instructions holds your rules: ADDOM.md for all projects, and the project’s AGENTS.md (shared) and ADDOM.md (private, kept out of Git). They go with every turn. State a lasting rule in chat and ADDOM saves it, quoting you.",
+          "The ring in the composer shows how much of the context window the conversation uses. Before it fills, ADDOM summarizes earlier work and carries on; /compact does it now, and Settings › Providers › Automatic compaction sets when."
+        ]
+      },
+      "providers-and-agents": {
+        "title": "Providers and agents",
+        "items": [
+          "In Settings › Providers, choose Continue with ChatGPT to use a ChatGPT plan, or save an API key for any provider. Local models from Ollama work too.",
+          "The model can start helper agents for separate parts of a task and shows their work in the turn. Saved roles in Settings › Agents set a helper’s model and access; pick one from the agents button in the composer to hand it a task."
+        ]
+      },
+      "settings-and-data": {
+        "title": "Settings and data",
+        "items": [
+          "Settings covers language, appearance and fonts, providers, agents, terminal, browser and safety.",
+          "In Data, export the open conversation or import one, delete saved API keys, or reset ADDOM’s local data. Read the confirmation before deleting anything."
+        ]
       }
     }
   }

@@ -64,7 +64,7 @@ test('search_code worker rejects potentially catastrophic regex patterns', async
 
     await assert.rejects(
       () => runFileToolInWorker('search_code', projectRoot, { query: '(a+)+$', path: '.', limit: 10, offset: 0 }),
-      /Unsafe regex for query/i,
+      (error) => /Unsafe regex for query/i.test(error.message) && error.code === 'search_pattern_invalid',
     )
   })
 })

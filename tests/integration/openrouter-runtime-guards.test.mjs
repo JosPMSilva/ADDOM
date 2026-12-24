@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { prepareOpenAIBackgroundTurn } from '../../src/main/api-clients/ai-provider.mjs'
-import { resolveProviderModelAdapter } from '../../src/main/api-clients/provider-model-adapters.mjs'
+import { resolveProviderModelAdapter } from '../../src/common/api-clients/provider-model-adapters.mjs'
 import { resolveRuntimeToolSurface } from '../../src/main/chat/runtime-tool-surface.mjs'
 
 function buildTools(names = []) {
@@ -30,11 +30,6 @@ test('openrouter runtime surface does not build provider-native tool bundles for
     modelId: 'moonshotai/kimi-k2.5',
     apiKey: 'sk-or-v1-test',
     addomTools: buildTools(['read_file']),
-    providerRuntimeSettings: {
-      moonshot: {
-        enabledFormulaUris: ['moonshot/web-search:latest'],
-      },
-    },
     adapterProfile: resolveProviderModelAdapter('openrouter', 'moonshotai/kimi-k2.5'),
   })
   const perplexity = await resolveRuntimeToolSurface({
@@ -51,10 +46,8 @@ test('openrouter runtime surface does not build provider-native tool bundles for
   })
 
   assert.deepEqual(Object.keys(moonshot.providerSurfaceTools), [])
-  assert.equal(moonshot.providerToolExecutionContext, null)
   assert.equal(moonshot.resolvedToolSurface.toolSurfaceKind, 'addom_native')
 
   assert.deepEqual(Object.keys(perplexity.providerSurfaceTools), [])
-  assert.equal(perplexity.providerToolExecutionContext, null)
   assert.equal(perplexity.resolvedToolSurface.toolSurfaceKind, 'addom_native')
 })

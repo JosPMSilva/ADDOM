@@ -31,6 +31,15 @@ export const TERMINAL_DEFAULT_SHELL_OPTIONS = Object.freeze([
   'wsl',
 ])
 
+// Offers only shells this machine has, plus the saved choice so a profile from another machine still shows it.
+export function availableTerminalShellOptions(availableShells = [], currentShell = '') {
+  const ids = new Set((Array.isArray(availableShells) ? availableShells : [])
+    .map((shell) => String(shell?.id || '').trim().toLowerCase())
+    .filter(Boolean))
+  if (ids.size === 0) return [...TERMINAL_DEFAULT_SHELL_OPTIONS]
+  return TERMINAL_DEFAULT_SHELL_OPTIONS.filter((value) => value === 'default' || ids.has(value) || value === currentShell)
+}
+
 export const TERMINAL_DEFAULT_CWD_BEHAVIOR_OPTIONS = Object.freeze([
   'project_root',
   'editor_folder',

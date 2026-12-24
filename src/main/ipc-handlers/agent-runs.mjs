@@ -1,14 +1,17 @@
+import { prepared } from '../agents/prepared-statements.mjs'
 import { randomUUID } from 'node:crypto'
 
 import { getDb } from '../memory/db.mjs'
 import { getManagedAgentRuntime } from '../agents/managed-agent-runtime-singleton.mjs'
+import { subscribeManagedRuntimeRootMessages } from '../chat/background-helpers.mjs'
 import { createAgentConversationContinuationRouteResolver } from '../agents/agent-conversation-continuation-route.mjs'
 import { createAgentConversationPromotionService } from '../agents/agent-conversation-promotion-service.mjs'
 import { createAgentRunQueryService } from '../agents/agent-run-query-service.mjs'
 import {
-  projectAgentApproval,
-  projectAgentEvent,
-} from '../agents/agent-run-renderer-projection.mjs'
+  readAgentConversationContextUsage,
+  readAgentConversationTaskList,
+} from '../agents/agent-conversation-telemetry.mjs'
+import { projectAgentEvent } from '../agents/agent-run-renderer-projection.mjs'
 import { handleVersioned, sendVersioned } from '../ipc/ipc-versioning.mjs'
 import { getSettings } from '../settings.mjs'
 import { getKey } from '../vault.mjs'
@@ -43,7 +46,7 @@ function readPromotionTranscript(query, scope, maximumItems = 1_000) {
 }
 
 function readPromotionArtifacts(db, conversationId, maximumTurnSequence) {
-  return db.prepare(`
+  return prepared(db, `
     SELECT artifacts.projection_json
     FROM agent_artifact_projections AS artifacts
     INNER JOIN agent_attempt_turn_bindings AS bindings ON bindings.attempt_id = artifacts.attempt_id
@@ -62,20 +65,28 @@ function ensureOwnedNode(query, input, field) {
   return nodeId
 }
 
-function requireRunArtifact(runtime, runId, artifactId) {
-  const graph = runtime.repository.getRunGraph(runId)
-  const artifact = graph?.artifacts.find((candidate) => candidate.id === artifactId)
-  if (!artifact) throw new TypeError('Agent artifact is outside the owning run scope')
-  return artifact
+// A user follow-up runs under the chat's own route: the authority owner's root first (a chained
+// follow-up run's root is synthetic), then this run's root. No known route leaves it unset.
+function followupRootRoute(repository, graph) {
+  const ownerId = graph?.run?.authorityOwnerRunId
+  const candidates = [ownerId && ownerId !== graph.run.id ? repository.getRunGraph(ownerId) : null, graph]
+  for (const candidate of candidates) {
+    const root = candidate?.nodes?.find((node) => node.id === candidate.run?.rootNodeId)
+    const providerId = String(root?.providerId || '').trim()
+    const modelId = String(root?.modelId || '').trim()
+    if (providerId && providerId !== 'unknown' && modelId && modelId !== 'unknown') return { providerId, modelId }
+  }
+  return null
 }
 
 function conversationIdsForEvent(db, agentEvent) {
   const payload = agentEvent?.payload && typeof agentEvent.payload === 'object'
     ? agentEvent.payload
     : {}
-  const nodes = [payload.rootNode, payload.node].filter((node) => node?.id && node?.runId)
+  const snapshotNode = payload.entity === 'node' ? payload.snapshot : null
+  const nodes = [payload.rootNode, payload.node, snapshotNode].filter((node) => node?.id && node?.runId)
   if (nodes.length === 0) return {}
-  const findBinding = db.prepare(`
+  const findBinding = prepared(db, `
     SELECT conversation_id
     FROM agent_node_conversation_bindings
     WHERE node_id = ? AND run_id = ?
@@ -142,6 +153,7 @@ export function registerAgentRunHandlers({
 
   function services() {
     const runtime = getRuntime()
+    subscribeManagedRuntimeRootMessages(runtime)
     return {
       query: createAgentRunQueryService({
         db,
@@ -158,17 +170,18 @@ export function registerAgentRunHandlers({
     return resolved
   }
 
+
   handleVersioned(ipcMain, 'agent-runs:list', async (_event, input = {}) => (
     (await readyServices()).query.listRuns(input)
   ))
   handleVersioned(ipcMain, 'agent-runs:get', async (_event, input = {}) => (
     (await readyServices()).query.getRun(input)
   ))
+  handleVersioned(ipcMain, 'agent-runs:list-snapshots-for-thread', async (_event, input = {}) => (
+    (await readyServices()).query.listRunSnapshots(input)
+  ))
   handleVersioned(ipcMain, 'agent-runs:transcript-page', async (_event, input = {}) => (
     (await readyServices()).query.getTranscriptPage(input)
-  ))
-  handleVersioned(ipcMain, 'agent-runs:events-page', async (_event, input = {}) => (
-    (await readyServices()).query.getEventsPage(input)
   ))
   handleVersioned(ipcMain, 'agent-runs:conversation', async (_event, input = {}) => {
     const { query, runtime } = await readyServices()
@@ -181,7 +194,27 @@ export function registerAgentRunHandlers({
       || projection.conversation.rootThreadId !== scope.threadId) {
       throw new TypeError('Agent conversation is outside the owning project/thread scope')
     }
-    return { ...projection, runId: scope.runId, nodeId: scope.nodeId }
+    const latestTurn = projection.turns?.at(-1) || null
+    const activeRunId = String(latestTurn?.executionRunId || scope.runId || '')
+    const activeNodeId = String(latestTurn?.executionNodeId || scope.nodeId || '')
+    const activeNode = (activeRunId ? runtime.repository.getRunGraph(activeRunId)?.nodes?.find((candidate) => candidate.id === activeNodeId) : null)
+      || runtime.repository.getRunGraph(scope.runId)?.nodes?.find((candidate) => candidate.id === scope.nodeId)
+      || null
+    const taskList = readAgentConversationTaskList({
+      db,
+      projectId: scope.projectId,
+      conversationId: binding.conversationId,
+      taskListEnabled: getSettings()?.taskListEnabled !== false,
+    })
+    const contextUsage = readAgentConversationContextUsage({
+      db,
+      conversationId: binding.conversationId,
+      liveSnapshot: runtime.getConversationContextUsage?.(binding.conversationId) || null,
+      node: activeNode,
+    })
+    const turnMessageState = runtime.getConversationTurnMessageState?.(binding.conversationId)
+      || { inTurn: [], paused: { reason: '', items: [] } }
+    return { ...projection, runId: scope.runId, nodeId: scope.nodeId, taskList, contextUsage, turnMessageState }
   })
   handleVersioned(ipcMain, 'agent-runs:conversation-transcript-page', async (_event, input = {}) => (
     (await readyServices()).query.getConversationTranscriptPage(input)
@@ -189,6 +222,9 @@ export function registerAgentRunHandlers({
 
   handleVersioned(ipcMain, 'agent-runs:subscribe', async (event, input = {}) => {
     const { query, runtime } = await readyServices()
+    if (!event.sender || event.sender.isDestroyed?.()) {
+      return { ok: false, error: 'sender_destroyed' }
+    }
     const scope = input.runId
       ? query.assertScope(input, { requireRun: true })
       : query.assertScope(input)
@@ -271,7 +307,9 @@ export function registerAgentRunHandlers({
     }
     const route = await continuationRouteResolver(projection.conversation)
     if (route?.supported !== true) return route
-    return runtime.continueConversation({
+    assertWorkStartAllowed()
+    const rootRoute = followupRootRoute(runtime.repository, graph)
+    const continuationInput = {
       conversationId: binding.conversationId,
       text: text(input.text, 'text', 200_000),
       authorKind: 'user',
@@ -281,6 +319,63 @@ export function registerAgentRunHandlers({
       projectFolder: route.projectFolder,
       agentRuntime: route.agentRuntime,
       policyProfileId: route.policyProfileId,
+      ...(rootRoute ? { rootRoute } : {}),
+    }
+    if (typeof runtime.startConversationFollowup === 'function') {
+      return runtime.startConversationFollowup(continuationInput)
+    }
+    return runtime.continueConversation(continuationInput)
+  })
+
+  function resolveOwnedConversationBinding(runtime, scope) {
+    const binding = runtime.conversationRepository?.getConversationBindingForNode(scope.nodeId)
+    if (!binding) throw new TypeError('Agent conversation was not found for the selected node')
+    const projection = runtime.conversationRepository.getConversationProjection(binding.conversationId)
+    if (!projection
+      || projection.conversation.projectId !== scope.projectId
+      || projection.conversation.rootThreadId !== scope.threadId) {
+      throw new TypeError('Agent conversation is outside the owning project/thread scope')
+    }
+    return { binding, projection }
+  }
+
+  handleVersioned(ipcMain, 'agent-runs:send-turn-message', async (_event, input = {}) => {
+    const { query, runtime } = await readyServices()
+    const scope = query.assertScope(input, { requireRun: true, requireNode: true })
+    if (typeof runtime.sendUserTurnMessage !== 'function') {
+      return { status: 'not_accepted', reason: 'unsupported' }
+    }
+    const { binding } = resolveOwnedConversationBinding(runtime, scope)
+    return runtime.sendUserTurnMessage({
+      conversationId: binding.conversationId,
+      clientMessageId: text(input.clientMessageId, 'clientMessageId', 256),
+      text: text(input.text, 'text', 200_000),
+    })
+  })
+
+  handleVersioned(ipcMain, 'agent-runs:withdraw-turn-message', async (_event, input = {}) => {
+    const { query, runtime } = await readyServices()
+    const scope = query.assertScope(input, { requireRun: true, requireNode: true })
+    if (typeof runtime.withdrawUserTurnMessage !== 'function') {
+      return { withdrawn: false, reason: 'unsupported' }
+    }
+    const { binding } = resolveOwnedConversationBinding(runtime, scope)
+    return runtime.withdrawUserTurnMessage({
+      conversationId: binding.conversationId,
+      clientMessageId: text(input.clientMessageId, 'clientMessageId', 256),
+    })
+  })
+
+  handleVersioned(ipcMain, 'agent-runs:cancel-queued-followup', async (_event, input = {}) => {
+    const { query, runtime } = await readyServices()
+    const scope = query.assertScope(input, { requireRun: true, requireNode: true })
+    if (typeof runtime.cancelQueuedFollowup !== 'function') {
+      return { cancelled: false, reason: 'unsupported' }
+    }
+    const { binding } = resolveOwnedConversationBinding(runtime, scope)
+    return runtime.cancelQueuedFollowup({
+      conversationId: binding.conversationId,
+      turnId: text(input.turnId, 'turnId', 256),
     })
   })
 
@@ -330,52 +425,6 @@ export function registerAgentRunHandlers({
       return { supported: false, reason: 'retry_unavailable' }
     }
     return runtime.retryAgent({ runId: scope.runId, nodeId })
-  })
-
-  handleVersioned(ipcMain, 'agent-runs:queue', async (_event, input = {}) => {
-    if (input.paused !== true) assertWorkStartAllowed()
-    const { query, runtime } = await readyServices()
-    query.assertScope(input)
-    return input.paused === true
-      ? runtime.controlService.pauseQueue()
-      : runtime.controlService.resumeQueue()
-  })
-
-  handleVersioned(ipcMain, 'agent-runs:approval', async (_event, input = {}) => {
-    const { query, runtime } = await readyServices()
-    const scope = query.assertScope(input, { requireRun: true })
-    const approvalId = text(input.approvalId, 'approvalId', 256)
-    const approval = runtime.repository.getApproval(approvalId)
-    if (!approval || approval.runId !== scope.runId) {
-      throw new TypeError('Agent approval is outside the owning run scope')
-    }
-    return projectAgentApproval(runtime.approvalRouter.resolve({
-      approvalId,
-      outcome: text(input.outcome, 'outcome', 64),
-      resolutionScope: input.resolutionScope
-        ? text(input.resolutionScope, 'resolutionScope', 64)
-        : null,
-      expiresAt: input.expiresAt == null ? null : Number(input.expiresAt),
-      reason: input.reason ? text(input.reason, 'reason', 1_000) : null,
-    }))
-  })
-
-  handleVersioned(ipcMain, 'agent-runs:artifact-action', async (_event, input = {}) => {
-    const { query, runtime } = await readyServices()
-    const scope = query.assertScope(input, { requireRun: true })
-    const artifactId = text(input.artifactId, 'artifactId', 256)
-    requireRunArtifact(runtime, scope.runId, artifactId)
-    const operation = text(input.operation, 'operation', 64)
-    if (!['apply', 'discard'].includes(operation)) {
-      throw new TypeError('Artifact operation must be apply or discard')
-    }
-    const entry = runtime.mergeQueue.enqueue({
-      runId: scope.runId,
-      artifactId,
-      operation,
-    })
-    const result = await runtime.mergeQueue.processNext()
-    return { entry, result }
   })
 
   return Object.freeze({

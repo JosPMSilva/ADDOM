@@ -13,6 +13,7 @@ const { registerProject } = await import('../../src/main/workspace/workspace-sto
 const { stageAttachmentFromBytes } = await import('../../src/main/attachments/attachment-cache.mjs')
 const contextModule = await import('../../src/main/chat/thread-attachment-agent-context.mjs').catch(() => ({}))
 const { buildChatStreamRoundContext } = await import('../../src/main/ipc-handlers/chat-stream-handler-round-context.mjs')
+const { resolveProviderModelTransform } = await import('../../src/main/api-clients/provider-model-transform.mjs')
 
 function isNativeDbLoadError(err) {
   const message = String(err?.message || '')
@@ -29,6 +30,43 @@ test.after(() => {
     try { fs.rmSync(target, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
   }
 })
+
+for (const [providerId, model] of [['anthropic', 'claude-haiku-5-5'], ['deepseek', 'deepseek-v4-pro'], ['openrouter', 'anthropic/claude-haiku-5.5'], ['ollama', 'gemma3'], ['lmstudio', 'local-model']]) {
+  test(`${providerId} request retains staged text attachment content without a conversion runtime`, async () => {
+    const opened = registerProject(path.join(projectPath, providerId))
+    const projectId = opened.project.id
+    const threadId = opened.activeThread.id
+    const staged = await stageAttachmentFromBytes({
+      projectId, threadId, turnId: 'upload', kind: 'file', mediaType: 'text/plain',
+      fileName: 'notes.txt', bytes: Buffer.from('Attachment content: café and 東京.\n'),
+    })
+    const userContent = [{ type: 'text', text: 'Read the attached notes.' }, {
+      type: 'file', attachmentId: staged.descriptor.attachmentId, mediaType: 'text/plain', filename: 'notes.txt',
+    }]
+    const round = await buildChatStreamRoundContext({
+      providerId, model, mode: 'execute', permissionMode: 'ask', settings: {},
+      sourceHistoryMessages: [{ role: 'user', content: userContent }],
+      userMessage: 'Read the attached notes.',
+      tools: { read_file: {} }, resolvedToolSurface: { toolSurfaceKind: 'local_tools', delegationBackend: 'none' },
+      activeProjectId: projectId, activeThreadId: threadId, activeTurnId: 'upload',
+      effectiveProjectFolder: path.join(projectPath, providerId), loop: { abortController: new AbortController() },
+    })
+    assert.equal(round.ok, true)
+    const request = resolveProviderModelTransform({ providerId, modelId: model }).normalizeMessages({ messages: round.history })
+    assert.match(JSON.stringify(request), /Attachment content: café and 東京/)
+    assert.match(JSON.stringify(request), /notes\.txt/)
+    assert.match(JSON.stringify(request), /ADDOM thread attachments/)
+    const later = await buildChatStreamRoundContext({
+      providerId, model, settings: {}, tools: { read_file: {} },
+      sourceHistoryMessages: [{ role: 'user', content: 'Read those notes again.' }],
+      resolvedToolSurface: { toolSurfaceKind: 'local_tools', delegationBackend: 'none' },
+      activeProjectId: projectId, activeThreadId: threadId, activeTurnId: 'later',
+      effectiveProjectFolder: path.join(projectPath, providerId), loop: { abortController: new AbortController() },
+    })
+    assert.match(JSON.stringify(later.history), /notes\.txt/)
+    assert.match(JSON.stringify(later.history), /ADDOM thread attachments/)
+  })
+}
 
 test('thread attachment context includes earlier files on a later turn without new attachments', { concurrency: false }, async (t) => {
   try {
@@ -96,109 +134,3 @@ test('attachment context appends to the latest user input without replacing nati
   ])
 })
 
-test('OpenAI account round context exposes the thread mirror and manifest on a later turn', { concurrency: false }, async (t) => {
-  try {
-    const opened = registerProject(path.join(projectPath, 'round-context'))
-    const projectId = String(opened?.project?.id || '')
-    const threadId = String(opened?.activeThread?.id || '')
-    const staged = await stageAttachmentFromBytes({
-      projectId,
-      threadId,
-      turnId: 'earlier-turn',
-      kind: 'file',
-      mediaType: 'text/x-python',
-      fileName: 'problem.py',
-      bytes: Buffer.from('print("original")\n'),
-    })
-    assert.equal(staged.ok, true)
-
-    const round = await buildChatStreamRoundContext({
-      providerId: 'openai',
-      model: 'gpt-5.6-luna',
-      mode: 'execute',
-      permissionMode: 'ask',
-      settings: {},
-      sourceHistoryMessages: [{ role: 'user', content: 'Recheck the Python attachment.' }],
-      fallbackUserEntry: { content: 'Recheck the Python attachment.' },
-      userMessage: 'Recheck the Python attachment.',
-      resolvedToolSurface: {
-        toolSurfaceKind: 'provider_native',
-        delegationBackend: 'none',
-      },
-      activeProjectId: projectId,
-      activeThreadId: threadId,
-      activeTurnId: 'later-turn',
-      effectiveProjectFolder: path.join(projectPath, 'round-context'),
-      openAIExecutionAuth: { authMethod: 'account' },
-      loop: { abortController: new AbortController() },
-    })
-
-    assert.equal(round.ok, true)
-    assert.match(round.options.openAIAccountAttachmentMirrorRoot, /attachment-agent-mirrors/i)
-    const latestUser = [...round.history].reverse().find((entry) => entry?.role === 'user')
-    assert.match(JSON.stringify(latestUser?.content || ''), /problem\.py/)
-    assert.match(JSON.stringify(latestUser?.content || ''), /ADDOM thread attachments/)
-  } catch (err) {
-    if (isNativeDbLoadError(err)) {
-      t.skip('better-sqlite3 native binding is unavailable for this Node runtime')
-      return
-    }
-    throw err
-  }
-})
-
-test('OpenAI account mirror bypasses legacy extraction rejection for an arbitrary current-turn file', { concurrency: false }, async (t) => {
-  try {
-    const opened = registerProject(path.join(projectPath, 'arbitrary-file'))
-    const projectId = String(opened?.project?.id || '')
-    const threadId = String(opened?.activeThread?.id || '')
-    const staged = await stageAttachmentFromBytes({
-      projectId,
-      threadId,
-      turnId: 'current-turn',
-      kind: 'file',
-      mediaType: 'application/octet-stream',
-      fileName: 'payload.bin',
-      bytes: Buffer.from([0, 1, 2, 3]),
-    })
-    assert.equal(staged.ok, true)
-    const userContent = [
-      { type: 'text', text: 'Inspect payload.bin.' },
-      {
-        type: 'file',
-        attachmentId: staged.descriptor.attachmentId,
-        mediaType: 'application/octet-stream',
-        filename: 'payload.bin',
-      },
-    ]
-
-    const round = await buildChatStreamRoundContext({
-      providerId: 'openai',
-      model: 'gpt-5.6-luna',
-      permissionMode: 'ask',
-      settings: {
-        attachmentTextExtraction: { enabled: true, mode: 'fallback_only' },
-      },
-      sourceHistoryMessages: [{ role: 'user', content: userContent }],
-      fallbackUserEntry: { content: userContent },
-      userMessage: 'Inspect payload.bin.',
-      resolvedToolSurface: { toolSurfaceKind: 'provider_native', delegationBackend: 'none' },
-      activeProjectId: projectId,
-      activeThreadId: threadId,
-      activeTurnId: 'current-turn',
-      effectiveProjectFolder: path.join(projectPath, 'arbitrary-file'),
-      openAIExecutionAuth: { authMethod: 'account' },
-      loop: { abortController: new AbortController() },
-    })
-
-    assert.equal(round.ok, true)
-    assert.match(JSON.stringify(round.history), /payload\.bin/)
-    assert.match(JSON.stringify(round.history), /attachment-agent-mirrors/i)
-  } catch (err) {
-    if (isNativeDbLoadError(err)) {
-      t.skip('better-sqlite3 native binding is unavailable for this Node runtime')
-      return
-    }
-    throw err
-  }
-})

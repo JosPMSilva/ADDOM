@@ -8,23 +8,9 @@ import {
   resolveNextMenuItemIndex,
 } from '../../src/renderer/components/chat/attachment-action-menu-state.mjs'
 
-test('cached attachment menus expose native reveal while image menus omit Open with', () => {
-  assert.deepEqual(resolveAttachmentActionKinds({ kind: 'image' }), ['copy', 'save_as'])
-  assert.deepEqual(resolveAttachmentActionKinds({ kind: 'file' }), ['copy', 'save_as', 'open_with'])
-  assert.deepEqual(
-    resolveAttachmentActionKinds({
-      kind: 'image',
-      descriptor: { attachmentId: 'att_generated' },
-    }),
-    ['copy', 'show_in_folder', 'save_as'],
-  )
-  assert.deepEqual(
-    resolveAttachmentActionKinds({
-      kind: 'file',
-      descriptor: { attachmentId: 'att_file' },
-    }),
-    ['copy', 'show_in_folder', 'save_as', 'open_with'],
-  )
+test('only a file offers Open with', () => {
+  assert.deepEqual(resolveAttachmentActionKinds({ kind: 'image' }), ['copy', 'show_in_folder', 'save_as'])
+  assert.deepEqual(resolveAttachmentActionKinds({ kind: 'file' }), ['copy', 'show_in_folder', 'save_as', 'open_with'])
 })
 
 test('context menu coordinates remain inside every viewport edge', () => {

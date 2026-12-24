@@ -1,8 +1,12 @@
 import { createAgentResourceGovernor } from './agent-resource-governor.mjs'
 import { recordAgentRuntimeDiagnostic } from './agent-runtime-diagnostics.mjs'
+import { getSettings } from '../settings.mjs'
+import { createLocalModelSchedulerGate } from './local-model-scheduler-gate.mjs'
+import { AGENT_POLICY_HARD_CEILINGS } from '../../common/agents/agent-policy-profile.mjs'
+import { delegationLevelsDepth } from './agent-managed-run-lifecycle.mjs'
+import { readTurnHelperSpendUsd } from './agent-turn-spend.mjs'
 
 const LIVE_STATUSES = Object.freeze(['leased'])
-const RESERVED_STATUSES = Object.freeze(['queued', 'leased', 'waiting', 'paused'])
 
 function parseJson(value, fallback) {
   try {
@@ -24,9 +28,6 @@ function mapEntry(row) {
     providerId: row.provider_id,
     status: row.status,
     depth: Number(row.depth),
-    tokenReservation: Number(row.token_reservation),
-    costReservationUsd: Number(row.cost_reservation_usd),
-    toolCallReservation: Number(row.tool_call_reservation),
     enqueueOrder: Number(row.enqueue_order),
     eligibleAt: Number(row.eligible_at),
     leaseExpiresAt: row.lease_expires_at === null ? null : Number(row.lease_expires_at),
@@ -71,15 +72,16 @@ export function createAgentScheduler(
     now = Date.now,
     leaseDurationMs = 30_000,
     warn = console.warn,
+    getLocalModelLimits = () => getSettings().agentSettings.localModels,
   } = {},
 ) {
+  const localGate = createLocalModelSchedulerGate({ db, getLimits: getLocalModelLimits, now })
   const insertEntry = db.prepare(`
     INSERT INTO agent_scheduler_entries (
       attempt_id, run_id, node_id, parent_node_id, project_id, thread_id,
-      provider_id, status, depth, token_reservation, cost_reservation_usd,
-      tool_call_reservation, enqueue_order, eligible_at, lease_expires_at,
+      provider_id, status, depth, enqueue_order, eligible_at, lease_expires_at,
       heartbeat_at, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, NULL, NULL, ?, ?)
   `)
 
   function list() {
@@ -94,11 +96,25 @@ export function createAgentScheduler(
     `).get(attemptId))
   }
 
-  function limitsForRun(runId) {
-    const row = db.prepare(`SELECT contract_json FROM agent_runs WHERE id = ?`).get(runId)
-    const contract = parseJson(row?.contract_json, {})
+  function runContract(runId) {
+    return parseJson(db.prepare(`SELECT contract_json FROM agent_runs WHERE id = ?`).get(runId)?.contract_json, {})
+  }
+
+  // The snapshot is taken when the run starts. A step the user approves later
+  // lives on the authority owner's grant, so its extra levels raise the depth
+  // cap here, for the owner and for a continuation, but only for a ledger
+  // admission and never past a provider's depth hint or the hard ceiling.
+  function limitsForRun(runId, ledgerAdmission = false) {
+    const contract = runContract(runId)
     if (!contract?.budgetSnapshot) throw new TypeError(`Agent run ${runId} has no budget snapshot`)
-    return contract.budgetSnapshot
+    const owner = contract.authorityOwnerRunId && contract.authorityOwnerRunId !== runId ? runContract(contract.authorityOwnerRunId) : contract
+    const delegation = owner?.delegationPolicy || contract.delegationPolicy
+    if (!delegation || !ledgerAdmission) return contract.budgetSnapshot
+    const hints = (contract.providerCapabilitySnapshots || []).map(row => row.nodeCapabilities?.maxDepthHint)
+      .filter(value => Number.isSafeInteger(value) && value >= 0)
+    const maxDepth = Math.min(AGENT_POLICY_HARD_CEILINGS.maxDepth, ...hints,
+      Math.max(Number(contract.budgetSnapshot.maxDepth) || 0, delegationLevelsDepth(delegation)))
+    return maxDepth === contract.budgetSnapshot.maxDepth ? contract.budgetSnapshot : { ...contract.budgetSnapshot, maxDepth }
   }
 
   function nextEnqueueOrder() {
@@ -128,17 +144,11 @@ export function createAgentScheduler(
     const row = db.prepare(`
       SELECT
         SUM(CASE WHEN status IN ('queued', 'paused') THEN 1 ELSE 0 END) AS queued_count,
-        SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS recent_spawn_count,
-        COALESCE(SUM(CASE WHEN status IN (${placeholders(RESERVED_STATUSES)}) THEN token_reservation ELSE 0 END), 0) AS reserved_tokens,
-        COALESCE(SUM(CASE WHEN status IN (${placeholders(RESERVED_STATUSES)}) THEN cost_reservation_usd ELSE 0 END), 0) AS reserved_cost,
-        COALESCE(SUM(CASE WHEN status IN (${placeholders(RESERVED_STATUSES)}) THEN tool_call_reservation ELSE 0 END), 0) AS reserved_tools
+        SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS recent_spawn_count
       FROM agent_scheduler_entries
       WHERE run_id = ?
     `).get(
       currentTime - 60_000,
-      ...RESERVED_STATUSES,
-      ...RESERVED_STATUSES,
-      ...RESERVED_STATUSES,
       entry.runId,
     )
     const attempts = db.prepare(`
@@ -151,17 +161,19 @@ export function createAgentScheduler(
       queuedCount: Number(row.queued_count || 0),
       recentSpawnCount: Number(row.recent_spawn_count || 0),
       nodeAttemptCount: Number(attempts.attempt_count || 0),
-      reservedTokens: Number(row.reserved_tokens || 0),
-      reservedCostUsd: Number(row.reserved_cost || 0),
-      reservedToolCalls: Number(row.reserved_tools || 0),
-      runCreatedAt: Number(run?.created_at || currentTime),
+      // The turn's measured helper spend: the same sum a running helper checks.
+      spentCostUsd: readTurnHelperSpendUsd(db, entry.runId),
+      runCreatedAt: Number(run?.created_at || currentTime) + localGate.waitedMs(entry.runId),
     }
   }
 
-  function evaluateAdmission(entry, currentTime = now()) {
+  function evaluateAdmission(entry, currentTime = now(), ledgerAdmission = false) {
+    const limits = limitsForRun(entry.runId, ledgerAdmission)
     return governor.evaluateAdmission({
       entry,
-      limits: limitsForRun(entry.runId),
+      // Only the server's successful participant admission may replace the profile's
+      // lifetime fan-out. Execution concurrency and absolute ceilings still apply.
+      limits: ledgerAdmission ? { ...limits, maxFanOut: AGENT_POLICY_HARD_CEILINGS.maxFanOut } : limits,
       snapshot: admissionSnapshot(entry, currentTime),
       now: currentTime,
     })
@@ -177,9 +189,6 @@ export function createAgentScheduler(
       entry.threadId,
       entry.providerId,
       entry.depth,
-      entry.tokenReservation,
-      entry.costReservationUsd,
-      entry.toolCallReservation,
       nextEnqueueOrder(),
       Math.max(currentTime, entry.createdAt),
       entry.createdAt,
@@ -206,20 +215,20 @@ export function createAgentScheduler(
     return { admitted: true, reason: null }
   }
 
-  const enqueueWithOwnershipTransaction = db.transaction((entry, createOwnership) => {
+  const enqueueWithOwnershipTransaction = db.transaction((entry, createOwnership, ledgerAdmission) => {
     const currentTime = now()
-    const admission = evaluateAdmission(entry, currentTime)
+    const admission = evaluateAdmission(entry, currentTime, ledgerAdmission)
     if (!admission.admitted) return admission
     createOwnership()
     insertAdmitted(entry, currentTime)
     return { admitted: true, reason: null }
   })
 
-  function enqueueWithOwnership(entry, createOwnership) {
+  function enqueueWithOwnership(entry, createOwnership, ledgerAdmission = false) {
     if (typeof createOwnership !== 'function') {
       throw new TypeError('enqueueWithOwnership requires an ownership callback')
     }
-    const result = enqueueWithOwnershipTransaction(entry, createOwnership)
+    const result = enqueueWithOwnershipTransaction(entry, createOwnership, ledgerAdmission)
     if (!result.admitted) {
       recordAgentRuntimeDiagnostic(diagnostics, {
         kind: 'admission_rejection',
@@ -277,6 +286,7 @@ export function createAgentScheduler(
       WHERE status = 'queued' AND eligible_at <= ?
       ORDER BY enqueue_order ASC
     `).all(currentTime)
+    const evaluateLocal = localGate.createPass()
     for (const row of fairCandidateOrder(rows, state)) {
       const entry = mapEntry(row)
       const grant = governor.evaluateExecution({
@@ -285,12 +295,14 @@ export function createAgentScheduler(
         snapshot: executionSnapshot(entry),
       })
       if (!grant.granted) continue
+      if (!evaluateLocal(entry).granted) continue
 
       db.prepare(`
         UPDATE agent_scheduler_entries
         SET status = 'leased', lease_expires_at = ?, heartbeat_at = ?, updated_at = ?
         WHERE attempt_id = ? AND status = 'queued'
       `).run(currentTime + leaseDurationMs, currentTime, currentTime, entry.attemptId)
+      localGate.syncClocks()
       const lastRunByProject = parseJson(state.last_run_by_project_json, {})
       lastRunByProject[entry.projectId] = entry.runId
       db.prepare(`
@@ -302,6 +314,7 @@ export function createAgentScheduler(
         SELECT * FROM agent_scheduler_entries WHERE attempt_id = ?
       `).get(entry.attemptId))
     }
+    localGate.syncClocks()
     return null
   })
 
@@ -322,15 +335,19 @@ export function createAgentScheduler(
   }
 
   function complete(attemptId) {
-    return db.prepare(`DELETE FROM agent_scheduler_entries WHERE attempt_id = ?`).run(attemptId).changes > 0
+    const removed = db.prepare(`DELETE FROM agent_scheduler_entries WHERE attempt_id = ?`).run(attemptId).changes > 0
+    localGate.remove(attemptId)
+    return removed
   }
 
   function removeAttempts(attemptIds) {
     if (!Array.isArray(attemptIds) || attemptIds.length === 0) return 0
-    return db.prepare(`
+    const removed = db.prepare(`
       DELETE FROM agent_scheduler_entries
       WHERE attempt_id IN (${placeholders(attemptIds)})
     `).run(...attemptIds).changes
+    for (const attemptId of attemptIds) localGate.remove(attemptId)
+    return removed
   }
 
   function heartbeat(attemptId) {
@@ -415,6 +432,8 @@ export function createAgentScheduler(
   }
 
   return Object.freeze({
+    hasLocalWait: localGate.hasWait,
+    takeLocalWaitChanges: localGate.takeChanges,
     claimNext,
     complete,
     enqueue,

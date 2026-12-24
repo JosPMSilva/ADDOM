@@ -1,10 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { browserAction, closeBrowserTool } from '../tools/browser-tool.mjs'
-import {
-  getUserDataPlaywrightBrowserRoot,
-  resolveBundledChromiumExecutablePath,
-} from '../tools/browser-runtime-paths.mjs'
+import { getUserDataPlaywrightBrowserRoot } from '../tools/browser-runtime-paths.mjs'
 
 const SMOKE_THREAD_ID = 'packaged-browser-runtime-smoke'
 
@@ -23,12 +20,12 @@ async function pathExists(targetPath = '') {
   }
 }
 
-async function countChromiumRuntimeDirs(rootDir = '') {
+async function listRuntimeDirs(rootDir = '', prefix = '') {
   try {
     const entries = await fs.readdir(rootDir, { withFileTypes: true })
-    return entries.filter((entry) => entry.isDirectory() && /^chromium-\d+/i.test(entry.name)).length
+    return entries.filter((entry) => entry.isDirectory() && entry.name.startsWith(prefix)).map((entry) => entry.name)
   } catch {
-    return 0
+    return []
   }
 }
 
@@ -36,7 +33,8 @@ async function waitForMainWindowLoad(mainWindow, timeoutMs) {
   if (!mainWindow?.webContents) {
     throw new Error('Main window was not created for packaged smoke.')
   }
-  if (!mainWindow.webContents.isLoadingMainFrame()) return
+  const currentUrl = String(mainWindow.webContents.getURL?.() || '')
+  if (!mainWindow.webContents.isLoadingMainFrame() && currentUrl.startsWith('addom-app://renderer/')) return
 
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -87,50 +85,86 @@ async function evaluatePreloadBridge(mainWindow) {
   `, true)
 }
 
-async function evaluateRendererStyles(mainWindow) {
+// Renderer bootstrap awaits settings IPC and i18n initialization before createRoot().render(), so
+// did-finish-load can fire before #root mounts. Poll until the app scheme, stylesheet and root mount
+// settle (matching packaged-terminal-runtime-smoke.mjs) and return the last sample on timeout.
+export async function evaluateRendererStyles(mainWindow, timeoutMs = 45_000, pollIntervalMs = 75) {
+  const effectiveTimeoutMs = Math.max(50, Math.round(Number(timeoutMs) || 45_000))
+  const effectivePollMs = Math.max(10, Math.round(Number(pollIntervalMs) || 75))
   return await mainWindow.webContents.executeJavaScript(`
-    (() => {
-      try {
-        const root = document.getElementById('root')
-        const firstContainer = root?.firstElementChild || null
-        const bodyStyle = window.getComputedStyle(document.body)
-        const stylesheets = Array.from(document.styleSheets || []).map((sheet) => {
-          let cssRuleCount = -1
-          try {
-            cssRuleCount = Number(sheet?.cssRules?.length || 0)
-          } catch {
-            cssRuleCount = -1
-          }
+    (async () => {
+      const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+      const startedAt = Date.now()
+      const deadline = startedAt + ${effectiveTimeoutMs}
+      const sample = () => {
+        try {
+          const root = document.getElementById('root')
+          const firstContainer = root?.firstElementChild || null
+          const bodyStyle = window.getComputedStyle(document.body)
+          const stylesheets = Array.from(document.styleSheets || []).map((sheet) => {
+            let cssRuleCount = -1
+            try {
+              cssRuleCount = Number(sheet?.cssRules?.length || 0)
+            } catch {
+              cssRuleCount = -1
+            }
+            return {
+              href: String(sheet?.href || ''),
+              cssRuleCount,
+            }
+          })
           return {
-            href: String(sheet?.href || ''),
-            cssRuleCount,
+            locationHref: String(window.location.href || ''),
+            stylesheetCount: stylesheets.length,
+            stylesheets,
+            bodyBackgroundColor: String(bodyStyle.backgroundColor || ''),
+            bodyColor: String(bodyStyle.color || ''),
+            bodyFontFamily: String(bodyStyle.fontFamily || ''),
+            rootChildCount: Number(root?.childElementCount || 0),
+            firstContainerDisplay: firstContainer ? String(window.getComputedStyle(firstContainer).display || '') : '',
+            waitedMs: Date.now() - startedAt,
           }
-        })
-        return {
-          locationHref: String(window.location.href || ''),
-          stylesheetCount: stylesheets.length,
-          stylesheets,
-          bodyBackgroundColor: String(bodyStyle.backgroundColor || ''),
-          bodyColor: String(bodyStyle.color || ''),
-          bodyFontFamily: String(bodyStyle.fontFamily || ''),
-          rootChildCount: Number(root?.childElementCount || 0),
-          firstContainerDisplay: firstContainer ? String(window.getComputedStyle(firstContainer).display || '') : '',
-        }
-      } catch (error) {
-        return {
-          locationHref: '',
-          stylesheetCount: 0,
-          stylesheets: [],
-          bodyBackgroundColor: '',
-          bodyColor: '',
-          bodyFontFamily: '',
-          rootChildCount: 0,
-          firstContainerDisplay: '',
-          error: String(error?.message || error || 'renderer_style_eval_failed'),
+        } catch (error) {
+          return {
+            locationHref: '',
+            stylesheetCount: 0,
+            stylesheets: [],
+            bodyBackgroundColor: '',
+            bodyColor: '',
+            bodyFontFamily: '',
+            rootChildCount: 0,
+            firstContainerDisplay: '',
+            waitedMs: Date.now() - startedAt,
+            error: String(error?.message || error || 'renderer_style_eval_failed'),
+          }
         }
       }
+      let latest = sample()
+      while (Date.now() < deadline) {
+        const ready = latest.locationHref.startsWith('addom-app://renderer/')
+          && latest.stylesheets.some((entry) => Number(entry?.cssRuleCount || 0) > 0)
+          && Number(latest.rootChildCount || 0) > 0
+        if (ready) return latest
+        await delay(${effectivePollMs})
+        latest = sample()
+      }
+      return latest
     })()
   `, true)
+}
+
+// The browser draws with Electron's own Chromium through the native host; a recording adds only
+// Playwright's ffmpeg, installed into user data on first use.
+// A first recording on a new profile installs ffmpeg, films the page and leaves a video file.
+async function recordSmokeVideo(projectRoot = '') {
+  const options = { threadId: SMOKE_THREAD_ID, projectRoot }
+  await browserAction(projectRoot, { action: 'start_recording' }, options)
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+  const stopped = String(await browserAction(projectRoot, { action: 'stop_recording' }, options))
+  await closeBrowserTool({ threadId: SMOKE_THREAD_ID })
+  const filePath = stopped.match(/Video saved to: (.+)/)?.[1]?.trim() || ''
+  const stat = filePath ? await fs.stat(filePath).catch(() => null) : null
+  return { filePath, bytes: stat?.size || 0 }
 }
 
 async function runBrowserLaunchCycle(projectRoot = '') {
@@ -179,28 +213,24 @@ export async function runPackagedBrowserRuntimeSmoke({
     browserRoot,
     smokeProjectRoot,
     browserRootPresentBefore: await pathExists(browserRoot),
-    browserRuntimeDirCountBefore: await countChromiumRuntimeDirs(browserRoot),
+    chromiumFoldersBefore: await listRuntimeDirs(browserRoot, 'chromium'),
   }
 
   try {
     await fs.mkdir(smokeProjectRoot, { recursive: true })
     await waitForMainWindowLoad(mainWindow, effectiveTimeoutMs)
     result.preload = await evaluatePreloadBridge(mainWindow)
-    result.renderer = await evaluateRendererStyles(mainWindow)
+    result.renderer = await evaluateRendererStyles(mainWindow, Math.min(effectiveTimeoutMs, 45_000))
 
-    const firstLaunch = await runBrowserLaunchCycle(smokeProjectRoot)
-    const secondLaunch = await runBrowserLaunchCycle(smokeProjectRoot)
-    const executablePath = await resolveBundledChromiumExecutablePath({
-      userDataPath,
-      projectRoot: smokeProjectRoot,
-      platform: process.platform,
-    })
+    const nativeLaunch = await runBrowserLaunchCycle(smokeProjectRoot)
+    const recording = await recordSmokeVideo(smokeProjectRoot)
+    const ffmpegFolders = await listRuntimeDirs(browserRoot, 'ffmpeg-')
 
-    result.firstLaunch = firstLaunch
-    result.secondLaunch = secondLaunch
+    result.nativeLaunch = nativeLaunch
+    result.recording = recording
     result.browserRootPresentAfter = await pathExists(browserRoot)
-    result.browserRuntimeDirCountAfter = await countChromiumRuntimeDirs(browserRoot)
-    result.cachedExecutablePath = executablePath
+    result.chromiumFoldersAfter = await listRuntimeDirs(browserRoot, 'chromium')
+    result.ffmpegFolders = ffmpegFolders
 
     const preloadReady = result.preload?.hasAddom === true && result.preload?.hasLocalData === true
     const localDataMatches = String(result.preload?.summary?.userDataPath || '').trim() === userDataPath
@@ -208,18 +238,18 @@ export async function runPackagedBrowserRuntimeSmoke({
     const rendererStylesheetReady = Array.isArray(result.renderer?.stylesheets)
       && result.renderer.stylesheets.some((entry) => Number(entry?.cssRuleCount || 0) > 0)
     const rendererMounted = Number(result.renderer?.rootChildCount || 0) > 0
-    const firstInstalled = firstLaunch.installed === true
-    const secondReusedCache = secondLaunch.installEvents.length === 0
-    const executablePresent = !!String(executablePath || '').trim()
+    const noChromiumInstalled = nativeLaunch.installEvents.length === 0
+      && result.chromiumFoldersAfter.length === result.chromiumFoldersBefore.length
+    const ffmpegInstalled = ffmpegFolders.length > 0
 
     if (!preloadReady) throw new Error('Packaged smoke did not observe a usable preload bridge.')
     if (!localDataMatches) throw new Error('Packaged smoke preload summary did not resolve the expected user-data path.')
     if (!rendererLoadedViaAppScheme) throw new Error('Packaged smoke did not load the renderer through the addom-app protocol.')
     if (!rendererStylesheetReady) throw new Error('Packaged smoke did not observe a loaded renderer stylesheet.')
     if (!rendererMounted) throw new Error('Packaged smoke did not observe a mounted renderer root.')
-    if (!firstInstalled) throw new Error('Packaged smoke did not observe a first-use Chromium install into user data.')
-    if (!secondReusedCache) throw new Error('Packaged smoke did not reuse the cached Chromium runtime on the second launch.')
-    if (!executablePresent) throw new Error('Packaged smoke did not resolve an installed Chromium executable after launch.')
+    if (!noChromiumInstalled) throw new Error('Packaged smoke installed Chromium; browsing and recording should use the native host.')
+    if (!(recording.bytes > 0)) throw new Error('Packaged smoke did not get a video file from a recording.')
+    if (!ffmpegInstalled) throw new Error('Packaged smoke did not find the ffmpeg a first recording installs into user data.')
 
     result.ok = true
   } catch (error) {

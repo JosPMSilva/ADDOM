@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 JosPMSilva
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -10,9 +12,10 @@ import {
   resolvePlanAuthoringProfile,
   validateRecommendedPlanProfile,
 } from '../../src/main/chat/plan-authoring-profiles.mjs'
-import { resolveModeCapability, resolveTurnTools } from '../../src/main/chat/turn-mode.mjs'
+import { resolveModeCapability } from '../../src/main/chat/turn-mode.mjs'
 import { executeTool } from '../../src/main/tools/fs-tool-executor.mjs'
 import { WORKSPACE_TOOLS } from '../../src/main/tools/tool-definitions-workspace.mjs'
+import { toAISDKTools } from '../../src/main/tools/tool-definitions.mjs'
 
 test('bundled plan-authoring profiles are immutable, versioned, and product-owned', () => {
   const profiles = listPlanAuthoringProfiles()
@@ -27,7 +30,7 @@ test('bundled plan-authoring profiles are immutable, versioned, and product-owne
     assert.match(profile.version, /^\d+\.\d+\.\d+$/)
     assert.match(profile.contentHash, /^[a-f0-9]{64}$/)
     assert.equal(profile.provenance.kind, 'first_party_equivalent')
-    assert.equal(profile.provenance.license, 'MIT')
+    assert.equal(profile.provenance.license, 'MPL-2.0')
     assert.ok(Array.isArray(profile.provenance.sources))
     assert.ok(profile.provenance.sources.length > 0)
     assert.equal(Object.hasOwn(profile, 'instructions'), false)
@@ -42,6 +45,8 @@ test('bundled plan-authoring profiles are immutable, versioned, and product-owne
   }, TypeError)
   const historical = getPlanAuthoringProfile('implementation', { version: '1.0.0' })
   assert.equal(historical.version, '1.0.0')
+  assert.equal(historical.provenance.license, 'MIT')
+  assert.equal(implementation.provenance.sources.find((source) => source.id === 'superpowers-writing-plans').license, 'MIT')
   assert.notEqual(historical.contentHash, implementation.contentHash)
   assert.throws(() => getPlanAuthoringProfile('unknown-profile'), /unknown plan-authoring profile/i)
 })
@@ -89,23 +94,21 @@ test('profile resolution keeps the complete accepted direction without a silent 
   assert.equal(resolved.direction.summary, summary)
 })
 
-test('planning-skill lookup is available in Plan and Execute but denied in Thinking', async () => {
+test('planning-skill lookup is available in Plan only, denied in Thinking and Execute', async () => {
   assert.equal(resolveModeCapability('planning_skill_read', 'thinking').allowed, false)
   assert.equal(resolveModeCapability('planning_skill_read', 'plan').allowed, true)
-  assert.equal(resolveModeCapability('planning_skill_read', 'execute').allowed, true)
+  assert.equal(resolveModeCapability('planning_skill_read', 'execute').allowed, false)
   assert.equal(resolveModeCapability('plan_direction_update', 'thinking').allowed, false)
   assert.equal(resolveModeCapability('plan_direction_update', 'plan').allowed, true)
 
-  const thinkingTools = resolveTurnTools('thinking')
-  const planTools = resolveTurnTools('plan')
-  assert.equal(Boolean(thinkingTools.planning_skill_read), false)
-  assert.equal(Boolean(planTools.planning_skill_read), true)
+  // One list in every mode; Thinking and Execute refuse the lookup per call.
+  assert.ok(toAISDKTools().planning_skill_read)
 
   const result = await executeTool('', 'planning_skill_read', { profile_id: 'investigation' })
   assert.match(String(result.result?.instructions || ''), /evidence/i)
   await assert.rejects(
     executeTool('', 'planning_skill_read', { profile_id: 'not-real' }),
-    /profile_id must be equal to one of the allowed values/i,
+    /profile_id must be one of the allowed values/i,
   )
 })
 
@@ -144,7 +147,6 @@ test('direction tools expose compact choices and a revision-bound synthesis fina
     'expected_revision',
     'expected_direction_revision',
     'expected_answer_revision',
-    'request_id',
   ])
   assert.equal(resolveModeCapability('plan_direction_finalize', 'plan').allowed, true)
   assert.equal(resolveModeCapability('plan_direction_finalize', 'thinking').allowed, false)

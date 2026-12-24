@@ -12,14 +12,6 @@ const COUNCIL_COMMAND_RE = /^\/council\s+(.+)/is
 
 /**
  * @param {string} text
- * @returns {boolean}
- */
-export function isCouncilCommand(text) {
-    return COUNCIL_COMMAND_RE.test(String(text || '').trim())
-}
-
-/**
- * @param {string} text
  * @returns {{ instruction: string } | null}
  */
 export function parseCouncilCommand(text) {

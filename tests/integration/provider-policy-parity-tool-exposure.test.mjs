@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { resolveProviderModelAdapter } from '../../src/main/api-clients/provider-model-adapters.mjs'
+import { resolveProviderModelAdapter } from '../../src/common/api-clients/provider-model-adapters.mjs'
 import { resolveRuntimeToolSurface } from '../../src/main/chat/runtime-tool-surface.mjs'
 
 function buildTools(names = []) {
@@ -54,7 +54,7 @@ test('OpenAI auth tool exposure parity keeps the same canonical visible tools an
   assert.deepEqual(account.noticeMeta, apiKey.noticeMeta)
 })
 
-test('OpenAI auth tool exposure parity keeps tool exposure disabled in both auth modes until advanced tools are explicitly enabled', async () => {
+test('OpenAI auth tool exposure parity offers only web search in both auth modes until advanced tools are enabled', async () => {
   const apiKey = await resolveToolExposureSnapshot('api_key', {
     runtimeSettings: {},
   })
@@ -62,7 +62,7 @@ test('OpenAI auth tool exposure parity keeps tool exposure disabled in both auth
     runtimeSettings: {},
   })
 
-  assert.deepEqual(account.hostedToolIds, [])
+  assert.deepEqual(account.hostedToolIds, ['web_search'])
   assert.deepEqual(account.hostedToolIds, apiKey.hostedToolIds)
   assert.deepEqual(account.defaultSupportedToolIds, apiKey.defaultSupportedToolIds)
   assert.deepEqual(account.excludedToolReasons, apiKey.excludedToolReasons)

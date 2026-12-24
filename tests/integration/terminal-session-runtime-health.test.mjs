@@ -95,13 +95,19 @@ test('terminal runtime health reports supported when node-pty load and probe bot
 
 test('terminal runtime health probe enables ConPTY DLL on Windows spawns', async () => {
   const spawnCalls = []
+  const writes = []
+  let outputListener
   const fakeTerminal = {
     onData(listener) {
-      queueMicrotask(() => listener('ADDOM_TERMINAL_PTY_OK_test\r\n'))
+      outputListener = listener
+      queueMicrotask(() => { listener('\u001b['); listener('c') })
       return { dispose() {} }
     },
-    onExit(listener) {
-      queueMicrotask(() => listener({ exitCode: 0, signal: null }))
+    write(text) {
+      writes.push(text)
+      if (text === '\u001b[?1;2c') queueMicrotask(() => outputListener('ADDOM_TERMINAL_PTY_OK_test\r\n'))
+    },
+    onExit() {
       return { dispose() {} }
     },
     on() {},
@@ -126,6 +132,7 @@ test('terminal runtime health probe enables ConPTY DLL on Windows spawns', async
   )
 
   assert.equal(result.ok, true)
+  assert.deepEqual(writes, ['\u001b[?1;2c'])
   assert.equal(spawnCalls.length, 1)
   assert.equal(spawnCalls[0].file, 'C:\\Windows\\System32\\cmd.exe')
   assert.deepEqual(spawnCalls[0].args, ['/d', '/c', 'echo ADDOM_TERMINAL_PTY_OK_test'])
@@ -147,4 +154,18 @@ test('terminal runtime health classifies native load failures explicitly', async
   assert.equal(result.reason, 'node_pty_native_load_failed')
   assert.match(result.error, /module could not be found/i)
   assert.equal(result.rollout?.policy, TERMINAL_SESSION_DEFAULT_ROLLOUT_POLICY)
+})
+
+test('the terminal runtime probe runs once per process and retries after a failure', async () => {
+  const { getProcessTerminalRuntimeHealth, __resetProcessTerminalRuntimeHealthForTests } = await import('../../src/main/tools/terminal-session-runtime-health.mjs')
+  __resetProcessTerminalRuntimeHealthForTests()
+  let calls = 0
+  const results = [{ status: 'failed' }, { status: 'supported' }]
+  const probe = async () => results[Math.min(calls++, results.length - 1)]
+  assert.equal((await getProcessTerminalRuntimeHealth({ probe })).status, 'failed')
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal((await getProcessTerminalRuntimeHealth({ probe })).status, 'supported')
+  assert.equal((await getProcessTerminalRuntimeHealth({ probe })).status, 'supported')
+  assert.equal(calls, 2)
+  __resetProcessTerminalRuntimeHealthForTests()
 })

@@ -1,190 +1,79 @@
 # Continuity System Architecture
 
 ## Scope
-This document covers the continuity subsystem in `src/main/chat/continuity/`.
+This document covers how ADDOM keeps a long conversation inside the model's context window. The
+code lives in `src/main/chat/continuity/` and `src/main/chat/context-compaction.mjs`.
 
-It explains:
-- packet budgeting
-- fact and invariant retrieval
-- drift checks
-- compaction
-- compaction boundary-awareness handoff
-- packet persistence
-- pre-call and post-turn lifecycle
-
-## Subsystem Modules
-- `continuity-policy.mjs`
-- `token-budget-planner.mjs`
-- `retrieval-engine.mjs`
-- `continuity-store.mjs`
-- `continuity-facts.mjs`
-- `fact-status.mjs`
-- `open-loop-tracker.mjs`
-- `packet-builder.mjs`
-- `packet-schema.mjs`
-- `packet-injection.mjs`
-- `continuity-refresh-policy.mjs`
-- `drift-guard.mjs`
-- `compaction-engine.mjs`
-- `compaction-handoff-state.mjs`
-- `compaction-handoff-prompt.mjs`
-- `continuity-runtime.mjs`
-- `provider-native/openai-compaction-adapter.mjs`
+ADDOM's own engine is the only compaction engine. It runs on every provider and on both OpenAI
+routes (API key and ChatGPT plan). Provider-side compaction, such as OpenAI `context_management`
+or Anthropic compaction, is not requested.
 
 ## High-Level Flow
 ```mermaid
 flowchart TD
-    A["chat-stream-precall-round"] --> B["createContinuityRuntime()"]
-    B --> C["plan token budget"]
-    C --> D["retrieve facts / invariants / snapshots"]
-    D --> E["evaluate drift + open loops"]
-    E --> F["build continuity packet"]
-    F --> G["inject packet into history"]
-    G --> H["inject compaction vicinity marker (imminent) when needed"]
-    H --> I["apply compaction if needed"]
-    I --> J["inject resumed-after compaction handoff when compaction occurred"]
-    J --> K["provider call"]
-    K --> L["post-turn fact extraction + snapshot persistence"]
+    A["chat-stream-precall-round"] --> B["/compact requested?"]
+    B -- yes --> C["manual local compaction"]
+    B -- no --> D["continuityRuntime.applyBeforeModelCall()"]
+    C --> D
+    D --> E["compactHistoryForContextWindow()"]
+    E --> F["checkpoint committed when the trigger is reached"]
+    F --> G["pre-call history conditioning and send gate"]
+    G --> H["provider call"]
 ```
 
-## Policy Layer
-`continuity-policy.mjs` defines the stable contract for continuity settings:
-- enabled/disabled
-- `architecture`
-- `defaultScope`
-- active profile
-- drift/invariant/contradiction toggles
-- provider-native compaction toggle and allowlist
+## Runtime
+`continuity-runtime.mjs` builds one runtime per turn. Its `applyBeforeModelCall()`:
+- runs `compactHistoryForContextWindow()` against the model window and the dispatch budget;
+- returns `{ history, compacted, compaction }`;
+- fails the turn when compaction was required but could not complete.
 
-## Budget Planner
-`token-budget-planner.mjs` converts:
-- model limit
-- expected output reserve
-- tool reserve
-- occupancy estimate
-- active profile
+The runtime also exposes:
+- `compactionBoundary()`: the trigger and the minimum progress for a given budget;
+- `updateModelContext()`: applies a refreshed window, for example after a local model probe;
+- `recoverCheckpoint()`: when the head checkpoint cannot be read, re-summarizes the recorded sources at once and replaces it; a failure is the turn's error.
 
-into a continuity packet budget.
+## Trigger
+Compaction starts at the `/auto-compact` value when one is set. Otherwise it starts at ADDOM's
+default point: the input window minus 15% or 16k, whichever is larger (16k only from a 32k window),
+or just under the long-context price step when the
+model has one. The trigger always comes before the send gate.
 
-## Retrieval Layer
-`retrieval-engine.mjs` pulls three persisted sources:
-- continuity facts
-- continuity invariants
-- continuity snapshots
+## Summary Call
+`summary-call.mjs` writes the summary with one model call. The request is the envelope the chat
+dispatches, unchanged, with the summary prompt as its last user message, so the provider can reuse
+its cached prefix. When that envelope does not fit the window less the room kept for the reply, the
+history goes as one text transcript instead, its oldest exchanges shortened first. A reply without
+the summary template gets one reminder; a second miss fails the job. A "too long" rejection resends
+the transcript at smaller sizes, then fails. The template has seven sections: objective,
+requirements, decisions, work state, next move, relevant files and important context.
 
-It ranks facts and invariants using:
-- user-message token overlap
-- confidence
-- recency
+## Checkpoints and Sources
+A compaction commits a checkpoint (`context-checkpoints.mjs`, `checkpoint-store.mjs`). The
+checkpoint holds the summary and the coverage of the recorded sources it replaces. Later requests
+send the checkpoint summary, then the sources after it, verbatim. User requests stay verbatim
+outside the summary. `checkpoint-dispatch.mjs` selects the checkpoint for each dispatch. When a
+selection no longer fits, it asks for a reduction instead of falling back to the covered originals.
 
-## Fact and Invariant Derivation
-After a turn finishes, `continuity-facts.mjs` derives new continuity facts from the completed turn and tool results.
+## OpenAI Requests
+OpenAI sends stable system instructions as Responses `instructions`. Each new API user turn is
+rebuilt from ADDOM's saved history, with only the current execution brief and runtime
+counters after its opening request. Tool rounds keep the active response chain
+(`previous_response_id`), which is continuation, not compaction. A new local checkpoint replaces
+the old server response chain. On GPT-5.6 and newer supported families, an explicit cache
+boundary before the changing brief allows reuse of the conversation prefix. Cache hits depend on
+the provider.
 
-Persisted stores in `continuity-store.mjs` include:
-- `continuity_facts`
-- `continuity_invariants`
-- `continuity_snapshots`
-
-## Open Loops and Drift
-`open-loop-tracker.mjs` detects unresolved tasks or commitments from facts and can auto-close loops when later evidence resolves them.
-
-`drift-guard.mjs` checks whether selected facts and invariants contradict each other. It emits:
-- `driftRisk`
-- violation count
-- contradiction details
-
-## Packet Builder
-`packet-builder.mjs` maps retrieved evidence into a structured packet with sections such as:
-- `session_state`
-- `active_goals`
-- `decisions`
-- `open_loops`
-- `critical_errors`
-- `file_state_refs`
-- `invariants`
-- `source_refs`
-
-It then renders a bounded text packet suitable for prompt injection.
-
-## Refresh and Injection
-`continuity-refresh-policy.mjs` decides whether an existing packet should be reused or refreshed based on:
-- round number
-- occupancy ratio
-- drift
-- selection change
-
-`packet-injection.mjs` materializes the packet into the message history.
-
-## Compaction
-`compaction-engine.mjs` shrinks the prompt history after packet injection when continuity would otherwise oversubscribe the context window.
-
-For OpenAI, `provider-native/openai-compaction-adapter.mjs` can optionally defer compaction to provider-native support when policy allows it.
-
-## Compaction Handoff Layer
-Compaction is treated as a boundary event, not only a token-reduction operation.
-
-`compaction-handoff-state.mjs` builds the carry-forward payload:
-- `compactionEvent` (`occurred`, `type`, `phase`, `source`, `confidence`)
-- `workState` (objective, active files, recent edits, next step, open loops)
-- `planState` (mode, resolved/open questions, ordered steps, immediate next step)
-
-`compaction-handoff-prompt.mjs` renders two bounded prompt artifacts:
-- `[ADDOM Compaction Marker]` for `imminent` or `resumed_after` awareness
-- `[ADDOM Compaction Handoff]` for canonical post-boundary carry-forward
-
-Deterministic prompt ordering for resumed turns:
-1. system prompt/runtime context
-2. continuity packet
-3. compaction marker/handoff (when present)
-4. current turn input
-
-The OpenAI request-context contract also carries compaction boundary metadata:
-- `compactionEventType`
-- `compactionEventPhase` (`imminent|applied|resumed_after`)
-- `compactionEventOccurred`
-- `canonicalHandoffUsed`
-- `carryForwardSource` (`continuity_packet_only|compaction_handoff_only|both`)
-
-Runtime diagnostics keep raw key/value detail. User-facing timeline output uses concise rendered compaction lines.
-
-## Runtime API
-`continuity-runtime.mjs` is the orchestrator. It exposes the before/after turn lifecycle:
-- `applyBeforeModelCall()`
-- packet reuse or refresh
-- drift handling
-- compaction application
-- packet persistence
-- post-turn continuity persistence
-
-It emits two live IPC channels:
-- `chat:continuity-status`
-- `chat:continuity-packet`
-
-It also persists timeline events such as:
-- `continuity_retrieval_used`
-- `continuity_packet_built`
-- `continuity_compaction_applied`
-- `continuity_drift_detected`
-- `continuity_invariant_violated`
+## Events
+- `context_compacted`: a local compaction milestone, for manual or automatic compaction.
+- `compaction_wait`: the summary call is waiting on a provider rate limit.
+- `openai_continuity_status`: OpenAI response-chain metadata (response id, conversation, store).
 
 ## Verification Coverage
-Compaction boundary-survival is covered by:
-- `tests/integration/compaction-handoff.test.mjs`
-- `tests/integration/chat-stream-precall-round.test.mjs`
-- `tests/integration/chat-stream-openai-round.test.mjs`
-- `tests/integration/compaction-mode-regression-matrix.test.mjs`
-- `tests/integration/compaction-boundary-awareness-regression.test.mjs`
+- `tests/integration/compaction-dispatch-integrity.test.mjs`
+- `tests/integration/compaction-guarantees.test.mjs`
+- `tests/integration/compaction-boundary-awareness.test.mjs`
 - `tests/integration/compaction-task-fidelity-evals.test.mjs`
-
-## Why This Is a Subsystem
-Continuity is not a single helper. It owns:
-- retrieval
-- ranking
-- packet construction
-- quality control
-- persistence
-- prompt mutation
-- diagnostics
+- `tests/integration/auto-compact-setting.test.mjs`
 
 ## Related Docs
 - [Core Concepts](../core-concepts.md)

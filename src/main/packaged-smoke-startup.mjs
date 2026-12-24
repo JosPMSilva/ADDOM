@@ -1,5 +1,6 @@
 import { runPackagedBrowserRuntimeSmoke } from './packaged-smoke/packaged-browser-runtime-smoke.mjs'
 import { runPackagedTerminalRuntimeSmoke } from './packaged-smoke/packaged-terminal-runtime-smoke.mjs'
+import { waitForTerminalProcesses } from './tools/terminal-process-exit.mjs'
 
 export function runPackagedRuntimeSmoke({
   app,
@@ -21,7 +22,8 @@ export function runPackagedRuntimeSmoke({
     mainWindow,
     resultPath,
     timeoutMs,
-  }).then((result) => {
+  }).then(async (result) => {
+    await waitForTerminalProcesses()
     app.exit(result?.ok ? 0 : 1)
   }).catch((error) => {
     const smokeLabel = isBrowserSmoke ? 'browser' : 'terminal'

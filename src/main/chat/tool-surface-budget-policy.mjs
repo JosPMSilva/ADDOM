@@ -1,17 +1,16 @@
 import {
   RAW_DELEGATION_TOOL_NAME,
   COMPACT_DELEGATION_TOOL_NAMES,
-  hasExplicitDelegationRequest,
 } from './delegation-tool-surface.mjs'
 import { TOOL_SURFACE_ACTIVATION_STATE, consumePrimedToolSurfaceActivation } from './tool-surface-activation.mjs'
 import {
-  extractRecentUserText,
   normalizeToolMap,
   normalizeToolNames,
-  userTextMatches,
 } from './tool-surface-selection-helpers.mjs'
 import { buildBuiltInCapabilityEntries } from '../tools/capability-catalog-builtins.mjs'
+import { DEFAULT_EXECUTE_TOOL_NAMES } from '../tools/default-execute-tools.mjs'
 import { resolveToolIdentity } from '../tools/tool-identity-registry.mjs'
+import { PLAN_WORKFLOW_TOOL_NAMES } from './turn-mode.mjs'
 
 const GIT_TOOL_NAMES = new Set([
   'git_status',
@@ -39,25 +38,6 @@ const LOCAL_SKILL_TOOL_NAMES = new Set([
   'list_curated_skills',
   'install_curated_skill',
 ])
-const CORE_TOOL_NAMES = new Set([
-  'read_file',
-  'read_tool_result',
-  'view_file_range',
-  'grep_file',
-  'search_code',
-  'find_files',
-  'list_directory',
-  'write_file',
-  'edit_file',
-  'run_command',
-  'fetch_page',
-  'question_user',
-  'plan_read',
-  'plan_update',
-  'git_status',
-  'agent_catalog',
-  ...COMPACT_DELEGATION_TOOL_NAMES,
-])
 const OPTIONAL_FILE_MUTATION_TOOL_NAMES = new Set([
   'apply_patch',
   'delete_file',
@@ -69,10 +49,7 @@ const OPTIONAL_FILE_MUTATION_TOOL_NAMES = new Set([
 
 const BUDGETED_SURFACE_KINDS = new Set([
   'addom_native',
-  'openai_codex_local',
-  'openai_codex_app_server',
   'openai_hosted',
-  'moonshot_formula',
   'perplexity_search',
 ])
 
@@ -106,9 +83,8 @@ function classifyBudgetToolFamily(toolName = '') {
   const name = normalizeLower(toolName)
   if (!name) return ''
   if (TERMINAL_SESSION_TOOL_NAMES.has(name)) return 'terminal_session'
-  if (name === 'terminal_memory_suggest') return 'terminal_memory'
   if (GIT_TOOL_NAMES.has(name)) return 'git'
-  if (DELEGATION_TOOL_NAMES.has(name) || name === 'apply_artifact_revision') return 'delegation'
+  if (DELEGATION_TOOL_NAMES.has(name) || name === 'apply_artifact_revision' || name === 'read_artifact_revision') return 'delegation'
   if (LOCAL_SKILL_TOOL_NAMES.has(name)) return 'local_skill'
   if (name === 'browser_action') return 'browser'
   if (name === 'fetch_page') return 'web_fetch'
@@ -118,88 +94,18 @@ function classifyBudgetToolFamily(toolName = '') {
   return identityFamily || 'other'
 }
 
-function resolveAllowedToolNames({
-  tools = {},
-  shadowIntent = null,
-  userMessage = '',
-  history = [],
-} = {}) {
-  const availableTools = normalizeToolMap(tools)
-  const allowed = new Set()
-  for (const toolName of CORE_TOOL_NAMES) {
-    if (hasTool(availableTools, toolName)) allowed.add(toolName)
-  }
-
-  const intent = normalizeLower(shadowIntent?.intent)
-  const userText = extractRecentUserText({ userMessage, history }).toLowerCase()
-  const hasLocalSkillIntent = userTextMatches(userText, [
-    /\bcurated skill\b/i,
-    /\bopenai skill\b/i,
-    /\bskill catalog\b/i,
-    /\b(?:list|install)\s+(?:this\s+|a\s+|an\s+)?(?:curated\s+|openai\s+)?skills?\b/i,
-  ])
-  const hasWebIntent = intent === 'web_research' || userTextMatches(userText, [
-    /\b(fetch|scrape|read docs|look up|search the web|website|web page|url|documentation)\b/i,
-    /https?:\/\//i,
-  ])
-  const hasBrowserIntent = intent === 'browser_interaction' || userTextMatches(userText, [
-    /\b(browser|click|scroll|type|fill|login|screenshot|ui flow|interact)\b/i,
-    /localhost:\d+|127\.0\.0\.1:\d+/i,
-  ])
-  const hasGitIntent = userTextMatches(userText, [
-    /\bgit\b/i,
-    /\b(commit|staged|unstaged|working tree|checkout|branch|rebase|merge)\b/i,
-  ])
-  const hasDelegationIntent = (
-    intent === 'delegation'
-    || hasExplicitDelegationRequest({ userMessage, history })
-    || userTextMatches(userText, [
-      /\b(delegate|delegation|subagents?|sub-agents?|parallel agent|multi-agent)\b/i,
-      /\b(?:ask|use|have|send|spawn)\s+(?:an?\s+|one\s+|multiple\s+)?agents?\b/i,
-      /\bagents?\s+(?:of|from|in)\s+moa\b/i,
-      /\bmoa\b.*\bagents?\b/i,
-      /\bagents?\b.*\bmoa\b/i,
-    ])
-  )
-  const hasTerminalSessionIntent = userTextMatches(userText, [
-    /\b(terminal session|interactive terminal|persistent terminal|visible terminal|terminal_session|tui|pty|terminal)\b/i,
-  ])
-  const hasApplyPatchIntent = userTextMatches(userText, [/\bapply_patch\b/i, /\bapply patch\b/i])
-  const hasExtraFileMutationIntent = userTextMatches(userText, [
-    /\b(delete|rename|move|mkdir|create directory|rollback|restore revision|artifact revision)\b/i,
-  ])
-
-  if (hasWebIntent || hasBrowserIntent) allowed.add('fetch_page')
-  if (hasBrowserIntent) allowed.add('browser_action')
-  if (hasGitIntent) {
-    for (const toolName of GIT_TOOL_NAMES) allowed.add(toolName)
-  }
-  if (hasDelegationIntent) {
-    for (const toolName of DELEGATION_TOOL_NAMES) allowed.add(toolName)
-  }
-  if (hasLocalSkillIntent) {
-    for (const toolName of LOCAL_SKILL_TOOL_NAMES) allowed.add(toolName)
-  }
-  if (hasTerminalSessionIntent) {
-    for (const toolName of TERMINAL_SESSION_TOOL_NAMES) allowed.add(toolName)
-    allowed.add('terminal_memory_suggest')
-  }
-  if (hasApplyPatchIntent) allowed.add('apply_patch')
-  if (hasExtraFileMutationIntent) {
-    for (const toolName of OPTIONAL_FILE_MUTATION_TOOL_NAMES) allowed.add(toolName)
-  }
-
-  return allowed
+// Tools do not come and go with the user's wording, earlier tool prose or the chat mode.
+// Runtime and provider gates have already selected what can be offered.
+// Keep skill installation catalog-activated; it is unrelated to ordinary execution.
+function resolveAllowedToolNames({ tools = {} } = {}) {
+  // The plan workflow stays listed in every mode too; Execute refuses its plan-only tools per call.
+  const stable = new Set([...DEFAULT_EXECUTE_TOOL_NAMES, ...PLAN_WORKFLOW_TOOL_NAMES])
+  return new Set(Object.keys(normalizeToolMap(tools)).filter((name) => stable.has(name)))
 }
 
-function shouldApplyPromptBudgetPolicy({
-  promptBudgetProfile = null,
-  selection = {},
-} = {}) {
-  const profileMode = normalizeLower(promptBudgetProfile?.mode) || 'execute'
-  const toolSurfaceKind = normalizeLower(selection?.toolSurfaceKind)
-  if (profileMode !== 'execute') return false
-  return BUDGETED_SURFACE_KINDS.has(toolSurfaceKind)
+// The same pruning in every chat mode, so a mode switch keeps the tool list.
+function shouldApplyPromptBudgetPolicy(selection = {}) {
+  return BUDGETED_SURFACE_KINDS.has(normalizeLower(selection?.toolSurfaceKind))
 }
 
 function removeToolsFromExecutionMap(toolExecutionMap = {}, removedToolNames = []) {
@@ -214,9 +120,6 @@ export function applyProviderPromptBudgetToolSurface(selection = {}, {
   providerId = '',
   promptBudgetProfile = null,
   addomTools = {},
-  shadowIntent = null,
-  userMessage = '',
-  history = [],
 } = {}) {
   const source = selection && typeof selection === 'object'
     ? selection
@@ -227,20 +130,20 @@ export function applyProviderPromptBudgetToolSurface(selection = {}, {
         toolExecutionMap: {},
       }
   const normalizedProviderId = normalizeLower(providerId || promptBudgetProfile?.providerId)
-  if (!shouldApplyPromptBudgetPolicy({ promptBudgetProfile, selection: source })) return source
+  if (!shouldApplyPromptBudgetPolicy(source)) return source
 
   const tools = normalizeToolMap(source.tools)
   const allowedToolNames = resolveAllowedToolNames({
     tools,
-    shadowIntent,
-    userMessage,
-    history,
   })
+  const addomToolNames = new Set(Object.keys(normalizeToolMap(addomTools)))
   const nextTools = {}
   const removedToolNames = []
   const hiddenFamilies = new Set()
   for (const [toolName, definition] of Object.entries(tools)) {
-    if (allowedToolNames.has(toolName)) {
+    // Provider-hosted tools are enabled one by one in settings and have no catalog activation path,
+    // so pruning them would remove them for every turn.
+    if (allowedToolNames.has(toolName) || !addomToolNames.has(toolName)) {
       nextTools[toolName] = definition
       continue
     }
@@ -255,13 +158,12 @@ export function applyProviderPromptBudgetToolSurface(selection = {}, {
       ...source,
       toolSurfaceBudgetProvider: normalizedProviderId,
       toolSurfaceBudgetProfile: profileId,
-      toolSurfaceBudgetPolicy: 'catalog_first',
+      toolSurfaceBudgetPolicy: 'stable_execute',
       toolSurfaceVisibleCount: Object.keys(tools).length,
       toolSurfaceHiddenFamilies: [],
     }
   }
 
-  const addomToolNames = new Set(Object.keys(normalizeToolMap(addomTools)))
   return {
     ...source,
     tools: nextTools,
@@ -279,7 +181,7 @@ export function applyProviderPromptBudgetToolSurface(selection = {}, {
     toolExecutionMap: removeToolsFromExecutionMap(source.toolExecutionMap, removedToolNames),
     toolSurfaceBudgetProvider: normalizedProviderId,
     toolSurfaceBudgetProfile: profileId,
-    toolSurfaceBudgetPolicy: 'catalog_first',
+    toolSurfaceBudgetPolicy: 'stable_execute',
     toolSurfaceVisibleCount: Object.keys(nextTools).length,
     toolSurfaceHiddenFamilies: [...hiddenFamilies].sort(),
   }

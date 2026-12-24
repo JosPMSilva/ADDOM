@@ -6,52 +6,113 @@ import {
   normalizeModelCatalogVisibility,
 } from '../../common/api-clients/model-catalog-visibility-settings.mjs'
 import {
-  CHAT_COMPANION_AGENTS,
-  CHAT_COMPANION_GIT,
+  createSingletonChatCompanionView,
   CHAT_COMPANION_MODE_FOCUSED,
   CHAT_COMPANION_MODE_SPLIT,
-  DEFAULT_CHAT_COMPANION_WIDTH,
+  CHAT_COMPANION_PREVIEW,
   activateChatCompanionView,
+  clampChatCompanionSplitRatio,
   clampChatCompanionWidth,
   closeChatCompanionView,
-  createDocumentCompanionView,
-  filterChatCompanionViewsForThread,
+  createChangesCompanionView,
+  createNotesCompanionView,
+  createPreviewCompanionView,
+  createTerminalCompanionView,
+  filterChatCompanionViews,
+  hideChatCompanionDock,
   moveChatCompanionView,
+  moveChatCompanionViewToArea,
   normalizeChatCompanion,
-  normalizeChatCompanionMode,
   openChatCompanionView,
-  toggleChatCompanion as resolveChatCompanionToggle,
+  parkChatCompanionView,
+  showChatCompanionDock,
+  unparkChatCompanionView,
 } from '../components/chat/chat-companion-state.mjs'
 import {
-  readAbsoluteEvidenceFile,
-  resolveAbsoluteEvidenceFileReference,
-} from '../components/chat/evidence-file-navigation.mjs'
+  createBrowserTabOrderSync,
+  reconcileBrowserPageViews,
+  resolveBrowserPageMove,
+  revealBrowserCompanionView,
+} from '../components/chat/browser-page-views.mjs'
+import { browserPreviewErrorMessage } from '../components/chat/browser-preview-view-model.mjs'
+import useBrowserPreviewStore from './useBrowserPreviewStore.js'
+import rendererI18n from '../i18n/init.mjs'
+import { createRendererTranslator } from '../i18n/index.mjs'
+import {
+  openDocumentCompanionInStore,
+  persistChatCompanionSplitRatio,
+  persistChatCompanionWidth,
+  readStoredChatCompanionSplitRatio,
+  readStoredChatCompanionWidth,
+  switchThreadCompanionDock,
+} from './app-store-companion-helpers.mjs'
 
 const pendingConfirmResolvers = new Map()
 const confirmQueue = []
+const browserTabOrderSync = createBrowserTabOrderSync()
 let confirmSequence = 0
 let chatDraftInjectionSequence = 0
 let managedPlanTurnSequence = 0
 let commandPaletteEventSequence = 0
 const SUPPORTED_WORKSPACE_PANELS = new Set(['chat', 'editor', 'artifacts', 'memory', 'settings'])
-const CHAT_COMPANION_WIDTH_STORAGE_KEY = 'addom.chatCompanion.splitWidth.v1'
 
-function readStoredChatCompanionWidth() {
-  if (typeof window === 'undefined' || !window.localStorage) return DEFAULT_CHAT_COMPANION_WIDTH
-  try {
-    return clampChatCompanionWidth(window.localStorage.getItem(CHAT_COMPANION_WIDTH_STORAGE_KEY), window.innerWidth)
-  } catch {
-    return DEFAULT_CHAT_COMPANION_WIDTH
+function readChatCompanionDock(state) {
+  return {
+    views: state.chatCompanionViews,
+    activeKey: state.activeChatCompanion,
+    areaKeys: state.chatCompanionAreaKeys,
   }
 }
 
-function persistChatCompanionWidth(value) {
-  if (typeof window === 'undefined' || !window.localStorage) return
-  try {
-    window.localStorage.setItem(CHAT_COMPANION_WIDTH_STORAGE_KEY, String(value))
-  } catch {
-    // Local persistence is best-effort; the in-memory width remains authoritative for this session.
+/** The side panel is open: a tab is in front, or it has no tabs and shows what it can open. */
+export function selectChatCompanionPanelOpen(state) {
+  return Boolean(state?.activeChatCompanion)
+    || (state?.chatCompanionEmptyOpen === true && (state?.chatCompanionViews?.length || 0) === 0)
+}
+
+// An open panel whose last tab goes (closed, or left with its thread) stays open on its empty state;
+// an open panel arriving at a thread with tabs never collapses behind an empty activeKey.
+function writeChatCompanionDockKeepingOpen(state, dock) {
+  const wasOpen = selectChatCompanionPanelOpen(state)
+  const openDock = wasOpen && !dock.activeKey && dock.views.length > 0
+    ? showChatCompanionDock(dock, state.chatCompanionHiddenFocus)
+    : dock
+  return {
+    ...writeChatCompanionDock(openDock),
+    chatCompanionEmptyOpen: wasOpen && !openDock.activeKey && openDock.views.length === 0,
   }
+}
+
+// A hidden panel always reopens beside the chat, never expanded.
+function writeChatCompanionDock(dock) {
+  return {
+    chatCompanionViews: dock.views,
+    activeChatCompanion: dock.activeKey,
+    chatCompanionAreaKeys: dock.areaKeys,
+    ...(dock.activeKey ? { chatCompanionEmptyOpen: false } : { chatCompanionMode: CHAT_COMPANION_MODE_SPLIT }),
+  }
+}
+
+function syncMovedBrowserTab(before, after, viewKey) {
+  const move = resolveBrowserPageMove(before, after, viewKey)
+  if (!move) return
+  void browserTabOrderSync.syncMove(move, {
+    getBrowserApi: () => (typeof window !== 'undefined' ? window.addom?.browserPreview : null),
+    receivePreviewState: (nextState) => useBrowserPreviewStore.getState().receivePreviewState(nextState),
+    restoreOrder: (threadId, nextState) => {
+      const fallback = nextState || useBrowserPreviewStore.getState().statesByThreadId[threadId]
+      if (!fallback) return
+      const activeId = (fallback.tabs || []).find((tab) => tab.active)?.id || 0
+      useAppStore.getState().reconcileBrowserPageViews(threadId, fallback, activeId, { syncOrder: true })
+    },
+    onError: (errorMessage) => {
+      const t = createRendererTranslator({ locale: rendererI18n.resolvedLanguage || rendererI18n.language || 'en' })
+      void requestAppAlert({
+        title: t('core:browserPreview.title', { defaultValue: 'Browser' }),
+        message: browserPreviewErrorMessage(t, errorMessage),
+      })
+    },
+  })
 }
 
 function normalizeSettingsTargetPayload(payload = {}) {
@@ -74,7 +135,22 @@ function normalizeConfirmRequest(request = {}) {
   const toneValue = String(request.tone || '').trim().toLowerCase()
   const tone = ['danger', 'warning', 'neutral'].includes(toneValue) ? toneValue : 'warning'
   const showCancel = request.showCancel !== false
-  return { title, message, confirmLabel, cancelLabel, tone, showCancel }
+  const detailSections = Array.isArray(request.detailSections) ? request.detailSections.map((section) => ({
+    heading: typeof section?.heading === 'string' ? section.heading : '',
+    // A group heading names where its commands come from (a thread and its project).
+    ...(section?.group === true ? { group: true } : {}),
+    // A string is literal command text (monospace); { text, plain: true } is prose, such as a command's stated
+    // reason, with the literal command it names under it when given; a note is a quieter aside.
+    items: Array.isArray(section?.items) ? section.items.flatMap((item) => {
+      if (typeof item === 'string') return item.length > 0 ? [item] : []
+      const text = typeof item?.text === 'string' ? item.text : ''
+      const command = typeof item?.command === 'string' ? item.command : ''
+      if (item?.plain !== true || !text) return []
+      if (item.note === true) return [{ text, plain: true, note: true }]
+      return [command ? { text, plain: true, command } : { text, plain: true }]
+    }) : [],
+  })).filter((section) => section.items.length > 0) : []
+  return { title, message, confirmLabel, cancelLabel, tone, showCancel, detailSections }
 }
 
 function normalizeChatDraftInjection(payload = {}) {
@@ -95,11 +171,13 @@ function normalizeChatDraftInjection(payload = {}) {
             type: 'code',
             language: String(block.language || 'plaintext').trim() || 'plaintext',
             code: String(block.code || ''),
+            ...(block.label ? { label: String(block.label) } : {}),
           }
         }
         return {
           type: 'text',
           text: String(block.text || ''),
+          ...(block.label ? { label: String(block.label) } : {}),
         }
       })
       .filter((block) => (
@@ -118,11 +196,13 @@ function normalizeChatDraftInjection(payload = {}) {
             type: 'code',
             language: String(segment.language || 'plaintext').trim() || 'plaintext',
             code: String(segment.code || ''),
+            ...(segment.label ? { label: String(segment.label) } : {}),
           }
         }
         return {
           type: 'text',
           text: String(segment.text || ''),
+          ...(segment.label ? { label: String(segment.label) } : {}),
         }
       })
       .filter((segment) => (
@@ -141,6 +221,8 @@ function normalizeChatDraftInjection(payload = {}) {
   return {
     id: `chat_draft_${Date.now()}_${(++chatDraftInjectionSequence).toString(36)}`,
     text,
+    // The request that goes into the input next to the injected chips (text alone becomes the draft).
+    draftText: String(payload.draftText || '').trim(),
     guardVisibleText,
     mode,
     source,
@@ -148,6 +230,8 @@ function normalizeChatDraftInjection(payload = {}) {
     composerSegments: Array.isArray(composerSegments) && composerSegments.length > 0 ? composerSegments : null,
     hiddenPrefix: hiddenPrefix && hiddenPrefix.text ? hiddenPrefix : null,
     focusComposer: payload.focusComposer !== false,
+    // Sends as soon as it lands in the thread's composer.
+    autoSend: payload.autoSend === true,
     threadId: String(payload.threadId || '').trim(),
     requestedAt: Date.now(),
   }
@@ -157,7 +241,7 @@ function normalizeManagedPlanTurnRequest(payload = {}) {
   const source = payload && typeof payload === 'object' ? payload : {}
   const kind = String(source.kind || '').trim().toLowerCase()
   const threadId = String(source.threadId || '').trim()
-  if (!threadId || (kind !== 'revise_plan' && kind !== 'implement_plan')) return null
+  if (!threadId || (kind !== 'revise_plan' && kind !== 'implement_plan' && kind !== 'terminate_plan')) return null
   return {
     id: `managed_plan_turn_${Date.now()}_${(++managedPlanTurnSequence).toString(36)}`,
     kind,
@@ -169,6 +253,7 @@ function normalizeManagedPlanTurnRequest(payload = {}) {
       ? { ...source.handoff }
       : null,
     content: String(source.content || ''),
+    projectRoot: String(source.projectRoot || '').trim(),
   }
 }
 
@@ -183,7 +268,7 @@ function settleConfirmDialog(id, result) {
   const resolver = pendingConfirmResolvers.get(key)
   pendingConfirmResolvers.delete(key)
   try {
-    resolver?.(!!result)
+    resolver?.(result)
   } catch {
     // Non-fatal resolver error.
   }
@@ -204,7 +289,17 @@ export function requestAppConfirm(request = {}) {
     ...normalizeConfirmRequest(request),
   }
   return new Promise((resolve) => {
-    pendingConfirmResolvers.set(dialog.id, resolve)
+    pendingConfirmResolvers.set(dialog.id, (value) => resolve(value === true))
+    confirmQueue.push(dialog)
+    activateNextQueuedConfirm()
+  })
+}
+
+export function requestAppChoice(request = {}) {
+  const choices = (request.choices || []).filter((choice) => typeof choice?.value === 'string' && typeof choice?.label === 'string').slice(0, 5)
+  const dialog = { id: 'choice_' + (++confirmSequence), ...normalizeConfirmRequest(request), choices }
+  return new Promise((resolve) => {
+    pendingConfirmResolvers.set(dialog.id, (value) => resolve(choices.some((choice) => choice.value === value) ? value : 'cancel'))
     confirmQueue.push(dialog)
     activateNextQueuedConfirm()
   })
@@ -230,15 +325,12 @@ const useAppStore = create((set) => ({
   setActiveProjectId: (id) => set((state) => {
     const activeProjectId = id || null
     if (state.activeProjectId === activeProjectId) return { activeProjectId }
-    const views = state.chatCompanionViews.filter((view) => (
-      view.type !== 'document' || view.projectId === activeProjectId
+    const scoped = filterChatCompanionViews(readChatCompanionDock(state), (view) => (
+      view.type !== 'document' || view.sourceKind === 'managed_plan' || view.projectId === activeProjectId
     ))
     return {
       activeProjectId,
-      chatCompanionViews: views,
-      activeChatCompanion: views.some((view) => view.key === state.activeChatCompanion)
-        ? state.activeChatCompanion
-        : '',
+      ...writeChatCompanionDockKeepingOpen(state, scoped),
       chatCompanionMode: CHAT_COMPANION_MODE_SPLIT,
     }
   }),
@@ -247,16 +339,77 @@ const useAppStore = create((set) => ({
   setActiveThreadId: (id) => set((state) => {
     const activeThreadId = id || null
     if (state.activeThreadId === activeThreadId) return { activeThreadId }
-    const scoped = filterChatCompanionViewsForThread({
-      activeKey: state.activeChatCompanion,
-      views: state.chatCompanionViews,
-    }, activeThreadId)
+    // The thread left keeps its browser and plans parked; the one shown gets its own back.
+    const { dock, parked, focusByThread } = switchThreadCompanionDock(state, readChatCompanionDock(state), activeThreadId)
     return {
       activeThreadId,
-      chatCompanionViews: scoped.views,
-      activeChatCompanion: scoped.activeKey,
-      ...(scoped.activeKey ? {} : { chatCompanionMode: CHAT_COMPANION_MODE_SPLIT }),
+      chatCompanionParkedByThread: parked,
+      chatCompanionFocusByThread: focusByThread,
+      ...writeChatCompanionDockKeepingOpen(state, dock),
     }
+  }),
+  // Applies project, folder, thread, and workspace mode in one commit so switching projects
+  // parks thread-owned views cleanly without intermediate renders or dropping managed plans.
+  setActiveWorkspaceTarget: ({ projectId, projectFolder, threadId, workspaceViewMode } = {}) => set((state) => {
+    const nextProjectId = projectId === undefined ? state.activeProjectId : (projectId || null)
+    const nextProjectFolder = projectFolder === undefined ? state.projectFolder : (projectFolder || null)
+    const nextThreadId = threadId === undefined ? state.activeThreadId : (threadId || null)
+    const nextWorkspaceViewMode = workspaceViewMode === undefined
+      ? state.workspaceViewMode
+      : (workspaceViewMode === 'workspace' ? 'workspace' : 'project-entry')
+
+    const projectChanged = state.activeProjectId !== nextProjectId
+    const threadChanged = state.activeThreadId !== nextThreadId
+    let dock = readChatCompanionDock(state)
+    let parked = state.chatCompanionParkedByThread
+    let focusByThread = state.chatCompanionFocusByThread
+
+    if (projectChanged) {
+      dock = filterChatCompanionViews(dock, (view) => (
+        view.type !== 'document' || view.sourceKind === 'managed_plan' || view.projectId === nextProjectId
+      ))
+    }
+    if (threadChanged) {
+      const switched = switchThreadCompanionDock(state, dock, nextThreadId)
+      dock = switched.dock
+      parked = switched.parked
+      focusByThread = switched.focusByThread
+    }
+
+    const patch = {
+      projectFolder: nextProjectFolder,
+      activeProjectId: nextProjectId,
+      activeThreadId: nextThreadId,
+      workspaceViewMode: nextWorkspaceViewMode,
+    }
+    if (threadChanged) {
+      patch.chatCompanionParkedByThread = parked
+      patch.chatCompanionFocusByThread = focusByThread
+      Object.assign(patch, writeChatCompanionDockKeepingOpen(state, dock))
+    } else if (projectChanged) {
+      Object.assign(patch, writeChatCompanionDockKeepingOpen(state, dock))
+    }
+    if (projectChanged) patch.chatCompanionMode = CHAT_COMPANION_MODE_SPLIT
+    return patch
+  }),
+  // A deleted thread's parked views go with it.
+  forgetChatCompanionThread: (id) => set((state) => {
+    const key = String(id || '')
+    const hasParked = key && Object.hasOwn(state.chatCompanionParkedByThread, key)
+    const hasFocus = key && Object.hasOwn(state.chatCompanionFocusByThread, key)
+    if (!hasParked && !hasFocus) return {}
+    const patch = {}
+    if (hasParked) {
+      const parked = { ...state.chatCompanionParkedByThread }
+      delete parked[key]
+      patch.chatCompanionParkedByThread = parked
+    }
+    if (hasFocus) {
+      const focusByThread = { ...state.chatCompanionFocusByThread }
+      delete focusByThread[key]
+      patch.chatCompanionFocusByThread = focusByThread
+    }
+    return patch
   }),
 
   // 'project-entry' | 'workspace'
@@ -269,170 +422,170 @@ const useAppStore = create((set) => ({
   // 'chat' | 'editor' | 'artifacts' | 'memory' | 'settings'
   activePanel: 'chat',
   setActivePanel: (panel) => set({ activePanel: normalizeActivePanel(panel) }),
+  // A thread another page asks to open (the Memory panel's "last change" link). App takes it, opens the
+  // thread through the workspace target flow and shows the chat.
+  pendingThreadTarget: null,
+  requestOpenThread: ({ projectId = '', threadId = '' } = {}) => {
+    if (!threadId) return
+    set({ pendingThreadTarget: { projectId: String(projectId || ''), threadId: String(threadId) } })
+  },
+  clearPendingThreadTarget: () => set({ pendingThreadTarget: null }),
   activeChatCompanion: '',
   chatCompanionViews: [],
+  chatCompanionParkedByThread: {},
+  chatCompanionFocusByThread: {},
+  chatCompanionAreaKeys: { top: '', bottom: '' },
   chatCompanionMode: CHAT_COMPANION_MODE_SPLIT,
   chatCompanionWidth: readStoredChatCompanionWidth(),
+  // Top area's share of the panel height; null follows the top view (a preview fits its page).
+  chatCompanionSplitRatio: readStoredChatCompanionSplitRatio(),
   setActiveChatCompanion: (value) => set((state) => {
     const requested = normalizeChatCompanion(value)
     if (!requested) return { activeChatCompanion: '', chatCompanionMode: CHAT_COMPANION_MODE_SPLIT }
-    if (requested !== CHAT_COMPANION_GIT && requested !== CHAT_COMPANION_AGENTS) {
-      const activated = activateChatCompanionView({
-        activeKey: state.activeChatCompanion,
-        views: state.chatCompanionViews,
-      }, requested)
-      return { activeChatCompanion: activated.activeKey }
-    }
-    const opened = openChatCompanionView({
-      activeKey: state.activeChatCompanion,
-      views: state.chatCompanionViews,
-    }, {
-      key: requested,
-      type: requested,
-      label: requested === CHAT_COMPANION_GIT ? 'Git' : 'Agents',
-    })
-    return {
-      activeChatCompanion: opened.activeKey,
-      chatCompanionViews: opened.views,
-    }
+    const singleton = createSingletonChatCompanionView(requested)
+    if (!singleton) return writeChatCompanionDock(activateChatCompanionView(readChatCompanionDock(state), requested))
+    return writeChatCompanionDock(openChatCompanionView(readChatCompanionDock(state), singleton))
   }),
-  toggleChatCompanion: (value) => set((state) => {
-    const toggled = resolveChatCompanionToggle(state.activeChatCompanion, value)
-    if (!toggled) {
+  // The header's panel toggle. Hiding keeps every tab and remembers the focused one for showing
+  // again; a panel without tabs opens on its empty state, which lists what it can open.
+  chatCompanionHiddenFocus: '',
+  chatCompanionEmptyOpen: false,
+  toggleChatCompanionPanel: () => set((state) => {
+    const dock = readChatCompanionDock(state)
+    if (selectChatCompanionPanelOpen(state)) {
       return {
-        activeChatCompanion: '',
-        chatCompanionMode: CHAT_COMPANION_MODE_SPLIT,
+        chatCompanionEmptyOpen: false,
+        chatCompanionHiddenFocus: state.activeChatCompanion || state.chatCompanionHiddenFocus,
+        ...writeChatCompanionDock(hideChatCompanionDock(dock)),
       }
     }
-    const opened = openChatCompanionView({
-      activeKey: state.activeChatCompanion,
-      views: state.chatCompanionViews,
-    }, {
-      key: toggled,
-      type: toggled,
-      label: toggled === CHAT_COMPANION_GIT ? 'Git' : 'Agents',
-    })
-    return {
-      activeChatCompanion: opened.activeKey,
-      chatCompanionViews: opened.views,
-    }
+    if (dock.views.length > 0) return writeChatCompanionDock(showChatCompanionDock(dock, state.chatCompanionHiddenFocus))
+    return { activePanel: 'chat', chatCompanionEmptyOpen: true }
   }),
-  activateChatCompanionView: (viewKey) => set((state) => {
-    const activated = activateChatCompanionView({
-      activeKey: state.activeChatCompanion,
-      views: state.chatCompanionViews,
-    }, viewKey)
-    return { activeChatCompanion: activated.activeKey }
+  openChatCompanionNotes: () => set((state) => {
+    const view = createNotesCompanionView({ threadId: state.activeThreadId })
+    if (!view) return {}
+    return { activePanel: 'chat', ...writeChatCompanionDock(openChatCompanionView(readChatCompanionDock(state), view)) }
   }),
-  moveChatCompanionView: (viewKey, targetIndex) => set((state) => {
-    const moved = moveChatCompanionView({
-      activeKey: state.activeChatCompanion,
-      views: state.chatCompanionViews,
-    }, viewKey, targetIndex)
-    return { chatCompanionViews: moved.views }
+  // The composer's Notes chip: a Notes tab on screen closes (and the panel with it when it was the
+  // last tab, as the chip opened it); one behind another tab or in a hidden panel comes to the front.
+  toggleChatCompanionNotes: () => set((state) => {
+    const view = createNotesCompanionView({ threadId: state.activeThreadId })
+    if (!view) return {}
+    const dock = readChatCompanionDock(state)
+    const open = dock.views.find((entry) => entry.key === view.key)
+    const onScreen = open && selectChatCompanionPanelOpen(state)
+      && (dock.activeKey === view.key || dock.areaKeys?.[open.area] === view.key)
+    if (!onScreen) return { activePanel: 'chat', ...writeChatCompanionDock(openChatCompanionView(dock, view)) }
+    const closed = closeChatCompanionView(dock, view.key)
+    return closed.views.length > 0
+      ? writeChatCompanionDockKeepingOpen(state, closed)
+      : { ...writeChatCompanionDock(closed), chatCompanionEmptyOpen: false }
   }),
-  closeChatCompanionView: (viewKey = '') => set((state) => {
-    const closed = closeChatCompanionView({
-      activeKey: state.activeChatCompanion,
-      views: state.chatCompanionViews,
-    }, viewKey)
-    return {
-      activeChatCompanion: closed.activeKey,
-      chatCompanionViews: closed.views,
-      ...(closed.activeKey ? {} : { chatCompanionMode: CHAT_COMPANION_MODE_SPLIT }),
-    }
+  openChatCompanionPreview: (threadId = '') => set((state) => {
+    const view = createPreviewCompanionView({ threadId })
+    if (!view || view.threadId !== state.activeThreadId) return {}
+    const previewState = useBrowserPreviewStore.getState().statesByThreadId[view.threadId]
+    const next = revealBrowserCompanionView(readChatCompanionDock(state), view.threadId, previewState)
+    return next ? { activePanel: 'chat', ...writeChatCompanionDock(next) } : {}
   }),
-  openDocumentCompanion: async (payload = {}) => {
-    if (String(payload?.sourceKind || '').trim().toLowerCase() === 'managed_plan') {
-      const projectRoot = String(payload?.projectRoot || '').trim()
-      const threadId = String(payload?.threadId || '').trim()
-      const planId = String(payload?.planId || '').trim()
-      if (!projectRoot || !threadId || !planId) return { ok: false, error: 'missing_plan_document_identity' }
-      let result
-      try {
-        result = await window?.addom?.documents?.readManagedPlan?.({ projectRoot, threadId, planId })
-      } catch {
-        result = { ok: false, error: 'plan_document_unavailable' }
-      }
-      if (result?.ok !== true) return result || { ok: false, error: 'plan_document_unavailable' }
-      const view = createDocumentCompanionView({
-        sourceKind: 'managed_plan', projectRoot, threadId, planId, initialDocument: result,
-      })
-      set((state) => {
-        const opened = openChatCompanionView({
-          activeKey: state.activeChatCompanion,
-          views: state.chatCompanionViews,
-        }, view)
-        return { activePanel: 'chat', activeChatCompanion: opened.activeKey, chatCompanionViews: opened.views }
-      })
-      return result
+  // The terminal belongs to its thread. Opening it for a thread that is not shown parks it as
+  // shown, so a shell opened in the background is there when that thread is shown.
+  openChatCompanionTerminal: (threadId = '') => set((state) => {
+    const view = createTerminalCompanionView({ threadId: threadId || state.activeThreadId })
+    if (!view) return {}
+    if (view.threadId === state.activeThreadId) return writeChatCompanionDock(openChatCompanionView(readChatCompanionDock(state), view))
+    const parked = parkChatCompanionView(state.chatCompanionParkedByThread, view)
+    return parked === state.chatCompanionParkedByThread ? {} : { chatCompanionParkedByThread: parked }
+  }),
+  // Closing the view never ends a shell; the sessions keep running and the view can come back.
+  closeChatCompanionTerminal: (threadId = '') => set((state) => {
+    const view = createTerminalCompanionView({ threadId: threadId || state.activeThreadId })
+    if (!view) return {}
+    if (view.threadId === state.activeThreadId) {
+      const dock = readChatCompanionDock(state)
+      return dock.views.some((entry) => entry.key === view.key) ? writeChatCompanionDock(closeChatCompanionView(dock, view.key)) : {}
     }
-    const evidenceTarget = resolveAbsoluteEvidenceFileReference(payload?.evidenceFilePath)
-    const isEvidence = evidenceTarget.ok === true
-    const projectId = String(payload?.projectId || (isEvidence ? 'evidence' : '')).trim()
-    const filePath = String(isEvidence ? evidenceTarget.absolutePath : payload?.filePath || '').trim().replace(/\\/g, '/')
-    if (!projectId || !filePath) return { ok: false, error: 'missing_document_identity' }
-    let result
-    if (isEvidence) {
-      const readResult = await readAbsoluteEvidenceFile(window?.addom?.file, evidenceTarget.absolutePath)
-      result = readResult.ok
-        ? {
-            ok: true,
-            projectId,
-            filePath: evidenceTarget.absolutePath,
-            name: evidenceTarget.filePath,
-            content: readResult.content,
-          }
-        : {
-            ok: false,
-            error: String(readResult.error || '').toLowerCase().includes('not found')
-              ? 'document_not_found'
-              : 'document_unavailable',
-            projectId,
-            filePath: evidenceTarget.absolutePath,
-          }
-    } else {
-      const readDocument = window?.addom?.documents?.read
-      if (typeof readDocument !== 'function') return { ok: false, error: 'document_bridge_unavailable' }
-      try {
-        result = await readDocument(projectId, filePath)
-      } catch {
-        result = { ok: false, error: 'document_unavailable', projectId, filePath }
-      }
-    }
-    const safeErrors = new Set(['document_not_found', 'document_unavailable', 'document_too_large'])
-    if (result?.ok !== true && !safeErrors.has(String(result?.error || ''))) return result
-    const view = createDocumentCompanionView({
-      projectId,
-      filePath: String(result?.filePath || filePath),
-      sourceKind: isEvidence ? 'evidence' : 'project',
-      sourceRoot: isEvidence ? evidenceTarget.directoryPath : '',
-      sourceFilePath: isEvidence ? evidenceTarget.filePath : '',
-      originSelector: payload?.originSelector,
-      originViewKey: payload?.originViewKey,
-      initialDocument: result,
-    })
+    const parked = unparkChatCompanionView(state.chatCompanionParkedByThread, view.threadId, view.key)
+    return parked === state.chatCompanionParkedByThread ? {} : { chatCompanionParkedByThread: parked }
+  }),
+  openChatCompanionChanges: ({ turnId = '', scope = '' } = {}) => set((state) => {
+    const view = createChangesCompanionView({ threadId: state.activeThreadId, turnId, scope })
+    if (!view) return {}
+    return { activePanel: 'chat', ...writeChatCompanionDock(openChatCompanionView(readChatCompanionDock(state), view)) }
+  }),
+  activateChatCompanionView: (viewKey) => set((state) => (
+    writeChatCompanionDock(activateChatCompanionView(readChatCompanionDock(state), viewKey))
+  )),
+  moveChatCompanionView: (viewKey, targetIndex) => {
+    let before = null
+    let after = null
     set((state) => {
-      const opened = openChatCompanionView({
-        activeKey: state.activeChatCompanion,
-        views: state.chatCompanionViews,
-      }, view)
-      return {
-        activePanel: 'chat',
-        activeChatCompanion: opened.activeKey,
-        chatCompanionViews: opened.views,
-      }
+      before = readChatCompanionDock(state)
+      after = moveChatCompanionView(before, viewKey, targetIndex)
+      return writeChatCompanionDock(after)
     })
-    return result
+    syncMovedBrowserTab(before, after, viewKey)
   },
-  setChatCompanionMode: (mode) => set({ chatCompanionMode: normalizeChatCompanionMode(mode) }),
-  toggleChatCompanionMode: () => set((state) => ({
-    chatCompanionMode: state.chatCompanionMode === CHAT_COMPANION_MODE_FOCUSED
-      ? CHAT_COMPANION_MODE_SPLIT
-      : CHAT_COMPANION_MODE_FOCUSED,
-  })),
-  setChatCompanionWidth: (value, viewportWidth = 0, layout = {}) => {
-    const width = clampChatCompanionWidth(value, viewportWidth, layout)
+  moveChatCompanionViewToArea: (viewKey, area, targetIndex) => {
+    let before = null
+    let after = null
+    set((state) => {
+      before = readChatCompanionDock(state)
+      after = moveChatCompanionViewToArea(before, viewKey, area, targetIndex)
+      return writeChatCompanionDock(after)
+    })
+    syncMovedBrowserTab(before, after, viewKey)
+  },
+  closeChatCompanionView: (viewKey = '') => {
+    // A browser page's tab is the page: closing the tab closes the page, and the tab goes when the
+    // browser's state no longer lists the page. Dropping the tab first would only see it put back
+    // by the state, which still lists the page until the close lands.
+    const page = readChatCompanionDock(useAppStore.getState()).views.find((view) => view.key === viewKey && view.tabId)
+    const browser = page ? window.addom?.browserPreview : null
+    if (browser?.tab) {
+      void browser.tab(page.threadId, 'close', page.tabId)
+        .then((result) => { if (result?.state) useBrowserPreviewStore.getState().receivePreviewState(result.state) })
+        .catch(() => {})
+      return
+    }
+    set((state) => writeChatCompanionDockKeepingOpen(state, closeChatCompanionView(readChatCompanionDock(state), viewKey)))
+  },
+  // The panel's browser page tabs follow the thread's browser pages.
+  reconcileBrowserPageViews: (threadId = '', previewState = null, previousActiveId = 0, options = {}) => set((state) => {
+    if (!threadId || threadId !== state.activeThreadId) return {}
+    const dock = readChatCompanionDock(state)
+    const syncOrder = options?.syncOrder !== false && !browserTabOrderSync.isPending(threadId)
+    const next = reconcileBrowserPageViews(dock, { threadId, state: previewState, previousActiveId, syncOrder })
+    if (next === dock) return {}
+    // A last page closed from inside the browser leaves the empty panel, as closing its tab does.
+    if (dock.activeKey || !next.activeKey) return writeChatCompanionDockKeepingOpen(state, next)
+    // A background page switch while hidden must not pop the panel open; remember its replacement if hidden from the browser.
+    const previous = dock.views.find((view) => view.key === state.chatCompanionHiddenFocus)
+    const wasBrowser = previous?.type === CHAT_COMPANION_PREVIEW && previous.threadId === threadId
+    return {
+      ...writeChatCompanionDock(hideChatCompanionDock(next)),
+      chatCompanionHiddenFocus: wasBrowser ? next.activeKey : state.chatCompanionHiddenFocus,
+    }
+  }),
+  openDocumentCompanion: (payload = {}) => openDocumentCompanionInStore(payload, {
+    set,
+    readDock: readChatCompanionDock,
+    writeDock: writeChatCompanionDock,
+  }),
+  // Expanding names the view whose area fills the workspace; restoring brings both areas back.
+  toggleChatCompanionMode: (viewKey = '') => set((state) => {
+    if (state.chatCompanionMode === CHAT_COMPANION_MODE_FOCUSED) return { chatCompanionMode: CHAT_COMPANION_MODE_SPLIT }
+    const dock = viewKey ? activateChatCompanionView(readChatCompanionDock(state), viewKey) : readChatCompanionDock(state)
+    return { ...writeChatCompanionDock(dock), chatCompanionMode: CHAT_COMPANION_MODE_FOCUSED }
+  }),
+  setChatCompanionSplitRatio: (value) => {
+    const ratio = clampChatCompanionSplitRatio(value)
+    persistChatCompanionSplitRatio(ratio)
+    set({ chatCompanionSplitRatio: ratio })
+  },
+  setChatCompanionWidth: (value, viewportWidth = 0) => {
+    const width = clampChatCompanionWidth(value, viewportWidth)
     persistChatCompanionWidth(width)
     set({ chatCompanionWidth: width })
   },
@@ -462,6 +615,10 @@ const useAppStore = create((set) => ({
       : { pendingManagedPlanTurnRequest: null }
   )),
 
+  // The keyboard shortcuts dialog: Ctrl+/, /shortcuts and the command palette open it.
+  shortcutsDialogOpen: false,
+  setShortcutsDialogOpen: (open) => set({ shortcutsDialogOpen: open === true }),
+
   commandPaletteEvent: null,
   emitCommandPaletteEvent: (type, payload = {}) => set({
     commandPaletteEvent: {
@@ -472,8 +629,6 @@ const useAppStore = create((set) => ({
     },
   }),
 
-  sidebarCollapsed: true,
-  toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
 
   uiScale: 1,
   setUiScale: (value) => {
@@ -515,38 +670,6 @@ const useAppStore = create((set) => ({
     ))
   },
 
-  memoryCompressionEnabled: true,
-  setMemoryCompressionEnabled: (v) => {
-    const nextValue = !!v
-    set((state) => (
-      state.memoryCompressionEnabled === nextValue
-        ? state
-        : { memoryCompressionEnabled: nextValue }
-    ))
-  },
-
-  memoryCompressionThreshold: 50,
-  setMemoryCompressionThreshold: (value) => {
-    const n = Number(value)
-    if (!Number.isFinite(n)) return
-    const threshold = Math.max(5, Math.min(500, Math.round(n)))
-    set((state) => (
-      state.memoryCompressionThreshold === threshold
-        ? state
-        : { memoryCompressionThreshold: threshold }
-    ))
-  },
-
-  includeGlobalMemoryInContext: false,
-  setIncludeGlobalMemoryInContext: (v) => {
-    const nextValue = !!v
-    set((state) => (
-      state.includeGlobalMemoryInContext === nextValue
-        ? state
-        : { includeGlobalMemoryInContext: nextValue }
-    ))
-  },
-
   liveExecutionStreamEnabled: true,
   setLiveExecutionStreamEnabled: (v) => {
     const nextValue = !!v
@@ -554,16 +677,6 @@ const useAppStore = create((set) => ({
       state.liveExecutionStreamEnabled === nextValue
         ? state
         : { liveExecutionStreamEnabled: nextValue }
-    ))
-  },
-
-  perThreadBackgroundSessions: true,
-  setPerThreadBackgroundSessions: (v) => {
-    const nextValue = !!v
-    set((state) => (
-      state.perThreadBackgroundSessions === nextValue
-        ? state
-        : { perThreadBackgroundSessions: nextValue }
     ))
   },
 
@@ -577,30 +690,6 @@ const useAppStore = create((set) => ({
     ))
   },
 
-  commandSafetyStartupProbe: null,
-  setCommandSafetyStartupProbe: (probe) => set({
-    commandSafetyStartupProbe: probe && typeof probe === 'object'
-      ? {
-          checkedAt: Number(probe.checkedAt || Date.now()) || Date.now(),
-          source: String(probe.source || 'renderer_startup'),
-          backendStatus: probe.backendStatus && typeof probe.backendStatus === 'object'
-            ? { ...probe.backendStatus }
-            : null,
-        }
-      : null,
-  }),
-
-  commandSafetyStartupTelemetry: null,
-  setCommandSafetyStartupTelemetry: (snapshot) => set({
-    commandSafetyStartupTelemetry: snapshot && typeof snapshot === 'object'
-      ? {
-          checkedAt: Date.now(),
-          source: 'renderer_startup',
-          snapshot,
-        }
-      : null,
-  }),
-
   confirmDialog: null,
   _setActiveConfirmDialog: (dialog) => set({
     confirmDialog: dialog && typeof dialog === 'object' ? { ...dialog } : null,
@@ -609,7 +698,7 @@ const useAppStore = create((set) => ({
     const state = useAppStore.getState?.()
     const currentId = String(state?.confirmDialog?.id || '').trim()
     set({ confirmDialog: null })
-    if (currentId) settleConfirmDialog(currentId, !!result)
+    if (currentId) settleConfirmDialog(currentId, result)
     activateNextQueuedConfirm()
   },
   clearConfirmDialog: () => {

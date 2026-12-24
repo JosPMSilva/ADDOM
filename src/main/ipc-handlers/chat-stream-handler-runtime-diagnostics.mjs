@@ -4,7 +4,6 @@ import {
   summarizeRuntimeDiagnostics,
 } from '../chat/chat-runtime-diagnostics.mjs'
 import { summarizeCanonicalTurnToolEvidence } from '../chat/chat-runtime-diagnostic-evidence.mjs'
-import { buildOpenAIAccountProtocolCapabilitySnapshot } from '../api-clients/ai-provider-openai-account-protocol-registry.mjs'
 import { listTimeline } from '../workspace/workspace-store.mjs'
 import { getAddomBuildIdentity } from '../runtime/addom-build-identity.mjs'
 import { commitProjectedTimelineEvent } from '../chat/canonical-root-event-writer.mjs'
@@ -13,7 +12,6 @@ function isProviderOwnedRuntime(adapterProfile = null) {
   return String(
     adapterProfile?.providerNativeRuntime?.mode
     || adapterProfile?.openaiRuntimeSupport?.providerNativeRuntimeMode
-    || adapterProfile?.openaiRuntimeSupport?.accountCapabilityContract?.providerNativeRuntime?.mode
     || '',
   ).trim().toLowerCase() === 'provider_owned_runtime'
 }
@@ -58,15 +56,10 @@ function reconcileCanonicalToolEvidence({
     ? 'canonical_timeline_reconciled'
     : 'canonical_timeline'
   errorDiagnostics.usedTools = mergeUsedTools(errorDiagnostics.usedTools, evidence.usedTools)
-  errorDiagnostics.providerRuntimeVersion = String(evidence.providerRuntimeVersion || '').trim()
   return { available: true, totalToolCallCount }
 }
 
-function applyRuntimeIdentityDiagnostics(
-  errorDiagnostics = {},
-  addomBuildIdentity = null,
-  adapterProfile = null,
-) {
+function applyRuntimeIdentityDiagnostics(errorDiagnostics = {}, addomBuildIdentity = null) {
   const build = addomBuildIdentity && typeof addomBuildIdentity === 'object'
     ? addomBuildIdentity
     : {}
@@ -75,23 +68,6 @@ function applyRuntimeIdentityDiagnostics(
   errorDiagnostics.addomProcessId = Math.max(0, Number(build.processId || 0) || 0)
   errorDiagnostics.addomProcessStartedAt = String(build.processStartedAt || '').trim()
 
-  const isOpenAIAccount = (
-    String(adapterProfile?.providerId || errorDiagnostics.providerId || '').trim().toLowerCase() === 'openai'
-    && String(
-      adapterProfile?.openaiRuntimeSupport?.authMethod
-      || errorDiagnostics.authMethod
-      || '',
-    ).trim().toLowerCase() === 'account'
-  )
-  if (!isOpenAIAccount) return
-  const protocol = buildOpenAIAccountProtocolCapabilitySnapshot({
-    runtimeIdentity: { version: errorDiagnostics.providerRuntimeVersion },
-  })
-  const imageGeneration = protocol.itemTypes.imageGeneration
-  errorDiagnostics.imageGenerationSupportStatus = String(imageGeneration?.status || '').trim()
-  errorDiagnostics.imageGenerationHandlerId = String(imageGeneration?.handlerId || '').trim()
-  errorDiagnostics.imageGenerationQualificationStatus = String(imageGeneration?.qualification?.status || '').trim()
-  errorDiagnostics.imageGenerationQualificationFixtureId = String(imageGeneration?.qualification?.fixtureId || '').trim()
 }
 
 export function createRuntimeDiagnosticsEmitter({
@@ -126,11 +102,7 @@ export function createRuntimeDiagnosticsEmitter({
         ? readTimelineEvents
         : () => listTimeline(activeThreadId, { limit: 5000 }),
     })
-    applyRuntimeIdentityDiagnostics(
-      errorDiagnostics,
-      addomBuildIdentity || getAddomBuildIdentity(),
-      currentAdapterProfile,
-    )
+    applyRuntimeIdentityDiagnostics(errorDiagnostics, addomBuildIdentity || getAddomBuildIdentity())
     errorDiagnostics.modelEmittedToolCalls = Number(evidence.totalToolCallCount || 0) > 0
     errorDiagnostics.zeroToolExecuteTurn = (
       errorDiagnostics.mode === 'execute'

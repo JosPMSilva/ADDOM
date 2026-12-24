@@ -41,7 +41,7 @@ test('toAISDKTools exposes the explicit terminal_session tool family when runtim
   assert.match(tools.terminal_session_open.description, /visible interactive terminal session in the chat terminal/i)
   assert.match(tools.terminal_session_list.description, /reuse the right interactive session/i)
   assert.match(tools.terminal_session_read_snapshot.description, /bounded snapshot/i)
-  assert.match(tools.terminal_session_wait_for_output.description, /instead of repeatedly polling snapshots/i)
+  assert.match(tools.terminal_session_wait_for_output.description, /after terminal_session_write\. Prefer literal text/i)
   assert.match(tools.terminal_session_write.description, /existing visible terminal session/i)
   assert.match(tools.terminal_session_write.description, /submit/i)
   assert.equal(
@@ -94,7 +94,7 @@ test('terminal session identities stay explicit and distinct from run_command', 
   assert.notEqual(writeIdentity.canonicalToolName, 'run_command')
 })
 
-test('terminal runtime gating removes explicit terminal tools and records the exclusion reason', () => {
+test('terminal tools leave the list only when terminals are disabled by configuration, with the reason', () => {
   const addomTools = buildTools([
     'read_file',
     'run_command',
@@ -106,7 +106,7 @@ test('terminal runtime gating removes explicit terminal tools and records the ex
     'terminal_session_write',
   ])
 
-  const gated = applyTerminalSessionRuntimeGating({
+  const gate = terminalSessionRuntimeHealth => applyTerminalSessionRuntimeGating({
     tools: { ...addomTools },
     toolSurfaceKind: 'addom_native',
     toolSurfaceComponents: ['addom_native'],
@@ -114,13 +114,12 @@ test('terminal runtime gating removes explicit terminal tools and records the ex
     removedAddomToolNames: [],
     excludedToolsWithReasons: [],
     toolExecutionMap: {},
-  }, {
-    addomTools,
-    terminalSessionRuntimeHealth: {
-      status: 'failed',
-      reason: 'pty_probe_failed',
-    },
-  })
+  }, { addomTools, terminalSessionRuntimeHealth })
+  // A failed or not yet run probe keeps the list fixed; the executor reports an unavailable terminal.
+  for (const health of [null, { status: 'failed', reason: 'pty_probe_failed' }, { status: 'supported' }]) {
+    assert.deepEqual(Object.keys(gate(health).tools).sort(), Object.keys(addomTools).sort(), JSON.stringify(health))
+  }
+  const gated = gate({ status: 'disabled', reason: 'rollout_platform_not_enabled' })
 
   assert.equal(Boolean(gated.tools.terminal_session_list), false)
   assert.equal(Boolean(gated.tools.terminal_session_open), false)
@@ -138,7 +137,7 @@ test('terminal runtime gating removes explicit terminal tools and records the ex
     'terminal_session_write',
   ])
   assert.equal(
-    gated.excludedToolsWithReasons.some((row) => row.toolName === 'terminal_session_open' && row.reason === 'excluded_due_to_terminal_runtime_failed'),
+    gated.excludedToolsWithReasons.some((row) => row.toolName === 'terminal_session_open' && row.reason === 'excluded_due_to_terminal_runtime_disabled'),
     true,
   )
 })
@@ -152,13 +151,3 @@ test('chat event bridge keeps terminal collaboration on the chat dock path witho
   assert.doesNotMatch(source, /setActivePanel\?\.\('terminal'\)/)
 })
 
-test('chat event bridge routes terminal memory suggestion tool results into archive refresh instead of the runbook lane', () => {
-  const source = [
-    fs.readFileSync(path.resolve('src/renderer/components/ChatEventBridge.jsx'), 'utf8'),
-    fs.readFileSync(path.resolve('src/renderer/components/chat/chat-event-bridge-terminal-collaboration.mjs'), 'utf8'),
-  ].join('\n')
-
-  assert.match(source, /isTerminalMemorySuggestionToolResult/)
-  assert.match(source, /refreshThreadSuggestionArchives\?\.\(\{/)
-  assert.match(source, /bridgeRefreshArchivedSuggestionsForThread\(\{ threadId \}\)\s*\n\s*return/)
-})

@@ -1,3 +1,5 @@
+import { isOmittedEntriesNode } from './deferred-tree-nodes.mjs'
+
 function normalizeExpandedDirs(expandedDirs) {
   if (expandedDirs instanceof Set) return expandedDirs
   if (Array.isArray(expandedDirs)) return new Set(expandedDirs)
@@ -11,7 +13,7 @@ export function flattenVisibleTree(tree = [], expandedDirs = new Set()) {
   function visit(nodes, depth = 0, parentPath = '') {
     for (const node of Array.isArray(nodes) ? nodes : []) {
       const path = String(node?.path || '').trim()
-      if (!path) continue
+      if (!path || isOmittedEntriesNode(node)) continue
       const isDir = node?.type === 'dir'
       const open = isDir && expanded.has(path)
       rows.push({
@@ -96,13 +98,10 @@ export function resolveFileTreeKeyboardNavigation({
         action: { type: 'toggleDir', path: current.path },
       }
     }
-    if (current.isText) {
-      return {
-        focusPath: current.path,
-        action: { type: 'openFile', path: current.path },
-      }
+    return {
+      focusPath: current.path,
+      action: { type: 'openFile', path: current.path },
     }
-    return null
   }
 
   return null

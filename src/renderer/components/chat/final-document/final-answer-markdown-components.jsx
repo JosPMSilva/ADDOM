@@ -1,17 +1,44 @@
 import React from 'react'
-import CodeSnippetBlock from '../CodeSnippetBlock.jsx'
+import AnswerImage from './AnswerImage.jsx'
+import FinalAnswerTable from './FinalAnswerTable.jsx'
+import Icon from '../../ui/Icon.jsx'
+import FencedCodeBlock from '../FencedCodeBlock.jsx'
+import MarkdownAlertBlock from '../../markdown/MarkdownAlertBlock.jsx'
+import { markdownAlertTypeOf } from '../../markdown/remark-github-alerts.mjs'
 import ProjectFileReferenceLink from '../ProjectFileReferenceLink.jsx'
 import { tokenizeProjectFileReferences } from '../evidence-file-navigation.mjs'
 import { resolveGeneratedArtifactImage } from './generated-artifact-image.mjs'
 import GeneratedArtifactImage from './GeneratedArtifactImage.jsx'
 import { createPlanAnnotationBlockId } from '../document-companion-plan-annotation.mjs'
+import { FinalAnswerMarkdownOptionsContext } from './final-answer-markdown-options-context.mjs'
+import PlanRemovedText from './PlanRemovedText.jsx'
+
+// A cell holding a long path or code span gets room before the table starts scrolling.
+function hastText(node) {
+  return node?.type === 'text' ? node.value : (node?.children || []).map(hastText).join('')
+}
+
+function hasLongCode(node) {
+  if (node?.tagName === 'code') return hastText(node).length >= 20
+  return Boolean(node?.children?.some(hasLongCode))
+}
+
+function cellAlignment(style) {
+  const textAlign = style?.textAlign
+  if (!['left', 'center', 'right'].includes(textAlign)) return undefined
+  return { textAlign, fontVariantNumeric: textAlign === 'right' ? 'tabular-nums' : undefined }
+}
 
 function nodeText(node) {
   if (typeof node === 'string' || typeof node === 'number') return String(node)
   if (Array.isArray(node)) return node.map(nodeText).join('')
-  if (React.isValidElement(node)) return nodeText(node.props?.children)
+  // A removed passage of a revised plan shows in the text but is not part of it.
+  if (React.isValidElement(node)) return node.props?.['data-plan-removed'] ? '' : nodeText(node.props?.children)
   return ''
 }
+
+// Inline code inside a link is the link's text: it must not become a second, nested file link.
+const InsideLinkContext = React.createContext(false)
 
 function codeLanguage(children) {
   const codeElement = React.Children.toArray(children).find((child) => React.isValidElement(child))
@@ -19,10 +46,11 @@ function codeLanguage(children) {
   return String(className.match(/language-([a-z0-9_+.-]+)/i)?.[1] || 'text').toLowerCase()
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- private to this helper module, which exports no component; an edit reaches its importers, which hot-swap
 function FinalAnswerLink({ href = '', children = null, currentFilePath = '', ...props }) {
   const label = nodeText(children).trim()
   const isFootnoteLink = props['data-footnote-ref'] != null || props['data-footnote-backref'] != null
-  if (isFootnoteLink && /^#[a-z0-9_:.~-]+$/i.test(String(href || ''))) {
+  if (isFootnoteLink && /^#[a-z0-9_:.~%-]+$/i.test(String(href || ''))) {
     const domProps = { ...props }
     delete domProps.node
     const className = [
@@ -32,7 +60,7 @@ function FinalAnswerLink({ href = '', children = null, currentFilePath = '', ...
     delete domProps.className
     return (
       <a href={href} className={className} {...domProps}>
-        {children}
+        <InsideLinkContext.Provider value>{children}</InsideLinkContext.Provider>
       </a>
     )
   }
@@ -46,12 +74,12 @@ function FinalAnswerLink({ href = '', children = null, currentFilePath = '', ...
       fallbackTag="span"
       markAsExternalUrl={/^https?:\/\//i.test(String(href || ''))}
     >
-      {children}
+      <InsideLinkContext.Provider value>{children}</InsideLinkContext.Provider>
     </ProjectFileReferenceLink>
   )
 }
 
-function renderFileReferenceText(children, keyPrefix = 'file-reference') {
+function renderFileReferenceText(children, keyPrefix = 'file-reference', currentFilePath = '') {
   return React.Children.toArray(children).flatMap((child, childIndex) => {
     if (typeof child !== 'string') return child
     return tokenizeProjectFileReferences(child).map((segment, segmentIndex) => {
@@ -61,6 +89,7 @@ function renderFileReferenceText(children, keyPrefix = 'file-reference') {
           key={`${keyPrefix}-${childIndex}-${segmentIndex}`}
           label={segment.value}
           filePath={segment.value}
+          currentFilePath={currentFilePath}
           className="final-answer-file-reference cursor-pointer underline decoration-current/35 underline-offset-2 hover:text-text-primary"
           title={segment.value}
           fallbackTag="span"
@@ -72,175 +101,238 @@ function renderFileReferenceText(children, keyPrefix = 'file-reference') {
   })
 }
 
+function wrapPath(text) {
+  if (text.length < 20) return text
+  return text.split(/(?<=[/\\])/).map((part, index) => (
+    <React.Fragment key={index}>{index > 0 && <wbr />}{part}</React.Fragment>
+  ))
+}
+
 function inlineCodeFileReference(text = '') {
   const segments = tokenizeProjectFileReferences(text)
   return segments.length === 1 && segments[0]?.type === 'file' ? segments[0].value : ''
 }
 
-export function createFinalAnswerMarkdownComponents({
-  generatedArtifacts = [],
-  messageId = '',
-  threadId = '',
-  currentFilePath = '',
-  planAnnotations = null,
-} = {}) {
-  const stagedBlockIds = new Set(planAnnotations?.stagedBlockIds || [])
-  const annotationProps = (node, blockKind, children) => {
-    if (!planAnnotations) return {}
-    const blockText = nodeText(children).trim().slice(0, 4_000)
-    const blockId = createPlanAnnotationBlockId(node, blockKind, blockText)
-    return {
-      'data-plan-annotation-block': 'true',
-      'data-plan-block-id': blockId,
-      'data-plan-block-kind': blockKind,
-      'data-plan-annotation-active': planAnnotations.activeBlockId === blockId ? 'true' : undefined,
-      'data-plan-annotation-staged': stagedBlockIds.has(blockId) ? 'true' : undefined,
-    }
+const DEFAULT_MARKDOWN_OPTIONS = Object.freeze({
+  generatedArtifacts: Object.freeze([]),
+  messageId: '',
+  threadId: '',
+  currentFilePath: '',
+  planAnnotations: null,
+  footnoteLabelId: 'footnote-label',
+})
+
+function buildAnnotationProps(planAnnotations, node, blockKind, children) {
+  if (!planAnnotations) return {}
+  const stagedBlockIds = planAnnotations.stagedBlockIds instanceof Set
+    ? planAnnotations.stagedBlockIds
+    : new Set(planAnnotations.stagedBlockIds || [])
+  const blockText = nodeText(children).trim().slice(0, 4_000)
+  const blockId = createPlanAnnotationBlockId(node, blockKind, blockText)
+  return {
+    'data-plan-annotation-block': 'true',
+    'data-plan-block-id': blockId,
+    'data-plan-block-kind': blockKind,
+    'data-plan-annotation-active': planAnnotations.activeBlockId === blockId ? 'true' : undefined,
+    'data-plan-changed': node?.properties?.dataPlanChanged,
+    'data-plan-annotation-staged': stagedBlockIds.has(blockId) ? 'true' : undefined,
   }
-  const annotationAction = (node, blockKind, children) => {
-    if (!planAnnotations) return null
-    const blockText = nodeText(children).trim().slice(0, 4_000)
-    const blockId = createPlanAnnotationBlockId(node, blockKind, blockText)
-    return (
-      <button
-        type="button"
-        data-plan-annotation-action="true"
-        className="plan-annotation-action"
-        aria-label={planAnnotations.actionLabel}
-        title={planAnnotations.actionLabel}
-        onClick={(event) => {
-          event.preventDefault()
-          event.stopPropagation()
-          planAnnotations.onAnnotate?.({
-            blockId,
-            blockKind,
-            blockText,
-            element: event.currentTarget.closest('[data-plan-annotation-block="true"]'),
-          })
-        }}
-      >
-        {planAnnotations.actionLabel}
-      </button>
-    )
-  }
-  const heading = (level, node, children, props = {}) => {
-    const Tag = `h${level}`
-    const domProps = { ...props }
-    delete domProps.node
-    const className = [
-      `final-answer-heading final-answer-heading-${level}`,
-      domProps.className,
-    ].filter(Boolean).join(' ')
-    delete domProps.className
-    return (
-      <Tag
-        className={className}
-        {...domProps}
-        {...annotationProps(node, 'heading', children)}
-      >
-        {children}
-        {annotationAction(node, 'heading', children)}
-      </Tag>
-    )
+}
+
+function renderAnnotationAction(planAnnotations, node, blockKind, children) {
+  if (!planAnnotations) return null
+  const blockText = nodeText(children).trim().slice(0, 4_000)
+  const blockId = createPlanAnnotationBlockId(node, blockKind, blockText)
+  return (
+    <button
+      type="button"
+      data-plan-annotation-action="true"
+      className="plan-annotation-action"
+      aria-label={planAnnotations.actionLabel}
+      title={planAnnotations.actionLabel}
+      onClick={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        planAnnotations.onAnnotate?.({
+          blockId,
+          blockKind,
+          blockText,
+          element: event.currentTarget.closest('[data-plan-annotation-block="true"]'),
+        })
+      }}
+    >
+      {/* An icon in the block's own right strip: a text pill lifted above the block covered the line
+          before it wherever blocks sit close, as list items do. */}
+      <Icon name="note-pencil" size={14} aria-hidden="true" />
+    </button>
+  )
+}
+
+function renderHeading(options, level, node, children, props = {}) {
+  const Tag = `h${level}`
+  const domProps = { ...props }
+  delete domProps.node
+  if (domProps.id === 'footnote-label') domProps.id = options.footnoteLabelId || 'footnote-label'
+  const className = [
+    `final-answer-heading final-answer-heading-${level}`,
+    domProps.className,
+  ].filter(Boolean).join(' ')
+  delete domProps.className
+  return (
+    <Tag
+      className={className}
+      {...domProps}
+      {...buildAnnotationProps(options.planAnnotations, node, 'heading', children)}
+    >
+      {children}
+      {renderAnnotationAction(options.planAnnotations, node, 'heading', children)}
+    </Tag>
+  )
+}
+
+function buildMarkdownComponents(fallbackOptions = DEFAULT_MARKDOWN_OPTIONS, { readContext = true } = {}) {
+  const useOptions = readContext
+    ? function useContextOptions() { return React.useContext(FinalAnswerMarkdownOptionsContext) || fallbackOptions }
+    : function useStaticOptions() { return fallbackOptions }
+  const headingComponent = (level) => function FinalAnswerHeading({ node, children, ...props }) {
+    const options = useOptions()
+    return renderHeading(options, level, node, children, props)
   }
   return {
-    code({ className, children, ...props }) {
+    code: React.memo(function FinalAnswerInlineCode({ className, children, ...props }) {
+      const insideLink = React.useContext(InsideLinkContext)
+      const options = useOptions()
       const domProps = { ...(props || {}) }
       delete domProps.node
       const text = nodeText(children)
-      const filePath = inlineCodeFileReference(text)
+      const filePath = insideLink ? '' : inlineCodeFileReference(text)
       if (filePath) {
         return (
           <ProjectFileReferenceLink
             filePath={filePath}
             label={filePath}
-            currentFilePath={currentFilePath}
+            currentFilePath={options.currentFilePath || ''}
             className={[className, 'final-answer-inline-code', 'final-answer-file-reference', 'cursor-pointer', 'underline', 'decoration-current/35', 'underline-offset-2', 'hover:text-text-primary'].filter(Boolean).join(' ')}
+            missingClassName={[className, 'final-answer-inline-code'].filter(Boolean).join(' ')}
             title={filePath}
             fallbackTag="code"
           >
-            {text}
+            {wrapPath(text)}
           </ProjectFileReferenceLink>
         )
       }
       return <code className={[className, 'final-answer-inline-code'].filter(Boolean).join(' ')} {...domProps}>{text}</code>
-    },
-    pre({ node, children }) {
-      if (!planAnnotations) return <CodeSnippetBlock text={nodeText(children)} language={codeLanguage(children)} />
+    }, (previous, next) => {
+      // Appending a table row creates fresh syntax nodes for every unchanged code span.
+      // Only the rendered props matter to the span and its project file lookup.
+      const keys = Object.keys(previous)
+      return keys.length === Object.keys(next).length
+        && keys.every(key => key === 'node' || previous[key] === next[key])
+    }),
+    pre: function FinalAnswerPre({ node, children }) {
+      const options = useOptions()
+      if (!options.planAnnotations) return <FencedCodeBlock text={nodeText(children)} language={codeLanguage(children)} />
       return (
-        <div className="final-answer-annotated-code" {...annotationProps(node, 'code', children)}>
-          <CodeSnippetBlock text={nodeText(children)} language={codeLanguage(children)} />
-          {annotationAction(node, 'code', children)}
+        <div className="final-answer-annotated-code" {...buildAnnotationProps(options.planAnnotations, node, 'code', children)}>
+          <FencedCodeBlock text={nodeText(children)} language={codeLanguage(children)} />
+          {renderAnnotationAction(options.planAnnotations, node, 'code', children)}
         </div>
       )
     },
-    p({ node, children }) {
+    p: function FinalAnswerParagraph({ node, children }) {
+      const options = useOptions()
       return (
-        <p className="final-answer-paragraph" {...annotationProps(node, 'paragraph', children)}>
-          {renderFileReferenceText(children, 'paragraph')}
-          {annotationAction(node, 'paragraph', children)}
+        <p className="final-answer-paragraph" {...buildAnnotationProps(options.planAnnotations, node, 'paragraph', children)}>
+          {renderFileReferenceText(children, 'paragraph', options.currentFilePath || '')}
+          {renderAnnotationAction(options.planAnnotations, node, 'paragraph', children)}
         </p>
       )
     },
-    ul({ children }) { return <ul className="final-answer-list final-answer-list-unordered">{children}</ul> },
-    ol({ children, start }) {
+    ul: function FinalAnswerUnorderedList({ children }) { return <ul className="final-answer-list final-answer-list-unordered">{children}</ul> },
+    ol: function FinalAnswerOrderedList({ children, start }) {
       return <ol className="final-answer-list final-answer-list-ordered" start={start}>{children}</ol>
     },
-    li({ node, children, ...props }) {
+    li: function FinalAnswerListItem({ node, children, ...props }) {
+      const options = useOptions()
       const className = ['final-answer-list-item', props.className].filter(Boolean).join(' ')
       return (
-        <li {...props} className={className} {...annotationProps(node, 'list-item', children)}>
-          {renderFileReferenceText(children, 'list-item')}
-          {annotationAction(node, 'list-item', children)}
+        <li {...props} className={className} {...buildAnnotationProps(options.planAnnotations, node, 'list-item', children)}>
+          {renderFileReferenceText(children, 'list-item', options.currentFilePath || '')}
+          {renderAnnotationAction(options.planAnnotations, node, 'list-item', children)}
         </li>
       )
     },
-    h1({ node, children, ...props }) { return heading(1, node, children, props) },
-    h2({ node, children, ...props }) { return heading(2, node, children, props) },
-    h3({ node, children, ...props }) { return heading(3, node, children, props) },
-    h4({ node, children, ...props }) { return heading(4, node, children, props) },
-    h5({ node, children, ...props }) { return heading(5, node, children, props) },
-    h6({ node, children, ...props }) { return heading(6, node, children, props) },
-    blockquote({ children }) { return <blockquote className="final-answer-blockquote">{children}</blockquote> },
-    a({ href, children, ...props }) {
-      return <FinalAnswerLink href={href} currentFilePath={currentFilePath} {...props}>{children}</FinalAnswerLink>
+    h1: headingComponent(1),
+    h2: headingComponent(2),
+    h3: headingComponent(3),
+    h4: headingComponent(4),
+    h5: headingComponent(5),
+    h6: headingComponent(6),
+    blockquote: function FinalAnswerBlockquote({ children, node }) {
+      const alertType = markdownAlertTypeOf(node)
+      if (alertType) return <MarkdownAlertBlock type={alertType}>{children}</MarkdownAlertBlock>
+      return <blockquote className="final-answer-blockquote">{children}</blockquote>
     },
-    img({ src = '', alt = '' }) {
-      const artifact = resolveGeneratedArtifactImage(src, generatedArtifacts)
+    a: function FinalAnswerAnchor({ href, children, ...props }) {
+      const options = useOptions()
+      if (props['data-footnote-ref'] != null) props['aria-describedby'] = options.footnoteLabelId || 'footnote-label'
+      if (href?.startsWith('#') && props['data-footnote-ref'] == null && props['data-footnote-backref'] == null) {
+        return <span>{children}</span>
+      }
+      return <FinalAnswerLink href={href} currentFilePath={options.currentFilePath || ''} {...props}>{children}</FinalAnswerLink>
+    },
+    img: function FinalAnswerImg({ src = '', alt = '' }) {
+      const options = useOptions()
+      const artifact = resolveGeneratedArtifactImage(src, options.generatedArtifacts || [])
       if (artifact) {
         return (
           <GeneratedArtifactImage
             artifact={artifact}
             alt={alt}
-            messageId={messageId}
-            threadId={threadId}
+            messageId={options.messageId || ''}
+            threadId={options.threadId || ''}
           />
         )
       }
-      if (!/^https?:\/\//i.test(String(src || '').trim())) return null
-      return (
-        <img
-          src={src}
-          alt={String(alt || '')}
-          className="my-3 max-h-[min(68vh,720px)] max-w-full rounded-lg border border-surface-border object-contain"
-          loading="lazy"
-        />
-      )
+      return <AnswerImage key={src} src={src} alt={alt} />
     },
-    hr() { return <hr className="final-answer-rule" /> },
-    table({ children }) {
-      return (
-        <div className="final-answer-table-scroll" data-final-answer-table-scroll="true" tabIndex={0}>
-          <table className="final-answer-table">{children}</table>
-        </div>
-      )
+    hr: function FinalAnswerRule() { return <hr className="final-answer-rule" /> },
+    table: FinalAnswerTable,
+    thead: function FinalAnswerTableHead({ children }) { return <thead className="final-answer-table-head">{children}</thead> },
+    tbody: function FinalAnswerTableBody({ children }) { return <tbody className="final-answer-table-body">{children}</tbody> },
+    tr: function FinalAnswerTableRow({ children }) { return <tr className="final-answer-table-row">{children}</tr> },
+    del: function FinalAnswerDeletion({ children, 'data-plan-removed': removed }) {
+      return removed ? <PlanRemovedText text={nodeText(children)} /> : <del>{children}</del>
     },
-    thead({ children }) { return <thead className="final-answer-table-head">{children}</thead> },
-    tbody({ children }) { return <tbody className="final-answer-table-body">{children}</tbody> },
-    tr({ children }) { return <tr className="final-answer-table-row">{children}</tr> },
-    th({ children }) { return <th className="final-answer-table-header">{children}</th> },
-    td({ children }) { return <td className="final-answer-table-cell">{children}</td> },
-    strong({ children }) { return <strong className="final-answer-strong">{children}</strong> },
-    em({ children }) { return <em className="final-answer-emphasis">{children}</em> },
+    ins: function FinalAnswerInsertion({ children, 'data-plan-added': added }) {
+      return <ins data-plan-added={added}>{renderFileReferenceText(children, 'insertion', useOptions().currentFilePath || '')}</ins>
+    },
+    th: function FinalAnswerTableHeader({ node, children, style }) {
+      return <th scope="col" style={cellAlignment(style)} data-long={hasLongCode(node) || undefined} className="final-answer-table-header">{children}</th>
+    },
+    td: function FinalAnswerTableCell({ node, children, style }) {
+      return <td style={cellAlignment(style)} data-long={hasLongCode(node) || undefined} className="final-answer-table-cell">{children}</td>
+    },
+    strong: function FinalAnswerStrong({ children }) { return <strong className="final-answer-strong">{children}</strong> },
+    em: function FinalAnswerEmphasis({ children }) { return <em className="final-answer-emphasis">{children}</em> },
   }
+}
+
+const STABLE_FINAL_ANSWER_MARKDOWN_COMPONENTS = Object.freeze(buildMarkdownComponents(DEFAULT_MARKDOWN_OPTIONS, { readContext: true }))
+
+// Returns module-level stable components when driven by FinalAnswerMarkdownOptionsContext (preventing
+// subtree remounts on option updates), or a standalone bound map for direct SSR/test callers.
+export function createFinalAnswerMarkdownComponents(options) {
+  if (!options) return STABLE_FINAL_ANSWER_MARKDOWN_COMPONENTS
+  const normalized = {
+    generatedArtifacts: options.generatedArtifacts || [],
+    messageId: options.messageId || '',
+    threadId: options.threadId || '',
+    currentFilePath: options.currentFilePath || '',
+    planAnnotations: options.planAnnotations
+      ? { ...options.planAnnotations, stagedBlockIds: new Set(options.planAnnotations.stagedBlockIds || []) }
+      : null,
+    footnoteLabelId: options.footnoteLabelId || 'footnote-label',
+  }
+  return buildMarkdownComponents(normalized, { readContext: false })
 }

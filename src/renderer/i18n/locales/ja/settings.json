@@ -1,141 +1,128 @@
 {
-  "shell": {
-    "badges": {
-      "projectRootSet": "project root 設定済み",
-      "projectRootMissing": "project root 未設定",
-      "languageSystem": "言語: システム",
-      "languageNamed": "言語: {{label}}",
-      "updatesNamed": "アップデート: {{status}}",
-      "updatesIdle": "updates 待機中",
-      "uiScale": "ui {{percent}}%{{modeSuffix}}",
-      "uiScaleAutoSuffix": "自動",
-      "typographyScale": "テキスト {{percent}}%",
-      "providersCount": "{{count}} providers",
-      "configuredCount": "{{count}}が構成されました",
-      "noProvidersConfigured": "providers は構成されていません",
-      "permissionMode": "許可: {{mode}}",
-      "liveStreamOn": "ライブストリーム",
-      "liveStreamOff": "ライブストリームオフ",
-      "debugVisible": "デバッグが表示される",
-      "debugHidden": "デバッグ非表示",
-      "compressionOn": "圧縮オン",
-      "compressionOff": "圧縮オフ",
-      "threshold": "しきい値 {{value}}",
-      "globalMemoryContextOn": "グローバルメモリコンテキストが有効",
-      "globalMemoryContextOff": "グローバルメモリコンテキストが無効",
-      "enabled": "有効",
-      "disabled": "無効",
-      "rolesCount": "{{count}} の役割",
-      "tier": "層: {{tier}}",
-      "projectSelected": "プロジェクトが選択されました",
-      "noActiveProject": "アクティブなプロジェクトがありません",
-      "threadSelected": "thread が選択されました",
-      "noActiveThread": "アクティブな thread はありません"
-    }
-  },
   "categories": {
     "general": {
       "label": "一般",
-      "description": "Language, product guidance, updates, and app information."
+      "description": "言語、製品ガイダンス、更新、アプリ情報。"
     },
     "appearance": {
       "label": "外観",
-      "description": "Choose a theme, interface density, reading scale, and workspace tone."
+      "description": "テーマ、画面の密度、文字の表示倍率、ワークスペースの色調を選択します。"
     },
     "terminal": {
       "label": "ターミナル",
-      "description": "Configure terminal type, shell, working folder, and interaction behavior."
+      "description": "ターミナルのフォント、シェル、作業フォルダー、操作時の動作を設定します。"
     },
     "agents": {
       "label": "エージェント",
-      "description": "Set persistent instructions and manage Subagent roles."
+      "description": "継続して適用する指示を設定し、サブエージェントの役割を管理します。"
     },
     "providers": {
-      "label": "Providers",
-      "description": "Provider connections, credentials, OpenAI account access, and Project Knowledge when enabled."
+      "label": "プロバイダー",
+      "description": "アカウントにサインインし、API キーを保存し、ローカルモデルを確認します。"
     },
     "toolsSafety": {
-      "label": "Safety",
-      "description": "Execution mode and concise guardrail behavior."
+      "label": "安全性",
+      "description": "実行モード、ガードレール、常に許可するコマンド。"
     },
     "dataPrivacy": {
-      "label": "Data",
-      "description": "Export, restore, delete, or reset local ADDOM data."
+      "label": "データ",
+      "description": "ローカルの ADDOM データをエクスポート、インポート、削除、リセットします。"
+    },
+    "browser": {
+      "label": "ブラウザ",
+      "description": "検索エンジン、Cookie、ブロックしたサイト、閲覧データ。"
     }
   },
   "sections": {
     "general": {
-      "instructions": {
-        "title": "ご利用ガイド",
-        "summary": "アプリ内ガイドを開いて、現在の挙動、安全性の既定値、ワークフローを確認します。"
-      },
       "language": {
-        "title": "言語",
-        "summary": "Select the ADDOM app language."
+        "title": "言語"
       },
       "projectFolder": {
         "title": "プロジェクトフォルダー",
         "summary": "file tools と shell commands に使うアクティブな project root を選択します。"
       },
-      "assistantPrompt": {
-        "title": "Custom instructions",
-        "summary": "Add persistent guidance to each chat turn."
-      },
       "uiScaling": {
-        "title": "UIのスケーリング",
-        "summary": "Adjust shell density and chat text size."
-      },
-      "updates": {
-        "title": "アップデート",
-        "summary": "ADDOM のアップデートを確認、ダウンロード、インストールします。"
+        "title": "サイズとズーム"
       },
       "about": {
-        "title": "About",
-        "summary": "バージョン情報とビルド情報。"
+        "title": "バージョン情報"
       },
       "terminal": {
-        "title": "Terminal",
-        "summary": "Set terminal font, shell, start folder, and copy behavior."
+        "title": "ターミナル"
       },
       "appearanceMode": {
-        "title": "Theme",
-        "summary": "Choose light, dark, or system appearance."
+        "title": "テーマ"
       },
       "backgroundTone": {
-        "title": "Background",
-        "summary": "Choose a gray workspace tone."
+        "title": "背景"
+      },
+      "accent": {
+        "title": "アクセント"
+      },
+      "syntaxScheme": {
+        "title": "コードのハイライト"
+      },
+      "fonts": {
+        "title": "フォント"
+      },
+      "customColors": {
+        "title": "カスタムカラー"
+      },
+      "fontsAndCode": {
+        "title": "フォントとコード"
       }
     },
     "providers": {
       "apiKeys": {
-        "title": "API Keys",
-        "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+        "title": "API キー",
+        "summary": "キーは暗号化され、このデバイスにのみ保存されます。"
       },
       "openAiKnowledgeBase": {
-        "title": "Project Knowledge",
-        "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+        "title": "プロジェクトナレッジ",
+        "summary": "詳細設定でホスト型ツールを有効にすると、プロジェクト単位のファイルを OpenAI の file_search で検索できます。"
+      },
+      "autoCompact": {
+        "title": "自動圧縮",
+        "summary": "会話がこのサイズに達すると、モデルが作業を続けられるよう古いメッセージが要約されます。チャットでは /auto-compact でも設定できます。"
+      },
+      "accounts": {
+        "title": "アカウント",
+        "summary": "サブスクリプションでサインインするか、代わりに API キーを使います。"
+      },
+      "local": {
+        "title": "ローカル",
+        "summary": "このコンピューターで動くモデルです。"
       }
     },
     "toolsSafety": {
       "executionMode": {
-        "title": "実行モード",
-        "summary": "Choose how much ADDOM should pause before running tools."
+        "title": "実行モード"
       },
       "commandSafety": {
-        "title": "Guardrails",
-        "summary": "Hard guardrails and first-risky-use behavior."
+        "title": "ガードレール"
+      },
+      "alwaysAllowed": {
+        "title": "常に許可するコマンド",
+        "description": "承認時に「常に許可」を選んだコマンドです。プロジェクト内で確認なしに実行されます。削除すると再び確認されます。",
+        "empty": "常に許可されているコマンドはありません。",
+        "currentProject": "現在のプロジェクト",
+        "remove": "削除",
+        "removeAria": "{{command}} の常時許可をやめる"
       }
     },
     "moa": {
+      "policy": {
+        "title": "委任"
+      },
       "agents": {
-        "title": "Agent roles",
-        "summary": "Configure agent roles, models, skills, and instructions."
+        "title": "エージェントの役割",
+        "summary": "エージェントの役割、モデル、スキル、指示を設定します。"
       }
     },
     "dataPrivacy": {
       "resetCleanup": {
-        "title": "リセットとクリーンアップ",
-        "summary": "thread JSON の export/import と、thread / project / workspace 単位のクリーンアップ。"
+        "title": "リセットとクリーンアップ"
       }
     }
   },
@@ -143,16 +130,10 @@
     "permissionRow": {
       "alwaysOn": "常時オン",
       "toggleSetting": "設定の切り替え",
-      "unavailable": "利用不可",
-      "clickToDisable": "クリックして無効にします",
-      "clickToEnable": "クリックして有効にします"
+      "unavailable": "利用不可"
     }
   },
   "alerts": {
-    "executionModeSaveFailed": {
-      "title": "実行モードの保存に失敗しました",
-      "message": "ADDOM could not persist the selected access mode. The UI was reset to the last saved value."
-    },
     "languageSaveFailed": {
       "title": "言語の保存に失敗しました",
       "message": "ADDOM は、選択されたアプリ言語を永続化できませんでした。"
@@ -166,29 +147,20 @@
       "message": "ADDOM は、選択した UI スケーリング設定を保持できませんでした。"
     },
     "appearanceSaveFailed": {
-      "title": "Theme Save Failed",
-      "message": "ADDOM could not persist the selected theme."
+      "title": "テーマを保存できませんでした",
+      "message": "選択したテーマを ADDOM に保存できませんでした。"
     },
     "backgroundToneSaveFailed": {
-      "title": "Background Tone Save Failed",
-      "message": "ADDOM could not persist the selected background tone."
+      "title": "背景の色調を保存できませんでした",
+      "message": "選択した背景の色調を ADDOM に保存できませんでした。"
     },
     "backgroundToneRestartRequired": {
-      "message": "The running ADDOM main process did not acknowledge the new background tone. Restart the app so the main process reloads the updated settings handlers."
+      "message": "実行中の ADDOM メインプロセスが新しい背景の色調を受け付けませんでした。アプリを再起動して、メインプロセスに更新済みの設定ハンドラーを読み込ませてください。"
     }
   },
   "blocks": {
-    "instructions": {
-      "title": "ご利用ガイド",
-      "description": "現在の ADDOM の挙動、安全性の既定値、ワークフロー guidance を確認します。",
-      "guideLabel": "アプリ内ガイド",
-      "guideVersion": "バージョン {{version}}",
-      "guideUpdated": "{{date}}を更新しました",
-      "openGuide": "ガイドを開く",
-      "note": "このガイドは、chat modes、approvals、memory、[[canon:artifacts]]、[[canon:moa]] の現在の挙動を確認するための quick reference です。"
-    },
     "projectFolder": {
-      "title": "Project Root Folder",
+      "title": "プロジェクトのルートフォルダー",
       "description": "file tools と shell commands に使う ADDOM のアクティブな project root を選択します。",
       "currentProjectPath": "現在のプロジェクトのパス",
       "noProjectDirectorySelected": "プロジェクト ディレクトリが選択されていません",
@@ -196,131 +168,110 @@
     },
     "executionMode": {
       "title": "実行モード",
-      "description": "execute turns で使う既定の [[canon:ask]] / [[canon:autonomy]] / [[canon:full_access]] モードを確認・調整するための補助設定です。",
-      "noticeLabel": "[[canon:info]]",
-      "currentDefault": "現在のデフォルト:",
+      "description": "スレッドごとに独自のモードを保持します。チャットのヘッダーにあるモード選択で変更します。",
       "mode": {
         "ask": "[[canon:ask]]",
         "autonomy": "[[canon:autonomy]]",
         "fullAccess": "[[canon:full_access]]"
       },
       "summary": {
-        "ask": "実行ターンは、workspace の安全なアクションについては通常どおり続行され、より危険なネットワーク、インストール、またはホストに影響を与える手順の承認が必要な場合には一時停止されます。",
-        "autonomy": "Execute のターンは、通常の確認なしで workspace Guardrails 内で動作できます。ハードブロックと範囲外の操作は引き続き明示されます。",
-        "fullAccess": "execute turns はこのセッションで tools を自動承認しますが、明示的な hard policy deny は危険な path を引き続きブロックします。"
+        "ask": "プロジェクト内の編集と安全なコマンドは自動で実行されます。危険な操作、ネットワークアクセス、プロジェクト外へのアクセスの前に確認します。",
+        "autonomy": "通常の確認なしでプロジェクトのコマンドを実行します。プロジェクトのセッションで最初にネットワークを利用する際やインストールする際に承認を求めます。プロジェクト外へのアクセスや保護された変更には引き続き承認が必要です。",
+        "fullAccess": "[[canon:full_access]]では、確認なしで破壊的なコマンドの実行、グローバルインストール、ホストの権限昇格の要求ができます。 プロジェクト外の削除や移動は、すべてのモードで毎回承認を求めます。[[canon:full_access]] ではシステムの一時フォルダーが例外です。保護された場所と禁止された操作は引き続きブロックされます。"
       },
-      "notice": "ターンの実行には、この保存されたデフォルトが使用されます。計画モードと思考モードでは、chat に同じデフォルトが表示されますが、ツールは盲目的に実行されません。"
-    },
-    "assistantPrompt": {
-      "title": "Custom instructions",
-      "description": "Add persistent guidance to each chat turn.",
-      "placeholder": "例: TypeScript を優先します。コードの変更は最小限に抑え、テストを優先します。追い風は使用しないでください。",
-      "save": "Save instructions"
+      "defaultLabel": "新しいスレッドの既定"
     },
     "language": {
       "title": "言語",
-      "description": "renderer UI にのみ適用する ADDOM のアプリ言語を選択します。",
+      "description": "ADDOMの画面の言語を選びます。",
       "appLanguage": "アプリ言語",
-      "systemDefaultDescription": "システムのデフォルトは OS 言語に従います。アシスタントの応答、[[canon:backend]] の動作、コマンド、および技術的な tokens は標準英語のままです。",
-      "savedSetting": "保存された設定",
-      "currentRendererLocale": "現在のレンダラーのロケール",
-      "systemResolvedNotice": "現在、システム言語は {{label}} に解決されます。そのロケールがまだ出荷されていない場合、ADDOM は英語に戻ります。",
+      "systemDefaultDescription": "システムの既定ではOSの言語に従います。アシスタントの回答言語は依頼によって決まります。コマンドの出力は別の言語になる場合があります。",
+      "systemResolvedNotice": "システムに合わせています: {{label}}",
       "validationOnlyNotice": "{{label}} は検証ロケールです。通常のリリース設定では非表示のままであり、ローカリゼーション チェック中にのみ有効にする必要があります。",
       "savedOnlyNotice": "{{label}} は保存されますが、ADDOM には現在英語のレンダラー文字列のみが付属しています。そのロケールが出荷されるまで、UI は英語のままです。"
     },
     "apiKeys": {
       "title": "API Keys とアイデンティティ",
-      "description": "リモート provider の資格情報と ID を構成します。 Ollama のようなローカル providers にはキーが必要ない場合があります。",
-      "noProviders": "構成できる providers がありません。",
-      "cursor": {
-        "accountMethod": "Cursor account",
-        "runtimeReady": "Runtime {{version}} is ready",
-        "runtimeMissing": "Cursor Agent runtime is not installed.",
-        "installRuntime": "Install runtime",
-        "installingRuntime": "Installing runtime",
-        "checkRuntime": "Check runtime",
-        "executionScope": "Composer 2.5 runs in Chat Execute with Full Access.",
-        "accountConnected": "Cursor account connected",
-        "accountDisconnected": "Cursor account not connected",
-        "connect": "Connect account",
-        "disconnect": "Disconnect",
-        "disconnectTitle": "Disconnect Cursor?",
-        "disconnectMessage": "ADDOM will stop using this Cursor account until you reconnect. Your API key and project files are unchanged.",
-        "apiKeyLabel": "Cursor API key",
-        "actionFailed": "Cursor could not complete this action."
-      },
-      "loginErrors": {
-        "callbackPortInUse": "ローカル OpenAI ログイン コールバック ポートはすでに使用されています。ログイン フローを再試行するか、競合するプロセスを閉じて再試行します。",
-        "consentDenied": "OpenAI ブラウザーの同意ステップがキャンセルまたは拒否されました。ログインフローを再度開始して再試行してください。",
-        "callbackNotCompleted": "OpenAI ブラウザーのサインインは、localhost コールバックを完了しませんでした。ログイン フローを再試行し、同意を完了してから、ADDOM に戻ります。",
-        "browserOpenFailed": "ADDOM は、OpenAI ログイン ページを自動的に開くことができませんでした。 [ブラウザを再度開く] または [ログイン リンクをコピー] を使用します。",
-        "missingAuthUrl": "OpenAI ログイン リンクは使用できなくなりました。ログイン フローを再度開始して、新しいブラウザー リンクを要求します。",
-        "bridgeProcessExited": "ローカルの Codex runtime は、OpenAI ブラウザーのコールバックを待機中に停止しました。ログインフローを再度開始します。",
-        "loginTimedOut": "OpenAI ログイン フローは、ブラウザーのコールバックが完了する前にタイムアウトになりました。ログインフローを再度開始して再試行してください。"
-      },
-      "loginAlerts": {
-        "unavailable": "OpenAI アカウントにログインできません",
-        "callbackPortInUse": "ローカル コールバック ポートがビジー状態",
-        "consentDenied": "ブラウザの同意が拒否されました",
-        "callbackNotCompleted": "ブラウザのコールバックが不完全です",
-        "browserOpenFailed": "ブラウザの起動に失敗しました",
-        "missingAuthUrl": "ログインリンクが使用できません",
-        "bridgeProcessExited": "Codex Runtime 停止しました",
-        "loginTimedOut": "ログインがタイムアウトしました"
-      },
+      "description": "リモートプロバイダーの資格情報と ID を構成します。 Ollama のようなローカルプロバイダーにはキーが必要ない場合があります。",
+      "noProviders": "設定できるプロバイダーはありません。",
       "account": {
-        "connected": "OpenAI アカウント セッションが接続されました。",
-        "waitingForCallback": "ブラウザーでサインインと同意を完了し、localhost コールバックが完了した後に戻ります。",
-        "waitingForBrowser": "ADDOM はブラウザのログイン フローが開始されるのを待っています。",
-        "notCompleted": "OpenAI アカウントのログインがまだ完了していません。",
-        "storedKeyInactive": "保存された API key は引き続き使用可能ですが、非アクティブになります。",
-        "preparingRuntime": "Codex runtime を準備しています",
         "reconnect": "再接続",
-        "continueInBrowser": "ブラウザで続行",
-        "openBrowserAgain": "ブラウザを再度開く",
-        "copyLoginLink": "ログインリンクをコピーする",
         "copiedLink": "コピーされたリンク"
       },
       "accessMethod": {
-        "label": "Sign in with",
-        "apiKey": "API key",
-        "openAiAccount": "OpenAI アカウント",
-        "selectedAccount": "Using your OpenAI account.",
-        "selectedApiKey": "Using an API key."
+        "label": "サインイン方法",
+        "apiKey": "API キー",
+        "chatgptPlan": "ChatGPT プラン"
       },
       "localProvider": {
-        "label": "ローカル provider",
         "downloadTitle": "{{name}}をダウンロード",
-        "running": "Running - {{count}} model{{suffix}}",
-        "notRunning": "稼働していない"
+        "notRunning": "稼働していない",
+        "modelCount": "モデル: {{total}}"
       },
       "removeDialog": {
         "title": "API Keyを削除",
         "message": "{{name}} の API key を削除しますか？",
         "confirm": "キーを削除します"
       },
-      "disconnectDialog": {
-        "title": "OpenAI アカウントの切断",
-        "message": "この ADDOM プロファイルの保存された OpenAI アカウント セッションを切断しますか？",
-        "confirm": "切断する"
-      },
       "copyFailed": {
-        "title": "コピーに失敗しました",
-        "message": "ADDOM は、OpenAI アカウントのログイン リンクをクリップボードにコピーできませんでした。"
+        "title": "コピーに失敗しました"
       },
       "apiKeyInput": {
         "placeholder": "API key を貼り付けてください...",
+        "inputLabel": "{{name}} の API キー",
         "save": "キーを保存",
-        "getKeyTitle": "{{name}} から API key を取得"
+        "saveFor": "{{name}} のキーを保存",
+        "getKeyTitle": "{{name}} から API key を取得",
+        "getKey": "キーを取得"
       },
-      "configured": "設定済み",
       "saved": "保存されました",
       "replaceKey": "キーを交換する",
-      "recommendedAccount": {
-        "title": "Recommended for OpenAI",
-        "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-        "action": "Use OpenAI account"
-      }
+      "replaceKeyFor": "{{name}} のキーを置換",
+      "removeKeyFor": "{{name}} のキーを削除",
+      "status": {
+        "connected": "接続済み",
+        "notConnected": "未接続",
+        "signingIn": "サインイン中",
+        "keySaved": "キー保存済み",
+        "notSet": "未設定",
+        "running": "稼働中"
+      },
+      "chatgptPlan": {
+        "addImageKey": "キーを追加",
+        "imageKeyMissing": "ChatGPT プランでは、画像生成に OpenAI API キーが必要で、そのキーに請求されます。チャットはプランのままです。",
+        "imageKeySaved": "ChatGPT プランでは、画像生成は保存済みの OpenAI API キーに請求されます。",
+        "continue": "ChatGPT で続行",
+        "using": "ChatGPT プランを使用中",
+        "switched": "このアカウントに切り替えました",
+        "accountMenu": "アカウント",
+        "accountMenuLabel": "ChatGPT アカウント",
+        "switchTo": "切り替え",
+        "signOutOthers": "他のアカウントからサインアウト",
+        "signOutOthersTitle": "他のアカウントからサインアウト",
+        "signOutOthersMessage": "{count, plural, other {他の ChatGPT アカウント # 件を ADDOM から削除しますか？使用中のアカウントはサインインしたままです。}}",
+        "waiting": "ブラウザーでサインインを完了してください。",
+        "workspaceHint": "以前に接続したワークスペースを使ってください。別のアカウントやワークスペースには「アカウントを追加」を選びます。",
+        "copyLink": "サインインリンクをコピー",
+        "copyFailed": "ADDOM はサインインリンクをコピーできませんでした。",
+        "account": "ChatGPT アカウント",
+        "signInAgain": "このサインインは期限切れです。プランを使い続けるには、もう一度サインインしてください。",
+        "addAccount": "アカウントを追加",
+        "signOut": "サインアウト",
+        "signOutTitle": "ChatGPT からサインアウト",
+        "signOutMessage": "{{email}} を ADDOM から削除しますか？いつでも再度サインインできます。",
+        "use": "使用",
+        "welcomeTitle": "ChatGPT プランを使用しています",
+        "welcomeMessage": "ADDOM の対象となる利用は ChatGPT プランを使うようになりました。ChatGPT の設定で管理できます。",
+        "welcomeDismiss": "OK"
+      },
+      "keyHintTitle": "保存済みのキー",
+      "keyCheck": {
+        "works": "設定済み",
+        "rejected": "OpenAI に拒否されました",
+        "unreachable": "確認できません"
+      },
+      "usage": "使用状況",
+      "usageTitle": "OpenAI で使用量と費用を見る"
     },
     "chatTypography": {
       "title": "Chat テキスト",
@@ -333,25 +284,23 @@
       "notice": "この倍率は、ユーザーメッセージ、オーケストレーター出力、エージェント、実行ストリーム、chat 周辺カードで使われるマッピング済みテキストトークンに適用されます。"
     },
     "uiScaling": {
-      "description": "ADDOM の shell density と chat text scaling を 1 か所で調整します。",
-      "appShellDensity": "アプリ shell 密度",
-      "appShellDensityDescription": "[[canon:auto]] モードは、OS スケーリング後の有効なビューポートに従います。 [[canon:manual]] モードは、ディスプレイ全体で shell 密度を固定します。",
-      "effective": "有効率 {{percent}}%",
-      "auto": "[[canon:auto]]",
-      "manual": "[[canon:manual]]",
-      "autoModeDescription": "[[canon:auto]] モードは、実際の CSS ビューポートに反応することで、1080p および 4K セットアップ全体で shell ジオメトリを整列させます。",
-      "manualModeDescription": "[[canon:manual]] モードは、表示スケーリングに関係なく 1 つの固定 shell 密度が必要な場合に便利です。",
-      "shellScale": "Shellスケール",
-      "shellScaleDescription": "sidebar、thread drawer、[[canon:moa]] rail、chat のコンテンツ幅で使う shell geometry tokens をスケーリングします。",
-      "chatTypographyScale": "テキスト倍率",
-      "chatTypographyScaleDescription": "chat の文字サイズを shell 密度とあわせて調整し、両方のレイヤーを一緒に整えます。",
-      "range": "範囲 {{min}}% ～ {{max}}%",
+      "description": "全体の拡大・縮小、レイアウトの詰め具合、チャットの文字サイズを設定します。",
+      "applicationZoom": "アプリのズーム",
+      "applicationZoomDescription": "インターフェース全体を拡大します。{{modifier}} + プラス、マイナス、0で拡大、縮小、リセットできます。",
+      "applicationZoomSaveFailed": "アプリのズームを保存できませんでした。再試行してください。",
+      "density": "インターフェースの密度",
+      "densityDescription": "サイドバー、パネル、チャット列が占める広さです。低いほどコンパクトになります。",
+      "matchDisplay": "ディスプレイに合わせる",
+      "matchDisplayOn": "画面サイズとシステムの拡大率に合わせて調整します。現在 {{percent}}%。",
+      "matchDisplayOff": "どのディスプレイでも選んだサイズを使います。",
+      "chatTypographyScale": "文字サイズ",
+      "chatTypographyScaleDescription": "チャットのメッセージと入力欄の文字サイズです。",
       "reset": "リセット",
-      "notice": "shell の幅と content rails は別々に折りたたまれず、同じ共有 settings model から一緒にスケーリングされるため、固定パネルの位置合わせが崩れません。"
+      "resetTo": "{{percent}}% に戻す"
     },
     "commandSafety": {
       "title": "Guardrails と診断",
-      "description": "Hard guardrails stay on in all access modes. [[canon:ask]], [[canon:autonomy]], and [[canon:full_access]] only change when approvals interrupt a turn.",
+      "description": "厳格なガードレールはすべての権限モードで有効です。[[canon:ask]]、[[canon:autonomy]]、[[canon:full_access]] は、承認によってターンを一時停止するタイミングだけを変更します。",
       "common": {
         "unknown": "未知"
       },
@@ -359,7 +308,7 @@
         "readFile": "ファイルの読み取り",
         "writeFile": "ファイルの書き込み",
         "listDirectory": "ディレクトリの一覧表示",
-        "searchCode": "検索コード",
+        "searchCode": "コードを検索",
         "applyArtifactRevision": "アーティファクトのリビジョンを適用する",
         "toolOperation": "ツール操作",
         "projectReadonlyShell": "プロジェクトの読み取り専用 shell コマンドを実行する",
@@ -372,63 +321,85 @@
       },
       "riskyActionApprovals": {
         "title": "リスクのある操作の承認",
-        "description": "最初のリスクの高い network fetch とプロジェクト依存関係のインストールは、この app セッション中、アクティブなプロジェクトに対して記憶できます。workspace 外の path、破壊的な操作、グローバル インストール、昇格された host access については、引き続き明示的な承認が必要です。",
-        "activeProjectScope": "アクティブなプロジェクト セッションのスコープ:",
-        "noActiveWorkspace": "アクティブな workspace はまだ検出されていません。プロジェクト ルートが開くと、セッション スコープのリスク アクション memory が開始されます。"
+        "activeProjectScope": "アクティブなプロジェクト セッションのスコープ",
+        "noActiveWorkspace": "アクティブな workspace はまだ検出されていません。プロジェクト ルートが開くと、セッション スコープのリスク アクション memory が開始されます。",
+        "everyModeTerm": "すべてのモード",
+        "gitTerm": "Git メタデータ",
+        "rules": {
+          "ask": "危険な操作の前に毎回確認します。",
+          "autonomy": "通常のプロジェクト作業は自分で進めます。危険なネットワークやインストールの手順が初めて出たときに確認します。",
+          "fullAccess": "破壊的なコマンド、グローバルインストール、昇格したホスト操作を確認なしで実行します。",
+          "everyMode": "プロジェクト外の削除や移動は毎回確認します([[canon:full_access]] はシステムの一時フォルダーを使えます)。保護された場所と禁止された操作は引き続きブロックされます。",
+          "git": "変更には [[canon:ask]] と [[canon:autonomy]] で承認が必要です。"
+        }
       },
-      "modeEffect": {
-        "title": "モードの影響",
-        "description": "[[canon:ask]] はリスクのある操作で一時停止します。[[canon:autonomy]] は通常の workspace 作業を進め、初回のリスクのあるネットワーク/インストール使用または厳格な Guardrails ブロックの場合のみ中断します。[[canon:full_access]] は通常の実行を自動承認しますが、明示的な hard-deny ポリシー結果は引き続きブロックします。"
-      }
+      "productionDescription": "厳格なガードレールはすべての権限モードで有効です。承認によって変わるのは、リスクのある操作のためにターンを一時停止するタイミングだけです。",
+      "productionTitle": "ガードレール"
     },
     "moaAgents": {
-      "title": "Agent roles",
-      "description": "Create and manage the agent roles ADDOM can delegate work to.",
+      "title": "エージェントの役割",
+      "description": "ADDOMのアシスタントはタスクに合わせて独自のエージェントを作成でき、保存済みのロールは任意のプリセットです。",
       "roles": {
         "guidance": "ロール名は一意である必要があります。ロール ID は生成され、不変です。",
         "idLabel": "ID:",
         "writesLabel": "書きます：",
         "templateLabel": "テンプレート：",
         "edit": "編集",
-        "delete": "消去",
+        "delete": "削除",
         "newRole": "新しいエージェントの役割",
-        "addRole": "+ エージェントの役割を追加",
+        "addRole": "ロールを追加",
+        "providerNotSetUp": "プロバイダー未設定",
         "removeDialog": {
           "title": "エージェントの役割を削除する",
           "message": "このエージェントの役割を削除しますか？",
           "confirm": "役割の削除"
         },
-        "editRoleTitle": "Edit agent role",
-        "addRoleTitle": "Add agent role",
-        "namePlaceholder": "Role name (e.g. Security Reviewer)",
-        "providerPlaceholder": "Select provider...",
-        "modelPlaceholder": "Select model...",
-        "modelIdPlaceholder": "Model ID (e.g. gpt-4o)",
-        "openRouterRoutePlaceholder": "Or enter a custom OpenRouter route ID",
-        "sourceTemplateLabel": "Source template:",
-        "hideAdvancedInstructions": "Hide advanced role instructions",
-        "showAdvancedInstructions": "Advanced role instructions",
-        "instructionsPlaceholder": "Optional instructions for this agent role (max 2000 chars)",
-        "saveChanges": "Save changes",
-        "addRoleAction": "Add role"
+        "namePlaceholder": "役割名（例: セキュリティレビュアー）",
+        "providerPlaceholder": "プロバイダーを選択...",
+        "modelPlaceholder": "モデルを選択...",
+        "modelIdPlaceholder": "モデル ID（例: gpt-4o）",
+        "openRouterRoutePlaceholder": "またはカスタム OpenRouter ルート ID を入力",
+        "instructionsPlaceholder": "このエージェントの役割への任意の指示（最大 2000 文字）",
+        "saveChanges": "変更を保存",
+        "addRoleAction": "役割を追加",
+        "canWriteFiles": "ファイルを変更できる",
+        "canWriteFilesDescription": "変更はプロジェクトに反映される前にレビューされます。",
+        "searchModels": "モデルを検索…",
+        "noModelMatches": "検索に一致するモデルはありません。",
+        "skills": "スキル",
+        "blankRole": "空のロール",
+        "effortLabel": "推論の強度",
+        "effortHint": "アシスタントが指定しない場合",
+        "effortDefault": "既定の強度",
+        "blankRoleDescription": "空の項目から始めます。",
+        "create": "作成",
+        "starterDescription": "追加する前に調整できる、入力済みのロールです。",
+        "effortHintSentence": "アシスタントが指定しないときに使われます。",
+        "fromTemplate": "{{name}} テンプレートから",
+        "instructionsLabel": "ロールの指示",
+        "instructionsOptional": "任意。このロールが受けるすべてのタスクに追加されます。",
+        "instructionsSet": "{{count}} 文字",
+        "namePlaceholderShort": "例: セキュリティレビュー担当",
+        "providerNotSetUpHint": "{{name}} はこのデバイスで設定されていません。プロバイダーでキーを追加するかサインインすると、モデルを選べます。",
+        "removeRole": "ロールを削除"
       },
       "templateGallery": {
         "loading": "スキルカタログを読み込んでいます...",
         "title": "スキルカタログ",
         "skillCount": "{{count}} スキル",
-        "searchPlaceholder": "検索スキル...",
+        "searchPlaceholder": "スキルを検索...",
         "clearSearch": "スキル検索をクリアする",
-        "searchResults": "{{count}} 結果{{suffix}} (「{{query}}」{{categorySuffix}})",
+        "searchResults": "「{{query}}」{{categorySuffix}}の検索結果：{{total}}",
         "inCategory": "{{category}}で",
         "emptySearch": "検索に一致するスキルはありません。",
-        "canWrite": "書ける",
+        "canWrite": "書き込み可",
         "readOnly": "読み取り専用",
         "added": "追加した",
         "use": "使用",
         "update": "更新",
         "categories": {
           "all": "全て",
-          "security": "安全",
+          "security": "セキュリティ",
           "frontend": "[[canon:frontend]]",
           "backend": "[[canon:backend]]",
           "quality": "品質",
@@ -440,47 +411,239 @@
           "performance": "パフォーマンス",
           "desktop": "デスクトップ",
           "general": "一般"
+        },
+        "skills": {
+          "security-web-owasp": {
+            "label": "OWASP Web セキュリティ監査担当",
+            "description": "Web、レンダラー、IPC、認証、入力、データ漏えいのリスクを OWASP の観点で確認する読み取り専用のレビュー担当。"
+          },
+          "api-security-reviewer": {
+            "label": "API・IPC セキュリティレビュー担当",
+            "description": "API、IPC、preload ブリッジ、ツール、プロバイダー呼び出しのセキュリティ契約を確認する読み取り専用のレビュー担当。"
+          },
+          "react-specialist": {
+            "label": "React レンダラー専門家",
+            "description": "レンダラーの状態の流れ、フック、描画コスト、アクセシビリティへの影響、バンドルサイズを確認する React レビュー担当。"
+          },
+          "css-ui-polish": {
+            "label": "CSS・UI 仕上げの専門家",
+            "description": "レスポンシブレイアウト、デザイントークン、アニメーション、はみ出し、見た目の一貫性を扱う UI 専門家。"
+          },
+          "node-backend-reviewer": {
+            "label": "Node ランタイムレビュー担当",
+            "description": "Node と Electron の main プロセスについて、非同期処理の正しさ、リソース解放、ファイルシステムの安全性、プロセスのライフサイクルを確認します。"
+          },
+          "database-reviewer": {
+            "label": "SQLite・データ整合性レビュー担当",
+            "description": "SQLite のスキーマ、マイグレーション、トランザクション、クエリの形、ローカル保存データの整合性を確認します。"
+          },
+          "typescript-strictness": {
+            "label": "型・契約の監査担当",
+            "description": "TypeScript/JavaScript の契約の明確さ、スキーマ境界、実行時の検証、安全でない型の前提を監査します。"
+          },
+          "error-handling-reviewer": {
+            "label": "エラー処理レビュー担当",
+            "description": "エラー境界、診断のわかりやすさ、再試行、ユーザーに見える失敗、握りつぶされたエラーを確認します。"
+          },
+          "refactoring-agent": {
+            "label": "範囲を絞ったリファクタリング担当",
+            "description": "動作を変えずに SRP と読みやすさを改善する小さなリファクタリングの専門家。変更を提案し、エージェントがファイルを変更できる場合にのみ実施します。"
+          },
+          "dependency-auditor": {
+            "label": "依存関係の監査担当",
+            "description": "セキュリティ、バンドルサイズ、ネイティブランタイムのリスク、ライセンス、パッケージの保守状況の観点で依存関係を確認します。"
+          },
+          "electron-specialist": {
+            "label": "Electron ランタイム専門家",
+            "description": "main・preload・renderer の境界、安全な IPC、パッケージング、アップデーター、デスクトップアプリの動作を扱う Electron 専門家。"
+          },
+          "test-coverage-analyst": {
+            "label": "テストカバレッジ分析担当",
+            "description": "価値の高いテストの抜けを見つけ、ファイルを変更できる場合は決定的な回帰テストを書きます。"
+          },
+          "migration-planner": {
+            "label": "移行計画担当",
+            "description": "フレームワーク、依存関係、スキーマ、アーキテクチャの移行を、影響、順序、ロールバックのリスクとともに計画します。"
+          },
+          "i18n-reviewer": {
+            "label": "国際化レビュー担当",
+            "description": "i18n キー、ICU プレースホルダー、言語のカバー範囲、疑似ロケールの動作、コードに直書きされた UI テキストを監査します。"
+          },
+          "git-workflow-agent": {
+            "label": "Git ワークフロー担当",
+            "description": "diff、コミットの区切り、ブランチ名、PR の説明をまとめる読み取り専用の Git アシスタント。"
+          },
+          "seo-auditor": {
+            "label": "SEO・Web セマンティクス監査担当",
+            "description": "公開ページ、ドキュメントサイト、ランディングページ、メタデータの多い画面を対象とした SEO とセマンティック HTML の監査担当。"
+          },
+          "copywriting-reviewer": {
+            "label": "UX ライティングレビュー担当",
+            "description": "製品の文言、エラー、空の状態、ラベル、ツールチップ、ユーザー向けの診断を確認する UX ライティングのレビュー担当。"
+          },
+          "memory-leak-hunter": {
+            "label": "メモリリーク調査担当",
+            "description": "リスナー、タイマー、購読、キャッシュ、ストリーム、オブザーバー、長く残る Electron の状態のリークを調査します。"
+          },
+          "api-design-reviewer": {
+            "label": "API・契約設計レビュー担当",
+            "description": "IPC、preload、ツール、設定、モジュールの API の一貫性、互換性、開発者体験を確認します。"
+          },
+          "documentation-writer": {
+            "label": "ドキュメント作成担当",
+            "description": "ソースコードに基づいて、正確で簡潔なドキュメント、Runbook、移行メモ、API リファレンス、実装の引き継ぎを作成します。"
+          },
+          "ui-ux-reviewer": {
+            "label": "UI/UX レビュー担当",
+            "description": "操作の流れのわかりやすさ、階層、操作中の状態、アクセシビリティ、製品としての整い方を確認する読み取り専用の UX レビュー担当。"
+          },
+          "vite-build-specialist": {
+            "label": "Vite ビルド専門家",
+            "description": "Vite によるレンダラーのビルド、開発サーバー、アセット、プラグイン、環境変数、Electron パッケージングとの連携の専門家。"
+          },
+          "agent-skill-designer": {
+            "label": "エージェントスキル設計担当",
+            "description": "目的を絞ったエージェントの役割、スキルのメタデータ、トリガー、出力契約、MoA の委任指示を設計します。"
+          },
+          "tool-surface-architect": {
+            "label": "ツール提供設計担当",
+            "description": "エージェントへのツール公開、機能カタログ、有効化状態、トークン予算、プロバイダー間の同等性を設計します。"
+          },
+          "security-reviewer": {
+            "label": "セキュリティレビュー担当",
+            "description": "悪用可能な脆弱性、安全でない信頼の前提、認可の不備、機密データの漏えいを証拠に基づいて確認します。"
+          },
+          "correctness-reviewer": {
+            "label": "正確性レビュー担当",
+            "description": "ロジックの欠陥、崩れた不変条件、境界ケース、古い状態、並行処理、回帰のリスクを確認する読み取り専用のレビュー担当。"
+          },
+          "performance-analyst": {
+            "label": "パフォーマンス分析担当",
+            "description": "重要な処理経路、メモリの増加、重複した処理、データ量のコスト、スケールのボトルネックを計測に基づいて分析します。"
+          },
+          "test-author": {
+            "label": "テスト作成担当",
+            "description": "回帰、契約、統合、境界値の的を絞ったテストの専門家。エージェントがファイルを変更できる場合にのみテストを書きます。"
+          },
+          "docs-dx-writer": {
+            "label": "ドキュメント・DX 担当",
+            "description": "ソースコードに基づいて、開発者向けドキュメント、移行メモ、Runbook、セットアップ、トラブルシューティングを作成します。"
+          },
+          "systematic-debugger": {
+            "label": "体系的なデバッグ担当",
+            "description": "再現、切り分け、仮説の順位付け、証拠の確認を行い、確認された不具合を修正する根本原因の調査担当。"
+          },
+          "accessibility-auditor": {
+            "label": "アクセシビリティ監査担当",
+            "description": "セマンティクス、キーボード操作、フォーカス、スクリーンリーダー、コントラスト、アニメーション、フォームを WCAG の観点で確認する読み取り専用の監査担当。"
+          },
+          "architecture-reviewer": {
+            "label": "アーキテクチャレビュー担当",
+            "description": "責任範囲の境界、依存の方向、結合度、契約、長期的な設計の一貫性を確認する読み取り専用のレビュー担当。"
+          },
+          "codebase-explorer": {
+            "label": "コードベース探索担当",
+            "description": "大きな変更を提案せずに、責任範囲、実行経路、契約、テスト、変更が入りそうな箇所を素早く見つける読み取り専用の担当。"
+          },
+          "implementation-engineer": {
+            "label": "実装エンジニア",
+            "description": "本番コード、テスト、エンドツーエンドの確認が必要な範囲の決まった機能追加や修正を行う汎用の実装担当。"
+          },
+          "release-readiness-reviewer": {
+            "label": "リリース準備レビュー担当",
+            "description": "受け入れ範囲、マイグレーション、パッケージング、展開、ロールバック、可観測性、運用リスクを確認する読み取り専用のリリース判定担当。"
+          },
+          "product-requirements-analyst": {
+            "label": "プロダクト要件分析担当",
+            "description": "目標や整理されていない情報を、範囲の明確な動作、受け入れ基準、状態、未決事項に落とし込む、プロダクトとエンジニアリングの橋渡し役。"
+          },
+          "data-pipeline-engineer": {
+            "label": "データパイプラインエンジニア",
+            "description": "バッチやストリーミングでのデータ取り込み、変換、スキーマの進化、冪等性、来歴、品質、復旧の専門家。"
+          },
+          "llm-evaluation-engineer": {
+            "label": "LLM 評価エンジニア",
+            "description": "モデルを使う機能、エージェントの軌跡、ツールの挙動、評価器、データセット、回帰の判定基準を評価する専門家。"
+          },
+          "multi-agent-coordinator": {
+            "label": "マルチエージェント調整担当",
+            "description": "複雑な作業を、依存関係、担当、停止条件、統合ポイントを決めた重複のないエージェントのタスクに分割します。"
+          },
+          "provider-runtime-investigator": {
+            "label": "プロバイダーランタイム調査担当",
+            "description": "認証、モデルの機能、リクエストの形、ストリーミングイベント、ツールの提供、同等性の不具合をプロバイダー横断で調査します。"
+          }
         }
       },
       "runtime": {
-        "title": "Agent settings",
-        "description": "Control delegation and capacity without changing your saved roles.",
-        "enabled": "Enable agents",
-        "disabled": "Agent delegation is disabled.",
-        "summary": "{{profile}} capacity · {{count}} active at once",
-        "delegation": "Agent delegation",
-        "delegationEnabled": "ADDOM can delegate work to the roles below.",
-        "delegationDisabled": "Roles stay available to configure while delegation is off.",
-        "profile": "Capacity",
-        "profileDescription": "Sets sensible limits for parallel and nested agents.",
-        "advanced": "Advanced limits",
-        "advancedSummary": "{{count}} active · depth {{depth}}",
-        "fanoutConfirmationThreshold": "Ask before launching more than",
-        "agentsUnit": "agents",
-        "providerOverrides": "Provider overrides",
-        "noProviderOverrides": "No provider-specific limits.",
-        "addProviderOverride": "Add provider override…",
-        "removeOverride": "Remove",
-        "discard": "Discard",
-        "saveChanges": "Save changes",
-        "isolationDescription": "Agent file changes stay isolated until the orchestrator integrates them.",
+        "title": "エージェント設定",
+        "description": "保存済みの役割を変更せずに、委任と実行能力を制御します。",
+        "enabled": "エージェントを有効にする",
+        "disabled": "エージェントへの委任は無効です。",
+        "delegation": "エージェントへの委任",
+        "delegationEnabled": "アシスタントはタスクをエージェントに任せられます。",
+        "delegationDisabled": "委任が無効でも、役割の設定は引き続き行えます。",
+        "advanced": "詳細な上限設定",
+        "fanoutConfirmationThreshold": "この数を超える起動の前に確認",
+        "agentsUnit": "エージェント",
+        "providerOverrides": "プロバイダー別の設定",
+        "noProviderOverrides": "プロバイダー固有の上限はありません。",
+        "removeOverride": "削除",
+        "discard": "破棄",
+        "saveChanges": "変更を保存",
+        "isolationDescription": "エージェントによるファイル変更は、アシスタントが確認して適用するまで分けて保持されます。",
         "limits": {
-          "maxLiveAgents": "Active at once",
-          "maxDepth": "Nesting depth",
-          "maxDescendants": "Agents per run",
-          "maxTotalTokens": "Token budget",
-          "maxCostUsd": "Cost budget",
-          "maxDurationMs": "Time budget"
-        }
-      }
+          "maxDepth": "入れ子の深さ",
+          "maxDescendants": "リクエストあたりのエージェント数",
+          "maxCostUsd": "ターンごとの費用の上限"
+        },
+        "units": {
+          "agents": "エージェント",
+          "levels": "レベル",
+          "usd": "米ドル"
+        },
+        "writeAccess": "エージェントによるファイル変更を許可",
+        "writeAccessDescription": "どのタスクでファイルを変更できるかはアシスタントが決め、エージェントの変更は適用する前に確認します。",
+        "subagentStep": "タスクあたりのサブエージェント数",
+        "subagentStepDescription": "1 つのタスクでエージェントが起動できるサブエージェントの数です。",
+        "subagentSteps": {
+          "off": "オフ",
+          "plus_1": "+1",
+          "plus_2": "+2",
+          "plus_4": "+4",
+          "plus_8": "+8",
+          "plus_16": "+16",
+          "very_high": "非常に多い"
+        },
+        "agentsPerRequestDescription": "アシスタントが 1 回のリクエストで依頼できるエージェントの数です。サブエージェントでさらに増やせます。",
+        "subagentsEnabled": "エージェントによるサブエージェントの起動を許可",
+        "subagentsEnabledDescription": "エージェントが作業の一部をサブエージェントに任せられます。",
+        "liveAgents": "同時に動くエージェント数",
+        "liveAgentsDescription": "同時に作業できるエージェントの数です（サブエージェントを含む）。",
+        "localModels": {
+          "label": "同時に使うローカルモデル",
+          "description": "Ollama と LM Studio のエージェントと、ローカルのチャット応答が対象です。超えた分は順番を待つので、コンピューターが重くなりません。",
+          "noLimit": "制限なし",
+          "agents": "うちエージェント",
+          "subagents": "うちサブエージェント",
+          "splitHint": "これらは「{{total}}」を分けるだけで、増やすことはありません。",
+          "onlyTotal": "合計のみ"
+        },
+        "askBeforeDelegating": "委任する前に確認",
+        "askBeforeDelegatingDescription": "アシスタントはエージェントを開始する前に確認します。",
+        "addOverrideShort": "追加…",
+        "providerOverrideDescription": "このプロバイダーで同時に動くエージェント数。"
+      },
+      "backToAgents": "エージェントに戻る",
+      "backToRoles": "役割一覧に戻る"
     },
     "openRouterCatalogVisibility": {
       "title": "OpenRouter カタログの可視性",
       "description": "どの OpenRouter ファミリとルートを chat および [[canon:moa]] ブラウズ画面に表示するかを制御します。",
-      "notAvailable": "OpenRouter は、現在の provider マニフェストでは使用できません。",
+      "notAvailable": "OpenRouter は、現在のプロバイダーマニフェストでは使用できません。",
       "loading": "OpenRouter カタログを読み込み中...",
       "browsingVisibility": "OpenRouter ブラウジングの可視性",
-      "browsingVisibilityDescription": "明示的なカスタム ルート サポートを削除せずに、provider ファミリまたは個々のルートを参照から非表示にします。",
+      "browsingVisibilityDescription": "明示的なカスタム ルート サポートを削除せずに、プロバイダーファミリまたは個々のルートを参照から非表示にします。",
       "counts": {
         "filtered": "{{shown}} が表示され、{{enabled}} が有効になります",
         "default": "{{enabled}} / {{total}} 有効"
@@ -503,7 +666,7 @@
       "clearSearch": "検索をクリア",
       "namespaceRow": {
         "collapse": "名前空間を折りたたむ",
-        "expand": "名前空間を拡張する",
+        "expand": "名前空間を展開",
         "filteredCount": "{{shown}}/{{total}}を表示",
         "enabledCount": "{{enabled}}/{{total}} 有効",
         "visibilityAriaLabel": "{{label}} 名前空間の可視性"
@@ -511,108 +674,35 @@
       "modelRow": {
         "visibilityAriaLabel": "{{label}}の可視性"
       },
-      "inlineTitle": "Catalog visibility",
-      "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-      "showInlineAction": "Manage visibility",
-      "hideInlineAction": "Hide controls"
+      "inlineTitle": "カタログの表示設定",
+      "inlineDescription": "OpenRouter の名前空間やルートを一覧から隠せます。ルートの直接入力は引き続き可能です。",
+      "showInlineAction": "表示設定を管理",
+      "hideInlineAction": "設定を隠す",
+      "backToCatalog": "OpenRouter カタログに戻る",
+      "backToProviders": "プロバイダーに戻る",
+      "catalogTitle": "OpenRouter カタログ",
+      "rulesTitle": "ルール"
     },
     "dataReset": {
       "title": "データのリセットとクリーンアップ",
-      "description": "thread バックアップのエクスポート、保存された履歴のクリア、ローカル ADDOM データのリセットを行います。",
-      "migrationTitle": "アクティブな Thread の移行",
-      "migrationDescription": "アクティブな chat をポータブル JSON バックアップに直接エクスポートするか、履歴をローカルに復元します。",
-      "exportCurrentThread": "Export Current Conversation",
-      "restoreFromJson": "JSONから復元",
+      "description": "スレッド バックアップのエクスポート、保存された履歴のクリア、ローカル ADDOM データのリセットを行います。",
+      "migrationTitle": "会話のエクスポートとインポート",
+      "migrationDescription": "開いている会話をファイルに保存するか、以前に保存した会話をインポートします。",
+      "exportNotice": "エクスポートには出典と帰属情報が残ります。各プロバイダーの規約の範囲内でご利用ください。",
       "noActiveConversation": "エクスポートするアクティブな会話が選択されていません。",
       "localProfileResetTitle": "ローカルプロファイルのリセット",
-      "localProfileResetDescription": "保存済みの provider key を削除するか、ADDOM のローカル プロファイルを完全にリセットします。完全にリセットすると、ローカル履歴、キャッシュ済みの models、添付ファイル、保存済みの settings が削除され、その後 app が再起動します。",
-      "profile": "プロフィール：",
-      "providers": "Providers:",
-      "providersStored": "{{count}} 格納",
-      "memoryIndex": "Memory インデックス:",
-      "indexed": "インデックス付き",
-      "empty": "空の",
-      "settings": "設定：",
-      "present": "現在",
-      "attachments": "添付ファイル:",
-      "cached": "キャッシュされた",
-      "modelCache": "Model キャッシュ:",
-      "mounted": "取り付け済み",
-      "providerBudget": {
-        "title": "アダプティブ Provider 予算",
-        "description": "学習した provider 予算状態を検査し、生の provider ヘッダーや資格情報 ID を公開することなく、古い適応型予算履歴を削除します。",
-        "refresh": "リフレッシュ",
-        "total": "{{count}} を学習しました",
-        "active": "{{count}} アクティブ",
-        "stale": "{{count}} が古い",
-        "expired": "{{count}} の有効期限が切れました",
-        "pruneEligible": "{{count}} クリーンアップ対応",
-        "lastObserved": "最後に観測された: {{value}}",
-        "lastResolved": "最終解決: {{value}}",
-        "emptyState": "このプロファイルに対して学習された provider 予算プロファイルはまだ記録されていません。",
-        "cleanupAction": "学習した予算をクリーンアップする",
-        "resetAction": "学習した予算をリセットする",
-        "never": "一度もない",
-        "recent": "最近の"
-      },
-      "spillover": {
-        "title": "ツール結果の波及",
-        "description": "生の出力本体を公開せずに、永続化されたツール結果のスピルオーバー ストレージを検査し、期限切れのエントリを削除し、スピルオーバー ルートをクリアします。",
-        "refresh": "リフレッシュ",
-        "files": "{{count}} ファイル",
-        "zeroBytes": "0B",
-        "bytesValue": "{{count}} {{unit}}",
-        "retentionValue": "{{files}} ファイル / {{bytes}} / {{days}} 日",
-        "sessionCleanupAt": "このセッションのクリーンアップ: {{value}}",
-        "sessionCleanupResult": "このセッションのクリーンアップにより、{{files}} ファイル / {{bytes}} が削除されました。",
-        "sessionEmptyState": "このアプリセッションではまだ波及クリーンアップが実行されていません。",
-        "emptyState": "現在、このプロファイルには永続化されたツール結果の波及ファイルは存在しません。",
-        "cleanupAction": "プルーンの波及",
-        "resetAction": "明確なスピルオーバー",
-        "rootPath": "スピルオーバールート: {{path}}",
-        "states": {
-          "none": "セッションクリーンアップ状態なし",
-          "sessionNone": "このセッションではクリーンアップは実行されません",
-          "pruned": "剪定済み",
-          "prunedWithFailures": "失敗を伴う剪定",
-          "retentionExceeded": "保持期間を超過しました",
-          "prunedRetentionExceeded": "剪定されたが、保持率は依然として超過している",
-          "failed": "クリーンアップに失敗しました",
-          "cleared": "クリア済み"
-        }
-      },
+      "localProfileResetDescription": "ADDOM のローカル履歴、保存したプロバイダーのキー、キャッシュしたモデル、添付ファイル、設定を削除してアプリを再起動します。",
       "deleteSavedApiKeys": "保存された API キーを削除します",
-      "resetLocalProfileAndRestart": "ローカルプロファイルをリセットして再起動します",
-      "importFallbackTitle": "輸入済み Thread",
+      "importFallbackTitle": "インポートした会話",
       "dialogs": {
         "deleteApiKeys": {
           "title": "API Keysを削除",
           "message": "保存されているすべての API キーをこのデバイスから今すぐ削除しますか？会話、memory、artifacts、設定は残ります。これを元に戻すことはできません。",
           "confirm": "API Keysを削除"
         },
-        "cleanupProviderBudgets": {
-          "title": "学習した予算をクリーンアップする",
-          "message": "無効な、または長期間使用されていない期限切れの学習済み provider 予算プロファイルを削除しますか？最近のアクティブなプロファイルは残ります。",
-          "confirm": "掃除"
-        },
-        "resetProviderBudgets": {
-          "title": "学習した予算をリセットする",
-          "message": "学習したすべての provider 予算プロファイルをこのプロファイルから削除しますか？これにより、新しい観測が記録されるまで、適応バジェット履歴が削除されます。",
-          "confirm": "予算をリセットする"
-        },
-        "cleanupToolResultSpillover": {
-          "title": "プルーンのこぼれ",
-          "message": "期限切れまたは予算超過のツール結果の余剰ファイルをこのプロファイルから削除しますか？現在の保持ポリシーで必要な最近の波及効果は残ります。",
-          "confirm": "プルーンのこぼれ"
-        },
-        "resetToolResultSpillover": {
-          "title": "クリアスピルオーバー",
-          "message": "永続化されたツール結果の波及ファイルをすべてこのプロファイルから削除しますか？これによって保持ポリシーは変更されず、元に戻すことはできません。",
-          "confirm": "クリアスピルオーバー"
-        },
         "deleteAllLocalData": {
           "title": "すべてのローカル データを削除する",
-          "message": "このプロファイルの ADDOM ローカル データをすべて削除して再起動しますか。これにより API keys、会話、Memory のログ、Artifacts、プロジェクト セッション、キャッシュされた添付ファイル、ローカル model キャッシュ、settings が削除されます。必要なものは先にエクスポートしてください。これは元に戻せません。",
+          "message": "このプロファイルの ADDOM ローカル データをすべて削除して再起動しますか。これにより API keys、会話、Memory のログ、Artifacts、プロジェクト セッション、キャッシュされた添付ファイル、ローカルモデルキャッシュ、設定が削除されます。必要なものは先にエクスポートしてください。これは元に戻せません。",
           "confirm": "削除して再起動する"
         }
       },
@@ -620,51 +710,22 @@
         "deleteFailed": {
           "title": "削除に失敗しました"
         },
-        "refreshFailed": {
-          "title": "更新に失敗しました",
-          "providerBudgetDefaultMessage": "学習した provider 予算概要を更新できません。",
-          "spilloverDefaultMessage": "ツール結果の波及概要を更新できません。"
-        },
         "localDataApiUnavailable": "ローカル データ API は使用できません。",
         "apiKeysDeleted": {
           "title": "API Keys 削除されました",
           "message": "保存されている API キーがこのデバイスから削除されました。"
         },
         "deleteApiKeysFailed": "API キーの削除に失敗しました: {{message}}",
-        "refreshProviderBudgetFailed": "学習した provider 予算を更新できませんでした: {{message}}",
-        "refreshToolResultSpilloverFailed": "ツール結果の波及の更新に失敗しました: {{message}}",
-        "providerBudgetCleanupComplete": {
-          "title": "クリーンアップが完了しました",
-          "message": "{{count}} が学習した予算プロファイルを削除しました。"
-        },
-        "providerBudgetCleanupFailed": "学習した provider 予算のクリーンアップに失敗しました: {{message}}",
-        "toolResultSpilloverCleanupComplete": {
-          "title": "プルーン完了",
-          "message": "{{count}} のスピルオーバー ファイルを削除しました。"
-        },
-        "toolResultSpilloverCleanupFailed": "ツール結果の波及を除去できませんでした: {{message}}",
         "resetFailed": {
           "title": "リセット失敗"
         },
         "deleteLocalDataFailed": "ローカル データの削除に失敗しました: {{message}}",
-        "providerBudgetResetComplete": {
-          "title": "リセット完了",
-          "message": "{{count}} が学習した予算プロファイルを削除しました。"
-        },
-        "providerBudgetResetFailed": "学習した provider 予算をリセットできませんでした: {{message}}",
-        "toolResultSpilloverResetComplete": {
-          "title": "スピルオーバーのクリア",
-          "message": "{{count}} のスピルオーバー ファイルを削除しました。"
-        },
-        "toolResultSpilloverResetFailed": "ツール結果の波及をクリアできませんでした: {{message}}",
         "exportComplete": {
-          "title": "エクスポートが完了しました",
-          "copiedMessage": "Thread がエクスポートされました。 JSON がクリップボードにコピーされ、ダウンロードが開始されました。",
-          "downloadMessage": "Thread エクスポートが作成され、ダウンロードが開始されました。"
+          "title": "エクスポートが完了しました"
         },
         "exportFailed": {
           "title": "エクスポートに失敗しました",
-          "message": "thread のエクスポートに失敗しました: {{message}}"
+          "message": "スレッド のエクスポートに失敗しました: {{message}}"
         },
         "invalidJson": {
           "title": "無効なJSON",
@@ -672,18 +733,26 @@
         },
         "importComplete": {
           "title": "インポートが完了しました",
-          "messageOne": "thread 「{{title}}」を {{count}} イベントとともにインポートしました。",
-          "messageOther": "thread 「{{title}}」を {{count}} イベントとともにインポートしました。"
+          "messageOne": "スレッド 「{{title}}」を {{count}} イベントとともにインポートしました。",
+          "messageOther": "スレッド 「{{title}}」を {{count}} イベントとともにインポートしました。"
         },
         "importFailed": {
           "title": "インポートに失敗しました",
-          "message": "thread のインポートに失敗しました: {{message}}"
+          "message": "スレッド のインポートに失敗しました: {{message}}"
+        },
+        "projectRequired": {
+          "message": "アクティブなプロジェクトが選択されていません",
+          "title": "プロジェクトが必要"
+        },
+        "threadRequired": {
+          "message": "アクティブなスレッドが選択されていません。",
+          "title": "スレッドが必要"
         }
       },
       "exportPreflight": {
         "kicker": "プリフライトのエクスポート",
         "title": "輸出前のコンプライアンスのリマインダー",
-        "description": "Thread エクスポートは移植可能です。禁止されている蒸留、ベンチマーク収集、または provider ポリシー バイパス ワークフローにはエクスポートを使用しないでください。",
+        "description": "スレッド エクスポートは移植可能です。禁止されている蒸留、ベンチマーク収集、またはプロバイダーポリシー バイパス ワークフローにはエクスポートを使用しないでください。",
         "preserveCitationsLabel": "エクスポート時に引用と帰属のメタデータを保持する",
         "preserveCitationsHint": "出典が重要な用語を含む providers/models に推奨されます。",
         "strictConfirmLabel": "このエクスポートが、このセッションの条件に準拠したワークフローのためのものであることを確認します。",
@@ -692,18 +761,21 @@
         "continueExport": "エクスポートを続行"
       },
       "importThread": {
-        "kicker": "Thread インポート",
-        "title": "thread JSON をインポート",
-        "description": "以前にエクスポートした thread ペイロードを貼り付けて、アクティブなプロジェクトにインポートします。",
-        "fieldLabel": "Thread エクスポート JSON",
+        "kicker": "スレッド インポート",
+        "title": "会話をインポート",
+        "description": "ADDOM からエクスポートしたファイルを選択するか、その内容を貼り付けます。会話はアクティブなプロジェクトに追加されます。",
+        "fieldLabel": "ファイルの内容",
         "placeholder": "{\"thread\": {...}, \"events\": [...]}",
         "importing": "インポート中...",
-        "confirm": "Threadをインポート"
-      }
+        "confirm": "会話をインポート"
+      },
+      "deleteApiKeysDescription": "このデバイスに保存した API キーをすべて削除します。チャット、記憶、成果物、設定は保持されます。",
+      "deleteShort": "キーを削除",
+      "exportShort": "エクスポート",
+      "importShort": "インポート…",
+      "resetShort": "リセットして再起動"
     },
     "updates": {
-      "title": "アップデート",
-      "description": "ADDOM は起動時に自動的にアップデートをチェックします。アップデートをいつダウンロードしてインストールするかを制御します。",
       "status": {
         "upToDate": "最新の",
         "unavailable": "このビルドではアップデートを利用できません。",
@@ -721,7 +793,8 @@
       "actions": {
         "checkForUpdates": "アップデートをチェックする",
         "download": "v{{version}}をダウンロード",
-        "restartAndInstall": "再起動とインストール"
+        "restartAndInstall": "再起動とインストール",
+        "retryDownload": "ダウンロードを再試行"
       },
       "sidebar": {
         "labels": {
@@ -736,41 +809,48 @@
       }
     },
     "about": {
-      "title": "について",
-      "tagline": "ローカルファーストのAIコーディングアシスタント | BYOK |テレメトリーなし",
-      "copyright": "Copyright (c) 2026 ADDOM contributors.",
-      "licenseLineOne": "MITライセンスの下で提供されています。",
-      "licenseLineTwo": "詳細は LICENSE をご覧ください。",
+      "title": "バージョン情報",
+      "tagline": "ローカルファーストの AI コーディングワークスペース · 自分のキーまたはアカウント · 開発者によるテレメトリーなし",
+      "copyright": "著作権 (c) 2026 JosPMSilva。",
+      "licenseLineOne": "Mozilla Public License 2.0 (MPL-2.0) の下で提供されています。",
+      "feedback": "フィードバック",
+      "feedbackDescription": "バグや不適切な AI の返信を GitHub で報告できます。報告は公開されるため、個人情報は書かないでください。",
+      "reportProblem": "問題を報告",
+      "projectLicense": "プロジェクトのライセンス",
+      "correspondingSource": "対応するソースコード",
       "openSourceNotices": "オープンソースの通知",
       "thirdPartyInventory": "サードパーティの在庫",
       "openLegalDocumentError": "法的文書を開けません。",
-      "legalDocumentsUnavailable": "法的文書が利用できません: {{error}}"
+      "legalDocumentsUnavailable": "法的文書が利用できません: {{error}}",
+      "license": "ライセンス",
+      "thirdParty": "サードパーティ製ソフトウェア",
+      "thirdPartyDescription": "通知とオープンソースコンポーネントの完全な一覧。"
     },
     "openAiKnowledgeBase": {
-      "title": "Project knowledge",
-      "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+      "title": "プロジェクトナレッジ",
+      "description": "OpenAI のホスト型検索に使用する、プロジェクト単位のファイルです。アップロードは明示的に行い、ここで追加したファイルは通常のチャット添付とは別に管理されます。",
       "notices": {
-        "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-        "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-        "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+        "addApiKey": "プロジェクトナレッジのファイルをアップロードするには、OpenAI API キーを追加してください。",
+        "accountModeUnsupported": "プロジェクトナレッジは現在 OpenAI API キーによるアクセスが必要です。このパネルを使用するには、プロバイダーを API キーモードに切り替えてください。",
+        "projectRequired": "まずプロジェクトを開いてください。プロジェクトナレッジは、現在のプロジェクトに限定されます。"
       },
       "projectScope": "プロジェクトの範囲",
       "noActiveProjectSelected": "アクティブなプロジェクトが選択されていません",
-      "filesLabel": "Uploaded files",
+      "filesLabel": "アップロード済みファイル",
       "storeLabel": "店：",
       "quickSetup": "クイックセットアップ",
-      "ready": "Ready",
-      "actionNeeded": "Action needed",
+      "ready": "準備ができて",
+      "actionNeeded": "対応が必要",
       "nextStepLabel": "次のステップ:",
       "nextStep": {
         "addApiKey": "OpenAI API key を追加します。",
-        "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
+        "switchBackToApiKey": "OpenAI を API キーモードに切り替えてください。プロジェクトナレッジは現在 API キーによるアクセスが必要です。",
         "openProjectWorkspace": "プロジェクト workspace を開きます。",
         "uploadFiles": "検索可能にしたいファイルをアップロードします。",
-        "createVectorStore": "Prepare project knowledge storage.",
-        "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-        "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-        "readyForRetrieval": "Project knowledge is ready for retrieval."
+        "createVectorStore": "プロジェクトナレッジの保存領域を準備してください。",
+        "attachPendingOne": "アップロード済みの {{count}} ファイルをプロジェクトナレッジに追加してください。",
+        "attachPendingOther": "アップロード済みの {{count}} ファイルをプロジェクトナレッジに追加してください。",
+        "readyForRetrieval": "プロジェクトナレッジの検索準備ができています。"
       },
       "quickFacts": {
         "key": "鍵：",
@@ -778,62 +858,78 @@
         "missing": "ない",
         "access": "アクセス：",
         "account": "アカウント",
-        "apiKey": "API key",
+        "apiKey": "API キー",
         "project": "プロジェクト：",
         "active": "アクティブ",
         "uploads": "アップロード:",
         "attached": "添付："
       },
       "actions": {
-        "refresh": "リフレッシュ",
-        "uploadFiles": "Upload files",
-        "reuseVectorStore": "Refresh project knowledge",
-        "createVectorStore": "Prepare project knowledge",
-        "attachFiles": "Attach files",
-        "attachFilesWithCount": "Attach files ({{count}})",
-        "deleteVectorStore": "Reset project knowledge",
-        "remove": "取り除く"
+        "refresh": "更新",
+        "uploadFiles": "ファイルをアップロード",
+        "reuseVectorStore": "プロジェクトナレッジを更新",
+        "createVectorStore": "プロジェクトナレッジを準備",
+        "attachFiles": "ファイルを添付する",
+        "attachFilesWithCount": "ファイルを追加（{{count}}）",
+        "deleteVectorStore": "プロジェクトナレッジをリセット",
+        "remove": "削除"
       },
-      "uploadedFilesTitle": "Uploaded files",
-      "pendingAttachLabel": "Needs attach",
-      "emptyFiles": "No project knowledge files uploaded yet.",
+      "uploadedFilesTitle": "アップロード済みファイル",
+      "pendingAttachLabel": "追加が必要",
+      "emptyFiles": "プロジェクトナレッジのファイルはまだアップロードされていません。",
       "fileState": {
         "attached": "添付",
-        "uploadedOnly": "Uploaded only"
+        "uploadedOnly": "アップロードのみ完了"
       },
-      "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly.",
-      "attachedFilesLabel": "Attached files"
+      "footerNotice": "ここで追加したファイルはプロジェクト検索用に保存されます。通常のチャット添付は、明示的にプロジェクトナレッジに追加しない限りローカルに保持されます。",
+      "attachedFilesLabel": "追加済みファイル",
+      "feedback": {
+        "unavailableTitle": "プロジェクトナレッジを利用できません",
+        "apisUnavailable": "プロジェクトナレッジのAPIを利用できません。",
+        "uploadUnavailable": "プロジェクトナレッジのファイルアップロードAPIを利用できません。",
+        "failedTitle": "プロジェクトナレッジの処理に失敗しました",
+        "refreshFailed": "プロジェクトナレッジの更新に失敗しました：{{error}}",
+        "prepareFailed": "プロジェクトナレッジの準備に失敗しました：{{error}}",
+        "uploadFailed": "プロジェクトナレッジのファイルのアップロードに失敗しました：{{error}}",
+        "attachFailed": "プロジェクトナレッジへのファイルの追加に失敗しました：{{error}}",
+        "removeFailed": "プロジェクトナレッジのファイルの削除に失敗しました：{{error}}",
+        "resetFailed": "プロジェクトナレッジのリセットに失敗しました：{{error}}",
+        "noFilesTitle": "ファイルがありません",
+        "removeTitle": "プロジェクトナレッジのファイルを削除",
+        "removeMessage": "このファイルをOpenAIのストレージから削除し、プロジェクトナレッジからも削除しますか？\n\nこのファイルはプロジェクト検索の対象からも除外されます。",
+        "removeConfirm": "ファイルを削除",
+        "resetMessage": "このプロジェクトのプロジェクトナレッジをリセットしますか？\n\nアップロードしたファイルは、個別に削除しない限りOpenAIのストレージに残ります。"
+      }
     },
     "terminal": {
-      "title": "Terminal",
-      "description": "アプリ全体のタイポグラフィを変えずに、控えめな端末の既定値を維持します。",
+      "title": "ターミナル",
+      "description": "ターミナルの外観と開始フォルダーを選びます。",
       "fontSizeLabel": "フォントサイズ",
-      "fontSizeDescription": "新規およびアクティブな端末で使う xterm の基本フォントサイズです。",
+      "fontSizeDescription": "新規および開いているターミナルの文字サイズです。",
       "fontFamilyLabel": "フォントファミリー",
-      "fontFamilyDescription": "xterm が使う端末フォントを選択します。",
-      "scrollbackLabel": "スクロールバック行数",
-      "scrollbackDescription": "xterm がメモリに保持する端末履歴の量です。",
+      "fontFamilyDescription": "ターミナルで使用するフォントです。",
+      "scrollbackLabel": "保存する出力行数",
+      "scrollbackDescription": "さかのぼって表示するために保持する出力行数です。",
       "scrollbackHint": "行",
       "defaultShellLabel": "既定のシェル",
       "defaultShellDescription": "新しい端末が特定のシェルを要求しない場合に使われる既定のシェルです。",
-      "defaultCwdBehaviorLabel": "既定の cwd 動作",
-      "defaultCwdBehaviorDescription": "明示的な cwd が指定されていないときに、新しい端末をどこから開始するかを選びます。",
+      "defaultCwdBehaviorLabel": "開始フォルダー",
+      "defaultCwdBehaviorDescription": "フォルダーが指定されていない場合に新しいターミナルを開始する場所です。",
       "copyOnSelectionLabel": "選択時にコピー",
       "copyOnSelectionDescription": "テキストを選択した直後に端末の選択内容をクリップボードへコピーします。",
       "pasteConfirmationLabel": "大きな貼り付けの確認",
       "pasteConfirmationDescription": "複数行の貼り付けがこの行数に達したら確認を求めます。",
-      "zeroDisablesHint": "0 で確認を無効化",
       "cwdBehavior": {
         "project_root": "プロジェクトルート",
         "editor_folder": "エディタフォルダー",
-        "session_cwd": "現在のセッション cwd"
+        "session_cwd": "現在のターミナルのフォルダー"
       },
       "fontFamilyOptions": {
         "geist_mono": "Geist Mono",
         "jetbrains_mono": "JetBrains Mono",
         "fira_code": "Fira Code",
         "cascadia_code": "Cascadia Code",
-        "system_mono": "System monospace"
+        "system_mono": "システムの等幅フォント"
       },
       "shellOptions": {
         "default": "システム既定",
@@ -845,108 +941,312 @@
         "git_bash": "Git Bash",
         "wsl": "WSL"
       },
-      "advancedDetailsTitle": "Terminal history and paste safety"
+      "advancedDetailsTitle": "ターミナル履歴と貼り付けの安全性",
+      "zeroTurnsOff": "0 でオフになります。"
     },
     "appearanceMode": {
-      "description": "Choose a light or dark interface, or follow your system setting.",
-      "mode": "Color theme",
-      "modeDescription": "Updates the entire app, including editors and terminals.",
-      "selected": "Selected {{name}}",
-      "systemResolved": "System currently uses {{name}}.",
+      "description": "ライトまたはダークの画面を選択するか、システム設定に合わせます。",
+      "mode": "カラーテーマ",
+      "modeDescription": "エディターとターミナルを含むアプリ全体に適用します。",
+      "systemResolved": "システムは現在 {{name}} を使用しています。",
+      "scheduledResolved": "現在は{{name}}です。",
+      "schedule": {
+        "label": "スケジュール",
+        "description": "この時間帯はライト、それ以外はダークになります。時刻はコンピューターの時計に従います。",
+        "lightAt": "ライトの開始",
+        "darkAt": "ダークの開始"
+      },
       "modes": {
-        "dark": "Dark",
-        "light": "Light",
-        "system": "System"
+        "dark": "ダーク",
+        "light": "ライト",
+        "system": "システム",
+        "scheduled": "スケジュール"
+      },
+      "contrast": {
+        "label": "コントラスト",
+        "description": "ソフトはパネル間の差を小さくします。高は境界線と補助テキストを強調します。",
+        "options": {
+          "soft": "ソフト",
+          "standard": "標準",
+          "high": "高"
+        }
       }
     },
     "backgroundTone": {
-      "darkOnly": "Workspace tones are available when the resolved theme is Dark.",
-      "description": "Choose a gray workspace tone. Graphite matches the current ADDOM default.",
-      "tone": "Workspace tone",
-      "toneDescription": "Shifts the shared surface, panel, and border stack together.",
-      "selected": "Selected {{name}}",
+      "perModeDescription": "ワークスペースの色調を選択します。ダークとライトはそれぞれ個別に記憶されます。既定値は {{name}} です。",
+      "tone": "ワークスペースの色調",
+      "darkTone": "ダークテーマの色調",
+      "lightTone": "ライトテーマの色調",
+      "toneDescription": "共通の背景、パネル、枠線の色をまとめて変更します。",
       "tones": {
-        "obsidian": "Obsidian",
-        "charcoal": "Charcoal",
-        "graphite": "Graphite",
-        "slate": "Slate",
-        "ash": "Ash"
+        "obsidian": "オブシディアン",
+        "charcoal": "チャコール",
+        "graphite": "グラファイト",
+        "slate": "スレート",
+        "ash": "アッシュ",
+        "smoke": "スモーク",
+        "porcelain": "ポーセリン",
+        "paper": "ペーパー",
+        "linen": "リネン",
+        "mist": "ミスト",
+        "stone": "ストーン",
+        "pebble": "ペブル"
       }
+    },
+    "accent": {
+      "description": "選択範囲、フォーカスリング、アクティブなタブ、主要ボタンの色です。どの色でも文字の読みやすさを保ちます。",
+      "label": "アクセントカラー",
+      "hue": "色相",
+      "options": {
+        "neutral": "ニュートラル",
+        "sage": "セージ",
+        "amber": "アンバー",
+        "clay": "クレイ",
+        "iris": "アイリス",
+        "teal": "ティール",
+        "custom": "カスタム"
+      }
+    },
+    "syntaxScheme": {
+      "description": "チャットとエディターのコードの色です。「テーマに合わせる」はテーマ、色調、アクセントに従います。",
+      "label": "配色",
+      "hint": "どの配色も背景に対してコードを読みやすく保ちます。",
+      "schemes": {
+        "matched": "テーマに合わせる",
+        "github": "GitHub",
+        "one": "Atom One"
+      }
+    },
+    "fonts": {
+      "description": "「システム」は OS のフォントを使います。フォントがない場合は次の候補が使われます。",
+      "uiLabel": "インターフェイスのフォント",
+      "uiHint": "チャット、サイドバー、メニュー、設定。既定はシステム フォント（Windows では Segoe UI）です。",
+      "codeLabel": "コードのフォント",
+      "codeHint": "エディター、およびチャット内のコードブロック、インラインコード、コマンド。",
+      "default": "既定",
+      "system": "システム"
+    },
+    "customColors": {
+      "description": "個別の色を細かく調整します。カスタムカラーは色調・アクセント・コントラストより優先されるため、コントラストの表示を確認してください。",
+      "toneColors": "{{tone}} の色",
+      "toneHint": "トーンごとにカスタムカラーを保存します。別のトーンを選ぶと、そのトーンの色を編集できます。",
+      "customized": "{count, plural, other {# 色をカスタマイズ}}",
+      "keys": {
+        "surface": "背景",
+        "surfacePanel": "パネル",
+        "surfaceTopBar": "トップバー",
+        "surfaceHeader": "ヘッダー",
+        "surfaceSidebar": "プロジェクト一覧",
+        "surfaceSidePanel": "サイドパネル",
+        "surfaceBorder": "境界線",
+        "textPrimary": "メインのテキスト",
+        "textSecondary": "補助テキスト",
+        "textMuted": "控えめなテキスト",
+        "accent": "アクセント",
+        "success": "成功",
+        "warning": "警告",
+        "danger": "危険"
+      },
+      "contrastHint": "コントラスト比。4.5:1 以上なら文字が読みやすい水準です (WCAG AA)。",
+      "contrastPass": "読みやすい {{ratio}}:1",
+      "contrastLow": "低い {{ratio}}:1",
+      "resetColor": "リセット",
+      "resetAll": "すべてのカスタムカラーをリセット",
+      "undo": "元に戻す",
+      "unreadable": "この色では文字が読みにくくなる（3:1 未満）ため、適用も保存もされません。",
+      "adjustedDark": "ダークテーマで文字が読みやすいよう {{color}} に暗くしました。",
+      "adjustedLight": "ライトテーマで文字が読みやすいよう {{color}} に明るくしました。",
+      "themeFile": "テーマファイル",
+      "themeFileDescription": "色調、アクセント、コントラスト、コードの色、カスタムカラーを保存して共有・復元できます。ライト/ダークの設定は含まれません。",
+      "export": "テーマを書き出す…",
+      "import": "テーマを読み込む…",
+      "exportDialogTitle": "ADDOM テーマを書き出す",
+      "importDialogTitle": "ADDOM テーマを読み込む",
+      "exported": "{{path}} に保存しました",
+      "imported": "{{name}} を適用しました",
+      "errors": {
+        "invalid_json": "このファイルは有効な JSON ではありません。",
+        "not_a_theme": "このファイルは ADDOM のテーマではありません。",
+        "unsupported_version": "このテーマは新しいバージョンの ADDOM で作成されています。",
+        "too_large": "このファイルはテーマとしては大きすぎます。",
+        "write_failed": "その場所にテーマを保存できませんでした。別の場所を選んでもう一度お試しください。",
+        "read_failed": "このファイルを読み取れませんでした。ファイルがまだ存在するか確認して、もう一度お試しください。",
+        "unreadable": "このテーマのカスタムカラーでは文字が読みにくくなるため、適用しませんでした。",
+        "failed": "このファイルをテーマとして使用できませんでした。"
+      },
+      "done": "完了",
+      "edit": "色を編集"
+    },
+    "autoCompact": {
+      "placeholder": "既定",
+      "unit": "トークン",
+      "invalid": "4k～2m のトークン数（例：300k）を入力するか、既定にするには空欄にしてください。",
+      "saveFailed": "保存できませんでした。もう一度お試しください。",
+      "windowUnknown": "このモデルのコンテキストウィンドウが不明なため、トークン数で指定してください。",
+      "defaultWindow": "既定：約 {{tokens}} トークンで圧縮し、応答の余裕を残します。",
+      "defaultWindowOnly": "既定：モデルのコンテキストウィンドウ全体。",
+      "defaultPriceStep": "既定：約 {{tokens}} トークン（上位の料金帯に入る前）。",
+      "customHint": "会話がこのサイズに達すると、古いメッセージが要約されます。",
+      "aboveWindow": "{{model}} は遅くとも {{max}} トークンで圧縮するため、この値ではそこで圧縮します。",
+      "sliderLabel": "{{provider}}：コンテキストウィンドウのこの割合で圧縮",
+      "reset": "既定に戻す",
+      "windowSize": "{{model}} のコンテキストウィンドウは {{window}} トークンです。"
+    },
+    "browser": {
+      "title": "ブラウザ",
+      "description": "サイドパネルであなたとエージェントが共有するブラウザです。",
+      "searchEngineLabel": "検索エンジン",
+      "searchEngineDescription": "アドレスバーに入力した、アドレスではない語句はここで検索されます。",
+      "keepCookiesLabel": "Cookie とサイトデータを保持",
+      "keepCookiesDescription": "スレッドごとに保持され、サインインしたままでページの保存内容も残ります。または、スレッドのブラウザを閉じると削除されます。次にスレッドのブラウザを起動したときに適用されます。",
+      "keepCookiesAlways": "常に保持",
+      "keepCookiesSession": "ブラウザを開いている間",
+      "blockedSitesLabel": "ブロックしたサイト",
+      "blockedSitesDescription": "あなたもエージェントも、これらのサイトとそのサブドメインを開けません。",
+      "blockedSitesInvalid": "example.com のようにサイトのアドレスを入力してください。",
+      "blockedSitesAdd": "ブロック",
+      "blockedSitesRemove": "{{site}} のブロックを解除",
+      "deleteDataLabel": "閲覧データ",
+      "deleteDataDescription": "すべてのスレッドの Cookie、サイトデータ、キャッシュされたファイル、ページ履歴。",
+      "deleteDataDone": "削除しました。サイトで再度サインインを求められます。",
+      "deleteData": "削除…"
     }
   },
   "settings": {
     "categories": {
       "providers": {
-        "description": "Provider connections, model availability, and project knowledge controls when advanced OpenAI hosted tools are enabled."
+        "description": "プロバイダー接続、モデルの利用状況、詳細設定で OpenAI ホスト型ツールを有効にした場合のプロジェクトナレッジ操作。"
       }
     },
     "sections": {
       "providers": {
         "apiKeys": {
-          "summary": "Save provider credentials, use the preferred OpenAI sign-in path, and inspect local provider availability."
+          "summary": "プロバイダーの認証情報を保存し、推奨される OpenAI のサインイン方法を使用して、ローカルプロバイダーの利用状況を確認します。"
         },
         "openAiKnowledgeBase": {
-          "title": "Project Knowledge",
-          "summary": "Project-scoped files for OpenAI file_search retrieval when hosted tools are enabled in advanced config."
+          "title": "プロジェクトナレッジ",
+          "summary": "詳細設定でホスト型ツールを有効にすると、プロジェクト単位のファイルを OpenAI の file_search で検索できます。"
         }
       }
     },
     "blocks": {
       "apiKeys": {
         "accessMethod": {
-          "label": "Sign in with",
-          "selectedAccount": "Using your OpenAI account.",
-          "selectedApiKey": "Using an API key."
+          "label": "サインイン方法"
         },
         "localProvider": {
-          "running": "Running - {{count}} model{{suffix}}"
-        },
-        "recommendedAccount": {
-          "title": "Recommended for OpenAI",
-          "description": "OpenAI account is the primary production sign-in path. API key mode stays available as an alternate for direct API access.",
-          "action": "Use OpenAI account"
+          "running": "稼働中 · モデル数: {{total}}"
         }
       },
       "openRouterCatalogVisibility": {
-        "inlineTitle": "Catalog visibility",
-        "inlineDescription": "Hide OpenRouter namespaces or routes from browsing without removing explicit route entry.",
-        "showInlineAction": "Manage visibility",
-        "hideInlineAction": "Hide controls"
+        "inlineTitle": "カタログの表示設定",
+        "inlineDescription": "OpenRouter の名前空間やルートを一覧から隠せます。ルートの直接入力は引き続き可能です。",
+        "showInlineAction": "表示設定を管理",
+        "hideInlineAction": "設定を隠す"
       },
       "openAiKnowledgeBase": {
-        "title": "Project knowledge",
-        "description": "Project-scoped files for OpenAI hosted retrieval. Uploads are explicit, and files added here stay separate from normal chat attachments.",
+        "title": "プロジェクトナレッジ",
+        "description": "OpenAI のホスト型検索に使用する、プロジェクト単位のファイルです。アップロードは明示的に行い、ここで追加したファイルは通常のチャット添付とは別に管理されます。",
         "notices": {
-          "addApiKey": "Add an OpenAI API key to upload project knowledge files.",
-          "accountModeUnsupported": "Project knowledge currently requires OpenAI API key access. Switch the provider to API key mode to use this panel.",
-          "projectRequired": "Open a project first. Project knowledge is scoped to the active project."
+          "addApiKey": "プロジェクトナレッジのファイルをアップロードするには、OpenAI API キーを追加してください。",
+          "accountModeUnsupported": "プロジェクトナレッジは現在 OpenAI API キーによるアクセスが必要です。このパネルを使用するには、プロバイダーを API キーモードに切り替えてください。",
+          "projectRequired": "まずプロジェクトを開いてください。プロジェクトナレッジは、現在のプロジェクトに限定されます。"
         },
-        "filesLabel": "Uploaded files",
-        "attachedFilesLabel": "Attached files",
-        "ready": "Ready",
-        "actionNeeded": "Action needed",
-        "pendingAttachLabel": "Needs attach",
+        "filesLabel": "アップロード済みファイル",
+        "attachedFilesLabel": "追加済みファイル",
+        "ready": "準備ができて",
+        "actionNeeded": "対応が必要",
+        "pendingAttachLabel": "追加が必要",
         "nextStep": {
-          "switchBackToApiKey": "Switch OpenAI to API key mode. Project knowledge currently needs API-key access.",
-          "createVectorStore": "Prepare project knowledge storage.",
-          "attachPendingOne": "Attach {{count}} uploaded file to Project knowledge.",
-          "attachPendingOther": "Attach {{count}} uploaded files to Project knowledge.",
-          "readyForRetrieval": "Project knowledge is ready for retrieval."
+          "switchBackToApiKey": "OpenAI を API キーモードに切り替えてください。プロジェクトナレッジは現在 API キーによるアクセスが必要です。",
+          "createVectorStore": "プロジェクトナレッジの保存領域を準備してください。",
+          "attachPendingOne": "アップロード済みの {{count}} ファイルをプロジェクトナレッジに追加してください。",
+          "attachPendingOther": "アップロード済みの {{count}} ファイルをプロジェクトナレッジに追加してください。",
+          "readyForRetrieval": "プロジェクトナレッジの検索準備ができています。"
         },
         "actions": {
-          "uploadFiles": "Upload files",
-          "reuseVectorStore": "Refresh project knowledge",
-          "createVectorStore": "Prepare project knowledge",
-          "attachFiles": "Attach files",
-          "attachFilesWithCount": "Attach files ({{count}})",
-          "deleteVectorStore": "Reset project knowledge"
+          "uploadFiles": "ファイルをアップロード",
+          "reuseVectorStore": "プロジェクトナレッジを更新",
+          "createVectorStore": "プロジェクトナレッジを準備",
+          "attachFiles": "ファイルを添付する",
+          "attachFilesWithCount": "ファイルを追加（{{count}}）",
+          "deleteVectorStore": "プロジェクトナレッジをリセット"
         },
-        "uploadedFilesTitle": "Uploaded files",
-        "emptyFiles": "No project knowledge files uploaded yet.",
+        "uploadedFilesTitle": "アップロード済みファイル",
+        "emptyFiles": "プロジェクトナレッジのファイルはまだアップロードされていません。",
         "fileState": {
-          "uploadedOnly": "Uploaded only"
+          "uploadedOnly": "アップロードのみ完了"
         },
-        "footerNotice": "Files added here are stored for project retrieval. Normal chat attachments stay local unless you add them to Project knowledge explicitly."
+        "footerNotice": "ここで追加したファイルはプロジェクト検索用に保存されます。通常のチャット添付は、明示的にプロジェクトナレッジに追加しない限りローカルに保持されます。"
+      }
+    }
+  },
+  "usageGuide": {
+    "title": "ADDOMの使い方",
+    "description": "プロジェクト、会話、日常の操作についての短いガイドです。",
+    "guideBlock": {
+      "sectionTitle": "利用ガイド",
+      "sectionDescription": "プロジェクト、会話、日常の操作についての短いガイドです。",
+      "openGuide": "ガイドを開く"
+    },
+    "sections": {
+      "workspace-basics": {
+        "title": "プロジェクトと会話",
+        "items": [
+          "プロジェクト一覧の上部にある + でプロジェクトフォルダーを追加し、プロジェクト横の + で会話を始めます。会話のメニューから名前の変更や削除ができます。",
+          "左上のアイコンで、チャット、エディター、成果物、メモリ、設定を切り替えます。Ctrl+Shift+P でコマンドパレットが開き、Ctrl+/ ですべてのキーボードショートカットを確認できます。"
+        ]
+      },
+      "chat-composer": {
+        "title": "メッセージとモード",
+        "items": [
+          "メッセージ入力欄の下でプロバイダー、モデル、推論の強さを選びます。作業には Execute、計画の準備には Plan、質問の検討には Thinking を使います。Plan と Thinking は読み取りや調査はできますが、プロジェクトは変更しません。",
+          "+ でファイルや画像を添付します。Enter で送信、Shift+Enter で改行します。ターンの実行中は、Enter でメッセージをそのターンに追加し、Tab で終了後の送信待ちに入れます。",
+          "/ で /compact や /shortcuts などのコマンドを、@ でプロジェクトのファイルを指定できます。"
+        ]
+      },
+      "plans-and-tasks": {
+        "title": "計画と進捗",
+        "items": [
+          "Plan モードでは、ADDOM が計画を書きます。サイドパネルで読み、修正を依頼し、「実装」で実行できます。計画はプロジェクトの .addom/plans/ に保存されます。",
+          "長い作業では、モデルがメッセージ入力欄の上にメモ付きのタスクリストを保ちます。ターンはいつでも停止でき、「入力欄で続ける」で再開できます。"
+        ]
+      },
+      "execution-and-terminal": {
+        "title": "承認とコマンド",
+        "items": [
+          "チャットのヘッダーにある「許可」で Ask、Autonomy、Full access を選びます。選択は現在のスレッドにのみ適用されます。Ask はプロジェクトの編集と安全なコマンドを実行し、危険な操作、ネットワークアクセス、プロジェクト外へのアクセスの前に確認します。Autonomy はプロジェクトのコマンドを定型の確認なしで実行します。Full access はコマンドを直接実行し、切り替え時に確認を求めます。",
+          "承認カードで正確な依頼内容を読んでから許可してください。プロジェクト外のファイルの削除や移動は、どのモードでも確認されます。",
+          "チャットのヘッダーの「パネルを表示」でサイドパネルが開きます。会話の変更、計画、メモ、コマンド、エージェントに加え、Git、ターミナル、ブラウザーのページを表示できます。「コマンド」ではコマンドの出力を確認し、停止できます。"
+        ]
+      },
+      "editor-and-reviews": {
+        "title": "ファイルとリビジョン",
+        "items": [
+          "エディターでファイルを開き、Ctrl+S で保存します。ほかで変更されていた場合は、再読み込みか上書きを選びます。",
+          "チャットのヘッダーにあるブランチ表示から Git を開き、変更の確認、ステージ、コミットができます。サイドパネルの「変更」ではターンが変更した内容を確認でき、「成果物」には各ファイルのリビジョンが残り、比較や復元ができます。そこでファイルの履歴を削除してもファイル自体は削除されません。"
+        ]
+      },
+      "memory-and-continuity": {
+        "title": "指示とコンテキスト",
+        "items": [
+          "メモリ › 指示 には、すべてのプロジェクト向けの ADDOM.md と、プロジェクトの AGENTS.md（共有）と ADDOM.md（非公開、Git から除外）があります。これらは毎ターン送られます。チャットで長く守るルールを伝えると、ADDOM があなたの言葉を引用して保存します。",
+          "入力欄のリングは、会話がコンテキストウィンドウをどれだけ使っているかを示します。いっぱいになる前に ADDOM がそれまでの作業を要約して続行します。/compact ですぐに要約でき、設定 › プロバイダー › 自動圧縮 で時期を決められます。"
+        ]
+      },
+      "providers-and-agents": {
+        "title": "プロバイダーとエージェント",
+        "items": [
+          "設定 › プロバイダー で「ChatGPT で続行」を選ぶと ChatGPT のプランを使えます。任意のプロバイダーの API キーを保存することもできます。Ollama のローカルモデルも使えます。",
+          "モデルはタスクの別々の部分に補助エージェントを起動でき、その作業はターン内に表示されます。設定 › エージェント の保存済みロールで補助のモデルとアクセス範囲を決められます。入力欄のエージェントボタンからロールを選ぶと、タスクを任せられます。"
+        ]
+      },
+      "settings-and-data": {
+        "title": "設定とデータ",
+        "items": [
+          "設定では、言語、外観とフォント、プロバイダー、エージェント、ターミナル、ブラウザー、安全性を変更できます。",
+          "データでは、開いている会話のエクスポートや会話のインポート、保存済み API キーの削除、ADDOM のローカルデータのリセットができます。削除する前に確認内容を読んでください。"
+        ]
       }
     }
   }

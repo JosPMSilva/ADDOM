@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { formatDelegationText } from '../../src/main/moa/delegation-summary.mjs'
+import { formatDelegationText, formatDelegationToolOutput } from '../../src/main/moa/delegation-summary.mjs'
 import {
   DELEGATION_RETURN_BUDGETS,
   hasRevisionBackedStagedWrites,
   projectAgentReturnForOrchestrator,
 } from '../../src/main/moa/delegation-return-projection.mjs'
-import { buildDelegationSynthesisPrompt } from '../../src/main/chat/moa-prompts.mjs'
-import { reduceDelegationOutputs } from '../../src/main/moa/delegation-reducer.mjs'
 
 const BIG_OUTPUT = `${'x'.repeat(5_000)}`
 const CONTRACT_OUTPUT = JSON.stringify({
@@ -20,6 +18,53 @@ const CONTRACT_OUTPUT = JSON.stringify({
     evidence: 'handler lacks guard',
     suggestion: 'Add auth middleware',
   }],
+})
+
+for (const count of [4, 5]) {
+  test(`${count} valid findings all reach the tool result without raw output`, () => {
+    const sentinel = 'FIFTH_FINDING_SENTINEL'
+    const agent = { taskId: 'review', role: 'Reviewer', status: 'completed', outputContractType: 'findings',
+      output: JSON.stringify({ summary: 'Review complete.', unusedTranscript: 'RAW_TRANSCRIPT_NOISE',
+        findings: Array.from({ length: count }, (_, index) => ({
+          severity: 'correctness', file: `src/file-${index}.mjs`, issue: `Issue ${index}`,
+          evidence: index === 4 ? sentinel : `Evidence ${index}`, suggestion: 'Add a guard',
+        })) }) }
+    const projected = projectAgentReturnForOrchestrator(agent)
+    assert.equal(projected.omittedItems.findings, count - 4)
+    assert.doesNotMatch(projected.text, /FIFTH_FINDING_SENTINEL|RAW_TRANSCRIPT_NOISE/)
+    const envelope = { status: 'completed', agents: [agent], summary: { completed: 1 } }
+    const toolText = formatDelegationToolOutput(envelope)
+    if (count === 5) assert.match(toolText, /FIFTH_FINDING_SENTINEL/)
+    assert.doesNotMatch(toolText, /omitted from this result|RAW_TRANSCRIPT_NOISE/)
+  })
+}
+
+for (const kind of ['recommendations', 'scorecard']) {
+  test(`omitted ${kind} are counted in the projection`, () => {
+    const agent = { status: 'completed', outputContractType: kind,
+      output: JSON.stringify({ summary: 'Review complete.', [kind]: Array.from({ length: 5 }, (_, index) => (
+        kind === 'recommendations' ? { title: `Recommendation ${index}`, priority: 'medium', rationale: 'Add guard' }
+          : { label: `Check ${index}`, score: 80, rationale: 'Guard coverage' }
+      )) }) }
+    const projected = projectAgentReturnForOrchestrator(agent)
+    assert.equal(projected.omittedItems[kind], 1)
+    assert.match(projected.text, new RegExp(`${kind} omitted from this result: 1`))
+  })
+}
+
+test('recorded spawn refusals reach the return without inferring from the task', () => {
+  const agent = { taskId: 'coordinator', role: 'Coordinator', status: 'completed',
+    output: 'The name in package.json is prelaunch.',
+    subagentActivity: { started: 0, refused: 1, refusedBecauseOff: 1 } }
+  const envelope = { status: 'completed', agents: [agent], summary: { completed: 1 }, parsedOk: false }
+  assert.match(formatDelegationToolOutput(envelope), /Subagents: none started.*subagents were off for this request/)
+  assert.match(projectAgentReturnForOrchestrator(agent).text, /Subagents: none started/)
+  assert.match(formatDelegationToolOutput(envelope), /prelaunch/)
+  const noSpawn = { ...agent, subagentActivity: undefined }
+  assert.doesNotMatch(formatDelegationToolOutput({ ...envelope, agents: [noSpawn] }), /Subagents:/)
+  const recovered = { ...agent, subagentActivity: { started: 1, refused: 1, refusedBecauseOff: 0 } }
+  assert.match(projectAgentReturnForOrchestrator(recovered).text, /Subagents: 1 started/)
+  assert.doesNotMatch(projectAgentReturnForOrchestrator(recovered).text, /none started|subagents were off/)
 })
 
 test('read-only completed agent projects contract, not full raw output', () => {
@@ -115,34 +160,6 @@ test('formatDelegationText uses projection and keeps agents[].output full on env
   assert.ok(text.length < agents[0].output.length)
 })
 
-test('synthesis omits read-only bodies when reducer parsedOk', () => {
-  const agents = [{
-    taskId: 'task_a',
-    role: 'Analyst',
-    status: 'completed',
-    output: CONTRACT_OUTPUT,
-    outputContractType: 'findings',
-    stagedChanges: [],
-  }]
-  const reducer = reduceDelegationOutputs(agents)
-  const prompt = buildDelegationSynthesisPrompt({
-    status: 'completed',
-    parsedOk: true,
-    summary: { completed: 1, failed: 0 },
-    usage: {},
-    agents,
-    reducer,
-    stagedChanges: [],
-  })
-  assert.match(prompt, /reducer packet first/i)
-  assert.match(prompt, /omitted/i)
-  assert.match(prompt, /"agentOutputMode": "omitted"/)
-  const outputs = prompt.split('<agent_outputs>')[1]?.split('</agent_outputs>')[0] || ''
-  assert.match(outputs, /omitted/i)
-  assert.doesNotMatch(outputs, /"findings"/)
-  assert.doesNotMatch(prompt, /inspect full agent outputs/i)
-})
-
 test('non-revision staged rows do not leak into tool text', () => {
   const text = formatDelegationText({
     status: 'completed',
@@ -195,7 +212,7 @@ test('soft and hard envelope budgets bound dual-surface tool text', () => {
   assert.ok(agents.every((agent) => agent.output.length > 5_000))
 })
 
-test('revision inventory includes change type and synthesis uses projection not raw dump', () => {
+test('revision inventory includes change type and uses the projection, not a raw dump', () => {
   const noiseField = `RAW_DUMP_MARKER_${'z'.repeat(4_000)}`
   const writerOutput = JSON.stringify({
     summary: 'Reviewed auth module',
@@ -231,20 +248,6 @@ test('revision inventory includes change type and synthesis uses projection not 
   assert.match(toolText, /\[create\]/)
   assert.match(toolText, /rev_typed/)
   assert.doesNotMatch(toolText, /RAW_DUMP_MARKER_/)
-
-  const reducer = reduceDelegationOutputs(agents)
-  assert.equal(reducer.parsedOk, true)
-  const prompt = buildDelegationSynthesisPrompt({
-    status: 'completed',
-    summary: { completed: 1, failed: 0 },
-    usage: {},
-    agents,
-    reducer,
-    stagedChanges: agents[0].stagedChanges,
-  })
-  assert.match(prompt, /"agentOutputMode": "gated_excerpts"/)
-  assert.match(prompt, /rev_typed/)
-  assert.doesNotMatch(prompt, /RAW_DUMP_MARKER_/)
 })
 
 test('parse-fail salvage stays clipped and does not re-expand agents[].output', () => {
@@ -261,20 +264,24 @@ test('parse-fail salvage stays clipped and does not re-expand agents[].output', 
   assert.equal(projected.mode, 'clipped_output')
   assert.ok(projected.text.length <= DELEGATION_RETURN_BUDGETS.parseFailClipChars)
 
-  const prompt = buildDelegationSynthesisPrompt({
-    status: 'completed',
-    summary: { completed: 1, failed: 0 },
-    usage: {},
-    agents,
-    // Force salvage path regardless of reducer heuristics.
-    reducer: { parsedOk: false },
-    text: `FAT_ENVELOPE_${huge}`,
-    stagedChanges: [],
+  const toolText = formatDelegationToolOutput({ status: 'completed', summary: { completed: 1 }, agents })
+  assert.ok(toolText.includes('UNPARSED_'))
+  assert.ok(!toolText.includes(huge))
+  assert.match(toolText, /Result cut at 12000 of 30009 characters/)
+})
+
+test("a finding's evidence reaches the orchestrator, so its answer uses the values the agent found", () => {
+  const projected = projectAgentReturnForOrchestrator({
+    taskId: 'task_1', role: 'Coordinator', status: 'completed', outputContractType: 'findings', stagedChanges: [],
+    output: JSON.stringify({ summary: 'Both requested findings collected.', findings: [
+      { severity: 'info', file: 'package.json', issue: 'Package name', evidence: 'prelaunch', suggestion: '' },
+      { severity: 'info', file: 'README.md', issue: 'First heading', evidence: '# prelaunch', suggestion: '' },
+    ] }),
   })
-  assert.match(prompt, /"agentOutputMode": "raw_fallback"/)
-  assert.doesNotMatch(prompt, /FAT_ENVELOPE_/)
-  assert.ok(!prompt.includes(huge))
-  assert.ok(prompt.includes('UNPARSED_'))
-  const outputs = prompt.split('<agent_outputs>')[1]?.split('</agent_outputs>')[0] || ''
-  assert.ok(outputs.length <= DELEGATION_RETURN_BUDGETS.synthesisRawFallbackChars + 80)
+  assert.match(projected.text, /Finding \[info\] package\.json: Package name\n {2}Evidence: prelaunch/)
+  assert.match(projected.text, /README\.md: First heading\n {2}Evidence: # prelaunch/)
+  assert.doesNotMatch(projected.text, /Suggestion:/, 'an empty suggestion adds no line')
+  const long = projectAgentReturnForOrchestrator({ status: 'completed', outputContractType: 'findings',
+    output: JSON.stringify({ summary: 's', findings: [{ issue: 'i', evidence: 'e'.repeat(5_000) }] }) })
+  assert.ok(long.text.length < 1_000, 'evidence is bounded')
 })

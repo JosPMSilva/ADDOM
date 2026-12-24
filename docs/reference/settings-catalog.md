@@ -2,6 +2,8 @@
 
 These rows summarize the normalized settings surface that drives active runtime behavior or preserves explicit rollout metadata.
 
+Each setting has one home. What ADDOM Settings (or the composer) changes is stored in `settings.json`; what `advanced.toml` sets has no control in the app, and `settings.json` never stores it. A key in `advanced.toml` that belongs to Settings is reported as an unknown key, and the file is ignored until it is removed.
+
 ## Core Settings (`DEFAULT_SETTINGS`)
 
 | Key | Default | Effect |
@@ -11,18 +13,11 @@ These rows summarize the normalized settings surface that drives active runtime 
 | `inlineCompletionEnabled` | `true` | Enables inline ghost-text completion in editor. |
 | `commandSafety` | command safety defaults | Advanced guardrail tuning and diagnostics only. |
 | `chatMode` | `execute` | Default mode when starting chat turns. |
-| `uiLocale` | `en` | Saved app-language setting for renderer UI surfaces. Persists canonical locale codes such as `system`, `en`, `es`, or `pt-BR`. Backend behavior, assistant replies, commands, and technical/support-critical tokens stay canonical English. |
-| `memoryCompressionEnabled` | `true` | Enables auto-compression of eligible memory logs. |
-| `memoryCompressionThreshold` | `50` | Compression threshold (normalized/clamped). |
-| `memoryCompressionCooldownMs` | `120000` | Cooldown between compression runs. |
-| `memoryCompressionMaxPerHour` | `4` | Upper bound for compression frequency per hour. |
-| `memoryCompressionMinNewLogs` | `12` | Minimum new logs required before compression. |
-| `includeGlobalMemoryInContext` | `false` | Includes global memory nodes in context injection. |
+| `uiLocale` | `system` | Saved app-language setting for renderer UI surfaces. Persists canonical locale codes such as `system`, `en`, `es`, or `pt-BR`. Backend behavior, assistant replies, commands, and technical/support-critical tokens stay canonical English. |
+| `approvalCommandRules` | `{}` | Per-project commands chosen with "Always allow this command". Added only from an approval; `Settings > Safety` can remove them. |
 | `agentSettings` | balanced Agents defaults | Canonical user-facing delegation enablement, capacity, bounded limits, required write isolation, and provider concurrency caps. |
-| `systemPromptAppendix` | `""` | User-appended system instruction suffix. |
 | `moaRoles` | `[]` | Configured agent role definitions. |
 | `moaPolicy` | engine policy defaults | Internal managed-agent execution guardrails. Not a renderer-facing selectable runtime. |
-| `moaBudgetPolicy` | engine budget defaults | Internal cost estimation and confirmation behavior. Not a renderer-facing policy editor. |
 | `continuityPolicy` | continuity defaults | Continuity packet and retrieval behavior. |
 | `complianceMode` | `warn_only` | Compliance warnings/confirmation behavior. |
 | `providerTermsAcknowledgements` | `{}` | Provider terms acknowledgement ledger by provider/version. |
@@ -69,11 +64,10 @@ These rows summarize the normalized settings surface that drives active runtime 
   - `maxLiveAgents: 8`
   - `maxDepth: 4`
   - `maxDescendants: 64`
-  - `maxTotalTokens: 400000`
   - `maxCostUsd: 75`
-  - `maxDurationMs: 1800000`
+  - `maxDurationMs: 0` (no limit; set only in advanced.toml)
 
-Available profiles are `conservative`, `balanced`, `high`, and `ultra`. Saved overrides
+Available profiles are `conservative`, `balanced`, `high`, and `ultra`. Saved structural overrides
 are clamped to hard ceilings in the main process. Provider capability hints may further
 narrow effective depth or concurrency.
 
@@ -82,23 +76,21 @@ narrow effective depth or concurrency.
 These retained engine fields support the managed adapter. They do not create a second
 Agent Run store or an alternate renderer path.
 - `maxTasksPerDelegation: 6`
-- `maxAgentRounds: 8`
+- `maxAgentCalls: 0` (no cap)
 - `maxConsecutiveIdenticalToolRounds: 3`
 - `maxConsecutiveNearDuplicateExplorationRounds: 4`
 - `maxLoopRecoveryAttempts: 1`
-- `maxDelegationDurationMs: 600000`
-- `agentStreamIdleTimeoutMs: 30000`
-- `localAgentStreamIdleTimeoutMs: 180000`
-- `maxTotalTokensPerDelegation: 120000`
+- `agentStreamIdleTimeoutMs: 1200000`
+- `localAgentStreamIdleTimeoutMs: 1200000`
 - `maxAgentOutputChars: 12000`
 - `requireConfiguredApiKey: true`
 - `agentWriteAccessEnabled: false`
 - `agentWriteMode: staged`
 
 ## Agent Timeout Semantics
-- `maxDelegationDurationMs` is the hard upper bound for the whole delegation.
+- A delegation has no overall time limit. One agent run stops at `agents.max_duration_ms` only when it is set in `advanced.toml`.
 - `agentStreamIdleTimeoutMs` is the default per-agent silence budget before ADDOM marks the stream as stale.
-- `localAgentStreamIdleTimeoutMs` is the more lenient silence budget used for local providers such as Ollama and LM Studio.
+- `localAgentStreamIdleTimeoutMs` is the same budget for local providers such as Ollama and LM Studio.
 
 ## Agent Loop Guard Semantics
 - `maxConsecutiveIdenticalToolRounds` stops exact same-batch tool loops.

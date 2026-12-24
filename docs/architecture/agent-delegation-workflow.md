@@ -1,16 +1,16 @@
 # Agent Delegation Workflow
 
-This document shows the current provider-neutral delegation path. ADDOM owns role
-discovery, selection validation, scheduling, permissions, and persistence; a model only
-requests work through a compact stable tool contract.
+This document shows the delegation path. The root assistant can define helpers and select
+ready provider/model routes and reasoning per task, or use optional role presets. ADDOM
+owns discovery, selection validation, scheduling, permissions, and persistence.
 
 ## End-To-End Flow
 
 ```mermaid
 flowchart TD
-    A["User request or root inference"] --> B["agent_catalog returns current sanitized role JSON"]
+    A["User request or root inference"] --> B["agent_catalog returns sanitized presets and ready routes"]
     B --> C["Root model calls delegate_tasks with task briefs"]
-    C --> D["ADDOM resolves named or all-role intent"]
+    C --> D["ADDOM resolves pinned roles, presets or task-defined helpers"]
     D --> E["Preflight validates roles, providers, permissions, and limits"]
     E -->|invalid| F["Bounded repair or explicit preflight failure"]
     E -->|valid| G["Create durable Agent Run graph"]
@@ -25,27 +25,35 @@ flowchart TD
 ## Stable Model-Facing Contract
 
 `agent_catalog` is read-only. It lets any supported provider or model inspect the same
-application-owned role inventory without parsing screenshots, prompt prose, or private
-configuration files.
+application-owned preset and ready-route inventory, including model capability and
+reasoning facts, without parsing screenshots or private configuration files.
 
 `delegate_tasks` is the single model-facing dispatch tool. Its task briefs describe the
-work and optional role intent; ADDOM converts them to the internal canonical
+work and optional instructions, label, provider/model route, reasoning level, or preset;
+ADDOM converts them to the internal canonical
 `delegate_to_agents` executor. This mapping keeps provider schemas compact while the
 application retains control of role identity and execution policy.
 
-Requests for all configured roles are expanded from the live catalog. Exact named roles
-are resolved before execution, and each requested role is assigned once. The preflight
-does not replace an unavailable role with a convenient fallback.
+The model states each preset with `role_key`, each route with `provider_id`/`model_id`,
+and repeated independent assignments with `count` or separate tasks. User wording is
+context, never a server-side role, count, route, or mutation-authorization override.
+An explicit application selection of all configured roles expands from the live catalog. A composer pin wins; otherwise a preset may be overridden for one task,
+or the assistant may define a helper without a preset. Unavailable routes return ready
+alternatives; unsupported reasoning levels are adjusted and reported. Default routing
+prefers direct authentication, while an explicit tool route is honored. A quota error
+never permits a silent paid fallback. Generic Playwright tests and external Playwright
+CLI commands require one-action approval in every permission mode.
 
 ## Runtime Ownership
 
 The main process owns:
 
-- role catalog generation and sanitization
-- semantic and exact role resolution
+- preset and ready-route catalog generation and sanitization
+- semantic role resolution, explicit overrides, and task-defined helper routing
 - bounded preflight repair
 - provider/model availability checks
-- capacity, depth, descendant, token, cost, and duration limits
+- capacity, depth, descendant, estimated cost, and active duration limits
+- token usage accounting without an unverified hard token ceiling
 - child permission inheritance and write isolation
 - durable Agent Run, event, transcript, approval, usage, and artifact storage
 - root-owned synthesis and final-message authority

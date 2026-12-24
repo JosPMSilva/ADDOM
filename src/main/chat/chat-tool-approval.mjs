@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { recordNetworkApprovalDenial } from './network-approval-state.mjs'
 import { requestApproval, getApprovalTimeoutMs } from './approval-flow.mjs'
 import { prepareToolApprovalInput } from './chat-tool-step.mjs'
 import {
@@ -6,13 +7,17 @@ import {
   shouldShortCircuitToolByPolicy,
 } from './run-command-approval-policy.mjs'
 import { resolveRunCommandApprovalExecution } from './run-command-approval-execution.mjs'
-import { resolveToolApprovalPromptDecision } from './tool-approval-rules.mjs'
-import { recordApprovedRiskyActionSession } from './risky-action-session-state.mjs'
+import { isConfirmEachTimePolicy, resolveToolApprovalPromptDecision } from './tool-approval-rules.mjs'
 import {
   hasExactFileAccessGrantForTurn,
   recordExactFileAccessGrantForTurn,
 } from './file-access-turn-state.mjs'
 import { commitProjectedTimelineEvent } from './canonical-root-event-writer.mjs'
+import {
+  recordApprovalGrant,
+  resolveApprovalGrantOptions,
+  resolveApprovalGrantSource,
+} from './approval-grants.mjs'
 import {
   recordGlobalRunCommandApprovalTelemetryShown,
   recordGlobalRunCommandApprovalTelemetryDecision,
@@ -60,13 +65,32 @@ function buildBrowserActionPolicyActivityMeta({
   }
 }
 
-export async function resolveToolApprovalForStep({
+// A confirm-each-time approval covers this one action only: it carries no turn, session or project grant.
+function confirmOnceApprovalMeta(toolName, approvalMeta) {
+  if (isRunCommandLikeTool(toolName)) return { runCommand: { hostFullAccess: true } }
+  const meta = approvalMeta && typeof approvalMeta === 'object' ? approvalMeta : {}
+  return {
+    ...(meta.fileSystem ? { fileSystem: { hostFullAccess: meta.fileSystem.hostFullAccess === true } } : {}),
+    ...(meta.terminalSession ? { terminalSession: { hostFullAccess: meta.terminalSession.hostFullAccess === true } } : {}),
+  }
+}
+
+/** Decides one step, and decides it again when the thread switches to Full access while its card waits. */
+export async function resolveToolApprovalForStep(step = {}) {
+  const outcome = await decideToolApprovalForStep(step)
+  if (outcome.cancelled || outcome.denyReason !== 'mode_changed') return outcome
+  const decided = await decideToolApprovalForStep({ ...step, settings: { ...step.settings, permissionMode: 'full_access' } })
+  return { ...decided, approvalWaitMs: (outcome.approvalWaitMs || 0) + (decided.approvalWaitMs || 0) }
+}
+
+async function decideToolApprovalForStep({
   sender,
   wid,
   tc,
   toolInput,
   toolEventInput,
   stepId,
+  approvalActivityStepId = stepId,
   stepSequence,
   stepStartedAt,
   activeThreadId,
@@ -75,9 +99,13 @@ export async function resolveToolApprovalForStep({
   loop,
   settings,
   hostFullAccessApprovedForTurn = false,
+  // Folders of the skills this turn lists (set by the round context); reads there skip the outside-project prompt.
+  trustedSkillReadRoots = loop?.trustedSkillReadRoots ?? [],
   send,
   sendTurnState = () => {},
   persistTimelineEvent,
+  requestApprovalFn = requestApproval,
+  approvalOrigin = null,
 } = {}) {
   const {
     previewPrevContent,
@@ -87,6 +115,7 @@ export async function resolveToolApprovalForStep({
     tc,
     toolInput,
     projectFolder,
+    threadId: activeThreadId,
     fileSystemHostFullAccess: String(settings?.permissionMode || '').trim().toLowerCase() === 'full_access',
   })
 
@@ -95,18 +124,23 @@ export async function resolveToolApprovalForStep({
     toolName: tc.name,
     toolInput: approvalToolInput,
     projectFolder,
-    commandSafetySettings: settings.commandSafety,
+    commandSafetySettings: { ...settings.commandSafety, agentDelegationEnabled: settings.agentSettings?.enabled !== false },
     permissionMode: settings?.permissionMode,
     threadId: activeThreadId,
     turnId: activeTurnId,
+    trustedSkillReadRoots,
   })
   const ruleDecision = resolveToolApprovalPromptDecision({
     toolName: tc.name,
     projectFolder,
     approvalPolicy,
     permissionMode: settings?.permissionMode,
+    toolInput: approvalToolInput,
+    networkApprovalState: loop,
   })
-  const approvalPromptDecision = hasExactFileAccessGrantForTurn({
+  const confirmEachTime = isConfirmEachTimePolicy(approvalPolicy)
+  const fileSearch = ['find_files', 'search_code'].includes(tc.name)
+  const approvalPromptDecision = !fileSearch && !confirmEachTime && hasExactFileAccessGrantForTurn({
     threadId: activeThreadId,
     turnId: activeTurnId,
     approvalPolicy,
@@ -120,15 +154,11 @@ export async function resolveToolApprovalForStep({
       },
     }
     : ruleDecision
-  const riskyActionSessionCandidate = (
-    approvalPromptDecision?.riskyActionSessionCandidate
-    && typeof approvalPromptDecision.riskyActionSessionCandidate === 'object'
-  )
-    ? approvalPromptDecision.riskyActionSessionCandidate
-    : null
   const autoApproveHostFullAccessForTurn = (
     isRunCommandLikeTool(tc.name)
+    && approvalPromptDecision?.action !== 'deny'
     && hostFullAccessApprovedForTurn
+    && !confirmEachTime
     && approvalPolicy
     && typeof approvalPolicy === 'object'
     && String(approvalPolicy.type || '') === 'run_command_policy_v1'
@@ -152,11 +182,30 @@ export async function resolveToolApprovalForStep({
     && approvalPromptDecision
     && approvalPromptDecision.action === 'deny'
   )
+  // A turn grant or a per-project command rule answers the prompt the user would otherwise see.
+  const grantAutoApproveSource = (
+    !shortCircuit
+    && !autoApproveByRuleOrAccess
+    && !accessModeShortCircuit
+    && !autoApproveHostFullAccessForTurn
+    && !confirmEachTime
+  )
+    ? resolveApprovalGrantSource({
+      threadId: activeThreadId,
+      turnId: activeTurnId,
+      projectFolder,
+      toolName: tc.name,
+      policy: approvalPolicy,
+      toolInput: approvalToolInput,
+      settings,
+    })
+    : ''
   const approvalPromptShown = (
     !shortCircuit
     && !autoApproveByRuleOrAccess
     && !accessModeShortCircuit
     && !autoApproveHostFullAccessForTurn
+    && !grantAutoApproveSource
   )
   if (
     !shortCircuit
@@ -181,6 +230,7 @@ export async function resolveToolApprovalForStep({
     recordGlobalRunCommandApprovalTelemetryShown(approvalPolicy)
   }
 
+  const approvalAskedAt = Date.now()
   const approval = shortCircuit?.action === 'deny'
     ? {
       decision: 'denied',
@@ -209,7 +259,12 @@ export async function resolveToolApprovalForStep({
               },
             },
           }
-          : await requestApproval(
+          : grantAutoApproveSource
+            ? {
+              decision: 'approved',
+              approvalMeta: { grant: { autoApprovedBy: grantAutoApproveSource } },
+            }
+          : await requestApprovalFn(
             sender,
             approvalId,
             tc.name,
@@ -221,7 +276,7 @@ export async function resolveToolApprovalForStep({
               const basePayload = {
                 threadId: activeThreadId,
                 turnId: activeTurnId,
-                stepId,
+                stepId: approvalActivityStepId,
                 sequence: stepSequence,
                 startedAt: stepStartedAt,
                 toolName: tc.name,
@@ -294,10 +349,24 @@ export async function resolveToolApprovalForStep({
                   elevationRequired: !!approvalPolicy.elevationRequired,
                 }
                 : {}),
-              originSurface: 'chat',
-              originLabel: 'chat composer',
+              originSurface: String(approvalOrigin?.surface || 'chat'),
+              originLabel: String(approvalOrigin?.label || 'chat composer'),
+              originAgentRole: String(approvalOrigin?.agentRole || ''),
+              releasedByFullAccess: !confirmEachTime,
+              grantOptions: confirmEachTime
+                ? { restOfTurn: false, alwaysAllowCommand: false }
+                : resolveApprovalGrantOptions({
+                  toolName: tc.name,
+                  policy: approvalPolicy,
+                  toolInput: approvalToolInput,
+                  projectFolder,
+                }),
             },
           )
+  // Time the user took to answer the card; zero when no card was shown.
+  const approvalWaitMs = approvalPromptShown ? Math.max(0, Date.now() - approvalAskedAt) : 0
+  // Taken back, not answered: nothing is recorded as the user's decision.
+  if (approval?.denyReason === 'mode_changed' && !loop?.cancelled) return { decision: 'denied', denyReason: 'mode_changed', approvalWaitMs }
 
   if (loop?.cancelled) {
     return {
@@ -320,8 +389,8 @@ export async function resolveToolApprovalForStep({
   }
 
   const decision = approval?.decision === 'approved' ? 'approved' : 'denied'
-  const approvalPromptSource = String(approvalPromptDecision?.source || '')
-  const approvalPromptAction = String(approvalPromptDecision?.action || (approvalPromptShown ? 'prompt' : ''))
+  const approvalPromptSource = String(grantAutoApproveSource || approvalPromptDecision?.source || '')
+  const approvalPromptAction = grantAutoApproveSource ? 'approve' : String(approvalPromptDecision?.action || (approvalPromptShown ? 'prompt' : ''))
   if (
     approvalPromptShown
     && isRunCommandLikeTool(tc.name)
@@ -333,9 +402,12 @@ export async function resolveToolApprovalForStep({
   const denyReason = decision === 'approved'
     ? ''
     : String(approval?.denyReason || 'user_denied')
-  const approvalMeta = approval?.approvalMeta && typeof approval.approvalMeta === 'object'
-    ? approval.approvalMeta
-    : null
+  const approvalMeta = confirmEachTime && decision === 'approved'
+    ? confirmOnceApprovalMeta(tc.name, approval?.approvalMeta)
+    : approval?.approvalMeta && typeof approval.approvalMeta === 'object'
+      ? approval.approvalMeta
+      : null
+  recordNetworkApprovalDenial(loop, { toolName: tc.name, toolInput: approvalToolInput, approvalPolicy }, { decision, denyReason })
   const {
     runCommandPolicyActivityMeta,
     effectiveCommandSafety: approvalEffectiveCommandSafety,
@@ -350,7 +422,7 @@ export async function resolveToolApprovalForStep({
     approvalPromptAction,
     approvalPromptShown,
     approvalDecision: decision,
-    commandSafetySettings: settings.commandSafety,
+    commandSafetySettings: { ...settings.commandSafety, agentDelegationEnabled: settings.agentSettings?.enabled !== false },
     permissionMode: settings?.permissionMode,
   })
   const browserActionPolicyActivityMeta = buildBrowserActionPolicyActivityMeta({
@@ -363,24 +435,34 @@ export async function resolveToolApprovalForStep({
   if (decision === 'approved' && hostFullAccessThisTurnApproved) {
     hostFullAccessApprovedForTurn = true
   }
+  if (decision === 'approved' && approvalPromptShown && !confirmEachTime) {
+    try {
+      await recordApprovalGrant({
+        approvalMeta,
+        threadId: activeThreadId,
+        turnId: activeTurnId,
+        projectFolder,
+        toolName: tc.name,
+        policy: approvalPolicy,
+        toolInput: approvalToolInput,
+      })
+    } catch {
+      // The approval itself stands; a failed rule write only means the next run asks again.
+    }
+  }
   if (
     decision === 'approved'
     && approvalPromptShown
     && approvalPolicy?.type === 'file_tool_policy_v1'
     && approvalPolicy?.hostAccessRequired === true
+    && !confirmEachTime
+    && !fileSearch
   ) {
     recordExactFileAccessGrantForTurn({
       threadId: activeThreadId,
       turnId: activeTurnId,
       approvalPolicy,
     })
-  }
-  if (decision === 'approved' && riskyActionSessionCandidate) {
-    const usedOneShotHostFallback = approvalMeta?.runCommand?.hostInstallFallback === true
-    const usedOneShotHostElevation = approvalMeta?.runCommand?.hostFullAccessThisTurn === true
-    if (!usedOneShotHostFallback && !usedOneShotHostElevation) {
-      recordApprovedRiskyActionSession(riskyActionSessionCandidate)
-    }
   }
   if (autoApproveHostFullAccessForTurn && decision === 'approved') {
     recordGlobalRunCommandPolicyTelemetryEvent('host_full_access_turn_reused', {
@@ -398,13 +480,36 @@ export async function resolveToolApprovalForStep({
     approvalPromptSource: String(approvalPromptDecision?.source || ''),
     approvalPromptAction: String(approvalPromptDecision?.action || (approvalPromptShown ? 'prompt' : '')),
     approvalPromptShown,
+    approvalWaitMs,
+    approvalMeta,
     decision,
     denyReason,
     runCommandPolicyActivityMeta,
     browserActionPolicyActivityMeta,
+    browserFileUploadApproval: decision === 'approved' && approvalPolicy?.approvalClass === 'browser_file_upload' && approvalPolicy?.upload
+      ? Object.freeze({ ...approvalPolicy.upload, targetOrigin: approvalPolicy.targetOrigin, documentIdentity: approvalPolicy.documentIdentity || null })
+      : null,
     approvalEffectiveCommandSafety,
     approvalCommandSafetyOverride,
     fileSystemHostFullAccess,
     hostFullAccessApprovedForTurn,
   }
+}
+
+// The model made the same tool batch again after being told its result had not changed: the user
+// decides whether it runs one more round or the turn ends. Answered on the approval card.
+export async function askToContinueRepeatedCall({
+  sender, wid, tc, toolInput, projectFolder, loop, activeThreadId, activeTurnId, repeatedCount,
+  stepId, stepSequence, stepStartedAt, sendTurnState = () => {}, requestApprovalFn = requestApproval,
+} = {}) {
+  const approvalId = `${wid}-${Date.now()}-${crypto.randomUUID().slice(0, 12)}`
+  const policy = { type: 'repeated_call_v1', policyDecision: 'prompt', confirmEachTime: true, repeatedCount }
+  sendTurnState('waiting_for_approval', { status: 'waiting_for_approval', label: 'waiting for approval', stepId,
+    sequence: stepSequence, startedAt: stepStartedAt, toolName: tc.name, approvalId, timeoutMs: APPROVAL_WAIT_TIMEOUT_MS })
+  const answer = await requestApprovalFn(sender, approvalId, tc.name, toolInput, projectFolder, null, loop, () => {}, {
+    threadId: activeThreadId, turnId: activeTurnId, policy, policyDecision: 'prompt',
+    originSurface: 'chat', originLabel: 'chat composer', grantOptions: { restOfTurn: false, alwaysAllowCommand: false },
+  })
+  if (answer?.decision === 'approved') return 'continue'
+  return answer?.denyReason === 'timeout' ? 'timeout' : 'end'
 }

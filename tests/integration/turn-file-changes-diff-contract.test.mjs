@@ -7,44 +7,23 @@ function readSource(relPath) {
   return fs.readFileSync(path.resolve(relPath), 'utf8')
 }
 
-test('TurnFileChangesCard uses the shared diff helper and accessible preview toggles', () => {
-  const cardSource = readSource('src/renderer/components/chat/TurnFileChangesCard.jsx')
-  const previewSource = readSource('src/renderer/components/chat/TurnFileChangeExpandedPreview.jsx')
+test('the Changes panel diff uses the shared diff helper and marks lines by color, not signs', () => {
+  const blockSource = readSource('src/renderer/components/chat/ChangesDiffBlock.jsx')
+  const viewSource = readSource('src/renderer/components/chat/ChangesCompanionView.jsx')
   const diffPreviewSource = readSource('src/renderer/components/chat/turn-file-change-diff-preview.mjs')
 
-  assert.match(cardSource, /import TurnFileChangeExpandedPreview from '\.\/TurnFileChangeExpandedPreview\.jsx'/)
-  assert.match(cardSource, /<TurnFileChangeExpandedPreview row=\{row\}/)
-  assert.match(previewSource, /from '\.\/turn-file-change-diff-preview\.mjs'/)
-  assert.match(previewSource, /buildPreviewRows: buildSharedDiffPreviewRows/)
-  assert.doesNotMatch(previewSource, /^export function buildSharedDiffPreviewRows/m)
+  assert.match(viewSource, /import ChangesDiffBlock from '\.\/ChangesDiffBlock\.jsx'/)
+  assert.match(viewSource, /<ChangesDiffBlock row=\{single\} \/>/)
+  assert.match(blockSource, /from '\.\/turn-file-change-diff-preview\.mjs'/)
+  assert.match(blockSource, /buildPreviewRows: buildSharedDiffPreviewRows/)
   assert.match(diffPreviewSource, /from '\.\.\/diff\/line-diff\.mjs'/)
   assert.match(diffPreviewSource, /computeLineDiff\(/)
   assert.match(diffPreviewSource, /flattenLineDiffSegmentsToPreviewRows\(/)
   assert.match(diffPreviewSource, /export function buildSharedDiffPreviewRows\(beforeText, afterText, maxRows = null\)/)
-  assert.match(previewSource, /from '\.\.\/diff\/diff-hunk-grouping\.mjs'/)
-  assert.match(previewSource, /groupConsecutiveDiffHunks/)
-  assert.match(previewSource, /DIFF_HUNK_BACKGROUND/)
-  assert.match(previewSource, /data-ui=\{hunkBg \? 'diff-hunk' : undefined\}/)
-  assert.match(previewSource, /paintBackground=\{!hunkBg\}/)
-  assert.match(previewSource, /import \{ DiffLine \} from '\.\.\/diff\/DiffComponents\.jsx'/)
-  assert.match(previewSource, /<DiffLine/)
-  assert.doesNotMatch(previewSource, /truncateLine\(/)
-  assert.match(previewSource, /TURN_FILE_DIFF_MAX_HIGHLIGHT_CHARS/)
-  assert.match(previewSource, /TURN_FILE_DIFF_MAX_HIGHLIGHT_LINES/)
-  assert.match(previewSource, /const maxContentColumns = useMemo\(/)
-  assert.match(previewSource, /style=\{\{ width: codeWidth \}\}/)
-  assert.match(previewSource, /fullRowBackground/)
-  assert.match(previewSource, /max-h-\[min\(28rem,50vh\)\]/)
-  assert.match(previewSource, /scrollForMore/)
-  assert.match(previewSource, /readDisplayedLineTotals|countPreviewChangedLines/)
-  assert.match(previewSource, /hiddenLines/)
-  assert.match(previewSource, /toggleExpand/)
-  assert.match(previewSource, /expandable=\{entry\.expandable\}/)
-  assert.match(previewSource, /onToggleExpand=\{entry\.expandable \? \(\) => toggleExpand\(entry\.sourceIndex\) : undefined\}/)
-  assert.doesNotMatch(cardSource, /function buildDiffPreviewRows/)
-  assert.doesNotMatch(cardSource, /aria-label=\{diffOpen \? 'Hide diff preview' : 'Show diff preview'\}/)
-  assert.match(cardSource, /aria-expanded=\{open\}/)
-  assert.match(cardSource, /aria-label=\{open[\s\S]*core:chat\.fileChanges\.preview\.collapseForFile[\s\S]*core:chat\.fileChanges\.preview\.expandForFile/s)
+  // Tinted rows carry the meaning; screen readers still hear "Added line" / "Removed line".
+  assert.match(blockSource, /data-kind=\{entry\.kind\}/)
+  assert.match(blockSource, /core:chat\.diff\.addedLine/)
+  assert.doesNotMatch(blockSource, /'\+' : '−'|'−' : '\+'/)
 })
 
 test('DiffLine rows grow to the full code width so diff backgrounds track horizontal overflow', () => {
@@ -59,37 +38,12 @@ test('DiffLine rows grow to the full code width so diff backgrounds track horizo
 
 test('DiffLine uses a semantic change rail instead of +/− marker glyphs', () => {
   const source = readSource('src/renderer/components/diff/DiffComponents.jsx')
-  const grouping = readSource('src/renderer/components/diff/diff-hunk-grouping.mjs')
 
   assert.doesNotMatch(source, /marker:\s*'\+'/)
   assert.doesNotMatch(source, /marker:\s*'-'/)
   assert.doesNotMatch(source, /\{style\.marker\}/)
   assert.match(source, /data-ui="diff-change-rail"/)
   assert.match(source, /paintChangeRail/)
-  assert.match(grouping, /DIFF_HUNK_RAIL/)
-  assert.match(grouping, /added:.*border-l-2/)
-  assert.match(grouping, /removed:.*border-l-2/)
-})
-
-test('turn file hunk wrappers paint a continuous change rail across affected lines', () => {
-  const previewSource = readSource('src/renderer/components/chat/TurnFileChangeExpandedPreview.jsx')
-
-  assert.match(previewSource, /DIFF_HUNK_RAIL/)
-  assert.match(previewSource, /data-ui=\{hunkBg \? 'diff-hunk' : undefined\}/)
-  assert.match(
-    previewSource,
-    /paintChangeRail=\{!hunkBg\}/,
-    'per-line rails yield to the continuous hunk rail',
-  )
-  assert.match(
-    previewSource,
-    /calc\(\$\{lineNumberDigits\}ch \+ 1\.75rem\) \$\{DIFF_LINE_RAIL_TRACK\}/,
-    'marker column shrinks to a thin rail track',
-  )
-  assert.match(
-    readSource('src/renderer/components/diff/diff-hunk-grouping.mjs'),
-    /DIFF_LINE_RAIL_TRACK = '0\.125rem'/,
-  )
 })
 
 test('groupConsecutiveDiffHunks merges adjacent added/removed runs', async () => {
@@ -120,12 +74,15 @@ test('code block rendering exports a dedicated file-diff highlight budget', () =
   assert.match(source, /export const TURN_FILE_DIFF_MAX_HIGHLIGHT_LINES = 2000/)
 })
 
-test('EditorPanel tab controls use accessible buttons and keyboard-visible close affordances', () => {
+test('EditorPanel tabs control one tab panel and close with Delete', () => {
   const panelSource = readSource('src/renderer/components/EditorPanel.jsx')
   const panelViewSource = readSource('src/renderer/components/editor/EditorPanelView.jsx')
   const tabBarSource = readSource('src/renderer/components/editor/EditorTabBar.jsx')
 
   assert.match(panelViewSource, /import EditorTabBar from '\.\/EditorTabBar\.jsx'/)
+  assert.match(panelViewSource, /import \{ editorTabDomId, editorTabPanelId \} from '\.\/editor-tab-ids\.mjs'/)
+  assert.match(panelViewSource, /role: 'tabpanel', id: editorTabPanelId\(group\.key\), 'aria-labelledby': editorTabDomId\(tab\.id, group\.key\)/)
+  assert.match(tabBarSource, /aria-controls=\{active \? editorTabPanelId\(group\) : undefined\}/)
   assert.match(panelViewSource, /<EditorTabBar/)
   assert.match(panelSource, /currentLanguageServiceNoticeVisible/)
   assert.match(panelSource, /setDismissedServiceNoticeByTabKey/)
@@ -136,7 +93,9 @@ test('EditorPanel tab controls use accessible buttons and keyboard-visible close
   assert.match(panelSource, /currentLanguageServiceNoticeVisible/)
   assert.match(panelViewSource, /t\('editor\.panel\.dismiss', \{ defaultValue: 'Dismiss' \}\)/)
   assert.match(tabBarSource, /editor\.tabBar\.saveTabAriaLabel[\s\S]*defaultValue: 'Save \{\{fileLabel\}\}'/s)
-  assert.match(tabBarSource, /focus-visible:opacity-100/)
+  // The tab list holds only tabs: the save and close buttons are mouse shortcuts, Delete closes the tab.
+  assert.match(tabBarSource, /event\.key === 'Delete'[\s\S]*onClose\(normalizedId\)/)
+  assert.equal((tabBarSource.match(/tabIndex=\{-1\}\s*aria-hidden="true"/g) || []).length, 2)
   assert.match(tabBarSource, /editor\.tabBar\.closeTabAriaLabel[\s\S]*defaultValue: 'Close \{\{tabLabel\}\}'/s)
 })
 

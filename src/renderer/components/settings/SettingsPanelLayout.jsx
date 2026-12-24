@@ -7,8 +7,9 @@ const NAV_GROUP_ICONS = Object.freeze({
   general: 'sliders-horizontal',
   appearance: 'paint-brush',
   terminal: 'terminal-window',
-  agents: 'users-three',
-  providers: 'plugs-connected',
+  browser: 'globe',
+  agents: 'tabler:users-group',
+  providers: 'lucide:cloud',
   safety: 'shield-check',
   data: 'database',
 })
@@ -38,7 +39,7 @@ export function SettingsNavTree({
             className={[
               'flex h-8 w-auto shrink-0 items-center gap-2 rounded-md px-2.5 text-left text-[13px] transition-colors lg:w-full lg:gap-2.5',
               isActive
-                ? 'bg-surface-panel-alt font-medium text-text-primary'
+                ? 'bg-surface-selected font-medium text-text-primary'
                 : 'text-text-secondary hover:bg-surface-panel/70 hover:text-text-primary',
             ].join(' ')}
             aria-current={isActive ? 'page' : undefined}
@@ -63,25 +64,33 @@ export function SettingsPreferenceGroup({
   renderContent,
   openDetailView = () => {},
   showHeading = true,
+  plain = false,
+  note = null,
 }) {
   return (
     <section
       id={sectionKey}
-      className="py-4 first:pt-0"
+      className="pb-7 last:pb-0"
       data-ui="settings-preference-group"
     >
-      {showHeading ? <div className="mb-2 px-1">
+      {showHeading ? <div className="mb-2.5 px-1">
         <h4 className="text-[13px] font-semibold text-text-primary">{title}</h4>
-        {summary ? <p className="mt-0.5 text-xs leading-5 text-text-secondary">{summary}</p> : null}
+        {summary ? <p className="mt-0.5 text-[12px] leading-[1.125rem] text-text-secondary">{summary}</p> : null}
       </div> : null}
+      {/* A section with a single action (no rows) sits under its heading instead of in an empty panel. */}
       <div
-        className="overflow-hidden rounded-lg bg-surface-panel/55 px-3"
-        data-ui="settings-preference-surface"
+        className={plain ? 'px-1' : 'overflow-hidden rounded-lg bg-surface-panel/55 px-4'}
+        data-ui={plain ? 'settings-preference-plain' : 'settings-preference-surface'}
       >
-        <SettingsSectionHeaderContext.Provider value={false}>
-          {typeof renderContent === 'function' ? renderContent({ openDetailView }) : null}
-        </SettingsSectionHeaderContext.Provider>
+        {/* Rows draw a hairline above themselves; the first one is tucked under the panel's edge. */}
+        <div className={plain ? '' : '-mt-px'}>
+          <SettingsSectionHeaderContext.Provider value={false}>
+            {typeof renderContent === 'function' ? renderContent({ openDetailView }) : null}
+          </SettingsSectionHeaderContext.Provider>
+        </div>
       </div>
+      {/* A note about the group as a whole sits under its panel, centred on it. */}
+      {note ? <div className="mt-2 px-1" data-ui="settings-preference-note">{note}</div> : null}
     </section>
   )
 }

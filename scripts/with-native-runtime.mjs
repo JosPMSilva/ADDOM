@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process'
 import { resolveSpawnCommand } from './lib/resolve-spawn-command.mjs'
+import { acquireFullRunLock, nativeRunLockPath } from './lib/integration-run-lock.mjs'
+import { fullRunRequested } from './lib/run-selected-tests.mjs'
 
 const VALID_RUNTIMES = new Set(['node', 'electron'])
 const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm'
@@ -101,6 +103,14 @@ async function main() {
 
   const { target, restore, command, commandArgs } = parsed
   const resolvedCommand = normalizeCommand(command)
+  const integrationIndex = commandArgs.findIndex(arg => arg === 'test:integration:raw' || /(?:^|[\\/])run-integration-tests\.mjs$/.test(arg))
+  const lease = integrationIndex >= 0 && fullRunRequested(commandArgs.slice(integrationIndex + 1).filter(arg => arg !== '--'))
+    ? await acquireFullRunLock({ inherited: true }) : null
+  if (lease) process.env.ADDOM_FULL_RUN_TOKEN = lease.token
+  const nativeLease = integrationIndex >= 0 ? await acquireFullRunLock({ lockPath: nativeRunLockPath(), inherited: true,
+    inheritedToken: process.env.ADDOM_NATIVE_RUN_TOKEN, label: 'shared-dependency native-runtime lock' }) : null
+  if (nativeLease) process.env.ADDOM_NATIVE_RUN_TOKEN = nativeLease.token
+  try {
 
   await runNativeSwitch(target)
 
@@ -131,6 +141,7 @@ async function main() {
   }
 
   process.exit(mainResult.code)
+  } finally { nativeLease?.release(); lease?.release() }
 }
 
 await main()

@@ -1,13 +1,6 @@
 import React from 'react'
-
-async function writeClipboardText(text) {
-  const value = String(text ?? '')
-  if (!value) return false
-
-  if (typeof navigator === 'undefined' || !navigator?.clipboard?.writeText) return false
-  await navigator.clipboard.writeText(value)
-  return true
-}
+import { writeClipboardText } from '../../utils/clipboard-write.mjs'
+import Icon from '../ui/Icon.jsx'
 
 export default function CopyBlockButton({
   text,
@@ -17,6 +10,8 @@ export default function CopyBlockButton({
   failedLabel = 'Copy failed',
   iconOnly = true,
   variant = 'default',
+  boxClassName = 'h-5 w-5',
+  iconClassName = 'text-sm',
 }) {
   const [status, setStatus] = React.useState('idle')
   const timeoutRef = React.useRef(null)
@@ -42,15 +37,19 @@ export default function CopyBlockButton({
       ? failedLabel
       : idleLabel
 
-  const currentIconClassName = status === 'copied'
-    ? 'ph ph-check'
+  const currentIconName = status === 'copied'
+    ? 'check'
     : status === 'failed'
-      ? 'ph ph-warning-circle'
-      : 'ph ph-copy'
+      ? 'warning-circle'
+      : 'copy'
   const resolvedVariant = String(variant || 'default').trim().toLowerCase()
   const idleToneClassName = resolvedVariant === 'ghost'
     ? 'border-transparent bg-transparent text-text-tertiary hover:bg-surface-panel hover:text-text-primary'
     : 'border-surface-border bg-surface-panel text-text-tertiary hover:text-text-primary hover:border-border-hover'
+  // Copied is a quiet confirmation in the theme's grays, like a pressed button, not a success colour.
+  const copiedToneClassName = resolvedVariant === 'ghost'
+    ? 'border-transparent bg-surface-border/45 text-text-primary'
+    : 'border-border-hover bg-surface-border/45 text-text-primary'
 
   return (
     <button
@@ -58,9 +57,9 @@ export default function CopyBlockButton({
       onClick={handleCopy}
       className={[
         'inline-flex items-center justify-center rounded-md border text-[10px] font-medium transition-colors',
-        iconOnly ? 'h-5 w-5' : 'px-2 py-1',
+        iconOnly ? boxClassName : 'px-2 py-1',
         status === 'copied'
-          ? 'border-success-border bg-success-bg text-success-soft'
+          ? copiedToneClassName
           : status === 'failed'
             ? 'border-danger-border bg-danger-bg text-danger-soft'
             : idleToneClassName,
@@ -69,7 +68,7 @@ export default function CopyBlockButton({
       title={label}
       aria-label={label}
     >
-      {iconOnly ? <span aria-hidden="true" className={`${currentIconClassName} text-sm leading-none`} /> : label}
+      {iconOnly ? <Icon name={currentIconName} className={iconClassName} /> : label}
     </button>
   )
 }

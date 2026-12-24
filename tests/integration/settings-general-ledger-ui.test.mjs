@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 JosPMSilva
 import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -20,26 +22,26 @@ const generalSources = GENERAL_SOURCE_PATHS.map((filePath) => readFileSync(
 ))
 
 let SettingsTerminalBlock = null
-let SettingsUpdateSection = null
-let SettingsCommonBlocks = null
 let SettingsBlocksGovernance = null
 
 before(async () => {
-  const [terminalMod, updateMod, commonBlocksMod, governanceMod] = await Promise.all([
+  const [terminalMod, governanceMod] = await Promise.all([
     ssrLoadRendererModule('/components/settings/SettingsTerminalBlock.jsx'),
-    ssrLoadRendererModule('/components/settings/SettingsUpdateSection.jsx'),
-    ssrLoadRendererModule('/components/settings/SettingsCommonBlocks.jsx'),
     ssrLoadRendererModule('/components/settings/SettingsBlocksGovernance.jsx'),
   ])
   SettingsTerminalBlock = terminalMod?.default || null
-  SettingsUpdateSection = updateMod?.default || null
-  SettingsCommonBlocks = commonBlocksMod || null
   SettingsBlocksGovernance = governanceMod || null
 })
 
 after(async () => {
   await closeViteSsrLoader()
 })
+
+// The update status and its one action live on the About version row; this returns that row.
+function renderUpdateRow(props) {
+  const html = renderToStaticMarkup(React.createElement(SettingsBlocksGovernance.AboutBlock, { version: '1.0.0', ...props }))
+  return html.split('data-ui="settings-row"')[1] || ''
+}
 
 test('general settings use rows without card chrome', () => {
   const terminalHtml = renderToStaticMarkup(React.createElement(SettingsTerminalBlock, {
@@ -54,12 +56,12 @@ test('general settings use rows without card chrome', () => {
     },
     onChange: () => {},
   }))
-  const updateHtml = renderToStaticMarkup(React.createElement(SettingsUpdateSection, {
-    status: 'available',
-    info: { version: '1.2.3' },
-    pct: 0,
-    onDownload: () => {},
-  }))
+  const updateHtml = renderUpdateRow({
+    updateStatus: 'available',
+    updateInfo: { version: '1.2.3' },
+    updatePct: 0,
+    onDownloadUpdate: () => {},
+  })
 
   assert.doesNotMatch(terminalHtml, /<details/)
   assert.doesNotMatch(terminalHtml, /rounded-xl|shadow-sm|shadow-inner/)
@@ -75,48 +77,48 @@ test('general setting sources avoid decorative container chrome', () => {
 })
 
 test('dense settings surfaces keep consistent vertical breathing room', () => {
-  const promptHtml = renderToStaticMarkup(React.createElement(SettingsCommonBlocks.AssistantPromptBlock, {
-    value: '',
-    onSave: () => {},
-  }))
   const aboutHtml = renderToStaticMarkup(React.createElement(SettingsBlocksGovernance.AboutBlock, {
     version: '1.0.0',
   }))
 
-  assert.match(promptHtml, /data-ui="settings-custom-instructions"[^>]*class="[^"]*py-3/)
-  assert.match(aboutHtml, /data-ui="settings-about"[^>]*class="[^"]*py-3/)
+  assert.match(aboutHtml, /data-ui="settings-about"/)
+  assert.match(aboutHtml, /data-ui="settings-row" class="[^"]*py-3/)
+  assert.match(aboutHtml, /Mozilla Public License 2\.0 \(MPL-2\.0\)/)
+  assert.match(aboutHtml, />Report a problem<\/button>/)
+  assert.match(aboutHtml, />Project license<\/button>/)
+  assert.match(aboutHtml, />Corresponding source<\/button>/)
 })
 
 test('unavailable updater state uses a calm no-results message', () => {
-  const html = renderToStaticMarkup(React.createElement(SettingsUpdateSection, {
-    status: 'not-available',
-    info: null,
-    pct: 0,
-    onCheck: () => {},
-  }))
+  const html = renderUpdateRow({
+    updateStatus: 'not-available',
+    updateInfo: null,
+    updatePct: 0,
+    onCheckUpdate: () => {},
+  })
 
   assert.match(html, /No updates found\./)
 })
 
 test('disabled updater state is truthful, neutral, and exposes no dead action', () => {
-  const html = renderToStaticMarkup(React.createElement(SettingsUpdateSection, {
-    status: 'unavailable',
-    info: null,
-    pct: 0,
-    onCheck: () => {},
-  }))
+  const html = renderUpdateRow({
+    updateStatus: 'unavailable',
+    updateInfo: null,
+    updatePct: 0,
+    onCheckUpdate: () => {},
+  })
 
   assert.match(html, /Updates are unavailable in this build\./)
   assert.doesNotMatch(html, /Check for updates|<button|text-danger/)
 })
 
 test('Microsoft Store updater state names Store ownership and exposes no dead action', () => {
-  const html = renderToStaticMarkup(React.createElement(SettingsUpdateSection, {
-    status: 'managed',
-    info: null,
-    pct: 0,
-    onCheck: () => {},
-  }))
+  const html = renderUpdateRow({
+    updateStatus: 'managed',
+    updateInfo: null,
+    updatePct: 0,
+    onCheckUpdate: () => {},
+  })
 
   assert.match(html, /Updates are managed automatically by Microsoft Store\./)
   assert.doesNotMatch(html, /Check for updates|<button|text-danger/)
@@ -124,49 +126,66 @@ test('Microsoft Store updater state names Store ownership and exposes no dead ac
 
 test('updater failures never render upstream response details', () => {
   const unsafeDetails = '404 GET https://github.com/example/private/releases.atom set-cookie: _gh_sess=secret authorization: Bearer token'
-  const html = renderToStaticMarkup(React.createElement(SettingsUpdateSection, {
-    status: 'error',
-    info: {
+  const html = renderUpdateRow({
+    updateStatus: 'error',
+    updateInfo: {
       code: 'unavailable',
       message: unsafeDetails,
     },
-    pct: 0,
-    onCheck: () => {},
-  }))
+    updatePct: 0,
+    onCheckUpdate: () => {},
+  })
 
   assert.match(html, /The update service is not available yet\. Try again later\./)
   assert.doesNotMatch(html, /github\.com|set-cookie|_gh_sess|Bearer token|secret/i)
 })
 
 test('known-candidate errors retry download while blocked and installing states expose no action', () => {
-  const retryHtml = renderToStaticMarkup(React.createElement(SettingsUpdateSection, {
-    status: 'error',
-    info: { version: '2.0.0', code: 'network', installBlockers: [] },
-    pct: 0,
-    onCheck: () => {},
-    onDownload: () => {},
-  }))
+  const retryHtml = renderUpdateRow({
+    updateStatus: 'error',
+    updateInfo: { version: '2.0.0', code: 'network', installBlockers: [] },
+    updatePct: 0,
+    onCheckUpdate: () => {},
+    onDownloadUpdate: () => {},
+  })
   assert.match(retryHtml, /Retry download/)
   assert.doesNotMatch(retryHtml, /Check for updates/)
 
-  const blockedHtml = renderToStaticMarkup(React.createElement(SettingsUpdateSection, {
-    status: 'blocked',
-    info: {
+  const blockedHtml = renderUpdateRow({
+    updateStatus: 'blocked',
+    updateInfo: {
       version: '2.0.0',
       installBlockers: [{ kind: 'running-task', label: 'One task is still running' }],
     },
-    pct: 100,
-    onInstall: () => {},
-  }))
+    updatePct: 100,
+    onInstallUpdate: () => {},
+  })
   assert.match(blockedHtml, /Ready when idle/i)
   assert.doesNotMatch(blockedHtml, /<button/)
 
-  const installingHtml = renderToStaticMarkup(React.createElement(SettingsUpdateSection, {
-    status: 'installing',
-    info: { version: '2.0.0', installBlockers: [] },
-    pct: 100,
-    onInstall: () => {},
-  }))
+  const installingHtml = renderUpdateRow({
+    updateStatus: 'installing',
+    updateInfo: { version: '2.0.0', installBlockers: [] },
+    updatePct: 100,
+    onInstallUpdate: () => {},
+  })
   assert.match(installingHtml, /Installing update/)
   assert.doesNotMatch(installingHtml, /<button/)
+})
+
+test('About reads as plain text and the system language notice names only the language in use', () => {
+  const aboutHtml = renderToStaticMarkup(React.createElement(SettingsBlocksGovernance.AboutBlock, { version: '1.0.0' }))
+  assert.doesNotMatch(aboutHtml, /font-mono/)
+  assert.doesNotMatch(aboutHtml, / \| /)
+  assert.match(aboutHtml, /Local-first AI coding workspace · Your keys or accounts · No developer telemetry/)
+  const sections = readFileSync(new URL('../../src/renderer/components/settings/SettingsPanelSections.jsx', import.meta.url), 'utf8')
+  // The usage guide opens from a row in About.
+  assert.match(sections, /id: 'about',[\s\S]{0,600}?onOpenInstructions=/)
+  const localesDir = new URL('../../src/renderer/i18n/locales/', import.meta.url)
+  for (const locale of ['en', 'pt-BR', 'de', 'fr', 'ja', 'zh-CN']) {
+    const settings = JSON.parse(readFileSync(new URL(`${locale}/settings.json`, localesDir), 'utf8'))
+    assert.match(settings.blocks.language.systemResolvedNotice, /\{\{label\}\}/)
+    assert.doesNotMatch(settings.blocks.language.systemResolvedNotice, /English|inglês|Englisch|anglais|英語|英语/, locale)
+    assert.doesNotMatch(settings.blocks.about.tagline, /\|/, locale)
+  }
 })

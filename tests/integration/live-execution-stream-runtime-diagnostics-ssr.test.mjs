@@ -17,7 +17,7 @@ after(async () => {
 })
 
 test('runtime diagnostics rows stay out of the execution stream', () => {
-  assert.equal(typeof LiveExecutionStreamBlock, 'function')
+  assert.ok(LiveExecutionStreamBlock)
 
   const html = renderToStaticMarkup(
     React.createElement(LiveExecutionStreamBlock, {

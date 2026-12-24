@@ -11,7 +11,7 @@ ADDOM has one shared rich-content rendering foundation.
 - `src/renderer/components/chat/AssistantRichContent.jsx` is the shared entrypoint for assistant-style rich content.
 - `src/renderer/components/chat/chat-rich-content-renderer.jsx` owns shared segment rendering, shared markdown component mapping, and mode-level feature policy.
 - `src/renderer/components/chat/MessageBubble.jsx` owns assistant bubble layout plus assistant-only card handlers.
-- `src/renderer/components/chat/live-execution-stream-reasoning.jsx` and `src/renderer/components/chat/live-execution-stream-activity.jsx` own stream-only orchestration and row layout.
+- `src/renderer/components/chat/CanonicalExecutionStream.jsx` and `src/renderer/components/chat/live-execution-stream-activity.jsx` own stream-only orchestration and row layout.
 - `src/renderer/store/chat/reasoning-stream-segmentation.mjs` and `src/renderer/store/chat/use-chat-store-reasoning-actions.mjs` remain the source of truth for streamed reasoning safety.
 
 Container behavior may stay specialized. Generic content rendering may not.
@@ -43,10 +43,9 @@ Owns assistant-only behavior:
 
 - assistant bubble shell
 - plan interaction shell
-- role/dispatch/council/review card handlers
 - assistant streaming parse/cache behavior
 
-### `live-execution-stream-reasoning.jsx`
+### `CanonicalExecutionStream.jsx`
 
 Owns stream-only behavior:
 
@@ -96,16 +95,6 @@ renderChatRichContentSegments(segments, {
   isStreaming,
   renderMarkdown,
   renderPlainProse,
-  renderRoleConfirmationCard,
-  renderDispatchConfirmationCard,
-  renderCouncilResultCard,
-  renderReviewReportCard,
-  tryParseRoleJson,
-  tryParseDispatchJson,
-  tryParseCouncilJson,
-  tryParseReviewJson,
-  shouldHideRoleConfirmationCard,
-  isRuntimeRoleDismissed,
 })
 ```
 
@@ -117,21 +106,13 @@ The shared renderer enforces feature policy by mode. Do not bypass it in callers
 
 ### `assistant-message`
 
-- patch file groups: allowed
-- delegation cards: allowed
-- role cards: allowed
-- dispatch cards: allowed
-- council cards: allowed
-- review cards: allowed
+- patch file group card UI: not allowed (a file label and diff blocks instead)
+- delegation payloads: hidden; the Agents surface shows spawned agents
 
 ### `execution-stream`
 
 - patch file group card UI: not allowed
-- delegation cards: not allowed
-- role cards: not allowed
-- dispatch cards: not allowed
-- council cards: not allowed
-- review cards: not allowed
+- delegation payloads: hidden
 
 Execution stream still shares:
 
@@ -202,10 +183,7 @@ Every renderer change should verify both parity and policy.
 
 ### Policy enforcement
 
-- execution stream does not render delegation cards
-- execution stream does not render assistant role/dispatch/council/review cards
-- execution stream does not render patch-group card UI
-- assistant mode still renders allowed assistant-only cards
+- no mode renders delegation payloads or patch-group card UI unless the mode table enables it
 
 ### Behavioral safety
 

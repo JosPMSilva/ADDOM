@@ -6,15 +6,15 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { closeViteSsrLoader, ssrLoadRendererModule } from '../helpers/vite-ssr-loader.mjs'
 
 let SettingsInstructionsModal = null
-let SettingsCommonBlocks = null
+let SettingsBlocksGovernance = null
 
 before(async () => {
   const [modalMod, blocksMod] = await Promise.all([
     ssrLoadRendererModule('/components/SettingsInstructionsModal.jsx'),
-    ssrLoadRendererModule('/components/settings/SettingsCommonBlocks.jsx'),
+    ssrLoadRendererModule('/components/settings/SettingsBlocksGovernance.jsx'),
   ])
   SettingsInstructionsModal = modalMod?.default || null
-  SettingsCommonBlocks = blocksMod || null
+  SettingsBlocksGovernance = blocksMod || null
 })
 
 after(async () => {
@@ -29,8 +29,8 @@ test('settings instructions modal renders user guidance without internal governa
   }))
 
   assert.match(html, /Using ADDOM/)
-  assert.match(html, /Quick reference for ADDOM workflows and controls/i)
-  assert.match(html, /Workspace Basics/i)
+  assert.match(html, /A short guide to projects, conversations and everyday controls/i)
+  assert.match(html, /Projects and threads/i)
   assert.match(html, /role="tablist"/i)
   assert.match(html, /role="tab"/i)
   assert.match(html, /role="tabpanel"/i)
@@ -42,18 +42,20 @@ test('settings instructions modal renders user guidance without internal governa
   assert.doesNotMatch(html, /Every new user-facing function must update this catalog/i)
 })
 
-test('instructions settings block presents a usage guide instead of unfinished instruction-pack copy', () => {
-  assert.equal(typeof SettingsCommonBlocks?.InstructionsBlock, 'function')
+test('the usage guide is a row in About instead of unfinished instruction-pack copy', () => {
+  assert.equal(typeof SettingsBlocksGovernance?.AboutBlock, 'function')
 
-  const html = renderToStaticMarkup(React.createElement(SettingsCommonBlocks.InstructionsBlock, {
+  const html = renderToStaticMarkup(React.createElement(SettingsBlocksGovernance.AboutBlock, {
+    version: '1.0.0',
     onOpenInstructions: () => {},
   }))
+  assert.match(html, /data-ui="settings-usage-guide"/)
 
-  assert.match(html, /Usage Guide/)
-  assert.match(html, /In-App Guide/)
-  assert.match(html, /Open Guide/)
-  assert.match(html, /Quick reference for core ADDOM workflows and controls/i)
-  assert.doesNotMatch(html, /Version|Updated 2026/i)
+  assert.match(html, /Usage guide/)
+  assert.doesNotMatch(html, /In-App Guide/)
+  assert.match(html, /Open guide/)
+  assert.match(html, /A short guide to projects, conversations and everyday controls/i)
+  assert.doesNotMatch(html, /Updated 2026/i)
   assert.doesNotMatch(html, /instruction packs/i)
   assert.doesNotMatch(html, /reference guidance packs/i)
 })

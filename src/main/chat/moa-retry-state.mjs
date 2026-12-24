@@ -1,9 +1,9 @@
 import { resolveRoleByIdentity } from '../moa/moa-policy.mjs'
 
-export const MAX_MOA_AGENT_RETRY_ATTEMPTS = 1
+const MAX_MOA_AGENT_RETRY_ATTEMPTS = 1
 
 const RETRYABLE_STATUSES = new Set(['timeout', 'aborted', 'failed'])
-const TERMINAL_STATUSES = new Set(['rate_limited', 'missing_api_key', 'not_found', 'budget_exceeded'])
+const TERMINAL_STATUSES = new Set(['rate_limited', 'missing_api_key', 'not_found', 'budget_exceeded', 'provider_unavailable'])
 
 function clean(value) {
   return String(value ?? '').replace(/\s+/g, ' ').trim()
@@ -61,7 +61,7 @@ export function getMoaRetryRecord(state = null, signature = '') {
   return created
 }
 
-export function isMoaRetryableAgentStatus(status = '') {
+function isMoaRetryableAgentStatus(status = '') {
   return RETRYABLE_STATUSES.has(clean(status).toLowerCase())
 }
 

@@ -21,6 +21,4 @@ test('ArtifactsPanel right-click file rows expose an open-in-editor action throu
   assert.match(controlsSource, /onContextMenu=\{openContextMenu\}/)
   assert.match(controlsSource, /role="menu"/)
   assert.match(controlsSource, /role="menuitem"/)
-  assert.match(controlsSource, /artifacts\.fileRow\.openInEditor/)
-  assert.match(controlsSource, /import \{ formatDateTime \} from '\.\.\/\.\.\/i18n\/formatters\.mjs'/)
-})
+  assert.match(controlsSource, /artifacts\.fileRow\.openInEditor/)})

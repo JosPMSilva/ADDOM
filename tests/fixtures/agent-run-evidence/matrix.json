@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "coverage": [
+    "managed_child",
+    "native_resume",
+    "managed_rehydration",
+    "english",
+    "portuguese",
+    "cjk",
+    "rtl",
+    "emoji",
+    "code",
+    "structured_rich_content",
+    "agents_20",
+    "agents_50",
+    "agents_100",
+    "restart",
+    "interruption",
+    "provider_failure",
+    "permission_denial",
+    "route_removal"
+  ],
+  "rows": [
+    {
+      "capabilityClass": "managed_cross_provider_child",
+      "routeClass": "managed",
+      "networkRequired": false,
+      "releaseDisposition": "qualified",
+      "coverage": [
+        "managed_child"
+      ],
+      "claim": "Managed children retain canonical graph identity across mixed provider routes and later continuation.",
+      "evidence": [
+        {
+          "file": "tests/integration/managed-agent-runtime.test.mjs",
+          "test": "managed runtime executes mixed-provider siblings and a grandchild through one canonical graph"
+        },
+        {
+          "file": "tests/integration/managed-agent-runtime.test.mjs",
+          "test": "managed runtime continues the same completed conversation after runtime re-instantiation"
+        }
+      ]
+    },
+    {
+      "capabilityClass": "continuation_route_selection",
+      "routeClass": "route_policy",
+      "networkRequired": false,
+      "releaseDisposition": "qualified",
+      "coverage": [
+        "native_resume",
+        "managed_rehydration"
+      ],
+      "claim": "Continuation routing is qualified: native resume is selected only with explicit per-conversation evidence, but no current provider native-resume availability is claimed; managed rehydration is qualified and unavailable routes fail closed.",
+      "evidence": [
+        {
+          "file": "tests/integration/agent-conversation-mailbox.test.mjs",
+          "test": "continuation route selection is capability-evidenced rather than inferred from provider/model identity"
+        },
+        {
+          "file": "tests/integration/agent-conversation-mailbox.test.mjs",
+          "test": "completed managed conversation rehydrates through a fresh run-local node and scheduler attempt without redelivering after service re-instantiation"
+        }
+      ]
+    },
+    {
+      "capabilityClass": "unicode_rich_child_content",
+      "routeClass": "shared_engine",
+      "networkRequired": false,
+      "releaseDisposition": "qualified",
+      "coverage": [
+        "english",
+        "portuguese",
+        "cjk",
+        "rtl",
+        "emoji",
+        "code",
+        "structured_rich_content"
+      ],
+      "claim": "The shared child turn engine preserves arbitrary Unicode, code, and ordered rich final parts without coercing provider objects into prose.",
+      "evidence": [
+        {
+          "file": "tests/integration/agent-run-evidence-matrix.test.mjs",
+          "test": "a helper turn keeps multilingual reasoning, code, emoji, and rich final parts"
+        },
+        {
+          "file": "tests/integration/canonical-nested-agent-contract.test.mjs",
+          "test": "text is never stored as \"[object Object]\""
+        }
+      ]
+    },
+    {
+      "capabilityClass": "scaled_lazy_child_inspection",
+      "routeClass": "shared_engine",
+      "networkRequired": false,
+      "releaseDisposition": "qualified",
+      "coverage": [
+        "agents_20",
+        "agents_50",
+        "agents_100"
+      ],
+      "claim": "20/50/100 child fixtures keep root synthesis bounded and navigator selection virtualizes only when the visible-row threshold is reached; child transcript history is fetched through an explicit paged IPC route on inspection.",
+      "evidence": [
+        {
+          "file": "tests/integration/agent-run-evidence-matrix.test.mjs",
+          "test": "selecting among 20, 50 or 100 agents and combining their results stays bounded"
+        },
+        {
+          "file": "tests/integration/agent-runs-ipc.test.mjs",
+          "test": "agent run IPC returns only the selected node durable conversation projection and pages its transcript on demand"
+        }
+      ]
+    },
+    {
+      "capabilityClass": "recovery_failure_permission_and_route_removal",
+      "routeClass": "route_policy",
+      "networkRequired": false,
+      "releaseDisposition": "qualified",
+      "coverage": [
+        "restart",
+        "interruption",
+        "provider_failure",
+        "permission_denial",
+        "route_removal"
+      ],
+      "claim": "Restart, interruption, provider failures, permission narrowing, and removed legacy routes fail closed without duplicate delivery or optimistic controls.",
+      "evidence": [
+        {
+          "file": "tests/integration/agent-restart-recovery.test.mjs",
+          "test": "restart classification distinguishes resumable, interrupted, terminal, and orphaned runs"
+        },
+        {
+          "file": "tests/integration/managed-agent-runtime.test.mjs",
+          "test": "managed runtime retries a transient failure as a new attempt under the same node"
+        },
+        {
+          "file": "tests/integration/agent-permission-approval.test.mjs",
+          "test": "pending approvals remain deniable after reload and one-shot grants cannot be reused"
+        },
+        {
+          "file": "tests/integration/agent-conversation-actions.test.mjs",
+          "test": "the public one-shot message route is absent while canonical follow-up remains available"
+        }
+      ]
+    }
+  ],
+  "liveReleaseGate": {
+    "required": true,
+    "managedCrossProviderConversation": "qualified",
+    "rule": "No provider capability claim changes until both local live qualifications are recorded."
+  }
+}

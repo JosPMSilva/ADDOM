@@ -1,5 +1,4 @@
 const IPC_VERSION = 'v1'
-const LEGACY_RECEIVE_WARNED_CHANNELS = new Set()
 
 function hasVersionPrefix(channel = '') {
   return String(channel || '').startsWith(`${IPC_VERSION}:`)
@@ -12,39 +11,40 @@ export function toVersionedChannel(channel = '') {
   return `${IPC_VERSION}:${normalized}`
 }
 
-function warnLegacyReceive(channel = '') {
-  const normalized = String(channel || '').trim()
-  if (!normalized || LEGACY_RECEIVE_WARNED_CHANNELS.has(normalized)) return
-  LEGACY_RECEIVE_WARNED_CHANNELS.add(normalized)
-  try {
-    console.warn(`[ipc] Legacy bare channel received: "${normalized}". Prefer "${toVersionedChannel(normalized)}".`)
-  } catch {
-    // Non-fatal logging failure.
+// Channels that must wait for a startup step (the key store unlock) the window no longer waits for.
+// Calls on other channels, or after the step settles, run at once.
+let readinessGate = null
+
+export function gateVersionedChannelsUntil(ready, channelPrefixes = []) {
+  const prefixes = channelPrefixes.map((prefix) => String(prefix || '').trim()).filter(Boolean)
+  const gate = { covers: (channel) => prefixes.some((prefix) => channel.startsWith(prefix)) }
+  gate.ready = Promise.resolve(ready).catch(() => {}).finally(() => {
+    if (readinessGate === gate) readinessGate = null
+  })
+  readinessGate = gate
+  return gate.ready
+}
+
+function gated(base, listener) {
+  return (...args) => {
+    const gate = readinessGate
+    if (!gate?.covers(base)) return listener(...args)
+    return gate.ready.then(() => listener(...args))
   }
 }
 
 export function onVersioned(ipcMain, channel, listener) {
   const base = String(channel || '').trim()
   if (!base || typeof listener !== 'function') return
-  const versioned = toVersionedChannel(base)
-  ipcMain.on(versioned, listener)
-  if (!versioned || versioned === base) return
-  ipcMain.on(base, (...args) => {
-    warnLegacyReceive(base)
-    return listener(...args)
-  })
+  listener = gated(base, listener)
+  ipcMain.on(toVersionedChannel(base), listener)
 }
 
 export function handleVersioned(ipcMain, channel, listener) {
   const base = String(channel || '').trim()
   if (!base || typeof listener !== 'function') return
-  const versioned = toVersionedChannel(base)
-  ipcMain.handle(versioned, listener)
-  if (!versioned || versioned === base) return
-  ipcMain.handle(base, (...args) => {
-    warnLegacyReceive(base)
-    return listener(...args)
-  })
+  listener = gated(base, listener)
+  ipcMain.handle(toVersionedChannel(base), listener)
 }
 
 export function sendVersioned(sender, channel, payload) {

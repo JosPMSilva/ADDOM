@@ -1,19 +1,26 @@
 import crypto from 'node:crypto'
+import { hasActiveToolResultScopes, isToolResultScopeActive } from './tool-result-active-scopes.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import { getUserDataPath } from '../platform/electron-app.mjs'
+import { renameWithRetry } from './rename-with-retry.mjs'
 
 const TOOL_RESULT_SPILLOVER_DIR_NAME = 'tool-result-spillover'
 const TOOL_RESULT_SPILLOVER_SCHEMA_VERSION = 1
 const TOOL_RESULT_SPILLOVER_HANDLE_PREFIX = 'spill_'
 const DEFAULT_RETRIEVAL_MAX_CHARS = 4_000
 const MAX_RETRIEVAL_CHARS = 12_000
+// Stored outputs are kept two weeks by age; no count or size cap.
 const DEFAULT_TOOL_RESULT_SPILLOVER_RETENTION_POLICY = Object.freeze({
-  maxFileCount: 64,
-  maxAggregateBytes: 20 * 1024 * 1024,
-  maxAgeMs: 7 * 24 * 60 * 60 * 1000,
+  maxAgeMs: 14 * 24 * 60 * 60 * 1000,
 })
-const spilloverStateCache = new Map()
+// A write prunes its root at most once an hour; direct prune calls are not limited.
+const SPILLOVER_PRUNE_INTERVAL_MS = 60 * 60 * 1000
+const lastPruneAtByRoot = new Map()
+
+export function __resetToolResultSpilloverPruneTimesForTests() {
+  lastPruneAtByRoot.clear()
+}
 
 function resolveBaseUserDataPath(userDataPath = '') {
   const normalized = String(userDataPath || getUserDataPath()).trim()
@@ -88,8 +95,9 @@ function atomicWriteFile(targetPath = '', text = '') {
   fs.mkdirSync(path.dirname(safeTargetPath), { recursive: true })
   fs.writeFileSync(tempPath, text, { encoding: 'utf8', mode: 0o600 })
   try {
-    fs.renameSync(tempPath, safeTargetPath)
+    renameWithRetry(tempPath, safeTargetPath)
   } catch {
+    // Last resort only: a reader can see this write half done.
     fs.writeFileSync(safeTargetPath, text, { encoding: 'utf8', mode: 0o600 })
   } finally {
     try { fs.unlinkSync(tempPath) } catch { /* best-effort temp cleanup */ }
@@ -101,30 +109,6 @@ function isPathWithinRoot(rootPath = '', candidatePath = '') {
   const normalizedCandidatePath = path.resolve(String(candidatePath || ''))
   if (!normalizedRootPath || !normalizedCandidatePath) return false
   return normalizedCandidatePath.startsWith(`${normalizedRootPath}${path.sep}`)
-}
-
-function resolveCacheKey(rootPath = '') {
-  const normalizedRootPath = String(rootPath || '').trim()
-  return normalizedRootPath ? path.resolve(normalizedRootPath) : ''
-}
-
-function rememberToolResultSpilloverState(rootPath = '', snapshot = {}) {
-  const cacheKey = resolveCacheKey(rootPath)
-  if (!cacheKey) return null
-  const normalizedSnapshot = {
-    sessionCleanupState: String(snapshot?.sessionCleanupState || 'none').trim() || 'none',
-    sessionCleanupAt: clampNonNegativeInt(snapshot?.sessionCleanupAt, 0),
-    sessionCleanupDeletedFileCount: clampNonNegativeInt(snapshot?.sessionCleanupDeletedFileCount, 0),
-    sessionCleanupDeletedBytes: clampNonNegativeInt(snapshot?.sessionCleanupDeletedBytes, 0),
-  }
-  spilloverStateCache.set(cacheKey, normalizedSnapshot)
-  return normalizedSnapshot
-}
-
-function readToolResultSpilloverState(rootPath = '') {
-  const cacheKey = resolveCacheKey(rootPath)
-  if (!cacheKey) return null
-  return spilloverStateCache.get(cacheKey) || null
 }
 
 function listToolResultSpilloverEntries(rootPath = '') {
@@ -188,7 +172,8 @@ function collectProtectedSpilloverPaths({
     } catch (error) {
       result.degraded = true
       result.failureReasons.push(`protect_parse_failed:${error?.code || error?.name || 'unknown'}`)
-      result.protectedPaths.push(entry.entryPath)
+      // A file that cannot be read right now (busy, scanned) may still belong to a running turn; only one that is not JSON cannot.
+      if (!(error instanceof SyntaxError)) result.protectedPaths.push(entry.entryPath)
     }
   }
   return result
@@ -197,13 +182,29 @@ function collectProtectedSpilloverPaths({
 export function resolveToolResultSpilloverRetentionPolicy(policy = null) {
   const source = policy && typeof policy === 'object' ? policy : {}
   return {
-    maxFileCount: clampPositiveInt(source.maxFileCount, DEFAULT_TOOL_RESULT_SPILLOVER_RETENTION_POLICY.maxFileCount),
-    maxAggregateBytes: clampPositiveInt(
-      source.maxAggregateBytes,
-      DEFAULT_TOOL_RESULT_SPILLOVER_RETENTION_POLICY.maxAggregateBytes,
-    ),
     maxAgeMs: clampPositiveInt(source.maxAgeMs, DEFAULT_TOOL_RESULT_SPILLOVER_RETENTION_POLICY.maxAgeMs),
   }
+}
+
+// A project moved to another folder keeps its spilled tool results: each record naming the old
+// path's scope is rewritten to the new one. Returns how many records changed.
+export function relocateToolResultSpillover(previousRoot = '', nextRoot = '', { userDataPath = '' } = {}) {
+  const from = resolveProjectScopeId(previousRoot)
+  const to = resolveProjectScopeId(nextRoot)
+  if (!from || !to || from === to) return 0
+  const rootPath = resolveToolResultSpilloverRoot(userDataPath)
+  let names = []
+  try { names = fs.readdirSync(rootPath).filter((name) => name.endsWith('.json')) } catch { return 0 }
+  let changed = 0
+  for (const name of names) {
+    const filePath = path.join(rootPath, name)
+    let record = null
+    try { record = JSON.parse(fs.readFileSync(filePath, 'utf8')) } catch { continue }
+    if (record?.kind !== 'tool_result_spillover' || record.projectScopeId !== from) continue
+    atomicWriteFile(filePath, JSON.stringify({ ...record, projectScopeId: to }, null, 2))
+    changed += 1
+  }
+  return changed
 }
 
 export function resolveToolResultSpilloverRoot(userDataPath = '') {
@@ -215,8 +216,6 @@ export function pruneToolResultSpillover({
   rootPath = '',
   retentionPolicy = null,
   now = Date.now(),
-  projectedAdditionalFiles = 0,
-  projectedAdditionalBytes = 0,
   protectedPaths = [],
 } = {}) {
   const safeRootPath = String(rootPath || resolveToolResultSpilloverRoot(userDataPath)).trim()
@@ -238,7 +237,6 @@ export function pruneToolResultSpillover({
     retainedBytes: 0,
     scannedFileCount: 0,
     cleanupState: 'none',
-    retentionExceeded: false,
     retentionPolicy: policy,
   }
   if (!safeRootPath || !fs.existsSync(safeRootPath)) {
@@ -266,6 +264,16 @@ export function pruneToolResultSpillover({
     }
     if (protectedPathSet.has(path.resolve(targetPath))) {
       return false
+    }
+    // Only a record that parses can belong to a running turn: one that is not JSON is cleaned up like any
+    // expired file, and one that cannot be read right now is kept.
+    if (hasActiveToolResultScopes()) {
+      try {
+        if (isToolResultScopeActive(JSON.parse(fs.readFileSync(targetPath, 'utf8')))) return false
+      } catch (error) {
+        // Not JSON, so not from a running turn, or it cannot be read at the moment: keep it.
+        if (!(error instanceof SyntaxError)) return false
+      }
     }
     try {
       fs.unlinkSync(targetPath)
@@ -298,30 +306,8 @@ export function pruneToolResultSpillover({
     return result
   }
 
-  let retainedBytes = entries.reduce((sum, entry) => sum + Math.max(0, Number(entry.size || 0) || 0), 0)
-  let retainedCount = entries.length
-  const projectedFiles = Math.max(0, clampPositiveInt(projectedAdditionalFiles, 0))
-  const projectedBytes = Math.max(0, clampPositiveInt(projectedAdditionalBytes, 0))
-  const overflowCandidates = [...entries].sort((a, b) => a.mtimeMs - b.mtimeMs || a.name.localeCompare(b.name))
-  while (
-    overflowCandidates.length > 0
-    && (
-      retainedCount + projectedFiles > policy.maxFileCount
-      || retainedBytes + projectedBytes > policy.maxAggregateBytes
-    )
-  ) {
-    const candidate = overflowCandidates.shift()
-    if (!safeDeleteEntry(candidate)) continue
-    retainedCount = Math.max(0, retainedCount - 1)
-    retainedBytes = Math.max(0, retainedBytes - Math.max(0, Number(candidate?.size || 0) || 0))
-  }
-
-  result.retentionExceeded = (
-    retainedCount + projectedFiles > policy.maxFileCount
-    || retainedBytes + projectedBytes > policy.maxAggregateBytes
-  )
-  result.retainedFileCount = retainedCount
-  result.retainedBytes = retainedBytes
+  result.retainedFileCount = entries.length
+  result.retainedBytes = entries.reduce((sum, entry) => sum + Math.max(0, Number(entry.size || 0) || 0), 0)
   if (result.deletedFileCount > 0 && result.degraded) {
     result.cleanupState = 'pruned_with_failures'
   } else if (result.deletedFileCount > 0) {
@@ -329,119 +315,6 @@ export function pruneToolResultSpillover({
   } else if (result.degraded) {
     result.cleanupState = 'failed'
   }
-  rememberToolResultSpilloverState(safeRootPath, {
-    sessionCleanupState: result.cleanupState,
-    sessionCleanupAt: normalizedNow,
-    sessionCleanupDeletedFileCount: result.deletedFileCount,
-    sessionCleanupDeletedBytes: result.deletedBytes,
-  })
-  return result
-}
-
-export function summarizeToolResultSpillover({
-  userDataPath = '',
-  rootPath = '',
-  retentionPolicy = null,
-} = {}) {
-  const safeRootPath = String(rootPath || resolveToolResultSpilloverRoot(userDataPath)).trim()
-  const policy = resolveToolResultSpilloverRetentionPolicy(retentionPolicy)
-  const cachedState = readToolResultSpilloverState(safeRootPath)
-  const summary = {
-    rootPath: safeRootPath,
-    fileCount: 0,
-    totalBytes: 0,
-    retentionPolicy: policy,
-    sessionCleanupRecorded: cachedState !== null,
-    sessionCleanupState: String(cachedState?.sessionCleanupState || 'none').trim() || 'none',
-    sessionCleanupAt: clampNonNegativeInt(cachedState?.sessionCleanupAt, 0),
-    sessionCleanupDeletedFileCount: clampNonNegativeInt(cachedState?.sessionCleanupDeletedFileCount, 0),
-    sessionCleanupDeletedBytes: clampNonNegativeInt(cachedState?.sessionCleanupDeletedBytes, 0),
-    degraded: false,
-    failureReasons: [],
-  }
-  if (!safeRootPath || !fs.existsSync(safeRootPath)) {
-    return summary
-  }
-  try {
-    const entries = listToolResultSpilloverEntries(safeRootPath)
-    summary.fileCount = entries.length
-    summary.totalBytes = entries.reduce((sum, entry) => sum + clampNonNegativeInt(entry?.size, 0), 0)
-  } catch (error) {
-    summary.degraded = true
-    summary.failureReasons.push(`scan_failed:${error?.code || error?.name || 'unknown'}`)
-  }
-  return summary
-}
-
-export function cleanupToolResultSpillover({
-  userDataPath = '',
-  rootPath = '',
-  retentionPolicy = null,
-  now = Date.now(),
-} = {}) {
-  const cleanup = pruneToolResultSpillover({
-    userDataPath,
-    rootPath,
-    retentionPolicy,
-    now,
-    projectedAdditionalFiles: 0,
-    projectedAdditionalBytes: 0,
-  })
-  return {
-    ok: true,
-    deletedCount: clampNonNegativeInt(cleanup.deletedFileCount, 0),
-    deletedBytes: clampNonNegativeInt(cleanup.deletedBytes, 0),
-    cleanupState: String(cleanup.cleanupState || 'none').trim() || 'none',
-    retentionExceeded: cleanup.retentionExceeded === true,
-    summary: summarizeToolResultSpillover({
-      userDataPath,
-      rootPath: cleanup.rootPath,
-      retentionPolicy,
-    }),
-  }
-}
-
-export function resetToolResultSpillover({
-  userDataPath = '',
-  rootPath = '',
-  now = Date.now(),
-} = {}) {
-  const safeRootPath = String(rootPath || resolveToolResultSpilloverRoot(userDataPath)).trim()
-  const result = {
-    ok: true,
-    deletedCount: 0,
-    deletedBytes: 0,
-    cleanupState: 'cleared',
-    summary: null,
-  }
-  if (safeRootPath && fs.existsSync(safeRootPath)) {
-    let entries = []
-    try {
-      entries = listToolResultSpilloverEntries(safeRootPath)
-    } catch (error) {
-      rememberToolResultSpilloverState(safeRootPath, {
-        sessionCleanupState: 'failed',
-        sessionCleanupAt: now,
-        sessionCleanupDeletedFileCount: 0,
-        sessionCleanupDeletedBytes: 0,
-      })
-      throw error
-    }
-    for (const entry of entries) {
-      const targetPath = String(entry?.entryPath || '').trim()
-      if (!targetPath || !isPathWithinRoot(safeRootPath, targetPath)) continue
-      fs.unlinkSync(targetPath)
-      result.deletedCount += 1
-      result.deletedBytes += clampNonNegativeInt(entry?.size, 0)
-    }
-  }
-  rememberToolResultSpilloverState(safeRootPath, {
-    sessionCleanupState: result.cleanupState,
-    sessionCleanupAt: now,
-    sessionCleanupDeletedFileCount: result.deletedCount,
-    sessionCleanupDeletedBytes: result.deletedBytes,
-  })
-  result.summary = summarizeToolResultSpillover({ userDataPath, rootPath: safeRootPath })
   return result
 }
 
@@ -455,6 +328,7 @@ export function persistToolResultSpillover({
   threadId = '',
   turnId = '',
   projectRoot = '',
+  agentRunId = '',
   retentionPolicy = null,
   now = Date.now(),
 } = {}) {
@@ -469,7 +343,6 @@ export function persistToolResultSpillover({
       spilloverCleanupState: 'none',
       spilloverCleanupDeletedFileCount: 0,
       spilloverCleanupDeletedBytes: 0,
-      spilloverRetentionExceeded: false,
       spilloverFailureReasons: [],
       spilloverDegraded: false,
       spilloverRetentionPolicy: resolveToolResultSpilloverRetentionPolicy(retentionPolicy),
@@ -505,65 +378,32 @@ export function persistToolResultSpillover({
       projectScopeId,
       threadId: normalizedThreadId,
       turnId: normalizedTurnId,
+      agentRunId: normalizeContextId(agentRunId),
       originalChars: Math.max(0, Number(originalChars || 0) || 0),
       outputChars: output.length,
       sha256,
       output,
     }
     const serializedRecord = JSON.stringify(spilloverRecord, null, 2)
-    const protectedTurnPathsBeforeWrite = collectProtectedSpilloverPaths({
-      rootPath: spilloverRoot,
-      threadId: normalizedThreadId,
-      turnId: normalizedTurnId,
-    })
-    const cleanupBeforeWrite = pruneToolResultSpillover({
-      userDataPath,
-      rootPath: spilloverRoot,
-      retentionPolicy: resolvedRetentionPolicy,
-      now,
-      projectedAdditionalFiles: 1,
-      projectedAdditionalBytes: Buffer.byteLength(serializedRecord, 'utf8'),
-      protectedPaths: protectedTurnPathsBeforeWrite.protectedPaths,
-    })
+    // Retention is by age only, so a prune before the write, at most hourly per root, is enough.
+    const pruneDue = !lastPruneAtByRoot.has(spilloverRoot)
+      || normalizedNow - lastPruneAtByRoot.get(spilloverRoot) > SPILLOVER_PRUNE_INTERVAL_MS
+    const protectedTurnPaths = pruneDue
+      ? collectProtectedSpilloverPaths({ rootPath: spilloverRoot, threadId: normalizedThreadId, turnId: normalizedTurnId })
+      : { failureReasons: [], degraded: false, protectedPaths: [] }
+    const cleanup = pruneDue
+      ? pruneToolResultSpillover({ userDataPath, rootPath: spilloverRoot, retentionPolicy: resolvedRetentionPolicy, now,
+        protectedPaths: protectedTurnPaths.protectedPaths })
+      : { failureReasons: [], degraded: false, deletedFileCount: 0, deletedBytes: 0 }
+    if (pruneDue) lastPruneAtByRoot.set(spilloverRoot, normalizedNow)
     atomicWriteFile(targetPath, serializedRecord)
-    const protectedTurnPathsAfterWrite = collectProtectedSpilloverPaths({
-      rootPath: spilloverRoot,
-      threadId: normalizedThreadId,
-      turnId: normalizedTurnId,
-    })
-    const cleanupAfterWrite = pruneToolResultSpillover({
-      userDataPath,
-      rootPath: spilloverRoot,
-      retentionPolicy: resolvedRetentionPolicy,
-      now,
-      protectedPaths: [...protectedTurnPathsAfterWrite.protectedPaths, targetPath],
-    })
     const persistedAfterCleanup = fs.existsSync(targetPath)
-    const combinedFailureReasons = [
-      ...(Array.isArray(protectedTurnPathsBeforeWrite.failureReasons) ? protectedTurnPathsBeforeWrite.failureReasons : []),
-      ...(Array.isArray(cleanupBeforeWrite.failureReasons) ? cleanupBeforeWrite.failureReasons : []),
-      ...(Array.isArray(protectedTurnPathsAfterWrite.failureReasons) ? protectedTurnPathsAfterWrite.failureReasons : []),
-      ...(Array.isArray(cleanupAfterWrite.failureReasons) ? cleanupAfterWrite.failureReasons : []),
-    ]
-    const combinedDeletedFileCount = (
-      Number(cleanupBeforeWrite.deletedFileCount || 0)
-      + Number(cleanupAfterWrite.deletedFileCount || 0)
-    ) || 0
-    const combinedDeletedBytes = (
-      Number(cleanupBeforeWrite.deletedBytes || 0)
-      + Number(cleanupAfterWrite.deletedBytes || 0)
-    ) || 0
-    const cleanupDegraded = (
-      protectedTurnPathsBeforeWrite.degraded === true
-      || cleanupBeforeWrite.degraded === true
-      || protectedTurnPathsAfterWrite.degraded === true
-      || cleanupAfterWrite.degraded === true
-    )
-    const retentionExceeded = cleanupBeforeWrite.retentionExceeded === true || cleanupAfterWrite.retentionExceeded === true
+    const combinedFailureReasons = [...protectedTurnPaths.failureReasons, ...cleanup.failureReasons]
+    const combinedDeletedFileCount = Number(cleanup.deletedFileCount || 0) || 0
+    const combinedDeletedBytes = Number(cleanup.deletedBytes || 0) || 0
+    const cleanupDegraded = protectedTurnPaths.degraded === true || cleanup.degraded === true
     let spilloverCleanupState = 'none'
-    if (retentionExceeded) {
-      spilloverCleanupState = combinedDeletedFileCount > 0 ? 'pruned_retention_exceeded' : 'retention_exceeded'
-    } else if (combinedDeletedFileCount > 0 && cleanupDegraded) {
+    if (combinedDeletedFileCount > 0 && cleanupDegraded) {
       spilloverCleanupState = 'pruned_with_failures'
     } else if (combinedDeletedFileCount > 0) {
       spilloverCleanupState = 'pruned'
@@ -580,7 +420,6 @@ export function persistToolResultSpillover({
         spilloverCleanupState,
         spilloverCleanupDeletedFileCount: combinedDeletedFileCount,
         spilloverCleanupDeletedBytes: combinedDeletedBytes,
-        spilloverRetentionExceeded: retentionExceeded,
         spilloverFailureReasons: [
           ...combinedFailureReasons,
           'missing_after_cleanup',
@@ -598,7 +437,6 @@ export function persistToolResultSpillover({
       spilloverCleanupState,
       spilloverCleanupDeletedFileCount: combinedDeletedFileCount,
       spilloverCleanupDeletedBytes: combinedDeletedBytes,
-      spilloverRetentionExceeded: retentionExceeded,
       spilloverFailureReasons: combinedFailureReasons,
       spilloverDegraded: cleanupDegraded,
       spilloverRetentionPolicy: resolvedRetentionPolicy,
@@ -614,7 +452,6 @@ export function persistToolResultSpillover({
       spilloverCleanupState: 'none',
       spilloverCleanupDeletedFileCount: 0,
       spilloverCleanupDeletedBytes: 0,
-      spilloverRetentionExceeded: false,
       spilloverFailureReasons: [`write_failed:${error?.code || error?.name || 'unknown'}`],
       spilloverDegraded: true,
       spilloverRetentionPolicy: resolvedRetentionPolicy,
@@ -622,11 +459,18 @@ export function persistToolResultSpillover({
   }
 }
 
+function hasValidSpilloverDigest(record) {
+  return typeof record?.output === 'string' && typeof record.sha256 === 'string' &&
+    /^[a-f0-9]{64}$/.test(record.sha256) &&
+    crypto.createHash('sha256').update(record.output, 'utf8').digest('hex') === record.sha256
+}
+
 export function retrieveToolResultSpillover({
+  completeForCompaction = false,
   handle = '',
   projectRoot = '',
   threadId = '',
-  turnId = '',
+  turnId = '', agentRunId = '',
   offset = 0,
   maxChars = DEFAULT_RETRIEVAL_MAX_CHARS,
   query = '',
@@ -678,11 +522,19 @@ export function retrieveToolResultSpillover({
     && String(record.projectScopeId || '').trim() === projectScopeId
     && normalizeContextId(record.threadId) === normalizedThreadId
     && normalizeContextId(record.turnId) === normalizedTurnId
+    && normalizeContextId(record.agentRunId) === normalizeContextId(agentRunId)
     && Number.isFinite(createdAtMs)
     && createdAtMs <= normalizedNow
-    && normalizedNow - createdAtMs <= policy.maxAgeMs
+    && (normalizedNow - createdAtMs <= policy.maxAgeMs || isToolResultScopeActive(record))
   )
   if (!scopeMatches) return buildUnavailableRetrievalResult()
+  if (!hasValidSpilloverDigest(record)) return {
+    ok: false, code: 'spillover_integrity_mismatch', message: 'The stored tool result failed its integrity check.',
+  }
+
+  // Set only by ADDOM when it reads a stored result itself. The model-facing ranged tool never
+  // forwards this flag.
+  if (completeForCompaction) return { ok: true, content: record.output, provenance: 'verified_spillover_original' }
 
   const outputPoints = Array.from(record.output)
   const totalChars = outputPoints.length
@@ -696,7 +548,10 @@ export function retrieveToolResultSpillover({
   if (normalizedQuery) {
     const queryPoints = Array.from(normalizedQuery).slice(0, 256)
     const matchOffset = findCodePointSequence(outputPoints, queryPoints, normalizedOffset)
+    // A miss reads nothing: the text from the offset is still unread, so the result says so
+    // and never reads as the end of the output.
     if (matchOffset < 0) {
+      const unread = normalizedOffset < totalChars
       return {
         ok: true,
         mode: 'search',
@@ -704,8 +559,8 @@ export function retrieveToolResultSpillover({
         queryFound: false,
         offset: normalizedOffset,
         totalChars,
-        hasMore: false,
-        nextOffset: null,
+        hasMore: unread,
+        nextOffset: unread ? normalizedOffset : null,
       }
     }
     const leadingContext = Math.max(0, Math.floor((boundedMaxChars - queryPoints.length) / 2))
@@ -745,7 +600,7 @@ export function readToolResultSpillover(spilloverPath = '') {
     const parsed = JSON.parse(fs.readFileSync(targetPath, 'utf8'))
     if (!parsed || typeof parsed !== 'object') return null
     if (String(parsed.kind || '').trim() !== 'tool_result_spillover') return null
-    if (typeof parsed.output !== 'string') return null
+    if (!hasValidSpilloverDigest(parsed)) return null
     return parsed
   } catch {
     return null

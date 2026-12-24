@@ -148,6 +148,10 @@ export function createAgentRunFinalizer({
     if (!decision.ready) return { finalized: false, decision, graph }
 
     const completedAt = now()
+    const descendants = graph.nodes.filter((node) => node.id !== graph.run.rootNodeId)
+    const allFailed = descendants.some((node) => node.status === 'failed')
+      && !descendants.some((node) => node.status === 'completed')
+    const terminalStatus = allFailed ? 'failed' : 'completed'
     const rollups = calculateAgentUsageRollups({
       nodes: graph.nodes,
       attempts: graph.attempts,
@@ -194,19 +198,19 @@ export function createAgentRunFinalizer({
     }
     const completedRoot = {
       ...root,
-      status: 'completed',
+      status: terminalStatus,
       finishedAt: completedAt,
       exclusiveUsage: rollups.byNode[root.id].exclusive,
       inclusiveUsage: rollups.byNode[root.id].inclusive,
       resultSummary: decision.rootResultSummary,
-      errorSummary: null,
+      errorSummary: allFailed ? 'All delegated tasks failed.' : null,
     }
-    const completionReason = decision.abandonedBranches.length > 0
+    const completionReason = allFailed ? 'managed_tasks_failed' : decision.abandonedBranches.length > 0
       ? 'managed_tasks_partially_completed'
       : 'managed_tasks_completed'
     const completedRun = {
       ...finalizingRun,
-      status: 'completed',
+      status: terminalStatus,
       finishedAt: completedAt,
       completionReason,
       completionProvenance: {
@@ -235,19 +239,20 @@ export function createAgentRunFinalizer({
         payload: {
           entity: 'node',
           from: root.status,
-          to: 'completed',
+          to: terminalStatus,
           snapshot: completedRoot,
         },
         suffix: 'root-final',
         createdAt: completedAt,
       }),
-      eventDraft('agent_run_completed', {
+      eventDraft(allFailed ? 'agent_run_failed' : 'agent_run_completed', {
         runId,
         nodeId: root.id,
         parentNodeId: null,
         payload: {
           finalAuthorityNodeId: root.id,
           completionReason,
+          ...(allFailed ? { errorSummary: 'All delegated tasks failed.' } : {}),
           run: completedRun,
         },
         suffix: 'root',

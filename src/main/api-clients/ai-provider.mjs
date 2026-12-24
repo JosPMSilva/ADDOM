@@ -4,12 +4,13 @@
  * Exports:
  *   createStreamWithTools(providerId, apiKey, messages, options, onChunk, onReasoning)
  *   createInlineCompletion(providerId, apiKey, { model, messages, maxOutputTokens, abortSignal })
- *   getProviderManifest({ forceRefresh })
+ *   getProviderManifest({ forceRefresh, discoverOpenRouter })
  *   resolveModelCapabilities(providerId, apiKey, modelId, { forceRefresh })
  *   __resetDynamicModelCache() / __testApplyDynamicRemoteModels(entry, options) (tests)
  */
 
 import { normalizeAssistantPhase } from '../../common/chat/assistant-phase.mjs'
+import { toolWireValue } from '../chat/tool-message-capture.mjs'
 import {
   __resetDynamicModelCache,
   __testApplyDynamicRemoteModels,
@@ -35,9 +36,15 @@ import {
   resolveResultUsage,
   resolveStreamRecoveryAction,
 } from './ai-provider-stream-utils.mjs'
-import { canonicalizeRequestedModel } from './ai-provider-model-utils.mjs'
-import { resolveProviderModelAdapter } from './provider-model-adapters.mjs'
+import { canonicalizeRequestedModel } from '../../common/api-clients/ai-provider-model-utils.mjs'
+import { resolveProviderModelAdapter } from '../../common/api-clients/provider-model-adapters.mjs'
 import { flattenUserContentPartsToString, resolveProviderModelTransform } from './provider-model-transform.mjs'
+import { prepareProviderDispatchContext } from './provider-dispatch-context.mjs'
+import { recordChainTurnState, withRenderedTurnState } from './provider-turn-state.mjs'
+import {
+  hydratePendingAttachmentsForModel,
+  messagesNeedAttachmentHydration,
+} from '../chat/chat-attachment-parts.mjs'
 
 let createStreamWithToolsOverrideForTests = null
 
@@ -66,8 +73,8 @@ function buildProviderOptions(providerId, modelId, runtimeSettings = null, reque
 
 export { __resetDynamicModelCache, __testApplyDynamicRemoteModels, getCachedModelCapabilities }
 
-export async function getProviderManifest({ forceRefresh = false } = {}) {
-  return getSharedProviderManifest({ forceRefresh })
+export async function getProviderManifest({ forceRefresh = false, discoverOpenRouter = false } = {}) {
+  return getSharedProviderManifest({ forceRefresh, discoverOpenRouter })
 }
 
 export async function getProviderModels({ providerId = '', apiKey = '', forceRefresh = false } = {}) {
@@ -114,7 +121,9 @@ export async function prepareOpenAIBackgroundTurn(providerId, apiKey, messages, 
     }
   }
 
+  options = withRenderedTurnState(options)
   const adapter = resolveProviderAdapter('openai')
+  messages = prepareProviderDispatchContext(providerId, messagesNeedAttachmentHydration(messages) ? await hydratePendingAttachmentsForModel(messages) : messages, { ...options, contextOrigin: 'background' })
   const payload = await prepareOpenAIBackgroundTurnPayload({
     apiKey,
     modelId: options?.model,
@@ -136,22 +145,33 @@ export async function prepareOpenAIBackgroundTurn(providerId, apiKey, messages, 
     messages: Array.isArray(payload.messages) ? payload.messages : [],
     modelId: String(payload.modelId || '').trim(),
     openaiOptions: payload.openaiOptions || null,
+    requestContext: payload.requestContext || options?.requestContext || {},
   }
 }
 
 export async function createStreamWithTools(providerId, apiKey, messages, options, onChunk, onReasoning) {
+  options = withRenderedTurnState(options)
+  if (messagesNeedAttachmentHydration(messages)) messages = await hydratePendingAttachmentsForModel(messages)
   if (typeof createStreamWithToolsOverrideForTests === 'function') {
+    messages = prepareProviderDispatchContext(providerId, messages, options)
     return createStreamWithToolsOverrideForTests(providerId, apiKey, messages, options, onChunk, onReasoning)
   }
+  messages = prepareProviderDispatchContext(providerId, messages, options)
   const adapter = resolveProviderAdapter(providerId)
-  return adapter.createStreamWithTools({
+  // An OpenAI response chain remembers the Turn State it was sent with.
+  const recordChain = meta => {
+    if (providerId === 'openai') recordChainTurnState(options?.requestContext?.turnState, meta)
+    return meta
+  }
+  const result = await adapter.createStreamWithTools({
     providerId,
     apiKey,
     messages,
-    options,
+    options: providerId === 'openai' ? { ...options, onProviderResponseMeta: meta => options?.onProviderResponseMeta?.(recordChain(meta)) } : options,
     onChunk,
     onReasoning,
   })
+  return providerId === 'openai' ? { ...result, providerResponseMeta: recordChain(result.providerResponseMeta) } : result
 }
 
 export async function createInlineCompletion(providerId, apiKey, options = {}) {
@@ -188,14 +208,13 @@ export function buildAssistantHistoryParts(text, {
   includeReasoningPart = true,
   providerReasoningParts = [],
 } = {}) {
+  const providerParts = Array.isArray(providerReasoningParts) ? providerReasoningParts : []
   const content = []
-  const normalizedProviderReasoningParts = Array.isArray(providerReasoningParts)
-    ? providerReasoningParts.filter((part) => (
-      part
-      && typeof part === 'object'
-      && String(part.type || '').trim().toLowerCase() === 'reasoning'
-    ))
-    : []
+  const normalizedProviderReasoningParts = providerParts.filter((part) => (
+    part
+    && typeof part === 'object'
+    && String(part.type || '').trim().toLowerCase() === 'reasoning'
+  ))
   if (normalizedProviderReasoningParts.length > 0) {
     content.push(...normalizedProviderReasoningParts)
   } else if (includeReasoningPart && reasoningText) {
@@ -223,7 +242,8 @@ export function buildAssistantToolUseMessage(text, toolCalls, {
       type: 'tool-call',
       toolCallId: toolCall.id,
       toolName: toolCall.name,
-      input: toolCall.input ?? {},
+      input: toolWireValue(toolCall.input ?? {}),
+      ...(toolCall.providerOptions ? { providerOptions: toolCall.providerOptions } : {}),
     })
   }
 

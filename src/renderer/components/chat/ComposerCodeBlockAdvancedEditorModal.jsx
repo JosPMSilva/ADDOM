@@ -1,4 +1,6 @@
 import React, { useCallback, useRef } from 'react'
+import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
+import { primaryModifierLabel } from '../../utils/primary-shortcut.mjs'
 import { createPortal } from 'react-dom'
 import { LoadingPane } from '../editor/EditorFileTree.jsx'
 import {
@@ -6,12 +8,14 @@ import {
   bindMonacoAppearance,
   resolveAddomMonacoThemeId,
 } from '../editor/editor-monaco-helpers.mjs'
+import { detectEditorLanguage } from '../../../common/editor/file-languages.mjs'
 import { DIALOG_Z_IMMERSIVE } from '../dialog-layering.mjs'
 import { useDialogFocusTrap } from '../use-dialog-focus-trap.mjs'
 import { useDialogEscapeDismiss } from '../use-dialog-escape-dismiss.mjs'
 
 const MODAL_EDITOR_OPTIONS = Object.freeze({
   ...MONACO_OPTIONS,
+  automaticLayout: true,
   minimap: { enabled: false },
   inlineSuggest: { enabled: true, mode: 'prefix' },
   suggest: { preview: true },
@@ -21,28 +25,6 @@ const MODAL_EDITOR_OPTIONS = Object.freeze({
 const EMPTY_INLINE_COMPLETIONS = Object.freeze({ items: [] })
 const INLINE_COMPLETION_DISPOSE_NOOP = () => { }
 const ComposerCodeBlockAdvancedEditorSurface = React.lazy(() => import('./ComposerCodeBlockAdvancedEditorSurface.jsx'))
-
-const LANGUAGE_ALIAS_MAP = Object.freeze({
-  js: 'javascript',
-  mjs: 'javascript',
-  cjs: 'javascript',
-  jsx: 'javascript',
-  ts: 'typescript',
-  tsx: 'typescript',
-  py: 'python',
-  pyw: 'python',
-  rb: 'ruby',
-  rs: 'rust',
-  cs: 'csharp',
-  yml: 'yaml',
-  md: 'markdown',
-  txt: 'plaintext',
-  text: 'plaintext',
-  sh: 'shell',
-  bash: 'shell',
-  zsh: 'shell',
-  ps1: 'powershell',
-})
 
 const LANGUAGE_EXTENSION_MAP = Object.freeze({
   javascript: 'js',
@@ -60,8 +42,9 @@ const LANGUAGE_EXTENSION_MAP = Object.freeze({
 
 function normalizeMonacoLanguage(language = '') {
   const normalized = String(language || '').trim().toLowerCase()
-  if (!normalized) return 'plaintext'
-  return LANGUAGE_ALIAS_MAP[normalized] || normalized
+  if (!normalized || normalized === 'text' || normalized === 'txt') return 'plaintext'
+  const detected = detectEditorLanguage(`snippet.${normalized}`)
+  return detected === 'plaintext' ? normalized : detected
 }
 
 function normalizeSnippetExtension(language = '') {
@@ -115,8 +98,11 @@ function toInlineCompletions(monaco, position, completion = '') {
   }
 }
 
+/** A composer chip opened to read or edit: its name on top, the language field only for code. */
 export default function ComposerCodeBlockAdvancedEditorModal({
   open = false,
+  title = '',
+  showLanguage = true,
   language = 'plaintext',
   code = '',
   providerId = '',
@@ -128,6 +114,8 @@ export default function ComposerCodeBlockAdvancedEditorModal({
   onApply = () => { },
   onCancel = () => { },
 }) {
+  const { t } = useRendererTranslation(['core'])
+  const mod = primaryModifierLabel()
   const dialogRef = useRef(null)
   const onApplyRef = useRef(onApply)
   const onCancelRef = useRef(onCancel)
@@ -164,10 +152,6 @@ export default function ComposerCodeBlockAdvancedEditorModal({
     )
     editor.addCommand(
       monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI,
-      triggerInlineSuggest,
-    )
-    editor.addCommand(
-      monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyL,
       triggerInlineSuggest,
     )
     editor.addCommand(
@@ -241,21 +225,24 @@ export default function ComposerCodeBlockAdvancedEditorModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="composer-advanced-editor-title"
-        className="w-full max-w-5xl h-[78vh] rounded-xl border border-surface-border/50 bg-surface-panel/80 backdrop-blur-xl overflow-hidden shadow-2xl focus:outline-none flex flex-col"
+        className="w-full max-w-5xl h-[78vh] rounded-xl border border-surface-border bg-surface-panel/80 backdrop-blur-xl overflow-hidden shadow-2xl focus:outline-none flex flex-col"
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3 border-b border-surface-border/40 bg-surface/30">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3 border-b border-surface-border bg-surface/30">
           <div className="min-w-0 flex-1">
-            <p id="composer-advanced-editor-title" className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Advanced Code Editor</p>
-            <p className="text-xs text-text-tertiary mt-0.5">Ctrl/Cmd+Enter apply - Esc cancel - Ctrl/Cmd+I or Ctrl/Cmd+L inline suggest - Alt+Right accept</p>
+            <p id="composer-advanced-editor-title" className="truncate text-sm font-medium text-text-primary">{title || t('core:liveUi.advancedEditor')}</p>
+            {/* Apply and Cancel name their keys in their tooltips; the line only says how to get an AI suggestion. */}
+            {inlineCompletionEnabled !== false
+              ? <p className="text-xs text-text-tertiary mt-0.5">{t('core:liveUi.editorShortcuts', { mod })}</p>
+              : null}
           </div>
-          <input
+          {showLanguage ? <input
             type="text"
             value={language ?? 'plaintext'}
             onChange={(event) => onLanguageChange?.(event.target.value)}
-            className="h-8 w-28 rounded-md border border-surface-border/50 bg-surface/30 px-2 text-[11px] font-mono text-text-subtle outline-none focus:border-accent/60 shadow-inner hover:bg-surface/50 transition-colors"
-            title="Code language"
-            aria-label="Code language"
-          />
+            className="h-8 w-28 rounded-md border border-surface-border bg-surface/30 px-2 text-[11px] font-mono text-text-subtle outline-none focus:border-accent/60 shadow-inner hover:bg-surface/50 transition-colors"
+            title={t('core:chat.composer.codeLanguage')}
+            aria-label={t('core:chat.composer.codeLanguage')}
+          /> : null}
         </div>
         <div className="flex-1 min-h-0 relative bg-surface/20">
           <React.Suspense fallback={<LoadingPane />}>
@@ -270,20 +257,22 @@ export default function ComposerCodeBlockAdvancedEditorModal({
             />
           </React.Suspense>
         </div>
-        <div className="shrink-0 h-[52px] px-4 border-t border-surface-border/40 bg-surface/30 flex items-center justify-end gap-2">
+        <div className="shrink-0 h-[52px] px-4 border-t border-surface-border bg-surface/30 flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={() => onCancelRef.current?.()}
-            className="px-4 py-1.5 rounded-md border border-surface-border/50 bg-transparent text-xs text-text-subtle hover:bg-surface-panel hover:text-text-primary transition-colors"
+            title={`${t('core:common.cancel')} (Esc)`}
+            className="px-4 py-1.5 rounded-md border border-surface-border bg-transparent text-xs text-text-subtle hover:bg-surface-panel hover:text-text-primary transition-colors"
           >
-            Cancel
+            {t('core:common.cancel')}
           </button>
           <button
             type="button"
             onClick={() => onApplyRef.current?.()}
-            className="px-4 py-1.5 rounded-md text-xs font-medium bg-accent text-accent-fg hover:bg-accent-hover transition-colors shadow-sm"
+            title={`${t('core:liveUi.apply')} (${mod}+Enter)`}
+            className="px-4 py-1.5 rounded-md text-xs font-medium bg-primary-fill text-on-primary hover:bg-primary-fill-hover transition-colors shadow-sm"
           >
-            Apply
+            {t('core:liveUi.apply')}
           </button>
         </div>
       </div>

@@ -66,6 +66,15 @@ function buildBundle() {
   ].join('\n')
 }
 
-fs.mkdirSync(outDir, { recursive: true })
-fs.writeFileSync(outPath, buildBundle(), 'utf8')
-console.log(`Built ${path.relative(repoRoot, outPath).replace(/\\/g, '/')}`)
+const bundle = buildBundle()
+if (process.argv.includes('--check')) {
+  // Git may check out CJS with CRLF. Compare content without rewriting the tree.
+  if (!fs.existsSync(outPath) || readText(outPath).replace(/\r\n/g, '\n') !== bundle.replace(/\r\n/g, '\n')) {
+    console.error('Generated preload is stale. Run npm run build:preload.')
+    process.exitCode = 1
+  }
+} else {
+  fs.mkdirSync(outDir, { recursive: true })
+  fs.writeFileSync(outPath, bundle, 'utf8')
+  console.log(`Built ${path.relative(repoRoot, outPath).replace(/\\/g, '/')}`)
+}

@@ -6,7 +6,7 @@ import {
   normalizeReadSnapshotMode,
   normalizeTerminalSessionSequence,
 } from './terminal-session-manager-normalizers.mjs'
-import { stripTerminalAnsi } from './terminal-session-output-text.mjs'
+import { terminalScreenText } from '../../common/terminal/terminal-screen-text.mjs'
 
 export function normalizeSurface(value = '') {
   const normalized = asTrimmedString(value).toLowerCase()
@@ -152,6 +152,8 @@ export function buildClosedSessionArchiveSnapshot(session, {
         sequence: Number(entry?.sequence || 0) || 0,
         at: Number(entry?.at || 0) || 0,
         data: String(entry?.data || ''),
+        cols: entry?.cols || session.cols,
+        rows: entry?.rows || session.rows,
       }))
       : [],
     status,
@@ -162,6 +164,9 @@ export function buildClosedSessionArchiveSnapshot(session, {
       pid: session.pid,
       updatedAt: session.updatedAt,
       windowsPtyBuildNumber: session.windowsPtyBuildNumber,
+      cols: session.cols,
+      rows: session.rows,
+      firstCommand: session.firstCommand || '',
     },
     lastError: session.lastError,
   }
@@ -253,21 +258,26 @@ export function createReadSnapshot(session, {
   if (keptChunks.length < relevantChunks.length) truncated = true
 
   const rawText = keptChunks.map((entry) => String(entry?.data || '')).join('')
-  const text = normalizedMode === 'plain_text_tail'
-    ? stripTerminalAnsi(rawText)
-    : rawText
-  return {
+  const capturedSession = toPublicSession(session)
+  const capturedSequence = session.outputSequence
+  const buildSnapshot = (text, screenTruncated = false) => ({
     sessionId: session.id,
-    session: toPublicSession(session),
+    session: capturedSession,
     output: {
       text,
       preview: clampReadSnapshotPreview(text),
-      nextSequence: session.outputSequence,
+      nextSequence: capturedSequence,
       chunkCount: keptChunks.length,
-      truncated,
+      truncated: truncated || screenTruncated,
       mode: normalizedMode,
       capturedAt: Number(capturedAt || 0) || Date.now(),
       available: true,
     },
-  }
+  })
+  if (normalizedMode !== 'plain_text_tail') return buildSnapshot(rawText)
+  // A redraw in the delta depends on the preceding screen. Parse all retained
+  // chunks, then bound the text, instead of cutting a VT sequence mid-command.
+  if (relevantChunks.length === 0) return buildSnapshot('')
+  return terminalScreenText([...session.outputBuffer], capturedSession).then(text =>
+    buildSnapshot(text.slice(-normalizedMaxChars), text.length > normalizedMaxChars))
 }

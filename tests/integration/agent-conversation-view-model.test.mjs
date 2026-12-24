@@ -3,11 +3,34 @@ import test from 'node:test'
 
 import {
   agentConversationHasActiveTurn,
+  agentConversationHasRunningTurn,
   buildAgentConversationTimeline,
   buildAgentConversationTurnGroups,
+  buildAgentQueuedFollowups,
   resolveAgentConversationRoutePresentation,
   shouldCollapseAgentConversationReasoning,
 } from '../../src/renderer/components/agents/agent-conversation-view-model.mjs'
+
+test('saved structured agent reports display as Markdown without rewriting their durable content', () => {
+  const raw = '{"summary":"Reviewed.","findings":[{"severity":"info","file":"path.mjs","issue":"Boundary.","evidence":"Example: " + "device.","suggestion":"Add a check."}]}'
+  const message = { id: 'final', turnId: 'turn', kind: 'final', contentParts: [{ kind: 'markdown', text: raw }] }
+  const timeline = buildAgentConversationTimeline([message], { threadId: 'thread' })
+  assert.ok(timeline[0].content.startsWith('Reviewed.'))
+  assert.match(timeline[0].finalDocument.text, /## Findings/)
+  assert.equal(message.contentParts[0].text, raw)
+  assert.equal(buildAgentConversationTimeline([{ ...message, kind: 'authored' }])[0].content, raw)
+})
+
+test('arbitrary JSON and unfinished report envelopes remain intact in agent conversations', () => {
+  for (const raw of ['{"summary":"Measured result","rows":[{"metric":"latency","value":99}],"unit":"ms"}',
+    '{"summary":{"metric":"latency","value":99},"findings":[]}',
+    '{"message":42,"findings":[]}',
+    '{\n "summary":"Partial review",\n "findings":[\n {\n "severity":"security",\n "issue":"Important warning",\n "evidence":"truncated',
+    '{"summary":"Complete","findings":[{"issue":"Warning","confidence":0.5}]}']) {
+    const message = { id: 'final', kind: 'final', contentParts: [{ kind: 'markdown', text: raw }] }
+    assert.equal(buildAgentConversationTimeline([message])[0].content, raw)
+  }
+})
 
 test('agent route presentation resolves configured provider and model labels with durable ID fallbacks', () => {
   assert.deepEqual(resolveAgentConversationRoutePresentation({
@@ -22,6 +45,7 @@ test('agent route presentation resolves configured provider and model labels wit
     modelId: 'gpt-5.6-sol',
     providerLabel: 'OpenAI',
     modelLabel: 'GPT-5.6 Sol',
+    logoPath: 'provider-logos/openai.svg',
     label: 'OpenAI · GPT-5.6 Sol',
   })
 
@@ -32,9 +56,33 @@ test('agent route presentation resolves configured provider and model labels wit
     modelId: 'future/model',
     providerLabel: 'future-provider',
     modelLabel: 'future/model',
+    logoPath: '',
     label: 'future-provider · future/model',
   })
   assert.equal(resolveAgentConversationRoutePresentation({ node: {} }), null)
+})
+
+test("an agent's file scope is shown only from its recorded fact, in plain words, apart from the route", async () => {
+  const { initializeRendererI18n } = await import('../../src/renderer/i18n/init.mjs')
+  const { default: i18n } = await import('i18next')
+  const node = (fileScope) => ({ providerId: 'openai', modelId: 'gpt-6-luna', fileScope, taskSummary: 'You may write files.' })
+  const route = (fileScope, t) => resolveAgentConversationRoutePresentation({ node: node(fileScope), ...(t ? { t } : {}) })
+  assert.equal(route('read_only').fileScopeLabel, 'Reads files only')
+  assert.equal(route('staged_changes').fileScopeLabel, 'Can propose file changes')
+  assert.match(route('staged_changes').fileScopeDescription, /nothing is written to your project directly/)
+  assert.equal(route('staged_changes').label, 'OpenAI · GPT-6 Luna', 'the route itself stays provider and model')
+  // Older agents and the root thread have no record; the task text is never read for it.
+  for (const missing of [null, undefined, '', 'read_write', 'all']) {
+    const presentation = route(missing)
+    assert.equal(Object.hasOwn(presentation, 'fileScope'), false)
+    assert.equal(Object.hasOwn(presentation, 'fileScopeLabel'), false)
+  }
+  await initializeRendererI18n({ uiLocale: 'de' })
+  try {
+    assert.equal(route('read_only', i18n.t.bind(i18n)).fileScopeLabel, 'Liest nur Dateien')
+  } finally {
+    await initializeRendererI18n({ uiLocale: 'en' })
+  }
 })
 
 test('durable agent messages preserve registered rich parts through the root message contract', () => {
@@ -123,4 +171,40 @@ test('agent reasoning follows the root lifecycle: expanded live and collapsed on
   for (const status of ['completed', 'failed', 'cancelled']) {
     assert.equal(shouldCollapseAgentConversationReasoning(status), true, status)
   }
+})
+
+test('unstarted pending and cancelled queued follow-ups stay in the composer queue instead of landing in the chat transcript', () => {
+  const turns = [
+    { id: 'turn_01', sequence: 1, status: 'running', startedAt: 100, executionAttemptId: 'att_1' },
+    { id: 'turn_02', sequence: 2, status: 'pending', startedAt: null },
+    { id: 'turn_03', sequence: 3, status: 'cancelled', startedAt: null, executionAttemptId: null, finalMessageId: null },
+  ]
+  const messages = [
+    { id: 'msg_1', turnId: 'turn_01', kind: 'authored', contentParts: [{ kind: 'markdown', text: 'Initial task' }] },
+    { id: 'msg_2', turnId: 'turn_02', kind: 'authored', contentParts: [{ kind: 'markdown', text: 'Queued next turn' }] },
+    { id: 'msg_3', turnId: 'turn_03', kind: 'authored', contentParts: [{ kind: 'markdown', text: 'Removed from queue' }] },
+  ]
+  const mailbox = [
+    { id: 'mb_2', messageId: 'msg_2', targetTurnId: 'turn_02', enqueueSequence: 1, deliveryState: 'queued', createdAt: 200 },
+    { id: 'mb_3', messageId: 'msg_3', targetTurnId: 'turn_03', enqueueSequence: 2, deliveryState: 'cancelled', createdAt: 210 },
+  ]
+
+  const groups = buildAgentConversationTurnGroups({ turns, messages, executionItems: [], threadId: 'thread_01' })
+  assert.deepEqual(groups.map((g) => g.turn.id), ['turn_01'])
+  assert.equal(agentConversationHasRunningTurn(turns), true)
+  assert.equal(agentConversationHasRunningTurn([{ id: 't', status: 'pending' }]), false)
+
+  const queued = buildAgentQueuedFollowups({ turns, messages, mailbox })
+  assert.equal(queued.length, 1)
+  assert.equal(queued[0].id, 'turn_02')
+  assert.equal(queued[0].text, 'Queued next turn')
+})
+
+test('agent route presentation gives the bare effort for rows and names it for the tooltip', () => {
+  const route = resolveAgentConversationRoutePresentation({
+    node: { providerId: 'openai', modelId: 'gpt-6-luna', metadata: { agentDefinition: { reasoningEffort: 'high' } } },
+  })
+  assert.equal(route.effortLabel, 'High')
+  assert.equal(route.reasoningLabel, 'Reasoning effort: High')
+  assert.match(route.label, /Reasoning effort: High$/)
 })

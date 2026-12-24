@@ -2,6 +2,36 @@ import {
   executeProviderModelStream,
   finalizeProviderModelRound,
 } from './chat-stream-model-step.mjs'
+import { normalizeGeneratedArtifacts } from './generated-artifact-contract.mjs'
+import { stageTurnFileArtifacts } from './turn-file-artifacts.mjs'
+import { refreshLocalModelContext } from './local-model-context-refresh.mjs'
+import { localAgentProvider } from '../../common/api-clients/local-agent-provider.mjs'
+import { getThreadFileRevisionContext } from '../tools/file-revision-context.mjs'
+
+// Generated images from every round, plus, on the final round, the project media
+// the turn produced, showed or named, so the answer can show all of them.
+async function collectTurnArtifacts({ loop, streamResult, projectFolder, activeProjectId, activeThreadId, activeTurnId, turnToolResults }) {
+  const roundArtifacts = Array.isArray(streamResult?.generatedArtifacts) ? streamResult.generatedArtifacts : []
+  const accumulated = normalizeGeneratedArtifacts([...(loop?.turnGeneratedArtifacts || []), ...roundArtifacts])
+  if (loop && typeof loop === 'object') loop.turnGeneratedArtifacts = accumulated
+  const finalRound = !(Array.isArray(streamResult?.toolCalls) && streamResult.toolCalls.length > 0) && loop?.cancelled !== true
+  if (!finalRound) return accumulated
+  try {
+    const files = await stageTurnFileArtifacts({
+      projectFolder,
+      projectId: activeProjectId,
+      threadId: activeThreadId,
+      turnId: activeTurnId,
+      assistantText: streamResult.text,
+      turnToolResults,
+      existingArtifacts: accumulated,
+    })
+    return files.length > 0 ? normalizeGeneratedArtifacts([...accumulated, ...files]) : accumulated
+  } catch (error) {
+    console.warn('[turn-files] could not stage the turn files:', error?.message || error)
+    return accumulated
+  }
+}
 
 export async function runProviderModelRound({
   providerId = '',
@@ -41,11 +71,6 @@ export async function runProviderModelRound({
   userMessage = '',
   turnToolResults = [],
   mode = '',
-  memoryCompressionEnabled = false,
-  memoryCompressionThreshold = 0,
-  memoryCompressionCooldownMs = 0,
-  memoryCompressionMaxPerHour = 0,
-  memoryCompressionMinNewLogs = 0,
   loop,
   isAbortError = () => false,
   assistantFinalPhase = '',
@@ -64,6 +89,7 @@ export async function runProviderModelRound({
   allowBlankAssistantCompletion = false,
   asTokenCount = (value) => Number(value || 0) || 0,
   pushUniqueRuntimeValue = () => {},
+  refreshModelContext = refreshLocalModelContext,
 } = {}) {
   const streamResult = await executeProviderModelStream({
     providerId,
@@ -87,15 +113,31 @@ export async function runProviderModelRound({
     sendNotice,
     buildChatUsagePayload,
     modelContext,
+    errorDiagnostics,
     promptOccupancyEstimateTokens,
     promptOccupancyEstimateConfidence,
     promptOccupancyEstimateMethod,
     rollingUsage,
     createStreamWithTools,
+    // Shared with ADDOM's file tools across turns in this thread, so a provider edit or prior read counts while still verifying on-disk bytes.
+    fileRevisionContext: loop ? (loop.fileRevisionContext ||= getThreadFileRevisionContext(activeThreadId)) : null,
+    reasoningSegmentCursor: loop?.reasoningSegmentCursor || null,
   })
 
+  if (localAgentProvider(providerId)) {
+    await refreshModelContext({ providerId, model, modelContext, abortSignal: options.abortSignal })
+    continuityRuntime?.updateModelContext?.(modelContext)
+  }
+
+  const generatedArtifacts = await collectTurnArtifacts({
+    loop, streamResult, projectFolder, activeProjectId, activeThreadId, activeTurnId, turnToolResults,
+  })
+
+  // The save guard judges only this response's own images; the turn's list
+  // stays for previews and the answer.
   return finalizeProviderModelRound({
-    streamResult,
+    streamResult: { ...streamResult, generatedArtifacts,
+      roundGeneratedArtifacts: Array.isArray(streamResult?.generatedArtifacts) ? streamResult.generatedArtifacts : [] },
     errorDiagnostics,
     turnStartedAt,
     rollingUsage,
@@ -118,7 +160,6 @@ export async function runProviderModelRound({
     turnReasoningSegments,
     openAIContinuityEnabled,
     openAIRequestContextForRound,
-    providerRequestContextForRound,
     updateOpenAIContinuationContext,
     emitOpenAIResponseMeta,
     resolveOpenAIContinuationPersistence,
@@ -132,17 +173,11 @@ export async function runProviderModelRound({
     loop,
     finalizeRoundWithoutTools,
     touchProjectUsageByThread,
-    continuityRuntime,
     runPostTurnTasks,
     projectFolder,
     userMessage,
     turnToolResults,
     mode,
-    memoryCompressionEnabled,
-    memoryCompressionThreshold,
-    memoryCompressionCooldownMs,
-    memoryCompressionMaxPerHour,
-    memoryCompressionMinNewLogs,
     apiKey,
     isAbortError,
     assistantFinalPhase,

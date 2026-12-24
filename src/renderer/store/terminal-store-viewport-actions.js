@@ -13,11 +13,16 @@ import {
   resetTerminalConnectionState,
   selectNextActiveSessionId,
 } from './terminal-store-shared.js'
+import { clearTerminalProjectCache } from './terminal-project-cache.mjs'
+
+let focusRequestCounter = 0
+let focusRequestOrigin = null
 
 export function createTerminalViewportActions({ set, get }) {
   return {
     resetState: () => {
       incrementHydrateSequence()
+      clearTerminalProjectCache()
       resetTerminalConnectionState()
       void disconnectAllSessionSubscriptions()
       set(createInitialTerminalStoreState())
@@ -79,16 +84,36 @@ export function createTerminalViewportActions({ set, get }) {
       ))
     },
 
+    // A request stays pending until a viewport can take it, because the panel and the shell may still be
+    // loading. Keys only grow, so a viewport mounted later never mistakes an old request for a new one.
     requestViewportFocus: (mode = CHAT_TERMINAL_COMPACT_MODE) => {
       const normalizedMode = normalizeViewportMode(mode)
+      focusRequestCounter += 1
+      focusRequestOrigin = typeof document === 'undefined' ? null : document.activeElement
+      const key = focusRequestCounter
       set((state) => ({
         focusRequestKeyByMode: {
           ...(state.focusRequestKeyByMode && typeof state.focusRequestKeyByMode === 'object'
             ? state.focusRequestKeyByMode
             : DEFAULT_FOCUS_REQUEST_KEY_BY_MODE),
-          [normalizedMode]: Number(state.focusRequestKeyByMode?.[normalizedMode] || 0) + 1,
+          [normalizedMode]: key,
         },
       }))
+    },
+
+    // Ends a pending request. Returns false when the user has since moved to another text field.
+    claimViewportFocus: (mode = CHAT_TERMINAL_COMPACT_MODE, key = 0) => {
+      const normalizedMode = normalizeViewportMode(mode)
+      if (Number(get().focusRequestKeyByMode?.[normalizedMode] || 0) !== Number(key)) return false
+      const active = typeof document === 'undefined' ? null : document.activeElement
+      const movedToTextField = Boolean(active)
+        && active !== focusRequestOrigin
+        && (active.isContentEditable === true || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName))
+      focusRequestOrigin = null
+      set((state) => ({
+        focusRequestKeyByMode: { ...state.focusRequestKeyByMode, [normalizedMode]: 0 },
+      }))
+      return !movedToTextField
     },
 
     setActiveSessionId: (sessionId = '') => {

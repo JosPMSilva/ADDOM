@@ -173,6 +173,8 @@ function normalizeOutputTail(
     sequence: normalizeOptionalInteger(entry?.sequence, index + 1) ?? (index + 1),
     at: normalizeOptionalTimestamp(entry?.at, 0),
     data: String(entry?.data || ''),
+    cols: normalizeOptionalInteger(entry?.cols, null),
+    rows: normalizeOptionalInteger(entry?.rows, null),
   })).filter((entry) => entry.data.length > 0)
 
   const totalChars = normalized.reduce((sum, entry) => sum + entry.data.length, 0)
@@ -252,10 +254,6 @@ function rowToTerminalSessionArchive(row = null) {
     outputMode: normalizeOutputMode(row.output_mode),
     policy,
     metadata,
-    memoryCandidateStatus: asTrimmedString(row.memory_candidate_status) || 'none',
-    memoryCandidateSummary: asTrimmedString(row.memory_candidate_summary),
-    memoryCandidateReason: asTrimmedString(row.memory_candidate_reason),
-    memoryNodeId: asTrimmedString(row.memory_node_id),
   }
 }
 
@@ -387,36 +385,6 @@ export function deleteTerminalSessionArchive(sessionId = '') {
   return existing
 }
 
-export function clearTerminalSessionArchivesForProject({ project = '', threadIds = [] } = {}) {
-  const db = getDb()
-  const normalizedProject = normalizeProjectKey(project)
-  const normalizedThreadIds = [...new Set(
-    (Array.isArray(threadIds) ? threadIds : [])
-      .map((value) => asTrimmedString(value))
-      .filter(Boolean),
-  )]
-
-  const tx = db.transaction(() => {
-    let deletedRows = 0
-    if (normalizedProject) {
-      deletedRows += Number(db.prepare(`
-        DELETE FROM terminal_session_archive
-        WHERE project = ?
-      `).run(normalizedProject)?.changes || 0)
-    }
-    if (normalizedThreadIds.length > 0) {
-      const placeholders = normalizedThreadIds.map(() => '?').join(', ')
-      deletedRows += Number(db.prepare(`
-        DELETE FROM terminal_session_archive
-        WHERE thread_id IN (${placeholders})
-      `).run(...normalizedThreadIds)?.changes || 0)
-    }
-    return { ok: true, deletedRows }
-  })
-
-  return tx()
-}
-
 export function clearAllTerminalSessionArchives() {
   const db = getDb()
   const result = db.prepare('DELETE FROM terminal_session_archive').run()
@@ -426,17 +394,27 @@ export function clearAllTerminalSessionArchives() {
   }
 }
 
+// Every archive column but the output tail (up to 24 KB a row), for lists that never show output.
+function archiveColumnsWithoutOutput(db) {
+  return db.pragma('table_info(terminal_session_archive)')
+    .map((column) => column.name)
+    .filter((name) => name !== 'output_tail')
+    .join(', ')
+}
+
 export function listTerminalSessionArchives(project = '', {
   threadId = '',
   limit = 200,
+  includeOutputTail = true,
 } = {}) {
   const db = getDb()
   const normalizedProject = normalizeProjectKey(project)
   const normalizedThreadId = asTrimmedString(threadId)
   const safeLimit = Math.max(1, Math.min(1_000, Math.round(Number(limit || 200))))
+  const columns = includeOutputTail === false ? archiveColumnsWithoutOutput(db) : '*'
   const rows = normalizedThreadId
     ? db.prepare(`
-      SELECT *
+      SELECT ${columns}
       FROM terminal_session_archive
       WHERE project = ?
         AND thread_id = ?
@@ -444,73 +422,18 @@ export function listTerminalSessionArchives(project = '', {
       LIMIT ?
     `).all(normalizedProject, normalizedThreadId, safeLimit)
     : db.prepare(`
-      SELECT *
+      SELECT ${columns}
       FROM terminal_session_archive
       WHERE project = ?
       ORDER BY closed_at DESC, session_id DESC
       LIMIT ?
     `).all(normalizedProject, safeLimit)
-  return rows.map(rowToTerminalSessionArchive)
-}
-
-export function updateTerminalSessionArchiveCandidate(sessionId = '', {
-  status = '',
-  summary,
-  reason,
-} = {}) {
-  const normalizedSessionId = asTrimmedString(sessionId)
-  if (!normalizedSessionId) {
-    throw new Error('sessionId is required')
-  }
-  const normalizedStatus = (() => {
-    const candidate = asTrimmedString(status).toLowerCase()
-    return ['none', 'pending', 'accepted', 'dismissed'].includes(candidate) ? candidate : 'none'
-  })()
-  const db = getDb()
-  const result = db.prepare(`
-    UPDATE terminal_session_archive
-    SET memory_candidate_status = ?,
-        memory_candidate_summary = ?,
-        memory_candidate_reason = ?
-    WHERE session_id = ?
-  `).run(
-    normalizedStatus,
-    summary === undefined ? '' : String(summary || ''),
-    reason === undefined ? '' : String(reason || ''),
-    normalizedSessionId,
-  )
-  if (Number(result.changes || 0) <= 0) {
-    throw new Error(`Archived terminal session not found: ${normalizedSessionId}`)
-  }
-  return getTerminalSessionArchiveBySessionId(normalizedSessionId)
-}
-
-export function linkTerminalSessionArchiveMemoryNode(sessionId = '', {
-  memoryNodeId = '',
-  status = 'accepted',
-} = {}) {
-  const normalizedSessionId = asTrimmedString(sessionId)
-  const normalizedMemoryNodeId = asTrimmedString(memoryNodeId)
-  if (!normalizedSessionId) {
-    throw new Error('sessionId is required')
-  }
-  if (!normalizedMemoryNodeId) {
-    throw new Error('memoryNodeId is required')
-  }
-  const normalizedStatus = asTrimmedString(status).toLowerCase() === 'accepted'
-    ? 'accepted'
-    : 'pending'
-  const db = getDb()
-  const result = db.prepare(`
-    UPDATE terminal_session_archive
-    SET memory_node_id = ?,
-        memory_candidate_status = ?
-    WHERE session_id = ?
-  `).run(normalizedMemoryNodeId, normalizedStatus, normalizedSessionId)
-  if (Number(result.changes || 0) <= 0) {
-    throw new Error(`Archived terminal session not found: ${normalizedSessionId}`)
-  }
-  return getTerminalSessionArchiveBySessionId(normalizedSessionId)
+  if (includeOutputTail !== false) return rows.map(rowToTerminalSessionArchive)
+  return rows.map((row) => {
+    const archive = rowToTerminalSessionArchive(row)
+    delete archive.outputTail
+    return archive
+  })
 }
 
 export function pruneTerminalSessionArchivePayloads({
@@ -614,13 +537,9 @@ export function archiveTerminalSession(snapshot = {}, {
       output_sequence,
       output_mode,
       policy_json,
-      metadata_json,
-      memory_candidate_status,
-      memory_candidate_summary,
-      memory_candidate_reason,
-      memory_node_id
+      metadata_json
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'none', '', '', '')
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(session_id) DO UPDATE SET
       project = excluded.project,
       thread_id = excluded.thread_id,

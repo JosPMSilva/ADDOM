@@ -12,8 +12,10 @@ import {
   markOpenAIBackgroundJobCancelRequested,
   markOpenAIBackgroundJobPolled,
   pruneStaleOpenAIBackgroundJobs,
+  samePath,
   upsertOpenAIBackgroundJob,
 } from './openai-background-job-store.mjs'
+import { isApplicationNoticeMessage } from '../../common/chat/turn-user-message.mjs'
 
 const MAX_BACKGROUND_JOB_RETENTION = 200
 const BACKGROUND_JOB_GRACE_MS = 120_000
@@ -38,10 +40,6 @@ function isTerminalStatus(value = '') {
   return TERMINAL_JOB_STATUSES.has(normalizeStatus(value))
 }
 
-function isAccountBackgroundJobRecord(record = null) {
-  return normalizeId(record?.resultSummary?.runtimeAuthMethod).toLowerCase() === 'account'
-    || normalizeId(record?.resultSummary?.transportMode).toLowerCase() === 'codex_app_server_chatgpt_background'
-}
 
 function buildJobView(job = null) {
   if (!job) return null
@@ -70,7 +68,7 @@ function trimPromptPreview(messages = []) {
   for (let index = rows.length - 1; index >= 0; index -= 1) {
     const message = rows[index]
     const role = normalizeId(message?.role).toLowerCase()
-    if (role !== 'user') continue
+    if (role !== 'user' || isApplicationNoticeMessage(message)) continue
     const content = Array.isArray(message?.content)
       ? message.content
         .map((part) => String(part?.text || '').trim())
@@ -121,7 +119,7 @@ export function listOpenAIBackgroundJobs({ projectRoot = '' } = {}) {
       kind: 'openai_response',
       status: row.status,
       model: row.model,
-      projectRoot: root,
+      projectRoot: row.projectRoot,
       projectId: row.projectId,
       threadId: row.threadId,
       turnId: normalizeId(row.resultSummary?.turnId),
@@ -136,8 +134,8 @@ export function listOpenAIBackgroundJobs({ projectRoot = '' } = {}) {
   }
 
   for (const job of backgroundJobs.values()) {
-    if (root && normalizeId(job.projectRoot) !== root) continue
-    mergedById.set(job.id, job)
+    if (root && !samePath(job.projectRoot, root) && !persistedRows.some(row => row.id === job.id)) continue
+    mergedById.set(job.id, { ...job, projectRoot: job.projectRoot || mergedById.get(job.id)?.projectRoot || '' })
   }
 
   return [...mergedById.values()]
@@ -293,6 +291,8 @@ export async function createOpenAIBackgroundJob({
   turnId = '',
   messageId = '',
   requestContextUsed = null,
+  requestContext = {},
+  round = 1,
   onQueued = null,
   onCompleted = null,
   onFailed = null,
@@ -302,16 +302,14 @@ export async function createOpenAIBackgroundJob({
     throw new Error('OpenAI background job requires a messageId.')
   }
 
+  const runtimeRequestContext = { ...requestContext, projectId, threadId }
   const { client, response, providerResponseMeta } = await startOpenAIBackgroundResponse({
     apiKey,
     modelId,
     messages,
     runtimeSettings,
     openaiOptions,
-    requestContext: {
-      projectId,
-      threadId,
-    },
+    requestContext: runtimeRequestContext,
   })
   const id = `oaibg-${Date.now()}-${backgroundJobSeq++}`
   upsertOpenAIBackgroundJob({
@@ -332,8 +330,13 @@ export async function createOpenAIBackgroundJob({
     resultSummary: {
       turnId: normalizeId(turnId),
       promptPreview: trimPromptPreview(messages),
+      round: Math.max(1, Math.round(Number(round) || 1)),
       runtimeAuthMethod: normalizeId(providerResponseMeta?.authMethod) || 'api_key',
       transportMode: normalizeId(providerResponseMeta?.transportMode),
+      ...(Array.isArray(runtimeRequestContext?.openai?.automaticCompactionReplayInput)
+        ? { compactionReplayInput: runtimeRequestContext.openai.automaticCompactionReplayInput,
+          compactionReplayCanonical: runtimeRequestContext.openai.automaticCompactionReplayCanonical === true,
+        } : {}),
       ...(requestContextUsed && typeof requestContextUsed === 'object'
         ? { requestContextUsed }
         : {}),
@@ -352,6 +355,7 @@ export async function createOpenAIBackgroundJob({
     turnId,
     messageId: normalizedMessageId,
     messages,
+    requestContext: runtimeRequestContext,
     onQueued,
     onCompleted,
     onFailed,
@@ -434,14 +438,6 @@ export async function stopOpenAIBackgroundJob(jobId, { reason = 'Stopped by user
 export async function resumePersistedOpenAIBackgroundJob(persistedJob = null, callbacks = {}) {
   const row = persistedJob && typeof persistedJob === 'object' ? persistedJob : null
   if (!row?.id || !row?.remoteResponseId) return null
-  if (isAccountBackgroundJobRecord(row)) {
-    finalizeOpenAIBackgroundJob(row.id, {
-      status: 'failed',
-      errorCode: 'account_background_recovery_unsupported',
-      errorMessage: 'OpenAI account background jobs cannot be resumed after app restart yet.',
-    })
-    return null
-  }
   if (backgroundJobs.has(row.id)) {
     const existing = backgroundJobs.get(row.id)
     return {
@@ -471,6 +467,10 @@ export async function resumePersistedOpenAIBackgroundJob(persistedJob = null, ca
     turnId: normalizeId(row.resultSummary?.turnId),
     messageId: row.assistantMessageId,
     messages: [],
+    requestContext: { openai: {
+      automaticCompactionReplayInput: row.resultSummary?.compactionReplayInput || [],
+      automaticCompactionReplayCanonical: row.resultSummary?.compactionReplayCanonical === true,
+    } },
     onQueued: null,
     onCompleted: callbacks?.onCompleted || null,
     onFailed: callbacks?.onFailed || null,

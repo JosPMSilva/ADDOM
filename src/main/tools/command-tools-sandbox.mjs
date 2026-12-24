@@ -240,7 +240,6 @@ export function rewriteInstallCommandForSandbox(commandText, policySummary = {},
   const raw = String(commandText || '')
   const trimmed = raw.trim()
   const enabled = commandSafety?.installSandboxIgnoreScriptsFirstPass === true
-    || commandSafety?.ignoreScriptsFirstPass === true
   if (!enabled || !trimmed) {
     return { command: raw, applied: false, reason: '' }
   }
@@ -427,7 +426,7 @@ export function buildInstallSandboxWarnings({
   return warnings
 }
 
-async function runSpawnedCommand({ bin, args, cwd, timeoutMs, signal, env }) {
+export async function runSpawnedCommand({ bin, args, cwd, timeoutMs, signal, env }) {
   return await new Promise((resolve, reject) => {
     const stdoutState = { text: '', truncated: false }
     const stderrState = { text: '', truncated: false }
@@ -470,7 +469,7 @@ async function runSpawnedCommand({ bin, args, cwd, timeoutMs, signal, env }) {
       if (aborted) return reject(createAbortError('Install sandbox command cancelled.'))
       if (timedOut) return reject(new Error(`Install sandbox command timed out after ${timeoutMs} ms.\n\n${formatFailureOutput(stdoutState, stderrState)}`))
       if (code === 0) return resolve(formatSuccessOutput(stdoutState, stderrState))
-      return reject(new Error(`Install sandbox command failed with exit code ${code}${signalName ? `, signal ${signalName}` : ''}.\n\n${formatFailureOutput(stdoutState, stderrState)}`))
+      return resolve(`Install sandbox command exited with code ${code}${signalName ? `, signal ${signalName}` : ''}.\n\n${formatFailureOutput(stdoutState, stderrState)}`)
     }))
   })
 }

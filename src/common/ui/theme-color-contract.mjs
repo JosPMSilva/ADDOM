@@ -1,28 +1,35 @@
+import { hexToChannels, hexToOklch, mixHex, oklchToHex } from './color-math.mjs'
+import { resolveAccentKeyColors } from './accent-settings.mjs'
+import { resolveRegionSurface } from './theme-overrides.mjs'
+
 /**
  * Canonical semantic color contract for ADDOM's current graphite theme.
  *
  * Values in this module are deliberately stable. Theme consumers should map
  * semantic roles to their own APIs instead of repeating literals. The CSS
  * fallback declarations are kept in sync by theme-color-contract.test.mjs.
+ *
+ * Only hex colors are authored here. RGB channel strings and the CSS variable
+ * maps are derived from them, so a palette is defined in exactly one place.
  */
 
 export const DEFAULT_THEME_COLORS = Object.freeze({
-  surface: '#0b0c0c',
-  surfaceRaised: '#101211',
-  surfacePanelAlt: '#151715',
-  surfacePanel: '#1a1c1a',
-  surfacePanelHover: '#20231f',
-  surfacePanelStrong: '#272a25',
-  surfaceBorder: '#2e312d',
-  borderStrong: '#44483f',
-  borderHover: '#5e6258',
-  accent: '#b8b3a4',
-  accentStrong: '#d5d0c1',
-  accentMuted: '#5f625a',
-  textPrimary: '#f1f0e8',
-  textSecondary: '#a7aaa0',
-  textMuted: '#73786e',
-  textSubtle: '#8d9187',
+  surface: '#0d0c0b',
+  surfaceRaised: '#121110',
+  surfacePanelAlt: '#181615',
+  surfacePanel: '#1d1b1a',
+  surfacePanelHover: '#232120',
+  surfacePanelStrong: '#2b2827',
+  surfaceBorder: '#312f2e',
+  borderStrong: '#484544',
+  borderHover: '#625f5e',
+  accent: '#b7b2b0',
+  accentStrong: '#d5cfcd',
+  accentMuted: '#63605f',
+  textPrimary: '#f4eeec',
+  textSecondary: '#aca7a5',
+  textMuted: '#787574',
+  textSubtle: '#938e8c',
   success: '#a5c9a3',
   successBackground: '#162717',
   successBackgroundHover: '#1c321d',
@@ -31,59 +38,13 @@ export const DEFAULT_THEME_COLORS = Object.freeze({
   warningBackground: '#302714',
   warningBackgroundHover: '#3a3018',
   warningSoft: '#ead29a',
-  danger: '#e08a7d',
+  danger: '#f28082',
   dangerBackground: '#341816',
   dangerBackgroundHover: '#431e1b',
   dangerStrong: '#6f2a24',
   dangerStrongHover: '#813129',
-  dangerSoft: '#f0b3aa',
-  dangerSofter: '#f3cac4',
-})
-
-export const DEFAULT_THEME_COLOR_CHANNELS = Object.freeze({
-  surface: '11 12 12',
-  surfaceRaised: '16 18 17',
-  surfaceReference: '18 20 18',
-  surfacePanelAlt: '21 23 21',
-  surfacePanel: '26 28 26',
-  surfacePanelHover: '32 35 31',
-  surfaceBorder: '46 49 45',
-  shadow: '0 0 0',
-  coolShadow: '2 6 23',
-  deepCoolShadow: '3 8 20',
-  highlight: '255 255 255',
-  accent: '184 179 164',
-  accentStrong: '213 208 193',
-  accentMuted: '95 98 90',
-  textSecondary: '167 170 160',
-  success: '165 201 163',
-  successBackground: '22 39 23',
-  warning: '214 181 109',
-  danger: '224 138 125',
-  dangerBackground: '52 24 22',
-})
-
-export const DEFAULT_THEME_CSS_CHANNEL_VARIABLES = Object.freeze({
-  '--theme-surface-rgb': DEFAULT_THEME_COLOR_CHANNELS.surface,
-  '--theme-surface-raised-rgb': DEFAULT_THEME_COLOR_CHANNELS.surfaceRaised,
-  '--theme-surface-reference-rgb': DEFAULT_THEME_COLOR_CHANNELS.surfaceReference,
-  '--theme-surface-panel-alt-rgb': DEFAULT_THEME_COLOR_CHANNELS.surfacePanelAlt,
-  '--theme-surface-panel-rgb': DEFAULT_THEME_COLOR_CHANNELS.surfacePanel,
-  '--theme-surface-panel-hover-rgb': DEFAULT_THEME_COLOR_CHANNELS.surfacePanelHover,
-  '--theme-surface-border-rgb': DEFAULT_THEME_COLOR_CHANNELS.surfaceBorder,
-  '--theme-shadow-rgb': DEFAULT_THEME_COLOR_CHANNELS.shadow,
-  '--theme-cool-shadow-rgb': DEFAULT_THEME_COLOR_CHANNELS.coolShadow,
-  '--theme-deep-cool-shadow-rgb': DEFAULT_THEME_COLOR_CHANNELS.deepCoolShadow,
-  '--theme-highlight-rgb': DEFAULT_THEME_COLOR_CHANNELS.highlight,
-  '--theme-accent-rgb': DEFAULT_THEME_COLOR_CHANNELS.accent,
-  '--theme-accent-strong-rgb': DEFAULT_THEME_COLOR_CHANNELS.accentStrong,
-  '--theme-accent-muted-rgb': DEFAULT_THEME_COLOR_CHANNELS.accentMuted,
-  '--theme-text-secondary-rgb': DEFAULT_THEME_COLOR_CHANNELS.textSecondary,
-  '--theme-success-rgb': DEFAULT_THEME_COLOR_CHANNELS.success,
-  '--theme-success-background-rgb': DEFAULT_THEME_COLOR_CHANNELS.successBackground,
-  '--theme-warning-rgb': DEFAULT_THEME_COLOR_CHANNELS.warning,
-  '--theme-danger-rgb': DEFAULT_THEME_COLOR_CHANNELS.danger,
-  '--theme-danger-background-rgb': DEFAULT_THEME_COLOR_CHANNELS.dangerBackground,
+  dangerSoft: '#f49191',
+  dangerSofter: '#f7c6c5',
 })
 
 export const DEFAULT_SPECIALIZED_THEME_COLORS = Object.freeze({
@@ -111,78 +72,7 @@ export const DEFAULT_SPECIALIZED_THEME_COLORS = Object.freeze({
   syntaxDeletionBackground: '#67060c',
 })
 
-export const DEFAULT_SPECIALIZED_THEME_CSS_VARIABLES = Object.freeze({
-  '--color-code-caret': DEFAULT_SPECIALIZED_THEME_COLORS.codeCaret,
-  '--color-raw-fallback-surface': DEFAULT_SPECIALIZED_THEME_COLORS.rawFallbackSurface,
-  '--color-raw-fallback-header': DEFAULT_SPECIALIZED_THEME_COLORS.rawFallbackHeader,
-  '--color-raw-fallback-border': DEFAULT_SPECIALIZED_THEME_COLORS.rawFallbackBorder,
-  '--color-raw-fallback-text': DEFAULT_SPECIALIZED_THEME_COLORS.rawFallbackText,
-  '--color-syntax-text': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxText,
-  '--color-syntax-background': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxBackground,
-  '--color-syntax-keyword': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxKeyword,
-  '--color-syntax-entity': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxEntity,
-  '--color-syntax-constant': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxConstant,
-  '--color-syntax-string': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxString,
-  '--color-syntax-variable': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxVariable,
-  '--color-syntax-comment': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxComment,
-  '--color-syntax-tag': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxTag,
-  '--color-syntax-section': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxSection,
-  '--color-syntax-bullet': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxBullet,
-  '--color-syntax-addition': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxAddition,
-  '--color-syntax-addition-background': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxAdditionBackground,
-  '--color-syntax-deletion': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxDeletion,
-  '--color-syntax-deletion-background': DEFAULT_SPECIALIZED_THEME_COLORS.syntaxDeletionBackground,
-})
-
-export const DEFAULT_THEME_CSS_VARIABLES = Object.freeze({
-  '--color-surface': DEFAULT_THEME_COLORS.surface,
-  '--color-terminal-background': DEFAULT_THEME_COLORS.surface,
-  '--color-surface-raised': DEFAULT_THEME_COLORS.surfaceRaised,
-  '--color-surface-panel-alt': DEFAULT_THEME_COLORS.surfacePanelAlt,
-  '--color-surface-panel': DEFAULT_THEME_COLORS.surfacePanel,
-  '--color-surface-border': DEFAULT_THEME_COLORS.surfaceBorder,
-  '--color-accent': DEFAULT_THEME_COLORS.accent,
-  '--color-accent-hover': DEFAULT_THEME_COLORS.accentStrong,
-  '--color-accent-muted': DEFAULT_THEME_COLORS.accentMuted,
-  '--color-accent-soft': DEFAULT_THEME_COLORS.accentStrong,
-  '--color-accent-strong': DEFAULT_THEME_COLORS.accentStrong,
-  '--color-text-primary': DEFAULT_THEME_COLORS.textPrimary,
-  '--color-text-secondary': DEFAULT_THEME_COLORS.textSecondary,
-  '--color-text-muted': DEFAULT_THEME_COLORS.textMuted,
-  '--color-text-subtle': DEFAULT_THEME_COLORS.textSubtle,
-  '--color-text-tertiary': DEFAULT_THEME_COLORS.textMuted,
-  '--color-chat-surface': DEFAULT_THEME_COLORS.surfacePanelAlt,
-  '--color-chat-border': DEFAULT_THEME_COLORS.surfaceBorder,
-  '--color-chat-text': DEFAULT_THEME_COLORS.textPrimary,
-  '--color-chat-text-muted': DEFAULT_THEME_COLORS.textSecondary,
-  '--color-chat-meta': DEFAULT_THEME_COLORS.textMuted,
-  '--color-chat-user-surface': DEFAULT_THEME_COLORS.surfacePanel,
-  '--color-chat-user-border': DEFAULT_THEME_COLORS.borderStrong,
-  '--color-chat-user-text': DEFAULT_THEME_COLORS.textPrimary,
-  '--color-success': DEFAULT_THEME_COLORS.success,
-  '--color-success-bg': DEFAULT_THEME_COLORS.successBackground,
-  '--color-success-bg-hover': DEFAULT_THEME_COLORS.successBackgroundHover,
-  '--color-success-soft': DEFAULT_THEME_COLORS.successSoft,
-  '--color-warning': DEFAULT_THEME_COLORS.warning,
-  '--color-warning-bg': DEFAULT_THEME_COLORS.warningBackground,
-  '--color-warning-bg-hover': DEFAULT_THEME_COLORS.warningBackgroundHover,
-  '--color-warning-soft': DEFAULT_THEME_COLORS.warningSoft,
-  '--color-info-bg': DEFAULT_THEME_COLORS.surfacePanelHover,
-  '--color-info-bg-hover': DEFAULT_THEME_COLORS.surfacePanelStrong,
-  '--color-info-soft': DEFAULT_THEME_COLORS.accentStrong,
-  '--color-danger': DEFAULT_THEME_COLORS.danger,
-  '--color-danger-bg': DEFAULT_THEME_COLORS.dangerBackground,
-  '--color-danger-bg-hover': DEFAULT_THEME_COLORS.dangerBackgroundHover,
-  '--color-danger-strong': DEFAULT_THEME_COLORS.dangerStrong,
-  '--color-danger-strong-hover': DEFAULT_THEME_COLORS.dangerStrongHover,
-  '--color-danger-soft': DEFAULT_THEME_COLORS.dangerSoft,
-  '--color-danger-softer': DEFAULT_THEME_COLORS.dangerSofter,
-  '--color-border-strong': DEFAULT_THEME_COLORS.borderStrong,
-  '--color-border-hover': DEFAULT_THEME_COLORS.borderHover,
-})
-
 export const DARK_THEME_COLORS = DEFAULT_THEME_COLORS
-export const DARK_THEME_COLOR_CHANNELS = DEFAULT_THEME_COLOR_CHANNELS
 export const DARK_SPECIALIZED_THEME_COLORS = DEFAULT_SPECIALIZED_THEME_COLORS
 
 export const LIGHT_THEME_COLORS = Object.freeze({
@@ -210,36 +100,13 @@ export const LIGHT_THEME_COLORS = Object.freeze({
   warningBackground: '#f6ecd5',
   warningBackgroundHover: '#ecddb8',
   warningSoft: '#6b4d17',
-  danger: '#a95044',
+  danger: '#ad4850',
   dangerBackground: '#f7e3df',
   dangerBackgroundHover: '#f0d0c9',
   dangerStrong: '#b55a4e',
   dangerStrongHover: '#a34a40',
-  dangerSoft: '#7f382f',
-  dangerSofter: '#672c25',
-})
-
-export const LIGHT_THEME_COLOR_CHANNELS = Object.freeze({
-  surface: '247 246 242',
-  surfaceRaised: '255 255 255',
-  surfaceReference: '250 249 246',
-  surfacePanelAlt: '240 238 232',
-  surfacePanel: '232 229 221',
-  surfacePanelHover: '222 219 210',
-  surfaceBorder: '200 196 184',
-  shadow: '32 31 28',
-  coolShadow: '44 42 37',
-  deepCoolShadow: '38 37 33',
-  highlight: '255 255 255',
-  accent: '95 89 79',
-  accentStrong: '70 65 57',
-  accentMuted: '145 140 128',
-  textSecondary: '73 76 69',
-  success: '71 115 72',
-  successBackground: '228 240 226',
-  warning: '138 101 31',
-  danger: '169 80 68',
-  dangerBackground: '247 227 223',
+  dangerSoft: '#813338',
+  dangerSofter: '#69282c',
 })
 
 export const LIGHT_SPECIALIZED_THEME_COLORS = Object.freeze({
@@ -267,18 +134,108 @@ export const LIGHT_SPECIALIZED_THEME_COLORS = Object.freeze({
   syntaxDeletionBackground: '#ffeef0',
 })
 
+/** Palette keys whose "R G B" channels are published as --theme-*-rgb. */
+const CHANNEL_COLOR_KEYS = Object.freeze([
+  'surface',
+  'surfaceRaised',
+  'surfacePanelAlt',
+  'surfacePanel',
+  'surfacePanelHover',
+  'surfaceBorder',
+  'accent',
+  'accentStrong',
+  'accentMuted',
+  'textSecondary',
+  'success',
+  'successBackground',
+  'warning',
+  'danger',
+  'dangerBackground',
+])
+
+/**
+ * Derives RGB channels from a palette's hex colors. `extras` holds the few
+ * channels that are not a palette color (shadows, highlight, reference tint).
+ */
+export function buildPaletteChannels(colors, extras = {}) {
+  const channels = { ...extras }
+  for (const key of CHANNEL_COLOR_KEYS) channels[key] = hexToChannels(colors[key])
+  return Object.freeze(channels)
+}
+
+const DARK_CHANNEL_EXTRAS = Object.freeze({
+  surfaceReference: '21 19 18',
+  shadow: '0 0 0',
+  coolShadow: '2 6 23',
+  deepCoolShadow: '3 8 20',
+  highlight: '255 255 255',
+})
+
+const LIGHT_CHANNEL_EXTRAS = Object.freeze({
+  surfaceReference: '250 249 246',
+  shadow: '32 31 28',
+  coolShadow: '44 42 37',
+  deepCoolShadow: '38 37 33',
+  highlight: '255 255 255',
+})
+
+export const DEFAULT_THEME_COLOR_CHANNELS = buildPaletteChannels(DEFAULT_THEME_COLORS, DARK_CHANNEL_EXTRAS)
+export const DARK_THEME_COLOR_CHANNELS = DEFAULT_THEME_COLOR_CHANNELS
+export const LIGHT_THEME_COLOR_CHANNELS = buildPaletteChannels(LIGHT_THEME_COLORS, LIGHT_CHANNEL_EXTRAS)
+
+// Long chat text in near-white on a dark surface reads heavy, so dark themes draw it a step
+// below the primary text; headings and the rest of the UI keep the primary color.
+const DARK_CHAT_TEXT_LIGHTNESS_DROP = 0.06
+
+function chatTextColor(textPrimary, appearance) {
+  const oklch = appearance === 'light' ? null : hexToOklch(textPrimary)
+  return oklch ? oklchToHex({ ...oklch, l: oklch.l - DARK_CHAT_TEXT_LIGHTNESS_DROP }) : textPrimary
+}
+
 function rgbaChannel(channelValue, alpha) {
   return `rgb(${channelValue} / ${alpha})`
 }
 
+const DIVIDER_BORDER_WEIGHT = 0.6
+
+/**
+ * The one colour of every structural line (panel edges, header and list separators): the border
+ * laid over the base surface as a solid tone, so a divider reads the same on any panel.
+ */
+export function resolveDividerColor(border, surface) {
+  return mixHex(border, surface, DIVIDER_BORDER_WEIGHT) || border
+}
+
+// The selected row, nav item or menu entry: one clear step past the panels, so it stands out
+// on the page, the project list, the headers and inside menus, and always beyond a hover.
+export function resolveSelectedSurface(colors, appearance) {
+  const panel = hexToOklch(colors.surfacePanel)
+  const step = appearance === 'light' ? -0.05 : 0.045
+  return oklchToHex({ ...panel, l: Math.min(1, Math.max(0, panel.l + step)) })
+}
+
 function buildColorVariables(colors, channels, specialized, appearance) {
+  const key = resolveAccentKeyColors(colors, appearance)
   return {
+    '--color-accent-key': key.accentKey,
+    '--color-accent-key-hover': key.accentKeyHover,
+    '--color-on-accent': key.onAccent,
+    // Every other main button: a plain grey, the text color at 10%, that never takes the accent.
+    '--color-primary-fill': withHexAlpha(colors.textPrimary, '1a'),
+    '--color-primary-fill-hover': withHexAlpha(colors.textPrimary, '26'),
+    '--color-on-primary': colors.textPrimary,
     '--color-surface': colors.surface,
+    // Region backgrounds (custom colors); each is the Background until set. See theme-regions.css.
+    '--color-surface-top-bar': resolveRegionSurface(colors, 'surfaceTopBar'),
+    '--color-surface-header': resolveRegionSurface(colors, 'surfaceHeader'),
+    '--color-surface-sidebar': resolveRegionSurface(colors, 'surfaceSidebar'),
+    '--color-surface-side-panel': resolveRegionSurface(colors, 'surfaceSidePanel'),
     '--color-terminal-background': colors.surface,
     '--color-surface-raised': colors.surfaceRaised,
     '--color-surface-panel-alt': colors.surfacePanelAlt,
     '--color-surface-panel': colors.surfacePanel,
     '--color-surface-border': colors.surfaceBorder,
+    '--color-divider': resolveDividerColor(colors.surfaceBorder, colors.surface),
     '--color-surface-panel-muted': rgbaChannel(channels.surfacePanel, 0.55),
     '--color-surface-panel-muted-strong': rgbaChannel(channels.surfacePanel, 0.72),
     '--color-overlay-scrim': rgbaChannel(channels.shadow, appearance === 'light' ? 0.42 : 0.6),
@@ -294,13 +251,12 @@ function buildColorVariables(colors, channels, specialized, appearance) {
     '--color-text-subtle': colors.textSubtle,
     '--color-text-tertiary': colors.textMuted,
     '--color-chat-surface': colors.surfacePanelAlt,
-    '--color-chat-border': colors.surfaceBorder,
-    '--color-chat-text': colors.textPrimary,
+    '--color-chat-text': chatTextColor(colors.textPrimary, appearance),
     '--color-chat-text-muted': colors.textSecondary,
     '--color-chat-meta': colors.textMuted,
     '--color-chat-user-surface': colors.surfacePanel,
     '--color-chat-user-border': colors.borderStrong,
-    '--color-chat-user-text': colors.textPrimary,
+    '--color-chat-user-text': chatTextColor(colors.textPrimary, appearance),
     '--color-success': colors.success,
     '--color-success-bg': colors.successBackground,
     '--color-success-bg-hover': colors.successBackgroundHover,
@@ -311,6 +267,7 @@ function buildColorVariables(colors, channels, specialized, appearance) {
     '--color-warning-bg-hover': colors.warningBackgroundHover,
     '--color-warning-soft': colors.warningSoft,
     '--color-warning-border': rgbaChannel(channels.warning, 0.42),
+    '--color-surface-selected': resolveSelectedSurface(colors, appearance),
     '--color-info-bg': colors.surfacePanelHover,
     '--color-info-bg-hover': colors.surfacePanelStrong,
     '--color-info-soft': colors.accentStrong,
@@ -369,9 +326,13 @@ export function resolveThemePalette(appearance = 'dark') {
     : { colors: DARK_THEME_COLORS, channels: DARK_THEME_COLOR_CHANNELS, specialized: DARK_SPECIALIZED_THEME_COLORS }
 }
 
-export function buildThemeCssVariables(appearance = 'dark') {
+/**
+ * Builds the full CSS variable map for an appearance. Pass `palette` to render
+ * a derived palette (for example a dark background tone) instead of the base.
+ */
+export function buildThemeCssVariables(appearance = 'dark', palette = null) {
   const resolvedAppearance = String(appearance || '').trim().toLowerCase() === 'light' ? 'light' : 'dark'
-  const { colors, channels, specialized } = resolveThemePalette(resolvedAppearance)
+  const { colors, channels, specialized } = palette || resolveThemePalette(resolvedAppearance)
   return {
     ...buildColorVariables(colors, channels, specialized, resolvedAppearance),
     ...buildChannelVariables(channels, resolvedAppearance),
@@ -384,3 +345,24 @@ export function withHexAlpha(color, alpha) {
   if (!/^#[0-9a-f]{6}$/i.test(hex) || !/^[0-9a-f]{2}$/i.test(suffix)) return hex
   return `${hex}${suffix}`
 }
+
+const SPECIALIZED_CSS_VARIABLE_PATTERN = /^--color-(syntax-|code-caret|raw-fallback-)/
+
+function freezeEntries(entries) {
+  return Object.freeze(Object.fromEntries(entries))
+}
+
+const DEFAULT_COLOR_VARIABLE_ENTRIES = Object.entries(
+  buildColorVariables(DEFAULT_THEME_COLORS, DEFAULT_THEME_COLOR_CHANNELS, DEFAULT_SPECIALIZED_THEME_COLORS, 'dark'),
+)
+
+/** Graphite CSS fallbacks; globals-foundation.css must declare each of these. */
+export const DEFAULT_THEME_CSS_VARIABLES = freezeEntries(
+  DEFAULT_COLOR_VARIABLE_ENTRIES.filter(([key]) => !SPECIALIZED_CSS_VARIABLE_PATTERN.test(key)),
+)
+export const DEFAULT_SPECIALIZED_THEME_CSS_VARIABLES = freezeEntries(
+  DEFAULT_COLOR_VARIABLE_ENTRIES.filter(([key]) => SPECIALIZED_CSS_VARIABLE_PATTERN.test(key)),
+)
+export const DEFAULT_THEME_CSS_CHANNEL_VARIABLES = Object.freeze(
+  buildChannelVariables(DEFAULT_THEME_COLOR_CHANNELS, 'dark'),
+)

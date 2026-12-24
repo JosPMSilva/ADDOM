@@ -21,47 +21,6 @@ export function normalizeToolNames(input = []) {
   return out
 }
 
-function flattenUserTextContent(content) {
-  if (typeof content === 'string') return content.trim()
-  if (!Array.isArray(content)) return ''
-  return content
-    .map((part) => (part?.type === 'text' ? String(part?.text || '') : ''))
-    .join(' ')
-    .trim()
-}
-
-function isRetryLikeUserMessage(text = '') {
-  return /^(?:retry|try again|again|continue|go ahead|do it|run it|rerun|resend)\b/i.test(String(text || '').trim())
-}
-
-export function extractRecentUserText({ userMessage = '', history = [] } = {}) {
-  const direct = String(userMessage || '').trim()
-  const messages = Array.isArray(history) ? history : []
-  if (direct) {
-    if (!isRetryLikeUserMessage(direct)) return direct
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-      const row = messages[index]
-      if (String(row?.role || '').trim().toLowerCase() !== 'user') continue
-      const prior = flattenUserTextContent(row?.content)
-      if (!prior) continue
-      if (prior.toLowerCase() === direct.toLowerCase()) continue
-      return `${direct}\n${prior}`.trim()
-    }
-    return direct
-  }
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const row = messages[index]
-    if (String(row?.role || '').trim().toLowerCase() !== 'user') continue
-    const text = flattenUserTextContent(row?.content)
-    if (text) return text
-  }
-  return ''
-}
-
-export function userTextMatches(userText = '', patterns = []) {
-  return (Array.isArray(patterns) ? patterns : []).some((pattern) => pattern.test(userText))
-}
-
 export function omitToolsByName(tools = {}, blockedToolNames = new Set()) {
   const source = normalizeToolMap(tools)
   const blocked = blockedToolNames instanceof Set ? blockedToolNames : new Set()

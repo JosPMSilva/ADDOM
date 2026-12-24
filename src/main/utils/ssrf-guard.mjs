@@ -148,6 +148,8 @@ function isPrivateIpv6(addr) {
   if (clean === '::1') return true
   const words = parseIpv6Words(clean)
   if (!words || words.length !== 8) return false
+  // Loopback however it is written (::1, 0:0:0:0:0:0:0:1, ::0.0.0.1).
+  if (words.slice(0, 7).every(word => word === 0) && words[7] === 1) return true
   const first = words[0]
   const mappedIpv4WordOffset = (
     words[0] === 0
@@ -180,9 +182,32 @@ function isPrivateIpv6(addr) {
   return (first & 0xfe00) === 0xfc00
 }
 
+// The IPv4 address an IPv6 address carries and reaches: IPv4-compatible ::a.b.c.d (RFC 4291 2.5.5.1), NAT64
+// 64:ff9b::/96 (RFC 6052) and 6to4 2002::/16 (RFC 3056). IPv4-mapped ::ffff:a.b.c.d is handled below.
+function embeddedIpv4(ip) {
+  const words = parseIpv6Words(ip)
+  if (!words || words.length !== 8) return ''
+  const quad = (high, low) => [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.')
+  const zero = (from, to) => words.slice(from, to).every(word => word === 0)
+  if (zero(0, 6) && (words[6] !== 0 || words[7] > 1)) return quad(words[6], words[7])
+  if (words[0] === 0x64 && words[1] === 0xff9b && zero(2, 6)) return quad(words[6], words[7])
+  if (words[0] === 0x2002) return quad(words[1], words[2])
+  return ''
+}
+
+// Multicast (224.0.0.0/4, ff00::/8) and the broadcast address are never a page to fetch.
+const isMulticastOrBroadcast = (ip, family) => (family === 4
+  ? (parseIpv4Parts(ip)?.[0] ?? 0) >= 224 : /^ff[0-9a-f]{2}:/i.test(ip))
+
 export function classifyIpAccess(addr) {
   const ip = String(addr || '').trim().split('%')[0]
   const family = net.isIP(ip)
+  if (family && isMulticastOrBroadcast(ip, family)) return { family, class: 'blocked', reason: 'multicast_or_broadcast' }
+  const carried = family === 6 ? embeddedIpv4(ip) : ''
+  if (carried) {
+    const inner = classifyIpAccess(carried)
+    if (inner.class !== 'public') return { family: 6, class: inner.class, reason: `embedded_${inner.reason}` }
+  }
   if (family === 4) {
     if (isBlockedIpv4(ip)) return { family: 4, class: 'blocked', reason: 'blocked_ipv4_range' }
     if (isPrivateIpv4(ip)) return { family: 4, class: 'private', reason: 'private_ipv4_range' }
@@ -194,11 +219,6 @@ export function classifyIpAccess(addr) {
     return { family: 6, class: 'public', reason: 'public_ipv6' }
   }
   return { family: 0, class: 'invalid', reason: 'not_an_ip_literal' }
-}
-
-export function isBlockedIp(addr) {
-  const classification = classifyIpAccess(addr)
-  return classification.class === 'blocked' || classification.class === 'private'
 }
 
 function normalizeHostLiteral(hostname = '') {
@@ -321,9 +341,9 @@ export function parseAndValidateHttpUrl(rawUrl) {
   return parsed
 }
 
-export async function classifyHttpUrlTarget(rawUrl) {
+export async function classifyHttpUrlTarget(rawUrl, { resolve = resolveAndClassifyHostAddresses } = {}) {
   const parsedUrl = parseAndValidateHttpUrl(rawUrl)
-  const resolved = await resolveAndClassifyHostAddresses(parsedUrl.hostname)
+  const resolved = await resolve(parsedUrl.hostname)
   return {
     parsedUrl,
     targetClass: resolved.targetClass,
@@ -333,10 +353,43 @@ export async function classifyHttpUrlTarget(rawUrl) {
   }
 }
 
-function buildPinnedUrl(current, pinnedIp) {
-  const pinned = new URL(current.toString())
-  pinned.hostname = String(pinnedIp || '').trim()
-  return pinned
+// Untrusted pages never reach the runtime's Brotli decoder (Node's October 2026
+// security release fixes an out-of-bounds write in it). The request offers only
+// gzip and deflate, and a response that is Brotli-encoded anyway is refused
+// when its headers arrive, before any body bytes reach fetch's decoders.
+const ACCEPT_ENCODING = 'gzip, deflate'
+
+export function isBrotliContentEncoding(value = '') {
+  return String(value || '').split(',').some(coding => coding.trim().toLowerCase() === 'br')
+}
+
+function rawHeaderValue(rawHeaders, name) {
+  const values = []
+  for (let i = 0; i + 1 < (rawHeaders?.length || 0); i += 2) {
+    if (String(rawHeaders[i]).toLowerCase() === name) values.push(String(rawHeaders[i + 1]))
+  }
+  return values.join(', ')
+}
+
+function refuseBrotliResponses(handler) {
+  let abort = null
+  return new Proxy(handler, {
+    get(target, key) {
+      if (key === 'onConnect') return (abortRequest, context) => {
+        abort = abortRequest
+        return target.onConnect?.(abortRequest, context)
+      }
+      if (key === 'onHeaders') return (statusCode, rawHeaders, resume, statusText) => {
+        if (isBrotliContentEncoding(rawHeaderValue(rawHeaders, 'content-encoding'))) {
+          abort?.(new Error('Blocked: Brotli-encoded responses are not accepted from web pages.'))
+          return false
+        }
+        return target.onHeaders(statusCode, rawHeaders, resume, statusText)
+      }
+      const value = target[key]
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
 }
 
 async function fetchPinnedUrl(current, pinnedIp, {
@@ -344,26 +397,32 @@ async function fetchPinnedUrl(current, pinnedIp, {
   userAgent = 'ADDOM/1.0',
   accept = '',
   acceptLanguage = '',
+  signal,
 } = {}) {
-  const pinnedUrl = buildPinnedUrl(current, pinnedIp)
-  const dispatcher = current.protocol === 'https:'
-    ? new Agent({ connect: { servername: current.hostname } })
-    : null
+  // Preserve the URL hostname for HTTP virtual hosts, TLS SNI and certificate
+  // validation. The connector cannot resolve again after SSRF validation.
+  const dispatcher = new Agent({ connect: { lookup: (_hostname, options, callback) => {
+    const family = net.isIP(pinnedIp)
+    if (options?.all) callback(null, [{ address: pinnedIp, family }])
+    else callback(null, pinnedIp, family)
+  } } })
+  const guardedDispatcher = { dispatch: (options, handler) => dispatcher.dispatch(options, refuseBrotliResponses(handler)),
+    close: () => dispatcher.close(), destroy: (...args) => dispatcher.destroy(...args) }
   const headers = {
-    Host: current.host,
     'User-Agent': String(userAgent || 'ADDOM/1.0'),
+    'Accept-Encoding': ACCEPT_ENCODING,
     ...(accept ? { Accept: String(accept) } : {}),
     ...(acceptLanguage ? { 'Accept-Language': String(acceptLanguage) } : {}),
   }
 
   try {
-    const response = await globalThis.fetch(pinnedUrl.toString(), {
-      signal: AbortSignal.timeout(timeoutMs),
+    const response = await globalThis.fetch(current.toString(), {
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
       redirect: 'manual',
       headers,
-      ...(dispatcher ? { dispatcher } : {}),
+      dispatcher: guardedDispatcher,
     })
-    return { response, pinnedUrl: pinnedUrl.toString(), dispatcher }
+    return { response, dispatcher }
   } catch (error) {
     if (dispatcher) {
       try { await dispatcher.close() } catch { /* Best-effort cleanup; dispatcher close failure is non-fatal. */ }
@@ -423,15 +482,36 @@ async function readResponseTextWithLimit(response, {
   }
 }
 
+// A leading www. that names a subdomain of a site (www.example.com), never the site itself (www.com).
+export const SITE_WWW_PREFIX = /^www\.(?=[^.]+\.)/i
+
+// A site's own apex <-> www redirect, or an http -> https upgrade of the same host, stays within
+// the approval. Any other host, scheme or port change is still drift.
+export function isEquivalentRedirectOrigin(approvedOrigin = '', requestOrigin = '') {
+  try {
+    const approved = new URL(approvedOrigin)
+    const requested = new URL(requestOrigin)
+    const host = (url) => url.hostname.toLowerCase().replace(SITE_WWW_PREFIX, '')
+    const scheme = approved.protocol === requested.protocol || (approved.protocol === 'http:' && requested.protocol === 'https:')
+    return scheme && approved.port === requested.port && Boolean(host(approved)) && host(approved) === host(requested)
+  } catch {
+    return false
+  }
+}
+
+// allowRedirect(start, next) may stop the chain at a hop, given the validated address first asked for
+// and the next one: the result then names the address it led to (redirectTarget) and carries no body.
 export async function fetchTextWithSafeRedirects(startUrl, options = {}) {
   const {
     maxRedirectHops = DEFAULT_MAX_REDIRECT_HOPS,
     maxBodyBytes = DEFAULT_MAX_RESPONSE_BODY_BYTES,
   } = options
-  let current = parseAndValidateHttpUrl(startUrl)
+  const start = parseAndValidateHttpUrl(startUrl)
+  let current = start
   let redirectCount = 0
 
   while (redirectCount <= maxRedirectHops) {
+    options.signal?.throwIfAborted()
     const resolvedAddresses = await resolveAndValidateHostAddresses(current.hostname)
     const pinnedIp = resolvedAddresses[0]
     const { response, dispatcher } = await fetchPinnedUrl(current, pinnedIp, options)
@@ -463,7 +543,14 @@ export async function fetchTextWithSafeRedirects(startUrl, options = {}) {
 
       try { await response.body?.cancel?.() } catch { /* Best-effort cleanup; redirect body cancellation failure is non-fatal. */ }
 
-      current = parseAndValidateHttpUrl(new URL(location, current).toString())
+      const next = parseAndValidateHttpUrl(new URL(location, current).toString())
+      if (options.allowRedirect && !options.allowRedirect(start, next)) {
+        // A hop to a blocked address is refused as such, not named as a page to fetch.
+        await resolveAndValidateHostAddresses(next.hostname)
+        return { status: Number(response.status || 0), statusText: String(response.statusText || ''), headers: response.headers,
+          bodyText: '', bodyBytes: 0, bodyTruncated: false, finalUrl: current.toString(), redirectTarget: next.toString(), redirectCount, pinnedIp }
+      }
+      current = next
       redirectCount += 1
     } finally {
       if (dispatcher) {

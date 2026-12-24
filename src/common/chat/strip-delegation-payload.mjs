@@ -95,9 +95,15 @@ function stripLegacyDelegationBlocks(text = '') {
   return kept.join('\n\n')
 }
 
+const TRIPLE_NEWLINE_RE = /\n{3,}/
+
+function hasAnyDelegationMarker(raw = '') {
+  return COMPACT_DELEGATION_START_RE.test(raw) || LEGACY_DELEGATION_START_RE.test(raw)
+}
+
 export function hasDelegationPayload(text = '') {
   const raw = String(text || '')
-  if (!raw) return false
+  if (!raw || !hasAnyDelegationMarker(raw)) return false
   return splitMarkdownFenceSegments(raw).some((segment) => (
     !segment.protected
     && (
@@ -110,6 +116,9 @@ export function hasDelegationPayload(text = '') {
 export function stripDelegationPayloads(text = '') {
   const raw = String(text ?? '')
   if (!raw) return ''
+  if (!hasAnyDelegationMarker(raw)) {
+    return (TRIPLE_NEWLINE_RE.test(raw) ? raw.replace(/\n{3,}/g, '\n\n') : raw).trim()
+  }
   const stripped = splitMarkdownFenceSegments(raw)
     .map((segment) => {
       if (segment.protected) return segment.text
@@ -119,5 +128,5 @@ export function stripDelegationPayloads(text = '') {
         : withoutCompact
     })
     .join('')
-  return stripped.replace(/\n{3,}/g, '\n\n').trim()
+  return (TRIPLE_NEWLINE_RE.test(stripped) ? stripped.replace(/\n{3,}/g, '\n\n') : stripped).trim()
 }

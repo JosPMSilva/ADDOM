@@ -10,7 +10,7 @@ export default function SettingsDetailView({
 }) {
   return (
     <div className="mx-auto w-full max-w-3xl" data-ui="settings-detail-view">
-      <div className="sticky top-0 z-20 flex items-start justify-between gap-4 border-b border-surface-border/60 bg-surface pb-3">
+      <div className="sticky top-0 z-20 flex items-start justify-between gap-4 border-b border-divider bg-surface pb-3">
         <div className="min-w-0">
           <button
             type="button"

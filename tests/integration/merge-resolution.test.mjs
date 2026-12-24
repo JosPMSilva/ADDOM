@@ -228,51 +228,6 @@ test('generateMergeProposal returns error when OpenAI authentication is not read
   }
 })
 
-test('generateMergeProposal fails closed when OpenAI account auth is selected without an account runtime', async () => {
-  const previousNodeEnv = process.env.NODE_ENV
-  const previousUserDataPath = process.env.ADDOM_USER_DATA_PATH
-  const isolatedUserDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-resolution-auth-'))
-
-  try {
-    process.env.NODE_ENV = 'test'
-    process.env.ADDOM_USER_DATA_PATH = isolatedUserDataPath
-    const { setSettingsPatch } = await import(
-      `../../src/main/settings.mjs?merge_account_settings=${Date.now()}`
-    )
-    await setSettingsPatch({
-      providerAuthSettings: {
-        openai: {
-          authMethod: 'account',
-        },
-      },
-    })
-
-    const { generateMergeProposal } = await import(
-      `../../src/main/chat/merge-resolution.mjs?merge_account_blocked=${Date.now()}`
-    )
-
-    const result = await generateMergeProposal({
-      baseContent: 'a',
-      oursContent: 'b',
-      theirsContent: 'c',
-      filePath: 'test.txt',
-      providerId: 'openai',
-      apiKey: '',
-      model: 'gpt-4o',
-    })
-
-    assert.equal(result.ok, false)
-    assert.match(
-      result.error,
-      /OpenAI authentication is currently unavailable|OpenAI account auth is unavailable|runtime path still requires API-key execution|bridge availability has not been checked yet/i,
-    )
-  } finally {
-    process.env.NODE_ENV = previousNodeEnv
-    process.env.ADDOM_USER_DATA_PATH = previousUserDataPath
-    try { fs.rmSync(isolatedUserDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
-  }
-})
-
 test('generateMergeProposal short-circuits when ours equals theirs', async () => {
   const { generateMergeProposal } = await import(
     `../../src/main/chat/merge-resolution.mjs?merge_identical=${Date.now()}`

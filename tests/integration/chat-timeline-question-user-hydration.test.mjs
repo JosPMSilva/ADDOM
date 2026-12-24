@@ -29,8 +29,6 @@ test('timeline hydration restores pending question_user state until the user ans
   assert.equal(mapped.pendingQuestionUser.header, 'Project setup needed')
   assert.equal(mapped.pendingQuestionUser.question, 'What stack should I use?')
   assert.equal(mapped.pendingQuestionUser.options.length, 1)
-  assert.equal(mapped.pendingQuestionUser.source, 'local_tool')
-  assert.equal(mapped.pendingQuestionUser.answerMode, 'new_user_turn')
 })
 
 test('timeline hydration clears pending question_user state after a later user reply', () => {
@@ -101,4 +99,22 @@ test('timeline hydration restores pending question_user from tool result metadat
   assert.ok(mapped.pendingQuestionUser)
   assert.equal(mapped.pendingQuestionUser.header, 'Website Type')
   assert.equal(mapped.pendingQuestionUser.options[0]?.id, 'marketing')
+})
+
+test('a local-tool question saved without ids is bound to its turn, so the turn reads as waiting', async () => {
+  const { isTurnQuestionPending } = await import('../../src/renderer/components/chat/pending-turn-question.mjs')
+  const question = {
+    header: 'Default report currency',
+    question: 'Which currency should the reports default to?',
+    options: [{ label: 'EUR' }, { label: 'USD' }],
+  }
+  const mapped = mapTimelineFromPersistedEvents([
+    { eventId: 1, createdAt: 1000, kind: 'tool_result', turnId: 'turn_q', content: 'Default report currency',
+      meta: { threadId: 'thread_q', toolName: 'question_user', decision: 'approved', questionUser: question } },
+    { eventId: 2, createdAt: 1001, kind: 'assistant_final', turnId: 'turn_q', content: 'Default report currency',
+      meta: { questionUser: question } },
+  ])
+  assert.equal(mapped.pendingQuestionUser?.turnId, 'turn_q')
+  const state = { getThreadState: () => ({ pendingQuestionUser: mapped.pendingQuestionUser }) }
+  assert.equal(isTurnQuestionPending(state, { turnId: 'turn_q', threadId: 'thread_q' }), true)
 })

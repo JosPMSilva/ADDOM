@@ -1,304 +1,36 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { hasOutputLimitTurn } from '../../../common/chat/output-limit-stop.mjs'
+import { memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { LatestTurnIdContext, TurnOpeningReasonContext } from './latest-turn-context.mjs'
+import { collectDelegationCompletionFailures } from '../../../common/chat/delegation-completion.mjs'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
-import HistoryRevealControl from '../ui/HistoryRevealControl.jsx'
-import { stripAnsiControlSequences } from './ansi-output.mjs'
 import {
-  buildExecutionStreamActivityRow,
-  coalesceExecutionStreamEvents,
-  isExecutionStreamEventVisible,
+  hasActiveCompaction,
 } from './live-execution-stream-view-model.mjs'
 import StreamActivityRow from './live-execution-stream-activity.jsx'
-import {
-  buildRenderItems,
-  ReasoningArchiveRow,
-  ReasoningDisplayRow,
-} from './live-execution-stream-reasoning.jsx'
 import LiveExecutionStreamHeader from './LiveExecutionStreamHeader.jsx'
-import CanonicalExecutionStream from './CanonicalExecutionStream.jsx'
+import CanonicalExecutionStream, { PendingAnswerRow } from './CanonicalExecutionStream.jsx'
+import { PENDING_TEXT_LINGER_MS, streamShowsText } from './undecided-answer-text.mjs'
+import CompactionNotice from './CompactionNotice.jsx'
+import CompactionWaitNotice from './CompactionWaitNotice.jsx'
+import { findCompactionActivity, isManualCompactionActivity } from './compaction-notice-model.mjs'
 import useAgentRunStore from '../../store/useAgentRunStore.js'
+import useChatStore from '../../store/useChatStore.js'
+import { isTurnQuestionPending } from './pending-turn-question.mjs'
+import { threadHasFanoutDecision, threadHasPendingApproval } from './turn-waiting-on-user.mjs'
+import useToolStore from '../../store/useToolStore.js'
+import useLocalModelStartStore from '../../store/useLocalModelStartStore.js'
 import {
   agentReferenceFingerprint,
   insertAgentReferenceGroups,
   selectTurnAgentReferences,
+  selectTurnSubagentCount,
+  selectTurnCutOffCount,
 } from '../../store/agents/agent-stream-references.mjs'
 import { buildExecutionStreamItems } from './live-execution-stream-items.mjs'
+import { summarizeExecutionHeader } from './execution-collapsed-summary.mjs'
+import { canContinueExecutionTurn } from './interrupted-turn-action.mjs'
+import { rememberDisclosure, rememberedDisclosure } from './timeline-disclosure-memory.mjs'
 import { resolveExecutionCapabilityProfile, EXECUTION_CAPABILITY_PROFILES, resolveExecutionFamilyFromProviderId } from '../../../common/chat/execution-capabilities.mjs'
-const INITIAL_RENDER_ITEM_LIMIT = 80, RENDER_ITEM_BATCH_SIZE = 80
-
-function useExecutionStreamTranslate() {
-  const { t } = useRendererTranslation(['core'])
-  return t
-}
-
-async function writeClipboardText(text) {
-  const value = String(text ?? '')
-  if (!value) return false
-  if (typeof navigator === 'undefined' || !navigator?.clipboard?.writeText) return false
-  await navigator.clipboard.writeText(value)
-  return true
-}
-
-function buildSessionMetaById(events = []) {
-  const metaBySessionId = new Map()
-  for (const event of events) {
-    const sessionId = String(event?.sessionId || '').trim()
-    if (!sessionId) continue
-    const existing = metaBySessionId.get(sessionId) || {
-      commandText: '',
-      outputLabel: '',
-      cwd: '',
-      shell: '',
-      persistedPreviewByStream: {
-        stdout: '',
-        stderr: '',
-      },
-      outputByStream: {
-        stdout: '',
-        stderr: '',
-      },
-    }
-    const activity = event?.activity && typeof event.activity === 'object' ? event.activity : null
-    const toolInput = activity?.toolInput && typeof activity.toolInput === 'object' ? activity.toolInput : null
-    const commandText = String(toolInput?.command || '').trim()
-    if (!existing.commandText && commandText) {
-      existing.commandText = commandText
-    }
-    const cwd = String(toolInput?.cwd || '').trim()
-    if (!existing.cwd && cwd) existing.cwd = cwd
-    const shell = String(toolInput?.shell || '').trim()
-    if (!existing.shell && shell) existing.shell = shell
-    const stdoutPreview = stripAnsiControlSequences(activity?.stdoutPreview || '').trim()
-    if (stdoutPreview) existing.persistedPreviewByStream.stdout = stdoutPreview
-    const stderrPreview = stripAnsiControlSequences(activity?.stderrPreview || '').trim()
-    if (stderrPreview) existing.persistedPreviewByStream.stderr = stderrPreview
-    const terminalSession = activity?.terminalSession && typeof activity.terminalSession === 'object'
-      ? activity.terminalSession
-      : null
-    const terminalSessionId = String(terminalSession?.sessionId || '').trim()
-    if (!existing.outputLabel && terminalSessionId) {
-      existing.outputLabel = `terminal ${terminalSessionId}`
-    }
-    const terminalOutputPreview = stripAnsiControlSequences(terminalSession?.outputPreview || '').trim()
-    if (terminalOutputPreview && !existing.persistedPreviewByStream.stdout) {
-      existing.persistedPreviewByStream.stdout = terminalOutputPreview
-    }
-    if (String(event?.kind || '').trim() === 'tool_output') {
-      const stream = String(event?.stream || 'stdout').trim().toLowerCase() === 'stderr' ? 'stderr' : 'stdout'
-      const outputText = stripAnsiControlSequences(event?.detail || '').trim()
-      if (outputText) existing.outputByStream[stream] = outputText
-    }
-    metaBySessionId.set(sessionId, existing)
-  }
-  return metaBySessionId
-}
-
-function resolveEventToolName(event = {}) {
-  const directToolName = String(event?.toolName || '').trim()
-  if (directToolName) return directToolName.toLowerCase()
-  const activityToolName = String(event?.activity?.toolName || '').trim()
-  return activityToolName.toLowerCase()
-}
-
-function resolveMoaAgentEventKey(event = {}) {
-  const activity = event?.activity && typeof event.activity === 'object' ? event.activity : {}
-  const moa = activity?.moa && typeof activity.moa === 'object' ? activity.moa : {}
-  const taskId = String(moa?.taskId || '').trim()
-  const roleId = String(moa?.agentRoleId || '').trim().toLowerCase()
-  const role = String(moa?.agentRole || '').trim().toLowerCase()
-  if (taskId) return `task:${taskId}`
-  if (roleId) return `role:${roleId}`
-  if (role) return `role-name:${role}`
-  return ''
-}
-
-function isProviderCompactionEvent(event = {}) {
-  const activity = event?.activity && typeof event.activity === 'object' ? event.activity : {}
-  const eventKind = String(activity?.eventKind || event?.eventKind || '').trim().toLowerCase()
-  if (eventKind !== 'openai_compaction_event') return false
-  const status = String(activity?.status || event?.status || '').trim().toLowerCase()
-  return (
-    status === 'requested'
-    || status === 'running'
-    || activity?.compactionMilestone === true
-  )
-}
-
-function ExecutionOutputCopyMenu({
-  eventId = '',
-  commandText = '',
-  detail = '',
-  persistedPreview = '',
-}) {
-  const t = useExecutionStreamTranslate()
-  const [menuOpen, setMenuOpen] = useState(false)
-  const rootRef = useRef(null)
-  const menuId = eventId ? `live-execution-copy-menu-${eventId}` : undefined
-  const items = useMemo(() => {
-    const nextItems = [
-      commandText
-        ? {
-            key: 'command',
-            label: t('core:executionStream.output.copyCommand', { defaultValue: 'Copy command' }),
-            text: commandText,
-          }
-        : null,
-      {
-        key: 'visible-output',
-        label: t('core:executionStream.output.copyVisibleOutput', { defaultValue: 'Copy visible output' }),
-        text: detail,
-      },
-      persistedPreview
-        ? {
-            key: 'persisted-preview',
-            label: t('core:executionStream.output.copyPersistedPreview', { defaultValue: 'Copy persisted preview' }),
-            text: persistedPreview,
-          }
-        : null,
-    ]
-    return nextItems.filter(Boolean)
-  }, [commandText, detail, persistedPreview, t])
-
-  useEffect(() => {
-    if (!menuOpen || typeof document === 'undefined') return undefined
-    const handlePointerDown = (event) => {
-      if (rootRef.current && !rootRef.current.contains(event.target)) {
-        setMenuOpen(false)
-      }
-    }
-    const handleKeyDown = (event) => {
-      if (String(event?.key || '') === 'Escape') {
-        setMenuOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handlePointerDown)
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [menuOpen])
-
-  async function handleCopyClick(text) {
-    try {
-      await writeClipboardText(text)
-    } finally {
-      setMenuOpen(false)
-    }
-  }
-
-  if (items.length <= 0) return null
-
-  return (
-    <div ref={rootRef} className="relative flex items-center">
-      <button
-        type="button"
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-surface-border/65 bg-surface-panel/60 text-text-tertiary transition-colors hover:border-border-hover hover:bg-surface-panel hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"
-        aria-label={t('core:executionStream.output.openCopyOptions', { defaultValue: 'Open copy options' })}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-controls={menuOpen ? menuId : undefined}
-        data-ui="execution-output-copy-trigger"
-        onClick={(event) => {
-          event.stopPropagation()
-          setMenuOpen((value) => !value)
-        }}
-      >
-        <span aria-hidden="true" className="ph ph-copy text-sm leading-none" />
-      </button>
-      {menuOpen && (
-        <div
-          id={menuId}
-          role="menu"
-          className="absolute right-0 top-full z-20 mt-2 min-w-[12.5rem] overflow-hidden rounded-lg border border-surface-border/70 bg-surface-panel-alt/95 p-1 shadow-lg"
-          data-ui="execution-output-copy-menu"
-          onClick={(event) => event.stopPropagation()}
-        >
-          {items.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              role="menuitem"
-              className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-[12px] text-text-secondary transition-colors hover:bg-surface-panel hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"
-              onClick={() => {
-                void handleCopyClick(item.text)
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function ExecutionOutputRow({
-  event = {},
-  expanded = false,
-  onToggle = () => {},
-  sessionMeta = null,
-}) {
-  const t = useExecutionStreamTranslate()
-  const detail = stripAnsiControlSequences(event?.detail || '')
-  const stream = String(event?.stream || 'stdout').trim().toLowerCase()
-  const truncated = event?.truncated === true
-  const commandText = String(sessionMeta?.commandText || '').trim()
-  const outputLabel = String(sessionMeta?.outputLabel || '').trim()
-  const persistedPreview = String(sessionMeta?.persistedPreviewByStream?.[stream] || '').trim()
-  const eventId = String(event?.id || '').trim()
-  const detailPanelId = eventId ? `live-execution-output-panel-${eventId}` : undefined
-  const titleText = commandText || outputLabel || t('core:executionStream.output.commandOutput', { defaultValue: 'Command output' })
-  const detailPreview = String(detail.split(/\r?\n/).find((line) => String(line || '').trim()) || '').trim()
-
-  if (!detail) return null
-
-  return (
-    <div className="group relative overflow-visible rounded-lg border border-surface-border/55 bg-surface-panel-alt/45 px-3.5 py-3 transition-colors hover:border-surface-border/80 hover:bg-surface-panel-alt/55 focus-within:border-accent/35 focus-within:bg-surface-panel-alt/60">
-      <div className="flex w-full items-start gap-3 text-left">
-        <button
-          type="button"
-          onClick={onToggle}
-          className="flex min-w-0 flex-1 flex-col items-start gap-1 rounded-xl px-0.5 py-0.5 text-left transition-colors hover:text-text-primary active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"
-          aria-expanded={expanded}
-          aria-controls={detailPanelId}
-          aria-label={expanded
-            ? t('core:executionStream.output.hideCommandOutput', { defaultValue: 'Hide command output' })
-            : t('core:executionStream.output.showCommandOutput', { defaultValue: 'Show command output' })}
-        >
-          <span className="chat-typo-exec-output-label block min-w-0 max-w-full truncate font-mono font-medium normal-case text-text-primary select-text">
-            {titleText}
-          </span>
-          {(truncated || detailPreview) && (
-            <span className="chat-typo-exec-output-meta block min-w-0 max-w-full truncate text-text-tertiary select-text">
-              {truncated
-                ? t('core:executionStream.output.truncated', { defaultValue: 'Output truncated' })
-                : detailPreview}
-            </span>
-          )}
-        </button>
-        <ExecutionOutputCopyMenu
-          eventId={eventId}
-          commandText={commandText}
-          detail={detail}
-          persistedPreview={persistedPreview}
-        />
-      </div>
-      <div
-        className={`grid transition-all duration-300 ease-in-out ${expanded ? 'grid-rows-[1fr] mt-2' : 'grid-rows-[0fr] opacity-0'}`}
-      >
-        <div className="overflow-hidden">
-          <pre
-            id={detailPanelId}
-            className="chat-typo-exec-output-body max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-surface-panel/45 px-3 py-2.5 font-mono text-text-primary select-text"
-          >
-            {detail}
-          </pre>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 function resolveTurnExecutionProviderFamily(turn = {}) {
   const directProviderId = String(turn?.providerId || '').trim().toLowerCase()
   if (directProviderId) return resolveExecutionFamilyFromProviderId(directProviderId)
@@ -316,415 +48,328 @@ function resolveTurnExecutionProviderFamily(turn = {}) {
 
 function formatExecutionStreamStatusLabel(t, status = '', isLiveTurn = false) {
   const normalized = String(status || '').trim().toLowerCase()
-  if (isLiveTurn) return 'Working…'
+  if (isLiveTurn) return t('core:executionStream.status.working', { defaultValue: 'Working…' })
   if (normalized === 'error' || normalized === 'failed' || normalized === 'timeout') {
-    return 'Failed'
+    return t('core:executionStream.status.failed', { defaultValue: 'Failed' })
   }
   if (normalized === 'interrupted') {
-    return 'Interrupted'
+    return t('core:executionStream.status.interrupted', { defaultValue: 'Interrupted' })
+  }
+  if (normalized === 'cut_off') {
+    return t('core:agentNavigator.status.cut_off', { defaultValue: 'Cut off' })
   }
   if (normalized === 'cancelled') {
-    return 'Cancelled'
+    return t('core:executionStream.header.stoppedByYou', { defaultValue: 'Stopped by you' })
   }
-  return 'Completed'
+  return t('core:executionStream.status.completed', { defaultValue: 'Completed' })
 }
 
-export default function LiveExecutionStreamBlock({
-  turn = null,
+const NO_NOTICES = Object.freeze([])
+
+function LiveExecutionStreamBlock({
+  turn: turnFromTimeline = null,
   isLiveTurn = false,
   finalAnswerStarted = false,
   onContinueInterruptedTurn,
+  onRetryTurn = null,
   headerDockPosition = '',
   filesHint = null,
+  usageActivities = null,
+  // True when the next row is this turn's own (its runbook, files or answer): the block tucks it up close.
+  tuckBelow = true,
+  // Set where a compaction-only turn is automatic (a helper turn), so its row stays.
+  keepCompactionRow = false,
+  // A live step's undecided text, drawn as the stream's last row (undecided-answer-text.mjs).
+  pendingAnswerText = '',
+  // True once the turn's answer bubble is shown below this card, so undecided text clears at once.
+  answerBubbleShown = false,
+  // The turn's failure or warnings (turn-notices.mjs), shown in the status row.
+  notices = NO_NOTICES,
+  onCompact = null,
+  actionsDisabled = false,
 }) {
-  const t = useExecutionStreamTranslate()
+  const { t, locale } = useRendererTranslation(['core'])
+  // The timeline passes which turn this is (its id and status); the block reads the turn itself, so
+  // an event re-renders the block of its own turn, not the whole timeline. A turn the store does
+  // not hold yet (a reply that just started) is the timeline's placeholder.
+  const timelineTurnId = String(turnFromTimeline?.turnId || '').trim()
+  const storedTurn = useChatStore((state) => (timelineTurnId ? state.liveExecution?.turnsById?.[timelineTurnId] : undefined))
+  const turn = storedTurn || turnFromTimeline
+  // A live turn changes with every event, and events come in bursts, each a store update React
+  // renders at once. The stream is built from a deferred copy of the turn: React builds it again
+  // only when it has time, and drops a build a newer event made stale, so a burst costs one build.
+  const streamTurn = useDeferredValue(turn)
   const eventOrder = useMemo(
-    () => (Array.isArray(turn?.eventOrder) ? turn.eventOrder : []),
-    [turn?.eventOrder],
+    () => (Array.isArray(streamTurn?.eventOrder) ? streamTurn.eventOrder : []),
+    [streamTurn?.eventOrder],
   )
   const eventsById = useMemo(
-    () => (turn?.eventsById && typeof turn.eventsById === 'object' ? turn.eventsById : {}),
-    [turn?.eventsById],
+    () => (streamTurn?.eventsById && typeof streamTurn.eventsById === 'object' ? streamTurn.eventsById : {}),
+    [streamTurn?.eventsById],
   )
   const events = useMemo(() => (
     eventOrder
       .map((eventId) => eventsById[eventId])
       .filter(Boolean)
   ), [eventOrder, eventsById])
-  const visibleEvents = useMemo(() => {
-    let baseVisible = events.filter((event) => {
-      if (!isExecutionStreamEventVisible(event)) return false
-      if (String(event?.kind || '').trim().toLowerCase() !== 'tool_output') return true
-      return !resolveEventToolName(event).startsWith('terminal_session_')
-    })
-    const hasProviderCompaction = baseVisible.some((event) => isProviderCompactionEvent(event))
-    if (hasProviderCompaction) {
-      baseVisible = baseVisible.filter((event) => {
-        const activity = event?.activity && typeof event.activity === 'object' ? event.activity : {}
-        return String(activity?.eventKind || event?.eventKind || '').trim().toLowerCase() !== 'turn_started'
-      })
-    }
+  const disclosureKey = turn?.turnId ? `execution-stream:${turn.turnId}` : ''
+  const [expanded, setExpanded] = useState(() => rememberedDisclosure(disclosureKey) ?? isLiveTurn)
+  const [userToggled, setUserToggled] = useState(() => rememberedDisclosure(disclosureKey) !== undefined)
 
-    // Deduplicate lifecycle events: if a session has a terminal event (result/error),
-    // hide its preceding intermediate events (start/progress) to reduce visual clutter.
-    const terminalSessions = new Set()
-    const finishedMoaAgents = new Set()
-    for (const event of baseVisible) {
-      const kind = String(event?.kind || '').trim().toLowerCase()
-      if (kind === 'tool_result' || kind === 'error') {
-        const sessionId = String(event?.sessionId || '').trim()
-        if (sessionId) terminalSessions.add(sessionId)
-      }
-      const eventKind = String(event?.activity?.eventKind || '').trim().toLowerCase()
-      if (eventKind === 'moa_agent_done' || eventKind === 'moa_agent_error') {
-        const key = resolveMoaAgentEventKey(event)
-        if (key) finishedMoaAgents.add(key)
-      }
-    }
-
-    return coalesceExecutionStreamEvents(baseVisible.filter((event) => {
-      const kind = String(event?.kind || '').trim().toLowerCase()
-      if (kind === 'tool_start' || kind === 'tool_progress') {
-        const sessionId = String(event?.sessionId || '').trim()
-        if (sessionId && terminalSessions.has(sessionId)) return false
-      }
-      const eventKind = String(event?.activity?.eventKind || '').trim().toLowerCase()
-      if (eventKind === 'moa_agent_start') {
-        const key = resolveMoaAgentEventKey(event)
-        if (key && finishedMoaAgents.has(key)) return false
-      }
-      return true
-    }))
-  }, [events])
-  const deferredVisibleEvents = useDeferredValue(visibleEvents)
-  const renderItems = useMemo(() => buildRenderItems(deferredVisibleEvents), [deferredVisibleEvents])
-  const hasCanonicalState = Array.isArray(turn?.itemOrder)
-  const capabilityProfile = useMemo(() => {
-    const family = resolveTurnExecutionProviderFamily(turn)
-    if (!family) return EXECUTION_CAPABILITY_PROFILES.reasoning_and_tools
-    return resolveExecutionCapabilityProfile({ family })
-  }, [turn])
-  const canonicalItems = useMemo(() => (
-    hasCanonicalState
-      ? buildExecutionStreamItems(turn, capabilityProfile)
-      : []
-  ), [capabilityProfile, hasCanonicalState, turn])
+  // A reply that has just started is the timeline's placeholder turn until the store holds it:
+  // it has no item order yet, and shows the "Starting turn" row.
+  const pendingTurn = !Array.isArray(streamTurn?.itemOrder)
+  const providerFamily = useMemo(() => resolveTurnExecutionProviderFamily(streamTurn), [streamTurn])
+  const capabilityProfile = useMemo(() => (providerFamily
+    ? resolveExecutionCapabilityProfile({ family: providerFamily })
+    : EXECUTION_CAPABILITY_PROFILES.reasoning_and_tools), [providerFamily])
+  const openingReason = useContext(TurnOpeningReasonContext)?.[String(turn?.turnId || '').trim()] || ''
+  const canonicalItems = useMemo(() => {
+    void locale
+    const items = buildExecutionStreamItems(streamTurn, capabilityProfile)
+    // A turn ADDOM started itself opens with why it began.
+    return openingReason
+      ? [{ id: `turn-reason:${String(turn?.turnId || '')}`, kind: 'turn_reason', reason: openingReason, statusMark: '', accessibleStatus: '', expandable: false }, ...items]
+      : items
+  }, [capabilityProfile, streamTurn, locale, openingReason, turn?.turnId])
   // A fingerprint keeps this turn off the agent event hot path: it re-renders only when one of its
   // own child references would look different.
+  // An agent's own turn names its node instead (see selectTurnAgentReferences).
+  const agentScope = turn?.agentScope || null
   const agentFingerprint = useAgentRunStore(
-    (state) => agentReferenceFingerprint(state, turn?.turnId),
+    (state) => agentReferenceFingerprint(state, turn?.turnId, agentScope),
   )
   const streamItems = useMemo(() => {
     if (!agentFingerprint) return canonicalItems
-    const references = selectTurnAgentReferences(useAgentRunStore.getState(), turn?.turnId)
-    return insertAgentReferenceGroups(canonicalItems, references)
-  }, [agentFingerprint, canonicalItems, turn?.turnId])
-
-  const [expanded, setExpanded] = useState(() => isLiveTurn)
-  const [expandedOutputById, setExpandedOutputById] = useState({})
-  const [expandedPreviewById, setExpandedPreviewById] = useState({})
-  const [visibleItemCount, setVisibleItemCount] = useState(INITIAL_RENDER_ITEM_LIMIT)
-  const [userToggled, setUserToggled] = useState(false)
-  const previousFinalAnswerStartedRef = useRef(finalAnswerStarted)
-  const sessionMetaById = useMemo(() => buildSessionMetaById(events), [events])
-  const boundedVisibleItemCount = Math.max(0, Math.min(renderItems.length, visibleItemCount))
-  const {
-    hiddenItemCount,
-    visibleRenderItems,
-  } = useMemo(() => {
-    const hiddenCount = Math.max(0, renderItems.length - boundedVisibleItemCount)
-    if (hiddenCount <= 0) {
-      return {
-        hiddenItemCount: 0,
-        pinnedArchiveCount: 0,
-        visibleTailItemCount: renderItems.length,
-        visibleRenderItems: renderItems,
-      }
-    }
-
-    const defaultTailItems = renderItems.slice(-boundedVisibleItemCount)
-    const defaultTailItemIds = new Set(
-      defaultTailItems
-        .map((item) => String(item?.id || item?.event?.id || '').trim())
-        .filter(Boolean),
-    )
-    const hiddenArchiveItems = renderItems.filter((item) => (
-      item?.type === 'reasoning_archive'
-      && !defaultTailItemIds.has(String(item?.id || item?.event?.id || '').trim())
-    ))
-    if (hiddenArchiveItems.length <= 0) {
-      return {
-        hiddenItemCount: hiddenCount,
-        pinnedArchiveCount: 0,
-        visibleTailItemCount: defaultTailItems.length,
-        visibleRenderItems: defaultTailItems,
-      }
-    }
-
-    const pinnedArchives = hiddenArchiveItems.slice(-Math.min(hiddenArchiveItems.length, boundedVisibleItemCount))
-    const pinnedArchiveIds = new Set(
-      pinnedArchives
-        .map((item) => String(item?.id || item?.event?.id || '').trim())
-        .filter(Boolean),
-    )
-    const tailCount = Math.max(0, boundedVisibleItemCount - pinnedArchives.length)
-    const tailItems = tailCount > 0
-      ? renderItems
-          .slice(-tailCount)
-          .filter((item) => !pinnedArchiveIds.has(String(item?.id || item?.event?.id || '').trim()))
-      : []
-
+    const references = selectTurnAgentReferences(useAgentRunStore.getState(), turn?.turnId, agentScope)
+    return insertAgentReferenceGroups(canonicalItems, references, { standIn: true })
+  }, [agentFingerprint, agentScope, canonicalItems, turn?.turnId])
+  const headerExpanded = expanded && streamItems.length > 0
+  const normalizedTurnStatus = String(turn?.status || (isLiveTurn ? 'active' : 'done')).trim().toLowerCase()
+  const completed = !isLiveTurn && normalizedTurnStatus === 'done'
+  const { collapsedSummary, failureSummary } = useMemo(() => {
+    // Expanded live streams can be large. Only settled turns keep a failure count when open.
+    if (headerExpanded && !completed) return {}
+    void locale
+    const subagentCount = agentFingerprint ? selectTurnSubagentCount(useAgentRunStore.getState(), turn?.turnId, agentScope) : 0
+    const agentCutOffCount = agentFingerprint ? selectTurnCutOffCount(useAgentRunStore.getState(), turn?.turnId, agentScope) : null
+    // One row per helper conversation, so a helper given a second task is still one agent in the header.
+    const turnAgentCount = agentFingerprint ? selectTurnAgentReferences(useAgentRunStore.getState(), turn?.turnId, agentScope).length : null
+    const result = summarizeExecutionHeader({ items: canonicalItems, t, subagentCount, agentCutOffCount, turnAgentCount })
     return {
-      hiddenItemCount: hiddenCount,
-      pinnedArchiveCount: pinnedArchives.length,
-      visibleTailItemCount: tailItems.length,
-      visibleRenderItems: [...pinnedArchives, ...tailItems],
+      collapsedSummary: completed ? result.actions : result.summary,
+      failureSummary: completed ? result.failures : '',
     }
-  }, [boundedVisibleItemCount, renderItems])
+  }, [agentFingerprint, agentScope, canonicalItems, completed, headerExpanded, t, locale, turn?.turnId])
   useEffect(() => {
-    setExpanded(true)
-    setExpandedOutputById({})
-    setExpandedPreviewById({})
-    setVisibleItemCount(INITIAL_RENDER_ITEM_LIMIT)
-    setUserToggled(false)
-    previousFinalAnswerStartedRef.current = false
-  }, [turn?.turnId])
+    const remembered = rememberedDisclosure(disclosureKey)
+    if (remembered !== undefined) setExpanded(remembered)
+    setUserToggled(remembered !== undefined)
+  }, [disclosureKey])
 
   useEffect(() => {
-    if (isLiveTurn) {
-      if (!userToggled) {
-        setExpanded(true)
-      }
-      return
-    }
-  }, [isLiveTurn, userToggled])
-
-  useEffect(() => {
-    const wasStarted = previousFinalAnswerStartedRef.current
-    previousFinalAnswerStartedRef.current = finalAnswerStarted
-    if (!wasStarted && finalAnswerStarted && !userToggled) {
-      setExpanded(false)
-    }
-  }, [finalAnswerStarted, userToggled])
-
-  useEffect(() => {
-    setVisibleItemCount((current) => {
-      const minimum = Math.min(renderItems.length, INITIAL_RENDER_ITEM_LIMIT)
-      return Math.min(renderItems.length, Math.max(minimum, current))
-    })
-  }, [renderItems.length])
-
-  useEffect(() => {
-    setExpandedOutputById((current) => {
-      let changed = false
-      const next = { ...current }
-      for (const event of events) {
-        if (String(event?.kind || '').trim() !== 'tool_output') continue
-        const eventId = String(event?.id || '').trim()
-        if (!eventId || Object.prototype.hasOwnProperty.call(next, eventId)) continue
-        next[eventId] = String(event?.status || '').trim().toLowerCase() === 'active'
-        changed = true
-      }
-      return changed ? next : current
-    })
-  }, [events])
-
-  useEffect(() => {
-    setExpandedPreviewById((current) => {
-      let changed = false
-      const next = { ...current }
-      for (const item of visibleRenderItems) {
-        const event = item?.event || null
-        if (!event) continue
-        const row = buildExecutionStreamActivityRow(
-          event,
-          sessionMetaById.get(String(event?.sessionId || '').trim()) || null,
-        )
-        const rowId = String(row?.id || event?.id || '').trim()
-        if (!rowId || !row?.isChild || !String(row?.richContentText || '').trim()) continue
-        if (Object.prototype.hasOwnProperty.call(next, rowId)) continue
-        next[rowId] = true
-        changed = true
-      }
-      return changed ? next : current
-    })
-  }, [sessionMetaById, visibleRenderItems])
+    if (!userToggled) setExpanded(isLiveTurn)
+  }, [isLiveTurn, userToggled, turn?.turnId])
 
   const turnPanelId = String(turn?.turnId || '').trim()
     ? `live-execution-turn-panel-${String(turn.turnId).trim()}`
     : undefined
-  const normalizedTurnStatus = String(turn?.status || (isLiveTurn ? 'active' : 'done')).trim().toLowerCase()
-  const statusLabel = formatExecutionStreamStatusLabel(t, normalizedTurnStatus, isLiveTurn)
-  const latestActiveReasoningEventId = useMemo(() => {
-    let latestId = ''
-    for (const event of deferredVisibleEvents) {
-      if (String(event?.kind || '').trim() !== 'reasoning') continue
-      if (String(event?.status || '').trim().toLowerCase() !== 'active') continue
-      latestId = String(event?.id || '').trim()
-    }
-    return latestId
-  }, [deferredVisibleEvents])
-  const itemCount = hasCanonicalState ? streamItems.length : renderItems.length
-  const shouldRenderPendingPlaceholder = itemCount === 0 && isLiveTurn
-  const shouldRenderInterruptedAction = normalizedTurnStatus === 'interrupted'
+  // Pending text that a tool call just cleared stays until this card's own rows hold it, so the move
+  // into the stream draws no empty frame (undecided-answer-text.mjs).
+  const lastPendingRef = useRef('')
+  const [, setLingerExpired] = useState(0)
+  if (pendingAnswerText) lastPendingRef.current = pendingAnswerText
+  else if (!isLiveTurn || answerBubbleShown || streamShowsText(streamItems, lastPendingRef.current)) lastPendingRef.current = ''
+  const lingeringText = pendingAnswerText ? '' : lastPendingRef.current
+  useEffect(() => {
+    if (!lingeringText) return undefined
+    const timer = setTimeout(() => {
+      lastPendingRef.current = ''
+      setLingerExpired((count) => count + 1)
+    }, PENDING_TEXT_LINGER_MS)
+    return () => clearTimeout(timer)
+  }, [lingeringText])
+  const shownPendingText = pendingAnswerText || lingeringText
+  const pendingRow = isLiveTurn && shownPendingText
+    ? <PendingAnswerRow text={shownPendingText} turnId={String(turn?.turnId || '')} />
+    : null
+  const closedByApp = useMemo(() => (
+    normalizedTurnStatus === 'interrupted'
+      ? events.some((event) => /application_restart_recovery|application_quit/.test(String(event?.activity?.detail || '')))
+      : false
+  ), [events, normalizedTurnStatus])
+  const recoveredAfterClose = normalizedTurnStatus === 'interrupted' && closedByApp
+  const delegationFailures = useMemo(() => (
+    !isLiveTurn && normalizedTurnStatus === 'done'
+      ? collectDelegationCompletionFailures(events)
+      : { failed: 0, allFailed: false }
+  ), [events, isLiveTurn, normalizedTurnStatus])
+  const questionPending = useChatStore((state) => isTurnQuestionPending(state, turn || {}))
+  // Held on an approval or an agent launch: say so instead of "Working…", as the sidebar and agents panel do.
+  const decisionPending = useToolStore((state) => isLiveTurn && threadHasPendingApproval(state.pendingByThreadId, turn?.threadId))
+  const fanoutPending = useChatStore((state) => isLiveTurn && threadHasFanoutDecision(state, turn?.threadId))
+  const localModelPhase = useLocalModelStartStore((state) => (isLiveTurn && state.phases[turn?.threadId]) || '')
+  const compactionRunning = isLiveTurn && (
+    hasActiveCompaction(events)
+    || canonicalItems.some((item) => item.kind === 'compaction' && item.phase === 'running')
+  )
+  // Only pass live activities to CanonicalExecutionStream while a compaction wait notice needs them;
+  // passing a fresh array on every render breaks CanonicalExecutionStream's React.memo boundary.
+  const liveCompactionActivities = useMemo(() => (
+    isLiveTurn && compactionRunning ? events.map((event) => event.activity).filter(Boolean) : undefined
+  ), [compactionRunning, events, isLiveTurn])
+  // Failures are judged on the same tool steps as the header; agent groups replace the delegation step in streamItems.
+  const noActionsLabel = t('core:executionStream.status.noActions', { defaultValue: 'No actions were run' })
+  const statusLabel = questionPending || decisionPending || fanoutPending
+    ? t('core:executionStream.status.waitingForYou', { defaultValue: 'Waiting for you' })
+    : compactionRunning
+    ? t('core:executionStream.compaction.running', { defaultValue: 'Compacting context' })
+    : localModelPhase
+    ? t(`core:executionStream.status.${localModelPhase === 'loading' ? 'loadingModel' : 'readingConversation'}`)
+    : !isLiveTurn && hasOutputLimitTurn(turn)
+    ? t('core:executionStream.status.outputLimitReached')
+    : recoveredAfterClose
+    ? t('core:chatRecoveryInterrupted', { defaultValue: 'Interrupted — the app closed' })
+    : !isLiveTurn && normalizedTurnStatus === 'done' && events.some((event) => event?.activity?.noActionsRan === true)
+      ? noActionsLabel
+    : completed && delegationFailures.failed > 0
+      ? t('core:agentFailureNotice.completedWithErrors', { defaultValue: 'Completed with errors' })
+      : formatExecutionStreamStatusLabel(t, normalizedTurnStatus, isLiveTurn)
+  const delegationFailed = completed && delegationFailures.failed > 0
+  const headerNotices = useMemo(() => {
+    void locale
+    if (isLiveTurn) return NO_NOTICES
+    const shown = statusLabel === noActionsLabel ? notices.map((notice) => (notice.reason ? { ...notice, text: notice.reason } : notice)) : notices
+    if (!delegationFailed) return shown
+    return [...shown, {
+      id: 'delegation-failure-notice',
+      tone: 'warning',
+      text: delegationFailures.allFailed
+        ? t('core:agentFailureNotice.allFailed', { defaultValue: 'The delegated agents failed. The parent continued with its own answer.' })
+        : t('core:agentFailureNotice.partialFailed', { defaultValue: 'Some delegated agents failed. Review their errors in Agents.' }),
+    }]
+  }, [delegationFailed, delegationFailures.allFailed, isLiveTurn, locale, noActionsLabel, notices, statusLabel, t])
+  const itemCount = streamItems.length
+  // While a compaction runs the header says so; no "Starting turn" row under it.
+  const shouldRenderPendingPlaceholder = itemCount === 0 && isLiveTurn && !compactionRunning && pendingTurn
+  // Until the first row arrives the block is its header alone, with a waiting bar on its lower edge.
+  const awaitingFirstRow = itemCount === 0 && isLiveTurn && !pendingTurn && !compactionRunning
+  // A turn that has just been sent comes down out of the prompt; one opened mid-run does not move.
+  const [enteringFromPrompt] = useState(() => isLiveTurn && itemCount === 0)
+  const latestTurnId = useContext(LatestTurnIdContext)
+  const shouldRenderInterruptedAction = canContinueExecutionTurn(turn, { latestTurnId })
     && typeof onContinueInterruptedTurn === 'function'
 
-  if (itemCount === 0 && !shouldRenderPendingPlaceholder && !shouldRenderInterruptedAction) return null
+  // A live chat turn that is only a compaction (a /compact run): the header already reads
+  // "Compacting context", so it shows no row repeating it; a pending retry still shows under the
+  // header. A compaction among other steps, or in a helper turn, keeps its row in the stream.
+  const compactionOnly = !keepCompactionRow && compactionRunning && itemCount > 0 && streamItems.every((item) => item.kind === 'compaction')
+  const canExpand = (itemCount > 0 && !compactionOnly) || shouldRenderPendingPlaceholder
+  // Every ended turn settles to a small line, so long chats stay calm; its box returns only while opened.
+  // A question still waiting on the user has not ended.
+  const settledLine = !isLiveTurn && !questionPending && !(expanded && canExpand)
+  if (!turn) return null
+  // A finished turn that only compacted (a /compact run) is the notice row alone, not a turn card.
+  const compactionActivity = !isLiveTurn && !finalAnswerStarted && normalizedTurnStatus === 'done'
+    ? findCompactionActivity(events.map((event) => event.activity))
+    : null
+  if (compactionActivity && (isManualCompactionActivity(compactionActivity) || itemCount === 0
+    || streamItems.every((item) => item.kind === 'compaction'))) {
+    return (
+      <>
+        <CompactionNotice activity={compactionActivity} className="px-1" />
+      </>
+    )
+  }
 
   return (
+    <>
     <section
       data-live-execution-stream-root="true"
       data-turn-header-dock={headerDockPosition || undefined}
       data-turn-header-dock-joined={headerDockPosition ? 'true' : undefined}
-      className={headerDockPosition
-        ? ''
-        : 'rounded-lg bg-surface-panel-alt shadow-[0_8px_20px_rgb(var(--theme-shadow-rgb)_/_0.14)]'}
+      className={[
+        // Ending its turn (another turn or the composer below), the block keeps a turn's bottom space
+        // (chat-turn-shell.css), collapsed or expanded; it tucks only its own turn's rows up close.
+        settledLine ? (tuckBelow ? '-mb-1.5' : 'mb-5') : headerDockPosition ? '' : 'rounded-lg bg-surface-panel-alt',
+        !settledLine && !headerDockPosition && !tuckBelow ? 'mb-5' : '',
+        enteringFromPrompt ? 'addom-turn-enter' : '',
+      ].filter(Boolean).join(' ')}
     >
       <div
-        className="px-1 py-1"
+        className={`relative px-1${settledLine ? '' : ' py-1'}`}
         data-ui="live-execution-header-shell"
         data-floating={headerDockPosition ? 'false' : 'true'}
       >
+        {awaitingFirstRow && <span className="addom-wait-bar" data-ui="live-execution-wait-bar" aria-hidden="true" />}
         <LiveExecutionStreamHeader
           t={t}
-          expanded={expanded}
+          canExpand={canExpand}
+          expanded={expanded && canExpand}
           onToggle={() => {
+            rememberDisclosure(disclosureKey, !expanded)
             setUserToggled(true)
-            setExpanded((value) => !value)
+            setExpanded(!expanded)
           }}
-          panelId={turnPanelId}
+          panelId={canExpand ? turnPanelId : undefined}
           isLiveTurn={isLiveTurn}
           statusLabel={statusLabel}
+          collapsedSummary={collapsedSummary}
+          failureSummary={failureSummary}
+          quiet={settledLine}
           turn={turn}
           onContinue={shouldRenderInterruptedAction
             ? () => onContinueInterruptedTurn(turn)
             : null}
+          onRetry={!isLiveTurn && typeof onRetryTurn === 'function' ? onRetryTurn : null}
           filesHint={filesHint}
+          usageActivities={usageActivities}
+          notices={headerNotices}
+          onCompact={onCompact}
+          actionsDisabled={actionsDisabled}
         />
+        {compactionOnly && <CompactionWaitNotice activities={liveCompactionActivities} />}
       </div>
 
+      {pendingRow && !(expanded && canExpand) ? <div className="px-1 pb-1">{pendingRow}</div> : null}
       <div
         id={turnPanelId}
-        className={expanded ? 'px-1 pb-1 pt-1' : 'hidden'}
-        hidden={!expanded}
+        className={expanded && canExpand ? `px-1 pb-1 pt-1${isLiveTurn ? ' addom-stream-body-enter' : ''}` : 'hidden'}
+        hidden={!expanded || !canExpand}
       >
-        {hiddenItemCount > 0 && (
-          <HistoryRevealControl
-            className="mb-2"
-            label={t('core:executionStream.showEarlier', {
-              defaultValue: 'Show {{count}} earlier event{{suffix}}',
-              count: Math.min(hiddenItemCount, RENDER_ITEM_BATCH_SIZE),
-              suffix: Math.min(hiddenItemCount, RENDER_ITEM_BATCH_SIZE) === 1 ? '' : 's',
-            })}
-            onClick={() => {
-              setVisibleItemCount((current) => Math.min(renderItems.length, current + RENDER_ITEM_BATCH_SIZE))
-            }}
-            dataUi="live-execution-show-earlier"
-          />
-        )}
+        {/* A collapsed turn keeps only its empty panel: its rows mount when it is opened. */}
+        {expanded && canExpand ? (
         <div className="space-y-2">
-          {hasCanonicalState ? (
-            <CanonicalExecutionStream
-              items={streamItems}
-              collapseReasoning={!isLiveTurn}
-            />
-          ) : shouldRenderPendingPlaceholder ? (
-            <StreamActivityRow
-              row={{
-                id: `live-execution-placeholder:${String(turn?.turnId || 'active').trim() || 'active'}`,
-                label: t('core:executionStream.transport.startingTurn', { defaultValue: 'Starting turn' }),
-                toneClass: 'text-text-primary',
-                showDots: true,
-              }}
-            />
-          ) : visibleRenderItems.map((item) => {
-            if (item?.type === 'reasoning_archive') {
-              return (
-                <ReasoningArchiveRow
-                  key={item.id || String(item?.event?.id || '')}
-                  event={item.event}
-                  archiveItems={item.archiveItems}
-                />
-              )
-            }
-            if (item?.type === 'reasoning_item' || item?.type === 'reasoning_group') {
-              const reasoningEvents = Array.isArray(item.events) ? item.events : []
-              return (
-                <ReasoningDisplayRow
-                  key={item.id || String(item?.event?.id || '')}
-                  item={item}
-                  isLiveTurn={isLiveTurn}
-                  showCursor={isLiveTurn && (
-                    item?.type === 'reasoning_group'
-                      ? reasoningEvents.some((event) => String(event?.id || '').trim() === latestActiveReasoningEventId)
-                      : String(item?.event?.id || '').trim() === latestActiveReasoningEventId
-                  )}
-                />
-              )
-            }
-            const event = item?.event || null
-            if (!event) return null
-            const eventKind = String(event?.kind || '').trim()
-            if (eventKind === 'tool_output') {
-              const eventId = String(event?.id || '').trim()
-              const toolName = String(event?.toolName || event?.activity?.toolName || '').trim().toLowerCase()
-              const isShellOutput = toolName === 'run_command' || toolName === 'local_shell'
-              const outputCard = (
-                <ExecutionOutputRow
-                  key={event.id}
-                  event={event}
-                  expanded={expandedOutputById[eventId] === true}
-                  onToggle={() => {
-                    if (!eventId) return
-                    setExpandedOutputById((current) => ({
-                      ...current,
-                      [eventId]: !current[eventId],
-                    }))
-                  }}
-                  sessionMeta={sessionMetaById.get(String(event?.sessionId || '').trim()) || null}
-                />
-              )
-              if (isShellOutput) {
-                return (
-                  <div key={event.id} className="py-1 group relative" data-chat-render="execution-row">
-                    <div className="flex items-center gap-2 whitespace-pre-wrap break-words select-text chat-typo-exec-row-label text-text-tertiary">
-                      <span className="min-w-0">
-                        <span className="font-medium text-text-secondary">Ran</span>
-                        <span className="font-normal text-text-tertiary"> command</span>
-                      </span>
-                    </div>
-                    <div className="mt-1 ml-6">
-                      {outputCard}
-                    </div>
-                  </div>
-                )
-              }
-              return (
-                outputCard
-              )
-            }
-            const row = buildExecutionStreamActivityRow(
-              event,
-              sessionMetaById.get(String(event?.sessionId || '').trim()) || null,
-            )
-            const rowId = String(row?.id || event?.id || '').trim()
-            return (
+          {shouldRenderPendingPlaceholder ? (
+            // The box of the stream's own rows, so the first of them takes its place without a shift.
+            <div className="flex min-h-7 items-center px-2 py-0.5" data-ui="execution-starting-row">
               <StreamActivityRow
-                key={event.id}
-                row={row}
-                previewExpanded={rowId ? expandedPreviewById[rowId] === true : false}
-                onTogglePreview={() => {
-                  if (!rowId) return
-                  setExpandedPreviewById((current) => ({
-                    ...current,
-                    [rowId]: !current[rowId],
-                  }))
+                row={{
+                  id: `live-execution-placeholder:${String(turn?.turnId || 'active').trim() || 'active'}`,
+                  label: t('core:executionStream.transport.startingTurn', { defaultValue: 'Starting turn' }),
+                  toneClass: 'text-text-primary',
+                  showDots: true,
                 }}
               />
-            )
-          })}
+            </div>
+          ) : (
+            <CanonicalExecutionStream
+              items={streamItems}
+              collapseReasoning
+              live={isLiveTurn}
+              threadId={turn?.threadId}
+              turnId={turn?.turnId}
+              activities={liveCompactionActivities}
+            />
+          )}
+          {/* The stream's rows sit 4px apart (space-y-1); this one joins them. */}
+          {pendingRow ? <div className="-mt-1">{pendingRow}</div> : null}
         </div>
+        ) : null}
       </div>
     </section>
+    </>
   )
 }
+
+export default memo(LiveExecutionStreamBlock)

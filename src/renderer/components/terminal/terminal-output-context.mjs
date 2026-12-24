@@ -1,10 +1,9 @@
 export const TERMINAL_CHAT_OUTPUT_MAX_CHARS = 12_000
 export const TERMINAL_ERROR_OUTPUT_MAX_CHARS = 8_000
 export const TERMINAL_SUMMARY_OUTPUT_MAX_CHARS = 16_000
-export const TERMINAL_MEMORY_OUTPUT_MAX_CHARS = 10_000
 
 const ANSI_PATTERN = new RegExp(
-  String.raw`[\u001b\u009b][[\]()#;?]*(?:(?:(?:[a-zA-Z\d]*(?:;[a-zA-Z\d]*)*)?\u0007)|(?:(?:\d{1,4}(?:;\d{0,4})*)?[\dA-PR-TZcf-nq-uy=><~]))`,
+  String.raw`(?:\u001b\]|\u009d)[\s\S]*?(?:\u0007|\u001b\\|\u009c)|\u001b[PX^_][\s\S]*?\u001b\\|(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|\u001b[ -/]*[0-~]`,
   'g',
 )
 
@@ -15,6 +14,7 @@ function asTrimmedString(value = '') {
 function normalizeTerminalText(value = '') {
   return String(value || '')
     .replace(ANSI_PATTERN, '')
+    .replace(new RegExp(String.raw`[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]`, 'g'), '')
     .replace(/\r\n/g, '\n')
     .replace(/\r/g, '\n')
     .replace(/[ \t]+\n/g, '\n')
@@ -32,8 +32,12 @@ export function boundTerminalOutputText(value = '', maxChars = TERMINAL_CHAT_OUT
       originalCharCount: text.length,
     }
   }
+  const tail = text.slice(text.length - limit)
+  // Starts at a whole line, unless one long line is all there is.
+  const cutMidLine = text[text.length - limit - 1] !== '\n'
+  const nextLine = tail.indexOf('\n') + 1
   return {
-    text: text.slice(text.length - limit),
+    text: cutMidLine && nextLine > 0 ? tail.slice(nextLine) : tail,
     truncated: true,
     maxChars: limit,
     originalCharCount: text.length,
@@ -52,7 +56,8 @@ export function extractTerminalOutputContext({
   const candidates = {
     selection: selectedText,
     visible: visibleText,
-    recent_tail: rawOutput || fullScrollbackText || visibleText,
+    // The raw stream also holds every progress line drawn over since; the screen comes first.
+    recent_tail: fullScrollbackText || rawOutput || visibleText,
     full_bounded: fullScrollbackText || rawOutput || visibleText,
     selected_or_visible: selectedText || visibleText || rawOutput || fullScrollbackText,
   }
@@ -66,17 +71,12 @@ export function extractTerminalOutputContext({
   }
 }
 
-function getSessionTitle(session = null) {
-  return asTrimmedString(session?.sessionTitle || session?.displayName || session?.displayLabelPrimary || session?.id || session?.sessionId)
-}
-
+// Where the output came from, at the head of the terminal chip. Internal session and thread ids stay
+// out: no tool reads them, and they buried the user's request in a chip of their own.
 function buildTerminalMetadataLines(session = null, output = null) {
   return [
-    `Session: ${getSessionTitle(session) || 'terminal session'}`,
-    session?.id || session?.sessionId ? `Session ID: ${asTrimmedString(session?.id || session?.sessionId)}` : '',
-    session?.threadId ? `Thread ID: ${asTrimmedString(session.threadId)}` : '',
-    session?.cwd ? `CWD: ${asTrimmedString(session.cwd)}` : '',
     session?.shell ? `Shell: ${asTrimmedString(session.shell)}` : '',
+    session?.cwd ? `Folder: ${asTrimmedString(session.cwd)}` : '',
     output?.truncated ? `Output was trimmed to the last ${output.maxChars} characters.` : '',
   ].filter(Boolean)
 }
@@ -90,67 +90,22 @@ export function buildTerminalChatDraftInjection({
   const outputText = asTrimmedString(output?.text)
   if (!outputText) return null
 
+  // Sending output leaves the request to the user; the other actions write theirs into the input,
+  // where it can be read and edited before sending.
   const instruction = normalizedAction === 'explain_error'
-    ? 'Explain the last terminal error using this terminal context and the active project context.'
+    ? 'Explain the last terminal error using this terminal output and the project.'
     : normalizedAction === 'summarize_session'
-      ? 'Summarize this terminal session. Focus on commands run, important output, errors, and useful next steps.'
-      : 'Use this terminal output as context for my next request.'
+      ? 'Summarize this terminal session: commands run, important output, errors, and useful next steps.'
+      : ''
   const metadata = buildTerminalMetadataLines(session, output).join('\n')
 
   return {
     mode: 'append',
     source: 'terminal_output',
+    ...(instruction ? { draftText: instruction } : {}),
     composerBlocks: [
-      { type: 'text', text: `${instruction}\n\n${metadata}`.trim() },
-      { type: 'code', language: 'terminal', code: outputText },
+      { type: 'code', language: 'terminal', code: metadata ? `${metadata}\n\n${outputText}` : outputText },
     ],
-    guardVisibleText: instruction,
     focusComposer: true,
-  }
-}
-
-export function buildTerminalMemorySnapshotPayload({
-  session = null,
-  output = null,
-  projectFolder = '',
-  targetScope = 'thread',
-  acceptedAt = Date.now(),
-} = {}) {
-  const outputText = asTrimmedString(output?.text)
-  const sessionId = asTrimmedString(session?.id || session?.sessionId)
-  const threadId = asTrimmedString(session?.threadId)
-  const normalizedTargetScope = asTrimmedString(targetScope).toLowerCase() === 'project' ? 'project' : 'thread'
-  if (!sessionId || !outputText) return null
-  if (normalizedTargetScope === 'thread' && !threadId) return null
-
-  const title = getSessionTitle(session) || sessionId
-  const tags = [
-    'terminal_summary',
-    'terminal_session',
-    `terminal_session:${sessionId}`,
-  ]
-  if (threadId) tags.push(`terminal_thread:${threadId}`)
-  if (Number.isFinite(Number(acceptedAt)) && Number(acceptedAt) > 0) {
-    tags.push(`terminal_accepted_at:${Math.round(Number(acceptedAt))}`)
-  }
-
-  const content = [
-    'Live terminal snapshot saved by the user.',
-    ...buildTerminalMetadataLines(session, output),
-    '',
-    outputText,
-  ].join('\n')
-
-  return {
-    project: asTrimmedString(projectFolder || session?.project),
-    topic: `Terminal snapshot: ${title}`,
-    content,
-    tags,
-    source: 'terminal_summary',
-    dataPolicy: 'standard',
-    scope: normalizedTargetScope,
-    threadId: normalizedTargetScope === 'thread' ? threadId : null,
-    originThreadId: threadId || null,
-    promotedAt: normalizedTargetScope === 'project' && threadId ? acceptedAt : null,
   }
 }

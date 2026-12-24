@@ -6,7 +6,7 @@ import {
   resolveProviderCapabilities,
 } from './ai-provider-capability-probes.mjs'
 import { prepareDefaultContinuationMessages } from './continuation-request-context.mjs'
-import { resolveProviderModelAdapter } from './provider-model-adapters.mjs'
+import { resolveProviderModelAdapter } from '../../common/api-clients/provider-model-adapters.mjs'
 import { resolveProviderModelTransform } from './provider-model-transform.mjs'
 
 const CAPABILITY_PROBE_BY_PROVIDER = Object.freeze({
@@ -21,6 +21,7 @@ export function buildOpenAICompatibleModel({
   baseURL,
   headers = undefined,
   includeUsage = false,
+  transformRequestBody = null,
 } = {}) {
   return createOpenAICompatible({
     name: providerName,
@@ -28,6 +29,7 @@ export function buildOpenAICompatibleModel({
     apiKey,
     ...(headers && typeof headers === 'object' ? { headers } : {}),
     ...(includeUsage ? { includeUsage: true } : {}),
+    ...(typeof transformRequestBody === 'function' ? { transformRequestBody } : {}),
   })(modelId)
 }
 
@@ -41,7 +43,7 @@ export function createOpenAICompatibleProviderAdapter({
   includeRawChunks = false,
   extractReasoningFromRawChunk = null,
   probeCapabilities = null,
-  resolveRequestModelId = ({ modelId }) => modelId,
+  transformRequestBody = null,
 } = {}) {
   const normalizedProviderId = String(providerId || '').trim().toLowerCase()
 
@@ -51,15 +53,15 @@ export function createOpenAICompatibleProviderAdapter({
     ...(typeof extractReasoningFromRawChunk === 'function'
       ? { extractReasoningFromRawChunk }
       : {}),
-    buildModel({ apiKey, modelId, requestContext = {} }) {
-      const requestModelId = resolveRequestModelId({ modelId, requestContext }) || modelId
+    buildModel({ apiKey, modelId }) {
       return buildOpenAICompatibleModel({
         providerName,
-        modelId: requestModelId,
+        modelId,
         apiKey: resolveApiKey({ apiKey, modelId }),
         baseURL: resolveBaseUrl(),
         headers: resolveHeaders({ apiKey, modelId }),
         includeUsage,
+        transformRequestBody,
       })
     },
     buildProviderOptions({ modelId, runtimeSettings, requestContext, adapterProfile }) {

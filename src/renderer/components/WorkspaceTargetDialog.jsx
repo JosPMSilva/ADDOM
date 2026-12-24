@@ -51,7 +51,7 @@ export default function WorkspaceTargetDialog({
           <button type="button" onClick={onDiscard} disabled={busy} className="rounded-lg border border-surface-border px-3 py-1.5 text-xs text-danger-soft hover:bg-surface-panel-alt disabled:opacity-50">
             {t('core:app.leaveWorkspace.discardAndLeave', { defaultValue: 'Discard & Switch' })}
           </button>
-          <button type="button" onClick={onSave} disabled={busy} className="rounded-lg bg-accent-strong px-3 py-1.5 text-xs font-medium text-surface hover:opacity-90 disabled:opacity-50">
+          <button type="button" onClick={onSave} disabled={busy} className="rounded-lg bg-primary-fill px-3 py-1.5 text-xs font-medium text-on-primary hover:bg-primary-fill-hover disabled:opacity-50">
             {busy
               ? t('core:app.leaveWorkspace.saving', { defaultValue: 'Saving...' })
               : t('core:app.leaveWorkspace.saveAllAndLeave', { defaultValue: 'Save All & Switch' })}

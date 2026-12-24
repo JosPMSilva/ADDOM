@@ -38,40 +38,11 @@ export function getChatStreamPrereqFailure({
   apiKey,
   isLocal,
   adapterProfile = null,
-  authMethod = '',
-  authBlockedReason = '',
-  authBlockedMessage = '',
-  authBlockedClass = '',
-  authDiagnosticMessage = '',
 } = {}) {
   if (!providerId || !messages?.length) {
     return buildChatStreamPrereqFailure({
       message: 'providerId and messages are required.',
       reason: 'missing_input',
-    })
-  }
-  const normalizedAuthMethod = String(authMethod || '').trim().toLowerCase()
-  if (normalizedAuthMethod === 'account' && String(authBlockedMessage || '').trim()) {
-    return buildChatStreamPrereqFailure({
-      errorClass: authBlockedClass,
-      message: String(authBlockedMessage || 'Account authentication is unavailable for this runtime path.').trim(),
-      reason: 'auth_blocked',
-      diagnosticReason: authBlockedReason,
-      diagnosticMessage: authDiagnosticMessage,
-    })
-  }
-  const accountRuntimeSupport = adapterProfile?.openaiRuntimeSupport
-  if (
-    normalizedAuthMethod === 'account'
-    && normalizeAvailabilityState(accountRuntimeSupport?.accountRuntimeStatus) === 'unsupported'
-  ) {
-    return buildChatStreamPrereqFailure({
-      errorClass: 'capability_unsupported',
-      message: String(
-        accountRuntimeSupport?.accountRuntimeMessage
-        || `${buildProviderModelLabel(providerId, modelId)} is not supported with the selected account authentication method.`,
-      ).trim(),
-      reason: 'account_model_unsupported',
     })
   }
   const availability = adapterProfile?.availability && typeof adapterProfile.availability === 'object'
@@ -86,14 +57,14 @@ export function getChatStreamPrereqFailure({
       reason: 'availability_unsupported',
     })
   }
-  if (normalizedAuthMethod !== 'account' && availability?.requiresKey === true && availability?.configured === false) {
+  if (availability?.requiresKey === true && availability?.configured === false) {
     return buildChatStreamPrereqFailure({
       errorClass: 'missing_prerequisite',
       message: `No API key for ${providerId}. Add it in Settings.`,
       reason: 'missing_api_key',
     })
   }
-  if (!apiKey && !isLocal && normalizedAuthMethod !== 'account') {
+  if (!apiKey && !isLocal) {
     return buildChatStreamPrereqFailure({
       errorClass: 'missing_prerequisite',
       message: `No API key for ${providerId}. Add it in Settings.`,

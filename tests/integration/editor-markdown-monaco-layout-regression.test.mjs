@@ -12,16 +12,12 @@ test('markdown split keeps Monaco on a full-height layout contract', () => {
     path.resolve('src/renderer/components/editor/EditorMonacoPane.jsx'),
     'utf8',
   )
-  const monacoOverviewRulerSource = fs.readFileSync(
-    path.resolve('src/renderer/components/editor/editor-monaco-overview-ruler.mjs'),
-    'utf8',
-  )
   const monacoHelpersSource = fs.readFileSync(
     path.resolve('src/renderer/components/editor/editor-monaco-helpers.mjs'),
     'utf8',
   )
 
-  assert.match(editorPanelViewSource, /className="flex-1 min-h-0 flex items-stretch overflow-hidden"/)
+  assert.match(editorPanelViewSource, /className="relative flex-1 min-h-0 flex items-stretch overflow-hidden"/)
   assert.match(editorPanelViewSource, /className="flex-1 min-w-0 min-h-0 h-full flex items-stretch overflow-hidden"/)
   assert.match(editorPanelViewSource, /className="flex h-full min-h-0 min-w-0 overflow-hidden"/)
   assert.match(editorPanelViewSource, /className="flex-1 min-w-0 min-h-0 h-full overflow-hidden"/)
@@ -40,6 +36,5 @@ test('markdown split keeps Monaco on a full-height layout contract', () => {
   assert.match(monacoSource, /width=\{editorWidth\}/)
   assert.match(monacoHelpersSource, /automaticLayout: false/)
   assert.match(monacoHelpersSource, /minimap: \{ enabled: true, scale: 1 \}/)
-  assert.match(monacoOverviewRulerSource, /function patchOverviewRulerForCollapsedMinimap\(editor\)/)
-  assert.match(monacoOverviewRulerSource, /minimapHeightIsEditorHeight/)
+  assert.match(monacoHelpersSource, /scrollBeyondLastLine: false/)
 })

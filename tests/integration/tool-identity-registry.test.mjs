@@ -17,32 +17,13 @@ test('tool identity registry maps hosted shell to the canonical run_command iden
   assert.equal(identity.executionRuntime, 'provider_hosted')
 })
 
-test('tool identity registry maps hosted web_search to the canonical fetch_page identity', () => {
+test('tool identity registry names hosted web_search as its own tool', () => {
   const identity = resolveToolIdentity('web_search')
 
-  assert.equal(identity.canonicalToolName, 'fetch_page')
+  assert.equal(identity.canonicalToolName, 'web_search')
   assert.equal(identity.family, 'web_fetch')
-  assert.equal(identity.label, 'Fetch Web Page')
+  assert.equal(identity.label, 'Web Search')
   assert.equal(identity.risk, 'medium')
-})
-
-test('tool identity registry resolves provider-native moonshot search tools to fetch_page semantics', () => {
-  const identity = resolveToolIdentity('moonshot_formula__web_search__search', {
-    providerToolExecutionContext: {
-      family: 'moonshot_formula',
-      toolMap: new Map([
-        ['moonshot_formula__web_search__search', {
-          formulaUri: 'moonshot/web-search:latest',
-          originalToolName: 'search',
-        }],
-      ]),
-    },
-  })
-
-  assert.equal(identity.canonicalToolName, 'fetch_page')
-  assert.equal(identity.family, 'web_fetch')
-  assert.equal(identity.executionRuntime, 'provider_native')
-  assert.equal(identity.backendFamily, 'moonshot_formula')
 })
 
 test('tool identity registry builds a stable identity map for visible tool names', () => {
@@ -50,7 +31,7 @@ test('tool identity registry builds a stable identity map for visible tool names
 
   assert.equal(identities.run_command.canonicalToolName, 'run_command')
   assert.equal(identities.shell.canonicalToolName, 'run_command')
-  assert.equal(identities.web_search.canonicalToolName, 'fetch_page')
+  assert.equal(identities.web_search.canonicalToolName, 'web_search')
 })
 
 test('tool identity registry preserves hosted shell backend metadata when run_command is aliased to shell', () => {
@@ -72,7 +53,7 @@ test('tool metadata fallback uses canonical identity metadata for alias-style to
     risk: 'critical',
   })
   assert.deepEqual(getToolMetaFromIdentity('web_search'), {
-    label: 'Fetch Web Page',
+    label: 'Web Search',
     risk: 'medium',
   })
 })

@@ -1,16 +1,15 @@
+const OPENAI_AUTH_METHODS = new Set(['api_key', 'chatgpt_plan'])
+
 export function normalizeOpenAIProviderAuthMethod(value = '', fallback = 'api_key') {
   const normalized = String(value || '').trim().toLowerCase()
-  if (normalized === 'api_key' || normalized === 'account') return normalized
-  return fallback === 'account' ? 'account' : 'api_key'
+  if (OPENAI_AUTH_METHODS.has(normalized)) return normalized
+  return OPENAI_AUTH_METHODS.has(fallback) ? fallback : 'api_key'
 }
 
-export function normalizeCursorProviderAuthMethod(value = '', fallback = 'account') {
-  return normalizeOpenAIProviderAuthMethod(value, fallback)
-}
-
-export function providerUsesOpenAIAccountAuth(provider = null) {
+// "Continue with ChatGPT": the plan-usage sign-in.
+export function providerUsesOpenAIPlanAuth(provider = null) {
   const source = provider && typeof provider === 'object' ? provider : {}
-  return normalizeOpenAIProviderAuthMethod(source.authMethod, 'api_key') === 'account'
+  return normalizeOpenAIProviderAuthMethod(source.authMethod, 'api_key') === 'chatgpt_plan'
 }
 
 export function providerHasCredential(provider = null) {
@@ -33,13 +32,4 @@ export function providerHasStoredApiKey(provider = null) {
     || source.configured === true
     || source.isConfigured === true
   )
-}
-
-export function providerSupportsOpenAIAccountAuth(provider = null) {
-  const source = provider && typeof provider === 'object' ? provider : {}
-  if (String(source.id || '').trim().toLowerCase() !== 'openai') return false
-  if (Array.isArray(source.availableAuthMethods)) {
-    return source.availableAuthMethods.includes('account')
-  }
-  return true
 }

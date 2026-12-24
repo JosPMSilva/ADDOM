@@ -52,6 +52,7 @@ test('updating from a template preserves role identity and model route while ref
     model: 'gpt-5.6-sol',
     systemPrompt: 'Latest instructions',
     canWriteFiles: false,
+    reasoningEffort: '',
     templateId: template.id,
     templateVersion: 3,
     templateLabel: template.label,

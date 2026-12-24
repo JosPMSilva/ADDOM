@@ -2,6 +2,7 @@ import { createTrustedCommandSafetyOverride } from '../tools/command-tools-runne
 
 const FILE_TOOL_HOST_ACCESS_CAPABLE = new Set([
   'read_file',
+  'file_outline',
   'write_file',
   'edit_file',
   'delete_file',
@@ -9,7 +10,6 @@ const FILE_TOOL_HOST_ACCESS_CAPABLE = new Set([
   'list_directory',
   'create_directory',
   'search_code',
-  'view_file_range',
   'grep_file',
   'rollback_file',
   'find_files',

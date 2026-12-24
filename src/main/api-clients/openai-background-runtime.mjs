@@ -1,18 +1,21 @@
+import { resolveOpenAIFinalAnswerText } from './openai-final-answer-text.mjs'
+import { applyOpenAITurnInstructions } from './openai-turn-instructions.mjs'
+import { resolveProviderModelTransform } from './provider-model-transform.mjs'
 import crypto from 'node:crypto'
-import OpenAI from 'openai'
-import { startOpenAIAccountBackgroundOperation } from './ai-provider-openai-account.mjs'
+// The OpenAI SDK loads when this path first runs, not at startup (utils/lazy-require.mjs).
+import { lazyRequire } from '../utils/lazy-require.mjs'
+const loadOpenAI = lazyRequire('openai')
 import { normalizeUsage } from './ai-provider-stream-utils.mjs'
+import { withWebSearchCalls } from './web-search-usage.mjs'
 import {
   normalizeOpenAIProviderRuntimeSettings,
   resolveOpenAIBaseUrl,
-} from './openai-runtime-types.mjs'
-import { applyOpenAIServerSideCompactionTransportShim } from './openai-server-side-compaction.mjs'
-import { buildOpenAIServerSideCompactionResponseMeta } from './openai-server-side-compaction.mjs'
-import { resolveProviderModelAdapter } from './provider-model-adapters.mjs'
+} from '../../common/api-clients/openai-runtime-types.mjs'
+import { resolveProviderModelAdapter } from '../../common/api-clients/provider-model-adapters.mjs'
 import {
   createOpenAIExecutionAuthError,
   resolveOpenAIExecutionAuth,
-} from '../openai-account/openai-execution-auth.mjs'
+} from './openai-execution-auth.mjs'
 
 let openAIBackgroundPollIntervalMs = 1000
 let openAIBackgroundMaxWaitMs = 10 * 60 * 1000
@@ -26,10 +29,8 @@ function normalizeId(value = '') {
 }
 
 function resolveBackgroundAuthMethod(apiKey = '') {
-  const auth = resolveOpenAIExecutionAuth({ apiKey, allowAccountRuntime: true })
-  return normalizeId(auth?.authMethod).toLowerCase() === 'account'
-    ? 'account'
-    : 'api_key'
+  const auth = resolveOpenAIExecutionAuth({ apiKey })
+  return normalizeId(auth?.authMethod).toLowerCase() === 'chatgpt_plan' ? 'chatgpt_plan' : 'api_key'
 }
 
 function normalizeOpenAIPromptCacheKey(value = '') {
@@ -54,8 +55,8 @@ function isTerminalResponseStatus(value = '') {
   return TERMINAL_RESPONSE_STATUSES.has(normalizeResponseStatus(value))
 }
 
-function buildOpenAIBackgroundClient(apiKey = '', { allowAccountRuntime = false } = {}) {
-  const auth = resolveOpenAIExecutionAuth({ apiKey, allowAccountRuntime })
+function buildOpenAIBackgroundClient(apiKey = '') {
+  const auth = resolveOpenAIExecutionAuth({ apiKey })
   const authMethod = normalizeId(auth.authMethod).toLowerCase()
   if (typeof openAIBackgroundClientFactory === 'function' && auth.ok !== true) {
     return openAIBackgroundClientFactory({
@@ -68,12 +69,6 @@ function buildOpenAIBackgroundClient(apiKey = '', { allowAccountRuntime = false 
   if (auth.ok !== true) {
     throw createOpenAIExecutionAuthError(auth)
   }
-  if (authMethod === 'account') {
-    return {
-      kind: 'account',
-      authMethod: 'account',
-    }
-  }
   const resolvedApiKey = normalizeId(auth.apiKey)
   if (typeof openAIBackgroundClientFactory === 'function') {
     return openAIBackgroundClientFactory({
@@ -81,7 +76,7 @@ function buildOpenAIBackgroundClient(apiKey = '', { allowAccountRuntime = false 
       baseURL: resolveOpenAIBaseUrl(),
     })
   }
-  return new OpenAI({
+  return new (loadOpenAI().OpenAI)({
     apiKey: resolvedApiKey,
     ...(resolveOpenAIBaseUrl() ? { baseURL: resolveOpenAIBaseUrl() } : {}),
   })
@@ -125,6 +120,7 @@ function flattenBackgroundMessageContent(content) {
   return {
     supported: true,
     text: lines.join('\n').trim(),
+    parts: lines.map(text => ({ type: 'input_text', text })),
   }
 }
 
@@ -155,7 +151,7 @@ function convertMessagesToOpenAIBackgroundInput(messages = []) {
     if (!flattened.text) continue
     input.push({
       role,
-      content: flattened.text,
+      content: role === 'user' && flattened.parts ? flattened.parts : flattened.text,
     })
   }
 
@@ -231,6 +227,7 @@ function buildOpenAIBackgroundCreateBody({
   modelId = '',
   input = [],
   openaiOptions = {},
+  openAIContext = null,
 } = {}) {
   const body = {
     model: String(modelId || '').trim(),
@@ -279,11 +276,10 @@ function buildOpenAIBackgroundCreateBody({
     }
   }
 
-  return applyOpenAIServerSideCompactionTransportShim(body)
+  return applyOpenAITurnInstructions(body, openAIContext)
 }
 
 function buildResponseMeta(response = null) {
-  const compactionMeta = buildOpenAIServerSideCompactionResponseMeta({ response })
   const usageTelemetry = normalizeUsage(response?.usage || null)
   return {
     responseId: normalizeId(response?.id),
@@ -293,11 +289,8 @@ function buildResponseMeta(response = null) {
     cachedTokens: Number(usageTelemetry?.cachedInputTokens || extractResponseCachedTokens(response) || 0) || 0,
     ...(usageTelemetry ? { usageTelemetry } : {}),
     background: response?.background === true,
+    ...(Number(response?.max_output_tokens) > 0 ? { maxOutputTokens: Number(response.max_output_tokens) } : {}),
     status: normalizeResponseStatus(response?.status),
-    autoCompactionApplied: compactionMeta.autoCompactionApplied === true,
-    autoCompactionIds: Array.isArray(compactionMeta.autoCompactionIds)
-      ? compactionMeta.autoCompactionIds
-      : [],
   }
 }
 
@@ -375,6 +368,8 @@ export function resolveOpenAIBackgroundModeEligibility({
   store = true,
   authMethod = 'api_key',
 } = {}) {
+  // The plan route rejects background responses.
+  if (authMethod === 'chatgpt_plan') return { eligible: false, reason: 'chatgpt_plan', input: [] }
   const settings = normalizeOpenAIProviderRuntimeSettings(runtimeSettings || {})
   if (settings.enableBackgroundMode !== true) {
     return { eligible: false, reason: 'disabled', input: [] }
@@ -407,13 +402,13 @@ export function resolveOpenAIBackgroundModeEligibility({
 }
 
 export async function startOpenAIBackgroundResponse({
+  maxOutputTokens = null,
   apiKey = '',
   modelId = '',
   messages = [],
   runtimeSettings = null,
   openaiOptions = {},
   requestContext = {},
-  onProviderWarning = null,
 } = {}) {
   const authMethod = resolveBackgroundAuthMethod(apiKey)
   const eligibility = resolveOpenAIBackgroundModeEligibility({
@@ -428,76 +423,23 @@ export async function startOpenAIBackgroundResponse({
     throw new Error(`OpenAI background mode is unavailable: ${String(eligibility.reason || 'unsupported').trim()}`)
   }
 
-  const client = buildOpenAIBackgroundClient(apiKey, { allowAccountRuntime: true })
-  if (normalizeId(client?.authMethod).toLowerCase() === 'account') {
-    const operation = await startOpenAIAccountBackgroundOperation({
-      messages,
-      options: {
-        model: modelId,
-        requestContext: requestContext && typeof requestContext === 'object'
-          ? { ...requestContext }
-          : {},
-      },
-      onProviderWarning,
-    })
-    return {
-      client: {
-        kind: 'account',
-        authMethod: 'account',
-        awaitResponse: async (responseId = '', { abortSignal: signal = null } = {}) => {
-          const normalizedResponseId = normalizeId(responseId)
-          if (normalizedResponseId && normalizedResponseId !== normalizeId(operation?.response?.id)) {
-            throw new Error(`OpenAI account background operation not found: ${normalizedResponseId}`)
-          }
-          if (signal?.aborted) {
-            await operation.cancel().catch(() => {})
-            throw createAbortError()
-          }
-          if (!signal) {
-            return await operation.awaitResult()
-          }
-          return await new Promise((resolve, reject) => {
-            const onAbort = () => {
-              cleanup()
-              void operation.cancel().catch(() => {})
-              reject(createAbortError())
-            }
-            const cleanup = () => {
-              signal.removeEventListener?.('abort', onAbort)
-            }
-            signal.addEventListener?.('abort', onAbort, { once: true })
-            operation.awaitResult()
-              .then((payload) => {
-                cleanup()
-                resolve(payload)
-              })
-              .catch((error) => {
-                cleanup()
-                reject(error)
-              })
-          })
-        },
-        cancelResponse: async (responseId = '') => {
-          const normalizedResponseId = normalizeId(responseId)
-          if (normalizedResponseId && normalizedResponseId !== normalizeId(operation?.response?.id)) return
-          await operation.cancel()
-        },
-      },
-      response: operation.response,
-      providerResponseMeta: operation.providerResponseMeta,
-    }
-  }
+  const client = buildOpenAIBackgroundClient(apiKey)
   const createBody = buildOpenAIBackgroundCreateBody({
     modelId,
     input: eligibility.input,
     openaiOptions,
+    openAIContext: requestContext?.openai,
   })
+  const outputCap = resolveProviderModelTransform({ providerId: 'openai', modelId }).resolveInvocationConfig({
+    runtimeSettings, requestContext, requestedMaxOutputTokens: maxOutputTokens,
+  }).maxOutputTokens
+  if (outputCap > 0) createBody.max_output_tokens = outputCap
 
   const response = await client.responses.create(createBody)
   return {
     client,
     response,
-    providerResponseMeta: buildResponseMeta(response),
+    providerResponseMeta: { ...buildResponseMeta(response), maxOutputTokens: outputCap },
   }
 }
 
@@ -509,9 +451,9 @@ export function buildOpenAIBackgroundResponsePayload(response = null) {
 
   return {
     stopReason: resolveBackgroundStopReason(response),
-    text: String(response?.output_text || ''),
+    text: resolveOpenAIFinalAnswerText(response?.output, String(response?.output_text || '')),
     reasoning: extractReasoningText(response),
-    usage: normalizeOpenAIBackgroundUsage(response?.usage || null),
+    usage: withWebSearchCalls(normalizeOpenAIBackgroundUsage(response?.usage || null), response?.output),
     toolCalls: [],
     sources: [],
     providerToolOutputs: [],
@@ -550,6 +492,7 @@ export async function awaitOpenAIBackgroundResponse({
 }
 
 export async function createOpenAIBackgroundResponse({
+  maxOutputTokens = null,
   apiKey = '',
   modelId = '',
   messages = [],
@@ -559,7 +502,8 @@ export async function createOpenAIBackgroundResponse({
   requestContext = {},
   onProviderWarning = null,
 } = {}) {
-  const { client, response } = await startOpenAIBackgroundResponse({
+  const { client, response, providerResponseMeta } = await startOpenAIBackgroundResponse({
+    maxOutputTokens,
     apiKey,
     modelId,
     messages,
@@ -568,11 +512,12 @@ export async function createOpenAIBackgroundResponse({
     requestContext,
     onProviderWarning,
   })
-  return await awaitOpenAIBackgroundResponse({
+  const payload = await awaitOpenAIBackgroundResponse({
     client,
     response,
     abortSignal,
   })
+  return { ...payload, providerResponseMeta: { ...providerResponseMeta, ...payload.providerResponseMeta } }
 }
 
 export function __setOpenAIBackgroundClientFactoryForTests(factory = null) {

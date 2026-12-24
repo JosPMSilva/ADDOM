@@ -1,4 +1,5 @@
 import { normalizePermissionMode } from '../../common/chat/permission-mode.mjs'
+import { isNetworkApprovalAction } from './network-approval-state.mjs'
 import {
   buildRiskyActionSessionCandidate,
   hasApprovedRiskyActionSession,
@@ -11,36 +12,52 @@ const RUN_COMMAND_ASK_AUTO_ALLOW_HOST = new Set([
   'process_control',
 ])
 
+const APP_MANAGED_PLAN_TOOLS = new Set([
+  'task_list_write', 'plan_read', 'plan_direction_update', 'plan_direction_finalize', 'plan_implement',
+  'plan_document_write', 'planning_skill_read', 'plan_drop',
+])
+const READ_ONLY_GIT_TOOLS = new Set(['git_status', 'git_diff', 'git_log'])
+// Tools that only read ADDOM's own local catalog or guides (no project files, network or processes).
+// read_artifact_revision reads a staged helper revision from ADDOM's own store and writes nothing.
+const APP_STATE_READ_TOOLS = new Set(['agent_catalog', 'chart_guide', 'mockup_guide', 'read_artifact_revision'])
+// Root agent coordination tools: live wait/steer/interrupt run locally; finished-agent follow-ups
+// run their own delegation start/cost approval flow in root-agent-tools.mjs.
+const ROOT_AGENT_CONTROL_TOOLS = new Set(['wait_agents', 'send_message', 'interrupt_agent'])
+// Asking the user a question has no side effect; the question card is the user's step.
+const USER_QUESTION_TOOLS = new Set(['question_user'])
+// show_file only reads an image, PDF or video in the project, or a browser-tool capture, to show it to the user.
+const USER_SHOW_TOOLS = new Set(['show_file'])
+// generate_image makes an image on the user's OpenAI API key and touches no project file or process,
+// like the hosted image tool, which never asks.
+const IMAGE_GENERATION_TOOLS = new Set(['generate_image'])
+
 const FILE_TOOL_ASK_AUTO_ALLOW = new Set([
   'read_file',
+  'file_outline',
   'read_tool_result',
+  'read_source',
+  'search_conversation',
   'list_directory',
   'search_code',
-  'view_file_range',
   'grep_file',
   'find_files',
   'write_file',
+  'save_attachment',
   'edit_file',
   'create_directory',
   'rollback_file',
-  'apply_artifact_revision',
 ])
 
 const FILE_TOOL_AUTONOMY_SAFE_READS = new Set([
   'read_file',
+  'file_outline',
   'read_tool_result',
+  'read_source',
+  'search_conversation',
   'list_directory',
   'search_code',
-  'view_file_range',
   'grep_file',
   'find_files',
-])
-
-const WORKSPACE_SAFE_READ_AUTONOMY_AUTO_ALLOW = new Set([
-  ...FILE_TOOL_AUTONOMY_SAFE_READS,
-  'git_status',
-  'git_diff',
-  'git_log',
 ])
 
 const FILE_TOOL_HOST_ACCESS_CAPABLE = new Set([
@@ -49,6 +66,7 @@ const FILE_TOOL_HOST_ACCESS_CAPABLE = new Set([
   'rename_file',
   'apply_patch',
   'file_change',
+  'apply_artifact_revision',
 ])
 
 function isRunCommandLikeTool(toolName = '') {
@@ -66,6 +84,30 @@ function isFileTool(toolName = '') {
 
 function isTerminalSessionTool(toolName = '') {
   return String(toolName || '').trim().toLowerCase().startsWith('terminal_session_')
+}
+
+// An approval that is never remembered: no turn, session or project grant reuses it.
+export function isConfirmEachTimePolicy(approvalPolicy = null) {
+  const policy = approvalPolicy && typeof approvalPolicy === 'object' ? approvalPolicy : null
+  if (!policy || String(policy.policyDecision || '').trim().toLowerCase() === 'deny') return false
+  if (policy.confirmEachTime === true) return true
+  const submitted = policy.submittedCommand
+  return submitted?.confirmEachTime === true && String(submitted.policyDecision || '').trim().toLowerCase() !== 'deny'
+}
+
+// Mirrors what run_command runs without asking in the same permission mode.
+function isSubmittedCommandAutoAllowed(submittedCommand = null, mode = 'ask') {
+  const submitted = submittedCommand && typeof submittedCommand === 'object' ? submittedCommand : {}
+  const policyDecision = String(submitted.policyDecision || '').trim().toLowerCase()
+  const commandClass = String(submitted.commandClass || '').trim().toLowerCase()
+  if (
+    submitted.elevationRequired === true
+    || String(submitted.executionTarget || 'host').trim().toLowerCase() !== 'host'
+    || policyDecision === 'deny'
+    || policyDecision === 'require_elevation'
+  ) return false
+  if (mode === 'autonomy') return commandClass !== 'dependency_install_global_or_system'
+  return RUN_COMMAND_ASK_AUTO_ALLOW_HOST.has(commandClass)
 }
 
 export function resolveToolApprovalCanonicalErrorClass({
@@ -95,9 +137,79 @@ export function resolveToolApprovalPromptDecision({
   projectFolder,
   approvalPolicy,
   permissionMode,
+  toolInput,
+  networkApprovalState = null,
 } = {}) {
   const normalizedToolName = String(toolName || '').trim().toLowerCase()
   const mode = normalizePermissionMode(permissionMode)
+  if (networkApprovalState?.networkDeniedForTurn === true && isNetworkApprovalAction({ toolName, toolInput, approvalPolicy })) {
+    return withCanonicalErrorClass({ action: 'deny', source: 'network_denial', permissionMode: mode, denyReason: 'network_denied_for_turn' })
+  }
+  if (isBrowserActionTool(normalizedToolName) && (approvalPolicy?.policyDecision === 'deny' || ['browser_file_upload', 'browser_download'].includes(approvalPolicy?.approvalClass))) {
+    const denied = approvalPolicy?.policyDecision === 'deny'
+    return withCanonicalErrorClass({
+      action: denied ? 'deny' : mode === 'full_access' ? 'approve' : 'prompt',
+      source: denied ? 'policy' : mode === 'full_access' ? 'permission_mode_full_access' : 'prompt',
+      permissionMode: mode, approvalMeta: null,
+      ...(denied ? { denyReason: 'policy_denied' } : {}),
+    })
+  }
+  // Preserve the submitted command's refusal, including mode-specific restrictions,
+  // before confirmation prompts or remembered grants can permit terminal input.
+  if ((approvalPolicy?.hardRefusal === true && approvalPolicy.policyDecision === 'deny')
+    || (isTerminalSessionTool(normalizedToolName) && (approvalPolicy?.submittedCommand?.hardRefusal === true
+      || approvalPolicy?.submittedCommand?.policyDecision === 'deny'))) {
+    return withCanonicalErrorClass({ action: 'deny', source: 'policy', permissionMode: mode, approvalMeta: null, denyReason: 'policy_denied' })
+  }
+  // Deleting a dropped plan's files asks every time, in every mode, Full access included.
+  if (normalizedToolName === 'plan_drop' && String(toolInput?.delete_plan_id || '').trim()) {
+    return withCanonicalErrorClass({ action: 'prompt', source: 'confirm_each_time', permissionMode: mode, approvalMeta: null, confirmEachTime: true })
+  }
+  // An instruction-file change runs directly in Full access, and so does a call that changes nothing;
+  // elsewhere its policy asks each time (below).
+  if (normalizedToolName === 'update_instructions' && (mode === 'full_access' || approvalPolicy?.policyDecision === 'allow')) {
+    return withCanonicalErrorClass({ action: 'approve', source: 'permission_mode_full_access', permissionMode: mode, approvalMeta: null })
+  }
+  // Outside deletes and moves ask in every mode, Full access included, and only for this one action.
+  if (isConfirmEachTimePolicy(approvalPolicy)) {
+    return withCanonicalErrorClass({ action: 'prompt', source: 'confirm_each_time', permissionMode: mode, approvalMeta: null, confirmEachTime: true })
+  }
+  if (APP_STATE_READ_TOOLS.has(normalizedToolName) || ROOT_AGENT_CONTROL_TOOLS.has(normalizedToolName)
+    || USER_QUESTION_TOOLS.has(normalizedToolName)
+    || USER_SHOW_TOOLS.has(normalizedToolName) || IMAGE_GENERATION_TOOLS.has(normalizedToolName)
+    || normalizedToolName === 'list_background_commands'
+    || (normalizedToolName === 'stop_background_command' && mode !== 'ask')) {
+    return withCanonicalErrorClass({ action: 'approve', source: `permission_mode_${mode}`, permissionMode: mode, approvalMeta: null })
+  }
+  if (mode !== 'full_access' && toolInput?.networkApprovalContext) {
+    return withCanonicalErrorClass({ action: 'prompt', source: 'prompt', permissionMode: mode, approvalMeta: null })
+  }
+  if (mode !== 'full_access' && isRunCommandLikeTool(normalizedToolName) && approvalPolicy?.longRunning === true && approvalPolicy.policyDecision !== 'deny') {
+    return withCanonicalErrorClass({ action: 'prompt', source: 'prompt', permissionMode: mode, approvalMeta: null })
+  }
+  if (APP_MANAGED_PLAN_TOOLS.has(normalizedToolName) && approvalPolicy?.policyDecision !== 'deny') {
+    return withCanonicalErrorClass({ action: 'approve', source: 'app_managed_plan', permissionMode: mode, approvalMeta: null })
+  }
+  if (approvalPolicy?.type === 'file_tool_policy_v1' && approvalPolicy.managedPlanDocumentRead === true && approvalPolicy.policyDecision !== 'deny') {
+    return withCanonicalErrorClass({
+      action: 'approve', source: 'current_thread_plan_document', permissionMode: mode,
+      approvalMeta: { fileSystem: { hostFullAccess: true } },
+    })
+  }
+  if (approvalPolicy?.type === 'file_tool_policy_v1' && approvalPolicy.currentThreadAttachmentRead === true
+    && ['read_file', 'file_outline', 'grep_file'].includes(normalizedToolName) && approvalPolicy.policyDecision !== 'deny') {
+    return withCanonicalErrorClass({
+      action: 'approve', source: 'current_thread_attachment', permissionMode: mode,
+      approvalMeta: { fileSystem: { hostFullAccess: true } },
+    })
+  }
+  // The account runtime opening its own skill and plugin files, read-only.
+  if (approvalPolicy?.type === 'file_tool_policy_v1' && approvalPolicy.trustedSkillRead === true && approvalPolicy.policyDecision !== 'deny') {
+    return withCanonicalErrorClass({
+      action: 'approve', source: 'account_skill_read', permissionMode: mode,
+      approvalMeta: { fileSystem: { hostFullAccess: true } },
+    })
+  }
   const riskyActionSessionCandidate = buildRiskyActionSessionCandidate({
     toolName: normalizedToolName,
     projectFolder,
@@ -141,6 +253,17 @@ export function resolveToolApprovalPromptDecision({
 
   if (isTerminalSessionTool(normalizedToolName) && mode !== 'full_access') {
     if (terminalPolicyDecision === 'require_elevation') {
+      return withCanonicalErrorClass({
+        action: 'prompt',
+        source: 'prompt',
+        permissionMode: mode,
+        approvalMeta: null,
+        riskyActionSessionCandidate,
+      })
+    }
+    // A command the model submits to a terminal asks first unless run_command
+    // would run the same command on its own in this mode.
+    if (terminalPolicy?.submittedCommand && !isSubmittedCommandAutoAllowed(terminalPolicy.submittedCommand, mode)) {
       return withCanonicalErrorClass({
         action: 'prompt',
         source: 'prompt',
@@ -203,6 +326,29 @@ export function resolveToolApprovalPromptDecision({
     })
   }
 
+  if (mode !== 'full_access' && (READ_ONLY_GIT_TOOLS.has(normalizedToolName) || normalizedToolName === 'apply_artifact_revision')) {
+    const verifiedProjectScope = approvalPolicy?.type === 'file_tool_policy_v1'
+      && approvalPolicy.policyDecision === 'allow'
+      && approvalPolicy.hostAccessRequired !== true
+      && Array.isArray(approvalPolicy.pathRefs) && approvalPolicy.pathRefs.length > 0
+    return withCanonicalErrorClass({
+      action: approvalPolicy?.policyDecision === 'deny' ? 'deny' : verifiedProjectScope ? 'approve' : 'prompt',
+      source: verifiedProjectScope ? `permission_mode_${mode}` : approvalPolicy?.policyDecision === 'deny' ? 'policy' : 'prompt', permissionMode: mode,
+      approvalMeta: null, riskyActionSessionCandidate,
+      ...(approvalPolicy?.policyDecision === 'deny' ? { denyReason: 'policy_denied' } : {}),
+    })
+  }
+
+  const verifiedProjectEditPatch = ['apply_patch', 'file_change'].includes(normalizedToolName)
+    && approvalPolicy?.type === 'file_tool_policy_v1' && approvalPolicy.policyDecision === 'allow'
+    && approvalPolicy.hostAccessRequired !== true && approvalPolicy.pathRefs?.length > 0
+    && approvalPolicy.changeKinds?.length > 0
+    && approvalPolicy.changeKinds.every(kind => ['create', 'modify'].includes(kind))
+  if (mode !== 'full_access' && verifiedProjectEditPatch) {
+    return withCanonicalErrorClass({ action: 'approve', source: `permission_mode_${mode}`, permissionMode: mode,
+      approvalMeta: null, riskyActionSessionCandidate })
+  }
+
   if (mode === 'ask' && FILE_TOOL_ASK_AUTO_ALLOW.has(normalizedToolName)) {
     if (approvalPolicy?.type === 'file_tool_policy_v1' && approvalPolicy?.hostAccessRequired === true) {
       return withCanonicalErrorClass({
@@ -241,8 +387,15 @@ export function resolveToolApprovalPromptDecision({
   }
 
   if (mode === 'autonomy') {
+    const isScopedMutation = (['rename_file', 'git_commit', 'apply_artifact_revision'].includes(normalizedToolName)
+      || (normalizedToolName === 'file_change' && approvalPolicy?.changeKinds?.length > 0
+        && approvalPolicy.changeKinds.every((kind) => kind === 'rename')))
+      && approvalPolicy?.type === 'file_tool_policy_v1' && approvalPolicy.policyDecision === 'allow'
+      && approvalPolicy.hostAccessRequired !== true && approvalPolicy.pathRefs?.length > 0
+    // Autonomy must never ask for more than Ask does: the project file
+    // actions Ask runs on its own run here too.
     const isWorkspaceFileTool = (
-      WORKSPACE_SAFE_READ_AUTONOMY_AUTO_ALLOW.has(normalizedToolName)
+      (FILE_TOOL_AUTONOMY_SAFE_READS.has(normalizedToolName) || FILE_TOOL_ASK_AUTO_ALLOW.has(normalizedToolName))
       && !(approvalPolicy?.type === 'file_tool_policy_v1' && approvalPolicy?.hostAccessRequired === true)
     )
     const isSafeHostRunCommand = (
@@ -252,7 +405,7 @@ export function resolveToolApprovalPromptDecision({
       && runCommandClass !== 'dependency_install_global_or_system'
       && !riskyActionSessionCandidate
     )
-    if (isWorkspaceFileTool || isSafeHostRunCommand) {
+    if (isScopedMutation || isWorkspaceFileTool || isSafeHostRunCommand) {
       return withCanonicalErrorClass({
         action: 'approve',
         source: 'permission_mode_autonomy',

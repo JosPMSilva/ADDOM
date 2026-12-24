@@ -1,5 +1,10 @@
 import { commitProjectedTimelineEvent } from './canonical-root-event-writer.mjs'
 
+function planSummary(data) {
+  const count = Number(data.plannedTaskCount || data.requestedTaskCount || 0) || 0
+  return count > 0 ? ` (${count} task${count === 1 ? '' : 's'})` : ''
+}
+
 function resolveMoaEventSpec(channel, data) {
   const agent = String(data.agentRole || data.agentRoleId || 'agent')
   const task = String(data.taskId || 'n/a')
@@ -12,7 +17,7 @@ function resolveMoaEventSpec(channel, data) {
     case 'moa:agent-file-staged': return ['moa_agent_file_staged', `MoA staged file: ${String(data.filePath || 'unknown file')} (${String(data.revisionId || 'n/a')})`]
     case 'moa:delegation-retry': return ['moa_delegation_retry', `MoA retrying agent: ${agent} (${task}).`]
     case 'moa:delegation-skip': return ['moa_delegation_skip', `MoA skipped agent: ${agent} (${task}).`]
-    case 'moa:delegation-planned': return ['moa_delegation_planned', `MoA delegation planned (${String(data.riskTier || 'n/a')} / ${String(data.strategy || 'n/a')}${data.pattern ? ` / ${String(data.pattern)}` : ''}).`]
+    case 'moa:delegation-planned': return ['moa_delegation_planned', `MoA delegation planned${planSummary(data)}.`]
     case 'moa:delegation-fanout-confirmed': return ['moa_delegation_fanout_confirmed', `MoA fanout decision: ${String(data.decision || 'launch_all')} (${Number(data.admittedTaskCount || 0)} admitted).`]
     case 'moa:delegation-preflight-telemetry': return ['moa_delegation_preflight_telemetry', `MoA preflight ${String(data.preflightStatus || 'unknown')}${data.isRepairRetryAttempt ? ' (repair retry)' : ''}.`]
     case 'moa:delegation-done': return ['moa_delegation_done', `MoA delegation finished (${String(data.status || 'completed')}).`]

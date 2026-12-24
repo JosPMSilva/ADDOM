@@ -1,27 +1,17 @@
 export function reduceHydratedPlanProjection(current = {}, kind = '', meta = {}) {
   if (kind === 'plan_document_ready') {
-    const planId = String(meta.planId || '').trim()
-    const threadId = String(meta.threadId || '').trim()
-    const projectRoot = String(meta.projectRoot || '').trim()
     return {
       handled: true,
       state: {
         ...current,
-        pendingPlanDirection: null,
-        planDocumentReady: planId && threadId && projectRoot
-          ? {
-              threadId,
-              projectRoot,
-              planId,
-              revision: Number(meta.revision || 0) || 0,
-              lifecycle: String(meta.lifecycle || 'ready_for_review').trim(),
-              ...(meta.document && typeof meta.document === 'object'
-                ? { document: { ...meta.document } }
-                : {}),
-            }
-          : current.planDocumentReady,
+        pendingPlanDirection: meta.plan?.direction ? { ...meta.plan } : null,
       },
     }
+  }
+  // Implementing approves the plan, and Terminate plan drops it, without a plan event, so the recorded action closes
+  // the direction strip. The event stays unhandled: it still renders as the user action marker.
+  if (kind === 'user_action' && (meta.timelineAction === 'implement_plan' || meta.timelineAction === 'terminate_plan')) {
+    return { handled: false, state: { ...current, pendingPlanDirection: null } }
   }
   if (!String(kind).startsWith('plan_') || !meta.plan || typeof meta.plan !== 'object') {
     return { handled: false, state: current }
@@ -31,9 +21,9 @@ export function reduceHydratedPlanProjection(current = {}, kind = '', meta = {})
     handled: true,
     state: {
       ...current,
-      pendingPlanDirection: lifecycle === 'awaiting_decision' || lifecycle === 'drafting'
+      pendingPlanDirection: lifecycle === 'awaiting_decision' || lifecycle === 'drafting' || lifecycle === 'ready_for_review'
         ? { ...meta.plan }
-        : current.pendingPlanDirection,
+        : null,
     },
   }
 }

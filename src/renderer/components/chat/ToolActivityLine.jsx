@@ -10,6 +10,7 @@ import {
 import { buildDelegationBadges } from './moa-delegation-badges.mjs'
 import { buildMoaPreflightErrorView } from '../moa/moa-preflight-errors-view.mjs'
 import { summarizeMoaRoleLabels } from '../../../common/moa/moa-display-formatters.mjs'
+import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 
 function buildDetailPreview(detailText = '', { maxChars = 180, maxLines = 2 } = {}) {
   const lines = stripAnsiControlSequences(detailText || '')
@@ -22,19 +23,8 @@ function buildDetailPreview(detailText = '', { maxChars = 180, maxLines = 2 } = 
   return `${merged.slice(0, maxChars).trim()}...`
 }
 
-function isProviderCompactionActivity(activity = {}) {
-  const eventKind = String(activity?.eventKind || '').trim().toLowerCase()
-  return (
-    eventKind === 'openai_compaction_event'
-    || eventKind === 'openai_manual_compaction_requested'
-    || eventKind === 'openai_manual_compaction_applied'
-    || eventKind === 'openai_manual_compaction_failed'
-    || eventKind === 'anthropic_compaction_event'
-  )
-}
-
 function ToolActivityLine({ activity }) {
-  const providerCompactionActivity = isProviderCompactionActivity(activity)
+  const { t } = useRendererTranslation(['core'])
   const {
     type,
     toolName,
@@ -51,15 +41,8 @@ function ToolActivityLine({ activity }) {
     runCommandPolicy,
     browserActionPolicy,
     moa,
-    eventKind,
   } = activity
   const [detailExpanded, setDetailExpanded] = React.useState(false)
-  if (providerCompactionActivity) return null
-  const normalizedEventKind = String(eventKind || '').trim().toLowerCase()
-  const nonFatalContinuityWarning = (
-    normalizedEventKind === 'continuity_drift_detected'
-    || normalizedEventKind === 'continuity_invariant_violated'
-  )
   const warningResult = (
     type === 'result'
     && isError
@@ -95,9 +78,6 @@ function ToolActivityLine({ activity }) {
   const moaEstimateConfidence = String(moaMeta?.estimateConfidence || '').trim()
   const moaPricingWarning = String(moaMeta?.pricingWarning || '').trim()
   const moaDurationMs = Number(moaMeta?.durationMs || activity?.durationMs || 0) || 0
-  const moaRiskTier = String(moaMeta?.riskTier || '').trim()
-  const moaStrategy = String(moaMeta?.strategy || '').trim()
-  const moaPattern = String(moaMeta?.pattern || '').trim()
   const moaParsedOk = typeof moaMeta?.parsedOk === 'boolean' ? moaMeta.parsedOk : null
   const moaDedupeCount = Number(moaMeta?.dedupeCount || 0) || 0
   const moaDroppedFindings = Number(moaMeta?.droppedFindings || 0) || 0
@@ -163,7 +143,7 @@ function ToolActivityLine({ activity }) {
             Number(moaSummary?.timeout || 0) > 0 ? `timeout: ${Number(moaSummary.timeout)}` : '',
             Number(moaSummary?.stale || 0) > 0 ? `stale: ${Number(moaSummary.stale)}` : '',
             Number(moaSummary?.aborted || 0) > 0 ? `aborted: ${Number(moaSummary.aborted)}` : '',
-            Number(moaSummary?.budgetExceeded || 0) > 0 ? `budget_exceeded: ${Number(moaSummary.budgetExceeded)}` : '',
+            Number(moaSummary?.budgetExceeded || 0) > 0 ? `cut_off: ${Number(moaSummary.budgetExceeded)}` : '',
             moaStaged > 0 ? `staged: ${moaStaged}` : '',
             moaEstimatedTokens > 0 ? `estimated_tokens: ${moaEstimatedTokens}` : '',
             moaActualTokens > 0 ? `actual_tokens: ${moaActualTokens}` : moaTokens > 0 ? `tokens: ${moaTokens}` : '',
@@ -171,9 +151,6 @@ function ToolActivityLine({ activity }) {
             moaActualUsd != null ? `actual_usd: ${moaActualUsd.toFixed(4)}` : '',
             moaEstimateConfidence ? `estimate_confidence: ${moaEstimateConfidence}` : '',
             moaPricingWarning ? `pricing_warning: ${moaPricingWarning}` : '',
-            moaRiskTier ? `risk: ${moaRiskTier}` : '',
-            moaStrategy ? `strategy: ${moaStrategy}` : '',
-            moaPattern ? `pattern: ${moaPattern}` : '',
             moaParsedOk != null ? `parsed_ok: ${moaParsedOk}` : '',
             moaDedupeCount > 0 ? `dedupe_count: ${moaDedupeCount}` : '',
             moaDroppedFindings > 0 ? `dropped_findings: ${moaDroppedFindings}` : '',
@@ -259,6 +236,7 @@ function ToolActivityLine({ activity }) {
   )
 
   const delegationBadges = buildDelegationBadges({
+    authMethod: moaUsage.authMethod ?? activity.authMethod,
     isDelegationTool,
     type,
     taskCount: moaTaskCount,
@@ -275,15 +253,19 @@ function ToolActivityLine({ activity }) {
     estimatedUsd: moaEstimatedUsd,
     actualUsd: moaActualUsd,
     estimateConfidence: moaEstimateConfidence,
-    riskTier: moaRiskTier,
-    strategy: moaStrategy,
-    pattern: moaPattern,
+    reasoningEffort: moaMeta?.reasoningEffort || '',
+    results: moaMeta?.results,
     parsedOk: moaParsedOk,
     synthesisPayload: moaSynthesisPayload,
     route: moaRoute,
     initiator: moaInitiator,
     durationMs: moaDurationMs,
     status: moaStatus,
+  }, {
+    includedLabel: t('core:costUsage.included', { defaultValue: 'Included in plan' }),
+    formatEstimatedCost: cost => t('core:costUsage.estimatedCost', {
+      cost, defaultValue: 'Estimated cost: {{cost}}',
+    }),
   })
 
   const isCollapsibleDetail = isDelegationTool && computedDetailWithPolicy && computedDetailWithPolicy.length > 700
@@ -311,9 +293,7 @@ function ToolActivityLine({ activity }) {
     turnState,
   )
 
-  const icon = nonFatalContinuityWarning
-    ? '[warn]'
-    : isFetchPageTool
+  const icon = isFetchPageTool
     ? (type === 'executing' ? '[web]' : decision === 'denied' ? '[deny]' : warningResult ? '[warn]' : isError ? '[err]' : '[web]')
     : ({
       pending: '[wait]',
@@ -327,9 +307,7 @@ function ToolActivityLine({ activity }) {
       result: decision === 'denied' ? '[deny]' : warningResult ? '[warn]' : isError ? '[err]' : '[ok]',
     }[type] || '[info]')
 
-  const color = nonFatalContinuityWarning
-    ? 'text-warning'
-    : isFetchPageTool
+  const color = isFetchPageTool
     ? (type === 'result' && (decision === 'denied' || isError)
         ? (decision === 'denied' ? 'text-text-muted' : warningResult ? 'text-warning' : 'text-danger')
         : 'text-accent-soft')
@@ -346,7 +324,7 @@ function ToolActivityLine({ activity }) {
     }[type] || 'text-text-secondary')
 
   return (
-    <div className={`chat-typo-tool-activity-body group/tool flex items-start gap-2 select-text ${color}`}>
+    <div data-text-selection-surface="tool-activity" className={`chat-typo-tool-activity-body group/tool flex items-start gap-2 select-text ${color}`}>
       <span className="shrink-0 mt-0.5">{icon}</span>
       <div className="min-w-0 select-text">
         <div className="flex flex-wrap items-center gap-2">
@@ -356,35 +334,35 @@ function ToolActivityLine({ activity }) {
           {delegationBadges.map((badge) => (
             <span
               key={badge}
-              className="chat-typo-tool-activity-badge inline-flex items-center rounded-md border border-surface-border/70 bg-surface-panel/45 px-2 py-0.5 uppercase tracking-wide text-text-subtle"
+              className="chat-typo-tool-activity-badge inline-flex items-center rounded-md border border-divider bg-surface-panel/45 px-2 py-0.5 uppercase tracking-wide text-text-subtle"
             >
               {badge}
             </span>
           ))}
           {showMissingDependencyHint && (
             <span className="chat-typo-tool-activity-badge inline-flex items-center rounded-md border border-warning-border/70 bg-surface-panel/45 px-2 py-0.5 font-semibold uppercase tracking-wide text-warning-soft">
-              Missing dependency suspected
+              {t('core:liveUi.missingDependency')}
             </span>
           )}
           {toolName === 'run_command' && runCommandExecutionTarget && (
-            <span className="chat-typo-tool-activity-badge inline-flex items-center rounded-md border border-surface-border/70 bg-surface-panel/45 px-2 py-0.5 uppercase tracking-wide text-text-secondary">
-              {runCommandExecutionTarget === 'install_sandbox' ? 'sandbox' : 'host'}
+            <span className="chat-typo-tool-activity-badge inline-flex items-center rounded-md border border-divider bg-surface-panel/45 px-2 py-0.5 uppercase tracking-wide text-text-secondary">
+              {runCommandExecutionTarget === 'install_sandbox' ? t('core:liveUi.sandbox') : t('core:liveUi.host')}
               {runCommandSandboxBackend ? `:${runCommandSandboxBackend}` : ''}
             </span>
           )}
           {toolName === 'run_command' && runCommandHostFallback && (
             <span className="chat-typo-tool-activity-badge inline-flex items-center rounded-md border border-warning-border/70 bg-surface-panel/45 px-2 py-0.5 uppercase tracking-wide text-warning-soft">
-              host fallback
+              {t('core:liveUi.hostFallback')}
             </span>
           )}
           {toolName === 'browser_action' && browserActionPolicyMeta?.targetClass && (
-            <span className="chat-typo-tool-activity-badge inline-flex items-center rounded-md border border-surface-border/70 bg-surface-panel/45 px-2 py-0.5 uppercase tracking-wide text-text-secondary">
+            <span className="chat-typo-tool-activity-badge inline-flex items-center rounded-md border border-divider bg-surface-panel/45 px-2 py-0.5 uppercase tracking-wide text-text-secondary">
               {String(browserActionPolicyMeta.targetClass).replace(/_/g, ' ')}
             </span>
           )}
           {toolName === 'browser_action' && browserActionPolicyMeta?.elevated && (
             <span className="chat-typo-tool-activity-badge inline-flex items-center rounded-md border border-warning-border/70 bg-surface-panel/45 px-2 py-0.5 uppercase tracking-wide text-warning-soft">
-              elevated
+              {t('core:liveUi.elevated')}
             </span>
           )}
         </div>
@@ -404,7 +382,7 @@ function ToolActivityLine({ activity }) {
             onClick={() => setDetailExpanded((v) => !v)}
             className="chat-typo-tool-activity-toggle mt-1 text-accent transition-colors hover:text-accent-hover focus-visible:opacity-100 md:opacity-0 md:group-hover/tool:opacity-100 md:group-focus-within/tool:opacity-100"
           >
-            {detailExpanded ? 'Hide details' : 'Details'}
+            {detailExpanded ? t('core:chat.writeConflict.hideDetails') : t('core:toolApprovalOverlay.production.details')}
           </button>
         )}
       </div>

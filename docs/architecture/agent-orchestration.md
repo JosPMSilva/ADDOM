@@ -47,7 +47,6 @@ Renderer state is a projection and may be rebuilt from persisted events after re
 - `src/main/agents/providers/`
 - `src/main/tools/agent-executor.mjs`
 - `src/main/chat/moa-tool-flow.mjs`
-- `src/main/chat/moa-synthesis-finalizer.mjs`
 
 ## Root-to-Child Flow
 
@@ -85,7 +84,8 @@ remain enforced in the main process even if settings or provider metadata are ma
 
 The runtime enforces:
 
-- live-agent, depth, descendant, token, cost, and duration limits
+- live-agent, depth, descendant, estimated cost, and active duration limits
+- token usage accounting without an unverified hard token ceiling
 - optional per-provider concurrency caps
 - child permission inheritance that can narrow, never widen, root authority
 - attempt-scoped approvals
@@ -128,17 +128,8 @@ The renderer consumes canonical projections through:
 - `src/renderer/components/agents/AgentStreamReferenceGroup.jsx`
 
 The right-side Agents panel is a compact navigator, not a fleet dashboard. Selecting a
-row opens that child's ordinary conversation in the main viewport.
-
-## Persistence and Legacy Import
-
-Schema v21 imports valid flat `moa_transactions` rows as root-only completed Agent Runs.
-It does not invent missing child lineage. The original rows are copied to
-`moa_transactions_legacy_backup_v21` for rollback evidence, and the active legacy table
-is removed in the same transaction.
-
-The backup is not read by the runtime and is retained only until migration rollback
-signoff.
+row opens that child's ordinary conversation in the panel, beside the chat, or in the main
+viewport when the user last chose the full view.
 
 ## Failure Modes
 

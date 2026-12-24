@@ -4,7 +4,9 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { revealManagedPlan, saveManagedPlanCopy } from '../../src/main/documents/managed-plan-file-actions.mjs'
-import { savePlanDirection, selectPlanAuthoringProfile, writeManagedPlanDocument, readPlanState } from '../../src/main/chat/plan-runtime-state.mjs'
+import {
+  implementManagedPlan, savePlanDirection, selectPlanAuthoringProfile, syncApprovedPlanTasks, writeManagedPlanDocument, readPlanState,
+} from '../../src/main/chat/plan-runtime-state.mjs'
 
 async function fixture() {
   const userDataPath = await fs.mkdtemp(path.join(os.tmpdir(), 'addom-plan-export-'))
@@ -19,17 +21,20 @@ async function fixture() {
   const written = writeManagedPlanDocument(projectRoot, {
     content: '# Plan\n\nThe accepted direction.', expected_revision: selected.plan.revision,
   }, options)
-  const payload = { projectRoot, threadId: options.threadId, planId: written.plan.planId, expectedRevision: written.plan.revision }
+  const payload = { projectRoot, threadId: options.threadId, planId: written.plan.planId, expectedRevision: written.document.revision }
   return { userDataPath, projectRoot, options, written, payload }
 }
 
-test('reveal resolves the actual managed file from plan identity', async () => {
+test('reveal shows the plan saved in the project, or the managed file when that copy is gone', async () => {
   const f = await fixture()
   let revealed = ''
-  const result = await revealManagedPlan({ ...f.payload, filePath: 'ignored.md' }, {
-    userDataPath: f.userDataPath, showItemInFolder: (filePath) => { revealed = filePath },
-  })
+  const deps = { userDataPath: f.userDataPath, showItemInFolder: (filePath) => { revealed = filePath } }
+  const result = await revealManagedPlan({ ...f.payload, filePath: 'ignored.md' }, deps)
   assert.equal(result.ok, true)
+  const projectCopy = path.join(f.projectRoot, ...f.written.plan.document.projectCopyPath.split('/'))
+  assert.equal(revealed, await fs.realpath(projectCopy))
+  await fs.rm(projectCopy)
+  await revealManagedPlan(f.payload, deps)
   assert.equal(revealed, f.written.document.filePath)
 })
 
@@ -40,7 +45,9 @@ test('save copy exports exact Markdown to the chosen path without changing the m
   const result = await saveManagedPlanCopy({ ...f.payload, content: 'ignore renderer content' }, {
     userDataPath: f.userDataPath,
     showSaveDialog: async (options) => {
-      assert.equal(options.defaultPath, path.join(f.projectRoot, 'Plan.md'))
+      // The suggested name is the plan's own, so copies of different plans do not replace each other.
+      assert.equal(options.defaultPath, path.join(f.projectRoot, path.posix.basename(f.written.plan.document.projectCopyPath)))
+      assert.match(path.basename(options.defaultPath), /^\d{4}-\d{2}-\d{2}-plan\.md$/)
       return { canceled: false, filePath: destination }
     },
   })
@@ -53,7 +60,7 @@ test('cancelled export writes nothing, stale revisions and managed-storage desti
   const f = await fixture()
   const deps = { userDataPath: f.userDataPath, showSaveDialog: async () => ({ canceled: true }) }
   assert.deepEqual(await saveManagedPlanCopy(f.payload, deps), { ok: false, cancelled: true })
-  assert.deepEqual(await fs.readdir(f.projectRoot), [])
+  assert.deepEqual(await fs.readdir(f.projectRoot), ['.addom'])
   assert.equal((await saveManagedPlanCopy({ ...f.payload, expectedRevision: 0 }, deps)).error, 'plan_revision_conflict')
   const original = await fs.readFile(f.written.document.filePath, 'utf8')
   assert.equal((await saveManagedPlanCopy(f.payload, {
@@ -77,4 +84,28 @@ test('save copy rejects a plan revision that changes while the native dialog is 
   })
   assert.equal(result.error, 'plan_revision_conflict')
   await assert.rejects(fs.stat(destination), { code: 'ENOENT' })
+})
+
+// During a build every task list update bumps the plan record's revision, and "Save a copy…" read
+// that as a stale plan. The document itself does not change after approval.
+test('save copy of an approved plan succeeds while the build updates its progress', async () => {
+  const f = await fixture()
+  const approved = implementManagedPlan(f.projectRoot, { expected_revision: f.written.plan.revision }, f.options).plan
+  const documentRevision = approved.document.revision
+  assert.equal(documentRevision, f.written.document.revision)
+  const progress = (statuses) => syncApprovedPlanTasks(f.projectRoot, [
+    { content: 'Build it', status: statuses[0] }, { content: 'Test it', status: statuses[1] },
+  ], f.options)
+  progress(['in_progress', 'pending'])
+  assert.ok(readPlanState(f.projectRoot, f.options).plan.revision > approved.revision)
+  const destination = path.join(f.projectRoot, 'Copy.md')
+  const result = await saveManagedPlanCopy({ ...f.payload, expectedRevision: documentRevision }, {
+    userDataPath: f.userDataPath,
+    showSaveDialog: async () => {
+      progress(['completed', 'in_progress'])
+      return { canceled: false, filePath: destination }
+    },
+  })
+  assert.deepEqual(result, { ok: true, filePath: destination })
+  assert.equal(await fs.readFile(destination, 'utf8'), await fs.readFile(f.written.document.filePath, 'utf8'))
 })

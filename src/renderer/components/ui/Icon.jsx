@@ -1,8 +1,12 @@
 import React from 'react'
+import { ICON_STROKE_WIDTH, LINE_ICON_PATHS, resolveLineIcon } from './icon-registry.mjs'
 
+/**
+ * One icon component for the whole app: every name in icon-registry.mjs draws as a
+ * line SVG in a 1em box at the shared stroke weight.
+ */
 export default function Icon({
     name,
-    weight = 'regular', // Currently only regular is loaded, but this matches the class name structure if we add more
     size,
     className = '',
     style,
@@ -11,23 +15,32 @@ export default function Icon({
     const iconName = String(name || '').trim()
     if (!iconName) return null
 
-    const iconWeight = String(weight || 'regular').trim() || 'regular'
-    const iconStyle = size == null
+    const sized = size == null
         ? style
         : {
             fontSize: typeof size === 'number' ? `${size}px` : size,
             lineHeight: 1,
             ...style,
         }
-    // Phosphor's base class is 'ph'. Specific icons use 'ph-<name>'.
-    // If we had weights, we might use 'ph-<weight> ph-<name>' or 'ph-<name>-bold'.
-    // We'll stick to standard 'ph ph-name' for regular font.
+
+    const lineIcon = resolveLineIcon(iconName)
+    if (!lineIcon) return null
     return (
-        <i
-            className={[`ph`, `ph-${iconName}`, className].filter(Boolean).join(' ')}
-            data-icon-weight={iconWeight}
+        <svg
+            viewBox="0 0 24 24"
+            width="1em"
+            height="1em"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={ICON_STROKE_WIDTH}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={['addom-line-icon', className].filter(Boolean).join(' ')}
+            data-icon={iconName}
             aria-hidden="true"
-            style={iconStyle}
+            focusable="false"
+            style={{ display: 'inline-block', flexShrink: 0, verticalAlign: '-0.125em', ...sized }}
+            dangerouslySetInnerHTML={{ __html: LINE_ICON_PATHS[lineIcon] }}
             {...props}
         />
     )

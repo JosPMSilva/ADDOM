@@ -19,7 +19,6 @@ export const AGENT_RUNTIME_DIAGNOSTIC_KINDS = Object.freeze([
   'workspace_cleanup',
   'merge_conflict',
   'transcript_hydration',
-  'renderer_reconciliation',
 ])
 
 const KIND_SET = new Set(AGENT_RUNTIME_DIAGNOSTIC_KINDS)

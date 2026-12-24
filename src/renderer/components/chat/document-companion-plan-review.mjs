@@ -43,14 +43,15 @@ export function buildManagedPlanEditorDocument({
   }
 }
 
-export function resolveManagedPlanPrimaryAction(documentState = null) {
+/** `turnRunning`: a running turn may still be rewriting the plan, and Implement would start the text it replaces. */
+export function resolveManagedPlanPrimaryAction(documentState = null, { turnRunning = false } = {}) {
   const lifecycle = lifecycleOf(documentState)
   const pendingChanges = pendingChangesOf(documentState)
   if (pendingChanges.length > 0) {
     return { kind: 'submit_changes', disabled: !isManagedPlanReviewable(documentState) }
   }
-  if (lifecycle === 'ready_for_review' || lifecycle === 'approved') {
-    return { kind: 'implement', disabled: false }
+  if (lifecycle === 'ready_for_review') {
+    return { kind: 'implement', disabled: turnRunning }
   }
   return null
 }

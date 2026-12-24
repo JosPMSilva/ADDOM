@@ -28,9 +28,11 @@ export function resolveWorkspaceDisposalIntent({
   projectId = '',
   threadId = '',
   activeRuns = [],
+  backgroundJobs = [],
 } = {}) {
   const normalizedAction = normalizeId(action).toLowerCase()
-  const requiresStop = Array.isArray(activeRuns) && activeRuns.length > 0
+  const runningJobs = Array.isArray(backgroundJobs) ? backgroundJobs : []
+  const requiresStop = (Array.isArray(activeRuns) && activeRuns.length > 0) || runningJobs.length > 0
   return {
     action: normalizedAction,
     scope: normalizeId(scope).toLowerCase(),
@@ -44,6 +46,7 @@ export function resolveWorkspaceDisposalIntent({
     message: requiresStop
       ? stopMessage(normalizedAction)
       : '',
+    backgroundJobs: runningJobs,
   }
 }
 
@@ -67,5 +70,6 @@ export async function prepareWorkspaceDisposalIntent({
     action,
     ...target,
     activeRuns: impact?.activeRuns,
+    backgroundJobs: impact?.backgroundJobs,
   })
 }

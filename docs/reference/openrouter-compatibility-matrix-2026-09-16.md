@@ -32,6 +32,18 @@ The OpenRouter Models API was checked again on `2026-09-23` for models released 
 | `openai` | `gpt-6-luna` | `openai/gpt-6-luna` | direct | Native OpenAI Fast and account-runtime semantics do not transfer. |
 | `anthropic` | `claude-opus-5-5` | `anthropic/claude-opus-5.5` | direct | OpenRouter uses dotted version punctuation; native Anthropic Fast and thinking-display semantics do not transfer. |
 
+## 2026-10-08 changes
+
+The OpenRouter Models API was checked on `2026-10-08`. ADDOM now lists only the current Claude
+models, through OpenRouter as directly: Opus 5.5, Sonnet 5.5, Fable 5.1 and Haiku 5.5.
+
+| ADDOM provider | Curated model | OpenRouter route | Status | Notes |
+| --- | --- | --- | --- | --- |
+| `anthropic` | `claude-sonnet-5-5` | `anthropic/claude-sonnet-5.5` | direct | Added. OpenRouter uses dotted version punctuation. |
+| `anthropic` | `claude-haiku-5-5` | `anthropic/claude-haiku-5.5` | direct | Added. OpenRouter uses dotted version punctuation. |
+
+The routes for Claude Opus 5, Opus 4.8 to 4.0, Sonnet 5, Sonnet 4.6 to 4.0 and Haiku 4.5 were removed.
+
 ## Status meanings
 
 - `direct`: the reviewed route is an exact OpenRouter catalog ID for the selected model.

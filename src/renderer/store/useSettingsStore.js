@@ -3,16 +3,13 @@ import { normalizeModelCatalogVisibility } from '../../common/api-clients/model-
 import { normalizeAgentSettings } from '../../common/agents/agent-settings.mjs'
 import { normalizePermissionMode } from '../../common/chat/permission-mode.mjs'
 import useAppStore from './useAppStore.js'
-import useChatStore, { setThreadSessionDebug } from './useChatStore.js'
+import { setThreadSessionDebug } from './useChatStore.js'
 import { applyChatTypographySettings } from '../components/chat/chat-typography-settings.mjs'
 import { applyUiScalingSettings } from '../ui-scaling-runtime.mjs'
-import { applyBackgroundToneSettings } from '../background-tone-runtime.mjs'
-import { applyAppearanceSettings } from '../theme/appearance-runtime.mjs'
-import { DEFAULT_UI_LOCALE, normalizeUiLocale } from '../../common/i18n/locale-config.mjs'
+import { applyThemeSettings } from '../theme/appearance-runtime.mjs'
+import { SYSTEM_UI_LOCALE, normalizeUiLocale } from '../../common/i18n/locale-config.mjs'
 import { syncRendererUiLocale } from '../i18n/init.mjs'
 
-const MAX_SEEN_SECURITY_WARNING_IDS = 500
-const seenSecurityWarningIds = new Set()
 
 let settingsBridgeCleanup = null
 let coreSettingsHydrationPromise = null
@@ -25,68 +22,47 @@ function normalizeSettingsObject(settings = null) {
   return settings && typeof settings === 'object' ? settings : null
 }
 
-function cacheSecurityWarning(warning = {}) {
-  const warningId = String(warning?.id || '').trim()
-  if (warningId && seenSecurityWarningIds.has(warningId)) return false
-  if (warningId) {
-    if (seenSecurityWarningIds.size >= MAX_SEEN_SECURITY_WARNING_IDS) {
-      seenSecurityWarningIds.clear()
-    }
-    seenSecurityWarningIds.add(warningId)
-  }
-  return true
-}
-
 function applyCoreSettingsToRuntime(settings = {}) {
   const normalizedSettings = normalizeSettingsObject(settings) || {}
   const appState = useAppStore.getState()
-  const chatState = useChatStore.getState()
   const hasUiScaling = Object.prototype.hasOwnProperty.call(normalizedSettings, 'uiScaling')
   const hasBackgroundTone = Object.prototype.hasOwnProperty.call(normalizedSettings, 'backgroundTone')
   const hasAppearance = Object.prototype.hasOwnProperty.call(normalizedSettings, 'appearance')
   const hasChatTypography = Object.prototype.hasOwnProperty.call(normalizedSettings, 'chatTypography')
-  const uiLocale = normalizeUiLocale(normalizedSettings.uiLocale, DEFAULT_UI_LOCALE)
+  const uiLocale = normalizeUiLocale(normalizedSettings.uiLocale, SYSTEM_UI_LOCALE)
 
   appState.setPermissionMode(normalizePermissionMode(normalizedSettings.permissionMode))
   appState.setInlineCompletionEnabled(normalizedSettings.inlineCompletionEnabled !== false)
   appState.setAttachmentTextExtractionEnabled(normalizedSettings?.attachmentTextExtraction?.enabled === true)
-  appState.setMemoryCompressionEnabled(normalizedSettings.memoryCompressionEnabled !== false)
-  appState.setMemoryCompressionThreshold(normalizedSettings.memoryCompressionThreshold)
-  appState.setIncludeGlobalMemoryInContext(!!normalizedSettings.includeGlobalMemoryInContext)
+
   appState.setLiveExecutionStreamEnabled(normalizedSettings.liveExecutionStreamEnabled !== false)
-  appState.setPerThreadBackgroundSessions(normalizedSettings.perThreadBackgroundSessions !== false)
   appState.setModelCatalogVisibility(
     normalizeModelCatalogVisibility(normalizedSettings?.modelCatalogVisibility),
   )
   setThreadSessionDebug(normalizedSettings?.commandSafety?.showDeveloperOptions === true)
-  chatState.setChatMode(
-    normalizedSettings.chatMode === 'plan' || normalizedSettings.chatMode === 'thinking'
-      ? normalizedSettings.chatMode
-      : 'execute',
-  )
   void syncRendererUiLocale(uiLocale).catch((error) => {
     console.error('[i18n] failed to apply renderer uiLocale:', error)
   })
   if (hasUiScaling) applyUiScalingSettings(normalizedSettings.uiScaling)
-  if (hasBackgroundTone) applyBackgroundToneSettings(normalizedSettings.backgroundTone)
-  if (hasAppearance) applyAppearanceSettings(normalizedSettings.appearance)
+  if (hasBackgroundTone || hasAppearance) {
+    applyThemeSettings({
+      ...(hasAppearance ? { appearance: normalizedSettings.appearance } : {}),
+      ...(hasBackgroundTone ? { backgroundTone: normalizedSettings.backgroundTone } : {}),
+    })
+  }
   if (hasChatTypography) applyChatTypographySettings(normalizedSettings.chatTypography)
 }
 
 const useSettingsStore = create((set, get) => ({
   coreSettings: null,
-  uiLocale: DEFAULT_UI_LOCALE,
+  uiLocale: SYSTEM_UI_LOCALE,
   coreSettingsLoading: false,
   secondaryHydrationLoading: false,
   roleTemplates: [],
   localDataSummary: null,
-  providerBudgetSummary: null,
-  toolResultSpilloverSummary: null,
   openAIProjectAssets: null,
   openAIProjectAssetsProjectId: '',
   openAIMcpServers: [],
-  commandSafetyTelemetry: null,
-  inlineCompletionTelemetry: null,
 
   beginSecondaryHydration: () => {
     secondaryHydrationPendingCount += 1
@@ -102,7 +78,7 @@ const useSettingsStore = create((set, get) => ({
     const normalizedSettings = normalizeSettingsObject(settings)
     set({
       coreSettings: normalizedSettings,
-      uiLocale: normalizeUiLocale(normalizedSettings?.uiLocale, DEFAULT_UI_LOCALE),
+      uiLocale: normalizeUiLocale(normalizedSettings?.uiLocale, SYSTEM_UI_LOCALE),
     })
     if (normalizedSettings) {
       applyCoreSettingsToRuntime(normalizedSettings)
@@ -117,18 +93,6 @@ const useSettingsStore = create((set, get) => ({
   cacheLocalDataSummary: (localDataSummary = null) => set({
     localDataSummary: localDataSummary && typeof localDataSummary === 'object'
       ? localDataSummary
-      : null,
-  }),
-
-  cacheProviderBudgetSummary: (providerBudgetSummary = null) => set({
-    providerBudgetSummary: providerBudgetSummary && typeof providerBudgetSummary === 'object'
-      ? providerBudgetSummary
-      : null,
-  }),
-
-  cacheToolResultSpilloverSummary: (toolResultSpilloverSummary = null) => set({
-    toolResultSpilloverSummary: toolResultSpilloverSummary && typeof toolResultSpilloverSummary === 'object'
-      ? toolResultSpilloverSummary
       : null,
   }),
 
@@ -151,17 +115,6 @@ const useSettingsStore = create((set, get) => ({
     openAIMcpServers: Array.isArray(servers) ? servers : [],
   }),
 
-  cacheCommandSafetyTelemetry: (snapshot = null) => {
-    const normalizedSnapshot = snapshot && typeof snapshot === 'object' ? snapshot : null
-    set({ commandSafetyTelemetry: normalizedSnapshot })
-    useAppStore.getState().setCommandSafetyStartupTelemetry(normalizedSnapshot)
-    return normalizedSnapshot
-  },
-
-  cacheInlineCompletionTelemetry: (snapshot = null) => set({
-    inlineCompletionTelemetry: snapshot && typeof snapshot === 'object' ? snapshot : null,
-  }),
-
   initializeBridge: () => {
     if (settingsBridgeCleanup) return settingsBridgeCleanup
     const settingsApi = window?.addom?.settings
@@ -171,20 +124,6 @@ const useSettingsStore = create((set, get) => ({
       }
       return settingsBridgeCleanup
     }
-
-    const unsubscribeSecurityWarning = typeof settingsApi.onSecurityWarning === 'function'
-      ? settingsApi.onSecurityWarning((warning = {}) => {
-        if (!cacheSecurityWarning(warning)) return
-        const changedFields = Array.isArray(warning?.changedFields)
-          ? warning.changedFields.map((field) => String(field || '').trim()).filter(Boolean)
-          : []
-        const reason = String(warning?.reason || '').trim()
-        console.warn('[settings-security-warning]', {
-          reason: reason || 'unexpected_security_change',
-          changedFields,
-        })
-      })
-      : () => {}
 
     const unsubscribeSettingsUpdated = typeof settingsApi.onUpdated === 'function'
       ? settingsApi.onUpdated((payload = {}) => {
@@ -196,7 +135,6 @@ const useSettingsStore = create((set, get) => ({
       : () => {}
 
     settingsBridgeCleanup = () => {
-      unsubscribeSecurityWarning?.()
       unsubscribeSettingsUpdated?.()
       settingsBridgeCleanup = null
     }
@@ -245,36 +183,6 @@ const useSettingsStore = create((set, get) => ({
     }
   },
 
-  refreshStartupCommandSafetyProbe: async () => {
-    const settingsApi = window?.addom?.settings
-    if (!settingsApi || typeof settingsApi.detectInstallSandboxBackend !== 'function') return null
-    const commandSafety = get().coreSettings?.commandSafety || {}
-    try {
-      const backendStatus = await settingsApi.detectInstallSandboxBackend(commandSafety)
-      const normalizedStatus = backendStatus && typeof backendStatus === 'object'
-        ? backendStatus
-        : null
-      useAppStore.getState().setCommandSafetyStartupProbe({
-        checkedAt: Date.now(),
-        source: 'app_startup',
-        backendStatus: normalizedStatus,
-      })
-      return normalizedStatus
-    } catch (error) {
-      const failureStatus = {
-        backend: 'none',
-        available: false,
-        reason: String(error?.message || error || 'Failed to detect install sandbox backend on startup.'),
-      }
-      useAppStore.getState().setCommandSafetyStartupProbe({
-        checkedAt: Date.now(),
-        source: 'app_startup',
-        backendStatus: failureStatus,
-      })
-      return null
-    }
-  },
-
   refreshRoleTemplates: async () => {
     const agentsApi = window?.addom?.agents
     if (!agentsApi || typeof agentsApi.listRoleTemplates !== 'function') {
@@ -307,40 +215,6 @@ const useSettingsStore = create((set, get) => ({
       return normalizedSummary
     } catch {
       get().cacheLocalDataSummary(null)
-      return null
-    }
-  },
-
-  refreshProviderBudgetSummary: async () => {
-    const localDataApi = window?.addom?.localData
-    if (!localDataApi || typeof localDataApi.getProviderBudgetSummary !== 'function') {
-      get().cacheProviderBudgetSummary(null)
-      return null
-    }
-    try {
-      const summary = await localDataApi.getProviderBudgetSummary()
-      const normalizedSummary = summary && typeof summary === 'object' ? summary : null
-      get().cacheProviderBudgetSummary(normalizedSummary)
-      return normalizedSummary
-    } catch {
-      get().cacheProviderBudgetSummary(null)
-      return null
-    }
-  },
-
-  refreshToolResultSpilloverSummary: async () => {
-    const localDataApi = window?.addom?.localData
-    if (!localDataApi || typeof localDataApi.getToolResultSpilloverSummary !== 'function') {
-      get().cacheToolResultSpilloverSummary(null)
-      return null
-    }
-    try {
-      const summary = await localDataApi.getToolResultSpilloverSummary()
-      const normalizedSummary = summary && typeof summary === 'object' ? summary : null
-      get().cacheToolResultSpilloverSummary(normalizedSummary)
-      return normalizedSummary
-    } catch {
-      get().cacheToolResultSpilloverSummary(null)
       return null
     }
   },
@@ -414,68 +288,11 @@ const useSettingsStore = create((set, get) => ({
     }
   },
 
-  refreshCommandSafetyTelemetry: async () => {
-    const settingsApi = window?.addom?.settings
-    if (!settingsApi || typeof settingsApi.getCommandSafetyTelemetry !== 'function') {
-      return get().cacheCommandSafetyTelemetry(null)
-    }
-    try {
-      const snapshot = await settingsApi.getCommandSafetyTelemetry()
-      return get().cacheCommandSafetyTelemetry(snapshot)
-    } catch {
-      return get().cacheCommandSafetyTelemetry(null)
-    }
-  },
-
-  clearCommandSafetyTelemetry: async () => {
-    const settingsApi = window?.addom?.settings
-    if (!settingsApi || typeof settingsApi.clearCommandSafetyTelemetry !== 'function') {
-      return get().cacheCommandSafetyTelemetry(null)
-    }
-    try {
-      const snapshot = await settingsApi.clearCommandSafetyTelemetry()
-      return get().cacheCommandSafetyTelemetry(snapshot)
-    } catch {
-      return get().cacheCommandSafetyTelemetry(null)
-    }
-  },
-
-  refreshInlineCompletionTelemetry: async () => {
-    const settingsApi = window?.addom?.settings
-    if (!settingsApi || typeof settingsApi.getInlineCompletionTelemetry !== 'function') {
-      return get().cacheInlineCompletionTelemetry(null)
-    }
-    try {
-      const snapshot = await settingsApi.getInlineCompletionTelemetry()
-      return get().cacheInlineCompletionTelemetry(snapshot)
-    } catch {
-      return get().cacheInlineCompletionTelemetry(null)
-    }
-  },
-
-  clearInlineCompletionTelemetry: async () => {
-    const settingsApi = window?.addom?.settings
-    if (!settingsApi || typeof settingsApi.clearInlineCompletionTelemetry !== 'function') {
-      return get().cacheInlineCompletionTelemetry(null)
-    }
-    try {
-      const snapshot = await settingsApi.clearInlineCompletionTelemetry()
-      return get().cacheInlineCompletionTelemetry(snapshot)
-    } catch {
-      return get().cacheInlineCompletionTelemetry(null)
-    }
-  },
-
   hydrateAppSettingsCaches: async () => {
     if (appSettingsHydrationPromise) return appSettingsHydrationPromise
     get().beginSecondaryHydration()
     appSettingsHydrationPromise = Promise.allSettled([
       get().refreshRoleTemplates(),
-      get().refreshLocalDataSummary(),
-      get().refreshProviderBudgetSummary(),
-      get().refreshToolResultSpilloverSummary(),
-      get().refreshCommandSafetyTelemetry(),
-      get().refreshInlineCompletionTelemetry(),
       get().refreshOpenAIMcpServers(),
     ]).finally(() => {
       get().finishSecondaryHydration()
@@ -510,7 +327,6 @@ export function readInitialSettingsPanelDrafts() {
     : {}
 
   return {
-    systemPromptAppendix: String(settings?.systemPromptAppendix ?? ''),
     moaRoles: Array.isArray(settings?.moaRoles) ? settings.moaRoles : [],
     agentSettings: normalizeAgentSettings(settings?.agentSettings),
     continuityPolicy: settings?.continuityPolicy || {},

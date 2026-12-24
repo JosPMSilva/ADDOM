@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 
+import { agentLeaseExpiresAt } from '../../common/agents/agent-policy-profile.mjs'
 import { createAgentContextPacket } from './agent-context-packet.mjs'
+import { resolveAgentFileScope } from '../moa/agent-file-scope.mjs'
 import {
   resolveAgentChildPermission,
 } from './agent-permission-resolver.mjs'
@@ -21,41 +23,7 @@ function digestUtf8(value) {
   }
 }
 
-function boundedNumber(value, fallback, max, { integer = false } = {}) {
-  const parsed = Number(value)
-  const resolved = Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
-  const bounded = Math.min(max, Math.max(integer ? 1 : 0, resolved))
-  return integer ? Math.ceil(bounded) : bounded
-}
-
-function taskReservations(task, limits) {
-  const promptCharacters = [
-    task.instruction,
-    task.injected_context,
-    task.expected_output_format,
-  ].reduce((sum, value) => sum + String(value || '').length, 0)
-  return {
-    tokenReservation: boundedNumber(
-      task.estimatedTokens ?? task.estimated_tokens,
-      Math.ceil(promptCharacters / 4) + 1_024,
-      limits.maxTotalTokens,
-      { integer: true },
-    ),
-    costReservationUsd: boundedNumber(
-      task.estimatedCostUsd ?? task.estimated_cost_usd,
-      0,
-      limits.maxCostUsd,
-    ),
-    toolCallReservation: boundedNumber(
-      task.estimatedToolCalls ?? task.estimated_tool_calls,
-      8,
-      limits.maxToolCalls,
-      { integer: true },
-    ),
-  }
-}
-
-export function buildSelectedEvidenceFromTask({ task, sourceNodeId, idFactory }) {
+function buildSelectedEvidenceFromTask({ task, sourceNodeId, idFactory }) {
   const body = String(task?.injected_context || '')
   if (!body.trim()) return []
   const digest = digestUtf8(body)
@@ -143,13 +111,15 @@ export function createManagedChildContracts({
   authority = null,
   identity = null,
   workspaceLease = null,
+  agentRuntime = {},
 }) {
   const {
     capabilitySnapshotHash,
     permissionSnapshot,
     permissionSnapshotHash,
   } = authority || resolveManagedChildAuthority({ parent, role, snapshot })
-  const reservations = taskReservations(task, graph.run.budgetSnapshot)
+  const reasoningEffort = role.reasoningEffort !== undefined ? role.reasoningEffort
+    : agentRuntime.providerRuntimeSettings?.[snapshot.providerId]?.reasoningEffort
   const nodeId = identity?.nodeId || idFactory('agent')
   const attemptId = identity?.attemptId || idFactory('attempt')
   const spawnRequestId = identity?.spawnRequestId || idFactory('spawn')
@@ -158,7 +128,7 @@ export function createManagedChildContracts({
     workspaceId: `workspace_${graph.run.projectId}`,
     workspaceMode: role.canWriteFiles ? 'local_overlay' : 'local_shared_read',
     baseRevision: `pending:workspace_${graph.run.projectId}`,
-    expiresAt: createdAt + graph.run.budgetSnapshot.maxDurationMs,
+    expiresAt: agentLeaseExpiresAt(createdAt, graph.run.budgetSnapshot.maxDurationMs),
   }
   const node = {
     schemaVersion: 1,
@@ -172,6 +142,11 @@ export function createManagedChildContracts({
     providerThreadId: null,
     roleId: clipAgentLabel(role.id || role.name || 'agent', 256),
     roleLabel: clipAgentLabel(role.name || role.id || 'Agent', 256),
+    // canWriteFiles is the helper's standing write access: a task that asked for none runs
+    // read-only (role.canWriteFiles false) without taking writes away from later tasks.
+    metadata: { agentDefinition: { ...(role.agentDefinition || { kind: 'preset', label: role.name,
+      instructions: role.systemPrompt || '' }), reasoningEffort: reasoningEffort || null },
+    canWriteFiles: (role.standingCanWriteFiles ?? role.canWriteFiles) === true },
     taskId: clipAgentLabel(task.task_id || idFactory('task'), 256),
     taskSummary: clipAgentLabel(task.instruction || 'Delegated task', 1_000),
     depth: parent.depth + 1,
@@ -188,6 +163,9 @@ export function createManagedChildContracts({
     permissionSnapshotHash,
     workspaceId: resolvedWorkspaceLease.workspaceId,
     workspaceMode: resolvedWorkspaceLease.workspaceMode,
+    fileScope: resolveAgentFileScope(role, {
+      ...agentRuntime, agentWorkspace: { mode: resolvedWorkspaceLease.workspaceMode },
+    }),
     createdAt,
     startedAt: null,
     finishedAt: null,
@@ -241,13 +219,6 @@ export function createManagedChildContracts({
     effectiveCapabilityHash: capabilitySnapshotHash,
     effectivePermissionHash: permissionSnapshotHash,
     workspaceLease: resolvedWorkspaceLease,
-    budgetLease: {
-      leaseId: idFactory('budget_lease'),
-      tokenLimit: reservations.tokenReservation,
-      costLimitUsd: reservations.costReservationUsd,
-      toolCallLimit: reservations.toolCallReservation,
-      expiresAt: createdAt + graph.run.budgetSnapshot.maxDurationMs,
-    },
     providerRoute: {
       adapterId,
       providerId: snapshot.providerId,
@@ -266,7 +237,6 @@ export function createManagedChildContracts({
     contextPacket,
     node,
     parentAttemptId: attempt.parentAttemptId || `coordinator_${graph.run.id}`,
-    reservations,
     spawnRequestId,
   }
 }

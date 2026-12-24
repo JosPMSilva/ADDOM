@@ -1,8 +1,10 @@
 import { createOpenAIResponseMetaEmitter, maybeQueueOpenAIBackgroundTurn } from './chat-stream-openai-round.mjs'
 import { runProviderModelRound } from './chat-stream-model-round.mjs'
 import { preparePreCallRoundContext } from './chat-stream-precall-round.mjs'
+import { acknowledgeReplayedBackgroundNotices } from './background-notice-receipts.mjs'
+import { resetRepeatedToolCallState } from './repeated-tool-call-guard.mjs'
 import { runToolCallBatchForRound } from './chat-stream-rounds.mjs'
-import { resolveToolLintTaskAuthorization } from './tool-call-linter.mjs'
+import { planActionSettled } from './plan-lifecycle-event.mjs'
 
 export async function runSingleStreamRound({
   round = 0,
@@ -24,9 +26,9 @@ export async function runSingleStreamRound({
   options = {},
   tools = {},
   activeToolDefinitions = {},
+  deferredToolDefinitions = {},
   moaRoles = [],
   moaPolicy = null,
-  moaBudgetPolicy = null,
   agentSettings = null,
   modelContext = {},
   continuityRuntime = null,
@@ -36,15 +38,9 @@ export async function runSingleStreamRound({
   activeTurnId = '',
   activeAssistantMessageId = '',
   openaiHostedToolIds = [],
-  providerToolExecutionContext = null,
   toolExecutionMap = {},
   assistantFinalPhase = '',
   assistantCommentaryPhase = '',
-  memoryCompressionEnabled = false,
-  memoryCompressionThreshold = 0,
-  memoryCompressionCooldownMs = 0,
-  memoryCompressionMaxPerHour = 0,
-  memoryCompressionMinNewLogs = 0,
   repeatedToolCallState = null,
   errorDiagnostics = {},
   turnStartedAt = 0,
@@ -61,9 +57,7 @@ export async function runSingleStreamRound({
   maxConsecutiveErrorRounds = 3,
   stepSequence = 0,
   consecutiveErrorRounds = 0,
-  inspectedFilePathsThisTurn = new Set(),
   hostFullAccessApprovedForTurn = false,
-  latestOpenAICompactionId = '',
   moaPreflightRepairRetryUsed = false,
   moaPendingPreflightRepairRetryAttempt = false,
   moaRetryState = null,
@@ -106,16 +100,15 @@ export async function runSingleStreamRound({
     round,
     rollingUsage,
     userMessage,
-    turnToolResults,
-    turnReasoningSegments,
     errorDiagnostics,
     providerId,
     model: model ?? '',
     adapterProfile,
     promptBudgetProfile,
     activeToolDefinitions,
+    providerTools: tools,
+    providerTokenCount: true,
     providerRuntimeSettings,
-    continuityPolicy: continuityRuntime?.policy || null,
     openAIExecutionAuthContext: options?.openAIExecutionAuthContext || null,
     activeProjectId,
     activeThreadId,
@@ -125,7 +118,6 @@ export async function runSingleStreamRound({
     continuityRuntime,
     modelContext,
     loop,
-    latestOpenAICompactionId,
     send,
     persistTimelineEvent,
     buildPreCallContinuityInput,
@@ -134,7 +126,8 @@ export async function runSingleStreamRound({
     estimateHistoryTokens,
     resolveOpenAIThreadContinuation,
     pushUniqueRuntimeValue,
-    upsertOpenAIThreadState,
+    renderTurnState: options?.renderTurnState,
+    readTaskNotes: options?.readTaskNotes,
   })
   const {
     promptOccupancyEstimateTokens,
@@ -148,7 +141,6 @@ export async function runSingleStreamRound({
     toolsetHash,
     systemPromptHash,
     continuitySignature,
-    latestOpenAICompactionId: nextLatestOpenAICompactionId,
     commandOnly,
     commandOnlyAssistantText,
   } = precall
@@ -169,11 +161,6 @@ export async function runSingleStreamRound({
       reasoningSegments: turnReasoningSegments,
       turnToolResults,
       mode,
-      memoryCompressionEnabled,
-      memoryCompressionThreshold,
-      memoryCompressionCooldownMs,
-      memoryCompressionMaxPerHour,
-      memoryCompressionMinNewLogs,
       providerId,
       apiKey,
       model: model ?? '',
@@ -188,7 +175,6 @@ export async function runSingleStreamRound({
     })
     return {
       shouldBreakRoundLoop: true,
-      latestOpenAICompactionId: nextLatestOpenAICompactionId,
       currentOpenAIRequestContext,
       currentProviderRequestContext,
       stepSequence,
@@ -198,6 +184,11 @@ export async function runSingleStreamRound({
       moaPendingPreflightRepairRetryAttempt,
     }
   }
+
+  // A model reads this history now, so notices a compaction just replayed into it leave the queue,
+  // before this call can end the turn. A command-only round (/compact) reaches no model and keeps them.
+  if (acknowledgeReplayedBackgroundNotices(history, { threadId: activeThreadId, turnId: activeTurnId, round, send, persistTimelineEvent }) > 0
+    && repeatedToolCallState) resetRepeatedToolCallState(repeatedToolCallState)
 
   const emitOpenAIResponseMeta = createOpenAIResponseMetaEmitter({
     activeProjectId,
@@ -213,7 +204,6 @@ export async function runSingleStreamRound({
     toolsetHash,
     systemPromptHash,
     continuitySignature,
-    getLastCompactionId: () => nextLatestOpenAICompactionId,
     send,
     persistTimelineEvent,
     upsertOpenAIThreadState,
@@ -224,6 +214,7 @@ export async function runSingleStreamRound({
     : undefined
 
   const backgroundQueued = await maybeQueueOpenAIBackgroundTurn({
+    contextBudget: errorDiagnostics.dispatchContextBudget,
     openAIContinuityEnabled,
     activeAssistantMessageId,
     providerId,
@@ -255,13 +246,7 @@ export async function runSingleStreamRound({
     turnReasoningSegments,
     turnToolResults,
     userMessage,
-    continuityRuntime,
     mode,
-    memoryCompressionEnabled,
-    memoryCompressionThreshold,
-    memoryCompressionCooldownMs,
-    memoryCompressionMaxPerHour,
-    memoryCompressionMinNewLogs,
     loop,
     isAbortError,
     runPostTurnTasks,
@@ -277,7 +262,6 @@ export async function runSingleStreamRound({
   if (backgroundQueued) {
     return {
       shouldBreakRoundLoop: true,
-      latestOpenAICompactionId: nextLatestOpenAICompactionId,
       currentOpenAIRequestContext,
       currentProviderRequestContext,
       stepSequence,
@@ -331,11 +315,6 @@ export async function runSingleStreamRound({
     userMessage,
     turnToolResults,
     mode,
-    memoryCompressionEnabled,
-    memoryCompressionThreshold,
-    memoryCompressionCooldownMs,
-    memoryCompressionMaxPerHour,
-    memoryCompressionMinNewLogs,
     loop,
     isAbortError,
     assistantFinalPhase,
@@ -351,7 +330,7 @@ export async function runSingleStreamRound({
     buildAssistantToolUseMessage,
     createStreamWithTools,
     detectTextualApprovalRequestWithoutToolCall,
-    allowBlankAssistantCompletion: Boolean(turnOptions?.planAction),
+    allowBlankAssistantCompletion: planActionSettled(turnOptions?.planAction, { projectFolder, threadId: activeThreadId }),
     asTokenCount,
     pushUniqueRuntimeValue,
   })
@@ -360,7 +339,6 @@ export async function runSingleStreamRound({
     emitTurnRuntimeDiagnostics()
     return {
       shouldBreakRoundLoop: true,
-      latestOpenAICompactionId: nextLatestOpenAICompactionId,
       currentOpenAIRequestContext,
       currentProviderRequestContext,
       stepSequence,
@@ -383,35 +361,35 @@ export async function runSingleStreamRound({
   }
   const roundState = await runToolCallBatchForRound({
     toolCalls,
+    supportsVision: options.supportsVision,
+    generatedArtifacts: modelRound.roundGeneratedArtifacts,
+    hostedImageGenerated: modelRound.hostedImageGenerated,
+    repeat: modelRound.repeat || null,
     loop,
     sender,
     wid,
     settings,
-    taskAuthorization: resolveToolLintTaskAuthorization({ userMessage }),
     mode,
     permissionMode,
     projectFolder,
     providerId,
     model: model ?? '',
     promptBudgetProfile,
-    apiKey,
     providerRuntimeSettings,
     orchestratorIntent: turnOptions?.orchestratorIntent,
     delegationSelectionIntent: turnOptions?.delegationSelectionIntent,
     moaRoles,
     moaPolicy,
-    moaBudgetPolicy,
     agentSettings,
     activeThreadId,
     activeTurnId,
     history,
     turnToolResults,
     turnReasoningSegments,
-    providerToolExecutionContext,
     toolExecutionMap,
     activeToolDefinitions,
+    deferredToolDefinitions,
     tools,
-    inspectedFilePathsThisTurn,
     errorDiagnostics,
     send,
     persistTimelineEvent,
@@ -428,12 +406,11 @@ export async function runSingleStreamRound({
     maxConsecutiveErrorRounds,
     getApiKey,
     getCachedCapabilities: getCachedModelCapabilities,
-    helpers: toolBatchHelpers,
+    helpers: { ...toolBatchHelpers, commitFailureTurn },
   })
 
   return {
     shouldBreakRoundLoop: roundState.shouldBreakRoundLoop,
-    latestOpenAICompactionId: nextLatestOpenAICompactionId,
     currentOpenAIRequestContext,
     currentProviderRequestContext,
     stepSequence: roundState.stepSequence,

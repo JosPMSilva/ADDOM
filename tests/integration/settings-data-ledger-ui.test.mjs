@@ -29,7 +29,7 @@ test('data actions communicate scope without colored cards', () => {
     onResetLocalDataAndRestart: () => {},
   }))
 
-  assert.match(html, /Active Thread Migration/)
-  assert.match(html, /Local Profile Reset/)
+  assert.match(html, /Export and import conversations/)
+  assert.match(html, /Local profile reset/)
   assert.doesNotMatch(html, /bg-gradient|bg-warning|bg-danger-bg|rounded-xl|shadow-sm/)
 })

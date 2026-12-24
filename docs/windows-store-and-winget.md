@@ -41,10 +41,10 @@ To remove ADDOM through WinGet:
 winget uninstall --id 9N3MG7BJRSRB --exact
 ```
 
-ADDOM keeps its local application profile separate from the installed program.
-Uninstalling the package does not promise deletion of every local project,
-thread, credential, or settings record. Use **Settings > Data** for intentional
-data cleanup before uninstalling.
+Windows removes ADDOM's local data with the Store package, including
+conversations, saved file revisions, settings, and credentials. Your project
+files are not deleted. To keep a conversation, open it and export it in
+**Settings > Data** before uninstalling.
 
 ## Microsoft Store and GitHub Are Separate Channels
 

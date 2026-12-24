@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 JosPMSilva
 import crypto from 'node:crypto'
 
-const MAX_RECOMMENDATION_RATIONALE_LENGTH = 180
+export const MAX_RECOMMENDATION_RATIONALE_LENGTH = 180
 const MAX_ANSWERED_QUESTION_IDS = 5
 
 function normalizeText(value = '', maxLength = 0) {
@@ -14,14 +16,14 @@ function contentHash(value = '') {
 
 const ADDOM_PROFILE_PROVENANCE = Object.freeze({
   kind: 'first_party_equivalent',
-  license: 'MIT',
+  license: 'MPL-2.0',
   redistribution: 'open_source',
   modifiedAt: '2026-08-11',
   sources: Object.freeze([
     Object.freeze({
       id: 'addom-create-implementation-plan',
       location: 'src/main/chat/plan-authoring-profiles.mjs',
-      license: 'MIT',
+      license: 'MPL-2.0',
       use: 'Bundled repository-grounding and verification structure.',
     }),
     Object.freeze({
@@ -99,7 +101,7 @@ Define the proposed boundaries and invariants. Describe the authoritative source
 
 Evaluate the meaningful alternatives considered. For each, explain the tradeoff in correctness, complexity, operability, performance, and user experience. Record the chosen decision and why it best satisfies the accepted direction. Avoid generic architecture language that is not tied to repository evidence.
 
-Cover operational and delivery concerns: versioning, compatibility, rollout or recovery, observability without violating local-first constraints, accessibility, localization, and failure isolation where relevant. Finish with acceptance criteria and a verification strategy that proves the design at unit, integration, and visible-behavior boundaries. Include a compact implementation sequence only when it clarifies dependencies; keep the center of gravity on decisions and contracts.`,
+Cover operational and delivery concerns: versioning, compatibility, rollout or recovery, observability without violating local-first constraints, accessibility, localization, and failure isolation where relevant. Finish with acceptance criteria and a verification strategy that proves the design at unit, integration, and visible-behavior boundaries. End with the implementation phases in build order, each named clearly enough to be tracked as one step; keep the center of gravity on decisions and contracts.`,
   }),
   freezeProfile({
     id: 'investigation', label: 'Investigation plan', version: '2.0.0',
@@ -164,12 +166,15 @@ export function getPlanAuthoringProfile(profileId = '', { version = '' } = {}) {
   return profile
 }
 
-export function validateRecommendedPlanProfile(input = {}) {
+export function validateRecommendedPlanProfile(input = {}, { required = false } = {}) {
   const source = input && typeof input === 'object' ? input : {}
   const profile = normalizeText(source.recommendedPlanProfile || source.profile, 80).toLowerCase()
-  const rationale = normalizeText(source.rationale, MAX_RECOMMENDATION_RATIONALE_LENGTH)
-  if (!profile || !rationale || String(source.rationale || '').trim().length > MAX_RECOMMENDATION_RATIONALE_LENGTH) return null
-  if (!CURRENT_PROFILE_BY_ID.has(profile)) return null
+  const rationale = typeof source.rationale === 'string' ? normalizeText(source.rationale) : ''
+  const invalid = message => { if (required) throw new Error(message); return null }
+  if (!profile) return invalid('recommended_plan_profile is required when draft_recommended_plan is true.')
+  if (!CURRENT_PROFILE_BY_ID.has(profile)) return invalid(`recommended_plan_profile must be one of: ${[...CURRENT_PROFILE_BY_ID.keys()].join(', ')}.`)
+  if (!rationale) return invalid('recommendation_rationale is required and must be non-empty when draft_recommended_plan is true.')
+  if (Array.from(source.rationale).length > MAX_RECOMMENDATION_RATIONALE_LENGTH) return invalid(`recommendation_rationale is ${Array.from(source.rationale).length} characters; the limit is ${MAX_RECOMMENDATION_RATIONALE_LENGTH}. Shorten it to ${MAX_RECOMMENDATION_RATIONALE_LENGTH} characters or fewer.`)
   return Object.freeze({ profile, rationale })
 }
 
@@ -204,4 +209,30 @@ export async function planningSkillRead(_projectRoot = '', input = {}) {
     version: input?.version,
   })
   return { profile: profileMetadata(profile), instructions: profile.instructions }
+}
+
+function profileText(value = '', maxLength = 0) {
+  const normalized = String(value || '').trim()
+  return maxLength > 0 ? normalized.slice(0, maxLength) : normalized
+}
+
+/** The plan record's chosen authoring profile, or null when it is missing or malformed. */
+export function normalizePlanProfileRecord(raw = null) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const selectedProfile = profileText(raw.selectedProfile || raw.selected_profile || raw.id, 80).toLowerCase()
+  const version = profileText(raw.version, 32)
+  const contentHash = profileText(raw.contentHash || raw.content_hash, 64).toLowerCase()
+  if (!selectedProfile || !version || !/^[a-f0-9]{64}$/.test(contentHash)) return null
+  const provenance = raw.provenance && typeof raw.provenance === 'object' && !Array.isArray(raw.provenance)
+    ? structuredClone(raw.provenance)
+    : null
+  return {
+    id: profileText(raw.id || selectedProfile, 80).toLowerCase(),
+    label: profileText(raw.label, 120),
+    version,
+    contentHash,
+    ...(provenance ? { provenance } : {}),
+    selectedProfile,
+    directionRevision: Math.max(0, Number(raw.directionRevision || raw.direction_revision || 0) || 0),
+  }
 }

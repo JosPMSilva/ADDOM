@@ -40,7 +40,6 @@ Documents the `window.addom` API surface exposed through preload and context bri
 ## `window.addom.shell`
 - `openPath(path)`
 - `openExternal(url)`
-- `openAttachmentFile(payload)`
 
 ## `window.addom.attachments`
 - `stage(projectId, threadId, attachments, turnId?)`
@@ -56,7 +55,7 @@ Documents the `window.addom` API surface exposed through preload and context bri
 
 ## `window.addom.chat`
 - Actions:
-  - `stream(providerId, model, messages, projectFolder, permissionMode, mode, memoryCompressionEnabled, memoryCompressionThreshold, projectId, threadId, turnId, currentUserMessage, assistantMessageId, turnOptions?)`
+  - `stream(providerId, model, messages, projectFolder, permissionMode, mode, projectId, threadId, turnId, currentUserMessage, assistantMessageId, turnOptions?)`
   - `cancel(threadId?, turnId?)`
   - `logComplianceEvent(payload)`
 - Event subscriptions:
@@ -66,7 +65,7 @@ Documents the `window.addom` API surface exposed through preload and context bri
   - `onToolsPending`
   - `onToolExecuting`
   - `onToolResult`
-  - `onMemoryInjected`
+  - `onLocalModelStart`
   - `onReasoningChunk`
   - `onReasoningDone`
   - `onCancelled`
@@ -80,7 +79,6 @@ Documents the `window.addom` API surface exposed through preload and context bri
   - `onPromptComposition`
   - `onTurnState`
   - `onFileChange`
-  - `onMemoryCompressed`
   - `onContextCompacted`
   - `onContinuityStatus`
   - `onContinuityPacket`
@@ -92,7 +90,6 @@ Documents the `window.addom` API surface exposed through preload and context bri
   - `onBackgroundResponseFailed`
   - `onApprovalCountdown`
   - `onApprovalTimeout`
-  - `onCompressionState`
   - `onComplianceEvent`
   - `onNotice`
 
@@ -105,7 +102,6 @@ Documents the `window.addom` API surface exposed through preload and context bri
 - `setActiveThread(projectId, threadId)`
 - `renameThread(projectId, threadId, title)`
 - `listTimeline(threadId, opts?)`
-- `importLegacyTranscript(threadId, messages?)`
 - `exportThread(threadId, options?)`
 - `importThread(projectId, payload?)`
 - `clearThread(threadId)`
@@ -121,26 +117,11 @@ Documents the `window.addom` API surface exposed through preload and context bri
 
 ## `window.addom.tool`
 - `onApprovalRequest(callback)`
-- `respond(approvalId, decision, responseChannel?, denyReason?, approvalMeta?)`
-
-## `window.addom.memory`
-- `list(project, opts?)`
-- `search(project, query, opts?)`
-- `add(payload)`
-- `previewUrl(project, url, opts?)`
-- `ingestUrl(project, url, opts?)`
-- `update(id, fields)`
-- `delete(id, force?)`
-- `clear(project, all?)`
-- `pin(id, pinned)`
-- `embedderStatus()`
-- `exportProjectJson(project)`
-- Events:
-  - `onUpdated`
-  - `onEmbedderStatus`
+- `respond(approvalId, decision, responseChannel, denyReason?, approvalMeta?)`
 
 ## `window.addom.file`
-- `listTree(project)`
+- `listTree(project)`: lists the project without blocking the main process. Dependency and build-output folders (`node_modules`, `dist`, `build`, `out`, `target`, and similar) and folders beyond the eager listing budget are returned with `deferred: true` and empty `children`; `.git` is not listed. A folder with more than 2,000 entries lists its first 2,000 (folders first) and ends with a `{ type: 'omitted', omittedCount }` entry for the rest.
+- `listDirectory(project, dirPath)`: loads one level of a deferred folder with project-relative paths.
 - `readFile(project, filePath)`
 - `saveFile(project, filePath, content)`
 - Events:
@@ -151,7 +132,6 @@ Documents the `window.addom` API surface exposed through preload and context bri
 - `service.syncDocument(payload?)`
 - `service.request(payload?)`
 - `requestInlineCompletion(payload?)`
-- `logInlineCompletionTelemetry(payload?)`
 
 ## `window.addom.updater`
 - `checkForUpdates()`
@@ -168,20 +148,14 @@ Documents the `window.addom` API surface exposed through preload and context bri
 ## `window.addom.settings`
 - `get()`
 - `set(patch)`
-- `detectInstallSandboxBackend(commandSafety?)`
-- `getCommandSafetyTelemetry()`
-- `clearCommandSafetyTelemetry()`
-- `getInlineCompletionTelemetry()`
-  - `clearInlineCompletionTelemetry()`
-  - `onSecurityWarning(cb)`
+- `takeStartupNotices()`: notices about `advanced.toml` and `settings.json` found at startup; empty after the first call
+- `openNoticeFile(source)`: opens `advanced.toml` (`advanced`) or `settings.json` (`settings`)
+- `acceptSecurityChange(source)`: takes the security values now in that file as the expected ones
 
 ## `window.addom.localData`
 - `getSummary()`
 - `deleteApiKeys()`
 - `resetAllAndRestart()`
-
-## `window.addom.system`
-- `getGitUserName()`
 
 ## `window.addom.skills`
 - `list(payload?)`
@@ -191,25 +165,7 @@ Documents the `window.addom` API surface exposed through preload and context bri
 - `install(payload?)`
 
 ## `window.addom.pipeline`
-- `list()`
-- `get(pipelineId)`
-- `start(payload?)`
-- `execute(payload?)`
-- `getStatus(executionId)`
-- `abort(executionId)`
-- `save(pipeline)`
-- `delete(pipelineId)`
-
-## `window.addom.council`
-- `execute(payload?)`
-- `start(payload?)`
-- `getStatus(executionId)`
-- `abort(executionId)`
-
-## `window.addom.agentMemory`
-- `list(projectFolder)`
-- `clear(projectFolder, roleId)`
-- `clearAll(projectFolder)`
+- `list()` — the saved workflows for the composer's `/pipeline ` menu. Workflows and councils run through a chat turn (`/pipeline`, `/review`, `/council`).
 
 ## `window.addom.openaiAssets`
 - `listProjectAssets(projectId)`
@@ -231,20 +187,15 @@ Documents the `window.addom` API surface exposed through preload and context bri
 - `listRoleTemplates()`
 - `onFanoutConfirmRequest(callback)`
 - `respondFanoutConfirm(requestId, decision)`
-- `createRole(payload?)`
 
 ## `window.addom.agentRuns`
 - `list({ projectId, threadId, cursor?, limit? })`
 - `get({ projectId, threadId, runId })`
 - `getTranscriptPage({ projectId, threadId, runId, nodeId, cursor?, limit? })`
-- `getEventsPage({ projectId, threadId, runId, nodeId?, cursor?, limit? })`
 - `subscribe({ projectId, threadId, runId? }, callback)`
 - `control({ projectId, threadId, runId, nodeId?, action, reason? })`
 - `message({ projectId, threadId, runId, fromNodeId, toNodeId, text })`
 - `retry({ projectId, threadId, runId, nodeId })`
-- `setQueuePaused({ projectId, threadId, paused })`
-- `resolveApproval({ projectId, threadId, runId, approvalId, outcome, resolutionScope?, expiresAt?, reason? })`
-- `decideArtifact({ projectId, threadId, runId, artifactId, operation })`
 
 All methods are explicitly project/thread scoped. `subscribe()` resolves to an async
 unsubscribe function and multiplexes the single versioned `agent-runs:event` bridge.
@@ -253,7 +204,6 @@ unsubscribe function and multiplexes the single versioned `agent-runs:event` bri
 - `listFiles(project)`
 - `listRevisions(project, filePath)`
 - `getRevision(id)`
-- `reviewContext(project, opts?)`
 - `getLatestForFiles(project, filePaths?)`
 - `rollback(project, filePath, revId)`
 - `applyToDisk(project, filePath, revId)`

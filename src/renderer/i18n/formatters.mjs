@@ -1,8 +1,5 @@
-import React from 'react'
 import i18n from 'i18next'
 import { DEFAULT_UI_LOCALE } from '../../common/i18n/locale-config.mjs'
-import { resolveActiveRendererUiLocale } from './init.mjs'
-import useSettingsStore from '../store/useSettingsStore.js'
 
 const SECOND_MS = 1_000
 const MINUTE_MS = 60 * SECOND_MS
@@ -111,14 +108,6 @@ export function resolveRendererFormattingLocale(locale = '') {
   const explicitLocale = String(locale || '').trim()
   if (explicitLocale) return normalizeLocale(explicitLocale)
   return normalizeLocale(i18n?.resolvedLanguage || i18n?.language || DEFAULT_UI_LOCALE)
-}
-
-export function useRendererFormattingLocale() {
-  const uiLocale = useSettingsStore((state) => state.uiLocale)
-  return React.useMemo(
-    () => resolveActiveRendererUiLocale(uiLocale),
-    [uiLocale],
-  )
 }
 
 export function formatNumber(value, { locale = '', fallback = '-', ...intlOptions } = {}) {

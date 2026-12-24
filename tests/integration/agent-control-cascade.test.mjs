@@ -58,11 +58,11 @@ function createRuntimeDatabase() {
   return db
 }
 
-function seedRunningRun(store) {
+function seedRunningRun(store, rootOverrides = {}) {
   store.append(makeAgentEventDraft('agent_run_created', {
     policyProfileId: 'high',
     run: makeAgentRun(),
-    rootNode: makeAgentNode(),
+    rootNode: makeAgentNode(rootOverrides),
   }, { attemptId: null }))
   store.append(makeAgentEventDraft('agent_run_started', {
     run: makeAgentRun({
@@ -76,6 +76,30 @@ function seedRunningRun(store) {
     attemptId: null,
   }))
 }
+
+test('stopping a managed run closes its root even when the root owns no attempt', () => {
+  const db = createRuntimeDatabase()
+  try {
+    const store = createAgentEventStore(db)
+    const repository = createAgentRunRepository(db)
+    seedRunningRun(store, { status: 'running', attemptId: null })
+    const scheduler = createAgentScheduler(db, { now: () => TS + 2 })
+    const runService = createAgentRunService(db, { eventStore: store, repository, scheduler, now: () => TS + 2 })
+    const queued = queuedRoot()
+    queued.node = makeAgentNode({ id: 'agent_child', status: 'queued', attemptId: 'attempt_child', startedAt: null })
+    queued.attempt = makeAgentAttempt('agent_child', { id: 'attempt_child', status: 'queued', reconciliationState: 'pending_match', startedAt: null })
+    queued.schedulerEntry = { ...queued.schedulerEntry, nodeId: 'agent_child', attemptId: 'attempt_child' }
+    runService.queueAttempt(queued)
+    const control = createAgentControlService({ registry: createAgentControllerRegistry(), runService, scheduler })
+    control.stopRun({ runId: 'run_01', reason: 'user_stop' })
+    const graph = repository.getRunGraph('run_01')
+    assert.equal(graph.run.status, 'cancelled')
+    const root = graph.nodes.find((node) => node.id === graph.run.rootNodeId)
+    assert.equal(root.status, 'cancelled')
+    assert.equal(root.finishedAt, TS + 2)
+    assert.equal(graph.nodes.find((node) => node.id === 'agent_child').status, 'cancelled')
+  } finally { db.close() }
+})
 
 function queuedRoot() {
   const attempt = makeAgentAttempt('agent_root', {
@@ -366,11 +390,11 @@ test('rejected admission leaves no attempt projection, event, or scheduler resid
       now: () => TS + 2,
     })
     const queued = queuedRoot()
-    queued.schedulerEntry.tokenReservation = 2_000_000
+    queued.schedulerEntry.depth = 99
 
     assert.deepEqual(service.queueAttempt(queued), {
       admitted: false,
-      reason: 'token_budget',
+      reason: 'max_depth',
     })
     assert.equal(repository.getRunGraph('run_01').attempts.length, 0)
     assert.equal(repository.listEvents('run_01').length, 2)
@@ -408,9 +432,6 @@ test('retry creates a new inspectable attempt under the stable logical node', ()
       runId: 'run_01',
       nodeId: 'agent_root',
       reservations: {
-        tokenReservation: 100,
-        costReservationUsd: 0.25,
-        toolCallReservation: 2,
       },
     })
     assert.equal(retried.admitted, true)
@@ -549,4 +570,38 @@ test('startup orphan reaping immediately clears durable reservations without liv
   } finally {
     db.close()
   }
+})
+
+test('subtree stop aborts a live descendant whose intermediate ancestor is no longer registered', () => {
+  const registry = createAgentControllerRegistry()
+  for (const [attemptId, nodeId, parentNodeId] of [['att_a', 'node_a', null], ['att_c', 'node_c', 'node_b']]) {
+    registry.register({ attemptId, runId: 'run_01', nodeId, parentNodeId, backgroundKind: 'foreground' })
+  }
+  const signals = { a: registry.get('att_a').signal, c: registry.get('att_c').signal }
+  const control = createAgentControlService({
+    registry,
+    runService: {
+      listCancellableAttemptIds: () => ['att_a', 'att_b', 'att_c'],
+      cancelAttempts: (ids) => ids,
+    },
+    warn: () => {},
+  })
+  control.stopSubtree({ runId: 'run_01', nodeId: 'node_a', reason: 'user_stop' })
+  assert.equal(signals.a.aborted, true)
+  assert.equal(signals.c.aborted, true)
+  assert.equal(registry.get('att_c'), null)
+})
+
+test('durable selection does not abort an unsupported or unselected live attempt', () => {
+  const registry = createAgentControllerRegistry()
+  registry.register({ attemptId: 'att_u', runId: 'run_01', nodeId: 'node_u', parentNodeId: null, backgroundKind: 'foreground', supportsCancellation: false })
+  registry.register({ attemptId: 'att_other', runId: 'run_01', nodeId: 'node_o', parentNodeId: null, backgroundKind: 'foreground' })
+  const control = createAgentControlService({
+    registry,
+    runService: { listCancellableAttemptIds: () => ['att_u'], cancelAttempts: (ids) => ids },
+    warn: () => {},
+  })
+  control.stopSubtree({ runId: 'run_01', nodeId: 'node_x', reason: 'user_stop' })
+  assert.equal(registry.get('att_u').signal.aborted, false)
+  assert.equal(registry.get('att_other').signal.aborted, false)
 })

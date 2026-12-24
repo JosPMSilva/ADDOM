@@ -12,17 +12,19 @@ import {
 import { getToolMetaFromIdentity } from '../../src/main/tools/tool-identity-registry.mjs'
 
 let ToolApprovalOverlayDialog = null
+let ApprovalAnnouncementText = null
 
 before(async () => {
   const overlayMod = await ssrLoadRendererModule('/components/ToolApprovalOverlay.jsx')
   ToolApprovalOverlayDialog = overlayMod?.ToolApprovalOverlayDialog || null
+  ApprovalAnnouncementText = overlayMod?.ApprovalAnnouncementText || null
 })
 
 after(async () => {
   await closeViteSsrLoader()
 })
 
-test('ToolApprovalOverlayDialog SSR renders run_command policy summary panel when policy view is present', () => {
+test('ToolApprovalOverlayDialog SSR renders run_command details in plain words when a policy view is present', () => {
   assert.equal(typeof ToolApprovalOverlayDialog, 'function')
   const pending = {
     approvalId: 'approval_1',
@@ -98,23 +100,17 @@ test('ToolApprovalOverlayDialog SSR renders run_command policy summary panel whe
   }))
 
   assert.match(html, /Run command/)
-  assert.match(html, /Runs in the install sandbox/)
+  assert.match(html, /Installs inside an isolated environment/)
   assert.match(html, /Details/)
-  assert.match(html, /Command policy/)
-  assert.match(html, /dependency_install_project/)
-  assert.match(html, /Resolved cwd/i)
-  assert.match(html, /C:\\Users\\example\\Documents\\ADDOM/)
-  assert.match(html, /registry_only/)
-  assert.match(html, /install_sandbox/)
-  assert.match(html, /docker/)
-  assert.match(html, /Registry Allowlist/i)
-  assert.match(html, /Install Targets/i)
-  assert.match(html, /vite/)
+  // Details says it in plain words; the raw policy rows are not shown.
+  assert.match(html, /Folder: C:\\Users\\example\\Documents\\ADDOM/)
+  assert.match(html, /Packages: vite/)
+  assert.doesNotMatch(html, /Command policy|dependency_install_project|registry_only|Registry Allowlist|Resolved cwd/i)
   assert.doesNotMatch(html, /Allow This Turn/i)
   assert.doesNotMatch(html, /Always Allow This Type/i)
 })
 
-test('ToolApprovalOverlayDialog SSR reuses the command policy panel for local_shell approvals', () => {
+test('ToolApprovalOverlayDialog SSR reuses the command details for local_shell approvals', () => {
   assert.equal(typeof ToolApprovalOverlayDialog, 'function')
   const pending = {
     approvalId: 'approval_local_shell_1',
@@ -172,12 +168,12 @@ test('ToolApprovalOverlayDialog SSR reuses the command policy panel for local_sh
   }))
 
   assert.match(html, /Run local shell command/)
-  assert.match(html, /Command policy/)
-  assert.match(html, /project_build_test/)
-  assert.match(html, /Resolved cwd/i)
+  assert.match(html, /Folder: C:\\Users\\example\\Documents\\ADDOM/)
+  assert.match(html, /<span[^>]*>action<\/span><pre[^>]*><code>\{\n {2}&quot;type&quot;: &quot;exec&quot;/)
+  assert.doesNotMatch(html, /Command policy|project_build_test|Resolved cwd/i)
 })
 
-test('ToolApprovalOverlayDialog SSR renders terminal session policy summary panel for explicit terminal tools', () => {
+test('ToolApprovalOverlayDialog SSR renders terminal session details for explicit terminal tools', () => {
   assert.equal(typeof ToolApprovalOverlayDialog, 'function')
   const pending = {
     approvalId: 'approval_terminal_1',
@@ -242,19 +238,12 @@ test('ToolApprovalOverlayDialog SSR renders terminal session policy summary pane
   }))
 
   assert.match(html, /Open terminal/)
-  assert.match(html, /Terminal policy/)
-  assert.match(html, /Approval provenance/i)
-  assert.match(html, /chat composer/i)
-  assert.match(html, /thread_terminal_1/)
-  assert.match(html, /turn_terminal_1/)
-  assert.match(html, /open/)
-  assert.match(html, /allow/)
-  assert.match(html, /interactive_workspace_shell/)
-  assert.match(html, /Resolved cwd/i)
-  assert.match(html, /C:\\Users\\example\\Documents\\ADDOM/)
-  assert.match(html, /120x40/)
-  assert.match(html, /separate from run_command\/local_shell approval/i)
-  assert.match(html, /opens a visible chat terminal session/i)
+  assert.match(html, /Working directory: C:\\Users\\example\\Documents\\ADDOM/)
+  assert.match(html, /opens a terminal you can see in this chat/i)
+  assert.match(html, /<span[^>]*>cols<\/span><pre[^>]*><code>120<\/code>/)
+  // Policy ids, developer hints and where the request came from stay out of the card.
+  assert.doesNotMatch(html, /Terminal policy|Approval provenance|chat composer|thread_terminal_1|turn_terminal_1/i)
+  assert.doesNotMatch(html, /interactive_workspace_shell|Resolved cwd|separate from run_command/i)
   assert.doesNotMatch(html, /Host access required/i)
   assert.doesNotMatch(html, /WSL compatibility/i)
 })
@@ -310,11 +299,74 @@ test('ToolApprovalOverlayDialog SSR renders account-native file change review de
   }))
 
   assert.match(html, /Review file changes/i)
-  assert.match(html, /Granted Root/i)
+  assert.match(html, /Allowed folder/)
   assert.match(html, /C:\\Users\\example\\Documents\\ADDOM/)
   assert.match(html, /src\\main\\app\.mjs/i)
   assert.match(html, /console\.log\(&quot;new&quot;\)/i)
-  assert.match(html, /Allow for session/i)
+})
+
+function renderAccountFileReview(changes) {
+  const pending = {
+    approvalId: 'openai-account:exec-fixture:1:fixture',
+    responseChannel: 'tool:approval-response:openai-account:exec-fixture:1:fixture',
+    toolName: 'file_change',
+    toolInput: { changes },
+    changes,
+    meta: { label: 'Review File Changes', risk: 'high' },
+    prevContent: null,
+    availableDecisions: ['accept', 'decline'],
+  }
+  return renderToStaticMarkup(React.createElement(ToolApprovalOverlayDialog, {
+    pending,
+    remainingMs: 0,
+    approve: () => {},
+    approveForSession: () => {},
+    approveHostInstallFallback: () => {},
+    approveHostFullAccess: () => {},
+    approveHostFullAccessThisTurn: () => {},
+    approveWslCompatibility: () => {},
+    deny: () => {},
+    toolName: pending.toolName,
+    toolInput: pending.toolInput,
+    meta: pending.meta,
+    prevContent: null,
+    approvalId: pending.approvalId,
+    approvalExpired: false,
+    countdownClass: '',
+    countdownText: '0:00',
+    riskColor: '',
+    isDiffTool: true,
+    isAccountFileChangeReview: true,
+    runCommandPolicyView: null,
+    browserActionPolicyView: null,
+  }))
+
+}
+
+test('ToolApprovalOverlayDialog SSR labels account-native change kinds sent as objects', () => {
+  const changes = [
+    { path: 'src/app.mjs', kind: { type: 'modify' }, diff: '@@ -1 +1 @@\n-a\n+b' },
+    { path: 'src/new.mjs', kind: { type: 'create' }, diff: '@@ -0,0 +1 @@\n+c' },
+    { path: 'src/old.mjs', kind: { type: 'delete' }, diff: '@@ -1 +0,0 @@\n-d' },
+    { path: 'src/moved.mjs', kind: { type: 'rename' }, diff: '@@ -1 +1 @@\n-e\n+f' },
+    { path: 'src/unknown.mjs', kind: { type: 'constructor' } },
+  ]
+  const html = renderAccountFileReview(changes)
+  assert.doesNotMatch(html, /object Object|changeType\.function|function Object/i)
+  assert.equal((html.match(/>Edited</g) || []).length, 2)
+  for (const label of ['Edited', 'Created', 'Deleted', 'Renamed']) assert.match(html, new RegExp(`>${label}<`))
+})
+
+test('account file review labels use the interface language for object and string kinds', async () => {
+  const { initializeRendererI18n } = await ssrLoadRendererModule('/i18n/init.mjs')
+  try {
+    await initializeRendererI18n({ uiLocale: 'pt-BR' })
+    const html = renderAccountFileReview(['add', 'remove', 'move', 'update'].map((kind, index) => ({ path: `src/file-${index}.mjs`, kind })))
+    for (const label of ['Criado', 'Excluído', 'Renomeado', 'Editado']) assert.match(html, new RegExp(`>${label}<`))
+    assert.doesNotMatch(html, />Created<|>Deleted<|>Renamed<|>Edited<|object Object/)
+  } finally {
+    await initializeRendererI18n({ uiLocale: 'en' })
+  }
 })
 
 test('ToolApprovalOverlayDialog create_directory stays calm without risk badge chrome', () => {
@@ -419,9 +471,9 @@ test('ToolApprovalOverlayDialog SSR renders host fallback action when install sa
     runCommandPolicyView: getRunCommandPolicyView(pending),
   }))
 
-  assert.match(html, /Host fallback/)
-  assert.match(html, /Settings/i)
-  assert.match(html, /Sandbox unavailable; host fallback is available/i)
+  assert.match(html, /Run on my computer/)
+  assert.match(html, /Deny and open Guardrails/)
+  assert.match(html, /isolated environment isn.{1,6}t available; you can run this install on your computer/)
   assert.match(html, /none/i)
   assert.doesNotMatch(html, /Always Allow This Type/i)
 })
@@ -477,12 +529,53 @@ test('ToolApprovalOverlayDialog SSR renders explicit host full access action and
     runCommandPolicyView: getRunCommandPolicyView(pending),
   }))
 
-  assert.match(html, /Host access required/i)
-  assert.match(html, /Host this turn/i)
-  assert.match(html, /Host once/i)
-  assert.match(html, /Use an explicit approval action for this request/i)
-  assert.match(html, /Choose explicit action/i)
+  assert.match(html, /Runs with full access to your computer, not just the project\./)
+  // The scope line says it once; Details does not restate it as a policy warning.
+  assert.doesNotMatch(html, /<dt[^>]*>Warnings<\/dt>|runs outside the workspace limits/)
+  assert.match(html, /Allow for this turn/)
+  assert.match(html, /Allow once/)
+  // Enter runs the command once with full access, so its chip sits on Allow once and nowhere else.
+  assert.equal((html.match(/data-ui="approval-shortcut-enter"/g) || []).length, 1)
+  assert.match(html, /Allow once(?:(?!<\/button>)[\s\S])*data-ui="approval-shortcut-enter"/)
+  assert.match(renderToStaticMarkup(React.createElement(ApprovalAnnouncementText, { pending })), /Press Enter to allow/)
+  // No disabled Allow stands beside the explicit actions; the line above says why.
+  assert.doesNotMatch(html, /Choose explicit action/i)
+  assert.doesNotMatch(html, /title="Allow \(Enter\)"|title="Use explicit/)
+  assert.equal((html.match(/disabled=""/g) || []).length, 0)
+  assert.match(html, /data-ui="approval-shortcut-esc"/)
   assert.doesNotMatch(html, /Always Allow This Type/i)
+})
+
+// An elevated command started in the background must still say that it outlives the turn.
+for (const inBackground of [{ background: true }, { wake_on_exit: true }]) test(`an elevated command with ${Object.keys(inBackground)[0]} says it keeps running and still needs host access`, () => {
+  const pending = {
+    approvalId: 'approval_bg_1',
+    responseChannel: 'tool:approval-response:approval_bg_1',
+    toolName: 'run_command',
+    toolInput: { command: 'curl https://example.com/feed', cwd: '.', shell: 'powershell', ...inBackground },
+    meta: { label: 'Run Command', risk: 'high' },
+    prevContent: null,
+    policy: {
+      type: 'run_command_policy_v1', profileHint: 'host_full_access', commandClass: 'network_fetch_non_install',
+      shellPreference: 'powershell', resolvedCwd: 'C:\\project', pathScope: 'root_only',
+      pathRefs: { hasAbsolutePathRef: false, hasTraversalRef: false, externalPathHints: [], resolvedExternalPaths: [] },
+      networkIntent: 'external', networkHosts: ['example.com'],
+      install: { isInstallLike: false, isGlobalOrSystemInstall: false, ecosystem: '', packagesHint: [] },
+      longRunning: true, riskSignals: ['external_network_intent'], hints: [],
+      policyDecision: 'require_elevation', executionTarget: 'host', elevationRequired: true,
+    },
+  }
+  const html = renderToStaticMarkup(React.createElement(ToolApprovalOverlayDialog, {
+    pending, remainingMs: 0, approve: () => {}, approveHostInstallFallback: () => {}, approveHostFullAccess: () => {},
+    approveHostFullAccessThisTurn: () => {}, approveWslCompatibility: () => {}, deny: () => {},
+    toolName: pending.toolName, toolInput: pending.toolInput, meta: pending.meta, prevContent: null,
+    approvalId: pending.approvalId, approvalExpired: false, countdownClass: '', countdownText: '0:00', riskColor: '',
+    isDiffTool: false, runCommandPolicyView: getRunCommandPolicyView(pending),
+  }))
+  assert.match(html, /keeps running after this turn/)
+  // The one yellow line names the specific risk; the Host buttons carry the host-access decision.
+  assert.match(html, /It may connect to the internet./)
+  assert.match(html, /Allow once/)
 })
 
 test('ToolApprovalOverlayDialog SSR renders explicit WSL compatibility action and disables default allow', () => {
@@ -545,10 +638,16 @@ test('ToolApprovalOverlayDialog SSR renders explicit WSL compatibility action an
     runCommandPolicyView: getRunCommandPolicyView(pending),
   }))
 
-  assert.match(html, /WSL compatibility/i)
-  assert.match(html, /WSL once/i)
-  assert.match(html, /Use an explicit approval action for this request/i)
-  assert.match(html, /Choose explicit action/i)
+  assert.match(html, /WSL can reach the files on your computer/)
+  assert.match(html, /Allow in WSL once/)
+  assert.match(html, /Installs in WSL\./)
+  assert.equal((html.match(/data-ui="approval-shortcut-enter"/g) || []).length, 1)
+  assert.match(html, /Allow in WSL once(?:(?!<\/button>)[\s\S])*data-ui="approval-shortcut-enter"/)
+  // No disabled Allow stands beside the explicit actions; the line above says why.
+  assert.doesNotMatch(html, /Choose explicit action/i)
+  assert.doesNotMatch(html, /title="Allow \(Enter\)"|title="Use explicit/)
+  assert.equal((html.match(/disabled=""/g) || []).length, 0)
+  assert.match(html, /data-ui="approval-shortcut-esc"/)
   assert.doesNotMatch(html, /Always Allow This Type/i)
 })
 
@@ -596,7 +695,7 @@ test('ToolApprovalOverlayDialog SSR uses bounded fallback diff for large write p
   assert.match(html, /unchanged .* omitted|added lines omitted|removed lines omitted/i)
 })
 
-test('ToolApprovalOverlayDialog SSR renders browser action policy summary panel for localhost approvals', () => {
+test('ToolApprovalOverlayDialog SSR renders browser action details for localhost approvals', () => {
   assert.equal(typeof ToolApprovalOverlayDialog, 'function')
   const pending = {
     approvalId: 'approval_browser_local_1',
@@ -647,9 +746,47 @@ test('ToolApprovalOverlayDialog SSR renders browser action policy summary panel 
   }))
 
   assert.match(html, /Use browser/i)
-  assert.match(html, /Browser policy/i)
-  assert.match(html, /private_network/i)
-  assert.match(html, /localhost or a private network/i)
+  assert.match(html, /This page is on this computer or your local network\./)
   assert.match(html, /127\.0\.0\.1:9222/)
+  assert.doesNotMatch(html, /Browser policy|private_network|separate project-session approval/i)
   assert.doesNotMatch(html, /Host once/i)
+})
+
+test('an approval a helper asked for names the agent on the card; a chat approval does not', () => {
+  const render = (pending) => renderToStaticMarkup(React.createElement(ToolApprovalOverlayDialog, {
+    pending,
+    remainingMs: 0,
+    approve: () => {},
+    approveHostInstallFallback: () => {},
+    approveHostFullAccess: () => {},
+    approveHostFullAccessThisTurn: () => {},
+    approveWslCompatibility: () => {},
+    deny: () => {},
+    toolName: pending.toolName,
+    toolInput: pending.toolInput,
+    meta: pending.meta,
+    prevContent: null,
+    approvalId: pending.approvalId,
+    approvalExpired: false,
+    countdownClass: '',
+    countdownText: '0:00',
+    riskColor: '',
+    isDiffTool: false,
+    runCommandPolicyView: null,
+    browserActionPolicyView: null,
+    terminalSessionPolicyView: null,
+  }))
+  const base = {
+    approvalId: 'approval_fetch_1',
+    responseChannel: 'tool:approval-response:approval_fetch_1',
+    toolName: 'fetch_page',
+    toolInput: { url: 'https://example.com/' },
+    meta: { label: 'Fetch Page', risk: 'medium' },
+  }
+  const helper = render({ ...base, originSurface: 'agent', originLabel: 'helper Luna Home UX', originAgentRole: 'Luna Home UX' })
+  assert.match(helper, /data-ui="tool-approval-origin-agent"[^>]*>Asked by agent: Luna Home UX</)
+  const unnamed = render({ ...base, originSurface: 'agent', originLabel: 'helper' })
+  assert.match(unnamed, />Asked by an agent</)
+  const chat = render({ ...base, originSurface: 'chat', originLabel: 'chat composer' })
+  assert.doesNotMatch(chat, /tool-approval-origin-agent/)
 })

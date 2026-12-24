@@ -22,17 +22,6 @@ test('mergeReasoningChunks inserts paragraph breaks at phase boundaries within a
   assert.doesNotMatch(merged, /calculator\.Reviewing/)
 })
 
-test('mergeReasoningChunks soft-joins mid-clause phase boundaries with a space', () => {
-  const merged = mergeReasoningChunks([
-    'Fixing messy logic in',
-    REASONING_PHASE_BOUNDARY,
-    'Running tests and verifying results.',
-  ])
-  assert.equal(merged, 'Fixing messy logic in Running tests and verifying results.')
-  assert.doesNotMatch(merged, /inRunning/)
-  assert.doesNotMatch(merged, /\n\n/)
-})
-
 test('mergeReasoningChunks keeps space-only joins inside the same thinking phase', () => {
   const merged = mergeReasoningChunks(['Checking', ' the command'])
   assert.equal(merged, 'Checking the command')
@@ -102,6 +91,30 @@ test('normalizeReasoningPreview preserves intentional paragraph breaks', () => {
   const input = 'Phase one ends here.\n\n- concrete step one\n- concrete step two'
   const normalized = normalizeReasoningPreview(input)
   assert.match(normalized, /Phase one ends here\.\n\n- concrete step one/)
+})
+
+test('normalizeReasoningPreview keeps dotted names in code whole and still spaces streamed prose', () => {
+  assert.equal(
+    normalizeReasoningPreview('The event is `tool.completed`, from `React.Component`.Next I check `a.b?.c` and `run!Now`.'),
+    'The event is `tool.completed`, from `React.Component`. Next I check `a.b?.c` and `run!Now`.',
+  )
+  const fenced = normalizeReasoningPreview('Checking the handler.Then\n\n```js\nemit(\'tool.completed\')\nclass A extends React.Component {}\n```')
+  assert.match(fenced, /handler\. Then/)
+  assert.match(fenced, /emit\('tool\.completed'\)\nclass A extends React\.Component \{\}/)
+  assert.equal(normalizeReasoningPreview('Tests pass.Now the build.Done!Next step'), 'Tests pass. Now the build. Done! Next step')
+})
+
+test('normalizeReasoningPreview leaves code and URLs as written by its later repairs', () => {
+  const same = (input) => assert.equal(normalizeReasoningPreview(input), input)
+  same('Checking `re.replace(x, "$&")` next.')
+  same('Checking `echo $$` next.')
+  same("Checking `awk $'bar` then more prose here.")
+  same('Checking `"**/*.ts"` in config.')
+  same('```py\na = 2 ** 3\nb = 4 ** 5\n```')
+  same('Diff:\n\n```diff\n---\n+++ b\n```')
+  same('See https://example.com/tool.completed now.')
+  same('Open https://x.com/`a` now.')
+  assert.equal(normalizeReasoningPreview('A ``tool.`x`.completed`` span.'), 'A `` tool.`x`.completed `` span.')
 })
 
 test('normalizeReasoningPreview preserves provider paragraph boundaries', () => {
@@ -188,7 +201,7 @@ test('canonical reducer merges phased reasoning chunks into one commentary row w
       reasoningRole: 'commentary',
       detail: 'Adding scientific functions to upgrade the calculator.',
       emittedAt: 100,
-      providerId: 'cursor',
+      providerId: 'openai',
     },
     {
       kind: 'reasoning_chunk',
@@ -198,7 +211,7 @@ test('canonical reducer merges phased reasoning chunks into one commentary row w
       reasoningRole: 'commentary',
       detail: REASONING_PHASE_BOUNDARY,
       emittedAt: 110,
-      providerId: 'cursor',
+      providerId: 'openai',
     },
     {
       kind: 'reasoning_chunk',
@@ -208,7 +221,7 @@ test('canonical reducer merges phased reasoning chunks into one commentary row w
       reasoningRole: 'commentary',
       detail: 'Reviewing the existing calculator code.',
       emittedAt: 120,
-      providerId: 'cursor',
+      providerId: 'openai',
     },
   ]
   for (const event of events) {
@@ -219,71 +232,53 @@ test('canonical reducer merges phased reasoning chunks into one commentary row w
   assert.match(String(reasoning?.detail || ''), /calculator\.\n\nReviewing/)
 })
 
-test('cursor hydration without assistantMessageId keeps thinking visible after reload', () => {
+test('hydration without assistantMessageId keeps thinking visible after reload', () => {
   const mapped = mapTimelineFromPersistedEvents([{
     eventId: 1,
     kind: 'execution_reasoning_chunk',
-    turnId: 'turn-cursor',
+    turnId: 'turn-reload',
     content: 'Checking the existing calculator implementation.',
     createdAt: 100,
     meta: {
       threadId: 'thread-1',
-      turnId: 'turn-cursor',
-      providerId: 'cursor',
+      turnId: 'turn-reload',
+      providerId: 'openai',
       emittedAt: 100,
     },
   }, {
     eventId: 2,
     kind: 'execution_reasoning_chunk',
-    turnId: 'turn-cursor',
+    turnId: 'turn-reload',
     content: REASONING_PHASE_BOUNDARY,
     createdAt: 110,
     meta: {
       threadId: 'thread-1',
-      turnId: 'turn-cursor',
-      providerId: 'cursor',
+      turnId: 'turn-reload',
+      providerId: 'openai',
       emittedAt: 110,
     },
   }, {
     eventId: 3,
     kind: 'execution_reasoning_chunk',
-    turnId: 'turn-cursor',
+    turnId: 'turn-reload',
     content: 'Reviewing the existing calculator code.',
     createdAt: 120,
     meta: {
       threadId: 'thread-1',
-      turnId: 'turn-cursor',
-      providerId: 'cursor',
+      turnId: 'turn-reload',
+      providerId: 'openai',
       emittedAt: 120,
     },
   }])
 
-  const turn = mapped.liveExecution.turnsById['turn-cursor']
-  const profile = resolveExecutionCapabilityProfile({ family: 'cursor' })
+  const turn = mapped.liveExecution.turnsById['turn-reload']
+  const profile = resolveExecutionCapabilityProfile({ family: 'openai_account' })
   const items = buildExecutionStreamItems(turn, profile)
   assert.equal(items.some((item) => item.kind === 'reasoning' && item.label.includes('Checking the existing calculator')), true)
   assert.match(
-    turn.reasoningById['execution_reasoning:turn-cursor']?.detail || '',
+    turn.reasoningById['execution_reasoning:turn-reload']?.detail || '',
     /calculator implementation\.\n\nReviewing/,
   )
-})
-
-test('cursor capability profile still hides execution commentary rows', () => {
-  const profile = resolveExecutionCapabilityProfile({ family: 'cursor' })
-  const turn = {
-    status: 'done',
-    itemOrder: ['reasoning:execution_commentary:turn-1'],
-    reasoningById: {
-      'execution_commentary:turn-1': {
-        id: 'execution_commentary:turn-1',
-        role: 'commentary',
-        detail: 'Final answer duplicate',
-      },
-    },
-    sessionsById: {},
-  }
-  const items = buildExecutionStreamItems(turn, profile)
-  assert.equal(items.length, 0)
 })
 
 test('normalizeReasoningPreview escapes quoted markdown emphasis markers', () => {

@@ -43,13 +43,6 @@ const BASE = {
     baseRevision: 'sha256:base-a',
     expiresAt: 1_752_600_100_000,
   },
-  budgetLease: {
-    leaseId: 'budget_lease_01',
-    tokenLimit: 10_000,
-    costLimitUsd: 1,
-    toolCallLimit: 20,
-    expiresAt: 1_752_600_100_000,
-  },
   providerRoute: {
     adapterId: 'addom-managed',
     providerId: 'openrouter',

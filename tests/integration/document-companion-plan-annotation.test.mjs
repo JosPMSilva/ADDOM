@@ -138,7 +138,9 @@ test('managed plan Markdown exposes semantic annotation actions without changing
   assert.match(html, /data-plan-block-kind="paragraph"/)
   assert.match(html, /data-plan-annotation-staged="true"/)
   assert.match(html, /data-plan-annotation-action="true"/)
-  assert.match(html, />Annotate change<\/button>/)
+  // An icon button in the block's own strip, named by its label, so no text pill covers the line above.
+  assert.match(html, /aria-label="Annotate change"/)
+  assert.doesNotMatch(html, />Annotate change<\/button>/)
   assert.match(html, />Preserve this paragraph\./)
 })
 
@@ -175,4 +177,35 @@ test('managed plan inline-code file paths remain code-styled and clickable', () 
   assert.match(html, /data-chat-file-reference="true"/)
   assert.match(html, /final-answer-inline-code/)
   assert.match(html, />hardware_info\.py<\/a>/)
+})
+
+test('percent-encoded non-ASCII GFM footnote links render as anchors and stable markdown components read context options', async () => {
+  const { FinalAnswerMarkdownOptionsContext } = await ssrLoadRendererModule(
+    '/components/chat/final-document/final-answer-markdown-options-context.mjs',
+  )
+  const first = createMarkdownComponents()
+  const second = createMarkdownComponents()
+  assert.equal(first, second, 'context-driven markdown components keep stable object and function identities')
+  const html = renderToStaticMarkup(
+    React.createElement(
+      FinalAnswerMarkdownOptionsContext.Provider,
+      { value: { footnoteLabelId: 'addom-msg-footnote-label', currentFilePath: 'docs/plan.md' } },
+      React.createElement(
+        'div',
+        null,
+        React.createElement(first.a, {
+          href: '#addom-msg-fn-caf%C3%A9',
+          'data-footnote-ref': '',
+          children: '1',
+        }),
+        React.createElement(first.img, {
+          src: 'https://example.invalid/blocked.png',
+          alt: 'Architecture diagram',
+        }),
+      ),
+    ),
+  )
+  assert.match(html, /<a href="#addom-msg-fn-caf%C3%A9"[^>]*aria-describedby="addom-msg-footnote-label"/)
+  assert.doesNotMatch(html, /<img\b/, 'external http(s) image renders alt fallback instead of CSP-blocked img')
+  assert.match(html, />Architecture diagram<\/span>/)
 })

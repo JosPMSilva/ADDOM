@@ -89,7 +89,7 @@ test('the live view model keeps a streaming assistant at its persisted turn anch
     },
   ]
 
-  const view = buildChatTimelineViewModel(timeline, { visibleCount: 20 })
+  const view = buildChatTimelineViewModel(timeline)
 
   assert.deepEqual(view.timelineBlocks.map((block) => (
     block.kind === 'runbook'

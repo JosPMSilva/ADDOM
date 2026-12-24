@@ -16,6 +16,12 @@ function SettingsPanelContent({
   const detailTriggerRef = React.useRef(null)
   const detailTriggerKeyRef = React.useRef('')
   const shouldRestoreDetailFocusRef = React.useRef(false)
+  const pageScrollRef = React.useRef(null)
+
+  // All pages share one scroll area, so each new page starts at its top.
+  React.useLayoutEffect(() => {
+    if (pageScrollRef.current) pageScrollRef.current.scrollTop = 0
+  }, [activeCategory?.id])
 
   React.useEffect(() => {
     setDetailViewId('')
@@ -59,7 +65,7 @@ function SettingsPanelContent({
   return (
     <div className="min-h-0 flex-1 overflow-hidden">
       <div className="grid h-full grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[12rem_minmax(0,1fr)] lg:grid-rows-1">
-        <div className="min-h-0 overflow-x-auto border-b border-surface-border/60 px-3 py-2 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-2.5 lg:py-3">
+        <div data-surface-region="sidebar" className="min-h-0 overflow-x-auto border-b border-divider bg-surface px-3 py-2 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-2.5 lg:py-3">
           <SettingsNavTree
             groups={groups}
             categoriesById={categoriesById}
@@ -68,17 +74,15 @@ function SettingsPanelContent({
           />
         </div>
 
-        <div className="min-h-0 overflow-y-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+        {/* The scrollbar space is always kept, so the page does not shift sideways when it starts to scroll. */}
+        <div ref={pageScrollRef} className="min-h-0 overflow-y-auto [scrollbar-gutter:stable] px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
           {activeDetailView ? activeDetailView.render({ closeDetailView }) : null}
           {activeCategory ? (
-            <div className="mx-auto max-w-[52rem]" hidden={Boolean(activeDetailView)}>
-              <div className="pb-5">
-                <h3 className="text-base font-semibold text-text-primary">
+            <div className="mx-auto max-w-[46rem]" hidden={Boolean(activeDetailView)}>
+              <div className="pb-6">
+                <h3 className="text-[18px] font-semibold leading-7 text-text-primary">
                   {activeCategory.label}
                 </h3>
-                {activeCategory.description ? (
-                  <p className="mt-1 text-xs leading-5 text-text-secondary">{activeCategory.description}</p>
-                ) : null}
               </div>
 
               <div className="pb-10">
@@ -93,6 +97,8 @@ function SettingsPanelContent({
                       renderContent={section.render}
                       openDetailView={openDetailView}
                       showHeading={activeSections.length > 1}
+                      plain={section.plain === true}
+                      note={typeof section.renderNote === 'function' ? section.renderNote() : null}
                     />
                   )
                 })}

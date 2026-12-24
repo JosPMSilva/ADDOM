@@ -8,8 +8,8 @@ import {
 function createDb(rows = []) {
   return {
     prepare(sql) {
-      assert.match(sql, /ROW_NUMBER\(\) OVER/i)
-      return { all: () => rows }
+      if (/ROW_NUMBER\(\) OVER/i.test(sql)) return { all: () => rows }
+      return { get: (threadId, turnId) => rows.find((row) => row.thread_id === threadId && row.turn_id === turnId) }
     },
   }
 }
@@ -42,6 +42,8 @@ test('reconciles unfinished turns once and preserves terminal turns', async () =
       role: 'system',
       content: 'The app closed before this turn completed.',
       meta: {
+        threadId: 'thread-1',
+        turnId: 'turn-1',
         status: 'interrupted',
         reason: 'application_restart_recovery',
       },
@@ -68,11 +70,34 @@ test('reconciles unfinished turns once and preserves terminal turns', async () =
   assert.equal(appended.length, 1)
 })
 
-test('skips only matching API-key background jobs that can resume after restart', async () => {
+test('last activity is queried only for turns that actually need interruption', async () => {
+  const reads = []
+  const result = await reconcileInterruptedWorkspaceTurns({
+    db: {
+      prepare(sql) {
+        if (/ROW_NUMBER\(\) OVER/i.test(sql)) {
+          assert.doesNotMatch(sql, /last_activity_at/)
+          return { all: () => [
+            { project_id: 'project', thread_id: 'thread', turn_id: 'complete', kind: 'turn_completed' },
+            { project_id: 'project', thread_id: 'thread', turn_id: 'background', kind: 'turn_started' },
+            { project_id: 'project', thread_id: 'thread', turn_id: 'active', kind: 'turn_started', started_at: 10 },
+          ] }
+        }
+        return { get: (...args) => { reads.push(args); return { last_activity_at: 20 } } }
+      },
+    },
+    listRecoverableJobs: () => [{ projectId: 'project', threadId: 'thread', remoteResponseId: 'response', resultSummary: { turnId: 'background' } }],
+    appendEvent: (_threadId, event) => assert.equal(event.meta.durationMs, 10),
+  })
+  assert.equal(result.interrupted, 1)
+  assert.deepEqual(reads, [['thread', 'active', 'project', 'thread', 'active']])
+})
+
+test('skips only turns with a matching background job that can resume after restart', async () => {
   const appended = []
   const rows = [
     { project_id: 'project-1', thread_id: 'thread-1', turn_id: 'turn-api', kind: 'turn_started' },
-    { project_id: 'project-1', thread_id: 'thread-1', turn_id: 'turn-account', kind: 'turn_started' },
+    { project_id: 'project-1', thread_id: 'thread-1', turn_id: 'turn-without-job', kind: 'turn_started' },
   ]
 
   const result = await reconcileInterruptedWorkspaceTurns({
@@ -86,13 +111,6 @@ test('skips only matching API-key background jobs that can resume after restart'
         transportMode: 'responses_background',
         resultSummary: { turnId: 'turn-api', runtimeAuthMethod: 'api_key' },
       },
-      {
-        projectId: 'project-1',
-        threadId: 'thread-1',
-        remoteResponseId: 'resp_account',
-        transportMode: 'codex_app_server_chatgpt_background',
-        resultSummary: { turnId: 'turn-account', runtimeAuthMethod: 'account' },
-      },
     ],
     now: () => 42,
   })
@@ -104,7 +122,7 @@ test('skips only matching API-key background jobs that can resume after restart'
     alreadyTerminal: 0,
   })
   assert.equal(appended.length, 1)
-  assert.equal(appended[0].event.turnId, 'turn-account')
+  assert.equal(appended[0].event.turnId, 'turn-without-job')
 })
 
 test('requires an exact project, thread, and turn match before skipping recovery', async () => {
@@ -126,4 +144,33 @@ test('requires an exact project, thread, and turn match before skipping recovery
   assert.equal(result.interrupted, 1)
   assert.equal(result.skippedRecoverable, 0)
   assert.equal(appended.length, 1)
+})
+
+test('reads how one stored turn ended from its newest lifecycle row', async () => {
+  const { DatabaseSync } = await import('node:sqlite')
+  const { readTurnEnding } = await import('../../src/main/workspace/workspace-turn-recovery.mjs')
+  const db = new DatabaseSync(':memory:')
+  db.exec(`CREATE TABLE chat_events (event_id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id TEXT, turn_id TEXT,
+    kind TEXT, semantic_kind TEXT, lifecycle TEXT)`)
+  const add = (turnId, kind, semanticKind = '', lifecycle = '') => db.prepare(
+    'INSERT INTO chat_events (thread_id, turn_id, kind, semantic_kind, lifecycle) VALUES (?, ?, ?, ?, ?)',
+  ).run('thread-1', turnId, kind, semanticKind, lifecycle)
+  add('running', 'turn_started')
+  add('running', 'tool_result')
+  add('done', 'turn_started')
+  add('done', 'turn_state', 'turn_state', 'completed')
+  add('stopped', 'turn_started')
+  add('stopped', 'turn_cancelled')
+  add('closed', 'turn_started')
+  add('closed', 'turn_interrupted')
+  try {
+    assert.equal(readTurnEnding(db, 'thread-1', 'running'), '')
+    assert.equal(readTurnEnding(db, 'thread-1', 'done'), 'completed')
+    assert.equal(readTurnEnding(db, 'thread-1', 'stopped'), 'cancelled')
+    assert.equal(readTurnEnding(db, 'thread-1', 'closed'), 'interrupted')
+    assert.equal(readTurnEnding(db, 'thread-1', 'unknown'), '')
+    assert.equal(readTurnEnding(db, 'thread-2', 'done'), '')
+  } finally {
+    db.close()
+  }
 })

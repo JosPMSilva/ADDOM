@@ -1,3 +1,4 @@
+import './renderer-locales-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -36,6 +37,20 @@ function findSuspiciousMojibake(text = '') {
   return issues
 }
 
+test('initial language follows the OS and updates the document language when changed', async () => {
+  const previousDocument = globalThis.document
+  globalThis.document = { documentElement: { lang: 'en' } }
+  try {
+    await initializeRendererI18n({ language: 'pt-PT', languages: ['pt-PT'] })
+    assert.equal(rendererI18n.language, 'pt-BR')
+    assert.equal(document.documentElement.lang, 'pt-BR')
+    await initializeRendererI18n({ uiLocale: 'ja' })
+    assert.equal(document.documentElement.lang, 'ja')
+    await initializeRendererI18n({ uiLocale: 'system', language: 'sv-SE', languages: ['sv-SE'] })
+    assert.equal(document.documentElement.lang, 'en')
+  } finally { globalThis.document = previousDocument }
+})
+
 test('renderer i18n initializes with shipped renderer locale resources', async () => {
   const instance = await initializeRendererI18n({
     uiLocale: 'es',
@@ -62,10 +77,10 @@ test('renderer i18n initializes with shipped renderer locale resources', async (
   assert.equal(rendererI18n.hasResourceBundle('en-XA', 'core'), true)
   assert.equal(rendererI18n.t('app.confirmDialog.confirm', { ns: 'core' }), 'Confirmar')
   assert.equal(rendererI18n.t('settings:blocks.executionMode.mode.ask'), 'Ask')
-  assert.equal(rendererI18n.t('core:backgroundJobs.title'), 'Background Jobs')
+  assert.equal(rendererI18n.t('core:backgroundJobs.title'), 'Comandos')
   assert.match(
     rendererI18n.t('settings:blocks.language.systemDefaultDescription'),
-    /\bBackend\b/,
+    /respuestas del asistente dependen de tu solicitud/,
   )
   assert.equal(rendererI18n.t('core:chat.planDirection.create'), 'Crear plan')
   assert.equal(rendererI18n.exists('core:chat.planInteraction.implementPlan'), false)
@@ -75,7 +90,7 @@ test('renderer i18n initializes with shipped renderer locale resources', async (
   )
   assert.match(
     rendererI18n.t('settings:blocks.moaAgents.description'),
-    /\bagent roles\b/i,
+    /\bagentes.*roles guardados.*opcionales\b/i,
   )
 })
 
@@ -109,14 +124,22 @@ test('renderer i18n supports both ICU messages and brace-style placeholders in r
   )
 
   assert.equal(
-    rendererI18n.t('core:memoryPanel.visibleCount.nodeOther', { count: 7 }),
-    '7 nodes',
+    rendererI18n.t('core:memoryPanel.visibleCount.eventOther', { count: 7 }),
+    '7 events',
   )
 
   assert.equal(
     rendererI18n.t('core:projectEntry.recentProjects.projectCount', { count: 2 }),
     '2 projects',
   )
+  for (const [locale, expected] of [
+    ['pl', ['1 zdarzenie', '2 zdarzenia', '5 zdarzeń', '21 zdarzeń']],
+    ['uk', ['1 подія', '2 події', '5 подій', '21 подія']],
+  ]) {
+    for (const [index, count] of [1, 2, 5, 21].entries()) {
+      assert.equal(rendererI18n.t('core:memoryPanel.visibleCount.eventOther', { lng: locale, count }), expected[index])
+    }
+  }
 })
 
 test('renderer i18n keeps canonical English scoped to product terms instead of leaking into localized composer and terminal labels', async () => {
@@ -151,40 +174,10 @@ test('renderer i18n keeps canonical English scoped to product terms instead of l
       /\bAsk\b/,
     )
     assert.doesNotMatch(
-      rendererI18n.t('core:terminal.dock.browser.actions.saveToThreadMemory', { lng: locale }),
-      /\bmemory\b/i,
-    )
-    assert.doesNotMatch(
-      rendererI18n.t('core:terminal.dock.browser.actions.saveToProjectMemory', { lng: locale }),
-      /\bmemory\b/i,
-    )
-    assert.doesNotMatch(
-      rendererI18n.t('core:terminal.dock.browser.actions.threadMemory', { lng: locale }),
-      /\bmemory\b/i,
-    )
-    assert.doesNotMatch(
-      rendererI18n.t('core:chat.planRequests.label.memoryReview', { lng: locale }),
-      /\bMemory\b/,
-    )
-    assert.doesNotMatch(
-      rendererI18n.t('core:terminal.dock.browser.actions.saveSnapshotToMemory', {
-        lng: locale,
-      }),
-      /\bMemory\b/,
-    )
-    assert.doesNotMatch(
       rendererI18n.t('core:commandPalette.commands.memory.openPanel.title', {
         lng: locale,
       }),
       /\bMemory\b/,
-    )
-    assert.doesNotMatch(
-      rendererI18n.t('settings:shell.badges.globalMemoryContextOn', { lng: locale }),
-      /\bmemory\b/i,
-    )
-    assert.doesNotMatch(
-      rendererI18n.t('settings:shell.badges.globalMemoryContextOff', { lng: locale }),
-      /\bmemory\b/i,
     )
     assert.doesNotMatch(
       rendererI18n.t('settings:blocks.commandSafety.description', { lng: locale }),
@@ -199,20 +192,12 @@ test('renderer i18n keeps canonical English scoped to product terms instead of l
       /\bthread\b/i,
     )
     assert.doesNotMatch(
-      rendererI18n.t('settings:blocks.dataReset.exportCurrentThread', { lng: locale }),
-      /\bThread\b/,
-    )
-    assert.doesNotMatch(
       rendererI18n.t('core:terminal.globalIndicator.threadCount', {
         lng: locale,
         count: 2,
         suffix: 's',
       }),
       /\bthread\b/i,
-    )
-    assert.doesNotMatch(
-      rendererI18n.t('settings:sections.general.terminal.summary', { lng: locale }),
-      /Persist terminal font/i,
     )
     assert.doesNotMatch(
       rendererI18n.t('settings:blocks.terminal.fontSizeLabel', { lng: locale }),
@@ -234,7 +219,7 @@ test('renderer i18n keeps canonical English scoped to product terms instead of l
 
   assert.equal(
     rendererI18n.t('core:terminal.dock.state.userTakeover', { lng: 'pt-BR' }),
-    'Usuário no controle',
+    'Você está no controle',
   )
   assert.equal(
     rendererI18n.t('core:terminal.dock.state.aiControlling', { lng: 'pt-BR' }),
@@ -245,20 +230,12 @@ test('renderer i18n keeps canonical English scoped to product terms instead of l
     'Devolver o controle à IA',
   )
   assert.equal(
-    rendererI18n.t('settings:shell.badges.typographyScale', { lng: 'en', percent: 125 }),
-    'text 125%',
-  )
-  assert.equal(
     rendererI18n.t('settings:blocks.uiScaling.chatTypographyScale', { lng: 'en' }),
-    'Text scale',
-  )
-  assert.doesNotMatch(
-    rendererI18n.t('settings:sections.general.uiScaling.summary', { lng: 'en' }),
-    /typography/i,
+    'Text size',
   )
   assert.equal(
     rendererI18n.t('settings:blocks.uiScaling.chatTypographyScale', { lng: 'pt-BR' }),
-    'Escala de texto',
+    'Tamanho do texto',
   )
 })
 
@@ -302,4 +279,14 @@ test('renderer locale catalogs and composer status copy stay free of mojibake ma
   }
 
   assert.deepEqual(failures, [])
+})
+
+test('in dev, the locale files a hot update swaps follow the order of the resources they replace', async () => {
+  const { RENDERER_I18N_LOCALES, RENDERER_I18N_RESOURCES, RENDERER_I18N_NAMESPACES } = await import('../../src/renderer/i18n/index.mjs')
+  const source = fs.readFileSync(new URL('../../src/renderer/i18n/index.mjs', import.meta.url), 'utf8')
+  const accepted = [...source.slice(source.indexOf('import.meta.hot.accept([')).matchAll(/'(\.\/locales\/[^']+\.json)'/g)].map((match) => match[1])
+  const slots = RENDERER_I18N_LOCALES.flatMap((locale) => RENDERER_I18N_NAMESPACES.map((namespace) => `./locales/${locale}/${namespace}.json`))
+  assert.deepEqual(accepted, slots)
+  // The swap writes into the namespace objects, so they are not frozen.
+  assert.equal(Object.isFrozen(RENDERER_I18N_RESOURCES.en.core), false)
 })

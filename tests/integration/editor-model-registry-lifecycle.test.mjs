@@ -2,6 +2,8 @@ import test, { beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 
 import useEditorStore from '../../src/renderer/store/useEditorStore.js'
+import { getModelRegistryEntry } from '../../src/renderer/store/editor-model-registry.js'
+import { reconcileOpenEditorFiles } from '../../src/renderer/components/editor/editor-disk-reconciliation.mjs'
 
 const originalWindow = global.window
 
@@ -78,7 +80,7 @@ test('reopening the same workspace file reuses one stable model registry entry',
   assert.equal(secondOpen.tabId, firstOpen.tabId)
   assert.equal(readCount, 1)
   assert.equal(useEditorStore.getState().tabs.length, 1)
-  assert.equal(useEditorStore.getState().getTabModel(firstOpen.tabId), fakeModel)
+  assert.equal(getModelRegistryEntry(firstOpen.modelUri)?.model, fakeModel)
 
   const registrySnapshot = useEditorStore.getState().getModelRegistrySnapshot()
   assert.equal(registrySnapshot.length, 1)
@@ -463,6 +465,35 @@ test('external file changes reload clean models and flag dirty models without ov
   assert.equal(dirtyTab.externalChangedSource, 'watcher')
 })
 
+test('reconciling dirty tabs only flags content changed on disk', async () => {
+  let diskContent = 'original content\n'
+  global.window = {
+    addom: {
+      file: {
+        readFile: async () => ({ ok: true, content: diskContent }),
+      },
+    },
+  }
+
+  const projectFolder = 'C:/Users/example/Documents/ADDOM'
+  const opened = await useEditorStore.getState().openFile(projectFolder, 'src/dirty.js')
+  useEditorStore.getState().updateContent(opened.tabId, 'unsaved edits\n')
+
+  await reconcileOpenEditorFiles(projectFolder, useEditorStore.getState())
+  const unchangedTab = useEditorStore.getState().getTabSnapshot(opened.tabId)
+  assert.equal(unchangedTab.content, 'unsaved edits\n')
+  assert.equal(unchangedTab.dirty, true)
+  assert.equal(unchangedTab.externalChanged, false)
+
+  diskContent = 'external edits\n'
+  await reconcileOpenEditorFiles(projectFolder, useEditorStore.getState())
+  const changedTab = useEditorStore.getState().getTabSnapshot(opened.tabId)
+  assert.equal(changedTab.content, 'unsaved edits\n')
+  assert.equal(changedTab.dirty, true)
+  assert.equal(changedTab.externalChanged, true)
+  assert.equal(changedTab.externalChangedSource, 'disk-refresh')
+})
+
 test('closeTab blocks dirty tabs until the caller explicitly forces close', async () => {
   global.window = {
     addom: {
@@ -538,7 +569,7 @@ test('openFile retries transient read failures on an existing error tab', async 
   assert.equal(recoveredTab.content, 'export const recovered = true\n')
 })
 
-test('getTabsSnapshot keeps tab-list snapshots metadata-only while preserving dirty state', async () => {
+test('editor tabs keep metadata and dirty state without storing file contents', async () => {
   global.window = {
     addom: {
       file: {
@@ -566,12 +597,12 @@ test('getTabsSnapshot keeps tab-list snapshots metadata-only while preserving di
   )
   useEditorStore.getState().updateContent(secondOpen.tabId, '// changed\n')
 
-  const tabSnapshots = useEditorStore.getState().getTabsSnapshot()
-  assert.equal(tabSnapshots.length, 2)
-  assert.equal('content' in tabSnapshots[0], false)
-  assert.equal('savedContent' in tabSnapshots[0], false)
-  assert.equal(tabSnapshots.find((tab) => tab.id === firstOpen.tabId)?.dirty, false)
-  assert.equal(tabSnapshots.find((tab) => tab.id === secondOpen.tabId)?.dirty, true)
+  const tabs = useEditorStore.getState().tabs
+  assert.equal(tabs.length, 2)
+  assert.equal('content' in tabs[0], false)
+  assert.equal('savedContent' in tabs[0], false)
+  assert.equal(tabs.find((tab) => tab.id === firstOpen.tabId)?.dirty, false)
+  assert.equal(tabs.find((tab) => tab.id === secondOpen.tabId)?.dirty, true)
 })
 
 test('setTabServiceState ignores equivalent service-state writes', async () => {
@@ -644,14 +675,14 @@ test('closing and reopening a tab does not retain stale language-service state a
       providers: [{ id: 'ruff', status: 'healthy', source: 'ruff', root: 'C:/Users/example/Documents/ADDOM', message: 'Ready.' }],
     },
   })
-  assert.equal(useEditorStore.getState().getTabServiceState(firstOpen.tabId)?.capabilities?.formatting?.available, true)
+  assert.equal(useEditorStore.getState().serviceStateByTab[firstOpen.tabId]?.capabilities?.formatting?.available, true)
 
   const closeResult = useEditorStore.getState().closeTab(firstOpen.tabId, { force: true })
   assert.deepEqual(closeResult, {
     ok: true,
     tabId: firstOpen.tabId,
   })
-  assert.equal(useEditorStore.getState().getTabServiceState(firstOpen.tabId), null)
+  assert.equal(useEditorStore.getState().serviceStateByTab[firstOpen.tabId], undefined)
 
   const secondOpen = await useEditorStore.getState().openFile(
     'C:/Users/example/Documents/ADDOM',
@@ -659,5 +690,5 @@ test('closing and reopening a tab does not retain stale language-service state a
   )
   assert.equal(secondOpen.ok, true)
   assert.notEqual(secondOpen.tabId, firstOpen.tabId)
-  assert.equal(useEditorStore.getState().getTabServiceState(secondOpen.tabId), null)
+  assert.equal(useEditorStore.getState().serviceStateByTab[secondOpen.tabId], undefined)
 })

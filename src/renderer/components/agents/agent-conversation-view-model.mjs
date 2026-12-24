@@ -1,4 +1,7 @@
 import { buildCanonicalFinalDocument } from '../../../common/chat/final-document-contract.mjs'
+import { updateThreadSpend } from '../../../common/chat/thread-spend.mjs'
+import { formatLegacyMoaFindingsReport } from '../../../common/moa/moa-display-formatters.mjs'
+import { createAgentReportLabel } from './agent-report-labels.mjs'
 import {
   getRegistryProvider,
   resolveRegistryModel,
@@ -14,7 +17,24 @@ function routeProviderCandidates(providerId = '') {
   return [...new Set([normalized, ROUTE_PROVIDER_ALIASES[normalized]].filter(Boolean))]
 }
 
-export function resolveAgentConversationRoutePresentation({ node = null, providers = [] } = {}) {
+export function resolveAgentDefinitionLabel(node = {}) {
+  return String(node?.metadata?.agentDefinition?.label || node?.roleLabel || node?.taskSummary || node?.label || node?.id || '').trim()
+}
+
+export function resolveAgentConversationSpend(node = {}) {
+  const usage = node?.exclusiveUsage
+  if (!usage || !(usage.totalTokens > 0 || usage.costUsd > 0 || typeof usage.costAvailable === 'boolean')) return null
+  return updateThreadSpend(null, { turnId: node.id || 'agent', usage, providerId: node.providerId,
+    modelId: node.modelId, agentId: node.id, agentLabel: resolveAgentDefinitionLabel(node),
+    costUsd: usage.costUsd, costAvailable: usage.costAvailable, costBasis: usage.costBasis,
+    authMethod: usage.authMethod })
+}
+
+const interpolateDefault = (_key, options = {}) => String(options.defaultValue || '').replace(/\{\{(\w+)\}\}/gu, (match, name) => (
+  options[name] === undefined ? match : String(options[name])
+))
+
+export function resolveAgentConversationRoutePresentation({ node = null, providers = [], t = interpolateDefault } = {}) {
   const providerId = String(node?.providerId || '').trim()
   const modelId = String(node?.modelId || '').trim()
   if (!providerId || !modelId) return null
@@ -34,13 +54,46 @@ export function resolveAgentConversationRoutePresentation({ node = null, provide
     .find(Boolean)?.model || null
   const providerLabel = String(configuredProvider?.name || registryProvider?.name || providerId).trim()
   const modelLabel = String(configuredModel?.label || configuredModel?.name || registryModel?.label || modelId).trim()
+  // provider_default means the role sets no effort, so the route names none.
+  const storedEffort = String(node?.metadata?.agentDefinition?.reasoningEffort || '').trim()
+  const reasoningEffort = storedEffort === 'provider_default' ? '' : storedEffort
+  const reasoningDefaults = { none: 'None', minimal: 'Minimal', low: 'Light', medium: 'Medium', high: 'High', xhigh: 'Extra High', max: 'Max' }
+  // Rows show the bare value ("High") beside the model; the tooltip and the accessible name say
+  // what it is.
+  const effortLabel = reasoningEffort
+    ? t(`core:chat.controlRail.reasoningEffort.${reasoningEffort}`, { defaultValue: reasoningDefaults[reasoningEffort] || reasoningEffort })
+    : ''
+  const reasoningLabel = effortLabel
+    ? t('core:chat.controlRail.reasoningEffort.buttonAriaLabel', { value: effortLabel, defaultValue: 'Reasoning effort: {{value}}' })
+    : ''
 
   return {
     providerId,
     modelId,
     providerLabel,
     modelLabel,
-    label: `${providerLabel} · ${modelLabel}`,
+    logoPath: String(configuredProvider?.logoPath || registryProvider?.logoPath || ''),
+    ...(reasoningEffort ? { reasoningEffort, reasoningLabel, effortLabel } : {}),
+    ...resolveAgentFileScopePresentation(node, t),
+    label: [providerLabel, modelLabel, reasoningLabel].filter(Boolean).join(' · '),
+  }
+}
+
+const FILE_SCOPE_DEFAULTS = Object.freeze({
+  read_only: ['Reads files only', 'This agent can read project files but not change them.'],
+  staged_changes: ['Can propose file changes', 'File changes this agent makes are kept as proposals; nothing is written to your project directly.'],
+})
+
+// What this agent was given for files, as recorded when it started. Older agents and the root
+// thread have no such record, so nothing is shown rather than a guess from the task or role.
+function resolveAgentFileScopePresentation(node = null, t = interpolateDefault) {
+  const fileScope = String(node?.fileScope || '')
+  const defaults = FILE_SCOPE_DEFAULTS[fileScope]
+  if (!defaults) return {}
+  return {
+    fileScope,
+    fileScopeLabel: t(`core:agentConversation.fileScope.${fileScope}.label`, { defaultValue: defaults[0] }),
+    fileScopeDescription: t(`core:agentConversation.fileScope.${fileScope}.description`, { defaultValue: defaults[1] }),
   }
 }
 
@@ -72,11 +125,15 @@ function canonicalParts(message) {
 }
 
 /** Convert only registered durable message parts into the root chat message contract. */
-export function buildAgentConversationTimeline(messages = [], { threadId = '' } = {}) {
+export function buildAgentConversationTimeline(messages = [], { threadId = '', t } = {}) {
+  const label = createAgentReportLabel(t)
   return messages.map((message) => {
     const parts = canonicalParts(message)
-    const text = parts.map((part) => part.text).join('')
     const final = message?.kind === 'final'
+    if (final && parts.length === 1) {
+      parts[0] = { ...parts[0], text: formatLegacyMoaFindingsReport(parts[0].text, { label }) }
+    }
+    const text = parts.map((part) => part.text).join('')
     const finalDocument = final ? buildCanonicalFinalDocument({
       threadId,
       turnId: String(message?.turnId || ''),
@@ -99,13 +156,59 @@ export function buildAgentConversationTimeline(messages = [], { threadId = '' } 
   }).filter((message) => message.id && message.content)
 }
 
+function messageTextFromParts(contentParts = []) {
+  return (Array.isArray(contentParts) ? contentParts : [])
+    .filter((part) => ['markdown', 'text', 'citation'].includes(String(part?.kind || '')))
+    .map((part) => String(part?.text || ''))
+    .join('\n')
+    .trim()
+}
+
+export function buildAgentQueuedFollowups({
+  turns = [],
+  messages = [],
+  mailbox = [],
+} = {}) {
+  const turnsById = new Map((Array.isArray(turns) ? turns : []).map((turn) => [String(turn?.id || ''), turn]))
+  const messagesById = new Map((Array.isArray(messages) ? messages : []).map((message) => [String(message?.id || ''), message]))
+  const messagesByTurnId = new Map()
+  for (const message of Array.isArray(messages) ? messages : []) {
+    const turnId = String(message?.turnId || '')
+    if (turnId && message?.kind === 'authored' && !messagesByTurnId.has(turnId)) {
+      messagesByTurnId.set(turnId, message)
+    }
+  }
+  return (Array.isArray(mailbox) ? mailbox : [])
+    .filter((entry) => String(entry?.deliveryState || '') === 'queued')
+    .slice()
+    .sort((left, right) => Number(left?.enqueueSequence || 0) - Number(right?.enqueueSequence || 0))
+    .map((entry) => {
+      const turnId = String(entry?.targetTurnId || '')
+      const turn = turnsById.get(turnId)
+      if (turn && String(turn.status || '') !== 'pending') return null
+      const message = messagesById.get(String(entry?.messageId || '')) || messagesByTurnId.get(turnId)
+      const text = messageTextFromParts(message?.contentParts)
+      if (!turnId || !text) return null
+      return {
+        id: turnId,
+        turnId,
+        mailboxId: String(entry?.id || ''),
+        text,
+        createdAt: Number(entry?.createdAt || turn?.createdAt || 0),
+        source: 'mailbox',
+      }
+    })
+    .filter(Boolean)
+}
+
 export function buildAgentConversationTurnGroups({
   turns = [],
   messages = [],
   executionItems = [],
   threadId = '',
+  t,
 } = {}) {
-  const timeline = buildAgentConversationTimeline(messages, { threadId })
+  const timeline = buildAgentConversationTimeline(messages, { threadId, t })
   const messagesByTurn = new Map()
   const executionByTurn = new Map()
   const assistantDeltasByTurn = new Map()
@@ -128,6 +231,17 @@ export function buildAgentConversationTurnGroups({
   const groups = turns
     .slice()
     .sort((left, right) => Number(left?.sequence || 0) - Number(right?.sequence || 0))
+    .filter((turn) => {
+      const status = String(turn?.status || '')
+      // Unstarted queued mailbox turns stay in the composer queue, never dumped straight onto the chat.
+      if (status === 'pending') return false
+      const turnId = String(turn?.id || '')
+      if (status === 'cancelled' && !turn?.startedAt && !turn?.executionAttemptId
+        && !(executionByTurn.get(turnId)?.length) && !turn?.finalMessageId) {
+        return false
+      }
+      return true
+    })
     .map((turn) => {
       const turnId = String(turn?.id || '')
       const turnMessages = messagesByTurn.get(turnId) || []
@@ -165,6 +279,10 @@ export function buildAgentConversationTurnGroups({
   return groups
 }
 
+export function agentConversationHasRunningTurn(turns = []) {
+  return turns.some((turn) => ['queued', 'running', 'waiting'].includes(String(turn?.status || '')))
+}
+
 export function agentConversationHasActiveTurn(turns = []) {
   return turns.some((turn) => ['pending', 'queued', 'running', 'waiting'].includes(String(turn?.status || '')))
 }
@@ -173,6 +291,36 @@ export function shouldCollapseAgentConversationReasoning(status = '') {
   return TERMINAL_TURN_STATUSES.has(String(status || ''))
 }
 
-export function agentConversationCanFollowup(node, { missing = false, submitting = false } = {}) {
-  return !missing && !submitting && node?.capabilitySnapshot?.childMessaging === true
+export function agentConversationCanFollowup(node, { missing = false } = {}) {
+  return !missing && node?.capabilitySnapshot?.childMessaging === true
+}
+
+function firstEventAt(items = []) {
+  const times = items.map((item) => Number(item?.createdAt || 0)).filter((value) => value > 0)
+  return times.length > 0 ? Math.min(...times) : 0
+}
+
+/**
+ * Where each turn's started agents live: the node that ran that turn, which a follow-up can change
+ * (even to a later run). Turns of one node split its children by their first-event times. A turn
+ * saved without its execution node falls back to the selected one.
+ */
+export function buildAgentTurnScopes(turnGroups = [], { runId = '', nodeId = '' } = {}) {
+  const owners = turnGroups.map((group) => {
+    const turn = group?.turn || {}
+    const owner = turn.executionRunId && turn.executionNodeId
+      ? { runId: String(turn.executionRunId), nodeId: String(turn.executionNodeId) }
+      : { runId: String(runId || ''), nodeId: String(nodeId || '') }
+    return owner.runId && owner.nodeId ? owner : null
+  })
+  const starts = turnGroups.map((group) => firstEventAt(group?.executionItems || []))
+  return owners.map((owner, index) => {
+    if (!owner) return null
+    const same = (other) => other && other.runId === owner.runId && other.nodeId === owner.nodeId
+    const first = owners.findIndex(same) === index
+    const until = owners.slice(index + 1).map((other, offset) => (same(other) ? starts[index + 1 + offset] : 0))
+      .find((value) => value > 0) ?? Infinity
+    // A later turn with no recorded event claims none, so no agent shows twice.
+    return { ...owner, from: first ? 0 : starts[index] || Infinity, until }
+  })
 }

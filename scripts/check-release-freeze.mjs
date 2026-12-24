@@ -51,6 +51,7 @@ export function buildReleaseFreezeSteps({ includeInstall = false, platform = pro
   steps.push(
     createNpmStep('public documentation hygiene', ['run', 'check:public-docs']),
     createNpmStep('release reproducibility', ['run', 'check:release-reproducibility']),
+    createNpmStep('source notice', ['run', 'check:source-notice']),
     createNpmStep('native electron runtime', ['run', 'native:electron']),
     createNpmStep('integration tests', ['run', 'test:integration']),
     createNpmStep('directory build', ['run', 'build:dir']),

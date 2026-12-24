@@ -1,4 +1,11 @@
-import { resolveModelContextLimit } from '../api-clients/model-context-limits.mjs'
+import { resolveCompactionRoute } from '../chat/continuity/compaction-route.mjs'
+import { resolveModelContextLimit } from '../../common/api-clients/model-context-limits.mjs'
+import { getCachedModelCapabilities } from '../api-clients/ai-provider.mjs'
+import { getAgentProviderManifest } from '../moa/agent-provider-manifest.mjs'
+import { buildAgentCatalogSnapshot } from '../moa/agent-catalog-service.mjs'
+import { buildOpenAIProviderOptions } from '../api-clients/ai-provider-openai-runtime.mjs'
+import { resolveProviderModelAdapter } from '../../common/api-clients/provider-model-adapters.mjs'
+import { resolveProviderProcessingMode } from '../../common/api-clients/provider-processing-mode.mjs'
 import { createContinuityRuntime } from '../chat/continuity/continuity-runtime.mjs'
 import {
   buildExecutionBriefPrompt,
@@ -6,25 +13,29 @@ import {
 } from '../chat/execution-brief-prompt.mjs'
 import { resolveAssistantPhaseForTurn } from '../chat/assistant-phase-policy.mjs'
 import {
-  buildPersistedUserContentParts,
   hydrateHistoryAttachmentsForModel,
 } from '../chat/chat-attachment-parts.mjs'
 import { applyAttachmentFallbackPhase } from '../chat/chat-stream-attachment-fallback.mjs'
+import { usesLocalPdf } from '../chat/pdf-input.mjs'
 import {
   appendThreadAttachmentAgentContext,
   prepareThreadAttachmentAgentContext,
 } from '../chat/thread-attachment-agent-context.mjs'
-import { commitProjectedTimelineEvent } from '../chat/canonical-root-event-writer.mjs'
 import { bootstrapTurnHistory } from '../chat/chat-turn-bootstrap.mjs'
+import { restoreLocalCompactionHistory } from '../chat/local-compaction-history.mjs'
+import { restorePersistedToolHistory } from '../chat/persisted-tool-history.mjs'
+import { restoreProviderReportedContextLimit } from '../chat/provider-reported-context-limit.mjs'
+import { prepareLocalModelContext } from '../chat/local-model-context-refresh.mjs'
 import { buildRuntimeContextBlock } from '../chat/runtime-context.mjs'
 import { listVisibleTerminalSessionsForChat } from '../chat/terminal-session-events.mjs'
 import { collectRecentToolContextFacts } from '../chat/tool-context-facts.mjs'
-import { buildModeSystemPrompt } from '../chat/turn-mode.mjs'
-import {
-  buildActivePlanAuthoringPrompt,
-  buildActivePlanDecisionPrompt,
-  buildPlanActionPrompt,
-} from '../chat/plan-runtime-prompts.mjs'
+import { buildTurnStateBlock, createTurnStateRenderer } from '../chat/turn-state-block.mjs'
+import { gitBranchSource } from '../chat/git-branch-line.mjs'
+import { threadPeerSource } from '../chat/thread-peers.mjs'
+import { createTaskNotesReader } from '../chat/task-list-state.mjs'
+import { rootHelperListSource } from '../agents/root-helpers.mjs'
+import { wakeBackgroundCommandsSource } from '../chat/background-job-notices.mjs'
+import { getDb } from '../memory/db.mjs'
 import { resolveProviderPromptBudgetProfile } from '../chat/provider-prompt-budget-profile.mjs'
 import {
   ASSISTANT_PHASE_COMMENTARY,
@@ -32,129 +43,36 @@ import {
 } from '../../common/chat/assistant-phase.mjs'
 import {
   SYSTEM_PROMPT,
-  PLAN_MODE_PROMPT,
-  THINK_MODE_PROMPT,
+  MODE_RULES_PROMPT,
 } from '../chat/prompt-constants.mjs'
-
-export function createOpenAIAccountQuestionUserBridge({
-  activeThreadId = '',
-  activeTurnId = '',
-  mode = 'execute',
-  send = () => {},
-  persistTimelineEvent = () => {},
-} = {}) {
-  return {
-    originMode: mode === 'plan' || mode === 'thinking' ? mode : 'execute',
-    onQuestionUserRequest: (questionUser = null) => {
-      const normalizedOriginMode = mode === 'plan' || mode === 'thinking' ? mode : 'execute'
-      const request = {
-        ...(questionUser && typeof questionUser === 'object' ? questionUser : {}),
-        originMode: normalizedOriginMode,
-      }
-      const payload = {
-        threadId: activeThreadId,
-        turnId: activeTurnId,
-        questionUser: request,
-      }
-      commitProjectedTimelineEvent({
-        persistTimelineEvent, send, kind: 'question_user_requested',
-        options: { role: 'system', content: String(request.question || ''), meta: { questionUser: request } },
-        channel: 'chat:question-user-requested', payload,
-      })
-    },
-    onQuestionUserResolved: (payload = {}) => {
-      const deliveryPayload = {
-        threadId: activeThreadId,
-        turnId: activeTurnId,
-        ...payload,
-      }
-      commitProjectedTimelineEvent({
-        persistTimelineEvent, send, kind: 'question_user_cleared',
-        options: { role: 'system', content: String(payload?.reason || 'resolved'), meta: { ...payload } },
-        channel: 'chat:question-user-cleared', payload: deliveryPayload,
-      })
-    },
-  }
-}
-
-export function createOpenAIAccountMcpElicitationBridge({
-  activeThreadId = '',
-  activeTurnId = '',
-  sender = null,
-  senderId = 0,
-  send = () => {},
-  persistTimelineEvent = () => {},
-} = {}) {
-  return {
-    senderId: Number(senderId || 0),
-    subscribeRendererDestroyed: (callback) => {
-      if (typeof callback !== 'function' || typeof sender?.once !== 'function') return () => {}
-      if (sender.isDestroyed?.()) {
-        queueMicrotask(callback)
-        return () => {}
-      }
-      sender.once('destroyed', callback)
-      return () => sender.removeListener?.('destroyed', callback)
-    },
-    onRequest: (elicitation = null) => {
-      const payload = {
-        threadId: activeThreadId,
-        turnId: activeTurnId,
-        elicitation,
-      }
-      commitProjectedTimelineEvent({
-        persistTimelineEvent, send, kind: 'mcp_elicitation_requested',
-        options: {
-          role: 'system', content: String(elicitation?.message || ''),
-          meta: {
-            serverName: String(elicitation?.serverName || ''),
-            fieldCount: Array.isArray(elicitation?.fields) ? elicitation.fields.length : 0,
-          },
-        },
-        channel: 'chat:mcp-elicitation-requested', payload,
-      })
-    },
-    onResolved: (payload = {}) => {
-      const deliveryPayload = {
-        threadId: activeThreadId,
-        turnId: activeTurnId,
-        ...payload,
-      }
-      commitProjectedTimelineEvent({
-        persistTimelineEvent, send, kind: 'mcp_elicitation_resolved',
-        options: {
-          role: 'system', content: String(payload?.action || 'cancel'),
-          meta: {
-            action: String(payload?.action || 'cancel'),
-            reason: String(payload?.reason || 'resolved'),
-          },
-        },
-        channel: 'chat:mcp-elicitation-cleared', payload: deliveryPayload,
-      })
-    },
-  }
-}
+import { resolveCompactionTriggerTokens } from '../../common/chat/price-step-compaction.mjs'
+import { withoutDeferLoadingTools } from '../api-clients/anthropic-tool-references.mjs'
+import { skillListingBudgetChars } from '../tools/discovered-skills.mjs'
+import { discoverTurnSkills } from '../tools/local-skill-tools.mjs'
 
 export async function buildChatStreamRoundContext({
-  sender = null,
+  listRunningChats = () => [],
+  turnStartedAt = Date.now(),
   providerId = '',
+  apiKey = '',
   model = '',
   mode = 'execute',
   permissionMode = '',
   settings = {},
   sourceHistoryMessages = [],
-  fallbackUserEntry = null,
   userMessage = '',
   resolvedToolSurface = {},
   tools = {},
-  openAIAccountDynamicToolCatalog = {},
   modelSupportsTools = true,
   modelCapabilities = {},
+  adapterProfile = null,
   delegationAvailable = false,
-  includeGlobalMemoryInContext = false,
+  getApiKey = null,
   activeProjectId = '',
   activeThreadId = '',
   activeTurnId = '',
+  // The recorded event of this turn's opening request, or 0 when it has none.
+  turnOpenerEventId = 0,
   effectiveProjectFolder = '',
   errorDiagnostics = {},
   send = () => {},
@@ -163,8 +81,6 @@ export async function buildChatStreamRoundContext({
   persistTimelineEvent = () => {},
   commitFailureTurn = null,
   openAIExecutionAuth = null,
-  openAIAccountDynamicToolExecutor = null,
-  openAIAccountCollaborationModeId = '',
   loop = null,
   turnOptions = {},
 } = {}) {
@@ -172,44 +88,22 @@ export async function buildChatStreamRoundContext({
   const options = {
     model: model ?? '',
     tools,
-    openAIAccountDynamicToolCatalog,
     resolvedModelCapabilities: modelCapabilities,
+    supportsVision: adapterProfile?.attachment?.supportsVision ?? modelCapabilities?.supportsVision === true,
     abortSignal: loop?.abortController?.signal,
-    ...(typeof openAIAccountDynamicToolExecutor === 'function'
-      ? { openAIAccountDynamicToolExecutor }
-      : {}),
     ...(normalizedProviderId === 'openai'
       ? {
           openAIExecutionAuthContext: {
             authMethod: openAIExecutionAuth?.authMethod || 'api_key',
             sessionStatus: String(openAIExecutionAuth?.sessionSummary?.status || '').trim(),
           },
-          openAIAccountApprovalContext: {
-            sender,
-            permissionMode,
-            commandSafety: settings?.commandSafety,
-          },
-          openAIAccountDelegationBackend: String(resolvedToolSurface.delegationBackend || '').trim().toLowerCase() || 'none',
-          openAIAccountCollaborationModeId,
-          openAIAccountQuestionUserBridgeContext: createOpenAIAccountQuestionUserBridge({
-            activeThreadId,
-            activeTurnId,
-            mode,
-            send,
-            persistTimelineEvent,
-          }),
-          openAIAccountMcpElicitationBridgeContext: createOpenAIAccountMcpElicitationBridge({
-            activeThreadId,
-            activeTurnId,
-            sender,
-            senderId: Number(sender?.id || 0),
-            send,
-            persistTimelineEvent,
-          }),
         }
       : {}),
   }
-  const modelContext = resolveModelContextLimit(providerId, model ?? '')
+  const declaredModelContext = resolveModelContextLimit(providerId, model ?? '', { liveModel: modelCapabilities, authMethod: openAIExecutionAuth?.authMethod || '' })
+  const modelContext = prepareLocalModelContext(providerId, restoreProviderReportedContextLimit(activeThreadId, declaredModelContext, {
+    providerId, model: String(model || ''), authMethod: openAIExecutionAuth?.authMethod || '',
+  }))
   const promptBudgetProfile = resolvedToolSurface.promptBudgetProfile
     || resolveProviderPromptBudgetProfile({
       providerId,
@@ -223,13 +117,33 @@ export async function buildChatStreamRoundContext({
     reasoningTokens: 0,
     totalTokens: 0,
   }
+  // The summary call gets the thread's notes, which the chat model sees in Turn State and the
+  // summary would otherwise not (taskList false, the advanced.toml switch, leaves them out).
+  const readTaskNotes = settings?.taskListEnabled !== false
+    ? createTaskNotesReader(effectiveProjectFolder, { threadId: activeThreadId }) : null
+  options.readTaskNotes = readTaskNotes
   const continuityRuntime = createContinuityRuntime({
+    readTaskNotes,
     providerId,
-    policy: settings.continuityPolicy,
+    authMethod: openAIExecutionAuth?.authMethod || 'api_key',
+    spendingAlertUsd: settings?.providerRuntimeSettings?.compaction?.spendingAlertUsd ?? null,
+    configuredTriggerTokens: settings?.providerRuntimeSettings?.[normalizedProviderId]?.autoCompactTokenLimit || 0,
+    compactionRoute: await resolveCompactionRoute({
+      settings: settings?.providerRuntimeSettings?.compaction, getApiKey, getCapabilities: getCachedModelCapabilities,
+      providerRuntimeSettings: settings?.providerRuntimeSettings,
+      chatRoute: { providerId, model, authMethod: openAIExecutionAuth?.authMethod || 'api_key' },
+    }),
     threadId: activeThreadId,
+    projectId: activeProjectId,
     turnId: activeTurnId,
-    project: effectiveProjectFolder,
     modelLimit: modelContext.limitTokens,
+    compactionTriggerTokens: resolveCompactionTriggerTokens({
+      providerId: normalizedProviderId,
+      modelId: model ?? '',
+      modelLimitTokens: modelContext.limitTokens,
+      configuredTokens: settings?.providerRuntimeSettings?.[normalizedProviderId]?.autoCompactTokenLimit || 0,
+      authMethod: openAIExecutionAuth?.authMethod || 'api_key',
+    }),
     modelMaxOutputTokens: Number.isFinite(modelContext?.maxOutputTokens)
       ? Number(modelContext.maxOutputTokens)
       : null,
@@ -239,56 +153,60 @@ export async function buildChatStreamRoundContext({
     persistTimelineEvent,
   })
   const runtimeContextBlock = buildRuntimeContextBlock()
-  const planAuthoringPrompt = buildActivePlanAuthoringPrompt(effectiveProjectFolder, {
-    threadId: activeThreadId,
-    mode,
-  })
-  const planDecisionPrompt = buildActivePlanDecisionPrompt(effectiveProjectFolder, {
-    threadId: activeThreadId,
-    mode,
-  })
-  const planActionPrompt = buildPlanActionPrompt(effectiveProjectFolder, {
-    threadId: activeThreadId,
-    mode,
-    action: turnOptions?.planAction,
-  })
-  if (normalizedProviderId === 'openai' && planActionPrompt) {
-    options.openAIAccountCurrentTurnInput = [{
-      type: 'text',
-      text: planActionPrompt,
-    }]
-  }
-  const systemPromptAppendix = String(settings.systemPromptAppendix ?? '').trim()
+  // The mode, plan step and any typed lifecycle action reach the model only in
+  // the Turn State block, rendered again for each request. The strict render
+  // rejects a stale typed action before the turn starts.
+  const turnStateOptions = { threadId: activeThreadId, mode, planAction: turnOptions?.planAction || null }
+  buildTurnStateBlock(effectiveProjectFolder, { ...turnStateOptions, strict: true })
+  options.renderTurnState = createTurnStateRenderer(effectiveProjectFolder, { ...turnStateOptions, turnId: activeTurnId,
+    taskList: settings?.taskListEnabled !== false,
+    gitBranch: gitBranchSource(effectiveProjectFolder),
+    helpers: rootHelperListSource({ db: getDb, threadId: activeThreadId, mode, delegationAvailable }),
+    commands: wakeBackgroundCommandsSource({ threadId: activeThreadId, mode }),
+    peers: threadPeerSource({ db: getDb, threadId: activeThreadId, turnStartedAt, listRunning: listRunningChats }) })
+  // A mode refusal names the next step from the same state, typed action included.
+  if (loop) loop.planAction = turnStateOptions.planAction
   const modeSystemPrompt = [
-    buildModeSystemPrompt(
-      SYSTEM_PROMPT,
-      { plan: PLAN_MODE_PROMPT, thinking: THINK_MODE_PROMPT },
-      mode,
-    ),
+    SYSTEM_PROMPT,
+    MODE_RULES_PROMPT,
     runtimeContextBlock,
-    ...(planDecisionPrompt ? [planDecisionPrompt] : []),
-    ...(planAuthoringPrompt ? [planAuthoringPrompt] : []),
-    ...(planActionPrompt ? [planActionPrompt] : []),
-    ...(systemPromptAppendix
-      ? [`[ADDOM Custom System Prompt]\n${systemPromptAppendix}`]
-      : []),
   ].join('\n\n')
-  const executionBriefPrompt = buildExecutionBriefPrompt({
-    mode,
+  let agentCatalog = null
+  if (delegationAvailable && typeof getApiKey === 'function') {
+    const providerManifest = await getAgentProviderManifest({ getApiKey })
+    const agentRouteContext = { providerManifest, currentProviderId: providerId, currentModel: model,
+      providerRuntimeSettings: settings.providerRuntimeSettings, getCachedCapabilities: getCachedModelCapabilities }
+    agentCatalog = buildAgentCatalogSnapshot({ ...agentRouteContext, moaRoles: settings.moaRoles,
+      moaPolicy: settings.moaPolicy, getApiKey })
+    agentRouteContext.routes = agentCatalog.full_routes
+    if (loop) loop.agentRouteContext = agentRouteContext
+  }
+  const discoveredSkills = discoverTurnSkills({ projectFolder: effectiveProjectFolder })
+  if (loop) loop.trustedSkillReadRoots = discoveredSkills.map(skill => skill.dir)
+  const executionBriefParts = buildExecutionBriefPrompt({
+    asParts: true,
     permissionMode,
     toolSurfaceKind: resolvedToolSurface.toolSurfaceKind,
-    activeTools: tools,
+    // Native deferred definitions ride in the request with defer_loading; the brief lists them as deferred.
+    activeTools: withoutDeferLoadingTools(tools),
+    deferredTools: Object.hasOwn(tools, 'tool_search') ? resolvedToolSurface.deferredTools : {},
+    deferredToolLoading: resolvedToolSurface.deferredToolLoading,
     modelSupportsTools,
     modelCapabilities,
     delegationAvailable,
+    agentsEnabled: settings.agentSettings?.enabled !== false,
+    readyAgentRouteNames: agentCatalog?.routes.filter(route => route.status === 'ready').map(route => `${route.provider_name}: ${route.name}`),
     recentContext: buildRecentExecutionBriefContext(sourceHistoryMessages),
-    toolContextFacts: collectRecentToolContextFacts(activeThreadId, { limit: 48 }),
+    toolContextFacts: collectRecentToolContextFacts(activeThreadId, { limit: 48, projectFolder: effectiveProjectFolder }),
     visibleTerminalSessions: listVisibleTerminalSessionsForChat({
       projectFolder: effectiveProjectFolder,
       permissionMode,
       activeThreadId,
     }),
+    discoveredSkills,
+    skillListingBudgetChars: skillListingBudgetChars(modelContext.limitTokens),
   })
+  const executionBriefPrompt = executionBriefParts.prompt
   const assistantCommentaryPhase = resolveAssistantPhaseForTurn({
     providerId,
     modelId: model ?? '',
@@ -299,25 +217,16 @@ export async function buildChatStreamRoundContext({
     modelId: model ?? '',
     phase: ASSISTANT_PHASE_FINAL_ANSWER,
   })
-  const persistedUserContentParts = buildPersistedUserContentParts(fallbackUserEntry?.content)
-  let historyWithMemory = await hydrateHistoryAttachmentsForModel(sourceHistoryMessages, {
-    preferLocalImagePaths: normalizedProviderId === 'openai'
-      && String(openAIExecutionAuth?.authMethod || '').trim().toLowerCase() === 'account',
+  const restoredToolHistory = restorePersistedToolHistory(activeThreadId, sourceHistoryMessages, {
+    providerId,
+    model,
+    authMethod: normalizedProviderId === 'openai' ? (openAIExecutionAuth?.authMethod || 'api_key') : 'api_key',
+    activeTurnId,
   })
-  if (userMessage) {
-    persistTimelineEvent('user_message', {
-      role: 'user',
-      content: userMessage,
-      meta: {
-        projectId: activeProjectId,
-        providerId: String(providerId ?? ''),
-        model: String(model ?? ''),
-        ...(persistedUserContentParts.length > 0
-          ? { userContentParts: persistedUserContentParts }
-          : {}),
-      },
-    })
-  }
+  const localPdf = part => usesLocalPdf(part, providerId, model)
+  let historyWithMemory = await hydrateHistoryAttachmentsForModel(restoreLocalCompactionHistory(activeThreadId, restoredToolHistory), {
+    deferFile: localPdf,
+  })
   const attachmentFallback = await applyAttachmentFallbackPhase({
     historyMessages: historyWithMemory,
     settings,
@@ -339,14 +248,13 @@ export async function buildChatStreamRoundContext({
   }
   historyWithMemory = attachmentFallback.history
 
-  const isOpenAIAccountTurn = normalizedProviderId === 'openai'
-    && String(openAIExecutionAuth?.authMethod || '').trim().toLowerCase() === 'account'
-  if (isOpenAIAccountTurn) {
+  if (Object.hasOwn(tools, 'read_file')) {
     let attachmentAgentContext = null
     try {
       attachmentAgentContext = await prepareThreadAttachmentAgentContext({
         projectId: activeProjectId,
         threadId: activeThreadId,
+        omitFromPrompt: localPdf,
       })
     } catch {
       attachmentAgentContext = {
@@ -361,7 +269,7 @@ export async function buildChatStreamRoundContext({
         commitFailureTurn({
           message,
           reason,
-          errorMeta: { failureReasonCode: 'attachment_mirror_prepare_failed' },
+          errorMeta: { reason: 'attachment_unreadable', failureReasonCode: 'attachment_mirror_prepare_failed', technicalDetails: reason },
         })
       } else {
         persistTimelineEvent('chat_error', { role: 'system', content: `Error: ${message}` })
@@ -374,19 +282,29 @@ export async function buildChatStreamRoundContext({
       historyWithMemory,
       attachmentAgentContext.prompt,
     )
-    if (attachmentAgentContext.rootPath) {
-      options.openAIAccountAttachmentMirrorRoot = attachmentAgentContext.rootPath
-    }
   }
 
   const ollamaToolPromptEnabled = providerId === 'ollama' && modelSupportsTools && Object.keys(tools).length > 0
+  const serviceTier = normalizedProviderId === 'openai'
+    ? buildOpenAIProviderOptions({
+        modelId: model,
+        runtimeSettings: settings?.providerRuntimeSettings?.openai,
+        requestContext: turnOptions?.processingMode === 'standard' || turnOptions?.processingMode === 'fast'
+          ? { processingMode: turnOptions.processingMode } : {},
+        adapterProfile: resolveProviderModelAdapter('openai', model, { authMethod: openAIExecutionAuth?.authMethod || 'api_key' }),
+      })?.openai?.serviceTier || ''
+    : normalizedProviderId !== 'openai' ? resolveProviderProcessingMode({
+        providerId: normalizedProviderId, modelId: model, authMethod: 'api_key', providerConfigured: true,
+        requestedMode: turnOptions?.processingMode,
+      }).requestedMode : ''
   historyWithMemory = await bootstrapTurnHistory({
+    apiKey, turnOptions, continuityRuntime, abortSignal: loop?.abortController?.signal,
+    providerRuntimeSettings: settings?.providerRuntimeSettings || null,
     history: historyWithMemory,
     mode,
     modeSystemPrompt,
     runtimeContextBlock,
-    planModePrompt: PLAN_MODE_PROMPT,
-    thinkModePrompt: THINK_MODE_PROMPT,
+    modeRulesPrompt: MODE_RULES_PROMPT,
     providerId,
     model: model ?? '',
     modelContext,
@@ -394,15 +312,19 @@ export async function buildChatStreamRoundContext({
     projectFolder: effectiveProjectFolder,
     activeThreadId,
     activeTurnId,
+    turnOpenerEventId,
     ollamaToolPromptEnabled,
+    activeToolDefinitions: tools,
+    supportsVision: options.supportsVision,
     delegationAvailable,
-    includeGlobalMemoryInContext,
-    executionBriefPrompt,
+    executionBriefPrompt, executionBriefParts,
     emitPromptComposition: settings?.commandSafety?.showDeveloperOptions === true,
     authMethod: openAIExecutionAuth?.authMethod || '',
+    serviceTier,
     promptBudgetProfile,
     errorDiagnostics,
     send,
+    sendNotice,
     persistTimelineEvent,
   })
   errorDiagnostics.historyMessageCount = Array.isArray(historyWithMemory)

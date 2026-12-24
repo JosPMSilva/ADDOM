@@ -1,4 +1,11 @@
-const AUTO_THREAD_TITLE_MAX_CHARS = 80
+// Long enough to fill a wide header; each surface truncates it to its own width and shows the whole title on hover.
+const AUTO_THREAD_TITLE_MAX_CHARS = 120
+// A longer title stops at its first clause; the start before that break must still say something.
+const AUTO_THREAD_TITLE_CLAUSE_CHARS = 60
+const AUTO_THREAD_TITLE_MIN_CLAUSE_CHARS = 20
+// An opening line about the user's situation ("I'm in Lisbon with binoculars") names nothing to do.
+const CONTEXT_OPENER = /^(?:i(?:['’]m| am|['’]ve| have)|we(?:['’]re| are|['’]ve| have)|new project)\b/i
+const CLAUSE_BREAK = /[,:]\s|\s[(–—-]\s?(?=\S)|[，、：；（]/gu
 
 function trimAtWordBoundary(value, maxChars) {
   if (value.length <= maxChars) return value
@@ -7,21 +14,49 @@ function trimAtWordBoundary(value, maxChars) {
   return `${(boundary > 20 ? clipped.slice(0, boundary) : clipped).trim()}…`
 }
 
+function firstClause(value) {
+  if (value.length <= AUTO_THREAD_TITLE_CLAUSE_CHARS) return value
+  for (const { index } of value.matchAll(CLAUSE_BREAK)) {
+    if (index >= AUTO_THREAD_TITLE_MIN_CLAUSE_CHARS) return value.slice(0, index).trim()
+  }
+  return value
+}
+
 function normalizePromptStart(prompt) {
-  const lines = String(prompt ?? '')
-    .replace(/\r/g, '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('```'))
-  const firstLine = lines[0] || ''
-  const sentence = firstLine.match(/^(.+?[.!?])(?=\s|$)/)?.[1] || firstLine
-  return sentence
-    .replace(/^>\s*/, '')
-    .replace(/^#{1,6}\s+/, '')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[`*~]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+  let fence = ''
+  let context = ''
+  for (const raw of String(prompt ?? '').split(/\r?\n/)) {
+    const line = raw.trim()
+    if (fence) {
+      if (line.startsWith(fence) && !line.slice(fence.length).trim()) fence = ''
+      continue
+    }
+    fence = line.match(/^(`{3,}|~{3,})/)?.[0] || ''
+    if (fence) continue
+
+    for (const part of line.split(/(?<=[.!?])\s+/)) {
+      const sentence = part
+        .replace(/^>\s*/, '')
+        .replace(/^#{1,6}\s+/, '')
+        .replace(/^(?:@(?:\{[^}]+\}|[A-Za-z0-9._:-]+)(?:[\s,]+|$))+/, '')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/[`*~]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+      // Skip only complete introductory phrases. Keep the first actual request, including file names.
+      if (!sentence || /^(?:hi|hello|hey|yo|thanks|thank you|quick question)[!?,.\s]*$/i.test(sentence)) continue
+      if (!context) {
+        if (!CONTEXT_OPENER.test(sentence)) return sentence
+        context = sentence
+        continue
+      }
+      // After such an opening, the first question or plain request names the thread, unless it is too
+      // short to stand alone ("Can you fix it?").
+      const request = removeConversationPrefix(sentence)
+      if ((/[?？]$/.test(sentence) || request !== sentence) && request.length >= AUTO_THREAD_TITLE_MIN_CLAUSE_CHARS) return sentence
+    }
+  }
+  return context
 }
 
 function removeConversationPrefix(value) {
@@ -42,10 +77,14 @@ function removeConversationPrefix(value) {
 export function deriveThreadTitleFromPrompt(prompt) {
   const normalized = normalizePromptStart(prompt)
   if (!normalized || normalized.startsWith('/')) return ''
-  if (/^(?:hi|hello|hey|yo|thanks|thank you)[!,.\s]*$/i.test(normalized)) return ''
 
   const title = removeConversationPrefix(normalized)
+    .split(
+      /;|,?\s+(?:and\s+)?then\s+|\s+and\s+(?=(?:read|run|tell|create|add|write|explain|review|fix|implement|test|check|show|summarize|propose)\b)/i,
+    )[0]
+    .replace(/[.!?]+$/, '')
+    .trim()
   if (!title || /^(?:hi|hello|hey|yo|thanks|thank you)[!,.\s]*$/i.test(title)) return ''
   const sentenceCaseTitle = `${title.charAt(0).toUpperCase()}${title.slice(1)}`
-  return trimAtWordBoundary(sentenceCaseTitle, AUTO_THREAD_TITLE_MAX_CHARS)
+  return trimAtWordBoundary(firstClause(sentenceCaseTitle), AUTO_THREAD_TITLE_MAX_CHARS)
 }

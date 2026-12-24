@@ -171,28 +171,28 @@ test('timeline hydration preserves compaction usage refresh state without resett
         threadId: 'thread_compaction_usage_refresh',
         turnId: 'turn_compaction_usage_after',
         usage: {},
-        compactionStrategy: 'codex_thread_compaction',
+        compactionStrategy: 'local_summary',
         compactionScope: 'thread_reset',
         compactionSource: 'provider',
         usageRefreshState: 'recalculating',
         occupancySource: 'unavailable',
         occupancyConfidence: 'unavailable',
         authMethod: 'account',
-        transportMode: 'codex_app_server_chatgpt',
+        transportMode: 'account_transport',
       },
     },
   ])
 
   assert.equal(mapped.contextUsage.turnId, 'turn_compaction_usage_after')
   assert.equal(mapped.contextUsage.rollingTotalTokens, 3300)
-  assert.equal(mapped.contextUsage.compactionStrategy, 'codex_thread_compaction')
+  assert.equal(mapped.contextUsage.compactionStrategy, 'local_summary')
   assert.equal(mapped.contextUsage.compactionScope, 'thread_reset')
   assert.equal(mapped.contextUsage.compactionSource, 'provider')
   assert.equal(mapped.contextUsage.usageRefreshState, 'recalculating')
   assert.equal(mapped.contextUsage.occupancySource, 'unavailable')
   assert.equal(mapped.contextUsage.occupancyConfidence, 'unavailable')
   assert.equal(mapped.contextUsage.authMethod, 'account')
-  assert.equal(mapped.contextUsage.transportMode, 'codex_app_server_chatgpt')
+  assert.equal(mapped.contextUsage.transportMode, 'account_transport')
 })
 
 test('timeline hydration restores user attachment parts from persisted event meta', () => {
@@ -223,7 +223,7 @@ test('timeline hydration restores user attachment parts from persisted event met
   assert.equal(mapped.messages[0].content[2].data, 'JVBERi0xLjQK')
 })
 
-test('timeline hydration restores reasoning_done as runbook reasoning activity', () => {
+test('timeline hydration joins each reasoning_done round into the message and keeps one runbook row per round', () => {
   const mapped = mapTimelineFromPersistedEvents([
     {
       eventId: 20,
@@ -238,14 +238,22 @@ test('timeline hydration restores reasoning_done as runbook reasoning activity',
       createdAt: 1_050,
       kind: 'reasoning_done',
       turnId: 'turn_reasoning',
-      content: 'First thought.\n\n---\n\nSecond thought.',
-      meta: { threadId: 'thread_reasoning' },
+      content: 'First thought.',
+      meta: { threadId: 'thread_reasoning', current: 'First thought.' },
+    },
+    {
+      eventId: 22,
+      createdAt: 1_060,
+      kind: 'reasoning_done',
+      turnId: 'turn_reasoning',
+      content: 'Second thought.',
+      meta: { threadId: 'thread_reasoning', current: 'Second thought.' },
     },
   ])
 
   const assistant = mapped.messages.find((message) => String(message?.role || '') === 'assistant')
   assert.ok(assistant)
-  assert.match(String(assistant.reasoning || ''), /First thought/)
+  assert.equal(String(assistant.reasoning || ''), 'First thought.\n\n---\n\nSecond thought.')
 
   const reasoningActivities = mapped.toolActivity.filter((activity) => String(activity?.eventKind || '') === 'reasoning_done')
   assert.equal(reasoningActivities.length, 2)
@@ -263,12 +271,20 @@ test('timeline hydration restores reasoning_done as runbook reasoning activity',
 test('timeline hydration keeps split reasoning_done blocks distinct in live execution order', () => {
   const mapped = mapTimelineFromPersistedEvents([
     {
+      eventId: 19,
+      createdAt: 990,
+      kind: 'reasoning_done',
+      turnId: 'turn_interleaved_reasoning',
+      content: 'Plan the search.',
+      meta: { threadId: 'thread_interleaved_reasoning', current: 'Plan the search.' },
+    },
+    {
       eventId: 20,
       createdAt: 1_000,
       kind: 'reasoning_done',
       turnId: 'turn_interleaved_reasoning',
-      content: 'Plan the search.\n\n---\n\nCompare the files.',
-      meta: { threadId: 'thread_interleaved_reasoning' },
+      content: 'Compare the files.',
+      meta: { threadId: 'thread_interleaved_reasoning', current: 'Compare the files.' },
     },
     {
       eventId: 21,
@@ -534,7 +550,7 @@ test('timeline hydration preserves account-auth assistant_commentary alongside s
         threadId: 'thread_account_commentary_hydration',
         providerId: 'openai',
         authMethod: 'account',
-        transportMode: 'codex_app_server_chatgpt',
+        transportMode: 'account_transport',
         round: 1,
       },
     },
@@ -1042,20 +1058,20 @@ test('useChatStore recordUsage preserves rolling totals when a compaction refres
       threadId: 'thread_compaction_refresh_live',
       turnId: 'turn_compaction_refresh_after',
       usage: {},
-      compactionStrategy: 'codex_thread_compaction',
+      compactionStrategy: 'local_summary',
       compactionScope: 'thread_reset',
       compactionSource: 'provider',
       usageRefreshState: 'recalculating',
       occupancySource: 'unavailable',
       occupancyConfidence: 'unavailable',
       authMethod: 'account',
-      transportMode: 'codex_app_server_chatgpt',
+      transportMode: 'account_transport',
     })
 
     const next = store.getState().contextUsage
     assert.equal(next.turnId, 'turn_compaction_refresh_after')
     assert.equal(next.rollingTotalTokens, 350)
-    assert.equal(next.compactionStrategy, 'codex_thread_compaction')
+    assert.equal(next.compactionStrategy, 'local_summary')
     assert.equal(next.compactionScope, 'thread_reset')
     assert.equal(next.compactionSource, 'provider')
     assert.equal(next.usageRefreshState, 'recalculating')
@@ -1068,7 +1084,7 @@ test('useChatStore recordUsage preserves rolling totals when a compaction refres
     assert.equal(next.occupancyConfidence, 'unavailable')
     assert.equal(next.providerUsageAvailable, false)
     assert.equal(next.authMethod, 'account')
-    assert.equal(next.transportMode, 'codex_app_server_chatgpt')
+    assert.equal(next.transportMode, 'account_transport')
   })
 })
 
@@ -1097,7 +1113,7 @@ test('useChatStore recordUsage replaces stale pre-compaction occupancy with veri
       threadId: 'thread_compaction_refresh_verified_live',
       turnId: 'turn_compaction_refresh_verified_after',
       usage: {},
-      compactionStrategy: 'codex_thread_compaction',
+      compactionStrategy: 'local_summary',
       compactionScope: 'thread_reset',
       compactionSource: 'provider',
       usageRefreshState: 'verified',
@@ -1111,13 +1127,13 @@ test('useChatStore recordUsage replaces stale pre-compaction occupancy with veri
       occupancyConfidence: 'provider_verified',
       providerUsageAvailable: true,
       authMethod: 'account',
-      transportMode: 'codex_app_server_chatgpt',
+      transportMode: 'account_transport',
     })
 
     const next = store.getState().contextUsage
     assert.equal(next.turnId, 'turn_compaction_refresh_verified_after')
     assert.equal(next.rollingTotalTokens, 350)
-    assert.equal(next.compactionStrategy, 'codex_thread_compaction')
+    assert.equal(next.compactionStrategy, 'local_summary')
     assert.equal(next.compactionScope, 'thread_reset')
     assert.equal(next.compactionSource, 'provider')
     assert.equal(next.usageRefreshState, 'verified')
@@ -1130,119 +1146,7 @@ test('useChatStore recordUsage replaces stale pre-compaction occupancy with veri
     assert.equal(next.occupancyConfidence, 'provider_verified')
     assert.equal(next.providerUsageAvailable, true)
     assert.equal(next.authMethod, 'account')
-    assert.equal(next.transportMode, 'codex_app_server_chatgpt')
-  })
-})
-
-test('useChatStore hydrateFromTimeline keeps coalesced compaction activity and verified usage refresh aligned after reload', async () => {
-  await withChatStore(async ({ store }) => {
-    const api = store.getState()
-    api.setActiveThread('thread_reload_compaction_verified')
-    api.hydrateFromTimeline([
-      {
-        eventId: 1,
-        createdAt: 1_000,
-        kind: 'openai_compaction_event',
-        turnId: 'turn_reload_compaction_verified',
-        role: 'system',
-        content: 'OpenAI compaction requested.',
-        meta: {
-          activityId: 'openai_compaction:thread_reload_compaction_verified:turn_reload_compaction_verified:manual:codex_thread_compaction',
-          threadId: 'thread_reload_compaction_verified',
-          turnId: 'turn_reload_compaction_verified',
-          providerId: 'openai',
-          model: 'gpt-5.4',
-          status: 'requested',
-          mode: 'manual',
-          reason: 'manual_compaction_requested',
-          selectedCompactionMode: 'codex_thread_compaction',
-          candidateCompactionModes: ['codex_thread_compaction', 'local_summary'],
-          compactionEventType: 'codex_thread_compaction',
-          compactionEventPhase: 'running',
-          compactionEventOccurred: false,
-          usageRefreshState: 'recalculating',
-        },
-      },
-      {
-        eventId: 2,
-        createdAt: 1_010,
-        kind: 'openai_compaction_event',
-        turnId: 'turn_reload_compaction_verified',
-        role: 'system',
-        content: 'OpenAI compaction applied.',
-        meta: {
-          activityId: 'openai_compaction:thread_reload_compaction_verified:turn_reload_compaction_verified:manual:codex_thread_compaction',
-          threadId: 'thread_reload_compaction_verified',
-          turnId: 'turn_reload_compaction_verified',
-          providerId: 'openai',
-          model: 'gpt-5.4',
-          status: 'applied',
-          mode: 'manual',
-          reason: 'compacted',
-          selectedCompactionMode: 'codex_thread_compaction',
-          candidateCompactionModes: ['codex_thread_compaction', 'local_summary'],
-          compactionEventType: 'codex_thread_compaction',
-          compactionEventPhase: 'resumed_after',
-          compactionEventOccurred: true,
-          compactionId: 'cmp_reload_verified_1',
-          usageRefreshState: 'verified',
-        },
-      },
-      {
-        eventId: 3,
-        createdAt: 1_020,
-        kind: 'chat_usage',
-        turnId: 'turn_reload_compaction_verified',
-        role: 'system',
-        content: 'usage after compaction refresh',
-        meta: {
-          threadId: 'thread_reload_compaction_verified',
-          turnId: 'turn_reload_compaction_verified',
-          usage: {},
-          rollingTotalTokens: 350,
-          modelLimit: 400000,
-          compactionStrategy: 'codex_thread_compaction',
-          compactionScope: 'thread_reset',
-          compactionSource: 'provider',
-          usageRefreshState: 'verified',
-          providerOccupancyTokens: 8000,
-          effectiveOccupancyTokens: 8000,
-          contextOccupancyTokens: 8000,
-          threadOccupancyTokens: 8000,
-          contextRemainingTokens: 392000,
-          occupancySource: 'provider_thread_context',
-          occupancyConfidence: 'provider_verified',
-          providerUsageAvailable: true,
-          authMethod: 'account',
-          transportMode: 'codex_app_server_chatgpt',
-        },
-      },
-    ], { threadId: 'thread_reload_compaction_verified' })
-
-    const next = store.getState()
-    const turn = next.liveExecution.turnsById.turn_reload_compaction_verified
-    assert.ok(turn)
-    assert.equal(
-      turn.eventOrder.includes(
-        'activity:openai_compaction:thread_reload_compaction_verified:turn_reload_compaction_verified:manual:codex_thread_compaction',
-      ),
-      true,
-    )
-    const event = turn.eventsById['activity:openai_compaction:thread_reload_compaction_verified:turn_reload_compaction_verified:manual:codex_thread_compaction']
-    assert.ok(event)
-    assert.equal(event.status, 'done')
-    assert.equal(String(event?.activity?.compactionMilestoneTitle || ''), 'Context compacted before the next turn')
-
-    assert.equal(next.contextUsage.turnId, 'turn_reload_compaction_verified')
-    assert.equal(next.contextUsage.rollingTotalTokens, 350)
-    assert.equal(next.contextUsage.compactionStrategy, 'codex_thread_compaction')
-    assert.equal(next.contextUsage.compactionScope, 'thread_reset')
-    assert.equal(next.contextUsage.compactionSource, 'provider')
-    assert.equal(next.contextUsage.usageRefreshState, 'verified')
-    assert.equal(next.contextUsage.contextOccupancyTokens, 8000)
-    assert.equal(next.contextUsage.contextRemainingTokens, 392000)
-    assert.equal(next.contextUsage.occupancySource, 'provider_thread_context')
-    assert.equal(next.contextUsage.occupancyConfidence, 'provider_verified')
+    assert.equal(next.transportMode, 'account_transport')
   })
 })
 
@@ -1296,26 +1200,6 @@ test('buildContextMeterUsage marks only truly empty threads for the full-ring fa
   assert.equal(emptyThreadUsage.occupancyAvailable, false)
   assert.equal(emptyThreadUsage.emptyThreadContextLeftFallback, true)
   assert.equal(occupiedThreadUsage.emptyThreadContextLeftFallback, false)
-})
-
-test('buildContextMeterUsage marks OpenAI account context usage as a thread-local estimate', () => {
-  const nextUsage = buildContextMeterUsage({
-    modelLimit: 400000,
-    contextOccupancyTokens: 2200,
-    contextRemainingTokens: 397800,
-    source: 'verified_fallback',
-    limitProvenance: 'verified_fallback',
-    limitPrecision: 'verified_fallback',
-  }, null, {
-    accountThreadEstimate: true,
-  })
-
-  assert.equal(nextUsage.source, 'account_thread_local_estimate')
-  assert.equal(nextUsage.limitProvenance, 'account_thread_local_estimate')
-  assert.equal(nextUsage.limitPrecision, 'estimated')
-  assert.equal(nextUsage.occupancySource, 'thread_local_estimate')
-  assert.equal(nextUsage.providerUsageAvailable, false)
-  assert.equal(nextUsage.authMethod, 'account')
 })
 
 test('buildContextMeterUsage preserves provider-backed OpenAI account thread context when it is explicit', () => {
@@ -1418,7 +1302,7 @@ test('useChatStore recordUsage accepts occupancy-only account estimates without 
       occupancySource: 'thread_local_estimate',
       providerUsageAvailable: false,
       authMethod: 'account',
-      transportMode: 'codex_app_server_chatgpt',
+      transportMode: 'account_transport',
     })
 
     const next = store.getState().contextUsage
@@ -1430,171 +1314,8 @@ test('useChatStore recordUsage accepts occupancy-only account estimates without 
     assert.equal(next.occupancySource, 'thread_local_estimate')
     assert.equal(next.providerUsageAvailable, false)
     assert.equal(next.authMethod, 'account')
-    assert.equal(next.transportMode, 'codex_app_server_chatgpt')
+    assert.equal(next.transportMode, 'account_transport')
   })
-})
-
-test('useChatStore recordUsage does not lower account occupancy within one bridge compaction generation', async () => {
-  await withChatStore(async ({ store }) => {
-    const api = store.getState()
-    api.setActiveThread('thread_account_monotonic')
-    api.recordUsage({
-      threadId: 'thread_account_monotonic',
-      turnId: 'turn_account_1',
-      authMethod: 'account',
-      accountBridgeThreadId: 'bridge_account_1',
-      contextCompactionGeneration: 0,
-      modelLimit: 200000,
-      providerOccupancyTokens: 80000,
-      effectiveOccupancyTokens: 80000,
-      contextOccupancyTokens: 80000,
-      contextRemainingTokens: 120000,
-      occupancySource: 'provider_thread_context',
-      occupancyConfidence: 'provider_verified',
-    })
-
-    api.recordUsage({
-      threadId: 'thread_account_monotonic',
-      turnId: 'turn_account_2',
-      authMethod: 'account',
-      accountBridgeThreadId: 'bridge_account_1',
-      contextCompactionGeneration: 0,
-      modelLimit: 200000,
-      providerOccupancyTokens: 70000,
-      effectiveOccupancyTokens: 70000,
-      contextOccupancyTokens: 70000,
-      contextRemainingTokens: 130000,
-      occupancySource: 'provider_thread_context',
-      occupancyConfidence: 'provider_verified',
-    })
-
-    let next = store.getState().contextUsage
-    assert.equal(next.contextOccupancyTokens, 80000)
-    assert.equal(next.contextRemainingTokens, 120000)
-    assert.equal(next.accountBridgeThreadId, 'bridge_account_1')
-    assert.equal(next.contextCompactionGeneration, 0)
-    assert.equal(next.contextUsageAnomaly, 'account_context_usage_regression_without_compaction')
-
-    api.recordUsage({
-      threadId: 'thread_account_monotonic',
-      turnId: 'turn_account_3',
-      authMethod: 'account',
-      accountBridgeThreadId: 'bridge_account_1',
-      contextCompactionGeneration: 1,
-      modelLimit: 200000,
-      providerOccupancyTokens: 10000,
-      effectiveOccupancyTokens: 10000,
-      contextOccupancyTokens: 10000,
-      contextRemainingTokens: 190000,
-      occupancySource: 'provider_thread_context',
-      occupancyConfidence: 'provider_verified',
-    })
-
-    next = store.getState().contextUsage
-    assert.equal(next.contextOccupancyTokens, 10000)
-    assert.equal(next.contextRemainingTokens, 190000)
-    assert.equal(next.contextCompactionGeneration, 1)
-    assert.equal(next.contextUsageAnomaly, '')
-  })
-})
-
-test('timeline hydration does not synthesize an account context reset from a lower same-generation sample', () => {
-  const now = Date.now()
-  const mapped = mapTimelineFromPersistedEvents([
-    {
-      eventId: 201,
-      createdAt: now,
-      kind: 'chat_usage',
-      turnId: 'turn_account_hydrate_1',
-      meta: {
-        threadId: 'thread_account_hydrate',
-        turnId: 'turn_account_hydrate_1',
-        authMethod: 'account',
-        accountBridgeThreadId: 'bridge_account_hydrate',
-        contextCompactionGeneration: 0,
-        modelLimit: 200000,
-        providerOccupancyTokens: 80000,
-        effectiveOccupancyTokens: 80000,
-        contextOccupancyTokens: 80000,
-        contextRemainingTokens: 120000,
-        occupancySource: 'provider_thread_context',
-        occupancyConfidence: 'provider_verified',
-      },
-    },
-    {
-      eventId: 202,
-      createdAt: now + 1,
-      kind: 'chat_usage',
-      turnId: 'turn_account_hydrate_2',
-      meta: {
-        threadId: 'thread_account_hydrate',
-        turnId: 'turn_account_hydrate_2',
-        authMethod: 'account',
-        accountBridgeThreadId: 'bridge_account_hydrate',
-        contextCompactionGeneration: 0,
-        modelLimit: 200000,
-        providerOccupancyTokens: 70000,
-        effectiveOccupancyTokens: 70000,
-        contextOccupancyTokens: 70000,
-        contextRemainingTokens: 130000,
-        occupancySource: 'provider_thread_context',
-        occupancyConfidence: 'provider_verified',
-      },
-    },
-  ])
-
-  assert.equal(mapped.contextUsage.contextOccupancyTokens, 80000)
-  assert.equal(mapped.contextUsage.contextRemainingTokens, 120000)
-  assert.equal(mapped.contextUsage.contextUsageAnomaly, 'account_context_usage_regression_without_compaction')
-})
-
-test('timeline hydration ignores account usage from a different bridge without a provider-session boundary', () => {
-  const now = Date.now()
-  const usageMeta = {
-    threadId: 'thread_account_bridge_scope',
-    authMethod: 'account',
-    contextCompactionGeneration: 0,
-    modelLimit: 200000,
-    occupancySource: 'provider_thread_context',
-    occupancyConfidence: 'provider_verified',
-  }
-  const mapped = mapTimelineFromPersistedEvents([
-    {
-      eventId: 203,
-      createdAt: now,
-      kind: 'chat_usage',
-      turnId: 'turn_account_bridge_1',
-      meta: {
-        ...usageMeta,
-        turnId: 'turn_account_bridge_1',
-        accountBridgeThreadId: 'bridge_account_active',
-        providerOccupancyTokens: 80000,
-        effectiveOccupancyTokens: 80000,
-        contextOccupancyTokens: 80000,
-        contextRemainingTokens: 120000,
-      },
-    },
-    {
-      eventId: 204,
-      createdAt: now + 1,
-      kind: 'chat_usage',
-      turnId: 'turn_account_bridge_stale',
-      meta: {
-        ...usageMeta,
-        turnId: 'turn_account_bridge_stale',
-        accountBridgeThreadId: 'bridge_account_stale',
-        providerOccupancyTokens: 90000,
-        effectiveOccupancyTokens: 90000,
-        contextOccupancyTokens: 90000,
-        contextRemainingTokens: 110000,
-      },
-    },
-  ])
-
-  assert.equal(mapped.contextUsage.accountBridgeThreadId, 'bridge_account_active')
-  assert.equal(mapped.contextUsage.contextOccupancyTokens, 80000)
-  assert.equal(mapped.contextUsage.contextUsageAnomaly, 'account_context_usage_stale_bridge')
-  assert.equal(mapped.contextUsage.rejectedAccountBridgeThreadId, 'bridge_account_stale')
 })
 
 test('useChatStore addUserMessage keeps attachment parts in timeline entries', async () => {
@@ -1715,7 +1436,6 @@ test('useChatStore finalizeMessage keeps addom_plan prose literal without recrea
     assert.ok(message)
     assert.match(String(message?.content || ''), /```addom_plan/)
     assert.equal(Object.hasOwn(nextState, 'planState'), false)
-    assert.equal(nextState.legacyPlanStateMigrationCandidate, null)
   })
 })
 
@@ -1865,9 +1585,9 @@ test('useChatStore persist merge retains exact and custom ids while migrating cu
 
     const retainedMistral = merge({
       selectedProvider: 'mistral',
-      selectedModel: 'mistral-medium-2604',
+      selectedModel: 'mistral-large-4-0',
     }, currentState)
-    assert.equal(retainedMistral.selectedModel, 'mistral-medium-2604')
+    assert.equal(retainedMistral.selectedModel, 'mistral-large-4-0')
 
     const retainedGemini = merge({
       selectedProvider: 'gemini',
@@ -1888,6 +1608,12 @@ test('useChatStore persist merge retains exact and custom ids while migrating cu
     }, currentState)
     assert.equal(migratedDeepSeek.selectedProvider, 'deepseek')
     assert.equal(migratedDeepSeek.selectedModel, 'deepseek-flash')
+
+    const migratedDeepSeekVision = merge({
+      selectedProvider: 'deepseek',
+      selectedModel: 'deepseek-v4-flash-vision-exp',
+    }, currentState)
+    assert.equal(migratedDeepSeekVision.selectedModel, 'deepseek-flash')
 
     const removedLegacyModel = merge({
       selectedProvider: 'grok',
@@ -1923,6 +1649,50 @@ test('useChatStore keeps processing mode isolated and persisted per thread', asy
 
     const merged = persistOptions.merge(persisted, store.getState())
     assert.equal(merged.processingModeByThreadId['thread-fast'], 'fast')
+  })
+})
+
+test('each thread keeps its own chat mode, saved with the store', async () => {
+  await withChatStore(async ({ store }) => {
+    store.getState().setActiveThread('thread-build')
+    store.getState().setActiveThread('thread-research')
+    store.getState().setChatMode('thinking')
+    assert.equal(store.getState().chatMode, 'thinking')
+
+    store.getState().setActiveThread('thread-build')
+    assert.equal(store.getState().chatMode, 'execute')
+
+    // A plan action names its thread: the open one keeps its mode.
+    store.getState().setChatMode('plan', { threadId: 'thread-plan' })
+    assert.equal(store.getState().chatMode, 'execute')
+    store.getState().setActiveThread('thread-plan')
+    assert.equal(store.getState().chatMode, 'plan')
+
+    const { partialize, merge } = store.persist.getOptions()
+    const persisted = partialize(store.getState())
+    assert.deepEqual(persisted.chatModeByThreadId, { 'thread-research': 'thinking', 'thread-plan': 'plan' })
+    const reloaded = merge(persisted, { ...store.getState(), activeThreadId: 'thread-research', chatMode: 'execute', chatModeByThreadId: {} })
+    assert.equal(reloaded.chatMode, 'thinking')
+
+    store.getState().removeThread('thread-plan', { successorThreadId: 'thread-research' })
+    assert.equal(store.getState().chatMode, 'thinking')
+    assert.equal('thread-plan' in store.getState().chatModeByThreadId, false)
+  })
+})
+
+test('a mode picked on the home screen goes to the task started there and to no open thread', async () => {
+  await withChatStore(async ({ store }) => {
+    store.getState().setActiveThread('thread-open')
+    store.getState().setHomeChatMode('plan')
+    assert.equal(store.getState().chatMode, 'execute')
+
+    store.getState().setActiveThread('thread-new')
+    store.getState().applyHomeChatMode('thread-new')
+    assert.equal(store.getState().chatMode, 'plan')
+    assert.equal(store.getState().homeChatMode, 'execute')
+
+    store.getState().setActiveThread('thread-open')
+    assert.equal(store.getState().chatMode, 'execute')
   })
 })
 

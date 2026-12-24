@@ -5,7 +5,6 @@ import {
   deepFreeze,
   validateEnum,
   validateInteger,
-  validateNumber,
   validateString,
   validateTimestamp,
 } from '../../common/agents/agent-contract-utils.mjs'
@@ -147,7 +146,6 @@ export function validateAgentContextPacket(input) {
     throw new TypeError('context packet.provenance must contain at most 64 entries')
   }
   const workspaceLease = cloneContractInput(source.workspaceLease, 'context workspace lease')
-  const budgetLease = cloneContractInput(source.budgetLease, 'context budget lease')
   const providerRoute = cloneContractInput(source.providerRoute, 'context provider route')
   const packetBody = {
     packetId: validateString(source.packetId, 'context packet.packetId', { maxLength: 256 }),
@@ -196,21 +194,6 @@ export function validateAgentContextPacket(input) {
         { maxLength: 512 },
       ),
       expiresAt: validateTimestamp(workspaceLease.expiresAt, 'context workspace lease.expiresAt'),
-    },
-    budgetLease: {
-      leaseId: validateString(budgetLease.leaseId, 'context budget lease.leaseId', {
-        maxLength: 256,
-      }),
-      tokenLimit: validateInteger(budgetLease.tokenLimit, 'context budget lease.tokenLimit'),
-      costLimitUsd: validateNumber(
-        budgetLease.costLimitUsd,
-        'context budget lease.costLimitUsd',
-      ),
-      toolCallLimit: validateInteger(
-        budgetLease.toolCallLimit,
-        'context budget lease.toolCallLimit',
-      ),
-      expiresAt: validateTimestamp(budgetLease.expiresAt, 'context budget lease.expiresAt'),
     },
     providerRoute: {
       adapterId: validateString(providerRoute.adapterId, 'context route.adapterId', {

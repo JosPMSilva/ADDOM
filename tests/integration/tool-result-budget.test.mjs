@@ -6,6 +6,7 @@ import path from 'node:path'
 
 import { budgetToolResultForModel } from '../../src/main/tools/tool-result-budget.mjs'
 import {
+  __resetToolResultSpilloverPruneTimesForTests,
   retrieveToolResultSpillover,
   resolveToolResultSpilloverRoot,
 } from '../../src/main/tools/tool-result-spillover.mjs'
@@ -48,6 +49,19 @@ function budgetResult(overrides = {}) {
     ...overrides,
   })
 }
+
+test('approval wait context survives head and tail budgets without changing stored tool output', () => {
+  const raw = 'actual tool output\n'.repeat(500)
+  const approvalWait = { decision: 'approved', approvalPromptShown: true, approvalWaitMs: 110_000 }
+  for (const toolName of ['fetch_page', 'run_command']) {
+    const result = budgetResult({ toolName, result: raw, approvalWait, isError: toolName === 'run_command' })
+    assert.match(result.resultText, /This call waited 110 s/)
+    assert.ok(result.resultText.length <= TEST_PROFILE.perToolOutputPreviewChars)
+    assert.equal(readPersistedOutput(result).content, raw)
+  }
+  const structured = budgetResult({ result: { summary: 'ok' }, approvalWait })
+  assert.doesNotMatch(structured.resultText, /This call waited/)
+})
 
 function readPersistedOutput(result = null, {
   projectRoot = 'C:/workspace/project-a',
@@ -149,7 +163,7 @@ test('non-command large output uses a bounded head preview', () => {
   assert.doesNotMatch(result.resultText, /match final/)
 })
 
-test('anthropic strict profile applies a tighter cap to low-value read results', () => {
+test('anthropic strict exploration mode applies a tighter cap when low TPM is observed', () => {
   const raw = `line 1\n${'x'.repeat(20_000)}\nline final`
   const result = budgetToolResultForModel({
     providerId: 'anthropic',
@@ -160,19 +174,20 @@ test('anthropic strict profile applies a tighter cap to low-value read results',
     decision: 'approved',
     promptBudgetProfile: {
       id: 'anthropic_strict',
-      perToolOutputPreviewChars: 32_000,
+      explorationToolBudgetMode: 'strict',
+      perToolOutputPreviewChars: 40_000,
     },
   })
 
   assert.equal(result.truncationMetadata.truncated, true)
   assert.equal(result.previewDirection, 'head')
-  assert.ok(result.resultText.length <= 4_500)
+  assert.ok(result.resultText.length <= 10_000)
   assert.match(result.resultText, /line 1/)
   assert.doesNotMatch(result.resultText, /line final/)
 })
 
 test('anthropic learned moderate exploration mode relaxes low-value read caps conservatively', () => {
-  const raw = `line 1\n${'x'.repeat(20_000)}\nline final`
+  const raw = `line 1\n${'x'.repeat(24_000)}\nline final`
   const result = budgetToolResultForModel({
     providerId: 'anthropic',
     model: 'claude-sonnet-4-6',
@@ -184,16 +199,54 @@ test('anthropic learned moderate exploration mode relaxes low-value read caps co
       id: 'anthropic_strict',
       family: 'anthropic',
       explorationToolBudgetMode: 'moderate',
-      perToolOutputPreviewChars: 32_000,
+      perToolOutputPreviewChars: 40_000,
     },
   })
 
   assert.equal(result.truncationMetadata.truncated, true)
   assert.equal(result.previewDirection, 'head')
-  assert.ok(result.resultText.length <= 8_000)
-  assert.ok(result.resultText.length > 4_500)
+  assert.ok(result.resultText.length <= 16_000)
+  assert.ok(result.resultText.length > 10_000)
   assert.match(result.resultText, /line 1/)
   assert.doesNotMatch(result.resultText, /line final/)
+})
+
+test('anthropic relaxed exploration mode lets normal source files through without premature spillover', () => {
+  const normalFile = `line 1\n${'x'.repeat(20_000)}\nline final`
+  const normalResult = budgetToolResultForModel({
+    providerId: 'anthropic',
+    model: 'claude-sonnet-4-6',
+    toolName: 'read_file',
+    result: normalFile,
+    isError: false,
+    decision: 'approved',
+    promptBudgetProfile: {
+      id: 'anthropic_strict',
+      family: 'anthropic',
+      explorationToolBudgetMode: 'relaxed',
+      perToolOutputPreviewChars: 50_000,
+    },
+  })
+  assert.equal(normalResult.truncationMetadata.truncated, false)
+  assert.equal(normalResult.resultText, normalFile)
+
+  const hugeFile = `line 1\n${'x'.repeat(55_000)}\nline final`
+  const hugeResult = budgetToolResultForModel({
+    providerId: 'anthropic',
+    model: 'claude-sonnet-4-6',
+    toolName: 'read_file',
+    result: hugeFile,
+    isError: false,
+    decision: 'approved',
+    promptBudgetProfile: {
+      id: 'anthropic_strict',
+      family: 'anthropic',
+      explorationToolBudgetMode: 'relaxed',
+      perToolOutputPreviewChars: 50_000,
+    },
+  })
+  assert.equal(hugeResult.truncationMetadata.truncated, true)
+  assert.ok(hugeResult.resultText.length <= 40_000)
 })
 
 test('large write success output preserves change metadata instead of file body', () => {
@@ -223,6 +276,8 @@ test('large write success output preserves change metadata instead of file body'
 test('truncated tool results expose degraded spillover cleanup metadata without failing budgeting', () => {
   const spilloverRoot = resolveToolResultSpilloverRoot(TEST_USER_DATA_PATH)
   fs.mkdirSync(spilloverRoot, { recursive: true })
+  // Earlier tests wrote to this root within the hour; this write must prune.
+  __resetToolResultSpilloverPruneTimesForTests()
 
   const originalReaddirSync = fs.readdirSync
   fs.readdirSync = () => {
@@ -254,6 +309,7 @@ test('recordToolStepOutcome bounds the model-bound tool result and leaves UI emi
   const raw = `stdout:\nSTART\n${'a'.repeat(5_000)}\nFINAL ERROR: test failed`
 
   recordToolStepOutcome({
+    approvalWait: { decision: 'approved', approvalPromptShown: true, approvalWaitMs: 110_000 },
     turnToolResults,
     history,
     send: (channel, payload) => sent.push({ channel, payload }),
@@ -267,6 +323,7 @@ test('recordToolStepOutcome bounds the model-bound tool result and leaves UI emi
     providerId: 'anthropic',
     model: 'claude-sonnet-4-6',
     promptBudgetProfile: TEST_PROFILE,
+    shellErrorFacts: { source: 'powershell_clixml', errorStream: true, exitCode: 0, ignored: 'untrusted extra' },
     approvalId: '',
     tc: { id: 'call_1', name: 'run_command' },
     toolInput: { command: 'npm test' },
@@ -300,14 +357,22 @@ test('recordToolStepOutcome bounds the model-bound tool result and leaves UI emi
 
   assert.ok(modelValue.length <= TEST_PROFILE.perToolOutputPreviewChars)
   assert.match(modelValue, /FINAL ERROR: test failed/)
+  assert.match(modelValue, /This call waited 110 s/)
   assert.equal(turnToolResults[0]?.toolResultBudget?.truncated, true)
   assert.equal(turnToolResults[0]?.toolResultBudget?.previewDirection, 'tail')
   assert.ok(spilloverHandle)
   assert.equal(turnToolResults[0]?.toolResultBudget?.persistence, 'enabled')
   assert.equal(toolResultEvent?.payload?.meta?.toolResultBudget?.persistedOutputHandle, spilloverHandle)
   const persistedToolResultBudget = toolResultEvent?.payload?.meta?.toolResultBudget || {}
+  assert.equal(toolResultEvent.payload.meta.originalToolResult.bodyRef, 'content')
+  assert.equal(toolResultEvent.payload.content, raw)
   assert.equal('persistedOutputPath' in persistedToolResultBudget, false)
   assert.equal(spillover?.content, raw)
   assert.match(uiResult, /START/)
   assert.match(uiResult, /FINAL ERROR: test failed/)
+  assert.doesNotMatch(uiResult, /This call waited/)
+  const facts = { source: 'powershell_clixml', errorStream: true, exitCode: 0 }
+  assert.deepEqual(turnToolResults[0].shellErrorFacts, facts)
+  assert.deepEqual(toolResultEvent.payload.meta.shellErrorFacts, facts)
+  assert.deepEqual(sent.find(row => row.channel === 'chat:tool-result').payload.shellErrorFacts, facts)
 })

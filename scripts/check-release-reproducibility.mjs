@@ -11,7 +11,7 @@ const EXPECTED_POSTINSTALL = 'node node_modules/electron/install.js && npm run n
 const EXPECTED_NATIVE_ELECTRON = 'node scripts/ensure-native-runtime.mjs electron'
 const EXPECTED_TEST_INTEGRATION = 'node scripts/with-native-runtime.mjs node --restore electron -- npm run test:integration:raw'
 const EXPECTED_BETTER_SQLITE_VERSION = '13.0.3'
-const EXPECTED_ELECTRON_VERSION = '44.1.0'
+const EXPECTED_ELECTRON_VERSION = '45.2.1'
 
 function resolveRepoRoot() {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -71,6 +71,10 @@ export function validateReleaseReproducibility({ repoRoot = resolveRepoRoot() } 
   requireCondition(
     nativeRuntimeMarker?.runtime === 'electron',
     'Native runtime marker must exist and point at the electron runtime after install.',
+  )
+  requireCondition(
+    nativeRuntimeMarker.target === lockedElectronVersion,
+    'The prepared Electron runtime must match the lockfile version.',
   )
   requireCondition(
     isNativeRuntimePrepared('electron', { repoRoot }),

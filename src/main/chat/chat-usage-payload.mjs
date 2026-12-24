@@ -1,4 +1,7 @@
 import { mapProviderContextUsage } from './context-usage-provider-mapping.mjs'
+import { canonicalizeRegistryModelSelection } from '../../common/api-clients/model-registry.mjs'
+import { priceReportedTokenUsage } from './chat-cost-estimator.mjs'
+import { localWindowEstimateContradicted, unverifiedLocalContext } from '../../common/chat/local-context-window.mjs'
 
 function asTokenCount(value) {
   const n = Number(value)
@@ -24,6 +27,7 @@ function deriveLimitPrecision(source = '') {
 }
 
 export function buildChatUsagePayload({
+  model = '',
   threadId = '',
   turnId = '',
   providerId = '',
@@ -31,6 +35,7 @@ export function buildChatUsagePayload({
   providerResponseMeta = null,
   modelContext = {},
   promptOccupancyEstimateTokens = 0,
+  promptRawInputEstimateTokens = 0,
   rollingUsage = {},
   round = 1,
   sourceOverride = '',
@@ -47,43 +52,75 @@ export function buildChatUsagePayload({
   const usageInput = asTokenCount(usage?.inputTokens)
   const usageOutput = asTokenCount(usage?.outputTokens)
   const usageReasoning = asTokenCount(usage?.reasoningTokens)
-  const usageTotal = asTokenCount(usage?.totalTokens) || (usageInput + usageOutput + usageReasoning)
+  const usageTotal = asTokenCount(usage?.totalTokens) || (usageInput + usageOutput)
 
   const providerInputLimitTokens = asTokenCountOrNull(providerResponseMeta?.inputLimitTokens)
+  if (providerInputLimitTokens === null && localWindowEstimateContradicted({ providerId,
+    modelLimit: modelContext.limitTokens, limitPrecision: modelContext.precision,
+    source: modelContext.source, providerInputTokens: usageInput })) {
+    modelContext = unverifiedLocalContext(modelContext)
+  }
   const providerRemainingContextTokens = asTokenCountOrNull(
     providerResponseMeta?.remainingContextTokens
     ?? providerResponseMeta?.contextRemainingTokens
     ?? providerResponseMeta?.remainingTokens,
   )
   const modelLimit = providerInputLimitTokens ?? Math.max(0, safeNumber(modelContext?.limitTokens, 0))
-  const normalizedAuthMethod = String(authMethod || '').trim()
+  const normalizedAuthMethod = String(authMethod || providerResponseMeta?.authMethod || (providerId ? 'api_key' : '')).trim()
   const normalizedTransportMode = String(transportMode || '').trim()
+  const normalizedUsagePlane = String(usagePlane || 'thread_context').trim() || 'thread_context'
+  const dispatch = providerResponseMeta?.dispatchEnvelope
+  const fullThreadDispatch = dispatch?.version === 1 && dispatch.scope === 'full_request'
+    && normalizedUsagePlane === 'thread_context' && dispatch.usagePlane === 'thread_context'
+    && dispatch.ownerId === threadId && dispatch.turnId === turnId
+    && dispatch.providerId === providerId
+    // The envelope records the model actually sent; a saved alias resolves to it.
+    && dispatch.model === canonicalizeRegistryModelSelection(providerId, model || providerResponseMeta?.modelId).modelId
+    && Number.isFinite(dispatch.inputTokens) && dispatch.inputTokens >= 0
   const occupancyTelemetry = mapProviderContextUsage({
     providerId,
-    usage,
+    usage: fullThreadDispatch && providerUsageAvailable === false ? null : usage,
     providerResponseMeta,
     promptOccupancyEstimateTokens,
     promptOccupancyEstimateConfidence,
     promptOccupancyEstimateMethod,
     authMethod: normalizedAuthMethod,
+    requestScope: fullThreadDispatch ? 'full_request' : '',
   })
+  if (fullThreadDispatch) {
+    Object.assign(occupancyTelemetry, {
+      estimatedOccupancyTokens: dispatch.inputTokens, estimatedThreadOccupancyTokens: dispatch.inputTokens,
+    })
+    if (occupancyTelemetry.providerOccupancyTokens === null) Object.assign(occupancyTelemetry, {
+      effectiveOccupancyTokens: dispatch.inputTokens, threadOccupancyTokens: dispatch.inputTokens,
+      providerOccupancyTokens: null, providerVerifiedThreadOccupancyTokens: null, threadOccupancyAvailable: true,
+      occupancySource: 'dispatch_envelope', occupancyConfidence: 'rough_estimate', occupancyMethod: dispatch.method,
+      threadOccupancySource: 'dispatch_envelope', threadOccupancyConfidence: 'rough_estimate',
+      threadOccupancyMethod: dispatch.method, threadOccupancyProvenance: dispatch.envelopeHash,
+    })
+  }
   const rawOccupancyTokens = Math.max(0, safeNumber(occupancyTelemetry?.effectiveOccupancyTokens, 0))
-  const occupancyTokens = modelLimit > 0
-    ? Math.min(rawOccupancyTokens, modelLimit)
-    : rawOccupancyTokens
+  const occupancyTokens = rawOccupancyTokens
   const contextRemainingTokens = providerRemainingContextTokens ?? Math.max(0, modelLimit - occupancyTokens)
   const source = String(sourceOverride || (providerInputLimitTokens !== null ? 'provider' : modelContext?.source) || 'estimated')
   const provenance = String(limitProvenanceOverride || (providerInputLimitTokens !== null ? 'provider_response_meta' : modelContext?.provenance) || source || 'estimated')
   const precision = String(limitPrecisionOverride || (providerInputLimitTokens !== null ? 'exact' : modelContext?.precision) || deriveLimitPrecision(provenance))
-  const normalizedUsagePlane = String(usagePlane || 'thread_context').trim() || 'thread_context'
   const normalizedProviderUsageAvailable = typeof providerUsageAvailable === 'boolean'
     ? providerUsageAvailable
     : occupancyTelemetry.providerUsageAvailable
   const rollingTotalTokens = Math.max(0, safeNumber(rollingUsage?.totalTokens, 0))
+  const maxOutputTokens = asTokenCountOrNull(providerResponseMeta?.maxOutputTokens)
+    ?? asTokenCountOrNull(modelContext?.maxOutputTokens)
 
   return {
     threadId: String(threadId || ''),
+    ...(dispatch ? { dispatchEnvelope: dispatch } : {}),
     turnId: String(turnId || ''),
+    ...(providerId ? { providerId: String(providerId) } : {}),
+    ...(model || providerResponseMeta?.modelId ? { modelId: String(model || providerResponseMeta.modelId) } : {}),
+    ...priceReportedTokenUsage({ providerId, model: model || providerResponseMeta?.modelId, authMethod: normalizedAuthMethod,
+      serviceTier: providerResponseMeta?.serviceTier || providerResponseMeta?.processingMode,
+      usage: normalizedProviderUsageAvailable ? usage : null }),
     usage: {
       inputTokens: usageInput,
       outputTokens: usageOutput,
@@ -91,7 +128,7 @@ export function buildChatUsagePayload({
       ...(usageReasoning > 0 ? { reasoningTokens: usageReasoning } : {}),
     },
     modelLimit,
-    ...(Number.isFinite(Number(modelContext?.maxOutputTokens)) ? { maxOutputTokens: Number(modelContext.maxOutputTokens) } : {}),
+    ...(maxOutputTokens !== null ? { maxOutputTokens } : {}),
     source,
     limitProvenance: provenance,
     limitPrecision: precision,
@@ -101,6 +138,7 @@ export function buildChatUsagePayload({
     occupancyMethod: String(occupancyTelemetry.occupancyMethod || 'history_estimate'),
     providerUsageSemantics: String(occupancyTelemetry.providerUsageSemantics || 'estimate_only'),
     providerInputTokens: occupancyTelemetry.providerInputTokens,
+    promptRawInputEstimateTokens: asTokenCount(promptRawInputEstimateTokens),
     providerInputNoCacheTokens: occupancyTelemetry.providerInputNoCacheTokens,
     providerCachedReadTokens: occupancyTelemetry.providerCachedReadTokens,
     providerCachedWriteTokens: occupancyTelemetry.providerCachedWriteTokens,
@@ -125,8 +163,7 @@ export function buildChatUsagePayload({
     remainingTokens: contextRemainingTokens,
     usagePlane: normalizedUsagePlane,
     providerUsageAvailable: normalizedProviderUsageAvailable,
-    accountBridgeThreadId: String(providerResponseMeta?.accountBridgeThreadId || '').trim(),
-    accountBridgeTurnId: String(providerResponseMeta?.accountBridgeTurnId || '').trim(),
+    ...(providerResponseMeta?.providerSessionBoundary === true ? { providerSessionBoundary: true } : {}),
     contextCompactionGeneration: Math.max(0, safeNumber(providerResponseMeta?.contextCompactionGeneration, 0)),
     latestMeasuredTurnTokens: usageTotal,
     sessionSpendTokens: rollingTotalTokens,

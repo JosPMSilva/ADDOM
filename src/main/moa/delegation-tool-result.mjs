@@ -1,4 +1,7 @@
 import { buildToolResultMessage } from '../api-clients/ai-provider.mjs'
+import { summarizeMoaReasoningEffort } from '../../common/moa/moa-display-formatters.mjs'
+import { normalizeSubagentActivity } from '../agents/agent-subagent-activity.mjs'
+import { toolCaptureMetadata } from '../chat/tool-message-capture.mjs'
 
 function asObject(value) {
   return value && typeof value === 'object' ? value : {}
@@ -15,8 +18,15 @@ export function buildDelegationMeta(delegationEnvelope, { trimText }) {
   const stagedChanges = asArray(envelope.stagedChanges)
   const agents = asArray(envelope.agents)
 
+  const agentRunIds = [...new Set([
+    String(envelope.agentRunId || '').trim(),
+    ...agents.map((agent) => String(agent?.managedRunId || '').trim()),
+  ].filter(Boolean))]
+
   return {
     delegationId: String(envelope.delegationId || ''),
+    ...(envelope.agentRunId ? { agentRunId: String(envelope.agentRunId) } : {}),
+    ...(agentRunIds.length > 0 ? { agentRunIds } : {}),
     dispatchId: String(envelope.dispatchId || envelope.delegationId || ''),
     route: String(envelope.route || ''),
     initiator: String(envelope.initiator || ''),
@@ -24,18 +34,13 @@ export function buildDelegationMeta(delegationEnvelope, { trimText }) {
     initiatorMessageId: String(envelope.initiatorMessageId || ''),
     status: String(envelope.status || ''),
     selectionContractStatus: String(envelope.selectionContractStatus || ''),
-    riskTier: String(envelope.riskTier || ''),
-    strategy: String(envelope.strategy || ''),
-    pattern: String(envelope.pattern || ''),
+    reasoningEffort: summarizeMoaReasoningEffort(agents),
     estimatedTokens: Number(envelope.estimatedTokens || 0),
     actualTokens: Number(envelope.actualTokens || usage.totalTokens || 0),
     estimatedUsd: Number.isFinite(Number(envelope.estimatedUsd))
       ? Number(envelope.estimatedUsd)
       : null,
-    actualUsd: Number.isFinite(Number(envelope.actualUsd))
-      ? Number(envelope.actualUsd)
-      : null,
-    costDecision: String(envelope.costDecision || ''),
+    actualUsd: usage.costAvailable === true ? Number(usage.costUsd || 0) : null,
     parsedOk: !!envelope.parsedOk,
     dedupeCount: Number(envelope.dedupeCount || 0),
     recommendationDedupeCount: Number(envelope.recommendationDedupeCount || 0),
@@ -51,6 +56,7 @@ export function buildDelegationMeta(delegationEnvelope, { trimText }) {
     skippedTaskCount: Number(envelope.skippedTaskCount || 0),
     limitedTaskCount: Number(envelope.limitedTaskCount || 0),
     fanoutDecision: String(envelope.fanoutDecision || ''),
+    notStartedTasks: asArray(envelope.notStartedTasks),
     durationMs: Number(envelope.durationMs || 0),
     summary: asObject(envelope.summary),
     usage,
@@ -59,6 +65,10 @@ export function buildDelegationMeta(delegationEnvelope, { trimText }) {
     retryAttemptCount: Number(envelope.retryAttemptCount || 0),
     allAgentsFailed: envelope.allAgentsFailed === true,
     partialSuccess: envelope.partialSuccess === true,
+    blockedProviderTasks: asArray(envelope.blockedProviderTasks).slice(0, 30).map(row => ({
+      taskId: String(row?.taskId || ''), providerId: String(row?.providerId || ''),
+      model: String(row?.model || ''), role: String(row?.role || ''), error: String(row?.error || ''),
+    })),
     retryExhaustedTasks: asArray(envelope.retryExhaustedTasks).slice(0, 30).map((row) => ({
       taskId: String(row?.taskId || ''),
       roleId: String(row?.roleId || ''),
@@ -84,15 +94,23 @@ export function buildDelegationMeta(delegationEnvelope, { trimText }) {
     agents: agents.slice(0, 30).map((agent) => {
       const row = asObject(agent)
       const stagedRows = asArray(row.stagedChanges)
+      const subagentActivity = normalizeSubagentActivity(row.subagentActivity)
       return {
         taskId: String(row.taskId || ''),
         roleKey: String(row.roleKey || ''),
         roleId: String(row.roleId || ''),
         role: String(row.role || ''),
+        providerId: String(row.providerId || ''),
+        model: String(row.model || ''),
         requestedRoleKey: String(row.requestedRoleKey || ''),
         requestedRoleId: String(row.requestedRoleId || ''),
         requestedRole: String(row.requestedRole || ''),
         status: String(row.status || ''),
+        ...(row.managedRunId ? { managedRunId: String(row.managedRunId) } : {}),
+        ...(row.fileChangesDisabledBySetting === true ? { fileChangesDisabledBySetting: true } : {}),
+        ...(subagentActivity ? { subagentActivity } : {}),
+        ...(Number.isSafeInteger(row.requiredSubagentCount) ? { requiredSubagentCount: row.requiredSubagentCount } : {}),
+        ...(row.stopReason ? { stopReason: String(row.stopReason) } : {}),
         attempted: row.attempted === true,
         rounds: Number(row.rounds || 0),
         durationMs: Number(row.durationMs || 0),
@@ -132,6 +150,7 @@ export function buildDelegationMeta(delegationEnvelope, { trimText }) {
     })),
     errors: asArray(envelope.errors).slice(0, 30).map((err) => ({
       code: String(err?.code || ''),
+      ...(err?.reasonCode ? { reasonCode: String(err.reasonCode) } : {}),
       message: String(err?.message || ''),
       taskId: String(err?.taskId || ''),
     })),
@@ -185,6 +204,10 @@ export function emitDelegationToolResult({
   delegationInput,
   delegationEnvelope,
   delegationIsError,
+  providerId = '', model = '',
+  // A declined start card or disabled setting: the delegation never ran.
+  decision = 'approved',
+  denyReason = '',
   activeThreadId,
   activeTurnId,
   stepId,
@@ -196,8 +219,15 @@ export function emitDelegationToolResult({
   persistTimelineEvent,
   trimText,
 }) {
+  const denied = decision === 'denied'
+  const cancelled = decision === 'cancelled'
+  const outcome = cancelled ? { decision: 'cancelled', denyReason: String(denyReason || 'cancelled'), state: 'cancelled' }
+    : { decision: denied ? 'denied' : 'approved', denyReason: denied ? String(denyReason || 'user_denied') : '' }
   const delegationResult = String(delegationEnvelope?.text || 'Delegation failed with no output.')
   const delegationMeta = buildDelegationMeta(delegationEnvelope, { trimText })
+  const failureReasonCode = delegationMeta.status === 'preflight_failed'
+    ? delegationMeta.errors.find((error) => error.reasonCode === 'request_agent_limit_exceeded')?.reasonCode || ''
+    : ''
   const delegationFinishedAt = Date.now()
   const delegationDurationMs = Math.max(0, delegationFinishedAt - stepStartedAt)
 
@@ -214,11 +244,12 @@ export function emitDelegationToolResult({
     toolInput: delegationInput,
     result: delegationResult,
     isError: delegationIsError,
-    decision: 'approved',
-    denyReason: '',
+    ...(failureReasonCode ? { failureReasonCode } : {}),
+    ...outcome,
     moa: delegationMeta,
   })
 
+  const resultMessage = buildToolResultMessage(tc.id, tc.name, delegationResult, delegationIsError)
   persistTimelineEvent('tool_result', {
     role: 'assistant',
     content: delegationResult,
@@ -231,9 +262,11 @@ export function emitDelegationToolResult({
       finishedAt: delegationFinishedAt,
       durationMs: delegationDurationMs,
       toolName: tc.name,
-      decision: 'approved',
-      denyReason: '',
+      toolCallId: tc.id,
+      ...toolCaptureMetadata(resultMessage, { providerId, model, producerId: 'delegation' }),
+      ...outcome,
       isError: delegationIsError,
+      ...(failureReasonCode ? { failureReasonCode } : {}),
       toolInput: delegationInput,
       resultPreview: trimText ? trimText(delegationResult, 5000) : delegationResult.slice(0, 5000),
       moa: delegationMeta,
@@ -241,13 +274,16 @@ export function emitDelegationToolResult({
   })
 
   turnToolResults.push({
+    moa: delegationMeta,
     approvalId: '',
     toolName: tc.name,
     input: toolInput,
     result: delegationResult,
     isError: delegationIsError,
-    decision: 'approved',
-    denyReason: '',
+    ...(failureReasonCode ? { failureReasonCode } : {}),
+    ...outcome,
+    ...(denied || (cancelled && delegationMeta.executedTaskCount === 0 && delegationMeta.agents.length === 0)
+      ? { toolExecutionPath: denyReason === 'delegation_disabled' ? 'pre_execution' : 'approval' } : {}),
     missingDependencySuspected: false,
     stepId,
     sequence: stepSequence,
@@ -257,5 +293,5 @@ export function emitDelegationToolResult({
     fileChange: null,
   })
 
-  history.push(buildToolResultMessage(tc.id, tc.name, delegationResult, delegationIsError))
+  history.push(resultMessage)
 }

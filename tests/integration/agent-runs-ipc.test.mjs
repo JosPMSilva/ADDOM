@@ -217,6 +217,7 @@ test('agent run IPC rehydrates a scoped durable conversation before continuing i
       scope: 'nested_agent', status: 'active', createdAt: AGENT_TEST_TIMESTAMP, updatedAt: AGENT_TEST_TIMESTAMP,
     }, { nodeId: 'agent_root' })
     const calls = []
+    let continuationFailure = null
     const harness = createIpcMainHarness()
     registerAgentRunHandlers({
       ipcMain: harness.ipcMain,
@@ -233,7 +234,7 @@ test('agent run IPC rehydrates a scoped durable conversation before continuing i
         eventStore,
         repository: createAgentRunRepository(db),
         conversationRepository,
-        async continueConversation(input) { calls.push(input); return { conversationId: 'conversation_followup' } },
+        async continueConversation(input) { if (continuationFailure) throw continuationFailure; calls.push(input); return { conversationId: 'conversation_followup' } },
       }),
     })
     const result = await harness.handlers.get('v1:agent-runs:followup')({ sender: createSender() }, {
@@ -250,7 +251,67 @@ test('agent run IPC rehydrates a scoped durable conversation before continuing i
       projectFolder: 'C:/workspace/project-01',
       agentRuntime: { policy: { maxDepth: 4 } },
       policyProfileId: 'high',
+      rootRoute: { providerId: 'openai-account', modelId: 'gpt-5.6-sol' },
     })
+    const followup = () => harness.handlers.get('v1:agent-runs:followup')({ sender: createSender() }, {
+      projectId: 'project_01', threadId: 'thread_01', runId: 'run_01', nodeId: 'agent_root', text: 'Continue safely.',
+    })
+    continuationFailure = new TypeError('Other failure')
+    await assert.rejects(followup, /Other failure/)
+  } finally {
+    db.close()
+  }
+})
+
+test('agent run IPC follow-up on a chained run takes the authority owner root route', async () => {
+  const db = createDatabase()
+  try {
+    const eventStore = createAgentEventStore(db)
+    appendActiveRun(eventStore)
+    const conversationRepository = createAgentConversationRepository(db)
+    conversationRepository.createConversation({
+      schemaVersion: 1, id: 'conversation_chained', projectId: 'project_01', rootThreadId: 'thread_01',
+      parentConversationId: null, creatorTurnId: null, ownerKind: 'agent', ownerId: 'agent_root',
+      createdByKind: 'system', createdById: 'system_local', roleId: 'reviewer',
+      providerRoute: { providerId: 'openai-account', modelId: 'gpt-5.6-sol' },
+      scope: 'nested_agent', status: 'active', createdAt: AGENT_TEST_TIMESTAMP, updatedAt: AGENT_TEST_TIMESTAMP,
+    }, { nodeId: 'agent_root' })
+    const repository = createAgentRunRepository(db)
+    const real = repository.getRunGraph('run_01')
+    // run_01 stands for a chained follow-up run: its own root route is synthetic, its owner run's is not.
+    const graphs = {
+      run_01: { ...real, run: { ...real.run, authorityOwnerRunId: 'run_owner' },
+        nodes: real.nodes.map((node) => ({ ...node, providerId: 'unknown', modelId: 'unknown' })) },
+      run_owner: { run: { id: 'run_owner', rootNodeId: 'owner_root' },
+        nodes: [{ id: 'owner_root', providerId: 'openai-account', modelId: 'gpt-6-luna' }] },
+    }
+    const calls = []
+    const harness = createIpcMainHarness()
+    registerAgentRunHandlers({
+      ipcMain: harness.ipcMain,
+      db,
+      resolveContinuationRoute: (conversation) => ({
+        supported: true, role: { id: conversation.roleId, providerId: 'openai', model: 'gpt-5.6-sol' },
+        apiKey: '', projectFolder: 'C:/workspace/project-01', agentRuntime: {}, policyProfileId: 'high',
+      }),
+      getRuntime: () => ({
+        eventStore,
+        repository: { ...repository, getRunGraph: (runId) => graphs[runId] || null },
+        conversationRepository,
+        async startConversationFollowup(input) { calls.push(input); return { conversationId: 'conversation_chained' } },
+        async continueConversation() { throw new Error('startConversationFollowup expected') },
+      }),
+    })
+    await harness.handlers.get('v1:agent-runs:followup')({ sender: createSender() }, {
+      projectId: 'project_01', threadId: 'thread_01', runId: 'run_01', nodeId: 'agent_root', text: 'Go on.',
+    })
+    assert.deepEqual(calls[0].rootRoute, { providerId: 'openai-account', modelId: 'gpt-6-luna' })
+    // With no known route anywhere, the follow-up carries none rather than a made-up one.
+    graphs.run_owner.nodes[0] = { id: 'owner_root', providerId: 'unknown', modelId: 'unknown' }
+    await harness.handlers.get('v1:agent-runs:followup')({ sender: createSender() }, {
+      projectId: 'project_01', threadId: 'thread_01', runId: 'run_01', nodeId: 'agent_root', text: 'Go on.',
+    })
+    assert.equal('rootRoute' in calls[1], false)
   } finally {
     db.close()
   }
@@ -461,15 +522,6 @@ test('agent run IPC rejects cross-project and cross-thread access before runtime
       }),
       /scope|thread/i,
     )
-    await assert.rejects(
-      harness.handlers.get('v1:agent-runs:events-page')(event, {
-        projectId: 'project_01',
-        threadId: 'thread_01',
-        runId: 'run_01',
-        nodeId: 'node_other',
-      }),
-      /scope|node/i,
-    )
     assert.equal(controlCalls, 0)
   } finally {
     db.close()
@@ -596,7 +648,7 @@ test('agent run IPC shares one destroyed listener across a sender subscription s
   }
 })
 
-test('agent run IPC exposes canonical control, retry, and queue routes', async () => {
+test('agent run IPC exposes canonical control and retry routes', async () => {
   const db = createDatabase()
   try {
     const eventStore = createAgentEventStore(db)
@@ -650,33 +702,18 @@ test('agent run IPC exposes canonical control, retry, and queue routes', async (
       ...scope,
       nodeId: 'agent_root',
     })
-    await harness.handlers.get('v1:agent-runs:queue')(event, {
-      projectId: 'project_01',
-      threadId: 'thread_01',
-      paused: true,
-    })
-    await harness.handlers.get('v1:agent-runs:queue')(event, {
-      projectId: 'project_01',
-      threadId: 'thread_01',
-      paused: false,
-    })
 
     assert.deepEqual(calls.map(([name]) => name), [
       'stopNode',
       'retryAgent',
-      'pauseQueue',
-      'resumeQueue',
     ])
-    assert.equal(workStartAssertions, 2)
+    assert.equal(workStartAssertions, 1)
 
     workStartBlocked = true
     await assert.rejects(harness.handlers.get('v1:agent-runs:followup')(event, {}), /Update installation/)
     await assert.rejects(harness.handlers.get('v1:agent-runs:retry')(event, scope), /Update installation/)
-    await assert.rejects(harness.handlers.get('v1:agent-runs:queue')(event, {
-      projectId: 'project_01', threadId: 'thread_01', paused: false,
-    }), /Update installation/)
-    assert.equal(workStartAssertions, 5)
-    assert.equal(calls.length, 4)
+    assert.equal(workStartAssertions, 3)
+    assert.equal(calls.length, 2)
   } finally {
     db.close()
   }

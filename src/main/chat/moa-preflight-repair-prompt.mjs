@@ -182,12 +182,10 @@ export function buildMoaDelegationPreflightRepairPrompt({
   lines.push(JSON.stringify(universalDispatcher
     ? {
         tasks: [{
-          kind: 'review',
           goal: 'Audit auth changes for security regressions.',
           instruction: 'Review the auth changes for concrete regressions.',
           context: 'Focus on authentication and authorization boundaries.',
           paths: ['src/auth'],
-          access: 'read_only',
         }],
       }
     : {

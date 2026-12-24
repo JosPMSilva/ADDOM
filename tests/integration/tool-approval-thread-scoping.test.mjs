@@ -22,7 +22,7 @@ async function withToolStore(testFn) {
     } else if (typeof store?.setState === 'function') {
       store.setState({ pendingByThreadId: {}, history: [] }, true)
     }
-    return await testFn({ store, respondCalls, resolvePendingApprovalForThread: mod.resolvePendingApprovalForThread })
+    return await testFn({ store, respondCalls })
   } finally {
     globalThis.window = prevWindow
   }
@@ -44,9 +44,9 @@ test('useToolStore keeps thread-scoped approvals isolated', async () => {
     store.getState().setPending(makeApproval('approval_thread_a', 'thread_A'))
     store.getState().setPending(makeApproval('approval_thread_b', 'thread_B'))
 
-    assert.equal(store.getState().getPendingForThread('thread_A')?.approvalId, 'approval_thread_a')
-    assert.equal(store.getState().getPendingForThread('thread_B')?.approvalId, 'approval_thread_b')
-    assert.equal(store.getState().getPendingForThread('thread_C'), null)
+    assert.equal(store.getState().getPendingListForThread('thread_A')[0]?.approvalId, 'approval_thread_a')
+    assert.equal(store.getState().getPendingListForThread('thread_B')[0]?.approvalId, 'approval_thread_b')
+    assert.deepEqual(store.getState().getPendingListForThread('thread_C'), [])
   })
 })
 
@@ -59,49 +59,26 @@ test('useToolStore clears only the matching approval and preserves other threads
 
     assert.equal(respondCalls.length, 1)
     assert.equal(respondCalls[0][0], 'approval_thread_a')
-    assert.equal(store.getState().getPendingForThread('thread_A'), null)
-    assert.equal(store.getState().getPendingForThread('thread_B')?.approvalId, 'approval_thread_b')
+    assert.deepEqual(store.getState().getPendingListForThread('thread_A'), [])
+    assert.equal(store.getState().getPendingListForThread('thread_B')[0]?.approvalId, 'approval_thread_b')
 
     store.getState().clearPending({ threadId: 'thread_B' })
-    assert.equal(store.getState().getPendingForThread('thread_B'), null)
+    assert.deepEqual(store.getState().getPendingListForThread('thread_B'), [])
   })
 })
 
-test('useToolStore session-approves only the matching thread-scoped approval', async () => {
-  await withToolStore(async ({ store, respondCalls }) => {
-    store.getState().setPending({
-      ...makeApproval('approval_thread_session_a', 'thread_A'),
-      availableDecisions: ['accept', 'acceptForSession', 'decline', 'cancel'],
-    })
-    store.getState().setPending(makeApproval('approval_thread_session_b', 'thread_B'))
-
-    store.getState().approveForSession('approval_thread_session_a')
-
-    assert.equal(respondCalls.length, 1)
-    assert.equal(respondCalls[0][0], 'approval_thread_session_a')
-    assert.equal(respondCalls[0][1], 'approved')
-    assert.deepEqual(respondCalls[0][4], {
-      remoteApproval: {
-        decision: 'acceptForSession',
-      },
-    })
-    assert.equal(store.getState().getPendingForThread('thread_A'), null)
-    assert.equal(store.getState().getPendingForThread('thread_B')?.approvalId, 'approval_thread_session_b')
-  })
-})
-
-test('resolvePendingApprovalForThread ignores legacy unscoped approvals and stays thread-scoped', async () => {
-  await withToolStore(async ({ store, resolvePendingApprovalForThread }) => {
+test('the pending approval list ignores unscoped approvals and stays thread-scoped', async () => {
+  await withToolStore(async ({ store }) => {
     store.getState().setPending(makeApproval('approval_thread_a', 'thread_A'))
 
     const pendingByThreadId = {
       ...store.getState().pendingByThreadId,
-      '': makeApproval('approval_legacy'),
+      '': [makeApproval('approval_legacy')],
     }
-    assert.equal(typeof resolvePendingApprovalForThread, 'function')
-    assert.equal(resolvePendingApprovalForThread(pendingByThreadId, 'thread_A')?.approvalId, 'approval_thread_a')
-    assert.equal(resolvePendingApprovalForThread(pendingByThreadId, 'thread_B'), null)
-    assert.equal(resolvePendingApprovalForThread(pendingByThreadId, ''), null)
+    store.setState({ pendingByThreadId })
+    assert.equal(store.getState().getPendingListForThread('thread_A')[0]?.approvalId, 'approval_thread_a')
+    assert.deepEqual(store.getState().getPendingListForThread('thread_B'), [])
+    assert.deepEqual(store.getState().getPendingListForThread(''), [])
   })
 })
 
@@ -123,9 +100,10 @@ test('useToolStore keeps approval visible and marks failure when renderer respon
 
     store.getState().approve('approval_rejected')
 
-    assert.equal(store.getState().getPendingForThread('thread_rejected')?.approvalId, 'approval_rejected')
-    assert.equal(store.getState().getApprovalAction('approval_rejected')?.status, 'failed')
-    assert.match(store.getState().getApprovalAction('approval_rejected')?.message, /rejected/i)
+    assert.equal(store.getState().getPendingListForThread('thread_rejected')[0]?.approvalId, 'approval_rejected')
+    const approvalAction = store.getState().approvalActionsById.approval_rejected
+    assert.equal(approvalAction?.status, 'failed')
+    assert.match(approvalAction?.message, /rejected/i)
   } finally {
     globalThis.window = prevWindow
   }

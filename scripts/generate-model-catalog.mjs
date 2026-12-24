@@ -8,8 +8,10 @@ import {
   readNormalizedCatalogSource,
 } from './lib/model-catalog-source.mjs'
 import {
+  CURATED_PROVIDER_ORDER,
+  fromPortablePathSegment,
   loadPortableModelsDevProvider,
-  listPortableModelsDevProviders,
+  listCuratedModelsDevProviders,
   mapModelsDevProviderId,
 } from './lib/models-dev-portable.mjs'
 import {
@@ -22,21 +24,10 @@ import {
   buildGeneratedProviderFieldProvenance,
 } from '../src/common/api-clients/model-catalog-provenance.mjs'
 import { normalizeCatalog } from '../src/common/api-clients/model-catalog-schema.mjs'
+import { mergeModelCatalog } from '../src/common/api-clients/model-catalog-merge.mjs'
 
 const SOURCE_URL = 'https://models.dev/api.json'
 const DEFAULT_VENDOR_ROOT = DEFAULT_MODEL_CATALOG_SOURCE
-const CURATED_PROVIDER_ORDER = Object.freeze([
-  'openai',
-  'anthropic',
-  'google',
-  'moonshotai',
-  'xai',
-  'groq',
-  'mistral',
-  'deepseek',
-  'perplexity',
-  'openrouter',
-])
 
 const PROVIDER_NAME_MAP = Object.freeze({
   gemini: 'Google Gemini',
@@ -98,7 +89,7 @@ function normalizePortableArtifactPath(filePath, {
   if (!relativePath || relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
     return toPosixPath(normalizedFilePath)
   }
-  return toPosixPath(relativePath)
+  return toPosixPath(relativePath).split('/').map(fromPortablePathSegment).join('/')
 }
 
 function sanitizeLogoAssetName(providerId = '') {
@@ -125,10 +116,11 @@ async function loadSource(input) {
   return JSON.parse(fileContents)
 }
 
+// Reads only the curated providers: the catalog uses no others, so a problem
+// in an unrelated upstream provider cannot stop a refresh.
 export async function loadPortableTomlSource(vendorRoot) {
-  const availableProviders = await listPortableModelsDevProviders(vendorRoot)
   const result = {}
-  for (const upstreamProviderId of availableProviders) {
+  for (const upstreamProviderId of await listCuratedModelsDevProviders(vendorRoot)) {
     const loaded = await loadPortableModelsDevProvider(vendorRoot, upstreamProviderId)
     result[upstreamProviderId] = {
       id: upstreamProviderId,
@@ -136,6 +128,8 @@ export async function loadPortableTomlSource(vendorRoot) {
       env: loaded.provider?.env,
       npm: loaded.provider?.npm,
       doc: loaded.provider?.doc,
+      skippedChatIds: loaded.skippedChatIds ?? [],
+      ...(loaded.v1Alias !== undefined ? { v1Alias: loaded.v1Alias } : {}),
       __sourceFile: loaded.provider?.__sourceFile,
       models: Object.fromEntries(
         loaded.models.map((model) => [model.id, model]),
@@ -285,6 +279,11 @@ function transformProvider(upstreamProviderId, upstreamProvider = {}, {
 export function buildCatalogSnapshot(sourceData, {
   artifactBase = null,
 } = {}) {
+  for (const providerId of CURATED_PROVIDER_ORDER) {
+    if (sourceData?.[providerId]?.v1Alias !== undefined) {
+      throw new Error(`models.dev provider "${providerId}" is now an alias of "${sourceData[providerId].v1Alias}"; review the curated provider list`)
+    }
+  }
   return normalizeCatalog(
     CURATED_PROVIDER_ORDER
       .map((providerId) => [providerId, sourceData?.[providerId]])
@@ -382,10 +381,7 @@ export async function buildProviderLogoManifest(vendorRoot, {
   artifactBase = null,
   logoAssetsDir = '',
 } = {}) {
-  const availableProviders = await listPortableModelsDevProviders(vendorRoot)
-  const curatedProviders = CURATED_PROVIDER_ORDER.filter((providerId) => (
-    availableProviders.includes(providerId)
-  ))
+  const curatedProviders = await listCuratedModelsDevProviders(vendorRoot)
   const manifest = {}
   const missingLogos = []
   const resolvedLogoAssetsDir = path.resolve(logoAssetsDir)
@@ -440,6 +436,7 @@ function buildArtifactPaths(outputFile) {
     lookup: `${stem}.lookup${ext}`,
     logos: `${stem}.provider-logos${ext}`,
     provenance: `${stem}.provenance-map${ext}`,
+    merged: `${stem}.merged${ext}`,
     logoAssetsDir: path.join(path.dirname(normalizedOutput), 'provider-logos'),
   }
 }
@@ -487,17 +484,21 @@ export async function generateModelCatalog({
       : {})
   const lookup = buildGeneratedLookup(snapshot, logoManifest)
   const provenanceMap = buildGeneratedProvenanceMap(snapshot)
+  // What the app reads: the snapshot with ADDOM's curated overrides applied.
+  const merged = mergeModelCatalog({ generatedSnapshot: snapshot })
 
   await mkdir(path.dirname(artifactPaths.snapshot), { recursive: true })
   await writeFile(artifactPaths.snapshot, renderModule(renderedSourceRef, snapshot), 'utf8')
   await writeFile(artifactPaths.lookup, renderAuxiliaryModule('GENERATED_MODEL_CATALOG_LOOKUP', lookup), 'utf8')
   await writeFile(artifactPaths.logos, renderAuxiliaryModule('GENERATED_MODEL_CATALOG_PROVIDER_LOGOS', logoManifest), 'utf8')
   await writeFile(artifactPaths.provenance, renderAuxiliaryModule('GENERATED_MODEL_CATALOG_PROVENANCE_MAP', provenanceMap), 'utf8')
+  await writeFile(artifactPaths.merged, renderAuxiliaryModule('GENERATED_MODEL_CATALOG_MERGED', merged), 'utf8')
   console.log(`Generated model catalog snapshot: ${artifactPaths.snapshot}`)
   console.log(`Generated model catalog lookup: ${artifactPaths.lookup}`)
   console.log(`Generated model catalog provider logos: ${artifactPaths.logos}`)
   console.log(`Generated model catalog provider logo assets: ${artifactPaths.logoAssetsDir}`)
   console.log(`Generated model catalog provenance map: ${artifactPaths.provenance}`)
+  console.log(`Generated merged model catalog: ${artifactPaths.merged}`)
   console.log(`Providers: ${snapshot.map((provider) => provider.providerId).join(', ')}`)
   return { artifactPaths, logoManifest, snapshot }
 }

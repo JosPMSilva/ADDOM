@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { createAgentRunAuthority } from './agent-run-authority.mjs'
 
 const COMPLETION_CONSUMERS = Object.freeze(['blocking_waiter', 'automatic_wake'])
 const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled'])
@@ -11,11 +12,6 @@ function getAttemptGraph(repository, runId, attemptId) {
   const node = graph.nodes.find((candidate) => candidate.id === attempt.nodeId)
   if (!node) throw new TypeError(`Agent node ${attempt.nodeId} was not found`)
   return { graph, attempt, node }
-}
-
-function requireReservation(value, field) {
-  if (!Number.isFinite(value) || value < 0) throw new TypeError(`${field} must be non-negative`)
-  return value
 }
 
 export function createAgentCompletionLeaseStore(db, { now = Date.now } = {}) {
@@ -59,6 +55,7 @@ export function createAgentRunService(
   if (!eventStore || !repository || !scheduler) {
     throw new TypeError('eventStore, repository, and scheduler are required')
   }
+  const runAuthority = createAgentRunAuthority({ db, eventStore, now })
 
   function draft(kind, {
     runId,
@@ -100,23 +97,48 @@ export function createAgentRunService(
   }
 
   function queueAttempt(input) {
-    const { node, attempt, schedulerEntry, ownershipEvents = [], createOwnership = null } = input
-    return scheduler.enqueueWithOwnership(schedulerEntry, () => {
-      eventStore.appendMany([...ownershipEvents, draft('agent_attempt_queued', {
-        runId: attempt.runId,
-        nodeId: node.id,
-        parentNodeId: node.parentNodeId,
-        attemptId: attempt.id,
-        providerCorrelationKey: attempt.providerCorrelationKey,
-        payload: { attemptId: attempt.id, node, attempt },
-        idempotencySuffix: attempt.id,
-      })])
-      createOwnership?.()
-    })
+    const { node, attempt, schedulerEntry, ownershipEvents = [], createOwnership = null, admissionDrafts = null } = input
+    return eventStore.withTransaction(() => {
+      const existing = scheduler.get(attempt.id)
+      if (existing) {
+        if (existing.runId !== attempt.runId || existing.nodeId !== node.id) throw new TypeError('attempt replay scope mismatch')
+        return { admitted: true, replayed: true, reason: null }
+      }
+      const graph = repository.getRunGraph(attempt.runId)
+      const parent = graph?.nodes.find(row => row.id === node.parentNodeId)
+      // Validate the candidate against the durable grant before profile fan-out
+      // is evaluated. These are drafts only: a scheduler refusal commits nothing.
+      const admissionEvents = admissionDrafts ? admissionDrafts({ ...input.admissionContext, graph, parent, node, attempt }) : []
+      if (!Array.isArray(admissionEvents)) throw new TypeError('admissionDrafts must synchronously return event drafts')
+      const ledgerAdmission = !!admissionDrafts && parent?.id !== graph?.run.rootNodeId
+        && !!runAuthority.getForRun({ runId: attempt.runId }).delegationPolicy
+      return scheduler.enqueueWithOwnership(schedulerEntry, () => {
+        eventStore.appendMany([...admissionEvents, ...ownershipEvents, draft('agent_attempt_queued', {
+          runId: attempt.runId,
+          nodeId: node.id,
+          parentNodeId: node.parentNodeId,
+          attemptId: attempt.id,
+          providerCorrelationKey: attempt.providerCorrelationKey,
+          payload: { attemptId: attempt.id, node, attempt },
+          idempotencySuffix: attempt.id,
+        })])
+        createOwnership?.()
+      }, ledgerAdmission)
+    }, { requireOuter: true })
   }
 
   const claimTransaction = db.transaction(() => {
     const entry = scheduler.claimNext()
+    for (const waiting of scheduler.takeLocalWaitChanges?.() || []) {
+      const graph = repository.getRunGraph(waiting.runId)
+      const node = graph?.nodes.find(candidate => candidate.id === waiting.nodeId)
+      if (!node || TERMINAL_STATUSES.has(node.status)) continue
+      const snapshot = { ...node, metadata: { ...node.metadata, localModelWaitReason: waiting.reason || null } }
+      eventStore.append(draft('agent_status_changed', { runId: node.runId, nodeId: node.id,
+        parentNodeId: node.parentNodeId, attemptId: waiting.attemptId,
+        payload: { entity: 'node', from: node.status, to: node.status, snapshot },
+        idempotencySuffix: `${waiting.attemptId}:local-wait:${randomUUID()}` }))
+    }
     if (!entry) return null
     const { attempt, node } = getAttemptGraph(repository, entry.runId, entry.attemptId)
     const startedAt = now()
@@ -174,8 +196,9 @@ export function createAgentRunService(
       status: 'failed',
       reconciliationState: 'matched',
       finishedAt: now(),
-      stopReason: input.retryable ? 'retryable_failure' : 'failed',
+      stopReason: input.stopReason || (input.retryable ? 'retryable_failure' : 'failed'),
       errorCode: input.errorCode || 'AGENT_ATTEMPT_FAILED',
+      usage: input.usage ?? attempt.usage ?? null,
     }
     if (input.retryable) {
       const waitingNode = {
@@ -263,10 +286,21 @@ export function createAgentRunService(
     return completeTransaction(input)
   }
 
+  function recordAttemptUsage({ attemptId, usage }) {
+    const entry = scheduler.get(attemptId)
+    if (!entry) return
+    const { attempt, node } = getAttemptGraph(repository, entry.runId, attemptId)
+    if (TERMINAL_STATUSES.has(attempt.status)) return
+    eventStore.append(draft('agent_status_changed', {
+      runId: attempt.runId, nodeId: attempt.nodeId, parentNodeId: node.parentNodeId, attemptId,
+      payload: { entity: 'attempt', from: attempt.status, to: attempt.status, snapshot: { ...attempt, usage } },
+      idempotencySuffix: `usage:${attemptId}:${usage.inputTokens}:${usage.outputTokens}:${usage.costUsd}`,
+    }))
+  }
+
   function retryNode({
     runId,
     nodeId,
-    reservations,
     attemptId = null,
     workspaceLease = null,
     createOwnership = null,
@@ -308,6 +342,8 @@ export function createAgentRunService(
       workspaceId: attempt.workspaceId,
       workspaceMode: attempt.workspaceMode,
     }
+    const participant = graph.run.participantLedger || graph.run.authorityOwnerRunId
+      ? runAuthority.getParticipantForNode({ runId, nodeId }) : null
     const admission = queueAttempt({
       node: queuedNode,
       attempt,
@@ -320,12 +356,11 @@ export function createAgentRunService(
         threadId: graph.run.threadId,
         providerId: node.providerId,
         depth: node.depth,
-        tokenReservation: requireReservation(reservations.tokenReservation, 'tokenReservation'),
-        costReservationUsd: requireReservation(reservations.costReservationUsd, 'costReservationUsd'),
-        toolCallReservation: requireReservation(reservations.toolCallReservation, 'toolCallReservation'),
         createdAt: now(),
       },
       createOwnership,
+      admissionDrafts: participant ? context => runAuthority.admissionDrafts({ ...context, admissionKind: 'retry',
+        participantId: participant.participantId, branchTaskId: participant.branchTaskId }) : null,
     })
     if (!admission.admitted) {
       const finishedAt = now()
@@ -442,12 +477,20 @@ export function createAgentRunService(
     if (input.scope === 'run') {
       const graph = repository.getRunGraph(input.runId)
       if (graph?.run.status === 'cancelling') {
+        const root = graph.nodes.find((node) => node.id === graph.run.rootNodeId)
+        const finishedAt = now()
+        if (root && !TERMINAL_STATUSES.has(root.status)) {
+          eventStore.append(statusDraft('node', root.status, 'cancelled', {
+            ...root, status: 'cancelled', finishedAt, resultSummary: null,
+          }))
+        }
         const cancelledRun = {
           ...graph.run,
           status: 'cancelled',
           activeNodeCount: 0,
           queuedNodeCount: 0,
-          finishedAt: now(),
+          terminalNodeCount: graph.nodes.filter(node => TERMINAL_STATUSES.has(node.status) || node.id === root?.id).length,
+          finishedAt,
           completionReason: input.reason,
         }
         eventStore.append(draft('agent_run_cancelled', {
@@ -488,6 +531,8 @@ export function createAgentRunService(
     listCancellableAttemptIds,
     orphanAttempt,
     queueAttempt,
+    runAuthority,
+    recordAttemptUsage,
     retryNode,
   })
 }

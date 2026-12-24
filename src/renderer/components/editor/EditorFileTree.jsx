@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useEditorStore from '../../store/useEditorStore.js'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
+import ActionButton from '../ui/ActionButton.jsx'
 import Icon from '../ui/Icon.jsx'
+import FileTypeIcon, { FolderTypeIcon } from './FileTypeIcon.jsx'
+import { primaryShortcut } from '../../utils/primary-shortcut.mjs'
+import { isOmittedEntriesNode } from './deferred-tree-nodes.mjs'
 import {
   flattenVisibleTree,
   resolveFileTreeKeyboardNavigation,
@@ -15,6 +19,9 @@ export function FileTree({
   activeFilePath,
   onRefresh,
   onOpenProjectFolder,
+  onEntryActions,
+  onEntryFocus,
+  headerActions = null,
   width = 220,
 }) {
   const { t } = useRendererTranslation(['core'])
@@ -26,9 +33,6 @@ export function FileTree({
     normalizedProjectFolder.lastIndexOf('/'),
     normalizedProjectFolder.lastIndexOf('\\'),
   )
-  const projectPathPrefix = projectFolderSeparatorIndex >= 0
-    ? normalizedProjectFolder.slice(0, projectFolderSeparatorIndex + 1)
-    : ''
   const projectPathLeaf = projectFolderSeparatorIndex >= 0
     ? normalizedProjectFolder.slice(projectFolderSeparatorIndex + 1)
     : normalizedProjectFolder
@@ -67,6 +71,11 @@ export function FileTree({
     node.focus()
     pendingFocusPathRef.current = ''
   }, [focusedItemPath, visibleNodes])
+
+  const handleItemFocus = useCallback((path, type) => {
+    setFocusedItemPath(path)
+    onEntryFocus?.({ path, type })
+  }, [onEntryFocus])
 
   const registerTreeItemRef = useCallback((itemPath, node) => {
     const normalizedPath = String(itemPath || '').trim()
@@ -113,8 +122,8 @@ export function FileTree({
   }, [expandedDirs, focusTreeItem, onOpenFile, toggleDir, tree])
 
   return (
-    <div style={{ width }} className="shrink-0 min-h-0 h-full flex flex-col bg-surface-panel-alt overflow-hidden">
-      <div className="flex h-[38px] min-w-0 shrink-0 items-center gap-2 border-b border-surface-border px-2">
+    <div style={{ width }} data-surface-region="sidebar" className="shrink-0 min-h-0 h-full flex flex-col bg-surface overflow-hidden">
+      <div data-surface-region="header" className="flex h-panel-header min-w-0 shrink-0 items-center gap-2 border-b border-divider pl-3 pr-1.5">
         <span
           tabIndex={0}
           title={normalizedProjectFolder}
@@ -122,25 +131,26 @@ export function FileTree({
             defaultValue: 'Project folder: {{path}}',
             path: normalizedProjectFolder,
           })}
-          className="flex min-w-0 flex-1 items-center overflow-hidden font-mono text-[11px] text-text-tertiary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-border-strong"
+          className="flex min-w-0 flex-1 items-center overflow-hidden text-[12px] font-medium text-text-secondary focus-inset"
+          data-ui="editor-file-tree-project-name"
         >
-          {projectPathPrefix && (
-            <span aria-hidden="true" className="min-w-0 shrink truncate">{projectPathPrefix}</span>
-          )}
-          <span aria-hidden="true" className="max-w-[48%] shrink-0 truncate">{projectPathLeaf}</span>
+          {/* The folder name identifies the project; the full path stays in the tooltip and label. */}
+          <span aria-hidden="true" className="min-w-0 truncate">{projectPathLeaf}</span>
         </span>
         <div className="flex shrink-0 items-center gap-0.5">
           {showRefreshing && (
-            <span className="text-[10px] font-mono text-text-muted animate-pulse">
+            <span className="text-[10px] text-text-muted animate-pulse">
               {t('core:editor.fileTree.syncing', { defaultValue: 'Syncing' })}
             </span>
           )}
+          {/* The project browser passes its own row of actions; the plain tree keeps these two. */}
+          {headerActions || (<>
           <button
             type="button"
             onClick={onOpenProjectFolder}
             aria-label={t('core:editor.fileTree.openProjectFolder', { defaultValue: 'Open project folder' })}
             title={t('core:editor.fileTree.openProjectFolder', { defaultValue: 'Open project folder' })}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-panel hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-strong"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-panel hover:text-text-primary"
           >
             <Icon name="folder-open" className="text-[14px]" />
           </button>
@@ -149,10 +159,11 @@ export function FileTree({
             onClick={onRefresh}
             aria-label={t('core:editor.fileTree.refresh', { defaultValue: 'Refresh file tree' })}
             title={t('core:editor.fileTree.refresh', { defaultValue: 'Refresh file tree' })}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-panel hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-strong"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-panel hover:text-text-primary"
           >
             <Icon name="arrows-clockwise" className={`text-[14px] ${showRefreshing ? 'animate-spin' : ''}`} />
           </button>
+          </>)}
         </div>
       </div>
 
@@ -165,7 +176,7 @@ export function FileTree({
         aria-busy={loading}
         className="file-tree-scroll flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-1"
       >
-        <div className="min-w-0 pr-2 pb-2">
+        <div className="min-w-0 pb-2">
           {showInitialLoading && (
             <p role="status" className="text-text-muted text-xs px-4 py-2">
               {t('core:editor.fileTree.loading', { defaultValue: 'Loading...' })}
@@ -184,9 +195,10 @@ export function FileTree({
               expandedDirs={expandedDirs}
               toggleDir={toggleDir}
               onOpenFile={onOpenFile}
+              onEntryActions={onEntryActions}
               activeFilePath={activeFilePath}
               focusedItemPath={focusedItemPath}
-              onItemFocus={setFocusedItemPath}
+              onItemFocus={handleItemFocus}
               onItemKeyDown={handleTreeItemKeyDown}
               registerTreeItemRef={registerTreeItemRef}
             />
@@ -208,40 +220,69 @@ function TreeNode({
   onItemFocus,
   onItemKeyDown,
   registerTreeItemRef,
+  onEntryActions,
 }) {
   const { t } = useRendererTranslation(['core'])
   const indent = depth * 12 + 8
 
+  if (isOmittedEntriesNode(node)) {
+    return (
+      <div className="py-1 pr-2 text-[11px] text-text-muted" style={{ paddingLeft: indent + 16 }} data-ui="editor-file-tree-omitted">
+        {t('core:editor.fileTree.moreItemsNotShown', {
+          defaultValue: 'More items not shown: {{total}}',
+          total: Number(node.omittedCount || 0),
+        })}
+      </div>
+    )
+  }
+
   if (node.type === 'dir') {
     const open = expandedDirs.has(node.path)
+    // Dependency and build-output folders stay listed but dimmed; their contents load on demand.
+    const generated = node.deferredReason === 'generated'
+    const statusRowStyle = { paddingLeft: indent + 30 }
     return (
       <>
         <button
           ref={(element) => registerTreeItemRef(node.path, element)}
           type="button"
           onClick={() => toggleDir(node.path)}
-          onFocus={() => onItemFocus?.(node.path)}
-          onKeyDown={(event) => onItemKeyDown?.(event, node.path)}
+          onFocus={() => onItemFocus?.(node.path, node.type)}
+          onContextMenu={(event) => { event.preventDefault(); onEntryActions?.(node, event) }}
+          onKeyDown={(event) => {
+            if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); onEntryActions?.(node, event); return }
+            onItemKeyDown?.(event, node.path)
+          }}
           role="treeitem"
           aria-expanded={open}
+          aria-busy={node.loading ? 'true' : undefined}
+          title={generated
+            ? t('core:editor.fileTree.generatedFolderHint', { defaultValue: 'Dependency or build output. Contents load when you open it.' })
+            : undefined}
           tabIndex={focusedItemPath === node.path ? 0 : -1}
-          className="group flex items-center gap-1.5 w-full min-w-0 text-left py-1 pr-2 text-text-muted hover:text-text-primary hover:bg-surface-border focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/80 transition-colors text-xs"
+          className={`group flex items-center gap-1.5 w-full min-w-0 text-left py-1 pr-2 hover:text-text-primary hover:bg-surface-border/35 focus-inset transition-colors text-xs ${generated ? 'text-text-muted/70' : 'text-text-secondary'}`}
           style={{ paddingLeft: indent }}
+          data-deferred={node.deferred ? 'true' : undefined}
         >
           <Icon
             name="caret-right"
-            weight="bold"
             className={`text-[12px] opacity-60 transition-transform ${open ? 'rotate-90' : ''}`}
           />
-          <Icon
-            name={open ? 'folder-open' : 'folder'}
-            weight={open ? 'fill' : 'regular'}
-            className={`text-[14px] ${open ? 'text-accent' : 'text-text-secondary group-hover:text-text-primary'}`}
-          />
+          <FolderTypeIcon folderName={node.name} open={open} dimmed={generated} />
           <span className="min-w-0 flex-1 truncate">{node.name}</span>
         </button>
         {open && (
           <div role="group">
+            {node.loading ? (
+              <div className="py-1 pr-2 text-[11px] text-text-muted" style={statusRowStyle} role="status">
+                {t('core:editor.fileTree.loadingFolder', { defaultValue: 'Loading…' })}
+              </div>
+            ) : null}
+            {node.loadError ? (
+              <div className="py-1 pr-2 text-[11px] text-danger-soft" style={statusRowStyle} role="alert">
+                {t('core:editor.fileTree.folderLoadFailed', { defaultValue: 'Could not load this folder.' })}
+              </div>
+            ) : null}
             {node.children?.map((child) => (
               <TreeNode
                 key={child.path}
@@ -250,6 +291,7 @@ function TreeNode({
                 expandedDirs={expandedDirs}
                 toggleDir={toggleDir}
                 onOpenFile={onOpenFile}
+                onEntryActions={onEntryActions}
                 activeFilePath={activeFilePath}
                 focusedItemPath={focusedItemPath}
                 onItemFocus={onItemFocus}
@@ -268,46 +310,49 @@ function TreeNode({
     <button
       ref={(element) => registerTreeItemRef(node.path, element)}
       type="button"
-      onClick={() => { if (node.isText) onOpenFile(node.path) }}
-      onFocus={() => onItemFocus?.(node.path)}
-      onKeyDown={(event) => onItemKeyDown?.(event, node.path)}
+      onClick={() => onOpenFile(node.path)}
+      onFocus={() => onItemFocus?.(node.path, node.type)}
+      onContextMenu={(event) => { event.preventDefault(); onEntryActions?.(node, event) }}
+      onKeyDown={(event) => {
+        if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); onEntryActions?.(node, event); return }
+        onItemKeyDown?.(event, node.path)
+      }}
       role="treeitem"
       aria-selected={active}
-      aria-disabled={!node.isText}
       tabIndex={focusedItemPath === node.path ? 0 : -1}
-      title={node.isText
-        ? node.path
-        : t('core:editor.fileTree.binaryTitle', {
-          defaultValue: '{{path}} (cannot open binary file)',
-          path: node.path,
-        })}
+      title={node.path}
       className={[
-        'flex items-center gap-1.5 w-full min-w-0 text-left py-1 pr-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/80',
+        'flex items-center gap-1.5 w-full min-w-0 text-left py-1 pr-2 text-xs transition-colors focus-inset',
+        // The open file fills the whole row, like the selected thread in the sidebar.
         active
-          ? 'bg-accent/10 border-l-2 border-accent text-accent'
-          : node.isText
-            ? 'text-text-secondary hover:text-text-primary hover:bg-surface-border'
-            : 'text-text-muted cursor-default',
+          ? 'bg-surface-panel text-text-primary'
+          : 'text-text-secondary hover:text-text-primary hover:bg-surface-border/35',
       ].join(' ')}
       style={{ paddingLeft: indent + 16 }}
     >
-      <FileIcon ext={node.ext} active={active} />
-      <span className="min-w-0 flex-1 truncate font-mono text-[11px]">{node.name}</span>
+      <FileTypeIcon fileName={node.name} />
+      <span className="min-w-0 flex-1 truncate">{node.name}</span>
     </button>
   )
 }
 
-export function EmptyEditor() {
+export function EmptyEditor({ onNewFile }) {
   const { t } = useRendererTranslation(['core'])
   return (
-    <div className="flex-1 flex flex-col items-center justify-center text-text-muted select-none bg-surface-panel-alt">
-      <Icon name="files" weight="light" className="text-[64px] mb-4 text-surface-border" />
+    <div className="flex-1 flex flex-col items-center justify-center text-text-muted select-none bg-surface">
+      <Icon name="files" className="text-[64px] mb-4 text-surface-border" />
       <p className="text-sm font-medium font-display tracking-tight text-text-secondary">
         {t('core:editor.emptyState.title', { defaultValue: 'Select a file from the tree to open it' })}
       </p>
       <p className="text-xs mt-1.5 opacity-60">
-        {t('core:editor.emptyState.shortcutHint', { defaultValue: 'Ctrl+S to save | click x to close tab' })}
+        {t('core:editor.emptyState.shortcutHint', { shortcut: primaryShortcut('S'), defaultValue: '{{shortcut}} to save | click x to close tab' })}
       </p>
+      {onNewFile ? (
+        <ActionButton variant="quiet" className="mt-4" onClick={onNewFile} data-ui="editor-empty-new-file">
+          <Icon name="file-plus" size={14} />
+          {t('core:editorBrowser.newFile')}
+        </ActionButton>
+      ) : null}
     </div>
   )
 }
@@ -315,7 +360,7 @@ export function EmptyEditor() {
 export function LoadingPane() {
   const { t } = useRendererTranslation(['core'])
   return (
-    <div className="flex-1 flex items-center justify-center bg-surface-panel-alt">
+    <div className="flex-1 flex items-center justify-center bg-surface">
       <p className="text-text-muted text-xs animate-pulse">
         {t('core:editor.loadingPane', { defaultValue: 'Loading...' })}
       </p>
@@ -323,57 +368,19 @@ export function LoadingPane() {
   )
 }
 
-export function ErrorPane({ message }) {
+export function ErrorPane({ message, reason = '', filePath = '' }) {
+  const { t } = useRendererTranslation(['core'])
+  const text = reason === 'file_link_outside_project'
+    ? t('core:editor.panel.linkOutsideProject', { defaultValue: 'This link points outside the project. ADDOM did not open it.' })
+    : reason === 'file_outside_project'
+      ? t('core:editor.panel.pathOutsideProject', { defaultValue: 'This path is outside the project. ADDOM did not open it.' })
+      : message
   return (
-    <div className="flex-1 flex items-center justify-center bg-surface-panel-alt">
-      <p className="text-danger-soft text-xs font-mono">{message}</p>
+    <div className="flex-1 flex items-center justify-center bg-surface">
+      <div className="max-w-lg px-4 text-sm text-text-secondary">
+        <p>{text}</p>
+        {filePath && <p className="mt-2 break-all font-mono text-xs text-text-tertiary">{filePath}</p>}
+      </div>
     </div>
   )
-}
-
-function FileIcon({ ext, active }) {
-  const color = FILE_COLORS[ext] ?? (active ? 'inherit' : 'var(--color-text-muted)')
-  let iconName = 'file-text'
-
-  if (['js', 'jsx', 'mjs'].includes(ext)) {
-    iconName = 'file-js'
-  } else if (['ts', 'tsx'].includes(ext)) {
-    iconName = 'file-ts'
-  } else if (ext === 'css') {
-    iconName = 'file-css'
-  } else if (['html', 'htm'].includes(ext)) {
-    iconName = 'file-html'
-  } else if (ext === 'sql') {
-    iconName = 'file-sql'
-  } else if (ext === 'vue') {
-    iconName = 'file-vue'
-  } else if (['rs', 'py', 'go', 'rb', 'java', 'cs', 'php', 'c', 'cpp', 'swift', 'kt'].includes(ext)) {
-    iconName = 'file-code'
-  } else if (['json', 'yaml', 'yml', 'toml', 'xml'].includes(ext)) {
-    iconName = 'file-dashed'
-  } else if (['scss', 'less', 'svg'].includes(ext)) {
-    iconName = 'paint-brush'
-  } else if (['sh', 'bash', 'ps1', 'bat'].includes(ext)) {
-    iconName = 'terminal-window'
-  } else if (['md', 'txt', 'csv', 'log'].includes(ext)) {
-    iconName = 'article'
-  } else if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'ico'].includes(ext)) {
-    iconName = 'image'
-  }
-
-  return <Icon name={iconName} weight={active ? 'fill' : 'regular'} style={{ color: active ? 'inherit' : color }} className="text-[14px] shrink-0" />
-}
-
-const FILE_COLORS = {
-  js: '#fbbf24', jsx: '#fbbf24', mjs: '#fbbf24',
-  ts: 'var(--color-accent-soft)', tsx: 'var(--color-accent-soft)',
-  py: '#34d399',
-  rb: '#f87171', go: 'var(--color-accent-soft)', rs: '#f97316',
-  java: '#f97316', cs: '#a78bfa', php: '#a78bfa',
-  html: '#f87171', css: 'var(--color-accent-soft)', scss: '#f472b6', less: 'var(--color-accent-soft)',
-  json: '#fbbf24', yaml: '#34d399', yml: '#34d399', toml: '#fbbf24',
-  md: 'var(--color-text-secondary)', txt: 'var(--color-text-muted)',
-  sh: '#34d399', bash: '#34d399', ps1: 'var(--color-accent-soft)',
-  sql: '#f97316', graphql: '#f472b6',
-  svg: '#f472b6', xml: 'var(--color-accent-soft)',
 }

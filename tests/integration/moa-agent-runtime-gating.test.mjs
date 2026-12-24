@@ -15,8 +15,7 @@ test('resolveAgentRuntimeTooling gates staged write tool by policy + role capabi
   assert.equal(Boolean(allEnabled.agentTools.read_file), true)
   assert.equal(Boolean(allEnabled.agentTools.list_directory), true)
   assert.equal(Boolean(allEnabled.agentTools.search_code), true)
-  assert.equal(Boolean(allEnabled.agentTools.plan_read), true)
-  assert.equal(Boolean(allEnabled.agentTools.plan_update), true)
+  assert.equal(Boolean(allEnabled.agentTools.task_list_write), true)
   assert.equal(Boolean(allEnabled.agentTools.question_user), false)
 
   const policyDisabled = resolveAgentRuntimeTooling(role, {
@@ -46,8 +45,7 @@ test('resolveAgentRuntimeTooling always keeps agent read/search tools available'
   assert.equal(Boolean(resolved.agentTools.list_directory), true)
   assert.equal(Boolean(resolved.agentTools.write_file), true)
   assert.equal(Boolean(resolved.agentTools.apply_patch), true)
-  assert.equal(Boolean(resolved.agentTools.plan_read), true)
-  assert.equal(Boolean(resolved.agentTools.plan_update), true)
+  assert.equal(Boolean(resolved.agentTools.task_list_write), true)
   assert.equal(Boolean(resolved.agentTools.question_user), false)
 })
 

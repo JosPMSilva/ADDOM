@@ -8,7 +8,7 @@ function clean(value) {
   return String(value ?? '').trim()
 }
 
-export function partitionDelegationPreflight(preflight = {}) {
+function partitionDelegationPreflight(preflight = {}) {
   const tasks = Array.isArray(preflight?.tasks) ? preflight.tasks : []
   const errors = Array.isArray(preflight?.errors) ? preflight.errors : []
   const blockedTaskIds = new Set(

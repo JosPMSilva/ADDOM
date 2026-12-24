@@ -1,15 +1,28 @@
 import React from 'react'
+import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
+import {
+  COMPOSER_MENU_LABEL,
+  COMPOSER_MENU_LIST,
+  COMPOSER_MENU_META,
+  COMPOSER_MENU_PANEL,
+  COMPOSER_MENU_ROW,
+  COMPOSER_MENU_WRAPPER,
+  composerMenuOptionClass,
+} from './composer-menu-styles.mjs'
+import { useComposerMenuPlacement } from './use-composer-menu-placement.mjs'
 
 function SlashCommandMenu({
   open = false,
   items = [],
   selectedIndex = 0,
   listId = 'chat-composer-slash-menu-listbox',
-  extraWidthPx = 0,
   onSelect = () => {},
   onHighlight = () => {},
 }) {
   const listRef = React.useRef(null)
+  const visible = open && Array.isArray(items) && items.length > 0
+  const placement = useComposerMenuPlacement(visible)
+  const { t } = useRendererTranslation()
 
   React.useEffect(() => {
     if (!open) return
@@ -21,41 +34,45 @@ function SlashCommandMenu({
     }
   }, [open, selectedIndex, items])
 
-  if (!open || !Array.isArray(items) || items.length === 0) return null
-
-  const resolvedExtraWidthPx = Math.max(0, Math.round(Number(extraWidthPx) || 0))
+  if (!visible) return null
 
   return (
     <div
-      className="absolute left-0 bottom-[calc(100%+8px)] z-40"
-      style={{
-        width: resolvedExtraWidthPx > 0
-          ? `calc(100% + ${resolvedExtraWidthPx}px)`
-          : '100%',
-      }}
+      ref={placement.ref}
+      className={COMPOSER_MENU_WRAPPER}
+      style={placement.style}
       data-ui="chat-composer-slash-menu"
     >
-      <div className="rounded-lg border border-surface-border bg-surface-panel p-1 shadow-[0_18px_40px_rgb(var(--theme-shadow-rgb)_/_0.24)]">
+      <div className={COMPOSER_MENU_PANEL}>
         <div
           id={listId}
           ref={listRef}
           role="listbox"
-          aria-label="Slash commands"
+          aria-label={t('core:slashCommands.menu')}
           data-ui="chat-composer-slash-menu-list"
-          className="max-h-56 overflow-y-auto scrollbar-thin"
+          className={COMPOSER_MENU_LIST}
         >
           <div className="flex flex-col gap-0.5">
             {items.map((item, index) => {
               const selected = index === selectedIndex
               const optionId = `${listId}-option-${item.id}`
               const detailId = `${optionId}-details`
-              const detailText = [item.description, item.example].filter(Boolean).join(' ')
+              const detailText = item.workflowId
+                ? item.description
+                : [t(`core:slashCommands.descriptions.${item.id}`, { defaultValue: item.description }), item.example].filter(Boolean).join(' ')
+              // A workflow row names its command id and size where a command says what it does.
+              const meta = item.workflowId
+                ? `${item.workflowId} · ${t('core:slashCommands.pipelineSteps', { total: item.stepCount })}`
+                : t(`core:slashCommands.descriptions.${item.id}`, { defaultValue: item.description })
               return (
                 <button
                   key={item.id}
                   id={optionId}
                   type="button"
                   role="option"
+                  // Focus stays in the composer, which points at the active option; options are
+                  // not Tab stops (APG Combobox: popup descendants leave the page Tab sequence).
+                  tabIndex={-1}
                   aria-selected={selected}
                   aria-describedby={detailText ? detailId : undefined}
                   title={detailText || item.label}
@@ -66,19 +83,11 @@ function SlashCommandMenu({
                     event.preventDefault()
                   }}
                   onClick={() => onSelect(item)}
-                  className={[
-                    'group w-full rounded-md px-2 py-1.5 text-left transition-colors',
-                    selected
-                      ? 'bg-surface-panel-alt text-text-primary'
-                      : 'text-text-secondary hover:bg-surface-panel-alt hover:text-text-primary',
-                  ].join(' ')}
+                  className={composerMenuOptionClass(selected)}
                 >
-                  <div className="flex min-h-6 items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-xs font-medium">{item.label}</span>
-                    <span className="shrink-0 truncate text-[10px] text-text-tertiary">{item.category}</span>
-                    <span className={`shrink-0 text-[10px] ${selected ? 'text-accent-soft' : 'text-text-tertiary opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'}`}>
-                      Enter
-                    </span>
+                  <div className={COMPOSER_MENU_ROW}>
+                    <span className={item.workflowId ? COMPOSER_MENU_LABEL : 'w-28 shrink-0 truncate text-xs font-medium'}>{item.label}</span>
+                    <span className={item.workflowId ? COMPOSER_MENU_META : 'min-w-0 flex-1 truncate text-[11px] text-text-tertiary'}>{meta}</span>
                   </div>
                   {detailText ? (
                     <span id={detailId} className="sr-only">{detailText}</span>

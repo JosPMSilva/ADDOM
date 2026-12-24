@@ -14,12 +14,13 @@ export function createAgentOrphanReaper({
     throw new TypeError('scheduler, registry, and runService are required')
   }
 
-  function reap({ includeUnregisteredReservations = false } = {}) {
+  function reap({ includeUnregisteredReservations = false, protectedAttemptIds = null } = {}) {
     const reaped = []
     const candidates = includeUnregisteredReservations
       ? scheduler.list().filter((entry) => RESERVED_STATUSES.has(entry.status))
       : scheduler.listExpiredLeases()
     for (const candidate of candidates) {
+      if (protectedAttemptIds?.has(candidate.attemptId)) continue
       const current = scheduler.get(candidate.attemptId)
       const registered = registry.get(candidate.attemptId)
       const expired = current?.leaseExpiresAt !== null

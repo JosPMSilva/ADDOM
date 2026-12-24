@@ -472,6 +472,13 @@ test('workspace reconciliation captures direct tool writes as canonical owned ar
     fs.writeFileSync(path.join(workspace.projectViewRoot, 'created.txt'), 'created\n', 'utf8')
     fs.rmSync(path.join(workspace.projectViewRoot, 'deleted.txt'))
 
+    db.exec(`CREATE TEMP TRIGGER reject_second_artifact BEFORE INSERT ON agent_events
+      WHEN NEW.kind = 'agent_artifact_staged' AND json_extract(NEW.payload_json, '$.path') = 'deleted.txt'
+      BEGIN SELECT RAISE(ABORT, 'Injected artifact storage failure'); END`)
+    await assert.rejects(manager.captureArtifacts({ workspaceId: workspace.id }), /Injected artifact storage failure/)
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM agent_events WHERE kind = 'agent_artifact_staged'").get().count, 0)
+    db.exec('DROP TRIGGER reject_second_artifact')
+
     const artifacts = await manager.captureArtifacts({ workspaceId: workspace.id })
 
     assert.deepEqual(
@@ -570,10 +577,12 @@ test('remote provider artifacts become mergeable only after local digest verific
         path: 'provider.txt',
         content,
         contentDigest,
+        baseExists: false,
         baseContentDigest: `sha256:${createHash('sha256').update('').digest('hex')}`,
       },
     })
     assert.equal(artifact.provenance.verifiedLocalImport, true)
+    assert.equal(artifact.baseExists, false)
     assert.equal(artifact.provenance.providerArtifactId, 'provider-artifact-01')
     assert.equal(
       db.prepare('SELECT status FROM agent_artifact_projections WHERE artifact_id = ?')

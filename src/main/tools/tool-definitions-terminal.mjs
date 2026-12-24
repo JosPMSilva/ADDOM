@@ -26,7 +26,7 @@ export const TERMINAL_SESSION_TOOLS = [
   },
   {
     name: 'terminal_session_open',
-    description: 'Open a visible interactive terminal session in the chat terminal with an explicit shell and size. Prefer this for interactive shells, long-running dev servers, TUIs, and prompt-driven workflows. Use run_command for bounded one-shot commands.',
+    description: 'Open a visible interactive terminal session in the chat terminal with an explicit shell and size. Use this when a visible terminal or interactive input is needed, including TUIs. Use run_command for one-shot commands, or background=true for noninteractive servers/watchers.',
     parameters: {
       type: 'object',
       properties: {
@@ -35,15 +35,10 @@ export const TERMINAL_SESSION_TOOLS = [
           description: 'Working directory for the interactive terminal session. Relative paths resolve from the project root.',
           default: '.',
         },
-        workdir: {
-          type: 'string',
-          description: 'Compatibility alias for `cwd`.',
-          default: '.',
-        },
         shell: {
           type: 'string',
           description: 'Requested interactive shell.',
-          enum: ['default', 'auto', 'cmd', 'powershell', 'pwsh', 'bash', 'sh'],
+          enum: ['default', 'auto', 'cmd', 'powershell', 'pwsh', 'bash', 'zsh', 'sh'],
           default: 'default',
         },
         cols: {
@@ -89,9 +84,9 @@ export const TERMINAL_SESSION_TOOLS = [
         },
         mode: {
           type: 'string',
-          description: 'Snapshot capture mode. buffer_tail returns raw terminal tail text, visible_text returns the currently visible viewport text from the active terminal surface, and plain_text_tail strips ANSI control sequences for AI-readable output.',
+          description: 'Snapshot capture mode. buffer_tail returns raw terminal tail text, visible_text returns the currently visible viewport text from the active terminal surface, and plain_text_tail applies terminal cursor movement and returns the rendered screen text for AI-readable output.',
           enum: ['buffer_tail', 'visible_text', 'plain_text_tail'],
-          default: 'buffer_tail',
+          default: 'plain_text_tail',
         },
       },
       required: ['sessionId'],
@@ -99,7 +94,7 @@ export const TERMINAL_SESSION_TOOLS = [
   },
   {
     name: 'terminal_session_wait_for_output',
-    description: 'Wait for expected output from an existing visible terminal session instead of repeatedly polling snapshots. Use this after terminal_session_write, especially after submit=true command execution, for long-running interactive commands, prompts, and dev servers.',
+    description: 'Wait for expected output after terminal_session_write. Prefer literal text; give exactly one of text or pattern. Example: {"sessionId":"returned-id","text":"Ready"}. A match reports output seen, not command completion; a timeout does not stop the process. Wait again or inspect the returned tail.',
     parameters: {
       type: 'object',
       properties: {
@@ -110,7 +105,7 @@ export const TERMINAL_SESSION_TOOLS = [
         pattern: {
           type: 'string',
           minLength: 1,
-          description: 'Regular expression source to match against the bounded terminal tail.',
+          description: 'JavaScript RegExp source, with multiline matching; no /.../ delimiters or inline (?i) flags. Prefer text for a literal phrase.',
         },
         text: {
           type: 'string',
@@ -119,15 +114,13 @@ export const TERMINAL_SESSION_TOOLS = [
         },
         sinceSequence: {
           type: 'integer',
-          description: 'Optional output sequence cursor. Only output newer than this value is considered while waiting.',
+          description: 'Optional output sequence cursor. Only output newer than this value is considered while waiting. Defaults to your last submitted command; 0 considers the whole screen.',
           minimum: 0,
-          default: 0,
         },
         timeoutMs: {
           type: 'integer',
-          description: 'How long to wait before returning a timeout result. Values are clamped to the terminal wait cap.',
+          description: `How long to wait before returning a timeout result. Values above ${MAX_TERMINAL_SESSION_WAIT_FOR_OUTPUT_TIMEOUT_MS} are clamped to ${MAX_TERMINAL_SESSION_WAIT_FOR_OUTPUT_TIMEOUT_MS}; wait again to keep waiting.`,
           minimum: 1,
-          maximum: MAX_TERMINAL_SESSION_WAIT_FOR_OUTPUT_TIMEOUT_MS,
           default: DEFAULT_TERMINAL_SESSION_WAIT_FOR_OUTPUT_TIMEOUT_MS,
         },
         maxChars: {
@@ -139,7 +132,7 @@ export const TERMINAL_SESSION_TOOLS = [
         },
         mode: {
           type: 'string',
-          description: 'Tail capture mode for the returned output. visible_text waits against the active terminal viewport text, while plain_text_tail strips ANSI control sequences for AI readability.',
+          description: 'Tail capture mode for the returned output. visible_text waits against the active terminal viewport text, while plain_text_tail applies terminal cursor movement for AI readability.',
           enum: ['buffer_tail', 'visible_text', 'plain_text_tail'],
           default: 'plain_text_tail',
         },

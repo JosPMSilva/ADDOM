@@ -11,23 +11,6 @@ export function normalizeRole(value = '') {
   return String(value || '').trim().toLowerCase()
 }
 
-export function extractPostAssistantDeltaMessages(messages = []) {
-  const rows = Array.isArray(messages) ? messages : []
-  let lastAssistantIndex = -1
-  for (let index = rows.length - 1; index >= 0; index -= 1) {
-    if (normalizeRole(rows[index]?.role) === 'assistant') {
-      lastAssistantIndex = index
-      break
-    }
-  }
-
-  return (lastAssistantIndex >= 0 ? rows.slice(lastAssistantIndex + 1) : rows)
-    .filter((message) => {
-      const role = normalizeRole(message?.role)
-      return role !== 'system' && role !== 'developer'
-    })
-}
-
 export function flattenTextOnlyContent(content, { allowAttachments = false, role = 'message' } = {}) {
   return flattenStructuredTextOnlyContent(content, { allowAttachments, role })
 }

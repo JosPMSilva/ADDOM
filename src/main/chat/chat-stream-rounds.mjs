@@ -1,10 +1,6 @@
-import { runSingleStreamRound } from './chat-stream-round-runner.mjs'
-import { createMoaRetryState } from './moa-retry-state.mjs'
 import { executeApprovedToolStep } from './chat-stream-tool-execution.mjs'
-import {
-  recordToolWorkflowLintEvent,
-  recordToolWorkflowOutcome,
-} from './chat-runtime-diagnostics.mjs'
+import { askToContinueRepeatedCall as askToContinueRepeatedCallDefault } from './chat-tool-approval.mjs'
+import { recordToolWorkflowLintEvent, recordToolWorkflowOutcome } from './chat-runtime-diagnostics.mjs'
 import {
   buildLintBlockedResult,
   lintToolCall,
@@ -15,11 +11,17 @@ import {
   primeHiddenRerouteToolRecovery,
 } from './tool-surface-recovery.mjs'
 import { normalizeQuestionUserRequest } from '../../common/chat/question-user-request.mjs'
-import { runRequiredAgentDelegationBeforeRoot } from './required-agent-delegation.mjs'
 import { commitProjectedTimelineEvent } from './canonical-root-event-writer.mjs'
-import { APPROVAL_RENDERER_UNAVAILABLE_MESSAGE, buildDeniedToolCallResult, buildQuestionUserAssistantText, createPendingToolRecoveryOutcomeApplier, finalizeQuestionUserRound, getBlockedToolNames, getBlockedToolStates, isFileMutationTool, recordBlockedToolRetryStep, recordEditInspectionGuardStep, recordInvalidProviderToolCallStep, stopAfterConsecutiveToolErrors, stopAfterMaxToolRounds, updateToolBatchFailureState } from './chat-stream-rounds-tool-batch-helpers.mjs'
+import { delegationDirectiveRow, dropDeliveredDelegationDirectives } from './delegation-finalizer.mjs'
+import { recordTurnRenameCommitPaths } from '../tools/git-rename-commit-paths.mjs'
+import { deferredToolLoadingInRequest, recordDeferredToolStep, resolveDeferredToolCall } from './deferred-tool-surface.mjs'
+import { APPROVAL_RENDERER_UNAVAILABLE_MESSAGE, buildDeniedToolCallResult, buildQuestionUserAssistantText, createPendingToolRecoveryOutcomeApplier, getBlockedToolNames, getBlockedToolStates, isFileMutationTool, recordBlockedToolRetryStep, recordInvalidProviderToolCallStep, recordModeRefusedToolCallStep, stopAfterConsecutiveToolErrors, updateToolBatchFailureState, updateRunCommandPolicyActivityMeta } from './chat-stream-rounds-tool-batch-helpers.mjs'
 export async function runToolCallBatchForRound({
   toolCalls = [],
+  supportsVision = false,
+  generatedArtifacts = [],
+  hostedImageGenerated = false,
+  repeat = null,
   loop,
   sender = null,
   wid = 0,
@@ -30,13 +32,11 @@ export async function runToolCallBatchForRound({
   providerId = '',
   model = '',
   promptBudgetProfile = null,
-  apiKey = '',
   providerRuntimeSettings = null,
   orchestratorIntent = '',
   delegationSelectionIntent = '',
   moaRoles = [],
   moaPolicy = null,
-  moaBudgetPolicy = null,
   agentSettings = null,
   activeThreadId = '',
   activeTurnId = '',
@@ -44,11 +44,10 @@ export async function runToolCallBatchForRound({
   history = [],
   turnToolResults = [],
   turnReasoningSegments = [],
-  providerToolExecutionContext = null,
   toolExecutionMap = {},
   activeToolDefinitions = {},
+  deferredToolDefinitions = {},
   tools = {},
-  inspectedFilePathsThisTurn = new Set(),
   errorDiagnostics = {},
   send = () => {},
   persistTimelineEvent = () => {},
@@ -61,7 +60,6 @@ export async function runToolCallBatchForRound({
   stepSequence = 0,
   consecutiveErrorRounds = 0,
   hostFullAccessApprovedForTurn = false,
-  taskAuthorization = {},
   moaPreflightRepairRetryUsed = false,
   moaPendingPreflightRepairRetryAttempt = false,
   moaRetryState = null,
@@ -70,7 +68,6 @@ export async function runToolCallBatchForRound({
 } = {}) {
   const {
     toToolEventInput,
-    shouldBlockEditFileWithoutInspection,
     recordToolStepOutcome,
     buildToolResultMessage,
     trimText,
@@ -87,36 +84,53 @@ export async function runToolCallBatchForRound({
     getBaseRevisionId,
     buildMissingDependencyInstallHint,
     isAbortError,
-    executeProviderNativeToolCall,
     extractPrefixedMetaFromResultText,
-    buildToolRecoveryPrompt,
-    recordInspectedPathForTurn,
+    askToContinueRepeatedCall = askToContinueRepeatedCallDefault,
   } = helpers
+  let repeatAnswered = false
 
-  let pendingSynthesisPrompt = null
-  let pendingSynthesisMessages = null
+  let pendingDelegationDirective = null
   let questionUserRequest = null
   const effectivePermissionMode = String(permissionMode || settings?.permissionMode || 'ask').trim().toLowerCase() || 'ask'
-  let moaSpecializedContinuationPromptInjectedThisRound = false
   let shouldBreakRoundLoop = false
   let shouldStopToolBatch = false
   let executedToolCallCount = 0
   const blockedToolNames = getBlockedToolNames(loop)
   const blockedToolStates = getBlockedToolStates(loop)
-  const applyPendingToolRecoveryOutcomes = createPendingToolRecoveryOutcomeApplier({ turnToolResults, loop, errorDiagnostics })
-  const visibleToolNamesAtRoundStart = Object.keys(
+  const applyPendingToolRecoveryOutcomes = createPendingToolRecoveryOutcomeApplier({ turnToolResults, loop, errorDiagnostics, projectFolder })
+  const directToolNamesAtRoundStart = Object.keys(
     Object.keys(activeToolDefinitions || {}).length > 0
       ? activeToolDefinitions
       : (tools || {}),
   )
-  for (const tc of toolCalls) {
+  // Deferred tools are known to this turn; hidden-tool recovery must not re-add them to the request.
+  const visibleToolNamesAtRoundStart = [...directToolNamesAtRoundStart, ...Object.keys(deferredToolDefinitions || {})]
+  const deferredToolLoading = deferredToolLoadingInRequest(activeToolDefinitions)
+  for (const providerToolCall of toolCalls) {
     applyPendingToolRecoveryOutcomes()
     if (loop.cancelled) break
-    const toolInput = tc.input ?? tc.args ?? {}
-    const toolEventInput = toToolEventInput(tc.name, toolInput)
     stepSequence += 1
     const stepId = `${activeTurnId}:step:${stepSequence}`
     const stepStartedAt = Date.now()
+    const deferredCall = await resolveDeferredToolCall(providerToolCall, {
+      deferredTools: deferredToolDefinitions,
+      directToolNames: directToolNamesAtRoundStart,
+      loading: deferredToolLoading,
+    })
+    if (deferredCall.search || deferredCall.refusal) {
+      recordDeferredToolStep({
+        tc: providerToolCall, outcome: deferredCall.search || deferredCall.refusal, loop,
+        recordToolStepOutcome, turnToolResults, history, send, persistTimelineEvent, buildToolResultMessage, trimText,
+        extractRunCommandMeta, stepId, stepSequence, stepStartedAt, activeThreadId, activeTurnId, projectFolder,
+        providerId, model, promptBudgetProfile, errorDiagnostics,
+      })
+      executedToolCallCount += 1
+      continue
+    }
+    // A call_tool call runs as its inner tool; only the model-facing result keeps the call_tool name.
+    const tc = deferredCall.tc
+    const toolInput = tc.input ?? tc.args ?? {}
+    const toolEventInput = toToolEventInput(tc.name, toolInput, projectFolder)
 
     if (recordBlockedToolRetryStep({
       blockedToolNames, blockedToolStates, tc, toolInput, toolEventInput,
@@ -132,14 +146,62 @@ export async function runToolCallBatchForRound({
     }
 
     if (recordInvalidProviderToolCallStep({
-      tc, toolExecutionMap, recordToolStepOutcome, recordToolWorkflowOutcome,
+      tc, mode, toolInput, toolEventInput, toolExecutionMap, recordToolStepOutcome, recordToolWorkflowOutcome,
       turnToolResults, history, send, persistTimelineEvent,
       buildToolResultMessage, trimText, extractRunCommandMeta,
       stepId, stepSequence, stepStartedAt, activeThreadId, activeTurnId,
       projectFolder, providerId, model: model ?? '', promptBudgetProfile,
-      errorDiagnostics, turnStartedAt,
+      errorDiagnostics, turnStartedAt, planAction: loop?.planAction,
     })) {
       executedToolCallCount += 1
+      continue
+    }
+
+    if (recordModeRefusedToolCallStep({
+      tc, mode, toolInput, toolEventInput, toolExecutionMap, recordToolStepOutcome, recordToolWorkflowOutcome,
+      turnToolResults, history, send, persistTimelineEvent,
+      buildToolResultMessage, trimText, extractRunCommandMeta,
+      stepId, stepSequence, stepStartedAt, activeThreadId, activeTurnId,
+      projectFolder, providerId, model: model ?? '', promptBudgetProfile,
+      errorDiagnostics, turnStartedAt, planAction: loop?.planAction,
+    })) {
+      executedToolCallCount += 1
+      continue
+    }
+
+    // The model made this exact batch in each of its last steps. The first time, it is answered
+    // without running; after that, the user decides once per batch: one more round, or end the turn.
+    if (repeat?.askUser && !repeatAnswered) {
+      repeatAnswered = true
+      const choice = await askToContinueRepeatedCall({ sender, wid, tc, toolInput: toolEventInput, projectFolder, loop,
+        activeThreadId, activeTurnId, repeatedCount: repeat.repeatedCount, stepId, stepSequence, stepStartedAt, sendTurnState })
+      if (choice !== 'continue') {
+        loop.cancelled = true
+        loop.cancelReason = loop.cancelReason || (choice === 'timeout' ? 'Ended: the question about a repeated tool call was not answered in time.' : 'Ended by the user: the model kept repeating the same tool call.')
+        break
+      }
+    }
+    if (repeat && !repeat.askUser) {
+      const result = repeat.cycleLength
+        ? `${tc.name} was not run again: your last ${repeat.cycleLength * repeat.repeatedCount - 1} steps repeated the same ${repeat.cycleLength} calls, with the same inputs and in the same order, ${repeat.repeatedCount} times. Their results have not changed. Use the results you already have, or make a different call.`
+        : `${tc.name} was not run again: you made this exact call, with the same input, in each of your last ${repeat.repeatedCount - 1} steps. Use the result you already have, or make a different call.`
+      recordToolStepOutcome({ turnToolResults, history, send, persistTimelineEvent, buildToolResultMessage, trimText, extractRunCommandMeta,
+        tc, toolInput, toolEventInput, result, isError: false, decision: 'deferred', stepId, sequence: stepSequence,
+        startedAt: stepStartedAt, finishedAt: Date.now(), threadId: activeThreadId, turnId: activeTurnId, projectFolder,
+        providerId, model, promptBudgetProfile, errorDiagnostics, canonicalToolName: String(toolExecutionMap?.[tc.name] || tc.name || '').trim(),
+        toolExecutionPath: 'pre_execution' })
+      continue
+    }
+
+    if (tc.name === 'save_attachment' && (hostedImageGenerated || generatedArtifacts.some(a => a.kind === 'image' && !a.source))) {
+      const images = generatedArtifacts.filter(a => a.kind === 'image' && a.attachmentId)
+      const result = 'save_attachment was not run: this response also generated an image, so the requested id may refer to an older image. '
+        + (images.length ? `New images: ${JSON.stringify(images.map(a => ({ attachment_id: a.attachmentId, fileName: a.fileName, prompt: a.prompt || null })))}. Call save_attachment again with the intended new attachment_id.`
+          : 'No new attachment_id is available because the image could not be cached. Do not save an older image as this result.')
+      recordToolStepOutcome({ turnToolResults, history, send, persistTimelineEvent, buildToolResultMessage, trimText, extractRunCommandMeta,
+        tc, toolInput, toolEventInput, result, isError: false, decision: 'deferred', stepId, sequence: stepSequence,
+        startedAt: stepStartedAt, finishedAt: Date.now(), threadId: activeThreadId, turnId: activeTurnId, projectFolder,
+        providerId, model, promptBudgetProfile, errorDiagnostics, canonicalToolName: 'save_attachment', toolExecutionPath: 'pre_execution' })
       continue
     }
 
@@ -168,27 +230,9 @@ export async function runToolCallBatchForRound({
       continue
     }
 
-    const editGuard = shouldBlockEditFileWithoutInspection({
-      toolName: tc.name,
-      toolInput,
-      inspectedPaths: inspectedFilePathsThisTurn,
-    })
-    if (recordEditInspectionGuardStep({
-      editGuard, tc, toolInput, toolEventInput, toolExecutionMap,
-      recordToolStepOutcome, recordToolWorkflowOutcome, turnToolResults,
-      history, send, persistTimelineEvent, buildToolResultMessage, trimText,
-      extractRunCommandMeta, stepId, stepSequence, stepStartedAt,
-      activeThreadId, activeTurnId, projectFolder, providerId,
-      model: model ?? '', promptBudgetProfile, errorDiagnostics, turnStartedAt,
-    })) {
-      executedToolCallCount += 1
-      continue
-    }
-
     const lintResult = lintToolCall({
       toolName: tc.name,
       toolInput,
-      taskAuthorization,
     })
     recordToolWorkflowLintEvent(errorDiagnostics, {
       toolName: tc.name,
@@ -276,7 +320,6 @@ export async function runToolCallBatchForRound({
         loop,
         moaRoles,
         moaPolicy,
-        moaBudgetPolicy,
         agentSettings,
         requestFanoutConfirmation,
         history,
@@ -300,15 +343,17 @@ export async function runToolCallBatchForRound({
         if (delegationOutcome?.preflightRepairTriggered) {
           moaPreflightRepairRetryUsed = true
           moaPendingPreflightRepairRetryAttempt = true
-          moaSpecializedContinuationPromptInjectedThisRound = true
         }
-        pendingSynthesisPrompt = delegationOutcome.pendingSynthesisPrompt || pendingSynthesisPrompt
-        pendingSynthesisMessages = delegationOutcome.pendingSynthesisMessages || pendingSynthesisMessages
+        pendingDelegationDirective = delegationOutcome.pendingDelegationDirective || pendingDelegationDirective
         if (shouldStopToolBatch) break
         continue
       }
     }
 
+    // Each tool is approved and run under the mode stored now, so switching to Ask mid-turn asks next time.
+    const stepPermissionMode = typeof loop?.readPermissionMode === 'function'
+      ? String(loop.readPermissionMode() || '').trim().toLowerCase() || effectivePermissionMode
+      : effectivePermissionMode
     const approvalOutcome = await resolveToolApprovalForStep({
       sender,
       wid,
@@ -322,7 +367,7 @@ export async function runToolCallBatchForRound({
       activeTurnId,
       projectFolder,
       loop,
-      settings,
+      settings: stepPermissionMode === settings?.permissionMode ? settings : { ...settings, permissionMode: stepPermissionMode },
       hostFullAccessApprovedForTurn,
       send,
       persistTimelineEvent,
@@ -346,12 +391,19 @@ export async function runToolCallBatchForRound({
     const decision = approvalOutcome?.decision === 'approved' ? 'approved' : 'denied'
     const denyReason = decision === 'approved'
       ? ''
-      : String(approvalOutcome?.denyReason || 'user_denied')
+      : String(approvalOutcome?.denyReason || 'user_denied').trim().toLowerCase()
     if (decision === 'approved') {
       errorDiagnostics.approvalApprovedCount += 1
     } else {
       errorDiagnostics.approvalDeniedCount += 1
-      if (denyReason === 'policy_denied') errorDiagnostics.approvalPolicyBlockedCount += 1
+      const isPolicyBlock = denyReason !== 'user_denied'
+        && denyReason !== 'timeout'
+        && denyReason !== 'cancelled'
+        && denyReason !== 'renderer_unavailable'
+        && denyReason !== 'network_denied_for_turn'
+        && approvalPolicy?.reason !== 'browser_invalid_input'
+        && approvalPolicy?.reason !== 'browser_element_not_found'
+      if (isPolicyBlock) errorDiagnostics.approvalPolicyBlockedCount += 1
       if (denyReason === 'user_denied') errorDiagnostics.approvalUserDeniedCount += 1
       if (denyReason === 'timeout') errorDiagnostics.approvalTimeoutCount += 1
     }
@@ -376,6 +428,7 @@ export async function runToolCallBatchForRound({
     let writeArtifactChanges = []
     let shellWriteDiagnostics = null
     let toolResultMedia = null
+    let terminalSessionActivityMeta = null
     let executionDiagnostics = { canonicalToolName: String(toolExecutionMap?.[tc.name] || tc.name || '').trim(), toolExecutionPath: decision === 'approved' ? '' : 'approval' }
 
     if (decision === 'approved') {
@@ -409,26 +462,29 @@ export async function runToolCallBatchForRound({
       })
       try {
         const executionOutcome = await executeApprovedToolStep({
+          persistTimelineEvent,
           tc,
           toolInput,
           mode,
-          providerId,
-          apiKey,
+          providerId, model, promptBudgetProfile, supportsVision,
           providerRuntimeSettings,
-          providerToolExecutionContext,
           toolExecutionMap,
           projectFolder,
-          permissionMode: effectivePermissionMode,
+          permissionMode: stepPermissionMode,
           activeThreadId,
           activeTurnId,
           loop,
           approvalEffectiveCommandSafety,
           approvalCommandSafetyOverride,
           fileSystemHostFullAccess: approvalOutcome?.fileSystemHostFullAccess === true,
-          taskAuthorization,
+          browserFileUploadApproval: approvalOutcome?.browserFileUploadApproval || null,
+          browserActionApproval: approvalOutcome?.approvalPolicy?.type === 'browser_action_policy_v1' ? approvalOutcome.approvalPolicy : null,
+          terminalSessionApproval: approvalOutcome?.approvalPolicy?.type === 'terminal_session_policy_v1' ? approvalOutcome.approvalPolicy : null,
           applyPreviewContent,
           moaRoles,
           moaPolicy,
+          agentSettings,
+          activeProjectId: String(loop?.projectId || ''),
           getApiKey,
           getCachedCapabilities,
           send,
@@ -441,7 +497,6 @@ export async function runToolCallBatchForRound({
             executeOpenAILocalRuntimeTool,
             isOpenAILocalRuntimeToolName,
             executeTool,
-            executeProviderNativeToolCall,
             resolveToolWriteArtifactMeta,
             getBaseRevisionId,
             buildMissingDependencyInstallHint,
@@ -453,9 +508,16 @@ export async function runToolCallBatchForRound({
         missingDependencySuspected = executionOutcome.missingDependencySuspected
         writeArtifactMeta = executionOutcome.writeArtifactMeta
         writeArtifactChanges = executionOutcome.writeArtifactChanges
+        recordTurnRenameCommitPaths(loop, writeArtifactChanges, { isError, turnId: activeTurnId, projectFolder })
         shellWriteDiagnostics = executionOutcome.shellWriteDiagnostics
         toolResultMedia = executionOutcome.toolResultMedia
+        terminalSessionActivityMeta = executionOutcome.terminalSessionActivityMeta || null
         executionDiagnostics = {
+          executionFacts: executionOutcome.executionFacts || [],
+          toolErrorCode: executionOutcome.toolErrorCode || '',
+          shellErrorFacts: executionOutcome.shellErrorFacts || null,
+          stateLine: executionOutcome.stateLine || '',
+          fileRevisionError: executionOutcome.fileRevisionError || null,
           inputValidationError: executionOutcome.inputValidationError || null, modeCapability: executionOutcome.modeCapability || null,
           canonicalToolName: String(executionOutcome.canonicalToolName || executionDiagnostics.canonicalToolName).trim(),
           toolExecutionPath: String(executionOutcome.toolExecutionPath || '').trim() }
@@ -471,32 +533,11 @@ export async function runToolCallBatchForRound({
       })
       result = deniedToolCall.result
       isError = deniedToolCall.isError
+      if (deniedToolCall.toolErrorCode) executionDiagnostics.toolErrorCode = deniedToolCall.toolErrorCode
     }
 
-    if (tc.name === 'run_command' && runCommandPolicyActivityMeta?.runCommandPolicy) {
-      const sandboxFallbackReason = extractPrefixedMetaFromResultText(result, 'sandbox_fallback_reason')
-      const sandboxBackend = extractPrefixedMetaFromResultText(result, 'sandbox_backend')
-      const runCommandPolicy = runCommandPolicyActivityMeta.runCommandPolicy
-        && typeof runCommandPolicyActivityMeta.runCommandPolicy === 'object'
-        ? runCommandPolicyActivityMeta.runCommandPolicy
-        : {}
-      runCommandPolicyActivityMeta = {
-        ...runCommandPolicyActivityMeta,
-        runCommandPolicy: {
-          ...runCommandPolicy,
-          ...(sandboxFallbackReason ? { sandboxFallbackReason } : {}),
-          ...(sandboxBackend
-            ? {
-              sandbox: {
-                ...(runCommandPolicy.sandbox && typeof runCommandPolicy.sandbox === 'object'
-                  ? runCommandPolicy.sandbox
-                  : {}),
-                backend: sandboxBackend,
-              },
-            }
-            : {}),
-        },
-      }
+    if (tc.name === 'run_command') {
+      runCommandPolicyActivityMeta = updateRunCommandPolicyActivityMeta(runCommandPolicyActivityMeta, result, extractPrefixedMetaFromResultText)
     }
 
     const stepFinishedAt = Date.now()
@@ -510,6 +551,7 @@ export async function runToolCallBatchForRound({
       trimText,
       extractRunCommandMeta,
       approvalId,
+      approvalWait: approvalOutcome,
       tc,
       toolInput,
       toolEventInput,
@@ -531,6 +573,7 @@ export async function runToolCallBatchForRound({
       errorDiagnostics,
       runCommandPolicyActivityMeta,
       browserActionPolicyActivityMeta,
+      terminalSessionActivityMeta,
       writeArtifactMeta,
       writeArtifactChanges,
       shellWriteDiagnostics,
@@ -556,13 +599,6 @@ export async function runToolCallBatchForRound({
       turnStartedAt,
       finishedAt: stepFinishedAt,
     })
-    recordInspectedPathForTurn({
-      toolName: tc.name,
-      toolInput,
-      decision,
-      isError,
-      inspectedPaths: inspectedFilePathsThisTurn,
-    })
     if (denyReason === 'renderer_unavailable') {
       loop.cancelled = true
       loop.cancelReason = APPROVAL_RENDERER_UNAVAILABLE_MESSAGE
@@ -584,11 +620,8 @@ export async function runToolCallBatchForRound({
     }
   }
   applyPendingToolRecoveryOutcomes()
-  if (Array.isArray(pendingSynthesisMessages) && pendingSynthesisMessages.length > 0) {
-    history.push(...pendingSynthesisMessages)
-  } else if (pendingSynthesisPrompt) {
-    history.push({ role: 'system', content: pendingSynthesisPrompt })
-  }
+  dropDeliveredDelegationDirectives(history)
+  if (pendingDelegationDirective) history.push(delegationDirectiveRow(pendingDelegationDirective))
   if (loop.cancelled) {
     return {
       stepSequence,
@@ -602,8 +635,7 @@ export async function runToolCallBatchForRound({
   }
   const roundResults = executedToolCallCount > 0 ? turnToolResults.slice(-executedToolCallCount) : []
   consecutiveErrorRounds = updateToolBatchFailureState({
-    roundResults, loop, consecutiveErrorRounds, maxConsecutiveErrorRounds,
-    moaSpecializedContinuationPromptInjectedThisRound, errorDiagnostics, history, buildToolRecoveryPrompt, recoveryStateApplied: true,
+    roundResults, loop, consecutiveErrorRounds, errorDiagnostics, recoveryStateApplied: true, projectFolder,
   })
 
   if (consecutiveErrorRounds >= maxConsecutiveErrorRounds) {
@@ -627,173 +659,3 @@ export async function runToolCallBatchForRound({
 
 export { runRequiredAgentDelegationBeforeRoot } from './required-agent-delegation.mjs'
 
-export async function runStreamRounds({
-  loop, sender = null, wid = 0, settings = null,
-  history = [], rollingUsage = {}, userMessage = '', mode = '',
-  permissionMode = 'ask', projectFolder = '', providerId = '', model = '',
-  adapterProfile = null, promptBudgetProfile = null, apiKey = '',
-  options = {}, tools = {}, activeToolDefinitions = {},
-  moaRoles = [],
-  moaPolicy = null,
-  moaBudgetPolicy = null,
-  agentSettings = null,
-  modelContext = {},
-  continuityRuntime = null,
-  providerRuntimeSettings = null,
-  activeProjectId = '',
-  activeThreadId = '',
-  activeTurnId = '',
-  activeAssistantMessageId = '',
-  openaiHostedToolIds = [],
-  providerToolExecutionContext = null,
-  toolExecutionMap = {},
-  assistantFinalPhase = '',
-  assistantCommentaryPhase = '',
-  memoryCompressionEnabled = false,
-  memoryCompressionThreshold = 0,
-  memoryCompressionCooldownMs = 0,
-  memoryCompressionMaxPerHour = 0,
-  memoryCompressionMinNewLogs = 0,
-  repeatedToolCallState = null,
-  errorDiagnostics = {},
-  turnStartedAt = 0,
-  turnOptions = {},
-  send = () => {},
-  sendCancelled = () => {},
-  sendNotice = () => {},
-  sendTurnState = () => {},
-  persistTimelineEvent = () => {},
-  emitTurnRuntimeDiagnostics = () => {},
-  requestFanoutConfirmation = () => Promise.resolve(null),
-  turnToolResults = [],
-  turnReasoningSegments = [],
-  maxToolRounds = 40,
-  maxConsecutiveErrorRounds = 3,
-  maxConsecutiveIdenticalToolRounds = 3,
-  helpers = {},
-} = {}) {
-  let round = 0
-  let stepSequence = 0
-  let consecutiveErrorRounds = 0
-  const inspectedFilePathsThisTurn = new Set()
-  let hostFullAccessApprovedForTurn = false
-  let latestOpenAICompactionId = ''
-  let moaPreflightRepairRetryUsed = false
-  let moaPendingPreflightRepairRetryAttempt = false
-  let questionUserRequest = null
-  const moaRetryState = createMoaRetryState()
-  const requiredDelegationOutcome = await runRequiredAgentDelegationBeforeRoot({
-    requiredAgentDelegation: turnOptions?.requiredAgentDelegation,
-    orchestratorIntent: turnOptions?.orchestratorIntent,
-    delegationSelectionIntent: turnOptions?.delegationSelectionIntent,
-    history, loop, projectFolder, moaRoles, moaPolicy, moaBudgetPolicy, agentSettings, providerRuntimeSettings,
-    activeThreadId, activeTurnId, activeAssistantMessageId, turnToolResults,
-    send, persistTimelineEvent, requestFanoutConfirmation, moaRetryState,
-    orchestratorProviderId: providerId,
-    orchestratorModel: model ?? '',
-    assistantCommentaryPhase, activeToolDefinitions, toolExecutionMap, stepSequence, helpers,
-  })
-  stepSequence = requiredDelegationOutcome.stepSequence
-
-  while (round < maxToolRounds) {
-    if (loop.cancelled) break
-    round += 1
-    errorDiagnostics.round = round
-
-    const roundState = await runSingleStreamRound({
-      round,
-      loop,
-      sender,
-      wid,
-      settings,
-      history,
-      rollingUsage,
-      userMessage,
-      mode,
-      permissionMode,
-      projectFolder,
-      providerId,
-      model: model ?? '',
-      adapterProfile,
-      promptBudgetProfile,
-      apiKey,
-      options,
-      tools,
-      activeToolDefinitions,
-      moaRoles,
-      moaPolicy,
-      moaBudgetPolicy,
-      agentSettings,
-      modelContext,
-      continuityRuntime,
-      providerRuntimeSettings,
-      activeProjectId,
-      activeThreadId,
-      activeTurnId,
-      activeAssistantMessageId,
-      openaiHostedToolIds,
-      providerToolExecutionContext,
-      toolExecutionMap,
-      assistantFinalPhase,
-      assistantCommentaryPhase,
-      memoryCompressionEnabled,
-      memoryCompressionThreshold,
-      memoryCompressionCooldownMs,
-      memoryCompressionMaxPerHour,
-      memoryCompressionMinNewLogs,
-      repeatedToolCallState,
-      errorDiagnostics,
-      turnStartedAt,
-      turnOptions,
-      send,
-      sendNotice,
-      sendTurnState,
-      persistTimelineEvent,
-      emitTurnRuntimeDiagnostics,
-      requestFanoutConfirmation,
-      turnToolResults,
-      turnReasoningSegments,
-      maxConsecutiveIdenticalToolRounds,
-      maxConsecutiveErrorRounds,
-      stepSequence,
-      consecutiveErrorRounds,
-      inspectedFilePathsThisTurn,
-      hostFullAccessApprovedForTurn,
-      latestOpenAICompactionId,
-      moaPreflightRepairRetryUsed,
-      moaPendingPreflightRepairRetryAttempt,
-      moaRetryState,
-      helpers,
-    })
-    latestOpenAICompactionId = roundState.latestOpenAICompactionId
-    stepSequence = roundState.stepSequence
-    consecutiveErrorRounds = roundState.consecutiveErrorRounds
-    hostFullAccessApprovedForTurn = roundState.hostFullAccessApprovedForTurn
-    moaPreflightRepairRetryUsed = roundState.moaPreflightRepairRetryUsed
-    moaPendingPreflightRepairRetryAttempt = roundState.moaPendingPreflightRepairRetryAttempt
-    questionUserRequest = roundState.questionUserRequest || questionUserRequest
-    if (roundState.shouldBreakRoundLoop) break
-  }
-
-  if (loop.cancelled) {
-    emitTurnRuntimeDiagnostics({
-      terminalState: 'cancelled',
-      terminalReason: loop.cancelReason || 'Stop requested. Stopping after current action.',
-    })
-    sendCancelled(loop.cancelReason || 'Stop requested. Stopping after current action.')
-  } else if (questionUserRequest?.assistantText) {
-    finalizeQuestionUserRound({
-      helpers, send, persistTimelineEvent, sendTurnState, continuityRuntime,
-      projectFolder, userMessage, questionUserRequest, turnReasoningSegments, turnToolResults,
-      mode, memoryCompressionEnabled, memoryCompressionThreshold, memoryCompressionCooldownMs,
-      memoryCompressionMaxPerHour, memoryCompressionMinNewLogs, providerId, apiKey,
-      model: model ?? '', loop, activeThreadId, activeTurnId, activeAssistantMessageId, round, assistantFinalPhase,
-    })
-  } else if (round >= maxToolRounds) {
-    stopAfterMaxToolRounds({
-      maxToolRounds, turnReasoningSegments, send, sendTurnState,
-      persistTimelineEvent, commitFailureTurn: helpers.commitFailureTurn,
-      emitTurnRuntimeDiagnostics, activeThreadId, activeTurnId,
-    })
-  }
-}

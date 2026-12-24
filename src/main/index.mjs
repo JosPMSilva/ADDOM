@@ -1,4 +1,7 @@
-import { app, BrowserWindow, Tray, Menu, nativeImage, shell, session, protocol, net, screen, dialog } from 'electron'
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 JosPMSilva
+import { app, BrowserWindow, shell, session, protocol, net, screen, dialog, ipcMain, powerMonitor, Menu } from 'electron'
+import { installEditingContextMenu } from './editing-context-menu.mjs'
 import path from 'path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { recoverPersistedOpenAIBackgroundJobs } from './api-clients/openai-background-jobs.mjs'
@@ -6,7 +9,8 @@ import {
   finalizeRecoveredOpenAIBackgroundJobFailure,
   finalizeRecoveredOpenAIBackgroundJobSuccess,
 } from './api-clients/openai-background-job-recovery.mjs'
-import { closeDb } from './memory/db.mjs'
+import { closeDb, inspectMemoryProfile } from './memory/db.mjs'
+import { refuseNewerProfileAtStartup } from './profile-newer-startup.mjs'
 import { createWorkspaceFileWatcher } from './workspace/file-watcher.mjs'
 import {
   cleanupAttachmentCacheOrphans,
@@ -15,44 +19,64 @@ import {
 } from './attachments/attachment-cache.mjs'
 import { cleanupAttachmentAgentMirrorOrphans } from './attachments/attachment-agent-mirror.mjs'
 import {
+  ATTACHMENT_TEMP_DIR,
   cleanupAttachmentTempDir,
   DEFAULT_ATTACHMENT_TEMP_MAX_AGE_MS,
 } from './attachments/attachment-temp-cleanup.mjs'
 import { createAttachmentPreviewRateLimiter } from './attachments/attachment-preview-guard.mjs'
+import { createAttachmentPreviewResponse } from './attachments/attachment-preview-response.mjs'
+import { createChangeBroadcastCoalescer } from './workspace/change-broadcast-coalescer.mjs'
 import { sendVersioned } from './ipc/ipc-versioning.mjs'
-import { ATTACHMENT_TEMP_DIR } from './attachment-open-handler.mjs'
+import { unlockVaultForStartup } from './vault-startup.mjs'
+import { installApplicationZoom, savedApplicationZoomFactor } from './application-zoom.mjs'
 import { buildStartupSplashHtml } from './startup-splash-html.mjs'
+import { readWindowState, saveWindowState, resolveWindowLaunchState } from './window-launch-state.mjs'
+import { installWindowMaximizedBroadcast } from './window-maximized-state.mjs'
 import { registerMainProcessIpcHandlers } from './main-ipc-registration.mjs'
 import { createAppQuitCoordinator } from './app-quit-coordinator.mjs'
+import { createEditorQuitGuard, installSystemQuitGuard } from './editor-quit-guard.mjs'
+import { createRendererReadySignal, hasRunningBackgroundCommands } from './quit-window-restore.mjs'
 import { registerPrivilegedSchemes } from './main-protocol-registration.mjs'
 import { installDenyAllWebPermissions, installMainWindowWebGuards } from './main-web-security-policy.mjs'
 import { runPackagedRuntimeSmoke } from './packaged-smoke-startup.mjs'
 import { closeAllBrowserTools } from './tools/browser-tool.mjs'
 import { createTerminalSessionManager } from './tools/terminal-session-manager.mjs'
 import { setTerminalSessionManagerForChat } from './chat/terminal-session-events.mjs'
+import { enableProviderCountTransport } from './chat/context-provider-count.mjs'
 import { archiveTerminalSession } from './terminal/terminal-session-archive-store.mjs'
 import { reconcileWorkspaceTurnsOnStartup } from './workspace/workspace-store.mjs'
 import { prepareAppRuntimeShutdown } from './app-runtime-shutdown.mjs'
-import { resolveThemePalette } from '../common/ui/theme-color-contract.mjs'
+import { waitForTerminalProcesses } from './tools/terminal-process-exit.mjs'
 import { getSettings } from './settings.mjs'
-import { getNativeResolvedAppearance, startNativeAppearanceSync } from './native-appearance.mjs'
+import { getNativeDialogStrings } from './native-dialog-locale.mjs'
+import { createAppTray } from './app-tray.mjs'
+import { registerBackgroundJobTimeline } from './chat/background-job-timeline.mjs'
+import { registerBackgroundHelpers } from './chat/background-helpers.mjs'
+import {
+  buildNativeAppearanceArguments, getNativeResolvedAppearance, getNativeThemePalette, startNativeAppearanceSync,
+} from './native-appearance.mjs'
 import { installSingleInstanceBehavior } from './single-instance-guard.mjs'
 import {
   installRendererLoadFailureRecovery,
   prepareStartupWindows,
+  revealStartupWindow,
+  showStartupSplash,
+  startupSplashInputOptions,
 } from './app-startup-hardening.mjs'
+import { installRendererCrashRecovery } from './renderer-crash-recovery.mjs'
 import { installContentSecurityPolicy } from './app-content-security-policy.mjs'
+import { registerMockupProtocol } from './chat-mockup-protocol.mjs'
 import { installBrokenConsolePipeGuards } from './utils/safe-console.mjs'
+import { resolveStartupProfile } from './startup-profile.mjs'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname  = path.dirname(__filename)
 installBrokenConsolePipeGuards()
-// IS_DEV: true when running via `npm run dev` (Vite dev server is up).
-// Set ADDOM_DEV=1 explicitly, or it falls back to checking if app is packaged.
-const IS_DEV = process.env.ADDOM_DEV === '1' || (!app.isPackaged && process.env.ADDOM_DEV !== '0')
-const EXPLICIT_USER_DATA_PATH = String(process.env.ADDOM_USER_DATA_PATH || '').trim()
-const IS_PACKAGED_BROWSER_SMOKE = app.isPackaged && process.env.ADDOM_PACKAGED_BROWSER_SMOKE === '1'
-const IS_PACKAGED_TERMINAL_SMOKE = app.isPackaged && process.env.ADDOM_PACKAGED_TERMINAL_SMOKE === '1'
-const IS_PACKAGED_SMOKE = IS_PACKAGED_BROWSER_SMOKE || IS_PACKAGED_TERMINAL_SMOKE
+// The profile folder and the single-instance lock are settled by main-entry.mjs before this loads.
+const {
+  isDev: IS_DEV,
+  isPackagedBrowserSmoke: IS_PACKAGED_BROWSER_SMOKE,
+  isPackagedSmoke: IS_PACKAGED_SMOKE,
+} = resolveStartupProfile(app)
 const SHOULD_OPEN_DEVTOOLS = process.env.ADDOM_OPEN_DEVTOOLS === '1'
 const ELECTRON_DEBUG_PORT = Number(process.env.ADDOM_ELECTRON_DEBUG_PORT || 0)
 const SHOULD_LOG_STARTUP_EVENTS = IS_DEV
@@ -74,18 +98,12 @@ if (Number.isFinite(ELECTRON_DEBUG_PORT) && ELECTRON_DEBUG_PORT > 0) {
   app.commandLine.appendSwitch('remote-allow-origins', getElectronRemoteAllowOrigins(ELECTRON_DEBUG_PORT))
 }
 
+// After the userData override, so an explicit profile keeps its own Chromium log.
 if (SHOULD_REDIRECT_CHROMIUM_LOGS) {
   app.commandLine.appendSwitch('enable-logging', 'file')
   app.commandLine.appendSwitch('log-file', path.join(app.getPath('userData'), 'chromium.log'))
 }
 
-// Use a separate user data directory in dev so the dev instance never
-// conflicts with the installed production app's cache/db locks.
-if (EXPLICIT_USER_DATA_PATH) {
-  app.setPath('userData', path.resolve(EXPLICIT_USER_DATA_PATH))
-} else if (IS_DEV) {
-  app.setPath('userData', path.join(app.getPath('appData'), 'addom-dev'))
-}
 const WINDOW_WIDTH  = 1280
 const WINDOW_HEIGHT = 820
 const MIN_WIDTH     = 1000
@@ -100,6 +118,8 @@ const ATTACHMENT_TEMP_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000
 const RENDERER_APP_SCHEME = 'addom-app'
 const RENDERER_APP_HOST = 'renderer'
 const LEGAL_DOCUMENTS = new Map([
+  ['project-license', 'ADDOM-LICENSE.txt'],
+  ['project-source', 'ADDOM-SOURCE.txt'],
   ['third-party-notices', 'THIRD_PARTY_NOTICES.txt'],
   ['oss-inventory', 'shipped-third-party-inventory.json'],
 ])
@@ -134,6 +154,7 @@ registerPrivilegedSchemes({
   attachmentPreviewScheme: ATTACHMENT_PREVIEW_SCHEME,
 })
 let mainWindow = null
+let mainWindowLaunchState = null
 let startupSplashWindow = null
 let tray = null
 let dbClosed = false
@@ -142,10 +163,10 @@ let attachmentCacheOrphanCleanupScheduled = false
 let attachmentCacheOrphanCleanupInFlight = false
 let openAIBackgroundRecoveryStarted = false
 let startupSplashComplete = false
-let rendererStartupReady = false
+const rendererReadySignal = createRendererReadySignal()
 let mainWindowReadyToShow = false
 let startupRevealFallbackTimer = null
-let startupBoundsEnforcementTimer = null
+let rendererCrashRecovery = null
 const {
   acquired: HAS_SINGLE_INSTANCE_LOCK,
   markRendererReady: markSingleInstanceRendererReady,
@@ -158,14 +179,17 @@ const {
   sendNotice: (webContents) => sendVersioned(webContents, 'app:second-instance', {}),
   openWindow: () => app.isReady?.() && createMainWindow(),
 })
-const workspaceFileWatcher = createWorkspaceFileWatcher({
-  onChange: (payload = {}) => {
+const fileChangeBroadcasts = createChangeBroadcastCoalescer({
+  send: (payload) => {
     for (const win of BrowserWindow.getAllWindows()) {
       if (win?.isDestroyed?.()) continue
       sendVersioned(win.webContents, 'file:tree-changed', payload)
       sendVersioned(win.webContents, 'file:external-change', payload)
     }
   },
+})
+const workspaceFileWatcher = createWorkspaceFileWatcher({
+  onChange: (payload = {}) => fileChangeBroadcasts.push(payload),
   onStatus: (payload = {}) => {
     for (const win of BrowserWindow.getAllWindows()) {
       if (win?.isDestroyed?.()) continue
@@ -183,6 +207,7 @@ const terminalSessionManager = createTerminalSessionManager({
   },
 })
 setTerminalSessionManagerForChat(terminalSessionManager)
+enableProviderCountTransport()
 let terminalSessionHandlers = null
 
 function logStartupEvent(eventName, details = {}) {
@@ -192,7 +217,7 @@ function logStartupEvent(eventName, details = {}) {
       appIsPackaged: app.isPackaged,
       platform: process.platform,
       mainWindowReadyToShow,
-      rendererStartupReady,
+      rendererStartupReady: rendererReadySignal.isReady(),
       startupSplashComplete,
       ...details,
     })
@@ -201,20 +226,25 @@ function logStartupEvent(eventName, details = {}) {
   }
 }
 
-async function closeRuntimeResources() {
+async function closeRuntimeResources({ preparationSettled = true } = {}) {
   if (dbClosed) return
   dbClosed = true
   try { startupSplashWindow?.destroy?.() } catch { /* best-effort splash cleanup during shutdown */ }
   if (attachmentTempCleanupTimer) {
     try { clearInterval(attachmentTempCleanupTimer) } catch { /* best-effort timer cleanup */ } attachmentTempCleanupTimer = null
   }
-  try { await closeAllBrowserTools() } catch { /* best-effort browser cleanup during shutdown */ }
+  // Each thread's tabs stay saved, so they come back on the next start.
+  try { await closeAllBrowserTools({ keepTabs: true }) } catch { /* best-effort browser cleanup during shutdown */ }
   try { terminalSessionHandlers?.dispose?.() } catch { /* best-effort terminal IPC cleanup */ }
   try { terminalSessionManager.dispose() } catch { /* best-effort terminal cleanup */ }
+  await waitForTerminalProcesses()
   try { workspaceFileWatcher.dispose() } catch { /* best-effort watcher cleanup */ }
-  try { closeDb() } catch { /* best-effort database shutdown */ }
+  fileChangeBroadcasts.dispose()
+  // Writers that outlived the quit deadline keep the database; process exit closes it.
+  if (preparationSettled) try { closeDb() } catch { /* best-effort database shutdown */ }
 }
-const appQuitCoordinator = createAppQuitCoordinator({ app, closeResources: closeRuntimeResources, prepareRuntime: () => prepareAppRuntimeShutdown(terminalSessionHandlers?.chatRunRegistry) })
+let editorQuitGuard = null
+const appQuitCoordinator = createAppQuitCoordinator({ app, authorizeExit: () => editorQuitGuard?.request() ?? Promise.resolve(true), closeResources: closeRuntimeResources, prepareRuntime: () => prepareAppRuntimeShutdown(terminalSessionHandlers?.chatRunRegistry) })
 
 async function runAttachmentTempCleanup(reason = 'startup') {
   const result = await cleanupAttachmentTempDir(ATTACHMENT_TEMP_DIR, {
@@ -266,6 +296,9 @@ async function runAttachmentCacheOrphanCleanup(reason = 'startup') {
   }
 }
 
+// The cache sweep reads every cached attachment; it waits until startup has settled.
+const ATTACHMENT_ORPHAN_CLEANUP_DELAY_MS = 30_000
+
 function scheduleAttachmentCacheOrphanCleanup(reason = 'startup') {
   if (attachmentCacheOrphanCleanupScheduled || attachmentCacheOrphanCleanupInFlight) return
   attachmentCacheOrphanCleanupScheduled = true
@@ -277,7 +310,7 @@ function scheduleAttachmentCacheOrphanCleanup(reason = 'startup') {
       .finally(() => {
         attachmentCacheOrphanCleanupInFlight = false
       })
-  }, 0)
+  }, ATTACHMENT_ORPHAN_CLEANUP_DELAY_MS)
   if (timer && typeof timer.unref === 'function') {
     timer.unref()
   }
@@ -338,12 +371,6 @@ function clearStartupRevealFallbackTimer() {
   startupRevealFallbackTimer = null
 }
 
-function clearStartupBoundsEnforcementTimer() {
-  if (!startupBoundsEnforcementTimer) return
-  try { clearTimeout(startupBoundsEnforcementTimer) } catch { /* best-effort timeout cleanup */ }
-  startupBoundsEnforcementTimer = null
-}
-
 function resolvePrimaryWorkAreaBounds() {
   const workArea = screen?.getPrimaryDisplay?.()?.workArea
   if (!workArea) return null
@@ -372,38 +399,7 @@ function resolvePrimaryDisplayBounds() {
   }
 }
 
-function enforceMainWindowLaunchBounds(reason = 'post-show') {
-  if (!mainWindow || mainWindow.isDestroyed()) return
-  if (SHOULD_LAUNCH_FULLSCREEN) {
-    if (!mainWindow.isFullScreen?.()) {
-      mainWindow.setFullScreen(true)
-    }
-    logStartupEvent('main.bounds.enforced', {
-      reason: String(reason || 'post-show'),
-      launchMode: 'fullscreen',
-      currentBounds: mainWindow.getBounds?.(),
-      isFullScreen: mainWindow.isFullScreen?.(),
-      isMaximized: mainWindow.isMaximized?.(),
-    })
-    return
-  }
-  const workAreaBounds = resolvePrimaryWorkAreaBounds()
-  if (!workAreaBounds) return
-  mainWindow.setBounds(workAreaBounds)
-  if (!mainWindow.isDestroyed() && !mainWindow.isMaximized()) {
-    mainWindow.maximize()
-  }
-  logStartupEvent('main.bounds.enforced', {
-    reason: String(reason || 'post-show'),
-    launchMode: 'maximize',
-    targetBounds: workAreaBounds,
-    currentBounds: mainWindow.getBounds?.(),
-    isFullScreen: mainWindow.isFullScreen?.(),
-    isMaximized: mainWindow.isMaximized?.(),
-  })
-}
-
-function finalizeStartupWindowReveal() {
+async function finalizeStartupWindowReveal() {
   if (!mainWindow || mainWindow.isDestroyed()) return
   logStartupEvent('main.reveal.begin', {
     isVisible: mainWindow.isVisible?.(),
@@ -413,16 +409,8 @@ function finalizeStartupWindowReveal() {
   })
   startupSplashComplete = true
   clearStartupRevealFallbackTimer()
-  clearStartupBoundsEnforcementTimer()
-  closeStartupSplashWindow()
-  if (mainWindow.isMinimized?.()) mainWindow.restore()
-  mainWindow.show()
-  enforceMainWindowLaunchBounds('initial-show')
-  startupBoundsEnforcementTimer = setTimeout(() => {
-    startupBoundsEnforcementTimer = null
-    enforceMainWindowLaunchBounds('delayed-show')
-  }, 180)
-  mainWindow.focus()
+  const revealed = await revealStartupWindow({ window: mainWindow, launchState: mainWindowLaunchState, closeSplash: closeStartupSplashWindow })
+  if (!revealed || !mainWindow || mainWindow.isDestroyed()) return
   logStartupEvent('main.reveal.end', {
     isVisible: mainWindow.isVisible?.(),
     isFullScreen: mainWindow.isFullScreen?.(),
@@ -434,7 +422,7 @@ function finalizeStartupWindowReveal() {
 
 function tryFinishStartupTransition() {
   if (startupSplashComplete || IS_PACKAGED_SMOKE) return
-  if (!rendererStartupReady || !mainWindowReadyToShow) return
+  if (!rendererReadySignal.isReady() || !mainWindowReadyToShow) return
   finalizeStartupWindowReveal()
 }
 
@@ -475,10 +463,10 @@ function createStartupSplashWindow() {
   const primaryDisplayBounds = resolvePrimaryDisplayBounds()
   const splashWidth = IS_LINUX_WAYLAND
     ? Number(primaryDisplayBounds?.width || WINDOW_WIDTH)
-    : 680
+    : 440
   const splashHeight = IS_LINUX_WAYLAND
     ? Number(primaryDisplayBounds?.height || WINDOW_HEIGHT)
-    : 360
+    : 280
   const splashX = primaryDisplayBounds && !IS_LINUX_WAYLAND
     ? Math.round(primaryDisplayBounds.x + (primaryDisplayBounds.width - splashWidth) / 2)
     : Number(primaryDisplayBounds?.x)
@@ -503,9 +491,9 @@ function createStartupSplashWindow() {
     movable: false,
     fullscreenable: false,
     skipTaskbar: true,
-    alwaysOnTop: true,
-    show: true,
-    backgroundColor: resolveThemePalette(getNativeResolvedAppearance()).colors.surface,
+    ...startupSplashInputOptions(),
+    show: false,
+    backgroundColor: getNativeThemePalette().colors.surface,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -519,8 +507,11 @@ function createStartupSplashWindow() {
   })
   startupSplashWindow.loadURL(`data:text/html;charset=UTF-8,${encodeURIComponent(buildStartupSplashHtml({
     resolvedAppearance: getNativeResolvedAppearance(),
+    palette: getNativeThemePalette(),
   }))}`)
   startupSplashWindow.once('ready-to-show', () => {
+    if (startupSplashComplete || !startupSplashWindow || startupSplashWindow.isDestroyed()) return
+    showStartupSplash(startupSplashWindow, { isWayland: IS_LINUX_WAYLAND })
     logStartupEvent('splash.ready-to-show', {
       splashBounds: startupSplashWindow?.getBounds?.(),
       isVisible: startupSplashWindow?.isVisible?.(),
@@ -547,14 +538,7 @@ function registerAttachmentPreviewProtocol() {
     const attachmentId = parseAttachmentIdFromPreviewUrl(request?.url || '')
     if (!attachmentId) return new Response('Attachment not found.', { status: 404 })
     const resolved = await resolveCachedAttachmentFilePath(attachmentId)
-    if (!resolved?.ok || !resolved.absolutePath) {
-      return new Response('Attachment not found.', { status: 404 })
-    }
-    try {
-      return await net.fetch(pathToFileURL(resolved.absolutePath).href)
-    } catch {
-      return new Response('Attachment not found.', { status: 404 })
-    }
+    return createAttachmentPreviewResponse(resolved, request)
   })
 }
 
@@ -601,29 +585,46 @@ function createMainWindow() {
   clearStartupRevealFallbackTimer()
   markSingleInstanceRendererUnavailable()
   mainWindowReadyToShow = false
-  rendererStartupReady = false
-  const launchBounds = SHOULD_LAUNCH_FULLSCREEN ? resolvePrimaryDisplayBounds() : null
+  rendererReadySignal.reset()
+  const windowStatePath = path.join(app.getPath('userData'), 'window-state.json')
+  const savedWindowState = readWindowState(windowStatePath)
+  const savedDisplay = savedWindowState ? screen.getDisplayMatching(savedWindowState.bounds) : null
+  const launchState = resolveWindowLaunchState(savedWindowState, {
+    workArea: savedDisplay?.workArea || resolvePrimaryWorkAreaBounds(),
+    displayBounds: savedDisplay?.bounds || resolvePrimaryDisplayBounds(),
+    defaultFullscreen: SHOULD_LAUNCH_FULLSCREEN,
+    minWidth: MIN_WIDTH, minHeight: MIN_HEIGHT,
+  })
+  const launchBounds = launchState.bounds
   mainWindow = new BrowserWindow({
     width: Number(launchBounds?.width || WINDOW_WIDTH),
     height: Number(launchBounds?.height || WINDOW_HEIGHT),
     ...(launchBounds ? { x: launchBounds.x, y: launchBounds.y } : {}),
     minWidth: MIN_WIDTH,
     minHeight: MIN_HEIGHT,
-    backgroundColor: resolveThemePalette(getNativeResolvedAppearance()).colors.surface,
+    backgroundColor: getNativeThemePalette().colors.surface,
     titleBarStyle: 'hiddenInset',
     frame: false,
     show: false, // show after ready-to-show to avoid flash
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'generated', 'index.cjs'),
-      additionalArguments: [`--addom-app-version=${app.getVersion()}`, `--addom-initial-appearance=${getNativeResolvedAppearance()}`],
+      additionalArguments: [`--addom-app-version=${app.getVersion()}`, ...buildNativeAppearanceArguments()],
       contextIsolation: true,   // renderer cannot access Node APIs directly
       nodeIntegration: false,   // never enable â€” security boundary
       sandbox: true,            // enforce renderer sandbox with isolated preload bridge
+      // The page opens at the saved zoom, so the first layout is the final one.
+      zoomFactor: savedApplicationZoomFactor(),
     },
   })
+  mainWindowLaunchState = launchState
+  mainWindow.on('close', () => saveWindowState(windowStatePath, mainWindow))
+  installWindowMaximizedBroadcast(mainWindow, sendVersioned)
+  installSystemQuitGuard(mainWindow, 'query-session-end', { app, isReadyToExit: appQuitCoordinator.isReadyToExit, markSystemEnd: () => editorQuitGuard?.markSystemEnd() })
+  installApplicationZoom(mainWindow.webContents)
+  installEditingContextMenu(mainWindow, Menu)
   logStartupEvent('main.create', {
     show: false,
-    launchMode: SHOULD_LAUNCH_FULLSCREEN ? 'fullscreen' : 'windowed',
+    launchMode: launchState.fullscreen ? 'fullscreen' : launchState.maximized ? 'maximize' : 'windowed',
     targetBounds: launchBounds,
     bounds: mainWindow.getBounds?.(),
   })
@@ -642,21 +643,36 @@ function createMainWindow() {
 
   installRendererLoadFailureRecovery({
     webContents: mainWindow.webContents,
-    showFailureDialog: ({ errorCode, errorDescription }) => dialog.showMessageBox({
-      type: 'error',
-      title: 'ADDOM',
-      message: "ADDOM couldn't display this screen.",
-      detail: `${String(errorDescription || 'Renderer failed to load.')} (${Number(errorCode || 0)})`,
-      buttons: ['Reload ADDOM', 'Quit'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true,
-    }),
+    showFailureDialog: ({ errorCode, errorDescription }) => {
+      const strings = getNativeDialogStrings()
+      return dialog.showMessageBox({
+        type: 'error',
+        title: 'ADDOM',
+        message: strings.loadFailureMessage,
+        detail: `${String(errorDescription || strings.loadFailureDetail)} (${Number(errorCode || 0)})`,
+        buttons: [strings.reload, strings.quit],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      })
+    },
     retryRenderer: () => {
       void loadRenderer().catch(() => {})
     },
     quitApp: () => app.quit(),
     logFailure: (failure) => logStartupEvent('main.did-fail-load', failure),
+  })
+
+  rendererCrashRecovery?.dispose()
+  rendererCrashRecovery = installRendererCrashRecovery({
+    webContents: mainWindow.webContents,
+    reloadRenderer: () => { markSingleInstanceRendererUnavailable(); void loadRenderer().catch(() => {}) },
+    showDialog: (options) => dialog.showMessageBox(options),
+    getDialogStrings: getNativeDialogStrings,
+    quitApp: () => app.quit(),
+    notifyRecovered: () => mainWindow && sendVersioned(mainWindow.webContents, 'app:renderer-recovered', {}),
+    log: ({ reason, exitCode }) => console.warn(`[window] main renderer process gone: reason=${reason} exitCode=${exitCode}`),
+    isQuitting: appQuitCoordinator.isReadyToExit,
   })
 
   // Load renderer
@@ -680,70 +696,45 @@ function createMainWindow() {
   mainWindow.on('closed', () => {
     logStartupEvent('main.closed')
     clearStartupRevealFallbackTimer()
-    clearStartupBoundsEnforcementTimer()
     closeStartupSplashWindow()
     markSingleInstanceRendererUnavailable()
+    rendererCrashRecovery?.dispose()
+    rendererCrashRecovery = null
     mainWindow = null
+    mainWindowLaunchState = null
   })
-
 }
 
 // Tray
 
 function createTray() {
-  // Load the bundled tray icon; fall back to empty image if missing (dev env)
-  let icon
-  try {
-    const iconPath = app.isPackaged
-      ? path.join(process.resourcesPath, 'assets', 'tray-icon.png')
-      : path.join(__dirname, '..', '..', 'assets', 'tray-icon.png')
-    icon = nativeImage.createFromPath(iconPath)
-    if (icon.isEmpty()) icon = nativeImage.createEmpty()
-  } catch {
-    icon = nativeImage.createEmpty()
-  }
-  tray = new Tray(icon)
-
-  const contextMenu = Menu.buildFromTemplate([
-    {
-      label: 'Open ADDOM',
-      click: () => {
-        if (mainWindow) {
-          logStartupEvent('tray.open.click')
-          closeStartupSplashWindow()
-          mainWindow.show()
-          mainWindow.focus()
-        } else {
-          createMainWindow()
-        }
-      },
-    },
-    { type: 'separator' },
-    {
-      label: 'Quit',
-      click: () => app.quit(),
-    },
-  ])
-
-  tray.setToolTip('ADDOM')
-  tray.setContextMenu(contextMenu)
-
-  tray.on('double-click', () => {
-    if (mainWindow) {
-      logStartupEvent('tray.double-click')
-      closeStartupSplashWindow()
-      mainWindow.show()
-      mainWindow.focus()
-    }
+  const assets = app.isPackaged ? path.join(process.resourcesPath, 'assets') : path.join(__dirname, '..', '..', 'assets')
+  tray = createAppTray({
+    // The ICO holds the tray size of every display scale; Windows would stretch a lone 16px image.
+    iconPath: path.join(assets, process.platform === 'win32' ? 'icon.ico' : 'tray-icon.png'),
+    getMainWindow: () => mainWindow,
+    createMainWindow,
+    closeStartupSplashWindow,
+    logStartupEvent,
+    quit: () => app.quit(),
+    hintMarkerPath: path.join(app.getPath('userData'), 'tray-close-hint-shown'),
   })
 }
 
 if (HAS_SINGLE_INSTANCE_LOCK) {
   app.whenReady().then(async () => {
+    if (await refuseNewerProfileAtStartup({
+      inspect: inspectMemoryProfile, dialog, shell, quit: () => app.quit(), strings: getNativeDialogStrings(),
+    })) return
+    // The window opens while the key store unlocks; only the calls that read keys wait for it.
+    const vaultReady = unlockVaultForStartup()
+    registerBackgroundJobTimeline({ send: broadcastVersioned, onError: error => console.warn('[jobs] Could not save job-end notice:', error.message) })
+    const reportInterruptedHelpers = registerBackgroundHelpers({ send: broadcastVersioned, onError: error => console.warn('[helpers] Could not report interrupted background helpers.', error?.message || error) })
     startNativeAppearanceSync(getSettings)
     installDenyAllWebPermissions(session.defaultSession)
     registerRendererAppProtocol()
     registerAttachmentPreviewProtocol()
+    registerMockupProtocol(protocol)
     installContentSecurityPolicy({
       isDev: IS_DEV,
       defaultSession: session.defaultSession,
@@ -752,17 +743,22 @@ if (HAS_SINGLE_INSTANCE_LOCK) {
     if (!IS_PACKAGED_SMOKE) {
       await prepareStartupWindows({
         createSplash: createStartupSplashWindow,
-        reconcileWorkspaceTurns: reconcileWorkspaceTurnsOnStartup,
+        // Synchronous SQLite work underneath, so it settles before any renderer call arrives.
+        reconcileWorkspaceTurns: async () => {
+          reportInterruptedHelpers()
+          await reconcileWorkspaceTurnsOnStartup()
+        },
         createMainWindow,
       })
     } else {
+      reportInterruptedHelpers()
       createMainWindow()
     }
     if (!IS_PACKAGED_SMOKE) {
       createTray()
       scheduleAttachmentTempCleanup()
       scheduleAttachmentCacheOrphanCleanup('startup')
-      void recoverOpenAIBackgroundJobsOnStartup()
+      void vaultReady.then(() => recoverOpenAIBackgroundJobsOnStartup())
     } else {
       runPackagedRuntimeSmoke({
         app,
@@ -777,10 +773,14 @@ if (HAS_SINGLE_INSTANCE_LOCK) {
   // Keep ADDOM available in the dock or tray until the user explicitly quits.
   app.on('window-all-closed', () => {})
   app.on('before-quit', appQuitCoordinator.handleBeforeQuit)
+  editorQuitGuard = createEditorQuitGuard({ ipcMain, getWindow: () => mainWindow, canSkip: () => IS_PACKAGED_SMOKE || !rendererReadySignal.isReady(),
+    hasRunningCommands: hasRunningBackgroundCommands, restoreWindow: async () => { createMainWindow(); return await rendererReadySignal.wait() ? mainWindow : null } })
+  app.whenReady().then(() => installSystemQuitGuard(powerMonitor, 'shutdown', { app, isReadyToExit: appQuitCoordinator.isReadyToExit, markSystemEnd: () => editorQuitGuard?.markSystemEnd() }))
 
   // A rejected secondary process must not own IPC handlers or shared resources.
   terminalSessionHandlers = registerMainProcessIpcHandlers({
     getMainWindow: () => mainWindow,
+    onHiddenToTray: () => tray?.hintHiddenToTray?.(),
     isPackagedSmoke: IS_PACKAGED_SMOKE,
     terminalSessionManager,
     workspaceFileWatcher,
@@ -788,10 +788,12 @@ if (HAS_SINGLE_INSTANCE_LOCK) {
     prepareForExit: appQuitCoordinator.prepareForExit,
     logStartupEvent,
     setRendererStartupReady: () => {
-      rendererStartupReady = true
+      rendererReadySignal.notify()
       markSingleInstanceRendererReady()
+      rendererCrashRecovery?.markRendererReady()
     },
     tryFinishStartupTransition,
     resolveLegalDocumentPath,
+    onUiLocaleChange: () => tray?.refresh(),
   })
 }

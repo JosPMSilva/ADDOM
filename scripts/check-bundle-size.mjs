@@ -6,7 +6,8 @@ const DIST_DIR = path.join(ROOT, 'dist')
 const DIST_INDEX_HTML = path.join(DIST_DIR, 'index.html')
 const ASSETS_DIR = path.join(ROOT, 'dist', 'assets')
 
-const MAX_RENDERER_INDEX_JS_KB = Number(process.env.MAX_RENDERER_INDEX_JS_KB || 6700)
+// 2.58 MB with locales loaded on demand and React, Monaco and xterm in their own chunks.
+const MAX_RENDERER_INDEX_JS_KB = Number(process.env.MAX_RENDERER_INDEX_JS_KB || 3000)
 const MAX_MONACO_TS_WORKER_KB = Number(process.env.MAX_MONACO_TS_WORKER_KB || 7200)
 const MAX_RENDERER_INDEX_CSS_KB = Number(process.env.MAX_RENDERER_INDEX_CSS_KB || 500)
 const MAX_RENDERER_SECONDARY_JS_KB = Number(process.env.MAX_RENDERER_SECONDARY_JS_KB || 3500)

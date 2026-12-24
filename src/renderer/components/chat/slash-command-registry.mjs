@@ -2,25 +2,25 @@ const BASE_SLASH_COMMANDS = Object.freeze([
   {
     id: 'compact',
     label: '/compact',
-    description: 'Force a manual compaction turn.',
+    description: 'Summarize this conversation.',
     category: 'Context',
     aliases: ['compact', 'manual compact', 'summarize context'],
     insertText: '/compact ',
     example: '/compact :: Continue the task with the compressed context',
   },
   {
-    id: 'compact-threshold',
-    label: '/compact-threshold',
-    description: 'Force server-side compaction with a token override.',
+    id: 'auto-compact',
+    label: '/auto-compact',
+    description: 'Set when this provider compacts the conversation.',
     category: 'Context',
-    aliases: ['compact threshold', 'threshold compact', 'server compact'],
-    insertText: '/compact-threshold 180000 :: ',
-    example: '/compact-threshold 180000 :: Continue the investigation',
+    aliases: ['auto compact', 'compact at', 'compaction trigger'],
+    insertText: '/auto-compact ',
+    example: '/auto-compact 300k',
   },
   {
     id: 'agent',
     label: '/agent',
-    description: 'Send a task to one configured MoA agent role.',
+    description: 'Give a task to one saved agent.',
     category: 'Agents',
     aliases: ['single agent', 'delegate one agent'],
     insertText: '/agent <role> :: ',
@@ -29,34 +29,16 @@ const BASE_SLASH_COMMANDS = Object.freeze([
   {
     id: 'agents',
     label: '/agents',
-    description: 'Fan a task out to multiple configured MoA agent roles.',
+    description: 'Give a task to several saved agents.',
     category: 'Agents',
     aliases: ['fanout agents', 'multi agent', 'delegate many agents'],
     insertText: '/agents <role1>, <role2> :: ',
     example: '/agents Security Reviewer, Performance Analyst :: Review this module',
   },
   {
-    id: 'createrole',
-    label: '/createrole',
-    description: 'Generate a new MoA role definition from a prompt.',
-    category: 'Agents',
-    aliases: ['create role', 'new role', 'generate role'],
-    insertText: '/createrole ',
-    example: '/createrole UI reviewer for React dashboards',
-  },
-  {
-    id: 'dispatch',
-    label: '/dispatch',
-    description: 'Decompose a task and route it across MoA roles.',
-    category: 'Agents',
-    aliases: ['dispatch', 'decompose task', 'fanout work'],
-    insertText: '/dispatch ',
-    example: '/dispatch Review the auth module for security and performance',
-  },
-  {
     id: 'pipeline',
     label: '/pipeline',
-    description: 'List or execute a configured pipeline.',
+    description: 'List or run a saved workflow.',
     category: 'Automation',
     aliases: ['pipeline list', 'run pipeline', 'workflow'],
     insertText: '/pipeline ',
@@ -65,7 +47,7 @@ const BASE_SLASH_COMMANDS = Object.freeze([
   {
     id: 'council',
     label: '/council',
-    description: 'Run an LLM Council session and synthesize the outputs.',
+    description: 'Compare answers from several models.',
     category: 'Agents',
     aliases: ['council', 'consensus', 'multi model'],
     insertText: '/council ',
@@ -74,11 +56,20 @@ const BASE_SLASH_COMMANDS = Object.freeze([
   {
     id: 'review',
     label: '/review',
-    description: 'Run the comprehensive code review pipeline.',
+    description: 'Run a code review.',
     category: 'Review',
     aliases: ['code review', 'audit', 'review project'],
     insertText: '/review ',
     example: '/review auth module security',
+  },
+  {
+    id: 'shortcuts',
+    label: '/shortcuts',
+    description: 'Show the keyboard shortcuts.',
+    category: 'Help',
+    aliases: ['keys', 'keyboard', 'keybindings', 'hotkeys'],
+    insertText: '/shortcuts',
+    example: '/shortcuts',
   },
 ])
 
@@ -169,12 +160,44 @@ export function filterSlashCommands(query = '', commands = SLASH_COMMANDS) {
     })
 }
 
+// "/pipeline " opens the saved workflows in the same menu; picking one inserts its command.
+const WORKFLOW_QUERY = /^\/pipeline\s+([^\s]*)$/i
+
+function resolveWorkflowQuery({ draftText = '', selectionStart = null, selectionEnd = null, slashCommandsEnabled = true } = {}) {
+  if (!slashCommandsEnabled) return null
+  const text = cleanString(draftText)
+  const match = text.match(WORKFLOW_QUERY)
+  if (!match) return null
+  const start = Number.isFinite(selectionStart) ? Number(selectionStart) : text.length
+  const end = Number.isFinite(selectionEnd) ? Number(selectionEnd) : start
+  return start === end && start === text.length ? { token: text, query: cleanQuery(match[1]) } : null
+}
+
+export function workflowMenuItems(workflows = [], query = '') {
+  const list = Array.isArray(workflows) ? workflows : []
+  const needle = cleanQuery(query)
+  // A finished id is a command ready to send, not a choice left to make.
+  if (needle && list.some((workflow) => cleanQuery(workflow?.id) === needle)) return []
+  return list
+    .filter((workflow) => cleanString(workflow?.id))
+    .filter((workflow) => !needle || [workflow.id, workflow.name].some((value) => cleanQuery(value).includes(needle)))
+    .map((workflow) => ({
+      id: `workflow:${cleanString(workflow.id)}`,
+      label: cleanString(workflow.name) || cleanString(workflow.id),
+      workflowId: cleanString(workflow.id),
+      stepCount: Array.isArray(workflow.steps) ? workflow.steps.length : 0,
+      description: cleanString(workflow.description),
+      insertText: `/pipeline ${cleanString(workflow.id)} `,
+    }))
+}
+
 export function resolveSlashCommandMenuState({
   draftText = '',
   selectionStart = null,
   selectionEnd = null,
   slashCommandsEnabled = true,
   commands = SLASH_COMMANDS,
+  workflows = [],
 } = {}) {
   const trigger = resolveSlashCommandQuery({
     draftText,
@@ -182,6 +205,11 @@ export function resolveSlashCommandMenuState({
     selectionEnd,
     slashCommandsEnabled,
   })
+  const workflowTrigger = trigger ? null : resolveWorkflowQuery({ draftText, selectionStart, selectionEnd, slashCommandsEnabled })
+  if (workflowTrigger) {
+    const items = workflowMenuItems(workflows, workflowTrigger.query)
+    return { open: items.length > 0, query: workflowTrigger.query, token: workflowTrigger.token, items }
+  }
   if (!trigger) {
     return {
       open: false,
@@ -214,6 +242,7 @@ export function applySlashCommandSelection({
     slashCommandsEnabled,
   })
   const insertText = cleanString(command?.insertText)
-  if (!trigger || !insertText) return cleanString(draftText)
+  const workflowTrigger = command?.workflowId ? resolveWorkflowQuery({ draftText, selectionStart, selectionEnd, slashCommandsEnabled }) : null
+  if ((!trigger && !workflowTrigger) || !insertText) return cleanString(draftText)
   return insertText
 }

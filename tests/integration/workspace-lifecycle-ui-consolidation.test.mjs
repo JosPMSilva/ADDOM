@@ -31,8 +31,8 @@ test('settings data keeps transfer, key cleanup, and full reset without thread o
   assert.match(blockSource, /onDeleteApiKeysNow/)
   assert.match(blockSource, /onResetLocalDataAndRestart/)
   assert.doesNotMatch(blockSource, /onClearCurrentThread|onClearCurrentProject|Current Conversation|Project Conversation History/)
-  assert.doesNotMatch(rootSource, /clearCurrentThreadHistory|clearCurrentProjectHistory|clearAllWorkspaceHistory|clearTranscriptPersistence/)
-  assert.doesNotMatch(managementSource, /useSettingsWorkspaceDisposalActions|clearCurrentThreadHistory|clearCurrentProjectHistory|clearAllWorkspaceHistory|clearTranscriptPersistence/)
+  assert.doesNotMatch(rootSource, /clearCurrentThreadHistory|clearCurrentProjectHistory|clearAllWorkspaceHistory/)
+  assert.doesNotMatch(managementSource, /useSettingsWorkspaceDisposalActions|clearCurrentThreadHistory|clearCurrentProjectHistory|clearAllWorkspaceHistory/)
 })
 
 test('obsolete clear-only renderer and IPC APIs are removed', () => {

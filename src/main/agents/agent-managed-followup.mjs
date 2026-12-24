@@ -1,4 +1,7 @@
 import { assertParentFollowupBudget } from './agent-orchestrator-synthesis.mjs'
+import { conversationAuthorityContinuation } from './agent-continuation-authority.mjs'
+import { createSpawnStepApprover } from '../chat/delegation-approval.mjs'
+import { followupOutputPresentation } from '../moa/agent-runtime-helpers.mjs'
 
 function inboundContracts({
   authorId,
@@ -50,6 +53,7 @@ export function enqueueManagedConversationFollowup({
   sourceConversationId = null,
   sourceTurnId = null,
   text,
+  rejectIfBusy = false,
 } = {}) {
   const projection = conversationRepository.getConversationProjection(conversationId)
   if (!projection) throw new TypeError('Agent conversation was not found')
@@ -63,9 +67,10 @@ export function enqueueManagedConversationFollowup({
     sourceConversation: sourceConversationId ? { conversationId: sourceConversationId } : null,
     sourceTurn: sourceTurnId ? { turnId: sourceTurnId } : null,
     text,
-  }))
+  }), { rejectIfBusy })
+  if (inbound?.busy) return { busy: true, claim: null, inbound: null, projection, queued: false }
   const claim = conversationMailbox.claimNext({ conversationId })
-  return { claim, inbound, projection, queued: !claim }
+  return { busy: false, claim, inbound, projection, queued: !claim }
 }
 
 function instructionFromClaim(claim) {
@@ -76,91 +81,206 @@ function instructionFromClaim(claim) {
     .trim()
 }
 
-function messageText(message) {
-  return (message?.contentParts || [])
-    .filter((part) => ['markdown', 'text', 'citation'].includes(part?.kind))
-    .map((part) => String(part.text || '').trim())
-    .filter(Boolean)
-    .join('\n')
-}
+// The follow-up's context line. The helper's earlier turns themselves are replayed into its
+// history from its conversation's recorded sources (restoreAgentConversationRows).
+const CONTINUATION_CONTEXT = 'This continues your conversation: your earlier turns are above. Answer the new task from them, and read again only what you need that they do not hold.'
 
-function continuationContext({ conversationRepository, conversationId, excludeTurnId }) {
-  const projection = conversationRepository.getConversationProjection(conversationId)
-  const messages = (projection?.messages || [])
-    .filter((message) => message.turnId !== excludeTurnId)
-    .map((message) => {
-      const text = messageText(message)
-      if (!text) return null
-      const speaker = message.kind === 'final'
-        ? 'Agent'
-        : message.authorKind === 'user' ? 'User' : 'Orchestrator'
-      return `${speaker}:\n${text}`
-    })
-    .filter(Boolean)
-  const selected = []
-  let used = 0
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const entry = messages[index]
-    if (selected.length > 0 && used + entry.length > 30_000) break
-    selected.unshift(entry)
-    used += entry.length
+// The language the root stated for the delegation that last ran this
+// conversation. Older runs stored none; their helpers keep the task-language rule.
+function conversationResponseLanguage(projection, getRunGraph) {
+  const runIds = (projection?.turns || []).map((turn) => turn.executionRunId).filter(Boolean)
+  for (let index = runIds.length - 1; index >= 0; index -= 1) {
+    const language = getRunGraph?.(runIds[index])?.run?.delegationPolicy?.responseLanguage
+    if (language) return language
   }
-  const omitted = selected.length < messages.length ? '[Earlier conversation omitted]\n\n' : ''
-  return `Continue the same durable agent conversation. Use this prior context:\n\n${omitted}${selected.join('\n\n')}`
+  return ''
 }
 
 export function createManagedConversationContinuation({
   conversationMailbox,
   conversationRepository,
   executeTaskGraph,
+  getRunGraph = null,
+  runAuthority = null,
   idFactory,
   now,
+  warn = console.warn,
+  queuedLaunchSpecs = new Map(),
 } = {}) {
-  return async function continueConversation({
+  function runClaimedFollowup({
+    claim, projection, conversationId, role, apiKey, projectFolder,
+    agentRuntime, policyProfileId, abortSignal, rootRoute, requestedLanguage,
+    taskId, expectedOutputFormat, chatTurnId, onInitialTasksSpawned = null, onNodeSettled = null,
+  }) {
+    return (async () => {
+      let result
+      try {
+        const instruction = instructionFromClaim(claim)
+        if (!instruction) throw new TypeError('Agent conversation follow-up has no deliverable text')
+        const continuation = conversationAuthorityContinuation({ projection, getRunGraph, runAuthority })
+        const responseLanguage = requestedLanguage || continuation.responseLanguage || conversationResponseLanguage(projection, getRunGraph)
+        result = await executeTaskGraph({
+          ...(continuation.authorityOwnerRunId ? { authorityOwnerRunId: continuation.authorityOwnerRunId,
+            authoritySourceConversationId: continuation.authoritySourceConversationId, delegationPolicy: continuation.delegationPolicy } : {}),
+          childRouteResolver: agentRuntime.childRouteResolver,
+          spawnStepApprover: createSpawnStepApprover(agentRuntime.requestHelperToolApproval, { settingStep: agentRuntime.policySettings?.subagentStep }),
+          policySettings: agentRuntime.policySettings || null,
+          projectId: projection.conversation.projectId,
+          threadId: projection.conversation.rootThreadId,
+          // The root chat's turn, when the root continues its helper, so the turn shows it with the others.
+          turnId: chatTurnId || idFactory('agent_followup_root_turn'),
+          policyProfileId,
+          ...(abortSignal ? { abortSignal } : {}),
+          ...(rootRoute ? { rootRoute } : {}),
+          ...(onInitialTasksSpawned ? { onInitialTasksSpawned } : {}),
+          ...(onNodeSettled ? { onNodeSettled } : {}),
+          rootTaskSummary: instruction,
+          tasks: [{
+            admissionKind: 'followup', participantId: conversationId, branchTaskId: continuation.branchTaskId,
+            logicalDepth: continuation.logicalDepth,
+            task: {
+              task_id: taskId || idFactory('task'), instruction,
+              injected_context: CONTINUATION_CONTEXT,
+              expected_output_format: expectedOutputFormat || 'Return a concise follow-up result.',
+              outputPresentation: followupOutputPresentation(expectedOutputFormat),
+              branch_task_id: continuation.branchTaskId,
+              ...(continuation.requestedEffort !== undefined ? { reasoning_effort: continuation.requestedEffort } : {}),
+              ...(responseLanguage ? { response_language: responseLanguage } : {}),
+            },
+            role, apiKey, projectFolder, agentRuntime, conversationClaim: claim,
+          }],
+        })
+      } finally {
+        // A run stopped before it took the turn leaves it pending and its message leased, so the
+        // helper would read as busy. This closes such a turn; one the run took is left alone.
+        conversationMailbox.failClaim?.({ mailboxId: claim.mailbox.id, leaseId: claim.leaseId })
+      }
+      return { ...result, conversationId, conversationTurnId: claim.turn.id }
+    })()
+  }
+
+  function launchQueuedContinuation({ claim }) {
+    const turnId = String(claim?.turn?.id || '').trim()
+    if (!turnId || !queuedLaunchSpecs.has(turnId)) return null
+    const spec = queuedLaunchSpecs.get(turnId)
+    queuedLaunchSpecs.delete(turnId)
+    const projection = conversationRepository.getConversationProjection(spec.conversationId)
+    if (!projection) {
+      conversationMailbox.failClaim?.({ mailboxId: claim.mailbox.id, leaseId: claim.leaseId })
+      return null
+    }
+    const completion = runClaimedFollowup({ claim, projection, ...spec })
+    completion.catch((error) => {
+      warn(`[agent-conversation] queued follow-up run failed: ${String(error?.message || error)}`)
+    })
+    return { queued: false, conversationId: spec.conversationId, conversationTurnId: turnId }
+  }
+
+  async function continueConversation({
     conversationId, text, role, apiKey, projectFolder,
     authorKind = 'user', authorId = 'user_local', agentRuntime = {},
-    policyProfileId = 'balanced',
+    policyProfileId = 'balanced', abortSignal = null, rootRoute = null, responseLanguage: requestedLanguage = '',
+    taskId = '', expectedOutputFormat = '', turnId: chatTurnId = '',
+    waitForCompletion = true, rejectIfBusy = false, onInitialTasksSpawned = null, onNodeSettled = null,
   } = {}) {
-    const { claim, inbound, projection } = enqueueManagedConversationFollowup({
+    const { busy, claim, inbound, projection } = enqueueManagedConversationFollowup({
       authorId, authorKind, conversationId, conversationMailbox, conversationRepository,
-      idFactory, now, text,
+      idFactory, now, text, rejectIfBusy,
     })
+    if (busy) {
+      return {
+        busy: true,
+        queued: false,
+        conversationId,
+      }
+    }
     if (!claim) {
+      if (rejectIfBusy) {
+        return {
+          busy: true,
+          queued: false,
+          conversationId,
+        }
+      }
+      // Retain the user-resolved continuation route so draining runs as a root-owned turn
+      // instead of inheriting the prior attempt's depth, run, or read-only permissions.
+      queuedLaunchSpecs.set(inbound.turn.id, {
+        conversationId, role, apiKey, projectFolder, agentRuntime, policyProfileId,
+        abortSignal, rootRoute, requestedLanguage, taskId, expectedOutputFormat, chatTurnId,
+      })
       return {
         queued: true,
         conversationId,
         conversationTurnId: inbound.turn.id,
       }
     }
-    const injectedContext = continuationContext({
-      conversationRepository,
-      conversationId,
-      excludeTurnId: claim.turn.id,
-    })
-    let result
-    try {
-      result = await executeTaskGraph({
-        projectId: projection.conversation.projectId,
-        threadId: projection.conversation.rootThreadId,
-        turnId: idFactory('agent_followup_root_turn'),
-        policyProfileId,
-        rootTaskSummary: text,
-        tasks: [{
-          task: {
-            task_id: idFactory('task'), instruction: text,
-            injected_context: injectedContext,
-            expected_output_format: 'Return a concise follow-up result.',
-            outputPresentation: 'natural',
-          },
-          role, apiKey, projectFolder, agentRuntime, conversationClaim: claim,
-        }],
+    if (waitForCompletion !== false) {
+      return runClaimedFollowup({
+        claim, projection, conversationId, role, apiKey, projectFolder,
+        agentRuntime, policyProfileId, abortSignal, rootRoute, requestedLanguage,
+        taskId, expectedOutputFormat, chatTurnId, onInitialTasksSpawned, onNodeSettled,
       })
-    } catch (error) {
-      conversationMailbox.failClaim?.({ mailboxId: claim.mailbox.id, leaseId: claim.leaseId })
-      throw error
     }
-    return { ...result, conversationId, conversationTurnId: claim.turn.id }
+    let resolveAdmitted = null
+    const admitted = new Promise((resolve) => { resolveAdmitted = resolve })
+    const completion = runClaimedFollowup({
+      claim, projection, conversationId, role, apiKey, projectFolder,
+      agentRuntime, policyProfileId, abortSignal, rootRoute, requestedLanguage,
+      taskId, expectedOutputFormat, chatTurnId,
+      onNodeSettled,
+      onInitialTasksSpawned: ({ runId, nodes }) => {
+        onInitialTasksSpawned?.({ runId, nodes })
+        if (!Array.isArray(nodes) || nodes.length === 0) return
+        resolveAdmitted({
+          queued: false,
+          admitted: true,
+          runId,
+          nodeId: nodes[0]?.nodeId || null,
+          conversationId,
+          conversationTurnId: claim.turn.id,
+        })
+      },
+    })
+    // Background follow-ups report terminal failures through durable run events; observe rejection here.
+    completion.catch((error) => {
+      warn(`[agent-conversation] follow-up run failed: ${String(error?.message || error)}`)
+    })
+    return Promise.race([admitted, completion])
   }
+
+  function enqueueQueuedFollowup({
+    conversationId, text, role, apiKey, projectFolder,
+    authorKind = 'user', authorId = 'user_local', agentRuntime = {},
+    policyProfileId = 'balanced', abortSignal = null, rootRoute = null, responseLanguage: requestedLanguage = '',
+    taskId = '', expectedOutputFormat = '', turnId: chatTurnId = '',
+  } = {}) {
+    const body = String(text || '').trim()
+    if (!body) return null
+    const projection = conversationRepository.getConversationProjection(conversationId)
+    if (!projection) return null
+    const inbound = conversationMailbox.enqueueInbound(inboundContracts({
+      authorId,
+      authorKind,
+      binding: { conversationId },
+      createdAt: now(),
+      idFactory,
+      projection,
+      sourceConversation: null,
+      sourceTurn: null,
+      text: body,
+    }), { rejectIfBusy: false })
+    if (!inbound?.turn?.id) return null
+    queuedLaunchSpecs.set(inbound.turn.id, {
+      conversationId, role, apiKey, projectFolder, agentRuntime, policyProfileId,
+      abortSignal, rootRoute, requestedLanguage, taskId, expectedOutputFormat, chatTurnId,
+    })
+    return { queued: true, conversationId, conversationTurnId: inbound.turn.id }
+  }
+
+  continueConversation.launchQueuedContinuation = launchQueuedContinuation
+  continueConversation.enqueueQueuedFollowup = enqueueQueuedFollowup
+  continueConversation.discardQueuedSpec = (turnId) => { queuedLaunchSpecs.delete(String(turnId || '').trim()) }
+  return continueConversation
 }
 
 export function createManagedFollowup({
@@ -171,27 +291,35 @@ export function createManagedFollowup({
   now,
   pumpUntil,
   repository,
+  runAuthority = null,
   requireOwner,
   requireOwnedTarget,
   spawnChild,
   terminalStatuses,
   maxParentFollowups = 3,
+  launchQueuedContinuation = null,
+  discardQueuedSpec = null,
 } = {}) {
-  async function launchClaim({ claim, owner, priorInput, target }) {
+  async function launchClaim({ claim, owner, priorInput, target, toolCallId = '' }) {
     const instruction = instructionFromClaim(claim)
     if (!instruction) throw new TypeError('Agent conversation follow-up has no deliverable text')
-    const injectedContext = continuationContext({
-      conversationRepository,
-      conversationId: claim.turn.conversationId,
-      excludeTurnId: claim.turn.id,
-    })
+    const injectedContext = CONTINUATION_CONTEXT
+    const run = repository.getRunGraph(owner.runId)?.run
+    const participant = run?.participantLedger || run?.authorityOwnerRunId
+      ? runAuthority.getParticipantForRun({ runId: owner.runId, participantId: claim.turn.conversationId }) : null
     return spawnChild({
       owner,
+      toolCallId,
+      admissionKind: 'followup', participantId: claim.turn.conversationId,
+      branchTaskId: participant?.branchTaskId || String(priorInput.task?.branch_task_id || priorInput.task?.task_id || ''),
+      logicalDepth: participant?.logicalDepth || target.depth,
       task: {
         task_id: idFactory('task'), instruction,
         injected_context: injectedContext,
         expected_output_format: 'Return a concise follow-up result.',
         outputPresentation: 'natural',
+        branch_task_id: String(priorInput.task?.branch_task_id || priorInput.task?.task_id || ''),
+        ...(priorInput.task?.response_language ? { response_language: priorInput.task.response_language } : {}),
       },
       role: priorInput.role,
       apiKey: priorInput.apiKey,
@@ -207,20 +335,23 @@ export function createManagedFollowup({
     owner,
     targetNodeId,
     text,
-    authorKind = 'orchestrator',
+    authorKind: requestedAuthorKind = '',
     authorId = owner?.nodeId,
+    toolCallId = '',
   }) {
-    const target = authorKind === 'user'
-      ? requireOwner(owner).node
-      : requireOwnedTarget(owner, targetNodeId).target
-    if (target.id !== targetNodeId) throw new TypeError('User follow-up target does not match its conversation node')
+    const owned = requestedAuthorKind === 'user' ? null : requireOwnedTarget(owner, targetNodeId)
+    const target = owned ? owned.target : requireOwner(owner).node
+    // A follow-up from the root is the assistant's; from a helper, it is that agent's.
+    const authorKind = requestedAuthorKind
+      || (owned.ownerNode.id === owned.graph.run.rootNodeId ? 'orchestrator' : 'agent')
+    if (authorKind === 'user' && target.id !== targetNodeId) throw new TypeError('User follow-up target does not match its conversation node')
     const priorInput = executionInputs.get(target.id)
     if (!priorInput) throw new TypeError('Agent conversation route is no longer available in this run')
     const binding = conversationRepository.getConversationBindingForNode(target.id)
     if (!binding) throw new TypeError('Agent conversation was not found')
     const sourceConversation = conversationRepository.getConversationBindingForNode(owner.nodeId)
     const sourceTurn = conversationRepository.getTurnBindingForAttempt(owner.attemptId)
-    if (authorKind === 'orchestrator') {
+    if (authorKind !== 'user') {
       assertParentFollowupBudget({
         projection: conversationRepository.getConversationProjection(binding.conversationId),
         sourceConversationId: sourceConversation?.conversationId || '',
@@ -243,12 +374,19 @@ export function createManagedFollowup({
     if (!queued.claim) {
       return {
         queued: true,
+        targetNodeId: target.id,
         conversationId: binding.conversationId,
         conversationTurnId: queued.inbound.turn.id,
       }
     }
-    const spawned = await launchClaim({ claim: queued.claim, owner, priorInput, target })
-    if (authorKind !== 'user') return spawned
+    let spawned
+    try {
+      spawned = await launchClaim({ claim: queued.claim, owner, priorInput, target, toolCallId })
+    } catch (error) {
+      conversationMailbox.failClaim?.({ mailboxId: queued.claim.mailbox.id, leaseId: queued.claim.leaseId })
+      throw error
+    }
+    if (authorKind !== 'user') return { ...spawned, targetNodeId: target.id }
     await pumpUntil(() => {
       const current = repository.getRunGraph(owner.runId)?.nodes
         .find((node) => node.id === spawned.nodeId)
@@ -256,7 +394,7 @@ export function createManagedFollowup({
     })
     const completed = repository.getRunGraph(owner.runId)?.nodes
       .find((node) => node.id === spawned.nodeId)
-    return { ...spawned, status: completed?.status, resultSummary: completed?.resultSummary }
+    return { ...spawned, targetNodeId: target.id, status: completed?.status, resultSummary: completed?.resultSummary }
   }
 
   async function drainConversation({ owner }) {
@@ -265,10 +403,34 @@ export function createManagedFollowup({
     if (!binding) return null
     const claim = conversationMailbox.claimNext({ conversationId: binding.conversationId })
     if (!claim) return null
-    const priorInput = executionInputs.get(target.id)
-    if (!priorInput) throw new TypeError('Agent conversation route is no longer available in this run')
-    return launchClaim({ claim, owner, priorInput, target })
+    const launchedAsContinuation = typeof launchQueuedContinuation === 'function'
+      ? launchQueuedContinuation({ claim })
+      : null
+    if (launchedAsContinuation) return launchedAsContinuation
+    try {
+      const priorInput = executionInputs.get(target.id)
+      if (!priorInput) throw new TypeError('Agent conversation route is no longer available in this run')
+      return await launchClaim({ claim, owner, priorInput, target })
+    } catch (error) {
+      // Never leave an unlaunched turn stuck in pending/leased when drain fails.
+      conversationMailbox.failClaim?.({ mailboxId: claim.mailbox.id, leaseId: claim.leaseId })
+      throw error
+    }
   }
 
-  return Object.freeze({ drainConversation, followupAgent })
+  function discardQueued({ nodeId }) {
+    const binding = conversationRepository.getConversationBindingForNode(nodeId)
+    if (!binding) return 0
+    let discarded = 0
+    for (let guard = 0; guard < 100; guard += 1) {
+      const claim = conversationMailbox.claimNext({ conversationId: binding.conversationId })
+      if (!claim) break
+      discardQueuedSpec?.(claim.turn?.id)
+      conversationMailbox.failClaim?.({ mailboxId: claim.mailbox.id, leaseId: claim.leaseId })
+      discarded += 1
+    }
+    return discarded
+  }
+
+  return Object.freeze({ discardQueued, drainConversation, followupAgent })
 }

@@ -10,7 +10,7 @@ import { assertWorkspaceSymlinksOwned } from './agent-workspace-path-safety.mjs'
  * materialize tracked files only, so this fallback needs its own guard against dependency and
  * build trees that dwarf the source they surround.
  */
-const EXCLUDED_DIRECTORY_NAMES = new Set([
+export const EXCLUDED_DIRECTORY_NAMES = new Set([
   '.git',
   '.gradle',
   '.next',
@@ -70,24 +70,32 @@ export function createAgentStagedOverlay({ storageRoot } = {}) {
     const workspaceRoot = resolveOwnedWorkspacePath(root, workspaceId)
     const rootRelativeToProject = path.relative(projectRoot, root)
     const storageInsideProject = !relativeEscapes(rootRelativeToProject)
+    // Reserve the destination exclusively: an existing directory belongs to someone else and must survive our failure.
+    await fs.mkdir(workspaceRoot)
     try {
-      await fs.cp(projectRoot, workspaceRoot, {
-        recursive: true,
-        force: false,
-        errorOnExist: true,
-        verbatimSymlinks: true,
-        mode: fsConstants.COPYFILE_FICLONE,
-        async filter(source) {
-          const absolute = path.resolve(source)
-          if (storageInsideProject && (
-            absolute === root
-            || (!relativeEscapes(path.relative(root, absolute)))
-          )) return false
-          if (!EXCLUDED_DIRECTORY_NAMES.has(path.basename(absolute))) return true
-          const entry = await fs.lstat(absolute).catch(() => null)
-          return !entry?.isDirectory()
-        },
-      })
+      const filter = async (source) => {
+        const absolute = path.resolve(source)
+        if (storageInsideProject && (
+          absolute === root
+          || (!relativeEscapes(path.relative(root, absolute)))
+        )) return false
+        if (!EXCLUDED_DIRECTORY_NAMES.has(path.basename(absolute))) return true
+        const entry = await fs.lstat(absolute).catch(() => null)
+        return !entry?.isDirectory()
+      }
+      // fs.cp refuses an existing destination directory, so the reserved root is filled entry by entry.
+      for (const entry of await fs.readdir(projectRoot)) {
+        const source = path.join(projectRoot, entry)
+        if (!(await filter(source))) continue
+        await fs.cp(source, path.join(workspaceRoot, entry), {
+          recursive: true,
+          force: false,
+          errorOnExist: true,
+          verbatimSymlinks: true,
+          mode: fsConstants.COPYFILE_FICLONE,
+          filter,
+        })
+      }
       await assertWorkspaceSymlinksOwned(workspaceRoot)
       return {
         sourceRoot: projectRoot,

@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises'
+
 export function normalizeWebFetchRequesterKey(value) {
   const key = String(value ?? '').trim()
   return key || ''
@@ -59,5 +61,53 @@ export function createWebFetchRateLimiter({
         retryAfterMs,
       }
     },
+  }
+}
+
+
+// Only admission is queued; admitted network requests can run in parallel. All callers of a
+// requester share the queue, so creating another helper cannot evade the app's fetch budget.
+// The admission reports how long it waited and how many fetches were ahead of it.
+export function createWebFetchScheduler({ limiter, sleep = delay, maxQueued = 32, maxWaitMs = 60_000, now = () => Date.now() } = {}) {
+  const queues = new Map()
+  const limited = (message, timing) => Object.assign(new Error(`${message} This is ADDOM's own fetch limit, shared by every agent in the app, not the website.`), {
+    code: 'WEB_FETCH_RATE_LIMITED', category: 'throttled', ...timing,
+  })
+  return async (requesterKey, { signal } = {}) => {
+    signal?.throwIfAborted()
+    const key = normalizeWebFetchRequesterKey(requesterKey) || 'global'
+    const queue = queues.get(key) || { tail: Promise.resolve(), count: 0 }
+    if (queue.count >= maxQueued) {
+      throw limited('The shared fetch queue is full. No request ran; wait for pending fetches to finish before retrying.', { queuedAhead: queue.count, waitedMs: 0 })
+    }
+    const timeout = AbortSignal.timeout(maxWaitMs)
+    const cancellation = signal ? AbortSignal.any([signal, timeout]) : timeout
+    const queuedAhead = queue.count
+    const startedAt = Number(now())
+    const reason = () => signal?.aborted ? signal.reason
+      : limited(`The shared fetch queue did not become available within ${maxWaitMs} ms. No request ran.`,
+        { queuedAhead, waitedMs: Math.max(0, Number(now()) - startedAt) })
+    queue.count += 1
+    const task = queue.tail.catch(() => {}).then(async () => {
+      while (true) {
+        if (cancellation.aborted) throw reason()
+        const capacity = limiter.consume(key)
+        if (capacity.ok) return { ...capacity, queuedAhead, waitedMs: Math.max(0, Number(now()) - startedAt) }
+        try { await sleep(capacity.retryAfterMs, undefined, { signal: cancellation }) }
+        catch (error) { throw cancellation.aborted ? reason() : error }
+      }
+    })
+    queue.tail = task
+    queues.set(key, queue)
+    const cleaned = task.finally(() => {
+      queue.count -= 1
+      if (queue.count === 0) queues.delete(key)
+    })
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(reason())
+      cancellation.addEventListener('abort', onAbort, { once: true })
+      if (cancellation.aborted) onAbort()
+      cleaned.then(resolve, reject).finally(() => cancellation.removeEventListener('abort', onAbort))
+    })
   }
 }

@@ -13,6 +13,7 @@ export function summarizeWorkspaceRailActivity(activityByThreadId = {}) {
 }
 
 export function workspaceRailActivityLabel(activity, t) {
+  if (activity === 'needs_approval') return t('core:threadDrawer.activity.needsApproval', { defaultValue: 'Needs approval' })
   if (activity === 'needs_input') return t('core:threadDrawer.activity.needsInput', { defaultValue: 'Needs input' })
   if (activity === 'blocked') return t('core:threadDrawer.activity.sessionBlocked', { defaultValue: 'Session blocked' })
   if (activity === 'failed') return t('core:threadDrawer.activity.sessionFailed', { defaultValue: 'Failed' })

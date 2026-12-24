@@ -32,12 +32,24 @@ function parseJson(value = '{}') {
   }
 }
 
+// An empty or root path names no project, so it matches nothing; a bare drive is a root too.
+export function samePath(left, right) {
+  const norm = value => {
+    const trimmed = String(value || '').replace(/[\\/]+/g, '/').replace(/\/$/, '')
+    return /^[a-z]:$/i.test(trimmed) ? '' : trimmed
+  }
+  const a = norm(left), b = norm(right)
+  if (!a || !b) return false
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+}
+
 function mapRow(row = null) {
   if (!row || typeof row !== 'object') return null
   return {
     id: normalizeId(row.id),
     providerId: normalizeId(row.provider_id) || 'openai',
     projectId: normalizeId(row.project_id),
+    projectRoot: normalizeId(row.project_root),
     threadId: normalizeId(row.thread_id),
     assistantMessageId: normalizeId(row.assistant_message_id),
     model: normalizeId(row.model),
@@ -217,20 +229,6 @@ export function getOpenAIBackgroundJob(id = '') {
   return mapRow(row)
 }
 
-export function getOpenAIBackgroundJobByResponseId(remoteResponseId = '') {
-  const normalizedResponseId = normalizeId(remoteResponseId)
-  if (!normalizedResponseId) return null
-  const db = getDb()
-  const row = db.prepare(`
-    SELECT *
-    FROM openai_background_jobs
-    WHERE remote_response_id = ?
-    ORDER BY updated_at DESC
-    LIMIT 1
-  `).get(normalizedResponseId)
-  return mapRow(row)
-}
-
 export function listRecoverableOpenAIBackgroundJobs() {
   const db = getDb()
   const rows = db.prepare(`
@@ -242,13 +240,18 @@ export function listRecoverableOpenAIBackgroundJobs() {
   return rows.map(mapRow).filter(Boolean)
 }
 
-export function listOpenAIBackgroundJobsForUi({ projectId = '' } = {}) {
+export function listOpenAIBackgroundJobsForUi({ projectId = '', projectRoot = '' } = {}) {
   const normalizedProjectId = normalizeId(projectId)
   const db = getDb()
+  const root = normalizeId(projectRoot)
+  const scopedProjectId = root
+    ? normalizeId(db.prepare('SELECT id, path FROM workspace_projects').all().find(row => samePath(row.path, root))?.id)
+    : normalizedProjectId
+  if (root && !scopedProjectId) return []
   const recentWindowStart = now() - 120_000
-  const rows = normalizedProjectId
+  const rows = scopedProjectId
     ? db.prepare(`
-      SELECT *
+      SELECT *, (SELECT path FROM workspace_projects WHERE id = openai_background_jobs.project_id) AS project_root
       FROM openai_background_jobs
       WHERE project_id = ?
         AND (
@@ -256,9 +259,9 @@ export function listOpenAIBackgroundJobsForUi({ projectId = '' } = {}) {
           OR (status IN ('completed', 'failed', 'cancelled', 'orphaned') AND updated_at >= ?)
         )
       ORDER BY updated_at DESC, created_at DESC
-    `).all(normalizedProjectId, ...ACTIVE_JOB_STATUSES, recentWindowStart)
+    `).all(scopedProjectId, ...ACTIVE_JOB_STATUSES, recentWindowStart)
     : db.prepare(`
-      SELECT *
+      SELECT *, (SELECT path FROM workspace_projects WHERE id = openai_background_jobs.project_id) AS project_root
       FROM openai_background_jobs
       WHERE status IN (${ACTIVE_JOB_STATUSES.map(() => '?').join(', ')})
          OR (status IN ('completed', 'failed', 'cancelled', 'orphaned') AND updated_at >= ?)
@@ -310,45 +313,6 @@ export function finalizeOpenAIBackgroundJob(id = '', patch = {}) {
       ? Math.max(0, Number(patch.completedAt || row.completedAt || now()) || now())
       : Math.max(0, Number(patch.completedAt || row.completedAt || 0) || 0),
   })
-}
-
-export function deleteOpenAIBackgroundJob(id = '') {
-  const normalizedId = normalizeId(id)
-  if (!normalizedId) return false
-  const db = getDb()
-  const result = db.prepare('DELETE FROM openai_background_jobs WHERE id = ?').run(normalizedId)
-  return Number(result?.changes || 0) > 0
-}
-
-export function clearOpenAIBackgroundJobsForProject(projectId = '', { threadIds = [] } = {}) {
-  const normalizedProjectId = normalizeId(projectId)
-  const normalizedThreadIds = [...new Set(
-    (Array.isArray(threadIds) ? threadIds : [])
-      .map((value) => normalizeId(value))
-      .filter(Boolean),
-  )]
-  const db = getDb()
-  const tx = db.transaction(() => {
-    let deletedRows = 0
-    if (normalizedProjectId) {
-      deletedRows += Number(db.prepare(`
-        DELETE FROM openai_background_jobs
-        WHERE project_id = ?
-      `).run(normalizedProjectId)?.changes || 0)
-    }
-    if (normalizedThreadIds.length > 0) {
-      const placeholders = normalizedThreadIds.map(() => '?').join(', ')
-      deletedRows += Number(db.prepare(`
-        DELETE FROM openai_background_jobs
-        WHERE thread_id IN (${placeholders})
-      `).run(...normalizedThreadIds)?.changes || 0)
-    }
-    return {
-      ok: true,
-      deletedRows,
-    }
-  })
-  return tx()
 }
 
 export function clearAllOpenAIBackgroundJobs() {

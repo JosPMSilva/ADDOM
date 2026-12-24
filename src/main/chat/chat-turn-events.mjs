@@ -1,14 +1,23 @@
+export { applyCompactionIfNeeded, emitUsageEvent } from './chat-compaction-events.mjs'
+import { normalizeShellErrorFacts } from '../tools/powershell-shell-facts.mjs'
+import { outputLimitMetadata } from '../../common/chat/output-limit-stop.mjs'
 import { formatToolResultForDisplay } from '../../common/chat/tool-result-display.mjs'
-import { normalizeQuestionUserRequest } from '../../common/chat/question-user-request.mjs'
+import { collectDelegationCompletionFailures } from '../../common/chat/delegation-completion.mjs'
+import { hasExecutedTurnActions, summarizeDeclinedTurnActions } from './execute-turn-evidence.mjs'
+import { hasProviderGeneratedArtifacts } from './generated-artifact-contract.mjs'
+import { bindQuestionUserToTurn, normalizeQuestionUserRequest } from '../../common/chat/question-user-request.mjs'
 import { buildToolContextFacts, persistToolContextFacts } from './tool-context-facts.mjs'
 import { resolveToolFailureDiagnostics } from './tool-failure-classifier.mjs'
 import { resolveProviderPromptBudgetProfile } from './provider-prompt-budget-profile.mjs'
 import { recordToolResultSpilloverOutcome } from './chat-runtime-diagnostics.mjs'
 import { budgetToolResultForModel } from '../tools/tool-result-budget.mjs'
-import { buildCompactionUsageRefreshPayload } from './chat-compaction-usage-refresh.mjs'
 import { buildCanonicalFinalDocument } from '../../common/chat/final-document-contract.mjs'
 import { commitProjectedTimelineEvent } from './canonical-root-event-writer.mjs'
 import { commitPlanLifecycleProjection } from './plan-lifecycle-event.mjs'
+import { captureOriginalToolResult } from './tool-result-original.mjs'
+import { toolWireValue, toolCaptureMetadata } from './tool-message-capture.mjs'
+import { buildToolResultMessage as defaultToolResultMessage } from '../api-clients/ai-provider.mjs'
+import { noteToolReadProgress } from './turn-read-progress.mjs'
 export { emitReasoningDone } from './chat-reasoning-finalization.mjs'
 const SHELL_FILE_CHANGE_SOURCE_NAMES = new Set(['run_command', 'local_shell'])
 const FILE_MUTATION_TOOL_NAMES = new Set([
@@ -19,9 +28,8 @@ const FILE_MUTATION_TOOL_NAMES = new Set([
   'file_change',
   'rename_file',
   'rollback_file',
-  'write_file',
+  'write_file', 'save_attachment',
 ])
-
 function isProvableShellFileChange(fileChange = null) {
   if (!fileChange || typeof fileChange !== 'object') return false
   const source = String(fileChange.source || '').trim().toLowerCase()
@@ -156,105 +164,11 @@ export function buildInterruptedReasoningSnapshot({
   return normalizedSegments.join('\n\n---\n\n')
 }
 
-export function applyCompactionIfNeeded({
-  compaction = null,
-  preparedHistory = null,
-  history = [],
-  modelContext = null,
-  send = () => {},
-  persistTimelineEvent = () => {},
-  threadId = '',
-  turnId = '',
-} = {}) {
-  if (!compaction?.compacted || !Array.isArray(preparedHistory)) return false
-
-  const modelLimit = Number(modelContext?.limitTokens || 0)
-  const estimatedBeforeTokens = Number(compaction.estimatedBeforeTokens || 0)
-  const estimatedAfterTokens = Number(compaction.estimatedAfterTokens || 0)
-  const usageRefreshPayload = buildCompactionUsageRefreshPayload({
-    threadId,
-    turnId,
-    usage: {},
-    modelLimit,
-    estimatedAfterTokens,
-    strategy: 'local_summary',
-    scope: 'partial_reduce',
-    compactionSource: 'local',
-    status: 'applied',
-  })
-
-  history.length = 0
-  history.push(...preparedHistory)
-
-  const compactedPayload = {
-    threadId,
-    turnId,
-    compactedFromEventId: null,
-    compactedToEventId: null,
-    summaryChars: String(compaction.summary ?? '').length,
-    removedMessages: Number(compaction.removedCount || 0),
-    estimatedBeforeTokens,
-    estimatedAfterTokens,
-    modelLimit,
-    source: String(modelContext?.source || ''),
-    status: 'applied',
-    compactionStrategy: String(usageRefreshPayload?.compactionStrategy || 'local_summary'),
-    compactionScope: String(usageRefreshPayload?.compactionScope || 'partial_reduce'),
-    compactionSource: String(usageRefreshPayload?.compactionSource || 'local'),
-    usageRefreshState: String(usageRefreshPayload?.usageRefreshState || 'estimated'),
-  }
-
-  commitProjectedTimelineEvent({
-    persistTimelineEvent, send, kind: 'context_compacted',
-    options: {
-      role: 'system',
-      content: `Context compacted before model call (removed ${compactedPayload.removedMessages} older message${compactedPayload.removedMessages === 1 ? '' : 's'}).`,
-      meta: compactedPayload,
-    },
-    channel: 'chat:context-compacted', payload: compactedPayload,
-  })
-  if (usageRefreshPayload) {
-    emitUsageEvent({
-      usagePayload: usageRefreshPayload,
-      send,
-      persistTimelineEvent,
-    })
-  }
-  return true
-}
-
-export function emitUsageEvent({
-  usagePayload = null,
-  send = () => {},
-  persistTimelineEvent = () => {},
-} = {}) {
-  if (!usagePayload || typeof usagePayload !== 'object') return
-  const contextRemainingTokens = Number(usagePayload.contextRemainingTokens || 0)
-  const occupancyConfidence = String(usagePayload.occupancyConfidence || '').trim().toLowerCase()
-  const occupancyDescriptor = occupancyConfidence === 'provider_verified'
-    ? 'provider verified'
-    : (occupancyConfidence === 'provider_mapped'
-      ? 'provider mapped'
-      : (String(usagePayload.occupancySource || '').trim().toLowerCase() === 'thread_local_estimate'
-        ? 'thread-local estimate'
-        : 'estimated'))
-  commitProjectedTimelineEvent({
-    persistTimelineEvent, send, kind: 'chat_usage',
-    options: {
-      role: 'system',
-      content: `Usage: ${usagePayload.usage.totalTokens} tokens this step, ${contextRemainingTokens} context tokens remaining (${occupancyDescriptor}).`,
-      meta: usagePayload,
-    },
-    channel: 'chat:usage', payload: usagePayload,
-  })
-}
-
 export function finalizeRoundWithoutTools({
   send = () => {},
   persistTimelineEvent = () => {},
   sendTurnState = () => {},
   touchProjectUsageByThread = () => {},
-  continuityRuntime = null,
   runPostTurnTasks = () => {},
   projectFolder = '',
   userMessage = '',
@@ -262,11 +176,6 @@ export function finalizeRoundWithoutTools({
   reasoningSegments = [],
   turnToolResults = [],
   mode = 'execute',
-  memoryCompressionEnabled = false,
-  memoryCompressionThreshold = 0,
-  memoryCompressionCooldownMs = 0,
-  memoryCompressionMaxPerHour = 0,
-  memoryCompressionMinNewLogs = 0,
   providerId = '',
   apiKey = '',
   model = '',
@@ -280,11 +189,24 @@ export function finalizeRoundWithoutTools({
   assistantPhase = '',
   questionUser = null,
   assistantHistoryParts = null,
+  nativeHistoryRoute = {},
   generatedArtifacts = null,
   commitFinalTurn = null,
 } = {}) {
-  const normalizedQuestionUser = normalizeQuestionUserRequest(questionUser)
+  const normalizedQuestionUser = bindQuestionUserToTurn(questionUser, { threadId, turnId })
+  const noActionsRan = !hasExecutedTurnActions(turnToolResults) && !hasProviderGeneratedArtifacts(generatedArtifacts) && loop?.nativeActionsRan !== true
+    && loop?.commandAgentsRan !== true
+  const declinedActions = noActionsRan ? summarizeDeclinedTurnActions(turnToolResults) : null
+  const executionEvidence = mode === 'execute' && !normalizedQuestionUser && stopReason !== 'compaction_command'
+    ? { noActionsRan, ...(declinedActions ? { declinedActions } : {}) }
+    : {}
+  const delegationFailures = collectDelegationCompletionFailures(turnToolResults)
+  const limitMeta = outputLimitMetadata(stopReason)
+  const terminalStatus = limitMeta.status || (delegationFailures.failed > 0 ? 'completed_with_errors' : 'ok')
+  // A plan action's turn starts with no reply slot, as it needs none when it settles. When it ends with text
+  // instead, such as why a change failed, that text gets an id of its own, or the chat could not show it.
   const normalizedAssistantMessageId = String(assistantMessageId || '').trim()
+    || (turnId && String(assistantText || '').trim() ? `${turnId}:final` : '')
   const normalizedAssistantHistoryParts = Array.isArray(assistantHistoryParts) && assistantHistoryParts.length > 0
     ? assistantHistoryParts
     : null
@@ -301,6 +223,8 @@ export function finalizeRoundWithoutTools({
     })
     : null
   const donePayload = {
+    ...executionEvidence,
+    ...limitMeta,
     full: assistantText,
     threadId,
     turnId,
@@ -316,6 +240,9 @@ export function finalizeRoundWithoutTools({
     ...(normalizedGeneratedArtifacts ? { generatedArtifacts: normalizedGeneratedArtifacts } : {}),
   }
   const assistantMeta = {
+    nativeHistoryRoute,
+    ...executionEvidence,
+    ...limitMeta,
     stopReason: String(stopReason ?? ''),
     providerId: String(providerId ?? ''),
     model: String(model ?? ''),
@@ -330,7 +257,7 @@ export function finalizeRoundWithoutTools({
     commitFinalTurn({
       donePayload,
       assistantMeta,
-      terminalPayload: { status: 'ok', stopReason: String(stopReason ?? '') },
+      terminalPayload: { ...executionEvidence, ...limitMeta, status: terminalStatus, stopReason: String(stopReason ?? ''), providerId: String(providerId || ''), model: String(model || ''), ...(delegationFailures.failed > 0 ? { delegationFailures } : {}) },
     })
     if (loop) loop.turnStateFinalized = true
   } else {
@@ -340,20 +267,15 @@ export function finalizeRoundWithoutTools({
       meta: assistantMeta,
     })
     send('chat:done', donePayload)
-    sendTurnState('completed', { status: 'ok', stopReason: String(stopReason ?? '') })
+    sendTurnState('completed', { ...executionEvidence, ...limitMeta, status: terminalStatus, stopReason: String(stopReason ?? ''), providerId: String(providerId || ''), model: String(model || ''), ...(delegationFailures.failed > 0 ? { delegationFailures } : {}) })
   }
 
   if (threadId) {
     try {
-      touchProjectUsageByThread(threadId, providerId, model ?? '')
+      touchProjectUsageByThread(threadId, providerId, model ?? '', { keepThreadRoute: true })
     } catch (error) {
       console.warn('[chat-turn-events] failed to update project usage:', error?.message || error)
     }
-  }
-  try {
-    continuityRuntime?.persistTurnContinuity?.({ assistantText, toolResults: turnToolResults, userMessage })
-  } catch (error) {
-    console.warn('[chat-turn-events] failed to persist turn continuity:', error?.message || error)
   }
 
   runPostTurnTasks({
@@ -363,11 +285,6 @@ export function finalizeRoundWithoutTools({
     reasoningSegments,
     turnToolResults,
     mode,
-    memoryCompressionEnabled,
-    memoryCompressionThreshold,
-    memoryCompressionCooldownMs,
-    memoryCompressionMaxPerHour,
-    memoryCompressionMinNewLogs,
     providerId,
     apiKey,
     model: model ?? '',
@@ -385,15 +302,17 @@ export function recordToolStepOutcome({
   history = [],
   send = () => {},
   persistTimelineEvent = () => {},
-  buildToolResultMessage = () => ({}),
+  buildToolResultMessage = defaultToolResultMessage,
   trimText = (value) => String(value ?? ''),
   extractRunCommandMeta = () => ({}),
   approvalId = '',
+  approvalWait = null,
   tc = {},
   toolInput = {},
   toolEventInput = {},
   result = '',
   isError = false,
+  executionFacts = [],
   decision = 'denied',
   denyReason = '',
   missingDependencySuspected = false,
@@ -412,6 +331,7 @@ export function recordToolStepOutcome({
   writeArtifactChanges = [],
   shellWriteDiagnostics = null,
   toolResultMedia = null,
+  toolReferences = null,
   lintResult = null,
   providerId = '',
   model = '',
@@ -420,20 +340,29 @@ export function recordToolStepOutcome({
   canonicalToolName = '',
   toolExecutionPath = '',
   inputValidationError = null,
+  fileRevisionError = null,
+  toolErrorCode = '', shellErrorFacts = null,
+  // The plan state line of an error or refusal string: the model's copy ends with it, the card does not.
+  stateLine = '',
   modeCapability = null,
   cancelled = false,
 } = {}) {
+  // Duration is the tool's own run time; time spent waiting for the user's approval is kept apart.
+  const approvalWaitMs = Math.max(0, Math.round(Number(approvalWait?.approvalWaitMs) || 0))
+  durationMs = Math.max(0, (Number(durationMs) || 0) - approvalWaitMs)
   const resultDisplay = formatToolResultForDisplay(tc.name, result)
+  result = toolWireValue(result)
   const normalizedToolName = String(tc?.name || '').trim().toLowerCase()
   const questionUser = (
     normalizedToolName === 'question_user'
     && !isError
     && String(decision || '').trim().toLowerCase() === 'approved'
   )
-    ? (
+    ? bindQuestionUserToTurn(
         normalizeQuestionUserRequest(result)
         || normalizeQuestionUserRequest(toolInput)
-        || normalizeQuestionUserRequest(toolEventInput)
+        || normalizeQuestionUserRequest(toolEventInput),
+        { threadId, turnId },
       )
     : null
   const classifyToolErrorSeverity = () => {
@@ -484,6 +413,7 @@ export function recordToolStepOutcome({
   const runCommandMeta = (tc.name === 'run_command' || tc.name === 'local_shell')
     ? {
         ...extractRunCommandMeta(result, toolInput, isError || decision !== 'approved'),
+        ...(normalizeShellErrorFacts(shellErrorFacts) ? { shellErrorFacts: normalizeShellErrorFacts(shellErrorFacts) } : {}),
         ...(shellWriteDiagnostics && typeof shellWriteDiagnostics === 'object'
           ? { shellWriteHydration: shellWriteDiagnostics }
           : {}),
@@ -497,21 +427,20 @@ export function recordToolStepOutcome({
     denyReason,
     lintResult,
     inputValidationError,
+    fileRevisionError,
+    toolErrorCode,
     modeCapability,
     missingDependencySuspected,
     cancelled,
   })
-  const failureClass = failureDiagnostics.failureClass
-  const failureStage = failureDiagnostics.failureStage
-  const failureReasonCode = failureDiagnostics.failureReasonCode
+  const { failureClass, failureStage, failureReasonCode } = failureDiagnostics
   const normalizedCanonicalToolName = String(canonicalToolName || tc?.name || '').trim()
   const normalizedToolExecutionPath = String(toolExecutionPath || '').trim().toLowerCase()
   const effectivePromptBudgetProfile = promptBudgetProfile && typeof promptBudgetProfile === 'object'
     ? promptBudgetProfile
     : resolveProviderPromptBudgetProfile({ providerId, modelId: model })
   const budgetedResult = budgetToolResultForModel({
-    providerId,
-    model,
+    providerId, model, approvalWait, stateLine,
     toolName: tc?.name,
     result,
     isError,
@@ -529,13 +458,18 @@ export function recordToolStepOutcome({
     ? budgetedResult.truncationMetadata
     : null
   recordToolResultSpilloverOutcome(errorDiagnostics, toolResultBudget)
+  noteToolReadProgress({ threadId, turnId, projectRoot: projectFolder, toolName: tc?.name, input: toolInput, result, isError,
+    truncation: toolResultBudget, continueOffset: budgetedResult.continueOffset,
+    changedFilePaths: isError ? [] : writeChangesForEmission.map(change => change?.filePath) })
 
+  const artifactTrackingNoticed = !!artifactTracking && turnToolResults.some((entry) => entry?.artifactTracking?.status === artifactTracking.status && entry.artifactTracking.reasonCode === artifactTracking.reasonCode)
   turnToolResults.push({
     approvalId,
     toolName: tc.name,
     input: toolInput,
     result: resultForModel,
     resultForModel,
+    ...(runCommandMeta.shellErrorFacts ? { shellErrorFacts: runCommandMeta.shellErrorFacts } : {}),
     isError,
     errorSeverity,
     decision,
@@ -563,7 +497,6 @@ export function recordToolStepOutcome({
       ? { shellWriteHydration: shellWriteDiagnostics }
       : {}),
   })
-
   const toolContextFacts = buildToolContextFacts({
     toolName: tc?.name,
     toolInput,
@@ -579,10 +512,36 @@ export function recordToolStepOutcome({
     lintCode: String(lintResult?.lintCode || '').trim(),
     rerouteToolName: String(lintResult?.rerouteToolName || '').trim(),
   })
-
-  const stepMeta = { threadId, turnId, stepId, sequence, startedAt, finishedAt, durationMs }
+  const stepMeta = { threadId, turnId, stepId, sequence, startedAt, finishedAt, durationMs, ...(approvalWaitMs > 0 ? { approvalWaitMs } : {}) }
+  // The message names what was archived; the text itself is stored once, in the execution facts.
+  const archivedSources = executionFacts.filter(f => f?.version === 1 && f.type === 'source_archive')
+    .map(f => { const pointer = { ...f.payload }; delete pointer.text; return pointer })
+  const capturedImageId = String(archivedSources.find(p => p.kind === 'image')?.attachmentId || '')
+  // An unwrapped call_tool call answers under the name the model used.
+  const resultMsg = buildToolResultMessage(tc.id, tc.wireToolName || tc.name, resultForModel, isError, {
+    ...(archivedSources.length ? { archivedSources } : {}),
+    ...(toolResultBudget ? { toolResultBudget } : {}),
+    lintCode: String(lintResult?.lintCode || '').trim(),
+    failureClass,
+    ...(failureStage ? { failureStage } : {}),
+    ...(failureReasonCode ? { failureReasonCode } : {}),
+    rerouteToolName: String(lintResult?.rerouteToolName || '').trim(),
+    lintDecision: String(lintResult?.decision || '').trim(),
+    isError: !!isError,
+    decision,
+    ...(toolResultMedia ? { toolResultMedia } : {}),
+    // Deferred tools a native tool_search loaded; the Anthropic adapter sends them as tool_reference blocks.
+    ...(!isError && Array.isArray(toolReferences) && toolReferences.length > 0 ? { toolReferences: [...toolReferences] } : {}),
+  })
   const toolResultMeta = {
+      originalToolResult: captureOriginalToolResult(result, tc.id, resultDisplay),
+      ...(toolResultMedia && !archivedSources.some(p => p.kind === 'image' || p.kind === 'document') ? { unpersistedMedia: true } : {}),
       ...stepMeta,
+      approvalId,
+      ...toolCaptureMetadata(resultMsg, { providerId, model, producerId: tc.captureProducer || 'ordinary_tool' }),
+      toolCallId: tc.id,
+      ...(capturedImageId ? { capturedImageId } : {}),
+      executionFacts: isError || decision !== 'approved' ? [] : executionFacts,
       toolName: tc.name,
       decision,
       denyReason,
@@ -623,13 +582,16 @@ export function recordToolStepOutcome({
         : {}),
       ...(artifactTracking ? { artifactTracking } : {}),
   }
-
   const toolResultPayload = {
     ...stepMeta,
     approvalId,
+    // Lets the composer stop calling tool support unverified once this model has used a tool.
+    providerId: String(providerId || ''),
+    model: String(model || ''),
     toolName: tc.name,
     toolInput: toolEventInput,
     result: resultDisplay,
+    ...(capturedImageId ? { capturedImageId } : {}),
     ...(questionUser ? { questionUser } : {}),
     isError,
     errorSeverity,
@@ -666,15 +628,13 @@ export function recordToolStepOutcome({
       : {}),
     ...(artifactTracking ? { artifactTracking } : {}),
   }
-  commitProjectedTimelineEvent({
+  const savedToolResult = commitProjectedTimelineEvent({
     persistTimelineEvent, send, kind: 'tool_result',
     options: { role: 'assistant', content: resultDisplay, meta: toolResultMeta },
     channel: 'chat:tool-result', payload: toolResultPayload,
   })
-
   commitPlanLifecycleProjection({ result, stepMeta, threadId, isError, decision, persistTimelineEvent, send })
-
-  if (artifactTracking && artifactTracking.status !== 'tracked') {
+  if (artifactTracking && artifactTracking.status !== 'tracked' && !artifactTrackingNoticed) { // once per reason per turn
     const artifactTrackingPayload = {
       threadId,
       turnId,
@@ -754,17 +714,7 @@ export function recordToolStepOutcome({
       })
     }
   }
-
-  const resultMsg = buildToolResultMessage(tc.id, tc.name, resultForModel, isError, {
-    lintCode: String(lintResult?.lintCode || '').trim(),
-    failureClass,
-    ...(failureStage ? { failureStage } : {}),
-    ...(failureReasonCode ? { failureReasonCode } : {}),
-    rerouteToolName: String(lintResult?.rerouteToolName || '').trim(),
-    lintDecision: String(lintResult?.decision || '').trim(),
-    isError: !!isError,
-    decision,
-    ...(toolResultMedia ? { toolResultMedia } : {}),
-  })
-  history.push(resultMsg)
+  history.push(stepId && turnId ? { ...resultMsg, addomHistory: { turnId, providerId, toolEvidenceIds: [stepId],
+    ...(savedToolResult?.event?.eventId ? { sourceEventId: savedToolResult.event.eventId } : {}) } } : resultMsg)
+  return { resultForModel }
 }

@@ -13,76 +13,38 @@ function makeTask(id, roleId, instruction, context = '', format = 'json') {
 }
 
 const roles = [
-  { id: 'role_1', name: 'Security Reviewer', providerId: 'openai', model: 'gpt-5' },
-  { id: 'role_2', name: 'Perf Reviewer', providerId: 'openai', model: 'gpt-5-mini' },
-  { id: 'role_3', name: 'Tests Reviewer', providerId: 'openai', model: 'gpt-5-nano' },
+  { id: 'role_1', name: 'Security Reviewer', providerId: 'openai', model: 'gpt-5', canWriteFiles: true },
+  { id: 'role_2', name: 'Perf Reviewer', providerId: 'openai', model: 'gpt-5-mini', canWriteFiles: true },
+  { id: 'role_3', name: 'Tests Reviewer', providerId: 'openai', model: 'gpt-5-nano', canWriteFiles: true },
 ]
 
-test('planDelegation applies low/medium/high routing defaults', () => {
-  const low = planDelegation({
-    tasks: [
-      makeTask('t1', 'role_1', 'Review naming conventions'),
-      makeTask('t2', 'role_2', 'Review docs style'),
-      makeTask('t3', 'role_3', 'Review comments quality'),
-    ],
+test('planDelegation keeps all distinct tasks intact regardless of wording', () => {
+  const single = planDelegation({
+    tasks: [makeTask('t1', 'role_1', 'Review naming conventions')],
     roles,
-    policy: { maxTasksPerDelegation: 6 },
   })
-  assert.equal(low.riskTier, 'low')
-  assert.equal(low.strategy, 'minimal')
-  assert.equal(low.pattern, 'parallel_independent')
-  assert.equal(low.plannedTasks.length, 3)
+  assert.equal(single.plannedTasks.length, 1)
+  assert.deepEqual(single.rationale, [])
 
-  const medium = planDelegation({
-    tasks: [
-      makeTask('t1', 'role_1', 'Security review for auth boundaries'),
-      makeTask('t2', 'role_2', 'Review performance hotspots'),
-      makeTask('t3', 'role_3', 'Add regression checks'),
-    ],
-    roles,
-    policy: { maxTasksPerDelegation: 6 },
-  })
-  assert.equal(medium.riskTier, 'medium')
-  assert.equal(medium.strategy, 'balanced')
-  assert.equal(medium.pattern, 'parallel_independent')
-  assert.equal(medium.plannedTasks.length, 3)
-
-  const high = planDelegation({
+  const multi = planDelegation({
     tasks: [
       makeTask('t1', 'role_1', 'Security review for auth and credential migration'),
-      makeTask('t2', 'role_2', 'Refactor core routing'),
-      makeTask('t3', 'role_3', 'Validate rollout safety'),
-      makeTask('t4', 'role_1', 'Permission checks on delete flows'),
-      makeTask('t5', 'role_2', 'Access control threat model'),
+      makeTask('t2', 'role_2', 'Implement core routing refactor'),
+      makeTask('t3', 'role_3', 'Validate rollout safety and write regression tests'),
     ],
     roles,
-    policy: { maxTasksPerDelegation: 6 },
-    projectSignals: { estimatedChangedFiles: 20 },
-    recentMoaStats: { recentFailureRate: 0.4 },
   })
-  assert.equal(high.riskTier, 'high')
-  assert.equal(high.strategy, 'deep_review')
-  assert.equal(high.pattern, 'review_gate')
-  assert.equal(high.plannedTasks.length, 5)
-  assert.ok(Array.isArray(high.rationale))
-})
+  assert.equal(multi.plannedTasks.length, 3)
+  assert.deepEqual(multi.rationale, [])
 
-test('planDelegation keeps valid tasks intact and returns a non-destructive lean recommendation', () => {
-  const planned = planDelegation({
+  const councilWording = planDelegation({
     tasks: [
-      makeTask('t1', 'role_1', 'Security review'),
-      makeTask('t2', 'role_2', 'Performance review'),
-      makeTask('t3', 'role_3', 'Test review'),
+      makeTask('t1', 'role_1', 'Run a council debate on the best architecture.'),
+      makeTask('t2', 'role_2', 'Vote on the best implementation path.'),
     ],
     roles,
-    policy: { maxTasksPerDelegation: 2 },
   })
-
-  assert.equal(planned.plannedTasks.length, 3)
-  assert.equal(planned.leanAlternative.strategy, 'minimal')
-  assert.equal(planned.leanAlternative.pattern, 'single_specialist')
-  assert.ok(Array.isArray(planned.leanAlternative.plannedTasks))
-  assert.equal(planned.leanAlternative.plannedTasks.length, 1)
+  assert.equal(councilWording.plannedTasks.length, 2)
 })
 
 test('planDelegation only dedupes exact duplicate task semantics', () => {
@@ -94,43 +56,52 @@ test('planDelegation only dedupes exact duplicate task semantics', () => {
       makeTask('t1', 'role_1', 'Security review for auth boundaries', 'Landing page', 'json'),
     ],
     roles,
-    policy: { maxTasksPerDelegation: 6 },
-    projectSignals: { estimatedChangedFiles: 20 },
   })
 
-  assert.equal(planned.rationale.includes('deduped_redundant_tasks=true'), true)
+  assert.deepEqual(planned.rationale, ['deduped_redundant_tasks=true'])
   assert.deepEqual(
     planned.plannedTasks.map((task) => task.task_id),
     ['t1', 't2', 't3'],
   )
-  assert.match(planned.rationale.join(','), /pattern=parallel_independent/)
-  assert.equal(planned.leanAlternative.plannedTasks.length, 1)
 })
 
-test('planDelegation selects sequential and review-gate patterns for coupled work', () => {
-  const sequential = planDelegation({
+test('planDelegation keeps parallel staged_write package implementations intact regardless of wording', async () => {
+  const { resolveDelegationRequest } = await import('../../src/main/moa/delegation-request-resolver.mjs')
+  const resolved = resolveDelegationRequest({
     tasks: [
-      makeTask('t1', 'role_1', 'Research the current routing architecture'),
-      makeTask('t2', 'role_2', 'Implement the routing refactor'),
+      {
+        task_id: 'ollama-stream',
+        agent_label: 'Ollama transport',
+        agent_instructions: 'Implement packages/ollama.',
+        provider_id: 'openai',
+        model_id: 'gpt-5',
+        instruction: 'Implement the Ollama transport module and self-contained tests within packages/ollama only.',
+        paths: ['packages/ollama', 'packages/core/src/events.ts'],
+      },
+      {
+        task_id: 'tools-security',
+        agent_label: 'Tools and safety',
+        agent_instructions: 'Implement packages/tools.',
+        provider_id: 'openai',
+        model_id: 'gpt-5',
+        instruction: 'Implement tool security, permission engine, and tests in packages/tools only.',
+        paths: ['packages/tools', 'packages/core/src/events.ts'],
+      },
+      {
+        task_id: 'web-ui',
+        agent_label: 'Web UI',
+        agent_instructions: 'Implement packages/web.',
+        provider_id: 'openai',
+        model_id: 'gpt-5',
+        instruction: 'Implement React web UI and tests in packages/web only.',
+        paths: ['packages/web', 'packages/core/src/events.ts'],
+      },
     ],
-    roles,
-    policy: { maxTasksPerDelegation: 6 },
   })
-  assert.equal(sequential.pattern, 'sequential_pipeline')
-  assert.equal(sequential.plannedTasks.length, 2)
-
-  const reviewGate = planDelegation({
-    tasks: [
-      makeTask('t1', 'role_1', 'Implement the auth migration'),
-      makeTask('t2', 'role_2', 'Review the auth migration for permission regressions'),
-      makeTask('t3', 'role_3', 'Test the auth migration'),
-    ],
+  assert.equal(resolved.ok, true)
+  const planned = planDelegation({
+    tasks: resolved.tasks,
     roles,
-    policy: { maxTasksPerDelegation: 6 },
-    projectSignals: { estimatedChangedFiles: 20 },
   })
-  assert.equal(reviewGate.riskTier, 'high')
-  assert.equal(reviewGate.pattern, 'review_gate')
-  assert.equal(reviewGate.plannedTasks.length, 3)
+  assert.equal(planned.plannedTasks.length, 3)
 })
-

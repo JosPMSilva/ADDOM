@@ -30,12 +30,14 @@ export default function useAppearanceSettingsController({
     setAppearanceSettings(normalizeAppearanceSettings(coreSettings.appearance))
   }, [coreSettings?.appearance])
 
-  const handleAppearanceModeChange = useCallback((nextMode) => {
-    const normalized = normalizeAppearanceSettings({ mode: nextMode })
+  // Persists a partial appearance change (mode, accent, accentHue) optimistically
+  // and rolls back if the main process rejects it.
+  const persistAppearancePatch = useCallback((appearancePatch) => {
     const previousCoreSettings = useSettingsStore.getState().coreSettings || coreSettings
     const previousAppearance = normalizeAppearanceSettings(
       previousCoreSettings?.appearance || appearanceSettings,
     )
+    const normalized = normalizeAppearanceSettings(appearancePatch, previousAppearance)
 
     setAppearanceSettings(normalized)
     applyAppearanceSettings(normalized)
@@ -68,5 +70,13 @@ export default function useAppearanceSettingsController({
       })
   }, [appearanceSettings, coreSettings, showSettingsAlert, t])
 
-  return { appearanceSettings, resolvedAppearance, handleAppearanceModeChange }
+  const handleAppearanceModeChange = useCallback((nextMode) => {
+    persistAppearancePatch({ mode: nextMode })
+  }, [persistAppearancePatch])
+  return {
+    appearanceSettings,
+    resolvedAppearance,
+    handleAppearanceModeChange,
+    handleAppearancePatch: persistAppearancePatch,
+  }
 }

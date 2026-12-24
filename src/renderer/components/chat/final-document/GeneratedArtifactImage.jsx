@@ -1,135 +1,70 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import React, { useMemo, useState } from 'react'
 import { useRendererTranslation } from '../../../i18n/use-renderer-translation.mjs'
-import { DIALOG_Z_ELEVATED } from '../../dialog-layering.mjs'
 import AttachmentActionsMenu from '../AttachmentActionsMenu.jsx'
 import useAttachmentActions from '../use-attachment-actions.js'
-import Icon from '../../ui/Icon.jsx'
-import IconButton from '../../ui/IconButton.jsx'
-import { useDialogFocusTrap } from '../../use-dialog-focus-trap.mjs'
-import { useDialogEscapeDismiss } from '../../use-dialog-escape-dismiss.mjs'
+import GeneratedImageViewer from './GeneratedImageViewer.jsx'
+import { useTurnImageGallery } from './turn-image-gallery-context.mjs'
 
-const MIN_ZOOM = 0.5
-const MAX_ZOOM = 4
-const ZOOM_STEP = 0.25
-
-function clampZoom(value) {
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(value || 1)))
+// 'single' is the only image under an answer: as wide as the answer, never larger than the image,
+// and never taller than 32rem, the height of a tall image's card. 'tile' is one image of a row
+// that several share: the row gives the tile its image's shape (see TurnFileStrip), so the image
+// fills it. A very tall image (a full-page capture) shows its top under a fade instead of a thin
+// strip; a click opens all of it.
+const THUMBNAIL_CLASS = {
+  inline: {
+    button: 'my-3 flex w-fit max-w-full',
+    image: 'max-h-48 max-w-[min(100%,18rem)] object-contain',
+  },
+  single: {
+    button: 'flex w-fit max-w-full',
+    image: 'h-auto max-h-[min(60vh,32rem)] w-auto min-w-0 max-w-full object-contain',
+    tallButton: 'flex w-[min(100%,24rem)]',
+    tallImage: 'h-[min(60vh,32rem)] w-full min-w-0 object-cover object-top',
+  },
+  tile: {
+    button: 'flex w-full bg-surface-panel-alt',
+    image: 'h-full w-full min-w-0 object-contain',
+    tallImage: 'h-full w-full min-w-0 object-cover object-top',
+  },
 }
 
-function GeneratedImageViewer({ image = null, onClose = () => {} }) {
-  const { t } = useRendererTranslation(['core'])
-  const [zoom, setZoom] = useState(1)
-  const dialogRef = useRef(null)
-  useDialogFocusTrap(!!image, dialogRef)
-  useDialogEscapeDismiss(!!image, dialogRef, onClose)
-
-  useEffect(() => {
-    if (!image) return undefined
-    const handleKeyDown = (event) => {
-      if (event.key === '+' || event.key === '=') setZoom((value) => clampZoom(value + ZOOM_STEP))
-      if (event.key === '-') setZoom((value) => clampZoom(value - ZOOM_STEP))
-      if (event.key === '0') setZoom(1)
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [image, onClose])
-
-  if (!image || typeof document === 'undefined') return null
-  const zoomInLabel = t('core:terminal.viewport.context.zoomIn', { defaultValue: 'Zoom in' })
-  const zoomOutLabel = t('core:terminal.viewport.context.zoomOut', { defaultValue: 'Zoom out' })
-  const resetLabel = t('core:terminal.viewport.context.zoomReset', { defaultValue: 'Reset zoom' })
-  const closeLabel = t('core:chat.attachments.image.closePreviewAriaLabel', {
-    defaultValue: 'Close image preview',
-  })
-
-  return createPortal(
-    <div
-      ref={dialogRef}
-      tabIndex={-1}
-      className={`fixed inset-0 ${DIALOG_Z_ELEVATED} flex flex-col bg-black/85`}
-      data-chat-render="assistant-generated-image-preview-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label={image.label}
-      onClick={onClose}
-    >
-      <div
-        className="flex h-12 shrink-0 items-center justify-end gap-1 border-b border-white/10 bg-black/45 px-3"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <IconButton
-          onClick={() => setZoom((value) => clampZoom(value - ZOOM_STEP))}
-          disabled={zoom <= MIN_ZOOM}
-          label={zoomOutLabel}
-          className="text-white/75 hover:bg-white/10 hover:text-white"
-        >
-          <Icon name="minus" size={14} />
-        </IconButton>
-        <button
-          type="button"
-          className="min-w-14 rounded px-2 py-1 text-xs tabular-nums text-white/75 hover:bg-white/10"
-          onClick={() => setZoom(1)}
-          aria-label={resetLabel}
-        >
-          {Math.round(zoom * 100)}%
-        </button>
-        <IconButton
-          onClick={() => setZoom((value) => clampZoom(value + ZOOM_STEP))}
-          disabled={zoom >= MAX_ZOOM}
-          label={zoomInLabel}
-          className="text-white/75 hover:bg-white/10 hover:text-white"
-        >
-          <Icon name="plus" size={14} />
-        </IconButton>
-        <IconButton
-          onClick={onClose}
-          label={closeLabel}
-          className="text-white/75 hover:bg-white/10 hover:text-white"
-        >
-          <Icon name="x" size={14} weight="bold" />
-        </IconButton>
-      </div>
-      <div
-        className="min-h-0 flex-1 overflow-auto p-4"
-        onClick={(event) => event.stopPropagation()}
-        onWheel={(event) => {
-          if (!event.ctrlKey) return
-          event.preventDefault()
-          setZoom((value) => clampZoom(value + (event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP)))
-        }}
-      >
-        <div
-          className="flex min-h-full min-w-full items-center justify-center"
-          style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}
-        >
-          <img
-            src={image.src}
-            alt={image.label}
-            className="max-h-full max-w-full rounded-sm object-contain shadow-[0_18px_60px_rgb(var(--theme-shadow-rgb)_/_0.4)]"
-          />
-        </div>
-      </div>
-    </div>,
-    document.body,
-  )
+// An SVG may have only a viewBox and no width or height, so it has no size of its own; with
+// w-auto inside a w-fit button it collapses to nothing. It gets a width, and the viewBox gives
+// the height.
+const SIZELESS_IMAGE_CLASS = {
+  inline: 'h-auto max-h-48 w-[18rem] max-w-full object-contain',
+  single: 'h-auto max-h-[min(60vh,32rem)] w-[32rem] min-w-0 max-w-full object-contain',
 }
+// A square drawing is usually an icon or a logo: at full width it would fill the screen.
+const SQUARE_SVG_CLASS = 'h-auto w-[10rem] min-w-0 max-w-full object-contain'
+const isSquare = (width, height) => Math.abs(width / height - 1) <= 0.1
+const isSvgImage = ({ mediaType = '', fileName = '' } = {}) => /svg/i.test(mediaType) || /\.svg$/i.test(fileName)
+
+// Height over width past which an image shows only its top: a tile is never narrower than
+// 1:2 (TURN_TILE_ASPECT), and a single image would be a strip at its height cap.
+const TALL_RATIO = { single: 2.5, tile: 2 }
 
 export default function GeneratedArtifactImage({
   artifact = null,
   alt = '',
   messageId = '',
   threadId = '',
+  variant = 'inline',
+  tileAspect = 1,
+  onAspect = null,
 }) {
   const { t } = useRendererTranslation(['core'])
+  const gallery = useTurnImageGallery()
   const [viewerOpen, setViewerOpen] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [tall, setTall] = useState(false)
+  const [square, setSquare] = useState(false)
   const actions = useAttachmentActions({
     messageId,
     threadId,
     onError: setActionError,
   })
-  const label = String(alt || artifact?.fileName || t('core:chat.attachments.labels.attachedImage', {
+  const label = String(alt || artifact?.caption || artifact?.fileName || t('core:chat.attachments.labels.attachedImage', {
     defaultValue: 'Attached image',
   }))
   const descriptor = useMemo(() => ({
@@ -139,6 +74,11 @@ export default function GeneratedArtifactImage({
     fileName: String(artifact?.fileName || label).trim(),
   }), [artifact, label])
   if (!artifact) return null
+  const classes = THUMBNAIL_CLASS[variant] || THUMBNAIL_CLASS.inline
+  const cropped = tall && !!classes.tallImage
+  const imageClass = cropped
+    ? classes.tallImage
+    : (isSvgImage(descriptor) && (variant === 'single' && square ? SQUARE_SVG_CLASS : SIZELESS_IMAGE_CLASS[variant])) || classes.image
 
   const openContextMenu = (event, point) => {
     event.preventDefault()
@@ -150,31 +90,44 @@ export default function GeneratedArtifactImage({
     <>
       <button
         type="button"
-        onClick={() => setViewerOpen(true)}
+        onClick={() => {
+          if (!gallery?.open(artifact.attachmentId)) setViewerOpen(true)
+        }}
         onContextMenu={(event) => openContextMenu(event, { x: event.clientX, y: event.clientY })}
         onKeyDown={(event) => {
           if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
           const rect = event.currentTarget.getBoundingClientRect()
           openContextMenu(event, { x: rect.left + 12, y: rect.top + 12 })
         }}
-        className="my-3 inline-flex max-w-full rounded-lg border border-surface-border bg-surface-panel p-1 text-left transition-colors hover:border-border-hover focus:outline-none focus:ring-1 focus:ring-accent"
+        className={`${cropped && classes.tallButton ? classes.tallButton : classes.button} turn-image-edge relative overflow-hidden rounded-lg text-left transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-accent`}
+        style={variant === 'tile' ? { aspectRatio: tileAspect } : undefined}
         data-chat-render="assistant-generated-image"
         data-generated-image-thumbnail="true"
+        data-image-cropped={cropped ? 'true' : undefined}
         data-attachment-id={artifact.attachmentId || undefined}
+        title={artifact.relativePath || undefined}
         aria-label={label}
         aria-haspopup="dialog"
       >
         <img
           src={artifact.previewUrl}
           alt={label}
-          className="max-h-48 max-w-[min(100%,18rem)] rounded-md object-contain"
+          className={`${imageClass} block`}
           loading="lazy"
+          onLoad={(event) => {
+            const { naturalWidth, naturalHeight } = event.currentTarget
+            if (!(naturalWidth > 0 && naturalHeight > 0)) return
+            setTall(naturalHeight / naturalWidth > (TALL_RATIO[variant] || Infinity))
+            setSquare(isSquare(naturalWidth, naturalHeight))
+            onAspect?.(naturalWidth / naturalHeight)
+          }}
         />
+        {cropped ? <span aria-hidden="true" className="turn-image-fade" /> : null}
       </button>
       {actionError ? <span className="block text-xs text-danger-soft">{actionError}</span> : null}
       {viewerOpen ? (
         <GeneratedImageViewer
-          image={{ src: artifact.previewUrl, label }}
+          images={[{ src: artifact.previewUrl, label }]}
           onClose={() => setViewerOpen(false)}
         />
       ) : null}

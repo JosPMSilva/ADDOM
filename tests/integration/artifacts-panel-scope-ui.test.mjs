@@ -45,6 +45,8 @@ test('Artifact scope filter defaults to the project and announces file results',
   assert.match(html, /aria-pressed="true"/)
   assert.match(html, /aria-live="polite"/)
   assert.match(html, /2 files/)
+  const one = renderToStaticMarkup(React.createElement(ArtifactScopeFilter, { resultCount: 1, scope: 'project', onChange: () => {} }))
+  assert.match(one, />1 file</)
 })
 
 test('Artifact scope filter keeps Thread disabled without an active thread', () => {
@@ -67,4 +69,26 @@ test('ArtifactsPanel wires active-thread discovery without filtering revision hi
   assert.match(source, /window\.addom\.artifacts\.listRevisions\(projectFolder, filePath\)/)
   assert.doesNotMatch(source, /listRevisions\(projectFolder, filePath, \{[^}]*threadId/)
   assert.doesNotMatch(source, /trackedFilesTitle|Tracked files/)
+})
+
+// File history header, 2026-12-02: in the narrow file column the tabs read "bosun-smoke…" and "Thr…".
+// Only the project name may give way, and its tooltip and accessible name keep it whole.
+test('Artifact scope filter never cuts the Thread tab or the count, and names the whole project', () => {
+  const html = renderToStaticMarkup(React.createElement(ArtifactScopeFilter, {
+    activeThreadId: 'thread-artifact-ui',
+    projectName: 'bosun-smoke-4615e-with-a-long-name',
+    resultCount: 32,
+    scope: 'project',
+    onChange: () => {},
+  }))
+  const buttons = [...html.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].map(([, attributes, label]) => ({ attributes, label }))
+  const project = buttons.find(button => button.label === 'bosun-smoke-4615e-with-a-long-name')
+  const thread = buttons.find(button => button.label === 'Thread')
+  assert.match(project.attributes, /title="Project: bosun-smoke-4615e-with-a-long-name"/)
+  assert.match(project.attributes, /aria-label="Project: bosun-smoke-4615e-with-a-long-name"/)
+  assert.match(project.attributes, /class="[^"]*\bmin-w-0\b[^"]*\btruncate\b/)
+  assert.doesNotMatch(project.attributes, /max-w-/)
+  assert.match(thread.attributes, /class="[^"]*\bshrink-0\b[^"]*\bwhitespace-nowrap\b/)
+  assert.doesNotMatch(thread.attributes, /\btruncate\b|\bmin-w-0\b|max-w-/)
+  assert.match(html, /<span aria-live="polite" class="[^"]*\bshrink-0\b[^"]*\bwhitespace-nowrap\b[^"]*">32 files<\/span>/)
 })

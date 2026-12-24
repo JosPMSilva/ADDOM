@@ -1,20 +1,22 @@
 import { useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import useAppStore from '../store/useAppStore.js'
 import useChatStore from '../store/useChatStore.js'
 import useEditorStore from '../store/useEditorStore.js'
 import useTerminalStore from '../store/useTerminalStore.js'
+import { createTerminalCompanionView, isChatCompanionTerminalShown } from './chat/chat-companion-state.mjs'
 import { resolveTerminalActionStates } from './chat/chat-terminal-dock-utils.mjs'
 
 export function useCommandPaletteTerminalActions({
   activeThreadId = '',
   workspaceActive = false,
   projectFolder = '',
-  permissionMode = '',
   setActivePanel = null,
   emitCommandPaletteEvent = null,
 } = {}) {
   const terminalDock = useChatStore(useShallow((s) => s.getThreadState(activeThreadId)?.terminalDock || {}))
   const setTerminalDockState = useChatStore((s) => s.setTerminalDockState)
+  const terminalShown = useAppStore((s) => isChatCompanionTerminalShown(s, activeThreadId))
   const editorCwd = useEditorStore(useShallow((s) => {
     const currentTab = (Array.isArray(s.tabs) ? s.tabs : []).find((tab) => tab?.id === s.activeTabId)
     const normalizedFilePath = String(currentTab?.filePath || '').trim().replace(/\\/g, '/')
@@ -59,13 +61,13 @@ export function useCommandPaletteTerminalActions({
     projectFolder,
     selectedSession: selectedTerminalSession,
     hasTerminalDockTarget,
-    terminalDockCollapsed: terminalDock?.collapsed === true,
+    terminalShown,
   }), [
     activeThreadId,
     hasTerminalDockTarget,
     projectFolder,
     selectedTerminalSession,
-    terminalDock?.collapsed,
+    terminalShown,
     workspaceActive,
   ])
 
@@ -79,32 +81,29 @@ export function useCommandPaletteTerminalActions({
     void useTerminalStore.getState().openThreadTerminal({
       threadId: activeThreadId,
       projectFolder,
-      permissionMode,
       launchContext: {
         editorCwd,
         sessionCwd: selectedTerminalSession?.cwd,
       },
     })
-  }, [activeThreadId, editorCwd, permissionMode, projectFolder, selectedTerminalSession?.cwd, setActivePanel])
+  }, [activeThreadId, editorCwd, projectFolder, selectedTerminalSession?.cwd, setActivePanel])
 
   const openNewTerminal = useCallback(() => {
     setActivePanel?.('chat')
     void useTerminalStore.getState().openNewThreadTerminal({
       threadId: activeThreadId,
       projectFolder,
-      permissionMode,
       launchContext: {
         editorCwd,
         sessionCwd: selectedTerminalSession?.cwd,
       },
       telemetrySource: 'command_palette',
     })
-  }, [activeThreadId, editorCwd, permissionMode, projectFolder, selectedTerminalSession?.cwd, setActivePanel])
+  }, [activeThreadId, editorCwd, projectFolder, selectedTerminalSession?.cwd, setActivePanel])
 
   const browseTerminalSessions = useCallback(() => {
     setActivePanel?.('chat')
     setTerminalDockState({
-      collapsed: false,
       browserOpen: true,
       browserSection: 'current_thread',
       browserSelectionSessionId: String(
@@ -114,6 +113,7 @@ export function useCommandPaletteTerminalActions({
         || '',
       ).trim(),
     }, { threadId: activeThreadId })
+    useAppStore.getState().openChatCompanionTerminal?.(activeThreadId)
     useTerminalStore.getState().requestViewportFocus?.('chat_terminal_expanded')
     emitCommandPaletteEvent?.('terminal.browseSessions', { threadId: activeThreadId })
   }, [
@@ -142,13 +142,14 @@ export function useCommandPaletteTerminalActions({
   }, [selectedTerminalSession?.id])
 
   const hideTerminalDock = useCallback(() => {
-    setTerminalDockState({ collapsed: true }, { threadId: activeThreadId })
+    const view = createTerminalCompanionView({ threadId: activeThreadId })
+    if (view) useAppStore.getState().closeChatCompanionView?.(view.key)
     useTerminalStore.getState().recordTelemetryEvent?.('dock_visibility', {
       threadId: activeThreadId,
       collapsed: true,
       source: 'command_palette',
     })
-  }, [activeThreadId, setTerminalDockState])
+  }, [activeThreadId])
 
   const terminalCommands = useMemo(() => createTerminalCommandPaletteDefinitions({
     terminalActionStates,
@@ -215,7 +216,7 @@ export function createTerminalCommandPaletteDefinitions({
     },
     {
       id: 'terminal.handBack',
-      title: 'Hand Back Terminal to AI',
+      title: 'Let AI use this shell',
       category: 'Terminal',
       aliases: ['hand back terminal', 'terminal handback', 'return terminal to ai', 'ai terminal control'],
       getState: () => terminalActionStates.handback,
@@ -239,7 +240,7 @@ export function createTerminalCommandPaletteDefinitions({
     },
     {
       id: 'terminal.hide',
-      title: 'Hide Terminal Dock',
+      title: 'Hide Terminal',
       category: 'Terminal',
       aliases: ['hide terminal', 'collapse terminal', 'dismiss terminal dock', 'hide shell'],
       getState: () => terminalActionStates.hide,

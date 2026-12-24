@@ -20,7 +20,7 @@ test('attachment capability gates split files and images independently', () => {
   })
   assert.equal(noFallback.imageAttachmentsEnabled, false)
   assert.equal(noFallback.fileAttachmentsEnabled, false)
-  assert.equal(noFallback.attachmentsEnabled, false)
+  assert.equal(noFallback.attachmentsEnabled, true)
 
   const fallbackReady = resolveAttachmentCapabilityGates({
     providerId: 'groq',
@@ -76,4 +76,41 @@ test('attachment partitioning blocks only unsupported kinds for current capabili
   assert.equal(imagesOnly.blocked.length, 1)
   assert.equal(imagesOnly.allowed[0].fileName, 'diagram.png')
   assert.equal(imagesOnly.blocked[0].reason, 'files_disabled')
+})
+
+test('each route keeps only the files it can use', () => {
+  const pdfRoute = { vision: true, supportsPdf: true }
+  const toolRoute = { ...pdfRoute, supportsTools: true }
+  const binary = { kind: 'file', mediaType: 'application/octet-stream', fileName: 'model.dwg', sizeBytes: 900 }
+  const pdf = { kind: 'file', mediaType: 'application/pdf', fileName: 'spec.pdf', sizeBytes: 900 }
+  const confirmedText = { ...binary, fileName: 'teste.dxf', inlineTextValid: true }
+
+  for (const providerId of ['openai', 'anthropic', 'gemini', 'mistral', 'openrouter']) {
+    const gates = resolveAttachmentCapabilityGates({ providerId, modelManifest: pdfRoute })
+    const { allowed, blocked } = partitionAttachmentsByCapability([pdf, binary, confirmedText], gates)
+    assert.deepEqual(allowed.map((row) => row.fileName), ['spec.pdf', 'teste.dxf'], providerId)
+    assert.deepEqual(blocked.map((row) => row.attachment.fileName), ['model.dwg'], providerId)
+  }
+
+  const withTools = resolveAttachmentCapabilityGates({ providerId: 'openai', modelManifest: toolRoute })
+  assert.equal(partitionAttachmentsByCapability([binary], withTools).blocked.length, 0)
+  const noNativePdf = resolveAttachmentCapabilityGates({ providerId: 'deepseek', modelManifest: { supportsTools: true } })
+  assert.equal(partitionAttachmentsByCapability([pdf], noNativePdf).blocked.length, 0)
+})
+
+test('text-only routes admit PDFs for local validation and keep binary and text size gates', () => {
+  for (const providerId of ['deepseek', 'lmstudio', 'ollama']) {
+    const gates = resolveAttachmentCapabilityGates({ providerId, modelManifest: { vision: false, supportsPdf: false } })
+    assert.equal(gates.attachmentsEnabled, true)
+    const partition = partitionAttachmentsByCapability([
+      { kind: 'file', mediaType: 'text/javascript', fileName: 'src/math.js', sizeBytes: 64 * 1024 },
+      { kind: 'file', mediaType: 'application/octet-stream', fileName: 'script.py', sizeBytes: 20 },
+      { kind: 'file', mediaType: 'application/pdf', fileName: 'document.pdf' },
+      { kind: 'file', mediaType: 'text/plain', fileName: 'large.txt', sizeBytes: 64 * 1024 + 1 },
+      { kind: 'file', mediaType: 'application/octet-stream', fileName: 'binary.bin' },
+      { kind: 'file', mediaType: 'text/plain', fileName: 'binary.txt', inlineTextInvalid: true },
+    ], gates)
+    assert.deepEqual(partition.allowed.map(item => item.fileName), ['src/math.js', 'script.py', 'document.pdf'], providerId)
+    assert.equal(partition.blocked.length, 3, providerId)
+  }
 })

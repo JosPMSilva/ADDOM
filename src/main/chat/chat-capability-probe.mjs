@@ -1,4 +1,4 @@
-import { resolveModelCapabilities } from '../api-clients/ai-provider.mjs'
+import { getCachedModelCapabilities, resolveModelCapabilities } from '../api-clients/ai-provider.mjs'
 
 export async function resolveModelCapabilitiesWithTimeout({
   providerId = '',
@@ -54,6 +54,11 @@ export async function resolveModelCapabilitiesWithTimeout({
         }
       }),
     ])
+  } catch (error) {
+    if (failOnProbeError || abortSignal?.aborted) throw error
+    return { ...(getCachedModelCapabilities(providerId, modelId, { authMethod }) || {
+      providerId, modelId, supportsTools: null, source: 'unknown',
+    }), probeFailed: true, note: String(error?.message || error) }
   } finally {
     if (timer) clearTimeout(timer)
     if (onAbort && abortSignal?.removeEventListener) {

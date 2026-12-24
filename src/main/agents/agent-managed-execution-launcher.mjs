@@ -6,6 +6,7 @@ export function createManagedExecutionLauncher({
   repository,
   runtimeLifecycle,
   suspendedContinuations,
+  wake = () => {},
 } = {}) {
   return function launch(entry) {
     const continuation = suspendedContinuations.get(entry.attemptId)
@@ -18,10 +19,11 @@ export function createManagedExecutionLauncher({
         nodeId: entry.nodeId,
         parentNodeId: node.parentNodeId,
         attemptId: entry.attemptId,
-        payload: { reason: 'child_result_available' },
-        suffix: `${entry.attemptId}:child_result`,
+        payload: { reason: continuation.reason || 'child_result_available' },
+        suffix: `${entry.attemptId}:${continuation.key || 'child_result'}`,
       }))
       continuation.resolve()
+      wake()
       return
     }
     runtimeLifecycle.trackAttempt(entry.attemptId)

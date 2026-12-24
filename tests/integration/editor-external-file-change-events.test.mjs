@@ -95,10 +95,16 @@ test('workspace file watcher emits capped status in directory mode when maxDirec
   }
 
   const statuses = []
+  // The scan's own completion status is the signal; a fixed 3 s budget failed under full-suite load.
+  let resolveScanned
+  const scanned = new Promise((resolve) => { resolveScanned = resolve })
   const watcher = createWorkspaceFileWatcher({
     allowRecursive: false,
     maxDirectories: 100,
-    onStatus: (payload) => statuses.push(payload),
+    onStatus: (payload) => {
+      statuses.push(payload)
+      if (String(payload?.mode || '') === 'directory' && payload?.isScanning === false) resolveScanned(true)
+    },
   })
   t.after(async () => {
     await watcher.dispose()
@@ -110,10 +116,12 @@ test('workspace file watcher emits capped status in directory mode when maxDirec
   assert.equal(String(status.mode || ''), 'directory')
   assert.equal(status.isScanning, true)
 
-  const ready = await waitFor(() => {
-    const nextStatus = watcher.getStatus()
-    return String(nextStatus.mode || '') === 'directory' && nextStatus.isScanning === false
-  })
+  let scanTimer = null
+  const ready = await Promise.race([
+    scanned,
+    new Promise((resolve) => { scanTimer = setTimeout(() => resolve(false), 30_000) }),
+  ])
+  clearTimeout(scanTimer)
   assert.equal(ready, true, 'expected watcher to finish directory scan')
 
   const finalStatus = watcher.getStatus()
@@ -128,4 +136,59 @@ test('workspace file watcher emits capped status in directory mode when maxDirec
   assert.equal(emittedScanning, true, 'expected onStatus callback to receive a scan-in-progress directory payload')
   const emittedCapped = statuses.some((row) => row && row.capped === true && row.isScanning === false && String(row.mode || '') === 'directory')
   assert.equal(emittedCapped, true, 'expected onStatus callback to receive a capped directory-mode payload')
+})
+
+for (const allowRecursive of [true, false]) {
+  for (const replace of ['delete', 'rename away']) {
+    test(`workspace file watcher restarts when the project folder is replaced (${replace}, ${allowRecursive ? 'recursive' : 'directory'} mode)`, async (t) => {
+      const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-watch-replace-'))
+      const root = path.join(parent, 'project')
+      fs.mkdirSync(root)
+      fs.writeFileSync(path.join(root, 'a.txt'), 'a\n', 'utf8')
+
+      const events = []
+      const watcher = createWorkspaceFileWatcher({
+        allowRecursive,
+        onChange: (payload) => events.push(payload.filePath),
+      })
+      t.after(async () => {
+        await watcher.dispose()
+        fs.rmSync(parent, { recursive: true, force: true })
+      })
+
+      watcher.setProjectPath(root)
+      assert.equal(await waitFor(() => ['recursive', 'directory'].includes(watcher.getStatus().mode) && !watcher.getStatus().isScanning), true)
+      await wait(300)
+
+      if (replace === 'delete') fs.rmSync(root, { recursive: true, force: true })
+      else fs.renameSync(root, path.join(parent, 'old-project'))
+      await wait(400)
+      fs.mkdirSync(root)
+      await wait(300)
+
+      watcher.setProjectPath(root)
+      assert.equal(await waitFor(() => ['recursive', 'directory'].includes(watcher.getStatus().mode) && !watcher.getStatus().isScanning && watcher.getStatus().watchedCount > 0), true)
+      await wait(300)
+      events.length = 0
+      fs.writeFileSync(path.join(root, 'after.txt'), 'b\n', 'utf8')
+      assert.equal(await waitFor(() => events.includes('after.txt')), true, 'expected a change in the re-created folder')
+    })
+  }
+}
+
+test('workspace file watcher keeps a live watch when the same folder is reopened', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-watch-reopen-'))
+  const statuses = []
+  const watcher = createWorkspaceFileWatcher({ onStatus: (status) => statuses.push(status.mode) })
+  t.after(async () => {
+    await watcher.dispose()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+  watcher.setProjectPath(root)
+  assert.equal(await waitFor(() => !watcher.getStatus().isScanning && watcher.getStatus().watchedCount > 0), true)
+  await wait(300)
+  const before = statuses.length
+  watcher.setProjectPath(root)
+  await wait(300)
+  assert.deepEqual(statuses.slice(before), [], 'reopening an unchanged folder must not restart the watch')
 })

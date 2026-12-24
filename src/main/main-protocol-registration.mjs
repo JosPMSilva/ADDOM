@@ -1,3 +1,5 @@
+import { MOCKUP_SCHEME } from '../common/chat/mockup-spec.mjs'
+
 export function registerPrivilegedSchemes({
   protocol,
   rendererAppScheme,
@@ -25,5 +27,7 @@ export function registerPrivilegedSchemes({
         stream: true,
       },
     },
+    // Standard, so each mockup's host is a site of its own; no fetch, no CORS.
+    { scheme: MOCKUP_SCHEME, privileges: { standard: true, secure: true } },
   ])
 }

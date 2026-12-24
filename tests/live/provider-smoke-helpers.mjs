@@ -1,21 +1,5 @@
 import { getRegistryProvider } from '../../src/common/api-clients/model-registry.mjs'
 import { OPENROUTER_SUPPORTED_ROUTE_IDS } from '../../src/common/api-clients/openrouter-compatibility-data.mjs'
-import { buildCompactionDiagnosticLines } from '../../src/common/chat/compaction-diagnostics.mjs'
-import {
-  buildProviderTruncationBudget,
-  DEFAULT_PROVIDER_TRUNCATION_SOFT_TRIGGER_PERCENT,
-} from '../../src/common/chat/provider-truncation-budget-policy.mjs'
-import { COMPACTION_MODES } from '../../src/main/chat/continuity/compaction-mode-contract.mjs'
-import { isProviderChainCompactionAllowed } from '../../src/main/chat/continuity/continuity-policy.mjs'
-import { resolveOpenAIPreCallCompactionDecision } from '../../src/main/chat/continuity/openai-precall-compaction-decision.mjs'
-import {
-  DEFAULT_ANTHROPIC_PROVIDER_RUNTIME_SETTINGS,
-  DEFAULT_OPENAI_PROVIDER_RUNTIME_SETTINGS,
-  normalizeAnthropicProviderRuntimeSettings,
-  normalizeOpenAIProviderRuntimeSettings,
-} from '../../src/main/api-clients/openai-runtime-types.mjs'
-import { resolveModelContextLimit } from '../../src/main/api-clients/model-context-limits.mjs'
-import { resolveProviderModelAdapter } from '../../src/main/api-clients/provider-model-adapters.mjs'
 
 export const LIVE_SMOKE_REMOTE_PROVIDER_IDS = Object.freeze([
   'openai',
@@ -42,21 +26,6 @@ const PROVIDER_ENV_KEYS = Object.freeze({
   perplexity: ['PERPLEXITY_API_KEY'],
   openrouter: ['OPENROUTER_API_KEY'],
 })
-
-const DEFAULT_LIVE_SMOKE_OPENAI_CONTINUITY_POLICY = Object.freeze({
-  providerChainCompactionEnabled: true,
-  providerTruncationEnabled: true,
-  providerCompactionAllowlist: ['openai'],
-})
-
-const DEFAULT_LIVE_SMOKE_ANTHROPIC_CONTINUITY_POLICY = Object.freeze({
-  providerChainCompactionEnabled: true,
-  providerTruncationEnabled: true,
-  providerCompactionAllowlist: ['anthropic'],
-})
-
-const LIVE_SMOKE_COMPACTION_PROBE_DEFAULT_THRESHOLD_TOKENS = 4_096
-const LIVE_SMOKE_COMPACTION_PROBE_DEFAULT_PADDING_CHARS = 24_000
 
 function normalizeProviderId(value = '') {
   return String(value || '').trim().toLowerCase()
@@ -135,10 +104,6 @@ export function validateLiveSmokeExecutionContract(events = [], { supportsReason
   }
 
   return { valid: errors.length === 0, errors }
-}
-
-export function isLiveSmokeCompactionProbeEnabled(env = process.env) {
-  return parseBooleanFlag(env?.ADDOM_LIVE_SMOKE_COMPACTION_PROBE)
 }
 
 export function parseLiveSmokeProviderSelection(env = process.env) {
@@ -222,46 +187,6 @@ export function resolveLiveSmokeTimeoutMs(env = process.env) {
   return Math.max(10_000, Math.round(raw))
 }
 
-function resolveLiveSmokeCompactionProbeThresholdTokens(providerId = '', env = process.env) {
-  const normalizedProviderId = normalizeProviderId(providerId)
-  const providerSpecific = Number(env?.[`ADDOM_LIVE_SMOKE_${normalizedProviderId.toUpperCase()}_COMPACTION_THRESHOLD_TOKENS`])
-  if (Number.isFinite(providerSpecific) && providerSpecific > 0) {
-    return Math.max(4_096, Math.round(providerSpecific))
-  }
-  const generic = Number(env?.ADDOM_LIVE_SMOKE_COMPACTION_THRESHOLD_TOKENS)
-  if (Number.isFinite(generic) && generic > 0) {
-    return Math.max(4_096, Math.round(generic))
-  }
-  return LIVE_SMOKE_COMPACTION_PROBE_DEFAULT_THRESHOLD_TOKENS
-}
-
-function resolveLiveSmokeCompactionProbePaddingChars(env = process.env) {
-  const raw = Number(env?.ADDOM_LIVE_SMOKE_COMPACTION_PADDING_CHARS)
-  if (!Number.isFinite(raw) || raw <= 0) return LIVE_SMOKE_COMPACTION_PROBE_DEFAULT_PADDING_CHARS
-  return Math.max(12_000, Math.round(raw))
-}
-
-function buildProviderTruncationBudgetVisibility({
-  modelContextLimitTokens = 0,
-  softTriggerPercent = DEFAULT_PROVIDER_TRUNCATION_SOFT_TRIGGER_PERCENT,
-  explicitThresholdTokens = 0,
-} = {}) {
-  const budget = buildProviderTruncationBudget({
-    modelContextLimitTokens,
-    softTriggerPercent,
-  })
-  const thresholdTokens = Number(explicitThresholdTokens || 0) > 0
-    ? Math.max(4_096, Math.round(Number(explicitThresholdTokens || 0)))
-    : budget.softTriggerTokens
-  return {
-    providerTruncationSoftTriggerPercent: budget.softTriggerPercent,
-    providerTruncationThresholdTokens: thresholdTokens,
-    providerTruncationCriticalTaskFloorTokens: budget.criticalTaskTriggerFloorTokens,
-    providerTruncationCriticalTaskCeilingTokens: budget.criticalTaskTriggerCeilingTokens,
-    providerTruncationForcedTriggerTokens: budget.forcedTriggerTokens,
-  }
-}
-
 export function buildLiveSmokeCases(env = process.env) {
   const enabled = isLiveSmokeEnabled(env)
   const selectedProviders = parseLiveSmokeProviderSelection(env)
@@ -304,229 +229,10 @@ export function buildLiveSmokeCases(env = process.env) {
   })
 }
 
-export function resolveLiveSmokeCompactionVisibility({
-  providerId = '',
-  modelId = '',
-  providerRuntimeSettings = null,
-  continuityPolicy = null,
-  requestContext = {},
-  previousResponseId = '',
-  occupancyEstimateTokens = 12_000,
-} = {}) {
-  const normalizedProviderId = normalizeProviderId(providerId)
-  const normalizedModelId = trimString(modelId)
-  const modelContext = resolveModelContextLimit(normalizedProviderId, normalizedModelId)
-  const modelContextLimitTokens = Number(modelContext?.limitTokens || 0) || 0
-
-  if (normalizedProviderId === 'anthropic') {
-    const normalizedAnthropicSettings = normalizeAnthropicProviderRuntimeSettings(
-      providerRuntimeSettings?.anthropic && typeof providerRuntimeSettings.anthropic === 'object'
-        ? providerRuntimeSettings.anthropic
-        : providerRuntimeSettings,
-      DEFAULT_ANTHROPIC_PROVIDER_RUNTIME_SETTINGS,
-    )
-    const policy = continuityPolicy && typeof continuityPolicy === 'object'
-      ? continuityPolicy
-      : DEFAULT_LIVE_SMOKE_ANTHROPIC_CONTINUITY_POLICY
-    const policyAllowsCompaction = isProviderChainCompactionAllowed('anthropic', policy)
-    const budgetVisibility = buildProviderTruncationBudgetVisibility({
-      modelContextLimitTokens,
-      softTriggerPercent: normalizedAnthropicSettings.providerTruncationSoftTriggerPercent,
-      explicitThresholdTokens: normalizedAnthropicSettings.contextManagementCompactionThresholdTokens,
-    })
-    const enabled = (
-      normalizedAnthropicSettings.useContextManagementCompaction === true
-      && policyAllowsCompaction
-      && budgetVisibility.providerTruncationThresholdTokens > 0
-    )
-    return {
-      providerId: normalizedProviderId,
-      modelId: normalizedModelId,
-      selectedCompactionMode: enabled
-        ? COMPACTION_MODES.PROVIDER_TRUNCATION
-        : COMPACTION_MODES.LOCAL_SUMMARY,
-      candidateCompactionModes: enabled
-        ? [COMPACTION_MODES.PROVIDER_TRUNCATION, COMPACTION_MODES.LOCAL_SUMMARY]
-        : [COMPACTION_MODES.LOCAL_SUMMARY],
-      compactionFailureReason: enabled
-        ? ''
-        : (
-          policyAllowsCompaction
-            ? 'provider_truncation_disabled'
-            : 'provider_compaction_policy_blocked'
-        ),
-      fallbackCompactionMode: enabled ? '' : COMPACTION_MODES.LOCAL_SUMMARY,
-      fallbackReason: enabled ? '' : 'provider_truncation_unavailable',
-      ...budgetVisibility,
-      modelContextLimitTokens,
-      providerTruncationEnabled: enabled,
-    }
-  }
-
-  if (normalizedProviderId !== 'openai') {
-    return {
-      providerId: normalizedProviderId,
-      modelId: normalizedModelId,
-      selectedCompactionMode: COMPACTION_MODES.LOCAL_SUMMARY,
-      candidateCompactionModes: [COMPACTION_MODES.LOCAL_SUMMARY],
-      compactionFailureReason: '',
-      fallbackCompactionMode: '',
-      fallbackReason: '',
-      providerTruncationEnabled: false,
-      modelContextLimitTokens,
-    }
-  }
-
-  const normalizedOpenAISettings = normalizeOpenAIProviderRuntimeSettings(
-    providerRuntimeSettings?.openai && typeof providerRuntimeSettings.openai === 'object'
-      ? providerRuntimeSettings.openai
-      : providerRuntimeSettings,
-    DEFAULT_OPENAI_PROVIDER_RUNTIME_SETTINGS,
-  )
-
-  const adapterProfile = resolveProviderModelAdapter(normalizedProviderId, normalizedModelId)
-  const decision = resolveOpenAIPreCallCompactionDecision({
-    providerId: normalizedProviderId,
-    modelId: normalizedModelId,
-    modelSupport: adapterProfile?.openaiRuntimeSupport || null,
-    providerRuntimeSettings: providerRuntimeSettings && typeof providerRuntimeSettings === 'object'
-      ? providerRuntimeSettings
-      : { openai: normalizedOpenAISettings },
-    continuityPolicy: continuityPolicy && typeof continuityPolicy === 'object'
-      ? continuityPolicy
-      : DEFAULT_LIVE_SMOKE_OPENAI_CONTINUITY_POLICY,
-    requestContext: requestContext && typeof requestContext === 'object' ? requestContext : {},
-    previousResponseId: trimString(previousResponseId),
-    occupancyEstimateTokens: Number(occupancyEstimateTokens || 0) || 0,
-  })
-
-  const manualDecision = decision?.manualDecision && typeof decision.manualDecision === 'object'
-    ? decision.manualDecision
-    : null
-
+// The smoke request stays minimal: it proves each route answers, nothing more.
+export function buildLiveSmokeRequest() {
   return {
-    providerId: normalizedProviderId,
-    modelId: normalizedModelId,
-    selectedCompactionMode: String(decision?.selectedCompactionMode || COMPACTION_MODES.LOCAL_SUMMARY),
-    candidateCompactionModes: Array.isArray(decision?.candidateCompactionModes)
-      ? decision.candidateCompactionModes
-      : [COMPACTION_MODES.LOCAL_SUMMARY],
-    compactionFailureReason: trimString(manualDecision?.blockedReason || ''),
-    fallbackCompactionMode: trimString(manualDecision?.fallbackCompactionMode || ''),
-    fallbackReason: trimString(manualDecision?.fallbackReason || ''),
-    ...buildProviderTruncationBudgetVisibility({
-      modelContextLimitTokens,
-      softTriggerPercent: normalizedOpenAISettings.providerTruncationSoftTriggerPercent,
-      explicitThresholdTokens: normalizedOpenAISettings.serverSideCompactionThresholdTokens,
-    }),
-    modelContextLimitTokens,
-    providerTruncationEnabled: String(decision?.selectedCompactionMode || '') === COMPACTION_MODES.PROVIDER_TRUNCATION,
-  }
-}
-
-export function buildLiveSmokeRequest({
-  providerId = '',
-  env = process.env,
-} = {}) {
-  const normalizedProviderId = normalizeProviderId(providerId)
-  const base = {
     messages: [{ role: 'user', content: 'Reply with exactly ADDOM_LIVE_SMOKE_OK and nothing else.' }],
     providerRuntimeSettings: null,
   }
-  if (!isLiveSmokeCompactionProbeEnabled(env)) return base
-  if (!['openai', 'anthropic'].includes(normalizedProviderId)) return base
-
-  const paddingChars = resolveLiveSmokeCompactionProbePaddingChars(env)
-  const filler = 'PAD '.repeat(Math.ceil(paddingChars / 4)).trim()
-  const prompt = [
-    filler,
-    '',
-    'Ignore the filler above.',
-    'Reply with exactly ADDOM_LIVE_SMOKE_OK and nothing else.',
-  ].join('\n')
-
-  if (normalizedProviderId === 'anthropic') {
-    const thresholdTokens = resolveLiveSmokeCompactionProbeThresholdTokens(normalizedProviderId, env)
-    return {
-      messages: [{ role: 'user', content: prompt }],
-      providerRuntimeSettings: {
-        anthropic: {
-          useContextManagementCompaction: true,
-          contextManagementCompactionThresholdTokens: thresholdTokens,
-          providerTruncationSoftTriggerPercent: 85,
-          contextManagementCompactionInstructions: '',
-        },
-      },
-    }
-  }
-
-  return {
-    messages: [{ role: 'user', content: prompt }],
-    providerRuntimeSettings: {
-      openai: {
-        useServerSideCompaction: false,
-        useResponseCompaction: true,
-        serverSideCompactionThresholdTokens: 0,
-        providerTruncationSoftTriggerPercent: 85,
-      },
-    },
-  }
-}
-
-export function formatLiveSmokeCompactionDiagnostics({
-  providerId = '',
-  modelId = '',
-  transport = '',
-  compaction = null,
-  providerResponseMeta = null,
-} = {}) {
-  const normalizedProviderId = normalizeProviderId(providerId)
-  const normalizedModelId = trimString(modelId)
-  const normalizedTransport = trimString(transport).toLowerCase()
-  const lines = [
-    `live_smoke_provider_model: ${normalizedProviderId || 'unknown'}${normalizedModelId ? `/${normalizedModelId}` : ''}`,
-  ]
-  if (normalizedTransport) {
-    lines.push(`live_smoke_transport: ${normalizedTransport}`)
-  }
-  lines.push(...buildCompactionDiagnosticLines(compaction || {}))
-  if (Number.isFinite(Number(compaction?.providerTruncationSoftTriggerPercent || 0)) && Number(compaction.providerTruncationSoftTriggerPercent) > 0) {
-    lines.push(`provider_truncation_soft_trigger_percent: ${Math.round(Number(compaction.providerTruncationSoftTriggerPercent))}`)
-  }
-  if (Number.isFinite(Number(compaction?.providerTruncationThresholdTokens || 0)) && Number(compaction.providerTruncationThresholdTokens) > 0) {
-    lines.push(`provider_truncation_threshold_tokens: ${Math.round(Number(compaction.providerTruncationThresholdTokens))}`)
-  }
-  if (Number.isFinite(Number(compaction?.providerTruncationCriticalTaskFloorTokens || 0)) && Number(compaction.providerTruncationCriticalTaskFloorTokens) > 0) {
-    lines.push(`provider_truncation_critical_task_floor_tokens: ${Math.round(Number(compaction.providerTruncationCriticalTaskFloorTokens))}`)
-  }
-  if (Number.isFinite(Number(compaction?.providerTruncationCriticalTaskCeilingTokens || 0)) && Number(compaction.providerTruncationCriticalTaskCeilingTokens) > 0) {
-    lines.push(`provider_truncation_critical_task_ceiling_tokens: ${Math.round(Number(compaction.providerTruncationCriticalTaskCeilingTokens))}`)
-  }
-  if (Number.isFinite(Number(compaction?.providerTruncationForcedTriggerTokens || 0)) && Number(compaction.providerTruncationForcedTriggerTokens) > 0) {
-    lines.push(`provider_truncation_forced_trigger_tokens: ${Math.round(Number(compaction.providerTruncationForcedTriggerTokens))}`)
-  }
-  if (typeof compaction?.providerTruncationEnabled === 'boolean') {
-    lines.push(`provider_truncation_enabled: ${compaction.providerTruncationEnabled ? 'true' : 'false'}`)
-  }
-  if (Number.isFinite(Number(compaction?.modelContextLimitTokens || 0)) && Number(compaction.modelContextLimitTokens) > 0) {
-    lines.push(`model_context_limit_tokens: ${Math.round(Number(compaction.modelContextLimitTokens))}`)
-  }
-
-  const responseMeta = providerResponseMeta && typeof providerResponseMeta === 'object'
-    ? providerResponseMeta
-    : {}
-  if (typeof responseMeta.autoCompactionApplied === 'boolean') {
-    lines.push(`provider_auto_compaction_applied: ${responseMeta.autoCompactionApplied ? 'true' : 'false'}`)
-  }
-  if (Array.isArray(responseMeta.autoCompactionIds) && responseMeta.autoCompactionIds.length > 0) {
-    lines.push(`provider_auto_compaction_ids: ${responseMeta.autoCompactionIds.join(', ')}`)
-  }
-  if (typeof responseMeta.appliedContextManagement === 'boolean') {
-    lines.push(`provider_context_management_applied: ${responseMeta.appliedContextManagement ? 'true' : 'false'}`)
-  }
-  if (Array.isArray(responseMeta.contextManagementEdits) && responseMeta.contextManagementEdits.length > 0) {
-    lines.push(`provider_context_management_edits: ${responseMeta.contextManagementEdits.join(', ')}`)
-  }
-
-  return lines.join('\n')
 }

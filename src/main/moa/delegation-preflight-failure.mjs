@@ -1,5 +1,6 @@
 export function handleDelegationPreflightFailure({
   preflight,
+  requestedTaskCount = preflight?.tasks?.length || 0,
   delegationId,
   activeThreadId,
   activeTurnId,
@@ -16,13 +17,22 @@ export function handleDelegationPreflightFailure({
     stepId,
     policy: moaPolicy,
     tasks: preflight.tasks,
+    requestedTaskCount,
+    plannedTaskCount: 0,
+    admittedTaskCount: 0,
+    executedTaskCount: 0,
     errors: preflight.errors,
     status: 'preflight_failed',
   })
+  envelope.taskCount = requestedTaskCount
 
   emitMoaEvent('moa:delegation-start', {
     delegationId: envelope.delegationId,
     taskCount: envelope.taskCount,
+    requestedTaskCount,
+    plannedTaskCount: 0,
+    admittedTaskCount: 0,
+    executedTaskCount: 0,
     agentSummary: envelope.agents.map((agent) => ({
       taskId: agent.taskId,
       role: agent.role,
@@ -39,6 +49,10 @@ export function handleDelegationPreflightFailure({
     delegationId: envelope.delegationId,
     status: 'preflight_failed',
     taskCount: envelope.taskCount,
+    requestedTaskCount,
+    plannedTaskCount: 0,
+    admittedTaskCount: 0,
+    executedTaskCount: 0,
     summary: envelope.summary,
     usage: envelope.usage,
     results: envelope.agents,
@@ -53,4 +67,3 @@ export function handleDelegationPreflightFailure({
 
   return envelope
 }
-

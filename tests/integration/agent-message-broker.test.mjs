@@ -67,7 +67,7 @@ test('message broker durably records both sides and routes a child result only t
       toNodeId: 'agent_root',
       text: 'Child result for the direct parent.',
     }), {
-      delivered: true,
+      persisted: true, delivered: false, consumed: false, deliveryState: 'persisted',
       messageId: 'message_01',
     })
 
@@ -115,7 +115,7 @@ test('message broker accepts multiline TAB/LF/CR prose and rejects other control
       toNodeId: 'agent_root',
       text: multiline,
     }), {
-      delivered: true,
+      persisted: true, delivered: false, consumed: false, deliveryState: 'persisted',
       messageId: 'message_multiline_1',
     })
     const text = repository.getRunGraph('run_01').transcript

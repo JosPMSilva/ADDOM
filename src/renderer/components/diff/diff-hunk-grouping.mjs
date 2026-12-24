@@ -3,12 +3,6 @@ export const DIFF_HUNK_BACKGROUND = Object.freeze({
   removed: 'bg-danger-bg/55',
 })
 
-/** Continuous left-edge rail for a consecutive add/remove hunk. */
-export const DIFF_HUNK_RAIL = Object.freeze({
-  added: 'border-l-2 border-success',
-  removed: 'border-l-2 border-danger',
-})
-
 /** Thin middle grid track for per-line change rails (when no hunk rail). */
 export const DIFF_LINE_RAIL_TRACK = '0.125rem'
 

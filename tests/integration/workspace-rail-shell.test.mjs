@@ -168,6 +168,15 @@ test('mounted close focus return cancels stale frames on reopen and focuses once
     frames.clear()
     closeFrame()
     assert.equal(focusCalls, 1)
+
+    // Closed with its shortcut while the user writes: the composer keeps the focus.
+    await React.act(async () => root.render(React.createElement(Probe, { open: true })))
+    await React.act(async () => root.render(React.createElement(Probe, { open: false })))
+    const focused = Object.getOwnPropertyDescriptor(host.documentValue, 'activeElement')
+    Object.defineProperty(host.documentValue, 'activeElement', { configurable: true, writable: true, value: { closest: () => null } })
+    frames.values().next().value()
+    if (focused) Object.defineProperty(host.documentValue, 'activeElement', focused)
+    assert.equal(focusCalls, 1)
     await React.act(async () => root.unmount())
   } finally {
     globalThis.window = previousWindow
@@ -406,13 +415,22 @@ test('keyboard commands use physical direction, exact bounds, reset, and close',
   assert.equal(WORKSPACE_RAIL_KEYBOARD_STEP, 16)
   assert.deepEqual(resolveWorkspaceRailKeyboardCommand('ArrowLeft', 336), { handled: true, open: true, width: 320 })
   assert.deepEqual(resolveWorkspaceRailKeyboardCommand('ArrowRight', 512), { handled: true, open: true, width: 520 })
-  assert.deepEqual(resolveWorkspaceRailKeyboardCommand('Home', 480), { handled: true, open: true, width: 336 })
+  assert.deepEqual(resolveWorkspaceRailKeyboardCommand('Home', 480), { handled: true, open: true, width: 288 })
   assert.deepEqual(resolveWorkspaceRailKeyboardCommand('Escape', 480), { handled: true, open: false, width: 480 })
 })
 
 test('shell is Chat-gated and renders desktop separator plus narrow modal overlay contract', () => {
-  const hidden = renderToStaticMarkup(React.createElement(WorkspaceRailShell, { enabled: false }))
-  assert.equal(hidden, '')
+  // Off the Chat page the same rail stays mounted, only hidden, so the tree keeps its state.
+  const hidden = renderToStaticMarkup(React.createElement(WorkspaceRailShell, {
+    enabled: false,
+    open: true,
+    width: 336,
+    narrow: false,
+    children: React.createElement('div', null, 'Tree'),
+  }))
+  assert.match(hidden, /^<aside hidden=""/)
+  assert.match(hidden, /data-ui="workspace-rail-shell"/)
+  assert.match(hidden, />Tree</)
 
   const html = renderToStaticMarkup(React.createElement(WorkspaceRailShell, {
     enabled: true,
@@ -424,6 +442,8 @@ test('shell is Chat-gated and renders desktop separator plus narrow modal overla
   assert.match(html, /data-ui="workspace-rail-shell"/)
   assert.match(html, /data-layout="in-flow"/)
   assert.match(html, /role="separator"/)
+  // The rail clips, so its resize handle stands beside it, with a grab zone wider than its line.
+  assert.match(html, /<\/aside><div[^>]*><button[^>]*role="separator"[^>]*before:w-\[8px\]/)
   assert.match(html, /aria-orientation="vertical"/)
   assert.match(html, /aria-valuemin="220"/)
   assert.match(html, /aria-valuemax="520"/)
@@ -453,7 +473,37 @@ test('shell is Chat-gated and renders desktop separator plus narrow modal overla
     narrow: true,
     children: React.createElement('div', null, 'Activity monitor'),
   }))
-  assert.match(narrowClosed, /data-ui="workspace-rail-activity-monitor"/)
-  assert.match(narrowClosed, /hidden=""/)
-  assert.doesNotMatch(narrowClosed, /data-ui="workspace-rail-overlay"/)
+  assert.match(narrowClosed, /<div class="hidden" data-ui="workspace-rail-overlay"><aside/)
+  assert.match(narrowClosed, /Activity monitor/)
+  assert.doesNotMatch(narrowClosed, /data-ui="workspace-rail-scrim"/)
+})
+
+test('on a narrow window the rail keeps one element tree when it closes or leaves the Chat page', () => {
+  // React keeps a subtree mounted only while every element above it keeps its type, so the chain
+  // of elements around the tree must not change between these states.
+  const ancestors = (props) => {
+    const html = renderToStaticMarkup(React.createElement(WorkspaceRailShell, {
+      width: 336, narrow: true, children: React.createElement('section', null, 'Tree'), ...props,
+    }))
+    const stack = []
+    for (const [, closing, tag, selfClosing] of html.slice(0, html.indexOf('<section')).matchAll(/<(\/?)([a-z]+)[^>]*?(\/?)>/g)) {
+      if (closing) stack.pop()
+      else if (!selfClosing && !['input', 'img', 'br'].includes(tag)) stack.push(tag)
+    }
+    return stack.join('>')
+  }
+  const shown = ancestors({ enabled: true, open: true })
+  assert.equal(shown, 'div>aside>div')
+  for (const props of [{ enabled: false, open: true }, { enabled: true, open: false }, { enabled: false, open: false }]) {
+    assert.equal(ancestors(props), shown, JSON.stringify(props))
+  }
+})
+
+test('off the Chat page the tree keeps running hidden, and the open thread is not in the foreground', async () => {
+  const { readFileSync } = await import('node:fs')
+  const rail = readFileSync('src/renderer/components/workspace/WorkspaceRail.jsx', 'utf8')
+  const tree = readFileSync('src/renderer/components/workspace/WorkspaceProjectTree.jsx', 'utf8')
+  assert.match(rail, /<WorkspaceProjectTree[\s\S]{0,200}visible=\{enabled\}/)
+  assert.doesNotMatch(rail, /<WorkspaceProjectTree[\s\S]{0,200}enabled=\{enabled\}/)
+  assert.match(tree, /foregroundThreadId: visible \? activeThreadId : ''/)
 })

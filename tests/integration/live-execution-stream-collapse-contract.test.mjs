@@ -8,15 +8,14 @@ const source = fs.readFileSync(
   'utf8',
 )
 
-test('LiveExecutionStreamBlock collapses on final answer start and respects manual override', () => {
+test('LiveExecutionStreamBlock follows running state until the turn ends and respects manual override', () => {
   assert.match(
     source,
-    /if \(isLiveTurn\) \{\s*if \(!userToggled\) \{\s*setExpanded\(true\)\s*\}\s*return\s*\}/s,
+    /if \(!userToggled\) setExpanded\(isLiveTurn\)/s,
   )
   assert.doesNotMatch(
     source,
     /if \(isLiveTurn\) \{\s*setExpanded\(true\)\s*setUserToggled\(false\)\s*return\s*\}/s,
   )
-  assert.match(source, /if \(!wasStarted && finalAnswerStarted && !userToggled\) \{\s*setExpanded\(false\)/s)
-  assert.doesNotMatch(source, /if \(wasLive && !isLiveTurn\) \{\s*setExpanded\(false\)/s)
+  assert.doesNotMatch(source, /if \(!wasStarted && finalAnswerStarted/)
 })

@@ -8,12 +8,10 @@ import {
   updateAgentRunPresentation,
 } from '../../src/renderer/store/agents/agent-run-reducer.mjs'
 import {
-  selectActiveAgentRunIds,
   selectAgentDescendantSummary,
-  selectParentStreamAgentReferences,
-  selectSelectedAgentConversation,
-  selectVisibleAgentRows,
+  selectThreadSelectedAgentRoute,
 } from '../../src/renderer/store/agents/agent-run-selectors.mjs'
+import { scopeKey } from '../../src/renderer/store/agents/agent-run-normalizers.mjs'
 import { createAgentEventBatcher } from '../../src/renderer/store/agents/agent-run-event-batcher.mjs'
 
 function node(id, parentNodeId, depth, status = 'completed') {
@@ -62,7 +60,7 @@ function makeSnapshot() {
   }
 }
 
-test('normalized renderer graph restores deterministic expansion and selection for 100 nodes', () => {
+test('normalized renderer graph restores selection and descendant summary for 100 nodes', () => {
   const snapshot = makeSnapshot()
   let state = hydrateAgentRunSnapshot(createAgentRunState(), snapshot)
   state = updateAgentRunPresentation(state, {
@@ -72,10 +70,6 @@ test('normalized renderer graph restores deterministic expansion and selection f
     selectedNodeId: 'node_3',
     returnAnchor: { messageId: 'message_01', offset: 24 },
   })
-  const visibleBefore = selectVisibleAgentRows(state, {
-    threadId: 'thread_01',
-    runId: 'run_100',
-  })
   const summaryBefore = selectAgentDescendantSummary(state, 'run_100', 'node_0')
   const serializedPresentation = JSON.parse(JSON.stringify(state.presentationByScope))
 
@@ -84,43 +78,13 @@ test('normalized renderer graph restores deterministic expansion and selection f
     ...reloaded,
     presentationByScope: serializedPresentation,
   }
-  const visibleAfter = selectVisibleAgentRows(reloaded, {
-    threadId: 'thread_01',
-    runId: 'run_100',
-  })
   const summaryAfter = selectAgentDescendantSummary(reloaded, 'run_100', 'node_0')
 
-  assert.deepEqual(visibleAfter, visibleBefore)
   assert.deepEqual(summaryAfter, summaryBefore)
-  assert.deepEqual(visibleAfter.map((row) => row.nodeId), [
-    'node_0',
-    'node_1',
-    'node_2',
-    'node_3',
-  ])
-  assert.equal(selectSelectedAgentConversation(reloaded, 'thread_01', 'run_100').node.id, 'node_3')
+  assert.deepEqual(reloaded.presentationByScope, state.presentationByScope)
+  assert.equal(selectThreadSelectedAgentRoute(reloaded, 'thread_01').nodeId, 'node_3')
   assert.equal(summaryAfter.total, 99)
   assert.equal(summaryAfter.completed, 99)
-})
-
-test('parent references remain direct-child only and transcript data stays node-scoped', () => {
-  let state = hydrateAgentRunSnapshot(createAgentRunState(), makeSnapshot())
-  state = {
-    ...state,
-    transcriptByNode: {
-      'run_100:node_1': {
-        summaryHydrated: true,
-        itemIds: ['segment_1'],
-        itemsById: {
-          segment_1: { id: 'segment_1', content: 'Private child transcript' },
-        },
-      },
-    },
-  }
-
-  const references = selectParentStreamAgentReferences(state, 'run_100', 'node_0')
-  assert.deepEqual(references.map((row) => row.id), ['node_1'])
-  assert.equal(JSON.stringify(references).includes('Private child transcript'), false)
 })
 
 test('event batches deduplicate IDs, detect gaps, and never apply later events across a gap', () => {
@@ -156,20 +120,28 @@ test('event batches deduplicate IDs, detect gaps, and never apply later events a
   assert.deepEqual(state.pendingEventsByRun.run_100.map((event) => event.eventId), ['event_13'])
 })
 
-test('event batcher collapses a burst into one store update', async () => {
+test('event batcher collapses a burst into one store update on a timer window, not a microtask', async () => {
   const batches = []
+  const timers = []
   const batcher = createAgentEventBatcher({
     applyBatch(events) {
       batches.push(events)
     },
+    setTimer: (callback, ms) => { timers.push({ callback, ms }); return timers.length },
+    clearTimer: () => {},
   })
   for (let index = 0; index < 100; index += 1) {
     batcher.push({ eventId: `event_${index}` })
   }
   await new Promise((resolve) => queueMicrotask(resolve))
+  assert.equal(batches.length, 0, 'a microtask does not flush the burst')
+  assert.equal(timers.length, 1)
+  assert.ok(timers[0].ms >= 32 && timers[0].ms <= 50)
+  timers[0].callback()
 
   assert.equal(batches.length, 1)
   assert.equal(batches[0].length, 100)
+  assert.deepEqual(batches[0].slice(0, 2).map((event) => event.eventId), ['event_0', 'event_1'])
 })
 
 test('normalized store isolates simultaneous active roots from different projects', () => {
@@ -196,14 +168,8 @@ test('normalized store isolates simultaneous active roots from different project
   let state = hydrateAgentRunSnapshot(createAgentRunState(), first)
   state = hydrateAgentRunSnapshot(state, second)
 
-  assert.deepEqual(
-    selectActiveAgentRunIds(state, 'project_01', 'thread_01'),
-    ['run_100'],
-  )
-  assert.deepEqual(
-    selectActiveAgentRunIds(state, 'project_other', 'thread_other'),
-    ['run_other'],
-  )
+  assert.deepEqual(state.activeRunIdsByScope[scopeKey('project_01', 'thread_01')], ['run_100'])
+  assert.deepEqual(state.activeRunIdsByScope[scopeKey('project_other', 'thread_other')], ['run_other'])
   assert.equal(state.nodesById.node_0.runId, 'run_100')
   assert.equal(state.nodesById.other_root.runId, 'run_other')
 })

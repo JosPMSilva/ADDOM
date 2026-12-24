@@ -1,3 +1,6 @@
+import { resolveRegistryModel } from '../../common/api-clients/model-registry.mjs'
+import { isCatalogEffortProvider, listCatalogEffortValues } from '../../common/api-clients/catalog-reasoning-effort.mjs'
+
 const MAX_PROVIDER_ID_CHARS = 64
 const MAX_MODEL_ID_CHARS = 180
 const MAX_FILE_PATH_CHARS = 512
@@ -140,3 +143,31 @@ export const INLINE_COMPLETION_LIMITS = Object.freeze({
   MAX_SUFFIX_CHARS,
   MAX_INSERT_CHARS,
 })
+
+// Inline completions have a small output budget, and thinking would spend it before any completion
+// text. On catalog effort routes they use the lowest effort the selected model offers: none, else
+// minimal, else low. A model with no effort values keeps its default (DeepSeek keeps thinking off).
+// Other routes keep OpenAI's runtime settings as before, but not OpenAI's effort: catalog routes
+// read that field, and it is not their choice.
+const INLINE_COMPLETION_EFFORT_ORDER = Object.freeze(['none', 'minimal', 'low'])
+
+function withoutOpenAIEffort(openai) {
+  if (!openai || typeof openai !== 'object') return openai
+  const rest = { ...openai }
+  delete rest.reasoningEffort
+  return rest
+}
+
+export function resolveInlineCompletionRuntimeSettings(providerId = '', providerRuntimeSettings = {}, modelId = '') {
+  const provider = String(providerId || '').trim().toLowerCase()
+  if (provider === 'openai') return providerRuntimeSettings?.openai
+  const base = provider === 'deepseek'
+    ? { ...(providerRuntimeSettings?.deepseek || {}) }
+    : withoutOpenAIEffort(providerRuntimeSettings?.openai)
+  if (!isCatalogEffortProvider(provider)) return base
+  const registryModel = resolveRegistryModel(provider, String(modelId || '').trim())?.model || null
+  const offered = listCatalogEffortValues(provider, registryModel)
+  const lowest = INLINE_COMPLETION_EFFORT_ORDER.find((effort) => offered.includes(effort))
+  if (lowest) return { ...(base || {}), reasoningEffort: lowest }
+  return provider === 'deepseek' ? { ...base, reasoningEffort: 'none' } : base
+}

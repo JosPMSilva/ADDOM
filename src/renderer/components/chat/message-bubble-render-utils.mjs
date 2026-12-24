@@ -1,13 +1,15 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { MemoProseMarkdown as MemoLazyProseMarkdown } from '../markdown/LazyMarkdownRenderer.jsx'
-import { sanitizePreviewHref } from '../editor/editor-markdown-preview-utils.mjs'
+import { prepareMarkdownMath, splitMarkdownMath, topLevelParagraphBounds } from '../../../common/chat/markdown-math.mjs'
 const MARKDOWN_HEADING_RE = /(^|\n)\s{0,3}#{1,6}\s+\S/m
+// A heading can also be a line of text underlined with `===` or `---`.
+const MARKDOWN_SETEXT_HEADING_RE = /(?:^|\n) {0,3}\S[^\n]*\n {0,3}(?:=+|-+)[ \t]*(?=\n|$)/
 const MARKDOWN_LIST_RE = /(^|\n)\s{0,3}(?:[-*+]\s+\S|\d+\.\s+\S)/m
 const MARKDOWN_BLOCKQUOTE_RE = /(^|\n)\s{0,3}>\s+\S/m
 const MARKDOWN_FENCE_RE = /(^|\n)\s*(```|~~~)/
 const MARKDOWN_LINK_RE = /!?\[[^\]]+\]\([^)]+\)/
 const MARKDOWN_INLINE_CODE_RE = /`[^`\n]+`/
-const MARKDOWN_EMPHASIS_RE = /(?:^|[^\w\\])(?:\*\*[^*\n]+?\*\*|__[^_\n]+?__)(?=$|[^\w])/
+const MARKDOWN_EMPHASIS_RE = /(?:^|[^\w\\])(?:\*\*[^*\n]+?\*\*|__[^_\n]+?__|\*[^\s*](?:[^*\n]*[^\s*])?\*|_[^\s_](?:[^_\n]*[^\s_])?_)(?=$|[^\w])/
 const MARKDOWN_TABLE_DIVIDER_LINE_RE = /^\s*\|?(?:\s*:?-{3,}:?\s*\|)+(?:\s*:?-{3,}:?\s*)\|?\s*$/
 const STREAMED_PROSE_SENTENCE_STARTERS_RE = /([a-z0-9])((?:Now|Next|Then|Finally|Perfect|Excellent|Great|Good|Okay|Let me|I['’]ll|I will)\b)/g
 
@@ -29,114 +31,13 @@ function containsMarkdownTable(text = '') {
   return false
 }
 
-function parseJsonObjectFromText(text) {
-  const trimmed = String(text || '').trim()
-  const fenceMatch = trimmed.match(/```(?:json)?\s*\n?([\s\S]*?)\n?```/)
-  const candidate = fenceMatch ? fenceMatch[1].trim() : trimmed
-  if (!candidate.startsWith('{') || !candidate.endsWith('}')) return null
-  try {
-    return JSON.parse(candidate)
-  } catch {
-    return null
-  }
-}
-
-export function tryParseDispatchJson(text) {
-  const parsed = parseJsonObjectFromText(text)
-  if (
-    parsed
-    && typeof parsed === 'object'
-    && Array.isArray(parsed.tasks)
-    && parsed.tasks.length > 0
-    && parsed.tasks[0]?.instruction
-  ) {
-    return parsed
-  }
-  return null
-}
-
-export function tryParseCouncilJson(text) {
-  const parsed = parseJsonObjectFromText(text)
-  if (parsed && typeof parsed === 'object' && Array.isArray(parsed.memberOutputs) && parsed.memberOutputs.length > 0) {
-    return parsed
-  }
-  return null
-}
-
-export function tryParseReviewJson(text) {
-  const parsed = parseJsonObjectFromText(text)
-  if (
-    parsed
-    && typeof parsed === 'object'
-    && Array.isArray(parsed.steps)
-    && parsed.steps.length > 0
-    && parsed.steps[0]?.roleName
-    && parsed.steps[0]?.output !== undefined
-  ) {
-    return parsed
-  }
-  return null
-}
-
-export function sanitizeHref(href) {
-  return sanitizePreviewHref(href)
-}
-
+// Chat prose keeps single line breaks; the editor preview stays plain CommonMark.
 export const MemoProseMarkdown = React.memo(
   function ProseMarkdown(props) {
-    return React.createElement(MemoLazyProseMarkdown, props)
+    return React.createElement(MemoLazyProseMarkdown, { softLineBreaks: true, ...props })
   },
   (prev, next) => prev.text === next.text,
 )
-
-export function useStreamingRenderText(text, { enabled = false, intervalMs = 40 } = {}) {
-  const [renderText, setRenderText] = useState(String(text ?? ''))
-  const lastFlushAtRef = React.useRef(0)
-  const timerRef = React.useRef(null)
-
-  useEffect(() => {
-    const nextText = String(text ?? '')
-    if (!enabled) {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
-      lastFlushAtRef.current = 0
-      setRenderText(nextText)
-      return undefined
-    }
-
-    if (nextText === renderText) return undefined
-
-    const nowTs = Date.now()
-    const elapsed = nowTs - (lastFlushAtRef.current || 0)
-    if (!lastFlushAtRef.current || elapsed >= intervalMs) {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
-      lastFlushAtRef.current = nowTs
-      setRenderText(nextText)
-      return undefined
-    }
-
-    if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null
-      lastFlushAtRef.current = Date.now()
-      setRenderText(String(text ?? ''))
-    }, Math.max(0, intervalMs - elapsed))
-
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
-    }
-  }, [text, enabled, intervalMs, renderText])
-
-  return enabled ? renderText : String(text ?? '')
-}
 
 export function ensureUniqueSegmentIds(segments = [], seed = 1, existingIds = new Set()) {
   const source = Array.isArray(segments) ? segments : []
@@ -201,6 +102,7 @@ export function messageTextNeedsMarkdownRuntime(text = '') {
   if (
     MARKDOWN_FENCE_RE.test(value)
     || MARKDOWN_HEADING_RE.test(value)
+    || MARKDOWN_SETEXT_HEADING_RE.test(value)
     || MARKDOWN_LIST_RE.test(value)
     || MARKDOWN_BLOCKQUOTE_RE.test(value)
     || MARKDOWN_LINK_RE.test(value)
@@ -209,19 +111,42 @@ export function messageTextNeedsMarkdownRuntime(text = '') {
   ) {
     return true
   }
-  return containsMarkdownTable(value)
+  return containsMarkdownTable(value) || prepareMarkdownMath(value).hasMath
 }
 
+// Formulas stand in as private-use tokens while paragraphs are repaired, so the repair never
+// rewrites one or joins the next paragraph onto a display block's closing `$$`.
+const MATH_TOKEN_RE = /(\d+)/g
+// Only two paragraphs can be one paragraph cut mid-stream, and the Markdown structure decides, not
+// the look of a line: a table (also without outer pipes), a list item with its continuation lines,
+// a heading (also `===` underlined), a quote, code or a rule is another block. Joining there put
+// the next paragraph inside it, or into a table cell past the last column, where it disappeared.
 export function normalizeAssistantDisplayProse(text = '') {
-  const paragraphs = String(text ?? '').replace(/\r\n?/g, '\n').split('\n\n')
+  const formulas = []
+  const source = splitMarkdownMath(String(text ?? '').replace(/\r\n?/g, '\n'))
+    .map((piece) => (piece.math ? `${formulas.push(piece.text) - 1}` : piece.text))
+    .join('')
+  const paragraphs = source.split('\n\n')
+  const bounds = paragraphs.length > 1 ? topLevelParagraphBounds(source) : null
   const joined = []
+  let offset = 0
+  let leftEnd = 0
   for (const paragraph of paragraphs) {
+    const start = offset
+    offset += paragraph.length + 2
     if (joined.length === 0) {
       joined.push(paragraph)
+      leftEnd = start + paragraph.trimEnd().length
       continue
     }
     const right = paragraph.trimStart()
+    // A blank chunk (a reply that opens with an empty line) is no block; joining only drops it.
+    const bothParagraphs = !joined[joined.length - 1].trim()
+      || (bounds.ends.has(leftEnd) && bounds.starts.has(start + paragraph.length - right.length))
+    leftEnd = start + paragraph.trimEnd().length
     const isMarkdownBlock = /^(?:[-*+]\s|\d+\.\s|#{1,6}\s|```|>\s)/.test(right)
+      || right.startsWith('') || joined[joined.length - 1].trimEnd().endsWith('')
+      || !bothParagraphs
     if (!isMarkdownBlock && /^[`"'([]?[A-Za-z0-9]/.test(right)) {
       const left = joined[joined.length - 1].trimEnd()
       const needsSpace = left.length > 0 && right.length > 0 && !/\s$/.test(left)
@@ -234,13 +159,15 @@ export function normalizeAssistantDisplayProse(text = '') {
     .replace(/([.!?])([A-Z][a-z]+)/g, '$1 $2')
     .replace(/(:)([A-Z][a-z]+)/g, '$1 $2')
     .replace(STREAMED_PROSE_SENTENCE_STARTERS_RE, '$1 $2')
+    .replace(MATH_TOKEN_RE, (_, index) => formulas[Number(index)])
 }
 
 export function renderPlainProseText(text = '', {
   keyPrefix = 'plain-prose',
   className = 'whitespace-pre-wrap break-words text-chat-text',
+  keepParagraphs = false,
 } = {}) {
-  const value = normalizeAssistantDisplayProse(text)
+  const value = keepParagraphs ? String(text ?? '').replace(/\r\n?/g, '\n') : normalizeAssistantDisplayProse(text)
   if (!value.trim()) return null
   const paragraphs = value
     .split(/\n{2,}/)
@@ -432,30 +359,6 @@ function isMarkdownDefinitionPairTable({
   return nameIndex >= 0 && reasonIndex >= 0 && nameIndex !== reasonIndex
 }
 
-function shouldRenderMarkdownTableAsRecordList({
-  columnCount = 0,
-  indexes = {},
-  rows = [],
-  headerLabels = [],
-} = {}) {
-  if (isMarkdownSourceLogTable(columnCount, indexes)) return false
-  if (isMarkdownReferenceTable({ columnCount, indexes, rows })) return false
-  if (isMarkdownDefinitionPairTable({ columnCount, indexes, headerLabels })) return false
-  if (!Array.isArray(rows) || rows.length === 0) return false
-
-  const cellEntries = rows.flatMap((row) => Array.isArray(row?.cells) ? row.cells : [])
-  if (cellEntries.length === 0) return false
-
-  const maxCellLength = Math.max(...cellEntries.map((cell) => String(cell?.text || '').trim().length), 0)
-  const verboseCellCount = cellEntries.filter((cell) => String(cell?.text || '').trim().length >= 72).length
-  const richCellCount = cellEntries.filter((cell) => cell?.hasRichContent === true).length
-
-  if (columnCount === 2 && maxCellLength >= 72) return true
-  if (columnCount >= 5 && (maxCellLength >= 56 || verboseCellCount >= 2)) return true
-  if (columnCount >= 4 && maxCellLength >= 72 && (verboseCellCount >= 2 || richCellCount >= 2)) return true
-  return false
-}
-
 function resolveReferenceTableColumnWidths() {
   // Content-sized reference tables: let auto layout size columns from cells.
   // Forced percentage widths stretch short tables and create empty gutters.
@@ -506,7 +409,6 @@ function resolveMarkdownTableColumnWidths(columnCount = 0, indexes = {}, options
 }
 
 function resolveMarkdownTableVariant({ columnCount = 0, indexes = {}, rows = [], headerLabels = [] } = {}) {
-  if (shouldRenderMarkdownTableAsRecordList({ columnCount, indexes, rows, headerLabels })) return 'record_list'
   if (isMarkdownSourceLogTable(columnCount, indexes)) return 'source_log'
   if (isMarkdownReferenceTable({ columnCount, indexes, rows })) return 'reference_table'
   if (isMarkdownDefinitionPairTable({ columnCount, indexes, headerLabels })) return 'definition_table'
@@ -541,20 +443,13 @@ export function resolveMarkdownTableClassName(tableNode) {
   const classes = ['chat-markdown-table']
   const wrapperClasses = ['chat-markdown-table-wrap']
   const variant = resolveMarkdownTableVariant({ columnCount, indexes, rows, headerLabels })
-  if (variant === 'record_list') {
-    return {
-      variant,
-      className: '',
-      wrapperClassName: 'chat-markdown-record-list',
-      columnWidths: [],
-      headerLabels,
-      rows,
-    }
-  }
   const isSourceLog = variant === 'source_log'
   const isReference = variant === 'reference_table'
   const isDefinition = variant === 'definition_table'
   const isWide = variant === 'wide_matrix'
+  // A plain table has no column whose job is known, so its columns size to their content.
+  const isPlain = variant === 'table'
+  if (isPlain) classes.push('chat-markdown-table--auto')
   if (isSourceLog) classes.push('chat-markdown-table--source-log')
   if (isReference) classes.push('chat-markdown-table--reference')
   if (isDefinition) classes.push('chat-markdown-table--definition')
@@ -574,7 +469,7 @@ export function resolveMarkdownTableClassName(tableNode) {
     variant,
     className: classes.join(' '),
     wrapperClassName: wrapperClasses.join(' '),
-    columnWidths: resolveMarkdownTableColumnWidths(columnCount, indexes, { reference: isReference }),
+    columnWidths: isPlain ? [] : resolveMarkdownTableColumnWidths(columnCount, indexes, { reference: isReference }),
     headerLabels,
     rows,
     keyIndex: isReference ? resolveReferenceKeyColumnIndex(indexes) : -1,
@@ -595,17 +490,14 @@ export function isImageContentPart(part = {}) {
   return mediaType.startsWith('image/')
 }
 
-export function resolveFileAttachmentBadgeText(part = {}) {
-  if (isPdfContentPart(part)) return 'PDF'
-  const fileName = String(part?.filename || part?.fileName || '').trim()
-  const dotIndex = fileName.lastIndexOf('.')
-  if (dotIndex > 0 && dotIndex < (fileName.length - 1)) {
-    const extension = fileName.slice(dotIndex + 1).trim()
-    if (/^[a-z0-9]{1,10}$/i.test(extension)) {
-      return extension.toUpperCase()
-    }
-  }
-  return 'FILE'
+// Splits a name so its start can truncate while the extension and the characters before it stay.
+export function splitFileNameForTruncation(name = '') {
+  const text = String(name || '')
+  const dotIndex = text.lastIndexOf('.')
+  const extensionLength = dotIndex > 0 && text.length - dotIndex <= 11 ? text.length - dotIndex : 0
+  const keep = extensionLength + 8
+  if (text.length <= keep) return { head: '', tail: text }
+  return { head: text.slice(0, -keep), tail: text.slice(-keep) }
 }
 
 export function resolveImagePartSource(part = {}) {

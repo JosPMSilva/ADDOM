@@ -57,12 +57,6 @@ test('main process wires coordinated runtime settlement on quit lifecycle', () =
   assert.match(registrationSource, /beforeReset:\s*prepareForExit/)
 })
 
-test('memory db source validates PRAGMA table names strictly', () => {
-  const source = fs.readFileSync(path.join(process.cwd(), 'src/main/memory/db-schema-utils.mjs'), 'utf8')
-  assert.match(source, /const SAFE_PRAGMA_TABLE_NAME_RE = \/\^\[a-z_\]\+\$\//)
-  assert.match(source, /if \(!SAFE_PRAGMA_TABLE_NAME_RE\.test\(tableName\)\) return false/)
-})
-
 test('memory db and sidecar file permissions are hardened on unix-like platforms', (t) => {
   if (process.platform === 'win32') {
     t.skip('memory db permission hardening is skipped on Windows')
@@ -73,12 +67,7 @@ test('memory db and sidecar file permissions are hardened on unix-like platforms
     const db = getDb()
     const row = db.prepare('SELECT 1 AS ok').get()
     assert.equal(Number(row?.ok || 0), 1)
-    db.prepare('INSERT INTO nodes (id, created_at, updated_at, last_accessed) VALUES (?, ?, ?, ?)').run(
-      `perm_probe_${Date.now()}`,
-      Date.now(),
-      Date.now(),
-      Date.now(),
-    )
+    db.prepare('INSERT INTO artifacts (id, created_at) VALUES (?, ?)').run(`perm_probe_${Date.now()}`, Date.now())
 
     const candidatePaths = [
       path.join(userDataPath, 'memory.db'),

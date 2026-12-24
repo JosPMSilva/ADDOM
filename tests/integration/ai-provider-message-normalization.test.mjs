@@ -95,6 +95,7 @@ test('prepareOpenAIContinuationMessages keeps only tool outputs for previous-res
     { role: 'system', content: 'You are ADDOM.' },
     { role: 'assistant', content: 'Previous turn complete.' },
     { role: 'user', content: 'Update the file and explain the diff.' },
+    { role: 'assistant', content: [{ type: 'tool-call', toolCallId: 'call_apply_patch_1', toolName: 'apply_patch', input: {} }] },
     {
       role: 'tool',
       content: [{
@@ -112,7 +113,6 @@ test('prepareOpenAIContinuationMessages keeps only tool outputs for previous-res
   })
 
   assert.deepEqual(reduced.messages, [
-    { role: 'system', content: 'You are ADDOM.' },
     {
       role: 'tool',
       content: [{
@@ -124,6 +124,7 @@ test('prepareOpenAIContinuationMessages keeps only tool outputs for previous-res
     },
   ])
   assert.equal(reduced.openAIContext.previousResponseId, 'resp_tool_round_1')
+  assert.equal(reduced.openAIContext.instructionCount, 0)
 })
 
 test('normalizeMessagesForProvider preserves canonical tool messages while sanitizing tool-result media payloads', () => {

@@ -1,3 +1,4 @@
+import { enableControlledClock, flushClockJobs } from '../helpers/controlled-clock.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
@@ -39,7 +40,8 @@ test.afterEach(() => {
   FakeLintWorker.instances = []
 })
 
-test('editor lint worker client retries once with a fresh worker after a timeout', async () => {
+test('editor lint worker client retries once with a fresh worker after a timeout', async (t) => {
+  enableControlledClock(t)
   FakeLintWorker.behaviors = [
     { type: 'timeout' },
     {
@@ -60,12 +62,18 @@ test('editor lint worker client retries once with a fresh worker after a timeout
     requestTimeoutMs: 10,
   })
 
-  const result = await client.lintTextViaWorker({
+  const pending = client.lintTextViaWorker({
     project: 'C:/repo',
     filePath: 'src/example.js',
     content: 'const value = 1\n',
   })
 
+  await flushClockJobs()
+  t.mock.timers.tick(999)
+  await flushClockJobs()
+  assert.equal(FakeLintWorker.instances.length, 1, 'worker must not time out before 1000 ms')
+  t.mock.timers.tick(1)
+  const result = await pending
   assert.deepEqual(result, {
     ok: true,
     available: true,

@@ -10,7 +10,7 @@ test('preflight error view groups codes, tasks, and emits actionable hints', () 
   const errors = [
     { code: 'missing_instruction', taskId: 'task_1', message: 'Task "task_1" is missing "instruction".' },
     { code: 'missing_output_format', taskId: 'task_1', message: 'Task "task_1" is missing "expected_output_format".' },
-    { code: 'role_not_found', taskId: 'task_1', message: 'Role "" is not configured in Settings > Subagents.' },
+    { code: 'role_not_found', taskId: 'task_1', message: 'Role "" is not configured in Settings > Agents.' },
     { code: 'missing_instruction', taskId: 'task_2', message: 'Task "task_2" is missing "instruction".' },
   ]
 

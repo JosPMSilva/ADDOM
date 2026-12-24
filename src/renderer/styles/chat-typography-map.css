@@ -10,14 +10,16 @@
   --chat-prose-role-inline-code-size: var(--chat-prose-inline-code-size);
 }
 
+/* Reasoning sits at the same level as the tool rows around it, not at the final-answer size;
+   its headings mark structure without growing. */
 .prose-chat.chat-typo-exec-reasoning-prose {
-  --chat-prose-role-body-size: var(--chat-prose-body-size);
-  --chat-prose-role-body-line: var(--chat-prose-body-line);
+  --chat-prose-role-body-size: var(--chat-exec-row-label-size);
+  --chat-prose-role-body-line: var(--chat-exec-row-label-line);
   --chat-prose-role-paragraph-gap: var(--chat-prose-paragraph-gap);
-  --chat-prose-role-h1-size: var(--chat-prose-h1-size);
-  --chat-prose-role-h2-size: var(--chat-prose-h2-size);
-  --chat-prose-role-h3-size: var(--chat-prose-h3-size);
-  --chat-prose-role-inline-code-size: var(--chat-prose-inline-code-size);
+  --chat-prose-role-h1-size: 1em;
+  --chat-prose-role-h2-size: 1em;
+  --chat-prose-role-h3-size: 1em;
+  --chat-prose-role-inline-code-size: 0.92em;
 }
 
 .prose-chat.chat-typo-agent-task {
@@ -37,7 +39,7 @@
 .chat-typo-code-label {
   font-size: var(--chat-code-label-size);
   line-height: var(--chat-code-label-line);
-  font-weight: 450;
+  font-weight: 400;
   color: var(--color-text-subtle);
 }
 
@@ -45,7 +47,7 @@
   font-family: var(--font-mono);
   font-size: var(--chat-code-body-size);
   line-height: var(--chat-code-body-line);
-  font-weight: 450;
+  font-weight: 400;
 }
 
 [data-chat-render="code-block"] .chat-typo-code-body.hljs {
@@ -55,13 +57,21 @@
 
 /* Message bubble roles */
 
+/* User-authored Markdown keeps the surrounding bubble's role typography and color. */
+.prose-chat.chat-user-markdown-prose {
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.prose-chat.chat-user-markdown-prose .chat-list > li {
+  color: inherit;
+}
+
 .chat-typo-user-body {
   font-size: var(--chat-user-body-size);
   line-height: var(--chat-user-body-line);
-}
-
-.chat-typo-user-attachment-badge {
-  font-size: var(--chat-user-attachment-badge-size);
 }
 
 .chat-typo-user-attachment-title {
@@ -70,11 +80,6 @@
 
 .chat-typo-user-attachment-meta {
   font-size: var(--chat-user-attachment-meta-size);
-}
-
-.chat-typo-error-body {
-  font-size: var(--chat-error-body-size);
-  line-height: var(--chat-error-body-line);
 }
 
 .chat-typo-plan-toggle {
@@ -281,7 +286,7 @@
   line-height: var(--chat-exec-row-label-line);
 }
 
-/* Cursor-inspired L2 hierarchy: verb dimmest, identity mid, reasoning brighter secondary. */
+/* Step label tones: verb dimmest, identity mid, reasoning brighter secondary. */
 .chat-typo-exec-row-verb {
   color: var(--color-text-tertiary);
 }
@@ -290,16 +295,28 @@
   color: var(--color-text-subtle);
 }
 
+/* Mono runs wider than the row's sans, so a command takes the step below to read at the same size. */
+.chat-typo-exec-row-identity-mono {
+  font-size: var(--chat-exec-row-detail-size);
+}
+
+/* A row's qualifier (a line range, a thought's running seconds) reads a step smaller and quieter than
+   the row text, behind a middle dot, on the row's baseline and face. Tabular figures keep counting
+   seconds from shifting. No token is quieter than the verb's, so the colour mixes it down. The size
+   follows the row label token, not em: the seconds sit beside the label, not inside it. */
+.chat-typo-exec-row-meta {
+  font-size: calc(var(--chat-exec-row-label-size) * 0.9);
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--color-text-tertiary) 70%, transparent);
+}
+
+.chat-typo-exec-row-meta-sep {
+  padding-inline: 0.4em;
+}
+
 .chat-typo-exec-row-detail {
   font-size: var(--chat-exec-row-detail-size);
   line-height: var(--chat-exec-row-detail-line);
-}
-
-.chat-typo-exec-compaction-label {
-  font-size: var(--chat-exec-row-label-size);
-  line-height: var(--chat-exec-row-label-line);
-  font-weight: 560;
-  letter-spacing: 0;
 }
 
 .chat-typo-exec-row-toggle {
@@ -343,4 +360,24 @@
 .chat-typo-agent-label {
   font-size: var(--chat-agent-label-size);
   line-height: var(--chat-agent-label-line);
+}
+
+/* Command output: thin scrollbars that show on hover, so the output keeps the room. Only the
+   webkit rules: Chromium ignores them once scrollbar-width or scrollbar-color is set. The
+   element selector outranks the light theme's scrollbar rule, which loads later. */
+pre.exec-output-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+pre.exec-output-scroll::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+
+pre.exec-output-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: rgb(var(--theme-text-secondary-rgb) / 0.42);
+}
+
+pre.exec-output-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--theme-text-secondary-rgb) / 0.62);
 }

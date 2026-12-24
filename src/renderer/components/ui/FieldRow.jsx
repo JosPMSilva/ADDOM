@@ -4,26 +4,40 @@ function cx(...parts) {
   return parts.filter(Boolean).join(' ')
 }
 
+// One settings row: label and description on the left, one compact control flush right.
+// layout="stack" puts wide content (previews, lists, long text) under the label instead.
 export default function FieldRow({
   label,
   description,
   children,
   status,
   htmlFor,
+  layout = 'inline',
   className = '',
 }) {
+  const stacked = layout === 'stack'
   return (
-    <div className={cx('grid min-h-11 gap-2 border-b border-surface-border/55 py-2.5 last:border-b-0 md:grid-cols-[minmax(0,0.78fr)_minmax(15rem,1fr)] md:items-center md:gap-6', className)}>
-      <div className="min-w-0">
+    <div
+      data-ui="settings-row"
+      className={cx(
+        'border-t border-divider py-3',
+        stacked ? 'flex flex-col gap-3' : 'flex min-h-[3.25rem] flex-wrap items-center justify-between gap-x-6 gap-y-2',
+        className,
+      )}
+    >
+      <div className={stacked ? 'min-w-0' : 'min-w-[12rem] flex-1'}>
         {label ? (
-          <label htmlFor={htmlFor} className="font-display text-xs font-medium tracking-normal text-text-primary">
+          <label htmlFor={htmlFor} className="text-[13px] font-medium text-text-primary">
             {label}
           </label>
         ) : null}
-        {description ? <p className="mt-0.5 text-[11px] leading-4 text-text-secondary">{description}</p> : null}
-        {status ? <p className="mt-0.5 text-[11px] leading-4 text-text-muted">{status}</p> : null}
+        {description ? <p className="mt-0.5 max-w-prose text-[12px] leading-[1.125rem] text-text-secondary">{description}</p> : null}
+        {/* Current state, in the same muted voice as the description. */}
+        {status ? (
+          <p className="mt-0.5 text-[12px] leading-[1.125rem] text-text-muted" data-ui="field-row-status">{status}</p>
+        ) : null}
       </div>
-      <div className="min-w-0">{children}</div>
+      <div className={stacked ? 'min-w-0' : 'flex min-w-0 shrink-0 items-center justify-end gap-2'}>{children}</div>
     </div>
   )
 }

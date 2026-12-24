@@ -1,57 +1,78 @@
-/** Extracted tool schemas. */
+import { MAX_RECOMMENDATION_RATIONALE_LENGTH } from '../chat/plan-authoring-profiles.mjs'
+import { MAX_NOTE_CHARS, MAX_NOTES, MAX_TASK_CHARS, MAX_TASKS } from '../chat/task-list-state.mjs'
+import { READ_SOURCE_TOOL, READ_TOOL_RESULT_TOOL, SEARCH_CONVERSATION_TOOL } from './tool-definitions-recall.mjs'
+import { GIT_TOOLS } from './tool-definitions-git.mjs'
 
 export const WORKSPACE_TOOLS = [
 {
     name: 'read_file',
-    description: 'Read the complete text content of a file in the project folder. Use this before editing to see the current content.',
+    description: 'Read text or a PDF whole, by range, symbol or anchor_line. For large files use file_outline or ranges. For images (PNG, JPEG, WebP, GIF), use path only. Send null for unused fields; if several are set, start_line/end_line wins, then symbol.',
     parameters: {
       type: 'object',
       properties: {
         path: {
           type: 'string',
-          description: 'File path relative to the project root, e.g. "src/auth.js"',
+          minLength: 1,
+          description: 'Project-relative file path.',
+        },
+        start_line: {
+          type: 'integer',
+          description: '1-indexed start line.',
+          minimum: 1,
+        },
+        end_line: {
+          type: 'integer',
+          description: '1-indexed end line (max start_line+500).',
+          minimum: 1,
+        },
+        symbol: {
+          type: 'string',
+          description: 'Symbol name or Markdown heading.',
+        },
+        anchor_line: {
+          type: 'integer',
+          description: '1-indexed line to read its enclosing block.',
+          minimum: 1,
+        },
+        start_column: {
+          type: 'integer',
+          description: '1-indexed column for long lines.',
+          minimum: 1,
         },
       },
       required: ['path'],
     },
   },
   {
-    name: 'read_tool_result',
-    description: 'Read a bounded range from a previously truncated tool result using the opaque handle in its truncation notice. The handle only works in the same project, task, turn, and retention window. Use query to find literal text without rerunning the original tool.',
+    name: 'file_outline',
+    description: 'List symbols (functions, classes, types, headings) and line ranges without reading the full file.',
     parameters: {
       type: 'object',
       properties: {
-        handle: {
+        path: {
           type: 'string',
-          description: 'Opaque spillover handle from a truncated tool result notice.',
-          pattern: '^spill_[A-Za-z0-9_-]{24,}$',
-        },
-        offset: {
-          type: 'integer',
-          description: 'Unicode character offset for a range read, or the search starting offset. Defaults to 0.',
-          minimum: 0,
-          default: 0,
-        },
-        max_chars: {
-          type: 'integer',
-          description: 'Maximum Unicode characters to return. Defaults to 4000 and cannot exceed 12000.',
-          minimum: 1,
-          maximum: 12000,
-          default: 4000,
-        },
-        query: {
-          type: 'string',
-          description: 'Optional literal text to locate in the stored result. Returns bounded context around the first match.',
           minLength: 1,
-          maxLength: 256,
+          description: 'Project-relative file path.',
+        },
+        exported_only: {
+          type: 'boolean',
+          description: 'Exported symbols only.',
+          default: false,
+        },
+        symbol: {
+          type: 'string',
+          description: 'Name filter.',
         },
       },
-      required: ['handle'],
+      required: ['path'],
     },
   },
+  READ_TOOL_RESULT_TOOL,
+  READ_SOURCE_TOOL,
+  SEARCH_CONVERSATION_TOOL,
   {
     name: 'write_file',
-    description: 'Write complete content to a file in the project folder (creates or overwrites). Read the file first when replacing existing content.',
+    description: 'Create a file or replace its complete contents. For a targeted change, prefer edit_file. Existing files require a full read_file of the current revision in this thread; your own successful writes keep it current.',
     parameters: {
       type: 'object',
       properties: {
@@ -65,6 +86,19 @@ export const WORKSPACE_TOOLS = [
         },
       },
       required: ['path', 'content'],
+    },
+  },
+  {
+    name: 'save_attachment',
+    description: 'Copy a thread attachment into the project only when the user wants it there; inspect one at its listed path. Save generated images with this, never from provider folders. Existing files need overwrite=true.',
+    parameters: {
+      type: 'object',
+      properties: {
+        attachment_id: { type: 'string', minLength: 1, description: 'Attachment ID or unique file name from this thread.' },
+        overwrite: { type: 'boolean', description: 'Replace an existing file; default false.' },
+        path: { type: 'string', minLength: 1, description: 'Project destination with the original extension.' },
+      },
+      required: ['attachment_id', 'path'],
     },
   },
   {
@@ -104,33 +138,55 @@ export const WORKSPACE_TOOLS = [
   },
   {
     name: 'search_code',
-    description: 'Search for a string or regex pattern across source files in the project. Returns matching lines with file path and line number. Supports pagination/continuation and respects common ignores plus project .gitignore rules when possible.',
+    description: 'Search contents across files. Supports output_mode, context_lines (0-15) and glob. Use grep_file for one file and find_files for names.',
     parameters: {
       type: 'object',
       properties: {
         query: {
           type: 'string',
-          description: 'The search string or regex pattern.',
+          description: 'Case-insensitive JS regex source (or literal with literal=true); no /.../ delimiters.',
+        },
+        literal: {
+          type: 'boolean',
+          description: 'Match query as literal text.',
+          default: false,
         },
         path: {
           type: 'string',
-          description: 'Narrow the search to this subdirectory. Defaults to the entire project.',
+          description: 'Subdirectory to search (default ".").',
           default: '.',
         },
         file_extensions: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Optional list of file extensions to restrict the search to, e.g. [".js", ".ts"]. When omitted, all recognized source file types are searched.',
+          description: 'Optional extension filter, e.g. [".js",".ts"].',
+        },
+        glob: {
+          type: 'string',
+          description: 'Optional path/name glob, e.g. "*.ts".',
+        },
+        output_mode: {
+          type: 'string',
+          enum: ['content', 'files_with_matches', 'count'],
+          description: '"content" (default), "files_with_matches", or "count".',
+          default: 'content',
+        },
+        context_lines: {
+          type: 'integer',
+          description: 'Context lines around matches (0-15).',
+          minimum: 0,
+          maximum: 15,
+          default: 0,
         },
         offset: {
           type: 'integer',
-          description: 'Pagination offset for matches (default: 0). Use the continuation hint from prior output.',
+          description: 'Pagination offset (default 0).',
           minimum: 0,
           default: 0,
         },
         limit: {
           type: 'integer',
-          description: 'Maximum matches to return (default: 50, max: 200).',
+          description: 'Max matches (default 50, max 200).',
           minimum: 1,
           maximum: 200,
           default: 50,
@@ -141,7 +197,7 @@ export const WORKSPACE_TOOLS = [
   },
   {
     name: 'edit_file',
-    description: 'Apply a targeted edit to an existing file by exact text replacement. Use this for focused changes instead of rewriting the whole file. old_text must match exactly, including whitespace.',
+    description: 'Replace one unique exact old_text match with new_text; empty new_text deletes it. Preserve indentation and omit displayed line-number prefixes. Read the current revision with read_file in this thread; your own successful edits keep it current.',
     parameters: {
       type: 'object',
       properties: {
@@ -163,7 +219,7 @@ export const WORKSPACE_TOOLS = [
   },
   {
     name: 'apply_patch',
-    description: 'Apply a targeted patch to workspace files. Prefer write_file for whole-file replacement and edit_file for exact-text replacement. Input must be a single patch string using canonical markers such as "*** Begin Patch", "*** Update File: path", "@@", and "*** End Patch".',
+    description: 'Apply one or more add/update/move/delete blocks in one call (prefer over repeated edit_file calls for multi-hunk or multi-file edits). Use ADDOM patch syntax, not a unified diff. Example:\n*** Begin Patch\n*** Update File: src/a.js\n@@\n-old\n+new\n*** End Patch\nPrefix unchanged context lines with a space, removed lines with -, added lines with +. Read each existing source/destination with read_file in this thread; your own successful writes keep them current.',
     parameters: {
       type: 'object',
       properties: {
@@ -223,48 +279,30 @@ export const WORKSPACE_TOOLS = [
     },
   },
   {
-    name: 'view_file_range',
-    description: 'Read a specific range of lines from a file. Use this instead of read_file when you only need to inspect a portion of a large file. Line numbers are 1-indexed and inclusive.',
-    parameters: {
-      type: 'object',
-      properties: {
-        path: {
-          type: 'string',
-          description: 'File path relative to the project root.',
-        },
-        start_line: {
-          type: 'integer',
-          description: 'First line to return (1-indexed, inclusive).',
-          minimum: 1,
-        },
-        end_line: {
-          type: 'integer',
-          description: 'Last line to return (1-indexed, inclusive). Capped at start_line + 500.',
-          minimum: 1,
-        },
-      },
-      required: ['path', 'start_line', 'end_line'],
-    },
-  },
-  {
     name: 'grep_file',
-    description: 'Search for a pattern within a single file. Returns all matching lines with their line numbers. More focused than search_code when you already know which file to inspect.',
+    description: 'Search a single file for a pattern with optional context lines.',
     parameters: {
       type: 'object',
       properties: {
         path: {
           type: 'string',
-          description: 'File path relative to the project root.',
+          minLength: 1,
+          description: 'Project-relative file path.',
         },
         pattern: {
           type: 'string',
-          description: 'The search string or regex pattern to find within the file.',
+          description: 'Case-insensitive JS regex source (or literal with literal=true); no /.../ delimiters.',
+        },
+        literal: {
+          type: 'boolean',
+          description: 'Match pattern as literal text.',
+          default: false,
         },
         context_lines: {
           type: 'integer',
-          description: 'Number of surrounding context lines to include above and below each match (default: 0, max: 5).',
+          description: 'Context lines above/below matches (0-15).',
           minimum: 0,
-          maximum: 5,
+          maximum: 15,
           default: 0,
         },
       },
@@ -322,8 +360,53 @@ export const WORKSPACE_TOOLS = [
     },
   },
   {
+    name: 'task_list_write',
+    description: 'Your task list and notes for this thread, shown to you in Turn State on every request and never compacted. '
+      + 'Use it for work of three or more steps, and always for the steps of an approved plan, however few. Otherwise, for one task, send tasks as null and keep progress in one note. '
+      + 'Update statuses as steps finish; call it only when a task or a note changes. '
+      + 'All tasks completed finishes the list; an empty list clears it; notes outlive both, and task changes never touch them. For an approved plan, write the list from the plan\'s implementation steps when you start, then update statuses with step_statuses (1-based step numbers) without retyping step wording, or send tasks to revise the list. Send tasks or step_statuses, never both: pass null for the one you do not use. '
+      + `Max ${MAX_TASKS} tasks of ${MAX_TASK_CHARS} chars, ${MAX_NOTES} notes of ${MAX_NOTE_CHARS}.`,
+    parameters: {
+      type: 'object',
+      properties: {
+        tasks: {
+          type: 'array',
+          description: 'The whole list; it replaces the previous one. null (or left out) keeps the list, to change only notes or use step_statuses. Never with step_statuses: send null for that one.',
+          items: {
+            type: 'object',
+            properties: {
+              content: { type: 'string', description: 'The step, in a few words.' },
+              status: { type: 'string', enum: ['pending', 'in_progress', 'completed'] },
+            },
+            required: ['content', 'status'],
+          },
+        },
+        step_statuses: {
+          type: 'array',
+          description: 'Update statuses of the current list\'s steps by 1-based step number without retyping step text (e.g. [{"step":1,"status":"completed"},{"step":2,"status":"in_progress"}]). Never with tasks: when you send tasks, send null here.',
+          items: {
+            type: 'object',
+            properties: {
+              step: { type: 'integer', minimum: 1, description: '1-based step number in the current task list.' },
+              status: { type: 'string', enum: ['pending', 'in_progress', 'completed'] },
+            },
+            required: ['step', 'status'],
+          },
+        },
+        add_notes: { type: 'array', items: { type: 'string' }, description: 'Notes to add; existing notes stay as they are, and a note you already have is not added twice. null when you add none. '
+          + 'One note per separate fact you will need later: a decision, constraint, source or checked value; progress goes in the task list, or in one current-state note when there is no list. '
+          + 'When finishing a milestone or replacing tasks on multi-turn work, save durable layout, interfaces, and verified commands in notes so they survive compaction. '
+          + 'A note that records a value quotes the sentence that states it and names its source, e.g. API port: 8443 ("The server listens on 8443.", docs/setup.md). '
+          + 'Prefer path:line over quoting code.' },
+        remove_notes: { type: 'array', items: { type: 'string' }, description: 'Notes to remove, each by its exact text as Turn State shows it; others stay. null when you remove none. '
+          + 'To update a note (progress, a corrected value), remove the old text and add the new one in the same call, so the old claim never stays beside it. '
+          + `${MAX_NOTES} notes is a budget, not a log: remove what no longer holds, or merge notes by removing them and adding one. An unknown text refuses the whole call.` },
+      },
+    },
+  },
+  {
     name: 'plan_read',
-    description: 'Read the current runtime-managed plan state for this thread. Use this to recover the ordered task list and statuses before continuing a longer implementation.',
+    description: 'Read the managed plan state and current Markdown document of this thread (lifecycle, revision, direction, content). Not in Execute, where the task list is in Turn State.',
     parameters: {
       type: 'object',
       properties: {},
@@ -331,46 +414,26 @@ export const WORKSPACE_TOOLS = [
     },
   },
   {
-    name: 'plan_update',
-    description: 'Update a single task inside the current mutable runtime-managed plan. Approved and superseded plans are immutable; start a replacement direction instead.',
-    parameters: {
-      type: 'object',
-      properties: {
-        task_id: {
-          type: 'string',
-          description: 'Stable task identifier to create or update.',
-        },
-        content: {
-          type: 'string',
-          description: 'Required when creating a new task. Optional when updating an existing task.',
-        },
-        status: {
-          type: 'string',
-          description: 'Task status transition.',
-          enum: ['pending', 'in_progress', 'completed'],
-        },
-        notes: {
-          type: 'string',
-          description: 'Optional short notes for the task state.',
-        },
-        expected_revision: {
-          type: 'integer',
-          description: 'Current plan revision returned by plan_read. Required to prevent overwriting a newer plan revision.',
-          minimum: 0,
-        },
-      },
-      required: ['task_id', 'expected_revision'],
-    },
-  },
-  {
     name: 'plan_document_write',
-    description: 'Write the active ADDOM-managed Markdown plan document. This cannot write to the project worktree and requires the current plan revision.',
+    description: 'Write the active ADDOM-managed Markdown plan: content for a new plan, edits to change one. Never retype a plan to change part of it. Cannot write to the project worktree.',
     parameters: {
       type: 'object',
       properties: {
         content: {
           type: 'string',
-          description: 'Complete canonical Markdown plan for companion review.',
+          description: 'Complete Markdown plan, including its implementation steps.',
+        },
+        edits: {
+          type: 'array',
+          description: 'Exact replacements; all apply or none.',
+          items: {
+            type: 'object',
+            properties: {
+              old_text: { type: 'string', description: 'Exact current text that matches once.' },
+              new_text: { type: 'string', description: 'Replacement; empty removes it.' },
+            },
+            required: ['old_text', 'new_text'],
+          },
         },
         expected_revision: {
           type: 'integer',
@@ -378,7 +441,7 @@ export const WORKSPACE_TOOLS = [
           minimum: 0,
         },
       },
-      required: ['content', 'expected_revision'],
+      required: ['expected_revision'],
     },
   },
   {
@@ -390,6 +453,10 @@ export const WORKSPACE_TOOLS = [
         summary: {
           type: 'string',
           description: 'Short proposed direction shown after all clarification questions are answered.',
+        },
+        draft_recommended_plan: {
+          type: 'boolean',
+          description: `Set true when no clarification is needed. Requires zero questions, recommended_plan_profile and a non-empty recommendation_rationale of at most ${MAX_RECOMMENDATION_RATIONALE_LENGTH} characters. Start writing the recommended plan directly in this turn; the result includes its immutable authoring instructions. Otherwise ask the focused questions first.`,
         },
         questions: {
           type: 'array',
@@ -410,9 +477,9 @@ export const WORKSPACE_TOOLS = [
                   type: 'object',
                   properties: {
                     id: { type: 'string', description: 'Stable option ID.' },
-                    label: { type: 'string', description: 'Short button label.' },
+                    label: { type: 'string', description: 'Short button label naming the choice only; leave any recommendation marker out.' },
                     description: { type: 'string', description: 'Optional one-sentence tradeoff.' },
-                    recommended: { type: 'boolean', description: 'True for at most one recommended choice.' },
+                    recommended: { type: 'boolean', description: 'True for at most one choice. The card shows its own Recommended badge for it.' },
                   },
                   required: ['id', 'label'],
                 },
@@ -424,11 +491,12 @@ export const WORKSPACE_TOOLS = [
         recommended_plan_profile: {
           type: 'string',
           enum: ['implementation', 'technical_design', 'investigation', 'deep_implementation'],
-          description: 'Optional advisory plan-profile recommendation.',
+          description: 'Required when draft_recommended_plan is true; otherwise an optional advisory plan-profile recommendation.',
         },
         recommendation_rationale: {
           type: 'string',
-          description: 'Short reason for the optional advisory recommendation.',
+          maxLength: MAX_RECOMMENDATION_RATIONALE_LENGTH,
+          description: `Required and non-empty when draft_recommended_plan is true; otherwise optional. Explain the recommendation in at most ${MAX_RECOMMENDATION_RATIONALE_LENGTH} characters.`,
         },
         expected_revision: {
           type: 'integer',
@@ -440,8 +508,34 @@ export const WORKSPACE_TOOLS = [
     },
   },
   {
+    name: 'plan_implement',
+    description: 'Execute only. When the user tells you in chat to implement the plan under their review, call this first: it approves the plan as their Implement button does and returns its text; then start with task_list_write, as its note says.',
+    parameters: { type: 'object', properties: {}, required: [] },
+  },
+  {
+    name: 'update_instructions',
+    description: "Change one of the user's instruction files, which every later thread reads: global ADDOM.md (all projects), or this project's AGENTS.md (shared in git) or ADDOM.md (private, kept out of git). Use it when the user asks you to remember a rule, command or preference for later threads, or states one as lasting without asking (a dislike, “we always…”, “never… without asking me”); never for details of this task only. Personal taste goes in global; how code here is written, tested or structured (e.g. test-first, no fallbacks) in agents; a private rule for this project, such as when to commit, in project. Keep the user's meaning whole: never narrow or widen a rule as you write it, and when the user stated it in a sentence or two, put their words in quotes next to your wording. Give exactly one of: old_text with new_text (a targeted edit), append, or content (the whole file). Edit the text you were given; if the file changed since, the call is refused with its current text. Outside Full access the user approves each change.",
+    parameters: {
+      type: 'object',
+      properties: {
+        target: { type: 'string', enum: ['global', 'agents', 'project'], description: 'global: ADDOM.md for all projects. agents: AGENTS.md of this project. project: ADDOM.md of this project.' },
+        reason: { type: 'string', description: 'One sentence for the user on why, shown with the change.' },
+        old_text: { type: 'string', description: 'Exact text to replace; must appear once.' },
+        new_text: { type: 'string', description: 'Replacement for old_text.' },
+        append: { type: 'string', description: 'Text to add at the end of the file.' },
+        content: { type: 'string', description: 'The whole new file.' },
+      },
+      required: ['target', 'reason'],
+    },
+  },
+  {
+    name: 'plan_drop',
+    description: 'When the user asks to stop or drop the plan or take another path, call this first, in any mode, even mid-turn: it ends the plan and its steps and keeps its files. Then follow the user and ask whether to delete the plan; if so, call again with delete_plan_id (ADDOM asks the user to confirm).',
+    parameters: { type: 'object', properties: { delete_plan_id: { type: 'string', description: 'dropped_plan_id to delete.' } }, required: [] },
+  },
+  {
     name: 'plan_direction_finalize',
-    description: 'Finalize the pending Plan Direction synthesis after incorporating every durable user answer and requested change. Exact revisions and request ID are required.',
+    description: 'Finalize the pending Plan Direction synthesis after incorporating every durable user answer and requested change. Exact revisions are required.',
     parameters: {
       type: 'object',
       properties: {
@@ -456,7 +550,7 @@ export const WORKSPACE_TOOLS = [
           enum: ['implementation', 'technical_design', 'investigation', 'deep_implementation'],
           description: 'Optional updated profile recommendation.',
         },
-        recommendation_rationale: { type: 'string', description: 'Required rationale when recommending a profile.' },
+        recommendation_rationale: { type: 'string', maxLength: MAX_RECOMMENDATION_RATIONALE_LENGTH, description: `Required rationale when recommending a profile; at most ${MAX_RECOMMENDATION_RATIONALE_LENGTH} characters.` },
         next_question: {
           type: 'object',
           description: 'Optional one genuinely new unresolved question when synthesis cannot safely reach review yet.',
@@ -482,7 +576,6 @@ export const WORKSPACE_TOOLS = [
         expected_revision: { type: 'integer', minimum: 0, description: 'Current managed-plan revision.' },
         expected_direction_revision: { type: 'integer', minimum: 1, description: 'Current direction revision.' },
         expected_answer_revision: { type: 'integer', minimum: 0, description: 'Current answer revision.' },
-        request_id: { type: 'string', description: 'Pending synthesis request ID.' },
       },
       required: [
         'summary',
@@ -490,7 +583,6 @@ export const WORKSPACE_TOOLS = [
         'expected_revision',
         'expected_direction_revision',
         'expected_answer_revision',
-        'request_id',
       ],
     },
   },
@@ -510,6 +602,16 @@ export const WORKSPACE_TOOLS = [
     },
   },
   {
+    name: 'chart_guide',
+    description: 'Return the format for drawing charts, graphs, plots and headline KPIs in your reply. Call it before writing one.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'mockup_guide',
+    description: 'Return the format for live HTML mockups of a component, feature or page in your reply. Call it before writing one.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
     name: 'question_user',
     description: 'Request structured clarification from the user during execution. Use this only when you need a concrete answer before proceeding. After calling it, stop implementation and wait for the user response.',
     parameters: {
@@ -521,11 +623,11 @@ export const WORKSPACE_TOOLS = [
         },
         question: {
           type: 'string',
-          description: 'The exact question for the user.',
+          description: 'The exact question for the user. Keep it under 2000 characters.',
         },
         options: {
           type: 'array',
-          description: 'Optional short answer choices to guide the user.',
+          description: 'Optional short answer choices to guide the user. At most 4.',
           items: {
             type: 'object',
             properties: {
@@ -546,25 +648,21 @@ export const WORKSPACE_TOOLS = [
     },
   },
   {
-    name: 'terminal_memory_suggest',
-    description: 'Create one structured, user-gated post-close memory suggestion for a closed terminal session archive. Use only after terminal_session_close has completed in this turn. This never saves memory automatically.',
+    name: 'show_file',
+    description: 'Show the user an image, PDF or video (mp4, webm, ogv) from the project, or a browser screenshot or recording at the path browser_action returned. It appears under your final answer, with playback for videos. Show files you made or found in their final state: check a capture first; show it again after changing it. Never paste file contents or copy screenshots into the project.',
     parameters: {
       type: 'object',
       properties: {
-        sessionId: {
+        path: {
           type: 'string',
-          description: 'Closed terminal session id returned by terminal_session_open / terminal_session_close.',
+          description: 'File path relative to the project root, or the absolute path of a browser screenshot or recording.',
         },
-        summary: {
+        caption: {
           type: 'string',
-          description: 'Short durable insight worth saving from the closed session. Never include transcript output, secrets, or raw command logs.',
-        },
-        reason: {
-          type: 'string',
-          description: 'Why this summary may matter later in the workspace.',
+          description: 'Optional short caption shown with the file.',
         },
       },
-      required: ['sessionId', 'summary', 'reason'],
+      required: ['path'],
     },
   },
   {
@@ -615,121 +713,5 @@ export const WORKSPACE_TOOLS = [
       required: [],
     },
   },
-  {
-    name: 'git_status',
-    description: 'Show repository status for the current project using structured Git output (short status by default).',
-    parameters: {
-      type: 'object',
-      properties: {
-        path: {
-          type: 'string',
-          description: 'Optional subpath inside the repository to scope status output.',
-          default: '.',
-        },
-        short: {
-          type: 'boolean',
-          description: 'Use concise porcelain status output (default: true).',
-          default: true,
-        },
-        show_untracked: {
-          type: 'boolean',
-          description: 'Include untracked files (default: true).',
-          default: true,
-        },
-      },
-      required: [],
-    },
-  },
-  {
-    name: 'git_diff',
-    description: 'Show Git diff for working tree or staged changes using safe, structured arguments.',
-    parameters: {
-      type: 'object',
-      properties: {
-        path: {
-          type: 'string',
-          description: 'Optional subpath inside the repository to scope diff output.',
-          default: '.',
-        },
-        staged: {
-          type: 'boolean',
-          description: 'When true, diff staged changes (`--staged`) instead of working tree.',
-          default: false,
-        },
-        context_lines: {
-          type: 'integer',
-          description: 'Unified diff context lines (default: 3, min: 0, max: 10).',
-          minimum: 0,
-          maximum: 10,
-          default: 3,
-        },
-      },
-      required: [],
-    },
-  },
-  {
-    name: 'git_log',
-    description: 'Show recent commit history with a concise one-line format.',
-    parameters: {
-      type: 'object',
-      properties: {
-        path: {
-          type: 'string',
-          description: 'Optional subpath inside the repository to scope log output.',
-          default: '.',
-        },
-        max_count: {
-          type: 'integer',
-          description: 'Maximum commits to show (default: 20, min: 1, max: 50).',
-          minimum: 1,
-          maximum: 50,
-          default: 20,
-        },
-      },
-      required: [],
-    },
-  },
-  {
-    name: 'git_commit',
-    description: 'Create a Git commit using a structured commit message and optional staging inputs. This changes repository history.',
-    parameters: {
-      type: 'object',
-      properties: {
-        message: {
-          type: 'string',
-          description: 'Commit message (single line recommended).',
-        },
-        add_all: {
-          type: 'boolean',
-          description: 'Stage all tracked/untracked changes before commit.',
-          default: false,
-        },
-        paths: {
-          type: 'array',
-          description: 'Optional list of repository-relative paths to stage before commit when add_all is false.',
-          items: { type: 'string' },
-        },
-      },
-      required: ['message'],
-    },
-  },
-  {
-    name: 'git_checkout_file',
-    description: 'Restore a file from a Git ref (defaults to HEAD). This changes working tree content.',
-    parameters: {
-      type: 'object',
-      properties: {
-        path: {
-          type: 'string',
-          description: 'Repository-relative file path to restore.',
-        },
-        ref: {
-          type: 'string',
-          description: 'Source ref/commit/tag/branch to restore from (default: HEAD).',
-          default: 'HEAD',
-        },
-      },
-      required: ['path'],
-    },
-  }
+  ...GIT_TOOLS,
 ]

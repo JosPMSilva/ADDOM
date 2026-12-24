@@ -34,11 +34,11 @@ function runCreatedDraft(overrides = {}) {
   })
 }
 
-test('current schema retains canonical agent ownership, conversations, migration forensics, and recovery journals', () => {
+test('current schema retains canonical agent ownership, conversations, and recovery journals', () => {
   const db = createDatabase()
   try {
     assert.equal(Number(db.pragma('user_version', { simple: true })), SCHEMA_VERSION)
-    assert.equal(SCHEMA_VERSION, 29)
+    assert.equal(SCHEMA_VERSION, 40)
 
     const tables = new Set(db.prepare(`
       SELECT name FROM sqlite_master WHERE type = 'table'
@@ -53,7 +53,6 @@ test('current schema retains canonical agent ownership, conversations, migration
       'project_thread_origins',
       'agent_node_conversation_bindings',
       'agent_attempt_turn_bindings',
-      'agent_conversation_legacy_forensics',
       'agent_nodes',
       'agent_attempts',
       'agent_events',
@@ -68,11 +67,9 @@ test('current schema retains canonical agent ownership, conversations, migration
       'agent_scheduler_state',
       'agent_completion_leases',
       'agent_merge_operations',
-      'moa_transactions_legacy_backup_v21',
     ]) {
       assert.equal(tables.has(table), true, `missing ${table}`)
     }
-    assert.equal(tables.has('moa_transactions'), false)
 
     const indexes = new Set(db.prepare(`
       SELECT name FROM sqlite_master WHERE type = 'index'

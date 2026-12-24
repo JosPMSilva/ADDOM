@@ -20,31 +20,33 @@ function modelIds(provider) {
 
 const APPROVED_DIRECT_PROVIDER_MODELS = Object.freeze({
   anthropic: [
-    'claude-sonnet-5',
+    'claude-opus-5-6',
+    'claude-sonnet-5-6',
     'claude-opus-5-5',
-    'claude-opus-5',
+    'claude-sonnet-5-5',
+    'claude-fable-5-2',
     'claude-fable-5-1',
-    'claude-opus-4-8',
-    'claude-haiku-4-5',
+    'claude-haiku-5-5',
   ],
   openai: [
+    'gpt-6.3-astra',
+    'gpt-6.2-astra',
+    'gpt-6.2-sol',
+    'gpt-6.1-sol',
+    'gpt-6.1-terra',
     'gpt-6-astra',
     'gpt-6-sol',
     'gpt-6-luna',
     'gpt-5.6-sol',
     'gpt-5.6-terra',
-    'gpt-5.6-luna',
-    'gpt-5.3-codex',
     'gpt-5.5',
     'gpt-5.4',
   ],
   gemini: [
-    'gemini-3.8-flash',
-    'gemini-3.5-flash',
-    'gemini-3.5-flash-lite',
-    'gemini-3.1-pro-preview',
-    'gemini-3.1-flash-lite',
-    'gemini-2.5-pro',
+    'gemini-4-carbon',
+    'gemini-4-neon',
+    'gemini-helium',
+    'gemini-4-hydrogen',
   ],
   groq: [
     'openai/gpt-oss-120b',
@@ -54,24 +56,21 @@ const APPROVED_DIRECT_PROVIDER_MODELS = Object.freeze({
     'groq/compound-mini',
   ],
   grok: [
+    'grok-4.7',
     'grok-4.6',
-    'grok-4.5',
     'grok-4.3',
-    'grok-4.20-multi-agent-0309',
   ],
   mistral: [
-    'mistral-medium-2604',
+    'mistral-large-4-0',
     'mistral-small-2603',
-    'mistral-large-2512',
   ],
   deepseek: [
     'deepseek-flash',
     'deepseek-v4-pro',
   ],
   moonshot: [
-    'kimi-k3',
-    'kimi-k2.7-code',
-    'kimi-k2.6',
+    'kimi-k3.1-pro',
+    'kimi-k3.1-pro-highspeed',
   ],
   perplexity: [
     'sonar-pro',
@@ -81,18 +80,18 @@ const APPROVED_DIRECT_PROVIDER_MODELS = Object.freeze({
   ],
 })
 
-test('direct provider registry contains exactly the approved 42 models', () => {
+test('direct provider registry contains exactly the approved catalog model ids', () => {
   const directModelIds = []
 
   for (const [providerId, expectedModelIds] of Object.entries(APPROVED_DIRECT_PROVIDER_MODELS)) {
     const provider = getRegistryProvider(providerId)
     assert.ok(provider, `missing direct provider ${providerId}`)
     assert.deepEqual(modelIds(provider), expectedModelIds, `${providerId} catalog drifted from the approved matrix`)
-    assert.equal(provider.models.some((model) => model.deprecated), false, `${providerId} retains deprecated rows`)
+    assert.deepEqual(provider.models.filter((model) => model.deprecated).map((model) => model.id), [], `${providerId} keeps a hidden row`)
     directModelIds.push(...modelIds(provider))
   }
 
-  assert.equal(directModelIds.length, 42)
+  assert.equal(directModelIds.length, Object.values(APPROVED_DIRECT_PROVIDER_MODELS).flat().length)
 })
 
 test('canonical registry providers/models expose normalized schema fields', () => {
@@ -135,23 +134,12 @@ test('canonical registry providers/models expose normalized schema fields', () =
 test('registry preserves generated factual release, knowledge, and structured-output fields', () => {
   const gemini = getRegistryProvider('gemini')
   const openai = getRegistryProvider('openai')
-  const pro = gemini.models.find((model) => model.id === 'gemini-2.5-pro')
-  const flashLite = gemini.models.find((model) => model.id === 'gemini-3.1-flash-lite')
+  const carbon = gemini.models.find((model) => model.id === 'gemini-4-carbon')
   const gpt54 = openai.models.find((model) => model.id === 'gpt-5.4')
 
-  assert.ok(pro)
-  assert.equal(pro.releaseDate, '2025-06-17')
-  assert.equal(pro.knowledge, '2025-01')
-  assert.equal(pro.structuredOutput, true)
-  assert.equal(pro.pricing?.inputUsdPer1M, 1.25)
-  assert.equal(pro.pricing?.outputUsdPer1M, 10)
-  assert.equal(pro.pricing?.cacheReadUsdPer1M, 0.125)
-
-  assert.ok(flashLite)
-  assert.equal(flashLite.releaseDate, '2026-05-07')
-  assert.equal(flashLite.knowledge, '2025-01')
-  assert.equal(flashLite.structuredOutput, true)
-  assert.equal(flashLite.capabilities.reasoning.providerControls.includes('google:thinkingConfig.includeThoughts'), true)
+  assert.ok(carbon)
+  assert.equal(carbon.releaseDate, '2026-11-10')
+  assert.equal(carbon.capabilities.reasoning.providerControls.includes('google:thinkingConfig.includeThoughts'), true)
 
   assert.ok(gpt54)
   assert.equal(gpt54.inputLimit, 922000)
@@ -164,10 +152,9 @@ test('getRegistryProvider returns the normalized provider entry for curated prov
   assert.ok(provider)
   assert.equal(provider.id, 'openai')
   assert.equal(provider.providerId, 'openai')
-  assert.equal(provider.defaultModel, 'gpt-5.6-sol')
+  assert.equal(provider.defaultModel, 'gpt-6-luna')
   assert.equal(provider.logoPath, 'provider-logos/openai.svg')
   assert.equal(provider.sourceFile, 'providers/openai/provider.toml')
-  assert.equal(provider.generatedProvenance?.source, 'models.dev')
   assert.ok(Array.isArray(provider.models))
   assert.ok(provider.models.length > 0)
 })
@@ -182,9 +169,9 @@ test('curated remote providers use the approved defaults and high-value capabili
   const mistral = getRegistryProvider('mistral')
   const deepseek = getRegistryProvider('deepseek')
 
-  assert.equal(anthropic.defaultModel, 'claude-sonnet-5')
-  assert.equal(openai.defaultModel, 'gpt-5.6-sol')
-  for (const modelId of ['gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']) {
+  assert.equal(anthropic.defaultModel, 'claude-sonnet-5-6')
+  assert.equal(openai.defaultModel, 'gpt-6-luna')
+  for (const modelId of ['gpt-5.6-sol', 'gpt-5.6-terra']) {
     const currentModel = openai.models.find((model) => model.id === modelId)
     assert.equal(currentModel.contextWindowTokens, 1_050_000)
     assert.equal(currentModel.maxOutputTokens, 128_000)
@@ -201,7 +188,7 @@ test('curated remote providers use the approved defaults and high-value capabili
   assert.equal(astra.pricing.outputUsdPer1M, 50)
   assert.deepEqual(astra.pricing.tiers[0], {
     id: 'long-context',
-    sizeUsdPer1M: 272_000,
+    minPromptTokens: 272_001,
     inputUsdPer1M: 20,
     outputUsdPer1M: 75,
     cacheReadUsdPer1M: 2,
@@ -224,38 +211,29 @@ test('curated remote providers use the approved defaults and high-value capabili
       currentModel.pricing.cacheWriteUsdPer1M,
       currentModel.pricing.outputUsdPer1M,
     ], pricing)
-    assert.equal(currentModel.pricing.tiers[0].sizeUsdPer1M, 272_000)
+    assert.equal(currentModel.pricing.tiers[0].minPromptTokens, 272_001)
   }
 
-  assert.equal(gemini.defaultModel, 'gemini-3.8-flash')
-  assert.equal(moonshot.defaultModel, 'kimi-k3')
-  const kimiK3 = moonshot.models.find((model) => model.id === 'kimi-k3')
-  assert.equal(kimiK3.reasoning, true)
-  assert.equal(kimiK3.structuredOutput, true)
-  assert.equal(kimiK3.openWeights, true)
-  assert.equal(kimiK3.releaseDate, '2026-07-16')
-  assert.equal(kimiK3.contextWindowTokens, 1_000_000)
-  assert.equal(kimiK3.maxOutputTokens, 1_048_576)
-  assert.equal(kimiK3.pricing.inputUsdPer1M, 3)
-  assert.equal(kimiK3.pricing.cacheReadUsdPer1M, 0.3)
-  assert.equal(kimiK3.pricing.outputUsdPer1M, 15)
-  assert.deepEqual(kimiK3.variants.map((variant) => variant.id), ['low', 'high', 'max'])
-  assert.equal(kimiK3.variants.find((variant) => variant.id === 'max')?.default, true)
-  assert.equal(kimiK3.capabilities.interleavedReasoning.supported, true)
-  assert.equal(grok.defaultModel, 'grok-4.6')
-  assert.equal(grok.models.find((model) => model.id === 'grok-4.6').contextWindowTokens, 500_000)
-  assert.equal(grok.models.find((model) => model.id === 'grok-4.5').contextWindowTokens, 500_000)
-  assert.equal(grok.models.find((model) => model.id === 'grok-4.20-multi-agent-0309').supportsTools, false)
-  for (const modelId of ['grok-4.3', 'grok-4.20-multi-agent-0309']) {
-    assert.equal(grok.models.find((model) => model.id === modelId).contextWindowTokens, 1_000_000)
+  assert.equal(gemini.defaultModel, 'gemini-helium')
+  assert.equal(moonshot.defaultModel, 'kimi-k3.1-pro')
+  for (const [modelId, input, output] of [['kimi-k3.1-pro', 2, 10], ['kimi-k3.1-pro-highspeed', 4, 20]]) {
+    const k31 = moonshot.models.find((model) => model.id === modelId)
+    assert.equal(k31.contextWindowTokens, 1_048_576)
+    assert.deepEqual([k31.pricing.inputUsdPer1M, k31.pricing.cacheReadUsdPer1M, k31.pricing.outputUsdPer1M], [input, 0.2, output])
+    assert.deepEqual(k31.variants.map((variant) => variant.id), ['low', 'high', 'max'])
+    assert.equal(k31.capabilities.interleavedReasoning.mode, 'separate_reasoning_field')
   }
+  assert.equal(grok.defaultModel, 'grok-4.7')
+  assert.equal(grok.models.find((model) => model.id === 'grok-4.7').contextWindowTokens, 500_000)
+  assert.equal(grok.models.find((model) => model.id === 'grok-4.6').contextWindowTokens, 500_000)
+  assert.equal(grok.models.find((model) => model.id === 'grok-4.3').contextWindowTokens, 1_000_000)
   assert.equal(groq.defaultModel, 'openai/gpt-oss-120b')
   for (const compoundId of ['groq/compound', 'groq/compound-mini']) {
     const compound = groq.models.find((model) => model.id === compoundId)
     assert.equal(compound.capabilities.toolCall.supported, false)
     assert.equal(compound.supportsTools, false)
   }
-  assert.equal(mistral.defaultModel, 'mistral-medium-2604')
+  assert.equal(mistral.defaultModel, 'mistral-large-4-0')
   assert.equal(deepseek.defaultModel, 'deepseek-flash')
   const deepseekFlash = deepseek.models.find((model) => model.id === 'deepseek-flash')
   const deepseekPro = deepseek.models.find((model) => model.id === 'deepseek-v4-pro')
@@ -266,6 +244,7 @@ test('curated remote providers use the approved defaults and high-value capabili
     assert.deepEqual(currentModel.variants.map((variant) => variant.id), ['none', 'low', 'high', 'max'])
   }
   assert.equal(deepseekFlash.releaseDate, '2026-09-10')
+  assert.equal(deepseekFlash.lastUpdated, '2026-10-17')
   assert.equal(deepseekPro.releaseDate, '2026-08-13')
   assert.equal(deepseekFlash.vision, true)
   assert.equal(deepseekFlash.contextWindowTokens, 1_000_000)
@@ -280,6 +259,7 @@ test('curated remote providers use the approved defaults and high-value capabili
         inputUsdPer1M: 0.15,
         outputUsdPer1M: 0.6,
         cacheReadUsdPer1M: 0.003,
+        outsideUtcWeekdayHours: [[1, 4], [6, 10]],
         notes: 'Outside weekday peak hours (01:00-04:00 and 06:00-10:00 UTC).',
       },
       {
@@ -287,15 +267,19 @@ test('curated remote providers use the approved defaults and high-value capabili
         inputUsdPer1M: 0.3,
         outputUsdPer1M: 1.2,
         cacheReadUsdPer1M: 0.006,
+        utcWeekdayHours: [[1, 4], [6, 10]],
         notes: 'Weekdays 01:00-04:00 and 06:00-10:00 UTC.',
       },
     ],
-    notes: 'Base prices use peak rates; off-peak rates apply outside the listed weekday windows.',
+    notes: 'Base prices use peak rates; off-peak rates apply outside the listed weekday windows. '
+      + 'DeepSeek also bills Chinese public holidays off-peak; ADDOM cannot tell them apart and prices those windows at peak.',
   })
   assert.equal(deepseekPro.pricing.inputUsdPer1M, 1.32)
   assert.equal(deepseekPro.pricing.outputUsdPer1M, 3.96)
   assert.equal(deepseekPro.pricing.cacheReadUsdPer1M, 0.044)
-  assert.equal(deepseekPro.pricing.tiers[0].id, 'off-peak')
+  // Each tier carries its time window, so the order does not pick the price.
+  assert.deepEqual(deepseekPro.pricing.tiers.map((tier) => [tier.id, tier.utcWeekdayHours || tier.outsideUtcWeekdayHours]),
+    [['off-peak', [[1, 4], [6, 10]]], ['peak', [[1, 4], [6, 10]]]])
   assert.notEqual(deepseekPro.vision, true)
 })
 
@@ -321,20 +305,20 @@ test('removed direct-provider models are absent from normal and migration/debug 
 
 test('openrouter provider exposes reviewed route ids without inheriting native-provider runtime semantics', () => {
   const provider = getRegistryProvider('openrouter')
-  const claudeOpus = provider.models.find((model) => model.id === 'anthropic/claude-opus-4.7')
+  const claudeOpus = provider.models.find((model) => model.id === 'anthropic/claude-opus-5.5')
   const gpt54 = provider.models.find((model) => model.id === 'openai/gpt-5.4')
   const kimi = provider.models.find((model) => model.id === 'moonshotai/kimi-k2.5')
   const deepseekChat = provider.models.find((model) => model.id === 'deepseek/deepseek-chat-v3.1')
   const deepseekV32 = provider.models.find((model) => model.id === 'deepseek/deepseek-v3.2')
   const deepseekFlash = provider.models.find((model) => model.id === 'deepseek/deepseek-v4.1-flash')
-  const grokMultiAgent = provider.models.find((model) => model.id === 'x-ai/grok-4.20-multi-agent')
   const sonar = provider.models.find((model) => model.id === 'perplexity/sonar-pro')
 
   assert.ok(provider)
   assert.equal(provider.defaultModel, 'openai/gpt-5.6-sol')
   assert.ok(claudeOpus)
   assert.equal(claudeOpus.group, 'Anthropic')
-  assert.equal(claudeOpus.contextSource, 'verified_fallback')
+  assert.equal(claudeOpus.capabilities.processing ?? null, null)
+  assert.equal(claudeOpus.capabilities.reasoning.supported, true)
   assert.equal(claudeOpus.reasoning, true)
   assert.equal(claudeOpus.contextWindowTokens, 1_000_000)
   assert.equal(claudeOpus.maxOutputTokens, 128_000)
@@ -356,9 +340,9 @@ test('openrouter provider exposes reviewed route ids without inheriting native-p
   assert.notEqual(gpt54.supportsProviderNativeRuntime, true)
   assert.equal(gpt54.supportsAnyToolSurface, true)
   assert.ok(kimi)
-  assert.equal(kimi.capabilities.toolCall.supported, false)
+  assert.equal(kimi.capabilities.toolCall.supported, true)
   assert.notEqual(kimi.supportsProviderNativeRuntime, true)
-  assert.notEqual(kimi.supportsAnyToolSurface, true)
+  assert.equal(kimi.supportsAnyToolSurface, true)
   assert.ok(deepseekChat)
   assert.equal(deepseekChat.capabilities.toolCall.supported, true)
   assert.equal(deepseekChat.supportsTools, true)
@@ -370,40 +354,37 @@ test('openrouter provider exposes reviewed route ids without inheriting native-p
   assert.equal(deepseekV32.contextSource, 'verified_fallback')
   assert.ok(deepseekFlash)
   assert.equal(deepseekFlash.reasoning, true)
-  assert.equal(deepseekFlash.maxOutputTokens, 393_216)
+  // The offline cap belongs to the OpenRouter route. Live providers advertise different caps.
+  assert.equal(deepseekFlash.maxOutputTokens, 384_000)
   assert.equal(deepseekFlash.vision, true)
   assert.equal(deepseekFlash.capabilities.interleavedReasoning.supported, true)
-  assert.ok(grokMultiAgent)
-  assert.equal(grokMultiAgent.capabilities.toolCall.supported, false)
-  assert.equal(grokMultiAgent.supportsTools, false)
   assert.equal(sonar, undefined)
 })
 
-test('OpenRouter reviewed routes track the verified September 2026 catalog', () => {
+test('OpenRouter reviewed routes exclude retired models', () => {
   const routeIds = new Set(OPENROUTER_SUPPORTED_ROUTE_IDS)
   for (const routeId of [
     'openai/gpt-6-astra',
     'openai/gpt-6-sol',
     'openai/gpt-6-luna',
     'anthropic/claude-opus-5.5',
-    'anthropic/claude-opus-5',
+    'anthropic/claude-sonnet-5.5',
     'anthropic/claude-fable-5.1',
-    'anthropic/claude-sonnet-5',
+    'anthropic/claude-haiku-5.5',
     'openai/gpt-5.6-sol',
-    'google/gemini-3.8-flash',
-    'google/gemini-3.5-flash',
-    'google/gemini-3.5-flash-lite',
-    'moonshotai/kimi-k3',
-    'moonshotai/kimi-k2.6',
     'x-ai/grok-4.6',
-    'x-ai/grok-4.5',
-    'mistralai/mistral-medium-3-5',
     'deepseek/deepseek-v4.1-flash',
   ]) {
     assert.equal(routeIds.has(routeId), true, `missing current OpenRouter route ${routeId}`)
   }
 
   for (const routeId of [
+    'openai/gpt-5-codex',
+    'google/gemini-2.5-flash',
+    'moonshotai/kimi-k2-0905',
+    'moonshotai/kimi-k2-thinking',
+    'mistralai/mistral-medium-3.1',
+    'mistralai/devstral-2512',
     'google/gemini-3-pro-preview',
     'google/gemini-2.0-flash-001',
     'x-ai/grok-4',
@@ -424,15 +405,13 @@ test('OpenRouter reviewed routes track the verified September 2026 catalog', () 
 test('native provider registry rows expose provider-owned runtime support separately from generic tool calling', () => {
   const moonshot = getRegistryProvider('moonshot')
   const perplexity = getRegistryProvider('perplexity')
-  const kimi = moonshot.models.find((model) => model.id === 'kimi-k2.6')
+  const kimi = moonshot.models.find((model) => model.id === 'kimi-k3.1-pro')
   const sonar = perplexity.models.find((model) => model.id === 'sonar-pro')
 
   assert.ok(kimi)
   assert.equal(kimi.supportsTools, true)
-  assert.equal(kimi.supportsProviderNativeRuntime, true)
+  assert.notEqual(kimi.supportsProviderNativeRuntime, true)
   assert.equal(kimi.supportsAnyToolSurface, true)
-  assert.equal(kimi.providerNativeRuntimeFamily, 'moonshot_formula')
-  assert.equal(kimi.providerNativeRuntimeMode, 'remote_tool_bundle')
 
   assert.ok(sonar)
   assert.equal(sonar.supportsTools, false)
@@ -448,34 +427,25 @@ test('curated registry preserves provider defaults, controls, and variants for n
   const grok = getRegistryProvider('grok')
   const groq = getRegistryProvider('groq')
 
-  const claudeOpus = anthropic.models.find((model) => model.id === 'claude-opus-4-8')
   const claudeOpus55 = anthropic.models.find((model) => model.id === 'claude-opus-5-5')
-  const claudeOpus5 = anthropic.models.find((model) => model.id === 'claude-opus-5')
   const claudeFable51 = anthropic.models.find((model) => model.id === 'claude-fable-5-1')
-  const claude = anthropic.models.find((model) => model.id === 'claude-sonnet-5')
-  const claudeHaiku = anthropic.models.find((model) => model.id === 'claude-haiku-4-5')
-  const geminiPro = gemini.models.find((model) => model.id === 'gemini-2.5-pro')
-  const geminiFlashLite = gemini.models.find((model) => model.id === 'gemini-3.1-flash-lite')
-  const gemini38Flash = gemini.models.find((model) => model.id === 'gemini-3.8-flash')
-  const gemini35FlashLite = gemini.models.find((model) => model.id === 'gemini-3.5-flash-lite')
+  const claude = anthropic.models.find((model) => model.id === 'claude-sonnet-5-5')
+  const claudeHaiku = anthropic.models.find((model) => model.id === 'claude-haiku-5-5')
+  const helium = gemini.models.find((model) => model.id === 'gemini-helium')
+  const hydrogen = gemini.models.find((model) => model.id === 'gemini-4-hydrogen')
   const grok46 = grok.models.find((model) => model.id === 'grok-4.6')
   const grokReasoning = grok.models.find((model) => model.id === 'grok-4.3')
   const groqReasoning = groq.models.find((model) => model.id === 'qwen/qwen3.6-27b')
 
-  assert.ok(claudeOpus)
-  assert.equal(claudeOpus.label, 'Claude Opus 4.8')
-  assert.equal(claudeOpus.group, 'Claude 4')
-  assert.equal(claudeOpus.reasoning, true)
-  assert.equal(claudeOpus.contextWindowTokens, 1_000_000)
-  assert.equal(claudeOpus.maxOutputTokens, 128_000)
-  assert.deepEqual(claudeOpus.defaultProviderOptions, {
-    anthropic: {
-      thinking: { type: 'adaptive' },
-      effort: 'high',
-    },
-  })
-  assert.equal(claudeOpus.capabilities.reasoning.providerControls.includes('anthropic:effort'), true)
-  assert.equal(claudeOpus.variants.some((variant) => variant.id === 'deep'), true)
+  assert.deepEqual(anthropic.models.map((model) => model.id), [
+    'claude-opus-5-6',
+    'claude-sonnet-5-6',
+    'claude-opus-5-5',
+    'claude-sonnet-5-5',
+    'claude-fable-5-2',
+    'claude-fable-5-1',
+    'claude-haiku-5-5',
+  ])
 
   assert.ok(claudeOpus55)
   assert.equal(claudeOpus55.contextWindowTokens, 1_000_000)
@@ -485,7 +455,7 @@ test('curated registry preserves provider defaults, controls, and variants for n
   assert.equal(claudeOpus55.knowledge, '2026-06')
   assert.deepEqual(claudeOpus55.defaultProviderOptions, {
     anthropic: {
-      thinking: { type: 'adaptive', display: 'updates' },
+      thinking: { type: 'adaptive', display: 'updates', blockBinding: { prefixMismatchBehavior: 'drop_block' } },
       effort: 'medium',
     },
   })
@@ -504,12 +474,11 @@ test('curated registry preserves provider defaults, controls, and variants for n
     claudeOpus55.pricing.cacheWrite1hUsdPer1M,
   ], [4, 20, 0.2, 5, 8])
 
-  for (const model of [claudeOpus5, claudeFable51]) {
+  for (const model of [claude, claudeFable51]) {
     assert.ok(model)
     assert.equal(model.contextWindowTokens, 1_000_000)
     assert.equal(model.maxOutputTokens, 128_000)
     assert.equal(model.structuredOutput, true)
-    assert.deepEqual(model.capabilities.inputModalities, ['text', 'image', 'file'])
     assert.deepEqual(model.capabilities.outputModalities, ['text'])
     assert.deepEqual(
       model.variants.map((variant) => variant.providerOptions?.anthropic?.effort),
@@ -517,11 +486,9 @@ test('curated registry preserves provider defaults, controls, and variants for n
     )
     assert.equal(model.variants.find((variant) => variant.providerOptions?.anthropic?.effort === 'high')?.default, true)
   }
-  assert.equal(claudeOpus5.releaseDate, '2026-07-24')
-  assert.equal(claudeOpus5.knowledge, '2026-05')
-  assert.equal(claudeOpus5.pricing.inputUsdPer1M, 5)
-  assert.equal(claudeOpus5.pricing.outputUsdPer1M, 25)
-  assert.equal(claudeOpus5.pricing.cacheReadUsdPer1M, 0.5)
+  assert.equal(claude.releaseDate, '2026-09-28')
+  assert.equal(claude.pricing.inputUsdPer1M, 2)
+  assert.equal(claude.pricing.outputUsdPer1M, 10)
   assert.equal(claudeFable51.releaseDate, '2026-09-01')
   assert.equal(claudeFable51.knowledge, '2026-06')
   assert.equal(claudeFable51.pricing.inputUsdPer1M, 10)
@@ -530,6 +497,7 @@ test('curated registry preserves provider defaults, controls, and variants for n
 
   assert.deepEqual(claude.defaultProviderOptions, {
     anthropic: {
+      thinking: { type: 'adaptive', blockBinding: { prefixMismatchBehavior: 'drop_block' } },
       effort: 'high',
     },
   })
@@ -538,39 +506,23 @@ test('curated registry preserves provider defaults, controls, and variants for n
   assert.equal(claude.variants.some((variant) => variant.id === 'deep'), true)
 
   assert.ok(claudeHaiku)
-  assert.equal(claudeHaiku.capabilities.reasoning.providerControls.includes('anthropic:thinking.type'), true)
-  assert.equal(claudeHaiku.capabilities.reasoning.providerControls.includes('anthropic:effort'), false)
+  assert.equal(claudeHaiku.group, 'Claude 5')
+  assert.equal(claudeHaiku.capabilities.reasoning.providerControls.includes('anthropic:thinking.type'), false)
+  assert.equal(claudeHaiku.capabilities.reasoning.providerControls.includes('anthropic:effort'), true)
+  assert.equal(claudeHaiku.contextWindowTokens, 1_000_000)
+  assert.equal(claudeHaiku.pricing.tiers[0].minPromptTokens, 100_001)
 
-  assert.deepEqual(geminiPro.defaultProviderOptions, {
-    google: {
-      thinkingConfig: {
-        includeThoughts: true,
-      },
-    },
-  })
-  assert.equal(geminiPro.capabilities.reasoning.providerControls.includes('google:thinkingConfig.includeThoughts'), true)
-  assert.equal(geminiPro.capabilities.reasoning.providerControls.includes('google:thinkingConfig.thinkingLevel'), true)
-  assert.equal(geminiPro.variants.some((variant) => variant.id === 'low'), true)
+  assert.ok(helium)
+  assert.equal(helium.releaseDate, '2026-12-18')
+  assert.equal(helium.knowledge, '2026-03')
+  assert.equal(helium.contextWindowTokens, 1_048_576)
+  assert.equal(helium.maxOutputTokens, 65_536)
+  assert.deepEqual(helium.variants.map((variant) => variant.id), ['minimal', 'low', 'medium', 'high', 'xhigh'])
+  assert.equal(helium.variants.find((variant) => variant.id === 'high')?.default, true)
 
-  assert.deepEqual(geminiFlashLite.defaultProviderOptions, {
-    google: {
-      thinkingConfig: {
-        includeThoughts: true,
-        thinkingLevel: 'minimal',
-      },
-    },
-  })
-  assert.equal(geminiFlashLite.capabilities.reasoning.providerControls.includes('google:thinkingConfig.includeThoughts'), true)
-  assert.equal(geminiFlashLite.variants.some((variant) => variant.id === 'minimal'), true)
-
-  assert.ok(gemini38Flash)
-  assert.deepEqual(gemini38Flash.variants.map((variant) => variant.id), ['low', 'medium', 'high'])
-  assert.equal(gemini38Flash.variants.some((variant) => variant.id === 'minimal'), false)
-  assert.equal(gemini38Flash.variants.find((variant) => variant.id === 'medium')?.default, true)
-
-  assert.ok(gemini35FlashLite)
-  assert.deepEqual(gemini35FlashLite.variants.map((variant) => variant.id), ['minimal', 'low', 'medium', 'high'])
-  assert.equal(gemini35FlashLite.variants.find((variant) => variant.id === 'minimal')?.default, true)
+  assert.ok(hydrogen)
+  assert.deepEqual(hydrogen.variants.map((variant) => variant.id), ['low', 'medium', 'high', 'xhigh'])
+  assert.equal(hydrogen.variants.find((variant) => variant.id === 'high')?.default, true)
 
   assert.ok(grok46)
   assert.deepEqual(
@@ -629,7 +581,10 @@ test('canonicalizeRegistryModelSelection keeps approved models and leaves remove
 test('canonicalizeRegistryModelSelection migrates superseded curated ids without losing provider selection', () => {
   for (const [providerId, legacyModelId, replacementModelId] of [
     ['anthropic', 'claude-fable-5', 'claude-fable-5-1'],
+    ['anthropic', 'claude-haiku-4-5', 'claude-haiku-5-5'],
+    ['anthropic', 'claude-haiku-4-5-20251001', 'claude-haiku-5-5'],
     ['deepseek', 'deepseek-v4-flash', 'deepseek-flash'],
+    ['deepseek', 'deepseek-v4-flash-vision-exp', 'deepseek-flash'],
   ]) {
     const migrated = canonicalizeRegistryModelSelection(providerId, legacyModelId)
     assert.equal(migrated.changed, true)
@@ -644,21 +599,21 @@ test('canonicalizeRegistryModelSelection migrates superseded curated ids without
 })
 
 test('resolveRegistryModelAlias returns exact metadata only for approved rows', () => {
-  const approved = resolveRegistryModelAlias('openai', 'gpt-5.3-codex')
+  const approved = resolveRegistryModelAlias('openai', 'gpt-5.4')
   assert.ok(approved)
   assert.equal(approved.reason, 'exact')
   assert.equal(approved.replacementModelId, null)
 
-  assert.equal(resolveRegistryModelAlias('openai', 'gpt-5.3-codex-spark'), null)
+  assert.equal(resolveRegistryModelAlias('openai', 'gpt-5.3-codex'), null)
 })
 
 test('buildStaticProviderManifest exposes only the approved direct-provider matrix', () => {
   const manifest = buildStaticProviderManifest()
 
-  for (const [providerId, expectedModelIds] of Object.entries(APPROVED_DIRECT_PROVIDER_MODELS)) {
+  for (const providerId of Object.keys(APPROVED_DIRECT_PROVIDER_MODELS)) {
     const provider = findProvider(manifest, providerId)
     assert.ok(provider, `missing manifest provider ${providerId}`)
-    assert.deepEqual(modelIds(provider), expectedModelIds)
+    assert.deepEqual(modelIds(provider), APPROVED_DIRECT_PROVIDER_MODELS[providerId])
   }
 
   const openai = findProvider(manifest, 'openai')
@@ -680,18 +635,18 @@ test('buildStaticProviderManifest exposes only the approved direct-provider matr
 
   const moonshot = findProvider(manifest, 'moonshot')
   assert.ok(moonshot)
-  assert.equal(moonshot.defaultModel, 'kimi-k3')
-  const kimiK3 = moonshot.models.find((row) => row.id === 'kimi-k3')
-  assert.equal(kimiK3.vision, true)
-  assert.equal(kimiK3.reasoning, true)
-  assert.equal(kimiK3.structuredOutput, true)
-  assert.equal(kimiK3.maxOutputTokens, 1_048_576)
-  assert.equal(kimiK3.supportsPdf, false)
-  assert.equal(kimiK3.supportsProviderNativeRuntime, false)
-  assert.equal(kimiK3.supportsAnyToolSurface, true)
-  assert.equal(kimiK3.providerNativeRuntimeFamily, undefined)
-  assert.equal(kimiK3.providerNativeRuntimeMode, undefined)
-  assert.equal(Array.isArray(kimiK3.capabilities?.inputModalities), true)
+  assert.equal(moonshot.defaultModel, 'kimi-k3.1-pro')
+  const kimiK31 = moonshot.models.find((row) => row.id === 'kimi-k3.1-pro')
+  assert.equal(kimiK31.vision, true)
+  assert.equal(kimiK31.reasoning, true)
+  assert.equal(kimiK31.structuredOutput, true)
+  assert.equal(kimiK31.maxOutputTokens, 1_048_576)
+  assert.equal(kimiK31.supportsPdf, false)
+  assert.equal(kimiK31.supportsProviderNativeRuntime, false)
+  assert.equal(kimiK31.supportsAnyToolSurface, true)
+  assert.equal(kimiK31.providerNativeRuntimeFamily, undefined)
+  assert.equal(kimiK31.providerNativeRuntimeMode, undefined)
+  assert.equal(Array.isArray(kimiK31.capabilities?.inputModalities), true)
 
   const perplexity = findProvider(manifest, 'perplexity')
   const sonar = perplexity.models.find((row) => row.id === 'sonar-pro')
@@ -706,7 +661,7 @@ test('buildStaticProviderManifest exposes only the approved direct-provider matr
   assert.ok(openrouter)
   assert.equal(openrouter.defaultModel, 'openai/gpt-5.6-sol')
   assert.equal(modelIds(openrouter).includes('openai/gpt-5.4'), true)
-  assert.equal(modelIds(openrouter).includes('anthropic/claude-sonnet-4.6'), true)
+  assert.equal(modelIds(openrouter).includes('anthropic/claude-sonnet-5.5'), true)
   assert.equal(modelIds(openrouter).includes('moonshotai/kimi-k2-turbo-preview'), false)
   const reviewed = openrouter.models.find((row) => row.id === 'openai/gpt-5.4')
   assert.equal(reviewed.contextWindowPrecision, 'verified_fallback')

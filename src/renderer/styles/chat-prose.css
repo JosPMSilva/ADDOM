@@ -123,10 +123,15 @@
   font-family: var(--font-mono);
   font-size: var(--chat-prose-role-inline-code-size);
   background: var(--color-surface-panel);
-  border: 1px solid var(--color-surface-border);
   border-radius: 4px;
   padding: 0.1em 0.4em;
   color: var(--color-accent-soft);
+}
+
+/* A file link is already sized as code; the code inside must not shrink it again. Other links keep
+   body size, so code inside them keeps its own size. Table cells included. */
+.prose-chat a[data-chat-file-reference="true"] code:not(pre code) {
+  font-size: inherit;
 }
 
 .prose-chat pre {
@@ -158,7 +163,8 @@
 .prose-chat a {
   color: var(--color-accent-soft);
   text-decoration: underline;
-  text-decoration-color: var(--color-accent-muted);
+  /* Half the link colour: the muted accent nearly vanished on the code chip behind file links. */
+  text-decoration-color: color-mix(in srgb, var(--color-accent-soft) 55%, transparent);
 }
 
 .prose-chat a[data-chat-file-reference="true"] {
@@ -230,90 +236,6 @@
   white-space: nowrap;
 }
 
-.prose-chat .chat-markdown-record-list {
-  display: grid;
-  gap: 0.95rem;
-  margin: 1rem 0;
-}
-
-.prose-chat .chat-markdown-record-card {
-  overflow: hidden;
-  border: 1px solid rgb(var(--theme-surface-border-rgb) / 0.86);
-  border-radius: 10px;
-  background: rgb(var(--theme-surface-panel-alt-rgb) / 0.88);
-  box-shadow: inset 0 1px 0 rgb(var(--theme-highlight-rgb) / 0.035);
-}
-
-.prose-chat .chat-markdown-record-header {
-  padding: 0.9rem 1rem 0.82rem;
-  border-bottom: 1px solid rgb(var(--theme-surface-border-rgb) / 0.82);
-  background: rgb(var(--theme-surface-panel-rgb) / 0.72);
-}
-
-.prose-chat .chat-markdown-record-eyebrow {
-  margin-bottom: 0.32rem;
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0;
-  text-transform: uppercase;
-  color: var(--color-text-tertiary);
-}
-
-.prose-chat .chat-markdown-record-title {
-  color: var(--color-text-primary);
-  font-size: 0.97rem;
-  line-height: 1.45;
-}
-
-.prose-chat .chat-markdown-record-title :last-child {
-  margin-bottom: 0;
-}
-
-.prose-chat .chat-markdown-record-body {
-  display: grid;
-  gap: 0;
-}
-
-.prose-chat .chat-markdown-record-field {
-  display: grid;
-  grid-template-columns: minmax(8.5rem, 0.9fr) minmax(0, 2.2fr);
-  gap: 0.9rem;
-  align-items: start;
-  padding: 0.8rem 1rem;
-  border-top: 1px solid rgb(var(--theme-surface-border-rgb) / 0.72);
-}
-
-.prose-chat .chat-markdown-record-field:first-child {
-  border-top: none;
-}
-
-.prose-chat .chat-markdown-record-field-label {
-  min-width: 0;
-  font-size: 0.75rem;
-  font-weight: 640;
-  letter-spacing: 0;
-  text-transform: uppercase;
-  color: var(--color-text-tertiary);
-}
-
-.prose-chat .chat-markdown-record-field-value {
-  min-width: 0;
-  color: var(--color-text-secondary);
-  line-height: 1.5;
-}
-
-.prose-chat .chat-markdown-record-field-value a {
-  color: var(--color-accent-soft);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
-  overflow-wrap: anywhere;
-}
-
-.prose-chat .chat-markdown-record-field-value code,
-.prose-chat .chat-markdown-record-title code {
-  font-size: 0.84em;
-}
-
 .prose-chat .chat-markdown-record-paragraph {
   margin: 0 0 0.42rem;
 }
@@ -327,19 +249,28 @@
   margin-bottom: 0;
 }
 
-@media (max-width: 760px) {
-  .prose-chat .chat-markdown-record-field {
-    grid-template-columns: 1fr;
-    gap: 0.34rem;
-  }
-}
-
 .prose-chat .chat-markdown-table {
   width: 100%;
   min-width: 540px;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 0.955em;
+}
+
+.prose-chat .chat-markdown-table.chat-markdown-table--auto {
+  table-layout: auto;
+}
+
+/* Like the answer's own tables: a cell wraps within a readable width, and only code and links,
+   which have no spaces, may break anywhere. */
+.prose-chat .chat-markdown-table--auto :is(.chat-markdown-th, .chat-markdown-td) {
+  max-width: 34rem;
+  white-space: normal;
+}
+
+.prose-chat .chat-markdown-table--auto :is(.chat-markdown-th, .chat-markdown-td) :is(code, a) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .prose-chat .chat-markdown-table.chat-markdown-table--source-log {
@@ -516,7 +447,6 @@
   font-size: 0.84em;
   color: var(--color-accent-soft);
   background: rgb(var(--theme-surface-panel-rgb) / 0.72);
-  border: 1px solid rgb(var(--theme-surface-border-rgb) / 0.9);
   border-radius: 4px;
   padding: 0.1em 0.4em;
 }
@@ -593,7 +523,6 @@
 .prose-chat .chat-markdown-table--reference .chat-markdown-td code:not(.chat-markdown-example-expr) {
   color: var(--color-accent-soft);
   background: rgb(var(--theme-surface-panel-rgb) / 0.78);
-  border-color: rgb(var(--theme-accent-rgb) / 0.18);
 }
 
 .prose-chat .chat-markdown-example-list {
@@ -688,33 +617,28 @@
 .prose-chat.chat-typo-exec-reasoning-prose code:not(pre code) {
   color: var(--color-text-subtle);
   background: rgb(var(--theme-surface-panel-rgb) / 0.55);
-  border-color: rgb(var(--theme-surface-border-rgb) / 0.65);
 }
 
 .prose-chat.chat-typo-exec-reasoning-prose p + p {
   margin-block-start: var(--chat-prose-block-gap);
 }
 
-.prose-chat > p.chat-section-label,
-.prose-chat > p:has(> strong:first-child:last-child) {
+.prose-chat > p.chat-section-label {
   color: var(--color-text-primary);
   font-weight: 560;
 }
 
-.prose-chat.chat-typo-exec-reasoning-prose > p.chat-section-label,
-.prose-chat.chat-typo-exec-reasoning-prose > p:has(> strong:first-child:last-child) {
+.prose-chat.chat-typo-exec-reasoning-prose > p.chat-section-label {
   color: var(--color-text-secondary);
   font-weight: 400;
 }
 
-.prose-chat.chat-typo-exec-reasoning-prose > p.chat-section-label > strong:first-child:last-child,
-.prose-chat.chat-typo-exec-reasoning-prose > p:has(> strong:first-child:last-child) > strong:first-child:last-child {
+.prose-chat.chat-typo-exec-reasoning-prose > p.chat-section-label > strong:first-child:last-child {
   color: inherit;
   font-weight: inherit;
 }
 
-.prose-chat > p.chat-section-label + [data-chat-render="code-block"],
-.prose-chat > p:has(> strong:first-child:last-child) + [data-chat-render="code-block"] {
+.prose-chat > p.chat-section-label + [data-chat-render="code-block"] {
   margin-block-start: var(--chat-prose-code-label-gap);
 }
 

@@ -4,8 +4,14 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { closeViteSsrLoader, ssrLoadRendererModule } from '../helpers/vite-ssr-loader.mjs'
+import { mapTimelineFromPersistedEvents } from '../../src/renderer/store/chat/timeline-hydration.mjs'
+import { buildTimelineBlocks } from '../../src/renderer/components/chat/chat-panel-helpers.mjs'
+
+// Live answers in the layout tests carry finalAnswerPhase: unlabelled live text waits 300 ms before it
+// is drawn (undecided-answer-text.mjs), and a server render never runs that timer.
 
 let ChatPanelTimelineArea = null
+let openTurn = () => {}
 
 function baseProps(overrides = {}) {
   return {
@@ -13,7 +19,6 @@ function baseProps(overrides = {}) {
     onDismissNotice: () => {},
     onSuppressNoticeForSession: () => {},
     onNoticeAction: () => {},
-    hiddenTimelineCount: 0,
     onLoadOlderEntries: () => {},
     visibleTimelineLength: 1,
     streamingMessage: null,
@@ -62,7 +67,6 @@ function baseProps(overrides = {}) {
     onConfirmClearConversation: () => {},
     onCloseClearThreadModal: () => {},
     bottomRef: null,
-    terminalMemorySuggestionCard: null,
     ...overrides,
   }
 }
@@ -84,11 +88,146 @@ function makeRunbookBlock(id, turnId, createdAt) {
 
 before(async () => {
   const mod = await ssrLoadRendererModule('/components/chat/ChatPanelTimelineArea.jsx')
-  ChatPanelTimelineArea = mod?.default || null
+  ChatPanelTimelineArea = mod?.ChatPanelTimelineArea || null
+  // Settled turns start collapsed and mount their rows only when opened, as a user opens them.
+  const { rememberDisclosure } = await ssrLoadRendererModule('/components/chat/timeline-disclosure-memory.mjs')
+  openTurn = (turnId) => rememberDisclosure(`execution-stream:${turnId}`, true)
 })
 
 after(async () => {
   await closeViteSsrLoader()
+})
+
+test('a resize summary is rendered after the affected turn, outside the transient notice stack', () => {
+  const message = { id: 'image-reply', role: 'assistant', status: 'complete', content: 'The images are clear.', streamMeta: { turnId: 'image-turn' } }
+  const html = renderToStaticMarkup(React.createElement(ChatPanelTimelineArea, baseProps({
+    timelineBlocks: [{ id: 'image-reply', kind: 'entry', entry: { kind: 'message', message } }],
+    notices: [{ id: 'image-notice', text: 'old per-image text', meta: { noticeType: 'image_request_resized', turnId: 'image-turn',
+      providerId: 'anthropic', model: 'claude-haiku-5-5', resized: [{ limit: 2000 }] } }],
+  })))
+  assert.match(html, /data-ui="request-image-resize-notice"/)
+  assert.ok(html.indexOf('The images are clear.') < html.indexOf('data-ui="request-image-resize-notice"'))
+  assert.match(html, /1 image resized.*Claude Haiku 5\.5/)
+  assert.doesNotMatch(html, /old per-image text|Dismiss notification/)
+})
+
+test('a compact-only runbook has a visible result without an assistant-message anchor', () => {
+  const mapped = mapTimelineFromPersistedEvents([
+    { eventId: 1, turnId: 'compact-only', kind: 'turn_started', createdAt: 1, meta: {} },
+    { eventId: 2, turnId: 'compact-only', kind: 'context_compacted', createdAt: 2,
+      meta: { status: 'applied', summarizedSteps: 12, estimatedBeforeTokens: 4000, estimatedAfterTokens: 1200 } },
+    { eventId: 3, turnId: 'compact-only', kind: 'turn_completed', createdAt: 3, meta: { status: 'completed' } },
+  ])
+  const html = renderToStaticMarkup(React.createElement(ChatPanelTimelineArea, baseProps({
+    timelineBlocks: buildTimelineBlocks(mapped.timeline), liveExecutionTurns: mapped.liveExecution.turnsById,
+  })))
+  assert.match(html, /data-ui="compaction-notice"/)
+  assert.match(html, /Context compacted/)
+})
+
+test('message actions offer Retry only for the latest reply that failed or was stopped', () => {
+  const failed = [{ id: 'user', role: 'user', content: 'Explain this code' }, { id: 'answer', role: 'assistant', status: 'error', content: 'The provider failed' }]
+  const render = (rows, liveExecutionTurns = {}) => renderToStaticMarkup(React.createElement(ChatPanelTimelineArea, baseProps({
+    timelineBlocks: rows.map((message) => ({ kind: 'entry', id: message.id, entry: { kind: 'message', message } })),
+    visibleTimelineLength: rows.length, onRetryMessage: () => {}, onEditMessage: () => {}, liveExecutionTurns,
+  })))
+  assert.equal((render(failed).match(/aria-label="Retry"/g) || []).length, 1)
+  assert.doesNotMatch(render([...failed, { id: 'next-user', role: 'user', content: 'Next question' }]), /aria-label="Retry"/)
+  assert.doesNotMatch(render([{ ...failed[0], content: '/compact' }, failed[1]]), /aria-label="Retry"/)
+  const done = [failed[0], { ...failed[1], status: 'done', content: 'The explanation', streamMeta: { turnId: 'turn-1' } }]
+  assert.doesNotMatch(render(done), /aria-label="Retry"/)
+  assert.doesNotMatch(render(done, { 'turn-1': { turnId: 'turn-1', status: 'done' } }), /aria-label="Retry"/)
+  // Under an execution header, Retry moves from the reply row to the header.
+  const stopped = render(done, { 'turn-1': { turnId: 'turn-1', status: 'cancelled' } })
+  assert.match(stopped, /data-ui="turn-recovery-actions"[^]*data-ui="turn-retry"[^]*aria-label="Retry"/)
+  assert.equal((stopped.match(/aria-label="Retry"/g) || []).length, 1)
+  assert.doesNotMatch(stopped, /data-retry-visible/)
+})
+
+test('a turn stopped before any reply keeps Retry and Turn details in its header after reloading from disk', () => {
+  const mapped = mapTimelineFromPersistedEvents([
+    { eventId: 1, turnId: 'stopped', kind: 'turn_started', createdAt: 1000, meta: {} },
+    { eventId: 2, turnId: 'stopped', kind: 'user_message', createdAt: 1010, content: 'Count to 300' },
+    { eventId: 3, turnId: 'stopped', kind: 'chat_cost_estimate', createdAt: 1020,
+      meta: { turnId: 'stopped', providerId: 'openai', model: 'gpt-test', estimatedInputTokens: 1200, estimatedTotalTokens: 1200 } },
+    { eventId: 4, turnId: 'stopped', kind: 'turn_cancelled', createdAt: 5000, meta: { turnId: 'stopped' } },
+  ])
+  const render = (overrides = {}) => renderToStaticMarkup(React.createElement(ChatPanelTimelineArea, baseProps({
+    timelineBlocks: buildTimelineBlocks(mapped.timeline), liveExecutionTurns: mapped.liveExecution.turnsById,
+    visibleTimelineLength: mapped.timeline.length, onRetryMessage: () => {}, onEditMessage: () => {},
+    onContinueInterruptedTurn: () => {}, ...overrides,
+  })))
+  const html = render()
+  assert.match(html, /Continue in composer<\/button><button[^>]*data-ui="turn-retry"[^>]*aria-label="Retry"/)
+  // With no answer row, turn details stay in the header, once, ahead of the recovery actions.
+  assert.match(html, /data-turn-header-dock-row="execution"[^]*<\/(?:button|div)><span class="-ml-1 flex shrink-0" data-ui="turn-header-usage">[^]*aria-label="Turn details"[^]*data-ui="turn-recovery-actions"/)
+  assert.equal((html.match(/data-ui="turn-usage-details"/g) || []).length, 1)
+  assert.doesNotMatch(render({ isStreaming: true }), /aria-label="Retry"/)
+  assert.doesNotMatch(render({ actionsDisabled: true }), /aria-label="Retry"/)
+})
+
+test('turn details sit once per turn, in the reply row beside copy', () => {
+  const events = (withTool) => [
+    { eventId: 1, turnId: 'work', kind: 'turn_started', createdAt: 1000, meta: {} },
+    { eventId: 2, turnId: 'work', kind: 'user_message', createdAt: 1010, content: 'Read the notes' },
+    { eventId: 3, turnId: 'work', kind: 'chat_cost_estimate', createdAt: 1020,
+      meta: { turnId: 'work', providerId: 'openai', model: 'gpt-test', estimatedInputTokens: 1200, estimatedTotalTokens: 1200 } },
+    ...(withTool ? [{ eventId: 4, turnId: 'work', kind: 'tool_executing', createdAt: 1030,
+      meta: { toolName: 'read_file', toolInput: { path: 'notes.md' } } }] : []),
+    { eventId: 5, turnId: 'work', kind: 'assistant_message', createdAt: 3000, content: 'The notes are short.' },
+    { eventId: 6, turnId: 'work', kind: 'turn_completed', createdAt: 3010, meta: { status: 'completed' } },
+  ]
+  const render = (withTool, withHeader = true) => {
+    const mapped = mapTimelineFromPersistedEvents(events(withTool))
+    return renderToStaticMarkup(React.createElement(ChatPanelTimelineArea, baseProps({
+      timelineBlocks: buildTimelineBlocks(mapped.timeline), liveExecutionTurns: withHeader ? mapped.liveExecution.turnsById : {},
+      visibleTimelineLength: mapped.timeline.length, onRetryMessage: () => {}, onEditMessage: () => {},
+      onContinueInterruptedTurn: () => {},
+    })))
+  }
+  const withHeader = render(true)
+  assert.match(withHeader, /data-turn-header-dock-row="execution"/)
+  assert.equal((withHeader.match(/data-ui="turn-usage-details"/g) || []).length, 1)
+  assert.match(withHeader, /data-ui="message-actions"[^]*data-ui="turn-usage-details"/)
+  assert.doesNotMatch(withHeader, /data-ui="turn-header-usage"/)
+  // The usage panel is a tooltip (APG Tooltip): the trigger points at it once, as its description.
+  assert.match(withHeader, /aria-describedby="([^"]+)"[^]*<div id="\1" role="tooltip"/)
+  const plain = render(false, false)
+  assert.doesNotMatch(plain, /data-turn-header-dock-row="execution"/)
+  assert.equal((plain.match(/data-ui="turn-usage-details"/g) || []).length, 1)
+  assert.match(plain, /data-ui="message-actions"[^]*data-ui="turn-usage-details"/)
+})
+
+test('an idle job-end notice does not take recovery actions away from the newest user turn', () => {
+  const mapped = mapTimelineFromPersistedEvents([
+    { eventId: 1, turnId: 'stopped', kind: 'turn_started', createdAt: 1000, meta: {} },
+    { eventId: 2, turnId: 'stopped', kind: 'user_message', createdAt: 1010, content: 'Count to 300' },
+    { eventId: 3, turnId: 'stopped', kind: 'turn_cancelled', createdAt: 2000, meta: {} },
+    { eventId: 4, turnId: 'job-end:bg-test', kind: 'background_job_ended', createdAt: 3000, content: 'Background job ended',
+      meta: { notice: { id: 'bg-test', command: 'npm test', status: 'exited', exitCode: 0 } } },
+  ])
+  const html = renderToStaticMarkup(React.createElement(ChatPanelTimelineArea, baseProps({
+    timelineBlocks: buildTimelineBlocks(mapped.timeline), liveExecutionTurns: mapped.liveExecution.turnsById,
+    visibleTimelineLength: mapped.timeline.length, onRetryMessage: () => {}, onContinueInterruptedTurn: () => {},
+  })))
+  assert.match(html, /Continue in composer<\/button><button[^>]*data-ui="turn-retry"/)
+})
+
+test('a recovered turn without a saved request never offers to retry an older prompt', () => {
+  const mapped = mapTimelineFromPersistedEvents([
+    { eventId: 1, turnId: 'old', kind: 'user_message', createdAt: 1000, content: 'Old prompt' },
+    { eventId: 2, turnId: 'old', kind: 'assistant_message', createdAt: 1100, content: 'Old answer' },
+    { eventId: 3, turnId: 'new', kind: 'turn_started', createdAt: 2000, meta: {} },
+    { eventId: 4, turnId: 'new', kind: 'turn_cancelled', createdAt: 3000, meta: {} },
+  ])
+  const render = () => renderToStaticMarkup(React.createElement(ChatPanelTimelineArea, baseProps({
+    timelineBlocks: buildTimelineBlocks(mapped.timeline), liveExecutionTurns: mapped.liveExecution.turnsById,
+    visibleTimelineLength: mapped.timeline.length, onRetryMessage: () => {}, onContinueInterruptedTurn: () => {},
+  })))
+  assert.doesNotMatch(render(), /data-ui="turn-retry"/)
+  const oldReply = mapped.timeline.find(entry => entry.message?.role === 'assistant')
+  oldReply.message.status = 'error'
+  assert.doesNotMatch(render(), /aria-label="Retry"/)
 })
 
 test('ChatPanelTimelineArea hides live turn runbook while streaming', () => {
@@ -102,6 +241,21 @@ test('ChatPanelTimelineArea hides live turn runbook while streaming', () => {
   )
 
   assert.doesNotMatch(html, /Turn runbook \|/)
+})
+
+test('another streaming request never reopens a cancelled runbook timer', () => {
+  const html = renderToStaticMarkup(React.createElement(ChatPanelTimelineArea, baseProps({
+    isStreaming: true,
+    timelineBlocks: [makeRunbookBlock('cancelled', 'cancelled-turn', 1000)],
+    liveExecutionTurns: {
+      'cancelled-turn': {
+        turnId: 'cancelled-turn', status: 'cancelled', createdAt: 1000, completedAt: 7000, updatedAt: 395000,
+        eventOrder: [], eventsById: {},
+      },
+    },
+  })))
+  assert.match(html, />Stopped by you<[^]*>6s</)
+  assert.doesNotMatch(html, />Working/)
 })
 
 test('ChatPanelTimelineArea renders the live execution block for the active runbook turn', () => {
@@ -280,7 +434,7 @@ test('ChatPanelTimelineArea binds a streaming assistant without turn metadata to
               activity: {
                 id: 'evt-compaction',
                 type: 'info',
-                eventKind: 'openai_compaction_event',
+                eventKind: 'context_compacted',
                 status: 'running',
                 label: 'Compacting context',
                 createdAt: 1_000_000,
@@ -329,7 +483,7 @@ test('ChatPanelTimelineArea does not bind a streaming assistant without turn met
               activity: {
                 id: 'evt-compaction-other-thread',
                 type: 'info',
-                eventKind: 'openai_compaction_event',
+                eventKind: 'context_compacted',
                 status: 'running',
                 label: 'Compacting context',
                 createdAt: 1_000_000,
@@ -342,7 +496,12 @@ test('ChatPanelTimelineArea does not bind a streaming assistant without turn met
   )
 
   assert.match(html, /Starting turn/)
-  assert.equal((html.match(/Compacting context/g) || []).length, 1)
+  // The other thread's turn shows its compaction in the header only; the streaming block shows none.
+  const [compactionBlock, streamingBlock] = html.split('data-ui="live-execution-header-shell"').slice(1)
+  // Counted as rendered text; the label's hover title repeats it for when it is truncated.
+  assert.equal((compactionBlock.match(/>Compacting context</g) || []).length, 1)
+  assert.match(streamingBlock, /Starting turn/)
+  assert.doesNotMatch(streamingBlock, /Compacting context/)
 })
 
 test('ChatPanelTimelineArea respects the live execution rollout flag', () => {
@@ -389,36 +548,6 @@ test('ChatPanelTimelineArea renders runbook after turn completes', () => {
   assert.match(html, /turn-runbook-turn-1/)
 })
 
-test('ChatPanelTimelineArea renders the terminal memory suggestion card in the timeline lane instead of the dock', () => {
-  assert.equal(typeof ChatPanelTimelineArea, 'function')
-  const html = renderToStaticMarkup(
-    React.createElement(ChatPanelTimelineArea, baseProps({
-      visibleTimelineLength: 1,
-      timelineBlocks: [{
-        kind: 'entry',
-        id: 'assistant-terminal-memory',
-        entry: {
-          kind: 'message',
-          id: 'assistant-terminal-memory',
-          message: {
-            id: 'assistant-terminal-memory',
-            role: 'assistant',
-            content: 'Closed the session and captured the environment fix.',
-            status: 'done',
-          },
-        },
-      }],
-      terminalMemorySuggestionCard: React.createElement('div', {
-        'data-ui': 'terminal-memory-suggestion-card',
-      }, 'Save this terminal insight to Memory?'),
-    })),
-  )
-
-  assert.match(html, /Closed the session and captured the environment fix\./)
-  assert.match(html, /data-ui="terminal-memory-suggestion-card"/)
-  assert.match(html, /Save this terminal insight to Memory\?/)
-})
-
 test('ChatPanelTimelineArea keeps older runbooks visible during a new streaming turn', () => {
   assert.equal(typeof ChatPanelTimelineArea, 'function')
   const html = renderToStaticMarkup(
@@ -447,7 +576,7 @@ test('ChatPanelTimelineArea keeps one live execution block above the streaming a
         role: 'assistant',
         content: 'Working...',
         status: 'streaming',
-        streamMeta: { turnId: 'turn-live' },
+        streamMeta: { turnId: 'turn-live', finalAnswerPhase: true },
       },
       liveExecutionTurns: {
         'turn-live': {
@@ -490,7 +619,7 @@ test('ChatPanelTimelineArea keeps an anchored streaming answer before newer acti
     role: 'assistant',
     content: 'Direction ready for review.',
     status: 'streaming',
-    streamMeta: { turnId: 'turn-direction' },
+    streamMeta: { turnId: 'turn-direction', finalAnswerPhase: true },
   }
   const html = renderToStaticMarkup(
     React.createElement(ChatPanelTimelineArea, baseProps({
@@ -530,7 +659,7 @@ test('ChatPanelTimelineArea keeps an anchored streaming answer before newer acti
               activity: {
                 id: 'evt-plan-draft',
                 type: 'executing',
-                toolName: 'plan_update',
+                toolName: 'plan_direction_update',
                 label: 'Updated plan draft',
                 createdAt: 2_000_000,
               },
@@ -631,12 +760,13 @@ test('ChatPanelTimelineArea does not render an orphan streaming file footer afte
   )
 
   assert.equal((html.match(/data-turn-shell="true"/g) || []).length, 1)
-  assert.equal((html.match(/data-turn-header-dock-row="files"/g) || []).length, 1)
+  // The changed files show once, as the count in the execution header; the list lives in the Changes panel.
+  assert.equal((html.match(/data-ui="turn-shell-files-hint"/g) || []).length, 1)
   const timelineBlockIndex = html.indexOf('data-chat-timeline-block=')
   const shellIndex = html.indexOf('data-turn-shell="true"')
   assert.ok(timelineBlockIndex >= 0)
   assert.ok(shellIndex > timelineBlockIndex)
-  assert.match(html, /aria-controls="turn-file-changes-turn-stale-streaming-footer-timeline"/)
+  assert.doesNotMatch(html, /data-turn-header-dock-row="files"|turn-file-changes-/)
 })
 
 test('ChatPanelTimelineArea keeps the streaming footer visible while an active turn is still streaming file changes', () => {
@@ -690,8 +820,8 @@ test('ChatPanelTimelineArea keeps the streaming footer visible while an active t
   )
 
   assert.match(html, /data-turn-shell="true"/)
-  assert.match(html, /data-turn-header-dock-row="files"/)
-  assert.match(html, /aria-controls="turn-file-changes-turn-live-footer-streaming"/)
+  assert.match(html, /data-ui="turn-shell-files-hint"[^>]*>.*1 file/)
+  assert.doesNotMatch(html, /data-turn-header-dock-row="files"|turn-file-changes-/)
 })
 
 test('ChatPanelTimelineArea streaming shell keeps execution above answer and files below', () => {
@@ -714,7 +844,7 @@ test('ChatPanelTimelineArea streaming shell keeps execution above answer and fil
         role: 'assistant',
         content: 'Working on the streamed edit...',
         status: 'streaming',
-        streamMeta: { turnId },
+        streamMeta: { turnId, finalAnswerPhase: true },
       },
       liveExecutionTurns: {
         [turnId]: {
@@ -746,14 +876,14 @@ test('ChatPanelTimelineArea streaming shell keeps execution above answer and fil
 
   const executionSlot = html.indexOf('data-turn-shell-slot="execution"')
   const answerSlot = html.indexOf('data-turn-shell-slot="answer"')
-  const filesSlot = html.indexOf('data-turn-shell-slot="files"')
   const answerText = html.indexOf('Working on the streamed edit...')
-  const filesHeader = html.indexOf('data-turn-header-dock-row="files"')
+  const filesHint = html.indexOf('data-ui="turn-shell-files-hint"')
   assert.ok(executionSlot >= 0)
   assert.ok(answerSlot > executionSlot)
-  assert.ok(filesSlot > answerSlot)
   assert.ok(answerText > executionSlot)
-  assert.ok(filesHeader > answerText)
+  // The changed-files count rides in the execution header, above the answer.
+  assert.ok(filesHint > executionSlot && filesHint < answerSlot)
+  assert.doesNotMatch(html, /data-turn-shell-slot="files"|data-turn-header-dock-row="files"/)
 })
 
 test('ChatPanelTimelineArea renders historical reasoning inside the execution stream instead of a separate panel', () => {
@@ -826,104 +956,6 @@ test('ChatPanelTimelineArea hides the empty streaming assistant bubble but keeps
   assert.doesNotMatch(html, /prose-chat/)
   assert.match(html, /data-live-execution-stream-root="true"/)
   assert.match(html, /Starting turn/)
-})
-
-test('ChatPanelTimelineArea keeps streamed reasoning sentence continuations in a single reasoning card', () => {
-  assert.equal(typeof ChatPanelTimelineArea, 'function')
-  const html = renderToStaticMarkup(
-    React.createElement(ChatPanelTimelineArea, baseProps({
-      timelineBlocks: [{
-        kind: 'entry',
-        entry: {
-          id: 'msg-merge',
-          kind: 'message',
-          message: {
-            id: 'assistant-merge',
-            role: 'assistant',
-            content: 'Done.',
-            status: 'done',
-            streamMeta: { turnId: 'turn-merge' },
-          },
-        },
-      }],
-      liveExecutionTurns: {
-        'turn-merge': {
-          turnId: 'turn-merge',
-          status: 'done',
-          createdAt: 1_000_000,
-          updatedAt: 1_001_000,
-          eventOrder: ['reasoning:1', 'reasoning:2'],
-          eventsById: {
-            'reasoning:1': {
-              id: 'reasoning:1',
-              kind: 'reasoning',
-              status: 'done',
-              detail: 'Inspecting repo structure Listing the directory to understand the project context before deciding on the',
-            },
-            'reasoning:2': {
-              id: 'reasoning:2',
-              kind: 'reasoning',
-              status: 'done',
-              detail: ' appropriate SQL database setup.',
-            },
-          },
-        },
-      },
-      visibleTimelineLength: 1,
-    })),
-  )
-
-  assert.match(html, /Inspecting repo structure Listing the directory to understand the project context before deciding on the appropriate SQL database setup\./)
-  assert.equal((html.match(/data-chat-render="reasoning-rail"/g) || []).length, 1)
-})
-
-test('ChatPanelTimelineArea renders long execution-stream reasoning as plain prose without heading promotion or collapse chrome', () => {
-  assert.equal(typeof ChatPanelTimelineArea, 'function')
-  const detail = [
-    'Planning comprehensive schema and seed improvements',
-    'The plan is to comprehensively enhance the database schema with new enums, tables, constraints, triggers, indexes, and matching seed updates while keeping the migration readable and idempotent.',
-    'Next I will rewrite schema.sql in the right dependency order and then update seed.sql to match.',
-  ].join(' ')
-  const html = renderToStaticMarkup(
-    React.createElement(ChatPanelTimelineArea, baseProps({
-      timelineBlocks: [{
-        kind: 'entry',
-        entry: {
-          id: 'msg-long',
-          kind: 'message',
-          message: {
-            id: 'assistant-long',
-            role: 'assistant',
-            content: 'Done.',
-            status: 'done',
-            streamMeta: { turnId: 'turn-long' },
-          },
-        },
-      }],
-      liveExecutionTurns: {
-        'turn-long': {
-          turnId: 'turn-long',
-          status: 'done',
-          createdAt: 1_000_000,
-          updatedAt: 1_001_000,
-          eventOrder: ['reasoning:1'],
-          eventsById: {
-            'reasoning:1': {
-              id: 'reasoning:1',
-              kind: 'reasoning',
-              status: 'done',
-              detail,
-            },
-          },
-        },
-      },
-      visibleTimelineLength: 1,
-    })),
-  )
-
-  assert.match(html, /Planning comprehensive schema and seed improvements/)
-  assert.doesNotMatch(html, /chat-markdown-heading-2/)
-  assert.doesNotMatch(html, /Hide reasoning|Show reasoning/)
 })
 
 test('ChatPanelTimelineArea renders the execution stream above the completed assistant message for the same turn', () => {
@@ -1037,18 +1069,17 @@ test('ChatPanelTimelineArea places execution above the answer and files below it
   )
 
   const executionIndex = html.indexOf('data-turn-header-dock-row="execution"')
-  const filesIndex = html.indexOf('data-turn-header-dock-row="files"')
+  const filesIndex = html.indexOf('data-ui="turn-shell-files-hint"')
   const messageIndex = html.indexOf('Acceptance recheck passed.')
   const answerSlotIndex = html.indexOf('data-turn-shell-slot="answer"')
-  const filesSlotIndex = html.indexOf('data-turn-shell-slot="files"')
   const executionSlotIndex = html.indexOf('data-turn-shell-slot="execution"')
   assert.ok(messageIndex >= 0)
   assert.ok(executionIndex >= 0)
-  assert.ok(filesIndex >= 0)
+  assert.ok(filesIndex > executionIndex)
   assert.ok(executionSlotIndex < answerSlotIndex)
-  assert.ok(answerSlotIndex < filesSlotIndex)
+  assert.ok(filesIndex < answerSlotIndex)
   assert.ok(executionIndex < messageIndex)
-  assert.ok(messageIndex < filesIndex)
+  assert.doesNotMatch(html, /data-turn-shell-slot="files"/)
   assert.equal((html.match(/data-turn-shell="true"/g) || []).length, 1)
   assert.doesNotMatch(html, /data-turn-header-dock="start"|data-turn-header-dock="end"/)
   assert.doesNotMatch(html, /data-turn-header-dock-joined="true"/)
@@ -1109,15 +1140,16 @@ test('ChatPanelTimelineArea moves a legacy preceding runbook into the same turn 
   const messageIndex = html.indexOf('Legacy final answer.')
   const shellIndex = html.indexOf('data-turn-shell="true"')
   const executionIndex = html.indexOf('data-turn-header-dock-row="execution"')
-  const filesIndex = html.indexOf('data-turn-header-dock-row="files"')
+  const filesIndex = html.indexOf('data-ui="turn-shell-files-hint"')
   assert.ok(messageIndex >= 0)
   assert.ok(shellIndex >= 0)
   assert.ok(executionIndex > shellIndex)
   assert.ok(executionIndex < messageIndex)
-  assert.ok(filesIndex > messageIndex)
+  assert.ok(filesIndex > executionIndex && filesIndex < messageIndex)
 })
 
 test('ChatPanelTimelineArea keeps assistant commentary in the execution stream and out of the conclusion bubble', () => {
+  openTurn('turn-commentary-surface')
   assert.equal(typeof ChatPanelTimelineArea, 'function')
   const commentary = 'I will inspect the workspace first.'
   const html = renderToStaticMarkup(
@@ -1144,21 +1176,11 @@ test('ChatPanelTimelineArea keeps assistant commentary in the execution stream a
           status: 'done',
           createdAt: 1_000_000,
           updatedAt: 1_001_000,
-          eventOrder: ['commentary:1'],
-          eventsById: {
-            'commentary:1': {
-              id: 'commentary:1',
-              kind: 'reasoning',
-              status: 'done',
-              detail: commentary,
-              activity: {
-                id: 'assistant_commentary:turn-commentary-surface:1',
-                type: 'reasoning',
-                eventKind: 'assistant_commentary',
-                label: 'Assistant update',
-                detail: commentary,
-                createdAt: 1_000_100,
-              },
+          itemOrder: ['reasoning:execution_commentary:turn-commentary-surface:1'],
+          sessionsById: {},
+          reasoningById: {
+            'execution_commentary:turn-commentary-surface:1': {
+              id: 'execution_commentary:turn-commentary-surface:1', role: 'commentary', status: 'done', detail: commentary,
             },
           },
         },
@@ -1226,7 +1248,9 @@ test('ChatPanelTimelineArea hides stale token-only reasoning placeholders from t
     })),
   )
 
-  assert.doesNotMatch(html, /data-live-execution-stream-root="true"/)
+  assert.match(html, /data-live-execution-stream-root="true"/)
+  assert.match(html, />Completed</)
+  assert.match(html, />1s</)
   assert.doesNotMatch(html, /reasoning tokens: 82/)
   assert.match(html, /Final answer after hidden reasoning\./)
 })

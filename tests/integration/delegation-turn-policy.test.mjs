@@ -60,7 +60,7 @@ test('delegation runtime uses the user Agent run limit instead of a legacy MoA t
   assert.equal(resolved.agentSettings.fanoutConfirmationThreshold, 12)
   assert.equal(resolved.moaRoles.length, 1)
 })
-test('explicit unsupported delegation rejects before execution while non-execute modes omit tools', () => {
+test('explicit unsupported delegation rejects before execution while non-execute modes keep the tools listed', () => {
   assert.deepEqual(resolveDelegationTurnPolicy({
     providerId: 'openai',
     model: 'gpt-5.2',
@@ -80,13 +80,13 @@ test('explicit unsupported delegation rejects before execution while non-execute
     requestedDelegation: true,
   }), {
     supported: true,
-    exposeTools: false,
+    exposeTools: true,
     rejectExplicitRequest: false,
     reason: 'runtime_tool_capability',
   })
 })
 
-test('disabled Agents settings hide delegation tools and reject an explicit request deterministically', () => {
+test('disabled Agents do not fail the turn before the state-only delegation tool can explain the setting', () => {
   assert.deepEqual(resolveDelegationTurnPolicy({
     providerId: 'openai',
     model: 'gpt-5.4',
@@ -95,7 +95,7 @@ test('disabled Agents settings hide delegation tools and reject an explicit requ
   }), {
     supported: true,
     exposeTools: false,
-    rejectExplicitRequest: true,
+    rejectExplicitRequest: false,
     reason: 'agents_disabled',
   })
 })

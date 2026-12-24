@@ -13,7 +13,7 @@ function readSource(relPath) {
 
 test('workspace shell retires the dedicated terminal page as a navigation destination', () => {
   const appSource = readSource('src/renderer/App.jsx')
-  const sidebarSource = readSource('src/renderer/components/Sidebar.jsx')
+  const sidebarSource = readSource('src/renderer/components/app-pages.mjs')
   const loaderSource = readSource('src/renderer/workspace-panel-loaders.mjs')
   const appStoreSource = readSource('src/renderer/store/useAppStore.js')
 

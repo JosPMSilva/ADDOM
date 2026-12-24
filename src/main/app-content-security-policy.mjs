@@ -1,3 +1,5 @@
+import { MOCKUP_SCHEME } from '../common/chat/mockup-spec.mjs'
+
 export function installContentSecurityPolicy({
   isDev = false,
   defaultSession,
@@ -17,15 +19,18 @@ export function installContentSecurityPolicy({
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
     `img-src 'self' data: blob: ${attachmentPreviewScheme}:`,
+    `media-src 'self' ${attachmentPreviewScheme}:`,
     "connect-src 'self'",
     "object-src 'none'",
-    "frame-src 'none'",
+    `frame-src ${MOCKUP_SCHEME}:`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
   ].join('; ')
 
   defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    // A chat mockup's frame comes with a stricter policy of its own.
+    if (String(details.url || '').startsWith(`${MOCKUP_SCHEME}:`)) return callback({})
     callback({
       responseHeaders: {
         ...details.responseHeaders,

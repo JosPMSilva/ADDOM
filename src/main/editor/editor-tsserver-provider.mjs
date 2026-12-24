@@ -1,13 +1,9 @@
-import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { spawnEditorTool } from './editor-tool-process.mjs'
 
 function cleanString(value = '') {
   return String(value || '').trim()
-}
-
-function shouldUseWindowsShell(command = '') {
-  return process.platform === 'win32' && /\.(cmd|bat)$/i.test(cleanString(command))
 }
 
 function encodeMessage(payload = {}) {
@@ -256,10 +252,9 @@ export function createTsServerProviderSession(resolution = {}, {
     startPromise = new Promise((resolve, reject) => {
       let spawnedChild = null
       try {
-        spawnedChild = spawn(resolution.command, Array.isArray(resolution.args) ? resolution.args : [], {
+        spawnedChild = spawnEditorTool(resolution.command, resolution.args, {
           cwd: cleanString(workspaceRoot || resolution.cwd) || undefined,
           env: { ...process.env, ...(resolution.env && typeof resolution.env === 'object' ? resolution.env : {}) },
-          shell: shouldUseWindowsShell(resolution.command),
           stdio: ['pipe', 'pipe', 'pipe'],
           windowsHide: true,
         })

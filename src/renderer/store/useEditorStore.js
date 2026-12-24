@@ -2,7 +2,6 @@ import { create } from 'zustand'
 import {
   buildCanonicalFileUri,
   getModelRegistryEntry,
-  getModelRegistryModel,
   getModelRegistrySnapshot,
   isModelRegistryDirty,
   normalizeEditorFilePath,
@@ -18,8 +17,22 @@ import {
   syncModelRegistryLanguage,
 } from './editor-model-registry.js'
 import { createEditorGitDiffActions, createInitialEditorGitDiffState } from './editor-git-diff-store.js'
+import { createEditorSaveActions } from './editor-save-store.js'
+import { createEditorFileFormatActions } from './editor-file-format-store.js'
+import { createEditorExternalFileActions } from './editor-external-file-store.js'
 import { createOpenReadOnlyContentAction } from './editor-read-only-content-store.js'
+import { detectEditorLanguage as detectLanguage, isEditorPdfPreview } from '../../common/editor/file-languages.mjs'
 import { resolveAbsoluteEvidenceFileReference } from '../components/chat/evidence-file-navigation.mjs'
+import { createEditorDeferredTreeActions } from './editor-deferred-tree-store.js'
+import {
+  createInitialEditorGroups,
+  detachTabFromGroup,
+  moveTabToGroup,
+  normalizeEditorGroups,
+  otherEditorGroup,
+  reorderTabInGroup,
+  showTabInGroup,
+} from './editor-groups.mjs'
 import {
   normalizeEditorLocation,
   sameEditorFilePath,
@@ -39,29 +52,27 @@ import {
 let nextTabSequence = 1
 function nextTabId() { return `tab_${nextTabSequence++}` }
 let treeRequestSequence = 0
+// The latest open request per model URI; a read that resolves for an older one must not touch the model.
+let openRequestSequence = 0
+const openRequestByUri = new Map()
+// How many editor views show each git preview model. One file can show in both editor groups, and
+// both then show its one preview model, so the model goes only when its last view lets go.
+const gitPreviewViewsByUri = new Map()
 
 function bumpModelRegistryVersion(set) {
   set((state) => ({ modelRegistryVersion: state.modelRegistryVersion + 1 }))
 }
 
-function buildTabSnapshot(tab, {
-  includeContent = true,
-  includeSavedContent = true,
-} = {}) {
+function buildTabSnapshot(tab) {
   if (!tab) return null
-  const snapshot = {
+  return {
     ...tab,
     dirty: typeof tab.dirty === 'boolean'
       ? tab.dirty
       : (tab.modelUri ? isModelRegistryDirty(tab.modelUri) : false),
+    savedContent: tab.modelUri ? getTabSavedContentByUri(tab.modelUri) : '',
+    content: tab.modelUri ? readModelRegistryContent(tab.modelUri) : '',
   }
-  if (includeSavedContent) {
-    snapshot.savedContent = tab.modelUri ? getTabSavedContentByUri(tab.modelUri) : ''
-  }
-  if (includeContent) {
-    snapshot.content = tab.modelUri ? readModelRegistryContent(tab.modelUri) : ''
-  }
-  return snapshot
 }
 
 function getTabSavedContentByUri(modelUri = '') {
@@ -69,11 +80,20 @@ function getTabSavedContentByUri(modelUri = '') {
   return String(entry?.savedContent || '')
 }
 
-const useEditorStore = create((set, get) => ({
+const useEditorStore = create((rawSet, get) => {
+  // Every change re-checks the editor groups, so actions that open, close or activate tabs need
+  // not know about the split.
+  const set = (partial, replace) => {
+    rawSet(partial, replace)
+    const patch = normalizeEditorGroups(get())
+    if (patch) rawSet(patch)
+  }
+  return ({
 
   // Tabs
   tabs: [], // { id, filePath, label, modelUri, language, fileEncoding, loading, error, dirty, externalChanged, externalChangedAt, externalChangedSource }
-  activeTab: null, // id string
+  activeTab: null, // id string: the focused group's active tab
+  ...createInitialEditorGroups(),
   pendingReveal: null, // { filePath, line, column, requestId }
   modelRegistryVersion: 0,
   serviceStateByTab: {},
@@ -84,17 +104,6 @@ const useEditorStore = create((set, get) => ({
     if (!normalizedId) return null
     const tab = get().tabs.find((candidate) => candidate.id === normalizedId)
     return buildTabSnapshot(tab)
-  },
-
-  getTabsSnapshot: () => get().tabs.map((tab) => buildTabSnapshot(tab, {
-    includeContent: false,
-    includeSavedContent: false,
-  })),
-
-  getTabServiceState: (tabId) => {
-    const normalizedId = String(tabId || '').trim()
-    if (!normalizedId) return null
-    return get().serviceStateByTab[normalizedId] ?? null
   },
 
   ...createEditorGitDiffActions({ set, get }),
@@ -115,17 +124,6 @@ const useEditorStore = create((set, get) => ({
     })
   },
 
-  clearTabServiceState: (tabId) => {
-    const normalizedId = String(tabId || '').trim()
-    if (!normalizedId) return
-    set((state) => {
-      if (!Object.prototype.hasOwnProperty.call(state.serviceStateByTab, normalizedId)) return state
-      const nextServiceStateByTab = { ...state.serviceStateByTab }
-      delete nextServiceStateByTab[normalizedId]
-      return { serviceStateByTab: nextServiceStateByTab }
-    })
-  },
-
   getDirtyTabs: () => get().tabs
     .filter((tab) => !tab.loading && !tab.error && tab.modelUri && isModelRegistryDirty(tab.modelUri))
     .map((tab) => buildTabSnapshot(tab))
@@ -137,22 +135,10 @@ const useEditorStore = create((set, get) => ({
     return readModelRegistryContent(tab.modelUri)
   },
 
-  getTabSavedContent: (tabId) => {
-    const tab = get().tabs.find((candidate) => candidate.id === String(tabId || '').trim())
-    if (!tab?.modelUri) return ''
-    return getTabSavedContentByUri(tab.modelUri)
-  },
-
   isTabDirty: (tabId) => {
     const tab = get().tabs.find((candidate) => candidate.id === String(tabId || '').trim())
     if (!tab?.modelUri) return false
     return isModelRegistryDirty(tab.modelUri)
-  },
-
-  getTabModel: (tabId) => {
-    const tab = get().tabs.find((candidate) => candidate.id === String(tabId || '').trim())
-    if (!tab?.modelUri) return null
-    return getModelRegistryModel(tab.modelUri)
   },
 
   attachTabModel: (tabId, model) => {
@@ -198,9 +184,21 @@ const useEditorStore = create((set, get) => ({
     setModelRegistryContent(modelUri, payload?.previewContent || '')
   },
 
+  // A view starts showing a git preview model; `disposeGitPreviewModel` is its release.
+  retainGitPreviewModel: (modelUri = '') => {
+    const normalizedUri = String(modelUri || '').trim()
+    if (normalizedUri) gitPreviewViewsByUri.set(normalizedUri, (gitPreviewViewsByUri.get(normalizedUri) || 0) + 1)
+  },
+
   disposeGitPreviewModel: (modelUri = '') => {
     const normalizedUri = String(modelUri || '').trim()
     if (!normalizedUri) return false
+    const views = (gitPreviewViewsByUri.get(normalizedUri) || 0) - 1
+    if (views > 0) {
+      gitPreviewViewsByUri.set(normalizedUri, views)
+      return false
+    }
+    gitPreviewViewsByUri.delete(normalizedUri)
     const activeTab = get().tabs.find((tab) => tab.modelUri === normalizedUri)
     if (activeTab) return false
     const removed = removeModelRegistryEntry(normalizedUri)
@@ -217,7 +215,7 @@ const useEditorStore = create((set, get) => ({
     if (!normalizedPath) return { ok: false, reason: 'missing_file_path' }
     if (!modelUri) return { ok: false, reason: 'invalid_file_uri' }
 
-    const { tabs } = get()
+    const { tabs, activeTab: previousActiveTab } = get()
     const existing = tabs.find((tab) => tab.modelUri === modelUri)
     if (existing && !existing.error) {
       set({ activeTab: existing.id })
@@ -246,7 +244,9 @@ const useEditorStore = create((set, get) => ({
           fileEncoding: tab.fileEncoding || 'utf8',
           loading: true,
           error: null,
+          errorReason: '',
           dirty: false,
+          deletedOnDisk: false,
           externalChanged: false,
           externalChangedAt: 0,
           externalChangedSource: '',
@@ -265,6 +265,7 @@ const useEditorStore = create((set, get) => ({
           fileEncoding: 'utf8',
           loading: true,
           error: null,
+          errorReason: '',
           dirty: false,
           externalChanged: false,
           externalChangedAt: 0,
@@ -274,16 +275,37 @@ const useEditorStore = create((set, get) => ({
       }))
     }
 
+    const openRequest = ++openRequestSequence
+    openRequestByUri.set(modelUri, openRequest)
+    const isCurrentOpen = () => (
+      openRequestByUri.get(modelUri) === openRequest
+      && get().tabs.some((tab) => tab.id === id && tab.modelUri === modelUri)
+    )
+    const staleOpenResult = { ok: false, cancelled: true, reason: 'stale_open', tabId: id, modelUri }
+
+    // PDFs always open in the PDF preview, even when their bytes happen to be plain text.
+    if (isEditorPdfPreview(normalizedPath)) {
+      openRequestByUri.delete(modelUri)
+      set((state) => ({
+        tabs: state.tabs.map((tab) => tab.id !== id ? tab : { ...tab, loading: false, error: null, errorReason: 'file_not_text' }),
+      }))
+      return { ok: false, reason: 'file_not_text', errorReason: 'file_not_text', tabId: id, modelUri }
+    }
+
     let result
     try {
       result = await window.addom.file.readFile(normalizedProjectFolder, normalizedPath)
     } catch (error) {
+      if (!isCurrentOpen()) return staleOpenResult
       const errorMessage = String(error?.message || 'Failed to read file.')
       set((state) => ({
         tabs: state.tabs.map((tab) => tab.id !== id ? tab : { ...tab, loading: false, error: errorMessage }),
       }))
       return { ok: false, reason: errorMessage, tabId: id, modelUri }
     }
+
+    if (!isCurrentOpen()) return staleOpenResult
+    openRequestByUri.delete(modelUri)
 
     if (result?.ok) {
       setModelRegistrySavedContent(modelUri, result.content)
@@ -301,8 +323,10 @@ const useEditorStore = create((set, get) => ({
         tabs: state.tabs.map((tab) => tab.id !== id ? tab : {
           ...tab,
           fileEncoding: String(result.encoding || 'utf8'),
+          diskRevision: result.diskRevision || '',
           loading: false,
           error: null,
+          errorReason: '',
           dirty: false,
           externalChanged: false,
           externalChangedAt: 0,
@@ -315,11 +339,17 @@ const useEditorStore = create((set, get) => ({
     }
 
     const errorMessage = String(result?.error || 'Failed to read file.')
+    // A chat reference can name a file that never existed (a domain like "Amazon.es"); leave no tab behind for it.
+    if (metadata?.discardIfMissing === true && !existing && result?.reason === 'file_not_found') {
+      get().closeTab(id, { force: true })
+      if (get().tabs.some((tab) => tab.id === previousActiveTab)) set({ activeTab: previousActiveTab })
+      return { ok: false, reason: errorMessage, errorReason: 'file_not_found', missing: true }
+    }
     set((state) => ({
-      tabs: state.tabs.map((tab) => tab.id !== id ? tab : { ...tab, loading: false, error: errorMessage }),
+      tabs: state.tabs.map((tab) => tab.id !== id ? tab : { ...tab, loading: false, error: errorMessage, errorReason: String(result?.reason || '') }),
     }))
     get().clearTabGitDiff(id)
-    return { ok: false, reason: errorMessage, tabId: id, modelUri }
+    return { ok: false, reason: errorMessage, errorReason: String(result?.reason || ''), tabId: id, modelUri }
   },
 
   openReadOnlyContent: createOpenReadOnlyContentAction({
@@ -385,15 +415,17 @@ const useEditorStore = create((set, get) => ({
     return pendingReveal
   },
 
-  clearPendingReveal: () => {
-    set({ pendingReveal: null })
-  },
-
   closeTab: (id, options = {}) => {
     const normalizedId = String(id || '').trim()
     if (!normalizedId) return
     const closingTab = get().tabs.find((tab) => tab.id === normalizedId)
     if (!closingTab) return
+    // Shown in both groups, the tab only leaves this one: the file stays open in the other.
+    const group = options?.group
+    if (group && (get().groupTabs?.[otherEditorGroup(group)] || []).includes(normalizedId)) {
+      set((state) => detachTabFromGroup(state, normalizedId, group))
+      return { ok: true, tabId: normalizedId, detached: true }
+    }
     const forceClose = options?.force === true
     if (!forceClose && closingTab.modelUri && isModelRegistryDirty(closingTab.modelUri)) {
       return {
@@ -412,15 +444,15 @@ const useEditorStore = create((set, get) => ({
 
     set((state) => {
       const tabs = state.tabs.filter((tab) => tab.id !== normalizedId)
-      const activeTab = state.activeTab === normalizedId
-        ? (tabs.length > 0 ? tabs[tabs.length - 1].id : null)
-        : state.activeTab
+      // The groups pick the next tab within the same group.
+      const activeTab = state.activeTab === normalizedId ? null : state.activeTab
       const nextServiceStateByTab = { ...state.serviceStateByTab }
       delete nextServiceStateByTab[normalizedId]
       return { tabs, activeTab, serviceStateByTab: nextServiceStateByTab }
     })
 
     if (!get().tabs.some((tab) => tab.modelUri === closingTab.modelUri)) {
+      openRequestByUri.delete(closingTab.modelUri)
       removeModelRegistryEntry(closingTab.modelUri)
       bumpModelRegistryVersion(set)
     }
@@ -431,12 +463,58 @@ const useEditorStore = create((set, get) => ({
     }
   },
 
-  setActiveTab: (id) => set({ activeTab: id }),
+  setActiveTab: (id, group = '') => {
+    if (group) set((state) => showTabInGroup(state, id, group))
+    else set({ activeTab: id })
+  },
 
-  moveTab: (tabId, targetIndex) => {
+  focusEditorGroup: (group) => {
+    const state = get()
+    if (state.focusedGroup === group || !(state.groupTabs?.[group] || []).length) return
+    set({ focusedGroup: group, activeTab: state.groupActive[group] })
+  },
+
+  // Shows the tab in the other group too (Open to the side, Ctrl+).
+  openTabInOtherGroup: (tabId, fromGroup = '') => {
+    const state = get()
+    const from = fromGroup || state.focusedGroup
+    if (!state.tabs.some((tab) => tab.id === tabId)) return
+    set((current) => showTabInGroup(current, tabId, otherEditorGroup(from)))
+  },
+
+  // A tab dragged onto the other group leaves its own.
+  moveTabToGroup: (tabId, from, to) => {
+    if (!tabId || from === to || !get().tabs.some((tab) => tab.id === tabId)) return
+    set((state) => moveTabToGroup(state, tabId, from, to))
+  },
+
+  moveTab: (tabId, targetIndex, group = '') => {
     const normalizedId = String(tabId || '').trim()
     const requestedIndex = Number(targetIndex)
     if (!normalizedId || !Number.isFinite(requestedIndex)) return { ok: false, reason: 'invalid_move' }
+    const groupState = get()
+    const inGroup = group || (groupState.groupTabs.side.includes(normalizedId) && !groupState.groupTabs.main.includes(normalizedId) ? 'side' : 'main')
+    const groupList = groupState.groupTabs?.[inGroup] || []
+    if (groupList.includes(normalizedId)) {
+      // The index is the tab's place in its group's bar, which is what the user sees.
+      const index = Math.max(0, Math.min(groupList.length - 1, Math.round(requestedIndex)))
+      const reordered = reorderTabInGroup(groupState, inGroup, normalizedId, index)
+      if (!reordered) return { ok: false, reason: 'no_change', tabId: normalizedId, index }
+      rawSet(reordered)
+      // The shared tab list follows: the tab moves next to its new neighbour in the group.
+      const nextList = reordered.groupTabs[inGroup]
+      set((state) => {
+        const rest = state.tabs.filter((tab) => tab.id !== normalizedId)
+        const movedTab = state.tabs.find((tab) => tab.id === normalizedId)
+        if (!movedTab) return state
+        const after = nextList[index + 1]
+        const before = nextList[index - 1]
+        const at = after ? rest.findIndex((tab) => tab.id === after) : before ? rest.findIndex((tab) => tab.id === before) + 1 : 0
+        rest.splice(at < 0 ? rest.length : at, 0, movedTab)
+        return { tabs: rest }
+      })
+      return { ok: true, tabId: normalizedId, index }
+    }
 
     let moved = false
     let finalIndex = -1
@@ -464,7 +542,7 @@ const useEditorStore = create((set, get) => ({
     if (!tab?.modelUri || tab.readOnly) return
     const nextContent = String(content ?? '')
     setModelRegistryContent(tab.modelUri, nextContent)
-    const nextDirty = nextContent !== getTabSavedContentByUri(tab.modelUri)
+    const nextDirty = isModelRegistryDirty(tab.modelUri)
     syncEditorServiceDocument('change', {
       projectFolder: getModelRegistryEntry(tab.modelUri)?.projectFolder || '',
       filePath: tab.filePath,
@@ -486,34 +564,9 @@ const useEditorStore = create((set, get) => ({
     }
   },
 
-  saveTab: async (projectFolder, id) => {
-    const tab = get().tabs.find((candidate) => candidate.id === String(id || '').trim())
-    if (!tab || tab.loading) return { ok: false, error: 'Tab not ready.' }
-    if (tab.readOnly) return { ok: false, reason: 'read_only' }
-    const content = tab.modelUri ? readModelRegistryContent(tab.modelUri) : ''
-    const result = await window.addom.file.saveFile(projectFolder, tab.filePath, content, tab.fileEncoding || 'utf8')
-    if (result?.ok && tab.modelUri) {
-      setModelRegistrySavedContent(tab.modelUri, content)
-      syncEditorServiceDocument('save', {
-        projectFolder,
-        filePath: tab.filePath,
-        uri: tab.modelUri,
-        language: tab.language,
-        content,
-      })
-      set((state) => ({
-        tabs: state.tabs.map((candidate) => candidate.id !== tab.id ? candidate : {
-          ...candidate,
-          dirty: false,
-          externalChanged: false,
-          externalChangedAt: 0,
-          externalChangedSource: '',
-        }),
-      }))
-      void get().refreshTabGitDiff(projectFolder, tab.id)
-    }
-    return result
-  },
+  ...createEditorSaveActions({ set, get }),
+
+  ...createEditorFileFormatActions({ set, get, onRegistryChange: () => bumpModelRegistryVersion(set) }),
 
   saveAllDirtyTabs: async (projectFolder) => {
     const dirtyTabs = get().getDirtyTabs()
@@ -556,10 +609,12 @@ const useEditorStore = create((set, get) => ({
         language: tab.language,
       })
     }
+    openRequestByUri.clear()
     clearModelRegistry()
     set({
       tabs: [],
       activeTab: null,
+      ...createInitialEditorGroups(),
       pendingReveal: null,
       modelRegistryVersion: 0,
       serviceStateByTab: {},
@@ -572,120 +627,7 @@ const useEditorStore = create((set, get) => ({
     })
   },
 
-  // Reload a tab from disk (e.g. after AI writes the file).
-  // By default, dirty tabs are not overwritten unless force=true.
-  reloadTab: async (projectFolder, filePath, options = {}) => {
-    const normalizedProjectFolder = normalizeEditorProjectFolder(projectFolder)
-    const normalizedPath = resolveWorkspaceRelativeFilePath(normalizedProjectFolder, filePath)
-    if (!normalizedProjectFolder || !normalizedPath) return { ok: false, skipped: true, reason: 'invalid_file_path' }
-    const modelUri = buildCanonicalFileUri(normalizedProjectFolder, normalizedPath)
-    const tab = get().tabs.find((candidate) => candidate.modelUri === modelUri)
-    if (!tab?.modelUri) return { ok: false, skipped: true, reason: 'tab_not_open' }
-
-    const force = !!options?.force
-    const markExternalOnDirty = !!options?.markExternalOnDirty
-    const initialContent = readModelRegistryContent(tab.modelUri)
-    const initialSavedContent = getTabSavedContentByUri(tab.modelUri)
-    const dirty = initialContent !== initialSavedContent
-
-    if (!force && dirty) {
-      if (markExternalOnDirty) {
-        const changedAt = Number(options?.changedAt || Date.now()) || Date.now()
-        const source = String(options?.source || 'watcher').trim().toLowerCase()
-        set((state) => ({
-          tabs: state.tabs.map((candidate) => candidate.id !== tab.id
-            ? candidate
-            : {
-              ...candidate,
-              externalChanged: true,
-              externalChangedAt: changedAt,
-              externalChangedSource: source || 'watcher',
-            }),
-        }))
-      }
-      return { ok: false, skipped: true, reason: 'dirty_tab' }
-    }
-
-    const result = await window.addom.file.readFile(normalizedProjectFolder, normalizedPath)
-    if (!result?.ok) return result
-
-    const currentTab = get().tabs.find((candidate) => candidate.id === tab.id)
-    if (!currentTab?.modelUri) {
-      return { ok: false, skipped: true, reason: 'tab_closed' }
-    }
-    const currentContent = readModelRegistryContent(currentTab.modelUri)
-    const currentSavedContent = getTabSavedContentByUri(currentTab.modelUri)
-    if (currentContent !== initialContent || currentSavedContent !== initialSavedContent) {
-      return { ok: false, skipped: true, reason: 'tab_changed_during_reload' }
-    }
-
-    setModelRegistrySavedContent(currentTab.modelUri, result.content)
-    setModelRegistryContent(currentTab.modelUri, result.content)
-    syncEditorServiceDocument('change', {
-      projectFolder: normalizedProjectFolder,
-      filePath: normalizedPath,
-      uri: currentTab.modelUri,
-      language: currentTab.language,
-      content: result.content,
-    })
-    set((state) => ({
-      tabs: state.tabs.map((candidate) => candidate.id !== currentTab.id ? candidate : {
-        ...candidate,
-        fileEncoding: String(result.encoding || currentTab.fileEncoding || 'utf8'),
-        error: null,
-        dirty: false,
-        externalChanged: false,
-        externalChangedAt: 0,
-        externalChangedSource: '',
-      }),
-    }))
-    void get().refreshTabGitDiff(normalizedProjectFolder, currentTab.id)
-    return result
-  },
-
-  // Handle watcher-driven file changes: reload clean tabs, flag dirty tabs.
-  handleExternalFileChange: async (projectFolder, filePath, payload = {}) => {
-    const normalizedProjectFolder = normalizeEditorProjectFolder(projectFolder)
-    const normalizedPath = resolveWorkspaceRelativeFilePath(normalizedProjectFolder, filePath)
-    if (!normalizedProjectFolder || !normalizedPath) {
-      return { handled: false, reloaded: false, reason: 'invalid_input' }
-    }
-
-    const modelUri = buildCanonicalFileUri(normalizedProjectFolder, normalizedPath)
-    const hasOpenTab = get().tabs.some((tab) => tab.modelUri === modelUri)
-    if (!hasOpenTab) return { handled: false, reloaded: false, reason: 'tab_not_open' }
-
-    const changedAt = Number(payload?.changedAt || Date.now()) || Date.now()
-    const source = String(payload?.source || payload?.eventType || 'watcher').trim().toLowerCase()
-    const reloadResult = await get().reloadTab(normalizedProjectFolder, normalizedPath, {
-      force: false,
-      markExternalOnDirty: true,
-      changedAt,
-      source,
-    })
-
-    return {
-      handled: true,
-      reloaded: !!reloadResult?.ok,
-      dirty: reloadResult?.reason === 'dirty_tab',
-      reason: String(reloadResult?.reason || ''),
-    }
-  },
-
-  dismissExternalChangeFlag: (tabId) => {
-    const normalizedId = String(tabId || '').trim()
-    if (!normalizedId) return
-    set((state) => ({
-      tabs: state.tabs.map((tab) => tab.id !== normalizedId
-        ? tab
-        : {
-          ...tab,
-          externalChanged: false,
-          externalChangedAt: 0,
-          externalChangedSource: '',
-        }),
-    }))
-  },
+  ...createEditorExternalFileActions({ set, get, getTabSavedContentByUri }),
 
   getModelRegistrySnapshot: () => getModelRegistrySnapshot(),
 
@@ -732,6 +674,7 @@ const useEditorStore = create((set, get) => ({
         treeProjectFolder: project,
         treeError: '',
       })
+      void get().restoreExpandedDeferredDirs()
       return nextTree
     } catch (error) {
       if (requestId === treeRequestSequence) {
@@ -747,51 +690,10 @@ const useEditorStore = create((set, get) => ({
     }
   },
 
-  toggleDir: (dirPath) => {
-    set((state) => {
-      const next = new Set(state.expandedDirs)
-      if (next.has(dirPath)) next.delete(dirPath)
-      else next.add(dirPath)
-      return { expandedDirs: next }
-    })
-  },
+  ...createEditorDeferredTreeActions({ set, get }),
+  })
+})
 
-  expandDir: (dirPath) => {
-    set((state) => {
-      const next = new Set(state.expandedDirs)
-      next.add(dirPath)
-      return { expandedDirs: next }
-    })
-  },
-}))
-
-const EXT_LANG = {
-  js: 'javascript', jsx: 'javascript', mjs: 'javascript', cjs: 'javascript',
-  ts: 'typescript', tsx: 'typescript',
-  py: 'python', pyw: 'python',
-  rb: 'ruby', go: 'go', rs: 'rust',
-  java: 'java', c: 'c', cc: 'cpp', cpp: 'cpp', cxx: 'cpp', h: 'cpp', hh: 'cpp', hpp: 'cpp', hxx: 'cpp', cs: 'csharp',
-  php: 'php', swift: 'swift', kt: 'kotlin', scala: 'scala',
-  html: 'html', htm: 'html', css: 'css', scss: 'scss', sass: 'scss', less: 'less',
-  json: 'json', jsonc: 'json',
-  yaml: 'yaml', yml: 'yaml',
-  toml: 'ini', ini: 'ini', env: 'ini',
-  md: 'markdown', mdx: 'markdown', txt: 'plaintext', rst: 'plaintext',
-  sh: 'shell', bash: 'shell', zsh: 'shell', ps1: 'powershell',
-  bat: 'bat', cmd: 'bat',
-  sql: 'sql', graphql: 'graphql', gql: 'graphql',
-  xml: 'xml', svg: 'xml',
-  dockerfile: 'dockerfile',
-  csv: 'plaintext', log: 'plaintext',
-}
-
-export function detectLanguage(filePath) {
-  const name = filePath.split('/').pop().split('\\').pop()
-  const lower = name.toLowerCase()
-  if (lower === 'dockerfile' || lower.startsWith('dockerfile.')) return 'dockerfile'
-  if (lower === 'makefile') return 'plaintext'
-  const ext = lower.includes('.') ? lower.split('.').pop() : null
-  return (ext && EXT_LANG[ext]) || 'plaintext'
-}
+export { detectLanguage }
 
 export default useEditorStore

@@ -3,6 +3,9 @@ node_modules/
 .playwright-browsers/
 dist/
 dist-electron/
+/build/legal/ADDOM-LICENSE.txt
+/build/legal/ADDOM-NOTICE.txt
+/build/legal/ADDOM-SOURCE.txt
 .vite/
 .vite-test-cache/
 coverage/
@@ -20,10 +23,7 @@ codex/
 vendor/models.dev/
 /vendor/models.dev-portable/
 /vendor/models.dev.git/
-/.cache/models.dev-portable/
-/.cache/models.dev.git/
-/.cache/model-catalog-review/
-/Phosphor/
+/.cache/
 /.tmp*.json
 /tmp-*
 /tmp_*
@@ -31,3 +31,18 @@ vendor/models.dev/
 /scripts/_tmp-*.mjs
 /scripts/inspect-debug-*.mjs
 *.pid
+
+# Local development documents and tooling; never part of the public repository.
+/dev-docs/
+/dev-tools/
+/.agents/
+/.claude/
+/.opencode/
+/.playwright-cli/
+/.reference/
+/docs/superpowers/
+/docs/design-system.md
+/PLAN.md
+/DESIGN.md
+__pycache__/
+*.pyc

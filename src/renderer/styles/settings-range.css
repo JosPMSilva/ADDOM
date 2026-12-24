@@ -1,0 +1,74 @@
+/* ── Settings range sliders ─────────────────────────────────────────────────
+ * Shared look for range inputs in Settings. `--range-fill` is the filled
+ * share of the track (0%–100%), set inline by the component; a custom
+ * `--range-track` (for example the accent hue rainbow) replaces the track.
+ */
+[data-ui-range] {
+  appearance: none;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+[data-ui-range]:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+[data-ui-range]::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(
+    --range-track,
+    linear-gradient(
+      to right,
+      var(--color-accent-mark) 0 var(--range-fill, 0%),
+      var(--color-surface-border) var(--range-fill, 0%) 100%
+    )
+  );
+}
+
+[data-ui-range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -0.3125rem;
+  border-radius: 9999px;
+  border: 2px solid var(--color-accent-mark);
+  background: var(--color-surface-raised);
+  box-shadow: 0 1px 2px rgb(var(--theme-shadow-rgb) / 0.35);
+  transition: transform 120ms ease;
+}
+
+[data-ui-range]:hover::-webkit-slider-thumb,
+[data-ui-range]:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+[data-ui-range]:focus-visible {
+  outline: none;
+}
+
+[data-ui-range]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgb(var(--theme-accent-rgb) / 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ui-range]::-webkit-slider-thumb {
+    transition: none;
+  }
+}
+
+/* Windows High Contrast: use the native slider so it stays visible. */
+@media (forced-colors: active) {
+  [data-ui-range] {
+    appearance: auto;
+  }
+
+  [data-ui-range]::-webkit-slider-runnable-track,
+  [data-ui-range]::-webkit-slider-thumb {
+    appearance: auto;
+    background: revert;
+    border: revert;
+  }
+}

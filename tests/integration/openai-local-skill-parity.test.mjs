@@ -115,8 +115,8 @@ test('installCuratedSkill installs the selected OpenAI curated skill into the lo
 
     assert.equal(result.ok, true)
     assert.equal(result.skillName, 'frontend-skill')
-    assert.equal(result.restartRequired, true)
-    assert.match(result.message, /Restart ADDOM to pick up new skills/i)
+    assert.equal(result.restartRequired, false)
+    assert.match(result.message, /ADDOM lists it from the next turn/)
     const codexHomePath = resolveOpenAILocalSkillCodexHomePath({ userDataPath })
     assert.equal(
       fs.readFileSync(path.join(codexHomePath, 'skills', 'frontend-skill', 'SKILL.md'), 'utf8'),

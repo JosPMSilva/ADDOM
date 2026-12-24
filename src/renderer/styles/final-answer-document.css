@@ -3,36 +3,36 @@
   min-width: 0;
   font-family: var(--font-sans);
   font-size: var(--chat-prose-body-size);
-  font-weight: 450;
+  font-weight: 400;
   line-height: 1.62;
   color: var(--color-chat-text);
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 
-.final-answer-document > * {
+.final-answer-document > *,
+.prose-chat .final-answer-document > * {
   margin-block: 0;
 }
 
+.prose-chat .final-answer-document > * + *,
 .final-answer-document > * + * {
-  margin-block-start: 0.82rem;
+  margin-block-start: 0.82em;
 }
 
 .final-answer-document > .final-answer-heading + * {
-  margin-block-start: 0.48rem;
+  margin-block-start: 0.48em;
 }
 
 .final-answer-document > * + .final-answer-heading {
-  margin-block-start: 1.55rem;
+  margin-block-start: 1.2em;
 }
 
-.final-answer-paragraph {
-  margin: 0;
+.final-answer-document .final-answer-paragraph {
   color: var(--color-chat-text);
 }
 
-.final-answer-heading {
-  margin: 0;
+.final-answer-document .final-answer-heading {
   font-family: var(--font-display);
   font-weight: 620;
   line-height: 1.32;
@@ -41,22 +41,20 @@
   text-wrap: balance;
 }
 
-.final-answer-heading-1 {
-  font-size: 1.25rem;
+.final-answer-document .final-answer-heading-1 {
+  font-size: 1.3em;
 }
 
-.final-answer-heading-2 {
-  font-size: 1.05rem;
+.final-answer-document .final-answer-heading-2 {
+  font-size: 1.16em;
 }
 
-.final-answer-heading-3 {
-  font-size: 0.9375rem;
+.final-answer-document .final-answer-heading-3 {
+  font-size: 1.06em;
 }
 
-.final-answer-heading-4,
-.final-answer-heading-5,
-.final-answer-heading-6 {
-  font-size: 0.875rem;
+.final-answer-document :is(.final-answer-heading-4, .final-answer-heading-5, .final-answer-heading-6) {
+  font-size: 1em;
   color: var(--color-text-secondary);
 }
 
@@ -87,14 +85,28 @@
   color: var(--color-text-muted);
 }
 
+.final-answer-list-item.task-list-item {
+  list-style-type: none;
+}
+
+.final-answer-list-item input[type="checkbox"] {
+  margin-inline: -1.35em 0.35em;
+  accent-color: var(--color-accent);
+  vertical-align: middle;
+}
+
 .final-answer-list-item > .final-answer-paragraph {
-  display: inline;
+  margin-block: 0;
+}
+
+.final-answer-list-item > .final-answer-paragraph + .final-answer-paragraph {
+  margin-block-start: 0.55em;
 }
 
 .final-answer-inline-code {
   font-family: var(--font-mono);
   font-size: var(--chat-prose-inline-code-size);
-  font-weight: 450;
+  font-weight: 400;
   line-height: inherit;
   padding: 0.06em 0.28em;
   border: 0;
@@ -133,18 +145,83 @@
   overflow-wrap: anywhere;
 }
 
+/* The file link is already sized as code (Document Companion and plans have no .prose-chat). */
+.final-answer-link[data-chat-file-reference="true"] :is(code, .final-answer-inline-code) {
+  font-size: inherit;
+}
+
 .final-answer-link:focus-visible {
   border-radius: 3px;
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-.final-answer-blockquote {
-  margin: 0;
+.final-answer-document .final-answer-blockquote {
   padding-inline-start: 0.9rem;
   border-inline-start: 2px solid var(--color-surface-border);
   color: var(--color-text-secondary);
   font-style: normal;
+}
+
+/* Only chat answers use this scale. The document reader shares the base styles above. */
+.final-answer-document[data-final-answer-document] {
+  line-height: 1.625;
+  --chat-prose-inline-code-size: 0.9em;
+}
+
+.final-answer-document[data-final-answer-document] > :is(p, ul, ol, h1, h2, h3, blockquote) {
+  max-inline-size: 46rem;
+}
+
+.final-answer-document[data-final-answer-document] > p + p {
+  margin-block-start: 1em;
+}
+
+[data-final-answer-document] :is(.final-answer-heading, .final-answer-table-header) {
+  font-family: inherit;
+  font-weight: 600;
+}
+
+[data-final-answer-document] .final-answer-heading {
+  line-height: 1.4;
+}
+
+[data-final-answer-document] .final-answer-heading-1 {
+  font-size: calc(var(--chat-prose-body-size) * 16 / 14);
+}
+
+[data-final-answer-document] .final-answer-heading-2 {
+  font-size: calc(var(--chat-prose-body-size) * 15 / 14);
+}
+
+[data-final-answer-document] > * + .final-answer-heading-2 {
+  margin-block-start: 1.35em;
+}
+
+[data-final-answer-document] .final-answer-heading-3 {
+  font-size: 1em;
+}
+
+[data-final-answer-document] > * + .final-answer-heading-3 {
+  margin-block-start: 1.22em;
+}
+
+[data-final-answer-document] > .final-answer-heading + * {
+  margin-block-start: 0.55em;
+}
+
+[data-final-answer-document] > * + .final-answer-blockquote {
+  margin-block-start: 1em;
+}
+
+.final-answer-document[data-final-answer-document] code.final-answer-inline-code {
+  font-size: var(--chat-prose-inline-code-size);
+  font-weight: 400;
+  line-height: inherit;
+  padding: 0.05em 0.3em;
+  border-radius: 0.3em;
+  color: inherit;
+  background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
 }
 
 .final-answer-rule {
@@ -152,18 +229,121 @@
   border-block-start: 1px solid var(--color-surface-border);
 }
 
-.final-answer-document > [data-chat-render="code-block"] {
+.final-answer-document > [data-chat-render="code-block"],
+.final-answer-document > [data-markdown-alert] {
   margin-block: 1rem;
+}
+
+.final-answer-document > .final-answer-table-container[data-tools] {
+  margin-block-start: 0;
+}
+
+.answer-table-tools {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 1.65rem;
+}
+
+.answer-action {
+  display: inline-grid;
+  place-items: center;
+  height: 1.65rem;
+  width: 1.65rem;
+  color: var(--color-text-secondary);
+  border-radius: 0.4rem;
+}
+
+.answer-action:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--color-text-primary);
+  background: var(--color-surface-raised);
+}
+
+@media (hover: hover) {
+  .final-answer-table-container:not(:hover, :focus-within, [data-menu-open]) .answer-table-tools {
+    opacity: 0;
+  }
+}
+
+.answer-table-copy {
+  position: fixed;
+  inset: auto;
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-block, flip-inline;
+  margin: 0;
+  padding: 0.25rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--color-surface-border);
+  background: var(--color-surface-panel);
+  box-shadow: 0 6px 24px rgb(var(--theme-shadow-rgb) / 0.16);
+}
+
+.answer-table-copy:popover-open {
+  display: grid;
+}
+
+.final-answer-document [data-chat-code-viewport][data-wrap] pre {
+  width: 100%;
+}
+
+.final-answer-document [data-chat-code-viewport][data-wrap] code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answer-expanded {
+  width: min(94vw, 92rem);
+  margin: auto;
+  padding: 0;
+  background: var(--color-surface-panel);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-surface-border);
+  border-radius: 0.85rem;
+}
+
+.answer-expanded::backdrop {
+  background: var(--color-overlay-scrim);
+}
+
+.answer-expanded h2 {
+  margin: 0;
+  font-size: 1em;
+}
+
+.final-answer-table-frame {
+  position: relative;
+  min-width: 0;
+}
+
+.final-answer-table-frame::before,
+.final-answer-table-frame::after {
+  position: absolute;
+  inset-block: 0;
+  width: 0.75rem;
+  pointer-events: none;
+  background: linear-gradient(to right, var(--color-chat-surface), transparent);
+}
+
+.final-answer-table-frame[data-more-left]::before {
+  content: '';
+  left: 0;
+}
+
+.final-answer-table-frame[data-more-right]::after {
+  content: '';
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.final-answer-table :is(th, td)[data-long] {
+  min-inline-size: 15em;
 }
 
 .final-answer-table-scroll {
   width: 100%;
   max-width: 100%;
-  margin-block: 1rem;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   border-block: 1px solid color-mix(in srgb, var(--color-surface-border) 72%, transparent);
-  scrollbar-width: thin;
 }
 
 .final-answer-table-scroll:focus-visible {
@@ -176,8 +356,10 @@
   min-width: 100%;
   border-collapse: collapse;
   border-spacing: 0;
-  table-layout: fixed;
-  font-size: 0.8125rem;
+  /* Columns take the room their content needs: a column of "Read" stays narrow and a URL column
+     gets the rest, instead of equal widths that break URLs mid-word. */
+  table-layout: auto;
+  font-size: 0.94em;
   line-height: 1.5;
 }
 
@@ -189,6 +371,11 @@
   text-align: start;
   vertical-align: top;
   white-space: normal;
+  /* Words keep their width; only links and code, which have no spaces, may break anywhere. */
+  overflow-wrap: break-word;
+}
+
+.final-answer-table :is(a, code, .final-answer-inline-code) {
   overflow-wrap: anywhere;
 }
 
@@ -218,12 +405,33 @@
 
 .final-answer-document [data-plan-annotation-block="true"] {
   position: relative;
+  /* The annotate button's strip, so it never sits on the text. */
+  padding-inline-end: 1.5rem;
   border-radius: 4px;
   transition: background-color 100ms ease 400ms;
 }
 
 .final-answer-document [data-plan-annotation-block="true"]:is(:hover, :focus-within) {
   background: color-mix(in srgb, var(--color-surface-panel) 34%, transparent);
+}
+
+/* What the last revision changed: new words, removed words, and code as a whole. */
+.final-answer-document ins[data-plan-added] {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  text-decoration: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.final-answer-document del[data-plan-removed] {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+  user-select: none;
+}
+
+.final-answer-document [data-plan-changed="true"] {
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
 }
 
 .final-answer-document [data-plan-annotation-active="true"],
@@ -241,20 +449,22 @@
   position: absolute;
   z-index: 2;
   inset-block-start: 0;
-  inset-inline-end: 0.25rem;
-  padding: 0.15rem 0.35rem;
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* One text line tall, so the icon sits beside the block's first line. */
+  width: 1.375rem;
+  height: 1.5rem;
+  padding: 0;
   border: 0;
-  border-radius: 3px;
-  background: var(--color-surface-panel);
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-size: 0.6875rem;
-  line-height: 1.35;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-tertiary);
   opacity: 0;
   pointer-events: none;
   cursor: pointer;
-  transform: translateY(-100%);
-  transition: opacity 100ms ease 400ms, color 100ms ease;
+  transition: opacity 100ms ease 400ms, color 100ms ease, background-color 100ms ease;
 }
 
 [data-plan-annotation-block="true"]:is(:hover, :focus-within) > .plan-annotation-action,
@@ -277,6 +487,7 @@
 
 .plan-annotation-action:hover {
   color: var(--color-text-primary);
+  background: var(--color-surface-panel);
 }
 
 .final-answer-annotated-code {
@@ -288,30 +499,57 @@
 }
 
 [data-plan-block-kind="list-item"] [data-plan-block-kind="paragraph"] {
+  padding-inline-end: 0;
   background: transparent;
+  box-shadow: none;
 }
 
 [data-plan-block-kind="list-item"] [data-plan-block-kind="paragraph"] > .plan-annotation-action {
   display: none;
 }
 
-@media (max-width: 700px) {
-  .final-answer-document {
-    line-height: 1.58;
-  }
 
-  .final-answer-heading-1 {
-    font-size: 1.125rem;
-  }
+/* Chat images have no frame; this faint edge keeps a white image apart from a light page. */
+.turn-image-edge {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-surface-border) 55%, transparent);
+}
 
-  .final-answer-table {
-    width: max-content;
-    table-layout: auto;
-  }
+/* This rule is outside the utility layer, so it also draws the focus ring the utilities would. */
+.turn-image-edge:focus {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
 
-  .final-answer-table-header,
-  .final-answer-table-cell {
-    min-width: 7rem;
-    padding: 0.48rem 0.56rem;
-  }
+/* Several images share the answer width in rows. A tile's width follows its image's shape
+   (--turn-image-aspect), so the tiles of a row share one height and show no bands. All rows
+   share one height too: the fullest row (--turn-image-fit-ratio, set by TurnImageGrid) fits the
+   answer width, never taller than 20rem or 45vh, and a shorter row stays short instead of
+   stretching. TurnImageGrid moves images to another row before a tile gets too small. */
+.turn-image-grid {
+  --turn-image-gap: 0.5rem;
+  --turn-image-row-height: min(20rem, 45vh, calc((100cqw - (var(--turn-image-fit-count, 1) - 1) * var(--turn-image-gap)) / var(--turn-image-fit-ratio, 1)));
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--turn-image-gap);
+}
+
+.turn-image-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--turn-image-gap);
+  max-width: calc(var(--turn-image-row-ratio, 1) * var(--turn-image-row-height) + (var(--turn-image-row-count, 1) - 1) * var(--turn-image-gap));
+}
+
+.turn-image-tile {
+  flex: var(--turn-image-aspect, 1) 1 0%;
+  min-width: 0;
+}
+
+/* The bottom of an image shown only from its top fades into the answer, so it reads as cut. */
+.turn-image-fade {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3.5rem;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--color-chat-surface));
 }

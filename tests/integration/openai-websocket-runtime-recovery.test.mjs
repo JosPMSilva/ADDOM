@@ -311,6 +311,7 @@ test('openai websocket runtime aggregates function tool calls from streamed even
         path: { type: 'string' },
       },
       required: ['path'],
+      additionalProperties: false,
     },
     strict: true,
   }])
