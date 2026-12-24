@@ -389,7 +389,7 @@ test('end-to-end recorded compaction working-set filters denied/error/deleted/ad
   assert.equal(ckpt1.workingSetText.includes('denied.ts'), false, 'denied tool_pending/tool_result must not leak')
   assert.equal(ckpt1.workingSetText.includes('err.ts'), false, 'error tool_result must not leak')
   assert.equal(ckpt1.workingSetText.includes('deleted.ts'), false, 'deleted file must not appear')
-  assert.equal(ckpt1.workingSetText.includes('Finished Plan'), false, 'finished approved plan omitted (D116)')
+  assert.equal(ckpt1.workingSetText.includes('Finished Plan'), false, 'finished approved plan omitted')
   const activeEntry1 = ckpt1.workingSetFiles.find(f => f.path === 'src/active.ts')
   assert.ok(activeEntry1 && activeEntry1.reads === 4, `expected exact 4 read counts without double-counting, got ${JSON.stringify(activeEntry1)}`)
 

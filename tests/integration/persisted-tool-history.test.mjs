@@ -359,7 +359,7 @@ test('quiet plan-lifecycle turns keep their tool batches chronologically across 
 
   // Turn 1: initial user prompt + assistant answer.
   const t1 = makeWriter('turn-1')
-  t1('user_message', { role: 'user', content: 'Plan Bosun.', meta: { threadId, turnId: 'turn-1' }, turn: 'turn-1' })
+  t1('user_message', { role: 'user', content: 'Plan Orbit.', meta: { threadId, turnId: 'turn-1' }, turn: 'turn-1' })
   t1('assistant_message', { role: 'assistant', content: 'Please answer the direction card.', meta: { turnId: 'turn-1', ...routeOpts, stopReason: 'stop' }, turn: 'turn-1' })
 
   // Turn 2: quiet synthesize_direction (empty user_action, tool call/result, no assistant_message).

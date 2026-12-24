@@ -53,7 +53,7 @@ Git changes marked line by line. [Editor](./docs/editor-guide.md)
 **Review and commit.** See what each turn changed and undo it. Stage, commit, switch branches and resolve
 merge conflicts in the Git panel. [Git](./docs/git-guide.md)
 
-![The Git panel beside the conversation, with one changed file open as a diff above the untracked files](./docs/media/addom-git.png)
+![The Git panel beside the conversation, with the changed file open as a full-height diff](./docs/media/addom-git.png)
 
 **Share a browser and a terminal.** You and the assistant use the same pages, so it can test what it built.
 [Browser](./docs/browser-guide.md)

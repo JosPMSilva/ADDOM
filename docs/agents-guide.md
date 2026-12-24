@@ -60,7 +60,7 @@ You can ask for helpers directly, including their model and reasoning level:
 
 - "Run two subagents to review your work."
 - "Use two agents on DeepSeek V4.1 Flash to review this file."
-- "Use an agent on GPT-5.6 Luna with high reasoning to write a test."
+- "Use an agent on GPT-6 Luna with high reasoning to write a test."
 
 The assistant can write each helper's instructions and label, select any ready provider
 and model that supports tools, and set its reasoning level where supported. Several

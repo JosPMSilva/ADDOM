@@ -113,10 +113,10 @@ When multiple threads execute concurrently:
 - No hidden automatic merge modifies disk state when cross-thread divergence is detected.
 
 ## Command Safety Notes
-- `permissionMode` is the user-facing execution control:
+- `permissionMode` is the user-facing execution control. A choice in the chat header applies to that thread only; `Settings > Safety` sets the default for the others:
   - `Ask`: project edits and safe commands run automatically; asks before risky actions, network access, or access outside the project.
   - `Autonomy`: runs everything Ask runs, plus other host commands except system-wide installs, and project renames, commits and artifact restores. The first web fetch, browser action or project dependency install in each app session still asks, and so do file deletes and access outside the project.
-  - `Full access`: can run destructive commands, perform global installs, and request elevated host access without asking. Deleting or moving anything outside the project still asks every time, in every mode; the system temporary folder is exempt in Full access. Protected locations and prohibited operations stay blocked. The setting applies to all projects until changed.
+  - `Full access`: can run destructive commands, perform global installs, and request elevated host access without asking. Deleting or moving anything outside the project still asks every time, in every mode; the system temporary folder is exempt in Full access. Protected locations and prohibited operations stay blocked.
 - `Autonomy` never asks for more than `Ask`: an action that runs on its own in Ask also runs on its own in Autonomy.
 - Dedicated Plan tools manage local app-owned state without routine approval. Reading the current thread's managed plan document is also automatic; raw writes to managed storage remain blocked, and other threads' documents retain their access checks.
 - User-denied approvals do not automatically mark the whole turn as failed.
@@ -148,7 +148,7 @@ When multiple threads execute concurrently:
 - Current rollout is Windows-first:
   - Windows has direct PTY validation for `cmd`, `powershell.exe`, redraw-heavy output, and a fullscreen TUI-style flow
   - additional shells remain dependent on what is installed on the host
-  - macOS and Linux remain explicitly rollout-gated pending live packaged/runtime verification
+  - on macOS and Linux terminals are off by default, because they have not had comparable testing
 
 ### Terminal Capability Matrix
 

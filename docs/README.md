@@ -40,6 +40,7 @@ Localization remains partial in `0.3.0-beta`: supported locales cover the transl
 - [Event Bridge and Execution Stream](./architecture/event-bridge-and-execution-stream.md)
 - [Continuity System](./architecture/continuity-system.md)
 - [Reasoning Render Pipeline](./architecture/reasoning-render-pipeline.md)
+- [Shared Rich Content Renderer](./architecture/shared-rich-content-renderer-contract.md)
 
 ## Reference
 
@@ -47,8 +48,8 @@ Localization remains partial in `0.3.0-beta`: supported locales cover the transl
 - [Tool Catalog](./reference/tool-catalog.md)
 - [Settings Catalog](./reference/settings-catalog.md)
 - [Events and Runbook](./reference/events-and-runbook.md)
-- [OpenRouter Compatibility Matrix](./reference/openrouter-compatibility-matrix.md)
-- [Execution Contract](./execution-contract-spec.md)
+- [OpenRouter Compatibility](./reference/openrouter-compatibility-matrix.md)
+- [Model Catalog Maintenance](./model-catalog-maintenance.md)
 
 ## Project Policies
 

@@ -143,46 +143,46 @@ test('prompt-carrying timeline actions keep their model prompt while staying com
   const echoes = []
   let stream
   executeSendMessage({
-    rawContent: 'Implement the approved Bosun architecture plan in order.',
+    rawContent: 'Implement the approved Orbit architecture plan in order.',
     selectedProvider: 'example', activeThreadId: 'thread',
     options: {
       echoUser: false, currentUserMessage: '',
       turnOptions: { timelineAction: 'implement_plan' },
     },
-    getChatState: () => ({ messages: [{ role: 'user', content: 'Draft Bosun plan' }] }),
+    getChatState: () => ({ messages: [{ role: 'user', content: 'Draft Orbit plan' }] }),
     addUserMessage: (...args) => { echoes.push(args); return 'impl-turn' },
     chatStream: (...args) => { stream = args },
   })
   assert.equal(echoes[0][0], '', 'UI marker keeps empty display content')
   assert.equal(echoes[0][1].timelineAction, 'implement_plan')
-  assert.equal(echoes[0][1].modelContent, 'Implement the approved Bosun architecture plan in order.')
-  assert.equal(stream[2].at(-1).content, 'Implement the approved Bosun architecture plan in order.')
+  assert.equal(echoes[0][1].modelContent, 'Implement the approved Orbit architecture plan in order.')
+  assert.equal(stream[2].at(-1).content, 'Implement the approved Orbit architecture plan in order.')
 
   const persisted = []
   persistTurnUserAction({
     persistTimelineEvent: (kind, payload) => persisted.push({ kind, ...payload }),
     timelineAction: 'implement_plan',
-    content: 'Implement the approved Bosun architecture plan in order.',
+    content: 'Implement the approved Orbit architecture plan in order.',
     threadId: 'thread',
     turnId: 'impl-turn',
   })
   assert.equal(persisted[0].kind, 'user_action')
   assert.equal(persisted[0].role, 'user')
-  assert.equal(persisted[0].content, 'Implement the approved Bosun architecture plan in order.')
+  assert.equal(persisted[0].content, 'Implement the approved Orbit architecture plan in order.')
 
   const mapped = mapTimelineFromPersistedEvents([
     { eventId: 10, kind: 'turn_started', turnId: 'impl-turn', createdAt: 1000, meta: { turnId: 'impl-turn' } },
     { eventId: 11, kind: 'user_action', role: 'user', turnId: 'impl-turn', createdAt: 1001,
-      content: 'Implement the approved Bosun architecture plan in order.', meta: { timelineAction: 'implement_plan' } },
+      content: 'Implement the approved Orbit architecture plan in order.', meta: { timelineAction: 'implement_plan' } },
     { eventId: 12, kind: 'assistant_message', role: 'assistant', turnId: 'impl-turn', createdAt: 2000,
       content: 'Finished M1.', meta: { turnId: 'impl-turn' } },
   ])
   const actionMsg = mapped.messages.find((m) => m.timelineAction === 'implement_plan')
   assert.equal(actionMsg.content, '', 'hydrated UI marker keeps empty display content')
-  assert.equal(actionMsg.modelContent, 'Implement the approved Bosun architecture plan in order.')
+  assert.equal(actionMsg.modelContent, 'Implement the approved Orbit architecture plan in order.')
   assert.equal(actionMsg.sourceEventId, 11)
   const sanitized = sanitizeHistoryMessageForModel(actionMsg)
   assert.equal(sanitized.role, 'user')
-  assert.equal(sanitized.content, 'Implement the approved Bosun architecture plan in order.')
+  assert.equal(sanitized.content, 'Implement the approved Orbit architecture plan in order.')
   assert.equal(sanitized.addomHistory.sourceEventId, 11)
 })

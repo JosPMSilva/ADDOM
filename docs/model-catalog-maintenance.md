@@ -56,28 +56,6 @@ It deliberately ignores machine-local models.dev caches.
   loses the distinction between `gt` and `gte`, so check inclusive boundaries
   against TOML. Also check for upstream commits since the export.
 
-## Provider checks on 2026-12-12
-
-- [Google deprecated Argon](https://ai.google.dev/gemini-api/docs/models/gemini-4-argon).
-  ADDOM uses [Carbon's default synchronous limit of 65,536 tokens](https://aistudio.google.com/docs/models/gemini-4-carbon)
-  for streaming. The [32,768-token cap](https://aistudio.google.com/docs/thinking) applies to non-streaming calls.
-- [Kimi's release](https://www.kimi.com/en/blog/kimi-k3-1-pro) covers Pro and
-  Highspeed. The [weights](https://huggingface.co/moonshotai/Kimi-K3.1-Pro)
-  are public.
-- [xAI pricing](https://docs.x.ai/developers/pricing) starts the long-context
-  rate at exactly 200,000 tokens.
-- The [OpenRouter model list](https://openrouter.ai/docs/api/api-reference/models/get-models)
-  and the refreshed snapshot both omit GPT-5 Codex, Gemini 2.5 Flash,
-  Kimi K2 0905, Kimi K2 Thinking, Mistral Medium 3.1 and Devstral 2512.
-  These routes were removed from the reviewed set.
-- [OpenRouter endpoints](https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash/endpoints)
-  report different output limits for DeepSeek V4.1 Flash. The offline route
-  uses the snapshot's 384,000. Live discovery uses the gateway's current
-  top provider limit.
-- [Perplexity retired Sonar Chat Completions](https://docs.perplexity.ai/docs/agent-api/migrate-from-sonar/overview).
-  ADDOM uses those four IDs for Agent API presets, so they remain available
-  when the provider is enabled.
-
 Refresh and acceptance are intentionally separate. Fetching upstream data
 never changes ADDOM's tracked last-known-good catalog by itself. Removals and
 capability changes therefore remain visible review decisions instead of

@@ -794,10 +794,10 @@ test('a later list and its own notes keep the notes an earlier list saved', () =
   writeTaskList(projectRoot, { tasks: ledgerTasks, add_notes: build }, { ...scope, turnId: 't1' })
   writeTaskList(projectRoot, { tasks: allDone }, { ...scope, turnId: 't1' })
   // 21c: the follow-up wrote a new list with no note changes.
-  const followUp = writeTaskList(projectRoot, { tasks: steps(['Run bosun doctor'], ['in_progress']), add_notes: null, remove_notes: null }, { ...scope, turnId: 't2' })
+  const followUp = writeTaskList(projectRoot, { tasks: steps(['Run orbit doctor'], ['in_progress']), add_notes: null, remove_notes: null }, { ...scope, turnId: 't2' })
   assert.deepEqual(texts(followUp), build)
   // 21d: a closing turn saved one note of its own.
-  const closing = writeTaskList(projectRoot, { tasks: steps(['Start Bosun'], ['in_progress']), add_notes: ['Started with Start-Process'] }, { ...scope, turnId: 't3' })
+  const closing = writeTaskList(projectRoot, { tasks: steps(['Start Orbit'], ['in_progress']), add_notes: ['Started with Start-Process'] }, { ...scope, turnId: 't3' })
   assert.deepEqual(texts(closing), [...build, 'Started with Start-Process'])
   assert.deepEqual(closing.notes.slice(0, 3).map((note) => note.ageTurns), [2, 2, 2], 'kept notes keep their age')
 })

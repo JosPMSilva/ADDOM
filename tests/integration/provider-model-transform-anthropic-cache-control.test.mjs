@@ -471,15 +471,15 @@ test('anthropic summary and merge requests avoid dead-end cache writes while for
   assert.deepEqual(listBreakpoints(forked), ['0:message', '3:part0'])
 
   const merge = normalizeAnthropic([
-    { role: 'user', content: 'The user requests, for the goal:\n\nBuild Bosun.' },
-    { role: 'user', content: '<part n="1">\n## Goal\nBuild Bosun.\n</part>' },
+    { role: 'user', content: 'The user requests, for the goal:\n\nBuild Orbit.' },
+    { role: 'user', content: '<part n="1">\n## Goal\nBuild Orbit.\n</part>' },
     markSummaryRequestRow({ role: 'user', content: 'Merge the parts above.' }),
   ])
   assert.deepEqual(listBreakpoints(merge), [])
 
   const transcript = normalizeAnthropic([
     { role: 'system', content: STABLE_SYSTEM_PROMPT },
-    { role: 'user', content: 'User: Build Bosun.\nAssistant: Done.' },
+    { role: 'user', content: 'User: Build Orbit.\nAssistant: Done.' },
     markSummaryRequestRow({ role: 'user', content: 'Summarize the conversation above.' }),
   ])
   assert.deepEqual(listBreakpoints(transcript), [])

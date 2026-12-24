@@ -214,7 +214,7 @@ test('plan_read returns the current plan Markdown content without truncating und
     expected_revision: direction.plan.revision,
     expected_direction_revision: direction.plan.direction.revision,
   }, opts)
-  const body = `# Bosun Plan\n\n${'## Milestone section\nExact line to copy for edits.\n\n'.repeat(120)}`
+  const body = `# Orbit Plan\n\n${'## Milestone section\nExact line to copy for edits.\n\n'.repeat(120)}`
   writeManagedPlanDocument(projectRoot, { content: body, expected_revision: selected.plan.revision }, opts)
 
   const read = await executeTool(projectRoot, 'plan_read', {}, { threadId: 'plan-read-content', mode: 'plan' })

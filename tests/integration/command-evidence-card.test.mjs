@@ -112,7 +112,7 @@ test('status marks sit in a centred box: a pulsing dot while running, icons once
 
 test('a command moved to the background shows that it started and its job, not the note written for the model', () => {
   const html = card({
-    input: 'npm test --workspace=@bosun/core',
+    input: 'npm test --workspace=@orbit/core',
     result: 'Background command started [job bg-1796653590830-1] (pwsh, pid 3016). ADDOM will notify you when it finishes (and wake your next turn if you pause now). Do not poll or sleep in a loop; continue independent work.',
     durationMs: 1400,
   })

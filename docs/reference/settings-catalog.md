@@ -1,4 +1,4 @@
-﻿## `DEFAULT_SETTINGS` snapshot
+## `DEFAULT_SETTINGS` snapshot
 
 These rows summarize the normalized settings surface that drives active runtime behavior or preserves explicit rollout metadata.
 

@@ -56,7 +56,7 @@ async function createFixture(t) {
   ].join('\n')
 
   const mdFile = [
-    '# Bosun Plan',
+    '# Orbit Plan',
     '',
     '## Phase 1: Core Domain',
     'Implement domain types.',
@@ -325,7 +325,7 @@ test('keptTailStart caps long-turn clipped stubs without a boundary cliff, and w
   const threadId = `ws-plan-${Date.now()}`
   const planDoc = await fs.readFile(path.join(root, 'docs', 'plan.md'), 'utf8')
   const dir = savePlanDirection(root, {
-    summary: 'Build Bosun',
+    summary: 'Build Orbit',
     draft_recommended_plan: true,
     recommendation: { profile: 'implementation', rationale: 'Direct implementation.' },
     expected_revision: 0,
@@ -360,7 +360,7 @@ test('keptTailStart caps long-turn clipped stubs without a boundary cliff, and w
 
   // When headRequests already holds the compacted managed plan outline, working-set does not duplicate the plan outline.
   const planHeadPrompt = buildManagedPlanImplementationPrompt({
-    handoff: { planId: drafted.plan.planId, revision: 3, threadId, planPath: '.addom/plans/bosun.md' },
+    handoff: { planId: drafted.plan.planId, revision: 3, threadId, planPath: '.addom/plans/orbit.md' },
     content: planDoc,
   })
   const wsWithHead = await buildWorkingSetContext({
@@ -377,11 +377,11 @@ test('keptTailStart caps long-turn clipped stubs without a boundary cliff, and w
   // demoted to config tier behind unrelated source/test files.
   const { syncApprovedPlanTasks } = await import('../../src/main/chat/plan-runtime-state.mjs')
   await fs.mkdir(path.join(root, '.addom', 'plans'), { recursive: true })
-  const managedCopy = '.addom/plans/bosun.md'
+  const managedCopy = '.addom/plans/orbit.md'
   await fs.writeFile(path.join(root, managedCopy), planDoc, 'utf8')
   const finishedThreadId = `ws-finished-plan-${Date.now()}`
   const fDir = savePlanDirection(root, {
-    summary: 'Build Bosun M1',
+    summary: 'Build Orbit M1',
     draft_recommended_plan: true,
     recommendation: { profile: 'implementation', rationale: 'Direct implementation.' },
     expected_revision: 0,
@@ -401,8 +401,8 @@ test('keptTailStart caps long-turn clipped stubs without a boundary cliff, and w
     sources: finishedPlanSources,
     headRequests: [],
   })
-  assert.equal(wsFinished.text.includes('Active approved plan'), false, 'finished plan does not render Active approved plan (D116)')
-  assert.match(wsFinished.text, /\.addom\/plans\/bosun\.md.*Phase 1: Core Domain \[L3-9\].*Phase 2: Event Store \[L10-16\]/,
+  assert.equal(wsFinished.text.includes('Active approved plan'), false, 'finished plan does not render Active approved plan')
+  assert.match(wsFinished.text, /\.addom\/plans\/orbit\.md.*Phase 1: Core Domain \[L3-9\].*Phase 2: Event Store \[L10-16\]/,
     'actively read finished plan ranks in Active workspace files with ## section line spans')
 
   // checkpointMessageText renders <working-set> cleanly between summary and latest-messages.
@@ -678,7 +678,7 @@ test('a long Markdown plan in the working set names every section, late mileston
   const titles = Array.from({ length: 18 }, (_, i) => i >= 14
     ? `${i + 1}. Milestone ${i - 13} — server, web UI and the long verification checklist`
     : `${i + 1}. Section about part ${i + 1} of the architecture`)
-  const doc = ['# Bosun architecture and milestones', '', 'Intro.', '',
+  const doc = ['# Orbit architecture and milestones', '', 'Intro.', '',
     ...titles.flatMap(title => [`## ${title}`, '', ...Array.from({ length: 30 }, (_, j) => `Line ${j} of ${title}.`), ''])].join('\n')
   await fs.writeFile(path.join(root, 'docs', 'plan.md'), doc)
   await fs.writeFile(path.join(root, 'small.ts'), 'export function one() { return 1 }\n')

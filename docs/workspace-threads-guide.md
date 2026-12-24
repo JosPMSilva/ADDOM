@@ -85,7 +85,7 @@ When two threads modify the same file concurrently:
 - Thread switching preserves cancel/stop state.
 
 ### Provider/Model Per Thread
-Each thread remembers its own provider and model selection. Switching threads restores the correct provider/model pair. New threads inherit the project-level defaults.
+Each thread remembers its own provider and model selection. Switching threads restores the correct provider/model pair. A new thread starts with the provider and model you picked last.
 
 ## Persistence Notes
 - Timeline and execution events are saved per thread.

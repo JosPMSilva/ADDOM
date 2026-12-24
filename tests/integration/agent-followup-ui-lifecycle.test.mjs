@@ -73,7 +73,7 @@ function createSender() {
 
 const ROLE = Object.freeze({
   id: 'sol_reviewer',
-  name: 'Bosun UI improvement · Sol',
+  name: 'Orbit UI improvement · Sol',
   providerId: 'openai',
   model: 'gpt-6.2-sol',
   reasoningEffort: 'medium',

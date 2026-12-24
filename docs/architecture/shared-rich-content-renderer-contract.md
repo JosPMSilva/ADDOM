@@ -1,10 +1,6 @@
 # Shared Rich Content Renderer Contract
 
-Status: Active maintenance contract
-Source plan: `renderer-unification-plan.md`
-Last updated: 2026-03-26
-
-## Decision Summary
+## Summary
 
 ADDOM has one shared rich-content rendering foundation.
 
@@ -202,11 +198,3 @@ These files exist specifically to stop renderer drift from returning:
 - `tests/integration/frontend-perf-and-dev-guards-contract.test.mjs`
 
 If a renderer change needs one of these tests removed, replace the guard with a better one in the same change.
-
-## Maintenance Note
-
-
-The active source of truth is now:
-
-- this contract for ownership and guardrails
-- `renderer-unification-plan.md` for landed phase history

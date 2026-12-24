@@ -33,7 +33,7 @@ If the application is accepted, this page and each signed release will state:
   source notice. Before distributing the binary, verify
   that the immutable source and archive links work without authentication and
   include LICENSE, NOTICE, and the build instructions.
-- A clean private checkout is not proof that its source is publicly available.
+- A clean local checkout is not proof that its source is publicly available.
   Rebuild the release if rebasing, replaying, or curating the public source
   changes its commit ID. Do not distribute a package whose source notice says
   Development build.

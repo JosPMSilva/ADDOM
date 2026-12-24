@@ -104,7 +104,7 @@ It also decides whether reasoning should render as:
 This is how short heading-only milestones avoid rendering as giant prose cards while narrative reasoning still becomes structured prose.
 
 For terminal sessions specifically:
-- `live-execution-stream-tooling.mjs` and `live-execution-stream-view-model.mjs` map explicit `terminal_session_*` tools to compact progress/result labels
+- the stream's label and view-model modules map explicit `terminal_session_*` tools to compact progress/result labels
 - terminal output preview is bounded and summary-oriented
 - terminal session runtime gating does not create a hidden fallback path in the execution stream; when runtime health is not `supported`, the terminal tool family is removed before execution
 
@@ -127,8 +127,7 @@ Current rollout boundary:
   - `powershell.exe`
   - redraw-heavy output
   - fullscreen TUI-style interaction
-- Windows packaged runtime still requires a fresh rebuild/smoke rerun on a machine that can restore the Electron native `node-pty` ABI
-- macOS and Linux remain explicitly rollout-gated until packaged verification is recorded there
+- on macOS and Linux terminal sessions are off by default, because they have not had comparable testing
 - renderer terminal disabled states come from the same runtime-health contract used to suppress model-facing `terminal_session_*` tool exposure
 
 ## Related Docs

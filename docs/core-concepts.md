@@ -38,8 +38,8 @@ Explains the core objects and flows used across the app so behavior in Chat, Edi
 
 ### Tools and Approval
 - Tool calls are never silent.
-- High-impact tools require explicit user approval before execution.
-- Permission mode and runtime guardrails determine when execution pauses for approval versus continuing automatically.
+- The permission mode decides which actions wait for your approval. Ask waits most often; Full access rarely does.
+- Some operations are refused in every mode.
 
 ### Artifacts and Revisions
 - AI file writes and isolated agent changes become artifact revisions.

@@ -170,13 +170,13 @@ test('a plan tab reads "Plan" and keeps its title on hover; other documents keep
     activeCompanion: 'document:managed-plan:t1:p1',
     visible: true,
     views: [
-      { key: 'document:managed-plan:t1:p1', type: 'document', sourceKind: 'managed_plan', label: 'Bosun implementation plan: M0 bootstrap' },
+      { key: 'document:managed-plan:t1:p1', type: 'document', sourceKind: 'managed_plan', label: 'Orbit implementation plan: M0 bootstrap' },
       { key: 'document:notes', type: 'document', label: 'notes.md' },
     ],
     onMoveView: () => {},
     renderView: () => null,
   }))
-  assert.match(html, /role="tab"[^>]*title="Bosun implementation plan: M0 bootstrap"[^>]*>Plan<\/button>/)
+  assert.match(html, /role="tab"[^>]*title="Orbit implementation plan: M0 bootstrap"[^>]*>Plan<\/button>/)
   assert.match(html, /role="tab"[^>]*title="notes\.md"[^>]*>notes\.md<\/button>/)
 })
 

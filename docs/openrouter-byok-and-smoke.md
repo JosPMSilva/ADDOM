@@ -32,6 +32,6 @@ OpenRouter is an explicit ADDOM provider for using reviewed and custom routes th
 
 ## Related References
 
-- [OpenRouter Compatibility Matrix](./reference/openrouter-compatibility-matrix.md)
+- [OpenRouter Compatibility](./reference/openrouter-compatibility-matrix.md)
 - [Settings Reference](./settings-reference.md)
 - [Agents Guide](./agents-guide.md)

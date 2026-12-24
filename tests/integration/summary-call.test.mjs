@@ -252,11 +252,11 @@ test('mergeSections stays single-pass (Rule 1) and preserves fork.requestContext
   const merged = await mergeSections({
     ...route,
     modelLimits: limits,
-    requests: ['Build Bosun'],
+    requests: ['Build Orbit'],
     sections: [{ text: '## Goal\nOlder' }, { text: '## Goal\nNewer' }],
     summarizer: async () => {
       mergeCalls += 1
-      return reply('## Goal\nShip Bosun.\n\n## Decisions made\n- Event-sourced SQLite runner.')
+      return reply('## Goal\nShip Orbit.\n\n## Decisions made\n- Event-sourced SQLite runner.')
     },
   })
   assert.equal(merged.status, 'ready')

@@ -23,7 +23,7 @@ Documents the major event types shown during chat turns and how they map to runb
    - pending
    - executing
    - result
-5. Optional file-change/memory/continuity events.
+5. Optional file-change and compaction events.
 6. Turn done or error/cancel.
 
 ## Live Execution Stream
@@ -54,12 +54,9 @@ Documents the major event types shown during chat turns and how they map to runb
 - `chat:usage`
 - `chat:cost-estimate`
 
-## Context, Memory, Continuity
+## Context And Continuity
 - `chat:context-compacted`
-- `chat:continuity-status`
-- `chat:continuity-packet`
-- `chat:openai-compaction-event`
-- `chat:anthropic-compaction-event`
+- `chat:openai-continuity-status`
 
 ## File and Artifacts
 - `chat:file-change`
@@ -71,19 +68,21 @@ Documents the major event types shown during chat turns and how they map to runb
 
 ## Agent Event Family
 
-The persisted `moa:*` names below are legacy internal event identifiers. They belong to
-the current Agents runtime and remain stable for stored event compatibility.
+The `moa:*` names are internal event identifiers of the current Agents runtime.
 - `agents:fanout-confirm-request`
 - `moa:delegation-planned`
-- `moa:delegation-cost-warning`
 - `moa:delegation-fanout-confirmed`
 - `moa:delegation-start`
-- `moa:worker-start`
-- `moa:worker-done`
-- `moa:worker-error`
+- `moa:delegation-retry`
+- `moa:delegation-skip`
+- `moa:agent-start`
+- `moa:agent-file-staged`
 - `moa:agent-recovery`
-- `moa:worker-file-staged`
+- `moa:agent-done`
+- `moa:agent-error`
 - `moa:delegation-done`
+
+`/pipeline` and `/council` runs emit their own `moa:pipeline-*` and `moa:council-*` events.
 
 ## Agent Status Semantics
 - `timeout`: delegation or agent work exceeded the hard configured time budget.
@@ -93,19 +92,9 @@ the current Agents runtime and remain stable for stored event compatibility.
 ## Agent Recovery Semantics
 - `moa:agent-recovery`: loop guard tripped, ADDOM narrowed the tool surface for one explicit retry, and the event is shown in the runbook before the worker either recovers or fails.
 
-## Runbook UI Notes
-- Runbook groups tool/system activities by turn.
-- File-change card appears below runbook when a turn contains file changes.
-- File-change rows support:
-  - open/review
-  - approve
-  - undo one
-  - undo all
-- Live rows can show:
-  - `Live updates`
-  - `Diff ready`
-  - `Diff unavailable`
-  - `Updated Xs/m/h ago`
+## What The Interface Shows
+- Each turn groups its steps under a turn header.
+- **Files changed** under a reply opens the turn's diffs in the Changes panel.
 
 ## Compaction Event Semantics
 - ADDOM's local engine is the only compaction engine. Each compaction records one `context_compacted` event.
@@ -121,8 +110,7 @@ the current Agents runtime and remain stable for stored event compatibility.
   - Fix: use turn/sequence metadata and final state markers.
 
 ## Related Settings
-- Command safety detail mode.
-- Memory/continuity policy.
+- Continuity policy.
 - Agent capacity, policy, and budget settings.
 
 ## Related References

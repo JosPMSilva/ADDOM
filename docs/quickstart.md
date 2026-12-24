@@ -50,11 +50,11 @@ Select a chat mode in the composer. Each thread keeps its own:
 - **Plan** researches and develops an approach; project changes are blocked.
 - **Thinking** uses read and research tools to explore ideas and tradeoffs; project changes are blocked.
 
-Select a permission mode with the **Permission** control in the chat header. It applies to Execute turns:
+Select a permission mode with the **Permission** control in the chat header. It applies to Execute turns in the current thread; **Settings > Safety** sets the default for the others:
 
 - **Ask** requests approval for guarded actions and is the recommended starting permission.
 - **Autonomy** also runs other commands, renames and commits inside the project, and asks the first time in each app session before web access or dependency installs.
-- **Full access** can run destructive commands, perform global installs, and request elevated host access without asking. Deleting or moving anything outside the project still asks every time, in every mode; the system temporary folder is exempt in Full access. Protected locations and prohibited operations stay blocked. This setting applies to all projects until you change it.
+- **Full access** can run destructive commands, perform global installs, and request elevated host access without asking. Deleting or moving anything outside the project still asks every time, in every mode; the system temporary folder is exempt in Full access. Protected locations and prohibited operations stay blocked. ADDOM asks you to confirm when you switch to it.
 
 Review the active controls under **Settings > Safety**. Child agents inherit the root task's permission ceiling and cannot widen it.
 

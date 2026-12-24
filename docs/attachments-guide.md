@@ -83,7 +83,7 @@ bounded text for models without native file input.
 - Provider/model changed after attaching.
   - Fix: remove blocked attachments or switch model.
 - Assuming image fallback conversion is enabled.
-  - Fix: v1 extraction fallback is file-focused; images are not converted through this path.
+  - Fix: the fallback converts files only, not images.
 
 ## Related Settings
 - `attachmentTextExtraction.enabled`

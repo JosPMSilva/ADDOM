@@ -34,7 +34,7 @@ test('an unknown width or no selection falls back safely', () => {
 
 test('a long label may shrink to its minimum; a panel name keeps its width', async () => {
   const { smallestTabWidth } = await import('../../src/renderer/components/chat/companion-tab-overflow.mjs')
-  assert.equal(smallestTabWidth(240, 'Bosun implementation plan: M0 bootstrap'), 80)
+  assert.equal(smallestTabWidth(240, 'Orbit implementation plan: M0 bootstrap'), 80)
   assert.equal(smallestTabWidth(95, 'Commands'), 95)
   assert.equal(smallestTabWidth(400, 'Commands'), 160, 'never above the tab maximum')
 })

@@ -50,7 +50,7 @@ contributors, public API or architecture reference consumers, or required
 policy disclosure. Internal design rationale, product inspiration,
 investigation reports, audit evidence, implementation plans, release rehearsal
 material, certification or submission runbooks, unpublished roadmaps, and
-maintainer approval procedures belong in the private development repository.
+maintainer approval procedures do not belong here.
 
 Every root-level or `docs/` Markdown file must be classified in
 `config/public-documents.json` with an allowed public audience and a concrete

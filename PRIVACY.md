@@ -1,6 +1,6 @@
 # ADDOM Privacy Policy
 
-Last updated: December 18, 2026
+Last updated: December 24, 2026
 
 ADDOM is a local-first desktop coding workspace. This policy explains what
 information ADDOM stores, when information may leave the device, and which
@@ -15,7 +15,9 @@ on the features you use, that data can include:
 - conversation and tool-execution history;
 - application settings and provider configuration;
 - API keys, account tokens, and other saved credentials;
-- attachments, Project Knowledge, memory, artifacts, and terminal archives;
+- attachments, instruction files, saved file revisions, and closed terminal
+  sessions;
+- cookies and site data of pages opened in ADDOM's browser;
 - cached provider or model metadata, logs, and temporary tool output.
 
 ADDOM may read or modify files in folders you select and may run local commands
@@ -56,10 +58,11 @@ For example:
 - **Continue with ChatGPT** opens a browser to sign in with OpenAI. ADDOM
   stores the resulting account tokens in the local credential vault and
   uses them to make requests directly to OpenAI.
-- The browser tool normally uses ADDOM's own built-in browser. When it needs
-  a separate browser (for example, to record a video) and neither Chrome nor
-  Edge is installed, Playwright's installer downloads its Chromium build once
-  from Microsoft's download servers into the app's data folder.
+- The browser tool uses ADDOM's own built-in browser. The first time a page is
+  recorded as a video, Playwright's installer downloads a small video component
+  (ffmpeg) from Playwright's download servers into the app's data folder. If
+  ADDOM ever needs a separate browser and neither Chrome nor Edge is installed,
+  it downloads Chromium the same way.
 - When the agent browses, fetches a page, or searches the web, the websites
   it opens and the search engine it uses receive those requests, including
   the search terms and the usual browser information such as your IP
