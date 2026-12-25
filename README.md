@@ -33,6 +33,15 @@ Official downloads are Windows-only for now;
 
 The [Quickstart](./docs/quickstart.md) covers the rest.
 
+## Feedback wanted
+
+ADDOM is a beta, and I build it on my own. If something is broken, confusing or missing, please tell me.
+One sentence is enough.
+
+- [Discussions](https://github.com/JosPMSilva/ADDOM/discussions) for questions, ideas and first impressions
+- [Issues](https://github.com/JosPMSilva/ADDOM/issues/new/choose) for bugs and requests
+- [@SilvaJpms](https://x.com/SilvaJpms) on X
+
 ## What It Does
 
 **Plan before changing anything.** Plan mode researches the project and writes a plan you can comment on.

@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in ADDOM is broken, or an AI reply was inappropriate.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public, so leave out API keys, private code and personal details. Report security problems [privately](https://github.com/JosPMSilva/ADDOM/security/policy) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A screenshot helps, if it shows nothing private.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I make it happen again?
+      placeholder: |
+        1. Open a project
+        2. ...
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: input
+    id: addom-version
+    attributes:
+      label: ADDOM version
+      description: It is in Settings > General > About.
+      placeholder: 0.3.0-beta
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where did you get ADDOM?
+      options:
+        - Microsoft Store or WinGet
+        - Installer from GitHub Releases
+        - Built from source
+  - type: input
+    id: model
+    attributes:
+      label: Model and provider, if it matters
+      placeholder: A model name, and how you connect to it

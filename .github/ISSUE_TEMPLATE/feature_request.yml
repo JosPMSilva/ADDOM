@@ -1,0 +1,20 @@
+name: Idea or request
+description: Something you miss, or would like to work differently.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Tell me about the task. It helps more than a finished design.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: In ADDOM, in another tool, or not at all.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Do you have a solution in mind?
