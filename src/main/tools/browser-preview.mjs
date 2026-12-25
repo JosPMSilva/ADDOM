@@ -21,6 +21,7 @@ import { panelNativeHost } from './browser-tool-recording.mjs'
 import { pageTargetId, questionOnPage, untilPageAsks } from './browser-tool-requests.mjs'
 import { answerBrowserPreviewRequest, browserPreviewRequestsState } from './browser-preview-requests.mjs'
 import { browserFileOfUrl } from './browser-file-server.mjs'
+import { refusedLocalServer, reloadWhenServerReturns } from './browser-local-recovery.mjs'
 
 const FRAME_QUALITY = 70
 const FRAME_STALL_MS = 2_000
@@ -278,6 +279,12 @@ export function createBrowserPreviewManager({
       entry.error = (block?.url === url && String(block.reason || '')) || `${reason} at ${url}`.trim()
       entry.navigationError = entry.error
       emitState(entry)
+      const server = refusedLocalServer(entry.error)
+      const failure = entry.failure = {}
+      if (server) void reloadWhenServerReturns(server, {
+        stillFailed: () => entry.binding === binding && entry.failure === failure && Boolean(entry.navigationError),
+        reload: () => history({ threadId: entry.key, action: 'reload' }),
+      }).catch(() => {})
     }
     const onNavigated = (frame) => {
       if (frame !== page.mainFrame()) return

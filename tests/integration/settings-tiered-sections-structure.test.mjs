@@ -74,6 +74,7 @@ test('settings categories keep unrelated controls out of General', () => {
   // The usage guide and updates are rows inside About.
   assert.deepEqual(ids, [
     'language',
+    'notifications',
     'about',
   ])
 })
@@ -148,7 +149,7 @@ test('settings shell exposes eight focused categories without dashboard badges',
     'Data',
   ])
   assert.ok(categories.every((row) => Array.isArray(row.badges) && row.badges.length === 0))
-  assert.equal(categories.find((row) => row.id === 'general')?.sectionCount, 4)
+  assert.equal(categories.find((row) => row.id === 'general')?.sectionCount, 5)
 })
 
 test('settings safety section hides sandbox and developer diagnostics dashboards', () => {

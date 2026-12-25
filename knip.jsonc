@@ -8,6 +8,8 @@
     "tests/live/*.test.mjs",
     // Fixtures, probes and test windows that tests launch or bundle by path.
     "tests/helpers/**/*.{js,jsx,mjs,cjs}",
+    // Started by name from browser-pdf-form.mjs.
+    "src/main/attachments/pdf-*-worker.mjs",
     // Bundled into the renderer through a Vite alias for elkjs.
     "src/renderer/components/markdown/mermaid-elk-unavailable.mjs"
   ],

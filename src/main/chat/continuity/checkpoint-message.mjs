@@ -1,5 +1,6 @@
 // The checkpoint message a request opens with after a compaction: the summary
 // and the kept latest messages as text, inside one user message.
+import { hostedSearchTexts } from '../../api-clients/openai-hosted-search-history.mjs'
 import { toolOutputText } from './summary-call.mjs'
 import { estimateTextTokens } from '../token-utils.mjs'
 
@@ -48,13 +49,13 @@ const isToolOutput = part => part?.type === 'tool-result'
 const holdsToolOutput = message => Array.isArray(message?.content) && message.content.some(isToolOutput)
 
 // One message as the kept part of a checkpoint shows it.
-// Reasoning is left out; system rows are carried outside the checkpoint.
+// Reasoning is left out, except a web search the provider ran, which reads like a tool output; system rows are carried outside the checkpoint.
 // wholeOutput shows the message's last tool output whole (wholeOutputIndex).
 export function keptMessageText(message, { wholeOutput = false } = {}) {
   if (!message || ['system', 'developer'].includes(message.role)) return ''
   const parts = Array.isArray(message.content) ? message.content : [message.content ?? '']
   const whole = wholeOutput ? parts.findLastIndex(isToolOutput) : -1
-  const lines = []
+  const lines = hostedSearchTexts(message).map(text => `Tool output: ${clipKeptToolOutput(text)}`)
   for (const [index, part] of parts.entries()) {
     if (part?.type === 'tool-call') {
       lines.push(`Tool call: ${part.toolName}(${formatKeptToolCallInput(part.input ?? part.args)})`)

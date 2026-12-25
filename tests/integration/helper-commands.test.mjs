@@ -93,7 +93,7 @@ test('a writing helper runs its command in its own workspace, sees its staged ed
     const workspace = path.join(base, `${mode}-view`)
     fs.mkdirSync(workspace, { recursive: true })
     const runtime = helper('full_access', { agentWorkspace: { id: `ws_${mode}`, mode }, sourceProjectFolder: projectFolder })
-    const policy = { maxAgentStagedBytesPerFile: 1024, maxAgentStagedFilesPerTask: 2, maxAgentStagedFilesPerDelegation: 4, maxAgentStagedTotalBytesPerDelegation: 4096 }
+    const policy = { maxAgentStagedBytesPerFile: 1024, maxAgentStagedFilesPerTask: 2, maxAgentStagedTotalBytesPerDelegation: 4096 }
     const staged = await executeAgentToolCall({ toolCall: { name: 'write_file', input: { path: 'added.txt', content: `staged in ${mode}` } },
       projectFolder: workspace, taskId: `task_${mode}`, runtime, policy, roleCanWriteFiles: true, agentStagedChanges: [] })
     assert.equal(staged.isToolError, false, staged.errorMessage)

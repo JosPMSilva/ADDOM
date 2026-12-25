@@ -5,6 +5,8 @@ const AUTO_THREAD_TITLE_CLAUSE_CHARS = 60
 const AUTO_THREAD_TITLE_MIN_CLAUSE_CHARS = 20
 // An opening line about the user's situation ("I'm in Lisbon with binoculars") names nothing to do.
 const CONTEXT_OPENER = /^(?:i(?:['’]m| am|['’]ve| have)|we(?:['’]re| are|['’]ve| have)|new project)\b/i
+// "In Nightly's settings, add a switch": the opening words only say where, so the title goes on past them.
+const PLACE_OPENER = /^(?:in|on|at|for|from|when|while|with|after|before|inside|under)\s/i
 const CLAUSE_BREAK = /[,:]\s|\s[(–—-]\s?(?=\S)|[，、：；（]/gu
 
 function trimAtWordBoundary(value, maxChars) {
@@ -16,7 +18,9 @@ function trimAtWordBoundary(value, maxChars) {
 
 function firstClause(value) {
   if (value.length <= AUTO_THREAD_TITLE_CLAUSE_CHARS) return value
+  let skip = PLACE_OPENER.test(value) ? 1 : 0
   for (const { index } of value.matchAll(CLAUSE_BREAK)) {
+    if (skip-- > 0) continue
     if (index >= AUTO_THREAD_TITLE_MIN_CLAUSE_CHARS) return value.slice(0, index).trim()
   }
   return value
@@ -34,7 +38,8 @@ function normalizePromptStart(prompt) {
     fence = line.match(/^(`{3,}|~{3,})/)?.[0] || ''
     if (fence) continue
 
-    for (const part of line.split(/(?<=[.!?])\s+/)) {
+    // A mark inside a name ("Plan a What's that light? page") goes on in small letters.
+    for (const part of line.split(/(?<=[.!?])\s+(?!\p{Ll})/u)) {
       const sentence = part
         .replace(/^>\s*/, '')
         .replace(/^#{1,6}\s+/, '')

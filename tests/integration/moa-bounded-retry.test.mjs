@@ -500,6 +500,24 @@ test('stopping fanout confirmation cancels the root turn without executing agent
   assert.equal(payload.moa.fanoutDecision, 'stop_turn')
 })
 
+test('the confirmation names each agent, and without agents the turn goes on', async () => {
+  const harness = createHarness()
+  const roles = Array.from({ length: 6 }, (_, index) => buildRole(`role_${index + 1}`, `Role ${index + 1}`))
+  const loop = { abortController: new AbortController(), cancelled: false, cancelReason: '' }
+  let asked = null
+  await runDelegation({
+    toolInput: buildToolInput(roles.map((role, index) => buildTask(`task_${index + 1}`, role.id, role.name))),
+    moaRoles: roles, harness, moaRetryState: createMoaRetryState(), agentSettings: { fanoutConfirmationThreshold: 5 }, loop,
+    requestFanoutConfirmation: async (request) => { asked = request; return { decision: 'without_agents' } },
+    executeDelegationFn: async () => assert.fail('no agent may start'),
+  })
+  assert.equal(asked.agents.length, 6)
+  assert.equal(asked.agents[0].label, 'Role 1')
+  assert.ok(asked.agents.every((agent) => agent.providerId && agent.model && typeof agent.canWriteFiles === 'boolean'))
+  assert.equal(loop.cancelled, false)
+  assert.match(JSON.stringify(lastToolResult(harness)), /chose not to start agents/)
+})
+
 function lastToolResult(harness) {
   const row = [...harness.sent].reverse().find((entry) => entry.channel === 'chat:tool-result')
   assert.ok(row, 'expected chat:tool-result event')

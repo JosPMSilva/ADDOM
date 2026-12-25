@@ -127,7 +127,12 @@ export function AgentConversationTurn({ group, threadId = '', parentLabel = '', 
   const executionTurn = React.useMemo(() => {
     const turn = buildCanonicalTurnFromEvents(group.executionItems, { status: turnStatus })
     const linkedMeta = new Map(JSON.parse(linkedNodesInfo).map(([nodeId, label, isRoot]) => [nodeId, { label, isRoot }]))
-    const parentLabelText = t('core:agentConversation.parentLabel', { defaultValue: 'Parent' })
+    // The main chat is the assistant here, as over the messages it sends.
+    const assistantLabel = t('core:agentConversation.assistantLabel', { defaultValue: 'Assistant' })
+    const labelOf = (nodeId) => {
+      const linked = linkedMeta.get(nodeId)
+      return nodeId && (nodeId === rootNodeId || linked?.isRoot) ? assistantLabel : (linked?.label || '')
+    }
     // Agent events carry the raw tool name; the stream labels steps by the same kinds as the chat.
     // The recorded input names what the step acted on, as the chat's step rows do.
     const sessionsById = Object.fromEntries(Object.entries(turn.sessionsById || {}).map(([id, session]) => {
@@ -135,13 +140,9 @@ export function AgentConversationTurn({ group, threadId = '', parentLabel = '', 
       const inputDetail = toolKind === 'agent_message_received'
         ? ''
         : (session.inputDetail || extractToolIdentityDetail({ toolInput: session.toolInput, toolKind }))
-      const peerNodeId = String(session.peerNodeId || '')
-      const peerInfo = peerNodeId ? linkedMeta.get(peerNodeId) : null
-      const agentName = toolKind === 'agent_message_received'
-        ? (peerNodeId && ((rootNodeId && peerNodeId === rootNodeId) || peerInfo?.isRoot)
-          ? parentLabelText
-          : (peerInfo?.label || ''))
-        : (linkedMeta.get(String(session.childNodeId || session.targetNodeId || ''))?.label || '')
+      const agentName = labelOf(String((toolKind === 'agent_message_received'
+        ? session.peerNodeId
+        : session.childNodeId || session.targetNodeId) || ''))
       return [id, { ...session, toolKind, inputDetail, ...(agentName ? { agentName } : {}) }]
     }))
     // The header times the turn from its first to its last event, as the chat does from the turn record.

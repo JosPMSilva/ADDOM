@@ -223,11 +223,16 @@ function captureBackgroundDisplay(job, force = false) {
   return captureBackgroundDisplays([job], force)
 }
 
-/** The program doing the work: the deepest process that is not a shell or package launcher. */
+/**
+ * The program doing the work: the one with a port open, since a server can start helpers of its own,
+ * otherwise the deepest process that is not a shell or package launcher.
+ */
 export function resolveBackgroundJobProgram(tree = [], previousProgram = '') {
-  const names = tree.map((row) => normalizeBackgroundJobProgram(String(row?.program || row?.executable || '').replace(/\.exe$/i, '')))
-    .filter(Boolean)
-  const program = [...names].reverse().find((name) => !LAUNCHER_PROGRAMS.has(name.toLowerCase())) || names[0] || ''
+  const nameOf = (row) => normalizeBackgroundJobProgram(String(row?.program || row?.executable || '').replace(/\.exe$/i, ''))
+  const names = tree.map(nameOf).filter(Boolean)
+  const listening = tree.filter((row) => row?.ports?.length).map(nameOf).filter(Boolean)
+  const worker = (list) => [...list].reverse().find((name) => !LAUNCHER_PROGRAMS.has(name.toLowerCase()))
+  const program = worker(listening) || worker(names) || names[0] || ''
   // Partial observations containing only a console host or launcher do not
   // erase the worker already identified for this owned job.
   return program && !LAUNCHER_PROGRAMS.has(program.toLowerCase())

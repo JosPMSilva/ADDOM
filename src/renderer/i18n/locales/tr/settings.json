@@ -71,6 +71,9 @@
       },
       "fontsAndCode": {
         "title": "Yazı tipleri ve kod"
+      },
+      "notifications": {
+        "title": "Bildirimler"
       }
     },
     "providers": {
@@ -814,7 +817,8 @@
       "copyright": "Telif hakkı (c) 2026 JosPMSilva.",
       "licenseLineOne": "Mozilla Public License 2.0 (MPL-2.0) altında lisanslanmıştır.",
       "feedback": "Geri bildirim",
-      "feedbackDescription": "Bir hatayı veya uygunsuz bir yapay zekâ yanıtını GitHub’da bildirin. Bildirimler herkese açıktır, bu yüzden özel bilgileri yazmayın.",
+      "feedbackDescription": "Bir fikir paylaşın ya da bir hatayı veya uygunsuz bir yapay zekâ yanıtını bildirin. İkisi de GitHub’ı açar. Gönderiler herkese açıktır, bu yüzden özel bilgileri yazmayın.",
+      "shareFeedback": "Geri bildirim veya fikir paylaş",
       "reportProblem": "Sorun bildir",
       "projectLicense": "Proje lisansı",
       "correspondingSource": "İlgili kaynak kodu",
@@ -1110,6 +1114,10 @@
       "deleteDataDescription": "Her konudaki çerezler, site verileri, önbelleğe alınmış dosyalar ve sayfa geçmişi.",
       "deleteDataDone": "Silindi. Siteler yeniden oturum açmanızı isteyecek.",
       "deleteData": "Sil…"
+    },
+    "notifications": {
+      "turnEndLabel": "ADDOM işi bitirdiğinde",
+      "turnEndDescription": "ADDOM arka plandayken bir tur bittiğinde veya bir hata nedeniyle durduğunda size haber verir. Sorular ve onaylar her zaman bildirilir."
     }
   },
   "settings": {

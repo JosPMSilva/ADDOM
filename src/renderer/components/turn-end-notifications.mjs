@@ -24,7 +24,7 @@ const TITLES = {
  * background. The click opens the thread; reading the thread takes the notification away.
  */
 export function createTurnEndNotifications({
-  needsAttention, notify, dismiss, openThread, translate,
+  needsAttention, isEnabled = () => true, notify, dismiss, openThread, translate,
   setTimer = (run, ms) => setTimeout(run, ms), clearTimer = (timer) => clearTimeout(timer),
 }) {
   // A thread leaves the list when the user opens another project, so its name is kept from before.
@@ -40,7 +40,8 @@ export function createTurnEndNotifications({
   }
   function announce(threadId, kind) {
     waiting.delete(threadId)
-    if (!needsAttention()) return
+    // The switch in Settings silences ends, not questions: a question waits for the user.
+    if (!needsAttention() || (kind !== 'question' && !isEnabled())) return
     const thread = known.get(threadId)
     const [key, defaultValue] = TITLES[kind]
     shown.set(threadId, { threadId, threadProjectId: text(thread?.projectId) })

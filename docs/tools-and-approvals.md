@@ -100,6 +100,7 @@ thread-scoped:
   approvals are waiting across all threads.
 - A turn that finishes, fails or asks you a question while ADDOM is in the background raises a
   system notification too. Clicking it opens the thread; a turn you stop yourself raises none.
+  **Settings > General > Notifications** turns off the ones for finished and failed turns.
 - Cancelling a thread only dismisses approvals belonging to that thread.
 - Approval timeouts and countdowns are per-thread.
 

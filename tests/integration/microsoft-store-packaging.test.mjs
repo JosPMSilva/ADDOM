@@ -29,6 +29,7 @@ test('Microsoft Store package versions remain monotonic and Store-valid', () => 
   assert.equal(resolveMicrosoftStorePackageVersion('0.1.3-alpha'), '1.1.3.0')
   assert.equal(resolveMicrosoftStorePackageVersion('0.2.0-beta'), '1.2.0.0')
   assert.equal(resolveMicrosoftStorePackageVersion('0.3.0-beta'), '1.3.0.0')
+  assert.equal(resolveMicrosoftStorePackageVersion('0.3.1-beta'), '1.3.1.0')
   assert.equal(resolveMicrosoftStorePackageVersion('1.0.0'), '2.0.0.0')
   assert.equal(validateMicrosoftStorePackageVersion('1.1.2.0'), '1.1.2.0')
   assert.throws(() => validateMicrosoftStorePackageVersion('0.1.2.0'), /first field/i)

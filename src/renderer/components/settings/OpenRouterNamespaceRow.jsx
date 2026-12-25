@@ -3,6 +3,7 @@ import { useSettingsTranslator } from './settings-panel-ui-utils.mjs'
 import { formatOpenRouterNamespaceLabel } from '../../../common/api-clients/model-catalog-visibility.mjs'
 import OpenRouterModelRow from './OpenRouterModelRow.jsx'
 import { buildFixedSizeVirtualWindow } from '../../utils/fixed-size-virtual-window.mjs'
+import SettingsSwitch from './SettingsSwitch.jsx'
 
 const MODEL_LIST_VIRTUALIZE_MIN_COUNT = 80
 const MODEL_LIST_MAX_HEIGHT_PX = 560
@@ -61,25 +62,14 @@ function OpenRouterNamespaceRow({ namespaceRow, onOpen, onToggleVisibility }) {
         </span>
         <span className="settings-chevron" data-dir="right" aria-hidden="true" />
       </button>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={namespaceRow.effectiveVisible}
-        aria-label={t('settings:blocks.openRouterCatalogVisibility.namespaceRow.visibilityAriaLabel', {
+      <SettingsSwitch
+        checked={namespaceRow.effectiveVisible}
+        label={t('settings:blocks.openRouterCatalogVisibility.namespaceRow.visibilityAriaLabel', {
           defaultValue: '{{label}} namespace visibility',
           label,
         })}
-        onClick={() => onToggleVisibility(namespaceRow.namespace, !namespaceRow.effectiveVisible)}
-        className={[
-          'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-75',
-          namespaceRow.effectiveVisible ? 'border-accent-mark bg-accent-mark' : 'border-surface-border bg-surface-panel',
-        ].join(' ')}
-      >
-        <span className={[
-          'h-3.5 w-3.5 rounded-full border bg-white transition-transform duration-75',
-          namespaceRow.effectiveVisible ? 'translate-x-4 border-accent' : 'translate-x-1 border-surface-border',
-        ].join(' ')} />
-      </button>
+        onChange={(next) => onToggleVisibility(namespaceRow.namespace, next)}
+      />
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { applyOpenAIPromptCacheWrites, applyOpenAITurnInstructions } from './ope
 import { recordOpenAIRequestManifest } from './openai-request-manifest.mjs'
 import { createOpenAI } from '@ai-sdk/openai'
 import { getOpenAIPlanAuthService } from '../openai-plan/openai-plan-auth-service.mjs'
+import { applyHostedSearchHistory } from './openai-hosted-search-history.mjs'
 import { createOpenAIPlanFetch } from '../openai-plan/openai-plan-fetch.mjs'
 import { replayNativeToolHistory } from '../chat/native-tool-capture.mjs'
 import { createSharedInlineCompletion, createSharedStreamWithTools, prepareDispatchRequest } from './ai-provider-adapter-core.mjs'
@@ -98,7 +99,8 @@ function createOpenAIRequestFetch(baseFetch = globalThis.fetch, openAIContext = 
       return baseFetch(input, init)
     }
 
-    const nextBody = applyOpenAIMcpDeferLoading(applyOpenAIPromptCacheWrites(applyOpenAITurnInstructions(parsedBody, openAIContext), openAIContext))
+    const nextBody = applyOpenAIMcpDeferLoading(applyOpenAIPromptCacheWrites(applyOpenAITurnInstructions(
+      applyHostedSearchHistory(parsedBody), openAIContext), openAIContext))
     recordOpenAIRequestManifest(nextBody, 'http')
     if (nextBody === parsedBody) {
       return baseFetch(input, init)

@@ -71,6 +71,9 @@
       },
       "fontsAndCode": {
         "title": "Lettertypen en code"
+      },
+      "notifications": {
+        "title": "Meldingen"
       }
     },
     "providers": {
@@ -814,7 +817,8 @@
       "copyright": "Auteursrecht (c) 2026 JosPMSilva.",
       "licenseLineOne": "Gelicentieerd onder de Mozilla Public License 2.0 (MPL-2.0).",
       "feedback": "Feedback geven",
-      "feedbackDescription": "Meld een bug of een ongepast AI-antwoord op GitHub. Meldingen zijn openbaar, dus laat privégegevens weg.",
+      "feedbackDescription": "Deel een idee, of meld een bug of een ongepast AI-antwoord. Beide openen GitHub, waar berichten openbaar zijn, dus laat privégegevens weg.",
+      "shareFeedback": "Feedback of ideeën delen",
       "reportProblem": "Probleem melden",
       "projectLicense": "Projectlicentie",
       "correspondingSource": "Bijbehorende broncode",
@@ -1110,6 +1114,10 @@
       "deleteDataDescription": "Cookies, sitegegevens, gecachte bestanden en paginageschiedenis, in elk gesprek.",
       "deleteDataDone": "Verwijderd. Sites vragen je opnieuw aan te melden.",
       "deleteData": "Verwijderen…"
+    },
+    "notifications": {
+      "turnEndLabel": "Als ADDOM klaar is",
+      "turnEndDescription": "Meldt wanneer een beurt klaar is of stopt door een fout terwijl ADDOM op de achtergrond staat. Van vragen en goedkeuringen krijg je altijd een melding."
     }
   },
   "settings": {

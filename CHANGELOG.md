@@ -2,6 +2,68 @@
 
 ## Unreleased
 
+## 0.3.1-beta
+
+Changes since 0.3.0-beta. Your settings and threads stay as they are.
+
+### Highlights
+
+- **Web search is remembered.** An agent keeps what it found with OpenAI's web search and the
+  pages it opened, also after you change the model in that chat. Before, it forgot them at its
+  next step and searched again.
+- **Stop really stops.** A form an agent was filling in on a web page no longer changes a moment
+  after you press Stop.
+- **Easier to tell me what you think.** Settings has a button to share feedback or ideas, and
+  **Report a problem** fills in your ADDOM and Windows versions. Nothing is sent until you submit
+  it on GitHub.
+
+### Chat and models
+
+- Continuing a chat with Gemini after another model used tools in it no longer shows a technical
+  warning above the message box.
+- When a plan limit, the provider or the connection stops a turn, **Continue in composer** goes on
+  from the finished steps, the message says that changed files are kept, and a plan limit offers
+  **Switch account**.
+- The reminder about changing provider names the model and provider as the model menu does. The
+  menu's tooltip opens beside the list, and Qwen models have a group of their own.
+- A new chat's title keeps a name with a question or exclamation mark inside it whole, and no
+  longer stops at opening words that only say where.
+- File references that name several lines, such as `clock.ts:55–57`, are links and open at the
+  first line.
+- Pages that could not be opened are named as such, for example "6 pages not opened", instead of
+  counting as failed steps. An address that OpenAI's search opened reads as a page.
+- In a narrow panel, a group of steps still says how some of them ended. A step that changed
+  several files says how many.
+
+### Agents and plans
+
+- Before many agents start, the question lists what each one will do, its model and whether it
+  can change files. You can also go on without agents.
+- Each agent has its own limit for the number of files it may change, instead of one shared by
+  the whole request.
+- Comments on a plan are listed above it, each with its own remove button, and the comment box
+  shows the paragraph it belongs to. New plans are asked for shorter steps with sub-points.
+- A background server started by an agent is named after the program that serves it.
+
+### Browser and editor
+
+- When a page asks a question while an agent fills in a form, clicks, types or chooses from a
+  list, the waiting action ends and the agent is told that nothing was sent.
+- An agent reads the full name of an icon button, and waiting for an option to appear in a closed
+  list works.
+- A page of a server on your computer loads again by itself when the server comes back.
+- An edit no longer reports a write conflict because an agent's change to the same file is still
+  waiting. **View what changed** shows the changes, and a conflict you dismissed or merged stays
+  away.
+
+### Settings
+
+- **Settings > General > Notifications** can turn off the notification that ADDOM finished.
+  Questions and approvals still notify you.
+- Memory shows "Saved" only after you save, and explains why the "Next reply" count is higher
+  than the file's own.
+- In the light theme, a switch that is off is now clearly visible.
+
 ## 0.3.0-beta
 
 Changes since 0.2.0-beta. ADDOM is now licensed under the Mozilla Public License

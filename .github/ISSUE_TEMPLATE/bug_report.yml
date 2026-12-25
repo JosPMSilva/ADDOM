@@ -28,7 +28,7 @@ body:
     attributes:
       label: ADDOM version
       description: It is in Settings > General > About.
-      placeholder: 0.3.0-beta
+      placeholder: 0.3.1-beta
     validations:
       required: true
   - type: input

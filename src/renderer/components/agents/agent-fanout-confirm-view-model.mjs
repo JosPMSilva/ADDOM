@@ -1,6 +1,7 @@
 export const FANOUT_CONFIRM_DECISIONS = Object.freeze({
   launchAll: 'launch_all',
   limit: 'limit',
+  withoutAgents: 'without_agents',
   stopTurn: 'stop_turn',
 })
 
@@ -18,5 +19,12 @@ export function buildFanoutConfirmViewModel(request) {
     requestId: String(request.requestId),
     requestedCount,
     threshold,
+    agents: (Array.isArray(request.agents) ? request.agents : []).map((agent) => ({
+      label: String(agent?.label || '').trim(),
+      providerId: String(agent?.providerId || '').trim(),
+      modelId: String(agent?.model || '').trim(),
+      metadata: { agentDefinition: { reasoningEffort: String(agent?.reasoningEffort || '').trim() } },
+      canWriteFiles: agent?.canWriteFiles === true,
+    })),
   }
 }

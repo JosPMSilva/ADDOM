@@ -14,15 +14,28 @@ export function prepareBrowserContextDispatch(options) {
 
 // Called inside the approved element/document operation, immediately around the
 // host effect. The callback always uses the captured page, never session.page.
+// A cancelled wait ends at once here, but its last attempt can still be on its way to the page and act
+// there after the turn was reported as stopped. One round trip to every frame lets that attempt pass
+// first. A page that cannot answer (it asks a question, or hangs) holds the stop up for a second at most.
+const STOP_SETTLE_MS = 1000
+async function settleStoppedPage(page) {
+  let timer
+  const answers = (page.frames?.() || []).map(async frame => frame.evaluate(() => 0).catch(() => {}))
+  await Promise.race([Promise.all(answers), new Promise(resolve => { timer = setTimeout(resolve, STOP_SETTLE_MS) })])
+  clearTimeout(timer)
+}
+
 export async function runBrowserContextEffect({ session, page = session.page, options = {}, action, target }, run) {
   if (options.actor !== 'user' && PAGE_INPUT_ACTIONS.has(action)) session.noteAgentInput?.()
   // Answering a question must not take the next one for its own.
   const send = async bound => {
     // A form fill ends itself, so it can say how far it got.
     if (action !== 'fill_form') options.signal?.throwIfAborted()
-    const value = await run(bound)
-    options.onInputSent?.()
-    return value
+    try {
+      const value = await run(bound)
+      options.onInputSent?.()
+      return value
+    } finally { if (options.signal?.aborted) await settleStoppedPage(page) }
   }
   const effect = action === 'answer_dialog' ? run : bound => untilPageAsks(session, bound, send(bound))
   const recorder = wiring

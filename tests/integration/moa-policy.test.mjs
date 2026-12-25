@@ -171,7 +171,6 @@ test('normalizeMoaPolicy clamps and defaults correctly', () => {
     agentWriteAccessEnabled: true,
     agentWriteMode: 'invalid-mode',
     maxAgentStagedFilesPerTask: 999,
-    maxAgentStagedFilesPerDelegation: 0,
     maxAgentStagedBytesPerFile: 10,
     maxAgentStagedTotalBytesPerDelegation: 100,
   })
@@ -187,7 +186,6 @@ test('normalizeMoaPolicy clamps and defaults correctly', () => {
   assert.equal(normalized.agentWriteAccessEnabled, true)
   assert.equal(normalized.agentWriteMode, 'staged')
   assert.equal(normalized.maxAgentStagedFilesPerTask, 20)
-  assert.equal(normalized.maxAgentStagedFilesPerDelegation, 1)
   assert.equal(normalized.maxAgentStagedBytesPerFile, 1_024)
   assert.equal(normalized.maxAgentStagedTotalBytesPerDelegation, 4_096)
   assert.equal('maxEphemeralRolesPerTurn' in normalized, false)

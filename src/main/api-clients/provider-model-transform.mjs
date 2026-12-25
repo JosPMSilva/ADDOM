@@ -1,3 +1,4 @@
+import { hostedSearchRequestPart, isHostedSearchPart } from './openai-hosted-search-history.mjs'
 import { normalizeAssistantPhase } from '../../common/chat/assistant-phase.mjs'
 import { replayNativeToolHistory } from '../chat/native-tool-capture.mjs'
 import { withHistoryExecutionContext } from '../../common/chat/history-execution-context.mjs'
@@ -419,9 +420,9 @@ function normalizeMessagesWithTransform({
       if (content) {
         const sanitizedContent = content.filter((part) => {
           const type = String(part?.type || '').trim().toLowerCase()
-          return type !== 'reasoning' || !!part.providerOptions?.openai?.itemId
-        })
-        if (sanitizedContent.length !== content.length) {
+          return type !== 'reasoning' || !!part.providerOptions?.openai?.itemId || isHostedSearchPart(part)
+        }).map(hostedSearchRequestPart)
+        if (sanitizedContent.length !== content.length || sanitizedContent.some((part, index) => part !== content[index])) {
           nextMessage = { ...nextMessage, content: sanitizedContent }
         }
       }

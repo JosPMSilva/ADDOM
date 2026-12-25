@@ -1,5 +1,6 @@
 import React from 'react'
 import { useSettingsTranslator } from './settings-panel-ui-utils.mjs'
+import SettingsSwitch from './SettingsSwitch.jsx'
 
 function OpenRouterModelRow({ model, namespace, onToggleVisibility }) {
   const t = useSettingsTranslator(['settings'])
@@ -11,25 +12,14 @@ function OpenRouterModelRow({ model, namespace, onToggleVisibility }) {
         <span className="block truncate text-xs font-medium text-text-primary">{model.label || model.id}</span>
         <span className="mt-0.5 block truncate font-mono text-[10px] text-text-muted">{model.id}</span>
       </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={effectiveVisible}
-        aria-label={t('settings:blocks.openRouterCatalogVisibility.modelRow.visibilityAriaLabel', {
+      <SettingsSwitch
+        checked={effectiveVisible}
+        label={t('settings:blocks.openRouterCatalogVisibility.modelRow.visibilityAriaLabel', {
           defaultValue: '{{label}} visibility',
           label: model.label || model.id,
         })}
-        onClick={() => onToggleVisibility(model.id, namespace, !effectiveVisible)}
-        className={[
-          'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-75',
-          effectiveVisible ? 'border-accent-mark bg-accent-mark' : 'border-surface-border bg-surface-panel',
-        ].join(' ')}
-      >
-        <span className={[
-          'h-3.5 w-3.5 rounded-full border bg-white transition-transform duration-75',
-          effectiveVisible ? 'translate-x-4 border-accent' : 'translate-x-1 border-surface-border',
-        ].join(' ')} />
-      </button>
+        onChange={(next) => onToggleVisibility(model.id, namespace, next)}
+      />
     </div>
   )
 }

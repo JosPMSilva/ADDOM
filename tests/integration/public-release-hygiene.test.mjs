@@ -123,7 +123,7 @@ test('public export declares the MPL license consistently and preserves earlier 
   assert.equal(packageJson.license, 'MPL-2.0')
   assert.equal(packageJson.author, 'JosPMSilva')
   assert.equal(packageJson.private, true)
-  assert.equal(packageJson.version, '0.3.0-beta')
+  assert.equal(packageJson.version, '0.3.1-beta')
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'))).packages[''].license, 'MPL-2.0')
   assert.doesNotMatch(planProfiles, /ADDOM-Proprietary/)
   assert.match(aboutBlock, /Mozilla Public License 2\.0/)

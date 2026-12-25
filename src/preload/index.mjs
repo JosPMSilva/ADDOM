@@ -101,6 +101,7 @@ refreshRuntime: (payload = {}) => invokeVersioned(
 
 contextBridge.exposeInMainWorld('addom', {
   _version: APP_VERSION,
+  _system: { version: process.getSystemVersion?.() || '', storeApp: process.windowsStore === true },
   _initialAppearance: INITIAL_APPEARANCE,
   _initialBackgroundTone: INITIAL_BACKGROUND_TONE,
   _ipcVersion: IPC_API_VERSION,

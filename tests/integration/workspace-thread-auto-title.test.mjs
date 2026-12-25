@@ -90,3 +90,10 @@ test('an opening line about the user gives way to the request that follows it', 
   assert.equal(deriveThreadTitleFromPrompt('I have two failing tests in the parser.'), 'I have two failing tests in the parser')
   assert.equal(deriveThreadTitleFromPrompt('Fix the login button. Can you also check the tests for it?'), 'Fix the login button')
 })
+
+test('a name with a mark inside it stays whole, and opening words that only say where are not the title', () => {
+  assert.equal(deriveThreadTitleFromPrompt("Plan a What's that light? page for the sky app. Keep it small."), "Plan a What's that light? page for the sky app")
+  assert.equal(deriveThreadTitleFromPrompt('In the settings of the calendar, add a switch that hides past nights: off by default'),
+    'In the settings of the calendar, add a switch that hides past nights')
+  assert.equal(deriveThreadTitleFromPrompt('Why is the list empty? It was full yesterday.'), 'Why is the list empty')
+})

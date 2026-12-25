@@ -3,6 +3,7 @@ import { runBrowserContextEffect, browserElementEvidence } from './browser-conte
 import { throwBrowserActionFailure } from './browser-tool-failures.mjs'
 import { withApprovedBrowserDocument, withApprovedBrowserElement } from './browser-tool-origin-binding.mjs'
 import { browserActionInputError, browserInputError } from './browser-element-approval.mjs'
+import { sendWhenReady } from './browser-tool-ready.mjs'
 
 // Real keyboard input, to an element (it is focused first) or to whatever has focus. A key can submit
 // a form or follow a link, so the context host records navigation for it as it does for a click.
@@ -26,9 +27,12 @@ export function createPressAction({ ensureSessionPage, refreshSessionTarget, fai
     }
     try {
       if (selector) {
-        await withApprovedBrowserElement(page, approval, 'press', selector, timeoutMs, async (element) => {
-          await runBrowserContextEffect({ session, page, options, action: 'press', target }, bound => send(bound, b => element
-            ? element.press(key, { timeout: timeoutMs, signal: options.signal }) : b.locator(selector).press(key, { timeout: timeoutMs, signal: options.signal })))
+        await sendWhenReady({ session, page, action: 'press', signal: options.signal, timeoutMs }, async (keys) => {
+          await withApprovedBrowserElement(page, approval, 'press', selector, timeoutMs, async (element) => {
+            if (!element) await keys.ready({ selector })
+            await runBrowserContextEffect({ session, page, options, action: 'press', target }, bound => keys.send((limits) => send(bound, b => element
+              ? element.press(key, limits) : b.locator(selector).press(key, limits))))
+          })
         })
       } else {
         await withApprovedBrowserDocument(page, approval, 'press', () =>

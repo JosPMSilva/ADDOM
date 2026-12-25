@@ -29,7 +29,7 @@ import {
 } from './message-bubble-render-utils.mjs'
 
 const EXECUTION_FILE_REFERENCE_CANDIDATE_RE = /\.[A-Za-z0-9._-]+(?:#L\d+|:\d+)?/
-const EXECUTION_FILE_REFERENCE_TOKEN_RE = /^(?!\/)(?!\/\/)(?![A-Za-z]:[\\/])(?!https?:\/\/)(?!file:\/\/)(?:[A-Za-z0-9_@()+.-]+[\\/])*[A-Za-z0-9_@()+.-]+\.[A-Za-z0-9._-]+(?:#L\d+|:\d+)?$/i
+const EXECUTION_FILE_REFERENCE_TOKEN_RE = /^(?!\/)(?!\/\/)(?![A-Za-z]:[\\/])(?!https?:\/\/)(?!file:\/\/)(?:[A-Za-z0-9_@()+.-]+[\\/])*[A-Za-z0-9_@()+.-]+\.[A-Za-z0-9._-]+(?:#L\d+(?:-L?\d+)?|:\d+(?::\d+)?(?:[-–]\d+)?(?:,\d+(?:[-–]\d+)?)*)?$/i
 const FILE_REFERENCE_BLOCK_CLASS_NAME = 'my-2 break-all rounded-lg border border-surface-border bg-surface-panel-alt px-3 py-2 font-mono text-xs text-info-soft'
 
 // eslint-disable-next-line react-refresh/only-export-components -- private to this helper module, which exports no component; an edit reaches its importers, which hot-swap

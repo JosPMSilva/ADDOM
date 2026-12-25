@@ -71,6 +71,9 @@
       },
       "fontsAndCode": {
         "title": "Fonts and code"
+      },
+      "notifications": {
+        "title": "Notifications"
       }
     },
     "providers": {
@@ -947,7 +950,8 @@
       "copyright": "Copyright (c) 2026 JosPMSilva.",
       "licenseLineOne": "Licensed under the Mozilla Public License 2.0 (MPL-2.0).",
       "feedback": "Feedback",
-      "feedbackDescription": "Report a bug or an inappropriate AI reply on GitHub. Reports are public, so leave out private details.",
+      "feedbackDescription": "Share an idea, or report a bug or an inappropriate AI reply. Both open GitHub, where posts are public, so leave out private details.",
+      "shareFeedback": "Share feedback or ideas",
       "reportProblem": "Report a problem",
       "projectLicense": "Project license",
       "correspondingSource": "Corresponding source",
@@ -1110,6 +1114,10 @@
       "deleteDataDescription": "Cookies, site data, cached files and page history, in every chat.",
       "deleteDataDone": "Deleted. Sites will ask you to sign in again.",
       "deleteData": "Delete…"
+    },
+    "notifications": {
+      "turnEndLabel": "When ADDOM finishes",
+      "turnEndDescription": "Tells you when a turn finishes or stops with an error while ADDOM is in the background. Questions and approvals always notify you."
     }
   },
   "settings": {

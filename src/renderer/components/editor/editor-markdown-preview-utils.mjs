@@ -1,3 +1,5 @@
+import { splitFileLocation } from './file-location-suffix.mjs'
+
 function safeDecodeURIComponent(value = '') {
   try {
     return decodeURIComponent(String(value || ''))
@@ -86,13 +88,13 @@ function parseFileLocationFragment(fragment = '') {
     line: undefined,
     column: undefined,
   }
-  const lineMatch = decoded.match(/^L(\d+)$/i)
-  if (lineMatch) {
+  const { line, column } = splitFileLocation(`file#${decoded}`)
+  if (line) {
     return {
       kind: 'line',
       anchor: '',
-      line: Math.max(1, Number(lineMatch[1] || 1) || 1),
-      column: 1,
+      line,
+      column,
     }
   }
   return {
@@ -104,36 +106,7 @@ function parseFileLocationFragment(fragment = '') {
 }
 
 function parseInlinePathLineSuffix(value = '') {
-  const decoded = safeDecodeURIComponent(value || '').trim()
-  if (!decoded) {
-    return {
-      path: '',
-      line: undefined,
-      column: undefined,
-    }
-  }
-  const colonMatch = decoded.match(/^(.*):(\d+)$/)
-  if (!colonMatch) {
-    return {
-      path: decoded,
-      line: undefined,
-      column: undefined,
-    }
-  }
-  const nextPath = String(colonMatch[1] || '').trim()
-  const nextLine = normalizeLineNumber(colonMatch[2])
-  if (!nextPath || nextLine === undefined) {
-    return {
-      path: decoded,
-      line: undefined,
-      column: undefined,
-    }
-  }
-  return {
-    path: nextPath,
-    line: nextLine,
-    column: 1,
-  }
+  return splitFileLocation(safeDecodeURIComponent(value || ''))
 }
 
 function normalizeLineNumber(value) {
@@ -174,26 +147,14 @@ function parseSupportedFileReferenceText(text = '') {
   const decoded = safeDecodeURIComponent(text || '').trim()
   if (!decoded) return { ok: false, reason: 'empty_href' }
 
-  let candidatePath = decoded
-  let line
-
-  const hashMatch = decoded.match(/^(.*)#L(\d+)$/i)
-  if (hashMatch) {
-    candidatePath = String(hashMatch[1] || '').trim()
-    line = normalizeLineNumber(hashMatch[2])
-  } else {
-    const inlineLocation = parseInlinePathLineSuffix(decoded)
-    candidatePath = inlineLocation.path
-    line = inlineLocation.line
-  }
-
+  const { path: candidatePath, line, column } = splitFileLocation(decoded)
   if (!looksLikeSupportedRelativeFileReferencePath(candidatePath)) {
     return { ok: false, reason: 'unsupported_file_reference_label' }
   }
 
   return {
     ok: true,
-    href: line ? `${candidatePath}#L${line}` : candidatePath,
+    href: line ? `${candidatePath}#L${line}${column > 1 ? `C${column}` : ''}` : candidatePath,
   }
 }
 

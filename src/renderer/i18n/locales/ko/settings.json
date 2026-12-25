@@ -71,6 +71,9 @@
       },
       "fontsAndCode": {
         "title": "글꼴 및 코드"
+      },
+      "notifications": {
+        "title": "알림"
       }
     },
     "providers": {
@@ -814,7 +817,8 @@
       "copyright": "저작권 (c) 2026 JosPMSilva.",
       "licenseLineOne": "Mozilla Public License 2.0 (MPL-2.0)에 따라 배포됩니다.",
       "feedback": "피드백",
-      "feedbackDescription": "버그나 부적절한 AI 답변을 GitHub에서 신고하세요. 신고 내용은 공개되므로 개인 정보는 적지 마세요.",
+      "feedbackDescription": "아이디어를 공유하거나 버그 또는 부적절한 AI 답변을 신고하세요. 둘 다 GitHub에서 열리며 게시물은 공개되므로 개인 정보는 적지 마세요.",
+      "shareFeedback": "의견이나 아이디어 보내기",
       "reportProblem": "문제 신고",
       "projectLicense": "프로젝트 라이선스",
       "correspondingSource": "해당 소스 코드",
@@ -1110,6 +1114,10 @@
       "deleteDataDescription": "모든 스레드의 쿠키, 사이트 데이터, 캐시된 파일, 페이지 기록.",
       "deleteDataDone": "삭제했습니다. 사이트에서 다시 로그인하라고 요청합니다.",
       "deleteData": "삭제…"
+    },
+    "notifications": {
+      "turnEndLabel": "ADDOM이 작업을 마쳤을 때",
+      "turnEndDescription": "ADDOM이 백그라운드에 있는 동안 턴이 끝나거나 오류로 중지되면 알려 줍니다. 질문과 승인 요청은 항상 알려 줍니다."
     }
   },
   "settings": {

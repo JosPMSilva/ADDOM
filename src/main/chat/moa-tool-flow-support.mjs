@@ -49,6 +49,20 @@ export function buildAgentSummary(descriptors = [], policy = {}) {
   }))
 }
 
+/** What the confirmation shows of each agent before it starts, in starting order. */
+export function buildFanoutAgentRows(tasks = [], moaRoles = [], policy = {}) {
+  return tasks.slice(0, 100).map((task) => {
+    const { role, roleName, providerId, model } = buildTaskDescriptor(task, moaRoles)
+    return {
+      label: normalizeText(task?.agent_label || roleName || task?.task).replace(/\s+/g, ' ').slice(0, 160),
+      providerId,
+      model,
+      reasoningEffort: normalizeText(role?.reasoningEffort),
+      canWriteFiles: canRoleStageWrites(role, policy),
+    }
+  })
+}
+
 export function buildDelegationInput(rawTasks = [], moaRoles = []) {
   const tasks = Array.isArray(rawTasks) ? rawTasks : []
   const roleEntries = tasks.map((task) => {

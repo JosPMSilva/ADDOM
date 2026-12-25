@@ -9,9 +9,10 @@ Project selection is not a setting. Open or switch projects and threads from the
 ### General
 
 - **Usage Guide:** Open the in-app instructions catalog.
-- **Language:** Follow the operating system language or choose a shipped locale. This changes translation-backed renderer UI copy, not assistant language or backend behavior. Localization remains partial in `0.3.0-beta`, so some newer or less common surfaces may still fall back to English. Commands, paths, provider/model IDs, protocol names, and support-critical technical tokens remain canonical English.
+- **Language:** Follow the operating system language or choose a shipped locale. This changes translation-backed renderer UI copy, not assistant language or backend behavior. Localization remains partial in `0.3.1-beta`, so some newer or less common surfaces may still fall back to English. Commands, paths, provider/model IDs, protocol names, and support-critical technical tokens remain canonical English.
+- **Notifications:** Turn off the system notification for a turn that finishes or fails while ADDOM is in the background. It is on by default; questions and approvals always notify you.
 - **Updates:** Check, download, and install ADDOM updates. Installation remains blocked until active work and unsaved editor tabs are clear.
-- **About:** Review version, product, license, source-notice, and third-party information.
+- **About:** Review version, product, license, source-notice, and third-party information. **Share feedback or ideas** opens the discussions on GitHub. **Report a problem** opens a new GitHub issue with your ADDOM and Windows versions filled in; nothing is sent until you submit it there.
 
 ### Appearance
 

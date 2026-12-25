@@ -59,6 +59,7 @@ export default function LiveExecutionStreamHeader({
   quiet = false,
   notices = NO_NOTICES,
   onCompact = null,
+  canSwitchAccount = false,
   actionsDisabled = false,
 }) {
   const { locale } = useRendererTranslation()
@@ -200,5 +201,9 @@ export default function LiveExecutionStreamHeader({
       ) : null}
     </>
   )
-  return <TurnNotices notices={notices} lead={toggle} actions={actions} onCompact={onCompact} actionsDisabled={actionsDisabled} />
+  const failed = notices.some((notice) => notice.id === 'turn-failure-notice')
+  const shownNotices = failed && fileCount > 0 && !filesUndone
+    ? [...notices, { id: 'turn-files-kept', tone: 'quiet', text: t('core:executionStream.header.filesKept', { defaultValue: 'The files changed in this turn are kept.' }) }]
+    : notices
+  return <TurnNotices notices={shownNotices} lead={toggle} actions={actions} onCompact={onCompact} canSwitchAccount={canSwitchAccount} actionsDisabled={actionsDisabled} />
 }

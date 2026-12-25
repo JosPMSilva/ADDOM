@@ -384,6 +384,10 @@
     }
   },
   "fr": {
+    "core:agentConversation.assistantLabel": {
+      "value": "Assistant",
+      "reason": "Assistant is the same word in French."
+    },
     "core:editor.statusBar.indentationMenu": {
       "value": "Indentation",
       "reason": "This word or label has the same spelling and meaning in French."
@@ -687,6 +691,10 @@
     "core:webSources.title": {
       "value": "Sources",
       "reason": "French uses the same word for the pages an answer is based on."
+    },
+    "settings:sections.general.notifications.title": {
+      "value": "Notifications",
+      "reason": "Notifications is the same word in French."
     }
   },
   "de": {

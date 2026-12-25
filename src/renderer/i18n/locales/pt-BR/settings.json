@@ -71,6 +71,9 @@
       },
       "fontsAndCode": {
         "title": "Fontes e código"
+      },
+      "notifications": {
+        "title": "Notificações"
       }
     },
     "providers": {
@@ -814,7 +817,8 @@
       "copyright": "Direitos autorais (c) 2026 JosPMSilva.",
       "licenseLineOne": "Licenciado sob a Mozilla Public License 2.0 (MPL-2.0).",
       "feedback": "Comentários",
-      "feedbackDescription": "Relate um bug ou uma resposta inadequada da IA no GitHub. Os relatos são públicos, então não inclua dados privados.",
+      "feedbackDescription": "Compartilhe uma ideia ou relate um bug ou uma resposta inadequada da IA. Os dois abrem o GitHub, onde as publicações são públicas, então não inclua dados privados.",
+      "shareFeedback": "Compartilhar comentários ou ideias",
       "reportProblem": "Relatar um problema",
       "projectLicense": "Licença do projeto",
       "correspondingSource": "Código-fonte correspondente",
@@ -1110,6 +1114,10 @@
       "deleteDataDescription": "Cookies, dados de sites, arquivos em cache e histórico de páginas, em todas as conversas.",
       "deleteDataDone": "Excluídos. Os sites pedirão que você entre de novo.",
       "deleteData": "Excluir…"
+    },
+    "notifications": {
+      "turnEndLabel": "Quando o ADDOM terminar",
+      "turnEndDescription": "Avisa quando um turno termina ou para devido a um erro enquanto o ADDOM está em segundo plano. Perguntas e aprovações sempre geram uma notificação."
     }
   },
   "settings": {

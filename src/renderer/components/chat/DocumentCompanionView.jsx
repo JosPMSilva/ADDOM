@@ -11,6 +11,7 @@ import ScrollTopFade from '../ui/ScrollTopFade.jsx'
 import DocumentCompanionSearch from './DocumentCompanionSearch.jsx'
 import ManagedPlanProgress from './ManagedPlanProgress.jsx'
 import PlanRevisionNote from './PlanRevisionNote.jsx'
+import PlanPendingChanges from './PlanPendingChanges.jsx'
 import usePlanRevisionMarks from './use-plan-revision-marks.mjs'
 import {
   fetchCompanionDocumentSnapshot,
@@ -670,12 +671,15 @@ export default function DocumentCompanionView({ view, shown = true }) {
         {t('core:companionDock.document.savedCopy', { path: savedCopyPath })}
       </p> : null}
 
+      {view?.sourceKind === 'managed_plan' ? (
+        <PlanPendingChanges changes={pendingReviewChanges} disabled={planActionBusy || !planReviewable} onRemove={removeReviewChange} />
+      ) : null}
       {view?.sourceKind === 'managed_plan' && activePlanBlock ? (
         <div className="relative shrink-0 border-b border-divider bg-surface px-3 py-2" data-ui="managed-plan-review-tray">
           <div className="space-y-2">
             <div className="flex items-end gap-2" data-ui="managed-plan-review-composer">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[11px] text-text-tertiary">{activePlanBlock.headingLabel || activePlanBlock.headingAnchor || activePlanBlock.blockText}</p>
+                <p className="truncate text-[11px] text-text-tertiary">{[activePlanBlock.headingLabel, activePlanBlock.blockText].filter(Boolean).join(' · ') || activePlanBlock.headingAnchor}</p>
                 <div
                   ref={reviewComposerRef}
                   className="relative mt-1 flex min-h-0 items-center gap-2"

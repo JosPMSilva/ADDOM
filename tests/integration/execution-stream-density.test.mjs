@@ -564,3 +564,20 @@ test('a group row names the step still under way instead of counting it as done'
   assert.doesNotMatch(formatToolClusterSummary(items, { identities: false }), /ran a command|npm test/i)
   assert.equal(formatToolClusterSummary([step('file_read', 'active', 'a.ts'), step('file_read', 'active', 'b.ts')]), 'Reading b.ts')
 })
+
+test('an address OpenAI search opened reads as a page, and pages that did not open are not failed steps', () => {
+  const run = (action) => [
+    { type: 'executing', createdAt: 1 },
+    { type: 'result', output: { action }, createdAt: 2 },
+  ].flatMap((row, index) => mapActivityToCanonicalExecutionEvents({
+    id: `row-${index}`, turnId: 'turn-1', stepId: 'step-1', toolName: 'web_search', ...row,
+  })).reduce((state, event) => reduceCanonicalExecutionEvent(state, event), { turnsById: {}, turnOrder: [] })
+  const kindOf = (action) => Object.values(run(action).turnsById['turn-1'].sessionsById)[0].toolKind
+  assert.equal(kindOf({ type: 'openPage', url: 'https://example.org/a' }), 'web')
+  assert.equal(kindOf({ type: 'findInPage', url: 'https://example.org/a', pattern: 'b' }), 'web')
+  assert.equal(kindOf({ type: 'search', query: 'sidereal time' }), 'web_search')
+
+  const step = (toolKind, state) => ({ kind: 'tool', toolKind, state })
+  assert.match(formatToolClusterSummary([step('file_read', 'succeeded'), step('web', 'failed')]), /1 page not opened$/)
+  assert.match(formatToolClusterSummary([step('file_read', 'succeeded'), step('web', 'failed'), step('command', 'failed')]), /2 steps failed/)
+})

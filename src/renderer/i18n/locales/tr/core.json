@@ -199,6 +199,7 @@
       "planCopyBehind": "Bu revizyon proje kopyasına kaydedilmedi.",
       "changeCount": "{count, plural, one {# değişiklik} other {# değişiklik}}",
       "undoLastChange": "Son değişikliği geri al",
+      "removeChange": "Değişikliği kaldır",
       "submitChanges": "Değişiklikleri gönder",
       "pendingChanges": "Bekleyen plan değişiklikleri",
       "removeChange": "Değişikliği kaldır"
@@ -2707,6 +2708,7 @@
       "actionFailed": "İşlem başarısız oldu"
     },
     "header": {
+      "filesKept": "Bu turda değiştirilen dosyalar korunur.",
       "title": "Yürütme Akışı",
       "show": "Yürütme ayrıntılarını göster",
       "hide": "Yürütme ayrıntılarını gizle",
@@ -3375,6 +3377,7 @@
       "agentCutOff": "{count, plural, other {# ajan yarıda kesildi}}",
       "agentFailed": "{count, plural, other {# ajan başarısız oldu}}",
       "commandFailed": "{count, plural, other {# komut başarısız oldu}}",
+      "pagesFailed": "{count, plural, other {# sayfa açılamadı}}",
       "subagents": "{count, plural, other {# alt ajan}}"
     },
     "actions": {
@@ -3435,6 +3438,7 @@
       "loadNone": "Sonraki yanıt: talimat dosyası yok",
       "loadOne": "Sonraki yanıt: 1 dosya, {{tokens}} token",
       "loadOther": "Sonraki yanıt: {{count}} dosya, {{tokens}} token",
+      "loadIncludes": "ADDOM'un model için dosyaların çevresine eklediği satırlarla birlikte.",
       "loadShare": "Sıkıştırmadan önceki alanın %{{share}} kadarı",
       "loadWarn": "%{{warn}} olunca uyarır",
       "order": {
@@ -3654,7 +3658,10 @@
       "description": "Asistan, {{limit}} aracılık onay sınırınızdan daha fazla aracı istedi.",
       "stopTurn": "Turu durdur",
       "limit": "{{count}} ile sınırla",
-      "launch": "{{count}} başlat"
+      "launch": "{{count}} başlat",
+      "canChangeFiles": "Dosyaları değiştirebilir",
+      "readsOnly": "Yalnızca okur",
+      "withoutAgents": "Aracılar olmadan devam et"
     }
   },
   "agentNavigator": {
@@ -3710,7 +3717,7 @@
     "openFull": "Tam görünümde aç",
     "openInPanel": "Yan panelde göster",
     "rootLabel": "Konu",
-    "parentLabel": "Üst ajan",
+    "assistantLabel": "Asistan",
     "regionLabel": "Aracı konuşması",
     "loading": "Döküm yükleniyor…",
     "empty": "Henüz kayıtlı döküm yok.",
@@ -3815,7 +3822,8 @@
     "repeatedToolFailure": "Aynı işlem sürekli başarısız olduğu için bu tur durduruldu. Ayrıntıları kontrol edip yeniden deneyin.",
     "providerFailure": "Model bu turu tamamlayamadı. Ayrıntıları kontrol edip yeniden deneyin.",
     "providerBilling": "Sağlayıcı hesabında bu istek için kredi kalmadı. Sağlayıcıda kredi ekleyin ya da başka bir sağlayıcı veya model seçip yeniden gönderin.",
-    "accountPlanLimit": "OpenAI hesabı, plan kullanım sınırına ulaştı. Sınır sıfırlandıktan sonra yeniden deneyin.",
+    "accountPlanLimit": "OpenAI hesabı, plan kullanım sınırına ulaştı. Sınır sıfırlandıktan sonra devam edin veya başka bir hesaba geçin.",
+    "switchAccount": "Hesap değiştir",
     "accountPlanLimitReset": "Sağlayıcının sıfırlama bilgisi: {{reset}}",
     "openrouterClassifierRoute": "Bu OpenRouter modeli bir sohbet modeli değil, güvenlik sınıflandırıcısıdır. Başka bir model seçin, ardından yeniden gönderin.",
     "openrouterNoTextOutput": "Bu OpenRouter modeli düz metin yanıt döndürmediği için sohbet turlarını çalıştıramaz. Başka bir model seçin, ardından yeniden gönderin.",

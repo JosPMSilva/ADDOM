@@ -4,6 +4,7 @@ import { toVersionedChannel } from '../ipc/ipc-versioning.mjs'
 export const FANOUT_CONFIRMATION_DECISIONS = Object.freeze({
   launchAll: 'launch_all',
   limit: 'limit',
+  withoutAgents: 'without_agents',
   stopTurn: 'stop_turn',
 })
 
@@ -49,6 +50,9 @@ export function applyFanoutDecision({
       limitedTaskCount: 0,
       stopTurn: true,
     }
+  }
+  if (normalizedDecision === FANOUT_CONFIRMATION_DECISIONS.withoutAgents) {
+    return { decision: normalizedDecision, tasks: [], limitedTaskCount: 0, stopTurn: false }
   }
   const admittedTasks = normalizedDecision === FANOUT_CONFIRMATION_DECISIONS.limit
     // The threshold is for the whole request: agents earlier calls started already count toward it.

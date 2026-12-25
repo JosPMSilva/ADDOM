@@ -7,7 +7,7 @@ import path from 'node:path'
 const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-applied-write-follows-disk-'))
 process.env.ADDOM_USER_DATA_PATH = userDataPath
 
-const { recordWrite, getRevision } = await import('../../src/main/memory/artifact-store.mjs')
+const { recordWrite, getRevision, getBaseRevisionId } = await import('../../src/main/memory/artifact-store.mjs')
 const { closeDb } = await import('../../src/main/memory/db.mjs')
 
 test.after(() => {
@@ -56,4 +56,19 @@ test('a disk write that read the disk version is no conflict, though a suggestio
   // A base that is neither is still a conflict.
   const stale = recordWrite({ project, filePath, newContent: 'a\nd\n', prevContent: 'a\nc\n', source: 'ai_write', expectedBaseRevId: disk.newRevId })
   assert.equal(stale.conflict, true)
+})
+
+test('the base noted before a write is the version on disk, so a waiting suggestion raises no conflict', () => {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-applied-write-base-'))
+  const filePath = 'src/style.css'
+  const suggest = () => recordWrite({ project, filePath, newContent: 'a\nb\n', prevContent: 'a\n', source: 'ai_suggestion', stagedBaseContent: 'a\n' })
+  // The first suggestion also records the file as it was on disk; that is the base.
+  suggest()
+  assert.equal(getRevision(getBaseRevisionId(project, filePath)).source, 'baseline')
+  const disk = recordWrite({ project, filePath, newContent: 'a\n', prevContent: '', source: 'ai_write' })
+  suggest()
+  const expectedBaseRevId = getBaseRevisionId(project, filePath)
+  assert.equal(expectedBaseRevId, disk.newRevId)
+  const write = recordWrite({ project, filePath, newContent: 'a\nc\n', prevContent: 'a\n', source: 'ai_write', expectedBaseRevId })
+  assert.notEqual(write.conflict, true)
 })

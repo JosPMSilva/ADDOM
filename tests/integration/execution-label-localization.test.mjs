@@ -28,7 +28,7 @@ test('a group summary reads as one sentence of verbs in every locale', async () 
   const group = [...tools('web', 3), ...tools('agent_start', 2), ...tools('agent_message', 2), ...tools('agent_list', 2), ...tools('web', 21, 'failed')]
   await initializeRendererI18n({ uiLocale: 'en' })
   assert.equal(formatToolClusterSummary(group),
-    'Fetched 3 pages, started 2 agents, sent 2 messages to agents, checked on agents 2 times, 21 steps failed')
+    'Fetched 3 pages, started 2 agents, sent 2 messages to agents, checked on agents 2 times, 21 pages not opened')
   // Failures of the same kind as everything else keep the short count; another kind says "steps".
   assert.equal(formatToolClusterSummary([...tools('web', 3), ...tools('web', 1, 'failed')]), 'Fetched 3 pages, 1 failed')
   assert.equal(formatToolClusterSummary([...tools('file_read', 1), ...tools('browser', 1, 'failed')]), 'Read 1 file, 1 step failed')

@@ -213,8 +213,10 @@ function ensureSession(turn, event) {
         diagnosticIds: [],
       }
   // A saved turn can start a tool with a bare "pending" event that has no name yet, so its
-  // kind is the generic "tool". A later event that names the tool sets the real kind.
-  if (event.toolKind && (!session.toolKind || (session.toolKind === 'tool' && event.toolKind !== 'tool'))) {
+  // kind is the generic "tool". A later event that names the tool sets the real kind. A web search
+  // turns out to have opened a page only in its result.
+  if (event.toolKind && (!session.toolKind || (session.toolKind === 'tool' && event.toolKind !== 'tool')
+    || (session.toolKind === 'web_search' && event.toolKind === 'web'))) {
     session.toolKind = event.toolKind
   }
   if (event.toolName) session.toolName = event.toolName

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import useAppStore from '../store/useAppStore.js'
+import useSettingsStore from '../store/useSettingsStore.js'
 import useWorkspaceStore from '../store/useWorkspaceStore.js'
 import { useRendererTranslation } from '../i18n/use-renderer-translation.mjs'
 import { openApprovalThread } from './approval-thread-open.mjs'
@@ -16,6 +17,7 @@ export default function TurnEndNotifier() {
     const windowApi = window.addom?.window
     const notifications = createTurnEndNotifications({
       needsAttention: windowNeedsAttention,
+      isEnabled: () => useSettingsStore.getState().coreSettings?.turnEndNotificationsEnabled !== false,
       notify: (notification) => windowApi?.notify?.(notification),
       dismiss: (id) => windowApi?.dismissNotification?.(id),
       openThread: openApprovalThread,

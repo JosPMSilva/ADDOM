@@ -71,6 +71,9 @@
       },
       "fontsAndCode": {
         "title": "Font dan kode"
+      },
+      "notifications": {
+        "title": "Notifikasi"
       }
     },
     "providers": {
@@ -814,7 +817,8 @@
       "copyright": "Hak cipta (c) 2026 JosPMSilva.",
       "licenseLineOne": "Dilisensikan berdasarkan Mozilla Public License 2.0 (MPL-2.0).",
       "feedback": "Masukan",
-      "feedbackDescription": "Laporkan bug atau balasan AI yang tidak pantas di GitHub. Laporan bersifat publik, jadi jangan sertakan detail pribadi.",
+      "feedbackDescription": "Bagikan ide, atau laporkan bug atau balasan AI yang tidak pantas. Keduanya membuka GitHub, dan kiriman di sana bersifat publik, jadi jangan sertakan detail pribadi.",
+      "shareFeedback": "Bagikan masukan atau ide",
       "reportProblem": "Laporkan masalah",
       "projectLicense": "Lisensi proyek",
       "correspondingSource": "Kode sumber yang sesuai",
@@ -1110,6 +1114,10 @@
       "deleteDataDescription": "Cookie, data situs, file cache, dan riwayat halaman, di setiap utas.",
       "deleteDataDone": "Dihapus. Situs akan meminta Anda masuk lagi.",
       "deleteData": "Hapus…"
+    },
+    "notifications": {
+      "turnEndLabel": "Saat ADDOM selesai",
+      "turnEndDescription": "Memberi tahu Anda saat giliran selesai atau berhenti karena galat ketika ADDOM berada di latar belakang. Pertanyaan dan persetujuan selalu diberitahukan."
     }
   },
   "settings": {

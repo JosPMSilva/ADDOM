@@ -93,7 +93,7 @@ function LoadMeter({ load, t, number }) {
   }
   return (
     <div data-ui="instruction-load" className="px-5">
-      <p className="text-[12px] font-medium text-text-primary">
+      <p className="text-[12px] font-medium text-text-primary" title={t('core:memoryPanel.instructions.loadIncludes', { defaultValue: 'With the lines ADDOM adds around the files for the model.' })}>
         {t(files === 1 ? 'core:memoryPanel.instructions.loadOne' : 'core:memoryPanel.instructions.loadOther', {
           defaultValue: files === 1 ? 'Next reply: 1 file, {{tokens}} tokens' : 'Next reply: {{count}} files, {{tokens}} tokens',
           count: files, tokens: number.count.format(tokens),
@@ -282,6 +282,7 @@ export default function InstructionsTab({ tabs, active }) {
   const [showBoth, setShowBoth] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [savedId, setSavedId] = useState('')
   const latestRead = useRef(0)
   const pendingSave = useRef(null)
 
@@ -352,6 +353,7 @@ export default function InstructionsTab({ tabs, active }) {
       setSaving(false)
     }
     if (result?.ok) {
+      setSavedId(id)
       setEditors(all => ({ ...all, [id]: afterInstructionSave(all[id].opened, content, result.revision) }))
       setShowBoth(false)
       void currentRefresh.current()
@@ -394,7 +396,7 @@ export default function InstructionsTab({ tabs, active }) {
     ? t('core:memoryPanel.instructions.footer.notOnDisk', { defaultValue: 'Unsaved edits · not on disk' })
     : dirty
       ? t('core:memoryPanel.instructions.footer.unsaved', { defaultValue: 'Unsaved edits' })
-      : opened && !opened.exists
+      : savedId !== id || (opened && !opened.exists)
         ? ''
         : selectedKey === 'global'
         ? t('core:memoryPanel.instructions.footer.savedGlobal', { defaultValue: 'Saved. Threads get the change at their next message.' })

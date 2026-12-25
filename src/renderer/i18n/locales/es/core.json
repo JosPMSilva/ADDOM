@@ -199,6 +199,7 @@
       "planCopyBehind": "Esta revisión no está guardada en la copia del proyecto.",
       "changeCount": "{count, plural, one {# cambio} other {# cambios}}",
       "undoLastChange": "Deshacer último cambio",
+      "removeChange": "Quitar cambio",
       "submitChanges": "Enviar cambios",
       "pendingChanges": "Cambios pendientes del plan",
       "removeChange": "Eliminar cambio"
@@ -2707,6 +2708,7 @@
       "actionFailed": "La acción falló"
     },
     "header": {
+      "filesKept": "Los archivos cambiados en este turno se conservan.",
       "title": "Flujo de ejecución",
       "show": "Mostrar detalles de ejecución",
       "hide": "Ocultar detalles de ejecución",
@@ -3375,6 +3377,7 @@
       "agentCutOff": "{count, plural, one {# agente interrumpido} other {# agentes interrumpidos}}",
       "agentFailed": "{count, plural, one {# agente falló} other {# agentes fallaron}}",
       "commandFailed": "{count, plural, one {# comando falló} other {# comandos fallaron}}",
+      "pagesFailed": "{count, plural, one {# página sin abrir} other {# páginas sin abrir}}",
       "subagents": "{count, plural, one {# subagente} other {# subagentes}}"
     },
     "actions": {
@@ -3435,6 +3438,7 @@
       "loadNone": "Próxima respuesta: sin archivos de instrucciones",
       "loadOne": "Próxima respuesta: 1 archivo, {{tokens}} tokens",
       "loadOther": "Próxima respuesta: {{count}} archivos, {{tokens}} tokens",
+      "loadIncludes": "Con las líneas que ADDOM añade alrededor de los archivos para el modelo.",
       "loadShare": "{{share}}% del espacio antes de compactar",
       "loadWarn": "avisa al {{warn}}%",
       "order": {
@@ -3654,7 +3658,10 @@
       "description": "El asistente pidió más agentes que tu límite de confirmación de {{limit}} agentes.",
       "stopTurn": "Detener turno",
       "limit": "Limitar a {{count}}",
-      "launch": "Iniciar {{count}}"
+      "launch": "Iniciar {{count}}",
+      "canChangeFiles": "Puede cambiar archivos",
+      "readsOnly": "Solo lectura",
+      "withoutAgents": "Continuar sin agentes"
     }
   },
   "agentNavigator": {
@@ -3710,7 +3717,7 @@
     "openFull": "Abrir en vista completa",
     "openInPanel": "Mostrar en el panel lateral",
     "rootLabel": "Hilo",
-    "parentLabel": "Principal",
+    "assistantLabel": "Asistente",
     "regionLabel": "Conversación del agente",
     "loading": "Cargando transcripción…",
     "empty": "Aún no hay transcripción registrada.",
@@ -3815,7 +3822,8 @@
     "repeatedToolFailure": "La misma acción falló repetidamente y el turno se detuvo. Revisa los detalles y vuelve a intentarlo.",
     "providerFailure": "El modelo no pudo terminar este turno. Revisa los detalles y vuelve a intentarlo.",
     "providerBilling": "La cuenta del proveedor no tiene crédito para esta solicitud. Añade crédito con el proveedor o elige otro proveedor o modelo y vuelve a enviar.",
-    "accountPlanLimit": "La cuenta de OpenAI ha alcanzado el límite de uso de su plan. Vuelve a intentarlo cuando se restablezca.",
+    "accountPlanLimit": "La cuenta de OpenAI ha alcanzado el límite de uso de su plan. Continúa cuando se restablezca o cambia a otra cuenta.",
+    "switchAccount": "Cambiar de cuenta",
     "accountPlanLimitReset": "Información de restablecimiento del proveedor: {{reset}}",
     "openrouterClassifierRoute": "Este modelo de OpenRouter es un clasificador de seguridad, no un modelo de chat. Elige otro modelo y vuelve a enviar.",
     "openrouterNoTextOutput": "Este modelo de OpenRouter no devuelve respuestas de texto sin formato, así que no puede ejecutar turnos de chat. Elige otro modelo y vuelve a enviar.",

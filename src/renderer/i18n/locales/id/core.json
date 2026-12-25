@@ -199,6 +199,7 @@
       "planCopyBehind": "Revisi ini belum tersimpan di salinan proyek.",
       "changeCount": "{count, plural, one {# perubahan} other {# perubahan}}",
       "undoLastChange": "Urungkan perubahan terakhir",
+      "removeChange": "Hapus perubahan",
       "submitChanges": "Kirim perubahan",
       "pendingChanges": "Perubahan rencana yang tertunda",
       "removeChange": "Hapus perubahan"
@@ -2707,6 +2708,7 @@
       "actionFailed": "Tindakan gagal"
     },
     "header": {
+      "filesKept": "File yang diubah dalam giliran ini tetap disimpan.",
       "title": "Aliran Eksekusi",
       "show": "Tampilkan detail eksekusi",
       "hide": "Sembunyikan detail eksekusi",
@@ -3375,6 +3377,7 @@
       "agentCutOff": "{count, plural, other {# agen terpotong}}",
       "agentFailed": "{count, plural, other {# agen gagal}}",
       "commandFailed": "{count, plural, other {# perintah gagal}}",
+      "pagesFailed": "{count, plural, other {# halaman tidak terbuka}}",
       "subagents": "{count, plural, other {# subagen}}"
     },
     "actions": {
@@ -3435,6 +3438,7 @@
       "loadNone": "Balasan berikutnya: tanpa file instruksi",
       "loadOne": "Balasan berikutnya: 1 file, {{tokens}} token",
       "loadOther": "Balasan berikutnya: {{count}} file, {{tokens}} token",
+      "loadIncludes": "Termasuk baris yang ditambahkan ADDOM di sekitar file untuk model.",
       "loadShare": "{{share}}% dari ruang sebelum pemadatan",
       "loadWarn": "peringatan pada {{warn}}%",
       "order": {
@@ -3654,7 +3658,10 @@
       "description": "Asisten meminta lebih banyak agen daripada batas konfirmasi Anda, yaitu {{limit}} agen.",
       "stopTurn": "Hentikan giliran",
       "limit": "Batasi menjadi {{count}}",
-      "launch": "Luncurkan {{count}}"
+      "launch": "Luncurkan {{count}}",
+      "canChangeFiles": "Dapat mengubah file",
+      "readsOnly": "Hanya membaca",
+      "withoutAgents": "Lanjutkan tanpa agen"
     }
   },
   "agentNavigator": {
@@ -3710,7 +3717,7 @@
     "openFull": "Buka dalam tampilan penuh",
     "openInPanel": "Tampilkan di panel samping",
     "rootLabel": "Utas",
-    "parentLabel": "Induk",
+    "assistantLabel": "Asisten",
     "regionLabel": "Percakapan agen",
     "loading": "Memuat transkrip…",
     "empty": "Belum ada transkrip yang tercatat.",
@@ -3815,7 +3822,8 @@
     "repeatedToolFailure": "Tindakan yang sama terus gagal, sehingga giliran ini dihentikan. Periksa detailnya, lalu coba lagi.",
     "providerFailure": "Model tidak dapat menyelesaikan giliran ini. Periksa detailnya, lalu coba lagi.",
     "providerBilling": "Akun penyedia tidak memiliki kredit tersisa untuk permintaan ini. Tambahkan kredit di penyedia, atau pilih penyedia atau model lain, lalu kirim lagi.",
-    "accountPlanLimit": "Akun OpenAI telah mencapai batas penggunaan paket. Coba lagi setelah batas diatur ulang.",
+    "accountPlanLimit": "Akun OpenAI telah mencapai batas penggunaan paket. Lanjutkan setelah batas diatur ulang, atau beralih ke akun lain.",
+    "switchAccount": "Ganti akun",
     "accountPlanLimitReset": "Informasi pengaturan ulang dari penyedia: {{reset}}",
     "openrouterClassifierRoute": "Model OpenRouter ini adalah pengklasifikasi keamanan, bukan model chat. Pilih model lain, lalu kirim lagi.",
     "openrouterNoTextOutput": "Model OpenRouter ini tidak mengembalikan balasan teks biasa, jadi tidak dapat menjalankan giliran chat. Pilih model lain, lalu kirim lagi.",

@@ -199,6 +199,7 @@
       "planCopyBehind": "此修订尚未保存到项目中的副本。",
       "changeCount": "{count, plural, one {# 项更改} other {# 项更改}}",
       "undoLastChange": "撤销最近的更改",
+      "removeChange": "移除更改",
       "submitChanges": "提交更改",
       "pendingChanges": "待提交的计划更改",
       "removeChange": "移除更改"
@@ -2707,6 +2708,7 @@
       "actionFailed": "操作失败"
     },
     "header": {
+      "filesKept": "本轮更改的文件已保留。",
       "title": "执行流",
       "show": "显示执行详情",
       "hide": "隐藏执行详情",
@@ -3375,6 +3377,7 @@
       "agentCutOff": "{count, plural, other {# 个代理被截断}}",
       "agentFailed": "{count, plural, other {# 个代理失败}}",
       "commandFailed": "{count, plural, other {# 条命令失败}}",
+      "pagesFailed": "{count, plural, other {# 个页面未打开}}",
       "subagents": "{count, plural, other {# 个子代理}}"
     },
     "actions": {
@@ -3435,6 +3438,7 @@
       "loadNone": "下一次回复：没有指令文件",
       "loadOne": "下一次回复：1 个文件，{{tokens}} 个 token",
       "loadOther": "下一次回复：{{count}} 个文件，{{tokens}} 个 token",
+      "loadIncludes": "包含 ADDOM 为模型在文件前后添加的内容。",
       "loadShare": "占压缩前空间的 {{share}}%",
       "loadWarn": "达到 {{warn}}% 时提醒",
       "order": {
@@ -3654,7 +3658,10 @@
       "description": "助手请求的代理数量超过了您设置的 {{limit}} 个确认阈值。",
       "stopTurn": "停止本轮",
       "limit": "限制为 {{count}} 个",
-      "launch": "启动 {{count}} 个"
+      "launch": "启动 {{count}} 个",
+      "canChangeFiles": "可以更改文件",
+      "readsOnly": "只读",
+      "withoutAgents": "不使用代理继续"
     }
   },
   "agentNavigator": {
@@ -3710,7 +3717,7 @@
     "openFull": "在完整视图中打开",
     "openInPanel": "在侧边面板中显示",
     "rootLabel": "会话",
-    "parentLabel": "上级",
+    "assistantLabel": "助手",
     "regionLabel": "智能体对话",
     "loading": "正在加载记录…",
     "empty": "尚未记录任何内容。",
@@ -3815,7 +3822,8 @@
     "repeatedToolFailure": "同一操作反复失败，因此本轮已停止。请查看详情，然后重试。",
     "providerFailure": "模型无法完成本轮。请查看详情，然后重试。",
     "providerBilling": "服务商账户已没有可用于此请求的额度。请在服务商处充值，或选择其他服务商或模型，然后重新发送。",
-    "accountPlanLimit": "OpenAI 账户已达到套餐使用限额。请在限额重置后重试。",
+    "accountPlanLimit": "OpenAI 账户已达到套餐使用限额。请在限额重置后继续，或切换到其他账户。",
+    "switchAccount": "切换账户",
     "accountPlanLimitReset": "提供商的重置信息：{{reset}}",
     "openrouterClassifierRoute": "此 OpenRouter 模型是安全分类器，不是聊天模型。请选择其他模型，然后重新发送。",
     "openrouterNoTextOutput": "此 OpenRouter 模型不返回纯文本回复，因此无法运行聊天轮次。请选择其他模型，然后重新发送。",

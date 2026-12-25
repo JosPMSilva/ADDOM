@@ -348,7 +348,20 @@ export function ProviderModelSelector({
     const fromModel = String(fromModelId || '').trim()
     const toModel = String(toModelId || '').trim()
     const noticeType = switchKind === 'model' ? 'provider_model_switch' : 'provider_switch'
-    const message = formatProviderSwitchComplianceNotice({ noticeType, fromProviderId: fromProvider, fromModelId: fromModel, toProviderId: toProvider, toModelId: toModel }, t)
+    // The names the selector shows; the models of a provider that is not selected yet are not listed.
+    const nameOfProvider = (id) => String(configured.find((entry) => String(entry?.id || '').trim() === id)?.name || '').trim()
+    const labelOfModel = (id) => String((Array.isArray(modelList) ? modelList : []).find((entry) => entry?.id === id)?.label || '').trim()
+    const route = {
+      fromProviderId: fromProvider,
+      fromProviderName: nameOfProvider(fromProvider),
+      fromModelId: fromModel,
+      fromModelLabel: labelOfModel(fromModel),
+      toProviderId: toProvider,
+      toProviderName: nameOfProvider(toProvider),
+      toModelId: toModel,
+      toModelLabel: labelOfModel(toModel),
+    }
+    const message = formatProviderSwitchComplianceNotice({ noticeType, ...route }, t)
     onComplianceNotice({
       type: 'warning',
       text: message,
@@ -357,10 +370,7 @@ export function ProviderModelSelector({
         sessionSuppressKey: 'compliance:provider-switch',
         noticeType,
         threadId: String(activeThreadId || ''),
-        fromProviderId: fromProvider,
-        fromModelId: fromModel,
-        toProviderId: toProvider,
-        toModelId: toModel,
+        ...route,
       },
     })
   }

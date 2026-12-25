@@ -3,6 +3,7 @@ import { createStreamWithTools } from '../../api-clients/ai-provider.mjs'
 import { resolveProviderContextLimitError } from '../provider-context-limit-error.mjs'
 import { priceReportedTokenUsage } from '../chat-cost-estimator.mjs'
 import { resolveScopedProviderRuntimeSettings } from '../chat-stream-provider-runtime-settings.mjs'
+import { hostedSearchTexts } from '../../api-clients/openai-hosted-search-history.mjs'
 import { resolveSummaryReasoningEffort } from './summary-reasoning-effort.mjs'
 import { estimateTextTokens } from '../token-utils.mjs'
 import { isRefusedStop } from '../../../common/chat/refused-reply.mjs'
@@ -216,7 +217,9 @@ export function transcriptLines(message, level) {
   if (level >= USER_ONLY && !user) return ''
   const speaker = isNoticeRow(message) ? 'ADDOM notice' : message.role === 'user' ? 'User' : 'Assistant'
   const parts = typeof message.content === 'string' ? [{ type: 'text', text: message.content }] : Array.isArray(message.content) ? message.content : []
-  return parts.flatMap(part => {
+  const outputLine = (label, output) => level >= OUTPUTS_REMOVED ? `${label}: (left out)` : `${label}: ${level >= OUTPUTS_CLIPPED ? clip(output) : output}`
+  const searches = level >= USER_ONLY ? [] : hostedSearchTexts(message).map(text => outputLine('Tool output', text))
+  return [...searches, ...parts.flatMap(part => {
     if (part?.type === 'text') {
       if (!part.text) return []
       return [`${speaker}: ${level >= USER_ONLY ? clip(part.text) : part.text}`]
@@ -229,10 +232,8 @@ export function transcriptLines(message, level) {
     }
     if (part?.type !== 'tool-result') return []
     const label = /error/.test(String(part.output?.type || '')) ? 'Tool error' : 'Tool output'
-    if (level >= OUTPUTS_REMOVED) return [`${label}: (left out)`]
-    const output = toolOutputText(part.output)
-    return [`${label}: ${level >= OUTPUTS_CLIPPED ? clip(output) : output}`]
-  }).join('\n')
+    return [outputLine(label, toolOutputText(part.output))]
+  })].join('\n')
 }
 
 // The history as text: the system rows stay in front, as does an earlier summary row when the

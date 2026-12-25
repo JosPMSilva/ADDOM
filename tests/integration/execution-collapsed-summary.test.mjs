@@ -368,7 +368,7 @@ test('an agent record saved without tool inputs counts each call, not one per to
   ]
   const summary = summarizeExecutionActions({ items, t })
   assert.match(summary, /Fetched 2 pages/)
-  assert.match(summary, /4 steps failed$/)
+  assert.match(summary, /4 pages not opened$/)
   // A later success of the same named page still clears its failure.
   assert.equal(summarizeExecutionActions({ items: [action('web', 'a.test', 'failed'), action('web', 'a.test')], t }), 'Fetched a page')
 })

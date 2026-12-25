@@ -199,6 +199,7 @@
       "planCopyBehind": "This revision isn't saved in the project copy.",
       "changeCount": "{count, plural, one {# change} other {# changes}}",
       "undoLastChange": "Undo latest change",
+      "removeChange": "Remove change",
       "submitChanges": "Submit changes",
       "pendingChanges": "Pending plan changes",
       "removeChange": "Remove change"
@@ -2707,6 +2708,7 @@
       "actionFailed": "Action failed"
     },
     "header": {
+      "filesKept": "The files changed in this turn are kept.",
       "title": "Execution Stream",
       "show": "Show execution details",
       "hide": "Hide execution details",
@@ -3375,6 +3377,7 @@
       "agentCutOff": "{count, plural, one {# agent cut off} other {# agents cut off}}",
       "agentFailed": "{count, plural, one {# agent failed} other {# agents failed}}",
       "commandFailed": "{count, plural, one {# command failed} other {# commands failed}}",
+      "pagesFailed": "{count, plural, one {# page not opened} other {# pages not opened}}",
       "subagents": "{count, plural, one {# subagent} other {# subagents}}"
     },
     "actions": {
@@ -3435,6 +3438,7 @@
       "loadNone": "Next reply: no instruction files",
       "loadOne": "Next reply: 1 file, {{tokens}} tokens",
       "loadOther": "Next reply: {{count}} files, {{tokens}} tokens",
+      "loadIncludes": "With the lines ADDOM adds around the files for the model.",
       "loadShare": "{{share}}% of the space before compaction",
       "loadWarn": "warns at {{warn}}%",
       "order": {
@@ -3654,7 +3658,10 @@
       "description": "The assistant asked for more agents than your {{limit}}-agent confirmation limit.",
       "stopTurn": "Stop turn",
       "limit": "Limit to {{count}}",
-      "launch": "Launch {{count}}"
+      "launch": "Launch {{count}}",
+      "canChangeFiles": "Can change files",
+      "readsOnly": "Reads only",
+      "withoutAgents": "Continue without agents"
     }
   },
   "agentNavigator": {
@@ -3710,7 +3717,7 @@
     "openFull": "Open in full view",
     "openInPanel": "Show in side panel",
     "rootLabel": "Thread",
-    "parentLabel": "Parent",
+    "assistantLabel": "Assistant",
     "regionLabel": "Agent conversation",
     "loading": "Loading transcript…",
     "empty": "No transcript recorded yet.",
@@ -3815,7 +3822,8 @@
     "repeatedToolFailure": "The same action kept failing, so this turn stopped. Check the failed action details, then retry.",
     "providerFailure": "The model could not finish this turn. Check the details, then retry.",
     "providerBilling": "The provider account has no credit left for this request. Add credit with the provider, or choose another provider or model, then send again.",
-    "accountPlanLimit": "The OpenAI account has reached its plan usage limit. Retry after it resets.",
+    "accountPlanLimit": "The OpenAI account has reached its plan usage limit. Continue after it resets, or switch to another account.",
+    "switchAccount": "Switch account",
     "accountPlanLimitReset": "Provider reset information: {{reset}}",
     "openrouterClassifierRoute": "This OpenRouter model is a safety classifier, not a chat model. Choose another model, then send again.",
     "openrouterNoTextOutput": "This OpenRouter model does not return plain text replies, so it cannot run chat turns. Choose another model, then send again.",

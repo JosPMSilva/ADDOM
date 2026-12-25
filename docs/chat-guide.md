@@ -68,6 +68,9 @@ Press `Esc` twice to stop the turn. Afterwards, **Continue in composer** drafts 
 **Retry** sends the same request as a new turn. If a background command finishes after you stopped, a notice above the
 message box names it: **Use the result** lets the model read its output and carry on.
 
+If a plan limit, the provider or your connection stops a turn after some steps, **Continue in composer** goes on from
+them, and files already changed are kept. At a plan limit, **Switch account** opens your ChatGPT accounts.
+
 ## Try A Mockup
 
 Ask for a mockup of a component, feature or page before it is built, such as "show me two ways this

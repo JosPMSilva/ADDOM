@@ -266,10 +266,9 @@ test('browser click explains unsupported selectors and how to discover a CSS tar
 
 test('browser select_option failure includes available option values', async () => {
   const page = {
-    selectOption: async () => {
-      throw new Error('did not find some options')
-    },
-    evaluate: async () => [
+    waitForSelector: async () => ({ ownerFrame: async () => null, dispose: async () => {} }),
+    waitForFunction: async () => { throw Object.assign(new Error('Timeout 5ms exceeded'), { name: 'TimeoutError' }) },
+    evaluate: async (_run, args) => Array.isArray(args) ? 'missing' : [
       { value: 'chat-compaction-events', label: 'Chat - Compaction Events' },
       { value: 'chat-plan-interaction', label: 'Chat - Plan Interaction' },
     ],

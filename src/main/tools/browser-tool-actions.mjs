@@ -27,6 +27,8 @@ import { readElementText } from './browser-element-text.mjs'
 import { browserElementLookupError, browserInputError, browserPoint, selectorRequired } from './browser-element-approval.mjs'
 import { isPdfPage, scrollPdf, typeIntoPdf } from './browser-tool-pdf.mjs'
 import { capturePdfForm, pdfBoxesResult } from './browser-pdf-form.mjs'
+import { createSelectOptionAction } from './browser-tool-choose.mjs'
+import { elementState, sendWhenReady } from './browser-tool-ready.mjs'
 import { createFillForm } from './browser-tool-fill.mjs'
 import {
   captureFrameClip,
@@ -48,7 +50,7 @@ import { runBrowserContextEffect, browserElementEvidence } from './browser-conte
 import { questionOnPage } from './browser-tool-requests.mjs'
 import { findUploadField, hiddenFieldNote } from './browser-file-window.mjs'
 import { attachFileFromDisk, MAX_INLINE_UPLOAD_BYTES, resolveBrowserUploadFile } from './browser-tool-upload.mjs'
-import { assertApprovedBrowserDocument, assertBrowserDocumentIdentity, withApprovedBrowserDocument, withApprovedBrowserElement } from './browser-tool-origin-binding.mjs'
+import { assertApprovedBrowserDocument, assertBrowserDocumentIdentity, waitUntilShown, withApprovedBrowserDocument, withApprovedBrowserElement } from './browser-tool-origin-binding.mjs'
 
 const INSPECT_ELEMENT_LIMIT = 100
 const FIND_ELEMENT_LIMIT = 50
@@ -438,20 +440,25 @@ To show it to the user, call show_file with this path; do not copy it into the p
     // Only a click that went out can have closed the tab; a tab closed before that is a failure.
     let dispatched = false
     try {
-      await withApprovedBrowserElement(clickedPage, options.browserActionApproval, 'click', selector, ELEMENT_TIMEOUT_MS, async (element) => {
-        const tagName = element ? await element.evaluate((node) => node.tagName)
-          : typeof session.page.$eval === 'function' ? await session.page.$eval(selector, (node) => node.tagName).catch(() => '') : ''
-        if (String(tagName || '').toLowerCase() === 'option') throw new Error('Cannot click native <option> elements directly.')
-        const place = element ? await clickPlace(element, ELEMENT_TIMEOUT_MS) : {}
-        await runBrowserContextEffect({ session, page: clickedPage, options, action: 'click',
-          target: browserElementEvidence(input, options.browserActionApproval) }, page => {
-          if (page.isClosed?.()) throw new Error('The tab closed before the click; nothing was clicked.')
-          dispatched = true
-          return element ? element.click({ ...place, timeout: ELEMENT_TIMEOUT_MS, signal: options.signal }) : page.click(selector, { timeout: ELEMENT_TIMEOUT_MS, signal: options.signal })
+      return await sendWhenReady({ session, page: clickedPage, action: 'click', signal: options.signal, timeoutMs: ELEMENT_TIMEOUT_MS }, async (press) => {
+        await withApprovedBrowserElement(clickedPage, options.browserActionApproval, 'click', selector, ELEMENT_TIMEOUT_MS, async (element) => {
+          const tagName = element ? await element.evaluate((node) => node.tagName)
+            : typeof session.page.$eval === 'function' ? await session.page.$eval(selector, (node) => node.tagName).catch(() => '') : ''
+          if (String(tagName || '').toLowerCase() === 'option') throw new Error('Cannot click native <option> elements directly.')
+          const place = element ? await clickPlace(element, ELEMENT_TIMEOUT_MS) : {}
+          await press.ready({ element, selector }, elementState, { kind: 'click', at: place.position })
+          await runBrowserContextEffect({ session, page: clickedPage, options, action: 'click',
+            target: browserElementEvidence(input, options.browserActionApproval) }, page => {
+            if (page.isClosed?.()) throw new Error('The tab closed before the click; nothing was clicked.')
+            return press.send((limits) => {
+              dispatched = true
+              return element ? element.click({ ...place, ...limits }) : page.click(selector, limits)
+            })
+          })
         })
+        await refreshSessionTarget(session)
+        return await formatBrowserElementActionResult({ action: 'click', input, element: options.browserActionApproval?.element, page: session.page })
       })
-      await refreshSessionTarget(session)
-      return await formatBrowserElementActionResult({ action: 'click', input, element: options.browserActionApproval?.element, page: session.page })
     } catch (error) {
       // A click that closes its tab (window.close) did what it was asked to do.
       if (dispatched && clickedPage?.isClosed?.()) return await formatBrowserElementActionResult({ action: 'click', input,
@@ -472,13 +479,16 @@ To show it to the user, call show_file with this path; do not copy it into the p
     if (!selector && !await isPdfPage(page)) throw browserInputError(selectorRequired('type'))
     try {
       if (!selector) return await typeIntoPdf({ session, page, text, options })
-      await withApprovedBrowserElement(page, options.browserActionApproval, 'type', selector, ELEMENT_TIMEOUT_MS, async (element) => {
-        await runBrowserContextEffect({ session, page, options, action: 'type',
-          target: browserElementEvidence(input, options.browserActionApproval) }, bound => element
-          ? element.fill(text, { timeout: ELEMENT_TIMEOUT_MS, signal: options.signal }) : bound.fill(selector, text, { timeout: ELEMENT_TIMEOUT_MS, signal: options.signal }))
+      return await sendWhenReady({ session, page, action: 'type', signal: options.signal, timeoutMs: ELEMENT_TIMEOUT_MS }, async (typing) => {
+        await withApprovedBrowserElement(page, options.browserActionApproval, 'type', selector, ELEMENT_TIMEOUT_MS, async (element) => {
+          await typing.ready({ element, selector }, elementState, { kind: 'text' })
+          await runBrowserContextEffect({ session, page, options, action: 'type',
+            target: browserElementEvidence(input, options.browserActionApproval) }, bound => typing.send((limits) => element
+            ? element.fill(text, limits) : bound.fill(selector, text, limits)))
+        })
+        await refreshSessionTarget(session)
+        return await formatBrowserElementActionResult({ action: 'type', input, element: options.browserActionApproval?.element, page: session.page })
       })
-      await refreshSessionTarget(session)
-      return await formatBrowserElementActionResult({ action: 'type', input, element: options.browserActionApproval?.element, page: session.page })
     } catch (error) {
       await throwBrowserActionFailure(error, {
         action: 'type',
@@ -596,7 +606,7 @@ To show it to the user, call show_file with this path; do not copy it into the p
     const timeoutMs = Math.min(30_000, Math.max(1000, Number(input?.timeout_ms) || ELEMENT_TIMEOUT_MS))
     try {
       await withApprovedBrowserElement(session.page, options.browserActionApproval, 'wait_for', selector, timeoutMs,
-        (element) => element ? undefined : session.page.waitForSelector(selector, { state: 'visible', timeout: timeoutMs }))
+        (element) => element ? undefined : waitUntilShown(session.page, selector, timeoutMs))
       return `Element "${selector}" is now visible.`
     } catch (error) {
       await throwBrowserActionFailure(error, {
@@ -633,31 +643,6 @@ To show it to the user, call show_file with this path; do not copy it into the p
     }
     lines.push(`Body text length: ${Number(info.bodyLength || 0)} chars`)
     return lines.join('\n')
-  }
-
-  async function actionSelectOption(_projectRoot, input, options = {}) {
-    const selector = requireSelector(input, 'select_option')
-    const session = await ensureSessionPage(options, { projectRoot: options.projectRoot })
-    const page = session.page
-    const select = choice => withApprovedBrowserElement(page, options.browserActionApproval, 'select_option', selector, ELEMENT_TIMEOUT_MS,
-      element => runBrowserContextEffect({ session, page, options, action: 'select_option',
-        target: browserElementEvidence(input, options.browserActionApproval) }, bound => element
-        ? element.selectOption(choice, { timeout: ELEMENT_TIMEOUT_MS, signal: options.signal }) : bound.selectOption(selector, choice, { timeout: ELEMENT_TIMEOUT_MS, signal: options.signal })))
-    try {
-      if (input?.value !== undefined) {
-        await select({ value: String(input.value) })
-      } else if (input?.label !== undefined) {
-        await select({ label: String(input.label) })
-      } else throw new Error('Either value or label is required for the select_option action.')
-      await refreshSessionTarget(session)
-      return await formatBrowserElementActionResult({ action: 'select_option', input, element: options.browserActionApproval?.element, page: session.page })
-    } catch (error) {
-      await throwBrowserActionFailure(error, {
-        action: 'select_option',
-        input: { ...input, selector },
-        page: failurePage(session, options, 'select_option'),
-      })
-    }
   }
 
   async function actionHover(_projectRoot, input, options = {}) {
@@ -765,7 +750,7 @@ To show it to the user, call show_file with this path; do not copy it into the p
     wait_for: actionWaitFor,
     get_page_info: actionGetPageInfo,
     press: actionPress,
-    select_option: actionSelectOption,
+    select_option: createSelectOptionAction({ ensureSessionPage, refreshSessionTarget, requireSelector, failurePage, timeoutMs: ELEMENT_TIMEOUT_MS }),
     hover: actionHover,
     start_recording: actionStartRecording,
     stop_recording: actionStopRecording,

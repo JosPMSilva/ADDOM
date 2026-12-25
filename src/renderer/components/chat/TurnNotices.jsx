@@ -1,16 +1,18 @@
 import React, { useId, useState } from 'react'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import Icon from '../ui/Icon.jsx'
+import useAppStore from '../../store/useAppStore.js'
+import { PROVIDER_SETTINGS_TARGET } from './provider-settings-target.mjs'
 
 export const NOTICE_ACTION_CLASS = 'shrink-0 rounded-md px-2 py-1 chat-typo-exec-header-meta font-medium text-text-secondary outline-none transition-colors hover:bg-surface-border/40 hover:text-text-primary disabled:opacity-50'
-const TONES = { danger: 'text-danger', warning: 'text-warning-soft' }
+const TONES = { danger: 'text-danger', warning: 'text-warning-soft', quiet: 'text-text-secondary' }
 
 /**
  * A turn's failure or warning. `lead` is the status row's own content and `actions` its buttons: what
  * can be done sits on that row, the text reads under it, and the technical details open last. Without a
  * status row the buttons follow the text. The details button shows on hover or focus (chat-turn-shell.css).
  */
-export default function TurnNotices({ notices = [], lead = null, actions = null, onCompact = null, actionsDisabled = false }) {
+export default function TurnNotices({ notices = [], lead = null, actions = null, onCompact = null, canSwitchAccount = false, actionsDisabled = false }) {
   const { t } = useRendererTranslation(['core'])
   const [open, setOpen] = useState(false)
   const panelId = useId()
@@ -28,6 +30,12 @@ export default function TurnNotices({ notices = [], lead = null, actions = null,
       <div className={`flex gap-2 ${lead ? 'items-center' : 'items-start'}`}>
         {lead || text}
         {actions}
+        {canSwitchAccount ? (
+          <button type="button" data-ui="turn-switch-account" className={NOTICE_ACTION_CLASS}
+            onClick={() => useAppStore.getState().openSettingsTarget?.(PROVIDER_SETTINGS_TARGET)}>
+            {t('core:contextSafety.switchAccount', { defaultValue: 'Switch account' })}
+          </button>
+        ) : null}
         {canCompact ? (
           <button type="button" onClick={onCompact} disabled={actionsDisabled} className={NOTICE_ACTION_CLASS}>
             {t('core:contextSafety.compactThread')}

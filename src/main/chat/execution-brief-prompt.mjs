@@ -322,7 +322,11 @@ function buildVisibleToolFamilyMode(activeTools = {}) {
 
 function formatEnabledToolsLine(activeTools = {}) {
   const enabled = orderedEnabledToolNames(activeTools)
-  return enabled.length > 0 ? enabled.join(', ') : 'none'
+  // OpenAI shows the model its own web search under another name, so a model told only "web_search"
+  // looks for it with tool_search first.
+  const shown = enabled.map(name => activeTools[name]?.id === 'openai.web_search'
+    ? `${name} (your built-in web search under any name; never through tool_search or call_tool)` : name)
+  return shown.length > 0 ? shown.join(', ') : 'none'
 }
 
 function formatCapabilityCatalogLine(activeTools = {}) {

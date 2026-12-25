@@ -71,6 +71,9 @@
       },
       "fontsAndCode": {
         "title": "Phông chữ và mã"
+      },
+      "notifications": {
+        "title": "Thông báo"
       }
     },
     "providers": {
@@ -814,7 +817,8 @@
       "copyright": "Bản quyền (c) 2026 JosPMSilva.",
       "licenseLineOne": "Được cấp phép theo Mozilla Public License 2.0 (MPL-2.0).",
       "feedback": "Phản hồi",
-      "feedbackDescription": "Báo lỗi hoặc câu trả lời không phù hợp của AI trên GitHub. Báo cáo được công khai, vì vậy đừng ghi thông tin riêng tư.",
+      "feedbackDescription": "Chia sẻ ý tưởng, hoặc báo lỗi hay câu trả lời không phù hợp của AI. Cả hai đều mở GitHub, nơi bài đăng được công khai, vì vậy đừng ghi thông tin riêng tư.",
+      "shareFeedback": "Chia sẻ góp ý hoặc ý tưởng",
       "reportProblem": "Báo cáo sự cố",
       "projectLicense": "Giấy phép dự án",
       "correspondingSource": "Mã nguồn tương ứng",
@@ -1110,6 +1114,10 @@
       "deleteDataDescription": "Cookie, dữ liệu trang web, tệp trong bộ nhớ đệm và lịch sử trang, trong mọi luồng.",
       "deleteDataDone": "Đã xóa. Các trang web sẽ yêu cầu bạn đăng nhập lại.",
       "deleteData": "Xóa…"
+    },
+    "notifications": {
+      "turnEndLabel": "Khi ADDOM hoàn thành",
+      "turnEndDescription": "Cho bạn biết khi một lượt hoàn thành hoặc dừng do lỗi trong lúc ADDOM chạy ở chế độ nền. Câu hỏi và yêu cầu phê duyệt luôn được thông báo."
     }
   },
   "settings": {

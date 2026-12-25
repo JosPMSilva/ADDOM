@@ -10,7 +10,7 @@ import ExecutionEvidenceDisclosure from './ExecutionEvidenceDisclosure.jsx'
 import ExecutionStatusMark, { ExecutionRowCaret } from './ExecutionStatusMark.jsx'
 import ExecutionToolRowLabel, { ExecutionRowMeta } from './ExecutionToolRowLabel.jsx'
 import { ExecutionOpenRowsContext, useExecutionGroupOpen, useExecutionRowOpen } from './execution-open-rows.mjs'
-import { formatToolClusterSummary } from './live-execution-stream-clusters.mjs'
+import { toolClusterSummaryPieces } from './live-execution-stream-clusters.mjs'
 import { recoveredExecutionFailures } from './execution-collapsed-summary.mjs'
 import { thoughtDetailText, thoughtTitles } from './live-execution-stream-thoughts.mjs'
 import { groupExecutionStreamItems } from './execution-stream-grouping.mjs'
@@ -223,7 +223,7 @@ const ExecutionGroupRow = memo(function ExecutionGroupRow({ group, renderItem, r
   const statusMark = (failed || tools[tools.length - 1])?.statusMark || ''
   const panelId = `execution-group-${String(group.id).replace(/[^a-z0-9_-]/gi, '-')}`
   // Open, the rows below name each step; the label keeps only the counts.
-  const label = formatToolClusterSummary(tools, { identities: !expanded })
+  const { done, outcome } = toolClusterSummaryPieces(tools, { identities: !expanded })
   return (
     <div data-ui="execution-group" data-group-collapsed={expanded ? 'false' : 'true'}>
       <button
@@ -234,7 +234,10 @@ const ExecutionGroupRow = memo(function ExecutionGroupRow({ group, renderItem, r
         onClick={() => setExpanded((value) => !value)}
       >
         <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-          <ExecutionToolRowLabel verb={label} identity="" />
+          <span className="flex min-w-0">
+            <ExecutionToolRowLabel verb={done} />
+            {outcome ? <ExecutionToolRowLabel verb={outcome} className="max-w-[60%] shrink-0 whitespace-pre" /> : null}
+          </span>
           <span className="flex shrink-0 items-center gap-1">
             <ExecutionRowCaret open={expanded} className="text-text-tertiary opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
             <ExecutionStatusMark

@@ -1,3 +1,4 @@
+import { PAGE_ASKED_FIRST } from './browser-tool-requests.mjs'
 import {
   buildDomInspectionSnapshot,
   normalizeBrowserElementSummary,
@@ -210,6 +211,7 @@ export async function buildBrowserActionFailureGuidance(context = {}) {
 }
 
 export async function throwBrowserActionFailure(error, context = {}) {
+  if (error?.code === PAGE_ASKED_FIRST) throw error
   const guidedMessage = await buildBrowserActionFailureGuidance({ ...context, error })
   if (guidedMessage) throw new Error(guidedMessage)
   throw error

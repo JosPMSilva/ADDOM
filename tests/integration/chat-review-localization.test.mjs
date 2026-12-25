@@ -30,8 +30,10 @@ test('default thread titles translate without renaming manual or generated title
 })
 
 test('provider notices translate durable metadata, including legacy English fallbacks', () => {
-  assert.equal(formatProviderSwitchComplianceNotice({ noticeType: 'provider_switch', fromProviderId: 'anthropic', toProviderId: 'openai', fromModelId: 'claude', toModelId: 'gpt' }, t), 'Provedor: anthropic/claude → openai/gpt')
-  assert.equal(formatProviderSwitchComplianceNotice({ noticeType: 'provider_model_switch', fromProviderId: 'openai', toProviderId: 'openai', fromModelId: 'old', toModelId: 'new' }, t), 'Modelo: openai/old → openai/new')
+  assert.equal(formatProviderSwitchComplianceNotice({ noticeType: 'provider_switch', fromProviderId: 'anthropic', toProviderId: 'openai', fromModelId: 'claude', toModelId: 'gpt' }, t), 'Provedor: claude (anthropic) → gpt (openai)')
+  assert.equal(formatProviderSwitchComplianceNotice({ noticeType: 'provider_switch', fromProviderId: 'openai', fromProviderName: 'OpenAI', fromModelId: 'gpt-6-luna', fromModelLabel: 'GPT-6 Luna', toProviderId: 'gemini', toProviderName: 'Google Gemini' }, t), 'Provedor: GPT-6 Luna (OpenAI) → Google Gemini')
+  assert.equal(formatProviderSwitchComplianceNotice({ noticeType: 'provider_switch', fromProviderId: 'ollama', fromProviderName: 'Ollama (local)', fromModelId: 'qwen4:35b', toProviderId: 'openai' }, t), 'Provedor: qwen4:35b (Ollama) → openai')
+  assert.equal(formatProviderSwitchComplianceNotice({ noticeType: 'provider_model_switch', fromProviderId: 'openai', toProviderId: 'openai', fromModelId: 'old', toModelId: 'new' }, t), 'Modelo: old (openai) → new (openai)')
   assert.equal(formatProviderSwitchComplianceNotice({ noticeType: 'provider_switch', fromProviderId: 'previous provider', toProviderId: 'new provider' }, t), 'Provedor: provedor anterior → novo provedor')
   assert.equal(formatProviderSwitchComplianceNotice({ noticeType: 'other' }, t), null)
 })

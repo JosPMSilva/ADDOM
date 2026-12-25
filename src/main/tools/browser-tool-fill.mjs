@@ -1,6 +1,8 @@
 import { formatBrowserPageIdentity, readPageIdentity } from './browser-action-result-facts.mjs'
 import { runBrowserContextEffect } from './browser-context-host.mjs'
 import { browserInputError, browserPoint, describeBrowserApprovalElement, describeBrowserFormField } from './browser-element-approval.mjs'
+import { waitForChoice } from './browser-tool-choose.mjs'
+import { elementState, waitByLooking } from './browser-tool-ready.mjs'
 import { throwBrowserActionFailure } from './browser-tool-failures.mjs'
 import { withApprovedBrowserDocument } from './browser-tool-origin-binding.mjs'
 import { fillPdfForm, pdfBoxName, pdfBoxOf, readPdfForm } from './browser-pdf-form.mjs'
@@ -92,6 +94,10 @@ async function fillWebFields({ page, root, fields, approval, timeout, signal }) 
         const now = await describeField(page, element, field, timeout)
         if (now.role !== approved.role || now.name !== approved.name) throw new Error(CHANGED)
       }
+      // Waiting only looks: a try of the driver's that Stop or a question interrupts could still go through.
+      if (kind === 'list') await waitForChoice(page, { element, signal, timeoutMs: timeout }, { either: field.text })
+      else await waitByLooking(page, { element, signal, timeoutMs: timeout }, elementState, { kind: kind === 'box' ? 'click' : 'text' })
+      signal?.throwIfAborted()
       if (kind === 'list') await element.selectOption(field.text, { timeout, signal })
       else if (kind === 'box') await element.check({ timeout, signal })
       else await element.fill(field.text, { timeout, signal })

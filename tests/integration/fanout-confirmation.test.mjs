@@ -35,10 +35,13 @@ test('fanout confirmation is count based and defaults to five agents', () => {
   }).shouldConfirm, false)
 })
 
-test('fanout decisions launch all, limit to the configured threshold, or stop the turn', () => {
+test('fanout decisions launch all, limit to the configured threshold, go on without agents, or stop the turn', () => {
   const tasks = Array.from({ length: 12 }, (_, index) => ({ task_id: `task_${index + 1}` }))
   assert.equal(applyFanoutDecision({ decision: 'launch_all', tasks, threshold: 5 }).tasks.length, 12)
   assert.equal(applyFanoutDecision({ decision: 'limit', tasks, threshold: 5 }).tasks.length, 5)
+  assert.deepEqual(applyFanoutDecision({ decision: 'without_agents', tasks, threshold: 5 }), {
+    decision: 'without_agents', tasks: [], limitedTaskCount: 0, stopTurn: false,
+  })
   assert.deepEqual(applyFanoutDecision({ decision: 'stop_turn', tasks, threshold: 5 }), {
     decision: 'stop_turn',
     tasks: [],
@@ -47,7 +50,7 @@ test('fanout decisions launch all, limit to the configured threshold, or stop th
   })
 })
 
-test('fanout confirmation accepts only the three compact decisions and cleans up listeners', async () => {
+test('fanout confirmation accepts only the known decisions and cleans up listeners', async () => {
   const ipcMain = createIpcMainMock()
   const sent = []
   const promise = requestAgentFanoutConfirmation({

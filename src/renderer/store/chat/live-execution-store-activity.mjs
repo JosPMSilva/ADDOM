@@ -126,6 +126,8 @@ function isAttachmentSourceRead(activity = {}) {
   return String(args?.source_id || '').trim().startsWith('attachment:')
 }
 
+const OPENED_PAGE_ACTIONS = new Set(['openPage', 'open_page', 'findInPage', 'find_in_page'])
+
 export function resolveCanonicalToolKind(activity = {}) {
   const toolName = String(activity?.toolName || '').trim().toLowerCase()
   if (!toolName) return 'tool'
@@ -168,8 +170,9 @@ export function resolveCanonicalToolKind(activity = {}) {
   // Outlining inspects a file's symbol skeleton without reading its full contents, so it is not counted as a file read.
   if (toolName === 'file_outline') return 'file_outline'
   if (/^read$|read_file|view_file|read_/.test(toolName)) return 'file_read'
-  // A web search names a query, not a page, so it is not counted as a fetched page.
-  if (toolName === 'web_search') return 'web_search'
+  // A web search names a query, not a page, so it is not counted as a fetched page. OpenAI's search can
+  // also open an address it found, which its result says.
+  if (toolName === 'web_search') return OPENED_PAGE_ACTIONS.has(activity?.output?.action?.type) ? 'web' : 'web_search'
   if (/fetch_page|web_|http_/.test(toolName)) return 'web'
   if (/search|find_files|grep_file|grep|glob/.test(toolName)) return 'search'
   // Reading the plan (or the planning guide) changes nothing, so it is not shown as a plan update.

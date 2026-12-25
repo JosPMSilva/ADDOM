@@ -5,6 +5,7 @@ import { pageTargetId } from './browser-tool-requests.mjs'
 import { pdfClickNote, releasePdfField } from './browser-tool-pdf.mjs'
 import { throwBrowserActionFailure } from './browser-tool-failures.mjs'
 import { withApprovedBrowserDocument, withApprovedBrowserElement } from './browser-tool-origin-binding.mjs'
+import { elementState, sendWhenReady } from './browser-tool-ready.mjs'
 
 const DRAG_STEPS = 12
 const EFFECT_UNSEEN = 'ADDOM cannot see what this did. Read the page or take a screenshot before saying it had an effect.'
@@ -98,13 +99,13 @@ export function createPointerActions({ ensureSessionPage, refreshSessionTarget, 
   }
 
   /** Runs `use(element | null, point | null)` on the approved element or, without a selector, the approved page. */
-  async function onTarget({ session, input, options, action, point }, use) {
+  async function onTarget({ session, input, options, action, point, signal }, use) {
     const { page } = session
     const approval = options.browserActionApproval
     const selector = String(input?.selector || '').trim()
     if (!point) {
       return await withApprovedBrowserElement(page, approval, action, selector, timeoutMs, async (element) => {
-        const own = element ? null : await page.waitForSelector(selector, { state: 'visible', timeout: timeoutMs })
+        const own = element ? null : await page.waitForSelector(selector, { state: 'visible', timeout: timeoutMs, signal })
         try { return await use(element || own) } finally { await own?.dispose().catch(() => {}) }
       })
     }
@@ -127,19 +128,24 @@ export function createPointerActions({ ensureSessionPage, refreshSessionTarget, 
       let dispatched = false
       try {
         if (point) await releasePdfField(session, page)
-        await onTarget({ session, input, options, action, point }, async (element) => {
-          if (element && await element.evaluate((node) => node.tagName === 'OPTION')) throw new Error('Cannot click native <option> elements directly.')
-          const place = element ? await clickPlace(element, timeoutMs) : {}
-          await runBrowserContextEffect({ session, page, options, action, target }, (bound) => {
-            if (bound.isClosed?.()) throw new Error('The tab closed before the click; nothing was clicked.')
-            dispatched = true
-            return press({ session, page: bound, element, point, place, signal: options.signal })
+        return await sendWhenReady({ session, page, action, signal: options.signal, timeoutMs }, async (pointer) => {
+          await onTarget({ session, input, options, action, point, signal: pointer.signal }, async (element) => {
+            if (element && await element.evaluate((node) => node.tagName === 'OPTION')) throw new Error('Cannot click native <option> elements directly.')
+            const place = element ? await clickPlace(element, timeoutMs) : {}
+            if (element) await pointer.ready({ element }, elementState, { kind: 'click', at: place.position })
+            await runBrowserContextEffect({ session, page, options, action, target }, (bound) => {
+              if (bound.isClosed?.()) throw new Error('The tab closed before the click; nothing was clicked.')
+              return pointer.send((limits) => {
+                dispatched = true
+                return press({ session, page: bound, element, point, place, limits })
+              })
+            })
           })
+          const pdf = point ? await pdfClickNote(session, session.page, point) : ''
+          const result = `${verb} ${pdf ? shown(point) : what}${pdf ? `. ${pdf}` : ''}`
+          await refreshSessionTarget(session)
+          return `${result}\n${formatBrowserPageIdentity(await readPageIdentity(session.page))}${action === 'click' ? '' : `\n${EFFECT_UNSEEN}`}`
         })
-        const pdf = point ? await pdfClickNote(session, session.page, point) : ''
-        const result = `${verb} ${pdf ? shown(point) : what}${pdf ? `. ${pdf}` : ''}`
-        await refreshSessionTarget(session)
-        return `${result}\n${formatBrowserPageIdentity(await readPageIdentity(session.page))}${action === 'click' ? '' : `\n${EFFECT_UNSEEN}`}`
       } catch (error) {
         if (dispatched && page.isClosed?.()) return `${verb} ${what}. The page closed.`
         if (error?.code === 'browser_invalid_input') throw error
@@ -157,34 +163,36 @@ export function createPointerActions({ ensureSessionPage, refreshSessionTarget, 
     let from = start
     let to = toSelector ? null : browserPoint(input, 'to_')
     try {
-      await onTarget({ session, input, options, action: 'drag', point: start }, async (element) => {
-        await element?.scrollIntoViewIfNeeded({ timeout: timeoutMs })
-        const destination = toSelector
-          ? await page.waitForSelector(toSelector, { state: 'visible', timeout: timeoutMs }).catch((error) => { throw browserElementLookupError(error, toSelector, timeoutMs) })
-          : null
-        try {
-          // Scrolling to the destination would move a start given as a point off what was approved.
-          if (destination && element) await destination.scrollIntoViewIfNeeded({ timeout: timeoutMs })
-          if (element) from = await centerOf(element)
-          if (destination) to = await centerOf(destination)
-        } finally { await destination?.dispose().catch(() => {}) }
-        await assertVisible(page, from, to)
-        const run = async (bound) => {
-          await bound.mouse.move(from.x, from.y)
-          await bound.mouse.down()
+      return await sendWhenReady({ session, page, action: 'drag', signal: options.signal, timeoutMs }, async (pointer) => {
+        await onTarget({ session, input, options, action: 'drag', point: start, signal: pointer.signal }, async (element) => {
+          await element?.scrollIntoViewIfNeeded({ timeout: timeoutMs })
+          const destination = toSelector
+            ? await page.waitForSelector(toSelector, { state: 'visible', timeout: timeoutMs, signal: pointer.signal }).catch((error) => { throw browserElementLookupError(error, toSelector, timeoutMs) })
+            : null
           try {
-            await bound.mouse.move(to.x, to.y, { steps: DRAG_STEPS })
-          } finally {
-            await bound.mouse.up()
+            // Scrolling to the destination would move a start given as a point off what was approved.
+            if (destination && element) await destination.scrollIntoViewIfNeeded({ timeout: timeoutMs })
+            if (element) from = await centerOf(element)
+            if (destination) to = await centerOf(destination)
+          } finally { await destination?.dispose().catch(() => {}) }
+          await assertVisible(page, from, to)
+          const run = async (bound) => {
+            await bound.mouse.move(from.x, from.y)
+            await bound.mouse.down()
+            try {
+              await bound.mouse.move(to.x, to.y, { steps: DRAG_STEPS })
+            } finally {
+              await bound.mouse.up()
+            }
           }
-        }
-        await runBrowserContextEffect({ session, page, options, action: 'drag', target: start ? { kind: 'none' } : browserElementEvidence(input, approval) },
-          (bound) => (session.native?.whileDrawing ? session.native.whileDrawing(pageTargetId(page), () => run(bound)) : run(bound)))
+          await runBrowserContextEffect({ session, page, options, action: 'drag', target: start ? { kind: 'none' } : browserElementEvidence(input, approval) },
+            (bound) => pointer.send(() => (session.native?.whileDrawing ? session.native.whileDrawing(pageTargetId(page), () => run(bound)) : run(bound))))
+        })
+        await refreshSessionTarget(session)
+        const what = labelOf(start ? approval?.point : approval?.element)
+        return `Dragged ${what ? `${what} ` : ''}from ${shown(from)} to ${shown(to)}${toSelector ? `, on ${toSelector.slice(0, 200)}` : ''}\n`
+          + `${formatBrowserPageIdentity(await readPageIdentity(session.page))}\n${EFFECT_UNSEEN}`
       })
-      await refreshSessionTarget(session)
-      const what = labelOf(start ? approval?.point : approval?.element)
-      return `Dragged ${what ? `${what} ` : ''}from ${shown(from)} to ${shown(to)}${toSelector ? `, on ${toSelector.slice(0, 200)}` : ''}\n`
-        + `${formatBrowserPageIdentity(await readPageIdentity(session.page))}\n${EFFECT_UNSEEN}`
     } catch (error) {
       if (error?.code === 'browser_invalid_input') throw error
       await throwBrowserActionFailure(error, { action: 'drag', input, page: failurePage(session, options, 'drag') })
@@ -193,11 +201,11 @@ export function createPointerActions({ ensureSessionPage, refreshSessionTarget, 
 
   return {
     click_point: pointerAction('click', 'Clicked', ({ page, point }) => page.mouse.click(point.x, point.y)),
-    double_click: pointerAction('double_click', 'Double-clicked', ({ page, element, point, place, signal }) => (
-      element ? element.dblclick({ ...place, timeout: timeoutMs, signal }) : page.mouse.dblclick(point.x, point.y))),
+    double_click: pointerAction('double_click', 'Double-clicked', ({ page, element, point, place, limits }) => (
+      element ? element.dblclick({ ...place, ...limits }) : page.mouse.dblclick(point.x, point.y))),
     // The page gets its contextmenu event, for its own menu; the browser's menu would open on the user's screen.
-    right_click: pointerAction('right_click', 'Right-clicked', ({ session, page, element, point, place, signal }) => {
-      const press = () => (element ? element.click({ ...place, button: 'right', timeout: timeoutMs, signal }) : page.mouse.click(point.x, point.y, { button: 'right' }))
+    right_click: pointerAction('right_click', 'Right-clicked', ({ session, page, element, point, place, limits }) => {
+      const press = () => (element ? element.click({ ...place, button: 'right', ...limits }) : page.mouse.click(point.x, point.y, { button: 'right' }))
       return session.native?.withoutMenus ? session.native.withoutMenus(press) : press()
     }),
     drag,

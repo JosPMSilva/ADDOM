@@ -353,12 +353,6 @@ function enforceStageLimits({
       `Task "${taskId}" exceeded maxAgentStagedFilesPerTask (${Number(policy.maxAgentStagedFilesPerTask || 0)}).`,
     )
   }
-  if (state.totalFiles + deltaFiles > Number(policy.maxAgentStagedFilesPerDelegation || 0)) {
-    throw toStageError(
-      'staged_delegation_file_limit',
-      `Delegation exceeded maxAgentStagedFilesPerDelegation (${Number(policy.maxAgentStagedFilesPerDelegation || 0)}).`,
-    )
-  }
   if (state.totalBytes + deltaBytes > Number(policy.maxAgentStagedTotalBytesPerDelegation || 0)) {
     throw toStageError(
       'staged_delegation_byte_limit',

@@ -37,7 +37,7 @@ function fixture({ tagName = 'INPUT', changedBefore = false, changeWhileWaiting 
       if (changeBeforeAction) currentOrigin = 'https://other.test'
       return value
     },
-    evaluateHandle: async () => root,
+    evaluateHandle: async () => root, ownerFrame: async () => null,
     click: async () => { if (currentOrigin !== origin) throw new Error('Approved element detached'); calls.click += 1 },
     fill: async () => { if (currentOrigin !== origin) throw new Error('Approved element detached'); calls.fill += 1 },
     hover: async () => { if (currentOrigin !== origin) throw new Error('Approved element detached'); calls.hover += 1 },
@@ -72,7 +72,7 @@ function fixture({ tagName = 'INPUT', changedBefore = false, changeWhileWaiting 
     },
     evaluate: async () => { calls.read += 1; return { url: `${currentOrigin}/page`, title: 'wrong page', elements: [], metas: {}, found: true, tag: 'select', options: [] } },
     click: async () => { calls.click += 1 }, fill: async () => { calls.fill += 1 },
-    hover: async () => { calls.hover += 1 }, selectOption: async () => { calls.select += 1 }, waitForSelector: async () => { calls.waits += 1; return element },
+    hover: async () => { calls.hover += 1 }, waitForFunction: async () => ({ jsonValue: async () => 'ready' }), waitForSelector: async () => { calls.waits += 1; return element },
     screenshot: async () => { calls.screenshot += 1; if (changeDuringCapture) currentOrigin = 'https://other.test'; return Buffer.from('image') },
     innerText: async () => { calls.read += 1; return 'wrong page' },
     textContent: async () => { calls.read += 1; return 'wrong page' },
@@ -118,7 +118,8 @@ for (const action of ['wait_for', 'select_option', 'hover', 'scroll']) {
   test(`${action} cannot retarget a selector wait to a replacement document`, async () => {
     const f = fixture({ changeWhileWaiting: true })
     await assert.rejects(() => f.handlers[action]('', { selector: '#target', value: 'safe' }, f.options(action)), /origin|approval/i)
-    assert.equal(f.calls.waits, 1)
+    // wait_for also looks for an option of a closed list, which never counts as visible.
+    assert.equal(f.calls.waits, action === 'wait_for' ? 2 : 1)
     assert.equal(f.calls.read + f.calls.hover + f.calls.select + f.calls.scroll, 0)
   })
 }
@@ -134,7 +135,7 @@ for (const action of moreOrdinaryActions.filter((action) => action !== 'screensh
   test(`${action} still succeeds with its approved origin`, async () => {
     const f = fixture({ selectOptions: [{ value: 'safe', label: 'Safe mode' }] })
     assert.equal(typeof await f.handlers[action]('', { query: 'target', selector: '#mode', value: 'safe' }, f.options(action)), 'string')
-    if (['scroll', 'wait_for', 'select_option', 'hover'].includes(action)) assert.equal(f.calls.waits, 1)
+    if (['scroll', 'wait_for', 'select_option', 'hover'].includes(action)) assert.equal(f.calls.waits, action === 'wait_for' ? 2 : 1)
     if (['console_messages', 'network_errors'].includes(action)) assert.ok(f.calls.diagnostics > 0)
   })
 }

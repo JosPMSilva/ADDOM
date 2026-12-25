@@ -199,6 +199,7 @@
       "planCopyBehind": "Cette révision n'est pas enregistrée dans la copie du projet.",
       "changeCount": "{count, plural, one {# modification} other {# modifications}}",
       "undoLastChange": "Annuler la dernière modification",
+      "removeChange": "Retirer la modification",
       "submitChanges": "Envoyer les modifications",
       "pendingChanges": "Modifications du plan en attente",
       "removeChange": "Supprimer la modification"
@@ -2707,6 +2708,7 @@
       "actionFailed": "L'action a échoué"
     },
     "header": {
+      "filesKept": "Les fichiers modifiés pendant ce tour sont conservés.",
       "title": "Flux d'exécution",
       "show": "Afficher les détails d’exécution",
       "hide": "Masquer les détails d’exécution",
@@ -3375,6 +3377,7 @@
       "agentCutOff": "{count, plural, one {# agent interrompu} other {# agents interrompus}}",
       "agentFailed": "{count, plural, one {# agent en échec} other {# agents en échec}}",
       "commandFailed": "{count, plural, one {# commande en échec} other {# commandes en échec}}",
+      "pagesFailed": "{count, plural, one {# page non ouverte} other {# pages non ouvertes}}",
       "subagents": "{count, plural, one {# sous-agent} other {# sous-agents}}"
     },
     "actions": {
@@ -3435,6 +3438,7 @@
       "loadNone": "Prochaine réponse : aucun fichier d’instructions",
       "loadOne": "Prochaine réponse : 1 fichier, {{tokens}} jetons",
       "loadOther": "Prochaine réponse : {{count}} fichiers, {{tokens}} jetons",
+      "loadIncludes": "Avec les lignes qu’ADDOM ajoute autour des fichiers pour le modèle.",
       "loadShare": "{{share}} % de l’espace avant compactage",
       "loadWarn": "alerte à {{warn}} %",
       "order": {
@@ -3654,7 +3658,10 @@
       "description": "L’assistant a demandé plus d’agents que votre seuil de confirmation de {{limit}} agents.",
       "stopTurn": "Arrêter le tour",
       "limit": "Limiter à {{count}}",
-      "launch": "Lancer {{count}}"
+      "launch": "Lancer {{count}}",
+      "canChangeFiles": "Peut modifier des fichiers",
+      "readsOnly": "Lecture seule",
+      "withoutAgents": "Continuer sans agents"
     }
   },
   "agentNavigator": {
@@ -3710,7 +3717,7 @@
     "openFull": "Ouvrir en vue complète",
     "openInPanel": "Afficher dans le panneau latéral",
     "rootLabel": "Fil",
-    "parentLabel": "Agent parent",
+    "assistantLabel": "Assistant",
     "regionLabel": "Conversation de l'agent",
     "loading": "Chargement de la transcription…",
     "empty": "Aucune transcription enregistrée.",
@@ -3815,7 +3822,8 @@
     "repeatedToolFailure": "La même action a échoué plusieurs fois et ce tour a été arrêté. Consultez les détails, puis réessayez.",
     "providerFailure": "Le modèle n’a pas pu terminer ce tour. Consultez les détails, puis réessayez.",
     "providerBilling": "Le compte du fournisseur n’a plus de crédit pour cette requête. Ajoutez du crédit chez le fournisseur ou choisissez un autre fournisseur ou modèle, puis renvoyez.",
-    "accountPlanLimit": "Le compte OpenAI a atteint la limite d’utilisation de son forfait. Réessayez une fois la limite réinitialisée.",
+    "accountPlanLimit": "Le compte OpenAI a atteint la limite d’utilisation de son forfait. Continuez une fois la limite réinitialisée, ou passez à un autre compte.",
+    "switchAccount": "Changer de compte",
     "accountPlanLimitReset": "Informations de réinitialisation du fournisseur : {{reset}}",
     "openrouterClassifierRoute": "Ce modèle OpenRouter est un classifieur de sécurité, pas un modèle de chat. Choisissez un autre modèle, puis renvoyez.",
     "openrouterNoTextOutput": "Ce modèle OpenRouter ne renvoie pas de réponses en texte brut, il ne peut donc pas exécuter de tours de chat. Choisissez un autre modèle, puis renvoyez.",

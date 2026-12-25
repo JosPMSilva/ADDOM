@@ -12,6 +12,7 @@ export { default as SyntaxSchemeBlock } from './SettingsSyntaxSchemeBlock.jsx'
 export { default as FontBlock } from './SettingsFontBlock.jsx'
 export { default as CustomColorsBlock } from './SettingsCustomColorsBlock.jsx'
 export { default as SettingsTerminalBlock } from './SettingsTerminalBlock.jsx'
+export { default as SettingsNotificationsBlock } from './SettingsNotificationsBlock.jsx'
 export { default as SettingsBrowserBlock } from './SettingsBrowserBlock.jsx'
 export {
   AgentPolicyBlock,

@@ -36,7 +36,8 @@ function codeError(code, message = code) {
 
 // Fails every attempt with `makeError`; mock timers skip each reconnect wait as soon as it is announced.
 async function runFailingStream(context, { providerId = 'openai', makeError, partialText = '' }) {
-  context.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  // A real clock never reads 0, which the offline budget takes for "not started".
+  context.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 })
   let attempts = 0
   const notices = []
   __setSharedStreamTextForTests(async ({ onError, onChunk }) => {

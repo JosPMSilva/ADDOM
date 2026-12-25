@@ -188,22 +188,26 @@ export default function AgentStreamReferenceGroup({ item }) {
         <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
           <span className="chat-typo-exec-row-label chat-typo-exec-row-verb min-w-0 truncate text-text-tertiary">
             {title}
+            {' '}
             {collapsed && nameLabel ? (
-              <span className="ml-2 text-text-secondary" title={nameLabel} data-ui="agent-stream-group-names">{nameLabel}</span>
+              <span className="ml-1 text-text-secondary" title={nameLabel} data-ui="agent-stream-group-names">{nameLabel}</span>
             ) : null}
+            {' '}
             {collapsed && descendantTotal > 0 ? (
-              <span className="ml-2 text-text-secondary" data-ui="agent-stream-group-subagents">
+              <span className="ml-1 text-text-secondary" data-ui="agent-stream-group-subagents">
                 {t('core:executionStream.clusters.subagents', {
                   count: descendantTotal,
                   defaultValue: `${descendantTotal} subagent${descendantTotal === 1 ? '' : 's'}`,
                 })}
               </span>
             ) : null}
+            {' '}
             {collapsed && routeLabel ? (
-              <span className="ml-2 text-text-subtle" title={routeLabel} data-ui="agent-stream-group-route">{routeLabel}</span>
+              <span className="ml-1 text-text-subtle" title={routeLabel} data-ui="agent-stream-group-route">{routeLabel}</span>
             ) : null}
+            {' '}
             {collapsed && attention ? (
-              <span className="ml-2 text-warning">
+              <span className="ml-1 text-warning">
                 {t(`core:agentNavigator.status.${attention}`, { defaultValue: attention })}
               </span>
             ) : null}

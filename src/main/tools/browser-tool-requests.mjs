@@ -51,6 +51,9 @@ export function pageTargetId(page) {
 }
 
 /** An effect that makes its page ask a question has happened, though the page answers nothing more. */
+/** The code of an input that was not sent because its page asked a question first. */
+export const PAGE_ASKED_FIRST = 'browser_page_asked_first'
+
 export async function untilPageAsks(session, page, effect) {
   const requests = session?.native?.requests
   if (!requests) return await effect
@@ -232,6 +235,8 @@ export async function runWithPageRequests({ action, getSession, events, key, run
     const session = getSession()
     if (session?.native?.requests && MAY_CAUSE_REQUEST.has(action)) await session.native.requests.until(() => hasNews(session), SETTLE_MS)
   } catch (error) {
+    // The question that kept an input from being sent is what the model has to answer next.
+    if (error?.code === PAGE_ASKED_FIRST) throw Object.assign(error, { message: [error.message, takeRequestNotes(getSession())].filter(Boolean).join('\n') })
     // An address that is a file loads no page: the load ends and the download starts.
     if (action !== 'navigate' || !/ERR_ABORTED|Download is starting/i.test(String(error?.message || ''))) throw error
     const session = getSession()

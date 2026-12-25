@@ -89,7 +89,7 @@ test('managed agents cannot stage write_file or apply_patch changes over non-tex
     toolCall: { name, input }, roleCanWriteFiles: true, projectFolder: dir, runtime: { agentWorkspace: { mode: 'local_overlay' } },
     taskId: 'non-text-test', fileRevisionContext: context, agentStagedChanges: changes, emit: (...args) => events.push(args),
     policy: { maxAgentStagedBytesPerFile: 1024, maxAgentStagedFilesPerTask: 10,
-      maxAgentStagedFilesPerDelegation: 10, maxAgentStagedTotalBytesPerDelegation: 4096 },
+      maxAgentStagedTotalBytesPerDelegation: 4096 },
   })
   for (const [name, input] of [
     ['read_file', { path: 'file.txt' }],

@@ -196,7 +196,6 @@ test('runSingleAgent preserves partial usage when a tool error fails the run', a
           agentWriteMode: 'staged',
           maxAgentStagedBytesPerFile: 10_000,
           maxAgentStagedFilesPerTask: 5,
-          maxAgentStagedFilesPerDelegation: 10,
           maxAgentStagedTotalBytesPerDelegation: 100_000,
         },
         providerRuntimeSettings: {},

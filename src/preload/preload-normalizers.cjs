@@ -23,7 +23,7 @@ function resolveAppVersion() {
   if (envVersion) return envVersion
   const argvVersion = readVersionFromProcessArgs()
   if (argvVersion) return argvVersion
-  return '0.3.0-beta'
+  return '0.3.1-beta'
 }
 
 function resolveInitialAppearance() {

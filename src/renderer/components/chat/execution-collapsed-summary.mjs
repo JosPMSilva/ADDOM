@@ -426,7 +426,11 @@ export function summarizeExecutionHeader({ items = [], t, subagentCount = 0, age
   }
   // Recovered failures stay in the expanded steps; the header counts only what is still failing.
   const otherFailures = Math.max(0, failedCount - failedCommands)
-  if (otherFailures > 0)
+  // A page the model could not open is not a step of the work that went wrong, and it says so.
+  if (otherFailures > 0 && unresolved.every((item) => ['command', 'web'].includes(item.toolKind))) {
+    failures.push(translateExecutionLabel('clusters.pagesFailed',
+      `${otherFailures} page${otherFailures === 1 ? '' : 's'} not opened`, { count: otherFailures }))
+  } else if (otherFailures > 0)
     failures.push(
       t('core:executionStream.header.failedSteps', {
         count: otherFailures,

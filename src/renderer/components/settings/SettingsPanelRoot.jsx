@@ -520,6 +520,10 @@ export default function SettingsPanelRoot() {
       terminal: source,
     }).catch(() => { })
   }, [])
+  const turnEndNotificationsEnabled = coreSettings?.turnEndNotificationsEnabled !== false
+  const handleTurnEndNotificationsChange = useCallback((next) => {
+    window.addom.settings.set({ turnEndNotificationsEnabled: next === true }).catch(() => { })
+  }, [])
   const browserSettings = useMemo(() => normalizeBrowserSettings(coreSettings?.browser), [coreSettings?.browser])
   const handleBrowserSettingsChange = useCallback((nextPatch = {}) => {
     window.addom.settings.set({ browser: nextPatch && typeof nextPatch === 'object' ? nextPatch : {} }).catch(() => { })
@@ -583,6 +587,8 @@ export default function SettingsPanelRoot() {
     projectFolder,
     uiLocale,
     handleUiLocaleChange,
+    turnEndNotificationsEnabled,
+    handleTurnEndNotificationsChange,
     updateStatus,
     updateInfo,
     updatePct,
@@ -642,6 +648,7 @@ export default function SettingsPanelRoot() {
     t,
     activeCategory?.id, setInstructionsOpen,
     projectFolder, uiLocale, handleUiLocaleChange,
+    turnEndNotificationsEnabled, handleTurnEndNotificationsChange,
     updateStatus, updateInfo, updatePct, handleCheckUpdate, handleDownloadUpdate, handleInstallUpdate, appVersion,
     uiScale, uiScalingSettings, handleUiScalingModeChange, handleUiScalingScaleChange, handleResetUiScaling,
     appearanceSettings, resolvedAppearance, handleAppearanceModeChange, handleAppearancePatch,

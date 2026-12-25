@@ -1,4 +1,5 @@
 import React, { startTransition } from 'react'
+import SettingsSwitch from './SettingsSwitch.jsx'
 import { useSettingsTranslator } from './settings-panel-ui-utils.mjs'
 import { useOpenRouterVisibility } from './useOpenRouterVisibility.js'
 import OpenRouterNamespaceRow, { OpenRouterModelList } from './OpenRouterNamespaceRow.jsx'
@@ -222,22 +223,11 @@ export default function OpenRouterCatalogVisibilitySection({
             <>
               <div className="flex min-h-11 items-center justify-between border-b border-divider py-2.5 text-xs text-text-secondary">
                 <span>{t('settings:blocks.openRouterCatalogVisibility.namespaceRow.visibilityAriaLabel', { defaultValue: '{{label}} namespace visibility', label: selectedNamespaceRow.label })}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={selectedNamespaceRow.effectiveVisible}
-                  aria-label={t('settings:blocks.openRouterCatalogVisibility.namespaceRow.visibilityAriaLabel', { defaultValue: '{{label}} namespace visibility', label: selectedNamespaceRow.label })}
-                  onClick={() => setNamespaceVisibility(selectedNamespaceRow.namespace, !selectedNamespaceRow.effectiveVisible)}
-                  className={[
-                    'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-75',
-                    selectedNamespaceRow.effectiveVisible ? 'border-accent-mark bg-accent-mark' : 'border-surface-border bg-surface-panel',
-                  ].join(' ')}
-                >
-                  <span className={[
-                    'h-3.5 w-3.5 rounded-full border bg-white transition-transform duration-75',
-                    selectedNamespaceRow.effectiveVisible ? 'translate-x-4 border-accent' : 'translate-x-1 border-surface-border',
-                  ].join(' ')} />
-                </button>
+                <SettingsSwitch
+                  checked={selectedNamespaceRow.effectiveVisible}
+                  label={t('settings:blocks.openRouterCatalogVisibility.namespaceRow.visibilityAriaLabel', { defaultValue: '{{label}} namespace visibility', label: selectedNamespaceRow.label })}
+                  onChange={(next) => setNamespaceVisibility(selectedNamespaceRow.namespace, next)}
+                />
               </div>
               <OpenRouterModelList models={selectedNamespaceRow.models} namespace={selectedNamespaceRow.namespace} onSetModelVisibility={setModelVisibility} />
             </>

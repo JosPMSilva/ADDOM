@@ -66,3 +66,12 @@ test('native observation identifies only the verified process and its actual TCP
   assert.deepEqual(await readBackgroundProcessMetadata([{ pid: owned.child.pid, processIdentity: (BigInt(identities[owned.child.pid]) + 1n).toString() }]), [])
   assert.doesNotThrow(() => process.kill(unrelated.child.pid, 0))
 })
+
+test('a server is named after the process with the port open, not a helper it started', async () => {
+  const { resolveBackgroundJobProgram } = await import('../../src/main/tools/command-tools-background.mjs')
+  const server = [{ program: 'cmd.exe', ports: [] }, { program: 'node.exe', ports: [] }, { program: 'node.exe', ports: [4179] }, { program: 'esbuild.exe', ports: [] }]
+  assert.equal(resolveBackgroundJobProgram(server), 'node')
+  // Without a port, the deepest program still names the job, and a launcher never does.
+  assert.equal(resolveBackgroundJobProgram([{ program: 'pwsh.exe', ports: [] }, { program: 'node.exe', ports: [] }, { program: 'esbuild.exe', ports: [] }]), 'esbuild')
+  assert.equal(resolveBackgroundJobProgram([{ program: 'pwsh.exe', ports: [4179] }, { program: 'node.exe', ports: [] }]), 'node')
+})

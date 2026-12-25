@@ -17,7 +17,7 @@ import {
   translateExecutionLabel,
 } from './live-execution-stream-labels.mjs'
 import { browserActionSelector, changedUnasked, partlyFilled, resolveBrowserActionLabelParts } from './browser-action-labels.mjs'
-import { projectExecutionStreamClusters } from './live-execution-stream-clusters.mjs'
+import { formatToolClusterSummary, projectExecutionStreamClusters } from './live-execution-stream-clusters.mjs'
 import { stitchCrossToolCommentaryItems } from './live-execution-stream-commentary-stitch.mjs'
 import { getItemRawText, mergeAdjacentThoughts, setItemRawText } from './live-execution-stream-thoughts.mjs'
 import { extractToolIdentityDetail, resolveToolDisplayPath, stripInternalApprovalDetail } from '../../../common/chat/tool-identity.mjs'
@@ -165,12 +165,17 @@ function buildToolItem(session = {}) {
     : null
   const backgroundStopParts = !effectiveDenyReason && session.awaitingApproval !== true
     ? resolveBackgroundStopLabelParts({ toolName, state, inputDetail: input }) : null
+  // One patch can change several files; with no single name to show, the row counts them as a group does.
+  const patch = session.toolInput?.args || session.toolInput
+  const severalFiles = toolKind === 'file_edit' && ['succeeded', 'completed', 'done'].includes(state)
+    && !genericLabelParts.identity && !effectiveDenyReason && patch?.targetPaths?.length > 1
+    ? formatToolClusterSummary([{ toolKind, state, toolInput: session.toolInput }]) : ''
   const taskListLabel = !effectiveDenyReason ? taskListChangeLabel(toolKind, state, result) : ''
   const failureReason = effectiveDenyReason ? '' : unnamedFailureReason({ toolKind, toolName, state, identity: genericLabelParts.identity, result })
   const failureLabel = failureReason ? `${genericLabelParts.label} · ${failureReason}` : ''
   const labelParts = failureLabel ? { label: failureLabel, verb: failureLabel, identity: '' } : terminalActionLabel
     ? { label: terminalActionLabel, verb: terminalActionLabel, identity: '' }
-    : taskListLabel ? { label: taskListLabel, verb: taskListLabel, identity: '' }
+    : taskListLabel || severalFiles ? { label: taskListLabel || severalFiles, verb: taskListLabel || severalFiles, identity: '' }
       : backgroundStopParts || browserLabelParts || genericLabelParts
   const targetQualifier = labelParts.identity && !effectiveDenyReason && session.awaitingApproval !== true
     ? resolveReadTargetQualifier({ toolKind, toolInput: session.toolInput, result })

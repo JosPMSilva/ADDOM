@@ -44,8 +44,8 @@ test('openrouter catalog uses focused flat manager controls', () => {
   assert.match(source, /MenuSurface/)
   assert.doesNotMatch(source, /ToggleChip|expandedNamespaces|toggleNamespaceExpanded/)
   assert.doesNotMatch(namespaceSource, /grid-rows-\[1fr\]|rounded-xl|sticky top-0/)
-  assert.match(namespaceSource, /role="switch"/)
-  assert.match(modelRowSource, /role="switch"/)
+  assert.match(namespaceSource, /<SettingsSwitch/)
+  assert.match(modelRowSource, /<SettingsSwitch/)
   assert.doesNotMatch(source, /type="checkbox" checked=\{selectedNamespaceRow\.effectiveVisible\}/)
 })
 

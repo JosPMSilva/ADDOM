@@ -55,8 +55,8 @@ export function readCaptureViewportFacts(root, bounds) {
     if (overlays.length >= 5) { scanTruncated = true; break }
     const { role, bounds, share, position, samples } = candidate
     const labelledBy = (element.getAttribute('aria-labelledby') || '').split(/\s+/).slice(0, 4)
-      .map(id => doc.getElementById(id)?.textContent || '').join(' ')
-    const label = (element.getAttribute('aria-label') || labelledBy.trim() || element.innerText || '')
+      .map(id => doc.getElementById(id)).map(source => source?.getAttribute('aria-label') || source?.textContent || '').join(' ')
+    const label = (labelledBy.trim() || element.getAttribute('aria-label') || element.innerText || '')
       .replace(/\s+/g, ' ').trim().slice(0, 120)
     overlays.push({ role, label, position, bounds, viewportPercent: Math.round(share * 100),
       sampledViewportPercent: samples.size * 4 })

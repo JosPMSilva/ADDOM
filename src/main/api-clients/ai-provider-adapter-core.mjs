@@ -512,7 +512,7 @@ export async function createSharedStreamWithTools({
           headers: response?.headers,
           observedAt: response?.timestamp instanceof Date ? response.timestamp.getTime() : Date.now(),
         })
-        const providerReasoningParts = [
+        const collectedReasoningParts = [
           // Replayed first, so the provider drops the context the summary replaces.
           ...(rawStreamMetaCollector?.buildHistoryParts?.() || []),
           ...(typeof adapter.extractReasoningHistoryParts === 'function'
@@ -524,6 +524,7 @@ export async function createSharedStreamWithTools({
             )
             : []),
         ]
+        const providerReasoningParts = rawStreamMetaCollector?.arrangeHistoryParts?.(collectedReasoningParts) || collectedReasoningParts
         if (typeof onProviderResponseMeta === 'function' && hasResponseMeta(responseMeta)) {
           onProviderResponseMeta(responseMeta)
         }

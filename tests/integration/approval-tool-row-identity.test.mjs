@@ -181,3 +181,14 @@ test('reading more of a stored result is not counted as another file', () => {
   // A run of continuation reads alone still says how many reads it holds.
   assert.equal(formatToolClusterSummary(rows.slice(3), { identities: false }), 'Read 2 files')
 })
+
+test('a patch over several files counts them, and over one file names it', () => {
+  const rowFor = (targetPaths) => {
+    const state = upsertLiveExecutionActivity(undefined, {
+      type: 'result', turnId: 'turn', stepId: 'step', createdAt: 1000, toolName: 'apply_patch', toolInput: { targetPaths },
+    })
+    return buildExecutionStreamItems(state.turnsById.turn, { tools: true })[0].label
+  }
+  assert.equal(rowFor(['src/a.ts', 'src/b.ts', 'src/c.css']), 'Edited 3 files')
+  assert.equal(rowFor(['src/a.ts']), 'Edited a.ts')
+})

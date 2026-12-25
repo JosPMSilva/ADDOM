@@ -115,11 +115,11 @@ export const DEFAULT_ADVANCED_CONFIG_TOML = `# ADDOM advanced settings
 [model_catalog.paused_providers]
 # Groq, Perplexity and LM Studio are paused: hidden from the provider list, model pickers and agents.
 # Their keys and past threads are kept.
-# Show Groq again.
+# Set to true to show Groq again.
 # groq = false
-# Show Perplexity again.
+# Set to true to show Perplexity again.
 # perplexity = false
-# Show LM Studio again.
+# Set to true to show LM Studio again.
 # lmstudio = false
 
 [agents]

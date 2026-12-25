@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 
+import { runBrowserContextEffect } from '../../src/main/tools/browser-context-host.mjs'
 import { createBrowserActionHandlers } from '../../src/main/tools/browser-tool-actions.mjs'
 import { createFillForm, describeFillFields } from '../../src/main/tools/browser-tool-fill.mjs'
 import { browserActionInputError } from '../../src/main/tools/browser-element-approval.mjs'
@@ -159,4 +160,91 @@ test('Stop ends an action that is still waiting for its element', { skip: testCh
   })
   await page.waitForTimeout(300)
   assert.deepEqual(await page.evaluate(() => [window.pressed, document.getElementById('who').value, document.getElementById('city').value]), [undefined, 'old', 'Porto'])
+})
+
+test('a stopped action is reported only once every frame of the page has answered', async () => {
+  const stopped = async (frames) => {
+    const turn = new AbortController()
+    let reported = false
+    const running = runBrowserContextEffect({ session: {}, page: { frames: () => frames }, action: 'select_option', options: { signal: turn.signal } },
+      () => new Promise((_resolve, reject) => { turn.signal.addEventListener('abort', () => reject(turn.signal.reason)) }))
+      .catch(() => { reported = true })
+    turn.abort()
+    await new Promise((resolve) => { setTimeout(resolve, 30) })
+    return { running, reported: () => reported }
+  }
+  let answer
+  const slow = await stopped([{ evaluate: async () => 0 }, { evaluate: () => new Promise((resolve) => { answer = resolve }) }])
+  assert.equal(slow.reported(), false)
+  answer(0)
+  await slow.running
+  assert.equal(slow.reported(), true)
+  // A closed frame has nothing left to do, and a page that never answers does not hold the stop up.
+  assert.equal((await stopped([{ evaluate: async () => { throw new Error('closed') } }])).reported(), true)
+  const start = Date.now()
+  await (await stopped([{ evaluate: () => new Promise(() => {}) }])).running
+  assert.ok(Date.now() - start < 3000)
+})
+
+test('a list waits for its choice without touching it, also when the page asks a question meanwhile', { skip: testChromiumSkip }, async (t) => {
+  const page = await openForm(t)
+  const tool = () => page.evaluate(() => document.getElementById('tool').value)
+  await assert.rejects(fill(page, [{ selector: '#tool', text: 'Camera' }]), /it has no option "Camera"/)
+  await page.evaluate(() => { document.getElementById('tool').options[1].disabled = true })
+  await assert.rejects(fill(page, [{ selector: '#tool', text: 'Telescope' }]), /its option "Telescope" is disabled, so it cannot be chosen/)
+  await page.evaluate(() => { setTimeout(() => { document.getElementById('tool').options[1].disabled = false }, 200) })
+  assert.match(await fill(page, [{ selector: '#tool', text: 'Telescope' }]), /^Filled in 1 of 1 fields/)
+  assert.equal(await tool(), 'b')
+  // The driver's own wait made a try about 120 ms in, and that try went through once the question was answered.
+  for (let at = 112; at <= 136; at += 3) {
+    const questions = []
+    let answer = null
+    page.once('dialog', (dialog) => { questions.push({ id: 'q' + at }); answer = dialog })
+    await page.evaluate((ms) => {
+      const list = document.getElementById('tool')
+      list.value = 'a'
+      list.options[1].disabled = true
+      setTimeout(() => { window.confirm('Sure?'); list.options[1].disabled = false }, ms)
+    }, at)
+    const requests = { questions: () => questions, until: async (ready, _ms, signal) => {
+      while (!ready() && !signal.aborted) await new Promise((resolve) => setTimeout(resolve, 1))
+    } }
+    assert.match(await fill(page, [{ selector: '#tool', text: 'Telescope' }], null, { native: { requests } }), /^The page asked a question/)
+    questions.length = 0
+    await answer.accept()
+    await page.waitForTimeout(60)
+    assert.equal(await tool(), 'a', `question after ${at} ms`)
+  }
+})
+
+test('a single choice waits by looking only, follows a list the page draws again, and is not made after a question', { skip: testChromiumSkip }, async (t) => {
+  const page = await openForm(t)
+  let questions = []
+  let answer = null
+  page.on('dialog', (dialog) => { questions = [{ id: 'q' }]; answer = dialog })
+  const requests = { questions: () => questions, until: async (ready, _ms, signal) => {
+    while (!ready() && !signal.aborted) await new Promise((resolve) => setTimeout(resolve, 1))
+  } }
+  const actions = createBrowserActionHandlers({ constants: { ELEMENT_TIMEOUT_MS: 1500 }, ensureSessionPage: async () => ({ page, native: { requests } }), refreshSessionTarget: async () => {}, failurePage: () => page })
+  const choose = (choice) => actions.select_option('', { selector: '#tool', ...choice }, {})
+  const tool = () => page.evaluate(() => document.getElementById('tool').value)
+  assert.match(await choose({ label: 'Telescope' }), /^Selected option with label "Telescope"/)
+  assert.match(await choose({ value: 'a' }), /^Selected option with value "a"/)
+  assert.equal(await tool(), 'a')
+  await assert.rejects(choose({ value: 'Telescope' }), /it has no option "Telescope"[^]*Run list_options/)
+  // The page draws its list again while the choice is awaited.
+  await page.evaluate(() => setTimeout(() => {
+    document.getElementById('tool').outerHTML = '<select id="tool"><option value="a">Binoculars</option><option value="c">Camera</option></select>'
+  }, 200))
+  assert.match(await choose({ label: 'Camera' }), /^Selected option/)
+  assert.equal(await tool(), 'c')
+  await page.evaluate(() => setTimeout(() => {
+    window.confirm('Sure?')
+    setTimeout(() => document.getElementById('tool').add(new Option('Late', 'late')), 50)
+  }, 200))
+  await assert.rejects(choose({ value: 'late' }), /select_option was not sent: the page asked a question/)
+  questions = []
+  await answer.accept()
+  await page.waitForTimeout(700)
+  assert.equal(await tool(), 'c')
 })

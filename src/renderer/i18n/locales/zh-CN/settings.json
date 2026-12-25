@@ -71,6 +71,9 @@
       },
       "fontsAndCode": {
         "title": "字体和代码"
+      },
+      "notifications": {
+        "title": "通知"
       }
     },
     "providers": {
@@ -814,7 +817,8 @@
       "copyright": "版权所有 (c) 2026 JosPMSilva。",
       "licenseLineOne": "基于 Mozilla Public License 2.0 (MPL-2.0) 授权。",
       "feedback": "反馈",
-      "feedbackDescription": "在 GitHub 上报告错误或不当的 AI 回复。报告是公开的，请勿填写私人信息。",
+      "feedbackDescription": "分享想法，或报告错误或不当的 AI 回复。两者都会打开 GitHub，那里的内容是公开的，请勿填写私人信息。",
+      "shareFeedback": "分享反馈或想法",
       "reportProblem": "报告问题",
       "projectLicense": "项目许可证",
       "correspondingSource": "对应源代码",
@@ -1110,6 +1114,10 @@
       "deleteDataDescription": "每个会话中的 Cookie、网站数据、缓存文件和页面历史记录。",
       "deleteDataDone": "已删除。网站会要求你重新登录。",
       "deleteData": "删除…"
+    },
+    "notifications": {
+      "turnEndLabel": "ADDOM 完成时",
+      "turnEndDescription": "当 ADDOM 处于后台时，在一轮对话完成或因错误停止时通知你。问题和批准请求始终会通知你。"
     }
   },
   "settings": {

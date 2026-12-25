@@ -60,6 +60,32 @@ test('a form reads with its labels, groups, types and ticks', { skip }, async (t
   })
 })
 
+test('an icon button that names itself and its row keeps both names', { skip }, async (t) => {
+  await withPage(t, async (page) => {
+    await page.setContent(`<h3 id="sight">Venus at its best</h3>
+      <button id="save" aria-label="Save to calendar" aria-labelledby="save sight"><svg width="9" height="9"></svg></button>`)
+    const [button] = (await page.evaluate(buildDomInspectionSnapshot, {})).elements
+    assert.equal(normalizeBrowserElementSummary(button, 0).name, 'Save to calendar Venus at its best')
+    assert.match(JSON.stringify(await page.evaluate(buildDomAccessibilitySnapshot)), /"Save to calendar Venus at its best"/)
+  })
+})
+
+test('wait_for sees an option that appears in a closed list, and not one of a hidden list', { skip }, async (t) => {
+  await withPage(t, async (page) => {
+    await page.setContent('<select id="city"><option>Porto</option></select><select id="off" hidden><option value="Faro">Faro</option></select>')
+    const { wait_for: waitFor } = createBrowserActionHandlers({ clipText: String, constants: { ELEMENT_TIMEOUT_MS: 5000, MAX_TEXT_CHARS: 1000 },
+      ensureSessionPage: async () => ({ page }), getExistingSession: async () => ({ page }), refreshSessionTarget: async () => {} })
+    const approved = { browserActionApproval: { action: 'wait_for', targetOrigin: 'about:blank' } }
+    for (const options of [{}, approved]) {
+      await page.evaluate(() => { document.querySelector('[value=Braga]')?.remove(); setTimeout(() => document.querySelector('#city').add(new Option('Braga', 'Braga')), 300) })
+      const started = Date.now()
+      assert.match(await waitFor('', { selector: '#city option[value="Braga"]' }, options), /now visible/)
+      assert.ok(Date.now() - started < 3000)
+      await assert.rejects(waitFor('', { selector: '#off option', timeout_ms: 1000 }, options), /#off option/)
+    }
+  })
+})
+
 test('boxes that react to a click are listed, each once, with a selector that clicks them', { skip }, async (t) => {
   await withPage(t, async (page) => {
     await page.setContent(`<style>.tile, .arrow { cursor: pointer }</style>

@@ -35,7 +35,6 @@ test('enforceMoaProductionGuardrails keeps role and policy write choices with us
   assert.equal(guarded.moaPolicy.maxAgentCalls, 20)
   assert.equal(guarded.moaPolicy.maxConsecutiveNearDuplicateExplorationRounds, 8)
   assert.equal(guarded.moaPolicy.maxAgentStagedFilesPerTask, 12)
-  assert.equal(guarded.moaPolicy.maxAgentStagedFilesPerDelegation, 24)
   assert.equal(guarded.moaPolicy.agentWriteAccessEnabled, true)
   assert.equal(enforceMoaProductionGuardrails({ moaPolicy: { agentWriteAccessEnabled: false } }).moaPolicy.agentWriteAccessEnabled, false)
   assert.equal('runtimeRoleAllowedToolClasses' in guarded.moaPolicy, false)

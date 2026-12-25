@@ -22,7 +22,6 @@ export const DEFAULT_MOA_POLICY = Object.freeze({
   agentWriteAccessEnabled: true,
   agentWriteMode: 'staged',
   maxAgentStagedFilesPerTask: 12,
-  maxAgentStagedFilesPerDelegation: 24,
   maxAgentStagedBytesPerFile: 1_048_576,
   maxAgentStagedTotalBytesPerDelegation: 2_097_152,
 })
@@ -86,7 +85,6 @@ export function normalizeMoaPolicy(raw = {}, fallback = DEFAULT_MOA_POLICY) {
     agentWriteAccessEnabled: resolveAgentWriteAccess(input.agentWriteAccessEnabled, base.agentWriteAccessEnabled !== false),
     agentWriteMode,
     maxAgentStagedFilesPerTask: clampInteger(input.maxAgentStagedFilesPerTask, base.maxAgentStagedFilesPerTask, 1, 20),
-    maxAgentStagedFilesPerDelegation: clampInteger(input.maxAgentStagedFilesPerDelegation, base.maxAgentStagedFilesPerDelegation, 1, 100),
     maxAgentStagedBytesPerFile,
     maxAgentStagedTotalBytesPerDelegation: Math.max(maxAgentStagedBytesPerFile, maxAgentStagedTotalBytesPerDelegation),
   }

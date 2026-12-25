@@ -8,11 +8,12 @@ after(closeViteSsrLoader)
 const { MemoTimelineMessageTurn: Turn } = await ssrLoadRendererModule('/components/chat/TimelineTurnBlocks.jsx')
 const { initializeRendererI18n } = await ssrLoadRendererModule('/i18n/init.mjs')
 await initializeRendererI18n({ uiLocale: 'en' })
+const { LatestTurnIdContext } = await ssrLoadRendererModule('/components/chat/latest-turn-context.mjs')
 
-const render = (message, { status = 'failed', ...props } = {}) => renderToStaticMarkup(React.createElement(Turn, {
+const render = (message, { status = 'failed', latestTurnId = '', ...props } = {}) => renderToStaticMarkup(React.createElement(LatestTurnIdContext.Provider, { value: latestTurnId }, React.createElement(Turn, {
   turnId: 'turn', message: { id: 'reply', role: 'assistant', ...message },
   executionTurn: { turnId: 'turn', status, eventOrder: [], eventsById: {} }, onCompactThread() {}, ...props,
-}))
+})))
 const count = (html, text) => html.split(text).length - 1
 
 test('a failure reads with the status row, once, with its details closed', () => {
@@ -34,6 +35,16 @@ test('a failure keeps the part of the answer that arrived', () => {
 test('a full context offers its compact action on the row', () => {
   const html = render({ status: 'error', content: 'Error', contextLimitError: { limitTokens: 4096 } })
   assert.match(html, /<button [^>]*>Compact thread<\/button>/i)
+})
+
+test('a plan limit offers another account on the newest turn only', () => {
+  const limit = { status: 'error', content: 'Error', providerErrorCode: 'account_plan_limit' }
+  const html = render(limit, { onContinueInterruptedTurn() {}, latestTurnId: 'turn' })
+  assert.match(html, /Continue after it resets, or switch to another account\./)
+  assert.match(html, /data-ui="turn-switch-account"[^>]*>Switch account</)
+  assert.doesNotMatch(html, /interrupted-turn-continue/, 'no step was finished, so there is nothing to go on from')
+  assert.doesNotMatch(render(limit, { latestTurnId: 'later' }), /turn-switch-account/)
+  assert.doesNotMatch(render({ ...limit, providerErrorCode: 'key_rejected' }, { latestTurnId: 'turn' }), /turn-switch-account/)
 })
 
 test('a warning sits with the row of a finished turn', () => {

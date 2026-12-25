@@ -67,7 +67,6 @@ function enforceProductionPolicy(policy = {}) {
     agentWriteAccessEnabled: resolveAgentWriteAccess(policy.agentWriteAccessEnabled),
     agentWriteMode: 'staged',
     maxAgentStagedFilesPerTask: clampInt(policy.maxAgentStagedFilesPerTask, 12, 1, 20),
-    maxAgentStagedFilesPerDelegation: clampInt(policy.maxAgentStagedFilesPerDelegation, 24, 1, 100),
     maxAgentStagedBytesPerFile,
     maxAgentStagedTotalBytesPerDelegation: Math.max(
       maxAgentStagedBytesPerFile,

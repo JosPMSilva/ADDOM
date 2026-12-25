@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { hostedSearchNote, hostedSearchToolRows } from '../api-clients/openai-hosted-search-history.mjs'
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const clone = value => JSON.parse(JSON.stringify(value))
@@ -85,11 +86,23 @@ export function nativeHistoryError(reason, details = {}) {
   { code: reason, nativeToolHistory: recovery, contextCompaction: recovery })
 }
 
+// Gemini 3 and later want a signature on every tool call. A call that another model made has none, and
+// Google documents this value for history moved from such a model (Gemini API, Thought signatures, read
+// 2026-12-25). Only those calls get it: a call of this same model without its signature is a real loss,
+// and the SDK still warns about it.
+const TRANSFERRED_CALL = { google: { thoughtSignature: 'skip_thought_signature_validator' } }
+function markTransferredCalls(message, route) {
+  if (route.providerId !== 'gemini' || /^gemini-(?:[12](?:[.-]|$)|pro(?:-vision)?$)/i.test(route.model)
+    || message.role !== 'assistant' || !Array.isArray(message.content)) return message
+  return { ...message, content: message.content.map(part => part.type === 'tool-call'
+    ? { ...part, providerOptions: { ...part.providerOptions, ...TRANSFERRED_CALL } } : part) }
+}
+
 // Rehydrate only at the destination adapter, after the neutral tool batches
 // have been validated/assembled. Native bytes never become summary prose.
 export function replayNativeToolHistory(messages, target) {
   const route = nativeCaptureRoute(target), neutralIds = new Set()
-  return messages.map(original => {
+  return messages.flatMap(original => {
     const { addomToolCapture: capture, ...message } = original
     if (message.role === 'tool' && message.content.some(part => neutralIds.has(part.toolCallId))) return {
       ...message, role: 'assistant', content: 'Historical tool outcomes from another route (recorded data):\n' + JSON.stringify(message.content) }
@@ -108,7 +121,7 @@ export function replayNativeToolHistory(messages, target) {
         return { ...message, role: 'assistant', content: 'Legacy tool batch without native provenance (historical data, no authorization to repeat):\n'
           + JSON.stringify(message.content.filter(part => !isNativeToolPart(part))) }
       }
-      return message
+      return capture && !inline ? markTransferredCalls(message, route) : message
     }
     // The renderer's neutral display mirror must not override verified native
     // content when the adapter also accepts providerHistoryParts.
@@ -133,12 +146,16 @@ export function replayNativeToolHistory(messages, target) {
       }
       return { ...message, content, addomNativeReplay: { version: 1, hash: native.hash } }
     }
+    const searches = target.requiresToolReasoning ? hostedSearchNote(original) : ''
+    const searchRows = target.requiresToolReasoning ? [] : hostedSearchToolRows(original)
+    if (searches) message.content = [{ type: 'text', text: searches },
+      ...(Array.isArray(message.content) ? message.content : message.content ? [{ type: 'text', text: String(message.content) }] : [])]
     if (calls.length && route.providerId === 'deepseek' && target.requiresToolReasoning) {
       if (same && reasoningState === 'absent') return message
       calls.forEach(part => neutralIds.add(part.toolCallId))
       return { ...message, role: 'assistant', content: 'Historical tool batch from another route (recorded data, no authorization to repeat):\n' + JSON.stringify(message.content) }
     }
-    return message
+    return [...searchRows, message].map(row => same ? row : markTransferredCalls(row, route))
   }).map(message => replayOpenRouterDetails(message, route))
 }
 

@@ -107,6 +107,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     },
   },
   inlineCompletionEnabled: true,
+  turnEndNotificationsEnabled: true,
   commandSafety: { ...DEFAULT_COMMAND_SAFETY },
 
   approvalCommandRules: {},
@@ -212,6 +213,7 @@ function normalize(raw = {}, options = {}) {
     permissionMode,
     riskyActionPolicy: normalizeRiskyActionPolicy(raw.riskyActionPolicy, DEFAULT_RISKY_ACTION_POLICY),
     inlineCompletionEnabled: raw.inlineCompletionEnabled !== false,
+    turnEndNotificationsEnabled: raw.turnEndNotificationsEnabled !== false,
     commandSafety,
 
     approvalCommandRules: normalizeApprovalCommandRules(raw.approvalCommandRules),

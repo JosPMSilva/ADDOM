@@ -44,7 +44,7 @@ function stage(project, { file = 'app.js', content, taskId }) {
     projectFolder: workspace, taskId, roleId: `role-${taskId}`, role: 'Implementer',
     delegationId: 'delegation-read', turnId: 'turn-read', threadId: 'thread-read', stepId: `step-${taskId}`,
     toolInput: { path: file, content },
-    policy: { maxAgentStagedBytesPerFile: 4096, maxAgentStagedFilesPerTask: 4, maxAgentStagedFilesPerDelegation: 8, maxAgentStagedTotalBytesPerDelegation: 16384 },
+    policy: { maxAgentStagedBytesPerFile: 4096, maxAgentStagedFilesPerTask: 4, maxAgentStagedTotalBytesPerDelegation: 16384 },
     runtime: { sourceProjectFolder: project, agentWorkspace: { id: `ws-${taskId}`, mode: 'local_worktree' } },
     emit: () => {},
   })

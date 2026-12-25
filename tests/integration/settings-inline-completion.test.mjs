@@ -8,6 +8,7 @@ const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-settings-inlin
 process.env.ADDOM_USER_DATA_PATH = userDataPath
 
 const { getSettings, setSettingsPatch } = await import('../../src/main/settings.mjs')
+const { sanitizeNormalSettingsPatch } = await import('../../src/main/ipc-handlers/settings.mjs')
 
 test.after(() => {
   try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
@@ -24,4 +25,12 @@ test('settings:set persists inline completion toggle', async () => {
 
   const enabled = await setSettingsPatch({ inlineCompletionEnabled: true })
   assert.equal(enabled.inlineCompletionEnabled, true)
+})
+
+test('the notification for a finished turn is on by default, and the window can switch it off', async () => {
+  assert.equal(getSettings().turnEndNotificationsEnabled, true)
+  const { patch, rejectedKeys } = sanitizeNormalSettingsPatch({ turnEndNotificationsEnabled: false })
+  assert.deepEqual(rejectedKeys, [])
+  await setSettingsPatch(patch)
+  assert.equal(getSettings().turnEndNotificationsEnabled, false)
 })

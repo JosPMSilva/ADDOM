@@ -48,7 +48,6 @@ function createPolicy(overrides = {}) {
   return {
     maxAgentStagedBytesPerFile: 1024,
     maxAgentStagedFilesPerTask: 2,
-    maxAgentStagedFilesPerDelegation: 4,
     maxAgentStagedTotalBytesPerDelegation: 4096,
     ...overrides,
   }

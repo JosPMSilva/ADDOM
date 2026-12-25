@@ -199,6 +199,7 @@
       "planCopyBehind": "Ta wersja nie jest zapisana w kopii w projekcie.",
       "changeCount": "{count, plural, one {# zmiana} few {# zmiany} many {# zmian} other {# zmian}}",
       "undoLastChange": "Cofnij ostatnią zmianę",
+      "removeChange": "Usuń zmianę",
       "submitChanges": "Prześlij zmiany",
       "pendingChanges": "Oczekujące zmiany planu",
       "removeChange": "Usuń zmianę"
@@ -2707,6 +2708,7 @@
       "actionFailed": "Akcja nie powiodła się"
     },
     "header": {
+      "filesKept": "Pliki zmienione w tej turze zostały zachowane.",
       "title": "Strumień wykonania",
       "show": "Pokaż szczegóły wykonania",
       "hide": "Ukryj szczegóły wykonania",
@@ -3375,6 +3377,7 @@
       "agentCutOff": "{count, plural, one {# agent przerwany} few {# agenty przerwane} many {# agentów przerwanych} other {# agenta przerwanego}}",
       "agentFailed": "{count, plural, one {# agent nie powiódł się} few {# agenty nie powiodły się} many {# agentów nie powiodło się} other {# agenta nie powiodło się}}",
       "commandFailed": "{count, plural, one {# polecenie nie powiodło się} few {# polecenia nie powiodły się} many {# poleceń nie powiodło się} other {# polecenia nie powiodło się}}",
+      "pagesFailed": "{count, plural, one {# strona nieotwarta} few {# strony nieotwarte} many {# stron nieotwartych} other {# strony nieotwartej}}",
       "subagents": "{count, plural, one {# subagent} few {# subagenty} many {# subagentów} other {# subagenta}}"
     },
     "actions": {
@@ -3435,6 +3438,7 @@
       "loadNone": "Następna odpowiedź: brak plików instrukcji",
       "loadOne": "Następna odpowiedź: 1 plik, tokeny: {{tokens}}",
       "loadOther": "Następna odpowiedź: pliki: {{count}}, tokeny: {{tokens}}",
+      "loadIncludes": "Z wierszami, które ADDOM dodaje wokół plików dla modelu.",
       "loadShare": "{{share}}% miejsca przed kompaktowaniem",
       "loadWarn": "ostrzeżenie przy {{warn}}%",
       "order": {
@@ -3654,7 +3658,10 @@
       "description": "Asystent poprosił o więcej agentów niż Twój próg potwierdzenia wynoszący {{limit}}.",
       "stopTurn": "Zatrzymaj turę",
       "limit": "Ogranicz do {{count}}",
-      "launch": "Uruchom {{count}}"
+      "launch": "Uruchom {{count}}",
+      "canChangeFiles": "Może zmieniać pliki",
+      "readsOnly": "Tylko odczyt",
+      "withoutAgents": "Kontynuuj bez agentów"
     }
   },
   "agentNavigator": {
@@ -3710,7 +3717,7 @@
     "openFull": "Otwórz w pełnym widoku",
     "openInPanel": "Pokaż w panelu bocznym",
     "rootLabel": "Wątek",
-    "parentLabel": "Nadrzędny",
+    "assistantLabel": "Asystent",
     "regionLabel": "Rozmowa agenta",
     "loading": "Wczytywanie zapisu…",
     "empty": "Nie zapisano jeszcze żadnego zapisu.",
@@ -3815,7 +3822,8 @@
     "repeatedToolFailure": "To samo działanie ciągle się nie udawało, więc tura została zatrzymana. Sprawdź szczegóły i ponów próbę.",
     "providerFailure": "Model nie mógł ukończyć tej tury. Sprawdź szczegóły i ponów próbę.",
     "providerBilling": "Na koncie dostawcy brakuje środków na to żądanie. Doładuj konto u dostawcy albo wybierz innego dostawcę lub model, a potem wyślij ponownie.",
-    "accountPlanLimit": "Konto OpenAI osiągnęło limit wykorzystania planu. Spróbuj ponownie po odnowieniu limitu.",
+    "accountPlanLimit": "Konto OpenAI osiągnęło limit wykorzystania planu. Kontynuuj po odnowieniu limitu lub przełącz się na inne konto.",
+    "switchAccount": "Przełącz konto",
     "accountPlanLimitReset": "Informacje dostawcy o odnowieniu limitu: {{reset}}",
     "openrouterClassifierRoute": "Ten model OpenRouter to klasyfikator bezpieczeństwa, a nie model czatu. Wybierz inny model i wyślij ponownie.",
     "openrouterNoTextOutput": "Ten model OpenRouter nie zwraca odpowiedzi w postaci zwykłego tekstu, więc nie może obsługiwać tur czatu. Wybierz inny model i wyślij ponownie.",

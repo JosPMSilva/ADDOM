@@ -1254,3 +1254,20 @@ test('ChatPanelTimelineArea hides stale token-only reasoning placeholders from t
   assert.doesNotMatch(html, /reasoning tokens: 82/)
   assert.match(html, /Final answer after hidden reasoning\./)
 })
+
+test('a turn stopped by the provider after some steps can go on from them', () => {
+  const render = (providerErrorCode) => {
+    const mapped = mapTimelineFromPersistedEvents([
+      { eventId: 1, turnId: 'work', kind: 'turn_started', createdAt: 1000, meta: {} },
+      { eventId: 2, turnId: 'work', kind: 'user_message', createdAt: 1010, content: 'Read the notes' },
+      { eventId: 3, turnId: 'work', kind: 'tool_result', createdAt: 1030, content: 'Notes', meta: { stepId: 'read', toolName: 'read_file', toolInput: { path: 'notes.md' } } },
+      { eventId: 4, turnId: 'work', kind: 'chat_error', createdAt: 2000, content: 'Stopped', meta: { providerErrorCode } },
+    ])
+    return renderToStaticMarkup(React.createElement(ChatPanelTimelineArea, baseProps({
+      timelineBlocks: buildTimelineBlocks(mapped.timeline), liveExecutionTurns: mapped.liveExecution.turnsById,
+      visibleTimelineLength: mapped.timeline.length, onRetryMessage: () => {}, onContinueInterruptedTurn: () => {},
+    })))
+  }
+  for (const code of ['account_plan_limit', 'connection_closed', 'provider_down']) assert.match(render(code), /Continue in composer</, code)
+  assert.doesNotMatch(render('key_rejected'), /Continue in composer</)
+})

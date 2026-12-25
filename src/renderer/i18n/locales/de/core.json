@@ -199,6 +199,7 @@
       "planCopyBehind": "Diese Revision ist nicht in der Projektkopie gespeichert.",
       "changeCount": "{count, plural, one {# Änderung} other {# Änderungen}}",
       "undoLastChange": "Letzte Änderung rückgängig machen",
+      "removeChange": "Änderung entfernen",
       "submitChanges": "Änderungen senden",
       "pendingChanges": "Ausstehende Planänderungen",
       "removeChange": "Änderung entfernen"
@@ -2707,6 +2708,7 @@
       "actionFailed": "Aktion fehlgeschlagen"
     },
     "header": {
+      "filesKept": "Die in diesem Durchlauf geänderten Dateien bleiben erhalten.",
       "title": "Ausführungsstrom",
       "show": "Ausführungsdetails anzeigen",
       "hide": "Ausführungsdetails ausblenden",
@@ -3375,6 +3377,7 @@
       "agentCutOff": "{count, plural, one {# Agent abgebrochen} other {# Agenten abgebrochen}}",
       "agentFailed": "{count, plural, one {# Agent fehlgeschlagen} other {# Agenten fehlgeschlagen}}",
       "commandFailed": "{count, plural, one {# Befehl fehlgeschlagen} other {# Befehle fehlgeschlagen}}",
+      "pagesFailed": "{count, plural, one {# Seite nicht geöffnet} other {# Seiten nicht geöffnet}}",
       "subagents": "{count, plural, one {# Subagent} other {# Subagenten}}"
     },
     "actions": {
@@ -3435,6 +3438,7 @@
       "loadNone": "Nächste Antwort: keine Anweisungsdateien",
       "loadOne": "Nächste Antwort: 1 Datei, {{tokens}} Tokens",
       "loadOther": "Nächste Antwort: {{count}} Dateien, {{tokens}} Tokens",
+      "loadIncludes": "Mit den Zeilen, die ADDOM für das Modell um die Dateien ergänzt.",
       "loadShare": "{{share}} % des Platzes vor der Komprimierung",
       "loadWarn": "Warnung ab {{warn}} %",
       "order": {
@@ -3654,7 +3658,10 @@
       "description": "Der Assistent hat mehr Agenten angefordert als deine Bestätigungsgrenze von {{limit}} Agenten.",
       "stopTurn": "Durchlauf stoppen",
       "limit": "Auf {{count}} begrenzen",
-      "launch": "{{count}} starten"
+      "launch": "{{count}} starten",
+      "canChangeFiles": "Kann Dateien ändern",
+      "readsOnly": "Liest nur",
+      "withoutAgents": "Ohne Agenten fortfahren"
     }
   },
   "agentNavigator": {
@@ -3710,7 +3717,7 @@
     "openFull": "In voller Ansicht öffnen",
     "openInPanel": "Im Seitenpanel anzeigen",
     "rootLabel": "Gespräch",
-    "parentLabel": "Übergeordneter Agent",
+    "assistantLabel": "Assistent",
     "regionLabel": "Agentenkonversation",
     "loading": "Transkript wird geladen…",
     "empty": "Noch kein Transkript aufgezeichnet.",
@@ -3815,7 +3822,8 @@
     "repeatedToolFailure": "Dieselbe Aktion schlug wiederholt fehl, daher wurde dieser Durchlauf gestoppt. Prüfe die Details und versuche es erneut.",
     "providerFailure": "Das Modell konnte diesen Durchlauf nicht abschließen. Prüfe die Details und versuche es erneut.",
     "providerBilling": "Das Anbieterkonto hat für diese Anfrage kein Guthaben mehr. Laden Sie beim Anbieter Guthaben auf oder wählen Sie einen anderen Anbieter oder ein anderes Modell und senden Sie dann erneut.",
-    "accountPlanLimit": "Das OpenAI-Konto hat das Nutzungslimit seines Tarifs erreicht. Versuche es erneut, nachdem das Limit zurückgesetzt wurde.",
+    "accountPlanLimit": "Das OpenAI-Konto hat das Nutzungslimit seines Tarifs erreicht. Fahre fort, nachdem das Limit zurückgesetzt wurde, oder wechsle zu einem anderen Konto.",
+    "switchAccount": "Konto wechseln",
     "accountPlanLimitReset": "Informationen des Anbieters zur Zurücksetzung: {{reset}}",
     "openrouterClassifierRoute": "Dieses OpenRouter-Modell ist ein Sicherheitsklassifikator, kein Chatmodell. Wähle ein anderes Modell und sende erneut.",
     "openrouterNoTextOutput": "Dieses OpenRouter-Modell gibt keine reinen Textantworten zurück und kann daher keine Chat-Turns ausführen. Wähle ein anderes Modell und sende erneut.",

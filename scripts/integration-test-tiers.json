@@ -356,6 +356,7 @@
     "tests/integration/execution-operation-labels.test.mjs",
     "tests/integration/execution-stream-density.test.mjs",
     "tests/integration/fanout-confirmation.test.mjs",
+    "tests/integration/feedback-links.test.mjs",
     "tests/integration/fetch-turn-approval-grants.test.mjs",
     "tests/integration/file-access-turn-state.test.mjs",
     "tests/integration/file-atomic-save.test.mjs",
@@ -506,6 +507,7 @@
     "tests/integration/openai-hosted-tools-runtime.test.mjs",
     "tests/integration/openai-mcp-config.test.mjs",
     "tests/integration/openai-mcp-runtime.test.mjs",
+    "tests/integration/openai-hosted-search-history.test.mjs",
     "tests/integration/openai-model-runtime-support-matrix.test.mjs",
     "tests/integration/openai-plan-bridge-provider-refresh.test.mjs",
     "tests/integration/openai-plan-native-replay.test.mjs",
@@ -929,6 +931,8 @@
     "tests/integration/browser-click-place.test.mjs",
     "tests/integration/browser-pdf-form.test.mjs",
     "tests/integration/browser-fill-form.test.mjs",
+    "tests/integration/browser-input-waits.test.mjs",
+    "tests/integration/browser-local-recovery.test.mjs",
     "tests/integration/browser-pdf-typing.test.mjs",
     "tests/integration/browser-press-action.test.mjs",
     "tests/integration/browser-preview-bridge.test.mjs",
@@ -1522,6 +1526,7 @@
     "tests/integration/workspace-thread-route.test.mjs",
     "tests/integration/workspace-thread-text-search.test.mjs",
     "tests/integration/workspace-thread-title-sanitize.test.mjs",
-    "tests/integration/write-conflict-card-hydration-ui.test.mjs"
+    "tests/integration/write-conflict-card-hydration-ui.test.mjs",
+    "tests/integration/write-conflict-settled.test.mjs"
   ]
 }

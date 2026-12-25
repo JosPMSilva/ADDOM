@@ -71,6 +71,9 @@
       },
       "fontsAndCode": {
         "title": "フォントとコード"
+      },
+      "notifications": {
+        "title": "通知"
       }
     },
     "providers": {
@@ -814,7 +817,8 @@
       "copyright": "著作権 (c) 2026 JosPMSilva。",
       "licenseLineOne": "Mozilla Public License 2.0 (MPL-2.0) の下で提供されています。",
       "feedback": "フィードバック",
-      "feedbackDescription": "バグや不適切な AI の返信を GitHub で報告できます。報告は公開されるため、個人情報は書かないでください。",
+      "feedbackDescription": "アイデアを送ったり、バグや不適切な AI の返信を報告したりできます。どちらも GitHub が開きます。投稿は公開されるため、個人情報は書かないでください。",
+      "shareFeedback": "感想やアイデアを送る",
       "reportProblem": "問題を報告",
       "projectLicense": "プロジェクトのライセンス",
       "correspondingSource": "対応するソースコード",
@@ -1110,6 +1114,10 @@
       "deleteDataDescription": "すべてのスレッドの Cookie、サイトデータ、キャッシュされたファイル、ページ履歴。",
       "deleteDataDone": "削除しました。サイトで再度サインインを求められます。",
       "deleteData": "削除…"
+    },
+    "notifications": {
+      "turnEndLabel": "ADDOM の作業が完了したとき",
+      "turnEndDescription": "ADDOM がバックグラウンドにある間に、ターンが完了したときやエラーで停止したときに知らせます。質問と承認は常に通知されます。"
     }
   },
   "settings": {

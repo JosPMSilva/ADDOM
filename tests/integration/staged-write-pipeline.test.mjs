@@ -50,7 +50,6 @@ function createPolicy(overrides = {}) {
   return {
     maxAgentStagedBytesPerFile: 1024,
     maxAgentStagedFilesPerTask: 2,
-    maxAgentStagedFilesPerDelegation: 4,
     maxAgentStagedTotalBytesPerDelegation: 4096,
     ...overrides,
   }
@@ -616,7 +615,7 @@ test('a staged move chain applies as the project sees it: delete, created file, 
     const runtime = { sourceProjectFolder: sourceProject, agentWorkspace: { id: 'workspace_chain', mode: 'local_overlay' } }
     const staged = []
     const common = { projectFolder: isolatedProject, taskId: 'task-chain', roleId: 'role-chain', role: 'Code Agent',
-      delegationId: 'delegation-chain', turnId: 'turn-chain', threadId: 'thread-chain', stepId: 'step-chain', policy: createPolicy({ maxAgentStagedFilesPerTask: 20, maxAgentStagedFilesPerDelegation: 20 }), runtime,
+      delegationId: 'delegation-chain', turnId: 'turn-chain', threadId: 'thread-chain', stepId: 'step-chain', policy: createPolicy({ maxAgentStagedFilesPerTask: 20 }), runtime,
       emit: (name, payload) => { if (name === 'moa:agent-file-staged') staged.push(payload.stagedChange || payload) } }
     const patch = (...lines) => stageAgentPatch({ ...common, toolInput: { patch: ['*** Begin Patch', ...lines, '*** End Patch'].join('\n') } })
 
@@ -677,7 +676,7 @@ test('re-editing a helper\'s own staged file updates fileRevisionContext and doe
     recordFileInspection(context, path.join(isolatedProject, 'c.js'), Buffer.from('export const c = 1\n', 'utf8'))
     const runtime = { sourceProjectFolder: sourceProject, agentWorkspace: { id: 'ws_reedit', mode: 'local_overlay' } }
     const changes = []
-    const policy = createPolicy({ maxAgentStagedFilesPerTask: 2, maxAgentStagedFilesPerDelegation: 2, maxAgentStagedTotalBytesPerDelegation: 120 })
+    const policy = createPolicy({ maxAgentStagedFilesPerTask: 2, maxAgentStagedTotalBytesPerDelegation: 120 })
     const call = (name, input) => executeAgentToolCall({
       roleCanWriteFiles: true, projectFolder: isolatedProject, taskId: 'reedit-task',
       toolCall: { name, input }, runtime, policy, fileRevisionContext: context, agentStagedChanges: changes,
@@ -705,6 +704,11 @@ test('re-editing a helper\'s own staged file updates fileRevisionContext and doe
     const fifth = await call('edit_file', { path: 'c.js', old_text: 'c = 1', new_text: 'c = 2' })
     assert.equal(fifth.isToolError, true)
     assert.match(fifth.errorMessage, /maxAgentStagedFilesPerTask/i)
+    // The count is each agent's own: another agent of the same request still stages its file.
+    const other = await executeAgentToolCall({ roleCanWriteFiles: true, projectFolder: isolatedProject, taskId: 'other-task',
+      toolCall: { name: 'edit_file', input: { path: 'c.js', old_text: 'c = 1', new_text: 'c = 2' } },
+      runtime, policy, fileRevisionContext: context, agentStagedChanges: [] })
+    assert.equal(other.isToolError, false, other.errorMessage)
 
     // Applying the latest revision of a.js alone applies all 3 edits cleanly.
     await applyArtifactRevision(sourceProject, { revision_id: changes.at(-1).revisionId })
@@ -733,7 +737,7 @@ test('stageAgentPatch stages multi-file patches atomically and refuses partial c
     // extra.ts intentionally not inspected yet.
     const runtime = { sourceProjectFolder: sourceProject, agentWorkspace: { id: 'ws_multi', mode: 'local_overlay' } }
     const changes = []
-    const policy = createPolicy({ maxAgentStagedFilesPerTask: 2, maxAgentStagedFilesPerDelegation: 4 })
+    const policy = createPolicy({ maxAgentStagedFilesPerTask: 2 })
     const call = (name, input) => executeAgentToolCall({
       roleCanWriteFiles: true, projectFolder: isolatedProject, taskId: 'multi-task',
       toolCall: { name, input }, runtime, policy, fileRevisionContext: context, agentStagedChanges: changes,

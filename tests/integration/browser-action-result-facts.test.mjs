@@ -16,7 +16,7 @@ function fixture({ action = 'click', name = 'Alternate edition', role = 'link', 
   let actions = 0, metadataReads = 0
   const interact = async () => { actions++; doc.location.href = 'https://example.com/alternate-edition'; doc.title = 'Alternate edition product' }
   const element = { node, evaluate: async (fn, arg) => run(fn, node, arg?.node || arg), dispose: async () => {},
-    click: interact, fill: interact, selectOption: interact }
+    ownerFrame: async () => null, click: interact, fill: interact, selectOption: interact }
   const root = { ownerDocument: doc }
   doc.documentElement = root
   const facts = () => ({ text: 'Product', overlays: [], viewport: { width: 1000, height: 800 },
@@ -29,7 +29,7 @@ function fixture({ action = 'click', name = 'Alternate edition', role = 'link', 
     evaluateHandle: async (fn, arg) => { run(fn, arg); return handle },
     evaluate: async (fn, arg) => { metadataReads++; if (unavailable) throw new Error('Metadata unavailable'); return run(fn, arg) },
     screenshot: async () => { if (changeDuringCapture) doc.title = 'Changed during capture'; return Buffer.from('image') },
-    click: interact, fill: interact, selectOption: interact }
+    waitForFunction: async () => ({ jsonValue: async () => 'ready' }), click: interact, fill: interact }
   const session = { page }
   const handlers = createBrowserActionHandlers({ clipText: String,
     constants: { ELEMENT_TIMEOUT_MS: 50, VIEWPORT_WIDTH: 1000, VIEWPORT_HEIGHT: 800, SCREENSHOT_JPEG_QUALITY: 80 },

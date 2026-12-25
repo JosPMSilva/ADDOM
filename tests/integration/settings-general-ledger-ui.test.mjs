@@ -84,6 +84,7 @@ test('dense settings surfaces keep consistent vertical breathing room', () => {
   assert.match(aboutHtml, /data-ui="settings-about"/)
   assert.match(aboutHtml, /data-ui="settings-row" class="[^"]*py-3/)
   assert.match(aboutHtml, /Mozilla Public License 2\.0 \(MPL-2\.0\)/)
+  assert.match(aboutHtml, />Share feedback or ideas<\/button>/)
   assert.match(aboutHtml, />Report a problem<\/button>/)
   assert.match(aboutHtml, />Project license<\/button>/)
   assert.match(aboutHtml, />Corresponding source<\/button>/)

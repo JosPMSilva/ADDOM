@@ -71,6 +71,9 @@
       },
       "fontsAndCode": {
         "title": "Czcionki i kod"
+      },
+      "notifications": {
+        "title": "Powiadomienia"
       }
     },
     "providers": {
@@ -814,7 +817,8 @@
       "copyright": "Prawa autorskie (c) 2026 JosPMSilva.",
       "licenseLineOne": "Licencjonowane na warunkach Mozilla Public License 2.0 (MPL-2.0).",
       "feedback": "Opinie",
-      "feedbackDescription": "Zgłoś błąd lub nieodpowiednią odpowiedź AI w serwisie GitHub. Zgłoszenia są publiczne, więc nie podawaj prywatnych danych.",
+      "feedbackDescription": "Podziel się pomysłem albo zgłoś błąd lub nieodpowiednią odpowiedź AI. Oba przyciski otwierają GitHub, gdzie wpisy są publiczne, więc nie podawaj prywatnych danych.",
+      "shareFeedback": "Podziel się opinią lub pomysłem",
       "reportProblem": "Zgłoś problem",
       "projectLicense": "Licencja projektu",
       "correspondingSource": "Odpowiadający kod źródłowy",
@@ -1110,6 +1114,10 @@
       "deleteDataDescription": "Pliki cookie, dane witryn, pliki w pamięci podręcznej i historia stron, we wszystkich wątkach.",
       "deleteDataDone": "Usunięto. Witryny poproszą o ponowne zalogowanie.",
       "deleteData": "Usuń…"
+    },
+    "notifications": {
+      "turnEndLabel": "Gdy ADDOM zakończy pracę",
+      "turnEndDescription": "Informuje, gdy tura się zakończy lub zatrzyma z powodu błędu, kiedy ADDOM działa w tle. O pytaniach i prośbach o zgodę powiadamiamy zawsze."
     }
   },
   "settings": {

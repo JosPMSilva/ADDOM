@@ -199,6 +199,7 @@
       "planCopyBehind": "このリビジョンはプロジェクト内のコピーに保存されていません。",
       "changeCount": "{count, plural, one {# 件の変更} other {# 件の変更}}",
       "undoLastChange": "直前の変更を取り消す",
+      "removeChange": "変更を削除",
       "submitChanges": "変更を送信",
       "pendingChanges": "未送信の計画変更",
       "removeChange": "変更を削除"
@@ -2707,6 +2708,7 @@
       "actionFailed": "アクションが失敗しました"
     },
     "header": {
+      "filesKept": "このターンで変更されたファイルは保持されています。",
       "title": "実行ストリーム",
       "show": "実行の詳細を表示",
       "hide": "実行の詳細を非表示",
@@ -3375,6 +3377,7 @@
       "agentCutOff": "{count, plural, other {# 個のエージェントを打ち切り}}",
       "agentFailed": "{count, plural, other {# 個のエージェントが失敗}}",
       "commandFailed": "{count, plural, other {# 件のコマンドが失敗}}",
+      "pagesFailed": "{count, plural, other {# ページを開けず}}",
       "subagents": "{count, plural, other {# サブエージェント}}"
     },
     "actions": {
@@ -3435,6 +3438,7 @@
       "loadNone": "次の返信：指示ファイルなし",
       "loadOne": "次の返信：1 ファイル、{{tokens}} トークン",
       "loadOther": "次の返信：{{count}} ファイル、{{tokens}} トークン",
+      "loadIncludes": "ADDOM がモデル向けにファイルの前後へ加える行を含みます。",
       "loadShare": "圧縮までの余裕の {{share}}%",
       "loadWarn": "{{warn}}% で警告",
       "order": {
@@ -3654,7 +3658,10 @@
       "description": "アシスタントが、確認を必要とする上限の {{limit}} 個を超えるエージェントを要求しました。",
       "stopTurn": "ターンを停止",
       "limit": "{{count}} 個に制限",
-      "launch": "{{count}} 個を起動"
+      "launch": "{{count}} 個を起動",
+      "canChangeFiles": "ファイルを変更可能",
+      "readsOnly": "読み取りのみ",
+      "withoutAgents": "エージェントなしで続行"
     }
   },
   "agentNavigator": {
@@ -3710,7 +3717,7 @@
     "openFull": "全体表示で開く",
     "openInPanel": "サイドパネルに表示",
     "rootLabel": "スレッド",
-    "parentLabel": "親",
+    "assistantLabel": "アシスタント",
     "regionLabel": "エージェントの会話",
     "loading": "トランスクリプトを読み込み中…",
     "empty": "トランスクリプトはまだ記録されていません。",
@@ -3815,7 +3822,8 @@
     "repeatedToolFailure": "同じ操作が繰り返し失敗したため、このターンは停止しました。詳細を確認し、再試行してください。",
     "providerFailure": "モデルはこのターンを完了できませんでした。詳細を確認し、再試行してください。",
     "providerBilling": "このリクエストに使えるプロバイダーアカウントのクレジットが残っていません。プロバイダーでクレジットを追加するか、別のプロバイダーまたはモデルを選んでから、もう一度送信してください。",
-    "accountPlanLimit": "OpenAI アカウントがプランの利用上限に達しました。上限がリセットされた後に再試行してください。",
+    "accountPlanLimit": "OpenAI アカウントがプランの利用上限に達しました。上限がリセットされた後に続行するか、別のアカウントに切り替えてください。",
+    "switchAccount": "アカウントを切り替え",
     "accountPlanLimitReset": "プロバイダーからのリセット情報: {{reset}}",
     "openrouterClassifierRoute": "この OpenRouter モデルは安全性分類器で、チャットモデルではありません。別のモデルを選んでから、もう一度送信してください。",
     "openrouterNoTextOutput": "この OpenRouter モデルはプレーンテキストの応答を返さないため、チャットのターンを実行できません。別のモデルを選んでから、もう一度送信してください。",

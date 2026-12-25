@@ -177,13 +177,18 @@ export function getTurnBaselineContent(project, filePath, turnId) {
 }
 
 /**
- * Retrieve the current latest revision id for a given file.
- * Returns the revision id string, or '' if no revision exists.
+ * Retrieve the id of the latest revision of a file that was on disk. An agent's change waiting to
+ * be applied never was, and `recordWrite()` checks a write against the disk version too.
+ * Returns the revision id string, or '' if no such revision exists.
  * Callers should capture this *before* tool execution and later pass it
  * as `expectedBaseRevId` to `recordWrite()` to enable conflict detection.
  */
 export function getBaseRevisionId(project, filePath) {
-  const latest = getLatestRevision(project, filePath)
+  const latest = getDb().prepare(`
+    SELECT id FROM artifacts
+    WHERE project = ? AND file_path = ? AND source != 'ai_suggestion'
+    ORDER BY rev DESC LIMIT 1
+  `).get(normalizeProjectKey(project), normalisePath(filePath))
   return String(latest?.id || '')
 }
 

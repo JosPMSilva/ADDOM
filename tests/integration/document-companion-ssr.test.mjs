@@ -190,3 +190,17 @@ test('a document fades out under the toolbar and steps card once it scrolls', ()
   // First inside the scroller; the shared CSS rule shows it only after the first few pixels of scroll.
   assert.match(html, /overflow-auto px-5 py-5"[^>]*><div aria-hidden="true" class="pointer-events-none sticky h-0 z-\[1\] -top-5 -mx-5"><div class="[^"]*from-surface to-transparent" data-scroll-top-fade=""/)
 })
+
+test('changes waiting to be submitted are listed with the words they are about, each removable', async () => {
+  const { default: PlanPendingChanges } = await ssrLoadRendererModule('/components/chat/PlanPendingChanges.jsx')
+  const changes = [
+    { id: 'a', blockText: 'Match against the sky now.', instruction: 'Name a landmark first.' },
+    { id: 'b', blockText: '', instruction: 'Keep it on one page.' },
+  ]
+  const html = renderToStaticMarkup(React.createElement(PlanPendingChanges, { changes, onRemove: () => {} }))
+  assert.match(html, /Match against the sky now\.<\/p><p[^>]*>Name a landmark first\./)
+  assert.match(html, /Keep it on one page\./)
+  assert.equal(html.match(/aria-label="Remove change"/g).length, 2)
+  assert.doesNotMatch(html, / disabled=""/)
+  assert.equal(renderToStaticMarkup(React.createElement(PlanPendingChanges, { changes: [] })), '')
+})

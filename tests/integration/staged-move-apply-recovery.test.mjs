@@ -19,7 +19,7 @@ try {
   importError = error
 }
 
-const policy = { maxAgentStagedBytesPerFile: 1024, maxAgentStagedFilesPerTask: 2, maxAgentStagedFilesPerDelegation: 4, maxAgentStagedTotalBytesPerDelegation: 4096 }
+const policy = { maxAgentStagedBytesPerFile: 1024, maxAgentStagedFilesPerTask: 2, maxAgentStagedTotalBytesPerDelegation: 4096 }
 
 test.after(() => {
   try { closeDb() } catch { /* best-effort cleanup */ }

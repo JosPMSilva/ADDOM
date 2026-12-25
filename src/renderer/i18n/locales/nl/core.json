@@ -199,6 +199,7 @@
       "planCopyBehind": "Deze revisie is niet opgeslagen in de projectkopie.",
       "changeCount": "{count, plural, one {# wijziging} other {# wijzigingen}}",
       "undoLastChange": "Laatste wijziging ongedaan maken",
+      "removeChange": "Wijziging verwijderen",
       "submitChanges": "Wijzigingen indienen",
       "pendingChanges": "Wachtende planwijzigingen",
       "removeChange": "Wijziging verwijderen"
@@ -2707,6 +2708,7 @@
       "actionFailed": "Actie mislukt"
     },
     "header": {
+      "filesKept": "De bestanden die in deze beurt zijn gewijzigd, blijven behouden.",
       "title": "Uitvoeringsstroom",
       "show": "Uitvoeringsdetails tonen",
       "hide": "Uitvoeringsdetails verbergen",
@@ -3375,6 +3377,7 @@
       "agentCutOff": "{count, plural, one {# agent afgebroken} other {# agenten afgebroken}}",
       "agentFailed": "{count, plural, one {# agent mislukt} other {# agenten mislukt}}",
       "commandFailed": "{count, plural, one {# opdracht mislukt} other {# opdrachten mislukt}}",
+      "pagesFailed": "{count, plural, one {# pagina niet geopend} other {# pagina’s niet geopend}}",
       "subagents": "{count, plural, one {# subagent} other {# subagenten}}"
     },
     "actions": {
@@ -3435,6 +3438,7 @@
       "loadNone": "Volgend antwoord: geen instructiebestanden",
       "loadOne": "Volgend antwoord: 1 bestand, {{tokens}} tokens",
       "loadOther": "Volgend antwoord: {{count}} bestanden, {{tokens}} tokens",
+      "loadIncludes": "Met de regels die ADDOM voor het model rond de bestanden toevoegt.",
       "loadShare": "{{share}}% van de ruimte vóór comprimeren",
       "loadWarn": "waarschuwt bij {{warn}}%",
       "order": {
@@ -3654,7 +3658,10 @@
       "description": "De assistent heeft meer agenten aangevraagd dan je bevestigingslimiet van {{limit}} agenten.",
       "stopTurn": "Beurt stoppen",
       "limit": "Beperken tot {{count}}",
-      "launch": "{{count}} starten"
+      "launch": "{{count}} starten",
+      "canChangeFiles": "Kan bestanden wijzigen",
+      "readsOnly": "Alleen lezen",
+      "withoutAgents": "Doorgaan zonder agenten"
     }
   },
   "agentNavigator": {
@@ -3710,7 +3717,7 @@
     "openFull": "Openen in volledige weergave",
     "openInPanel": "In zijpaneel tonen",
     "rootLabel": "Gesprek",
-    "parentLabel": "Bovenliggend",
+    "assistantLabel": "Assistent",
     "regionLabel": "Agentgesprek",
     "loading": "Transcript laden…",
     "empty": "Nog geen transcript vastgelegd.",
@@ -3815,7 +3822,8 @@
     "repeatedToolFailure": "Dezelfde actie bleef mislukken, dus deze beurt is gestopt. Bekijk de details en probeer het opnieuw.",
     "providerFailure": "Het model kon deze beurt niet afronden. Bekijk de details en probeer het opnieuw.",
     "providerBilling": "Het providertegoed is op voor dit verzoek. Vul tegoed aan bij de aanbieder of kies een andere aanbieder of een ander model en verstuur opnieuw.",
-    "accountPlanLimit": "Het OpenAI-account heeft de gebruikslimiet van het abonnement bereikt. Probeer het opnieuw nadat de limiet is hersteld.",
+    "accountPlanLimit": "Het OpenAI-account heeft de gebruikslimiet van het abonnement bereikt. Ga verder nadat de limiet is hersteld, of schakel over naar een ander account.",
+    "switchAccount": "Ander account gebruiken",
     "accountPlanLimitReset": "Informatie van de aanbieder over het herstel: {{reset}}",
     "openrouterClassifierRoute": "Dit OpenRouter-model is een veiligheidsclassificator, geen chatmodel. Kies een ander model en verstuur opnieuw.",
     "openrouterNoTextOutput": "Dit OpenRouter-model geeft geen platte tekst terug en kan dus geen chatbeurten uitvoeren. Kies een ander model en verstuur opnieuw.",

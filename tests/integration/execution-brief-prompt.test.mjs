@@ -567,3 +567,9 @@ test('buildExecutionBriefPrompt never transfers a cursor from a still-open user-
   assert.doesNotMatch(prompt, /Prefer reusing term_new/)
   assert.doesNotMatch(prompt, /sinceSequence=31/)
 })
+
+test('the brief says OpenAI web search is built in, so the model does not look for it', () => {
+  const brief = tool => buildExecutionBriefPrompt({ toolSurfaceKind: 'addom_native', activeTools: { read_file: {}, web_search: tool } })
+  assert.match(brief({ type: 'provider', id: 'openai.web_search' }), /Enabled tools: [^\n]*web_search \(your built-in web search[^\n]*never through tool_search or call_tool\)/)
+  assert.doesNotMatch(brief({ description: 'A tool ADDOM runs.' }), /built-in web search/)
+})

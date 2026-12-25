@@ -15,15 +15,19 @@ test('fanout confirm view-model exposes only count-based admission choices', () 
     requestId: 'req-1',
     requestedCount: 12,
     threshold: 5,
+    agents: [{ label: ' Read the docs ', providerId: 'openai', model: 'gpt-6-luna', reasoningEffort: 'high', canWriteFiles: true }, {}],
   })
   assert.deepEqual(viewModel, {
     requestId: 'req-1',
     requestedCount: 12,
     threshold: 5,
+    agents: [{ label: 'Read the docs', providerId: 'openai', modelId: 'gpt-6-luna', metadata: { agentDefinition: { reasoningEffort: 'high' } }, canWriteFiles: true },
+      { label: '', providerId: '', modelId: '', metadata: { agentDefinition: { reasoningEffort: '' } }, canWriteFiles: false }],
   })
   assert.deepEqual(FANOUT_CONFIRM_DECISIONS, {
     launchAll: 'launch_all',
     limit: 'limit',
+    withoutAgents: 'without_agents',
     stopTurn: 'stop_turn',
   })
   assert.equal(buildFanoutConfirmViewModel({

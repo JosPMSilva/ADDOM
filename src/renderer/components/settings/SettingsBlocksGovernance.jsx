@@ -11,8 +11,7 @@ import { SETTINGS_BUTTON } from './settings-controls.mjs'
 import MoaAgentsSection from './MoaAgentsSection.jsx'
 import AgentPolicySettings from './AgentPolicySettings.jsx'
 import { useSettingsTranslator } from './settings-panel-ui-utils.mjs'
-
-const REPORT_PROBLEM_URL = 'https://github.com/JosPMSilva/ADDOM/issues/new'
+import { FEEDBACK_URL, reportProblemUrl } from './feedback-links.mjs'
 
 // Settings → Agents: how agents work (switches, sliders, Advanced limits).
 export function AgentPolicyBlock({ agentSettings, setAgentSettings, providers }) {
@@ -32,7 +31,7 @@ export function AgentRolesBlock(props) {
   )
 }
 
-// Settings → General → About: the version with its update state, the guide, reporting a problem, and the legal documents.
+// Settings → General → About: the version with its update state, the guide, feedback, and the legal documents.
 export function AboutBlock({
   version,
   updateStatus = null,
@@ -93,9 +92,12 @@ export function AboutBlock({
         ) : null}
         <FieldRow
           label={t('settings:blocks.about.feedback', { defaultValue: 'Feedback' })}
-          description={t('settings:blocks.about.feedbackDescription', { defaultValue: 'Report a bug or an inappropriate AI reply on GitHub. Reports are public, so leave out private details.' })}
+          description={t('settings:blocks.about.feedbackDescription', { defaultValue: 'Share an idea, or report a bug or an inappropriate AI reply. Both open GitHub, where posts are public, so leave out private details.' })}
         >
-          <button type="button" onClick={() => { void window.addom?.shell?.openExternal?.(REPORT_PROBLEM_URL) }} className={SETTINGS_BUTTON} data-ui="settings-report-problem">
+          <button type="button" onClick={() => { void window.addom?.shell?.openExternal?.(FEEDBACK_URL) }} className={SETTINGS_BUTTON} data-ui="settings-share-feedback">
+            {t('settings:blocks.about.shareFeedback', { defaultValue: 'Share feedback or ideas' })}
+          </button>
+          <button type="button" onClick={() => { void window.addom?.shell?.openExternal?.(reportProblemUrl({ version, windowsVersion: window.addom?._system?.version, storeApp: window.addom?._system?.storeApp })) }} className={SETTINGS_BUTTON} data-ui="settings-report-problem">
             {t('settings:blocks.about.reportProblem', { defaultValue: 'Report a problem' })}
           </button>
         </FieldRow>

@@ -143,7 +143,7 @@ test('staging distinguishes existing empty files from missing files and rejects 
     const options = { projectFolder: project, taskId: 'task', roleId: 'reviewer', role: 'Reviewer',
       delegationId: 'delegation', turnId: 'turn', threadId: 'thread', stepId: 'step', emit: () => {},
       policy: { maxAgentStagedBytesPerFile: 1024, maxAgentStagedFilesPerTask: 4,
-        maxAgentStagedFilesPerDelegation: 4, maxAgentStagedTotalBytesPerDelegation: 4096 }, runtime: {} }
+        maxAgentStagedTotalBytesPerDelegation: 4096 }, runtime: {} }
     fs.writeFileSync(path.join(project, 'empty.js'), '')
     const empty = stageAgentWrite({ ...options, toolInput: { path: 'empty.js', content: 'agent\n' } })
     assert.equal(parseStagedArtifactNote(getRevision(empty.revisionId).note).baseFileExists, true)

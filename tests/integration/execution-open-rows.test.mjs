@@ -44,7 +44,18 @@ test('an open group keeps only the counts; the rows below name each step', async
   const { default: Stream } = await ssrLoadRendererModule('/components/chat/CanonicalExecutionStream.jsx')
   const source = fs.readFileSync(new URL('../../src/renderer/components/chat/CanonicalExecutionStream.jsx', import.meta.url), 'utf8')
   assert.ok(Stream)
-  assert.match(source, /formatToolClusterSummary\(tools, \{ identities: !expanded \}\)/)
+  assert.match(source, /toolClusterSummaryPieces\(tools, \{ identities: !expanded \}\)/)
+})
+
+test('a group says apart how its steps ended, so a narrow row clips only what they did', async () => {
+  const { toolClusterSummaryPieces } = await ssrLoadRendererModule('/components/chat/live-execution-stream-clusters.mjs')
+  const step = (toolKind, state) => ({ id: `${toolKind}-${state}`, kind: 'tool', toolKind, state })
+  assert.deepEqual(
+    toolClusterSummaryPieces([step('file_read', 'succeeded'), step('search', 'succeeded'), step('command', 'failed')], { identities: false }),
+    { done: 'Read 1 file, ran a search', outcome: ', 1 step failed' },
+  )
+  assert.equal(toolClusterSummaryPieces([step('file_read', 'succeeded')]).outcome, '')
+  assert.equal(toolClusterSummaryPieces([step('command', 'failed'), step('command', 'failed')]).outcome, '')
 })
 
 test('row labels keep "=>" literal instead of a contextual arrow', async () => {

@@ -242,9 +242,11 @@ function formatActivePart(items = [], identities = true) {
   return String(label || item.label || '').trim()
 }
 
-export function formatToolClusterSummary(items = [], { identities = true } = {}) {
+// The group in one sentence, in two pieces: what the steps did, and how some of them ended (failed, denied,
+// stopped, still running). A narrow row clips the first piece only, so a failure mark is never left unexplained.
+export function toolClusterSummaryPieces(items = [], { identities = true } = {}) {
   const source = (Array.isArray(items) ? items : []).filter((item) => !isEmptyIdentityFailure(item))
-  if (source.length === 0) return translateExecutionLabel('clusters.tool', 'Ran 0 tools', { count: 0 })
+  if (source.length === 0) return { done: translateExecutionLabel('clusters.tool', 'Ran 0 tools', { count: 0 }), outcome: '' }
 
   // An action the user denied or whose approval expired did not fail; it is counted on its own, and a
   // delegation the setting stopped is named after the setting.
@@ -259,13 +261,13 @@ export function formatToolClusterSummary(items = [], { identities = true } = {})
   const interruptedCount = source.filter((item) => resolveStoppedToolState(item?.state) === 'interrupted').length
   const failedCount = failedItems.length
   if (failedCount === source.length) {
-    return withFailureBreakdown(translateExecutionLabel('clusters.allFailed', `${failedCount} tool${failedCount === 1 ? '' : 's'} failed`, { count: failedCount }), failedItems)
+    return { done: withFailureBreakdown(translateExecutionLabel('clusters.allFailed', `${failedCount} tool${failedCount === 1 ? '' : 's'} failed`, { count: failedCount }), failedItems), outcome: '' }
   }
   if (cancelledCount === source.length) {
-    return translateExecutionLabel('clusters.allCancelled', `${cancelledCount} tool${cancelledCount === 1 ? '' : 's'} cancelled`, { count: cancelledCount })
+    return { done: translateExecutionLabel('clusters.allCancelled', `${cancelledCount} tool${cancelledCount === 1 ? '' : 's'} cancelled`, { count: cancelledCount }), outcome: '' }
   }
   if (interruptedCount === source.length) {
-    return translateExecutionLabel('clusters.allInterrupted', `${interruptedCount} tool${interruptedCount === 1 ? '' : 's'} interrupted`, { count: interruptedCount })
+    return { done: translateExecutionLabel('clusters.allInterrupted', `${interruptedCount} tool${interruptedCount === 1 ? '' : 's'} interrupted`, { count: interruptedCount }), outcome: '' }
   }
 
   const activeItems = source.filter((item) => ACTIVE_STATES.has(normalizeState(item?.state)))
@@ -284,10 +286,13 @@ export function formatToolClusterSummary(items = [], { identities = true } = {})
   }
   // "1 failed" after "Read 1 file" reads as a failed read, so it counts steps unless every step is of one kind.
   const oneKind = groupItemsByToolKind([...succeededItems, ...failedItems]).size === 1
+  const doneCount = parts.length
   if (failedCount > 0) {
     const failed = oneKind
       ? translateExecutionLabel('clusters.failed', `${failedCount} failed`, { count: failedCount })
-      : translateExecutionLabel('header.failedSteps', `${failedCount} step${failedCount === 1 ? '' : 's'} failed`, { count: failedCount })
+      : [...groupItemsByToolKind(failedItems).keys()].every((kind) => kind === 'web')
+        ? translateExecutionLabel('clusters.pagesFailed', `${failedCount} page${failedCount === 1 ? '' : 's'} not opened`, { count: failedCount })
+        : translateExecutionLabel('header.failedSteps', `${failedCount} step${failedCount === 1 ? '' : 's'} failed`, { count: failedCount })
     parts.push(withFailureBreakdown(failed, failedItems))
   }
   if (deniedItems.length > 0) parts.push(translateExecutionLabel('clusters.denied', `${deniedItems.length} denied`, { count: deniedItems.length }))
@@ -296,7 +301,14 @@ export function formatToolClusterSummary(items = [], { identities = true } = {})
   if (interruptedCount > 0) parts.push(translateExecutionLabel('clusters.interrupted', `${interruptedCount} interrupted`, { count: interruptedCount }))
   const active = formatActivePart(activeItems, identities)
   if (active) parts.push(active)
-  return parts.map((part, index) => (index === 0 ? part : continueSummary(part))).join(', ') || formatCountPart('tool', source.length)
+  const words = parts.map((part, index) => (index === 0 ? part : continueSummary(part)))
+  if (doneCount === 0) return { done: words.join(', ') || formatCountPart('tool', source.length), outcome: '' }
+  return { done: words.slice(0, doneCount).join(', '), outcome: words.slice(doneCount).map((word) => `, ${word}`).join('') }
+}
+
+export function formatToolClusterSummary(items = [], options = {}) {
+  const { done, outcome } = toolClusterSummaryPieces(items, options)
+  return done + outcome
 }
 
 // The summary reads as one sentence, so a later part starts in lowercase ("Fetched 3 pages,

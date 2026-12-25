@@ -27,6 +27,11 @@ const KNOWN_FAILURES = Object.freeze({
 // Reasons that call for the same words as a cause above.
 const SAME_WORDS = Object.freeze({ availability_unsupported: 'model_unavailable', computer_use_preview_disabled: 'model_unavailable' })
 
+// Nothing was wrong with the request: once the account, provider or connection is back, the chat can go on
+// from the steps it finished instead of running the whole request again.
+const OUTSIDE_FAILURES = new Set(['account_plan_limit', 'billing', 'rate_limited', 'connection_closed',
+  'network_unreachable', 'model_silent', 'provider_down', 'local_server_off'])
+
 function knownFailureText(code, t) {
   const key = SAME_WORDS[code] || code
   return Object.hasOwn(KNOWN_FAILURES, key)
@@ -137,6 +142,8 @@ export function turnNotices(message = null, { t, locale = 'en' } = {}) {
     tone: 'danger',
     text: failureText(message, { t, locale }),
     details: message.providerErrorCode === 'command_failed' ? '' : String(message.technicalDetails || message.content || ''),
+    canContinue: OUTSIDE_FAILURES.has(message.providerErrorCode),
+    canSwitchAccount: message.providerErrorCode === 'account_plan_limit',
     canCompact: Boolean(message.contextLimitError) || message.localPromptBudgetBlock?.kind === 'local_prompt_budget_block',
   }]
 }

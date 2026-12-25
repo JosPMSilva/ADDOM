@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { resolveReleasePackageMatrix } from '../../scripts/release-package-matrix.mjs'
 import { assertWindowsReleaseAssetNames, checkWindowsReleaseAssetDirectory } from '../../scripts/check-release-assets.mjs'
 
-const version = '0.3.0-beta'
+const version = '0.3.1-beta'
 const installer = `ADDOM-Setup-${version}.exe`
 const assets = [installer, `${installer}.blockmap`, 'latest.yml']
 

@@ -21,6 +21,7 @@ import {
   CustomColorsBlock,
   SettingsTerminalBlock,
   SettingsBrowserBlock,
+  SettingsNotificationsBlock,
   AgentPolicyBlock,
   AgentRolesBlock,
   DataResetBlock,
@@ -56,7 +57,7 @@ export function buildSettingsCategories({
         defaultValue: 'Language, product guidance, updates, and app information.',
       }),
       badges: [],
-      sectionCount: 4,
+      sectionCount: 5,
     },
     {
       id: 'appearance',
@@ -138,6 +139,8 @@ export function buildActiveSettingsSections({
   projectFolder,
   uiLocale,
   handleUiLocaleChange,
+  turnEndNotificationsEnabled,
+  handleTurnEndNotificationsChange,
   updateStatus,
   updateInfo,
   updatePct,
@@ -205,6 +208,16 @@ export function buildActiveSettingsSections({
             <LanguageBlock
               uiLocale={uiLocale}
               onChangeUiLocale={handleUiLocaleChange}
+            />
+          ),
+        },
+        {
+          id: 'notifications',
+          title: translate('settings:sections.general.notifications.title', { defaultValue: 'Notifications' }),
+          render: () => (
+            <SettingsNotificationsBlock
+              turnEndEnabled={turnEndNotificationsEnabled}
+              onChangeTurnEnd={handleTurnEndNotificationsChange}
             />
           ),
         },

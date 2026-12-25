@@ -199,9 +199,9 @@
       "planCopyBehind": "[Ŧħïš řëṽïšïõñ ïšñ'ŧ šàṽëď ïñ ŧħë þřõĵëçŧ çõþÿ. ~~~~]",
       "changeCount": "[{count, plural, one {# change} other {# changes}} ~~]",
       "undoLastChange": "[Üñďõ ľàŧëšŧ çħàñğë ~~]",
+      "removeChange": "[Řëṁõṽë çħàñğë ~~]",
       "submitChanges": "[Šüƀṁïŧ çħàñğëš ~~]",
-      "pendingChanges": "[Þëñďïñğ þľàñ çħàñğëš ~~]",
-      "removeChange": "[Řëṁõṽë çħàñğë ~~]"
+      "pendingChanges": "[Þëñďïñğ þľàñ çħàñğëš ~~]"
     }
   },
   "startup": {
@@ -2707,6 +2707,7 @@
       "actionFailed": "[Àçŧïõñ ƒàïľëď ~~]"
     },
     "header": {
+      "filesKept": "[Ŧħë ƒïľëš çħàñğëď ïñ ŧħïš ŧüřñ àřë ķëþŧ. ~~~~]",
       "title": "[Ëẋëçüŧïõñ Šŧřëàṁ ~~]",
       "show": "[Šħõŵ ëẋëçüŧïõñ ďëŧàïľš ~~]",
       "hide": "[Ħïďë ëẋëçüŧïõñ ďëŧàïľš ~~]",
@@ -3375,6 +3376,7 @@
       "agentCutOff": "[{count, plural, one {# agent cut off} other {# agents cut off}} ~~]",
       "agentFailed": "[{count, plural, one {# agent failed} other {# agents failed}} ~~]",
       "commandFailed": "[{count, plural, one {# command failed} other {# commands failed}} ~~]",
+      "pagesFailed": "[{count, plural, one {# page not opened} other {# pages not opened}} ~~]",
       "subagents": "[{count, plural, one {# subagent} other {# subagents}} ~~]"
     },
     "actions": {
@@ -3435,6 +3437,7 @@
       "loadNone": "[Ñëẋŧ řëþľÿ: ñõ ïñšŧřüçŧïõñ ƒïľëš ~~~]",
       "loadOne": "[Ñëẋŧ řëþľÿ: 1 ƒïľë, {{tokens}} ŧõķëñš ~~~]",
       "loadOther": "[Ñëẋŧ řëþľÿ: {{count}} ƒïľëš, {{tokens}} ŧõķëñš ~~~]",
+      "loadIncludes": "[Ŵïŧħ ŧħë ľïñëš ADDOM àďďš àřõüñď ŧħë ƒïľëš ƒõř ŧħë ṁõďëľ. ~~~~~]",
       "loadShare": "[{{share}}% õƒ ŧħë šþàçë ƀëƒõřë çõṁþàçŧïõñ ~~~]",
       "loadWarn": "[ŵàřñš àŧ {{warn}}% ~~]",
       "order": {
@@ -3654,7 +3657,10 @@
       "description": "[Ŧħë àššïšŧàñŧ àšķëď ƒõř ṁõřë àğëñŧš ŧħàñ ÿõüř {{limit}}-àğëñŧ çõñƒïřṁàŧïõñ ľïṁïŧ. ~~~~~~]",
       "stopTurn": "[Šŧõþ ŧüřñ ~~]",
       "limit": "[Ľïṁïŧ ŧõ {{count}} ~~]",
-      "launch": "[Ľàüñçħ {{count}} ~~]"
+      "launch": "[Ľàüñçħ {{count}} ~~]",
+      "canChangeFiles": "[Çàñ çħàñğë ƒïľëš ~~]",
+      "readsOnly": "[Řëàďš õñľÿ ~~]",
+      "withoutAgents": "[Çõñŧïñüë ŵïŧħõüŧ àğëñŧš ~~]"
     }
   },
   "agentNavigator": {
@@ -3710,7 +3716,7 @@
     "openFull": "[Õþëñ ïñ ƒüľľ ṽïëŵ ~~]",
     "openInPanel": "[Šħõŵ ïñ šïďë þàñëľ ~~]",
     "rootLabel": "[Ŧħřëàď ~~]",
-    "parentLabel": "[Þàřëñŧ ~~]",
+    "assistantLabel": "[Àššïšŧàñŧ ~~]",
     "regionLabel": "[Àğëñŧ çõñṽëřšàŧïõñ ~~]",
     "loading": "[Ľõàďïñğ ŧřàñšçřïþŧ… ~~]",
     "empty": "[Ñõ ŧřàñšçřïþŧ řëçõřďëď ÿëŧ. ~~~]",
@@ -3815,7 +3821,8 @@
     "repeatedToolFailure": "[Ŧħë šàṁë àçŧïõñ ķëþŧ ƒàïľïñğ, šõ ŧħïš ŧüřñ šŧõþþëď. Çħëçķ ŧħë ƒàïľëď àçŧïõñ ďëŧàïľš, ŧħëñ řëŧřÿ. ~~~~~~~~]",
     "providerFailure": "[Ŧħë ṁõďëľ çõüľď ñõŧ ƒïñïšħ ŧħïš ŧüřñ. Çħëçķ ŧħë ďëŧàïľš, ŧħëñ řëŧřÿ. ~~~~~~]",
     "providerBilling": "[Ŧħë þřõṽïďëř àççõüñŧ ħàš ñõ çřëďïŧ ľëƒŧ ƒõř ŧħïš řëʠüëšŧ. Àďď çřëďïŧ ŵïŧħ ŧħë þřõṽïďëř, õř çħõõšë àñõŧħëř þřõṽïďëř õř ṁõďëľ, ŧħëñ šëñď àğàïñ. ~~~~~~~~~~~~]",
-    "accountPlanLimit": "[Ŧħë OpenAI àççõüñŧ ħàš řëàçħëď ïŧš þľàñ üšàğë ľïṁïŧ. Řëŧřÿ àƒŧëř ïŧ řëšëŧš. ~~~~~~~]",
+    "accountPlanLimit": "[Ŧħë OpenAI àççõüñŧ ħàš řëàçħëď ïŧš þľàñ üšàğë ľïṁïŧ. Çõñŧïñüë àƒŧëř ïŧ řëšëŧš, õř šŵïŧçħ ŧõ àñõŧħëř àççõüñŧ. ~~~~~~~~~]",
+    "switchAccount": "[Šŵïŧçħ àççõüñŧ ~~]",
     "accountPlanLimitReset": "[Þřõṽïďëř řëšëŧ ïñƒõřṁàŧïõñ: {{reset}} ~~~]",
     "openrouterClassifierRoute": "[Ŧħïš OpenRouter ṁõďëľ ïš à šàƒëŧÿ çľàššïƒïëř, ñõŧ à çħàŧ ṁõďëľ. Çħõõšë àñõŧħëř ṁõďëľ, ŧħëñ šëñď àğàïñ. ~~~~~~~~~]",
     "openrouterNoTextOutput": "[Ŧħïš OpenRouter ṁõďëľ ďõëš ñõŧ řëŧüřñ þľàïñ ŧëẋŧ řëþľïëš, šõ ïŧ çàññõŧ řüñ çħàŧ ŧüřñš. Çħõõšë àñõŧħëř ṁõďëľ, ŧħëñ šëñď àğàïñ. ~~~~~~~~~~~]",

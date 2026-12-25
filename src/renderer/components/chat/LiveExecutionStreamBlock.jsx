@@ -236,6 +236,8 @@ function LiveExecutionStreamBlock({
       ? t('core:agentFailureNotice.completedWithErrors', { defaultValue: 'Completed with errors' })
       : formatExecutionStreamStatusLabel(t, normalizedTurnStatus, isLiveTurn)
   const delegationFailed = completed && delegationFailures.failed > 0
+  const latestTurnId = useContext(LatestTurnIdContext)
+  const isNewestTurn = !!turn?.turnId && turn.turnId === latestTurnId
   const headerNotices = useMemo(() => {
     void locale
     if (isLiveTurn) return NO_NOTICES
@@ -256,8 +258,8 @@ function LiveExecutionStreamBlock({
   const awaitingFirstRow = itemCount === 0 && isLiveTurn && !pendingTurn && !compactionRunning
   // A turn that has just been sent comes down out of the prompt; one opened mid-run does not move.
   const [enteringFromPrompt] = useState(() => isLiveTurn && itemCount === 0)
-  const latestTurnId = useContext(LatestTurnIdContext)
-  const shouldRenderInterruptedAction = canContinueExecutionTurn(turn, { latestTurnId })
+  const stoppedFromOutside = itemCount > 0 && isNewestTurn && headerNotices.some((notice) => notice.canContinue)
+  const shouldRenderInterruptedAction = (canContinueExecutionTurn(turn, { latestTurnId }) || stoppedFromOutside)
     && typeof onContinueInterruptedTurn === 'function'
 
   // A live chat turn that is only a compaction (a /compact run): the header already reads
@@ -325,6 +327,7 @@ function LiveExecutionStreamBlock({
           filesHint={filesHint}
           usageActivities={usageActivities}
           notices={headerNotices}
+          canSwitchAccount={isNewestTurn && headerNotices.some((notice) => notice.canSwitchAccount)}
           onCompact={onCompact}
           actionsDisabled={actionsDisabled}
         />

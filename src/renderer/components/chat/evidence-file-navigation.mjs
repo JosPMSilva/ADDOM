@@ -1,3 +1,5 @@
+import { splitFileLocation } from '../editor/file-location-suffix.mjs'
+
 function normalizeSlashes(value = '') {
   return String(value || '').trim().replace(/\\/g, '/')
 }
@@ -36,7 +38,7 @@ function isProjectFileReferenceToken(value = '') {
     || /^(?:https?|file):\/\//i.test(normalized)
     || normalized.startsWith('//')
   ) return false
-  const location = splitLocationSuffix(normalized)
+  const location = splitFileLocation(normalized)
   const basename = String(location.path || '').split('/').pop() || ''
   if (!/^(?:\.[a-z0-9][a-z0-9._-]*|[a-z0-9_@()+-][a-z0-9_@()+.-]*)\.[a-z][a-z0-9._-]*$/i.test(basename)) return false
   const extension = basename.split('.').pop() || ''
@@ -60,37 +62,17 @@ export function tokenizeProjectFileReferences(value = '') {
     }
     const leading = part.match(/^[([{"']+/)?.[0] || ''
     let candidate = part.slice(leading.length)
-    const trailing = candidate.match(/[)\]}"',;!?]+$/)?.[0] || ''
+    const trailing = candidate.match(/[)\]}"',;!?.:]+$/)?.[0] || ''
     candidate = candidate.slice(0, trailing ? -trailing.length : undefined)
-    const terminalPunctuation = candidate.endsWith('.') || candidate.endsWith(':') ? candidate.slice(-1) : ''
-    if (terminalPunctuation) candidate = candidate.slice(0, -1)
     if (!isProjectFileReferenceToken(candidate)) {
       append('text', part)
       continue
     }
     append('text', leading)
     append('file', candidate)
-    append('text', `${terminalPunctuation}${trailing}`)
+    append('text', trailing)
   }
   return segments
-}
-
-function splitLocationSuffix(value = '') {
-  const hashMatch = value.match(/^(.*)#L(\d+)$/i)
-  if (hashMatch) {
-    return {
-      path: String(hashMatch[1] || '').trim(),
-      line: Math.max(1, Number(hashMatch[2]) || 1),
-      column: 1,
-    }
-  }
-  const colonMatch = value.match(/^(.*):(\d+)(?::(\d+))?$/)
-  if (!colonMatch) return { path: value, line: undefined, column: undefined }
-  return {
-    path: String(colonMatch[1] || '').trim(),
-    line: Math.max(1, Number(colonMatch[2]) || 1),
-    column: Math.max(1, Number(colonMatch[3]) || 1),
-  }
 }
 
 function isAbsoluteLocalPath(value = '') {
@@ -102,7 +84,7 @@ function looksLikeFileName(value = '') {
 }
 
 export function resolveAbsoluteEvidenceFileReference(value = '') {
-  const location = splitLocationSuffix(normalizeSlashes(value))
+  const location = splitFileLocation(normalizeSlashes(value))
   const absolutePath = location.path.replace(/^\/(?=[a-z]:\/)/i, '').replace(/\/+$/, '')
   if (!absolutePath || !isAbsoluteLocalPath(absolutePath)) {
     return { ok: false, reason: 'not_absolute' }

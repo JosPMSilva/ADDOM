@@ -254,6 +254,7 @@ export default function ProviderModelSelectorMenus({
                 className="absolute left-0 bottom-[calc(100%+6px)] z-[70] w-max min-w-[min(10rem,var(--menu-inline-available,100vw))] max-w-[min(20rem,88vw,var(--menu-inline-available,100vw))] rounded-lg border border-surface-border bg-surface-panel p-1 shadow-[0_14px_32px_rgb(var(--theme-shadow-rgb)_/_0.28)]"
                 style={modelMenuFit}
                 data-ui="provider-model-selector-model-menu"
+                data-tooltip-beside=""
               >
                 {/* Chromium makes a scroller whose children are all tabindex -1 a Tab stop of its
                     own; this one has no name and sat between the options and the custom model
@@ -327,6 +328,7 @@ export default function ProviderModelSelectorMenus({
                                 title={`${optionTitle}\n${catalogDetail}`}
                                 aria-description={catalogDetail || undefined}
                                 data-ui="provider-model-selector-model-option"
+                                data-tooltip-slow=""
                               >
                                 <span className="block min-w-0 flex-1 truncate">{shortModelLabel(modelProviderId, option.displayLabel || option.label)}</span>
                                 {runtimeDetail && (

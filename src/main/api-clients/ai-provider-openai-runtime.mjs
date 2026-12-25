@@ -1,3 +1,4 @@
+import { createHostedSearchHistory } from './openai-hosted-search-history.mjs'
 import { createOpenAIFinalAnswerText } from './openai-final-answer-text.mjs'
 import { splitProviderTurnContext } from './provider-turn-context.mjs'
 import { isHistoryExecutionContext } from '../../common/chat/history-execution-context.mjs'
@@ -265,9 +266,13 @@ export function buildOpenAIProviderOptions({
 export function createOpenAIRawStreamMetaCollector() {
   let responseUsage = null
   const answer = createOpenAIFinalAnswerText()
+  const searches = createHostedSearchHistory()
   return {
     handleRawChunk(rawChunk = null) {
-      if (rawChunk?.type === 'response.output_item.done') answer.noteItem(rawChunk.item)
+      if (rawChunk?.type === 'response.output_item.done') {
+        answer.noteItem(rawChunk.item)
+        searches.noteItem(rawChunk.item)
+      }
       if (rawChunk?.type === 'response.completed') responseUsage = normalizeUsage(rawChunk.response?.usage)
       return false
     },
@@ -277,6 +282,7 @@ export function createOpenAIRawStreamMetaCollector() {
     stripNonAnswerText(text = '') {
       return answer.resolve(text)
     },
+    arrangeHistoryParts: searches.arrange,
   }
 }
 

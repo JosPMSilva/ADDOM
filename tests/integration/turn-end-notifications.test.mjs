@@ -2,11 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTurnEndNotifications, turnEndKind } from '../../src/renderer/components/turn-end-notifications.mjs'
 
-function setup({ needsAttention = true } = {}) {
-  const state = { needsAttention, notified: [], dismissed: [], opened: [], timers: new Map() }
+function setup({ needsAttention = true, enabled = true } = {}) {
+  const state = { needsAttention, enabled, notified: [], dismissed: [], opened: [], timers: new Map() }
   let next = 0
   const notifications = createTurnEndNotifications({
     needsAttention: () => state.needsAttention,
+    isEnabled: () => state.enabled,
     notify: (notification) => state.notified.push(notification),
     dismiss: (id) => state.dismissed.push(id),
     openThread: (target) => state.opened.push(target),
@@ -69,4 +70,20 @@ test('reading the thread, or its next turn, takes the notification away', () => 
     act(notifications)
     assert.deepEqual(state.dismissed, ['turn-end:t1'])
   }
+})
+
+test('switched off in Settings, an end is not announced, but a question is', () => {
+  const { state, notifications, settle } = setup({ enabled: false })
+  for (const over of [{}, { status: 'error' }]) {
+    notifications.onTurnState(end(over))
+    settle()
+  }
+  assert.equal(state.notified.length, 0)
+  notifications.onTurnState(end({ stopReason: 'question_user' }))
+  settle()
+  assert.equal(state.notified[0].title, 'ADDOM has a question for you')
+  state.enabled = true
+  notifications.onTurnState(end())
+  settle()
+  assert.equal(state.notified[1].title, 'ADDOM finished')
 })

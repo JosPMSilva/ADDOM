@@ -256,7 +256,7 @@ export default function WriteConflictCard({
   }, [status, mergedContent, conflict?.newRevId, conflict?.conflictActualRevId, t])
 
   useEffect(() => {
-    if (!showPreMergePreview || preMergeContext.status !== 'idle') return
+    if (!showPreMergePreview) return
     const artifactsApi = window?.addom?.artifacts
     if (typeof artifactsApi?.getRevision !== 'function') {
       setPreMergeContext((c) => ({ ...c, status: 'unavailable' }))
@@ -284,7 +284,8 @@ export default function WriteConflictCard({
     }
     void load()
     return () => { cancelled = true }
-  }, [showPreMergePreview, preMergeContext.status, conflict?.conflictBaseRevId, conflict?.newRevId, conflict?.conflictActualRevId])
+    // Not the loading status itself: this effect sets it, and running again would drop the load it started.
+  }, [showPreMergePreview, conflict?.conflictBaseRevId, conflict?.newRevId, conflict?.conflictActualRevId])
 
   const preMergeSummary = useMemo(() => {
     if (preMergeContext.status !== 'ready') return null

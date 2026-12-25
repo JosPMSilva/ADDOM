@@ -93,14 +93,30 @@ export async function withApprovedBrowserDocument(page, approval, action, operat
   }
 }
 
+/**
+ * Waits until an element can be seen. An option of a closed list never counts as visible, so it is there once
+ * its list is.
+ */
+export async function waitUntilShown(scope, selector, timeout) {
+  const shown = scope.waitForSelector(selector, { state: 'visible', timeout })
+  const option = scope.waitForSelector(selector, { state: 'attached', timeout }).then(async (element) => {
+    if (await element?.evaluate((node) => !!node.closest?.('option, optgroup')
+      && !!node.closest('select')?.checkVisibility({ visibilityProperty: true }))) return element
+    await element?.dispose()
+    throw new Error('Not an option of a visible list.')
+  })
+  option.catch(() => {})
+  return await Promise.any([shown, option]).catch(() => shown)
+}
+
 export async function withApprovedBrowserElement(page, approval, action, selector, timeoutMs, operation) {
   return await withApprovedBrowserDocument(page, approval, action, async (root) => {
     if (!root) return await operation(null)
     // ElementHandle waits are scoped to this document. Unlike Page waits, they cannot resume in a
     // replacement document after navigation; subsequent clicks/fills also use this exact handle.
-    const element = await root.waitForSelector(selector, {
+    const element = await (action === 'wait_for' ? waitUntilShown(root, selector, timeoutMs) : root.waitForSelector(selector, {
       state: action === 'read_text' ? 'attached' : 'visible', timeout: timeoutMs,
-    }).catch(error => { throw browserElementLookupError(error, selector, timeoutMs) })
+    })).catch(error => { throw browserElementLookupError(error, selector, timeoutMs) })
     if (!element) throw browserElementLookupError({ code: 'browser_element_not_found' }, selector, timeoutMs)
     try {
       await element.evaluate((node, targetOrigin) => {

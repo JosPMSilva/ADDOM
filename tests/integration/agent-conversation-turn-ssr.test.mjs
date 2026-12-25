@@ -262,7 +262,7 @@ test('inter-agent received messages render as non-expandable tool rows in child 
         ],
       },
     }))
-    assert.match(childHtml, /Received a message from Parent/)
+    assert.match(childHtml, /Received a message from Assistant/)
     assert.match(childHtml, /Received a message from Luna workspace review/)
     assert.doesNotMatch(childHtml, /SECRET_PARENT_BODY_SHOULD_NOT_SHOW/)
     assert.doesNotMatch(childHtml, /SECRET_PEER_BODY_SHOULD_NOT_SHOW/)

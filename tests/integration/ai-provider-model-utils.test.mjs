@@ -41,3 +41,9 @@ test('request canonicalization migrates refreshed provider aliases before dispat
     reason: 'alias',
   })
 })
+
+test('every Qwen model is listed under Qwen, whichever generation it is', () => {
+  for (const id of ['qwen4:35b-turbo', 'qwen3.8:27b', 'qwen2.5-coder:7b', 'qwq:32b']) assert.equal(inferModelGroup(id), 'Qwen', id)
+  assert.equal(inferModelGroup('qwen2.5-vl:7b'), 'Vision')
+  assert.equal(inferModelGroup('deepseek-r1:8b'), 'Reasoning')
+})

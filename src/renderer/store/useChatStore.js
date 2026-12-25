@@ -16,6 +16,7 @@ import {
   createUsageContinuityActions,
 } from './chat/use-chat-store-helpers.mjs'
 import { dedupeWriteConflicts, normalizeWriteConflict } from './chat/write-conflict-utils.mjs'
+import { rememberSettledWriteConflict, withoutSettledWriteConflicts } from './chat/settled-write-conflicts.mjs'
 import { createEmptyLiveExecutionState, upsertLiveExecutionActivity, appendLiveExecutionToolOutput } from './chat/live-execution-store.mjs'
 import {
   buildChatRouteRestoreState,
@@ -262,6 +263,7 @@ const useChatStore = create(persist((set, get) => ({
   resolveWriteConflict: (conflictId, options = {}) => {
     const id = String(conflictId || '').trim()
     if (!id) return
+    rememberSettledWriteConflict(id)
     const targetThreadId = String(options?.threadId || '').trim()
     set((s) => updateThreadSessionState(s, targetThreadId || s.activeThreadId, (thread) => ({
       writeConflicts: (Array.isArray(thread.writeConflicts) ? thread.writeConflicts : []).map((c) => (
@@ -273,6 +275,7 @@ const useChatStore = create(persist((set, get) => ({
   dismissWriteConflict: (conflictId, options = {}) => {
     const id = String(conflictId || '').trim()
     if (!id) return
+    rememberSettledWriteConflict(id)
     const targetThreadId = String(options?.threadId || '').trim()
     set((s) => updateThreadSessionState(s, targetThreadId || s.activeThreadId, (thread) => ({
       writeConflicts: (Array.isArray(thread.writeConflicts) ? thread.writeConflicts : []).filter((c) => c.id !== id),
@@ -345,7 +348,7 @@ const useChatStore = create(persist((set, get) => ({
         notices: mapped.notices,
         suppressedNoticeKeys: mapped.notices.map(notice => `image_resize:${notice.meta.imageResizeKey}`),
         agentFanoutConfirmRequest: null,
-        writeConflicts: dedupeWriteConflicts(mapped.writeConflicts),
+        writeConflicts: withoutSettledWriteConflicts(dedupeWriteConflicts(mapped.writeConflicts)),
       }))
       return {
         ...nextState,
@@ -473,7 +476,7 @@ const useChatStore = create(persist((set, get) => ({
         agentFanoutConfirmRequest: {
           ...payload,
           requestId: String(payload.requestId || ''),
-          decisionOptions: ['launch_all', 'limit', 'stop_turn'],
+          decisionOptions: ['launch_all', 'limit', 'without_agents', 'stop_turn'],
         },
       }),
     ))

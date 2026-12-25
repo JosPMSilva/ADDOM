@@ -41,6 +41,7 @@ const NORMAL_SETTINGS_TOP_LEVEL_KEYS = new Set([
   'providerTermsAcknowledgements',
   'riskyActionPolicy',
   'terminal',
+  'turnEndNotificationsEnabled',
   'uiLocale',
   'uiScaling',
   'uiZoomFactor',
@@ -133,6 +134,7 @@ export function sanitizeNormalSettingsPatch(input) {
       getSettings()?.approvalCommandRules,
     )
   }
+  if ('turnEndNotificationsEnabled' in input) patch.turnEndNotificationsEnabled = !!input.turnEndNotificationsEnabled
   if ('inlineCompletionEnabled' in input) {
     patch.inlineCompletionEnabled = !!input.inlineCompletionEnabled
   }

@@ -8,6 +8,7 @@ import { generateText } from 'ai'
 import { createGoogle } from '@ai-sdk/google'
 import { buildAssistantToolUseMessage, buildToolResultMessage } from '../../src/main/api-clients/ai-provider.mjs'
 import { resolveProviderModelTransform } from '../../src/main/api-clients/provider-model-transform.mjs'
+import { capturedToolMessage } from '../../src/main/chat/native-tool-capture.mjs'
 import { modelToolEvidence } from '../../src/main/chat/tool-message-capture.mjs'
 import { finalizeProviderModelRound } from '../../src/main/chat/chat-stream-model-step.mjs'
 import { recordToolStepOutcome } from '../../src/main/chat/chat-turn-events.mjs'
@@ -92,4 +93,28 @@ for (const providerId of ['openai', 'deepseek']) test(`${providerId} neutral too
     messageHash: '414358f656b43c9aee9395d89d593157f5fb2f18df1a585b269a2e3e83a12685',
     nativeReasoning: { version: 1, state: 'absent' },
   }))
+})
+
+test('Gemini gets the documented placeholder on tool calls of another model, and still warns about its own lost signature', async () => {
+  const call = { id: 'call-1', name: 'read_file', input: { path: 'first' } }
+  const send = async (from, modelId) => {
+    const saved = capturedToolMessage(modelToolEvidence(buildAssistantToolUseMessage('Read it.', [call]), from))
+    let body
+    const { warnings } = await generateText({
+      model: createGoogle({ apiKey: 'synthetic', fetch: async (_url, init) => {
+        body = JSON.parse(init.body)
+        return Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: 'ok' }] }, finishReason: 'STOP' }] })
+      } })(modelId),
+      messages: resolveProviderModelTransform({ providerId: 'gemini', modelId }).normalizeMessages({ messages: [
+        { role: 'user', content: 'Read fixture' }, saved, buildToolResultMessage(call.id, call.name, 'FILE', false), { role: 'user', content: 'And?' }] }),
+    })
+    return { signature: body.contents.flatMap(row => row.parts).find(part => part.functionCall).thoughtSignature,
+      warned: (warnings || []).some(warning => /thoughtSignature/.test(warning.message)) }
+  }
+  const placeholder = 'skip_thought_signature_validator'
+  for (const from of [{ providerId: 'openai', model: 'gpt-6-luna' }, { providerId: 'anthropic', model: 'claude-haiku-5-5' }, { providerId: 'gemini', model: 'gemini-4-neon' }]) {
+    assert.deepEqual(await send(from, 'gemini-helium'), { signature: placeholder, warned: false }, from.model)
+  }
+  assert.deepEqual(await send({ providerId: 'gemini', model: 'gemini-helium' }, 'gemini-helium'), { signature: placeholder, warned: true })
+  assert.deepEqual(await send({ providerId: 'openai', model: 'gpt-6-luna' }, 'gemini-2.5-flash'), { signature: undefined, warned: false })
 })

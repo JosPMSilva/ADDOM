@@ -45,6 +45,7 @@ import {
   buildDelegationInput,
   buildDelegationCancelledPayload,
   buildDelegationPlannedPayload,
+  buildFanoutAgentRows,
   buildTaskDescriptor,
   dedupeStagedChanges,
   finalizeBoundedDelegationEnvelope,
@@ -333,6 +334,7 @@ export const runDelegationToolCall = withRequestAgentScope(async function({
           stepId,
           requestedCount: fanoutGate.requestedCount,
           threshold: fanoutGate.threshold,
+          agents: buildFanoutAgentRows(plannedTasks, moaRoles, effectivePolicy),
         })
         const decidedPlan = applyFanoutDecision({
           decision: response?.decision,
@@ -358,6 +360,8 @@ export const runDelegationToolCall = withRequestAgentScope(async function({
           loop.cancelled = true
           loop.cancelReason = 'Turn stopped by user at agent fanout confirmation.'
           loop.abortController?.abort?.()
+        } else if (fanoutDecision === FANOUT_CONFIRMATION_DECISIONS.withoutAgents) {
+          declineBeforeStart(delegationStartDecline('user_denied'))
         } else {
           plannedTasks = decidedPlan.tasks
           effectivePlannedTasks = plannedTasks

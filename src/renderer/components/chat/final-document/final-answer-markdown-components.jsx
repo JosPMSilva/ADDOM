@@ -109,7 +109,8 @@ function wrapPath(text) {
 }
 
 function inlineCodeFileReference(text = '') {
-  const segments = tokenizeProjectFileReferences(text)
+  // "a.ts:12, 30-34" is one file, so the spaces between its lines do not split it.
+  const segments = tokenizeProjectFileReferences(text.replace(/(\d), +(?=\d)/g, '$1,'))
   return segments.length === 1 && segments[0]?.type === 'file' ? segments[0].value : ''
 }
 

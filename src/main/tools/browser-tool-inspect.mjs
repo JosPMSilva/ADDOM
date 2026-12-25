@@ -223,7 +223,9 @@ export function buildDomInspectionSnapshot(options = {}, boundOptions = null) {
     if (labelledBy) {
       const name = labelledBy
         .split(/\s+/)
-        .map((id) => element.getRootNode().getElementById?.(id)?.textContent || '')
+        .map((id) => element.getRootNode().getElementById?.(id))
+        // An icon button often names itself first here, and has no text of its own.
+        .map((source) => source?.getAttribute('aria-label')?.trim() || source?.textContent || '')
         .join(' ')
         .trim()
       if (name) return name
@@ -404,7 +406,9 @@ export function buildDomAccessibilitySnapshot(boundRoot = null) {
     if (labelledBy) {
       const name = labelledBy
         .split(/\s+/)
-        .map((id) => element.getRootNode().getElementById?.(id)?.textContent || '')
+        .map((id) => element.getRootNode().getElementById?.(id))
+        // An icon button often names itself first here, and has no text of its own.
+        .map((source) => source?.getAttribute('aria-label')?.trim() || source?.textContent || '')
         .join(' ')
         .trim()
       if (name) return name
