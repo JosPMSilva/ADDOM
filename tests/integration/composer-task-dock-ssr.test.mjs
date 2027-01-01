@@ -75,12 +75,21 @@ test('notes without a list leave only the count; nothing at all leaves no dock',
 test('running commands and notes remain above the composer without an agent shortcut', () => {
   const html = dock({ tasks: [], notes: [note('a')] }, { commandCount: 2 })
   assert.match(html, /class="composer-task-dock-actions".*composer-activity-commands.*composer-task-notes/)
-  assert.match(html, /data-ui="composer-activity-commands" aria-label="2 commands running"[^>]*><svg[^>]*data-icon="lucide:terminal"[^>]*>.*?<span>Commands<\/span><span class="tabular-nums">2<\/span>/)
+  assert.match(html, /data-ui="composer-activity-commands" aria-label="2 commands running"[^>]*><svg[^>]*data-icon="lucide:layout-grid"[^>]*>.*?<span>Commands<\/span><span class="tabular-nums">2<\/span>/)
   assert.doesNotMatch(html, /animate-spin|composer-activity-agents/)
   assert.match(dock(null, { commandCount: 1 }), /aria-label="1 command running"/)
 })
 
 const noteHtml = (text) => renderToStaticMarkup(React.createElement(NoteText, { text }))
+
+test('the files a running turn changed are counted last above the composer, with or without tasks', () => {
+  const files = { fileCount: 2, totalAdded: 12, totalRemoved: 0 }
+  const alone = dock(null, { files })
+  assert.match(alone, /data-ui="composer-turn-files".*2 files.*\+12/)
+  assert.doesNotMatch(alone, /−0/)
+  assert.ok(dock(ledger, { files }).indexOf('composer-turn-files') > dock(ledger, { files }).indexOf('composer-task-notes'))
+  assert.equal(dock(null, { files: { fileCount: 0 } }), '')
+})
 
 test('a note renders inline code, bold, path:line links and fenced snippets; nothing else', () => {
   const html = noteHtml('Seal **brown** in `file-000017` at src/file-000017.txt:212 ("new wax") # not a heading')

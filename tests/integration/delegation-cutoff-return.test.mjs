@@ -34,8 +34,8 @@ for (const [limitType, limit] of [['duration', 60_000], ['tool_rounds', 3], ['co
     assert.doesNotMatch(projectAgentReturnForOrchestrator(agent).text, /^Error:/m)
     assert.match(projectAgentReturnForOrchestrator(agent).text, /^Cut off:/m)
     if (limitType === 'duration') assert.match(error.message, /\(1 minute\)/)
-    const long = formatDelegationToolOutput({ agents: [{ ...agent, output: 'x'.repeat(20_000) }], summary })
-    assert.ok(long.length < 5_000, 'the partial report has its own bounded allowance')
+    const long = `${'x'.repeat(20_000)}\nLast line.`
+    assert.ok(formatDelegationToolOutput({ agents: [{ ...agent, output: long }], summary }).includes(long), 'the partial report arrives whole, line breaks kept')
     const absent = formatDelegationToolOutput({ agents: [{ ...agent, output: '' }], summary })
     assert.doesNotMatch(absent, /Partial results:/)
   })

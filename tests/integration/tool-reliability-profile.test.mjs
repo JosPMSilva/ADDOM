@@ -48,3 +48,20 @@ test('reliability profile keeps ADDOM\'s own tool routes on safer write paths', 
   assert.equal(curated.patchExposure, 'restricted')
   assert.equal(generic.patchExposure, 'restricted')
 })
+
+test('GPT-5 and newer get the patch tool on ADDOM\'s own tool routes, other models do not', () => {
+  const exposure = (providerId, modelId) => resolveToolReliabilityProfile({
+    providerId,
+    modelId,
+    adapterProfile: resolveProviderModelAdapter(providerId, modelId),
+    toolSurfaceKind: 'addom_native',
+  }).patchExposure
+
+  assert.equal(exposure('openai', 'gpt-6-luna'), 'normal')
+  assert.equal(exposure('openai', 'gpt-6.2-sol'), 'normal')
+  assert.equal(exposure('openai', 'gpt-5.4'), 'normal')
+  assert.equal(exposure('openrouter', 'openai/gpt-5.6-sol'), 'normal')
+  assert.equal(exposure('openrouter', 'openai/gpt-oss-120b'), 'restricted')
+  assert.equal(exposure('openrouter', 'deepseek/deepseek-v4'), 'restricted')
+  assert.equal(exposure('gemini', 'gemini-3-flash'), 'restricted')
+})

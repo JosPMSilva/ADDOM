@@ -1,4 +1,4 @@
-import { resolveBrowserPreviewScale } from '../../../common/browser-viewports.mjs'
+import { AGENT_COVER_SIDE_WIDTH, resolveBrowserPreviewScale } from '../../../common/browser-viewports.mjs'
 
 // App overlays that may sit over the preview wherever they are mounted.
 export const NATIVE_PREVIEW_OVERLAY_SELECTOR = [
@@ -35,6 +35,11 @@ export function resolveNativePreviewBox(viewport = null, stage = {}, { zoom = 1,
     height: Math.max(1, Math.floor((height * scale) / factor)),
     scale,
   }
+}
+
+/** The page is centred in the stage, so the free room is split between its two sides. */
+export function hasRoomBesideNativePage(box = null, stage = {}) {
+  return finite(box?.width) > 0 && (finite(stage?.width) - box.width) / 2 >= AGENT_COVER_SIDE_WIDTH
 }
 
 function intersects(a, b) {

@@ -101,6 +101,8 @@ thread-scoped:
 - A turn that finishes, fails or asks you a question while ADDOM is in the background raises a
   system notification too. Clicking it opens the thread; a turn you stop yourself raises none.
   **Settings > General > Notifications** turns off the ones for finished and failed turns.
+- Setting, changing, resuming or deleting an [automation](./automations-guide.md) asks in every mode, Full access
+  included.
 - Cancelling a thread only dismisses approvals belonging to that thread.
 - Approval timeouts and countdowns are per-thread.
 
@@ -115,7 +117,7 @@ When multiple threads execute concurrently:
 
 ## Command Safety Notes
 - `permissionMode` is the user-facing execution control. A choice in the chat header applies to that thread only; `Settings > Safety` sets the default for the others:
-  - `Ask`: project edits and safe commands run automatically; asks before risky actions, network access, or access outside the project.
+  - `Ask`: project edits and safe commands run automatically; asks before risky actions, network access, access outside the project, or generating an image on your OpenAI API key.
   - `Autonomy`: runs everything Ask runs, plus other host commands except system-wide installs, and project renames, commits and artifact restores. The first web fetch, browser action or project dependency install in each app session still asks, and so do file deletes and access outside the project.
   - `Full access`: can run destructive commands, perform global installs, and request elevated host access without asking. Deleting or moving anything outside the project still asks every time, in every mode; the system temporary folder is exempt in Full access. Protected locations and prohibited operations stay blocked.
 - `Autonomy` never asks for more than `Ask`: an action that runs on its own in Ask also runs on its own in Autonomy.

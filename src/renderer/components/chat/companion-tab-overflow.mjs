@@ -14,7 +14,7 @@ export const HOVER_CLOSE_WIDTH = 16
 // The hidden tabs' menu shows each panel with the icon of its toggle in the chat header.
 const VIEW_ICONS = {
   git: 'git-branch', agents: 'tabler:users-group', jobs: 'lucide:layout-grid', document: 'list-checks',
-  preview: 'tabler:world', changes: 'plus-minus', notes: 'note', terminal: 'terminal-window',
+  preview: 'tabler:world', changes: 'file-diff', notes: 'note', terminal: 'terminal-window',
 }
 export const companionViewIcon = (view) => VIEW_ICONS[view?.type] || 'dots-three'
 

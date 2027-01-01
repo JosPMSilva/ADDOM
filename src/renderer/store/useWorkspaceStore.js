@@ -1,4 +1,5 @@
-import { keepsLiveThreadSession, threadHistoryLoaded } from './chat/live-turn-reattach.mjs'
+import { keepsLiveThreadSession, loadStartOfTurnFromMain, threadHistoryLoaded } from './chat/live-turn-reattach.mjs'
+import useAutomationsStore from './useAutomationsStore.js'
 import { buildThreadHistoryCursor } from './chat/thread-history-cursor.mjs'
 import {
   beginTimelineRequest,
@@ -270,6 +271,7 @@ const useWorkspaceStore = create(persist((set, get) => ({
       return []
     }
 
+    if (useAutomationsStore.getState().automations?.some(({ openRun }) => openRun?.threadId === tid)) loadStartOfTurnFromMain(tid)
     const request = beginTimelineRequest(tid)
     set({ loadingTimeline: true, failedTimelineThreadId: '', error: '' })
     try {
@@ -435,10 +437,10 @@ const useWorkspaceStore = create(persist((set, get) => ({
     const [pid, tid] = [normalizeId(projectId), normalizeId(threadId)]
     const text = String(prompt ?? '').trim()
     if (!pid || !tid) return null
-    // The first prompt lists the thread at once, also when it has no text to title it with.
-    const isFirstPrompt = (row) => normalizeId(row?.id) === tid && !row.hasPrompt
+    // The first prompt lists the thread at once, also when it has no text to title it with. So does writing in an automation's chat.
+    const isFirstPrompt = (row) => normalizeId(row?.id) === tid && (!row.hasPrompt || row.quietAutomationRun)
     if (normalizeId(get().activeProjectId) === pid && get().threads.some(isFirstPrompt)) {
-      set((state) => ({ threads: state.threads.map((row) => (isFirstPrompt(row) ? { ...row, hasPrompt: true, lastEventAt: Date.now() } : row)) }))
+      set((state) => ({ threads: state.threads.map((row) => (isFirstPrompt(row) ? { ...row, hasPrompt: true, quietAutomationRun: false, lastEventAt: Date.now() } : row)) }))
     }
     if (!text) return null
     try {
@@ -726,7 +728,7 @@ const useWorkspaceStore = create(persist((set, get) => ({
       const resolvedThread = (
         (persistedThreadId && threads.find((thread) => normalizeId(thread?.id) === persistedThreadId))
         || (projectThreadId && threads.find((thread) => normalizeId(thread?.id) === projectThreadId))
-        || threads[0]
+        || threads.find((thread) => !thread?.quietAutomationRun)
         || null
       )
       const resolvedThreadId = normalizeId(resolvedThread?.id)

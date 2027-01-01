@@ -101,7 +101,16 @@ export function createNoticeActions({
         meta: normalizedMeta,
         createdAt: now(),
       }
-      const updateNotices = (notices = []) => appendCappedItem(notices, notice, maxNotices)
+      // One reconnect notice per thread: the next attempt updates it where it is.
+      const isRetry = entry => entry?.meta?.noticeType === 'provider_retry'
+      const updateNotices = (notices = []) => {
+        const list = Array.isArray(notices) ? notices : []
+        if (!isRetry(notice)) return appendCappedItem(list, notice, maxNotices)
+        if (normalizedMeta.ended === true) return list.filter(entry => !isRetry(entry))
+        return list.some(isRetry)
+          ? list.map(entry => (isRetry(entry) ? { ...notice, id: entry.id } : entry))
+          : appendCappedItem(list, notice, maxNotices)
+      }
       if (hasThreadRouting) {
         set((s) => updateThreadSessionState(s, targetThreadId, (thread) => ({
           notices: updateNotices(thread.notices),

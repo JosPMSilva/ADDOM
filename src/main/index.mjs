@@ -30,7 +30,8 @@ import { sendVersioned } from './ipc/ipc-versioning.mjs'
 import { unlockVaultForStartup } from './vault-startup.mjs'
 import { installApplicationZoom, savedApplicationZoomFactor } from './application-zoom.mjs'
 import { buildStartupSplashHtml } from './startup-splash-html.mjs'
-import { readWindowState, saveWindowState, resolveWindowLaunchState } from './window-launch-state.mjs'
+import { bringWindowForward } from './attention-notification.mjs'
+import { installWindowClose, readWindowState, resolveWindowLaunchState } from './window-launch-state.mjs'
 import { installWindowMaximizedBroadcast } from './window-maximized-state.mjs'
 import { registerMainProcessIpcHandlers } from './main-ipc-registration.mjs'
 import { createAppQuitCoordinator } from './app-quit-coordinator.mjs'
@@ -51,10 +52,9 @@ import { getSettings } from './settings.mjs'
 import { getNativeDialogStrings } from './native-dialog-locale.mjs'
 import { createAppTray } from './app-tray.mjs'
 import { registerBackgroundJobTimeline } from './chat/background-job-timeline.mjs'
+import { registerFileWriteProgress } from './chat/file-write-progress.mjs'
 import { registerBackgroundHelpers } from './chat/background-helpers.mjs'
-import {
-  buildNativeAppearanceArguments, getNativeResolvedAppearance, getNativeThemePalette, startNativeAppearanceSync,
-} from './native-appearance.mjs'
+import { buildNativeAppearanceArguments, getNativeResolvedAppearance, getNativeThemePalette, startNativeAppearanceSync } from './native-appearance.mjs'
 import { installSingleInstanceBehavior } from './single-instance-guard.mjs'
 import {
   installRendererLoadFailureRecovery,
@@ -241,7 +241,7 @@ async function closeRuntimeResources({ preparationSettled = true } = {}) {
   try { workspaceFileWatcher.dispose() } catch { /* best-effort watcher cleanup */ }
   fileChangeBroadcasts.dispose()
   // Writers that outlived the quit deadline keep the database; process exit closes it.
-  if (preparationSettled) try { closeDb() } catch { /* best-effort database shutdown */ }
+  if (preparationSettled) try { closeDb({ forExit: true }) } catch { /* best-effort database shutdown */ }
 }
 let editorQuitGuard = null
 const appQuitCoordinator = createAppQuitCoordinator({ app, authorizeExit: () => editorQuitGuard?.request() ?? Promise.resolve(true), closeResources: closeRuntimeResources, prepareRuntime: () => prepareAppRuntimeShutdown(terminalSessionHandlers?.chatRunRegistry) })
@@ -600,8 +600,7 @@ function createMainWindow() {
     width: Number(launchBounds?.width || WINDOW_WIDTH),
     height: Number(launchBounds?.height || WINDOW_HEIGHT),
     ...(launchBounds ? { x: launchBounds.x, y: launchBounds.y } : {}),
-    minWidth: MIN_WIDTH,
-    minHeight: MIN_HEIGHT,
+    minWidth: MIN_WIDTH, minHeight: MIN_HEIGHT,
     backgroundColor: getNativeThemePalette().colors.surface,
     titleBarStyle: 'hiddenInset',
     frame: false,
@@ -617,7 +616,7 @@ function createMainWindow() {
     },
   })
   mainWindowLaunchState = launchState
-  mainWindow.on('close', () => saveWindowState(windowStatePath, mainWindow))
+  installWindowClose(mainWindow, windowStatePath, { isReadyToExit: appQuitCoordinator.isReadyToExit, onHidden: () => tray?.hintHiddenToTray?.() })
   installWindowMaximizedBroadcast(mainWindow, sendVersioned)
   installSystemQuitGuard(mainWindow, 'query-session-end', { app, isReadyToExit: appQuitCoordinator.isReadyToExit, markSystemEnd: () => editorQuitGuard?.markSystemEnd() })
   installApplicationZoom(mainWindow.webContents)
@@ -730,6 +729,7 @@ if (HAS_SINGLE_INSTANCE_LOCK) {
     const vaultReady = unlockVaultForStartup()
     registerBackgroundJobTimeline({ send: broadcastVersioned, onError: error => console.warn('[jobs] Could not save job-end notice:', error.message) })
     const reportInterruptedHelpers = registerBackgroundHelpers({ send: broadcastVersioned, onError: error => console.warn('[helpers] Could not report interrupted background helpers.', error?.message || error) })
+    registerFileWriteProgress(broadcastVersioned)
     startNativeAppearanceSync(getSettings)
     installDenyAllWebPermissions(session.defaultSession)
     registerRendererAppProtocol()
@@ -767,7 +767,7 @@ if (HAS_SINGLE_INSTANCE_LOCK) {
       })
     }
 
-    app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createMainWindow() })
+    app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createMainWindow(); else bringWindowForward(mainWindow) })
   })
 
   // Keep ADDOM available in the dock or tray until the user explicitly quits.

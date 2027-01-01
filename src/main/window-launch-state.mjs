@@ -19,6 +19,17 @@ export function readWindowState(statePath) {
   }
 }
 
+/** Closing the window, also with Alt+F4, leaves ADDOM in the tray with its page alive; only quitting ends it. */
+export function installWindowClose(window, statePath, { isReadyToExit, onHidden }) {
+  window.on('close', (event) => {
+    saveWindowState(statePath, window)
+    if (isReadyToExit()) return
+    event.preventDefault()
+    window.hide()
+    onHidden()
+  })
+}
+
 export function saveWindowState(statePath, window) {
   if (!window || window.isDestroyed()) return
   const bounds = window.getNormalBounds()

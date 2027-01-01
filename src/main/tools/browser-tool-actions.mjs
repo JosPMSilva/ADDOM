@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { readBoundCaptureFacts, settleCaptureFacts, describeCaptureFacts } from './browser-capture-facts.mjs'
+import { setCacheForAddress } from './browser-local-cache.mjs'
 import { formatBrowserElementActionResult, formatBrowserPageIdentity } from './browser-action-result-facts.mjs'
 import { createExecuteJsAction } from './browser-tool-execute-js.mjs'
 import { clickPlace, createPointerActions } from './browser-tool-pointer.mjs'
@@ -24,7 +25,7 @@ import { emulateBrowserConditions } from './browser-emulation.mjs'
 import { throwBrowserActionFailure } from './browser-tool-failures.mjs'
 import { firstCssSelector, formatElementSummary } from './browser-element-summary.mjs'
 import { readElementText } from './browser-element-text.mjs'
-import { browserElementLookupError, browserInputError, browserPoint, selectorRequired } from './browser-element-approval.mjs'
+import { browserElementLookupError, browserInputError, browserPoint, explainElementLookup, selectorRequired } from './browser-element-approval.mjs'
 import { isPdfPage, scrollPdf, typeIntoPdf } from './browser-tool-pdf.mjs'
 import { capturePdfForm, pdfBoxesResult } from './browser-pdf-form.mjs'
 import { createSelectOptionAction } from './browser-tool-choose.mjs'
@@ -299,6 +300,7 @@ export function createBrowserActionHandlers({
       projectRoot: options.projectRoot,
     })
     const parsed = parseAndValidateHttpUrl(url)
+    await setCacheForAddress(session, session.page, parsed.toString())
     await withSessionNavigationPolicy(session, navigationPolicy, async () => {
       try {
         await runBrowserContextEffect({ session, options, action: 'navigate', target: { kind: 'origin', origin: parsed.origin } }, page => page.goto(parsed.toString(), {
@@ -345,7 +347,7 @@ export function createBrowserActionHandlers({
       try {
         if (target.kind === 'element') {
           element = await (root || page).waitForSelector(target.selector, { state: 'visible', timeout: ELEMENT_TIMEOUT_MS })
-            .catch(error => { throw browserElementLookupError(error, target.selector, ELEMENT_TIMEOUT_MS) })
+            .catch(async (error) => { throw await explainElementLookup(error, root || page, target.selector, ELEMENT_TIMEOUT_MS) })
           if (!element) throw browserElementLookupError({ code: 'browser_element_not_found' }, target.selector, ELEMENT_TIMEOUT_MS)
           // Scroll first, so the facts read around the capture describe the page as captured.
           await element.scrollIntoViewIfNeeded({ timeout: ELEMENT_TIMEOUT_MS }).catch(() => {})

@@ -21,7 +21,10 @@ export function mergeAdvancedOverlaySettings(base = {}, overlay = {}) {
   return out
 }
 
-const ADVANCED_ONLY_PATHS = Object.freeze(listAdvancedConfigTargetPaths().map((path) => path.split('.')))
+// OpenAI background responses are switched off, so settings.json cannot turn them on either.
+const DISABLED_PATHS = ['providerRuntimeSettings.openai.enableBackgroundMode']
+
+const ADVANCED_ONLY_PATHS = Object.freeze([...listAdvancedConfigTargetPaths(), ...DISABLED_PATHS].map((path) => path.split('.')))
 
 function withoutPath(source, [head, ...rest]) {
   if (!isPlainObject(source) || !(head in source)) return source

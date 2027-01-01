@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { assertDiskInspection } from './file-revision-context.mjs'
 import { splitContentLines } from '../../common/chat/diff-math.mjs'
-import { buildExactUnifiedDiffRows } from './apply-patch-exact-diff.mjs'
+import { buildUnifiedDiffHunks } from './apply-patch-exact-diff.mjs'
 import { deleteFile, MAX_WRITE_FILE_BYTES, writeFile } from './file-tools.mjs'
 import { resolveToolPath, validateWritablePath } from './file-tools-path-utils.mjs'
 import { assertUtf8TextBytes, isUtf8TextBytes } from '../utils/text-file-bytes.mjs'
@@ -67,6 +67,7 @@ function parseUnifiedDiff(diffText = '') {
   const hunks = []
   let currentHunk = null
   let sawNoNewlineMarker = false
+  let blankLines = 0
 
   for (const line of lines) {
     if (line === PATCH_END_OF_FILE_MARKER) {
@@ -78,6 +79,7 @@ function parseUnifiedDiff(diffText = '') {
       currentHunk = match
         ? { kind: 'numbered', oldStart: Number(match[1] || 0) || 0, lines: [] }
         : { kind: 'anchor', anchor: line.slice(3), lines: [] }
+      blankLines = 0
       if ((!currentHunk.anchor?.trim() || line.startsWith('@@ -')) && currentHunk.kind === 'anchor') {
         throw new Error('Unsupported apply_patch hunk header.')
       }
@@ -90,11 +92,18 @@ function parseUnifiedDiff(diffText = '') {
         kind: 'search',
         lines: [],
       }
+      blankLines = 0
       hunks.push(currentHunk)
       continue
     }
 
     if (!currentHunk) continue
+    // Models often write a blank context line without its leading space. Between two hunk lines it
+    // counts; before the next header or the end it is only spacing.
+    if (line === '') {
+      if (currentHunk.lines.length > 0) blankLines += 1
+      continue
+    }
     if (
       line.startsWith(' ')
       || line.startsWith('+')
@@ -104,6 +113,7 @@ function parseUnifiedDiff(diffText = '') {
       if (line === '\\ No newline at end of file') {
         sawNoNewlineMarker = true
       }
+      for (; blankLines > 0; blankLines -= 1) currentHunk.lines.push(' ')
       currentHunk.lines.push(line)
     }
   }
@@ -524,17 +534,7 @@ export function buildPreviewableUnifiedDiff({
   const after = String(nextContent ?? '').replace(/\r\n/g, '\n')
   if (before === after) return ''
 
-  const beforeLines = splitContentLines(before)
-  const afterLines = splitContentLines(after)
-  const exactRows = buildExactUnifiedDiffRows(beforeLines, afterLines)
-  return [
-    `@@ -1,${beforeLines.length} +1,${afterLines.length} @@`,
-    ...exactRows.map((row) => (
-      row.kind === 'delete'
-        ? `-${row.text}`
-        : (row.kind === 'add' ? `+${row.text}` : ` ${row.text}`)
-    )),
-  ].join('\n').trim()
+  return buildUnifiedDiffHunks(splitContentLines(before), splitContentLines(after)).join('\n').trim()
 }
 
 export function normalizeApplyPatchInput({

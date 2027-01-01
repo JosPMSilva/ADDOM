@@ -246,6 +246,27 @@ module.exports = {
 }
 
 },
+"./preload-automations-api.cjs": function(module, exports) {
+function createAutomationsApi({ invokeVersioned, subVersioned }) {
+  return {
+    list: () => invokeVersioned('automations:list', {}),
+    runs: (id, before = 0) => invokeVersioned('automations:runs', { id, before }),
+    save: ({ id = '', value }) => invokeVersioned('automations:save', { id, value }),
+    editProposal: (id, value) => invokeVersioned('automations:edit-proposal', { id, value }),
+    pause: (id) => invokeVersioned('automations:pause', { id }),
+    resume: (id) => invokeVersioned('automations:resume', { id }),
+    runNow: (id) => invokeVersioned('automations:run-now', { id }),
+    stop: (id) => invokeVersioned('automations:stop', { id }),
+    delete: (id) => invokeVersioned('automations:delete', { id }),
+    opened: ({ threadId = '', runId = '', automationId = '' }) => invokeVersioned('automations:opened', { threadId, runId, automationId }),
+    onChanged: (cb) => subVersioned('automations:changed', cb),
+    onEnded: (cb) => subVersioned('automations:ended', cb),
+  }
+}
+
+module.exports = { createAutomationsApi }
+
+},
 "./preload-browser-preview-api.cjs": function(module, exports) {
 const PREVIEW_EVENT_CHANNELS = [
   'browser-preview:frame',
@@ -254,6 +275,7 @@ const PREVIEW_EVENT_CHANNELS = [
   'browser-preview:snapshot',
   'browser-preview:focus-address',
   'browser-preview:stop-turn',
+  'browser-preview:annotation',
 ]
 const SURFACE_MODES = new Set(['live', 'capturing', 'covered', 'hidden'])
 const INPUT_TYPES = new Set(['mouse-move', 'mouse-down', 'mouse-up', 'wheel', 'key-down', 'key-up', 'release-keys', 'text'])
@@ -390,6 +412,7 @@ function createBrowserPreviewApi(deps) {
           message: asTrimmedString(source.message),
           stop: asTrimmedString(source.stop),
           zoom: finite(source.zoom),
+          beside: source.beside === true,
           colors: Object.fromEntries(['surface', 'text', 'border', 'hover'].map((name) => [name, asTrimmedString(colors[name])])),
         } : null,
       })
@@ -400,6 +423,15 @@ function createBrowserPreviewApi(deps) {
     onShow: (cb) => subscribe('browser-preview:show', cb),
     onSnapshot: (cb) => subscribe('browser-preview:snapshot', cb),
     onFocusAddress: (cb) => subscribe('browser-preview:focus-address', cb),
+    annotate: (threadId, action, options = {}) => {
+      const source = asPlainObject(options)
+      return invokeVersioned('browser-preview:annotate', {
+        threadId: asTrimmedString(threadId),
+        action: asTrimmedString(action),
+        ref: asTrimmedString(source.ref),
+      })
+    },
+    onAnnotation: (cb) => subscribe('browser-preview:annotation', cb),
     onStopTurn: (cb) => subscribe('browser-preview:stop-turn', cb),
   }
 }
@@ -629,7 +661,6 @@ function createChatApi(deps) {
     onToolResult: (cb) => subVersioned('chat:tool-result', cb),
     onPlanDocumentReady: (cb) => subVersioned('chat:plan-document-ready', cb),
     onPlanLifecycleEvent: (cb) => subVersioned('chat:plan-lifecycle-event', cb),
-    onLocalModelStart: (cb) => subVersioned('chat:local-model-start', cb),
     onReasoningChunk: (cb) => subVersioned('chat:reasoning-chunk', cb),
     onReasoningDone: (cb) => subVersioned('chat:reasoning-done', cb),
     onCancelled: (cb) => subVersioned('chat:cancelled', cb),
@@ -637,6 +668,7 @@ function createChatApi(deps) {
     onSourceUrl: (cb) => subVersioned('chat:source-url', cb),
     onSourceDocument: (cb) => subVersioned('chat:source-document', cb),
     onProviderToolOutput: (cb) => subVersioned('chat:provider-tool-output', cb),
+    onFileWriteProgress: (cb) => subVersioned('chat:file-write-progress', cb),
     onProviderToolStatus: (cb) => subVersioned('chat:provider-tool-status', cb),
     onRuntimeDiagnostics: (cb) => subVersioned('chat:runtime-diagnostics', cb),
     onCostEstimate: (cb) => subVersioned('chat:cost-estimate', cb),
@@ -694,11 +726,17 @@ function createFileApi({ invokeVersioned, subVersioned }) {
     suggestReferences: (project, query = '', options = {}) => invokeVersioned('file:suggestReferences', {
       project, query, filesOnly: options?.filesOnly === true,
     }),
+    // Functions, classes and types by name, for the same picker.
+    suggestSymbols: (project, query = '') => invokeVersioned('file:suggestSymbols', { project, query }),
     mutateEntry: (project, { action, filePath, newPath } = {}) => invokeVersioned('file:mutateEntry', {
       project, action, filePath, ...(newPath === undefined ? {} : { newPath }),
     }),
     readFile: (project, filePath) => invokeVersioned('file:readFile', { project, filePath }),
-    readAttachment: (project, filePath) => invokeVersioned('file:readAttachment', { project, filePath }),
+    embedMockupFiles: (project, html, threadId = '') => invokeVersioned('file:embedMockupFiles', { project, html, threadId }),
+    // With lines { startLine, endLine }, only those lines of a text file.
+    readAttachment: (project, filePath, lines = null) => invokeVersioned('file:readAttachment', {
+      project, filePath, ...(lines ? { lines: { startLine: lines.startLine, endLine: lines.endLine } } : {}),
+    }),
     openExternal: (project, filePath) => invokeVersioned('file:openExternal', { project, filePath }),
     revealEntry: (project, filePath) => invokeVersioned('file:revealEntry', { project, filePath }),
     saveFile: (project, filePath, content, encoding = '', expectedDiskRevision = '') => invokeVersioned('file:saveFile', {
@@ -874,6 +912,10 @@ function createSkillsApi({ invokeVersioned, asTrimmedString, asPlainObject }) {
         projectFolder: asTrimmedString(source.projectFolder),
       })
     },
+    // SKILL.md skills a message can name with "/".
+    invocable: (projectFolder = '') => invokeVersioned('skills:invocable', {
+      projectFolder: asTrimmedString(projectFolder),
+    }),
     get: (skillId) => invokeVersioned('skills:get', {
       skillId: asTrimmedString(skillId),
     }),
@@ -1077,7 +1119,7 @@ function resolveAppVersion() {
   if (envVersion) return envVersion
   const argvVersion = readVersionFromProcessArgs()
   if (argvVersion) return argvVersion
-  return '0.3.1-beta'
+  return '0.3.2-beta'
 }
 
 function resolveInitialAppearance() {
@@ -1518,6 +1560,8 @@ function createWorkspaceApi(deps) {
     searchThreadText: (query) => invokeVersioned('workspace:search-thread-text', {
       query: asString(query),
     }),
+    // A chat's messages as text, for a message in another chat that mentions it.
+    readThreadText: (threadId) => invokeVersioned('workspace:read-thread-text', { threadId: asTrimmedString(threadId) }),
     createThread: (projectId, title = '', options = {}) => invokeVersioned('workspace:create-thread', {
       projectId: asTrimmedString(projectId),
       title: asString(title),
@@ -1872,6 +1916,7 @@ const {
 } = __preloadRequire("./preload-git-api.cjs")
 const { createAgentsApi } = __preloadRequire("./preload-agents-api.cjs")
 const { createArtifactsApi } = __preloadRequire("./preload-artifacts-api.cjs")
+const { createAutomationsApi } = __preloadRequire("./preload-automations-api.cjs")
 const { createAgentRunsApi } = __preloadRequire("./preload-agent-runs-api.cjs")
 const { createBrowserPreviewApi } = __preloadRequire("./preload-browser-preview-api.cjs")
 
@@ -1981,6 +2026,7 @@ contextBridge.exposeInMainWorld('addom', {
   }),
   openaiMcp: createOpenAIMcpApi({ invokeVersioned, asTrimmedString, asPlainObject }),
   agents: createAgentsApi({ invokeVersioned, sendVersioned, subVersioned }),
+  automations: createAutomationsApi({ invokeVersioned, subVersioned }),
   artifacts: createArtifactsApi({
     invokeVersioned,
     subVersioned,

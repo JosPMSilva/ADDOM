@@ -7,7 +7,7 @@ import useMenuInlineFit from './use-menu-inline-fit.js'
 import { getLogoUrl } from '../../utils/model-logos.js'
 import { POPUP_LISTBOX, usePopupKeyboard } from '../ui/popup-keyboard.mjs'
 import Icon from '../ui/Icon.jsx'
-import { modelSelectorDetails, shortModelLabel, shortProviderLabel } from './model-selector-details.mjs'
+import { shortModelLabel, shortProviderLabel } from './model-selector-details.mjs'
 import { ProviderMark } from './ProviderMark.jsx'
 import { RAIL_LABEL_TEXT } from './rail-label-text.mjs'
 
@@ -297,12 +297,6 @@ export default function ProviderModelSelectorMenus({
                             const selected = option.id === selectedModelValue
                             const selectable = option.selectable !== false
                             const runtimeDetail = String(option.providerRuntimeBadge?.label || '').trim()
-                            const catalogDetail = modelSelectorDetails(option, activeProvider, t)
-                            const optionTitle = !selectable
-                              ? (option.unavailableReason || `${option.label} is unavailable.`)
-                              : option.providerRuntimeBadge?.title
-                              ? `${option.label} - ${option.providerRuntimeBadge.title}`
-                              : option.label
                             return (
                               <button
                                 key={option.id}
@@ -324,11 +318,9 @@ export default function ProviderModelSelectorMenus({
                                 role="option"
                                 aria-selected={selected}
                                 aria-disabled={!selectable}
-                                // Names only; context and prices show on hover and are read as a description.
-                                title={`${optionTitle}\n${catalogDetail}`}
-                                aria-description={catalogDetail || undefined}
+                                // The name says it all; only a model that cannot be chosen explains itself on hover.
+                                title={selectable ? undefined : (option.unavailableReason || `${option.label} is unavailable.`)}
                                 data-ui="provider-model-selector-model-option"
-                                data-tooltip-slow=""
                               >
                                 <span className="block min-w-0 flex-1 truncate">{shortModelLabel(modelProviderId, option.displayLabel || option.label)}</span>
                                 {runtimeDetail && (

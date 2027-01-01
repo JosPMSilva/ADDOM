@@ -40,6 +40,7 @@ test('native preview pages render, isolate, refuse outside loads and follow new 
   assert.equal(result.native, true, "native")
   assert.equal(result.views, 0, 'pages stay off the app window until the pane shows one')
   assert.deepEqual(result.isolated, [null, ''], 'each thread has its own storage and cookies')
+  assert.deepEqual(result.localEdits, [['v1', 1], ['v2', 2]], 'a local page opened again after an edit shows the edit, its stylesheet too')
   assert.equal(result.approvedScript, '1', 'approved JavaScript evaluates once through the native document handle')
   assert.equal(result.driftedScript, 'refused', 'a native page cannot run a script approved for another origin')
   assert.equal(result.createdPage, 'about:blank')

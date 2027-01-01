@@ -105,7 +105,7 @@ function countCommandChainOperators(commandText) {
 function validateCommandComplexity(commandText) {
   const operatorCount = countCommandChainOperators(commandText)
   if (operatorCount > MAX_COMMAND_CHAIN_OPERATORS) {
-    throw new Error('Command is too complex (too many pipes/chains).')
+    throw new Error(`Command is too complex: ${operatorCount} separators (|, ;, &&, ||), and the limit is ${MAX_COMMAND_CHAIN_OPERATORS}. Nothing ran. Split it into several calls, or write it to a script file and run that.`)
   }
 }
 
@@ -134,9 +134,16 @@ export function createCommandEnv() {
   }
 }
 
+/** Why a command is too long to run, or ''. Checked before anyone is asked to approve it. */
+export function commandLengthRefusal(commandText = '') {
+  return String(commandText).length > MAX_COMMAND_LENGTH
+    ? `Command exceeds max length (${MAX_COMMAND_LENGTH} chars). Nothing ran. Write it to a script file and run that.` : ''
+}
+
 export function validateCommandPolicy(commandText, settings = {}) {
   if (!commandText) throw new Error('Command is required.')
-  if (commandText.length > MAX_COMMAND_LENGTH) throw new Error(`Command exceeds max length (${MAX_COMMAND_LENGTH} chars).`)
+  const tooLong = commandLengthRefusal(commandText)
+  if (tooLong) throw new Error(tooLong)
   if (commandText.includes('\0')) throw new Error('Command contains unsupported null bytes.')
   const normalizedCommandText = normalizeCommandPolicyText(commandText)
   const normalizedSettings = settings && typeof settings === 'object' ? settings : {}

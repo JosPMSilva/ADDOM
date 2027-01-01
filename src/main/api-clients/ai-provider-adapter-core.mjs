@@ -174,6 +174,7 @@ export async function createSharedStreamWithTools({
     requestContext = {},
     onSource = null,
     onProviderToolStatus = null,
+    onFileWrite = null,
     onProviderToolOutput = null,
     onProviderWarning = null,
     onProviderResponseMeta = null,
@@ -331,7 +332,7 @@ export async function createSharedStreamWithTools({
     let reasoningBlockId = attempt > 1 ? '' : null
     const trace = createProviderStreamTrace({ providerId, modelId: effectiveModelId, attempt })
     // Per attempt, so a reconnected step returns only what its own attempt received.
-    const eventCollector = createStreamEventCollector({ onSource, onProviderToolStatus, onProviderToolOutput })
+    const eventCollector = createStreamEventCollector({ onSource, onProviderToolStatus, onProviderToolOutput, onFileWrite })
     const streamErrorController = new AbortController()
     const captureStreamError = (error) => {
       // Newer SDKs turn a provider's in-stream error event into their own error and keep the event in `data`.
@@ -350,7 +351,8 @@ export async function createSharedStreamWithTools({
       })
       : null
     const { monitor: staleMonitor, noteProgress, model: respondingModel } = createProviderResponseProgress({
-      providerId, providerModel, idleTimeoutMs: resolvedStreamIdleTimeoutMs, timeoutMs: resolvedStreamTimeoutMs })
+      providerId, providerModel, idleTimeoutMs: resolvedStreamIdleTimeoutMs, timeoutMs: resolvedStreamTimeoutMs,
+      onProgress: () => streamRetryOptions.settled() })
     try {
         staleMonitor.start()
         const requestSignal = combineSignals(streamDeadlineSignal, staleMonitor.signal)
@@ -624,6 +626,8 @@ export async function createSharedStreamWithTools({
     } else {
       throw err
     }
+  } finally {
+    streamRetryOptions.settled()
   }
 
   return {
@@ -767,8 +771,8 @@ export async function createSharedInlineCompletion({
 
   return withRetry(runObservedStreamAttempt, {
     retries: PROVIDER_POLICY.stream.inlineRetries,
-    baseDelayMs: PROVIDER_POLICY.stream.baseDelayMs,
-    maxDelayMs: PROVIDER_POLICY.stream.maxDelayMs,
+    baseDelayMs: PROVIDER_POLICY.stream.inlineBaseDelayMs,
+    maxDelayMs: PROVIDER_POLICY.stream.inlineMaxDelayMs,
     retryableFn: (err) => (
       !emittedAnyChunk
       && !abortSignal?.aborted

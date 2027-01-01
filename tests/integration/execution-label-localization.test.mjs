@@ -84,7 +84,7 @@ test('Portuguese execution labels translate semantic actions while retaining exa
   assert.deepEqual(command, { label: 'Executou npm test', verb: 'Executou', identity: 'npm test' })
   assert.equal(resolveToolStatusPresentation('failed').accessibleStatus, 'Falhou')
   assert.equal(resolveToolStatusPresentation('cancelled').accessibleStatus, 'Cancelado')
-  assert.equal(formatToolClusterSummary(Array.from({ length: 4 }, () => ({ toolKind: 'agent', state: 'done' }))), 'Executou · 4 agentes')
+  assert.equal(formatToolClusterSummary(Array.from({ length: 4 }, () => ({ toolKind: 'agent', state: 'done' }))), 'Executou 4 agentes')
   // The turn header joins verb and count with a space; the noun must not appear twice.
   const { default: i18n } = await import('i18next')
   assert.equal(summarizeExecutionActions({ items: [{ kind: 'tool', toolKind: 'agent', state: 'succeeded', agentCount: 1 }], t: i18n.t.bind(i18n) }), 'Executou 1 agente')

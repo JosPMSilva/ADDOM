@@ -203,15 +203,14 @@ export const WORKSPACE_TOOLS = [
       properties: {
         path: {
           type: 'string',
-          description: 'File path relative to the project root.',
+          description: 'Project-relative file path.',
         },
         old_text: {
           type: 'string',
-          description: 'The exact existing text to find and replace. Must match the file content exactly. Include enough surrounding lines to ensure a unique match.',
+          description: 'Enough lines to be unique.',
         },
         new_text: {
           type: 'string',
-          description: 'The replacement text to substitute in place of old_text.',
         },
       },
       required: ['path', 'old_text', 'new_text'],
@@ -219,13 +218,12 @@ export const WORKSPACE_TOOLS = [
   },
   {
     name: 'apply_patch',
-    description: 'Apply one or more add/update/move/delete blocks in one call (prefer over repeated edit_file calls for multi-hunk or multi-file edits). Use ADDOM patch syntax, not a unified diff. Example:\n*** Begin Patch\n*** Update File: src/a.js\n@@\n-old\n+new\n*** End Patch\nPrefix unchanged context lines with a space, removed lines with -, added lines with +. Read each existing source/destination with read_file in this thread; your own successful writes keep them current.',
+    description: 'Make several edits in one call, in one file or many: add, update, move or delete. Prefer it to repeated edit_file calls. Example:\n*** Begin Patch\n*** Update File: src/a.js\n@@\n-old\n+new\n*** End Patch\nStart unchanged context lines with a space. Read each existing file in this thread first; your own writes keep them current.',
     parameters: {
       type: 'object',
       properties: {
         patch: {
           type: 'string',
-          description: 'Canonical patch text using ADDOM patch grammar. Supports add, update, move, and delete blocks inside one "*** Begin Patch" ... "*** End Patch" payload.',
         },
       },
       required: ['patch'],
@@ -638,6 +636,10 @@ export const WORKSPACE_TOOLS = [
               description: {
                 type: 'string',
                 description: 'Short explanation of the option.',
+              },
+              recommended: {
+                type: 'boolean',
+                description: 'True for the one option you recommend. The card marks it, so leave it out of the label.',
               },
             },
             required: ['label'],

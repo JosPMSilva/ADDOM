@@ -80,7 +80,6 @@ const ADVANCED_CONFIG_SPECS = Object.freeze([
   spec('providers.openai.runtime.default_max_output_tokens_override', 'providerRuntimeSettings.openai.defaultMaxOutputTokensOverride', 'integer', { min: 0, max: 2_000_000 }),
   spec('providers.openai.runtime.tool_result_budget_chars_override', 'providerRuntimeSettings.openai.toolResultBudgetCharsOverride', 'integer', { min: 0, max: 2_000_000 }),
   spec('providers.openai.runtime.prompt_preflight_hard_guard_enabled', 'providerRuntimeSettings.openai.promptPreflightHardGuardEnabled', 'boolean'),
-  spec('providers.openai.runtime.enable_background_mode', 'providerRuntimeSettings.openai.enableBackgroundMode', 'boolean'),
   spec('providers.openai.runtime.web_search_context_size', 'providerRuntimeSettings.openai.webSearchContextSize', 'string', { enum: ['high', 'low', 'medium'] }),
   spec('providers.openai.runtime.web_search_approximate_location_enabled', 'providerRuntimeSettings.openai.webSearchApproximateLocationEnabled', 'boolean'),
   spec('providers.openai.runtime.file_search_max_num_results', 'providerRuntimeSettings.openai.fileSearchMaxNumResults', 'integer', { min: 1, max: 50 }),

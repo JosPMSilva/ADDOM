@@ -507,8 +507,8 @@ test('status line pickers hug their labels and show they open a menu with a hove
     assert.match(button, /hover:bg-surface-border\/30/, trigger)
     assert.doesNotMatch(button, /justify-between/, trigger)
   }
-  // Effort names its setting: "Effort Default".
-  assert.match(html, /<span class="text-text-tertiary @max-md:hidden">Effort <\/span>Default/)
+  // Effort shows only its value.
+  assert.match(html, /data-ui="chat-composer-reasoning-effort"><span class="truncate [^"]*">Default<\/span>/)
   // Provider, model and reasoning read as one phrase with no fill: the reasoning trails the
   // provider and model part, with no divider between them.
   assert.match(pill, /^<div class="relative flex min-w-0 max-w-full items-center" data-ui="provider-model-pill"><div class="[^"]*" data-ui="provider-model-selector">.*<\/div><div class="flex shrink-0 items-center"><button type="button" data-ui="trailing-effort">Medium<\/button><\/div><\/div>$/)

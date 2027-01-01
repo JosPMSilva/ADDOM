@@ -19,7 +19,7 @@ const count = (html, text) => html.split(text).length - 1
 test('a failure reads with the status row, once, with its details closed', () => {
   const html = render({ status: 'error', content: 'Error: model not found' })
   assert.match(html, /Failed/)
-  assert.match(html, /<p class="chat-typo-exec-header-meta [^"]*text-danger" data-ui="turn-failure-notice">The model could not finish this turn/)
+  assert.match(html, /<p class="chat-typo-exec-header-status [^"]*text-danger" data-ui="turn-failure-notice">The model could not finish this turn/)
   assert.equal(count(html, 'The model could not finish this turn'), 1)
   assert.match(html, /data-ui="turn-notice-details-toggle" aria-expanded="false"/)
   assert.match(html, /<pre [^>]*hidden=""[^>]*>Error: model not found</)
@@ -40,7 +40,7 @@ test('a full context offers its compact action on the row', () => {
 test('a plan limit offers another account on the newest turn only', () => {
   const limit = { status: 'error', content: 'Error', providerErrorCode: 'account_plan_limit' }
   const html = render(limit, { onContinueInterruptedTurn() {}, latestTurnId: 'turn' })
-  assert.match(html, /Continue after it resets, or switch to another account\./)
+  assert.match(html, /Continue after it resets, or switch to another account or model\./)
   assert.match(html, /data-ui="turn-switch-account"[^>]*>Switch account</)
   assert.doesNotMatch(html, /interrupted-turn-continue/, 'no step was finished, so there is nothing to go on from')
   assert.doesNotMatch(render(limit, { latestTurnId: 'later' }), /turn-switch-account/)
@@ -48,9 +48,10 @@ test('a plan limit offers another account on the newest turn only', () => {
 })
 
 test('a warning sits with the row of a finished turn', () => {
-  const html = render({ status: 'done', content: 'It ran.', declinedActions: { declined: 1, blocked: 0 } }, { status: 'done' })
-  assert.match(html, /<p class="chat-typo-exec-header-meta [^"]*text-warning-soft" data-ui="turn-no-action-notice">/)
+  const html = render({ status: 'done', content: 'It ran.', declinedActions: { declined: 0, blocked: 1 } }, { status: 'done' })
+  assert.match(html, /<p class="chat-typo-exec-header-status [^"]*text-warning-soft" data-ui="turn-no-action-notice">/)
   assert.equal(count(html, 'data-ui="turn-no-action-notice"'), 1)
+  assert.match(render({ status: 'done', content: 'It ran.', declinedActions: { declined: 1, blocked: 0 } }, { status: 'done' }), /text-text-secondary" data-ui="turn-no-action-notice">/, 'the user said no, so it is no warning')
 })
 
 test('a failed reply without a status row says why itself', () => {
@@ -58,9 +59,9 @@ test('a failed reply without a status row says why itself', () => {
   assert.equal(count(html, 'data-ui="turn-failure-notice"'), 1)
 })
 
-test('the row holds the status and its actions, and the text reads under it', () => {
+test('the text reads under the status row, and what can be done follows it', () => {
   const html = render({ status: 'error', content: 'Error', contextLimitError: { limitTokens: 4096 } }, { onRetryTurn() {} })
-  const order = ['Failed', 'data-ui="turn-retry"', '>Compact thread<', 'data-ui="turn-notice-details-toggle"', 'data-ui="turn-failure-notice"', 'data-ui="turn-error-details"']
+  const order = ['Failed', 'data-ui="turn-failure-notice"', 'data-ui="turn-retry"', '>Compact thread<', 'data-ui="turn-notice-details-toggle"', 'data-ui="turn-error-details"']
     .map((part) => html.indexOf(part))
   assert.equal(order.includes(-1), false)
   assert.deepEqual(order, [...order].sort((a, b) => a - b))
@@ -86,4 +87,13 @@ test('a failure with nothing under it keeps a turn\'s space before the next mess
 test('only the user\'s message is marked as the one its reply follows closely', () => {
   assert.match(render({ role: 'user', content: 'Hi' }, { executionTurn: null }), /data-turn-shell-lane="user"/)
   assert.doesNotMatch(render({ status: 'done', content: 'Hi' }, { status: 'done' }), /data-turn-shell-lane/)
+})
+
+test('a plan limit during compaction says so and offers another account', () => {
+  const limit = { status: 'error', content: 'Error', compactionFailureReason: 'summary_provider_failed', providerErrorCode: 'account_plan_limit' }
+  const html = render(limit, { latestTurnId: 'turn' })
+  assert.match(html, /Continue after it resets, or switch to another account or model\./)
+  assert.match(html, /data-ui="turn-switch-account"/)
+  const unknown = render({ ...limit, providerErrorCode: undefined }, { latestTurnId: 'turn' })
+  assert.doesNotMatch(unknown, /turn-switch-account/)
 })

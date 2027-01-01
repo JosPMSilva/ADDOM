@@ -104,16 +104,3 @@ export function updateThreadSpend(current = null, payload = {}) {
   }
   return summarizeSpendSteps(steps)
 }
-
-export function collectTurnSpend(activities = []) {
-  const steps = {}
-  let hasSteps = false
-  for (const activity of activities) {
-    if (activity?.eventKind !== 'chat_usage') continue
-    const entry = buildSpendStepEntry(activity.spendPayload || {})
-    if (!entry) continue
-    steps[entry.key] = entry.step
-    hasSteps = true
-  }
-  return hasSteps ? summarizeSpendSteps(steps) : null
-}

@@ -22,7 +22,7 @@ function harness(t) {
   const session = {
     key: 'viewport-race', page, viewport: { width: 800, height: 600 },
     context: { newCDPSession: async () => cdp },
-    native: { show() {}, setFit: async (value) => { fits.push(value) }, size: () => ({ width: 800, height: 600 }) },
+    native: { show() {}, setSurface: async () => {}, setFit: async (value) => { fits.push(value) }, size: () => ({ width: 800, height: 600 }) },
   }
   const localEvents = new EventEmitter()
   for (const name of ['viewport', 'viewport-request']) {
@@ -64,4 +64,41 @@ test('native Fit metadata uses the actual pane height below the fixed-preset min
   assert.deepEqual(h.session.viewport, { width: 800, height: 180 })
   assert.deepEqual(h.sizes.at(-1), { width: 800, height: 180 })
   assert.equal(h.fits.at(-1), true)
+})
+
+test('a panel that opens after the agent chose a size keeps that size', async (t) => {
+  const h = harness(t)
+  h.session.native.size = () => ({ width: 713, height: 900 })
+  await setBrowserToolViewport(h.session, { width: 390, height: 844 })
+  await h.manager.attach({ threadId: h.session.key, sender: new EventEmitter() })
+  assert.deepEqual(h.session.viewport, { width: 390, height: 844 })
+  assert.equal(h.fits.at(-1), false)
+  const { preset, agentSized } = h.manager.stateFor(h.session.key)
+  assert.deepEqual({ preset, agentSized }, { preset: 'phone', agentSized: true })
+})
+
+test('a panel that opens while the agent size is still being applied keeps that size', async (t) => {
+  const h = harness(t)
+  h.session.native.size = () => ({ width: 713, height: 900 })
+  h.gate()
+  const agent = setBrowserToolViewport(h.session, { width: 390, height: 844 })
+  const attached = h.manager.attach({ threadId: h.session.key, sender: new EventEmitter() })
+  for (let turn = 0; turn < 6; turn += 1) { await flush(); h.gates.splice(0).forEach((open) => open()) }
+  await Promise.all([agent, attached])
+  assert.deepEqual(h.session.viewport, { width: 390, height: 844 })
+})
+
+test('leaving the chat and coming back keeps the agent size until the user picks Fit', async (t) => {
+  const h = harness(t)
+  h.session.native.size = () => ({ width: 713, height: 900 })
+  const threadId = h.session.key
+  await h.manager.attach({ threadId, sender: new EventEmitter() })
+  await setBrowserToolViewport(h.session, { width: 390, height: 844 })
+  await h.manager.detach({ threadId })
+  await h.manager.attach({ threadId, sender: new EventEmitter() })
+  assert.deepEqual(h.session.viewport, { width: 390, height: 844 })
+  await h.manager.changeViewport({ threadId, preset: 'fit' })
+  await h.manager.detach({ threadId })
+  await h.manager.attach({ threadId, sender: new EventEmitter() })
+  assert.deepEqual(h.session.viewport, { width: 713, height: 900 })
 })

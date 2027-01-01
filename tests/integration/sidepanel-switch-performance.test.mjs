@@ -13,7 +13,6 @@ import {
   switchChatCompanionThread,
 } from '../../src/renderer/components/chat/chat-companion-state.mjs'
 import { prepareMarkdownMath } from '../../src/common/chat/markdown-math.mjs'
-import { collectTurnSpend, updateThreadSpend } from '../../src/common/chat/thread-spend.mjs'
 import useAppStore from '../../src/renderer/store/useAppStore.js'
 import useSourceControlStore from '../../src/renderer/store/useSourceControlStore.js'
 import useTerminalStore from '../../src/renderer/store/useTerminalStore.js'
@@ -116,33 +115,6 @@ test('prepareMarkdownMath returns cached frozen result on repeated calls', () =>
   assert.equal(second, first)
   assert.equal(first.hasMath, true)
   assert.match(first.text, /\$\$x\^2 \+ y\^2 = z\^2\$\$/)
-})
-
-test('collectTurnSpend matches iterative updateThreadSpend in linear time', () => {
-  const activities = Array.from({ length: 120 }, (_, index) => ({
-    eventKind: 'chat_usage',
-    spendPayload: {
-      turnId: 'turn_1',
-      round: index + 1,
-      providerId: 'openai',
-      modelId: 'gpt-5',
-      authMethod: 'api_key',
-      usage: {
-        inputTokens: 1000 + index,
-        outputTokens: 200 + (index % 7),
-        cachedInputTokens: 500,
-        costAvailable: true,
-        costUsd: 0.0025,
-      },
-    },
-  }))
-  const iterative = activities.reduce(
-    (acc, item) => updateThreadSpend(acc, item.spendPayload),
-    null,
-  )
-  const batched = collectTurnSpend(activities)
-  assert.deepEqual(batched, iterative)
-  assert.equal(batched.requestSteps, 120)
 })
 
 test('useSourceControlStore serves cached folder status immediately with loading false on revisit', async () => {

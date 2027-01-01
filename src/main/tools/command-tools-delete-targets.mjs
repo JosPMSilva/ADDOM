@@ -2,7 +2,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { getUserDataPath } from '../platform/electron-app.mjs'
 import { unquoteToken } from './command-tools-intent-analysis.mjs'
-import { innerQuotedValues, isLikelyWindowsSwitch } from './command-tools-path-refs.mjs'
+import { HERE_STRING, innerQuotedValues, isLikelyWindowsSwitch, withoutScriptCommentMarks } from './command-tools-path-refs.mjs'
 import { resolveCommandPathStatements } from './command-tools-path-variables.mjs'
 import {
   REMOVAL_API_PATTERN,
@@ -51,6 +51,8 @@ const pathFor = (platform) => (platform === 'win32' ? path.win32 : path.posix)
 // Any word that may delete or move, read loosely: the general rule below does not depend on the parser.
 // An option such as docker's --rm is not a delete; find -delete and rsync --delete are read by the parser.
 const REMOVAL_WORD = /(?:^|[^a-z-])(?:rm|rmdir|rd|del|erase|rimraf|unlink|rmtree|delete\w*|remove\w*|clean|purge|mir|mv|move\w*|ren|rename\w*)(?![a-z])/i
+// Words of a sentence ("the dot moves again") and JavaScript's delete of a property (delete cache[key]) run no removal.
+const REMOVAL_IN_PROSE = /\b(?:(?:delete|remove|move|rename)[sd]|(?:delet|remov|mov|renam)ing)\b|\bdelete\s+[\w$.]+\[/gi
 // Slashes given to a text method (.Replace('\\', '/'), .split('/')) or to -replace are characters, not the
 // root of a drive. A slash beside any other argument still counts.
 const SLASH = String.raw`(?:'[\\/]{1,2}'|"[\\/]{1,2}")`
@@ -386,8 +388,9 @@ export function analyzeDeleteTargets(commandText, {
       else result.outsideTargets.push(actualPath)
     }
   }
-  if (result.protectedTargets.length === 0 && REMOVAL_WORD.test(text)) {
-    result.namedProtected = namedProtectedPlaces(text, { platform, env, homedir, cwd: cwd || root, places })
+  const code = HERE_STRING.test(text) ? withoutScriptCommentMarks(text).replace(REMOVAL_IN_PROSE, ' ') : text
+  if (result.protectedTargets.length === 0 && REMOVAL_WORD.test(code)) {
+    result.namedProtected = namedProtectedPlaces(code, { platform, env, homedir, cwd: cwd || root, places })
   }
   for (const key of Object.keys(result)) if (Array.isArray(result[key])) result[key] = [...new Set(result[key])].slice(0, 10)
   return result

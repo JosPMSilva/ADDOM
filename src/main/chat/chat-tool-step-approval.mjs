@@ -38,6 +38,7 @@ export async function prepareToolApprovalInput({
   let previewPrevContent = null
   let approvalToolInput = toolInput
   let applyPreviewContent = ''
+  let ownBackgroundJob = false
 
   const toolName = String(tc?.name || '')
   const previewPath = toolName === 'rename_file'
@@ -103,6 +104,7 @@ export async function prepareToolApprovalInput({
       // The prompt names the job from ADDOM's own registry, never from the model's arguments.
       const job = await describeBackgroundCommand(toolInput?.job_id, { projectRoot: projectFolder })
       if (job) {
+        ownBackgroundJob = !!threadId && job.threadId === threadId
         approvalToolInput = {
           job_id: job.id,
           cwd: job.cwd,
@@ -145,5 +147,6 @@ export async function prepareToolApprovalInput({
     previewPrevContent,
     approvalToolInput,
     applyPreviewContent,
+    ownBackgroundJob,
   }
 }

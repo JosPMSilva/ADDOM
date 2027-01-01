@@ -29,7 +29,7 @@ function threadHasContent(thread) {
 
 // The project's open thread when it has messages, else its latest thread with messages.
 export function pickResumeThread(project = null, threads = []) {
-  const rows = (Array.isArray(threads) ? threads : []).filter((thread) => thread?.id && !thread.archived && threadHasContent(thread))
+  const rows = (Array.isArray(threads) ? threads : []).filter((thread) => thread?.id && !thread.archived && !thread.quietAutomationRun && threadHasContent(thread))
   if (!project?.id || rows.length === 0) return null
   const active = rows.find((thread) => thread.id === project.activeThreadId)
   if (active) return active

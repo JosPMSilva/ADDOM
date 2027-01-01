@@ -413,9 +413,8 @@ test('deterministic execution scenarios preserve terminal authority and provider
   assert.deepEqual(Object.values(fileState.turnsById.files.sessionsById).map((session) => session.toolKind), ['file_write', 'file_edit', 'file_delete'])
 })
 
-test('coalesceFragmentedCommentaryItems merges legacy persisted token rows into one markdown row', () => {
+test('coalesceFragmentedCommentaryItems merges fragmented token rows into one markdown row', () => {
   const items = coalesceFragmentedCommentaryItems([
-    { kind: 'commentary', label: 'Rendering check passed.' },
     { kind: 'commentary', label: '**' },
     { kind: 'commentary', label: 'Rendering' },
     { kind: 'commentary', label: ' check' },

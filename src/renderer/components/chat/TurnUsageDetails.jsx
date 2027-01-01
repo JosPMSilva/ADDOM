@@ -1,20 +1,16 @@
-import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { collectTurnSpend } from '../../../common/chat/thread-spend.mjs'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import SpendSummary from './SpendSummary.jsx'
 import Icon from '../ui/Icon.jsx'
 import { MESSAGE_ACTION_ICON_BUTTON_CLASS } from './chat-message-actions.mjs'
 
-// A small panel on hover or focus, so reading the turn's usage never pushes the file card down.
+// What an agent used and may do with files, in a small panel on hover or focus that never moves the page.
 // A tap opens it on touch; Escape, moving away or leaving focus closes it.
-// Hover counts only when the pointer moves over the trigger: a live turn scrolls triggers
+// Hover counts only when the pointer moves over the trigger: a scrolling chat puts triggers
 // under a resting pointer, and the browser reports those as enters.
-// An agent conversation passes its own spend and label; the chat collects the turn's.
-// With `icon`, the trigger is that icon alone and the label becomes its accessible name.
-export default function TurnUsageDetails({ activities = [], spend: givenSpend = null, label = '', triggerClassName = '', icon = '' }) {
+export default function UsageDetails({ spend = null, note = '' }) {
   const { t } = useRendererTranslation(['core'])
-  const spend = useMemo(() => givenSpend || collectTurnSpend(activities), [activities, givenSpend])
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState({ left: 0, top: 0, ready: false })
   const triggerRef = useRef(null)
@@ -22,18 +18,16 @@ export default function TurnUsageDetails({ activities = [], spend: givenSpend = 
   const focused = useRef(false)
   const hovered = useRef(false)
   const panelId = useId()
-  // A compaction before the first request sends a newer estimate.
-  const estimate = activities.findLast((activity) => activity?.eventKind === 'chat_cost_estimate')?.costEstimatePayload
-  const hasUsage = Boolean(spend || estimate)
+  const hasDetails = Boolean(spend || note)
   useLayoutEffect(() => {
-    if (!hasUsage) {
+    if (!hasDetails) {
       hovered.current = false
       focused.current = false
       setOpen(false)
     }
-  }, [hasUsage])
+  }, [hasDetails])
   useLayoutEffect(() => {
-    if (!open || !hasUsage || !triggerRef.current || !panelRef.current) return undefined
+    if (!open || !hasDetails || !triggerRef.current || !panelRef.current) return undefined
     const update = () => {
       const anchor = triggerRef.current.getBoundingClientRect()
       const panel = panelRef.current.getBoundingClientRect()
@@ -54,10 +48,10 @@ export default function TurnUsageDetails({ activities = [], spend: givenSpend = 
       window.removeEventListener('resize', update)
       window.removeEventListener('scroll', update, true)
     }
-  }, [open, hasUsage, spend, estimate])
+  }, [open, hasDetails, spend])
   // Opened by the pointer, the focus is elsewhere, so Escape is caught wherever it is pressed.
   useEffect(() => {
-    if (!open || !hasUsage) return undefined
+    if (!open || !hasDetails) return undefined
     const close = (event) => {
       if (event.key !== 'Escape') return
       event.preventDefault()
@@ -66,17 +60,9 @@ export default function TurnUsageDetails({ activities = [], spend: givenSpend = 
     }
     window.addEventListener('keydown', close, true)
     return () => window.removeEventListener('keydown', close, true)
-  }, [open, hasUsage])
-  // Keep the parent actions row visible while the details popover is open without CSS :has().
-  useLayoutEffect(() => {
-    const actionsRow = triggerRef.current?.closest?.('[data-ui="message-actions"]')
-    if (!actionsRow) return undefined
-    if (open && hasUsage) actionsRow.setAttribute('data-details-open', 'true')
-    else actionsRow.removeAttribute('data-details-open')
-    return () => actionsRow.removeAttribute('data-details-open')
-  }, [open, hasUsage])
+  }, [open, hasDetails])
 
-  if (!hasUsage) return null
+  if (!hasDetails) return null
   const enter = () => { hovered.current = true; setOpen(true) }
   const move = event => {
     if (!hovered.current && event.pointerType !== 'touch' && (event.movementX || event.movementY)) enter()
@@ -92,13 +78,14 @@ export default function TurnUsageDetails({ activities = [], spend: givenSpend = 
     // trigger references it once, as its description; it has no name of its own, so the
     // description is the usage text itself.
     <div id={panelId} role="tooltip" className="max-h-[calc(100vh-24px)] overflow-auto rounded-lg border border-surface-border bg-surface-panel px-2.5 py-1.5 shadow-lg">
-      <SpendSummary spend={spend} estimate={estimate} />
+      {spend ? <SpendSummary spend={spend} /> : null}
+      {note ? <p className="mt-1.5 first:mt-0 text-[11px] leading-snug text-text-tertiary">{note}</p> : null}
     </div>
   )
   return (
     <div
       className="relative inline-flex text-text-muted"
-      data-ui="turn-usage-details"
+      data-ui="agent-usage-details"
       data-open={open ? 'true' : undefined}
       onPointerMove={move}
       onMouseLeave={leave}
@@ -113,12 +100,12 @@ export default function TurnUsageDetails({ activities = [], spend: givenSpend = 
       <button
         ref={triggerRef}
         type="button"
-        className={triggerClassName || (icon ? MESSAGE_ACTION_ICON_BUTTON_CLASS : 'inline-flex items-center rounded-sm text-[11px] leading-4 hover:text-text-secondary')}
-        aria-label={icon ? (label || t('core:costUsage.details', { defaultValue: 'Turn details' })) : undefined}
+        className={MESSAGE_ACTION_ICON_BUTTON_CLASS}
+        aria-label={t('core:agentConversation.usage', { defaultValue: 'Usage' })}
         aria-describedby={panelId}
         onClick={() => setOpen(true)}
       >
-        {icon ? <Icon name={icon} size={13} /> : (label || t('core:costUsage.details', { defaultValue: 'Turn details' }))}
+        <Icon name="info" size={13} />
       </button>
       {open && typeof document !== 'undefined' ? createPortal(
         <div ref={panelRef} className="fixed z-[80] w-max max-w-[min(22rem,80vw)] py-1"

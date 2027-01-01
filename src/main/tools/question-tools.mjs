@@ -25,6 +25,7 @@ function normalizeOptions(options = []) {
   return source.map((option, index) => ({
     label: boundedText(option.label, MAX_OPTION_LABEL_LENGTH, `options[${index}].label`),
     description: boundedText(option.description, MAX_OPTION_DESCRIPTION_LENGTH, `options[${index}].description`),
+    recommended: option.recommended === true,
   }))
 }
 

@@ -145,7 +145,7 @@ test('a substantial Anthropic final answer omits narration accumulated during th
   assert.equal(final?.content, finalText)
   assert.equal(final?.meta.finalDocument.text, finalText)
   assert.deepEqual(final?.meta.providerHistoryParts, [{ type: 'text', text: finalText }])
-  assert.equal(sent.filter((entry) => entry.channel === 'chat:chunk' && entry.payload.replaceText === '').length, 3)
+  assert.equal(sent.filter((entry) => entry.channel === 'chat:chunk' && entry.payload.replaceText === '').length, 0)
   for (const narration of preToolAnswers) {
     assert.ok(
       persisted.some((entry) => entry.kind === 'execution_commentary_chunk' && entry.payload.content === narration),

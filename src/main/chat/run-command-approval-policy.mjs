@@ -27,6 +27,7 @@ import { PERMISSION_MODE_FULL_ACCESS, normalizePermissionMode } from '../../comm
 import { classifyPathAccess } from '../tools/path-guards.mjs'
 import { isGitMetadataPath } from '../tools/git-metadata-paths.mjs'
 import { commandProgramName } from '../tools/command-tools-statements.mjs'
+import { commandLengthRefusal } from '../tools/command-tools-policy.mjs'
 import { analyzeFileToolRemovals, normalizeFileMutationKind } from './file-tool-removal-scope.mjs'
 import { isCurrentThreadPlanDocument, isManagedPlanStoragePath } from './managed-plan-storage-paths.mjs'
 import { resolveArtifactRevisionApplyContext } from '../tools/artifact-apply-tool.mjs'
@@ -597,7 +598,7 @@ export async function buildApprovalPolicyForTool({
       target: checked.key, targetExists: checked.current.exists,
       // A call that changes nothing runs without asking; the tool says the file already says this.
       ...(fullAccess || (checked.current.exists && checked.next === checked.current.text)
-        ? { policyDecision: 'allow' } : { policyDecision: 'prompt', confirmEachTime: true }) }
+        ? { policyDecision: 'allow', changesNothing: checked.current.exists && checked.next === checked.current.text } : { policyDecision: 'prompt', confirmEachTime: true }) }
   }
   if (toolName === DELEGATION_APPROVAL_TOOL) return buildDelegationApprovalPolicy(toolInput)
   if (isBrowserActionTool(toolName)) {
@@ -625,6 +626,8 @@ export async function buildApprovalPolicyForTool({
   if (!isRunCommandLikeTool(toolName)) return null
   try {
     const input = normalizeRunCommandLikeToolInput(toolName, toolInput)
+    const tooLong = commandLengthRefusal(input.command)
+    if (tooLong) return { type: 'run_command_policy_v1', policyDecision: 'deny', hardRefusal: true, reason: 'command_too_long', policyReasons: ['command_too_long'], hints: [tooLong] }
     const policy = buildRunCommandPolicySummary(projectFolder, {
       command: input.command,
       cwd: input.cwd,

@@ -4,6 +4,7 @@ import { formatAgeMs, formatTimestamp } from './chat-utils.js'
 import { formatBackgroundJobSummary } from './background-job-summary.mjs'
 import { backgroundCommandOutcome, isActiveBackgroundJob } from './background-job-state.mjs'
 import BackgroundJobOutput from './BackgroundJobOutput.jsx'
+import CommandBlock from './CommandText.jsx'
 import { currentSelectionText, shouldRowClickToggle } from './row-toggle-click.mjs'
 
 function formatOpenAIBackgroundStatus(t, status = '') {
@@ -145,9 +146,9 @@ export default function BackgroundJobRow({ t, job, threadLabel, busyId, allBusy,
   // A helper's command names the helper, and whether it ran in its own worktree or the project folder.
   const helperLabel = isOpenAI ? '' : String(job.helperLabel || '').trim()
   const helperWhere = helperLabel ? helperWorkspaceText(t, job.helperWorkspace, helperLabel) : ''
-  // Technical details stay out of the row and go to the command's tooltip.
-  const detail = [
-    title,
+  // Technical details stay out of the row and go to the command's tooltip. The command comes last,
+  // so the tooltip's line limit cuts it rather than the facts; the opened row shows it whole.
+  const facts = [
     helperWhere,
     timingDetail(t, job),
     isOpenAI && job.responseId ? `response: ${job.responseId}` : '',
@@ -155,7 +156,8 @@ export default function BackgroundJobRow({ t, job, threadLabel, busyId, allBusy,
     cwd,
     shell && shell !== 'auto' ? shell : '',
     active && pid > 0 ? `PID ${pid}` : '',
-  ].filter(Boolean).join('\n')
+  ].filter(Boolean).join(' · ')
+  const detail = [facts, title].filter(Boolean).join('\n')
   // An OpenAI response keeps its status word: its states have no mark of their own.
   const openAIStatus = isOpenAI ? formatOpenAIBackgroundStatus(t, status) : ''
   const time = active ? '' : rowTime(job, false)
@@ -230,8 +232,8 @@ export default function BackgroundJobRow({ t, job, threadLabel, busyId, allBusy,
       {expanded && !isOpenAI ? (
         <div id={outputId} className="px-3 pb-2 pl-[26px]">
           {commandText ? (
-            <div className="mt-1" data-ui="background-job-command" aria-label={t('backgroundJobs.commandLabel', { defaultValue: 'Command' })}>
-              <p className="whitespace-pre-wrap break-all font-mono text-[11px] leading-4 text-text-primary select-text" style={{ fontVariantLigatures: 'none' }}>{commandText}</p>
+            <div className="mt-1 rounded-md bg-surface-panel/60" data-ui="background-job-command">
+              <CommandBlock command={commandText} shell={shell} className="text-[11px] leading-4" aria-label={t('backgroundJobs.commandLabel', { defaultValue: 'Command' })} />
             </div>
           ) : null}
           <BackgroundJobOutput t={t} jobId={id} running={active} />

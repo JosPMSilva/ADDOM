@@ -14,42 +14,88 @@ export function countLineDelta(prevContent = '', nextContent = '') {
   const after = String(nextContent ?? '')
   if (!before && !after) return { addedLines: 0, removedLines: 0 }
 
-  const a = splitContentLines(before)
-  const b = splitContentLines(after)
-  const maxCells = 1_200_000
-  const cells = (a.length + 1) * (b.length + 1)
+  const from = splitContentLines(before)
+  const to = splitContentLines(after)
+  // Too different to compare: every line changed.
+  const steps = diffTokens(from, to) || [{ same: false, from: [0, from.length], to: [0, to.length] }]
+  let addedLines = 0
+  let removedLines = 0
+  for (const step of steps) {
+    if (step.same) continue
+    removedLines += step.from[1] - step.from[0]
+    addedLines += step.to[1] - step.to[0]
+  }
+  return { addedLines, removedLines }
+}
 
-  if (cells > maxCells) {
-    const rawDelta = b.length - a.length
-    return {
-      addedLines: rawDelta > 0 ? rawDelta : 0,
-      removedLines: rawDelta < 0 ? Math.abs(rawDelta) : 0,
+// Myers' greedy comparison (An O(ND) Difference Algorithm, 1986): its cost follows the number of changes,
+// not the length, so a few edits in a long file stay exact and cheap. Returns the runs of equal items as
+// [fromStart, toStart, length], or null past MAX_CHANGES.
+const MAX_CHANGES = 2000
+function equalRuns(from, to) {
+  const ids = new Map()
+  const idOf = (item) => { if (!ids.has(item)) ids.set(item, ids.size); return ids.get(item) }
+  const a = Uint32Array.from(from, idOf)
+  const b = Uint32Array.from(to, idOf)
+  const limit = Math.min(MAX_CHANGES, a.length + b.length)
+  const middle = limit + 1
+  const reach = new Int32Array(2 * limit + 3)
+  const history = []
+  for (let changes = 0; changes <= limit; changes += 1) {
+    history.push(reach.slice(middle - changes - 1, middle + changes + 2))
+    for (let k = -changes; k <= changes; k += 2) {
+      const down = k === -changes || (k !== changes && reach[middle + k - 1] < reach[middle + k + 1])
+      let x = down ? reach[middle + k + 1] : reach[middle + k - 1] + 1
+      while (x < a.length && x - k < b.length && a[x] === b[x - k]) x += 1
+      reach[middle + k] = x
+      if (x >= a.length && x - k >= b.length) return walkBack(history, a.length, b.length)
     }
   }
+  return null
+}
 
-  const dp = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1))
-  for (let i = a.length - 1; i >= 0; i -= 1) {
-    for (let j = b.length - 1; j >= 0; j -= 1) {
-      if (a[i] === b[j]) {
-        dp[i][j] = dp[i + 1][j + 1] + 1
-      } else {
-        dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1])
-      }
-    }
+function walkBack(history, endX, endY) {
+  const runs = []
+  let x = endX
+  let y = endY
+  for (let changes = history.length - 1; changes >= 0; changes -= 1) {
+    const at = (k) => history[changes][k + changes + 1]
+    const k = x - y
+    const down = k === -changes || (k !== changes && at(k - 1) < at(k + 1))
+    const beforeX = changes === 0 ? 0 : (down ? at(k + 1) : at(k - 1))
+    const beforeY = changes === 0 ? 0 : beforeX - (down ? k + 1 : k - 1)
+    const start = changes === 0 ? 0 : (down ? beforeX : beforeX + 1)
+    if (x > start) runs.unshift([start, start - k, x - start])
+    x = beforeX
+    y = beforeY
   }
-  const lcs = Number(dp[0][0] || 0)
-  return {
-    addedLines: Math.max(0, b.length - lcs),
-    removedLines: Math.max(0, a.length - lcs),
+  return runs
+}
+
+function stepsFromRuns(runs, fromLength, toLength) {
+  const steps = []
+  let i = 0
+  let j = 0
+  for (const [x, y, length] of [...runs, [fromLength, toLength, 0]]) {
+    if (x > i || y > j) steps.push({ same: false, from: [i, x], to: [j, y] })
+    const last = steps.at(-1)
+    if (length > 0 && last?.same) { last.from[1] += length; last.to[1] += length }
+    else if (length > 0) steps.push({ same: true, from: [x, x + length], to: [y, y + length] })
+    i = x + length
+    j = y + length
   }
+  return steps
 }
 
 /**
  * The steps from one list to another, runs of equal items and runs of changed ones in order, each with its
- * [start, end) in both. Null when the lists are too long to compare.
+ * [start, end) in both. Null when long lists differ too much to compare.
  */
 export function diffTokens(from = [], to = []) {
-  if ((from.length + 1) * (to.length + 1) > 1_200_000) return null
+  if ((from.length + 1) * (to.length + 1) > 1_200_000) {
+    const runs = equalRuns(from, to)
+    return runs && stepsFromRuns(runs, from.length, to.length)
+  }
   const lcs = Array.from({ length: from.length + 1 }, () => new Uint16Array(to.length + 1))
   for (let i = from.length - 1; i >= 0; i -= 1) {
     for (let j = to.length - 1; j >= 0; j -= 1) {

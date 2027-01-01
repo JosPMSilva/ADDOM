@@ -1,3 +1,5 @@
+import { diffTokens } from '../../../common/chat/diff-math.mjs'
+
 const DEFAULT_CONTEXT_LINES = 3
 const MAX_DP_CELLS = 750_000
 const MAX_LCS_CHAR_BUDGET = 300_000
@@ -187,6 +189,19 @@ function lcsEdits(aLines, bLines) {
   return edits
 }
 
+// A few edits in a long file: exact, without a table of every line against every line.
+function stepEdits(aLines, bLines) {
+  const steps = diffTokens(aLines, bLines)
+  const changed = (index) => steps.reduce((sum, step) => sum + (step.same ? 0 : step[index][1] - step[index][0]), 0)
+  if (!steps || changed('from') > DEFAULT_MAX_CHANGED_LINES || changed('to') > DEFAULT_MAX_CHANGED_LINES) return null
+  return steps.flatMap(({ same, from, to }) => same
+    ? bLines.slice(...to).map((text, n) => ({ type: 'unchanged', lines: [makeLine(from[0] + n + 1, to[0] + n + 1, text)] }))
+    : [
+        ...aLines.slice(...from).map((text, n) => ({ type: 'removed', lines: [makeLine(from[0] + n + 1, null, text)] })),
+        ...bLines.slice(...to).map((text, n) => ({ type: 'added', lines: [makeLine(null, to[0] + n + 1, text)] })),
+      ])
+}
+
 export function computeLineDiff(a, b) {
   const oldText = String(a || '')
   const newText = String(b || '')
@@ -196,7 +211,8 @@ export function computeLineDiff(a, b) {
   const cellEstimate = (aLines.length + 1) * (bLines.length + 1)
 
   if (cellEstimate > MAX_DP_CELLS || totalChars > MAX_LCS_CHAR_BUDGET) {
-    return computeBoundedFallbackDiff(aLines, bLines)
+    const edits = stepEdits(aLines, bLines)
+    return edits ? collapseUnchangedRuns(edits, DEFAULT_CONTEXT_LINES) : computeBoundedFallbackDiff(aLines, bLines)
   }
 
   return collapseUnchangedRuns(lcsEdits(aLines, bLines), DEFAULT_CONTEXT_LINES)

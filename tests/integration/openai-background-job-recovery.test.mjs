@@ -37,6 +37,7 @@ const {
   registerProject,
 } = await import('../../src/main/workspace/workspace-store.mjs')
 const { getDb } = await import('../../src/main/memory/db.mjs')
+const { createCanonicalRootEventWriter } = await import('../../src/main/chat/canonical-root-event-writer.mjs')
 
 function isNativeDbLoadError(err) {
   const message = String(err?.message || '')
@@ -237,6 +238,27 @@ test('recovered openai background jobs finalize into the original thread and res
     }
     throw err
   }
+})
+
+test('recovering a job whose turn already saved its answer only closes the job', () => {
+  const fixture = createProjectFixture('answer-saved')
+  const { threadId, turnId } = fixture
+  const writer = createCanonicalRootEventWriter({ projectId: fixture.projectId, threadId, turnId, assistantMessageId: fixture.messageId })
+  writer.persistTimelineEvent('user_message', { role: 'user', content: 'Question' })
+  upsertOpenAIBackgroundJob({ id: 'oaibg-saved', providerId: 'openai', projectId: fixture.projectId, threadId, status: 'polling',
+    model: 'fixture', remoteResponseId: 'response-saved', assistantMessageId: fixture.messageId, resultSummary: { turnId } })
+  writer.commitFinalTurn({ donePayload: { full: 'The answer.' }, assistantMeta: { stopReason: 'stop' } })
+  const before = listTimeline(threadId, { limit: 50 })
+  const sent = []
+  finalizeRecoveredOpenAIBackgroundJobSuccess({
+    job: getOpenAIBackgroundJob('oaibg-saved'),
+    payload: { text: 'The answer.', reasoning: 'Thinking', stopReason: 'stop', usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+      providerResponseMeta: { responseId: 'response-saved', status: 'completed' } },
+    broadcast: (channel) => sent.push(channel),
+  })
+  assert.deepEqual(listTimeline(threadId, { limit: 50 }), before)
+  assert.deepEqual(sent, [])
+  assert.equal(getOpenAIBackgroundJob('oaibg-saved').status, 'completed')
 })
 
 test('recovered output-limited responses retain partial text and a resumable failure after hydration', async () => {

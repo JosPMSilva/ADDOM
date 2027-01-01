@@ -142,6 +142,8 @@ function normalizeParseOptions(options = {}) {
   }
 }
 
+const CONTRACT_FIELDS = ['summary', 'findings', 'recommendations', 'stagedChanges', 'staged_changes', 'scorecard']
+
 export function parseAgentOutputContract(rawOutput, optionsInput = {}) {
   const { type, limits } = normalizeParseOptions(optionsInput)
   const source = String(rawOutput ?? '').trim()
@@ -163,7 +165,9 @@ export function parseAgentOutputContract(rawOutput, optionsInput = {}) {
   let parsed
   try {
     parsed = JSON.parse(source)
-  } catch {
+  } catch { /* Plain text: handled below. */ }
+  // Valid JSON without the contract's fields, such as a bare "391", is an answer in the agent's own shape: kept as written.
+  if (!parsed || typeof parsed !== 'object' || !CONTRACT_FIELDS.some((field) => Object.hasOwn(parsed, field))) {
     return {
       parsedOk: false,
       contractType: type,
@@ -173,12 +177,12 @@ export function parseAgentOutputContract(rawOutput, optionsInput = {}) {
       stagedChanges: [],
       scorecard: [],
       raw: source,
-      parseError: 'invalid_json',
+      parseError: parsed === undefined ? 'invalid_json' : 'other_shape',
       limits,
     }
   }
 
-  const payload = parsed && typeof parsed === 'object' ? parsed : {}
+  const payload = parsed
   const findingsRaw = Array.isArray(payload.findings) ? payload.findings : []
   const recommendationsRaw = Array.isArray(payload.recommendations) ? payload.recommendations : []
   const stagedChangesRaw = Array.isArray(payload.stagedChanges || payload.staged_changes)

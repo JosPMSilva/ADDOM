@@ -68,7 +68,7 @@ export function addUsage(acc, delta) {
 export function recordAgentRoundUsage(
   totalUsage,
   rawUsage,
-  { providerId, model, authMethod, onUsageUpdate, runtime },
+  { providerId, model, authMethod, purpose = 'step', onUsageUpdate, runtime },
 ) {
   const deltaUsage = {
     ...normalizeUsage(rawUsage),
@@ -80,6 +80,10 @@ export function recordAgentRoundUsage(
   deltaUsage.breakdown = usageBreakdown(deltaUsage, { providerId, modelId: model })
   addUsage(totalUsage, deltaUsage)
   const updateUsage = onUsageUpdate || runtime?.onUsageUpdate
-  updateUsage?.(totalUsage)
+  const { inputTokens, cachedInputTokens, cachedWriteTokens, outputTokens, reasoningTokens, costUsd, costBasis } = deltaUsage
+  updateUsage?.(totalUsage, {
+    purpose, providerId, modelId: model, authMethod,
+    inputTokens, cachedInputTokens, cachedWriteTokens, outputTokens, reasoningTokens, costUsd, costBasis,
+  })
   return deltaUsage
 }

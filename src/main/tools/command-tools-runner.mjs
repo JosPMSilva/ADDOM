@@ -339,7 +339,7 @@ async function runWithCandidate(candidate, {
           const startedLine = `Background command started [job ${job.id}] (${candidate.label}, pid ${child.pid ?? 'unknown'}).`
           finish(() => resolve(wakeOnExit
             ? `${startedLine} ADDOM will notify you when it finishes (and wake your next turn if you pause now). Do not poll or sleep in a loop; continue independent work, call list_background_commands with wait true if this turn needs the result, or end your turn to wait.`
-            : startedLine))
+            : `${startedLine} Its end will not wake you: if you must act on or report the end, stop it and start it again with wake_on_exit true.`))
         }, BACKGROUND_STARTUP_GRACE_MS)
       }
       if (child.pid) scheduleStartup()

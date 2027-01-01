@@ -54,16 +54,17 @@ function router() {
   return { textChunks, sent, commentary }
 }
 
-test('a tool start moves the text before it into the execution stream at once, and the round end does not repeat it', () => {
+test('a tool start persists pre-tool text as commentary without wiping or re-sending chunks, and the round end does not repeat it', () => {
   const { textChunks, sent, commentary } = router()
   textChunks.handle({ chunk: "I'll read the file." })
-  assert.equal(sent.at(-1).chunk, "I'll read the file.", 'it streams as the reply until a tool starts')
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].chunk, "I'll read the file.", 'it streams once directly into the unified turn stream')
   textChunks.toolInputStarted()
-  assert.equal(sent.at(-2).replaceText, '', 'the reply area is cleared')
-  assert.equal(sent.at(-1).phase, 'commentary')
+  assert.equal(sent.length, 1, 'no replaceText wipe or duplicate chunk is sent to the renderer')
+  assert.equal(textChunks.snapshot().answerBuffer, '', 'internal answer buffer resets once persisted as commentary')
   assert.deepEqual(commentary, ["I'll read the file."])
   const settled = textChunks.settle({ text: "I'll read the file.", toolCalls: [{ id: 'toolu_1' }] })
-  assert.deepEqual(commentary, ["I'll read the file."], 'moved once')
+  assert.deepEqual(commentary, ["I'll read the file."], 'persisted once')
   assert.equal(textChunks.snapshot().unphasedTextClassified, true)
   assert.equal(settled.text, "I'll read the file.")
 })

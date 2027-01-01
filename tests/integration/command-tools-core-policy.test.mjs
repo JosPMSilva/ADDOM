@@ -126,7 +126,7 @@ test('validateCommandPolicy blocks blocklist evasions and overly complex chains'
   const tooManyChains = new Array(MAX_COMMAND_CHAIN_OPERATORS + 2).fill('echo ok').join(' && ')
   assert.throws(
     () => validateCommandPolicy(tooManyChains),
-    /too many pipes\/chains/i,
+    /too complex: 25 separators .* the limit is 24\. Nothing ran\./,
   )
 
   const acceptableChains = new Array(MAX_COMMAND_CHAIN_OPERATORS).fill('echo ok').join(' && ')

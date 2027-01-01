@@ -18,6 +18,8 @@ import { resolveModelToolWarning } from './provider-model-selector-view-model.mj
 import { useHasObservedToolUse } from '../../store/chat/observed-tool-models.mjs'
 import ChatTurnMessageQueue from './ChatTurnMessageQueue.jsx'
 import ChatHelperWakeNotice from './ChatHelperWakeNotice.jsx'
+import ComposerHistoryMenu from './ComposerHistoryMenu.jsx'
+import ComposerSetAside from './ComposerSetAside.jsx'
 import ComposerTaskDock from './ComposerTaskDock.jsx'
 import useThreadWaitingOnUser from './useThreadWaitingOnUser.js'
 import ChatComposerSendButton from './ChatComposerSendButton.jsx'
@@ -39,6 +41,8 @@ function cardPlan(plan = null) {
 }
 
 function ChatPanelComposerArea({
+  liveTurnId = '',
+  liveFileRows = null,
   onComposerPaste,
   onComposerDrop,
   notices = [],
@@ -83,6 +87,8 @@ function ChatPanelComposerArea({
   localCommandNotice = null,
   onDismissLocalCommandNotice,
   turnMessageQueue = null,
+  promptHistory = null,
+  setAside = null,
   composerDraftSyncVersion,
   onComposerDraftTextChange,
   onComposerBlocksChange,
@@ -400,12 +406,14 @@ function ChatPanelComposerArea({
           onFeedbackOpenChange={setDirectionFeedbackOpen}
         /> : null}
         {/* The thread's task list and notes count, in the composer's column. */}
-        <ComposerTaskDock threadId={activeThreadId || ''} projectFolder={projectFolder || ''} refreshKey={isStreaming ? 'running' : 'idle'} running={Boolean(isStreaming)} />
+        <ComposerTaskDock threadId={activeThreadId || ''} projectFolder={projectFolder || ''} refreshKey={isStreaming ? 'running' : 'idle'} running={Boolean(isStreaming)} liveTurnId={liveTurnId} liveFileRows={liveFileRows} />
         {/* Composer card — fully rounded, glassmorphic background */}
         {/* While Change direction is open its box stands in for the composer (kept mounted, so the draft stays). */}
         {folderMissing ? <ProjectFolderMissingNotice projectId={activeProjectId} /> : null}
         <div className={folderMissing || (pendingPlanDirection && directionFeedbackOpen) ? 'hidden' : 'contents'}>
+        <ComposerSetAside setAside={setAside} />
         <ConversationComposerInputSurface data-ui="chat-composer-stack-shell">
+          <div className="relative"><ComposerHistoryMenu menu={promptHistory} /></div>
           {composerCommandError && <p id="chat-composer-command-error" role="alert" className="px-3 pt-2 text-xs text-danger" data-ui="composer-command-error">{composerCommandError}</p>}
           <ChatComposer
             composerCommandError={composerCommandError}

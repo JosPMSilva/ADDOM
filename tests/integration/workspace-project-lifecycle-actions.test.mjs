@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import useAutomationsStore from '../../src/renderer/store/useAutomationsStore.js'
 import { createWorkspaceProjectLifecycleActions } from '../../src/renderer/store/workspace-project-lifecycle-actions.js'
 
 function createHarness({
@@ -83,6 +84,19 @@ test('active project archive settles work before clearing to project entry', asy
     'leave',
   ])
   assert.equal(harness.getState().activeProjectId, null)
+})
+
+test('archiving pauses the active automations of that project only', async (t) => {
+  const paused = []
+  globalThis.window = { ...globalThis.window, addom: { automations: { pause: async (id) => { paused.push(id) } } } }
+  t.after(() => { delete globalThis.window.addom; useAutomationsStore.setState({ automations: null }) })
+  useAutomationsStore.setState({ automations: [
+    { id: 'mine', projectId: 'project-a', status: 'active' }, { id: 'ended', projectId: 'project-a', status: 'ended' }, { id: 'other', projectId: 'project-b', status: 'active' },
+  ] })
+  await createHarness({ stopResult: { ok: false } }).actions.archiveProjectById('project-a')
+  assert.deepEqual(paused, [])
+  await createHarness().actions.archiveProjectById('project-a')
+  assert.deepEqual(paused, ['mine'])
 })
 
 test('failed settlement leaves archive and active workspace state unchanged', async () => {

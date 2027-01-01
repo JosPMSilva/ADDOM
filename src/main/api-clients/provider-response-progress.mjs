@@ -13,7 +13,7 @@ import {
  * loading the model, and a local server may send headers before the model has loaded, so only real
  * stream progress ends it.
  */
-export function createProviderResponseProgress({ providerId = '', providerModel, idleTimeoutMs, timeoutMs } = {}) {
+export function createProviderResponseProgress({ providerId = '', providerModel, idleTimeoutMs, timeoutMs, onProgress = () => {} } = {}) {
   const localRoute = localAgentProvider(String(providerId || '').trim())
   let responseStarted = localRoute
   const monitor = createProgressTimeoutMonitor({
@@ -27,6 +27,7 @@ export function createProviderResponseProgress({ providerId = '', providerModel,
   const noteProgress = () => {
     responseStarted = true
     monitor.markProgress()
+    onProgress()
   }
   const model = wrapLanguageModel({ model: providerModel, middleware: {
     specificationVersion: 'v4',

@@ -27,8 +27,8 @@ const ROOT_AGENT_CONTROL_TOOLS = new Set(['wait_agents', 'send_message', 'interr
 const USER_QUESTION_TOOLS = new Set(['question_user'])
 // show_file only reads an image, PDF or video in the project, or a browser-tool capture, to show it to the user.
 const USER_SHOW_TOOLS = new Set(['show_file'])
-// generate_image makes an image on the user's OpenAI API key and touches no project file or process,
-// like the hosted image tool, which never asks.
+// generate_image touches no project file or process, but it spends on the user's OpenAI API key, which
+// need not be what the chat itself runs on. So it asks in Ask mode.
 const IMAGE_GENERATION_TOOLS = new Set(['generate_image'])
 
 const FILE_TOOL_ASK_AUTO_ALLOW = new Set([
@@ -139,6 +139,7 @@ export function resolveToolApprovalPromptDecision({
   permissionMode,
   toolInput,
   networkApprovalState = null,
+  ownBackgroundJob = false,
 } = {}) {
   const normalizedToolName = String(toolName || '').trim().toLowerCase()
   const mode = normalizePermissionMode(permissionMode)
@@ -170,16 +171,23 @@ export function resolveToolApprovalPromptDecision({
   if (normalizedToolName === 'update_instructions' && (mode === 'full_access' || approvalPolicy?.policyDecision === 'allow')) {
     return withCanonicalErrorClass({ action: 'approve', source: 'permission_mode_full_access', permissionMode: mode, approvalMeta: null })
   }
+  // What needs a card asks in every mode (below); listing, or a run ending its own automation, does not.
+  if (normalizedToolName === 'automations' && approvalPolicy?.policyDecision === 'allow') {
+    return withCanonicalErrorClass({ action: 'approve', source: `permission_mode_${mode}`, permissionMode: mode, approvalMeta: null })
+  }
   // Outside deletes and moves ask in every mode, Full access included, and only for this one action.
   if (isConfirmEachTimePolicy(approvalPolicy)) {
     return withCanonicalErrorClass({ action: 'prompt', source: 'confirm_each_time', permissionMode: mode, approvalMeta: null, confirmEachTime: true })
   }
   if (APP_STATE_READ_TOOLS.has(normalizedToolName) || ROOT_AGENT_CONTROL_TOOLS.has(normalizedToolName)
     || USER_QUESTION_TOOLS.has(normalizedToolName)
-    || USER_SHOW_TOOLS.has(normalizedToolName) || IMAGE_GENERATION_TOOLS.has(normalizedToolName)
+    || USER_SHOW_TOOLS.has(normalizedToolName) || (IMAGE_GENERATION_TOOLS.has(normalizedToolName) && mode !== 'ask')
     || normalizedToolName === 'list_background_commands'
-    || (normalizedToolName === 'stop_background_command' && mode !== 'ask')) {
+    || (normalizedToolName === 'stop_background_command' && (mode !== 'ask' || ownBackgroundJob === true))) { // The user approved starting it.
     return withCanonicalErrorClass({ action: 'approve', source: `permission_mode_${mode}`, permissionMode: mode, approvalMeta: null })
+  }
+  if (IMAGE_GENERATION_TOOLS.has(normalizedToolName)) {
+    return withCanonicalErrorClass({ action: 'prompt', source: 'prompt', permissionMode: mode, approvalMeta: null })
   }
   if (mode !== 'full_access' && toolInput?.networkApprovalContext) {
     return withCanonicalErrorClass({ action: 'prompt', source: 'prompt', permissionMode: mode, approvalMeta: null })

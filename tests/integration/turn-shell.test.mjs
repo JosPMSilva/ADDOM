@@ -63,7 +63,7 @@ test('shouldRenderExecutionTurn keeps identified turns and ignores empty placeho
   )
 })
 
-test('TurnShell renders status → answer, with the changed-files count in the header or below the answer', async () => {
+test('TurnShell renders inline execution → answer → changed-files footer without a collapsible Completed header', async () => {
   const mod = await ssrLoadRendererModule('/components/chat/TurnShell.jsx')
   const TurnShell = mod?.default
   assert.ok(TurnShell)
@@ -75,15 +75,13 @@ test('TurnShell renders status → answer, with the changed-files count in the h
   }, React.createElement('p', null, 'Answer text')))
 
   assert.match(withEmptyExecution, /data-turn-shell="true"/)
-  assert.match(withEmptyExecution, /data-turn-shell-slot="execution"/)
-  assert.match(withEmptyExecution, />Completed</)
+  assert.doesNotMatch(withEmptyExecution, />Completed</)
   assert.doesNotMatch(withEmptyExecution, /<button[^>]*data-turn-header-dock-row="execution"/)
   assert.match(withEmptyExecution, /data-turn-shell-slot="answer"/)
-  // Even an empty execution keeps its status header, and the count rides in it.
-  assert.match(withEmptyExecution, /data-ui="turn-shell-files-hint"/)
+  assert.match(withEmptyExecution, /data-ui="turn-shell-files-link"/)
   assert.ok(
-    withEmptyExecution.indexOf('data-ui="turn-shell-files-hint"')
-      < withEmptyExecution.indexOf('data-turn-shell-slot="answer"'),
+    withEmptyExecution.indexOf('data-turn-shell-slot="answer"')
+      < withEmptyExecution.indexOf('data-ui="turn-shell-files-link"'),
   )
 
   // No execution at all: the count stands on its own line below the answer.
@@ -102,6 +100,10 @@ test('TurnShell renders status → answer, with the changed-files count in the h
     executionTurn: {
       turnId: 't2',
       status: 'done',
+      itemOrder: ['reasoning:r1'],
+      reasoningById: {
+        r1: { id: 'r1', role: 'reasoning', status: 'done', detail: 'Thinking about it.' },
+      },
       eventOrder: ['e1'],
       eventsById: {
         e1: { id: 'e1', kind: 'reasoning', status: 'done', detail: 'Thinking about it.' },
@@ -111,18 +113,24 @@ test('TurnShell renders status → answer, with the changed-files count in the h
   }, React.createElement('p', null, 'Final answer')))
 
   assert.match(withExecution, /data-turn-shell-slot="execution"/)
+  assert.match(withExecution, /data-ui="settled-work-toggle"[^>]*aria-expanded="false"/)
+  // Without start and end times there is no duration to give, so the line says only that it finished.
+  assert.match(withExecution, />Completed</)
+  assert.doesNotMatch(withExecution, /Worked for/)
   assert.match(withExecution, /data-turn-shell-slot="answer"/)
-  assert.doesNotMatch(withExecution, /data-turn-shell-slot="files"/)
+  assert.match(withExecution, /data-ui="turn-shell-files-link"/)
+  assert.match(withExecution, /1 file/)
   assert.ok(
     withExecution.indexOf('data-turn-shell-slot="execution"')
       < withExecution.indexOf('data-turn-shell-slot="answer"'),
   )
-  assert.match(withExecution, /data-ui="turn-shell-files-hint"/)
-  assert.match(withExecution, /1 file/)
-
+  assert.ok(
+    withExecution.indexOf('data-turn-shell-slot="answer"')
+      < withExecution.indexOf('data-ui="turn-shell-files-link"'),
+  )
 })
 
-test('under an execution header the turn body is indented to the header status text', async () => {
+test('unified stream and answer share one flush alignment without turn-shell indent', async () => {
   const { default: TurnShell } = await ssrLoadRendererModule('/components/chat/TurnShell.jsx')
   const { readFile } = await import('node:fs/promises')
   const executionTurn = {
@@ -131,13 +139,10 @@ test('under an execution header the turn body is indented to the header status t
   }
   const fileRows = [{ fileChange: { filePath: 'c.js', addedLines: 1, removedLines: 0 } }]
   const answer = React.createElement('p', null, 'Answer')
-  const indented = renderToStaticMarkup(React.createElement(TurnShell, { turnId: 't3', executionTurn, fileRows }, answer))
-  assert.match(indented, /data-turn-shell="true"[^>]*data-turn-shell-indent="true"/)
-  const plain = renderToStaticMarkup(React.createElement(TurnShell, { turnId: 't4', fileRows }, answer))
-  assert.doesNotMatch(plain, /data-turn-shell-indent/)
+  const rendered = renderToStaticMarkup(React.createElement(TurnShell, { turnId: 't3', executionTurn, fileRows }, answer))
+  assert.doesNotMatch(rendered, /data-turn-shell-indent/)
   const css = await readFile('src/renderer/styles/chat-turn-shell.css', 'utf8')
-  assert.match(css, /\[data-turn-shell-indent='true'\] > :not\(\[data-turn-shell-slot='execution'\]\)\s*\{\s*margin-left: 0\.75rem;/)
-  assert.match(css, /\[data-turn-shell='true'\]\[data-turn-shell-indent='true'\] > \[data-turn-shell-slot='files'\]\s*\{\s*margin-left: 0;/)
+  assert.match(css, /\[data-ui='canonical-execution-stream'\] > \[data-ui='execution-commentary'\]/)
   assert.match(css, /\[data-retry-visible='true'\][^{]*\{\s*opacity: 1;/)
 })
 

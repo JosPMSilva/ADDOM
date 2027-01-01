@@ -16,6 +16,7 @@ import { buildPersistedUserContentParts } from '../chat/chat-attachment-parts.mj
 import { composerRoleTargetsFromDelegation } from '../../common/chat/composer-role-targets.mjs'
 import { normalizeTimelineReviewNotes, normalizeTimelineUserAction, timelineActionKeepsNotes } from '../../common/chat/timeline-user-action.mjs'
 import { withHistoryExecutionContext } from '../../common/chat/history-execution-context.mjs'
+import { automationOpenerMeta } from '../automations/automation-turns.mjs'
 
 export function pushUniqueRuntimeValue(target, value, { maxItems = 8 } = {}) {
   if (!Array.isArray(target)) return
@@ -103,7 +104,7 @@ export function createChatStreamDelivery({
     const dedupeKey = String(meta.dedupeKey || '').trim()
     if (dedupeKey && deliveredNoticeKeys.has(dedupeKey)) return
     if (dedupeKey) deliveredNoticeKeys.add(dedupeKey)
-    const noticeSummary = summarizeRuntimeNotice({ ...source, meta })
+    const noticeSummary = meta.ended === true ? '' : summarizeRuntimeNotice({ ...source, meta })
     if (noticeSummary) pushUniqueRuntimeValue(errorDiagnostics.capabilityNotices, noticeSummary)
     if (String(meta.reason || '').trim()) pushUniqueRuntimeValue(errorDiagnostics.capabilityBlockReasons, String(meta.reason || '').trim())
     const payload = {
@@ -363,6 +364,7 @@ export function recordTurnOpening({
       composerRoleTargets: composerRoleTargetsFromDelegation(turnOptions.requiredAgentDelegation),
       providerId: String(providerId ?? ''),
       model: String(model ?? ''),
+      ...automationOpenerMeta(threadId, turnId),
       // A retry is the same request again: the transcript shows the request once.
       ...(turnOptions.retryOfTurnId ? { retryOfTurnId: turnOptions.retryOfTurnId } : {}),
     },

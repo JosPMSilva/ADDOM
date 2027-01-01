@@ -60,8 +60,14 @@ const VERBS_BY_TOOL_KIND = Object.freeze({
   conversation_search: { active: 'Searching earlier conversation for', completed: 'Searched earlier conversation for', failed: 'Conversation search failed' },
   conversation_read: { active: 'Reopening an earlier source', completed: 'Reopened an earlier source', failed: 'Failed to reopen an earlier source' },
   tool_lookup: { active: 'Looking up tools', completed: 'Looked up tools', failed: 'Tool lookup failed' },
+  guide_read: { active: 'Reading a design guide', completed: 'Read a design guide', failed: 'Failed to read the design guide' },
+  automation_read: { active: 'Checking automations', completed: 'Checked automations', failed: 'Could not check automations' },
+  automation_change: { active: 'Updating an automation', completed: 'Updated an automation', failed: 'Automation was not updated' },
+  command_check: { active: 'Checking background commands', completed: 'Checked background commands', failed: 'Failed to check background commands' },
+  saved_output_read: { active: 'Reading saved output', completed: 'Read saved output', failed: 'Failed to read saved output' },
   plan: { active: 'Updating plan', completed: 'Updated plan', failed: 'Plan update failed' },
   plan_read: { active: 'Reading plan', completed: 'Read plan', failed: 'Failed to read plan' },
+  question: { active: 'Asking for your input', completed: 'Asked for your input', failed: 'Could not ask for your input' },
   task_list: { active: 'Updating task list', completed: 'Updated task list', failed: 'Task list update failed' },
   web_search: { active: 'Searching the web for', completed: 'Searched the web for', failed: 'Web search failed' },
   web: { active: 'Fetching', completed: 'Fetched', failed: 'Fetch failed' },
@@ -83,8 +89,14 @@ const FALLBACK_BY_TOOL_KIND = Object.freeze({
   conversation_search: { active: 'Searching earlier conversation', completed: 'Searched earlier conversation', failed: 'Conversation search failed' },
   conversation_read: { active: 'Reopening an earlier source', completed: 'Reopened an earlier source', failed: 'Failed to reopen an earlier source' },
   tool_lookup: { active: 'Looking up tools', completed: 'Looked up tools', failed: 'Tool lookup failed' },
+  guide_read: { active: 'Reading a design guide', completed: 'Read a design guide', failed: 'Failed to read the design guide' },
+  automation_read: { active: 'Checking automations', completed: 'Checked automations', failed: 'Could not check automations' },
+  automation_change: { active: 'Updating an automation', completed: 'Updated an automation', failed: 'Automation was not updated' },
+  command_check: { active: 'Checking background commands', completed: 'Checked background commands', failed: 'Failed to check background commands' },
+  saved_output_read: { active: 'Reading saved output', completed: 'Read saved output', failed: 'Failed to read saved output' },
   plan: { active: 'Updating plan', completed: 'Updated plan', failed: 'Plan update failed' },
   plan_read: { active: 'Reading plan', completed: 'Read plan', failed: 'Failed to read plan' },
+  question: { active: 'Asking for your input', completed: 'Asked for your input', failed: 'Could not ask for your input' },
   task_list: { active: 'Updating task list', completed: 'Updated task list', failed: 'Task list update failed' },
   web_search: { active: 'Searching the web', completed: 'Searched the web', failed: 'Web search failed' },
   web: { active: 'Fetching page', completed: 'Fetched page', failed: 'Fetch failed' },
@@ -107,8 +119,14 @@ const STOPPED_NOUN_BY_TOOL_KIND = Object.freeze({
   conversation_search: 'Conversation search',
   conversation_read: 'Source lookup',
   tool_lookup: 'Tool lookup',
+  guide_read: 'Design guide read',
+  automation_read: 'Automation check',
+  automation_change: 'Automation update',
+  command_check: 'Background command check',
+  saved_output_read: 'Saved output read',
   plan: 'Plan update',
   plan_read: 'Plan read',
+  question: 'Question',
   task_list: 'Task list update',
   web_search: 'Web search',
   web: 'Fetch',
@@ -260,7 +278,7 @@ export function resolveShortToolIdentity(toolKind = '', inputDetail = '') {
   // "Ran agent requested_tasks: 1", which leaks transport metadata into the stream.
   if (kind === 'agent' || kind.startsWith('agent_')) return ''
   // A plan step's result carries the plan record, whose stored paths are not what the step changed.
-  if (kind === 'plan' || kind === 'plan_read' || kind === 'task_list') return ''
+  if (kind === 'plan' || kind === 'plan_read' || kind === 'question' || kind === 'task_list') return ''
   // The image is the result; the prompt the model wrote is not a useful name for the step.
   if (kind === 'image_generate') return ''
   if (kind === 'file_rename') {
@@ -278,7 +296,7 @@ export function resolveShortToolIdentity(toolKind = '', inputDetail = '') {
   // similar commands differ instead of a fixed 56-character cut.
   if (kind === 'command') return truncateIdentity(unwrapCommandLauncher(detail), 400)
   // A source id (chat_event:123) or a list of tool ids means nothing to the reader; the row names what was done.
-  if (kind === 'conversation_read' || kind === 'tool_lookup') return ''
+  if (kind === 'conversation_read' || kind === 'tool_lookup' || kind === 'saved_output_read' || kind === 'command_check' || kind.startsWith('automation_')) return ''
   if (kind === 'search' || kind === 'web' || kind === 'web_search' || kind === 'conversation_search') {
     // A query, pattern or url is shown as written: a regex such as "write\(" has a backslash that is
     // not a folder separator, and shortening it left "Searched (".
@@ -360,6 +378,31 @@ const TERMINAL_ACTION_LABELS = Object.freeze({
   signal: { key: 'terminalSignal', active: 'Signaling terminal session', completed: 'Terminal session signaled' },
   close: { key: 'terminalClose', active: 'Closing terminal session', completed: 'Closed terminal' },
 })
+
+/**
+ * The agent's own words for a command, when it gave any, name the row as they name it in the Commands
+ * panel. They already read as an action, so only an outcome that needs a word is put before them.
+ */
+export function resolveCommandReasonLabelParts({ toolKind = '', toolInput = null, state = '', parts = null, startedInBackground = false } = {}) {
+  if (toolKind !== 'command' || !parts?.identity) return null
+  const args = toolInput?.args && typeof toolInput.args === 'object' ? toolInput.args : toolInput
+  const reason = truncateIdentity(String(args?.reason ?? '').replace(/\s+/g, ' ').trim().replace(/(?<!\.)\.$/, ''), 200)
+  if (!reason) return null
+  const normalizedState = normalizeState(state)
+  const plain = ACTIVE_STATES.has(normalizedState) || SUCCESS_STATES.has(normalizedState)
+  const generic = !startedInBackground && plain && Object.values(resolveVerbSet('command')).includes(parts.verb)
+  if (generic) return { label: reason, verb: reason, identity: '' }
+  return { label: `${parts.verb} · ${reason}`, verb: `${parts.verb} ·`, identity: reason }
+}
+
+/** A command left running in the background was started; it has not run yet. */
+export function resolveBackgroundStartLabelParts({ state = '', inputDetail = '' } = {}) {
+  if (!SUCCESS_STATES.has(normalizeState(state))) return null
+  const identity = resolveShortToolIdentity('command', inputDetail)
+  if (!identity) return null
+  const verb = translateExecutionLabel('result.backgroundStart', 'Started')
+  return { label: `${verb} ${identity}`, verb, identity }
+}
 
 /** Stopping a background command is named by what it did; the command's own id stays out of the row. */
 export function resolveBackgroundStopLabelParts({ toolName = '', state = '', inputDetail = '' } = {}) {

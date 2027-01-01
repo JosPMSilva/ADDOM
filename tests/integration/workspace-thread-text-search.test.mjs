@@ -6,7 +6,7 @@ import Database from 'better-sqlite3'
 
 import { runMigrations } from '../../src/main/memory/db-migrations.mjs'
 import { excerptAroundMatch, searchThreadTextInDb } from '../../src/main/workspace/workspace-thread-text-search.mjs'
-import { filterWorkspaceProjectTree } from '../../src/renderer/components/workspace/workspace-project-tree-state.mjs'
+import { filterWorkspaceProjectTree, resolveProjectThreadLoadState } from '../../src/renderer/components/workspace/workspace-project-tree-state.mjs'
 import { closeViteSsrLoader, ssrLoadRendererModule } from '../helpers/vite-ssr-loader.mjs'
 
 test.after(closeViteSsrLoader)
@@ -71,6 +71,13 @@ test('the project list shows name matches first, then threads that mention the t
   const [result] = filterWorkspaceProjectTree([project], { p: { threads } }, 'moon', { said: { match: 'moon' } })
   assert.deepEqual(result.matchingThreads.map((thread) => thread.id), ['named', 'said'])
   assert.deepEqual(filterWorkspaceProjectTree([project], { p: { threads } }, 'pleiades', {}), [])
+})
+
+test('a quiet automation chat is not in the list, and a search finds it', () => {
+  const state = resolveProjectThreadLoadState([{ id: 'run', title: 'Disk check', hasPrompt: true, quietAutomationRun: true }, { id: 'mine', title: 'Login', hasPrompt: true }])
+  assert.deepEqual(state.threads.map((thread) => thread.id), ['mine'])
+  const [result] = filterWorkspaceProjectTree([{ id: 'p', name: 'Night', path: '/night' }], { p: state }, 'disk')
+  assert.deepEqual(result.matchingThreads.map((thread) => thread.id), ['run'])
 })
 
 test('a thread row shows the matching words under its name', async () => {

@@ -654,7 +654,7 @@ test('ToolApprovalOverlayDialog SSR renders explicit WSL compatibility action an
 test('ToolApprovalOverlayDialog SSR uses bounded fallback diff for large write previews to keep UI responsive', () => {
   assert.equal(typeof ToolApprovalOverlayDialog, 'function')
   const bigPrev = new Array(1200).fill(0).map((_, i) => `line_${i}`).join('\n')
-  const bigNext = new Array(1200).fill(0).map((_, i) => i === 600 ? `line_${i}_changed` : `line_${i}`).join('\n')
+  const bigNext = new Array(1200).fill(0).map((_, i) => `line_${i}_changed`).join('\n')
   const pending = {
     approvalId: 'approval_write_large',
     responseChannel: 'tool:approval-response:approval_write_large',

@@ -10,5 +10,8 @@ import { applyStartupUserData, resolveStartupProfile } from './startup-profile.m
 
 const profile = resolveStartupProfile(app)
 applyStartupUserData(app, profile)
+// Chromium 156 still draws 2D canvases with its older engine on Windows, which drops the whole
+// window to a few frames a second when a mockup draws many large shapes.
+if (process.platform === 'win32') app.commandLine.appendSwitch('enable-features', 'SkiaGraphite')
 if (!profile.isPackagedSmoke && !app.requestSingleInstanceLock()) app.quit()
 else await import('./index.mjs')

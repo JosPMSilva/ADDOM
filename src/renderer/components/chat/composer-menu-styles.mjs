@@ -8,11 +8,12 @@ export const COMPOSER_MENU_ROW = 'flex min-h-6 items-center gap-2'
 export const COMPOSER_MENU_LABEL = 'min-w-0 flex-1 truncate text-xs font-medium'
 export const COMPOSER_MENU_META = 'shrink-0 truncate text-[10px] text-text-tertiary'
 
-export function composerMenuOptionClass(selected) {
+/** `hover: false` for a list where a moving mouse selects the row, so only one row ever looks chosen. */
+export function composerMenuOptionClass(selected, { hover = true } = {}) {
   return [
     'group w-full rounded-md px-2 py-1.5 text-left transition-colors',
     selected
       ? 'bg-surface-border/60 text-text-primary'
-      : 'text-text-secondary hover:bg-surface-border/60 hover:text-text-primary',
+      : `text-text-secondary ${hover ? 'hover:bg-surface-border/60 hover:text-text-primary' : ''}`,
   ].join(' ')
 }

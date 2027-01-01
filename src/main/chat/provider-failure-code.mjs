@@ -39,6 +39,15 @@ function readSignals(error) {
   return { status, codes, hasAny: (set) => [...codes].some((code) => set.has(code)) }
 }
 
+/** The same codes for a failed compaction, whose error carries the summary call's typed cause. */
+export function compactionFailureCode(failure) {
+  if (failure?.accountPlanLimit) return 'account_plan_limit'
+  if (failure?.category === 'billing') return 'billing'
+  if (failure?.category === 'auth' && failure.status !== 403) return 'key_rejected'
+  // A rate limit has its own notice, with the time the provider allows a retry.
+  return failure?.category === 'quota' ? 'rate_limited' : ''
+}
+
 /**
  * Why a model request failed, when the provider or the connection says so in a code or a status.
  * Returns a code from common/chat/provider-error-code.mjs, or '' when the cause is not certain.

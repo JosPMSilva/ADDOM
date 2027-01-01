@@ -1,5 +1,6 @@
 {
   "slashCommands": {
+    "skills": "Fähigkeiten",
     "descriptions": {
       "compact": "Dieses Gespräch zusammenfassen.",
       "agent": "Einem gespeicherten Agenten eine Aufgabe geben.",
@@ -201,8 +202,7 @@
       "undoLastChange": "Letzte Änderung rückgängig machen",
       "removeChange": "Änderung entfernen",
       "submitChanges": "Änderungen senden",
-      "pendingChanges": "Ausstehende Planänderungen",
-      "removeChange": "Änderung entfernen"
+      "pendingChanges": "Ausstehende Planänderungen"
     }
   },
   "startup": {
@@ -1274,10 +1274,19 @@
     "outputStopped": "Vor dem Ende gestoppt. Die Ausgabe wurde nicht gespeichert."
   },
   "chat": {
+    "quote": {
+      "button": "Zitieren",
+      "placeholder": "Notiz hinzufügen (optional)",
+      "add": "Zitat hinzufügen",
+      "waiting": "{count, plural, one {# Zitat} other {# Zitate}}"
+    },
     "planDirection": {
       "open": "Plan öffnen",
       "questionNavigation": "Fragen zur Planausrichtung",
       "goToQuestion": "Zu Frage {{count}}",
+      "position": "{{current}} von {{total}}",
+      "writeOwn": "Eigene Antwort schreiben",
+      "useListed": "Vorgegebene Antwort wählen",
       "continue": "Weiter",
       "changeAnswer": "Antwort ändern",
       "customPlaceholder": "Oder eine andere Richtung beschreiben",
@@ -1349,6 +1358,7 @@
       "chips": {
         "listLabel": "Zu deiner Nachricht hinzugefügt",
         "lines": "{count, plural, one {# Zeile} other {# Zeilen}}",
+        "more": "{count, plural, one {# weiteres Element} other {# weitere Elemente}}",
         "open": "{{name}} öffnen",
         "remove": "{{name}} entfernen"
       }
@@ -1392,10 +1402,8 @@
         "on": "An",
         "off": "Aus",
         "ultra": "Ultra",
-        "buttonTitle": "Denkaufwand: {{value}}. Legt fest, wie viel das Modell nachdenkt.",
         "buttonAriaLabel": "Denkaufwand: {{value}}",
         "optionsAriaLabel": "Denkaufwand-Optionen",
-        "chipLabel": "Aufwand",
         "chipDefault": "Standard"
       },
       "processingMode": {
@@ -1526,7 +1534,6 @@
         "compactionDelta": "Verdichtungsdelta"
       },
       "tooltipEstimatedLimit": "Geschätztes Kontextfenster; der Anbieter kann ein anderes wirksames Limit melden.",
-      "tooltipPercent": "{{usedPercent}}% belegt ({{remainingPercent}}% frei)",
       "tooltipTitle": "Kontextfenster",
       "tooltipTitleCompaction": "Bis zur Komprimierung",
       "tooltipTokensUsed": "{{used}} / {{modelLimit}} Token verwendet",
@@ -1783,15 +1790,13 @@
     },
     "writeConflict": {
       "resolved": "{{path}} behoben",
-      "conflictBadge": "Konflikt",
-      "showDebugInfo": "Debug-Informationen anzeigen",
-      "hideDebugInfo": "Debug-Informationen ausblenden",
+      "conflictBadge": "Bearbeitungskonflikt",
       "hideDetails": "Details ausblenden",
       "viewChanges": "Änderungen ansehen",
       "loading": "Laden...",
       "loadingPreviews": "Vorschau wird geladen...",
       "previewUnavailable": "Vorschau nicht verfügbar.",
-      "aiMerge": "KI-Zusammenführung",
+      "aiMerge": "KI-Zusammenführung ansehen",
       "dismiss": "Schließen",
       "confirm": "Bestätigen",
       "noModelSelected": "Kein Modell ausgewählt",
@@ -1907,11 +1912,7 @@
       "localProviderHelp": "Starten Sie {{name}} und aktivieren Sie den lokalen Server. Die Adresse konfigurieren Sie unter Einstellungen → Anbieter.",
       "localProviderSettings": "{{name}} einrichten",
       "notRunning": "Nicht aktiv",
-      "noModelsLoaded": "Keine Modelle geladen",
-      "contextTokens": "Kontext: {{formattedCount}} Token",
-      "catalogRates": "Katalog-Basispreis USD / 1 Mio. Token: {{input}} Eingabe, {{output}} Ausgabe",
-      "ratesUnknown": "Preis nicht verfügbar",
-      "planIncluded": "Im Tarif enthalten"
+      "noModelsLoaded": "Keine Modelle geladen"
     },
     "compliance": {
       "modelSwitch": "Hinweis zu Nutzungsbedingungen: Das Modell wurde von {{from}} zu {{to}} gewechselt. Prüfe die Nutzungsbedingungen des Anbieters und Modells für den Kontext dieses Gesprächs.",
@@ -1929,7 +1930,6 @@
       "openrouterNoTextOutput": "Gibt keine reinen Textantworten zurück und kann daher keine Chat-Turns ausführen."
     },
     "turnMessages": {
-      "sentDuringTurn": "Du, während dieses Durchgangs",
       "queueFull": "Die Warteschlange fasst {{count}} Nachrichten. Entferne eine oder warte, bis der Durchgang endet.",
       "tooLongForTurn": "Nachrichten, die in einen laufenden Durchgang eingefügt werden, fassen bis zu {{count}} Zeichen. Diese wird eingereiht und startet einen eigenen Durchgang.",
       "tooLongItem": "Über {{count}} Zeichen: startet einen eigenen Durchgang",
@@ -1962,6 +1962,7 @@
       "helperWakeFailed": "Agenten sind fertig. Ihre Ergebnisse warten, weil der letzte Durchgang fehlgeschlagen ist.",
       "helperWakeStopped": "Agenten wurden beendet. Ihre Ergebnisse warten, weil du den Durchgang gestoppt hast.",
       "helperWakeLimit": "Agenten sind fertig. ADDOM hat nach drei automatischen Durchgängen pausiert.",
+      "helperWakeRestored": "Die Agenten waren fertig, bevor ADDOM geschlossen wurde. Ihre Ergebnisse warten.",
       "wakeUseResult": "{count, plural, one {Ergebnis verwenden} other {Ergebnisse verwenden}}",
       "commandWakeFailedNamed": "{{command}} ist fertig, aber der letzte Durchgang ist fehlgeschlagen.",
       "commandWakeStoppedNamed": "{{command}} wurde fertig, nachdem du den Durchgang gestoppt hast.",
@@ -2060,7 +2061,9 @@
       "alwaysAllowCommandTitle": "Genau diesen Befehl in diesem Projekt künftig ohne Rückfrage ausführen; unter Einstellungen > Sicherheit jederzeit entfernbar.",
       "allowRestOfTurnTitle": "Weitere Projektbefehle in diesem Durchgang ohne Rückfrage ausführen. Netzwerkzugriffe, Installationen und alles außerhalb des Projekts werden weiterhin abgefragt.",
       "allowBrowserRestOfTurnTitle": "Gewöhnliche Browseraktionen auf demselben Ursprung für diesen Zug erlauben. Uploads, JavaScript und Aufzeichnungen erfordern weiterhin eine Genehmigung.",
+      "allowPageScriptsRestOfTurnTitle": "Weitere Skripte auf dieser Adresse in diesem Zug ohne Nachfrage ausführen. Andere Websites fragen weiterhin.",
       "allowFetchRestOfTurnTitle": "Weitere Seiten dieser Website in diesem Zug ohne Nachfrage abrufen. Andere Websites erfordern weiterhin eine Genehmigung.",
+      "allowImagesRestOfTurnTitle": "Weitere Bilder in diesem Zug ohne Nachfrage erstellen.",
       "confirmOnceTitle": "Nur diese eine Aktion erlauben. Die nächste fragt erneut."
     },
     "review": {
@@ -2137,6 +2140,7 @@
       "gitCommit": "Änderungen committen",
       "gitRestoreFile": "Datei aus Git wiederherstellen",
       "fetchPage": "Webseite abrufen",
+      "generateImage": "Bild erstellen",
       "webSearch": "Im Web suchen",
       "listBackgroundJobs": "Hintergrundaufgaben auflisten",
       "stopBackgroundJob": "Hintergrundaufgabe stoppen",
@@ -2158,6 +2162,7 @@
       "scopeCommitAll": "Merkt alle Änderungen vor und committet sie.",
       "scopeCommitPaths": "Merkt vor und committet: {{paths}}",
       "scopeCommitStaged": "Committet die bereits vorgemerkten Änderungen.",
+      "scopeImageBilling": "Wird an OpenAI gesendet und über deinen OpenAI-API-Schlüssel abgerechnet.",
       "warningExplicitHost": "Läuft mit vollem Zugriff auf deinen Computer, nicht nur auf das Projekt.",
       "warningExplicitWsl": "WSL kann auf die Dateien deines Computers zugreifen und isoliert diese Installation daher nicht. Erlaube es nur, wenn das in Ordnung ist.",
       "warningPrivateNetwork": "Diese Seite liegt auf diesem Computer oder in deinem lokalen Netzwerk.",
@@ -2389,6 +2394,9 @@
         },
         "shortcuts": {
           "title": "Tastenkürzel"
+        },
+        "automations": {
+          "title": "Zu Automatisierungen wechseln"
         }
       },
       "chat": {
@@ -2540,6 +2548,8 @@
     }
   },
   "executionStream": {
+    "workedFor": "{{time}} gearbeitet",
+    "morePictures": "{count, plural, one {# weiteres Bild} other {# weitere Bilder}}",
     "evidence": {
       "command": "Befehl",
       "path": "Pfad",
@@ -2574,10 +2584,8 @@
       "completed": "Abgeschlossen",
       "working": "In Arbeit…",
       "waitingForYou": "Wartet auf deine Entscheidung",
-      "noActions": "Es wurden keine Aktionen ausgeführt",
       "outputLimitReached": "Ausgabelimit erreicht",
-      "loadingModel": "Modell wird geladen…",
-      "readingConversation": "Unterhaltung wird gelesen…"
+      "starting": "Startet…"
     },
     "showEarlier": "Frühere Ereignisse anzeigen ({{total}})",
     "thought": {
@@ -2585,9 +2593,6 @@
       "show": "Überlegung anzeigen",
       "hide": "Überlegung ausblenden",
       "thinking": "Denkt nach…"
-    },
-    "transport": {
-      "startingTurn": "Durchlauf wird gestartet"
     },
     "compaction": {
       "running": "Kontext wird komprimiert...",
@@ -2695,6 +2700,7 @@
       "terminalResizeNamed": "Größe von {{terminalLabel}} angepasst",
       "terminalSignal": "Signal an die Terminalsitzung gesendet",
       "terminalSignalNamed": "Signal an {{terminalLabel}} gesendet",
+      "backgroundStart": "Gestartet",
       "backgroundStop": "Hintergrundbefehl gestoppt",
       "terminalClose": "Terminal geschlossen",
       "terminalCloseNamed": "{{terminalLabel}} geschlossen"
@@ -2846,6 +2852,21 @@
           "completed": "Werkzeuge gesucht",
           "failed": "Werkzeugsuche fehlgeschlagen"
         },
+        "guide_read": {
+          "active": "Lese einen Gestaltungsleitfaden",
+          "completed": "Gestaltungsleitfaden gelesen",
+          "failed": "Gestaltungsleitfaden konnte nicht gelesen werden"
+        },
+        "command_check": {
+          "active": "Prüfe Hintergrundbefehle",
+          "completed": "Hintergrundbefehle geprüft",
+          "failed": "Hintergrundbefehle konnten nicht geprüft werden"
+        },
+        "saved_output_read": {
+          "active": "Lese gespeicherte Ausgabe",
+          "completed": "Gespeicherte Ausgabe gelesen",
+          "failed": "Gespeicherte Ausgabe konnte nicht gelesen werden"
+        },
         "plan": {
           "active": "Plan wird aktualisiert",
           "completed": "Plan aktualisiert",
@@ -2855,6 +2876,11 @@
           "active": "Plan wird gelesen",
           "completed": "Plan gelesen",
           "failed": "Plan konnte nicht gelesen werden"
+        },
+        "question": {
+          "active": "Rückfrage wird gestellt",
+          "completed": "Rückfrage gestellt",
+          "failed": "Rückfrage fehlgeschlagen"
         },
         "task_list": {
           "active": "Aufgabenliste wird aktualisiert",
@@ -2885,6 +2911,16 @@
           "active": "Werkzeug wird ausgeführt",
           "completed": "Werkzeug ausgeführt",
           "failed": "Werkzeug fehlgeschlagen"
+        },
+        "automation_read": {
+          "active": "Prüfe Automatisierungen",
+          "completed": "Automatisierungen geprüft",
+          "failed": "Automatisierungen konnten nicht geprüft werden"
+        },
+        "automation_change": {
+          "active": "Aktualisiere eine Automatisierung",
+          "completed": "Automatisierung aktualisiert",
+          "failed": "Automatisierung wurde nicht aktualisiert"
         }
       },
       "fallbacks": {
@@ -2948,6 +2984,21 @@
           "completed": "Werkzeuge gesucht",
           "failed": "Werkzeugsuche fehlgeschlagen"
         },
+        "guide_read": {
+          "active": "Lese einen Gestaltungsleitfaden",
+          "completed": "Gestaltungsleitfaden gelesen",
+          "failed": "Gestaltungsleitfaden konnte nicht gelesen werden"
+        },
+        "command_check": {
+          "active": "Prüfe Hintergrundbefehle",
+          "completed": "Hintergrundbefehle geprüft",
+          "failed": "Hintergrundbefehle konnten nicht geprüft werden"
+        },
+        "saved_output_read": {
+          "active": "Lese gespeicherte Ausgabe",
+          "completed": "Gespeicherte Ausgabe gelesen",
+          "failed": "Gespeicherte Ausgabe konnte nicht gelesen werden"
+        },
         "plan": {
           "active": "Plan wird aktualisiert",
           "completed": "Plan aktualisiert",
@@ -2957,6 +3008,11 @@
           "active": "Plan wird gelesen",
           "completed": "Plan gelesen",
           "failed": "Plan konnte nicht gelesen werden"
+        },
+        "question": {
+          "active": "Rückfrage wird gestellt",
+          "completed": "Rückfrage gestellt",
+          "failed": "Rückfrage fehlgeschlagen"
         },
         "task_list": {
           "active": "Aufgabenliste wird aktualisiert",
@@ -2987,6 +3043,16 @@
           "active": "Werkzeug wird ausgeführt",
           "completed": "Werkzeug ausgeführt",
           "failed": "Werkzeug fehlgeschlagen"
+        },
+        "automation_read": {
+          "active": "Prüfe Automatisierungen",
+          "completed": "Automatisierungen geprüft",
+          "failed": "Automatisierungen konnten nicht geprüft werden"
+        },
+        "automation_change": {
+          "active": "Aktualisiere eine Automatisierung",
+          "completed": "Automatisierung aktualisiert",
+          "failed": "Automatisierung wurde nicht aktualisiert"
         }
       },
       "stopped": {
@@ -3038,6 +3104,18 @@
           "cancelled": "Werkzeugsuche abgebrochen",
           "interrupted": "Werkzeugsuche unterbrochen"
         },
+        "guide_read": {
+          "cancelled": "Abgebrochen · Gestaltungsleitfaden lesen",
+          "interrupted": "Unterbrochen · Gestaltungsleitfaden lesen"
+        },
+        "command_check": {
+          "cancelled": "Abgebrochen · Hintergrundbefehle prüfen",
+          "interrupted": "Unterbrochen · Hintergrundbefehle prüfen"
+        },
+        "saved_output_read": {
+          "cancelled": "Abgebrochen · Gespeicherte Ausgabe lesen",
+          "interrupted": "Unterbrochen · Gespeicherte Ausgabe lesen"
+        },
         "plan": {
           "cancelled": "Abgebrochen · Planaktualisierung",
           "interrupted": "Unterbrochen · Planaktualisierung"
@@ -3045,6 +3123,10 @@
         "plan_read": {
           "cancelled": "Abgebrochen · Plan lesen",
           "interrupted": "Unterbrochen · Plan lesen"
+        },
+        "question": {
+          "cancelled": "Abgebrochen · Rückfrage",
+          "interrupted": "Unterbrochen · Rückfrage"
         },
         "task_list": {
           "cancelled": "Abgebrochen · Aktualisierung der Aufgabenliste",
@@ -3101,6 +3183,14 @@
         "tool": {
           "cancelled": "Abgebrochen · Werkzeug",
           "interrupted": "Unterbrochen · Werkzeug"
+        },
+        "automation_read": {
+          "cancelled": "Abgebrochen · Automatisierungen prüfen",
+          "interrupted": "Unterbrochen · Automatisierungen prüfen"
+        },
+        "automation_change": {
+          "cancelled": "Abgebrochen · Automatisierung aktualisieren",
+          "interrupted": "Unterbrochen · Automatisierung aktualisieren"
         }
       },
       "agentsNotStarted": "Agenten nicht gestartet",
@@ -3335,20 +3425,27 @@
     "clusters": {
       "command": "{count, plural, one {# Befehl ausgeführt} other {# Befehle ausgeführt}}",
       "file_read": "{count, plural, one {# Datei gelesen} other {# Dateien gelesen}}",
+      "file_read_more": "{count, plural, one {# weitere Datei gelesen} other {# weitere Dateien gelesen}}",
       "file_outline": "{count, plural, one {# Dateistruktur gelesen} other {# Dateistrukturen gelesen}}",
       "file_list": "{count, plural, one {# Ordner aufgelistet} other {# Ordner aufgelistet}}",
       "folder_create": "{count, plural, one {# Ordner erstellt} other {# Ordner erstellt}}",
       "file_show": "{count, plural, one {# Datei angezeigt} other {# Dateien angezeigt}}",
       "image_generate": "{count, plural, one {# Bild generiert} other {# Bilder generiert}}",
       "file_write": "{count, plural, one {# Datei geschrieben} other {# Dateien geschrieben}}",
+      "file_write_more": "{count, plural, one {# weitere Datei geschrieben} other {# weitere Dateien geschrieben}}",
       "file_edit": "{count, plural, one {# Datei bearbeitet} other {# Dateien bearbeitet}}",
+      "file_edit_more": "{count, plural, one {# weitere Datei bearbeitet} other {# weitere Dateien bearbeitet}}",
       "file_delete": "{count, plural, one {# Datei gelöscht} other {# Dateien gelöscht}}",
       "search": "{count, plural, one {# Suche ausgeführt} other {# Suchen ausgeführt}}",
       "conversation_search": "{count, plural, one {Früheren Gesprächsverlauf durchsucht} other {Früheren Gesprächsverlauf #-mal durchsucht}}",
       "conversation_read": "{count, plural, one {Frühere Quelle erneut geöffnet} other {# frühere Quellen erneut geöffnet}}",
       "tool_lookup": "{count, plural, one {Werkzeuge gesucht} other {Werkzeuge # Mal gesucht}}",
+      "guide_read": "{count, plural, one {Gestaltungsleitfaden gelesen} other {Gestaltungsleitfaden # Mal gelesen}}",
+      "command_check": "{count, plural, one {Hintergrundbefehle geprüft} other {Hintergrundbefehle # Mal geprüft}}",
+      "saved_output_read": "{count, plural, one {Gespeicherte Ausgabe gelesen} other {Gespeicherte Ausgabe # Mal gelesen}}",
       "plan": "Plan aktualisiert",
       "plan_read": "{count, plural, one {Plan gelesen} other {Plan # Mal gelesen}}",
+      "question": "Rückfrage gestellt",
       "task_list": "Aufgabenliste aktualisiert",
       "web_search": "{count, plural, one {Im Web gesucht} other {#-mal im Web gesucht}}",
       "web": "{count, plural, one {# Seite abgerufen} other {# Seiten abgerufen}}",
@@ -3378,7 +3475,9 @@
       "agentFailed": "{count, plural, one {# Agent fehlgeschlagen} other {# Agenten fehlgeschlagen}}",
       "commandFailed": "{count, plural, one {# Befehl fehlgeschlagen} other {# Befehle fehlgeschlagen}}",
       "pagesFailed": "{count, plural, one {# Seite nicht geöffnet} other {# Seiten nicht geöffnet}}",
-      "subagents": "{count, plural, one {# Subagent} other {# Subagenten}}"
+      "subagents": "{count, plural, one {# Subagent} other {# Subagenten}}",
+      "automation_read": "{count, plural, one {Automatisierungen geprüft} other {Automatisierungen # Mal geprüft}}",
+      "automation_change": "{count, plural, one {Automatisierung aktualisiert} other {Automatisierungen # Mal aktualisiert}}"
     },
     "actions": {
       "continue": "Im Nachrichtenfeld fortsetzen",
@@ -3730,6 +3829,7 @@
       "message": "Nachricht",
       "messagePrompt": "Nachricht an diesen Agenten",
       "messageDescription": "Sende dem laufenden Agenten eine Folgeanweisung.",
+      "commandsInMainChat": "Befehle funktionieren im Hauptchat. Ein Agent kürzt seinen Kontext bei Bedarf selbst.",
       "messagePlaceholder": "Kurze Anweisung schreiben…",
       "cancel": "Abbrechen",
       "send": "Senden",
@@ -3756,18 +3856,16 @@
     "usage": "Nutzung",
     "fileScope": {
       "read_only": {
-        "label": "Liest nur Dateien",
-        "description": "Dieser Agent kann Projektdateien lesen, aber nicht ändern."
+        "label": "Liest nur Dateien"
       },
       "staged_changes": {
-        "label": "Kann Dateiänderungen vorschlagen",
-        "description": "Dateiänderungen dieses Agenten bleiben Vorschläge; nichts wird direkt in Ihr Projekt geschrieben."
+        "label": "Kann Dateiänderungen vorschlagen"
       }
     }
   },
   "agentStream": {
     "title": "Agenten · {{count}}",
-    "open": "Öffnen",
+    "done": "Fertig",
     "delegationEchoSuppressed": "Delegation abgeschlossen. Details finden Sie unter Agents."
   },
   "agentTrigger": {
@@ -3807,6 +3905,7 @@
     "accountOverhead": "Enthält Chatverlauf, Anweisungen und Werkzeuge. Komprimieren reduziert den älteren Verlauf; Anweisungen und Werkzeuge belegen weiterhin in jeder Runde Platz.",
     "partialResponse": "Teilweise Antwort",
     "retryingIn": "Neue Verbindung in {{seconds}} s (Versuch {{attempt}} von {{attempts}})",
+    "reconnectingNow": "Neue Verbindung… (Versuch {{attempt}} von {{attempts}})",
     "waitingForNetwork": "Kein Netzwerk. Neuer Versuch in {{seconds}} s",
     "nothingToCompact": "Es gibt noch keine älteren Nachrichten zum Komprimieren.",
     "compactThread": "Chat komprimieren",
@@ -3822,7 +3921,7 @@
     "repeatedToolFailure": "Dieselbe Aktion schlug wiederholt fehl, daher wurde dieser Durchlauf gestoppt. Prüfe die Details und versuche es erneut.",
     "providerFailure": "Das Modell konnte diesen Durchlauf nicht abschließen. Prüfe die Details und versuche es erneut.",
     "providerBilling": "Das Anbieterkonto hat für diese Anfrage kein Guthaben mehr. Laden Sie beim Anbieter Guthaben auf oder wählen Sie einen anderen Anbieter oder ein anderes Modell und senden Sie dann erneut.",
-    "accountPlanLimit": "Das OpenAI-Konto hat das Nutzungslimit seines Tarifs erreicht. Fahre fort, nachdem das Limit zurückgesetzt wurde, oder wechsle zu einem anderen Konto.",
+    "accountPlanLimit": "Das OpenAI-Konto hat das Nutzungslimit seines Tarifs erreicht. Fahre fort, nachdem das Limit zurückgesetzt wurde, oder wechsle zu einem anderen Konto oder Modell.",
     "switchAccount": "Konto wechseln",
     "accountPlanLimitReset": "Informationen des Anbieters zur Zurücksetzung: {{reset}}",
     "openrouterClassifierRoute": "Dieses OpenRouter-Modell ist ein Sicherheitsklassifikator, kein Chatmodell. Wähle ein anderes Modell und sende erneut.",
@@ -3900,9 +3999,7 @@
     "waiting": "Wartende Genehmigungen: {{count}}"
   },
   "costUsage": {
-    "details": "Details zur Runde",
     "tokens": "{{tokens}} Token",
-    "preTurnCompactionFirst": "Vor dem Senden: Der Kontext wird zuerst zusammengefasst, danach wird die Schätzung aktualisiert",
     "input": "Eingabe: {{tokens}}",
     "output": "Ausgabe: {{tokens}}",
     "estimatedCost": "Geschätzte Kosten: {{cost}}",
@@ -3919,25 +4016,22 @@
     "mainChat": "Hauptchat",
     "delegatedAgents": "Delegierte Agenten",
     "rows": {
-      "input": "Eingabe",
       "cacheRead": "Cache gelesen",
-      "cacheWrite": "Cache geschrieben",
-      "output": "Ausgabe",
       "total": "Token gesamt",
       "cost": "Kosten",
       "estimatedCost": "Geschätzte Kosten",
       "partialCost": "Teilweise geschätzte Kosten",
-      "notAvailable": "Nicht verfügbar",
-      "estimate": "Schätzung vor dem Senden",
-      "estimateWithCompaction": "Schätzung vor dem Senden, Zusammenfassung inbegriffen"
+      "notAvailable": "Nicht verfügbar"
     }
   },
   "composerReferences": {
     "removeRole": "Rolle {{name}} entfernen",
-    "picker": "Projektdateien und Agentenrollen",
+    "picker": "Dateien, Agentenrollen, Chats und Symbole",
     "files": "Projektdateien",
     "roles": "Agentenrollen",
-    "noMatches": "Keine passenden Dateien oder Rollen.",
+    "chats": "Unterhaltungen",
+    "symbols": "Symbole",
+    "noMatches": "Keine Treffer.",
     "attachUnavailable": "Dateianhänge sind für das ausgewählte Modell nicht verfügbar.",
     "attachError": "Die Datei konnte nicht angehängt werden. Ihr Entwurf bleibt erhalten.",
     "largeDraft": "Großer Entwurf: etwa {{tokens}} Tokens. Dies kann einen erheblichen Teil des Kontextfensters beanspruchen.",
@@ -3972,6 +4066,20 @@
     "requestImageByteLimit": "Die Anfrage wurde nicht gesendet, weil ein Bild nach der Kodierung nicht unter das Limit von {{limit}} MB passte. Verwenden Sie ein kleineres Bild.",
     "requestByteLimit": "Die Anfrage wurde nicht gesendet, weil sie {{limit}} MB überschreitet. Kürzen Sie die Unterhaltung oder beginnen Sie eine neue."
   },
+  "composerHistory": {
+    "title": "Ihre früheren Nachrichten",
+    "search": "Ihre Nachrichten in diesem Chat durchsuchen",
+    "noMatches": "Keine Nachrichten passen zur Suche.",
+    "empty": "Sie haben in diesem Chat noch keine Nachricht gesendet."
+  },
+  "composerSetAside": {
+    "region": "Beiseitegelegte Entwürfe",
+    "label": "Beiseitegelegt",
+    "putBack": "Zurückholen",
+    "putBackItem": "Entwurf {{index}} zurückholen",
+    "discard": "Verwerfen",
+    "discardItem": "Entwurf {{index}} verwerfen"
+  },
   "uiLabels": {
     "provider": "Anbieter",
     "model": "Modell",
@@ -3984,7 +4092,8 @@
     "close": "Schließen",
     "artifacts": "Artefakte",
     "memory": "Gedächtnis",
-    "pages": "Seiten"
+    "pages": "Seiten",
+    "automations": "Automatisierungen"
   },
   "agentQuickMenu": {
     "title": "Agenten",
@@ -4136,11 +4245,16 @@
       "showInFolder": "Im Ordner anzeigen",
       "downloads": "Downloads",
       "clearList": "Liste leeren"
+    },
+    "annotate": {
+      "button": "Seite kommentieren",
+      "placeholder": "Was soll geändert werden?",
+      "add": "Notiz hinzufügen",
+      "save": "Speichern",
+      "waiting": "{count, plural, one {# Notiz} other {# Notizen}}"
     }
   },
   "agentDelegationNotice": {
-    "delegating": "{count, plural, one {# Agent beauftragt} other {# Agenten beauftragt}}",
-    "subagents": "Subagenten: {{step}}",
     "subagentsUsed": "Subagenten: {{used}} von {{limit}} genutzt",
     "effortLowered": "{count, plural, one {Aufwand für # Agenten gesenkt} other {Aufwand für # Agenten gesenkt}}",
     "change": "Ändern",
@@ -4163,6 +4277,7 @@
     "columnChange": "Änderung"
   },
   "mockupBlock": {
+    "showFull": "Gesamte Vorschau anzeigen",
     "drawing": "Mockup wird gezeichnet…",
     "untitled": "Mockup",
     "showCode": "Code",
@@ -4286,7 +4401,9 @@
         "send": "Nachricht senden",
         "newLine": "Neue Zeile",
         "queue": "Nachricht während eines Durchgangs einreihen",
-        "recall": "Letzte Nachricht zurückholen",
+        "recall": "Frühere Nachrichten durchgehen",
+        "history": "Frühere Nachrichten durchsuchen",
+        "setAside": "Entwurf beiseitelegen oder zurückholen",
         "stop": "Durchgang stoppen (zweimal drücken)",
         "nextMode": "Nächster Eingabemodus",
         "menus": "In den Menüs @ und / navigieren und wählen"
@@ -4328,5 +4445,205 @@
         "nextSession": "Nächstes Terminal"
       }
     }
+  },
+  "automations": {
+    "title": "Automatisierungen",
+    "newTitle": "Neue Automatisierung",
+    "editTitle": "Automatisierung bearbeiten",
+    "loading": "Automatisierungen werden geladen…",
+    "empty": {
+      "action": "Mit ADDOM erstellen",
+      "draft": "Hilf mir, eine Automatisierung für dieses Projekt einzurichten. Ich möchte",
+      "scheduled": "Noch nichts geplant. Beginne mit einer Vorlage oder erstelle eine eigene Automatisierung."
+    },
+    "actions": {
+      "edit": "Bearbeiten",
+      "pause": "Pausieren",
+      "resume": "Fortsetzen",
+      "runNow": "Jetzt ausführen",
+      "stop": "Stoppen",
+      "openChat": "Chat öffnen",
+      "showMore": "Ältere Läufe anzeigen",
+      "delete": "Löschen",
+      "save": "Speichern",
+      "tryAgain": "Erneut versuchen",
+      "more": "Weitere Aktionen",
+      "markRead": "Als gelesen markieren"
+    },
+    "deleteConfirm": {
+      "title": "„{{name}}“ löschen?",
+      "message": "Sie wird nicht mehr ausgeführt. Die Chats aus ihren Läufen bleiben im Projekt.",
+      "messageRunning": "Sie läuft gerade und wird gestoppt. Die Chats aus ihren Läufen bleiben im Projekt."
+    },
+    "schedule": {
+      "once": "Einmalig, {{date}} um {{time}}",
+      "everyDay": "Täglich um {{time}}",
+      "weekdays": "Werktags um {{time}}",
+      "days": "{{days}} um {{time}}",
+      "everyHour": "Stündlich",
+      "every": "Alle {{amount}}",
+      "until": "{{schedule}}, bis {{date}}"
+    },
+    "state": {
+      "running": "Läuft gerade",
+      "waiting": "Wartet auf den Start",
+      "nextRun": "Nächster Lauf {{when}}",
+      "nextRunDay": "Nächster Lauf {{day}} um {{time}}",
+      "paused": "Pausiert",
+      "pausedFailures": "Nach drei Fehlschlägen in Folge pausiert",
+      "endedOn": "Beendet am {{date}}",
+      "ended": "Beendet",
+      "endedHint": "Bearbeite sie, um sie erneut zu starten."
+    },
+    "detail": {
+      "project": "Projekt",
+      "model": "Modell",
+      "permissions": "Berechtigungen",
+      "stopsAfter": "Stoppt nach",
+      "modelAndProvider": "{{model}}, {{provider}}",
+      "modelProviderEffort": "{{model}}, {{provider}}, Aufwand {{effort}}",
+      "runs": "Läufe",
+      "noRuns": "Noch keine Läufe.",
+      "setByAgent": "Von einem Agenten eingerichtet"
+    },
+    "run": {
+      "finished": "Fertig",
+      "worthALook": "Ansehenswert",
+      "needsYou": "Braucht dich",
+      "failed": "Fehlgeschlagen",
+      "stopped": "Gestoppt",
+      "skipped": "Übersprungen",
+      "missed": "Verpasst",
+      "running": "Läuft",
+      "waiting": "Wartet",
+      "late": "Verspätet gestartet, {{time}}.",
+      "times": "×{{count}}"
+    },
+    "reason": {
+      "approval": "Eine Genehmigung wurde nicht innerhalb von 15 Minuten beantwortet.",
+      "question": "Der Agent hat dir eine Frage gestellt.",
+      "protected_action": "Den nächsten Schritt kannst nur du starten, etwa einen Push oder eine Änderung an den Projektanweisungen.",
+      "time_limit": "Das Zeitlimit wurde erreicht.",
+      "user": "Du hast den Lauf gestoppt.",
+      "app_closed": "ADDOM wurde geschlossen.",
+      "stopped": "Der Lauf wurde gestoppt.",
+      "still_running": "Der vorherige Lauf war noch aktiv.",
+      "still_waiting": "Der vorherige Lauf wartete noch auf den Start.",
+      "waited_too_long": "Über eine Stunde lang lief etwas anderes.",
+      "daily_limit": "Das Tageslimit für Automatisierungen wurde erreicht.",
+      "paused": "Die Automatisierung wurde pausiert.",
+      "closed_or_asleep": "ADDOM war geschlossen oder der PC im Ruhezustand.",
+      "account_plan_limit": "Das Konto hat das Nutzungslimit seines Tarifs erreicht.",
+      "network_unreachable": "Keine Internetverbindung.",
+      "project_folder_missing": "Der Projektordner fehlt.",
+      "left_running": "Ein gestarteter Befehl konnte nicht gestoppt werden.",
+      "chat_deleted": "Der zugehörige Chat wurde gelöscht.",
+      "keys_locked": "Deine gespeicherten Schlüssel waren über eine Stunde lang gesperrt."
+    },
+    "form": {
+      "name": "Name",
+      "prompt": "Anweisungen",
+      "promptPlaceholder": "Führe die Tests aus und melde dich nur, wenn einer fehlschlägt, mit der Ursache.",
+      "when": "Wann",
+      "once": "Einmalig",
+      "interval": "In Abständen",
+      "date": "Datum",
+      "time": "Uhrzeit",
+      "every": "Alle",
+      "minutes": "Minuten",
+      "hours": "Stunden",
+      "ends": "Ende (optional)",
+      "runsPerDay": "Bis zu {{count}} Läufe pro Tag.",
+      "effort": "Aufwand",
+      "defaultEffort": "Standardaufwand",
+      "modeNote": {
+        "ask": "Von selbst bearbeitet sie Projektdateien und führt die Tests aus. Alles andere wartet 15 Minuten auf deine Genehmigung.",
+        "autonomy": "Von selbst bearbeitet sie Projektdateien und führt Befehle im Projekt aus. Alles andere, auch Netzwerkzugriff, wartet 15 Minuten auf deine Genehmigung.",
+        "full_access": "Sie ändert Dateien und führt Befehle überall auf diesem PC aus, ohne zu fragen."
+      },
+      "create": "Automatisierung erstellen",
+      "unit": "Einheit",
+      "allow": "Erlauben",
+      "repeat": "Wiederholen",
+      "daily": "Täglich",
+      "weekdays": "Werktags",
+      "custom": "Bestimmte Tage",
+      "advanced": "Erweitert",
+      "discardMessage": "Deine Eingaben in diesem Formular gehen verloren.",
+      "keepEditing": "Weiter bearbeiten",
+      "days": "Tage"
+    },
+    "error": {
+      "prompt_empty": "Schreib auf, was der Agent tun soll.",
+      "prompt_too_long": "Höchstens 4.000 Zeichen.",
+      "project_missing": "Wähle ein Projekt.",
+      "model_missing": "Wähle einen Anbieter und ein Modell.",
+      "interval_invalid": "Gib eine ganze Zahl ein.",
+      "interval_too_short": "Das kürzeste Intervall ist 5 Minuten.",
+      "interval_too_long": "Das längste Intervall ist 7 Tage.",
+      "date_invalid": "Wähle ein Datum.",
+      "time_invalid": "Wähle eine Uhrzeit.",
+      "days_invalid": "Wähle mindestens einen Tag.",
+      "time_passed": "Dieser Zeitpunkt ist bereits vorbei.",
+      "end_date_invalid": "Wähle ein gültiges Enddatum.",
+      "ends_before_first_run": "Sie würde vor dem ersten Lauf enden.",
+      "automation_missing": "Diese Automatisierung gibt es nicht mehr.",
+      "save_failed": "Automatisierung konnte nicht gespeichert werden. Versuch es noch einmal.",
+      "action_failed": "Das hat nicht geklappt",
+      "load_failed": "Automatisierungen konnten nicht geladen werden."
+    },
+    "wantsAttention": "etwas braucht einen Blick",
+    "dailyLimit": "Tageslimit für alle",
+    "startLine": {
+      "onTime": "Gestartet von der Automatisierung „{{name}}“, {{started}}",
+      "late": "Gestartet von der Automatisierung „{{name}}“, fällig {{due}}, gestartet {{started}}"
+    },
+    "notice": {
+      "needsYou": "Eine Automatisierung braucht dich",
+      "failed": "Eine Automatisierung ist fehlgeschlagen",
+      "paused": "Eine Automatisierung wurde nach drei Fehlschlägen pausiert",
+      "worthALook": "Eine Automatisierung hat etwas Ansehenswertes gefunden",
+      "missed": "Eine Automatisierung hat ihren Zeitpunkt verpasst"
+    },
+    "projectRemoval": "Die zugehörigen Automatisierungen werden ebenfalls entfernt.",
+    "card": {
+      "title": {
+        "create": "Automatisierung „{{name}}“ einrichten?",
+        "change": "Automatisierung „{{name}}“ ändern?",
+        "pause": "Automatisierung „{{name}}“ pausieren?",
+        "resume": "Automatisierung „{{name}}“ fortsetzen?",
+        "delete": "Automatisierung „{{name}}“ löschen?",
+        "run_now": "Automatisierung „{{name}}“ jetzt ausführen?"
+      },
+      "prompt": "Genauer Prompt",
+      "editFirst": "Erst bearbeiten",
+      "startsAgain": "Sie ist beendet; damit startet sie erneut."
+    },
+    "search": "Automatisierungen suchen",
+    "noMatch": "Keine passende Automatisierung.",
+    "ideas": {
+      "tests": {
+        "name": "Tests ausführen",
+        "prompt": "Führe die Tests aus und melde dich nur, wenn einer fehlschlägt, mit der Ursache.",
+        "note": "Meldet sich nur, wenn etwas fehlschlägt, mit der wahrscheinlichen Ursache."
+      },
+      "dependencies": {
+        "name": "Abhängigkeiten prüfen",
+        "prompt": "Prüfe die Abhängigkeiten auf Sicherheitsprobleme und wichtige Updates. Ändere nichts; liste auf, was ich zuerst tun sollte.",
+        "note": "Listet Sicherheitsprobleme und wichtige Updates auf. Ändert nichts."
+      },
+      "review": {
+        "name": "Heutige Änderungen prüfen",
+        "prompt": "Prüfe die heutigen Commits auf Fehler und fehlende Tests. Ändere nichts; liste deine Funde auf, die schwerwiegendsten zuerst.",
+        "note": "Sucht in den heutigen Commits nach Fehlern und fehlenden Tests."
+      },
+      "notes": {
+        "name": "Versionshinweise schreiben",
+        "prompt": "Schreibe aus den Commits dieser Woche kurze, verständliche Versionshinweise. Antworte im Chat; ändere keine Dateien.",
+        "note": "Fasst die Commits dieser Woche in einfachen Worten zusammen."
+      }
+    },
+    "scheduled": "Geplant",
+    "templates": "Vorlagen"
   }
 }

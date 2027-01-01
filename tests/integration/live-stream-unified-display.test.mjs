@@ -34,6 +34,26 @@ test('live commentary stays ordered, an earlier thought is folded, and finished 
   assert.doesNotMatch(settled, /one\.txt/)
 })
 
+test('only additional files after a matching successful live row say more', async () => {
+  const { default: Stream } = await ssrLoadRendererModule('/components/chat/CanonicalExecutionStream.jsx')
+  const file = (id, toolKind = 'file_read', identity = id) => ({ id, kind: 'tool', toolKind, identity, state: 'succeeded' })
+  const render = (items, live = true) => renderToStaticMarkup(React.createElement(Stream, { items, live }))
+  for (const [kind, verb] of [['file_read', 'Read'], ['file_edit', 'Edited'], ['file_write', 'Wrote']]) {
+    const items = ['a', 'b', 'c'].map(id => file(id, kind))
+    assert.ok(render(items).includes(`${verb} 2 more files`))
+    assert.ok(render(items, false).includes(`${verb} 3 files`))
+    assert.doesNotMatch(render([{ ...items[0], state: 'failed' }, ...items.slice(1)]), /more files/)
+    assert.ok(render([...items, file('again', kind, 'a')]).includes(`${verb} 2 more files`))
+    assert.ok(render([items[0], items[1], file('again', kind, 'a')]).includes(`${verb} 1 more file`))
+  }
+  const mixed = [file('a', 'file_edit'), file('b'), file('c')]
+  assert.match(render(mixed), /Read 2 files/)
+  const running = { id: 'test', kind: 'tool', toolKind: 'command', state: 'running', statusMark: '…', inputDetail: 'npm test' }
+  const html = render([file('a'), file('b'), file('c'), running])
+  assert.match(html, /Read 2 more files/)
+  assert.match(html, /addom-shimmer-text-quiet[^>]*>[^<]*running npm test/i)
+})
+
 test('a live burst of tools keeps the first tool and one group that counts up from the third', async () => {
   const { groupExecutionStreamItems } = await ssrLoadRendererModule('/components/chat/execution-stream-grouping.mjs')
   const read = (id, state = 'succeeded') => ({ id, kind: 'tool', toolKind: 'file_read', verb: 'Read', identity: `${id}.mjs`, state })
@@ -55,15 +75,28 @@ test('a live burst of tools keeps the first tool and one group that counts up fr
   const waiting = { ...read('w', 'running'), toolKind: 'command', awaitingApproval: true }
   assert.deepEqual(shape([thought, read('a'), read('b'), second, read('c'), read('d'), waiting, read('e')]),
     ['r1', 'a', 'group(b,r2,c,d)', 'w', 'e'])
-  // A finished thought that is only headings folds in its place, so per-step headings don't split the run.
+  // The newest thought keeps the last line, finished or not, until the next one takes it: no step ever
+  // takes a line away.
   const heading = (id) => ({ id, kind: 'reasoning', label: `**Reading ${id}**` })
   assert.deepEqual(shape([heading('h1'), read('a'), heading('h2'), read('b'), heading('h3'), read('c')]),
-    ['h1', 'a', 'group(h2,b,h3,c)'])
+    ['h1', 'a', 'group(h2,b,c)', 'h3'])
+  assert.deepEqual(shape([heading('h1'), read('a'), heading('h2'), read('b')]), ['h1', 'a', 'b', 'h2'])
+  const steps = [heading('h1'), read('a'), heading('h2'), read('b'), heading('h3'), read('c'), read('d'), heading('h4'), read('e')]
+  const rows = steps.map((_, index) => {
+    const items = steps.slice(0, index + 1)
+    const last = items.at(-1)
+    return groupExecutionStreamItems(items, { collapseReasoning: true, live: true, streamingItem: last.kind === 'reasoning' ? last : null }).length
+  })
+  assert.deepEqual(rows, rows.toSorted((a, b) => a - b))
   // The heading still being written stays visible below the group.
   const writing = heading('h4')
   assert.deepEqual(groupExecutionStreamItems([read('a'), heading('h2'), read('b'), read('c'), writing],
     { collapseReasoning: true, live: true, streamingItem: writing }).map((entry) => entry.kind === 'group' ? 'group' : entry.id),
   ['a', 'group', 'h4'])
+  // Once the turn's words are being written, no thought is the newest step: it folds with the others.
+  assert.deepEqual(groupExecutionStreamItems([read('a'), heading('h2'), read('b'), read('c'), writing],
+    { collapseReasoning: true, live: true, answerFollows: true }).map((entry) => entry.kind === 'group' ? 'group' : entry.id),
+  ['a', 'group'])
   // A failure inside the group is counted in its label.
   const { default: Stream } = await ssrLoadRendererModule('/components/chat/CanonicalExecutionStream.jsx')
   const html = renderToStaticMarkup(React.createElement(Stream, { live: true, collapseReasoning: true,
@@ -109,18 +142,15 @@ test('the newest live thought is one Thinking… row with its text behind it', a
   assert.doesNotMatch(html, /Earlier private reasoning|Latest reasoning line/)
 })
 
-test('a thought being written counts its seconds on its row; a finished one reads Reasoned', async () => {
+test('a thought being written moves; a finished one reads Reasoned', async () => {
   const { default: Stream } = await ssrLoadRendererModule('/components/chat/CanonicalExecutionStream.jsx')
   const render = (items) => renderToStaticMarkup(React.createElement(Stream, { live: true, collapseReasoning: true, items }))
   const live = render([{ id: 'r1', kind: 'reasoning', label: 'Weighing the options', startedAt: Date.now() - 14_000 }])
-  assert.match(live, /Thinking…/)
-  // The seconds use the row's meta style (as a line range does) behind a middle dot, not the header's mono face.
-  assert.match(live, /class="chat-typo-exec-row-meta shrink-0" data-ui="execution-thought-elapsed"><span class="chat-typo-exec-row-meta-sep" aria-hidden="true">·<\/span>1[45]\s?s</)
-  assert.doesNotMatch(live, /font-mono[^>]*execution-thought-elapsed/)
+  assert.match(live, /addom-shimmer-text-quiet[^>]*>Thinking…</)
   const done = render([{ id: 'r1', kind: 'reasoning', label: 'Weighing the options', startedAt: 1 },
     { id: 'c', kind: 'commentary', label: 'Next.' }])
   assert.match(done, />Reasoned</)
-  assert.doesNotMatch(done, /execution-thought-elapsed|briefly/)
+  assert.doesNotMatch(done, /shimmer|elapsed/)
 })
 
 test('a thought that is one title is a plain row; several titles or text still open', async () => {

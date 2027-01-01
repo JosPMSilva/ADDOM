@@ -30,6 +30,8 @@ function createWorkspaceApi(deps) {
     searchThreadText: (query) => invokeVersioned('workspace:search-thread-text', {
       query: asString(query),
     }),
+    // A chat's messages as text, for a message in another chat that mentions it.
+    readThreadText: (threadId) => invokeVersioned('workspace:read-thread-text', { threadId: asTrimmedString(threadId) }),
     createThread: (projectId, title = '', options = {}) => invokeVersioned('workspace:create-thread', {
       projectId: asTrimmedString(projectId),
       title: asString(title),

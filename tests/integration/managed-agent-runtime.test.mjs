@@ -10,6 +10,7 @@ import { createManagedAgentRuntime } from '../../src/main/agents/agent-managed-r
 import { createAddomManagedAgentAdapter } from '../../src/main/agents/providers/addom-managed-agent-adapter.mjs'
 import { createAgentProviderRegistry } from '../../src/main/agents/providers/agent-provider-registry.mjs'
 import { createAgentScheduler } from '../../src/main/agents/agent-scheduler.mjs'
+import { createUsage, recordAgentRoundUsage } from '../../src/main/moa/usage-math.mjs'
 import { runMigrations } from '../../src/main/memory/db-migrations.mjs'
 import { seedAgentWorkspace } from '../helpers/agent-runtime-fixtures.mjs'
 import { resolveDelegationPolicy } from '../../src/common/agents/agent-delegation-grant.mjs'
@@ -749,7 +750,7 @@ test('managed runtime shutdown timeout without artifacts stays interrupted and k
   }
 })
 
-test('managed runtime cleans a finished run without artifacts and keeps one with artifacts reviewable', {
+test('managed runtime cleans a finished run without artifacts and keeps the changes of one with artifacts', {
   timeout: 2_000,
 }, async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-managed-finish-'))
@@ -806,7 +807,12 @@ test('managed runtime cleans a finished run without artifacts and keeps one with
     assert.equal(cleanWorkspace.status, 'cleaned')
     assert.equal(fs.existsSync(cleanWorkspace.workspaceRoot), false)
     assert.equal(reviewWorkspace.status, 'reviewable')
-    assert.equal(fs.existsSync(reviewWorkspace.workspaceRoot), true)
+    // The change can still be applied without the helper's copy of the project.
+    assert.equal(fs.existsSync(reviewWorkspace.workspaceRoot), false)
+    const [change] = runtime.repository.getRunGraph(withArtifact.runId).artifacts
+    runtime.mergeQueue.enqueue({ runId: withArtifact.runId, artifactId: change.id })
+    assert.equal((await runtime.mergeQueue.processNext()).entry.status, 'applied')
+    assert.equal(fs.readFileSync(path.join(projectFolder, 'agent-result.txt'), 'utf8'), 'done\n')
   } finally {
     db.close()
     fs.rmSync(root, { recursive: true, force: true })
@@ -977,6 +983,39 @@ test('managed runtime persists measured spend before checking the shared run cos
     assert.equal(graph.attempts[0].usage.costUsd, charged)
     assert.equal(graph.attempts[0].usage.costAvailable, true)
     assert.equal(graph.attempts[0].status, 'failed')
+  } finally { db.close() }
+})
+
+test('managed runtime keeps what each helper request read, cached and wrote, beside the running total', async () => {
+  const db = createDatabase()
+  const requests = [
+    { inputTokens: 4500, outputTokens: 90, totalTokens: 4590, reasoningTokens: 40, inputTokenDetails: { cacheReadTokens: 0 } },
+    { inputTokens: 9800, outputTokens: 120, totalTokens: 9920, reasoningTokens: 10, inputTokenDetails: { cacheReadTokens: 4480 } },
+  ]
+  try {
+    const registry = createAgentProviderRegistry()
+    registry.register(createAddomManagedAgentAdapter({
+      runSingleAgentFn: async (...args) => {
+        const usage = createUsage()
+        for (const request of requests) {
+          recordAgentRoundUsage(usage, request, { providerId: 'openai', model: 'gpt-5.4', authMethod: 'api_key',
+            ...(request === requests[1] ? { purpose: 'summary' } : {}), runtime: args[6] })
+        }
+        return { status: 'completed', result: 'Done.', usage, stagedChanges: [] }
+      },
+    }))
+    const runtime = createManagedAgentRuntime({ db, adapterRegistry: registry })
+    const result = await runtime.executeTaskGraph({ projectId: 'project_01', threadId: 'thread_01', turnId: 'turn_requests',
+      rootTaskSummary: 'Check request figures.', tasks: [{ task: task('requests', 'Make two requests.'),
+        role: role('openai', 'gpt-5.4', 'worker'), apiKey: '', projectFolder: 'C:/workspace/project-01' }] })
+    const recorded = db.prepare(`SELECT payload_json FROM agent_events WHERE run_id = ? AND kind = 'agent_status_changed' ORDER BY run_sequence`)
+      .all(result.runId).map((row) => JSON.parse(row.payload_json)).filter((payload) => payload.requestUsage)
+    assert.deepEqual(recorded.map(({ requestUsage: r }) => [r.purpose, r.providerId, r.modelId, r.inputTokens, r.cachedInputTokens, r.outputTokens, r.reasoningTokens]), [
+      ['step', 'openai', 'gpt-5.4', 4500, 0, 90, 40],
+      ['summary', 'openai', 'gpt-5.4', 9800, 4480, 120, 10],
+    ])
+    assert.equal(recorded.at(-1).snapshot.usage.inputTokens, 14300)
+    assert.equal(recorded.at(-1).snapshot.usage.cachedInputTokens, 4480)
   } finally { db.close() }
 })
 

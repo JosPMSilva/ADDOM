@@ -6,9 +6,9 @@ export const AGENT_DEFINITION_PROPERTIES = {
   role_key: { type: 'string', description: 'Optional preset key; user pins win.' },
   agent_instructions: { type: 'string', description: 'Helper instructions; extend a preset or define an ad-hoc agent.' },
   agent_label: { type: 'string', description: 'Helper display name.' },
-  provider_id: { type: 'string', description: 'Ready provider id or name.' },
-  model_id: { type: 'string', description: 'Ready model id, name or alias.' },
-  reasoning_effort: { type: 'string', description: 'Helper reasoning; nearest supported level is reported.' },
+  provider_id: { type: 'string', description: 'Ready provider.' },
+  model_id: { type: 'string', description: 'Ready model; omit for your own.' },
+  reasoning_effort: { type: 'string', description: 'Nearest supported level is reported.' },
 }
 
 // What every delegated agent needs from its brief: it starts with none of the
@@ -31,7 +31,7 @@ export const BRIEF_PROPERTIES = {
 export const MOA_DELEGATION_TOOLS = [
   {
     name: 'delegate_tasks',
-    description: `Delegate with custom instructions, any ready model and reasoning. User pins and counts win; repeated routes are allowed. Tasks launch in parallel and return agent_ids at once; ADDOM reports each completion (with staged revision IDs) or wait with wait_agents / message with send_message. Agents read files, fetch public pages (fetch_page), and stage file edits (apply with apply_artifact_revision) when policy allows; they have no terminal or browser tools; in Full access only, they and their subagents run foreground commands in their own workspace. Set subagent_count when subagents are requested; subagent_step is a shared allowance. ${MANAGED_HELPER_SURFACE_BRIEF} Agents see only their brief, not this chat. ${BRIEF_GUIDANCE} Each task needs instruction and context or paths, or helper_id to continue an earlier agent. response_language and subagent_step belong at the root. Load agent_catalog when requested route IDs or readiness are unknown.`,
+    description: `Delegate with custom instructions, on your own model unless the user or project names another. User pins and counts win; repeated routes are allowed. Tasks launch in parallel and return agent_ids at once; ADDOM reports each completion (with staged revision IDs) or wait with wait_agents / message with send_message. Agents read files, fetch public pages (fetch_page), and stage file edits (apply with apply_artifact_revision) when policy allows; they have no terminal or browser tools; in Full access only, they and their subagents run foreground commands in their own workspace. Set subagent_count when subagents are requested; subagent_step is a shared allowance. ${MANAGED_HELPER_SURFACE_BRIEF} Agents see only their brief, not this chat. ${BRIEF_GUIDANCE} Each task needs instruction and context or paths, or helper_id to continue an earlier agent. response_language and subagent_step belong at the root. Load agent_catalog when requested route IDs or readiness are unknown.`,
     parameters: {
       type: 'object',
       properties: {

@@ -8,6 +8,9 @@ import { EDIT_IMAGE_MODEL, GENERATE_IMAGE_MODEL, generateImage, generatedImageAt
 import { toAISDKTools } from '../../src/main/tools/tool-definitions.mjs'
 import { stageTurnFileArtifacts } from '../../src/main/chat/turn-file-artifacts.mjs'
 import { hasProviderGeneratedArtifacts } from '../../src/main/chat/generated-artifact-contract.mjs'
+import {
+  clearApprovalTurnGrants, recordApprovalGrant, resolveApprovalGrantOptions, resolveApprovalGrantSource,
+} from '../../src/main/chat/approval-grants.mjs'
 import { resolveToolApprovalPromptDecision } from '../../src/main/chat/tool-approval-rules.mjs'
 import { resolveModeCapability } from '../../src/main/chat/turn-mode.mjs'
 
@@ -107,11 +110,24 @@ test('generate_image is offered only when the turn asks for it', () => {
   assert.equal('generate_image' in toAISDKTools('ask', false, { imageGeneration: true }), true)
 })
 
-test('generate_image runs without a prompt in Execute and is refused in Plan and Thinking', () => {
-  assert.equal(resolveToolApprovalPromptDecision({ toolName: 'generate_image', permissionMode: 'ask' }).action, 'approve')
+test('generate_image asks only in Ask mode, and is refused in Plan and Thinking', () => {
+  const decide = (permissionMode) => resolveToolApprovalPromptDecision({ toolName: 'generate_image', permissionMode }).action
+  assert.deepEqual(['ask', 'autonomy', 'full_access'].map(decide), ['prompt', 'approve', 'approve'])
   assert.equal(resolveModeCapability('generate_image', 'execute').allowed, true)
   assert.equal(resolveModeCapability('generate_image', 'plan').allowed, false)
   assert.equal(resolveModeCapability('generate_image', 'thinking').allowed, false)
+})
+
+test('allowing images for the turn covers later images in that turn only', async () => {
+  const call = { threadId: 'thread-image', turnId: 'turn-1', toolName: 'generate_image', toolInput: { prompt: 'A comet' }, settings: {} }
+  assert.deepEqual(resolveApprovalGrantOptions(call), { restOfTurn: true, alwaysAllowCommand: false })
+  assert.equal(await recordApprovalGrant(call), '')
+  assert.equal(resolveApprovalGrantSource(call), '')
+  assert.equal(await recordApprovalGrant({ ...call, approvalMeta: { grant: { scope: 'rest_of_turn' } } }), 'turn_grant')
+  assert.equal(resolveApprovalGrantSource({ ...call, toolInput: { prompt: 'Another comet' } }), 'turn_grant')
+  assert.equal(resolveApprovalGrantSource({ ...call, turnId: 'turn-2' }), '')
+  assert.equal(resolveApprovalGrantSource({ ...call, toolName: 'fetch_page', toolInput: { url: 'https://example.com' } }), '')
+  clearApprovalTurnGrants('thread-image', 'turn-1')
 })
 
 test('the turn shows the images generate_image cached, and skips failed calls', async () => {

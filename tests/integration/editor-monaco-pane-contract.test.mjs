@@ -44,7 +44,7 @@ test('EditorMonacoPane resyncs the mounted Monaco model when external reloads ch
 
   assert.match(
     source,
-    /useEffect\(\(\) => \{[\s\S]*const model = editorRef\.current\?\.getModel\?\.\(\)[\s\S]*if \(!model\) return[\s\S]*const nextValue = String\(activeInitialValue \?\? ''\)[\s\S]*const currentValue = typeof model\.getValue === 'function'[\s\S]*if \(currentValue === nextValue\) return[\s\S]*model\.setValue\(nextValue\)/,
+    /useEffect\(\(\) => \{[\s\S]*const model = editorRef\.current\?\.getModel\?\.\(\)[\s\S]*if \(!model\) return\s+replaceModelText\(model, activeInitialValue\)/,
   )
 })
 

@@ -89,9 +89,6 @@ function makeRunbookBlock(id, turnId, createdAt) {
 before(async () => {
   const mod = await ssrLoadRendererModule('/components/chat/ChatPanelTimelineArea.jsx')
   ChatPanelTimelineArea = mod?.ChatPanelTimelineArea || null
-  // Settled turns start collapsed and mount their rows only when opened, as a user opens them.
-  const { rememberDisclosure } = await ssrLoadRendererModule('/components/chat/timeline-disclosure-memory.mjs')
-  openTurn = (turnId) => rememberDisclosure(`execution-stream:${turnId}`, true)
 })
 
 after(async () => {
@@ -131,20 +128,20 @@ test('message actions offer Retry only for the latest reply that failed or was s
     timelineBlocks: rows.map((message) => ({ kind: 'entry', id: message.id, entry: { kind: 'message', message } })),
     visibleTimelineLength: rows.length, onRetryMessage: () => {}, onEditMessage: () => {}, liveExecutionTurns,
   })))
-  assert.equal((render(failed).match(/aria-label="Retry"/g) || []).length, 1)
-  assert.doesNotMatch(render([...failed, { id: 'next-user', role: 'user', content: 'Next question' }]), /aria-label="Retry"/)
-  assert.doesNotMatch(render([{ ...failed[0], content: '/compact' }, failed[1]]), /aria-label="Retry"/)
+  assert.equal((render(failed).match(/(?:aria-label="Retry"|>Retry<)/g) || []).length, 1)
+  assert.doesNotMatch(render([...failed, { id: 'next-user', role: 'user', content: 'Next question' }]), /(?:aria-label="Retry"|>Retry<)/)
+  assert.doesNotMatch(render([{ ...failed[0], content: '/compact' }, failed[1]]), /(?:aria-label="Retry"|>Retry<)/)
   const done = [failed[0], { ...failed[1], status: 'done', content: 'The explanation', streamMeta: { turnId: 'turn-1' } }]
-  assert.doesNotMatch(render(done), /aria-label="Retry"/)
-  assert.doesNotMatch(render(done, { 'turn-1': { turnId: 'turn-1', status: 'done' } }), /aria-label="Retry"/)
+  assert.doesNotMatch(render(done), /(?:aria-label="Retry"|>Retry<)/)
+  assert.doesNotMatch(render(done, { 'turn-1': { turnId: 'turn-1', status: 'done' } }), /(?:aria-label="Retry"|>Retry<)/)
   // Under an execution header, Retry moves from the reply row to the header.
   const stopped = render(done, { 'turn-1': { turnId: 'turn-1', status: 'cancelled' } })
-  assert.match(stopped, /data-ui="turn-recovery-actions"[^]*data-ui="turn-retry"[^]*aria-label="Retry"/)
-  assert.equal((stopped.match(/aria-label="Retry"/g) || []).length, 1)
+  assert.match(stopped, /data-ui="turn-recovery-actions"[^]*data-ui="turn-retry"[^]*>Retry<\/button>/)
+  assert.equal((stopped.match(/(?:aria-label="Retry"|>Retry<)/g) || []).length, 1)
   assert.doesNotMatch(stopped, /data-retry-visible/)
 })
 
-test('a turn stopped before any reply keeps Retry and Turn details in its header after reloading from disk', () => {
+test('a turn stopped before any reply keeps Retry in its header after reloading from disk', () => {
   const mapped = mapTimelineFromPersistedEvents([
     { eventId: 1, turnId: 'stopped', kind: 'turn_started', createdAt: 1000, meta: {} },
     { eventId: 2, turnId: 'stopped', kind: 'user_message', createdAt: 1010, content: 'Count to 300' },
@@ -158,44 +155,9 @@ test('a turn stopped before any reply keeps Retry and Turn details in its header
     onContinueInterruptedTurn: () => {}, ...overrides,
   })))
   const html = render()
-  assert.match(html, /Continue in composer<\/button><button[^>]*data-ui="turn-retry"[^>]*aria-label="Retry"/)
-  // With no answer row, turn details stay in the header, once, ahead of the recovery actions.
-  assert.match(html, /data-turn-header-dock-row="execution"[^]*<\/(?:button|div)><span class="-ml-1 flex shrink-0" data-ui="turn-header-usage">[^]*aria-label="Turn details"[^]*data-ui="turn-recovery-actions"/)
-  assert.equal((html.match(/data-ui="turn-usage-details"/g) || []).length, 1)
-  assert.doesNotMatch(render({ isStreaming: true }), /aria-label="Retry"/)
-  assert.doesNotMatch(render({ actionsDisabled: true }), /aria-label="Retry"/)
-})
-
-test('turn details sit once per turn, in the reply row beside copy', () => {
-  const events = (withTool) => [
-    { eventId: 1, turnId: 'work', kind: 'turn_started', createdAt: 1000, meta: {} },
-    { eventId: 2, turnId: 'work', kind: 'user_message', createdAt: 1010, content: 'Read the notes' },
-    { eventId: 3, turnId: 'work', kind: 'chat_cost_estimate', createdAt: 1020,
-      meta: { turnId: 'work', providerId: 'openai', model: 'gpt-test', estimatedInputTokens: 1200, estimatedTotalTokens: 1200 } },
-    ...(withTool ? [{ eventId: 4, turnId: 'work', kind: 'tool_executing', createdAt: 1030,
-      meta: { toolName: 'read_file', toolInput: { path: 'notes.md' } } }] : []),
-    { eventId: 5, turnId: 'work', kind: 'assistant_message', createdAt: 3000, content: 'The notes are short.' },
-    { eventId: 6, turnId: 'work', kind: 'turn_completed', createdAt: 3010, meta: { status: 'completed' } },
-  ]
-  const render = (withTool, withHeader = true) => {
-    const mapped = mapTimelineFromPersistedEvents(events(withTool))
-    return renderToStaticMarkup(React.createElement(ChatPanelTimelineArea, baseProps({
-      timelineBlocks: buildTimelineBlocks(mapped.timeline), liveExecutionTurns: withHeader ? mapped.liveExecution.turnsById : {},
-      visibleTimelineLength: mapped.timeline.length, onRetryMessage: () => {}, onEditMessage: () => {},
-      onContinueInterruptedTurn: () => {},
-    })))
-  }
-  const withHeader = render(true)
-  assert.match(withHeader, /data-turn-header-dock-row="execution"/)
-  assert.equal((withHeader.match(/data-ui="turn-usage-details"/g) || []).length, 1)
-  assert.match(withHeader, /data-ui="message-actions"[^]*data-ui="turn-usage-details"/)
-  assert.doesNotMatch(withHeader, /data-ui="turn-header-usage"/)
-  // The usage panel is a tooltip (APG Tooltip): the trigger points at it once, as its description.
-  assert.match(withHeader, /aria-describedby="([^"]+)"[^]*<div id="\1" role="tooltip"/)
-  const plain = render(false, false)
-  assert.doesNotMatch(plain, /data-turn-header-dock-row="execution"/)
-  assert.equal((plain.match(/data-ui="turn-usage-details"/g) || []).length, 1)
-  assert.match(plain, /data-ui="message-actions"[^]*data-ui="turn-usage-details"/)
+  assert.match(html, /Continue in composer<\/button><button[^>]*data-ui="turn-retry"[^>]*>Retry<\/button>/)
+  assert.doesNotMatch(render({ isStreaming: true }), /(?:aria-label="Retry"|>Retry<)/)
+  assert.doesNotMatch(render({ actionsDisabled: true }), /(?:aria-label="Retry"|>Retry<)/)
 })
 
 test('an idle job-end notice does not take recovery actions away from the newest user turn', () => {
@@ -227,7 +189,7 @@ test('a recovered turn without a saved request never offers to retry an older pr
   assert.doesNotMatch(render(), /data-ui="turn-retry"/)
   const oldReply = mapped.timeline.find(entry => entry.message?.role === 'assistant')
   oldReply.message.status = 'error'
-  assert.doesNotMatch(render(), /aria-label="Retry"/)
+  assert.doesNotMatch(render(), /(?:aria-label="Retry"|>Retry<)/)
 })
 
 test('ChatPanelTimelineArea hides live turn runbook while streaming', () => {
@@ -373,8 +335,7 @@ test('ChatPanelTimelineArea keeps a visible pending execution stream before the 
   )
 
   assert.match(html, /data-live-execution-stream-root="true"/)
-  assert.match(html, /Starting turn/)
-  assert.match(html, /Starting turn/)
+  assert.match(html, /Starting…/)
 })
 
 test('ChatPanelTimelineArea keeps the execution stream visible while streaming reasoning-only turns before answer text exists', () => {
@@ -397,8 +358,7 @@ test('ChatPanelTimelineArea keeps the execution stream visible while streaming r
   )
 
   assert.match(html, /data-live-execution-stream-root="true"/)
-  assert.match(html, /Starting turn/)
-  assert.match(html, /Starting turn/)
+  assert.match(html, /Starting…/)
 })
 
 test('ChatPanelTimelineArea binds a streaming assistant without turn metadata to the sole active compaction turn', () => {
@@ -447,7 +407,7 @@ test('ChatPanelTimelineArea binds a streaming assistant without turn metadata to
   )
 
   assert.match(html, /Compacting context/)
-  assert.doesNotMatch(html, /Starting turn/)
+  assert.doesNotMatch(html, /Starting…/)
 })
 
 test('ChatPanelTimelineArea does not bind a streaming assistant without turn metadata to a compaction turn from another thread', () => {
@@ -495,12 +455,12 @@ test('ChatPanelTimelineArea does not bind a streaming assistant without turn met
     })),
   )
 
-  assert.match(html, /Starting turn/)
+  assert.match(html, /Starting…/)
   // The other thread's turn shows its compaction in the header only; the streaming block shows none.
   const [compactionBlock, streamingBlock] = html.split('data-ui="live-execution-header-shell"').slice(1)
   // Counted as rendered text; the label's hover title repeats it for when it is truncated.
   assert.equal((compactionBlock.match(/>Compacting context</g) || []).length, 1)
-  assert.match(streamingBlock, /Starting turn/)
+  assert.match(streamingBlock, /Starting…/)
   assert.doesNotMatch(streamingBlock, /Compacting context/)
 })
 
@@ -760,8 +720,8 @@ test('ChatPanelTimelineArea does not render an orphan streaming file footer afte
   )
 
   assert.equal((html.match(/data-turn-shell="true"/g) || []).length, 1)
-  // The changed files show once, as the count in the execution header; the list lives in the Changes panel.
-  assert.equal((html.match(/data-ui="turn-shell-files-hint"/g) || []).length, 1)
+  // The changed files show once in the bottom turn footer; the list lives in the Changes panel.
+  assert.equal((html.match(/data-ui="turn-shell-files-link"/g) || []).length, 1)
   const timelineBlockIndex = html.indexOf('data-chat-timeline-block=')
   const shellIndex = html.indexOf('data-turn-shell="true"')
   assert.ok(timelineBlockIndex >= 0)
@@ -769,7 +729,7 @@ test('ChatPanelTimelineArea does not render an orphan streaming file footer afte
   assert.doesNotMatch(html, /data-turn-header-dock-row="files"|turn-file-changes-/)
 })
 
-test('ChatPanelTimelineArea keeps the streaming footer visible while an active turn is still streaming file changes', () => {
+test('ChatPanelTimelineArea leaves the files of a running turn to the line above the composer', () => {
   assert.equal(typeof ChatPanelTimelineArea, 'function')
   const turnId = 'turn-live-footer'
   const html = renderToStaticMarkup(
@@ -820,11 +780,11 @@ test('ChatPanelTimelineArea keeps the streaming footer visible while an active t
   )
 
   assert.match(html, /data-turn-shell="true"/)
-  assert.match(html, /data-ui="turn-shell-files-hint"[^>]*>.*1 file/)
+  assert.doesNotMatch(html, /turn-shell-files-hint|turn-shell-files-link/)
   assert.doesNotMatch(html, /data-turn-header-dock-row="files"|turn-file-changes-/)
 })
 
-test('ChatPanelTimelineArea streaming shell keeps execution above answer and files below', () => {
+test('ChatPanelTimelineArea streaming shell keeps execution above answer', () => {
   assert.equal(typeof ChatPanelTimelineArea, 'function')
   const turnId = 'turn-stream-shell-order'
   const html = renderToStaticMarkup(
@@ -877,13 +837,11 @@ test('ChatPanelTimelineArea streaming shell keeps execution above answer and fil
   const executionSlot = html.indexOf('data-turn-shell-slot="execution"')
   const answerSlot = html.indexOf('data-turn-shell-slot="answer"')
   const answerText = html.indexOf('Working on the streamed edit...')
-  const filesHint = html.indexOf('data-ui="turn-shell-files-hint"')
   assert.ok(executionSlot >= 0)
   assert.ok(answerSlot > executionSlot)
   assert.ok(answerText > executionSlot)
-  // The changed-files count rides in the execution header, above the answer.
-  assert.ok(filesHint > executionSlot && filesHint < answerSlot)
-  assert.doesNotMatch(html, /data-turn-shell-slot="files"|data-turn-header-dock-row="files"/)
+  // The changed-files count sits cleanly below the answer in the turn footer.
+  assert.doesNotMatch(html, /data-turn-header-dock-row="files"/)
 })
 
 test('ChatPanelTimelineArea renders historical reasoning inside the execution stream instead of a separate panel', () => {
@@ -912,6 +870,12 @@ test('ChatPanelTimelineArea renders historical reasoning inside the execution st
           status: 'done',
           createdAt: 1_000_000,
           updatedAt: 1_001_000,
+          itemOrder: ['reasoning:1', 'reasoning:2'],
+          sessionsById: {},
+          reasoningById: {
+            '1': { id: '1', role: 'reasoning', status: 'done', detail: 'first step' },
+            '2': { id: '2', role: 'reasoning', status: 'done', detail: 'second step' },
+          },
           eventOrder: ['reasoning:1', 'reasoning:2'],
           eventsById: {
             'reasoning:1': {
@@ -934,6 +898,8 @@ test('ChatPanelTimelineArea renders historical reasoning inside the execution st
   )
 
   assert.match(html, /data-live-execution-stream-root="true"/)
+  assert.match(html, /data-ui="settled-work-toggle"[^>]*aria-expanded="false"/)
+  assert.match(html, />Worked for 1s</)
   assert.doesNotMatch(html, /Thought Process/)
 })
 
@@ -955,7 +921,7 @@ test('ChatPanelTimelineArea hides the empty streaming assistant bubble but keeps
 
   assert.doesNotMatch(html, /prose-chat/)
   assert.match(html, /data-live-execution-stream-root="true"/)
-  assert.match(html, /Starting turn/)
+  assert.match(html, /Starting…/)
 })
 
 test('ChatPanelTimelineArea renders the execution stream above the completed assistant message for the same turn', () => {
@@ -985,6 +951,11 @@ test('ChatPanelTimelineArea renders the execution stream above the completed ass
           status: 'done',
           createdAt: 1_000_000,
           updatedAt: 1_001_000,
+          itemOrder: ['tool:write-1'],
+          sessionsById: {
+            'write-1': { id: 'write-1', toolKind: 'file_write', toolName: 'write_file', state: 'succeeded', inputDetail: 'schema.sql' },
+          },
+          reasoningById: {},
           eventOrder: ['evt-1'],
           eventsById: {
             'evt-1': {
@@ -1053,6 +1024,11 @@ test('ChatPanelTimelineArea places execution above the answer and files below it
           status: 'done',
           createdAt: 1_000_000,
           updatedAt: 1_021_000,
+          itemOrder: ['reasoning:header-dock'],
+          sessionsById: {},
+          reasoningById: {
+            'header-dock': { id: 'header-dock', role: 'reasoning', status: 'done', detail: 'Verified the acceptance flow.' },
+          },
           eventOrder: ['reasoning-header-dock'],
           eventsById: {
             'reasoning-header-dock': {
@@ -1068,18 +1044,16 @@ test('ChatPanelTimelineArea places execution above the answer and files below it
     })),
   )
 
-  const executionIndex = html.indexOf('data-turn-header-dock-row="execution"')
-  const filesIndex = html.indexOf('data-ui="turn-shell-files-hint"')
+  const executionIndex = html.indexOf('data-ui="settled-work-disclosure"')
+  const filesIndex = html.indexOf('data-ui="turn-shell-files-link"')
   const messageIndex = html.indexOf('Acceptance recheck passed.')
   const answerSlotIndex = html.indexOf('data-turn-shell-slot="answer"')
   const executionSlotIndex = html.indexOf('data-turn-shell-slot="execution"')
   assert.ok(messageIndex >= 0)
   assert.ok(executionIndex >= 0)
-  assert.ok(filesIndex > executionIndex)
   assert.ok(executionSlotIndex < answerSlotIndex)
-  assert.ok(filesIndex < answerSlotIndex)
   assert.ok(executionIndex < messageIndex)
-  assert.doesNotMatch(html, /data-turn-shell-slot="files"/)
+  assert.ok(filesIndex > answerSlotIndex)
   assert.equal((html.match(/data-turn-shell="true"/g) || []).length, 1)
   assert.doesNotMatch(html, /data-turn-header-dock="start"|data-turn-header-dock="end"/)
   assert.doesNotMatch(html, /data-turn-header-dock-joined="true"/)
@@ -1122,6 +1096,11 @@ test('ChatPanelTimelineArea moves a legacy preceding runbook into the same turn 
           status: 'done',
           createdAt: 1_000_000,
           updatedAt: 1_021_000,
+          itemOrder: ['reasoning:header-dock-legacy'],
+          sessionsById: {},
+          reasoningById: {
+            'header-dock-legacy': { id: 'header-dock-legacy', role: 'reasoning', status: 'done', detail: 'Verified legacy ordering.' },
+          },
           eventOrder: ['reasoning-header-dock-legacy'],
           eventsById: {
             'reasoning-header-dock-legacy': {
@@ -1139,13 +1118,13 @@ test('ChatPanelTimelineArea moves a legacy preceding runbook into the same turn 
 
   const messageIndex = html.indexOf('Legacy final answer.')
   const shellIndex = html.indexOf('data-turn-shell="true"')
-  const executionIndex = html.indexOf('data-turn-header-dock-row="execution"')
-  const filesIndex = html.indexOf('data-ui="turn-shell-files-hint"')
+  const executionIndex = html.indexOf('data-ui="settled-work-disclosure"')
+  const filesIndex = html.indexOf('data-ui="turn-shell-files-link"')
   assert.ok(messageIndex >= 0)
   assert.ok(shellIndex >= 0)
   assert.ok(executionIndex > shellIndex)
   assert.ok(executionIndex < messageIndex)
-  assert.ok(filesIndex > executionIndex && filesIndex < messageIndex)
+  assert.ok(filesIndex > messageIndex)
 })
 
 test('ChatPanelTimelineArea keeps assistant commentary in the execution stream and out of the conclusion bubble', () => {
@@ -1189,14 +1168,13 @@ test('ChatPanelTimelineArea keeps assistant commentary in the execution stream a
     })),
   )
 
-  const commentaryMatches = html.match(/I will inspect the workspace first\./g) || []
-  assert.equal(commentaryMatches.length, 1)
+  assert.doesNotMatch(html, /I will inspect the workspace first\./, 'settled mid-turn commentary folds behind the quiet toggle')
   const streamIndex = html.indexOf('data-live-execution-stream-root="true"')
-  const commentaryIndex = html.indexOf(commentary)
+  const toggleIndex = html.indexOf('data-ui="settled-work-toggle"')
   const conclusionIndex = html.indexOf('Conclusion: the files are now in sync.')
   assert.ok(streamIndex >= 0)
-  assert.ok(commentaryIndex > streamIndex)
-  assert.ok(commentaryIndex < conclusionIndex)
+  assert.ok(toggleIndex > streamIndex)
+  assert.ok(toggleIndex < conclusionIndex)
 })
 
 test('ChatPanelTimelineArea hides stale token-only reasoning placeholders from the execution stream', () => {
@@ -1248,10 +1226,8 @@ test('ChatPanelTimelineArea hides stale token-only reasoning placeholders from t
     })),
   )
 
-  assert.match(html, /data-live-execution-stream-root="true"/)
-  assert.match(html, />Completed</)
-  assert.match(html, />1s</)
   assert.doesNotMatch(html, /reasoning tokens: 82/)
+  assert.doesNotMatch(html, /data-ui="live-execution-header-shell"/)
   assert.match(html, /Final answer after hidden reasoning\./)
 })
 

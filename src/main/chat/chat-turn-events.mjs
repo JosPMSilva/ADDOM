@@ -198,8 +198,7 @@ export function finalizeRoundWithoutTools({
     && loop?.commandAgentsRan !== true
   const declinedActions = noActionsRan ? summarizeDeclinedTurnActions(turnToolResults) : null
   const executionEvidence = mode === 'execute' && !normalizedQuestionUser && stopReason !== 'compaction_command'
-    ? { noActionsRan, ...(declinedActions ? { declinedActions } : {}) }
-    : {}
+    && declinedActions ? { declinedActions } : {}
   const delegationFailures = collectDelegationCompletionFailures(turnToolResults)
   const limitMeta = outputLimitMetadata(stopReason)
   const terminalStatus = limitMeta.status || (delegationFailures.failed > 0 ? 'completed_with_errors' : 'ok')

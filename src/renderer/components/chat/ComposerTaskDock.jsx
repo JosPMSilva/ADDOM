@@ -1,9 +1,11 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../ui/Icon.jsx'
 import useAppStore from '../../store/useAppStore.js'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import { CHAT_COMPANION_JOBS } from './chat-companion-state.mjs'
 import { useBackgroundJobCounts } from './use-background-job-counts.mjs'
+import { useShowTurnChanges } from './use-show-turn-changes.mjs'
+import { summarizeTurnFileChanges } from './turn-file-changes.mjs'
 import { useThreadTaskList } from './use-thread-task-list.mjs'
 
 // The task in progress spins only while a turn runs. Once the turn has ended it shows as paused, a
@@ -46,7 +48,7 @@ const PEEK_DELAY_MS = 200
  * thread's Notes in the side panel, and closes them when they are on screen.
  * Pure view: the ComposerTaskDock wrapper reads the list and the side panel state.
  */
-export function TaskDockView({ taskList = null, onToggleNotes = null, running = true, commandCount = 0, onOpenCommands = null }) {
+export function TaskDockView({ taskList = null, onToggleNotes = null, running = true, commandCount = 0, onOpenCommands = null, files = null, besideAddButton = false }) {
   const { t } = useRendererTranslation(['core'])
   const tasks = Array.isArray(taskList?.tasks) ? taskList.tasks : []
   const notes = Array.isArray(taskList?.notes) ? taskList.notes : []
@@ -118,7 +120,7 @@ export function TaskDockView({ taskList = null, onToggleNotes = null, running = 
     if (active && active.offsetTop + active.offsetHeight > list.clientHeight) list.scrollTop = active.offsetTop - list.clientHeight / 2
   }, [open])
 
-  if (!hasTasks && notes.length === 0 && commandCount === 0) return null
+  if (!hasTasks && notes.length === 0 && commandCount === 0 && !(files?.fileCount > 0)) return null
   const done = tasks.filter((task) => task.status === 'completed').length
   const active = tasks.find((task) => task.status === 'in_progress') || tasks.find((task) => task.status === 'pending')
 
@@ -139,6 +141,7 @@ export function TaskDockView({ taskList = null, onToggleNotes = null, running = 
       data-hover={hovered ? 'true' : undefined}
       data-toggle-focus-visible={toggleFocusVisible ? 'true' : undefined}
       data-has-tasks={hasTasks ? 'true' : 'false'}
+      data-add-button-column={besideAddButton ? 'true' : undefined}
       onClick={(event) => { if (!event.target.closest?.('.composer-task-dock-actions, [data-ui="composer-task-list"]')) toggle() }}
     >
       <div className="composer-task-dock-head chat-typo-exec-header-meta text-text-secondary">
@@ -171,7 +174,7 @@ export function TaskDockView({ taskList = null, onToggleNotes = null, running = 
             ) : null}
           </button>
         ) : <span className="flex-1" />}
-        {(commandCount > 0 || notes.length > 0) && (
+        {(commandCount > 0 || notes.length > 0 || files?.fileCount > 0) && (
           <div className="composer-task-dock-actions">
             {commandCount > 0 && (
               <button
@@ -181,7 +184,7 @@ export function TaskDockView({ taskList = null, onToggleNotes = null, running = 
                 aria-label={t('core:taskList.commandsRunning', { count: commandCount, defaultValue: '{count, plural, one {# command running} other {# commands running}}' })}
                 onClick={(event) => { event.stopPropagation(); onOpenCommands?.() }}
               >
-                <Icon name="lucide:terminal" size={12} aria-hidden="true" />
+                <Icon name="lucide:layout-grid" size={12} aria-hidden="true" />
                 <span>{t('core:backgroundJobs.title', { defaultValue: 'Commands' })}</span>
                 <span className="tabular-nums">{commandCount}</span>
               </button>
@@ -197,6 +200,21 @@ export function TaskDockView({ taskList = null, onToggleNotes = null, running = 
                 <Icon name="note" size={12} aria-hidden="true" />
                 <span>{t('core:taskList.notes')}</span>
                 <span className="tabular-nums">{notes.length}</span>
+              </button>
+            ) : null}
+            {/* Last, so it keeps its place while the others come and go. */}
+            {files?.fileCount > 0 ? (
+              <button
+                type="button"
+                className="composer-task-dock-notes text-text-tertiary hover:text-text-primary"
+                data-ui="composer-turn-files"
+                title={t('core:executionStream.header.showChanges')}
+                onClick={(event) => { event.stopPropagation(); files.onReveal?.() }}
+              >
+                <Icon name="file-diff" size={12} aria-hidden="true" />
+                <span>{t('core:executionStream.header.fileCount', { count: files.fileCount })}</span>
+                {files.totalAdded > 0 ? <span className="tabular-nums"><span className="text-success">+{files.totalAdded}</span></span> : null}
+                {files.totalRemoved > 0 ? <span className="tabular-nums"><span className="text-danger">−{files.totalRemoved}</span></span> : null}
               </button>
             ) : null}
           </div>
@@ -218,7 +236,7 @@ export function TaskDockView({ taskList = null, onToggleNotes = null, running = 
                 {tasks.map((task, index) => (
                   <li
                     key={`${index}:${task.content}`}
-                    className={`flex items-start gap-2 chat-typo-exec-row-label ${ROW_TEXT[task.status] || 'text-text-secondary'}`}
+                    className={`flex items-start gap-[var(--task-dock-gap)] chat-typo-exec-row-label ${ROW_TEXT[task.status] || 'text-text-secondary'}`}
                     data-task-status={task.status}
                   >
                     <TaskStatusMark status={task.status} running={running} />
@@ -235,9 +253,13 @@ export function TaskDockView({ taskList = null, onToggleNotes = null, running = 
   )
 }
 
-export default function ComposerTaskDock({ threadId = '', projectFolder = '', refreshKey = '', running = false }) {
+export default function ComposerTaskDock({ threadId = '', projectFolder = '', refreshKey = '', running = false, liveTurnId = '', liveFileRows = null }) {
   const taskList = useThreadTaskList({ threadId, projectFolder, refreshKey })
   const toggleNotes = useAppStore((state) => state.toggleChatCompanionNotes)
+  const showChanges = useShowTurnChanges(liveTurnId)
+  const files = useMemo(() => (
+    liveFileRows?.length > 0 ? { ...summarizeTurnFileChanges(liveFileRows), onReveal: showChanges } : null
+  ), [liveFileRows, showChanges])
   const jobCounts = useBackgroundJobCounts(threadId)
   return (
     <TaskDockView
@@ -246,6 +268,8 @@ export default function ComposerTaskDock({ threadId = '', projectFolder = '', re
       onToggleNotes={toggleNotes}
       running={running}
       commandCount={jobCounts.running}
+      files={files}
+      besideAddButton
       onOpenCommands={() => useAppStore.getState().setActiveChatCompanion(CHAT_COMPANION_JOBS)}
     />
   )

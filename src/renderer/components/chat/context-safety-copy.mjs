@@ -7,6 +7,9 @@ export function formatProviderRetryNotice(meta = {}, t = i18n.isInitialized ? i1
   if (meta.offline === true) {
     return t('core:contextSafety.waitingForNetwork', { seconds: Math.max(0, Math.ceil(Number(meta.seconds) || 0)) })
   }
+  if (!(Number(meta.seconds) > 0)) {
+    return t('core:contextSafety.reconnectingNow', { attempt: Number(meta.attempt), attempts: Number(meta.attempts) })
+  }
   return t('core:contextSafety.retryingIn', { seconds: Math.max(0, Math.ceil(Number(meta.seconds) || 0)),
-    attempt: Math.max(2, Number(meta.attempt) || 2), attempts: Math.max(2, Number(meta.attempts) || 4) })
+    attempt: Number(meta.attempt), attempts: Number(meta.attempts) })
 }

@@ -39,7 +39,7 @@ export default function TurnWebSources({ activities = [] }) {
   const count = opened.length || found.length
   if (count === 0) return null
   return (
-    <div data-ui="turn-web-sources" className="mt-2 text-xs">
+    <div data-ui="turn-web-sources" className={`text-xs${open ? ' w-full' : ''}`}>
       <button
         type="button"
         aria-expanded={open}

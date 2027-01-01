@@ -91,13 +91,14 @@ const shortTokens = (tokens) => tokens % 1_000 === 0 ? formatAutoCompactDraft(to
 
 // A value above the latest point this model can compact at is refused and the field goes back to the
 // value in force; one saved on a larger model reads as that point, which one quiet line explains.
-// The pill holds the value, its unit and the reset, and grows with the value.
-function MeterCompactAtField({ providerId, value, maxTokens, capped, placeholderTokens, open, t }) {
+// The pill holds the value and the reset, and grows with the value; the settings button stands beside it.
+function MeterCompactAtField({ providerId, value, maxTokens, capped, placeholderTokens, open, onOpenSettings, t }) {
   const id = useId()
   const inputRef = React.useRef(null)
   const { draft, error, saved, editDraft, save, commitDraft, cancelDraft } = useAutoCompactValue({ providerId, value, t, maxTokens,
     formatTokens: shortTokens, enforce: true, formatDraft: formatAutoCompactShortDraft })
   const placeholder = placeholderTokens > 0 ? formatAutoCompactDraft(placeholderTokens) : t('settings:blocks.autoCompact.placeholder', { defaultValue: 'Default' })
+  const settingsLabel = t('core:chat.contextMeter.compactionSettings', { defaultValue: 'Compaction settings' })
   const resetLabel = t('settings:blocks.autoCompact.reset', { defaultValue: 'Use default' })
   // Closing the panel clears any refusal and reverts an uncommitted or invalid draft to the value in force.
   const cancelDraftRef = React.useRef(cancelDraft)
@@ -112,7 +113,7 @@ function MeterCompactAtField({ providerId, value, maxTokens, capped, placeholder
         <span className="group flex h-6 shrink-0 items-center rounded-md border border-surface-border bg-surface transition-colors focus-within:border-accent focus-within:ring-1 focus-within:ring-accent/20">
           {/* A hidden copy of the text sizes the input, so any value fits exactly. */}
           <span className="inline-grid h-full">
-          <span aria-hidden="true" className="invisible col-start-1 row-start-1 whitespace-pre pl-1.5 text-[11px] tabular-nums">{draft || placeholder}</span>
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 whitespace-pre px-1.5 text-[11px] tabular-nums">{draft || placeholder}</span>
           <input
             ref={inputRef}
             id={id}
@@ -130,10 +131,9 @@ function MeterCompactAtField({ providerId, value, maxTokens, capped, placeholder
               if (event.key === 'Enter') { event.preventDefault(); commitDraft() }
               else if (event.key === 'Escape') cancelDraft()
             }}
-            className="col-start-1 row-start-1 h-full w-full min-w-0 bg-transparent pl-1.5 text-right text-[11px] tabular-nums text-text-primary outline-none placeholder:text-text-muted"
+            className="col-start-1 row-start-1 h-full w-full min-w-0 bg-transparent px-1.5 text-right text-[11px] tabular-nums text-text-primary outline-none placeholder:text-text-muted"
           />
           </span>
-          <span className="pl-1 pr-1.5 text-[11px] text-text-tertiary">{t('settings:blocks.autoCompact.unit', { defaultValue: 'tokens' })}</span>
           {saved > 0 ? (
             <button
               type="button"
@@ -150,6 +150,16 @@ function MeterCompactAtField({ providerId, value, maxTokens, capped, placeholder
             </button>
           ) : null}
         </span>
+        <button
+          type="button"
+          data-ui="context-meter-compaction-settings"
+          onClick={onOpenSettings}
+          aria-label={settingsLabel}
+          title={settingsLabel}
+          className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-panel hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+        >
+          <Icon name="sliders-horizontal" size={12} />
+        </button>
       </div>
       {error ? <p id={`${id}-error`} role="alert" className="mt-1 text-[11px] leading-snug text-danger-soft">{error}</p>
         : capped ? (
@@ -225,6 +235,11 @@ export default function ContextMeter({
   const tooltipTitle = compactionLimitActive
     ? t('core:chat.contextMeter.tooltipTitleCompaction', { defaultValue: 'Until compaction' })
     : windowTitle
+  // What happens at that size, and the model's own window: worth a hover, not a line each.
+  const headingHint = [
+    userPointCapped ? '' : compactionHelpText,
+    compactionLimitActive ? `${windowTitle}: ${windowText}` : '',
+  ].filter(Boolean).join(' ')
   const settingsAvailable = Boolean(usage?.providerId)
     && autoCompactConfiguredProviderIds(providers).includes(usage.providerId)
   const openCompactionSettings = () => {
@@ -303,14 +318,15 @@ export default function ContextMeter({
         ].join(' ')}
       >
         <div id={tooltipId}>
-          <p className="text-[11px] font-medium text-text-tertiary">{tooltipTitle}</p>
-          <p className="mt-1.5 text-[12px] font-semibold text-text-secondary">{tooltipPercentLabel}</p>
-          <p className="mt-0.5 text-[11px] font-medium text-text-secondary">{tooltipTokensUsedLabel}</p>
-          {compactionLimitActive && (
-            <p data-ui="context-meter-window" className="mt-0.5 text-[11px] text-text-tertiary">{windowTitle} · {windowText}</p>
-          )}
+          {/* The panel says each thing once: the limit is the field below, the room left is the empty bar. */}
+          <p title={headingHint || undefined} className="flex items-baseline justify-between gap-4 text-[11px] font-medium text-text-secondary">
+            <span>{tooltipTitle}</span>
+            <span data-ui="context-meter-percent" className="tabular-nums text-text-primary">{tooltipPercentLabel}</span>
+          </p>
+          {headingHint ? <p data-ui="context-meter-hint" className="sr-only">{headingHint}</p> : null}
+          {breakdownRows.length === 0 && <p data-ui="context-meter-used" className="mt-1 text-[11px] leading-snug text-text-tertiary">{tooltipTokensUsedLabel}</p>}
           {breakdownRows.length > 0 && (
-            <div data-ui="context-meter-breakdown" className="mt-2.5 text-left">
+            <div data-ui="context-meter-breakdown" className="mt-2 text-left">
               <div aria-hidden="true" className="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-surface-border/60">
                 {/* Filled only as far as the context is used, so the empty part is the room left. */}
                 {breakdownRows.map((row) => row.tokens > 0 && (
@@ -345,22 +361,9 @@ export default function ContextMeter({
             capped={userPointCapped}
             open={panel.open}
             placeholderTokens={defaultPointTokens}
+            onOpenSettings={openCompactionSettings}
             t={t}
           />
-        ) : null}
-        {compactionHelpText && !userPointCapped && (
-          <p data-ui="context-meter-compaction-help" className="mt-1 text-[11px] leading-snug text-text-tertiary">{compactionHelpText}</p>
-        )}
-        {settingsAvailable ? (
-          <button
-            type="button"
-            data-ui="context-meter-compaction-settings"
-            onClick={openCompactionSettings}
-            className="mt-2.5 flex w-full items-center justify-center gap-1 rounded-md border border-surface-border bg-surface px-2 py-1 text-[11px] font-medium leading-tight text-text-secondary transition-colors hover:border-accent/40 hover:text-text-primary"
-          >
-            <Icon name="sliders-horizontal" size={12} className="shrink-0" />
-            <span>{t('core:chat.contextMeter.compactionSettings', { defaultValue: 'Compaction settings' })}</span>
-          </button>
         ) : null}
       </div>
     </div>

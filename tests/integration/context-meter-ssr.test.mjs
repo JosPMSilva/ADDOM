@@ -67,7 +67,7 @@ test('ContextMeter renders a closed context window panel behind the ring', () =>
   // The ring carries no number; the share used is in the tooltip.
   assert.doesNotMatch(html, /data-meter-percent/)
   assert.match(html, /1\.5k \/ 654\.5k tokens used/)
-  assert.match(html, /data-ui="context-meter-window"[^>]*>Context window · 1\.0M</)
+  assert.match(html, /data-ui="context-meter-hint" class="sr-only">At this size, older messages are summarized\. Context window: 1\.0M</)
   assert.doesNotMatch(html, /Compacting context automatically/)
   // Without a provider that has a compaction setting or an explanation, the panel has no actions.
   assert.doesNotMatch(html, /context-meter-compaction-settings|context-meter-info/)

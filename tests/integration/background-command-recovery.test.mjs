@@ -285,7 +285,8 @@ test('stopping several jobs together ends each owned tree and leaves an unrelate
   await Promise.all(parents.map((child) => (child.exitCode === null ? once(child, 'exit') : null)))
   const owned = parents.map((child) => child.pid)
   const left = await readBackgroundProcessIdentities(owned)
-  assert.ok(owned.every((pid) => !left[pid]), 'every job root ended')
+  // Windows may already have given an ended job's number to a new process, so its start time decides.
+  assert.ok(owned.every((pid) => identities[pid] && left[pid] !== identities[pid]), 'every job root ended')
   assert.doesNotThrow(() => process.kill(unrelated.pid, 0))
 })
 

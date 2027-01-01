@@ -16,6 +16,17 @@ test('one image content gets one preview with both paths retained, screenshots r
   assert.equal(buildHydratedAssistantMessage({ meta: { generatedArtifacts: result } }).generatedArtifacts.length, 2)
 })
 
+test('one picture listed three ways is one picture in any order', () => {
+  const bare = { attachmentId: 'a', mediaType: 'image/png', sourcePath: '/one.png', previewUrl: 'addom-attachment://attachment/a' }
+  const hashed = { ...bare, contentHash: 'c'.repeat(64) }
+  const copy = { ...hashed, attachmentId: 'b', sourcePath: '/two.png', previewUrl: 'addom-attachment://attachment/b' }
+  for (const order of [[bare, hashed, copy], [bare, copy, hashed], [copy, bare, hashed]]) {
+    const result = normalizeGeneratedArtifacts(order)
+    assert.equal(result.length, 1)
+    assert.ok(['/one.png', '/two.png'].every((file) => [result[0].sourcePath, ...result[0].references].includes(file)))
+  }
+})
+
 test('generated artifact normalization keeps only durable safe renderer descriptors', () => {
   const artifacts = normalizeGeneratedArtifacts([{
     artifactId: 'artifact-1',

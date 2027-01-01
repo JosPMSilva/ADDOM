@@ -49,3 +49,6 @@ export function resolveBrowserPreviewScale(viewport = {}, stage = {}) {
   if (![width, height, stageWidth, stageHeight].every((value) => Number.isFinite(value) && value > 0)) return 1
   return Math.min(1, stageWidth / width, stageHeight / height)
 }
+
+// The room, in CSS pixels, that the message about the agent's work takes beside a narrow page.
+export const AGENT_COVER_SIDE_WIDTH = 204

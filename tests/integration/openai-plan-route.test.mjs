@@ -112,20 +112,6 @@ test('requests are prepared with the profile of the route their credential belon
   assert.ok(key.reasoningEffortOptions.includes('none'))
 })
 
-test('the picker shows the capped window on both routes, and no per-token rates on the plan route', async () => {
-  const { modelSelectorDetails } = await import('../../src/renderer/components/chat/model-selector-details.mjs')
-  const t = (key, values = {}) => `${key} ${JSON.stringify(values)}`
-  const option = { id: 'gpt-6-luna', contextWindowTokens: 1_050_000, pricing: { inputUsdPer1M: 0.1, outputUsdPer1M: 0.5 } }
-  const plan = modelSelectorDetails(option, { id: 'openai', authMethod: 'chatgpt_plan' }, t)
-  assert.match(plan, /"count":400000/)
-  assert.match(plan, /planIncluded/)
-  assert.doesNotMatch(plan, /catalogRates/)
-  assert.match(modelSelectorDetails(option, { id: 'openai', authMethod: 'api_key' }, t), /"count":400000.*catalogRates/)
-  const sol = { id: 'gpt-6.2-sol', contextWindowTokens: 1_050_000 }
-  assert.match(modelSelectorDetails(sol, { id: 'openai', authMethod: 'chatgpt_plan' }, t), /"count":628000/)
-  assert.match(modelSelectorDetails(sol, { id: 'openai', authMethod: 'api_key' }, t), /"count":400000/)
-})
-
 test('Fast is offered on the plan route, and plan usage is never priced in dollars', async () => {
   const { resolveProviderProcessingMode } = await import('../../src/common/api-clients/provider-processing-mode.mjs')
   const { priceReportedTokenUsage } = await import('../../src/main/chat/chat-cost-estimator.mjs')
@@ -246,9 +232,6 @@ test('agents on the ChatGPT plan use the plan, never a stored API key', () => {
 })
 
 test('an OpenAI model with no known window shows none, rather than the route cap', async () => {
-  const { modelSelectorDetails } = await import('../../src/renderer/components/chat/model-selector-details.mjs')
   const { autoCompactModelLimit } = await import('../../src/renderer/components/chat/composer-local-commands.mjs')
-  const t = (key, values = {}) => `${key}${JSON.stringify(values)}`
-  assert.doesNotMatch(modelSelectorDetails({ id: 'custom-openai-model' }, { id: 'openai', authMethod: 'chatgpt_plan' }, t), /contextTokens/)
   assert.equal(autoCompactModelLimit({ providerId: 'openai', modelId: 'custom', manifest: { models: [{ id: 'custom' }] } }), 0)
 })

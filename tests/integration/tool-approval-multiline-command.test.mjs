@@ -19,8 +19,8 @@ test('an approval card shows a multiline command with its line breaks', () => {
     pending, toolName: pending.toolName, toolInput: pending.toolInput, meta: pending.meta,
     runCommandPolicyView: getRunCommandPolicyView(pending), approvalId: 'multiline',
   }))
-  const value = html.match(/<p class="([^"]*)" data-ui="tool-approval-primary-value">([^<]*)<\/p>/)
+  const value = html.match(/<p class="([^"]*)" data-ui="tool-approval-primary-value">(.*?)<\/p>/s)
   assert.ok(value, 'command value rendered')
   assert.match(value[1], /whitespace-pre-wrap/)
-  assert.equal(value[2], 'Write-Output &quot;first line\nsecond line&quot;; Remove-Item ../outside.txt -Force')
+  assert.equal(value[2].replace(/<[^>]*>/g, ''), 'Write-Output &quot;first line\nsecond line&quot;; Remove-Item ../outside.txt -Force')
 })

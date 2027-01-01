@@ -2,6 +2,14 @@ import useTurnMessageQueueStore, { turnMessageQueueReady } from '../useTurnMessa
 
 // Live turns of this window found again after a reload, whose thread history has not loaded yet.
 const threadsAwaitingReattach = new Set()
+const loadedStarts = new Set()
+
+/** The main process started this turn, so its first message is only in the stored history: that loads once, then the live turn is shown again. */
+export function loadStartOfTurnFromMain(threadId = '') {
+  if (loadedStarts.has(threadId)) return
+  loadedStarts.add(threadId)
+  threadsAwaitingReattach.add(threadId)
+}
 
 function chatApiOf(chatApi) {
   return chatApi || (typeof window !== 'undefined' ? window.addom?.chat : null) || {}

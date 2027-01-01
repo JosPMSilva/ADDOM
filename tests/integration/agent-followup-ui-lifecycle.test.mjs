@@ -660,7 +660,7 @@ test('agent-runs:conversation returns helper taskList + live/persisted contextUs
   }
 })
 
-test('agent mid-turn steering appends You during this turn to the execution stream, supports withdrawal before consumption, and cancels queued follow-ups cleanly', async () => {
+test('agent mid-turn steering shows the message in the execution stream, supports withdrawal before consumption, and cancels queued follow-ups cleanly', async () => {
   const projectFolder = createTempProject()
   const db = createDatabase()
   const roundOneReached = deferred()
@@ -818,9 +818,6 @@ test('agent mid-turn steering appends You during this turn to the execution stre
     const { default: AgentConversationComposer } = await ssrLoadRendererModule('/components/agents/AgentConversationComposer.jsx')
     const { initializeRendererI18n } = await ssrLoadRendererModule('/i18n/init.mjs')
     await initializeRendererI18n({ uiLocale: 'en' })
-    // A completed turn starts collapsed and mounts its rows when opened, as a user opens it.
-    const { rememberDisclosure } = await ssrLoadRendererModule('/components/chat/timeline-disclosure-memory.mjs')
-    rememberDisclosure(`execution-stream:${started.conversationTurnId}`, true)
     const turnHtml = renderToStaticMarkup(React.createElement(AgentConversationTurn, {
       threadId: 'thread_01',
       group: {
@@ -829,7 +826,7 @@ test('agent mid-turn steering appends You during this turn to the execution stre
         messages: [],
       },
     }))
-    assert.match(turnHtml, /You, during this turn/)
+    assert.match(turnHtml, /data-ui="execution-user-message"/)
     assert.match(turnHtml, /Prioritize Windows path containment checks/)
 
     const composerHtml = renderToStaticMarkup(React.createElement(AgentConversationComposer, {

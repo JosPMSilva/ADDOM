@@ -113,11 +113,13 @@ function readSkillFile(file) {
 function skillFromFolder(dir, source) {
   const file = path.join(dir, 'SKILL.md')
   const fields = readSkillFile(file)
-  if (!fields || String(fields['disable-model-invocation']).trim().toLowerCase() === 'true') return null
+  if (!fields) return null
   const name = String(fields.name || path.basename(dir)).trim()
   const description = String(fields.description || '').replace(/\s+/g, ' ').trim()
   if (!name || name.length > MAX_NAME_LENGTH || /[\s/\\]/.test(name) || !description) return null
-  return { name, description: description.slice(0, MAX_DESCRIPTION_LENGTH), path: file, dir, source }
+  // The skill's author keeps it for the user: a model learns of it only once the user names it.
+  const userOnly = String(fields['disable-model-invocation']).trim().toLowerCase() === 'true'
+  return { name, description: description.slice(0, MAX_DESCRIPTION_LENGTH), path: file, dir, source, ...(userOnly ? { userOnly } : {}) }
 }
 
 function skillsInRoot({ dir, source }) {
@@ -133,10 +135,17 @@ function skillsInRoot({ dir, source }) {
     .filter(Boolean)
 }
 
+/** True when a text names the skill as the "/" menu writes it: "/name" as a word of its own. */
+export function namesSkill(text = '', name = '') {
+  const escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(?:^|\\s)/${escaped}(?=$|[\\s.,;:!?)])`, 'iu').test(String(text))
+}
+
 /**
  * The skills to list, highest priority first: one per name, never one named like an ADDOM skill.
+ * A skill only the user may start is listed when readUserText() names it; includeUserOnly lists them all.
  */
-export function discoverSkills(options = {}) {
+export function discoverSkills({ includeUserOnly = false, readUserText = () => '', ...options } = {}) {
   const seen = new Set()
   const skills = []
   for (const root of resolveSkillRoots(options)) {
@@ -147,7 +156,9 @@ export function discoverSkills(options = {}) {
       skills.push(skill)
     }
   }
-  return skills
+  if (includeUserOnly || !skills.some(skill => skill.userOnly)) return skills
+  const userText = readUserText()
+  return skills.filter(skill => !skill.userOnly || namesSkill(userText, skill.name))
 }
 
 /** The listing's budget in characters: 1% of the route's context window. */

@@ -4,7 +4,7 @@ import { preparePreCallRoundContext } from './chat-stream-precall-round.mjs'
 import { acknowledgeReplayedBackgroundNotices } from './background-notice-receipts.mjs'
 import { resetRepeatedToolCallState } from './repeated-tool-call-guard.mjs'
 import { runToolCallBatchForRound } from './chat-stream-rounds.mjs'
-import { planActionSettled } from './plan-lifecycle-event.mjs'
+import { planActionSettled, planCardEndsTurn } from './plan-lifecycle-event.mjs'
 
 export async function runSingleStreamRound({
   round = 0,
@@ -330,7 +330,8 @@ export async function runSingleStreamRound({
     buildAssistantToolUseMessage,
     createStreamWithTools,
     detectTextualApprovalRequestWithoutToolCall,
-    allowBlankAssistantCompletion: planActionSettled(turnOptions?.planAction, { projectFolder, threadId: activeThreadId }),
+    allowBlankAssistantCompletion: planActionSettled(turnOptions?.planAction, { projectFolder, threadId: activeThreadId })
+      || planCardEndsTurn(turnToolResults),
     asTokenCount,
     pushUniqueRuntimeValue,
   })

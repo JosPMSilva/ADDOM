@@ -136,7 +136,7 @@ test('delegate_tasks accepts task briefs while ADDOM owns the execution plan', (
   const tools = toAISDKTools('ask', true)
   const desc = String(tools.delegate_tasks?.description || '')
 
-  assert.match(desc, /custom instructions, any ready model and reasoning/i)
+  assert.match(desc, /on your own model unless the user or project names another/)
   assert.match(desc, /User pins and counts win/i)
   assert.match(desc, /repeated routes are allowed/i)
 })

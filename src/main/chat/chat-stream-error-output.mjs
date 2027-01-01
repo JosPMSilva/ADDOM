@@ -9,7 +9,7 @@ import {
   withModelSelectionHint,
 } from './chat-error-hints.mjs'
 import { trimText } from './tool-event-mapper.mjs'
-import { resolveProviderFailureCode } from './provider-failure-code.mjs'
+import { compactionFailureCode, resolveProviderFailureCode } from './provider-failure-code.mjs'
 import { isProviderBillingError } from '../api-clients/provider-policy.mjs'
 import { resolveProviderContextLimitError } from './provider-context-limit-error.mjs'
 import { resolveOpenAIPlanLimitError } from '../openai-plan/openai-plan-limit-error.mjs'
@@ -70,7 +70,9 @@ export function emitStreamFailure({
   const terminalReason = runbookReason || String(normalizedProviderError || 'unknown_error')
   const contextLimitError = resolveProviderContextLimitError(outerErr)
   const partialAssistantText = String(outerErr?.partialAssistantText || '')
+  const summaryFailure = outerErr?.contextCompaction?.providerFailure
   const accountPlanLimit = resolveOpenAIPlanLimitError(outerErr)
+    || (summaryFailure?.accountPlanLimit ? { resetHint: summaryFailure.resetHint || '' } : null)
   const localPromptBudgetBlock = outerErr?.localPromptBudgetBlocked === true && outerErr?.promptBudget
     ? {
       kind: 'local_prompt_budget_block',
@@ -79,7 +81,7 @@ export function emitStreamFailure({
     }
     : null
   const ownCode = ['openrouter_route_ineligible', 'command_failed'].includes(outerErr?.code)
-  const failureCode = ownCode ? '' : resolveProviderFailureCode(outerErr, { providerId })
+  const failureCode = ownCode ? '' : compactionFailureCode(summaryFailure) || resolveProviderFailureCode(outerErr, { providerId })
   const technicalDetails = trimText(buildFailureTechnicalDetails(outerErr, { providerId, model, providerDetail, secrets }), 2000)
   const errorMeta = redactKnownSecrets({
     ...(outerErr?.code === 'openrouter_route_ineligible'

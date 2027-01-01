@@ -1,5 +1,6 @@
 import {
   loadArtifactsPanel,
+  loadAutomationsPanel,
   loadEditorPanel,
   loadMemoryPanel,
   loadSettingsPanel,
@@ -10,6 +11,7 @@ export const APP_PAGES = Object.freeze([
   { id: 'chat', label: 'Chat', icon: 'chat-circle' },
   { id: 'editor', label: 'Editor', icon: 'code' },
   { id: 'artifacts', label: 'Artifacts', icon: 'stack' },
+  { id: 'automations', label: 'Automations', icon: 'clock' },
   { id: 'memory', label: 'Memory', icon: 'book-open' },
   { id: 'settings', label: 'Settings', icon: 'gear' },
 ])
@@ -17,6 +19,7 @@ export const APP_PAGES = Object.freeze([
 const PAGE_PRELOADERS = Object.freeze({
   editor: loadEditorPanel,
   artifacts: loadArtifactsPanel,
+  automations: loadAutomationsPanel,
   memory: loadMemoryPanel,
   settings: loadSettingsPanel,
 })

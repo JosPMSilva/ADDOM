@@ -1,4 +1,3 @@
-import { isApplicationNoticeMessage } from '../../common/chat/turn-user-message.mjs'
 import { liveToolCapture, nativeCaptureRoute } from './native-tool-capture.mjs'
 import { isOutputLimitStop } from '../../common/chat/output-limit-stop.mjs'
 import { isRefusedStop, REPLY_REFUSED } from '../../common/chat/refused-reply.mjs'
@@ -14,26 +13,22 @@ import { toolCaptureMetadata } from './tool-message-capture.mjs'
 import {
   createProviderTextChunkRouter,
   answerTextWithoutStreamedCommentary,
-  shouldPreferStreamedCommentary,
 } from './chat-stream-text-routing.mjs'
 import { createReasoningPhaseRuntime } from './chat-stream-reasoning-phases.mjs'
 import { prepareRequestImages } from '../attachments/request-image-limits.mjs'
 import { beginLocalChatRequest } from '../agents/local-model-activity.mjs'
-import { watchLocalModelStart } from './local-model-start.mjs'
 import { repairOllamaTextToolCall } from './ollama-text-tool-guard.mjs'
+import { createFileWriteProgress } from './file-write-progress.mjs'
 import { createDispatchEnvelopeObserver } from './dispatch-envelope-events.mjs'
 
 import { resolveScopedProviderRuntimeSettings } from './chat-stream-provider-runtime-settings.mjs'
 
 export async function executeProviderModelStream(input = {}) {
   const release = beginLocalChatRequest(input.providerId, input.options?.abortSignal)
-  const outputStarted = watchLocalModelStart({ providerId: input.providerId, model: input.model || input.options?.model,
-    onPhase: (phase) => input.send?.('chat:local-model-start', { threadId: input.activeThreadId, turnId: input.activeTurnId, phase }) })
-  try { return await executeProviderModelStreamImpl({ ...input, outputStarted }) } finally { outputStarted(); release() }
+  try { return await executeProviderModelStreamImpl(input) } finally { release() }
 }
 
 async function executeProviderModelStreamImpl({
-  outputStarted = () => {},
   providerId = '',
   apiKey = '',
   history = [],
@@ -83,6 +78,7 @@ async function executeProviderModelStreamImpl({
   const persistProviderToolStatus = createProviderToolStatusHandler({
     send, persistTimelineEvent, threadId: activeThreadId, turnId: activeTurnId, round, providerId, model,
   })
+  const fileWrite = createFileWriteProgress({ threadId: activeThreadId, turnId: activeTurnId })
   const reasoningPhases = createReasoningPhaseRuntime({
     providerId, round, threadId: activeThreadId, turnId: activeTurnId, model, send,
     segmentCursor: reasoningSegmentCursor,
@@ -188,6 +184,7 @@ async function executeProviderModelStreamImpl({
       onProviderToolStatus: reasoningPhases.handleProviderToolStatus,
       onProviderToolOutput: (output) => {
         if (output?.providerExecuted === true) nativeActionsRan = true
+        persistProviderToolStatus.answered(output?.toolCallId)
         reasoningPhases.handleProviderToolOutput(output)
       },
       onProviderToolOutputChunk: (output) => {
@@ -195,8 +192,9 @@ async function executeProviderModelStreamImpl({
         handleProviderToolOutputChunk(output)
       },
       onProviderToolBoundary: reasoningPhases.markProviderToolBoundary,
-      onToolInputStart: (...args) => { outputStarted(); return textChunks.toolInputStarted(...args) },
-      onAttemptRetry: textChunks.resetAttempt,
+      onToolInputStart: textChunks.toolInputStarted,
+      onFileWrite: fileWrite.report,
+      onAttemptRetry: (...args) => { fileWrite.ended(); persistProviderToolStatus.dropUnanswered(); return textChunks.resetAttempt(...args) },
       onProviderWarning: handleProviderWarning,
       onTransportStatus: (statusPayload) => {
         const payload = {
@@ -214,9 +212,8 @@ async function executeProviderModelStreamImpl({
         }, 'chat:openai-websocket-reconnect', payload)
       },
     },
-    (...args) => { outputStarted(); return textChunks.handle(...args) },
+    textChunks.handle,
     (chunkPayload, metadata = {}) => {
-      outputStarted()
       const normalizedChunk = normalizeProviderTextChunk(chunkPayload); const { chunk } = normalizedChunk
       const boundaryBefore = metadata?.boundaryBefore === true || normalizedChunk.boundaryBefore === true
       if (!chunk) return
@@ -228,9 +225,7 @@ async function executeProviderModelStreamImpl({
   let executionChunksSettled = false
   try {
     streamResult = await streamPromise
-    // A job notice is not what the user asked, so the request echo is checked against the request.
-    const latestUserMessage = [...history].reverse().find((entry) => entry?.role === 'user' && !isApplicationNoticeMessage(entry))
-    streamResult = textChunks.settle(streamResult, typeof latestUserMessage?.content === 'string' ? latestUserMessage.content : '')
+    streamResult = textChunks.settle(streamResult)
     const phase = reasoningPhases.snapshot()
     const settledText = textChunks.snapshot()
     executionChunksSettled = true
@@ -255,6 +250,8 @@ async function executeProviderModelStreamImpl({
     }
     throw error
   } finally {
+    fileWrite.ended()
+    persistProviderToolStatus.dropUnanswered()
     await generatedArtifactRuntime.settle()
   }
   const phase = reasoningPhases.snapshot()
@@ -577,11 +574,7 @@ export function finalizeProviderModelRound({
   history.push(assistantMsg)
 
   const assistantCommentaryText = String(persistedCommentaryText || text || '').trim()
-  const preserveStreamedCommentaryAsCanonical = streamResult.unphasedTextClassified === true || shouldPreferStreamedCommentary({
-    providerId,
-    providerResponseMeta,
-    commentaryChunkCount,
-  })
+  const preserveStreamedCommentaryAsCanonical = streamResult.unphasedTextClassified === true || Number(commentaryChunkCount || 0) > 0
   if (assistantCommentaryText && !preserveStreamedCommentaryAsCanonical) {
     const commentaryPayload = {
       text: assistantCommentaryText,

@@ -12,6 +12,7 @@ import { runMigrations, SCHEMA_VERSION } from './db-migrations.mjs'
 import { inspectProfileFile, profileNewerError } from './db-profile-guard.mjs'
 
 let _db = null
+let closedForExit = false
 
 const memoryDbPath = () => path.join(getUserDataPath(), 'memory.db')
 
@@ -24,6 +25,7 @@ export function inspectMemoryProfile() {
 
 export function getDb() {
   if (_db) return _db
+  if (closedForExit) throw new Error('ADDOM is closing, so its database is closed.')
 
   const dbPath = memoryDbPath()
   // Refuse a profile from a newer build before a read-write connection exists.
@@ -51,7 +53,9 @@ export function getDb() {
   }
 }
 
-export function closeDb() {
+// `forExit` keeps it closed: a window still asking for data while ADDOM quits must not open it again.
+export function closeDb({ forExit = false } = {}) {
+  if (forExit) closedForExit = true
   if (!_db) return false
   try {
     _db.close()

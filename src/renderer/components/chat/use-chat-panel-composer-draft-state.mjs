@@ -7,9 +7,13 @@ import {
   CHAT_DRAFT_SAVE_DEBOUNCE_MS,
 } from './chat-utils.js'
 import {
+  createPageNoteBlock,
+  createReplyQuoteBlock,
   normalizeComposerBlocks,
   serializeComposerBlocksAndDraft,
 } from './composer-segments.mjs'
+import { splitMessageNotes } from '../../../common/chat/message-notes.mjs'
+import { publishPageNotes, takeNotesOfferedToComposer, withPageNote } from './page-note-exchange.mjs'
 import { isDirectAgentCommandText } from './direct-agent-command-parser.mjs'
 import {
   normalizeInjectedComposerBlocksPayload,
@@ -32,7 +36,7 @@ function hasMeaningfulComposerBlocks(blocks = [], { emptyCodeCounts = true } = {
     if (String(block.type || '').trim().toLowerCase() === 'code') {
       return emptyCodeCounts || String(block.code || '').trim().length > 0
     }
-    return String(block.text || '').trim().length > 0
+    return String(block.text || block.quote || '').trim().length > 0
   })
 }
 
@@ -47,6 +51,14 @@ export function deriveComposerDraftMetadata({
     hasComposerContent: hasMeaningfulComposerBlocks(composerBlocks, { emptyCodeCounts: false }) || draftText.trim().length > 0,
     isDirectAgentDraft: !hasBlockContent && isDirectAgentCommandText(draftText),
   }
+}
+
+/** Adds the text below what was typed; `once` leaves a draft that already has it as it is. */
+export function appendInjectedText(draft, text, mode) {
+  const current = String(draft || '')
+  if (mode === 'once' && current.includes(text)) return current
+  const typed = current.trimEnd()
+  return typed ? `${typed}\n\n${text}` : text
 }
 
 export function flushComposerDraftBeforeThreadChange({
@@ -182,6 +194,7 @@ export function useChatPanelComposerDraftState({
 
     if (blocksChanged) {
       composerBlocksRef.current = normalizedBlocks
+      publishPageNotes(activeThreadIdRef.current, normalizedBlocks)
     }
 
     if (syncExternalBlocks && (blocksChanged || forceBlocksSync)) {
@@ -283,11 +296,13 @@ export function useChatPanelComposerDraftState({
       : valueOrUpdater
     const nextMarkdown = String(nextValue ?? '')
 
-    // A message brought back for editing is plain text in the input; chips come only from pastes.
+    // A message brought back for editing is plain text in the input; only its quotes and notes are chips again.
+    // With `append` it goes after the draft already there, which keeps its own chips and roles.
+    const { quotes, notes, text } = splitMessageNotes(nextMarkdown)
     applyComposerSnapshot({
-      nextBlocks: normalizeBlocks([]),
-      nextDraftText: nextMarkdown,
-      nextRoleTargets: options.roleTargets || [],
+      nextBlocks: normalizeBlocks([...(options.append ? composerBlocksRef.current : []), ...quotes.map((quote) => createReplyQuoteBlock(quote)), ...notes.map((note) => createPageNoteBlock(note))]),
+      nextDraftText: options.append ? [composerDraftTextRef.current.trim(), text].filter(Boolean).join('\n\n') : text,
+      nextRoleTargets: options.append ? composerRoleTargetsRef.current : options.roleTargets || [],
       syncExternalDraftText: true,
       forceDraftSync: true,
       focusComposer: options.focusComposer === true,
@@ -374,6 +389,11 @@ export function useChatPanelComposerDraftState({
     warnStorageFailure,
   ])
 
+  // Notes written beside the browser's page and quotes from replies, after this thread's draft is back.
+  useEffect(() => takeNotesOfferedToComposer(activeThreadId, (notes) => {
+    setComposerBlocks((blocks) => notes.reduce(withPageNote, blocks))
+  }), [activeThreadId, setComposerBlocks])
+
   useEffect(() => {
     const pending = pendingChatDraftInjection
     if (!pending?.id) return
@@ -426,9 +446,8 @@ export function useChatPanelComposerDraftState({
       nextComposerBlocks = normalizeBlocks([])
       nextComposerDraftText = injectedText
     } else {
-      const currentDraftText = String(composerDraftTextRef.current || '').replace(/\s+$/, '')
       nextComposerBlocks = normalizeBlocks(composerBlocksRef.current)
-      nextComposerDraftText = currentDraftText ? `${currentDraftText}\n\n${injectedText}` : injectedText
+      nextComposerDraftText = appendInjectedText(composerDraftTextRef.current, injectedText, pending.mode)
     }
 
     applyComposerSnapshot({

@@ -546,6 +546,7 @@ export default function SettingsPanelRoot() {
     const target = settingsTarget && typeof settingsTarget === 'object' ? settingsTarget : null
     const categoryId = String(target?.categoryId || '').trim()
     const sectionId = String(target?.sectionId || '').trim()
+    const itemId = String(target?.itemId || '').trim()
     if (!categoryId || !sectionId) return
 
     const resolvedCategoryId = categoriesById[categoryId]
@@ -558,7 +559,9 @@ export default function SettingsPanelRoot() {
       const targetId = `${resolvedCategoryId}:${sectionId}`
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          document.getElementById(targetId)?.scrollIntoView({ block: 'start' })
+          const item = itemId ? document.getElementById(itemId) : null
+          if (item) item.scrollIntoView({ block: 'center' })
+          else document.getElementById(targetId)?.scrollIntoView({ block: 'start' })
         })
       })
     }

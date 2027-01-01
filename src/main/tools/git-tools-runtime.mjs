@@ -148,7 +148,7 @@ async function runGitCommand(cwd, args, opName, { allowedExitCodes = [0], protoc
   const startedAt = performance.now()
   try {
     // Repository-local configuration must not execute code during automatic reads.
-    const readOnly = ['status', 'diff', 'diff-index', 'diff-tree', 'log', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'cat-file', 'var', 'config', 'check-ignore'].includes(command)
+    const readOnly = ['status', 'diff', 'diff-index', 'diff-tree', 'log', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'cat-file', 'var', 'config', 'check-ignore', 'grep'].includes(command)
     // Helper checkouts sit under a longer root than the project, so a path that fits there can pass 260 characters here.
     const safeArgs = ['-c', 'core.fsmonitor=false', ...(process.platform === 'win32' ? ['-c', 'core.longpaths=true'] : []), ...(readOnly ? ['-c', 'core.hooksPath=/dev/null'] : []), ...args]
     if (['diff', 'log', 'show'].includes(command)) {

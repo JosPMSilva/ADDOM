@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import useAppStore from '../store/useAppStore.js'
+import useAutomationsStore, { automationRunThreads } from '../store/useAutomationsStore.js'
 import useSettingsStore from '../store/useSettingsStore.js'
 import useWorkspaceStore from '../store/useWorkspaceStore.js'
 import { useRendererTranslation } from '../i18n/use-renderer-translation.mjs'
@@ -17,6 +18,8 @@ export default function TurnEndNotifier() {
     const windowApi = window.addom?.window
     const notifications = createTurnEndNotifications({
       needsAttention: windowNeedsAttention,
+      // The turn of an automation has its own notice, and only when it needs the user.
+      hasOwnNotice: (threadId, turnId) => automationRunThreads(useAutomationsStore.getState().automations).some((run) => run.id === threadId && run.turnId === turnId),
       isEnabled: () => useSettingsStore.getState().coreSettings?.turnEndNotificationsEnabled !== false,
       notify: (notification) => windowApi?.notify?.(notification),
       dismiss: (id) => windowApi?.dismissNotification?.(id),

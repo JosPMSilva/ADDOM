@@ -1,5 +1,5 @@
 import { isDelegationOffItem, translateExecutionLabel } from './live-execution-stream-labels.mjs'
-import { formatCountPart, isStoredResultRead } from './live-execution-stream-clusters.mjs'
+import { formatCountPart } from './live-execution-stream-clusters.mjs'
 import { extractPatchTargetOperations } from '../../../common/chat/patch-target-headers.mjs'
 
 const ACTION_PRIORITY = ['file_edit', 'file_rename', 'file_save_attachment', 'file_write', 'folder_create', 'file_delete', 'file_rollback', 'git_commit', 'git_restore', 'file_show', 'image_generate', 'agent', 'agent_start', 'agent_change', 'agent_message', 'agent_message_received', 'web_search', 'web', 'browser', 'search', 'command', 'file_read', 'file_outline', 'file_list', 'conversation_search', 'conversation_read']
@@ -298,12 +298,6 @@ export function hasUnresolvedExecutionFailures(options) {
   return unresolvedFailedTools(collectExecutionToolItems(options)).length > 0
 }
 
-// Verb-first locales write counts as "Verb · N files"; the header already joins actions with " · ", so join the
-// verb with a space. Verb-final locales write the whole phrase in their own order and pass through unchanged.
-function headerCountPart(toolKind, count) {
-  return formatCountPart(toolKind, count).replace(' · ', ' ')
-}
-
 export function summarizeExecutionActions(options) {
   return summarizeExecutionHeader(options).summary
 }
@@ -316,10 +310,8 @@ export function summarizeExecutionHeader({ items = [], t, subagentCount = 0, age
   const failedCommands = unresolved.filter((item) => item.toolKind === 'command').length
   const actions = new Map()
   const unnamed = new Map()
-  // Reopening a stored result reads more of a file already counted, not another file.
-  const readsFiles = tools.some((item) => item.toolKind === 'file_read' && item.identity && !isStoredResultRead(item))
   for (const item of tools) {
-    if (recovered.has(item) || (readsFiles && isStoredResultRead(item))) continue
+    if (recovered.has(item)) continue
     // A multi-file apply_patch counts every distinct target file rather than collapsing into "Edited 1 file".
     if (isPatchTool(item) && SUCCESS_STATES.has(item.state)) {
       const patchFiles = [...new Set(targetOperations(item).map((operation) => (
@@ -369,13 +361,13 @@ export function summarizeExecutionHeader({ items = [], t, subagentCount = 0, age
     rawCounts.set('agent', Math.trunc(turnAgentCount))
   }
   for (const [toolKind, count] of rawCounts) {
-    if (count > 0) actions.set(toolKind, { toolKind, state: 'succeeded', label: headerCountPart(toolKind, count) })
+    if (count > 0) actions.set(toolKind, { toolKind, state: 'succeeded', label: formatCountPart(toolKind, count) })
   }
   for (const [toolKind, count] of unnamed) {
-    actions.set(`${toolKind}:#`, { toolKind, state: 'succeeded', count, label: headerCountPart(toolKind, count) })
+    actions.set(`${toolKind}:#`, { toolKind, state: 'succeeded', count, label: formatCountPart(toolKind, count) })
   }
   const commands = succeededCommandCount(tools, recovered)
-  if (commands > 0) actions.set('command', { toolKind: 'command', state: 'succeeded', label: headerCountPart('command', commands) })
+  if (commands > 0) actions.set('command', { toolKind: 'command', state: 'succeeded', label: formatCountPart('command', commands) })
   // Helpers that did not finish are said as such, after the ones that ran.
   const agentTools = tools.filter((item) => item.toolKind === 'agent' && SUCCESS_STATES.has(item.state))
   const agentOutcomes = [
@@ -403,7 +395,7 @@ export function summarizeExecutionHeader({ items = [], t, subagentCount = 0, age
     toolKind: group[0].toolKind, state: 'succeeded',
     label: group.length === 1 && !group[0].identity
       ? group[0].label
-      : headerCountPart(group[0].toolKind, group.reduce((total, item) => total + (item.count ?? 1), 0)),
+      : formatCountPart(group[0].toolKind, group.reduce((total, item) => total + (item.count ?? 1), 0)),
   })).slice(0, 3)
     // Priority picks which three kinds the header names; they read in the order they first ran.
     .sort((left, right) => firstRunIndex(tools, left.toolKind) - firstRunIndex(tools, right.toolKind))
@@ -444,5 +436,7 @@ export function summarizeExecutionHeader({ items = [], t, subagentCount = 0, age
     summary: [...labels, ...failures, ...notices].join(' · '),
     actions: [...labels, ...notices].join(' · '),
     failures: failures.join(' · '),
+    // What a finished turn's fold line says beside its time.
+    problems: [...failures, ...notices].join(' · '),
   }
 }

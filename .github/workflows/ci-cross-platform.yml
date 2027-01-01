@@ -9,6 +9,7 @@ on:
 permissions:
   contents: read
 
+# The jobs share nothing, so they start together: a run takes as long as its slowest job, not their sum.
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -54,14 +55,6 @@ jobs:
       - name: Check translations
         run: npm run i18n:check
 
-      - name: Build renderer
-        env:
-          NODE_OPTIONS: "--max-old-space-size=4096"
-        run: npm run build:renderer
-
-      - name: Check bundle size
-        run: npm run check:bundle-size
-
       - name: Check docs links
         run: npm run check:docs-links
 
@@ -71,9 +64,13 @@ jobs:
       - name: Verify generated model catalog artifacts
         run: npm run catalog:check:generated
 
-  integration:
-    needs: validate
+  tests:
     runs-on: windows-latest
+    # The suite is split over machines. Every part runs to the end, so one run shows every failure.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -90,11 +87,22 @@ jobs:
       - name: Prepare bundled browser runtime
         run: npm run browser:prepare-runtime
 
+      - name: Native modules for Node
+        run: npm run native:node
+
       - name: Run integration tests
-        run: npm run test:integration
+        run: npm run test:integration:raw -- "--test-shard=${{ matrix.part }}/${{ strategy.job-total }}" "tests/integration/*.test.mjs"
+
+  # One check with a fixed name for the merge rule and the release tool, whatever the number of parts.
+  integration:
+    needs: tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every part to pass
+        run: test "${{ needs.tests.result }}" = success
 
   package:
-    needs: [validate, integration]
     # ADDOM launches on Windows first, so CI packages Windows only. The manual release
     # workflow can still build macOS and Linux development packages on request.
     runs-on: windows-latest
@@ -126,6 +134,7 @@ jobs:
           npm run build:runtime-assets
           npm run make-icon
           npx vite build
+          npm run check:bundle-size
           npx cross-env CSC_IDENTITY_AUTO_DISCOVERY=false ADDOM_ELECTRON_BUILDER_FORCE_TRAVERSAL=1 electron-builder --win --config electron-builder.config.cjs --publish never
           npm run test:live-smoke:packaged
           npm run test:live-smoke:packaged:terminal

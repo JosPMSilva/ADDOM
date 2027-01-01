@@ -1,5 +1,6 @@
 {
   "slashCommands": {
+    "skills": "Beceriler",
     "descriptions": {
       "compact": "Bu konuşmayı özetle.",
       "agent": "Kayıtlı bir ajana görev ver.",
@@ -201,8 +202,7 @@
       "undoLastChange": "Son değişikliği geri al",
       "removeChange": "Değişikliği kaldır",
       "submitChanges": "Değişiklikleri gönder",
-      "pendingChanges": "Bekleyen plan değişiklikleri",
-      "removeChange": "Değişikliği kaldır"
+      "pendingChanges": "Bekleyen plan değişiklikleri"
     }
   },
   "startup": {
@@ -1274,10 +1274,19 @@
     "outputStopped": "Bitmeden durduruldu. Çıktısı saklanmadı."
   },
   "chat": {
+    "quote": {
+      "button": "Alıntıla",
+      "placeholder": "Not ekle (isteğe bağlı)",
+      "add": "Alıntı ekle",
+      "waiting": "{count, plural, one {# alıntı} other {# alıntı}}"
+    },
     "planDirection": {
       "open": "Planı aç",
       "questionNavigation": "Plan yönü soruları",
       "goToQuestion": "{{count}}. soruya git",
+      "position": "{{current}} / {{total}}",
+      "writeOwn": "Kendi yanıtımı yaz",
+      "useListed": "Listeden bir yanıt seç",
       "continue": "Devam et",
       "changeAnswer": "Yanıtı değiştir",
       "customPlaceholder": "Ya da başka bir yön açıklayın",
@@ -1349,6 +1358,7 @@
       "chips": {
         "listLabel": "Mesajınıza eklendi",
         "lines": "{count, plural, one {# satır} other {# satır}}",
+        "more": "{count, plural, one {# tane daha} other {# tane daha}}",
         "open": "{{name}} öğesini aç",
         "remove": "{{name}} öğesini kaldır"
       }
@@ -1392,10 +1402,8 @@
         "on": "Açık",
         "off": "Kapalı",
         "ultra": "Ultra",
-        "buttonTitle": "Akıl yürütme çabası: {{value}}. Modelin ne kadar akıl yürüteceğini belirler.",
         "buttonAriaLabel": "Akıl yürütme çabası: {{value}}",
         "optionsAriaLabel": "Akıl yürütme çabası seçenekleri",
-        "chipLabel": "Çaba",
         "chipDefault": "Varsayılan"
       },
       "processingMode": {
@@ -1526,7 +1534,6 @@
         "compactionDelta": "Sıkıştırma deltası"
       },
       "tooltipEstimatedLimit": "Tahmini pencere; sağlayıcı farklı bir etkin sınır bildirebilir.",
-      "tooltipPercent": "%{{usedPercent}} kullanıldı (%{{remainingPercent}} kaldı)",
       "tooltipTitle": "Bağlam penceresi",
       "tooltipTitleCompaction": "Sıkıştırmaya kadar",
       "tooltipTokensUsed": "{{used}} / {{modelLimit}} token kullanıldı",
@@ -1783,15 +1790,13 @@
     },
     "writeConflict": {
       "resolved": "Çözüldü {{path}}",
-      "conflictBadge": "anlaşmazlık",
-      "showDebugInfo": "Hata ayıklama bilgilerini göster",
-      "hideDebugInfo": "Hata ayıklama bilgilerini gizle",
+      "conflictBadge": "Çakışan düzenlemeler",
       "hideDetails": "Ayrıntıları gizle",
-      "viewChanges": "Nelerin değiştiğini görüntüle",
+      "viewChanges": "Değişiklikleri göster",
       "loading": "Yükleniyor...",
       "loadingPreviews": "Önizlemeler yükleniyor...",
       "previewUnavailable": "Önizleme kullanılamıyor.",
-      "aiMerge": "Yapay Zeka Birleştirme",
+      "aiMerge": "Yapay zekâ ile birleştirmeyi önizle",
       "dismiss": "Kapat",
       "confirm": "Onayla",
       "noModelSelected": "model seçilmedi",
@@ -1907,11 +1912,7 @@
       "localProviderHelp": "{{name}} uygulamasını başlatın ve yerel sunucusunu etkinleştirin. Adresini Ayarlar → Sağlayıcılar bölümünde yapılandırın.",
       "localProviderSettings": "{{name}} kurulumunu yap",
       "notRunning": "Çalışmıyor",
-      "noModelsLoaded": "Yüklü model yok",
-      "contextTokens": "Bağlam: {{formattedCount}} token",
-      "catalogRates": "Katalog temel fiyatı USD / 1 milyon token: {{input}} girdi, {{output}} çıktı",
-      "ratesUnknown": "Fiyat bilgisi yok",
-      "planIncluded": "Plana dahil"
+      "noModelsLoaded": "Yüklü model yok"
     },
     "compliance": {
       "modelSwitch": "Uyumluluk hatırlatması: model {{from}} yerine {{to}} olarak değiştirildi. Bu sohbet bağlamı için sağlayıcı ve model kullanım koşullarını inceleyin.",
@@ -1929,7 +1930,6 @@
       "openrouterNoTextOutput": "Düz metin yanıt döndürmediği için sohbet turlarını çalıştıramaz."
     },
     "turnMessages": {
-      "sentDuringTurn": "Siz, bu tur sırasında",
       "queueFull": "Kuyruk en fazla {{count}} mesaj alır. Birini kaldırın veya turun bitmesini bekleyin.",
       "tooLongForTurn": "Devam eden bir tura eklenen mesajlar en fazla {{count}} karakter alır. Bu mesaj kuyruğa alınır ve kendi turunu başlatır.",
       "tooLongItem": "{{count}} karakterden uzun: kendi turunu başlatır",
@@ -1962,6 +1962,7 @@
       "helperWakeFailed": "Aracılar bitti. Son tur başarısız olduğu için sonuçlar bekliyor.",
       "helperWakeStopped": "Aracılar durdu. Turu durdurduğunuz için sonuçlar bekliyor.",
       "helperWakeLimit": "Aracılar bitti. ADDOM üç otomatik turdan sonra duraklatıldı.",
+      "helperWakeRestored": "Ajanlar ADDOM kapanmadan önce bitirdi. Sonuçları bekliyor.",
       "wakeUseResult": "{count, plural, one {Sonucu kullan} other {Sonuçları kullan}}",
       "commandWakeFailedNamed": "{{command}} tamamlandı ancak son tur başarısız oldu.",
       "commandWakeStoppedNamed": "{{command}} siz turu durdurduktan sonra tamamlandı.",
@@ -2060,7 +2061,9 @@
       "alwaysAllowCommandTitle": "Bu projede tam olarak bu komutu yeniden sormadan çalıştır. İstediğiniz zaman Ayarlar > Güvenlik bölümünden kaldırabilirsiniz.",
       "allowRestOfTurnTitle": "Bu turda sonraki proje komutlarını sormadan çalıştır. Ağ kullanımı, kurulumlar ve proje dışındaki her şey için yine onay istenir.",
       "allowBrowserRestOfTurnTitle": "Bu turda aynı kaynakta olağan tarayıcı işlemlerine izin ver. Yüklemeler, JavaScript ve kayıtlar yine onay ister.",
+      "allowPageScriptsRestOfTurnTitle": "Bu turda bu adresteki diğer betikleri sormadan çalıştır. Diğer siteler yine sorar.",
       "allowFetchRestOfTurnTitle": "Bu turda bu sitenin diğer sayfalarını sormadan getir. Diğer siteler yine onay ister.",
+      "allowImagesRestOfTurnTitle": "Bu turda sormadan başka görseller oluştur.",
       "confirmOnceTitle": "Yalnızca bu işleme izin ver. Sonraki yine sorar."
     },
     "review": {
@@ -2137,6 +2140,7 @@
       "gitCommit": "Değişiklikleri işle",
       "gitRestoreFile": "Dosyayı Git'ten geri yükle",
       "fetchPage": "Web sayfasını getir",
+      "generateImage": "Görsel oluştur",
       "webSearch": "Web'de ara",
       "listBackgroundJobs": "Arka plan görevlerini listele",
       "stopBackgroundJob": "Arka plan görevini durdur",
@@ -2158,6 +2162,7 @@
       "scopeCommitAll": "Tüm değişiklikleri hazırlar, sonra commit eder.",
       "scopeCommitPaths": "Hazırlar ve commit eder: {{paths}}",
       "scopeCommitStaged": "Zaten hazırlanmış değişiklikleri commit eder.",
+      "scopeImageBilling": "OpenAI’ye gönderilir ve OpenAI API anahtarınıza faturalandırılır.",
       "warningExplicitHost": "Yalnızca projeye değil, bilgisayarına tam erişimle çalışır.",
       "warningExplicitWsl": "WSL bilgisayarındaki dosyalara erişebilir, bu yüzden bu kurulumu yalıtmaz. Yalnızca buna razıysan izin ver.",
       "warningPrivateNetwork": "Bu sayfa bu bilgisayarda veya yerel ağında.",
@@ -2389,6 +2394,9 @@
         },
         "shortcuts": {
           "title": "Klavye Kısayolları"
+        },
+        "automations": {
+          "title": "Otomasyonlar'a gidin"
         }
       },
       "chat": {
@@ -2540,6 +2548,8 @@
     }
   },
   "executionStream": {
+    "workedFor": "{{time}} çalıştı",
+    "morePictures": "{count, plural, one {# resim daha} other {# resim daha}}",
     "evidence": {
       "command": "Komut",
       "path": "Yol",
@@ -2574,10 +2584,8 @@
       "completed": "Tamamlandı",
       "working": "Çalışılıyor…",
       "waitingForYou": "Kararını bekliyor",
-      "noActions": "Hiçbir işlem çalıştırılmadı",
       "outputLimitReached": "Çıktı sınırına ulaşıldı",
-      "loadingModel": "Model yükleniyor…",
-      "readingConversation": "Konuşma okunuyor…"
+      "starting": "Başlatılıyor…"
     },
     "showEarlier": "Önceki olayları göster ({{total}})",
     "thought": {
@@ -2585,9 +2593,6 @@
       "show": "Akıl yürütmeyi göster",
       "hide": "Akıl yürütmeyi gizle",
       "thinking": "Düşünüyor…"
-    },
-    "transport": {
-      "startingTurn": "Tur başlatılıyor"
     },
     "compaction": {
       "running": "Bağlam sıkıştırılıyor...",
@@ -2695,6 +2700,7 @@
       "terminalResizeNamed": "{{terminalLabel}} yeniden boyutlandırıldı",
       "terminalSignal": "Terminal oturumuna sinyal gönderildi",
       "terminalSignalNamed": "{{terminalLabel}} oturumuna sinyal gönderildi",
+      "backgroundStart": "Başlatıldı",
       "backgroundStop": "Arka plan komutu durduruldu",
       "terminalClose": "Terminal kapatıldı",
       "terminalCloseNamed": "{{terminalLabel}} kapatıldı"
@@ -2846,6 +2852,21 @@
           "completed": "Araçlar arandı",
           "failed": "Araç arama başarısız"
         },
+        "guide_read": {
+          "active": "Tasarım kılavuzu okunuyor",
+          "completed": "Tasarım kılavuzu okundu",
+          "failed": "Tasarım kılavuzu okunamadı"
+        },
+        "command_check": {
+          "active": "Arka plan komutları kontrol ediliyor",
+          "completed": "Arka plan komutları kontrol edildi",
+          "failed": "Arka plan komutları kontrol edilemedi"
+        },
+        "saved_output_read": {
+          "active": "Kaydedilen çıktı okunuyor",
+          "completed": "Kaydedilen çıktı okundu",
+          "failed": "Kaydedilen çıktı okunamadı"
+        },
         "plan": {
           "active": "Plan güncelleniyor",
           "completed": "Plan güncellendi",
@@ -2855,6 +2876,11 @@
           "active": "Plan okunuyor",
           "completed": "Plan okundu",
           "failed": "Plan okunamadı"
+        },
+        "question": {
+          "active": "Yanıtınız isteniyor",
+          "completed": "Yanıtınız istendi",
+          "failed": "Yanıtınız istenemedi"
         },
         "task_list": {
           "active": "Görev listesi güncelleniyor",
@@ -2885,6 +2911,16 @@
           "active": "Araç çalıştırılıyor",
           "completed": "Araç çalıştırıldı",
           "failed": "Araç başarısız"
+        },
+        "automation_read": {
+          "active": "Otomasyonlar kontrol ediliyor",
+          "completed": "Otomasyonlar kontrol edildi",
+          "failed": "Otomasyonlar kontrol edilemedi"
+        },
+        "automation_change": {
+          "active": "Otomasyon güncelleniyor",
+          "completed": "Otomasyon güncellendi",
+          "failed": "Otomasyon güncellenmedi"
         }
       },
       "fallbacks": {
@@ -2948,6 +2984,21 @@
           "completed": "Araçlar arandı",
           "failed": "Araç arama başarısız"
         },
+        "guide_read": {
+          "active": "Tasarım kılavuzu okunuyor",
+          "completed": "Tasarım kılavuzu okundu",
+          "failed": "Tasarım kılavuzu okunamadı"
+        },
+        "command_check": {
+          "active": "Arka plan komutları kontrol ediliyor",
+          "completed": "Arka plan komutları kontrol edildi",
+          "failed": "Arka plan komutları kontrol edilemedi"
+        },
+        "saved_output_read": {
+          "active": "Kaydedilen çıktı okunuyor",
+          "completed": "Kaydedilen çıktı okundu",
+          "failed": "Kaydedilen çıktı okunamadı"
+        },
         "plan": {
           "active": "Plan güncelleniyor",
           "completed": "Plan güncellendi",
@@ -2957,6 +3008,11 @@
           "active": "Plan okunuyor",
           "completed": "Plan okundu",
           "failed": "Plan okunamadı"
+        },
+        "question": {
+          "active": "Yanıtınız isteniyor",
+          "completed": "Yanıtınız istendi",
+          "failed": "Yanıtınız istenemedi"
         },
         "task_list": {
           "active": "Görev listesi güncelleniyor",
@@ -2987,6 +3043,16 @@
           "active": "Araç çalıştırılıyor",
           "completed": "Araç çalıştırıldı",
           "failed": "Araç başarısız"
+        },
+        "automation_read": {
+          "active": "Otomasyonlar kontrol ediliyor",
+          "completed": "Otomasyonlar kontrol edildi",
+          "failed": "Otomasyonlar kontrol edilemedi"
+        },
+        "automation_change": {
+          "active": "Otomasyon güncelleniyor",
+          "completed": "Otomasyon güncellendi",
+          "failed": "Otomasyon güncellenmedi"
         }
       },
       "stopped": {
@@ -3038,6 +3104,18 @@
           "cancelled": "Araç arama iptal edildi",
           "interrupted": "Araç arama kesildi"
         },
+        "guide_read": {
+          "cancelled": "İptal edildi · Tasarım kılavuzu okuma",
+          "interrupted": "Kesildi · Tasarım kılavuzu okuma"
+        },
+        "command_check": {
+          "cancelled": "İptal edildi · Arka plan komutlarını kontrol etme",
+          "interrupted": "Kesildi · Arka plan komutlarını kontrol etme"
+        },
+        "saved_output_read": {
+          "cancelled": "İptal edildi · Kaydedilen çıktıyı okuma",
+          "interrupted": "Kesildi · Kaydedilen çıktıyı okuma"
+        },
         "plan": {
           "cancelled": "İptal edildi · Plan güncelleme",
           "interrupted": "Kesildi · Plan güncelleme"
@@ -3045,6 +3123,10 @@
         "plan_read": {
           "cancelled": "İptal edildi · Plan okuma",
           "interrupted": "Kesildi · Plan okuma"
+        },
+        "question": {
+          "cancelled": "İptal edildi · Yanıt isteği",
+          "interrupted": "Kesildi · Yanıt isteği"
         },
         "task_list": {
           "cancelled": "İptal edildi · Görev listesi güncelleme",
@@ -3101,6 +3183,14 @@
         "tool": {
           "cancelled": "İptal edildi · Araç",
           "interrupted": "Kesildi · Araç"
+        },
+        "automation_read": {
+          "cancelled": "İptal edildi · Otomasyon kontrolü",
+          "interrupted": "Kesildi · Otomasyon kontrolü"
+        },
+        "automation_change": {
+          "cancelled": "İptal edildi · Otomasyon güncelleme",
+          "interrupted": "Kesildi · Otomasyon güncelleme"
         }
       },
       "agentsNotStarted": "Ajanlar başlatılmadı",
@@ -3335,20 +3425,27 @@
     "clusters": {
       "command": "{count, plural, one {# komut çalıştırıldı} other {# komut çalıştırıldı}}",
       "file_read": "{count, plural, one {# dosya okundu} other {# dosya okundu}}",
+      "file_read_more": "{count, plural, one {# dosya daha okundu} other {# dosya daha okundu}}",
       "file_outline": "{count, plural, one {# dosya yapısı çıkarıldı} other {# dosya yapısı çıkarıldı}}",
       "file_list": "{count, plural, one {# klasör listelendi} other {# klasör listelendi}}",
       "folder_create": "{count, plural, one {# klasör oluşturuldu} other {# klasör oluşturuldu}}",
       "file_show": "{count, plural, one {# dosya gösterildi} other {# dosya gösterildi}}",
       "image_generate": "{count, plural, one {# görsel oluşturuldu} other {# görsel oluşturuldu}}",
       "file_write": "{count, plural, one {# dosya yazıldı} other {# dosya yazıldı}}",
+      "file_write_more": "{count, plural, one {# dosya daha yazıldı} other {# dosya daha yazıldı}}",
       "file_edit": "{count, plural, one {# dosya düzenlendi} other {# dosya düzenlendi}}",
+      "file_edit_more": "{count, plural, one {# dosya daha düzenlendi} other {# dosya daha düzenlendi}}",
       "file_delete": "{count, plural, one {# dosya silindi} other {# dosya silindi}}",
       "search": "{count, plural, one {# arama yapıldı} other {# arama yapıldı}}",
       "conversation_search": "{count, plural, one {Önceki konuşmada arandı} other {Önceki konuşmada # kez arandı}}",
       "conversation_read": "{count, plural, one {Önceki kaynak yeniden açıldı} other {# önceki kaynak yeniden açıldı}}",
       "tool_lookup": "{count, plural, other {Araçlar # kez arandı}}",
+      "guide_read": "{count, plural, one {Tasarım kılavuzu okundu} other {Tasarım kılavuzu # kez okundu}}",
+      "command_check": "{count, plural, other {Arka plan komutları # kez kontrol edildi}}",
+      "saved_output_read": "{count, plural, other {Kaydedilen çıktı # kez okundu}}",
       "plan": "Plan güncellendi",
       "plan_read": "{count, plural, other {Plan # kez okundu}}",
+      "question": "Yanıtınız istendi",
       "task_list": "Görev listesi güncellendi",
       "web_search": "{count, plural, one {# web araması yapıldı} other {# web araması yapıldı}}",
       "web": "{count, plural, one {# sayfa getirildi} other {# sayfa getirildi}}",
@@ -3378,7 +3475,9 @@
       "agentFailed": "{count, plural, other {# ajan başarısız oldu}}",
       "commandFailed": "{count, plural, other {# komut başarısız oldu}}",
       "pagesFailed": "{count, plural, other {# sayfa açılamadı}}",
-      "subagents": "{count, plural, other {# alt ajan}}"
+      "subagents": "{count, plural, other {# alt ajan}}",
+      "automation_read": "{count, plural, one {Otomasyonlar kontrol edildi} other {Otomasyonlar # kez kontrol edildi}}",
+      "automation_change": "{count, plural, one {Bir otomasyon güncellendi} other {Otomasyonlar # kez güncellendi}}"
     },
     "actions": {
       "continue": "Mesaj alanında devam et",
@@ -3730,6 +3829,7 @@
       "message": "Mesaj",
       "messagePrompt": "Bu ajana mesaj gönder",
       "messageDescription": "Çalışan ajana bir takip talimatı gönderin.",
+      "commandsInMainChat": "Komutlar ana sohbette çalışır. Ajan gerektiğinde kendi bağlamını kısaltır.",
       "messagePlaceholder": "Kısa bir talimat yazın…",
       "cancel": "İptal",
       "send": "Gönder",
@@ -3756,18 +3856,16 @@
     "usage": "Kullanım",
     "fileScope": {
       "read_only": {
-        "label": "Yalnızca dosya okur",
-        "description": "Bu ajan proje dosyalarını okuyabilir ancak değiştiremez."
+        "label": "Yalnızca dosya okur"
       },
       "staged_changes": {
-        "label": "Dosya değişikliği önerebilir",
-        "description": "Bu ajanın dosya değişiklikleri öneri olarak tutulur; projenize doğrudan hiçbir şey yazılmaz."
+        "label": "Dosya değişikliği önerebilir"
       }
     }
   },
   "agentStream": {
     "title": "Aracılar · {{count}}",
-    "open": "Aç",
+    "done": "Bitti",
     "delegationEchoSuppressed": "Delegasyon tamamlandı. Ayrıntılar için Agents'i açın."
   },
   "agentTrigger": {
@@ -3807,6 +3905,7 @@
     "accountOverhead": "Sohbet geçmişini, talimatları ve araçları içerir. Sıkıştırma eski geçmişi azaltır; talimatlar ve araçlar her turda yer kaplamaya devam eder.",
     "partialResponse": "Kısmi yanıt",
     "retryingIn": "{{seconds}} saniye sonra yeniden bağlanılacak (deneme {{attempt}}/{{attempts}})",
+    "reconnectingNow": "Yeniden bağlanılıyor… (deneme {{attempt}}/{{attempts}})",
     "waitingForNetwork": "Ağ yok. {{seconds}} saniye sonra yeniden denenecek",
     "nothingToCompact": "Henüz sıkıştırılacak eski mesaj yok.",
     "compactThread": "Sohbeti sıkıştır",
@@ -3822,7 +3921,7 @@
     "repeatedToolFailure": "Aynı işlem sürekli başarısız olduğu için bu tur durduruldu. Ayrıntıları kontrol edip yeniden deneyin.",
     "providerFailure": "Model bu turu tamamlayamadı. Ayrıntıları kontrol edip yeniden deneyin.",
     "providerBilling": "Sağlayıcı hesabında bu istek için kredi kalmadı. Sağlayıcıda kredi ekleyin ya da başka bir sağlayıcı veya model seçip yeniden gönderin.",
-    "accountPlanLimit": "OpenAI hesabı, plan kullanım sınırına ulaştı. Sınır sıfırlandıktan sonra devam edin veya başka bir hesaba geçin.",
+    "accountPlanLimit": "OpenAI hesabı, plan kullanım sınırına ulaştı. Sınır sıfırlandıktan sonra devam edin veya başka bir hesaba ya da modele geçin.",
     "switchAccount": "Hesap değiştir",
     "accountPlanLimitReset": "Sağlayıcının sıfırlama bilgisi: {{reset}}",
     "openrouterClassifierRoute": "Bu OpenRouter modeli bir sohbet modeli değil, güvenlik sınıflandırıcısıdır. Başka bir model seçin, ardından yeniden gönderin.",
@@ -3900,9 +3999,7 @@
     "waiting": "Bekleyen onaylar: {{count}}"
   },
   "costUsage": {
-    "details": "Tur ayrıntıları",
     "tokens": "{{tokens}} token",
-    "preTurnCompactionFirst": "Göndermeden önce: bağlam önce özetlenir, ardından tahmin güncellenir",
     "input": "Girdi: {{tokens}}",
     "output": "Çıktı: {{tokens}}",
     "estimatedCost": "Tahmini maliyet: {{cost}}",
@@ -3919,25 +4016,22 @@
     "mainChat": "Ana sohbet",
     "delegatedAgents": "Görevlendirilen ajanlar",
     "rows": {
-      "input": "Girdi",
       "cacheRead": "Önbellekten okunan",
-      "cacheWrite": "Önbelleğe yazılan",
-      "output": "Çıktı",
       "total": "Toplam token",
       "cost": "Maliyet",
       "estimatedCost": "Tahmini maliyet",
       "partialCost": "Kısmi tahmini maliyet",
-      "notAvailable": "Mevcut değil",
-      "estimate": "Göndermeden önceki tahmin",
-      "estimateWithCompaction": "Göndermeden önceki tahmin, özetleme dahil"
+      "notAvailable": "Mevcut değil"
     }
   },
   "composerReferences": {
     "removeRole": "{{name}} rolünü kaldır",
-    "picker": "Proje dosyaları ve ajan rolleri",
+    "picker": "Dosyalar, ajan rolleri, sohbetler ve simgeler",
     "files": "Proje dosyaları",
     "roles": "Ajan rolleri",
-    "noMatches": "Eşleşen dosya veya rol yok.",
+    "chats": "Sohbetler",
+    "symbols": "Simgeler",
+    "noMatches": "Eşleşme yok.",
     "attachUnavailable": "Seçili model için dosya ekleri kullanılamıyor.",
     "attachError": "Dosya eklenemedi. Taslağınız korundu.",
     "largeDraft": "Büyük taslak: yaklaşık {{tokens}} token. Bağlam penceresinin önemli bir bölümünü kullanabilir.",
@@ -3972,6 +4066,20 @@
     "requestImageByteLimit": "Bir görsel kodlama sonrası {{limit}} MB sınırına sığmadığı için istek gönderilmedi. Daha küçük bir görsel kullanın.",
     "requestByteLimit": "İstek {{limit}} MB sınırını aştığı için gönderilmedi. Konuşmayı kısaltın veya yeni bir konuşma başlatın."
   },
+  "composerHistory": {
+    "title": "Önceki mesajların",
+    "search": "Bu sohbetteki mesajlarında ara",
+    "noMatches": "Aramayla eşleşen mesaj yok.",
+    "empty": "Bu sohbette henüz mesaj göndermedin."
+  },
+  "composerSetAside": {
+    "region": "Kenara konan taslaklar",
+    "label": "Kenarda",
+    "putBack": "Geri getir",
+    "putBackItem": "{{index}}. taslağı geri getir",
+    "discard": "At",
+    "discardItem": "{{index}}. taslağı at"
+  },
   "uiLabels": {
     "provider": "Sağlayıcı",
     "model": "Model",
@@ -3984,7 +4092,8 @@
     "close": "Kapat",
     "artifacts": "Üretilen dosyalar",
     "memory": "Bellek",
-    "pages": "Sayfalar"
+    "pages": "Sayfalar",
+    "automations": "Otomasyonlar"
   },
   "agentQuickMenu": {
     "title": "Ajanlar",
@@ -4136,11 +4245,16 @@
       "showInFolder": "Klasörde göster",
       "downloads": "İndirilenler",
       "clearList": "Listeyi temizle"
+    },
+    "annotate": {
+      "button": "Sayfaya not ekle",
+      "placeholder": "Ne değişmeli?",
+      "add": "Not ekle",
+      "save": "Kaydet",
+      "waiting": "{count, plural, one {# not} other {# not}}"
     }
   },
   "agentDelegationNotice": {
-    "delegating": "{count, plural, other {# ajana devrediliyor}}",
-    "subagents": "Alt ajanlar: {{step}}",
     "subagentsUsed": "Alt ajanlar: {{limit}} içinden {{used}} kullanıldı",
     "effortLowered": "{count, plural, other {# ajan için çaba düşürüldü}}",
     "change": "Değiştir",
@@ -4163,6 +4277,7 @@
     "columnChange": "Değişim"
   },
   "mockupBlock": {
+    "showFull": "Önizlemenin tamamını göster",
     "drawing": "Taslak çiziliyor…",
     "untitled": "Taslak",
     "showCode": "Kod",
@@ -4286,7 +4401,9 @@
         "send": "Mesajı gönder",
         "newLine": "Yeni satır",
         "queue": "Tur sürerken mesajı sıraya al",
-        "recall": "Son mesajını geri getir",
+        "recall": "Önceki mesajların arasında gezin",
+        "history": "Önceki mesajlarında ara",
+        "setAside": "Taslağı kenara koy veya geri getir",
         "stop": "Turu durdur (iki kez basın)",
         "nextMode": "Sonraki mesaj kutusu modu",
         "menus": "@ ve / menülerinde gezin ve seç"
@@ -4328,5 +4445,205 @@
         "nextSession": "Sonraki terminal"
       }
     }
+  },
+  "automations": {
+    "title": "Otomasyonlar",
+    "newTitle": "Yeni otomasyon",
+    "editTitle": "Otomasyonu düzenle",
+    "loading": "Otomasyonlar yükleniyor…",
+    "empty": {
+      "action": "ADDOM ile oluştur",
+      "draft": "Bu proje için bir otomasyon kurmama yardım et. Yapmak istediğim şey",
+      "scheduled": "Henüz zamanlanmış bir şey yok. Bir şablonla başlayın veya kendiniz oluşturun."
+    },
+    "actions": {
+      "edit": "Düzenle",
+      "pause": "Duraklat",
+      "resume": "Sürdür",
+      "runNow": "Şimdi çalıştır",
+      "stop": "Durdur",
+      "openChat": "Sohbeti aç",
+      "showMore": "Eski çalıştırmaları göster",
+      "delete": "Sil",
+      "save": "Kaydet",
+      "tryAgain": "Tekrar dene",
+      "more": "Diğer işlemler",
+      "markRead": "Okundu olarak işaretle"
+    },
+    "deleteConfirm": {
+      "title": "“{{name}}” silinsin mi?",
+      "message": "Bir daha çalışmaz. Çalıştırmalarının sohbetleri projede kalır.",
+      "messageRunning": "Şu anda çalışıyor ve durdurulacak. Çalıştırmalarının sohbetleri projede kalır."
+    },
+    "schedule": {
+      "once": "Bir kez, {{date}}, saat {{time}}",
+      "everyDay": "Her gün, saat {{time}}",
+      "weekdays": "Hafta içi, saat {{time}}",
+      "days": "{{days}}, saat {{time}}",
+      "everyHour": "Saatte bir",
+      "every": "{{amount}} arayla",
+      "until": "{{schedule}}, {{date}} tarihine kadar"
+    },
+    "state": {
+      "running": "Şimdi çalışıyor",
+      "waiting": "Başlamayı bekliyor",
+      "nextRun": "Sonraki çalıştırma {{when}}",
+      "nextRunDay": "Sonraki çalıştırma {{day}} {{time}}",
+      "paused": "Duraklatıldı",
+      "pausedFailures": "Art arda üç hatadan sonra duraklatıldı",
+      "endedOn": "{{date}} tarihinde sona erdi",
+      "ended": "Sona erdi",
+      "endedHint": "Yeniden çalıştırmak için düzenleyin."
+    },
+    "detail": {
+      "project": "Proje",
+      "model": "Model",
+      "permissions": "İzinler",
+      "stopsAfter": "Şundan sonra durur",
+      "modelAndProvider": "{{model}}, {{provider}}",
+      "modelProviderEffort": "{{model}}, {{provider}}, çaba {{effort}}",
+      "runs": "Çalıştırmalar",
+      "noRuns": "Henüz çalıştırma yok.",
+      "setByAgent": "Bir ajan tarafından ayarlandı"
+    },
+    "run": {
+      "finished": "Tamamlandı",
+      "worthALook": "Göz atın",
+      "needsYou": "Sizi bekliyor",
+      "failed": "Başarısız",
+      "stopped": "Durduruldu",
+      "skipped": "Atlandı",
+      "missed": "Kaçırıldı",
+      "running": "Çalışıyor",
+      "waiting": "Bekliyor",
+      "late": "Geç başladı, {{time}}.",
+      "times": "×{{count}}"
+    },
+    "reason": {
+      "approval": "Bir onay isteği 15 dakika içinde yanıtlanmadı.",
+      "question": "Ajan size bir soru sordu.",
+      "protected_action": "Sonraki adımı yalnızca siz başlatabilirsiniz; örneğin push veya proje talimatlarında değişiklik.",
+      "time_limit": "Süre sınırına ulaştı.",
+      "user": "Siz durdurdunuz.",
+      "app_closed": "ADDOM kapandı.",
+      "stopped": "Durduruldu.",
+      "still_running": "Önceki çalıştırma hâlâ sürüyordu.",
+      "still_waiting": "Önceki çalıştırma hâlâ başlamayı bekliyordu.",
+      "waited_too_long": "Bir saatten uzun süre başka bir iş çalıştı.",
+      "daily_limit": "Otomasyonlar günlük sınıra ulaştı.",
+      "paused": "Otomasyon duraklatılmıştı.",
+      "closed_or_asleep": "ADDOM kapalıydı veya bilgisayar uykudaydı.",
+      "account_plan_limit": "Hesap, plan kullanım sınırına ulaştı.",
+      "network_unreachable": "İnternet bağlantısı yoktu.",
+      "project_folder_missing": "Proje klasörü bulunamıyor.",
+      "left_running": "Başlattığı bir komut durdurulamadı.",
+      "chat_deleted": "Sohbeti silindi.",
+      "keys_locked": "Kayıtlı anahtarlarınız bir saatten uzun süre kilitli kaldı."
+    },
+    "form": {
+      "name": "Ad",
+      "prompt": "Talimatlar",
+      "promptPlaceholder": "Testleri çalıştır ve yalnızca biri başarısız olursa nedeniyle birlikte bana bildir.",
+      "when": "Ne zaman",
+      "once": "Bir kez",
+      "interval": "Aralıklarla",
+      "date": "Tarih",
+      "time": "Saat",
+      "every": "Her",
+      "minutes": "dakika",
+      "hours": "saat",
+      "ends": "Bitiş (isteğe bağlı)",
+      "runsPerDay": "Günde en fazla {{count}} çalıştırma.",
+      "effort": "Çaba",
+      "defaultEffort": "Varsayılan çaba",
+      "modeNote": {
+        "ask": "Proje dosyalarını kendi başına düzenler ve testleri çalıştırır. Diğer her şey 15 dakika onayınızı bekler.",
+        "autonomy": "Proje dosyalarını kendi başına düzenler ve projede komut çalıştırır. Ağ dahil diğer her şey 15 dakika onayınızı bekler.",
+        "full_access": "Sormadan bu bilgisayarın her yerinde dosya değiştirir ve komut çalıştırır."
+      },
+      "create": "Otomasyon oluştur",
+      "unit": "Birim",
+      "allow": "İzin ver",
+      "repeat": "Tekrarla",
+      "daily": "Her gün",
+      "weekdays": "Hafta içi",
+      "custom": "Seçilen günler",
+      "advanced": "Gelişmiş",
+      "discardMessage": "Bu forma girdikleriniz kaybolacak.",
+      "keepEditing": "Düzenlemeye devam et",
+      "days": "gün"
+    },
+    "error": {
+      "prompt_empty": "Ajanın ne yapacağını yazın.",
+      "prompt_too_long": "4.000 karakterin altında tutun.",
+      "project_missing": "Bir proje seçin.",
+      "model_missing": "Bir sağlayıcı ve model seçin.",
+      "interval_invalid": "Tam sayı girin.",
+      "interval_too_short": "En kısa aralık 5 dakikadır.",
+      "interval_too_long": "En uzun aralık 7 gündür.",
+      "date_invalid": "Bir tarih seçin.",
+      "time_invalid": "Bir saat seçin.",
+      "days_invalid": "En az bir gün seçin.",
+      "time_passed": "O zaman çoktan geçti.",
+      "end_date_invalid": "Geçerli bir bitiş tarihi seçin.",
+      "ends_before_first_run": "İlk çalıştırmasından önce sona ererdi.",
+      "automation_missing": "Bu otomasyon artık yok.",
+      "save_failed": "Otomasyon kaydedilemedi. Tekrar deneyin.",
+      "action_failed": "Bu işe yaramadı",
+      "load_failed": "Otomasyonlar yüklenemedi."
+    },
+    "wantsAttention": "bir şeye bakmak gerekiyor",
+    "dailyLimit": "Tümü için günlük sınır",
+    "startLine": {
+      "onTime": "“{{name}}” otomasyonu başlattı, {{started}}",
+      "late": "“{{name}}” otomasyonu başlattı; planlanan {{due}}, başlayan {{started}}"
+    },
+    "notice": {
+      "needsYou": "Bir otomasyon sizi bekliyor",
+      "failed": "Bir otomasyon başarısız oldu",
+      "paused": "Bir otomasyon üç hatadan sonra duraklatıldı",
+      "worthALook": "Bir otomasyon bakılacak bir şey buldu",
+      "missed": "Bir otomasyon zamanını kaçırdı"
+    },
+    "projectRemoval": "Otomasyonları da kaldırılır.",
+    "card": {
+      "title": {
+        "create": "“{{name}}” otomasyonu ayarlansın mı?",
+        "change": "“{{name}}” otomasyonu değiştirilsin mi?",
+        "pause": "“{{name}}” otomasyonu duraklatılsın mı?",
+        "resume": "“{{name}}” otomasyonu sürdürülsün mü?",
+        "delete": "“{{name}}” otomasyonu silinsin mi?",
+        "run_now": "“{{name}}” otomasyonu şimdi çalıştırılsın mı?"
+      },
+      "prompt": "Tam istem",
+      "editFirst": "Önce düzenle",
+      "startsAgain": "Sona erdi; bu onu yeniden başlatır."
+    },
+    "search": "Otomasyonlarda ara",
+    "noMatch": "Eşleşen otomasyon yok.",
+    "ideas": {
+      "tests": {
+        "name": "Testleri çalıştır",
+        "prompt": "Testleri çalıştır ve yalnızca biri başarısız olursa nedeniyle birlikte bana bildir.",
+        "note": "Yalnızca bir şey başarısız olursa olası nedeniyle birlikte bildirir."
+      },
+      "dependencies": {
+        "name": "Bağımlılıkları denetle",
+        "prompt": "Bağımlılıkları güvenlik sorunları ve önemli güncellemeler için denetle. Hiçbir şeyi değiştirme; önce ne yapmam gerektiğini listele.",
+        "note": "Güvenlik sorunlarını ve önemli güncellemeleri listeler. Hiçbir şeyi değiştirmez."
+      },
+      "review": {
+        "name": "Bugünkü değişiklikleri incele",
+        "prompt": "Bugünkü commit’leri hatalar ve eksik testler için incele. Hiçbir şeyi değiştirme; bulduklarını en ciddisinden başlayarak listele.",
+        "note": "Bugünkü commitlerde hataları ve eksik testleri arar."
+      },
+      "notes": {
+        "name": "Sürüm notlarını yaz",
+        "prompt": "Bu haftanın commit’lerinden kısa ve sade sürüm notları yaz. Sohbette yanıtla; hiçbir dosyayı değiştirme.",
+        "note": "Bu haftanın commitlerini sade bir dille özetler."
+      }
+    },
+    "scheduled": "Zamanlandı",
+    "templates": "Şablonlar"
   }
 }

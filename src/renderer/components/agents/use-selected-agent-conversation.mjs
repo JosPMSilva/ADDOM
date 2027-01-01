@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import useAgentRunStore from '../../store/useAgentRunStore.js'
 import useAppStore from '../../store/useAppStore.js'
+import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
+import { splitReplyQuotes } from '../../../common/chat/reply-quotes.mjs'
+import { createReplyQuoteBlock } from '../chat/composer-segments.mjs'
+import { startsWithSlashCommand } from '../chat/slash-command-registry.mjs'
 import { agentDisplayStatus } from '../../store/agents/agent-display-status.mjs'
 import {
   selectAgentAncestry,
@@ -26,6 +30,7 @@ import { conversationRefreshDelay, createConversationRefreshScheduler } from './
 
 const PAGE_LIMIT = 200
 const EMPTY_ITEMS = []
+const NO_QUOTES = Object.freeze([])
 
 function selectionKeyOf(state, threadId) {
   const route = selectThreadSelectedAgentRoute(state, threadId)
@@ -54,6 +59,7 @@ export default function useSelectedAgentConversation({ placement = AGENT_PLACEME
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
+  const { t } = useRendererTranslation(['core'])
   const [durableConversation, setDurableConversation] = useState(null)
   const [executionPage, setExecutionPage] = useState({
     selectionKey: '', items: EMPTY_ITEMS, hasMore: false, nextCursor: null, pagingStarted: false,
@@ -64,6 +70,16 @@ export default function useSelectedAgentConversation({ placement = AGENT_PLACEME
   const setDraftText = useCallback((next) => {
     useAgentRunStore.getState().setConversationDraft(selectionKey, next)
   }, [selectionKey])
+  const quotes = useAgentRunStore((state) => state.conversationQuotes[selectionKey] || NO_QUOTES)
+  const setQuotes = useCallback((next) => {
+    useAgentRunStore.getState().setConversationQuotes(selectionKey, next)
+  }, [selectionKey])
+  // A message brought back for editing: its text goes over what is typed, its quotes are chips again.
+  const restoreDraft = useCallback((message) => {
+    const restored = splitReplyQuotes(message)
+    setDraftText((current) => (current.trim() ? `${restored.text}\n${current}` : restored.text))
+    if (restored.quotes.length) setQuotes((current) => [...restored.quotes.map((quote) => createReplyQuoteBlock(quote)), ...current])
+  }, [setDraftText, setQuotes])
   const [optimisticSending, setOptimisticSending] = useState([])
   const [withdrawingIds, setWithdrawingIds] = useState(() => new Set())
   const refreshGenerationRef = useRef(0)
@@ -271,6 +287,11 @@ export default function useSelectedAgentConversation({ placement = AGENT_PLACEME
   const sendMessage = useCallback(async (text, { queue = false } = {}) => {
     const trimmed = String(text || '').trim()
     if (!trimmed) return false
+    // Commands belong to the main chat; sent from here one would only cost the agent a turn.
+    if (startsWithSlashCommand(trimmed)) {
+      setActionError(t('core:agentConversation.actions.commandsInMainChat'))
+      return false
+    }
     const api = agentRunsApi()
     if (!api || !projectId || !threadId || !runId || !nodeId) return false
     const shouldSteer = runningTurn && !queue && fitsRunningTurn(trimmed) && typeof api.sendTurnMessage === 'function'
@@ -290,7 +311,7 @@ export default function useSelectedAgentConversation({ placement = AGENT_PLACEME
       setOptimisticSending((current) => current.filter((item) => item.id !== clientMessageId))
       return submitFollowup(trimmed)
     }
-  }, [nodeId, projectId, refreshConversation, runId, runningTurn, submitFollowup, threadId])
+  }, [nodeId, projectId, refreshConversation, runId, runningTurn, submitFollowup, t, threadId])
 
   const withdrawInTurn = useCallback(async (id, { edit = false } = {}) => {
     const api = agentRunsApi()
@@ -299,10 +320,7 @@ export default function useSelectedAgentConversation({ placement = AGENT_PLACEME
     setWithdrawingIds((current) => new Set([...current, id]))
     try {
       const result = await api.withdrawTurnMessage({ projectId, threadId, runId, nodeId, clientMessageId: id })
-      if (result?.withdrawn && edit) {
-        const restored = result.text || item.text
-        setDraftText((current) => (current.trim() ? `${restored}\n${current}` : restored))
-      }
+      if (result?.withdrawn && edit) restoreDraft(result.text || item.text)
       await refreshConversation({ silent: true })
     } finally {
       setWithdrawingIds((current) => {
@@ -312,7 +330,7 @@ export default function useSelectedAgentConversation({ placement = AGENT_PLACEME
         return next
       })
     }
-  }, [inTurnMessages, nodeId, projectId, refreshConversation, runId, setDraftText, threadId])
+  }, [inTurnMessages, nodeId, projectId, refreshConversation, restoreDraft, runId, threadId])
 
   const removeQueued = useCallback(async (id, { edit = false } = {}) => {
     const api = agentRunsApi()
@@ -320,15 +338,12 @@ export default function useSelectedAgentConversation({ placement = AGENT_PLACEME
     if (!api || !queuedItem || typeof api.cancelQueuedFollowup !== 'function') return
     try {
       const result = await api.cancelQueuedFollowup({ projectId, threadId, runId, nodeId, turnId: queuedItem.turnId || queuedItem.id })
-      if (result?.cancelled && edit) {
-        const restored = result.text || queuedItem.text
-        setDraftText((current) => (current.trim() ? `${restored}\n${current}` : restored))
-      }
+      if (result?.cancelled && edit) restoreDraft(result.text || queuedItem.text)
       await refreshConversation({ silent: true })
     } catch (cause) {
       setActionError(String(cause?.message || cause || 'Could not remove queued message'))
     }
-  }, [durableQueuedFollowups, nodeId, pausedServerItems, projectId, refreshConversation, runId, setDraftText, threadId])
+  }, [durableQueuedFollowups, nodeId, pausedServerItems, projectId, refreshConversation, restoreDraft, runId, threadId])
 
   const sendQueuedNow = useCallback(async (id) => {
     const api = agentRunsApi()
@@ -443,6 +458,8 @@ export default function useSelectedAgentConversation({ placement = AGENT_PLACEME
     runningTurn,
     draftText,
     setDraftText,
+    quotes,
+    setQuotes,
     turnMessageQueue,
     sendMessage,
     submitFollowup,

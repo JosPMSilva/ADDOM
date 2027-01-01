@@ -620,11 +620,13 @@ test('executeProviderModelStream streams unphased OpenRouter text then classifie
   })
 
   assert.equal(sent.find((entry) => entry.channel === 'chat:chunk')?.payload.chunk, "I'll inspect the existing site first.")
-  assert.ok(sent.some((entry) => entry.channel === 'chat:chunk' && entry.payload.replaceText === ''))
+  assert.equal(sent.some((entry) => entry.channel === 'chat:chunk' && typeof entry.payload.replaceText === 'string'), false)
+  assert.equal(streamResult.unphasedTextClassified, true)
+  assert.equal(streamResult.commentaryBuffer, "I'll inspect the existing site first.")
   assert.equal(streamResult.text, 'I\'ll inspect the existing site first.')
 })
 
-test('executeProviderModelStream recovers prefixed Kimi progress from a terminal text block', async () => {
+test('executeProviderModelStream keeps a terminal text block whole without retroactive splitting', async () => {
   const sent = []
   const persisted = []
   const userMessage = 'read two files'
@@ -664,23 +666,9 @@ FINAL ACCEPTANCE:
     },
   })
 
-  const textEvents = sent.filter((entry) => entry.channel === 'chat:chunk' && entry.payload.phase)
-  assert.deepEqual(textEvents.map((entry) => entry.payload.phase), [
-    'commentary',
-    'commentary',
-    'final_answer',
-  ])
-  assert.deepEqual(textEvents.slice(0, 2).map((entry) => entry.payload.chunk.trim()), [
-    '**What I will inspect**: README.md for documented npm commands and package.json for the actual scripts defined.',
-    '**Progress update after reading README.md**: The README documents two commands: `npm run check` and `npm run start`. Now reading package.json to compare with actual scripts.',
-  ])
-  assert.equal(textEvents[2]?.payload?.chunk, `FINAL ACCEPTANCE:
-- Documented commands: \`npm run check\`, \`npm run start\`
-- Actual scripts: \`check\`, \`dev\`
-- Mismatch: \`start\` is missing and \`dev\` is undocumented`)
-  assert.equal(streamResult.text, textEvents[2]?.payload?.chunk)
-  assert.equal(streamResult.commentaryBuffer, textEvents.slice(0, 2).map((entry) => entry.payload.chunk.trim()).join('\n\n'))
-  assert.equal(persisted.filter((entry) => entry.kind === 'execution_commentary_chunk').length, 3)
+  assert.equal(sent.filter((entry) => entry.channel === 'chat:chunk').length, 1)
+  assert.equal(streamResult.text, combinedText)
+  assert.equal(persisted.filter((entry) => entry.kind === 'execution_commentary_chunk').length, 0)
 })
 
 test('executeProviderModelStream streams unphased DeepSeek text then classifies a tool round', async () => {
@@ -713,7 +701,9 @@ test('executeProviderModelStream streams unphased DeepSeek text then classifies 
   })
 
   assert.equal(sent.find((entry) => entry.channel === 'chat:chunk')?.payload.chunk, 'I will inspect the file first.')
-  assert.ok(sent.some((entry) => entry.channel === 'chat:chunk' && entry.payload.replaceText === ''))
+  assert.equal(sent.some((entry) => entry.channel === 'chat:chunk' && typeof entry.payload.replaceText === 'string'), false)
+  assert.equal(streamResult.unphasedTextClassified, true)
+  assert.equal(streamResult.commentaryBuffer, 'I will inspect the file first.')
   assert.equal(streamResult.text, 'I will inspect the file first.')
 })
 
@@ -1526,4 +1516,33 @@ test('the answer text is left as the provider gave it unless streamed commentary
   assert.equal(answerTextWithoutStreamedCommentary('Note.Done.', { answerBuffer: 'Done.', commentaryChunkSequence: 0 }), 'Note.Done.')
   assert.equal(answerTextWithoutStreamedCommentary('Note.Done.', { answerBuffer: '', commentaryChunkSequence: 1 }), 'Note.Done.')
   assert.equal(answerTextWithoutStreamedCommentary('Done. Later text', { answerBuffer: 'Done.', commentaryChunkSequence: 1 }), 'Done. Later text')
+})
+
+test('a provider step that is never answered loses its row, after a retry and at the end of the request', async () => {
+  const { createEmptyLiveExecutionState, upsertLiveExecutionActivity } = await import('../../src/renderer/store/chat/live-execution-store.mjs')
+  const { buildOpenAIProviderToolStatusActivity } = await import('../../src/renderer/components/chat/chat-event-bridge-openai.mjs')
+  const { buildProviderToolOutputActivity } = await import('../../src/renderer/components/chat/chat-event-bridge-openai-tool-output.mjs')
+  let state = createEmptyLiveExecutionState()
+  const rows = () => Object.values(state.turnsById.turn.sessionsById).map(row => `${row.id.split(':').at(-1)} ${row.state}`)
+  const send = (channel, payload) => {
+    if (channel === 'chat:provider-tool-status') state = upsertLiveExecutionActivity(state, buildOpenAIProviderToolStatusActivity(payload))
+    if (channel === 'chat:provider-tool-output') state = upsertLiveExecutionActivity(state, buildProviderToolOutputActivity(payload))
+  }
+  const seen = []
+  const start = toolCallId => ({ type: 'tool-input-start', toolName: 'web_search', toolCallId, providerExecuted: true })
+  await executeProviderModelStream({
+    providerId: 'openai', apiKey: 'k', history: [{ role: 'user', content: 'Search' }], options: { model: 'gpt-5.4', tools: {} },
+    activeThreadId: 'thread', activeTurnId: 'turn', tools: {}, round: 1, model: 'gpt-5.4', send, persistTimelineEvent: () => {}, sendNotice: () => {},
+    createStreamWithTools: async (_provider, _key, _history, options) => {
+      options.onProviderToolStatus(start('ws_lost')); seen.push(rows())
+      options.onAttemptRetry(); seen.push(rows())
+      options.onProviderToolStatus(start('ws_done'))
+      options.onProviderToolOutput({ type: 'tool-output-available', toolName: 'web_search', toolCallId: 'ws_done', providerExecuted: true, output: { action: { type: 'search', query: 'q' } } })
+      options.onProviderToolStatus(start('ws_open'))
+      await new Promise(resolve => setTimeout(resolve, 20)); seen.push(rows())
+      return { text: 'Done.', toolCalls: [], reasoning: '', usage: null, stopReason: 'stop' }
+    },
+  })
+  assert.deepEqual(seen, [['ws_lost active'], [], ['ws_done succeeded', 'ws_open active']])
+  assert.deepEqual(rows(), ['ws_done succeeded'])
 })

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { summarizeContext, mergeSections, buildMergePrompt, transcriptRequest, transcriptLines, buildSummaryPrompt, SUMMARY_FORMAT_REMINDER, summaryHasSections } from '../../src/main/chat/continuity/summary-call.mjs'
+import { countContextEnvelope } from '../../src/main/chat/continuity/context-assembly.mjs'
 import { isSummaryRequestRow } from '../../src/common/chat/turn-user-message.mjs'
 import { fixtureSummary } from './context-summary-fixture.mjs'
 
@@ -134,6 +135,26 @@ test('a "too long" rejection resends as text at shrinking targets, then fails', 
   assert.equal(result.status, 'failed')
   assert.equal(result.reason, 'summary_input_exceeds_window')
   assert.equal(sizes.length, 5)
+})
+
+test('a request refused with its output room is sent again whole, with less of it, before it is shortened', async () => {
+  for (const [count, calls] of [[24, 2], [28, 3]]) {
+  const window = 64000, sent = []
+  const long = [envelope[0], ...Array.from({ length: count }, (_, n) => ({ role: n % 2 ? 'assistant' : 'user', content: `Part ${n} ${'words '.repeat(1100)}` }))]
+  const result = await summarizeContext({ ...route, envelope: long, modelLimits: { inputTokens: window },
+    summarizer: async (_p, _k, messages, { maxOutputTokens }) => {
+      // The provider counts the input 5 % above the estimate and adds the output room to it.
+      const input = Math.ceil(countContextEnvelope(messages, {}, { providerId: route.providerId, model: route.model }) * 1.05)
+      sent.push({ maxOutputTokens, content: JSON.stringify(messages) })
+      if (input + maxOutputTokens > window) throw Object.assign(new Error('prompt+output tokens exceeds its context window'), { statusCode: 413 })
+      return reply()
+    } })
+  assert.equal(result.status, 'ready')
+  assert.equal(sent.length, calls)
+  assert.ok(sent[0].maxOutputTokens > 16000)
+  assert.equal(sent[1].content, sent[0].content, 'nothing is left out yet')
+  assert.ok(sent.slice(1).every(call => call.maxOutputTokens === 16000))
+  }
 })
 
 test('the transcript shortens the oldest exchanges first and never omits the newest', () => {

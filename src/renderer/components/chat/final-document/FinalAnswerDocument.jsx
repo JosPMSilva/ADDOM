@@ -135,7 +135,7 @@ export default function FinalAnswerDocument({
           const live = isStreaming && (projection.requiresDocumentContext || block === projection.tail)
           const slot = projection.requiresDocumentContext ? 'document' : block.start
           return (
-            <ChartStreamingContext.Provider key={messageId + ':' + slot} value={live}>
+            <ChartStreamingContext.Provider key={messageId + ':' + slot} value={live ? block.text : ''}>
               <FinalAnswerMarkdownBlock
                 block={block}
                 originalSource={originalSource}

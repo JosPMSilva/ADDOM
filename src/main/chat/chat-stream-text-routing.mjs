@@ -1,5 +1,4 @@
 import { normalizeProviderTextChunk } from '../../common/chat/canonical-turn-engine.mjs'
-import { splitTerminalTextByExactPrefix } from '../../common/chat/terminal-text-ownership.mjs'
 import { isAbortError } from '../utils/abort-error.mjs'
 import { possibleTextToolSuffix, textualToolCallName } from './ollama-text-tool-guard.mjs'
 
@@ -37,14 +36,15 @@ export function createProviderTextChunkRouter({
     const payload = normalizeProviderTextChunk(chunkPayload)
     if (!payload.chunk) return
     const rawChunk = payload.chunk
+    const phase = String(payload.phase || '').trim().toLowerCase()
     // Text from a reconnected attempt starts a new paragraph after the text the failed attempt showed.
-    if (payload.boundaryBefore === true && String(payload.phase || '').trim().toLowerCase() !== 'commentary') {
+    if (payload.boundaryBefore === true && phase !== 'commentary') {
       payload.chunk = appendBoundedStreamText(answerBuffer || unphasedTextBuffer, payload.chunk, true).delta
     }
     if (!payload.phase && Object.keys(tools || {}).length > 0) unphasedTextBuffer += payload.chunk
     const emittedAt = Date.now()
     const sequence = ++textChunkSequence
-    if (String(payload.phase || '').trim().toLowerCase() === 'commentary') {
+    if (phase === 'commentary') {
       const bounded = appendBoundedStreamText(commentaryBuffer, payload.chunk, payload.boundaryBefore === true)
       commentaryBuffer = bounded.content
       const commentaryPhase = reasoningPhases.appendCommentary(bounded.delta)
@@ -55,10 +55,12 @@ export function createProviderTextChunkRouter({
         flushImmediately: payload.boundaryBefore === true,
       })
       payload.chunk = bounded.delta
-      payload.reasoningSegment = commentaryPhase.segment
+      if (commentaryPhase.segment != null) payload.reasoningSegment = commentaryPhase.segment
     } else {
       answerBuffer += payload.chunk
       attemptAnswerBuffer += rawChunk
+      const currentSegment = reasoningPhases?.snapshot?.()?.segment
+      if (currentSegment != null) payload.reasoningSegment = currentSegment
     }
     send('chat:chunk', {
       ...payload, threadId, turnId, round, providerId: String(providerId || ''),
@@ -93,21 +95,35 @@ export function createProviderTextChunkRouter({
     holdUntilSettle = false
     attemptAnswerBuffer = ''
   }
-  // Routes without phased commentary (Anthropic, DeepSeek, Gemini) stream a progress line as plain
-  // text before a tool call. It moves into the execution stream when the call starts, not only when
-  // the whole response (the call's input included) has streamed.
-  const moveUnphasedTextToCommentary = () => {
+  // Routes without phased commentary (Anthropic, DeepSeek, Gemini) stream progress prose as plain
+  // text before a tool call. The unified stream already rendered it in place, so a tool start only
+  // persists that prose as chronological commentary without wiping or re-sending chunks to the UI.
+  const persistUnphasedTextAsCommentary = () => {
     const pending = unphasedTextBuffer.slice(unphasedTextMoved)
     if (!pending.trim()) return
-    replaceAnswer()
-    handle({ chunk: pending, phase: 'commentary', boundaryBefore: true })
+    const bounded = appendBoundedStreamText(commentaryBuffer, pending, commentaryBuffer.length > 0)
+    commentaryBuffer = bounded.content
+    const commentaryPhase = reasoningPhases?.appendCommentary
+      ? reasoningPhases.appendCommentary(bounded.delta)
+      : { currentBuffer: commentaryBuffer, segment: null }
+    commentaryChunkSequence += 1
+    executionChunks?.write?.('execution_commentary_chunk', {
+      content: commentaryPhase.currentBuffer,
+      phase: 'commentary',
+      sequence: commentaryChunkSequence,
+      emittedAt: Date.now(),
+      reasoningSegment: commentaryPhase.segment,
+      flushImmediately: true,
+    })
+    answerBuffer = ''
+    attemptAnswerBuffer = ''
     unphasedTextMoved = unphasedTextBuffer.length
   }
   const toolInputStarted = () => {
     if (guardOllamaText) return
-    moveUnphasedTextToCommentary()
+    persistUnphasedTextAsCommentary()
   }
-  const settle = (streamResult, instructionText = '') => {
+  const settle = (streamResult) => {
     if (guardOllamaText) {
       const streamedText = pendingText.map(chunk => normalizeProviderTextChunk(chunk).chunk).join('')
       const name = textualToolCallName(streamResult.text || streamedText, tools) || textualToolCallName(streamedText, tools)
@@ -122,18 +138,11 @@ export function createProviderTextChunkRouter({
     }
     if (!unphasedTextBuffer) return streamResult
     if (streamResult?.toolCalls?.length > 0) {
-      moveUnphasedTextToCommentary()
+      persistUnphasedTextAsCommentary()
       unphasedTextClassified = true
       return streamResult
     }
-    // A tool started but none came back (an invalid call): what moved stays progress.
-    if (unphasedTextMoved > 0) return streamResult
-    const recovered = splitTerminalTextByExactPrefix({ text: unphasedTextBuffer, instructionText, hasToolContext: true })
-    if (recovered.commentaryParts.length === 0) return streamResult
-    replaceAnswer()
-    recovered.commentaryParts.forEach((chunk, index) => handle({ chunk, phase: 'commentary', boundaryBefore: index > 0 }))
-    handle({ chunk: recovered.finalText, phase: 'final_answer' })
-    return { ...streamResult, text: recovered.finalText }
+    return streamResult
   }
   const preserveInterrupted = (error, abortSignal) => {
     if (guardOllamaText && !checkedText) {
@@ -170,24 +179,4 @@ export function answerTextWithoutStreamedCommentary(text = '', { answerBuffer = 
   const full = String(text || ''), answer = String(attemptAnswerBuffer || answerBuffer || '').trim()
   if (!(commentaryChunkSequence > 0) || !answer || full.trim() === answer || !full.trimEnd().endsWith(answer)) return full
   return answer
-}
-
-export function shouldPreferStreamedCommentary({
-  providerId = '',
-  providerResponseMeta = null,
-  commentaryChunkCount = 0,
-} = {}) {
-  if ((Number(commentaryChunkCount || 0) || 0) <= 0) return false
-  if (String(providerId || '').trim().toLowerCase() === 'anthropic') return true
-  if (
-    String(providerId || '')
-      .trim()
-      .toLowerCase() !== 'openai'
-  )
-    return false
-  const transportMode = String(providerResponseMeta?.transportMode || '')
-    .trim()
-    .toLowerCase()
-  // Both Responses transports stream phased commentary through the progressive writer.
-  return transportMode === 'responses_stream' || transportMode === 'responses_websocket_experimental'
 }

@@ -1,43 +1,46 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
-import TurnUsageDetails from './TurnUsageDetails.jsx'
 import Icon from '../ui/Icon.jsx'
-import { MESSAGE_ACTION_ICON_BUTTON_CLASS } from './chat-message-actions.mjs'
-import { formatExecutionTime } from './execution-time-format.mjs'
+import { ElapsedHeaderLabel } from './LiveTurnTail.jsx'
 import TurnNotices, { NOTICE_ACTION_CLASS } from './TurnNotices.jsx'
 
-function ElapsedHeaderLabel({ active = false, startedAt = 0, completedAt = 0, locale }) {
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    if (!active) return undefined
-    const timer = setInterval(() => setTick((value) => value + 1), 1000)
-    return () => clearInterval(timer)
-  }, [active])
-  const start = Number(startedAt || 0) || 0
-  if (start <= 0) return null
-  const end = active ? Date.now() : Number(completedAt || 0) || start
+/** How many files the turn changed, opening them in Changes. */
+function TurnFilesHint({ t, filesHint = null }) {
+  const fileCount = Number(filesHint?.fileCount || 0) || 0
+  if (fileCount <= 0 || typeof filesHint?.onReveal !== 'function') return null
+  const totalAdded = Number(filesHint.totalAdded || 0) || 0
+  const totalRemoved = Number(filesHint.totalRemoved || 0) || 0
+  const filesUndone = filesHint.undone === true
   return (
-    <span className="chat-typo-exec-header-meta font-mono text-chat-meta">
-      {formatExecutionTime({
-        seconds: Math.max(0, (end - start) / 1000),
-        startedAt: start,
-        locale,
+    <button
+      type="button"
+      data-ui="turn-shell-files-hint"
+      onClick={filesHint.onReveal}
+      className="chat-typo-exec-row-label shrink-0 rounded-md px-1.5 py-0.5 text-text-tertiary outline-none transition-colors hover:bg-surface-panel/70 hover:text-text-secondary"
+      title={t('core:executionStream.header.showChanges', {
+        defaultValue: 'Show changes',
       })}
-    </span>
+      aria-label={t('core:executionStream.header.showChanges', {
+        defaultValue: 'Show changes',
+      })}
+    >
+      <span className="inline-flex items-center gap-1.5">
+        {filesUndone ? (
+          <span className="inline-flex items-center gap-1" data-ui="turn-files-undone">
+            <Icon name="arrow-counter-clockwise" size={11} aria-hidden="true" />
+            {t('core:executionStream.header.undone', { defaultValue: 'Undone' })}
+          </span>
+        ) : null}
+        <span>
+          {t('core:executionStream.header.fileCount', { count: fileCount })}
+        </span>
+        {/* A zero count is left out, as in Changes and Git. */}
+        {totalAdded > 0 ? <span className={filesUndone ? undefined : 'text-success'}>+{totalAdded}</span> : null}
+        {totalRemoved > 0 ? <span className={filesUndone ? undefined : 'text-danger'}>−{totalRemoved}</span> : null}
+      </span>
+    </button>
   )
 }
-
-const ExecutionStreamHeaderDot = React.memo(function ExecutionStreamHeaderDot() {
-  return (
-    <span
-      aria-hidden="true"
-      className="inline-block h-1.5 w-1.5 rounded-full bg-accent-soft opacity-85 motion-safe:animate-pulse motion-safe:[animation-duration:820ms] motion-safe:[animation-timing-function:ease-in-out] motion-reduce:animate-none"
-    />
-  )
-})
-
-// Retry is an icon beside the Continue text, in that text's colour.
-const RETRY_ICON_CLASS = MESSAGE_ACTION_ICON_BUTTON_CLASS.replace('text-text-tertiary', 'text-text-secondary')
 
 const NO_NOTICES = Object.freeze([])
 
@@ -47,12 +50,15 @@ export default function LiveExecutionStreamHeader({
   onToggle,
   panelId,
   isLiveTurn,
+  waitingForUser = false,
   statusLabel,
+  // A row above already moves, so this line's word does not.
+  statusStill = false,
+  showElapsed = true,
   turn,
   onContinue,
   onRetry = null,
   filesHint = null,
-  usageActivities = null,
   canExpand = true,
   collapsedSummary = '',
   failureSummary = '',
@@ -65,17 +71,16 @@ export default function LiveExecutionStreamHeader({
   const { locale } = useRendererTranslation()
   // A settled turn reads as one small line: status, what it did, and its run time.
   const quietLine = quiet
-  const showUsageDetails = !isLiveTurn && Boolean(usageActivities)
   const HeaderElement = canExpand ? 'button' : 'div'
   const fileCount = Number(filesHint?.fileCount || 0) || 0
-  const totalAdded = Number(filesHint?.totalAdded || 0) || 0
-  const totalRemoved = Number(filesHint?.totalRemoved || 0) || 0
-  const showFilesHint = fileCount > 0 && typeof filesHint?.onReveal === 'function'
   const filesUndone = filesHint?.undone === true
   const startedAt = Number(turn?.createdAt || 0) || 0
   const toggleLabel = expanded
     ? t('core:executionStream.header.hide', { defaultValue: 'Hide execution details' })
     : t('core:executionStream.header.show', { defaultValue: 'Show execution details' })
+  const statusToneClass = isLiveTurn && !waitingForUser && !statusStill
+    ? 'addom-shimmer-text-quiet'
+    : 'text-text-tertiary'
 
   const toggle = (
       <HeaderElement
@@ -84,8 +89,8 @@ export default function LiveExecutionStreamHeader({
         data-turn-header-dock-row="execution"
         className={[
           'flex min-w-0 items-center gap-2 rounded-md pl-2 text-left outline-none transition-colors',
-          quietLine ? 'min-h-6 justify-start' : 'min-h-8 flex-1 justify-between',
-          showUsageDetails ? 'pr-1.5' : 'pr-2',
+          quietLine ? 'min-h-7 py-0.5 justify-start' : 'min-h-8 flex-1 justify-between',
+          'pr-2',
           // The hover backdrop is what shows the row opens.
           canExpand || !quietLine ? 'hover:bg-surface-panel hover:text-text-primary' : '',
         ].filter(Boolean).join(' ')}
@@ -93,12 +98,11 @@ export default function LiveExecutionStreamHeader({
         aria-expanded={canExpand ? expanded : undefined}
         aria-controls={panelId}
       >
-        <div className={`flex min-w-0 items-center gap-2${quietLine ? '' : ' flex-1'}`}>
-          {isLiveTurn && <ExecutionStreamHeaderDot />}
+        <div className={`flex min-w-0 items-baseline gap-2${quietLine ? '' : ' flex-1'}`}>
           {/* When a quiet summary is shown beside the status, keep the status intact so overflow clips only the summary. */}
           <span
             title={statusLabel}
-            className={`chat-typo-exec-header-status ${quietLine && !expanded && collapsedSummary ? 'shrink-0 whitespace-nowrap font-normal text-text-secondary' : `min-w-0 shrink truncate ${quietLine ? 'font-normal' : 'font-medium'} text-text-secondary`}`}
+            className={`chat-typo-exec-header-status ${quietLine && !expanded && collapsedSummary ? `shrink-0 whitespace-nowrap font-normal ${statusToneClass}` : `min-w-0 shrink truncate font-normal ${statusToneClass}`}`}
           >
             {statusLabel}
           </span>
@@ -110,7 +114,7 @@ export default function LiveExecutionStreamHeader({
               // Zero basis: the summary takes only the room the status leaves, so a fraction of a pixel never
               // truncates the status. On the settled line the row hugs its text, so the summary keeps its width
               // and absorbs all overflow first.
-              className={`chat-typo-exec-header-meta min-w-0 truncate text-text-tertiary ${quietLine ? 'shrink-[1000]' : 'flex-1 basis-0'}`}
+              className={`chat-typo-exec-row-label min-w-0 truncate text-text-tertiary ${quietLine ? 'shrink-[1000]' : 'flex-1 basis-0'}`}
             >
               {collapsedSummary}
             </span>
@@ -121,65 +125,26 @@ export default function LiveExecutionStreamHeader({
             // The settled line hugs its text, so a share of its width would cut even a short one: there it gives way
             // only once the summary has.
             // After the summary it reads as one more " · " part: the row's gap stands in for the space before the dot.
-            <span className={`chat-typo-exec-header-meta min-w-0 ${quietLine ? 'shrink' : 'max-w-[50%] shrink-0'} truncate text-text-tertiary${!expanded && collapsedSummary ? ' -ml-1' : ''}`}
+            <span className={`chat-typo-exec-row-label min-w-0 ${quietLine ? 'shrink' : 'max-w-[50%] shrink-0'} truncate text-text-tertiary${!expanded && collapsedSummary ? ' -ml-1' : ''}`}
               title={failureSummary} data-ui="execution-failure-summary">
               {!expanded && collapsedSummary ? `· ${failureSummary}` : failureSummary}
             </span>
           )}
-          {/* The dot separates the run time, so it goes when there is no time to show. */}
-          {quietLine && startedAt > 0 && <span aria-hidden="true" data-ui="execution-quiet-separator" className="size-[3px] shrink-0 rounded-full bg-text-muted" />}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        {showElapsed && startedAt > 0 ? (
           <ElapsedHeaderLabel
             active={isLiveTurn}
             startedAt={startedAt}
             completedAt={Number(turn?.completedAt || turn?.updatedAt || 0) || 0}
             locale={locale}
           />
-        </div>
+        ) : null}
         {canExpand && <span className="sr-only">{toggleLabel}</span>}
       </HeaderElement>
   )
-  const actions = (
-    <>
-      {/* A turn with no answer row keeps its details here, outside the toggle so the two never nest. */}
-      {showUsageDetails ? (
-        // Close to the run time, with a clear gap between the row's hover backdrop and this button's.
-        <span className="-ml-1 flex shrink-0" data-ui="turn-header-usage">
-          <TurnUsageDetails activities={usageActivities} icon="info" />
-        </span>
-      ) : null}
-      {showFilesHint ? (
-        <button
-          type="button"
-          data-ui="turn-shell-files-hint"
-          onClick={filesHint.onReveal}
-          className="chat-typo-exec-header-meta shrink-0 rounded-md px-1.5 py-1 text-text-tertiary outline-none transition-colors hover:bg-surface-panel/70 hover:text-text-secondary"
-          title={t('core:executionStream.header.showChanges', {
-            defaultValue: 'Show changes',
-          })}
-          aria-label={t('core:executionStream.header.showChanges', {
-            defaultValue: 'Show changes',
-          })}
-        >
-          <span className="inline-flex items-center gap-1.5">
-            {filesUndone ? (
-              <span className="inline-flex items-center gap-1" data-ui="turn-files-undone">
-                <Icon name="arrow-counter-clockwise" size={11} aria-hidden="true" />
-                {t('core:executionStream.header.undone', { defaultValue: 'Undone' })}
-              </span>
-            ) : null}
-            <span>
-              {t('core:executionStream.header.fileCount', { count: fileCount })}
-            </span>
-            {/* A zero count is left out, as in Changes and Git. */}
-            {totalAdded > 0 ? <span className={filesUndone ? undefined : 'text-success'}>+{totalAdded}</span> : null}
-            {totalRemoved > 0 ? <span className={filesUndone ? undefined : 'text-danger'}>−{totalRemoved}</span> : null}
-          </span>
-        </button>
-      ) : null}
-      {onContinue || onRetry ? (
-        <div className="flex shrink-0 items-center" data-ui="turn-recovery-actions">
+  const actions = <TurnFilesHint t={t} filesHint={filesHint} />
+  const recovery = onContinue || onRetry ? (
+        <div className="flex shrink-0 items-center gap-1.5" data-ui="turn-recovery-actions">
           {onContinue ? (
             <button
               type="button"
@@ -191,19 +156,16 @@ export default function LiveExecutionStreamHeader({
             </button>
           ) : null}
           {onRetry ? (
-            <button type="button" data-ui="turn-retry" onClick={onRetry} className={RETRY_ICON_CLASS}
-              aria-label={t('core:messageActions.retry', { defaultValue: 'Retry' })}
+            <button type="button" data-ui="turn-retry" onClick={onRetry} className={NOTICE_ACTION_CLASS}
               title={t('core:messageActions.retryHint', { defaultValue: 'Run this request again from the start' })}>
-              <Icon name="arrow-clockwise" size={10} />
+              {t('core:messageActions.retry', { defaultValue: 'Retry' })}
             </button>
           ) : null}
         </div>
-      ) : null}
-    </>
-  )
+  ) : null
   const failed = notices.some((notice) => notice.id === 'turn-failure-notice')
   const shownNotices = failed && fileCount > 0 && !filesUndone
     ? [...notices, { id: 'turn-files-kept', tone: 'quiet', text: t('core:executionStream.header.filesKept', { defaultValue: 'The files changed in this turn are kept.' }) }]
     : notices
-  return <TurnNotices notices={shownNotices} lead={toggle} actions={actions} onCompact={onCompact} canSwitchAccount={canSwitchAccount} actionsDisabled={actionsDisabled} />
+  return <TurnNotices notices={shownNotices} lead={toggle} actions={actions} recovery={recovery} onCompact={onCompact} canSwitchAccount={canSwitchAccount} actionsDisabled={actionsDisabled} />
 }

@@ -14,6 +14,17 @@ Tablet, Phone or Fit pane), adds a screenshot to your message or saves it, and o
 
 Keys go to the page while it has focus. Press `F6` to move to the address bar.
 
+## Write Notes On A Page
+
+Show the agent what to change instead of describing where it is:
+
+1. Choose **Annotate the page** in the browser's toolbar, then click an element. The click does not reach the page.
+2. Write what should change and press `Enter`. `Shift+Enter` starts a new line, and `Esc` drops the note.
+3. Add more notes if you like, then send your message, with or without other text.
+
+The notes wait in the message box, where you can open, change or remove each one. The agent gets your words with
+the page address and details of the element. Elements inside a frame from another website cannot be chosen.
+
 ## What The Agent Can Do
 
 - Open pages, read them, click, double-click, right-click, drag, type, press keys, scroll and choose
@@ -33,7 +44,7 @@ Helper agents do not use the browser.
 ## While The Agent Uses A Page
 
 From the agent's first click, typing or scroll, the page glows and says **ADDOM is controlling this
-page**. Your clicks, scrolling and keys do not reach the page, so neither of you undoes the other's
+page**, beside a narrow page or over the top of a wide one. Your clicks, scrolling and keys do not reach the page, so neither of you undoes the other's
 work. The chat, the tabs and the rest of ADDOM work as usual.
 
 The page is yours again when the turn ends. Choose **Stop** in that message to end the turn sooner.
@@ -66,7 +77,7 @@ Pages cannot use your location, camera, microphone or notifications in this brow
 In **Ask**, page actions ask for approval. **Allow for this turn** covers ordinary actions on that
 site until the turn ends; another site asks again. Allowing one field of a form also covers its
 other fields; sending it, passwords and payment cards ask again. Uploads, downloads, JavaScript
-and recording ask separately. A file of your own project, such as an HTML page or a PDF form, is used
+and recording ask separately; scripts on a page served from your own computer can be allowed for the turn. A file of your own project, such as an HTML page or a PDF form, is used
 without asking; saving a copy still asks.
 See [Tools and Approvals](./tools-and-approvals.md#5-use-browser-automation-safely).
 

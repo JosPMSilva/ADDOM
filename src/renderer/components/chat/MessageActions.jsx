@@ -1,5 +1,6 @@
 import React from 'react'
 import { stripCitationMarkers } from '../../../common/chat/citation-markers.mjs'
+import { messageAsWritten } from '../../../common/chat/message-notes.mjs'
 import CopyBlockButton from './CopyBlockButton.jsx'
 import {
   formatMessageTime, formatMessageTimeFull, getMessageSourceText, getMessageTimestamp,
@@ -8,10 +9,11 @@ import {
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import Icon from '../ui/Icon.jsx'
 
-function MessageActions({ message, onEdit, onRetry, canRetry = false, disabled = false, children = null }) {
+function MessageActions({ message, onEdit, onRetry, canRetry = false, disabled = false }) {
   const { t, locale } = useRendererTranslation()
   if (message.status === 'streaming') return null
-  const text = stripCitationMarkers(getMessageSourceText(message))
+  const source = getMessageSourceText(message)
+  const text = message.role === 'user' ? messageAsWritten(source) : stripCitationMarkers(source)
   const at = getMessageTimestamp(message)
   const showRetry = message.role === 'assistant' && message.localPromptBudgetBlock?.kind !== 'local_prompt_budget_block'
     && canRetry && typeof onRetry === 'function'
@@ -64,11 +66,10 @@ function MessageActions({ message, onEdit, onRetry, canRetry = false, disabled =
   ) : null
   // The row mirrors its message: the time sits on the chat's outer edge (left for replies, right
   // for the user's prompts), text actions next to it, and the copy icon on the inner end.
-  const details = children ? <React.Fragment key="details">{children}</React.Fragment> : null
-  const items = isUser ? [copy, edit, details, time] : [time, details, retry, copy]
+  const items = isUser ? [copy, edit, time] : [time, retry, copy]
   return (
     <div
-      className={`mt-1 flex flex-wrap items-center gap-0.5 ${isUser ? '-mr-1.5 justify-end' : '-ml-1.5'}`}
+      className={`flex flex-wrap items-center gap-0.5 ${isUser ? 'mt-1 -mr-1.5 justify-end' : '-ml-1.5'}`}
       data-ui="message-actions"
       data-retry-visible={showRetry ? 'true' : undefined}
     >

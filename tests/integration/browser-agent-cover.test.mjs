@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { agentCoverHtml, agentCoverLook, createAgentCover } from '../../src/main/tools/browser-agent-cover.mjs'
+import { AGENT_COVER_SIDE_WIDTH } from '../../src/common/browser-viewports.mjs'
+import { hasRoomBesideNativePage } from '../../src/renderer/components/chat/browser-preview-native-surface.mjs'
 
 function harness() {
   const views = []
@@ -68,4 +70,20 @@ test('text and colors sent by the panel cannot add markup or styles', () => {
   assert.match(html, /&#60;img src=x&#62;/)
   assert.match(html, /class="note pill"/)
   assert.match(html, /prefers-reduced-motion/)
+})
+
+test('beside a narrow page the message takes the free room and the page keeps its top in view', () => {
+  const h = harness()
+  const look = agentCoverLook({ message: 'Working', stop: 'Stop', beside: true, zoom: 1.5 })
+  h.cover.show({ x: 5, y: 6, width: 390, height: 800 }, look)
+  assert.deepEqual(h.views[0].bounds, { x: 5, y: 6, width: 390 + AGENT_COVER_SIDE_WIDTH * 1.5, height: 800 })
+  assert.match(h.views[0].webContents.loads[0], /class="note side"/)
+  assert.match(h.views[0].webContents.loads[0], new RegExp(`inset:0 ${AGENT_COVER_SIDE_WIDTH}px 0 0`))
+  // The PDF viewer keeps its own bar.
+  h.cover.show({ x: 5, y: 6, width: 390, height: 800 }, look, { pdf: true })
+  assert.equal(h.views[0].bounds.width, 390)
+  assert.match(h.views[0].webContents.loads[1], /class="note bar"/)
+  assert.equal(hasRoomBesideNativePage({ width: 390 }, { width: 390 + AGENT_COVER_SIDE_WIDTH * 2 }), true)
+  assert.equal(hasRoomBesideNativePage({ width: 390 }, { width: 389 + AGENT_COVER_SIDE_WIDTH * 2 }), false)
+  assert.equal(hasRoomBesideNativePage(null, { width: 900 }), false)
 })

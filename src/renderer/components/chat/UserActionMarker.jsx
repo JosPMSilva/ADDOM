@@ -29,8 +29,8 @@ export default function UserActionMarker({ action = '', reviewNotes = [] }) {
     ? t('core:chat.planDirection.change', { defaultValue: 'Change direction' })
     : t(`core:chat.timelineActions.${normalized}`, { defaultValue: ACTION_LABELS[normalized] })
   return (
-    <div data-ui="chat-user-action" className="flex min-w-0 justify-end">
-      <div className="min-w-0 max-w-[58%] select-text break-words rounded-xl rounded-br-sm bg-chat-user-surface px-4 py-3 text-chat-user-text chat-typo-user-body">
+    <div data-ui="chat-user-action" className="flex min-w-0 justify-end pb-7">
+      <div className="min-w-0 max-w-[max(58%,min(100%,22rem))] select-text break-words rounded-xl rounded-br-sm bg-chat-user-surface px-4 py-3 text-chat-user-text chat-typo-user-body">
         {answered ? null : <div>{label}</div>}
         {/* The comments the revision was asked to address, so they stay readable after the plan changes. */}
         {notes.length > 0 ? (

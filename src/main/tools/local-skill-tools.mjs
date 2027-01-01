@@ -40,8 +40,8 @@ export function resolveInstalledSkillsDir(options = {}) {
 }
 
 // The SKILL.md skills a turn lists and may read, with the installed folder as the last root.
-export function discoverTurnSkills({ projectFolder = '' } = {}) {
-  return discoverSkills({ projectFolder, installedSkillsDir: resolveInstalledSkillsDir() })
+export function discoverTurnSkills(options = {}) {
+  return discoverSkills({ ...options, installedSkillsDir: resolveInstalledSkillsDir() })
 }
 
 function ensureOpenAILocalSkillCodexHome(options = {}) {

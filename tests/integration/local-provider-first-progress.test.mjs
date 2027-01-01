@@ -240,9 +240,9 @@ test('request retry does not renew the original overall deadline', async t => {
   // A transient transport failure can retry, using the same deadline.
   request.fail(Object.assign(new Error('Connection reset'), { code: 'ECONNRESET' }))
   await request.advance(0)
-  await request.advance(2_000)
+  await request.advance(5_000)
   assert.equal(request.calls(), 2)
-  await request.advance(68_000)
+  await request.advance(65_000)
   assert.equal(request.outcome()?.error?.name, 'TimeoutError')
   assert.notEqual(request.outcome()?.error?.streamStale, true)
   assert.equal(request.calls(), 2)

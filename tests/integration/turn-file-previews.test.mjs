@@ -150,6 +150,16 @@ test('PDF artifacts survive normalization without an image preview', () => {
   assert.deepEqual(normalizeGeneratedArtifacts([{ attachmentId: 'att-img', mediaType: 'image/png', previewUrl: '' }]), [])
 })
 
+test('a generated picture that was also saved into the project is listed once', () => {
+  const image = (id, extra) => ({ attachmentId: id, mediaType: 'image/png', fileName: 'generated-image.png', previewUrl: `addom-attachment://attachment/${id}`, ...extra })
+  const contentHash = 'a'.repeat(64)
+  const saved = { contentHash, source: 'produced', relativePath: 'garden/sprites.png' }
+  const artifacts = normalizeGeneratedArtifacts([image('one'), image('two'), image('one', saved), image('copy', saved)])
+  assert.deepEqual(artifacts.map((artifact) => artifact.attachmentId), ['one', 'two'])
+  assert.equal(artifacts[0].source, undefined)
+  assert.ok(artifacts[0].references.includes('garden/sprites.png'))
+})
+
 test('successful file outputs appear beneath the reply without needing a mention in its text', async () => {
   const { stageFile } = fakeStage()
   fs.writeFileSync(path.join(projectRoot, 'walkthrough.webm'), Buffer.from('test video'))

@@ -1,7 +1,5 @@
 import * as electron from 'electron'
-import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { handleVersioned, onVersioned, sendVersioned } from '../ipc/ipc-versioning.mjs'
 import { createBrowserPreviewManager } from '../tools/browser-preview.mjs'
@@ -24,7 +22,8 @@ import { MAX_BROWSER_TABS, TABS_NOT_SAVED } from '../tools/browser-tool-tabs.mjs
 import { runBrowserContextEffect } from '../tools/browser-context-host.mjs'
 import { classifyUrl, refreshSessionTarget, withSessionNavigationPolicy } from '../tools/browser-tool-policy.mjs'
 import { classifyPathAccess } from '../tools/path-guards.mjs'
-import { MAX_MOCKUP_CHARS } from '../../common/chat/mockup-spec.mjs'
+import { writeMockupPage } from '../chat/mockup-images.mjs'
+import { MAX_MOCKUP_DOCUMENT_CHARS } from '../../common/chat/mockup-spec.mjs'
 import { BROWSER_PAGE_EXTENSIONS } from '../utils/shell-open-guards.mjs'
 
 function plain(value) {
@@ -41,7 +40,7 @@ const INPUT_TYPES = new Set(['mouse-move', 'mouse-down', 'mouse-up', 'wheel', 'k
 
 function validatePayload(payload = {}) {
   if (typeof payload.threadId !== 'string' || !payload.threadId.trim() || payload.threadId.length > 256) return false
-  for (const [key, limit] of [['url', 4096], ['projectRoot', 4096], ['filePath', 4096], ['preset', 32], ['action', 16], ['mode', 16], ['contextId', 64], ['text', 10000]]) {
+  for (const [key, limit] of [['url', 4096], ['projectRoot', 4096], ['filePath', 4096], ['preset', 32], ['action', 16], ['mode', 16], ['contextId', 64], ['ref', 128], ['text', 10000]]) {
     if (payload[key] !== undefined && (typeof payload[key] !== 'string' || payload[key].length > limit)) return false
   }
   const input = payload.event
@@ -198,16 +197,11 @@ export function registerBrowserPreviewHandlers({ ipcMain, getMainWindow = () => 
     if (!filePath) return manager.stateFor(payload.threadId)
     return await manager.openLocalFile({ threadId: payload.threadId, ...browserFileGrantRoot(projectRoot, filePath) })
   })
-  // A mockup from a reply, opened as a page of its own. It is written outside the project, under its
-  // content's hash, and the browser may read that one file only.
+  // A mockup from a reply, opened as a page of its own: the browser may read that mockup's folder only.
   invoke('browser-preview:open-mockup', async (payload) => {
     const html = String(payload.html || '')
-    if (!html || html.length > MAX_MOCKUP_CHARS + 4096) throw new Error('browser_file_not_allowed')
-    const root = path.join(os.tmpdir(), 'addom-mockups')
-    const relPath = `${createHash('sha256').update(html).digest('hex').slice(0, 24)}.html`
-    await fs.mkdir(root, { recursive: true })
-    await fs.writeFile(path.join(root, relPath), html)
-    return await manager.openLocalFile({ threadId: payload.threadId, root, relPath, single: true })
+    if (!html || html.length > MAX_MOCKUP_DOCUMENT_CHARS) throw new Error('browser_file_not_allowed')
+    return await manager.openLocalFile({ threadId: payload.threadId, ...await writeMockupPage(html) })
   })
   // The shown page as a picture for the thread's message box.
   invoke('browser-preview:capture', async (payload) => {
@@ -237,6 +231,20 @@ export function registerBrowserPreviewHandlers({ ipcMain, getMainWindow = () => 
       if (allowed(event, value)) manager[method](value)
     })
   }
+  // Notes on the page's elements: choose one, outline one, or bring one back into view.
+  invoke('browser-preview:annotate', async (payload) => {
+    const session = getBrowserToolSession({ threadId: payload.threadId })
+    const annotator = session?.agentControl ? null : session?.native?.annotator
+    if (payload.action === 'start') return { on: await annotator?.start() === true }
+    if (payload.action === 'outline') return { on: await annotator?.outline(payload.ref) === true }
+    if (payload.action === 'locate') return { box: await annotator?.locate(payload.ref) || null }
+    await session?.native?.annotator?.stop()
+    return { on: false }
+  })
+  browserToolSessionEvents.on('annotation', ({ key, annotation } = {}) => {
+    const contents = getMainWindow()?.webContents
+    if (contents && !contents.isDestroyed?.()) sendVersioned(contents, 'browser-preview:annotation', { threadId: key, ...annotation })
+  })
   onVersioned(ipcMain, 'browser-preview:control', (event, payload) => {
     const value = plain(payload)
     if (allowed(event, value)) manager.setControl({ threadId: value.threadId, look: value.look ? plain(value.look) : null })

@@ -1,6 +1,7 @@
 import React from 'react'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import {
+  COMPOSER_MENU_GROUP_LABEL,
   COMPOSER_MENU_LABEL,
   COMPOSER_MENU_LIST,
   COMPOSER_MENU_META,
@@ -57,16 +58,19 @@ function SlashCommandMenu({
               const selected = index === selectedIndex
               const optionId = `${listId}-option-${item.id}`
               const detailId = `${optionId}-details`
-              const detailText = item.workflowId
+              const detailText = item.workflowId || item.skill
                 ? item.description
                 : [t(`core:slashCommands.descriptions.${item.id}`, { defaultValue: item.description }), item.example].filter(Boolean).join(' ')
               // A workflow row names its command id and size where a command says what it does.
               const meta = item.workflowId
                 ? `${item.workflowId} · ${t('core:slashCommands.pipelineSteps', { total: item.stepCount })}`
-                : t(`core:slashCommands.descriptions.${item.id}`, { defaultValue: item.description })
+                : item.skill ? item.description : t(`core:slashCommands.descriptions.${item.id}`, { defaultValue: item.description })
               return (
+                <React.Fragment key={item.id}>
+                {item.skill && !items[index - 1]?.skill ? (
+                  <p role="presentation" className={COMPOSER_MENU_GROUP_LABEL}>{t('core:slashCommands.skills')}</p>
+                ) : null}
                 <button
-                  key={item.id}
                   id={optionId}
                   type="button"
                   role="option"
@@ -78,21 +82,23 @@ function SlashCommandMenu({
                   title={detailText || item.label}
                   data-slash-item-index={index}
                   data-ui="chat-composer-slash-menu-item"
-                  onMouseEnter={() => onHighlight(index)}
+                  // Only a moving mouse picks a row; one resting where the menu opens does not.
+                  onMouseMove={() => { if (!selected) onHighlight(index) }}
                   onMouseDown={(event) => {
                     event.preventDefault()
                   }}
                   onClick={() => onSelect(item)}
-                  className={composerMenuOptionClass(selected)}
+                  className={composerMenuOptionClass(selected, { hover: false })}
                 >
                   <div className={COMPOSER_MENU_ROW}>
-                    <span className={item.workflowId ? COMPOSER_MENU_LABEL : 'w-28 shrink-0 truncate text-xs font-medium'}>{item.label}</span>
+                    <span className={item.workflowId ? COMPOSER_MENU_LABEL : `${item.skill ? 'w-52' : 'w-28'} shrink-0 truncate text-xs font-medium`}>{item.label}</span>
                     <span className={item.workflowId ? COMPOSER_MENU_META : 'min-w-0 flex-1 truncate text-[11px] text-text-tertiary'}>{meta}</span>
                   </div>
                   {detailText ? (
                     <span id={detailId} className="sr-only">{detailText}</span>
                   ) : null}
                 </button>
+                </React.Fragment>
               )
             })}
           </div>

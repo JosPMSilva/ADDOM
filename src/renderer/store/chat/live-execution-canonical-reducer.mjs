@@ -6,7 +6,6 @@ import {
 } from '../../../common/chat/tool-identity.mjs'
 import { turnList, turnMap } from './live-execution-draft.mjs'
 import { appendReasoningChunk, mergeReasoningChunks } from './live-execution-store-reasoning.mjs'
-import { stripLeakedAssistantAnswerFromExecutionDetail } from './execution-answer-leak.mjs'
 import {
   clearPendingReasoningSegmentBump,
   maybeApplyPendingReasoningSegmentBump,
@@ -216,7 +215,8 @@ function ensureSession(turn, event) {
   // kind is the generic "tool". A later event that names the tool sets the real kind. A web search
   // turns out to have opened a page only in its result.
   if (event.toolKind && (!session.toolKind || (session.toolKind === 'tool' && event.toolKind !== 'tool')
-    || (session.toolKind === 'web_search' && event.toolKind === 'web'))) {
+    || (session.toolKind === 'web_search' && event.toolKind === 'web')
+    || (session.toolKind === 'automation_read' && event.toolKind === 'automation_change'))) {
     session.toolKind = event.toolKind
   }
   if (event.toolName) session.toolName = event.toolName
@@ -323,6 +323,13 @@ function reduceToolEvent(turn, event, identity) {
   }
 }
 
+function dropActiveSession(turn, sessionId) {
+  if (!['queued', 'active'].includes(turn.sessionsById[sessionId]?.state)) return
+  turn.sessionsById = turnMap(turn.sessionsById)
+  delete turn.sessionsById[sessionId]
+  turn.itemOrder = turn.itemOrder.filter((itemId) => itemId !== `tool:${sessionId}`)
+}
+
 function reduceReasoningEvent(turn, event) {
   const role = event.reasoningRole || 'commentary'
   maybeApplyPendingReasoningSegmentBump(turn, { emittedAt: event.emittedAt })
@@ -340,7 +347,7 @@ function reduceReasoningEvent(turn, event) {
     role !== 'stage'
     && segment > 0
     && String(resolvedMessageId).startsWith('execution_commentary:')
-    && !/:segment:\d+$/.test(String(resolvedMessageId))
+    && !/:segment:\d+(?::final)?$/.test(String(resolvedMessageId))
   )
     ? `${resolvedMessageId}:segment:${segment}`
     : resolvedMessageId
@@ -351,11 +358,13 @@ function reduceReasoningEvent(turn, event) {
   const detail = isStage
     ? event.detail
     : appendReasoningChunk(mergeReasoningChunks([String(existing?.detail || '')]), event.detail)
+  const phase = event.reasoningPhase || existing?.phase || ''
   turn.reasoningById = turnMap(turn.reasoningById)
   turn.reasoningById[messageId] = {
     id: messageId,
     role,
     detail,
+    ...(phase ? { phase } : {}),
     ...(isStage ? {} : { chunks: [detail] }),
     createdAt: Number(existing?.createdAt || event.emittedAt) || event.emittedAt,
     updatedAt: event.emittedAt,
@@ -441,6 +450,8 @@ export function reduceCanonicalExecutionEvent(state = { turnsById: {}, turnOrder
     reduceCompactionEvent(turn, event)
   } else if (['tool_started', 'tool_output', 'tool_result'].includes(event.kind)) {
     reduceToolEvent(turn, event, identity)
+  } else if (event.kind === 'tool_dropped') {
+    dropActiveSession(turn, event.sessionId)
   } else if (event.kind === 'reasoning_chunk') {
     reduceReasoningEvent(turn, event)
   } else if (event.kind === 'diagnostic') {
@@ -527,54 +538,121 @@ function normalizeComparableExecutionText(value = '') {
     .toLowerCase()
 }
 
-export function pruneDuplicatedExecutionCommentaryFromCanonicalState(
+// A search the provider runs itself splits one reply: the words before it already stand in the turn, and
+// the final text repeats them in front of the answer. Returns the final text without them.
+function finalTextAfterEarlierText(finalText = '', turn = {}, trailing = {}) {
+  const solid = (value) => String(value || '').replace(/\s+/g, '')
+  const final = solid(finalText)
+  const tail = solid(trailing.detail)
+  if (!tail || final === tail) return finalText
+  let earlier = ''
+  let covered = 0
+  for (const itemId of turn.itemOrder.slice(0, -1).reverse()) {
+    const entry = itemId.startsWith('reasoning:') ? turn.reasoningById?.[itemId.slice('reasoning:'.length)] : null
+    if (String(entry?.role || '').trim().toLowerCase() !== 'commentary') continue
+    earlier = solid(entry.detail) + earlier
+    if (final.startsWith(earlier + tail)) covered = earlier.length
+  }
+  let index = 0
+  for (let seen = 0; seen < covered; index += 1) if (/\S/.test(finalText[index])) seen += 1
+  return finalText.slice(index).trimStart() || finalText
+}
+
+export function reconcileFinalAssistantTextInCanonicalState(
   state = { turnsById: {}, turnOrder: [] },
-  { turnId = '', assistantText = '' } = {},
+  {
+    turnId = '',
+    finalText = '',
+    matchOnlyIfEqual = false,
+    discardTrailing = false,
+    markCompleted = false,
+    completedAt = 0,
+  } = {},
 ) {
   const normalizedTurnId = String(turnId || '').trim()
-  const normalizedAssistant = normalizeComparableExecutionText(assistantText)
-  if (!normalizedTurnId || !normalizedAssistant) return state
+  if (!normalizedTurnId) return state
   const currentTurn = state?.turnsById?.[normalizedTurnId]
-  if (!currentTurn?.reasoningById) return state
+  if (!currentTurn) return state
+  const order = Array.isArray(currentTurn?.itemOrder) ? currentTurn.itemOrder : []
+  const lastItemId = order.length > 0 ? order[order.length - 1] : ''
+  const messageId = lastItemId.startsWith('reasoning:') ? lastItemId.slice('reasoning:'.length) : ''
+  const existing = messageId ? currentTurn?.reasoningById?.[messageId] : null
+  const isTrailingCommentary = Boolean(existing && String(existing.role || '').trim().toLowerCase() === 'commentary')
 
-  const turn = cloneTurn(currentTurn, { turnId: normalizedTurnId, emittedAt: Date.now() })
-  let changed = false
-  let clonedReasoning = false
-  for (const [messageId, reasoning] of Object.entries(turn.reasoningById)) {
-    // A thought may quote the answer it is about to give; it is the model's reasoning, never the answer.
-    if (String(reasoning?.role || '').trim().toLowerCase() === 'reasoning') continue
-    const isCommentary = String(messageId || '').startsWith('execution_commentary:')
-    const detail = String(reasoning?.detail || '')
-    const normalizedDetail = normalizeComparableExecutionText(detail)
-    if (!normalizedDetail) continue
+  const shouldMarkTurnDone = (
+    markCompleted === true
+    && !discardTrailing
+    && currentTurn.finalEnding !== true
+    && String(currentTurn.status || '').trim().toLowerCase() === 'active'
+  )
 
-    const stripped = stripLeakedAssistantAnswerFromExecutionDetail(detail, assistantText)
-    if (stripped === detail) {
-      if (!isCommentary) continue
-      if (normalizedDetail !== normalizedAssistant && !normalizedAssistant.includes(normalizedDetail)) continue
-      if (!clonedReasoning) { turn.reasoningById = turnMap(turn.reasoningById); clonedReasoning = true }
-      delete turn.reasoningById[messageId]
-      turn.itemOrder = turn.itemOrder.filter((itemId) => itemId !== `reasoning:${messageId}`)
-      changed = true
-      continue
+  if (discardTrailing) {
+    if (!isTrailingCommentary) return state
+    const turn = cloneTurn(currentTurn, { turnId: normalizedTurnId, emittedAt: Date.now() })
+    turn.reasoningById = turnMap(turn.reasoningById)
+    delete turn.reasoningById[messageId]
+    turn.itemOrder = order.filter((itemId) => itemId !== lastItemId)
+    return {
+      ...state,
+      turnsById: {
+        ...(state?.turnsById || {}),
+        [normalizedTurnId]: turn,
+      },
     }
-
-    if (!String(stripped || '').trim()) {
-      if (!clonedReasoning) { turn.reasoningById = turnMap(turn.reasoningById); clonedReasoning = true }
-      delete turn.reasoningById[messageId]
-      turn.itemOrder = turn.itemOrder.filter((itemId) => itemId !== `reasoning:${messageId}`)
-      changed = true
-      continue
-    }
-
-    if (!clonedReasoning) { turn.reasoningById = turnMap(turn.reasoningById); clonedReasoning = true }
-    turn.reasoningById[messageId] = {
-      ...reasoning,
-      detail: stripped,
-    }
-    changed = true
   }
-  if (!changed) return state
+
+  const normalizedFinal = isTrailingCommentary
+    ? finalTextAfterEarlierText(String(finalText ?? ''), currentTurn, existing)
+    : String(finalText ?? '')
+  const isExplicitFinal = Boolean(
+    isTrailingCommentary
+    && (existing.phase === 'final_answer' || /:final$/.test(messageId)),
+  )
+  const comparableEqual = isTrailingCommentary && normalizedFinal.trim()
+    ? normalizeComparableExecutionText(existing.detail) === normalizeComparableExecutionText(normalizedFinal)
+    : false
+  const shouldReconcileTrailing = Boolean(
+    isTrailingCommentary
+    && normalizedFinal.trim()
+    && (matchOnlyIfEqual
+      ? comparableEqual
+      : (isExplicitFinal || existing.state !== 'done' || comparableEqual)),
+  )
+
+  if (!shouldReconcileTrailing && !shouldMarkTurnDone) return state
+
+  const resolvedCompletedAt = Number(completedAt || 0) || Date.now()
+  const turn = cloneTurn(currentTurn, { turnId: normalizedTurnId, emittedAt: resolvedCompletedAt })
+  if (shouldMarkTurnDone) {
+    // Mark settled atomically with chat:done without locking finalEnding so the following
+    // chat:turn_state('completed') event can still record the authoritative terminal timestamp.
+    turn.status = 'done'
+    turn.terminalState = turn.terminalState || 'succeeded'
+    if (!Number(turn.completedAt || 0)) turn.completedAt = resolvedCompletedAt
+  }
+  if (shouldReconcileTrailing || shouldMarkTurnDone) {
+    let reasoningCloned = false
+    if (shouldMarkTurnDone) {
+      for (const [entryId, entry] of Object.entries(turn.reasoningById || {})) {
+        if (!entry || entry.state === 'done') continue
+        if (!reasoningCloned) {
+          turn.reasoningById = turnMap(turn.reasoningById)
+          reasoningCloned = true
+        }
+        turn.reasoningById[entryId] = { ...entry, state: 'done' }
+      }
+    }
+    if (shouldReconcileTrailing) {
+      if (!reasoningCloned) turn.reasoningById = turnMap(turn.reasoningById)
+      turn.reasoningById[messageId] = {
+        ...existing,
+        detail: normalizedFinal,
+        chunks: [normalizedFinal],
+        state: 'done',
+        isTerminalAnswer: true,
+      }
+    }
+  }
   return {
     ...state,
     turnsById: {

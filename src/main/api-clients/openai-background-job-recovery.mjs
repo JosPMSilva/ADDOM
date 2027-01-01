@@ -136,6 +136,22 @@ export function finalizeRecoveredOpenAIBackgroundJobSuccess({
     return next
   }
 
+  const closeJob = () => finalizeOpenAIBackgroundJob(persisted.id, {
+    status: normalizeId(payload?.providerResponseMeta?.status || 'completed'),
+    conversationId: normalizeId(payload?.providerResponseMeta?.conversationId || persisted.conversationId),
+    remoteResponseId: normalizeId(payload?.providerResponseMeta?.responseId || persisted.remoteResponseId),
+    completionEventPersisted: true,
+    errorCode: '',
+    errorMessage: '',
+    resultSummary: {
+      ...(persisted.resultSummary && typeof persisted.resultSummary === 'object' ? persisted.resultSummary : {}),
+      stopReason: normalizeId(payload?.stopReason),
+      usage: payload?.usage || null,
+    },
+  })
+  // The turn saved its answer, reasoning and usage, and the app closed before the job was marked done.
+  if (delivery.turnAnswerSaved) return closeJob()
+
   upsertOpenAIThreadState({
     threadId: persisted.threadId,
     projectId: persisted.projectId,
@@ -247,19 +263,7 @@ export function finalizeRecoveredOpenAIBackgroundJobSuccess({
     // Best-effort only.
   }
 
-  const next = finalizeOpenAIBackgroundJob(persisted.id, {
-    status: normalizeId(payload?.providerResponseMeta?.status || 'completed'),
-    conversationId: normalizeId(payload?.providerResponseMeta?.conversationId || persisted.conversationId),
-    remoteResponseId: normalizeId(payload?.providerResponseMeta?.responseId || persisted.remoteResponseId),
-    completionEventPersisted: true,
-    errorCode: '',
-    errorMessage: '',
-    resultSummary: {
-      ...(persisted.resultSummary && typeof persisted.resultSummary === 'object' ? persisted.resultSummary : {}),
-      stopReason: normalizeId(payload?.stopReason),
-      usage: payload?.usage || null,
-    },
-  })
+  const next = closeJob()
 
   emitBackgroundEvent(broadcast, 'chat:openai-continuity-status', {
     ...continuityStatusPayload,

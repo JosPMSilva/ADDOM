@@ -1,35 +1,3 @@
-import { formatNumber } from '../../i18n/formatters.mjs'
-import { openAIWindowTokens } from '../../../common/api-clients/openai-input-cap.mjs'
-
-const isPlanRoute = (provider) => provider?.id === 'openai' && provider?.authMethod === 'chatgpt_plan'
-
-function contextWindowFor(option, provider) {
-  // OpenAI's input cap for the model and route holds the window below the model's own (openai-input-cap.mjs).
-  // A model without a known window shows none; the cap is a ceiling, not the model's window.
-  if (provider?.id === 'openai' && Number(option?.contextWindowTokens) > 0) {
-    return Math.min(Number(option.contextWindowTokens), openAIWindowTokens(String(option?.id || ''), option?.maxOutputTokens, provider?.authMethod))
-  }
-  return option?.contextWindowTokens
-}
-
-export function modelSelectorDetails(option, provider, t) {
-  const details = []
-  const context = contextWindowFor(option, provider)
-  if (Number.isFinite(context) && context > 0) {
-    details.push(t('core:chat.providerSelector.contextTokens', { count: context, formattedCount: formatNumber(context) }))
-  }
-  if (isPlanRoute(provider)) {
-    details.push(t('core:chat.providerSelector.planIncluded'))
-  } else {
-    const input = option?.pricing?.inputUsdPer1M
-    const output = option?.pricing?.outputUsdPer1M
-    details.push(Number.isFinite(input) && input >= 0 && Number.isFinite(output) && output >= 0
-      ? t('core:chat.providerSelector.catalogRates', { input, output })
-      : t('core:chat.providerSelector.ratesUnknown'))
-  }
-  return details.join(' · ')
-}
-
 // Model names that repeat their provider's family, shown beside the provider already.
 const PROVIDER_MODEL_FAMILY_PREFIX = Object.freeze({ anthropic: 'Claude ' })
 

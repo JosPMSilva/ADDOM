@@ -28,8 +28,6 @@ import {
   resolveMarkdownTableClassName,
 } from './message-bubble-render-utils.mjs'
 
-const EXECUTION_FILE_REFERENCE_CANDIDATE_RE = /\.[A-Za-z0-9._-]+(?:#L\d+|:\d+)?/
-const EXECUTION_FILE_REFERENCE_TOKEN_RE = /^(?!\/)(?!\/\/)(?![A-Za-z]:[\\/])(?!https?:\/\/)(?!file:\/\/)(?:[A-Za-z0-9_@()+.-]+[\\/])*[A-Za-z0-9_@()+.-]+\.[A-Za-z0-9._-]+(?:#L\d+(?:-L?\d+)?|:\d+(?::\d+)?(?:[-–]\d+)?(?:,\d+(?:[-–]\d+)?)*)?$/i
 const FILE_REFERENCE_BLOCK_CLASS_NAME = 'my-2 break-all rounded-lg border border-surface-border bg-surface-panel-alt px-3 py-2 font-mono text-xs text-info-soft'
 
 // eslint-disable-next-line react-refresh/only-export-components -- private to this helper module, which exports no component; an edit reaches its importers, which hot-swap
@@ -210,48 +208,6 @@ function renderFileReferenceBlock({ key, filePath = '', label = '' } = {}) {
       {displayLabel}
     </ProjectFileReferenceLink>
   )
-}
-
-function tokenizeExecutionPlainText(text = '') {
-  return String(text ?? '').match(/\s+|[^\s]+/g) || []
-}
-
-function isExecutionFileReferenceToken(token = '') {
-  const value = String(token || '').trim()
-  if (!value) return false
-  return EXECUTION_FILE_REFERENCE_TOKEN_RE.test(value)
-}
-
-export function buildExecutionFileReferenceRenderState(text = '', {
-  keyPrefix = 'execution-file-ref',
-  className = '',
-} = {}) {
-  const source = String(text ?? '')
-  if (!source || !EXECUTION_FILE_REFERENCE_CANDIDATE_RE.test(source)) {
-    return { content: source, hasFileReferences: false }
-  }
-
-  const tokens = tokenizeExecutionPlainText(source)
-  let hasFileReferences = false
-  const content = tokens.map((token, index) => {
-    if (!token || /^\s+$/.test(token) || !isExecutionFileReferenceToken(token)) return token
-    hasFileReferences = true
-    return (
-      <ProjectFileReferenceLink
-        key={`${keyPrefix}:${index}:${token}`}
-        label={token}
-        className={className}
-        title={token}
-        fallbackTag="span"
-      >
-        {token}
-      </ProjectFileReferenceLink>
-    )
-  })
-
-  return hasFileReferences
-    ? { content, hasFileReferences: true }
-    : { content: source, hasFileReferences: false }
 }
 
 const CHAT_MARKDOWN_COMPONENT_MODE_DEFAULTS = {

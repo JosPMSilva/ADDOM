@@ -49,8 +49,8 @@ test('agent turns render named collaboration counts and elapsed time from unorde
     group: { turn: { id: 'agent-collaboration-turn', status: 'completed' }, executionItems, messages: [] },
   }))
   // A follow-up is a message to an agent that already exists, not a new agent.
-  assert.match(html, /Started an agent · Sent 2 messages to agents/)
-  assert.match(html, />9s</)
+  assert.match(html, /Started an agent, sent 2 messages to agents/)
+  assert.match(html, />Worked for 9s</)
   assert.doesNotMatch(html, /Ran tool|Ran agent|agent_internal_id/)
 })
 
@@ -76,7 +76,7 @@ test('a task from the assistant or a parent agent reads as a labelled brief, nev
   assert.doesNotMatch(fromUser, /agent-authored-brief/)
 })
 
-test('the agent header keeps route and usage on one quiet line, usage behind the details trigger', async () => {
+test('without a composer the agent view names its route on one quiet line, usage behind the details trigger', async () => {
   const { default: View } = await ssrLoadRendererModule('/components/agents/AgentConversationView.jsx')
   const node = { id: 'node_1', status: 'completed', providerId: 'openai', modelId: 'gpt-test', roleLabel: 'Scout',
     exclusiveUsage: { totalTokens: 39929, inputTokens: 39070, outputTokens: 859, cachedInputTokens: 38144, costBasis: 'included_in_plan' } }
@@ -85,10 +85,22 @@ test('the agent header keeps route and usage on one quiet line, usage behind the
     durableConversation: { turns: [], messages: [] },
   } }))
   assert.match(html, /data-ui="agent-conversation-route"/)
-  assert.match(html, /data-ui="turn-usage-details"/)
-  assert.match(html, />Usage</)
-  // The token breakdown waits in the closed details panel, out of the reading flow.
-  assert.match(html, /<div hidden="">[\s\S]*39,929/)
+  assert.match(html, /data-ui="agent-usage-details"/)
+  assert.match(html, /aria-label="Usage"/)
+  // The short form waits in the closed details panel: total and cache, and no cost line when the plan covers it.
+  const details = html.split('<div hidden="">')[1]
+  assert.match(details, /data-ui="agent-spend"[\s\S]*39\.9k[\s\S]*>96%</)
+  assert.doesNotMatch(details, /<details/)
+})
+
+test('the composer line names the route once and holds what the agent used and may do with files', async () => {
+  const { default: Composer } = await ssrLoadRendererModule('/components/agents/AgentConversationComposer.jsx')
+  const { default: Details } = await ssrLoadRendererModule('/components/chat/TurnUsageDetails.jsx')
+  const html = renderToStaticMarkup(React.createElement(Composer, {
+    route: { providerId: 'openai', providerLabel: 'OpenAI', modelLabel: 'GPT-6 Luna', label: 'OpenAI · GPT-6 Luna' },
+    usageDetails: React.createElement(Details, { note: 'Changes are kept as proposals.' }),
+  }))
+  assert.match(html.split('agent-conversation-composer-status-line')[1], /GPT-6 Luna.*aria-label="Usage".*Changes are kept as proposals\./)
 })
 
 test("an agent turn's header names the files it read, not only the reply it sent", async () => {
@@ -106,8 +118,8 @@ test("an agent turn's header names the files it read, not only the reply it sent
   const html = renderToStaticMarkup(React.createElement(AgentConversationTurn, {
     group: { turn: { id: 'agent-read-turn', status: 'completed' }, executionItems, messages: [] },
   }))
-  // Same order as the chat's header: the order the actions first ran.
-  assert.match(html, /Read 1 file · Sent a message to an agent/)
+  // Inline group names the read file and the message in the order the actions ran.
+  assert.match(html, /Read package\.json, sent a message to an agent/)
 })
 
 test("a failed agent's own view says why, as the chat's status row does", async () => {
@@ -140,9 +152,6 @@ test('an agent turn surfaces live running compaction and settled compacted conte
   const { initializeRendererI18n } = await ssrLoadRendererModule('/i18n/init.mjs')
   await initializeRendererI18n({ uiLocale: 'en' })
   const startedAt = Date.UTC(2026, 9, 18)
-  // The settled turn starts collapsed and mounts its rows when opened, as a user opens it.
-  const { rememberDisclosure } = await ssrLoadRendererModule('/components/chat/timeline-disclosure-memory.mjs')
-  rememberDisclosure('execution-stream:agent-compact-done', true)
 
   const runningHtml = renderToStaticMarkup(React.createElement(AgentConversationTurn, {
     threadId: 'thread_1',
@@ -154,8 +163,7 @@ test('an agent turn surfaces live running compaction and settled compacted conte
       ],
     },
   }))
-  assert.match(runningHtml, /data-ui="execution-compaction-running"/)
-  assert.match(runningHtml, /Compacting context/)
+  assert.equal(runningHtml.match(/>Compacting context</g)?.length, 1)
 
   const settledHtml = renderToStaticMarkup(React.createElement(AgentConversationTurn, {
     threadId: 'thread_1',
@@ -187,7 +195,7 @@ test('an agent turn surfaces live running compaction and settled compacted conte
   }))
   assert.match(settledHtml, /data-ui="compaction-notice"/)
   assert.match(settledHtml, /Context compacted/)
-  assert.doesNotMatch(settledHtml, /data-ui="execution-compaction-running"/)
+  assert.doesNotMatch(settledHtml, />Compacting context</)
 })
 
 test('inter-agent received messages render as non-expandable tool rows in child and parent execution streams', async () => {
@@ -323,3 +331,24 @@ test('companion document pending change count uses ICU singular and plural forms
 })
 
 test.after(closeViteSsrLoader)
+
+test('a finished agent turn folds its work like the chat and keeps messages the user sent meanwhile', async () => {
+  const { AgentConversationTurn } = await ssrLoadRendererModule('/components/agents/AgentConversationView.jsx')
+  const { initializeRendererI18n } = await ssrLoadRendererModule('/i18n/init.mjs')
+  await initializeRendererI18n({ uiLocale: 'en' })
+  const startedAt = Date.UTC(2026, 9, 17)
+  const html = renderToStaticMarkup(React.createElement(AgentConversationTurn, { group: {
+    turn: { id: 'agent-folded-turn', status: 'completed' },
+    executionItems: [
+      { id: 's1', toolCallId: 'c1', nodeSequence: 1, kind: 'agent_tool_started', toolName: 'read_file', toolInput: { path: 'package.json' }, createdAt: startedAt },
+      { id: 'e1', toolCallId: 'c1', nodeSequence: 2, kind: 'agent_tool_completed', toolName: 'read_file', status: 'completed', createdAt: startedAt + 1000 },
+      { id: 'm1', clientMessageId: 'mid-1', nodeSequence: 3, kind: 'agent_user_turn_message', content: 'Check the lockfile too.', createdAt: startedAt + 9000 },
+    ],
+    messages: [{ id: 'a1', role: 'assistant', kind: 'final', content: 'Both are fine.', status: 'complete' }],
+  } }))
+  assert.match(html, /data-ui="settled-work-toggle"/)
+  assert.match(html, /Worked for 9s/)
+  assert.match(html, /Check the lockfile too\./)
+  assert.match(html, /Both are fine\./)
+  assert.doesNotMatch(html, />Completed</)
+})

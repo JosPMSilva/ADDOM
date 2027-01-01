@@ -80,6 +80,7 @@ export function buildBrowserPolicyFailure(toolInput, error) {
       plainErrorLine(error, 'Failed to build browser_action approval policy.'),
     ],
     reason: notFound ? 'browser_element_not_found' : 'browser_policy_summary_failed',
+    ...(notFound && error.elementHidden === true ? { elementHidden: true } : {}),
     elevated: false,
   }
 }

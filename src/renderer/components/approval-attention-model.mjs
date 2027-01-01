@@ -1,3 +1,5 @@
+import { automationCallTitle } from './tool-approval-decision-title.mjs'
+
 const MAX_SUMMARY_CHARS = 90
 
 // The title-bar list and the toast share the top-right corner; the list announces when it opens
@@ -72,6 +74,8 @@ export function summarizePendingApproval(pending = {}, t = fallbackTranslate) {
   if (String(pending?.toolName || '').trim().toLowerCase() === 'browser_action') {
     return t('core:toolApprovalOverlay.intent.useBrowser', { defaultValue: 'Use browser' })
   }
+  const automation = automationCallTitle(pending?.policy, t)
+  if (automation) return automation
   const filePath = clip(input.path ?? input.file_path ?? '')
   if (filePath) return t('core:approvalAttention.useFile', { defaultValue: 'Use {{path}}', path: filePath })
   const label = clip(pending?.meta?.label || pending?.toolName || '')

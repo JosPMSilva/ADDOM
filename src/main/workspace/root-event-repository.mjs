@@ -1,3 +1,4 @@
+import { automationTurn } from '../automations/automation-turns.mjs'
 import { isOperationalSource } from '../chat/continuity/context-source-policy.mjs'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
@@ -191,13 +192,16 @@ export function createRootEventRepository(db, {
   const updateThread = db.prepare(`
     UPDATE chat_threads SET updated_at = MAX(updated_at, ?) WHERE id = ?
   `)
-  const updateProject = db.prepare(`
+  const updateProjectTimes = db.prepare(`
     UPDATE workspace_projects
     SET
       last_worked_at = MAX(last_worked_at, ?),
       last_opened_at = MAX(last_opened_at, ?)
     WHERE id = ?
   `)
+
+  // An automation's work does not make its project the one the user worked in last.
+  const updateProject = (at, { threadId, projectId }) => { if (!automationTurn(threadId)) updateProjectTimes.run(at, at, projectId) }
 
   function requireThread(threadId, projectId = '') {
     const thread = findThread.get(threadId)
@@ -273,7 +277,7 @@ export function createRootEventRepository(db, {
       existing.eventId,
     )
     updateThread.run(effectiveUpdatedAt, event.threadId)
-    updateProject.run(effectiveUpdatedAt, effectiveUpdatedAt, event.projectId)
+    updateProject(effectiveUpdatedAt, event)
     const source = mapEventRow(selectByRowId.get(existing.eventId))
     if (!deferProgressiveSource(event)) recordContinuitySource(db, { ...source, meta: { ...source.meta, ...continuityEvidence } })
     return {
@@ -356,7 +360,7 @@ export function createRootEventRepository(db, {
     const row = insertCanonical(event, null, input.continuityEvidence)
     settleOperationalSources(event)
     updateThread.run(event.updatedAt, event.threadId)
-    updateProject.run(event.updatedAt, event.updatedAt, event.projectId)
+    updateProject(event.updatedAt, event)
     return {
       inserted: true,
       advanced: false,

@@ -5,15 +5,20 @@ import { chartPatternStyle } from './chart-pattern-style.mjs'
 
 const NAV_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'])
 
+// A new chart starts from the size the last one measured. An answer is drawn again when its turn ends, and
+// a chart with no height at that moment would move the chat for one frame.
+let lastBox = { width: 0, fontSize: 11 }
+
 function useMeasuredBox() {
   const ref = React.useRef(null)
-  const [box, setBox] = React.useState({ width: 0, fontSize: 11 })
+  const [box, setBox] = React.useState(lastBox)
   React.useLayoutEffect(() => {
     const element = ref.current
     if (!element) return undefined
     const read = (width) => {
       const fontSize = Number.parseFloat(window.getComputedStyle(element).fontSize) || 11
       const next = Math.floor(width)
+      if (next > 0) lastBox = { width: next, fontSize }
       setBox((current) => (current.width === next && current.fontSize === fontSize ? current : { width: next, fontSize }))
     }
     read(element.getBoundingClientRect().width)

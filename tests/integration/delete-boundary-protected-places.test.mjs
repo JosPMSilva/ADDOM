@@ -159,3 +159,39 @@ test('a project delete beside an outside path is not called unresolved, and Full
   assert.equal(confirmOnceWarningKind({ policy }), 'generic')
   assert.equal((await decide(command, 'full_access', { shell: 'bash' })).decision.action, 'approve')
 })
+
+test('a script that only talks about moving, or drops a property, is no removal', windowsOnly, async () => {
+  const script = (body) => `@'\n${body}\n'@ | node -`
+  for (const body of [
+    "// Only prints a line.\nconsole.log('the dot moves again', 1 + 1)",
+    'const page = 1; // the row is removed later\nconsole.log(page)',
+    "for (const k of Object.keys(kept)) delete globalThis[k]\nassert.match(html, /<button disabled/)",
+  ]) {
+    const { policy } = await decide(script(body), 'ask')
+    assert.equal(policy.policyReasons.includes('unresolved_delete_target'), false, body)
+    assert.notEqual(policy.confirmEachTime, true, body)
+    assert.equal(policy.policyReasons.includes('external_path_access'), false, body)
+  }
+  // A // given to a command is still the root of the drive.
+  for (const command of ['Get-ChildItem //', 'bash <<EOF\nls // x\nEOF']) {
+    assert.ok((await decide(command, 'ask')).policy.policyReasons.includes('external_path_access'), command)
+  }
+  // The same words beside a real removal of a protected place still ask or are refused.
+  for (const body of ["require('fs').rmSync('/', { recursive: true }) // it moves", "// moves\nfs.rm('C:/Users')", "require('fs').unlinkSync('//')"]) {
+    const { policy, decision } = await decide(script(body), 'full_access')
+    assert.notEqual(decision.action, 'approve', body)
+    assert.ok(policy.confirmEachTime || policy.hardRefusal, body)
+  }
+  for (const command of ['bash <<EOF\nrm -rf // \nEOF', 'bash <<EOF\n rm -rf //\nEOF']) {
+    assert.notEqual((await decide(command, 'full_access')).decision.action, 'approve', command)
+  }
+})
+
+test('a command over the length limit is refused before anyone is asked, with the way out', async () => {
+  for (const mode of MODES) {
+    const { policy, decision } = await decide(`echo ${'x'.repeat(4000)}`, mode)
+    assert.equal(decision.action, 'deny', mode)
+    assert.match(policy.hints[0], /exceeds max length \(4000 chars\)\. Nothing ran\. Write it to a script file/)
+  }
+  assert.notEqual((await decide('echo short', 'ask')).policy.reason, 'command_too_long')
+})

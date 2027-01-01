@@ -1,5 +1,6 @@
 {
   "slashCommands": {
+    "skills": "技能",
     "descriptions": {
       "compact": "总结这段对话。",
       "agent": "向一个已保存的代理分配任务。",
@@ -201,8 +202,7 @@
       "undoLastChange": "撤销最近的更改",
       "removeChange": "移除更改",
       "submitChanges": "提交更改",
-      "pendingChanges": "待提交的计划更改",
-      "removeChange": "移除更改"
+      "pendingChanges": "待提交的计划更改"
     }
   },
   "startup": {
@@ -1274,10 +1274,19 @@
     "outputStopped": "在完成前已停止。其输出未保存。"
   },
   "chat": {
+    "quote": {
+      "button": "引用",
+      "placeholder": "添加备注（可选）",
+      "add": "添加引用",
+      "waiting": "{count, plural, other {# 条引用}}"
+    },
     "planDirection": {
       "open": "打开计划",
       "questionNavigation": "计划方向问题",
       "goToQuestion": "转到问题 {{count}}",
+      "position": "第 {{current}} / {{total}} 题",
+      "writeOwn": "自行填写答案",
+      "useListed": "选择已有选项",
       "continue": "继续",
       "changeAnswer": "更改回答",
       "customPlaceholder": "或描述其他方向",
@@ -1349,6 +1358,7 @@
       "chips": {
         "listLabel": "已添加到你的消息",
         "lines": "{count, plural, other {# 行}}",
+        "more": "{count, plural, other {另有 # 项}}",
         "open": "打开 {{name}}",
         "remove": "移除 {{name}}"
       }
@@ -1392,10 +1402,8 @@
         "on": "开启",
         "off": "关闭",
         "ultra": "超高",
-        "buttonTitle": "推理强度：{{value}}。控制模型的推理程度。",
         "buttonAriaLabel": "推理强度: {{value}}",
         "optionsAriaLabel": "推理强度 选项",
-        "chipLabel": "推理",
         "chipDefault": "默认"
       },
       "processingMode": {
@@ -1526,7 +1534,6 @@
         "compactionDelta": "压缩变化量"
       },
       "tooltipEstimatedLimit": "估算的窗口；提供商可能报告不同的实际限制。",
-      "tooltipPercent": "已使用 {{usedPercent}}%（剩余 {{remainingPercent}}%）",
       "tooltipTitle": "上下文窗口",
       "tooltipTitleCompaction": "距离压缩",
       "tooltipTokensUsed": "已使用 {{used}} / {{modelLimit}} 个令牌",
@@ -1783,15 +1790,13 @@
     },
     "writeConflict": {
       "resolved": "已解决 {{path}}",
-      "conflictBadge": "冲突",
-      "showDebugInfo": "显示调试信息",
-      "hideDebugInfo": "隐藏调试信息",
+      "conflictBadge": "编辑冲突",
       "hideDetails": "隐藏详细信息",
-      "viewChanges": "查看发生了什么变化",
+      "viewChanges": "查看更改",
       "loading": "加载中...",
       "loadingPreviews": "正在加载预览...",
       "previewUnavailable": "预览不可用。",
-      "aiMerge": "人工智能合并",
+      "aiMerge": "预览 AI 合并结果",
       "dismiss": "关闭",
       "confirm": "确认",
       "noModelSelected": "未选择模型",
@@ -1907,11 +1912,7 @@
       "localProviderHelp": "启动 {{name}} 并启用其本地服务器。在“设置 → 提供商”中配置地址。",
       "localProviderSettings": "设置 {{name}}",
       "notRunning": "未运行",
-      "noModelsLoaded": "未加载模型",
-      "contextTokens": "上下文：{{formattedCount}} 个令牌",
-      "catalogRates": "目录基础价格 USD / 百万令牌：输入 {{input}}，输出 {{output}}",
-      "ratesUnknown": "暂无价格",
-      "planIncluded": "已包含在套餐中"
+      "noModelsLoaded": "未加载模型"
     },
     "compliance": {
       "modelSwitch": "合规提醒：模型已从 {{from}} 切换到 {{to}}。请检查适用于此对话上下文的提供商和模型使用条款。",
@@ -1929,7 +1930,6 @@
       "openrouterNoTextOutput": "不返回纯文本回复，因此无法运行聊天轮次。"
     },
     "turnMessages": {
-      "sentDuringTurn": "你（本轮进行中）",
       "queueFull": "队列最多容纳 {{count}} 条消息。请删除一条，或等待本轮结束。",
       "tooLongForTurn": "添加到进行中轮次的消息最多 {{count}} 个字符。这条消息已加入队列，并将开启自己的一轮。",
       "tooLongItem": "超过 {{count}} 个字符：将开启自己的一轮",
@@ -1962,6 +1962,7 @@
       "helperWakeFailed": "代理已完成。由于上一轮失败，结果正在等待。",
       "helperWakeStopped": "代理已结束。由于你停止了本轮，结果正在等待。",
       "helperWakeLimit": "代理已完成。连续三轮自动运行后，ADDOM 已暂停。",
+      "helperWakeRestored": "智能体在 ADDOM 关闭前已完成。结果正在等待。",
       "wakeUseResult": "{count, plural, one {使用结果} other {使用结果}}",
       "commandWakeFailedNamed": "{{command}} 已完成，但上一轮失败了。",
       "commandWakeStoppedNamed": "你停止本轮后，{{command}} 已完成。",
@@ -2060,7 +2061,9 @@
       "alwaysAllowCommandTitle": "在此项目中直接运行这条命令，不再询问。可随时在“设置 > 安全”中移除。",
       "allowRestOfTurnTitle": "本轮中后续的项目命令不再询问直接运行。网络访问、安装以及项目之外的操作仍会询问。",
       "allowBrowserRestOfTurnTitle": "允许在本轮中对同一来源执行常规浏览器操作。上传、JavaScript 和录制仍需单独批准。",
+      "allowPageScriptsRestOfTurnTitle": "本轮中在此地址继续运行脚本时不再询问。其他网站仍会询问。",
       "allowFetchRestOfTurnTitle": "在本轮中获取此网站的其他页面时不再询问。其他网站仍需批准。",
+      "allowImagesRestOfTurnTitle": "在本轮中生成更多图像时不再询问。",
       "confirmOnceTitle": "仅允许这一次操作。下次仍会询问。"
     },
     "review": {
@@ -2137,6 +2140,7 @@
       "gitCommit": "提交更改",
       "gitRestoreFile": "从 Git 恢复文件",
       "fetchPage": "获取网页",
+      "generateImage": "生成图像",
       "webSearch": "搜索网络",
       "listBackgroundJobs": "列出后台任务",
       "stopBackgroundJob": "停止后台任务",
@@ -2158,6 +2162,7 @@
       "scopeCommitAll": "暂存所有更改，然后提交。",
       "scopeCommitPaths": "暂存并提交：{{paths}}",
       "scopeCommitStaged": "提交已暂存的更改。",
+      "scopeImageBilling": "将发送给 OpenAI，并计费到你的 OpenAI API 密钥。",
       "warningExplicitHost": "以对你电脑的完全访问权限运行，而不仅限于项目。",
       "warningExplicitWsl": "WSL 可以访问你电脑上的文件，因此不会隔离此安装。仅在你接受时允许。",
       "warningPrivateNetwork": "此页面位于这台电脑或你的本地网络中。",
@@ -2389,6 +2394,9 @@
         },
         "shortcuts": {
           "title": "键盘快捷键"
+        },
+        "automations": {
+          "title": "转到 自动化"
         }
       },
       "chat": {
@@ -2540,6 +2548,8 @@
     }
   },
   "executionStream": {
+    "workedFor": "已工作 {{time}}",
+    "morePictures": "{count, plural, other {还有 # 张图片}}",
     "evidence": {
       "command": "命令",
       "path": "路径",
@@ -2574,10 +2584,8 @@
       "completed": "已完成",
       "working": "正在处理…",
       "waitingForYou": "等待你的决定",
-      "noActions": "未执行任何操作",
       "outputLimitReached": "已达到输出上限",
-      "loadingModel": "正在加载模型…",
-      "readingConversation": "正在读取对话…"
+      "starting": "正在开始…"
     },
     "showEarlier": "显示之前的事件（{{total}}）",
     "thought": {
@@ -2585,9 +2593,6 @@
       "show": "显示推理",
       "hide": "隐藏推理",
       "thinking": "思考中…"
-    },
-    "transport": {
-      "startingTurn": "起始回合"
     },
     "compaction": {
       "running": "正在压缩上下文...",
@@ -2695,6 +2700,7 @@
       "terminalResizeNamed": "已调整 {{terminalLabel}} 的大小",
       "terminalSignal": "已向终端会话发送信号",
       "terminalSignalNamed": "已向 {{terminalLabel}} 发送信号",
+      "backgroundStart": "已启动",
       "backgroundStop": "已停止后台命令",
       "terminalClose": "已关闭终端",
       "terminalCloseNamed": "已关闭 {{terminalLabel}}"
@@ -2846,6 +2852,21 @@
           "completed": "已查找工具",
           "failed": "查找工具失败"
         },
+        "guide_read": {
+          "active": "正在读取设计指南",
+          "completed": "已读取设计指南",
+          "failed": "读取设计指南失败"
+        },
+        "command_check": {
+          "active": "正在检查后台命令",
+          "completed": "已检查后台命令",
+          "failed": "无法检查后台命令"
+        },
+        "saved_output_read": {
+          "active": "正在读取已保存的输出",
+          "completed": "已读取已保存的输出",
+          "failed": "无法读取已保存的输出"
+        },
         "plan": {
           "active": "正在更新计划",
           "completed": "已更新计划",
@@ -2855,6 +2876,11 @@
           "active": "正在读取计划",
           "completed": "已读取计划",
           "failed": "读取计划失败"
+        },
+        "question": {
+          "active": "正在征求你的意见",
+          "completed": "已征求你的意见",
+          "failed": "征求意见失败"
         },
         "task_list": {
           "active": "正在更新任务列表",
@@ -2885,6 +2911,16 @@
           "active": "正在运行工具",
           "completed": "已运行工具",
           "failed": "工具失败"
+        },
+        "automation_read": {
+          "active": "正在检查自动化",
+          "completed": "已检查自动化",
+          "failed": "检查自动化失败"
+        },
+        "automation_change": {
+          "active": "正在更新自动化",
+          "completed": "已更新自动化",
+          "failed": "自动化未更新"
         }
       },
       "fallbacks": {
@@ -2948,6 +2984,21 @@
           "completed": "已查找工具",
           "failed": "查找工具失败"
         },
+        "guide_read": {
+          "active": "正在读取设计指南",
+          "completed": "已读取设计指南",
+          "failed": "读取设计指南失败"
+        },
+        "command_check": {
+          "active": "正在检查后台命令",
+          "completed": "已检查后台命令",
+          "failed": "无法检查后台命令"
+        },
+        "saved_output_read": {
+          "active": "正在读取已保存的输出",
+          "completed": "已读取已保存的输出",
+          "failed": "无法读取已保存的输出"
+        },
         "plan": {
           "active": "正在更新计划",
           "completed": "已更新计划",
@@ -2957,6 +3008,11 @@
           "active": "正在读取计划",
           "completed": "已读取计划",
           "failed": "读取计划失败"
+        },
+        "question": {
+          "active": "正在征求你的意见",
+          "completed": "已征求你的意见",
+          "failed": "征求意见失败"
         },
         "task_list": {
           "active": "正在更新任务列表",
@@ -2987,6 +3043,16 @@
           "active": "正在运行工具",
           "completed": "已运行工具",
           "failed": "工具失败"
+        },
+        "automation_read": {
+          "active": "正在检查自动化",
+          "completed": "已检查自动化",
+          "failed": "检查自动化失败"
+        },
+        "automation_change": {
+          "active": "正在更新自动化",
+          "completed": "已更新自动化",
+          "failed": "自动化未更新"
         }
       },
       "stopped": {
@@ -3038,6 +3104,18 @@
           "cancelled": "已取消查找工具",
           "interrupted": "查找工具已中断"
         },
+        "guide_read": {
+          "cancelled": "已取消 · 设计指南读取",
+          "interrupted": "已中断 · 设计指南读取"
+        },
+        "command_check": {
+          "cancelled": "已取消 · 检查后台命令",
+          "interrupted": "已中断 · 检查后台命令"
+        },
+        "saved_output_read": {
+          "cancelled": "已取消 · 读取已保存的输出",
+          "interrupted": "已中断 · 读取已保存的输出"
+        },
         "plan": {
           "cancelled": "已取消 · 计划更新",
           "interrupted": "已中断 · 计划更新"
@@ -3045,6 +3123,10 @@
         "plan_read": {
           "cancelled": "已取消 · 计划读取",
           "interrupted": "已中断 · 计划读取"
+        },
+        "question": {
+          "cancelled": "已取消 · 征求意见",
+          "interrupted": "已中断 · 征求意见"
         },
         "task_list": {
           "cancelled": "已取消 · 任务列表更新",
@@ -3101,6 +3183,14 @@
         "tool": {
           "cancelled": "已取消 · 工具",
           "interrupted": "已中断 · 工具"
+        },
+        "automation_read": {
+          "cancelled": "已取消 · 自动化检查",
+          "interrupted": "已中断 · 自动化检查"
+        },
+        "automation_change": {
+          "cancelled": "已取消 · 自动化更新",
+          "interrupted": "已中断 · 自动化更新"
         }
       },
       "agentsNotStarted": "未启动代理",
@@ -3335,20 +3425,27 @@
     "clusters": {
       "command": "已运行 · {count, plural, one {# 条命令} other {# 条命令}}",
       "file_read": "已读取 · {count, plural, one {# 个文件} other {# 个文件}}",
+      "file_read_more": "另外读取 {count, plural, one {# 个文件} other {# 个文件}}",
       "file_outline": "已查看大纲 · {count, plural, one {# 个文件} other {# 个文件}}",
       "file_list": "已列出 · {count, plural, one {# 个文件夹} other {# 个文件夹}}",
       "folder_create": "已创建 · {count, plural, one {# 个文件夹} other {# 个文件夹}}",
       "file_show": "已显示 · {count, plural, one {# 个文件} other {# 个文件}}",
       "image_generate": "已生成 · {count, plural, one {# 张图像} other {# 张图像}}",
       "file_write": "已写入 · {count, plural, one {# 个文件} other {# 个文件}}",
+      "file_write_more": "另外写入 {count, plural, one {# 个文件} other {# 个文件}}",
       "file_edit": "已编辑 · {count, plural, one {# 个文件} other {# 个文件}}",
+      "file_edit_more": "另外编辑 {count, plural, one {# 个文件} other {# 个文件}}",
       "file_delete": "已删除 · {count, plural, one {# 个文件} other {# 个文件}}",
       "search": "已执行 · {count, plural, one {# 次搜索} other {# 次搜索}}",
       "conversation_search": "{count, plural, other {已搜索之前的对话 # 次}}",
       "conversation_read": "{count, plural, other {已重新打开 # 个之前的来源}}",
       "tool_lookup": "{count, plural, other {已查找工具 # 次}}",
+      "guide_read": "{count, plural, other {已读取设计指南 # 次}}",
+      "command_check": "{count, plural, other {已检查后台命令 # 次}}",
+      "saved_output_read": "{count, plural, other {已读取已保存的输出 # 次}}",
       "plan": "已更新计划",
       "plan_read": "{count, plural, other {已读取计划 # 次}}",
+      "question": "已征求你的意见",
       "task_list": "已更新任务列表",
       "web_search": "{count, plural, one {已在网上搜索 # 次} other {已在网上搜索 # 次}}",
       "web": "已获取 · {count, plural, one {# 个页面} other {# 个页面}}",
@@ -3378,7 +3475,9 @@
       "agentFailed": "{count, plural, other {# 个代理失败}}",
       "commandFailed": "{count, plural, other {# 条命令失败}}",
       "pagesFailed": "{count, plural, other {# 个页面未打开}}",
-      "subagents": "{count, plural, other {# 个子代理}}"
+      "subagents": "{count, plural, other {# 个子代理}}",
+      "automation_read": "{count, plural, other {已检查自动化 # 次}}",
+      "automation_change": "{count, plural, other {已更新自动化 # 次}}"
     },
     "actions": {
       "continue": "在消息输入框中继续",
@@ -3730,6 +3829,7 @@
       "message": "消息",
       "messagePrompt": "向此智能体发送消息",
       "messageDescription": "向正在运行的智能体发送后续指令。",
+      "commandsInMainChat": "命令在主聊天中使用。智能体会在需要时自行压缩上下文。",
       "messagePlaceholder": "输入简洁的指令…",
       "cancel": "取消",
       "send": "发送",
@@ -3756,18 +3856,16 @@
     "usage": "用量",
     "fileScope": {
       "read_only": {
-        "label": "仅读取文件",
-        "description": "此代理可以读取项目文件，但不能更改它们。"
+        "label": "仅读取文件"
       },
       "staged_changes": {
-        "label": "可以提议文件更改",
-        "description": "此代理所做的文件更改会保留为提议，不会直接写入你的项目。"
+        "label": "可以提议文件更改"
       }
     }
   },
   "agentStream": {
     "title": "智能体 · {{count}}",
-    "open": "打开",
+    "done": "完成",
     "delegationEchoSuppressed": "委派已完成。请打开 Agents 查看详情。"
   },
   "agentTrigger": {
@@ -3807,6 +3905,7 @@
     "accountOverhead": "包括对话历史、指令和工具。压缩会减少较早的历史，但指令和工具每轮仍占用空间。",
     "partialResponse": "部分回复",
     "retryingIn": "{{seconds}} 秒后重新连接（第 {{attempt}} 次，共 {{attempts}} 次）",
+    "reconnectingNow": "正在重新连接…（第 {{attempt}} 次，共 {{attempts}} 次）",
     "waitingForNetwork": "无网络。{{seconds}} 秒后重试",
     "nothingToCompact": "目前没有可压缩的旧消息。",
     "compactThread": "压缩对话",
@@ -3822,7 +3921,7 @@
     "repeatedToolFailure": "同一操作反复失败，因此本轮已停止。请查看详情，然后重试。",
     "providerFailure": "模型无法完成本轮。请查看详情，然后重试。",
     "providerBilling": "服务商账户已没有可用于此请求的额度。请在服务商处充值，或选择其他服务商或模型，然后重新发送。",
-    "accountPlanLimit": "OpenAI 账户已达到套餐使用限额。请在限额重置后继续，或切换到其他账户。",
+    "accountPlanLimit": "OpenAI 账户已达到套餐使用限额。请在限额重置后继续，或切换到其他账户或模型。",
     "switchAccount": "切换账户",
     "accountPlanLimitReset": "提供商的重置信息：{{reset}}",
     "openrouterClassifierRoute": "此 OpenRouter 模型是安全分类器，不是聊天模型。请选择其他模型，然后重新发送。",
@@ -3900,9 +3999,7 @@
     "waiting": "待批准：{{count}}"
   },
   "costUsage": {
-    "details": "轮次详情",
     "tokens": "{{tokens}} 个令牌",
-    "preTurnCompactionFirst": "发送前：先摘要上下文，然后更新估算",
     "input": "输入：{{tokens}}",
     "output": "输出：{{tokens}}",
     "estimatedCost": "估计费用：{{cost}}",
@@ -3919,25 +4016,22 @@
     "mainChat": "主聊天",
     "delegatedAgents": "委派的智能体",
     "rows": {
-      "input": "输入",
       "cacheRead": "缓存读取",
-      "cacheWrite": "缓存写入",
-      "output": "输出",
       "total": "令牌总数",
       "cost": "费用",
       "estimatedCost": "估计费用",
       "partialCost": "部分估计费用",
-      "notAvailable": "不可用",
-      "estimate": "发送前估算",
-      "estimateWithCompaction": "发送前估算（含摘要）"
+      "notAvailable": "不可用"
     }
   },
   "composerReferences": {
     "removeRole": "移除 {{name}} 角色",
-    "picker": "项目文件和代理角色",
+    "picker": "文件、代理角色、聊天和符号",
     "files": "项目文件",
     "roles": "代理角色",
-    "noMatches": "没有匹配的文件或角色。",
+    "chats": "聊天",
+    "symbols": "符号",
+    "noMatches": "没有匹配项。",
     "attachUnavailable": "所选模型不支持文件附件。",
     "attachError": "无法附加此文件。草稿已保留。",
     "largeDraft": "大型草稿：约 {{tokens}} 个 token。可能占用大部分上下文窗口。",
@@ -3972,6 +4066,20 @@
     "requestImageByteLimit": "编码后的图片无法缩小到{{limit}} MB以内，因此未发送请求。请使用更小的图片。",
     "requestByteLimit": "请求超过{{limit}} MB，因此未发送。请缩短对话或开始新对话。"
   },
+  "composerHistory": {
+    "title": "你之前的消息",
+    "search": "搜索你在此聊天中的消息",
+    "noMatches": "没有匹配的消息。",
+    "empty": "你还没有在此聊天中发送过消息。"
+  },
+  "composerSetAside": {
+    "region": "暂存的草稿",
+    "label": "已暂存",
+    "putBack": "取回",
+    "putBackItem": "取回草稿 {{index}}",
+    "discard": "丢弃",
+    "discardItem": "丢弃草稿 {{index}}"
+  },
   "uiLabels": {
     "provider": "提供商",
     "model": "模型",
@@ -3984,7 +4092,8 @@
     "close": "关闭",
     "artifacts": "产出文件",
     "memory": "记忆",
-    "pages": "页面"
+    "pages": "页面",
+    "automations": "自动化"
   },
   "agentQuickMenu": {
     "title": "智能体",
@@ -4136,11 +4245,16 @@
       "showInFolder": "在文件夹中显示",
       "downloads": "下载",
       "clearList": "清除列表"
+    },
+    "annotate": {
+      "button": "在页面上批注",
+      "placeholder": "需要改什么？",
+      "add": "添加备注",
+      "save": "保存",
+      "waiting": "{count, plural, other {# 条备注}}"
     }
   },
   "agentDelegationNotice": {
-    "delegating": "{count, plural, other {正在委派给 # 个代理}}",
-    "subagents": "子代理：{{step}}",
     "subagentsUsed": "子代理：已用 {{used}}/{{limit}}",
     "effortLowered": "{count, plural, other {已降低 # 个代理的推理强度}}",
     "change": "更改",
@@ -4163,6 +4277,7 @@
     "columnChange": "变化"
   },
   "mockupBlock": {
+    "showFull": "显示完整预览",
     "drawing": "正在绘制原型…",
     "untitled": "原型",
     "showCode": "代码",
@@ -4286,7 +4401,9 @@
         "send": "发送消息",
         "newLine": "换行",
         "queue": "在轮次运行时将消息排队",
-        "recall": "调出上一条消息",
+        "recall": "浏览之前的消息",
+        "history": "搜索之前的消息",
+        "setAside": "暂存草稿或取回草稿",
         "stop": "停止轮次（按两次）",
         "nextMode": "下一个输入模式",
         "menus": "在 @ 和 / 菜单中移动并选择"
@@ -4328,5 +4445,205 @@
         "nextSession": "下一个终端"
       }
     }
+  },
+  "automations": {
+    "title": "自动化",
+    "newTitle": "新建自动化",
+    "editTitle": "编辑自动化",
+    "loading": "正在加载自动化…",
+    "empty": {
+      "action": "通过 ADDOM 创建",
+      "draft": "帮我为这个项目设置自动化。我希望",
+      "scheduled": "还没有任何安排。可以从模板开始，或自行创建。"
+    },
+    "actions": {
+      "edit": "编辑",
+      "pause": "暂停",
+      "resume": "恢复",
+      "runNow": "立即运行",
+      "stop": "停止",
+      "openChat": "打开聊天",
+      "showMore": "显示更早的运行",
+      "delete": "删除",
+      "save": "保存",
+      "tryAgain": "重试",
+      "more": "更多操作",
+      "markRead": "标为已读"
+    },
+    "deleteConfirm": {
+      "title": "删除“{{name}}”？",
+      "message": "它将不再运行。之前运行产生的聊天会保留在项目中。",
+      "messageRunning": "它正在运行，将被停止。之前运行产生的聊天会保留在项目中。"
+    },
+    "schedule": {
+      "once": "仅一次，{{date}} {{time}}",
+      "everyDay": "每天 {{time}}",
+      "weekdays": "工作日 {{time}}",
+      "days": "{{days}} {{time}}",
+      "everyHour": "每小时",
+      "every": "每 {{amount}}",
+      "until": "{{schedule}}，截至 {{date}}"
+    },
+    "state": {
+      "running": "正在运行",
+      "waiting": "等待开始",
+      "nextRun": "下次运行：{{when}}",
+      "nextRunDay": "下次运行：{{day}} {{time}}",
+      "paused": "已暂停",
+      "pausedFailures": "连续失败三次，已暂停",
+      "endedOn": "已于 {{date}} 结束",
+      "ended": "已结束",
+      "endedHint": "编辑后会再次运行。"
+    },
+    "detail": {
+      "project": "项目",
+      "model": "模型",
+      "permissions": "权限",
+      "stopsAfter": "时长上限",
+      "modelAndProvider": "{{model}}，{{provider}}",
+      "modelProviderEffort": "{{model}}，{{provider}}，推理 {{effort}}",
+      "runs": "运行记录",
+      "noRuns": "尚未运行过。",
+      "setByAgent": "由代理设置"
+    },
+    "run": {
+      "finished": "已完成",
+      "worthALook": "值得查看",
+      "needsYou": "需要你处理",
+      "failed": "失败",
+      "stopped": "已停止",
+      "skipped": "已跳过",
+      "missed": "已错过",
+      "running": "运行中",
+      "waiting": "等待中",
+      "late": "延迟开始，{{time}}。",
+      "times": "×{{count}}"
+    },
+    "reason": {
+      "approval": "批准请求在 15 分钟内未得到回应。",
+      "question": "代理向你提了一个问题。",
+      "protected_action": "下一步只能由你发起，例如 push 或修改项目指令。",
+      "time_limit": "已达到时间限制。",
+      "user": "你已停止它。",
+      "app_closed": "ADDOM 已关闭。",
+      "stopped": "它已被停止。",
+      "still_running": "上一次运行仍在进行。",
+      "still_waiting": "上一次运行仍在等待开始。",
+      "waited_too_long": "其他任务运行超过了一小时。",
+      "daily_limit": "自动化已达到每日上限。",
+      "paused": "该自动化已暂停。",
+      "closed_or_asleep": "ADDOM 已关闭或电脑处于睡眠状态。",
+      "account_plan_limit": "账户已达到套餐用量上限。",
+      "network_unreachable": "没有网络连接。",
+      "project_folder_missing": "找不到项目文件夹。",
+      "left_running": "它启动的某个命令无法停止。",
+      "chat_deleted": "它的聊天已被删除。",
+      "keys_locked": "你保存的密钥被锁定超过了一小时。"
+    },
+    "form": {
+      "name": "名称",
+      "prompt": "指令",
+      "promptPlaceholder": "运行测试，仅在有测试失败时告诉我，并说明原因。",
+      "when": "时间安排",
+      "once": "一次",
+      "interval": "按间隔",
+      "date": "日期",
+      "time": "时间",
+      "every": "每隔",
+      "minutes": "分钟",
+      "hours": "小时",
+      "ends": "结束（可选）",
+      "runsPerDay": "每天最多运行 {{count}} 次。",
+      "effort": "推理",
+      "defaultEffort": "默认强度",
+      "modeNote": {
+        "ask": "它会自行编辑项目文件并运行测试。其他操作会等待你批准 15 分钟。",
+        "autonomy": "它会自行编辑项目文件并在项目中运行命令。其他操作（包括访问网络）会等待你批准 15 分钟。",
+        "full_access": "它无需询问即可在这台电脑的任何位置更改文件并运行命令。"
+      },
+      "create": "创建自动化",
+      "unit": "单位",
+      "allow": "允许",
+      "repeat": "重复",
+      "daily": "每天",
+      "weekdays": "工作日",
+      "custom": "指定日期",
+      "advanced": "高级",
+      "discardMessage": "你在此表单中输入的内容将会丢失。",
+      "keepEditing": "继续编辑",
+      "days": "天"
+    },
+    "error": {
+      "prompt_empty": "请写下代理要做什么。",
+      "prompt_too_long": "请控制在 4,000 个字符以内。",
+      "project_missing": "请选择项目。",
+      "model_missing": "请选择提供商和模型。",
+      "interval_invalid": "请输入整数。",
+      "interval_too_short": "最短间隔为 5 分钟。",
+      "interval_too_long": "最长间隔为 7 天。",
+      "date_invalid": "请选择日期。",
+      "time_invalid": "请选择时间。",
+      "days_invalid": "请至少选择一天。",
+      "time_passed": "该时间已过。",
+      "end_date_invalid": "请选择有效的结束日期。",
+      "ends_before_first_run": "它会在首次运行前就结束。",
+      "automation_missing": "此自动化已不存在。",
+      "save_failed": "无法保存自动化。请重试。",
+      "action_failed": "操作未成功",
+      "load_failed": "无法加载自动化。"
+    },
+    "wantsAttention": "有内容需要查看",
+    "dailyLimit": "全部自动化的每日上限",
+    "startLine": {
+      "onTime": "由自动化“{{name}}”启动，{{started}}",
+      "late": "由自动化“{{name}}”启动，原定 {{due}}，实际 {{started}}"
+    },
+    "notice": {
+      "needsYou": "有自动化需要你处理",
+      "failed": "有自动化运行失败",
+      "paused": "有自动化在三次失败后已暂停",
+      "worthALook": "有自动化发现了值得查看的内容",
+      "missed": "有自动化错过了预定时间"
+    },
+    "projectRemoval": "其自动化也会一并移除。",
+    "card": {
+      "title": {
+        "create": "设置自动化“{{name}}”？",
+        "change": "更改自动化“{{name}}”？",
+        "pause": "暂停自动化“{{name}}”？",
+        "resume": "恢复自动化“{{name}}”？",
+        "delete": "删除自动化“{{name}}”？",
+        "run_now": "立即运行自动化“{{name}}”？"
+      },
+      "prompt": "完整提示词",
+      "editFirst": "先编辑",
+      "startsAgain": "它已结束；此操作会让它重新开始。"
+    },
+    "search": "搜索自动化",
+    "noMatch": "没有匹配的自动化。",
+    "ideas": {
+      "tests": {
+        "name": "运行测试",
+        "prompt": "运行测试，仅在有测试失败时告诉我，并说明原因。",
+        "note": "仅在出现失败时告诉你，并说明可能的原因。"
+      },
+      "dependencies": {
+        "name": "检查依赖项",
+        "prompt": "检查依赖项是否有安全问题和重要更新。不要更改任何内容；列出我应该先做什么。",
+        "note": "列出安全问题和重要更新。不做任何更改。"
+      },
+      "review": {
+        "name": "审查今天的更改",
+        "prompt": "审查今天的提交，查找错误和缺失的测试。不要更改任何内容；列出发现的问题，最严重的排在前面。",
+        "note": "在今天的提交中查找错误和缺失的测试。"
+      },
+      "notes": {
+        "name": "撰写发行说明",
+        "prompt": "根据本周的提交，用简单的语言撰写简短的发行说明。在聊天中回答；不要更改文件。",
+        "note": "用通俗的话总结本周的提交。"
+      }
+    },
+    "scheduled": "已安排",
+    "templates": "模板"
   }
 }

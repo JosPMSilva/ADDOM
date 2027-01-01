@@ -26,6 +26,7 @@ import {
   removeProject,
 } from '../workspace/workspace-store.mjs'
 import { searchThreadText } from '../workspace/workspace-thread-text-search.mjs'
+import { readThreadText } from '../workspace/workspace-thread-text.mjs'
 import { listMissingProjectIds, relocateProject } from '../workspace/workspace-project-folder.mjs'
 import { toRendererTimelineEvent } from '../workspace/workspace-store-utils.mjs'
 import { releaseApprovalsForFullAccess } from '../chat/approval-flow.mjs'
@@ -141,6 +142,7 @@ export function registerWorkspaceHandlers({
   })
 
   handleVersioned(ipcMainImpl, 'workspace:search-thread-text', (_event, { query } = {}) => searchThreadText(query))
+  handleVersioned(ipcMainImpl, 'workspace:read-thread-text', (_event, { threadId } = {}) => readThreadText(threadId))
 
   handleVersioned(ipcMainImpl, 'workspace:create-thread', (event, { projectId, title, titleSource, notifyRenderer = true } = {}) => {
     if (!projectId) throw new Error('projectId is required')

@@ -109,6 +109,8 @@ const TOOL_FNS = {
   chart_guide: chartGuide,
   mockup_guide: mockupGuide,
   update_instructions: updateInstructions,
+  // Loaded when used: it needs the automations' own store, which the file worker never does.
+  automations: async (_projectRoot, toolInput, options = {}) => (await import('../automations/automation-tool.mjs')).runAutomationCall(options.automationCall, toolInput),
   task_list_write: taskListWrite,
   question_user: questionUser,
   show_file: showFile,

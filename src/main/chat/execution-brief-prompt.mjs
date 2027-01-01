@@ -460,7 +460,7 @@ export function buildExecutionBriefPrompt({
     ...(agentsEnabled === false ? DELEGATION_DISABLED_RULES : canDelegate
       ? [
           'Honor explicit user requests to delegate when a bounded task can be formed; otherwise delegate only when parallel or independent specialist work materially helps, and keep trivial or tightly serial work local.',
-          'Define agents with custom instructions, any ready model and per-agent reasoning (presets are optional); honor user-named models and roles.',
+          'Define agents with custom instructions (presets are optional). They run on your own model; set another ready model only when the user or the project instructions name it, and honor user-named roles.',
           'Check cheap agent findings yourself or report them as unverified; if you did work an agent was asked to do, say so.',
         ]
       : ['Agent delegation is unavailable this turn. If the user requests agents in any language, explain the limitation; do not silently substitute local execution or claim delegation.']),
@@ -497,7 +497,7 @@ export function buildExecutionBriefPrompt({
       ? [`Ready agent routes: ${readyAgentRouteNames.slice(0, 24).join('; ')}${readyAgentRouteNames.length > 24 ? '; more in agent_catalog' : ''}`] : []),
     `Capability catalog: ${capabilityCatalogLine}`,
     ...(skillLines.length
-      ? ['Skills: before work a skill covers, read its file with read_file; read it again if its text is no longer in this conversation.', ...skillLines]
+      ? ['Skills: before work a skill covers, read its file with read_file; read it again if its text is no longer in this conversation. /name in a user message names a listed skill: read its file first and follow it.', ...skillLines]
       : []),
     ...(deferredToolFamilies.length
       ? [deferredToolLoading === 'anthropic_native' || deferredToolLoading === 'openai_native'
@@ -509,7 +509,7 @@ export function buildExecutionBriefPrompt({
       ? ['Charts: when asked to show, chart, plot or visualize figures, including headline KPIs, and no file or app is named, answer in this chat: call chart_guide first and create or edit no files. Never use text bars.']
       : []),
     ...(Object.prototype.hasOwnProperty.call(availableTools, 'mockup_guide')
-      ? ['Mockups: when asked to mock up, sketch or preview a design, component or page, and not to build it in the project, answer in this chat: call mockup_guide first and create or edit no files.']
+      ? ['Mockups: when asked to mock up, sketch or preview a design, component or page, and not to build it in the project, answer in this chat: call mockup_guide first and create or edit no files, except pictures or fonts the mockup needs.']
       : []),
     `Write strategy: ${writeStrategyHint}`,
     `Shell target: ${shellTarget}`,

@@ -29,7 +29,7 @@ test('applyOwnerOnlyFilePermissions runs icacls asynchronously and hidden on Win
   assert.equal(await pending, true)
   assert.deepEqual(calls, [[
     'icacls',
-    ['C:\\demo.txt', '/inheritance:r', '/grant:r', 'demo-user:(R,W)'],
+    ['C:\\demo.txt', '/inheritance:r', '/grant:r', 'demo-user:(R,W,D)'],
     { windowsHide: true },
   ]])
 })

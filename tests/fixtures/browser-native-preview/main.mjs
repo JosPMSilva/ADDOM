@@ -65,6 +65,12 @@ app.whenReady().then(async () => {
       res.writeHead(302, { location: `${outside.origin}/via-redirect` })
       return res.end()
     }
+    // A plain file server: no cache rule, only the file's date, so the browser may keep its copy.
+    if (req.url.startsWith('/plain')) {
+      const css = req.url.endsWith('.css')
+      res.writeHead(200, { 'content-type': css ? 'text/css' : 'text/html', 'last-modified': new Date(Date.now() - 30 * 86_400_000).toUTCString() })
+      return res.end(css ? `p{width:${site.version}px}` : `<title>v${site.version}</title><link rel="stylesheet" href="/plain.css"><p>x</p>`)
+    }
     if (req.url === '/tab') return html(res, '<title>Tab</title><p>tab</p>')
     if (req.url === '/card') return html(res, `<title>Card</title><style>html,body{margin:0;background:#fff}</style>
       <div style="position:absolute;left:20px;top:20px;width:400px;height:300px;background:rgb(220,20,20)"></div>`)
@@ -106,6 +112,14 @@ app.whenReady().then(async () => {
     record('driftedScript', await browserTool.browserAction('', { action: 'execute_js', code: 'document.title = "wrong"' }, {
       threadId: 'one', browserActionApproval: { action: 'execute_js', targetOrigin: outside.origin, documentIdentity: await binding.browserDocumentIdentity(one.page) },
     }).then(() => 'allowed', () => 'refused'))
+
+    const localEdits = []
+    for (site.version of [1, 2]) {
+      await browserTool.browserAction('', { action: 'navigate', url: `${site.origin}/plain` }, { threadId: 'two' })
+      await two.page.waitForLoadState('load')
+      localEdits.push(await two.page.evaluate(() => [document.title, document.querySelector('p').offsetWidth]))
+    }
+    record('localEdits', localEdits)
 
     const extraPage = await one.context.newPage()
     record('createdPage', await extraPage.evaluate(() => location.href))

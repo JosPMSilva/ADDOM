@@ -1,4 +1,5 @@
 import { requestAppAlert, requestAppConfirm } from '../../store/useAppStore.js'
+import useAutomationsStore from '../../store/useAutomationsStore.js'
 import { prepareWorkspaceDisposalIntent } from './workspace-disposal-intent.mjs'
 import { backgroundJobsDialogDetails } from './background-job-lines.mjs'
 
@@ -22,12 +23,14 @@ export async function confirmAndRemoveProject({ projectId, projects, removeProje
       path: project.path,
     })}`
     : ''
+  const automationsMessage = useAutomationsStore.getState().automations?.some((automation) => automation.projectId === projectId)
+    ? `\n\n${t('core:automations.projectRemoval')}` : ''
   const confirmed = await requestAppConfirm({
     title: t('core:projectEntry.removeProjectDialog.title', { defaultValue: 'Remove from ADDOM?' }),
     message: t('core:projectEntry.removeProjectDialog.message', {
       defaultValue: '"{{name}}" and all of its ADDOM history, Memory, Artifacts, and recovery data will be removed. Project files are unchanged.',
       name: project.name,
-    }) + pathMessage + activeMessage,
+    }) + automationsMessage + pathMessage + activeMessage,
     ...backgroundJobsDialogDetails(intent.backgroundJobs, t),
     confirmLabel: intent.requiresStop
       ? t('core:workspaceDisposal.stopAndRemove', { defaultValue: intent.confirmLabel })

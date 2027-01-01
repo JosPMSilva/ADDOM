@@ -107,14 +107,45 @@ export function browserActionInputError(input = {}) {
   return missing.length ? `${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} required for the ${action} action` : ''
 }
 
+function quotedSelector(selector) {
+  const shown = [...String(selector || '').replace(/\s+/g, ' ').trim()]
+  return JSON.stringify(shown.length > 200 ? `${shown.slice(0, 199).join('')}…` : shown.join(''))
+}
+
 // A selector that matches nothing in its requested state is a fact, not a policy failure; the
 // library's wait message and call log (with terminal colour codes) never reach it.
 export function browserElementLookupError(error, selector, timeoutMs) {
   if (error?.name !== 'TimeoutError' && error?.code !== 'browser_element_not_found') return error
-  const shown = [...String(selector || '').replace(/\s+/g, ' ').trim()]
-  const text = shown.length > 200 ? `${shown.slice(0, 199).join('')}…` : shown.join('')
-  return Object.assign(new Error(`No element matched selector ${JSON.stringify(text)} within ${Math.round(timeoutMs / 1000)} s; nothing was done. `
+  return Object.assign(new Error(`No element matched selector ${quotedSelector(selector)} within ${Math.round(timeoutMs / 1000)} s; nothing was done. `
     + 'Inspect the page or use find_elements to get a current selector.'), { code: 'browser_element_not_found' })
+}
+
+/** The lookup error, saying so when the selector does match but what it matches is hidden. */
+export async function explainElementLookup(error, scope, selector, timeoutMs) {
+  const missing = browserElementLookupError(error, selector, timeoutMs)
+  if (missing.code !== 'browser_element_not_found') return missing
+  const seen = []
+  let size = ''
+  try {
+    for (const element of await scope.$$(selector)) {
+      try {
+        const state = await element.evaluate((node) => {
+          const box = node.getBoundingClientRect()
+          return { visible: box.width > 0 && box.height > 0 && node.checkVisibility({ visibilityProperty: true }), width: innerWidth, height: innerHeight }
+        })
+        seen.push(state.visible === true)
+        size = `${state.width}x${state.height}`
+      } finally { await element.dispose() }
+    }
+  } catch {
+    return missing // The page went away meanwhile: the plain answer is all there is.
+  }
+  // A visible first match appeared after the wait, so nothing here explains the miss.
+  if (!seen.length || seen[0]) return missing
+  missing.message = `Selector ${quotedSelector(selector)} matches ${seen.length === 1 ? 'an element that is' : `${seen.length} elements, and the first is`} hidden at the current page size, ${size}; nothing was done. `
+    + (seen.includes(true) ? 'Use a selector for the visible one.' : 'Open whatever contains it, use the control this size shows instead, or change the size with set_viewport.')
+  missing.elementHidden = true
+  return missing
 }
 
 // A role hint only guards against a generic parent's snapshot starting with a named child.

@@ -60,7 +60,9 @@ export function createExecuteJsAction({ assertBrowserRuntimeAllowed, ensureSessi
           }
           // A reload or a link the script followed tears down the page it ran in, so the call
           // fails with no value. That is the page moving on, not a broken script.
-          if (await navigation.happened(NAVIGATION_SETTLE_MS)) return describeNavigation(page)
+          if (await navigation.happened(NAVIGATION_SETTLE_MS) && await documentReplaced(root)) {
+            return `${describeNavigation(page)}, so no value came back. ${INSPECT_NEXT}`
+          }
           throw error
         } finally {
           clearTimeout(timer)
@@ -70,7 +72,7 @@ export function createExecuteJsAction({ assertBrowserRuntimeAllowed, ensureSessi
         const value = formatScriptValue(result)
         // The script returned in the approved document; a navigation it started afterwards
         // replaces that document, which is expected rather than a retargeted action.
-        if (navigation.seen()) return `${value}\n\n${describeNavigation(page)}`
+        if (navigation.seen() && await documentReplaced(root)) return `${value}\n\n${describeNavigation(page)}. ${INSPECT_NEXT}`
         await assertApprovedBrowserDocument(root)
         return value
       }))
@@ -78,6 +80,17 @@ export function createExecuteJsAction({ assertBrowserRuntimeAllowed, ensureSessi
 }
 
 const NAVIGATION_SETTLE_MS = 300
+const INSPECT_NEXT = 'Inspect the page before the next step.'
+
+// A script that only changes the address (history.pushState, a #hash) stays in its document, and the
+// browser reports that as a navigation too. Only a new document ends the script's page.
+async function documentReplaced(root) {
+  if (!root) return true
+  try {
+    await assertApprovedBrowserDocument(root)
+    return false
+  } catch { return true }
+}
 
 function formatScriptValue(result) {
   if (result === undefined) return 'undefined'
@@ -90,7 +103,7 @@ function describeNavigation(page) {
   let url = ''
   try { url = pageAddress(page) } catch { /* the page may be closing */ }
   const target = url ? ` to ${url}` : ''
-  return `The page navigated${target} while the script ran (for example a reload or a link the script followed), so no further value came back. Inspect the page before the next step.`
+  return `The page navigated${target} while the script ran (for example a reload or a link the script followed)`
 }
 
 // Watches the tab's main frame for a navigation during the script.

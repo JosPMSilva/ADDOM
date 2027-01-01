@@ -234,6 +234,7 @@ export function ensureDefaultThreadInternal(db, projectId) {
     SELECT *
     FROM chat_threads
     WHERE project_id = ? AND archived = 0
+      AND NOT EXISTS (SELECT 1 FROM automation_chats WHERE thread_id = chat_threads.id)
     ORDER BY updated_at DESC, created_at ASC
     LIMIT 1
   `).get(projectId)

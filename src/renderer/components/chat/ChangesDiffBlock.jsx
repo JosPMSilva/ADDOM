@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import { useHighlightTheme } from './highlight-theme-loader.mjs'
 import {
@@ -57,7 +57,8 @@ export function ChangesDiffView(props) {
   return <DiffView key={props.identity || ''} {...props} />
 }
 
-function DiffView({ diffRows = [], filePath = '', loading = false, error = '', notice = '' }) {
+// Every line is highlighted on render, so a panel that redraws while it is resized must not redraw these.
+const DiffView = memo(function DiffView({ diffRows = [], filePath = '', loading = false, error = '', notice = '' }) {
   const { t } = useRendererTranslation(['core'])
   const wrap = useChangesWrapStore((s) => s.value)
   const [openLines, setOpenLines] = useState(() => new Set())
@@ -222,4 +223,4 @@ function DiffView({ diffRows = [], filePath = '', loading = false, error = '', n
       </div>
     </div>
   )
-}
+})

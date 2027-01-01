@@ -67,8 +67,8 @@ test('background jobs modal renders OpenAI and command rows with normalized stat
   assert.match(html, /response: resp_123/)
   assert.match(html, /npm run build/)
   assert.match(html, /title="[^"]*C:\/repo[^"]*"/)
-  // Process details are in the command's tooltip, not on the row.
-  assert.match(html, /title="[^"]*PID 1234"/)
+  // Process details are in the tooltip, ahead of the command, and not on the row.
+  assert.match(html, /title="[^"]*PID 1234\nnpm run build"/)
   assert.doesNotMatch(html, />PID 1234</)
   assert.match(html, /title="[^"]*pwsh[^"]*"/)
 })

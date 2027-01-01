@@ -1,4 +1,5 @@
 import { ADDOM_MARK_VIEWBOX, buildAddomDuskSvgMarkup } from '../../common/ui/addom-mark.mjs'
+import { AGENT_COVER_SIDE_WIDTH } from '../../common/browser-viewports.mjs'
 import { DEFAULT_THEME_COLORS } from '../../common/ui/theme-color-contract.mjs'
 
 // The height of the top bar of Chromium's PDF viewer, in the page's own pixels.
@@ -16,6 +17,7 @@ export function agentCoverLook(value = {}) {
     message: String(value?.message || '').slice(0, 200),
     stop: String(value?.stop || '').slice(0, 60),
     zoom: zoom >= 0.25 && zoom <= 5 ? zoom : 1,
+    beside: value?.beside === true,
     surface: color(value?.colors?.surface, DEFAULT_THEME_COLORS.surfacePanel),
     text: color(value?.colors?.text, DEFAULT_THEME_COLORS.textPrimary),
     border: color(value?.colors?.border, DEFAULT_THEME_COLORS.borderStrong),
@@ -23,15 +25,19 @@ export function agentCoverLook(value = {}) {
   }
 }
 
-/** `barHeight` above 0 draws the message as a bar of that height over the PDF viewer's own; otherwise it floats. */
+/**
+ * `barHeight` above 0 draws the message as a bar of that height over the PDF viewer's own. Otherwise it floats
+ * over the page, or beside it when the look says there is room, so a phone-sized page keeps its top in view.
+ */
 export function agentCoverHtml(look, barHeight = 0) {
+  const place = barHeight > 0 ? 'bar' : look.beside ? 'side' : 'pill'
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>${escapeHtml(look.message)}</title><style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:transparent;cursor:default;user-select:none;
 font:500 13px/1.2 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:${look.text}}
-.glow,.edge{position:fixed;inset:0;pointer-events:none}
+.glow,.edge{position:fixed;inset:0 ${place === 'side' ? AGENT_COVER_SIDE_WIDTH : 0}px 0 0;pointer-events:none}
 .glow{box-shadow:inset 0 0 14px 1px rgb(217 132 122/.55),inset 0 0 44px 4px rgb(207 145 161/.34),inset 0 0 96px 10px rgb(134 96 128/.24);
 animation:breathe 2.8s ease-in-out infinite alternate}
 .edge{padding:2px;background:linear-gradient(115deg,${DUSK});
@@ -39,6 +45,10 @@ mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .note{position:fixed;display:flex;align-items:center;gap:10px;background:${look.surface};border:1px solid ${look.border}}
 .pill{top:14px;left:50%;max-width:calc(100% - 28px);height:40px;padding:0 6px 0 14px;border-radius:20px;translate:-50% 0;
 box-shadow:0 8px 28px rgb(0 0 0/.28),0 0 26px rgb(207 145 161/.28);animation:arrive .24s cubic-bezier(.2,.8,.2,1)}
+.side{top:14px;right:12px;width:${AGENT_COVER_SIDE_WIDTH - 24}px;flex-wrap:wrap;gap:10px;padding:12px;border-radius:14px;line-height:1.35;animation:arrive .24s cubic-bezier(.2,.8,.2,1)}
+.side svg{align-self:flex-start;margin-top:1px}
+.side span{flex:1;min-width:0;white-space:normal}
+.side button{width:100%;justify-content:center;margin:0}
 .bar{top:0;left:0;right:0;height:${Math.round(barHeight / look.zoom)}px;justify-content:center;border-width:0 0 1px;padding:0 12px;animation:appear .18s ease-out}
 svg{flex:none;width:21px;height:16px}
 span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -54,7 +64,7 @@ i{width:8px;height:8px;border-radius:2px;background:currentColor}
 @keyframes nudge{40%{transform:scale(1.045)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body style="zoom:${look.zoom}"><div class="glow"></div><div class="edge"></div>
-<div class="note ${barHeight > 0 ? 'bar' : 'pill'}"><svg viewBox="${ADDOM_MARK_VIEWBOX}" aria-hidden="true">${buildAddomDuskSvgMarkup()}</svg>
+<div class="note ${place}"><svg viewBox="${ADDOM_MARK_VIEWBOX}" aria-hidden="true">${buildAddomDuskSvgMarkup()}</svg>
 <span role="status">${escapeHtml(look.message)}</span><button type="button"><i></i>${escapeHtml(look.stop)}</button></div>
 <script>
 const note=document.querySelector('.note');
@@ -92,7 +102,8 @@ export function createAgentCover({ window, onStop = () => {}, onInput = () => {}
         drawn = html
         void view.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {})
       }
-      view.setBounds({ x, y, width: Math.max(1, width), height: Math.max(1, height) })
+      const side = look.beside && !pdf ? Math.round(AGENT_COVER_SIDE_WIDTH * look.zoom) : 0
+      view.setBounds({ x, y, width: Math.max(1, width) + side, height: Math.max(1, height) })
       // Adding it again brings it above a page that was placed after it.
       window.contentView.addChildView(view)
     },

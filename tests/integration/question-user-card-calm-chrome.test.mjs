@@ -35,7 +35,8 @@ test('QuestionUserCard calm chrome: no badge cluster, quiet options, ink well, S
 
   assert.match(html, /data-ui="chat-question-user-card"/)
   assert.match(html, /data-tone="warning"/)
-  assert.match(html, /Pick a package manager/)
+  assert.match(html, /<section[^>]*border-surface-border bg-surface-panel\b/)
+  assert.doesNotMatch(html, /text-warning-soft/)
   assert.match(html, /Which package manager/)
 
   assert.doesNotMatch(html, /Clarification Needed/)
@@ -46,7 +47,9 @@ test('QuestionUserCard calm chrome: no badge cluster, quiet options, ink well, S
   assert.match(html, /Recommended/)
   assert.match(html, /data-ui="chat-question-user-option"/)
   assert.match(html, /aria-pressed="true"/)
-  assert.match(html, /data-ui="chat-question-user-answer"/)
+  assert.match(html, /Write my own answer/)
+  assert.match(html, /data-icon="check"/)
+  assert.doesNotMatch(html, /<textarea/)
   assert.match(html, /data-ui="chat-question-user-submit"/)
   assert.match(html, /data-ui="approval-shortcut-enter"/)
   assert.match(html, /Send(?! Answer)/)
@@ -56,13 +59,11 @@ test('QuestionUserCard calm chrome: no badge cluster, quiet options, ink well, S
   assert.match(sendClass, /bg-text-primary\/8/)
   assert.doesNotMatch(sendClass, /bg-transparent|muted-strong/)
   assert.ok(html.lastIndexOf('data-ui="chat-question-user-option"') < html.indexOf('data-ui="chat-question-user-submit"'))
-  // Short header stays compact; body/options use regular 12px weight.
-  assert.match(html, /text-xs font-medium leading-tight text-text-primary/)
-  assert.match(html, /text-xs font-normal leading-\[1\.125rem\] text-text-secondary/)
-  assert.match(html, /text-xs font-normal text-text-primary/)
+  // The recommendation is a tag beside the name, and the description is under both.
+  assert.match(html, />npm<\/span><span class="ml-2[^"]*">Recommended<\/span><span class="[^"]*block[^"]*">Matches the lockfile\.</)
 })
 
-test('QuestionUserCard question-only prompt uses body weight, not a bold display title', () => {
+test('QuestionUserCard without a header leads with the question', () => {
   const html = renderToStaticMarkup(React.createElement(QuestionUserCard, {
     request: {
       question: 'Posso criar um ficheiro de boas-vindas?',
@@ -76,11 +77,11 @@ test('QuestionUserCard question-only prompt uses body weight, not a bold display
   assert.match(html, /Posso criar um ficheiro/)
   assert.doesNotMatch(html, /<h2/)
   assert.doesNotMatch(html, /font-semibold/)
-  assert.match(html, /text-xs font-normal leading-\[1\.125rem\] text-text-primary/)
+  assert.match(html, /chat-typo-exec-row-label font-medium text-text-primary/)
   assert.match(html, /Sim, cria/)
 })
 
-test('QuestionUserCard offers a typed answer whatever the options are called', () => {
+test('QuestionUserCard opens the answer box immediately for free text and offers it alongside named choices', () => {
   const html = renderToStaticMarkup(React.createElement(QuestionUserCard, {
     request: {
       question: 'How should the import resolve conflicts?',
@@ -90,10 +91,12 @@ test('QuestionUserCard offers a typed answer whatever the options are called', (
     },
   }))
 
-  assert.match(html, /data-ui="chat-question-user-answer"/)
-  // Send moves to the answer box, which starts as tall as Send and grows with the text.
+  assert.match(html, /Write my own answer/)
   assert.equal(html.split('data-ui="chat-question-user-submit"').length, 2)
-  assert.match(html, /rows="1"[^>]*class="[^"]*min-h-6 [^"]*field-sizing-content/)
+  const free = renderToStaticMarkup(React.createElement(QuestionUserCard, { request: { question: 'Where?' } }))
+  assert.match(free, /data-ui="chat-question-user-answer"/)
+  assert.match(free, /rows="1"[^>]*class="[^"]*min-h-6 [^"]*field-sizing-content/)
+  assert.doesNotMatch(free, /Write my own answer/)
 })
 
 test('QuestionUserCard does not submit Enter while an IME composition is active', () => {

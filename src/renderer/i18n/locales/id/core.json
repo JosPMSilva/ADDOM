@@ -1,5 +1,6 @@
 {
   "slashCommands": {
+    "skills": "Keahlian",
     "descriptions": {
       "compact": "Ringkas percakapan ini.",
       "agent": "Berikan tugas kepada satu agen tersimpan.",
@@ -201,8 +202,7 @@
       "undoLastChange": "Urungkan perubahan terakhir",
       "removeChange": "Hapus perubahan",
       "submitChanges": "Kirim perubahan",
-      "pendingChanges": "Perubahan rencana yang tertunda",
-      "removeChange": "Hapus perubahan"
+      "pendingChanges": "Perubahan rencana yang tertunda"
     }
   },
   "startup": {
@@ -1274,10 +1274,19 @@
     "outputStopped": "Dihentikan sebelum selesai. Keluarannya tidak disimpan."
   },
   "chat": {
+    "quote": {
+      "button": "Kutip",
+      "placeholder": "Tambahkan catatan (opsional)",
+      "add": "Tambah kutipan",
+      "waiting": "{count, plural, other {# kutipan}}"
+    },
     "planDirection": {
       "open": "Buka rencana",
       "questionNavigation": "Pertanyaan arah rencana",
       "goToQuestion": "Buka pertanyaan {{count}}",
+      "position": "{{current}} dari {{total}}",
+      "writeOwn": "Tulis jawaban sendiri",
+      "useListed": "Pilih jawaban yang tersedia",
       "continue": "Lanjutkan",
       "changeAnswer": "Ubah jawaban",
       "customPlaceholder": "Atau jelaskan arah lain",
@@ -1349,6 +1358,7 @@
       "chips": {
         "listLabel": "Ditambahkan ke pesan Anda",
         "lines": "{count, plural, other {# baris}}",
+        "more": "{count, plural, other {# lagi}}",
         "open": "Buka {{name}}",
         "remove": "Hapus {{name}}"
       }
@@ -1392,10 +1402,8 @@
         "on": "Aktif",
         "off": "Nonaktif",
         "ultra": "Ultra",
-        "buttonTitle": "Upaya penalaran: {{value}}. Mengatur seberapa banyak model bernalar.",
         "buttonAriaLabel": "Upaya penalaran: {{value}}",
         "optionsAriaLabel": "Opsi Upaya penalaran",
-        "chipLabel": "Upaya",
         "chipDefault": "Bawaan"
       },
       "processingMode": {
@@ -1526,7 +1534,6 @@
         "compactionDelta": "Delta pemadatan"
       },
       "tooltipEstimatedLimit": "Jendela perkiraan; penyedia mungkin melaporkan batas efektif yang berbeda.",
-      "tooltipPercent": "{{usedPercent}}% terpakai ({{remainingPercent}}% tersisa)",
       "tooltipTitle": "Jendela konteks",
       "tooltipTitleCompaction": "Sampai pemadatan",
       "tooltipTokensUsed": "{{used}} / {{modelLimit}} token terpakai",
@@ -1783,15 +1790,13 @@
     },
     "writeConflict": {
       "resolved": "{{path}} terselesaikan",
-      "conflictBadge": "konflik",
-      "showDebugInfo": "Tampilkan info debug",
-      "hideDebugInfo": "Sembunyikan info debug",
+      "conflictBadge": "Konflik perubahan",
       "hideDetails": "Sembunyikan detailnya",
-      "viewChanges": "Lihat apa yang berubah",
+      "viewChanges": "Lihat perubahan",
       "loading": "Memuat...",
       "loadingPreviews": "Memuat pratinjau...",
       "previewUnavailable": "Pratinjau tidak tersedia.",
-      "aiMerge": "Penggabungan AI",
+      "aiMerge": "Pratinjau penggabungan AI",
       "dismiss": "Tutup",
       "confirm": "Konfirmasi",
       "noModelSelected": "Tidak ada model yang dipilih",
@@ -1907,11 +1912,7 @@
       "localProviderHelp": "Jalankan {{name}} dan aktifkan server lokalnya. Atur alamatnya di Pengaturan → Penyedia.",
       "localProviderSettings": "Siapkan {{name}}",
       "notRunning": "Tidak berjalan",
-      "noModelsLoaded": "Tidak ada model yang dimuat",
-      "contextTokens": "Konteks: {{formattedCount}} token",
-      "catalogRates": "Tarif dasar katalog USD / 1 juta token: {{input}} masukan, {{output}} keluaran",
-      "ratesUnknown": "Harga tidak tersedia",
-      "planIncluded": "Termasuk dalam paket"
+      "noModelsLoaded": "Tidak ada model yang dimuat"
     },
     "compliance": {
       "modelSwitch": "Pengingat kepatuhan: model beralih dari {{from}} ke {{to}}. Tinjau ketentuan penggunaan penyedia dan model untuk konteks percakapan ini.",
@@ -1929,7 +1930,6 @@
       "openrouterNoTextOutput": "Tidak mengembalikan balasan teks biasa, jadi tidak dapat menjalankan giliran chat."
     },
     "turnMessages": {
-      "sentDuringTurn": "Anda, selama giliran ini",
       "queueFull": "Antrean memuat {{count}} pesan. Hapus satu atau tunggu giliran selesai.",
       "tooLongForTurn": "Pesan yang ditambahkan ke giliran yang sedang berjalan maksimal {{count}} karakter. Pesan ini diantrekan dan memulai gilirannya sendiri.",
       "tooLongItem": "Lebih dari {{count}} karakter: memulai gilirannya sendiri",
@@ -1962,6 +1962,7 @@
       "helperWakeFailed": "Agen selesai. Hasilnya menunggu karena giliran terakhir gagal.",
       "helperWakeStopped": "Agen berhenti. Hasilnya menunggu karena Anda menghentikan giliran.",
       "helperWakeLimit": "Agen selesai. ADDOM berhenti sejenak setelah tiga giliran otomatis.",
+      "helperWakeRestored": "Agen selesai sebelum ADDOM ditutup. Hasilnya menunggu.",
       "wakeUseResult": "{count, plural, one {Gunakan hasilnya} other {Gunakan hasilnya}}",
       "commandWakeFailedNamed": "{{command}} selesai, tetapi giliran terakhir gagal.",
       "commandWakeStoppedNamed": "{{command}} selesai setelah Anda menghentikan giliran.",
@@ -2060,7 +2061,9 @@
       "alwaysAllowCommandTitle": "Jalankan perintah persis ini di proyek ini tanpa bertanya lagi. Hapus kapan saja di Pengaturan > Keamanan.",
       "allowRestOfTurnTitle": "Jalankan perintah proyek berikutnya di giliran ini tanpa bertanya. Penggunaan jaringan, instalasi, dan apa pun di luar proyek tetap akan ditanyakan.",
       "allowBrowserRestOfTurnTitle": "Izinkan tindakan browser biasa pada asal yang sama untuk giliran ini. Unggahan, JavaScript, dan rekaman tetap meminta persetujuan.",
+      "allowPageScriptsRestOfTurnTitle": "Jalankan skrip lain di alamat ini pada giliran ini tanpa bertanya. Situs lain tetap bertanya.",
       "allowFetchRestOfTurnTitle": "Ambil halaman lain dari situs ini untuk giliran ini tanpa bertanya. Situs lain tetap meminta persetujuan.",
+      "allowImagesRestOfTurnTitle": "Buat gambar lain untuk giliran ini tanpa bertanya.",
       "confirmOnceTitle": "Izinkan hanya tindakan ini. Tindakan berikutnya akan bertanya lagi."
     },
     "review": {
@@ -2137,6 +2140,7 @@
       "gitCommit": "Komit perubahan",
       "gitRestoreFile": "Pulihkan berkas dari Git",
       "fetchPage": "Ambil halaman web",
+      "generateImage": "Buat gambar",
       "webSearch": "Cari di web",
       "listBackgroundJobs": "Daftar tugas latar belakang",
       "stopBackgroundJob": "Hentikan tugas latar belakang",
@@ -2158,6 +2162,7 @@
       "scopeCommitAll": "Menyiapkan semua perubahan, lalu membuat commit.",
       "scopeCommitPaths": "Menyiapkan dan meng-commit: {{paths}}",
       "scopeCommitStaged": "Meng-commit perubahan yang sudah disiapkan.",
+      "scopeImageBilling": "Dikirim ke OpenAI dan ditagihkan ke kunci API OpenAI Anda.",
       "warningExplicitHost": "Berjalan dengan akses penuh ke komputermu, bukan hanya ke proyek.",
       "warningExplicitWsl": "WSL bisa menjangkau file di komputermu, jadi instalasi ini tidak terisolasi. Izinkan hanya jika itu tidak masalah.",
       "warningPrivateNetwork": "Halaman ini ada di komputer ini atau di jaringan lokalmu.",
@@ -2389,6 +2394,9 @@
         },
         "shortcuts": {
           "title": "Pintasan Keyboard"
+        },
+        "automations": {
+          "title": "Pergi ke Otomatisasi"
         }
       },
       "chat": {
@@ -2540,6 +2548,8 @@
     }
   },
   "executionStream": {
+    "workedFor": "Bekerja selama {{time}}",
+    "morePictures": "{count, plural, other {# gambar lagi}}",
     "evidence": {
       "command": "Perintah",
       "path": "Jalur",
@@ -2574,10 +2584,8 @@
       "completed": "Selesai",
       "working": "Sedang bekerja…",
       "waitingForYou": "Menunggu keputusanmu",
-      "noActions": "Tidak ada tindakan yang dijalankan",
       "outputLimitReached": "Batas keluaran tercapai",
-      "loadingModel": "Memuat model…",
-      "readingConversation": "Membaca percakapan…"
+      "starting": "Memulai…"
     },
     "showEarlier": "Tampilkan peristiwa sebelumnya ({{total}})",
     "thought": {
@@ -2585,9 +2593,6 @@
       "show": "Tampilkan penalaran",
       "hide": "Sembunyikan penalaran",
       "thinking": "Berpikir…"
-    },
-    "transport": {
-      "startingTurn": "Mulai giliran"
     },
     "compaction": {
       "running": "Memadatkan konteks...",
@@ -2695,6 +2700,7 @@
       "terminalResizeNamed": "Ukuran {{terminalLabel}} diubah",
       "terminalSignal": "Sinyal dikirim ke sesi terminal",
       "terminalSignalNamed": "Sinyal dikirim ke {{terminalLabel}}",
+      "backgroundStart": "Memulai",
       "backgroundStop": "Perintah latar belakang dihentikan",
       "terminalClose": "Terminal ditutup",
       "terminalCloseNamed": "{{terminalLabel}} ditutup"
@@ -2846,6 +2852,21 @@
           "completed": "Mencari alat",
           "failed": "Pencarian alat gagal"
         },
+        "guide_read": {
+          "active": "Membaca panduan desain",
+          "completed": "Panduan desain dibaca",
+          "failed": "Gagal membaca panduan desain"
+        },
+        "command_check": {
+          "active": "Memeriksa perintah latar belakang",
+          "completed": "Perintah latar belakang diperiksa",
+          "failed": "Gagal memeriksa perintah latar belakang"
+        },
+        "saved_output_read": {
+          "active": "Membaca keluaran tersimpan",
+          "completed": "Keluaran tersimpan dibaca",
+          "failed": "Gagal membaca keluaran tersimpan"
+        },
         "plan": {
           "active": "Memperbarui rencana",
           "completed": "Rencana diperbarui",
@@ -2855,6 +2876,11 @@
           "active": "Membaca rencana",
           "completed": "Rencana dibaca",
           "failed": "Gagal membaca rencana"
+        },
+        "question": {
+          "active": "Meminta masukan Anda",
+          "completed": "Masukan Anda diminta",
+          "failed": "Gagal meminta masukan Anda"
         },
         "task_list": {
           "active": "Memperbarui daftar tugas",
@@ -2885,6 +2911,16 @@
           "active": "Menjalankan alat",
           "completed": "Menjalankan alat",
           "failed": "Alat gagal"
+        },
+        "automation_read": {
+          "active": "Memeriksa otomatisasi",
+          "completed": "Otomatisasi diperiksa",
+          "failed": "Gagal memeriksa otomatisasi"
+        },
+        "automation_change": {
+          "active": "Memperbarui otomatisasi",
+          "completed": "Otomatisasi diperbarui",
+          "failed": "Gagal memperbarui otomatisasi"
         }
       },
       "fallbacks": {
@@ -2948,6 +2984,21 @@
           "completed": "Mencari alat",
           "failed": "Pencarian alat gagal"
         },
+        "guide_read": {
+          "active": "Membaca panduan desain",
+          "completed": "Panduan desain dibaca",
+          "failed": "Gagal membaca panduan desain"
+        },
+        "command_check": {
+          "active": "Memeriksa perintah latar belakang",
+          "completed": "Perintah latar belakang diperiksa",
+          "failed": "Gagal memeriksa perintah latar belakang"
+        },
+        "saved_output_read": {
+          "active": "Membaca keluaran tersimpan",
+          "completed": "Keluaran tersimpan dibaca",
+          "failed": "Gagal membaca keluaran tersimpan"
+        },
         "plan": {
           "active": "Memperbarui rencana",
           "completed": "Rencana diperbarui",
@@ -2957,6 +3008,11 @@
           "active": "Membaca rencana",
           "completed": "Rencana dibaca",
           "failed": "Gagal membaca rencana"
+        },
+        "question": {
+          "active": "Meminta masukan Anda",
+          "completed": "Masukan Anda diminta",
+          "failed": "Gagal meminta masukan Anda"
         },
         "task_list": {
           "active": "Memperbarui daftar tugas",
@@ -2987,6 +3043,16 @@
           "active": "Menjalankan alat",
           "completed": "Menjalankan alat",
           "failed": "Alat gagal"
+        },
+        "automation_read": {
+          "active": "Memeriksa otomatisasi",
+          "completed": "Otomatisasi diperiksa",
+          "failed": "Gagal memeriksa otomatisasi"
+        },
+        "automation_change": {
+          "active": "Memperbarui otomatisasi",
+          "completed": "Otomatisasi diperbarui",
+          "failed": "Gagal memperbarui otomatisasi"
         }
       },
       "stopped": {
@@ -3038,6 +3104,18 @@
           "cancelled": "Pencarian alat dibatalkan",
           "interrupted": "Pencarian alat terputus"
         },
+        "guide_read": {
+          "cancelled": "Dibatalkan · Pembacaan panduan desain",
+          "interrupted": "Terputus · Pembacaan panduan desain"
+        },
+        "command_check": {
+          "cancelled": "Dibatalkan · Pemeriksaan perintah latar belakang",
+          "interrupted": "Terputus · Pemeriksaan perintah latar belakang"
+        },
+        "saved_output_read": {
+          "cancelled": "Dibatalkan · Pembacaan keluaran tersimpan",
+          "interrupted": "Terputus · Pembacaan keluaran tersimpan"
+        },
         "plan": {
           "cancelled": "Dibatalkan · Pembaruan rencana",
           "interrupted": "Terputus · Pembaruan rencana"
@@ -3045,6 +3123,10 @@
         "plan_read": {
           "cancelled": "Dibatalkan · Pembacaan rencana",
           "interrupted": "Terputus · Pembacaan rencana"
+        },
+        "question": {
+          "cancelled": "Dibatalkan · Permintaan masukan",
+          "interrupted": "Terputus · Permintaan masukan"
         },
         "task_list": {
           "cancelled": "Dibatalkan · Pembaruan daftar tugas",
@@ -3101,6 +3183,14 @@
         "tool": {
           "cancelled": "Dibatalkan · Alat",
           "interrupted": "Terputus · Alat"
+        },
+        "automation_read": {
+          "cancelled": "Dibatalkan · Pemeriksaan otomatisasi",
+          "interrupted": "Terputus · Pemeriksaan otomatisasi"
+        },
+        "automation_change": {
+          "cancelled": "Dibatalkan · Pembaruan otomatisasi",
+          "interrupted": "Terputus · Pembaruan otomatisasi"
         }
       },
       "agentsNotStarted": "Agen tidak dimulai",
@@ -3335,20 +3425,27 @@
     "clusters": {
       "command": "Menjalankan · {count, plural, one {# perintah} other {# perintah}}",
       "file_read": "Membaca · {count, plural, one {# berkas} other {# berkas}}",
+      "file_read_more": "Membaca {count, plural, one {# berkas lagi} other {# berkas lagi}}",
       "file_outline": "Merangkum struktur · {count, plural, one {# berkas} other {# berkas}}",
       "file_list": "Mendaftar · {count, plural, one {# folder} other {# folder}}",
       "folder_create": "Dibuat · {count, plural, one {# folder} other {# folder}}",
       "file_show": "Menampilkan · {count, plural, one {# berkas} other {# berkas}}",
       "image_generate": "Membuat · {count, plural, one {# gambar} other {# gambar}}",
       "file_write": "Menulis · {count, plural, one {# berkas} other {# berkas}}",
+      "file_write_more": "Menulis {count, plural, one {# berkas lagi} other {# berkas lagi}}",
       "file_edit": "Mengedit · {count, plural, one {# berkas} other {# berkas}}",
+      "file_edit_more": "Mengedit {count, plural, one {# berkas lagi} other {# berkas lagi}}",
       "file_delete": "Menghapus · {count, plural, one {# berkas} other {# berkas}}",
       "search": "Melakukan · {count, plural, one {# pencarian} other {# pencarian}}",
       "conversation_search": "{count, plural, one {Telah mencari di percakapan sebelumnya} other {Telah mencari di percakapan sebelumnya # kali}}",
       "conversation_read": "{count, plural, one {Membuka lagi sumber sebelumnya} other {Membuka lagi # sumber sebelumnya}}",
       "tool_lookup": "{count, plural, other {Mencari alat # kali}}",
+      "guide_read": "{count, plural, other {Panduan desain dibaca # kali}}",
+      "command_check": "{count, plural, other {Perintah latar belakang diperiksa # kali}}",
+      "saved_output_read": "{count, plural, other {Keluaran tersimpan dibaca # kali}}",
       "plan": "Rencana diperbarui",
       "plan_read": "{count, plural, other {Rencana dibaca # kali}}",
+      "question": "Masukan Anda diminta",
       "task_list": "Daftar tugas diperbarui",
       "web_search": "{count, plural, one {Mencari di web # kali} other {Mencari di web # kali}}",
       "web": "Mengambil · {count, plural, one {# halaman} other {# halaman}}",
@@ -3378,7 +3475,9 @@
       "agentFailed": "{count, plural, other {# agen gagal}}",
       "commandFailed": "{count, plural, other {# perintah gagal}}",
       "pagesFailed": "{count, plural, other {# halaman tidak terbuka}}",
-      "subagents": "{count, plural, other {# subagen}}"
+      "subagents": "{count, plural, other {# subagen}}",
+      "automation_read": "{count, plural, other {Otomatisasi diperiksa # kali}}",
+      "automation_change": "{count, plural, other {Otomatisasi diperbarui # kali}}"
     },
     "actions": {
       "continue": "Lanjutkan di kolom pesan",
@@ -3730,6 +3829,7 @@
       "message": "Pesan",
       "messagePrompt": "Kirim pesan ke agen ini",
       "messageDescription": "Kirim instruksi lanjutan ke agen yang sedang berjalan.",
+      "commandsInMainChat": "Perintah berfungsi di chat utama. Agen meringkas konteksnya sendiri bila perlu.",
       "messagePlaceholder": "Tulis instruksi singkat…",
       "cancel": "Batal",
       "send": "Kirim",
@@ -3756,18 +3856,16 @@
     "usage": "Penggunaan",
     "fileScope": {
       "read_only": {
-        "label": "Hanya membaca file",
-        "description": "Agen ini dapat membaca file proyek, tetapi tidak dapat mengubahnya."
+        "label": "Hanya membaca file"
       },
       "staged_changes": {
-        "label": "Dapat mengusulkan perubahan file",
-        "description": "Perubahan file dari agen ini disimpan sebagai usulan; tidak ada yang ditulis langsung ke proyek Anda."
+        "label": "Dapat mengusulkan perubahan file"
       }
     }
   },
   "agentStream": {
     "title": "Agen · {{count}}",
-    "open": "Buka",
+    "done": "Selesai",
     "delegationEchoSuppressed": "Delegasi selesai. Buka Agents untuk detailnya."
   },
   "agentTrigger": {
@@ -3807,6 +3905,7 @@
     "accountOverhead": "Mencakup riwayat percakapan, instruksi, dan alat. Pemadatan mengurangi riwayat lama; instruksi dan alat tetap memakai ruang setiap giliran.",
     "partialResponse": "Jawaban sebagian",
     "retryingIn": "Menyambung ulang dalam {{seconds}} dtk (percobaan {{attempt}} dari {{attempts}})",
+    "reconnectingNow": "Menyambung ulang… (percobaan {{attempt}} dari {{attempts}})",
     "waitingForNetwork": "Tidak ada jaringan. Mencoba lagi dalam {{seconds}} dtk",
     "nothingToCompact": "Belum ada pesan lama untuk diringkas.",
     "compactThread": "Ringkas percakapan",
@@ -3822,7 +3921,7 @@
     "repeatedToolFailure": "Tindakan yang sama terus gagal, sehingga giliran ini dihentikan. Periksa detailnya, lalu coba lagi.",
     "providerFailure": "Model tidak dapat menyelesaikan giliran ini. Periksa detailnya, lalu coba lagi.",
     "providerBilling": "Akun penyedia tidak memiliki kredit tersisa untuk permintaan ini. Tambahkan kredit di penyedia, atau pilih penyedia atau model lain, lalu kirim lagi.",
-    "accountPlanLimit": "Akun OpenAI telah mencapai batas penggunaan paket. Lanjutkan setelah batas diatur ulang, atau beralih ke akun lain.",
+    "accountPlanLimit": "Akun OpenAI telah mencapai batas penggunaan paket. Lanjutkan setelah batas diatur ulang, atau beralih ke akun atau model lain.",
     "switchAccount": "Ganti akun",
     "accountPlanLimitReset": "Informasi pengaturan ulang dari penyedia: {{reset}}",
     "openrouterClassifierRoute": "Model OpenRouter ini adalah pengklasifikasi keamanan, bukan model chat. Pilih model lain, lalu kirim lagi.",
@@ -3900,9 +3999,7 @@
     "waiting": "Persetujuan tertunda: {{count}}"
   },
   "costUsage": {
-    "details": "Detail giliran",
     "tokens": "{{tokens}} token",
-    "preTurnCompactionFirst": "Sebelum mengirim: konteks diringkas dulu, lalu perkiraan diperbarui",
     "input": "Masukan: {{tokens}}",
     "output": "Keluaran: {{tokens}}",
     "estimatedCost": "Perkiraan biaya: {{cost}}",
@@ -3919,25 +4016,22 @@
     "mainChat": "Obrolan utama",
     "delegatedAgents": "Agen yang diberi tugas",
     "rows": {
-      "input": "Masukan",
       "cacheRead": "Pembacaan cache",
-      "cacheWrite": "Penulisan cache",
-      "output": "Keluaran",
       "total": "Total token",
       "cost": "Biaya",
       "estimatedCost": "Perkiraan biaya",
       "partialCost": "Perkiraan biaya sebagian",
-      "notAvailable": "Tidak tersedia",
-      "estimate": "Perkiraan sebelum mengirim",
-      "estimateWithCompaction": "Perkiraan sebelum mengirim, termasuk peringkasan"
+      "notAvailable": "Tidak tersedia"
     }
   },
   "composerReferences": {
     "removeRole": "Hapus peran {{name}}",
-    "picker": "Berkas proyek dan peran agen",
+    "picker": "Berkas, peran agen, obrolan, dan simbol",
     "files": "Berkas proyek",
     "roles": "Peran agen",
-    "noMatches": "Tidak ada berkas atau peran yang cocok.",
+    "chats": "Obrolan",
+    "symbols": "Simbol",
+    "noMatches": "Tidak ada yang cocok.",
     "attachUnavailable": "Lampiran berkas tidak tersedia untuk model yang dipilih.",
     "attachError": "Berkas tidak dapat dilampirkan. Draf dipertahankan.",
     "largeDraft": "Draf besar: sekitar {{tokens}} token. Ini dapat memakai sebagian besar jendela konteks.",
@@ -3972,6 +4066,20 @@
     "requestImageByteLimit": "Permintaan tidak dikirim karena gambar tidak dapat memenuhi batas {{limit}} MB setelah pengodean. Gunakan gambar yang lebih kecil.",
     "requestByteLimit": "Permintaan tidak dikirim karena melebihi {{limit}} MB. Persingkat percakapan atau mulai percakapan baru."
   },
+  "composerHistory": {
+    "title": "Pesan Anda sebelumnya",
+    "search": "Cari pesan Anda di obrolan ini",
+    "noMatches": "Tidak ada pesan yang cocok.",
+    "empty": "Anda belum mengirim pesan di obrolan ini."
+  },
+  "composerSetAside": {
+    "region": "Draf yang disisihkan",
+    "label": "Disisihkan",
+    "putBack": "Kembalikan",
+    "putBackItem": "Kembalikan draf {{index}}",
+    "discard": "Buang",
+    "discardItem": "Buang draf {{index}}"
+  },
   "uiLabels": {
     "provider": "Penyedia",
     "model": "Model",
@@ -3984,7 +4092,8 @@
     "close": "Tutup",
     "artifacts": "Artefak",
     "memory": "Memori",
-    "pages": "Halaman"
+    "pages": "Halaman",
+    "automations": "Otomatisasi"
   },
   "agentQuickMenu": {
     "title": "Agen",
@@ -4136,11 +4245,16 @@
       "showInFolder": "Tampilkan di folder",
       "downloads": "Unduhan",
       "clearList": "Hapus daftar"
+    },
+    "annotate": {
+      "button": "Beri catatan pada halaman",
+      "placeholder": "Apa yang perlu diubah?",
+      "add": "Tambah catatan",
+      "save": "Simpan",
+      "waiting": "{count, plural, other {# catatan}}"
     }
   },
   "agentDelegationNotice": {
-    "delegating": "{count, plural, other {Mendelegasikan ke # agen}}",
-    "subagents": "Subagen: {{step}}",
     "subagentsUsed": "Subagen: {{used}} dari {{limit}} terpakai",
     "effortLowered": "{count, plural, other {Upaya diturunkan untuk # agen}}",
     "change": "Ubah",
@@ -4163,6 +4277,7 @@
     "columnChange": "Perubahan"
   },
   "mockupBlock": {
+    "showFull": "Tampilkan pratinjau lengkap",
     "drawing": "Menggambar mockup…",
     "untitled": "Mockup",
     "showCode": "Kode",
@@ -4286,7 +4401,9 @@
         "send": "Kirim pesan",
         "newLine": "Baris baru",
         "queue": "Antrekan pesan saat giliran berjalan",
-        "recall": "Panggil lagi pesan terakhir",
+        "recall": "Telusuri pesan Anda sebelumnya",
+        "history": "Cari pesan Anda sebelumnya",
+        "setAside": "Sisihkan draf atau kembalikan",
         "stop": "Hentikan giliran (tekan dua kali)",
         "nextMode": "Mode kotak pesan berikutnya",
         "menus": "Telusuri dan pilih di menu @ dan /"
@@ -4328,5 +4445,205 @@
         "nextSession": "Terminal berikutnya"
       }
     }
+  },
+  "automations": {
+    "title": "Otomatisasi",
+    "newTitle": "Otomatisasi baru",
+    "editTitle": "Sunting otomatisasi",
+    "loading": "Memuat otomatisasi…",
+    "empty": {
+      "action": "Buat dengan ADDOM",
+      "draft": "Bantu saya menyiapkan otomatisasi untuk proyek ini. Saya ingin",
+      "scheduled": "Belum ada yang dijadwalkan. Mulai dari templat atau buat sendiri."
+    },
+    "actions": {
+      "edit": "Sunting",
+      "pause": "Jeda",
+      "resume": "Lanjutkan",
+      "runNow": "Jalankan sekarang",
+      "stop": "Hentikan",
+      "openChat": "Buka percakapan",
+      "showMore": "Tampilkan proses lama",
+      "delete": "Hapus",
+      "save": "Simpan",
+      "tryAgain": "Coba lagi",
+      "more": "Tindakan lainnya",
+      "markRead": "Tandai sudah dibaca"
+    },
+    "deleteConfirm": {
+      "title": "Hapus “{{name}}”?",
+      "message": "Otomatisasi ini tidak akan berjalan lagi. Percakapan dari prosesnya tetap ada di proyek.",
+      "messageRunning": "Otomatisasi ini sedang berjalan dan akan dihentikan. Percakapan dari prosesnya tetap ada di proyek."
+    },
+    "schedule": {
+      "once": "Sekali, {{date}} pukul {{time}}",
+      "everyDay": "Setiap hari pukul {{time}}",
+      "weekdays": "Hari kerja pukul {{time}}",
+      "days": "{{days}} pukul {{time}}",
+      "everyHour": "Setiap jam",
+      "every": "Setiap {{amount}}",
+      "until": "{{schedule}}, hingga {{date}}"
+    },
+    "state": {
+      "running": "Sedang berjalan",
+      "waiting": "Menunggu dimulai",
+      "nextRun": "Proses berikutnya {{when}}",
+      "nextRunDay": "Proses berikutnya {{day}} pukul {{time}}",
+      "paused": "Dijeda",
+      "pausedFailures": "Dijeda setelah tiga kali gagal berturut-turut",
+      "endedOn": "Berakhir {{date}}",
+      "ended": "Berakhir",
+      "endedHint": "Sunting untuk menjalankannya lagi."
+    },
+    "detail": {
+      "project": "Proyek",
+      "model": "Model",
+      "permissions": "Izin",
+      "stopsAfter": "Berhenti setelah",
+      "modelAndProvider": "{{model}}, {{provider}}",
+      "modelProviderEffort": "{{model}}, {{provider}}, upaya {{effort}}",
+      "runs": "Riwayat proses",
+      "noRuns": "Belum ada proses.",
+      "setByAgent": "Dibuat oleh agen"
+    },
+    "run": {
+      "finished": "Selesai",
+      "worthALook": "Perlu dicek",
+      "needsYou": "Perlu Anda",
+      "failed": "Gagal",
+      "stopped": "Dihentikan",
+      "skipped": "Dilewati",
+      "missed": "Terlewat",
+      "running": "Berjalan",
+      "waiting": "Menunggu",
+      "late": "Dimulai terlambat, {{time}}.",
+      "times": "×{{count}}"
+    },
+    "reason": {
+      "approval": "Permintaan persetujuan tidak dijawab dalam 15 menit.",
+      "question": "Agen mengajukan pertanyaan kepada Anda.",
+      "protected_action": "Langkah berikutnya hanya bisa dimulai oleh Anda, misalnya push atau perubahan pada instruksi proyek.",
+      "time_limit": "Batas waktunya tercapai.",
+      "user": "Anda menghentikannya.",
+      "app_closed": "ADDOM ditutup.",
+      "stopped": "Proses dihentikan.",
+      "still_running": "Proses sebelumnya masih berjalan.",
+      "still_waiting": "Proses sebelumnya masih menunggu dimulai.",
+      "waited_too_long": "Ada pekerjaan lain yang berjalan lebih dari satu jam.",
+      "daily_limit": "Otomatisasi mencapai batas harian.",
+      "paused": "Otomatisasi dijeda.",
+      "closed_or_asleep": "ADDOM tertutup atau PC sedang tidur.",
+      "account_plan_limit": "Akun mencapai batas penggunaan paket.",
+      "network_unreachable": "Tidak ada koneksi internet.",
+      "project_folder_missing": "Folder proyek tidak ditemukan.",
+      "left_running": "Perintah yang dimulainya tidak bisa dihentikan.",
+      "chat_deleted": "Percakapannya telah dihapus.",
+      "keys_locked": "Kunci tersimpan Anda terkunci lebih dari satu jam."
+    },
+    "form": {
+      "name": "Nama",
+      "prompt": "Instruksi",
+      "promptPlaceholder": "Jalankan pengujian dan beri tahu saya hanya jika ada yang gagal, beserta penyebabnya.",
+      "when": "Kapan",
+      "once": "Sekali",
+      "interval": "Berkala",
+      "date": "Tanggal",
+      "time": "Waktu",
+      "every": "Setiap",
+      "minutes": "menit",
+      "hours": "jam",
+      "ends": "Berakhir (opsional)",
+      "runsPerDay": "Hingga {{count}} proses per hari.",
+      "effort": "Upaya",
+      "defaultEffort": "Upaya bawaan",
+      "modeNote": {
+        "ask": "Ia menyunting file proyek dan menjalankan pengujian sendiri. Selain itu menunggu persetujuan Anda 15 menit.",
+        "autonomy": "Ia menyunting file proyek dan menjalankan perintah di proyek sendiri. Selain itu, termasuk jaringan, menunggu persetujuan Anda 15 menit.",
+        "full_access": "Ia mengubah file dan menjalankan perintah di mana saja di PC ini tanpa bertanya."
+      },
+      "create": "Buat otomatisasi",
+      "unit": "Satuan",
+      "allow": "Izinkan",
+      "repeat": "Ulangi",
+      "daily": "Setiap hari",
+      "weekdays": "Hari kerja",
+      "custom": "Hari tertentu",
+      "advanced": "Lanjutan",
+      "discardMessage": "Isian Anda di formulir ini akan hilang.",
+      "keepEditing": "Lanjut mengedit",
+      "days": "hari"
+    },
+    "error": {
+      "prompt_empty": "Tulis apa yang harus dilakukan agen.",
+      "prompt_too_long": "Batasi di bawah 4.000 karakter.",
+      "project_missing": "Pilih proyek.",
+      "model_missing": "Pilih penyedia dan model.",
+      "interval_invalid": "Masukkan bilangan bulat.",
+      "interval_too_short": "Interval terpendek adalah 5 menit.",
+      "interval_too_long": "Interval terpanjang adalah 7 hari.",
+      "date_invalid": "Pilih tanggal.",
+      "time_invalid": "Pilih waktu.",
+      "days_invalid": "Pilih setidaknya satu hari.",
+      "time_passed": "Waktu tersebut sudah lewat.",
+      "end_date_invalid": "Pilih tanggal akhir yang valid.",
+      "ends_before_first_run": "Akan berakhir sebelum proses pertamanya.",
+      "automation_missing": "Otomatisasi ini sudah tidak ada.",
+      "save_failed": "Tidak dapat menyimpan otomatisasi. Coba lagi.",
+      "action_failed": "Tindakan itu tidak berhasil",
+      "load_failed": "Tidak dapat memuat otomatisasi."
+    },
+    "wantsAttention": "ada yang perlu dicek",
+    "dailyLimit": "Batas harian untuk semua",
+    "startLine": {
+      "onTime": "Dimulai oleh otomatisasi “{{name}}”, {{started}}",
+      "late": "Dimulai oleh otomatisasi “{{name}}”, dijadwalkan {{due}}, dimulai {{started}}"
+    },
+    "notice": {
+      "needsYou": "Sebuah otomatisasi memerlukan Anda",
+      "failed": "Sebuah otomatisasi gagal",
+      "paused": "Sebuah otomatisasi dijeda setelah tiga kali gagal",
+      "worthALook": "Sebuah otomatisasi menemukan sesuatu untuk dicek",
+      "missed": "Sebuah otomatisasi melewatkan jadwalnya"
+    },
+    "projectRemoval": "Otomatisasinya juga dihapus.",
+    "card": {
+      "title": {
+        "create": "Buat otomatisasi “{{name}}”?",
+        "change": "Ubah otomatisasi “{{name}}”?",
+        "pause": "Jeda otomatisasi “{{name}}”?",
+        "resume": "Lanjutkan otomatisasi “{{name}}”?",
+        "delete": "Hapus otomatisasi “{{name}}”?",
+        "run_now": "Jalankan otomatisasi “{{name}}” sekarang?"
+      },
+      "prompt": "Prompt persis",
+      "editFirst": "Sunting dulu",
+      "startsAgain": "Otomatisasi ini sudah berakhir; tindakan ini memulainya lagi."
+    },
+    "search": "Cari otomatisasi",
+    "noMatch": "Tidak ada otomatisasi yang cocok.",
+    "ideas": {
+      "tests": {
+        "name": "Jalankan pengujian",
+        "prompt": "Jalankan pengujian dan beri tahu saya hanya jika ada yang gagal, beserta penyebabnya.",
+        "note": "Memberi tahu Anda hanya jika ada yang gagal, beserta kemungkinan penyebabnya."
+      },
+      "dependencies": {
+        "name": "Periksa dependensi",
+        "prompt": "Periksa dependensi untuk masalah keamanan dan pembaruan penting. Jangan ubah apa pun; tuliskan apa yang sebaiknya saya lakukan dulu.",
+        "note": "Mencantumkan masalah keamanan dan pembaruan penting. Tidak mengubah apa pun."
+      },
+      "review": {
+        "name": "Tinjau perubahan hari ini",
+        "prompt": "Tinjau commit hari ini untuk mencari bug dan pengujian yang kurang. Jangan ubah apa pun; tuliskan temuanmu, yang paling serius lebih dulu.",
+        "note": "Mencari bug dan pengujian yang kurang dalam commit hari ini."
+      },
+      "notes": {
+        "name": "Tulis catatan rilis",
+        "prompt": "Tulis catatan rilis singkat dengan bahasa sederhana dari commit minggu ini. Jawab di chat; jangan ubah file apa pun.",
+        "note": "Merangkum commit minggu ini dengan kata-kata sederhana."
+      }
+    },
+    "scheduled": "Terjadwal",
+    "templates": "Templat"
   }
 }

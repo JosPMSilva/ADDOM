@@ -321,41 +321,7 @@ test('truncated command rows expose the exact command on hover and keyboard focu
     }),
   )
 
-  // Until the row's first hover or focus the full command is a hidden span the row points to;
-  // the popover tooltip mounts then.
-  assert.match(html, /<span id="execution-command-tooltip-tool-long-command" hidden="">/)
-  assert.match(html, /aria-describedby="execution-command-tooltip-tool-long-command"/)
-  const source = fs.readFileSync(path.resolve('src/renderer/components/chat/ExecutionEvidenceDisclosure.jsx'), 'utf8')
-  assert.match(source, /setIdentityTooltipMounted\(true\)\s*\n\s*identityTooltipHoverTimerRef/)
-  assert.match(source, /setIdentityTooltipMounted\(true\)\s*\n\s*setIdentityTooltipOpen\(true\)/)
-  assert.match(html, /a-very-long-command-name\.test\.mjs/)
-})
-
-test('command identity tooltips dismiss on expansion and allow contained scrolling', () => {
-  const source = fs.readFileSync(
-    path.resolve('src/renderer/components/chat/ExecutionEvidenceDisclosure.jsx'),
-    'utf8',
-  )
-
-  assert.match(source, /setIdentityTooltipOpen\(false\)\s*\n\s*setExpanded/)
-  assert.match(source, /event\.key !== 'Escape'/)
-  assert.match(source, /overflow-y-auto/)
-  assert.match(source, /overscroll-contain/)
-  assert.match(source, /popover="manual"/)
-  assert.match(source, /positionTryFallbacks: 'flip-block'/)
-  assert.doesNotMatch(source, /group-focus-within:visible group-focus-within:opacity-100/)
-})
-
-test('command identity tooltips wait before opening on pointer hover', () => {
-  const source = fs.readFileSync(
-    path.resolve('src/renderer/components/chat/ExecutionEvidenceDisclosure.jsx'),
-    'utf8',
-  )
-
-  assert.match(source, /const IDENTITY_TOOLTIP_HOVER_DELAY_MS = [1-9]\d*/)
-  assert.match(source, /setTimeout\([\s\S]*IDENTITY_TOOLTIP_HOVER_DELAY_MS/)
-  assert.match(source, /clearIdentityTooltipHoverTimer\(\)/)
-  assert.match(source, /matches\(':focus-visible'\)/)
+  assert.match(html, /data-ui="execution-evidence-toggle"[^>]*title="[^"]*a-very-long-command-name\.test\.mjs/)
 })
 
 test('a refused delegation the agents then corrected is not the group outcome', () => {
@@ -369,7 +335,7 @@ test('a refused delegation the agents then corrected is not the group outcome', 
     { id: 'agents:tool:ran', kind: 'agents', references: [] },
   ]
   const html = renderToStaticMarkup(React.createElement(CanonicalExecutionStream, { items }))
-  assert.match(html, />Listed a folder<\/span>.*✓/)
+  assert.match(html, />Listed a folder<\/span>/)
   assert.doesNotMatch(html, /1 (step )?failed/)
   // Without the agents that followed, the refusal is still the group's failure.
   const alone = renderToStaticMarkup(React.createElement(CanonicalExecutionStream, { items: items.slice(0, 2) }))

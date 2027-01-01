@@ -7,6 +7,7 @@ import {
   fitsRunningTurn,
   summarizeTurnMessageAttachments,
 } from '../../../common/chat/turn-user-message.mjs'
+import { messagePreview } from '../../../common/chat/message-notes.mjs'
 import Icon from '../ui/Icon.jsx'
 import { formatNumber } from '../../i18n/formatters.mjs'
 import IconButton from '../ui/IconButton.jsx'
@@ -89,7 +90,7 @@ function QueueMessageBody({ item = {} }) {
   const attachmentSummary = attachments.length > 0 ? summarizeTurnMessageAttachments(attachments) : ''
   return (
     <div className="min-w-0 flex-1">
-      {item.text ? <p className={PREVIEW_CLASS}>{item.text}</p> : null}
+      {item.text ? <p className={PREVIEW_CLASS}>{messagePreview(item.text)}</p> : null}
       {attachmentSummary ? (
         <div className="mt-0.5 flex flex-wrap items-center gap-1" data-ui="chat-turn-message-attachments">
           {attachments.map((entry, idx) => (

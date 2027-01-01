@@ -80,7 +80,7 @@ function getKnowledgeBaseStatusClass(tone = 'muted') {
 }
 
 /**
- * Wrapping tray of attachment chips. It stops at three rows and scrolls, so the input stays in view.
+ * The attachment chips of the message box's tray.
  *
  * Props:
  *   images: Array<{ id: string, attachmentId?: string, kind?: 'image'|'file', previewUrl?: string, dataUrl?: string, mediaType: string, fileName: string }>
@@ -107,7 +107,7 @@ function AttachedImagePreview({
 
   return (
     <div
-      className="flex max-h-[108px] flex-wrap gap-1.5 overflow-y-auto py-1.5"
+      className="contents"
       data-ui="attached-image-preview"
     >
       {images.map((img, index) => {

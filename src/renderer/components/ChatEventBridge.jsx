@@ -3,7 +3,6 @@ import useChatStore from '../store/useChatStore.js'
 import useAppStore from '../store/useAppStore.js'
 import useTerminalStore from '../store/useTerminalStore.js'
 import useAgentRunStore from '../store/useAgentRunStore.js'
-import useLocalModelStartStore from '../store/useLocalModelStartStore.js'
 import { registerTurnMessageEventBridgeHandlers } from './chat/chat-event-bridge-turn-messages.mjs'
 import { reattachLiveTurnsAfterLoad } from '../store/chat/live-turn-reattach.mjs'
 import useWorkspaceStore from '../store/useWorkspaceStore.js'
@@ -19,7 +18,6 @@ import {
 } from './chat/chat-event-bridge-turn-state.mjs'
 import {
   createStreamRuntime,
-  isBubbleOwnedTextChunk,
 } from './chat/chat-event-bridge-stream-runtime.mjs'
 import {
   normalizeAssistantPhase,
@@ -27,6 +25,7 @@ import {
 import { normalizeQuestionUserRequest } from '../../common/chat/question-user-request.mjs'
 import { useObservedToolModels } from '../store/chat/observed-tool-models.mjs'
 import { compactionRateLimitFromFailure } from './chat/compaction-notice-model.mjs'
+import useFileWriteStore from '../store/useFileWriteStore.js'
 import { finalMessageMetaFromPayload } from './chat/chat-event-bridge-final-message.mjs'
 
 export default function ChatEventBridge() {
@@ -166,20 +165,11 @@ export default function ChatEventBridge() {
         replaceBufferedAnswer(id, payload.replaceText, payload)
         return
       }
-      const phase = normalizeAssistantPhase(payload.phase)
-      if (!isBubbleOwnedTextChunk({ phase })) {
-        if (payload.flushPending === true) {
-          flushBufferedChannel(id, 'execution', 'provider_tool_boundary')
-          return
-        }
-        queueBufferedChannelChunk(
-          id,
-          'execution',
-          payload.chunk,
-          phase ? { ...payload, phase } : payload,
-        )
+      if (payload.flushPending === true) {
+        flushBufferedChannel(id, 'text', 'provider_tool_boundary')
         return
       }
+      const phase = normalizeAssistantPhase(payload.phase)
       queueBufferedChannelChunk(
         id,
         'text',
@@ -418,6 +408,7 @@ export default function ChatEventBridge() {
       }
     }, 'onToolResult')
 
+    const unFileWriteProgress = safeSub(chatApi.onFileWriteProgress, useFileWriteStore.getState().setFileWrite, 'onFileWriteProgress')
     const planBridgeDeps = { useChatStore, useAppStore }
     const unPlanDocumentReady = safeSub(chatApi.onPlanDocumentReady, (payload) => {
       handlePlanDocumentReady(payload, planBridgeDeps)
@@ -429,10 +420,6 @@ export default function ChatEventBridge() {
     const unToolOutput = safeSub(chatApi.onToolOutput, (payload = {}) => {
       queueToolOutputChunk(payload)
     }, 'onToolOutput')
-
-    const unLocalModelStart = safeSub(chatApi.onLocalModelStart, ({ threadId, phase }) => {
-      if (threadId) useLocalModelStartStore.getState().setPhase(threadId, phase)
-    }, 'onLocalModelStart')
 
     const unReasoningChunk = safeSub(chatApi.onReasoningChunk, (payload = {}) => {
       const threadId = normalizeThreadId(payload.threadId)
@@ -587,12 +574,14 @@ export default function ChatEventBridge() {
           // Clean up the error-finalized tracking
           if (alreadyFinalizedByError) errorFinalizedMessageIds.delete(assistantMsgId)
         }
-        if (state === 'cancelled' && idForState) {
-          const targetMessage = readAssistantMessage(threadId, idForState)
+        // A turn with an answer closed its reply on `done`, before this. A plan action whose card is the
+        // answer sends no `done`, so its reply is still open here.
+        const openReply = idForState ? readAssistantMessage(threadId, idForState) : null
+        if (openReply && (state === 'cancelled' || openReply.status === 'streaming')) {
           useChatStore.getState().finalizeMessage(
             idForState,
-            String(targetMessage?.content || ''),
-            { threadId, cancelled: true },
+            String(openReply.content || ''),
+            { threadId, ...(state === 'cancelled' ? { cancelled: true } : {}) },
           )
         }
       }
@@ -696,9 +685,9 @@ export default function ChatEventBridge() {
       unExecuting()
       unToolOutput()
       unResult()
+      unFileWriteProgress()
       unPlanDocumentReady()
       unPlanLifecycleEvent()
-      unLocalModelStart()
       unReasoningChunk()
       unReasoningDone()
       unAuxSubscriptions()

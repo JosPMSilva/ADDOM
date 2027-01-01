@@ -41,7 +41,6 @@ export function buildTurnStateActivity(state = '', payload = {}) {
     turnState: normalizedState,
     turnStatus: String(payload?.status || '').trim().toLowerCase(),
     reason,
-    ...(typeof payload.noActionsRan === 'boolean' ? { noActionsRan: payload.noActionsRan } : {}),
     label: turnStateLabel(normalizedState, payload),
     detail: reason ? `reason: ${reason}` : '',
     createdAt: Number(payload?.createdAt || payload?.startedAt || payload?.finishedAt || 0) || Date.now(),

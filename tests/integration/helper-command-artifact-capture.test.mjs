@@ -63,7 +63,7 @@ async function captureAfterHelper({ git }) {
       }],
     })
     const [workspace] = runtime.workspaceManager.list({ status: 'reviewable' })
-    const artifacts = await runtime.workspaceManager.captureArtifacts({ workspaceId: workspace.id })
+    const { artifacts } = runtime.repository.getRunGraph(workspace.runId)
     return { mode: workspace.mode, paths: artifacts.map((artifact) => artifact.path).sort() }
   } finally {
     await runtime.shutdown({ timeoutMs: 20 })

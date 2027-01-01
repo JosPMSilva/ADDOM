@@ -60,7 +60,7 @@ only when the model looks for them. Plan and Thinking refuse anything that chang
 | `fetch_page` | Read a public web page as text. |
 | `browser_action` | Use the [browser](../browser-guide.md) in the side panel. |
 | `show_file` | Show an image, PDF or video under the reply. |
-| `generate_image` | Make or edit an image with an OpenAI API key. |
+| `generate_image` | Make or edit an image with an OpenAI API key, whichever provider the chat uses. Asks first in Ask mode. |
 | `chart_guide` | Get the format for drawing a chart in a reply. |
 | `mockup_guide` | Get the format for a live HTML mockup in a reply. |
 
@@ -73,6 +73,7 @@ only when the model looks for them. Plan and Thinking refuse anything that chang
 | `question_user` | Ask you a question and wait. |
 | `task_list_write` | Keep the task list and notes. |
 | `update_instructions` | Change `ADDOM.md` or `AGENTS.md`. |
+| `automations` | List, create and change the project's [automations](../automations-guide.md). |
 | `plan_direction_update`, `plan_direction_finalize` | Prepare a plan's direction from your answers. |
 | `plan_document_write`, `plan_read` | Write or read the plan. |
 | `planning_skill_read` | Read the guidance for a type of plan. |

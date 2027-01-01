@@ -14,7 +14,7 @@ test('chat store hot paths use the clone-once helper utilities', () => {
   assert.match(chatStoreSource, /appendTimelineRow,/)
   assert.match(chatStoreSource, /\.\.\.createNoticeActions\(\{/)
   assert.match(chatStoreSource, /pushToolActivity: \(entry\) => \{[\s\S]*appendCappedItem\(thread\.toolActivity, normalized, MAX_TOOL_ACTIVITY_ITEMS\)/)
-  assert.match(noticeActionsSource, /pushNotice: \(\{ type = 'info', text = '', meta = null, threadId = '' \} = \{\}\) => \{[\s\S]*appendCappedItem\(notices, notice, maxNotices\)/)
+  assert.match(noticeActionsSource, /pushNotice: \(\{ type = 'info', text = '', meta = null, threadId = '' \} = \{\}\) => \{[\s\S]*appendCappedItem\(list, notice, maxNotices\)/)
   assert.match(chatStoreSource, /addAssistantPlaceholder: \(options = \{\}\) => \{[\s\S]*appendCappedItem\(thread\.messages, message\)/)
   assert.match(chatStoreSource, /addUserMessage: \(content, options = \{\}\) => \{[\s\S]*appendTimelineRow\(thread\.timeline, toTimelineMessage\(message, now\(\)\)\)/)
   assert.match(chatStoreSource, /appendChunk: \(id, chunk, options = \{\}\) => \{[\s\S]*updateMessageAndTimelineById\(thread, id,/)

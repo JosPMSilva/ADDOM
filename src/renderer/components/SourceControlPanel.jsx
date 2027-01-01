@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useRendererTranslation } from '../i18n/use-renderer-translation.mjs'
 import useAppStore, { requestAppConfirm } from '../store/useAppStore.js'
-import { gitHeaderStatusPoller, useGitHeaderStatus } from '../store/useGitHeaderStatus.js'
+import { gitHeaderStatusKey, gitHeaderStatusPoller, useGitHeaderStatus } from '../store/useGitHeaderStatus.js'
 import useSourceControlStore, {
   groupSourceControlEntries,
 } from '../store/useSourceControlStore.js'
@@ -124,11 +124,8 @@ function SourceControlPanel({ onClose, embeddedInCompanion = false, shown = true
   useEffect(() => {
     if (!projectFolder || !shown || headerStatus === undefined) return
     if (rootRef.current && rootRef.current.offsetParent === null) return
-    // The stamp moves on staging, commits and same-size edits, which the counts miss. A folder that
-    // is not a repository has its own key, so a git init (or a removed .git) reloads too.
-    const key = headerStatus
-      ? [headerStatus.branch, headerStatus.added, headerStatus.removed, headerStatus.files, headerStatus.stamp].join('|')
-      : 'unavailable'
+    // A folder that is not a repository has its own key, so a git init (or a removed .git) reloads too.
+    const key = gitHeaderStatusKey(headerStatus)
     const followed = followedKeyRef.current
     // A quiet reload keeps the list in place, so the panel's own staging never flashes "Loading".
     if (followed.folder === projectFolder && followed.key !== null && followed.key !== key) void refreshStatus(projectFolder, { quiet: true })

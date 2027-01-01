@@ -1,8 +1,8 @@
 import React from 'react'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import ActionButton from '../ui/ActionButton.jsx'
-import PromptSurface from '../ui/PromptSurface.jsx'
 import Icon from '../ui/Icon.jsx'
+import PromptSurface from '../ui/PromptSurface.jsx'
 import { shouldSubmitQuestionAnswer } from './question-answer-keys.mjs'
 
 function SendEnterChip() {
@@ -40,6 +40,8 @@ export default function QuestionUserCard({
     })),
   })
 
+  const [writing, setWriting] = React.useState(false)
+  const custom = !options.length || writing
   const [typedAnswer, setTypedAnswer] = React.useState('')
   const [selectedOptionId, setSelectedOptionId] = React.useState(() => String(recommendedOption?.id || ''))
   const [isSubmitting, setIsSubmitting] = React.useState(false)
@@ -61,6 +63,7 @@ export default function QuestionUserCard({
   }, [question])
 
   React.useEffect(() => {
+    setWriting(false)
     setTypedAnswer('')
     setSelectedOptionId(String(recommendedOption?.id || ''))
     setIsSubmitting(false)
@@ -69,20 +72,13 @@ export default function QuestionUserCard({
   }, [requestResetKey])
 
   const selectedOption = options.find((option) => String(option?.id || '').trim() === selectedOptionId) || null
-  // Typed words are the answer; otherwise the chosen option is.
-  const answer = typedAnswer.trim() || String(selectedOption?.label || '').trim()
+  const answer = custom ? typedAnswer.trim() : String(selectedOption?.label || '').trim()
   const canSubmit = !requestDisabled && answer.length > 0
   const sending = isSubmitting
 
   const handleOptionSelect = React.useCallback((option) => {
     setSelectedOptionId(String(option?.id || '').trim())
-    setTypedAnswer('')
-  }, [])
-
-  const handleTypedAnswerChange = React.useCallback((event) => {
-    const next = event.target.value
-    setTypedAnswer(next)
-    if (next.trim()) setSelectedOptionId('')
+    setWriting(false)
   }, [])
 
   const handleSubmit = React.useCallback(async () => {
@@ -90,14 +86,14 @@ export default function QuestionUserCard({
     setIsSubmitting(true)
     try {
       await Promise.resolve(onSubmitAnswer(answer, {
-        selectedOptionId,
+        selectedOptionId: custom ? '' : selectedOptionId,
         question,
         header,
       }))
     } finally {
       setIsSubmitting(false)
     }
-  }, [answer, header, isSubmitting, onSubmitAnswer, question, requestDisabled, selectedOptionId])
+  }, [answer, custom, header, isSubmitting, onSubmitAnswer, question, requestDisabled, selectedOptionId])
 
   const handleTextareaKeyDown = React.useCallback((event) => {
     if (!shouldSubmitQuestionAnswer(event)) return
@@ -126,19 +122,9 @@ export default function QuestionUserCard({
   )
 
   return (
-    <PromptSurface
-      tone="warning"
-      className="mb-2 space-y-1.5"
-      data-ui="chat-question-user-card"
-    >
-      {hasHeader ? (
-        <h2 className="text-xs font-medium leading-tight text-text-primary">
-          {header}
-        </h2>
-      ) : null}
-
-      {showQuestionBody ? (
-        // A long question scrolls here, so the choices and Send stay in view.
+    <PromptSurface tone="warning" className="mb-2 space-y-2 pb-1.5" data-ui="chat-question-user-card">
+      {/* The header is a short name for the question, so it stands in only when there is none. */}
+      {showQuestionBody && (
         <div
           ref={questionBodyRef}
           {...(questionScrolls ? {
@@ -146,85 +132,66 @@ export default function QuestionUserCard({
             tabIndex: 0,
             'aria-label': t('core:chat.questionUser.questionBody', { defaultValue: 'Question' }),
           } : {})}
-          className={[
-            'max-h-36 overflow-y-auto whitespace-pre-wrap break-words rounded-sm pr-4 outline-offset-4 text-xs font-normal leading-[1.125rem]',
-            hasHeader ? 'text-text-secondary' : 'text-text-primary',
-          ].join(' ')}
+          className="max-h-36 overflow-y-auto whitespace-pre-wrap text-balance break-words rounded-sm outline-offset-2 chat-typo-exec-row-label font-medium text-text-primary"
           data-ui="chat-question-user-body"
         >
           {question}
         </div>
-      ) : null}
+      )}
+      {hasHeader && !showQuestionBody && <h2 className="chat-typo-exec-row-label font-medium">{header}</h2>}
 
       {options.length > 0 && (
-          // Pulled out by the rows' own padding, so each number lines up with the question's edge.
-          <div className="-mx-2 grid min-w-0 gap-0.5 pt-2">
-            {options.map((option, optionIndex) => {
-              const optionId = String(option?.id || '').trim()
-              const selected = Boolean(optionId && optionId === selectedOptionId)
-              return (
-                <button
-                  key={optionId || option?.label}
-                  type="button"
-                  disabled={requestDisabled}
-                  onClick={() => handleOptionSelect(option)}
-                  aria-pressed={selected}
-                  className={[
-                    'group rounded-md border-0 px-2 py-1 text-left transition-colors',
-                    selected
-                      ? 'bg-surface-panel text-text-primary'
-                      : 'bg-transparent text-text-secondary hover:bg-surface-panel hover:text-text-primary',
-                    requestDisabled ? 'cursor-not-allowed opacity-60' : '',
-                  ].join(' ')}
-                  data-ui="chat-question-user-option"
-                >
-                  <div className="flex items-start gap-2">
-                    {/* A number, so an option can be named when answering or talking about it. */}
-                    <span
-                      className={[
-                        'w-2.5 shrink-0 text-xs tabular-nums transition-colors',
-                        selected ? 'font-medium text-accent-soft' : 'text-text-tertiary group-hover:text-text-secondary',
-                      ].join(' ')}
-                      data-ui="chat-question-user-option-number"
-                    >
-                      {optionIndex + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-baseline gap-2">
-                        <span className="text-xs font-normal text-text-primary">{option.label}</span>
-                        {option.recommended && (
-                          <span className="text-[11px] text-text-tertiary">
-                            {t('core:chat.questionUser.recommended', { defaultValue: 'Recommended' })}
-                          </span>
-                        )}
-                      </div>
-                      {option.description && (
-                        <p className="mt-0.5 text-[11px] leading-4 text-text-secondary">{option.description}</p>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
+        <div className="grid max-h-[40vh] min-w-0 gap-1 overflow-y-auto">
+          {options.map((option, optionIndex) => {
+            const optionId = String(option?.id || '').trim()
+            const selected = !custom && Boolean(optionId && optionId === selectedOptionId)
+            return (
+              <button
+                key={optionId || option.label}
+                type="button"
+                disabled={requestDisabled}
+                onClick={() => handleOptionSelect(option)}
+                aria-pressed={selected}
+                className={`flex min-w-0 items-baseline gap-2.5 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-offset-[-2px] disabled:opacity-60 ${selected
+                  ? 'border-accent/55 bg-accent/8'
+                  : 'border-transparent bg-text-primary/4 hover:bg-text-primary/8'}`}
+                data-ui="chat-question-user-option"
+              >
+                <span className={`shrink-0 tabular-nums ${selected ? 'text-accent-soft' : 'text-text-secondary'}`} data-ui="chat-question-user-option-number">{optionIndex + 1}</span>
+                <span className="min-w-0 flex-1 break-words">
+                  <span className="font-medium text-text-primary">{option.label}</span>
+                  {option.recommended && <span className="ml-2 text-[11px] text-text-tertiary">{t('core:chat.questionUser.recommended', { defaultValue: 'Recommended' })}</span>}
+                  {option.description && <span className="mt-0.5 block text-text-secondary">{option.description}</span>}
+                </span>
+                <Icon name="check" size={14} className={`shrink-0 self-center text-accent-soft ${selected ? '' : 'invisible'}`} />
+              </button>
+            )
+          })}
+        </div>
       )}
 
-      {/* Any question can be answered in the user's own words. Send sits beside the box, which grows with the text. */}
-      <div className="flex items-end gap-1.5">
-        <label className="sr-only" htmlFor="chat-question-user-answer">
-          {t('core:chat.questionUser.yourAnswer', { defaultValue: 'Your answer' })}
-        </label>
+      {custom && (
         <textarea
-          id="chat-question-user-answer"
+          autoFocus={writing}
+          aria-label={t('core:chat.questionUser.yourAnswer', { defaultValue: 'Your answer' })}
           value={typedAnswer}
-          onChange={handleTypedAnswerChange}
+          onChange={(event) => setTypedAnswer(event.target.value)}
           onKeyDown={handleTextareaKeyDown}
           disabled={requestDisabled}
           rows={1}
           placeholder={t('core:chat.questionUser.answerPlaceholder', { defaultValue: 'Type your answer…' })}
-          className="max-h-32 min-h-6 min-w-0 flex-1 resize-none rounded border-0 bg-surface px-2 py-0.5 text-[11px] leading-5 field-sizing-content text-text-primary outline-none transition-colors placeholder:text-text-muted disabled:cursor-not-allowed disabled:opacity-60"
+          className="block max-h-32 min-h-6 w-full resize-none rounded-md bg-surface px-2 py-1 text-xs leading-5 field-sizing-content placeholder:text-text-muted disabled:opacity-60"
           data-ui="chat-question-user-answer"
         />
+      )}
+      <div className="flex items-center justify-end gap-2">
+        {options.length > 0 && (
+          <button type="button" className="mr-auto -ml-2 inline-flex h-6 items-center rounded-md px-2 text-[11px] text-text-tertiary transition-colors hover:bg-surface-panel-alt hover:text-text-secondary"
+            disabled={requestDisabled} aria-expanded={custom} onClick={() => setWriting(!writing)}>
+            {custom ? t('core:chat.planDirection.useListed', { defaultValue: 'Use a listed answer' })
+              : t('core:chat.planDirection.writeOwn', { defaultValue: 'Write my own answer' })}
+          </button>
+        )}
         {sendButton}
       </div>
     </PromptSurface>

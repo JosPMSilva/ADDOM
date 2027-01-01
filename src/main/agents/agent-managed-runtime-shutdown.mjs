@@ -57,6 +57,7 @@ export function createManagedRuntimeShutdown({
           })
           continue
         }
+        // Closing does not wait for project copies to be deleted; the next start does that.
         if (terminal && terminal.status !== 'reviewable') {
           await workspaceCleanup.cleanupWorkspace(terminal.id)
         }

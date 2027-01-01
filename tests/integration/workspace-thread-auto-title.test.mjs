@@ -97,3 +97,11 @@ test('a name with a mark inside it stays whole, and opening words that only say 
     'In the settings of the calendar, add a switch that hides past nights')
   assert.equal(deriveThreadTitleFromPrompt('Why is the list empty? It was full yesterday.'), 'Why is the list empty')
 })
+
+test('a quoted name right after the colon stays in a shortened title', () => {
+  assert.equal(deriveThreadTitleFromPrompt('Please build a new page for the site: "Around the Sun" (pt-PT "À volta do Sol"), a view of the Solar System.'),
+    'Build a new page for the site: "Around the Sun"')
+  assert.equal(deriveThreadTitleFromPrompt('Write the first chapter of the guide: “Getting started”, with pictures and a short list'), 'Write the first chapter of the guide: “Getting started”')
+  // Anything else after a colon is still left out.
+  assert.equal(deriveThreadTitleFromPrompt('Explain how this project is organized: the "main" folders, what each does, and where to start'), 'Explain how this project is organized')
+})

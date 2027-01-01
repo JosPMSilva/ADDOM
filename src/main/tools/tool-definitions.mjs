@@ -44,7 +44,7 @@ export function toAISDKTools(_permissionMode = 'ask', delegationAvailable = fals
     if (t.name === 'apply_artifact_revision' && (!delegationAvailable || options?.agentsEnabled === false)) continue
     if (t.name === 'read_artifact_revision' && (!delegationAvailable || options?.agentsEnabled === false)) continue
     if (t.name === 'terminal_session_open' && terminalShellIds.length === 0) continue
-    // Only the ChatGPT plan route with a saved OpenAI API key generates images through ADDOM.
+    // Offered with a saved OpenAI API key, unless the model has OpenAI's own image tool.
     if (t.name === 'generate_image' && options?.imageGeneration !== true) continue
     if (t.name === 'task_list_write' && options?.taskList === false) continue
     // Helpers run commands in the foreground only (helper-command-gate.mjs), so their schema offers

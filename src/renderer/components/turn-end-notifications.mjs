@@ -24,7 +24,7 @@ const TITLES = {
  * background. The click opens the thread; reading the thread takes the notification away.
  */
 export function createTurnEndNotifications({
-  needsAttention, isEnabled = () => true, notify, dismiss, openThread, translate,
+  needsAttention, isEnabled = () => true, hasOwnNotice = () => false, notify, dismiss, openThread, translate,
   setTimer = (run, ms) => setTimeout(run, ms), clearTimer = (timer) => clearTimeout(timer),
 }) {
   // A thread leaves the list when the user opens another project, so its name is kept from before.
@@ -38,8 +38,9 @@ export function createTurnEndNotifications({
     waiting.delete(threadId)
     if (shown.delete(threadId)) dismiss(idFor(threadId))
   }
-  function announce(threadId, kind) {
+  function announce(threadId, kind, turnId) {
     waiting.delete(threadId)
+    if (hasOwnNotice(threadId, turnId)) return
     // The switch in Settings silences ends, not questions: a question waits for the user.
     if (!needsAttention() || (kind !== 'question' && !isEnabled())) return
     const thread = known.get(threadId)
@@ -67,7 +68,7 @@ export function createTurnEndNotifications({
       if (['started', 'cancelled'].includes(text(payload.state).toLowerCase())) drop(threadId)
       if (!kind) return
       clearTimer(waiting.get(threadId))
-      waiting.set(threadId, setTimer(() => announce(threadId, kind), TURN_END_SETTLE_MS))
+      waiting.set(threadId, setTimer(() => announce(threadId, kind, text(payload.turnId)), TURN_END_SETTLE_MS))
     },
     onClick(id) {
       const target = [...shown.values()].find((entry) => idFor(entry.threadId) === id)

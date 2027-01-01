@@ -635,7 +635,9 @@
         "askBeforeDelegating": "Görev devretmeden önce sor",
         "askBeforeDelegatingDescription": "Asistan herhangi bir ajan başlatmadan önce size sorar.",
         "addOverrideShort": "Ekle…",
-        "providerOverrideDescription": "Bu sağlayıcı için aynı anda çalışan ajanlar."
+        "providerOverrideDescription": "Bu sağlayıcı için aynı anda çalışan ajanlar.",
+        "setAutomations": "Ajanlar otomasyon ayarlayabilir",
+        "setAutomationsDescription": "Bir şeyi sonrası için veya tekrar tekrar istediğinizde ajanlar bir otomasyon önerebilir ve her birini siz onaylarsınız. Kapatmak, onların ayarladıklarını duraklatır."
       },
       "backToAgents": "Ajanlara dön",
       "backToRoles": "Rollere dön"

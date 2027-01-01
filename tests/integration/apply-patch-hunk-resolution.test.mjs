@@ -139,3 +139,11 @@ test('apply_patch parser and persisted header extraction share indented operatio
     { type: 'move_file', path: 'src/moved-from.js', newPath: 'src/moved-to.js' },
   ])
 })
+
+test('a blank line without its leading space counts between hunk lines, not before the next hunk', () => {
+  const source = 'one\n\ntwo\nthree\nfour\n'
+  assert.equal(
+    applyUnifiedDiffToText(source, '@@\n one\n\n-two\n+TWO\n\n@@\n-four\n+FOUR\n'),
+    'one\n\nTWO\nthree\nFOUR\n',
+  )
+})

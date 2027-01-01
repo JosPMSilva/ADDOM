@@ -4,6 +4,13 @@ import { looksLikeUrlToken } from './command-tools-intent-analysis.mjs'
 import { commandProgramName, splitCommandStatements } from './command-tools-statements.mjs'
 import { commandPathWords } from './command-tools-path-variables.mjs'
 
+// A script handed to a program as text: PowerShell's here-string or a shell heredoc.
+export const HERE_STRING = /@['"]\r?\n|<<-?\s*['"]?\w/
+// A // that opens a comment line in such a script, or follows the end of a statement, is not the root of a
+// drive. Only the mark goes: the words after it are still read, since a shell would run what follows a ;.
+const COMMENT_MARK = /(^|[;{}])([ \t]*)\/\/(?=[ \t]+\S)/gm
+export const withoutScriptCommentMarks = (text = '') => (HERE_STRING.test(text) ? text.replace(COMMENT_MARK, '$1$2') : text)
+
 // Paths a shell command names, for the run_command policy.
 function looksLikePathToken(token) {
   const value = String(token || '')
@@ -70,11 +77,34 @@ export function resolvePathRefForPolicy(rawToken, { projectRoot = '', resolvedCw
 // A quoted path inside a word, as in [IO.File]::Delete('C:\x') or -LiteralPath:'C:\x'.
 export const innerQuotedValues = (part = '') => (/^["']/.test(part) ? [] : [...part.matchAll(/'([^']*)'|"([^"]*)"/g)].map((match) => match[1] ?? match[2]))
 
-export function extractCommandPathRefs(commandText, { shell = 'auto', platform = process.platform, maxRefs = 20, skipValueOnlyPaths = false } = {}) {
-  const raw = String(commandText ?? '').trim()
+const MATCH_OPERATOR = /^-[ci]?(?:not)?(?:match|like)$/i
+const LITERAL_TEXT = /^(?:'[^']*'|"[^"$`]*")[)}]*$/
+const FILTER_COMMANDS = new Set(['where-object', 'where', '?'])
+
+// The text PowerShell compares with, as in $_.FullName -notmatch '\\dist\\' or Select-String -Pattern '\\b':
+// nothing opens it. After a program or a cmdlet, -match is only an argument and its value stays a path.
+function comparedTexts(statements) {
+  const found = new Set()
+  for (const words of statements) {
+    let command = null
+    words.forEach((word, index) => {
+      if (word.isCommand) command = word
+      const before = words[index - 1]?.token || ''
+      if (word.grammar !== 'powershell' || !command || command.explicitCall || !LITERAL_TEXT.test(word.part)) return
+      const program = commandProgramName(command.token)
+      const compares = MATCH_OPERATOR.test(before) && (FILTER_COMMANDS.has(program) || /^\??[({]*\$[A-Za-z_]/.test(command.token))
+      if (compares || (/^-pattern$/i.test(before) && ['select-string', 'sls'].includes(program))) found.add(word)
+    })
+  }
+  return found
+}
+
+export function extractCommandPathRefs(commandText, { shell = 'auto', platform = process.platform, maxRefs = 20, skipValueOnlyPaths = false, skipComparedText = false } = {}) {
+  const raw = withoutScriptCommentMarks(String(commandText ?? '').trim())
   if (!raw) {
     return {
       rawRefs: [],
+      bareNames: [],
       hasAbsolutePathRef: false,
       hasTraversalRef: false,
       externalPathHints: [],
@@ -83,6 +113,7 @@ export function extractCommandPathRefs(commandText, { shell = 'auto', platform =
 
   const rawRefs = []
   const unresolvedRefs = []
+  const bareNames = new Set()
   const externalPathHints = new Set()
   let hasAbsolutePathRef = false
   let hasTraversalRef = false
@@ -92,13 +123,18 @@ export function extractCommandPathRefs(commandText, { shell = 'auto', platform =
   const valueOnlyPipelines = new Set(statements.filter(words => words.every(word =>
     valueCommands.has(commandProgramName(word.owner)))).map(words => words[0]?.pipeline))
   for (const words of statements) if (words.some(word => !valueCommands.has(commandProgramName(word.owner)))) valueOnlyPipelines.delete(words[0]?.pipeline)
+  const compared = skipComparedText ? comparedTexts(statements) : new Set()
   const words = commandPathWords(statements)
+    .filter(word => !compared.has(word.sourceWord))
     .filter(word => !skipValueOnlyPaths || !valueOnlyPipelines.has(word.pipeline))
     .flatMap((word) => [word, ...innerQuotedValues(word.part).map((token) => ({ ...word, token }))])
   for (const { token, owner, inCmd, unknown } of words) {
     if (!token) continue
     if (isLikelyWindowsSwitch(token, owner, shell, { inCmd, platform })) continue
-    if (!looksLikePathToken(token)) continue
+    if (!looksLikePathToken(token)) {
+      if (/^[^-\\/:*?"<>|][^\\/:*?"<>|]*$/.test(token) && !valueCommands.has(commandProgramName(owner))) bareNames.add(token)
+      continue
+    }
     rawRefs.push(token)
     if (unknown) unresolvedRefs.push(token)
 
@@ -116,6 +152,8 @@ export function extractCommandPathRefs(commandText, { shell = 'auto', platform =
   return {
     rawRefs: Array.from(new Set(rawRefs)).slice(0, maxRefs),
     unresolvedRefs: Array.from(new Set(unresolvedRefs)),
+    // Words that name a file or folder only if one is there, such as `linked` in `cat linked`.
+    bareNames: Array.from(bareNames),
     hasAbsolutePathRef,
     hasTraversalRef,
     externalPathHints: Array.from(externalPathHints).slice(0, 10),

@@ -28,7 +28,7 @@ test('buildContextMeterViewModel exposes concise used-context labels', () => {
   assert.equal(vm.usedPercent, 45)
   assert.equal(vm.remainingPercent, 55)
   assert.equal(vm.ringPercent, 45)
-  assert.equal(vm.tooltipPercentLabel, '45% used (55% left)')
+  assert.equal(vm.tooltipPercentLabel, '45%')
   assert.equal(vm.tooltipTokensUsedLabel, '75.3k / 169.1k tokens used')
   // Without a value set, the point is the full window less the output reserve, in round thousands.
   assert.equal(vm.compactionHelpText, 'At this size, older messages are summarized.')

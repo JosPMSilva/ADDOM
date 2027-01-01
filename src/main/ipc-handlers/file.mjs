@@ -16,11 +16,15 @@ import { listProjectTree } from './file-tree-listing.mjs'
 import { isPlainTextAttachment } from '../../common/attachments/plain-text-attachment-policy.mjs'
 import { findProjectFiles, searchProjectText, mutateProjectEntry } from './file-project-browser.mjs'
 import { suggestProjectReferences } from './project-reference-suggestions.mjs'
+import { suggestProjectSymbols } from './project-symbol-suggestions.mjs'
+import { readFileLines } from './file-line-excerpt.mjs'
 import {
   classifyTextFileBuffer,
   decodeTextFileBuffer,
   encodeTextFileContent,
 } from './file-text-codec.mjs'
+import { embedMockupFiles } from '../chat/mockup-images.mjs'
+import { MAX_MOCKUP_DOCUMENT_CHARS } from '../../common/chat/mockup-spec.mjs'
 import { NOT_TEXT_FILE_CODE } from '../utils/text-file-bytes.mjs'
 import { saveFileBytesAtomically } from './file-atomic-save.mjs'
 import { resolveFileMutationTarget, withFileMutationLocks } from '../tools/file-revision-context.mjs'
@@ -92,7 +96,7 @@ export function registerFileHandlers({
   openPathImpl = (filePath) => electron.shell.openPath(filePath),
   showItemInFolderImpl = (filePath) => electron.shell.showItemInFolder(filePath),
 } = {}) {
-  handleVersioned(ipcMainImpl, 'file:readAttachment', async (_event, { project, filePath }) => {
+  handleVersioned(ipcMainImpl, 'file:readAttachment', async (_event, { project, filePath, lines }) => {
     if (!isRegisteredProjectPath(project, listProjectsImpl)) return { ok: false, error: 'project_not_registered' }
     try {
       const absolute = safePath(project, filePath)
@@ -101,6 +105,7 @@ export function registerFileHandlers({
       if (stat.size > 20 * 1024 * 1024) return { ok: false, error: 'attachment_too_large' }
       const bytes = await fs.promises.readFile(absolute)
       if (bytes.length > 20 * 1024 * 1024) return { ok: false, error: 'attachment_too_large' }
+      if (lines) return readFileLines(bytes, filePath, lines)
       const extension = path.extname(absolute).toLowerCase()
       const mediaType = ({ '.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
         '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.mjs': 'text/javascript' })[extension]
@@ -132,7 +137,8 @@ export function registerFileHandlers({
       return { ok: true }
     } catch (error) { return { ok: false, error: error.message } }
   })
-  for (const [channel, search] of [['file:findProjectFiles', findProjectFiles], ['file:searchProjectText', searchProjectText], ['file:suggestReferences', suggestProjectReferences]]) {
+  for (const [channel, search] of [['file:findProjectFiles', findProjectFiles], ['file:searchProjectText', searchProjectText], ['file:suggestReferences', suggestProjectReferences],
+    ['file:suggestSymbols', suggestProjectSymbols]]) {
     handleVersioned(ipcMainImpl, channel, async (_event, { project, query = '', filesOnly = false } = {}) => {
       if (!isRegisteredProjectPath(project, listProjectsImpl)) return { ok: false, error: 'project_not_registered' }
       try {
@@ -178,6 +184,13 @@ export function registerFileHandlers({
     }
     if (!fs.existsSync(absDir) || !fs.statSync(absDir).isDirectory()) return []
     return listProjectTree(project, { relDir: normalizeProjectFilePath(dirPath), levels: 1 })
+  })
+
+  // A chat mockup names images of its project; it gets them inside its own text.
+  handleVersioned(ipcMainImpl, 'file:embedMockupFiles', async (_event, { project, html, threadId }) => {
+    if (typeof html !== 'string' || html.length > MAX_MOCKUP_DOCUMENT_CHARS) return { ok: false, error: 'mockup_too_large' }
+    if (!isRegisteredProjectPath(project, listProjectsImpl)) return { ok: false, error: 'project_not_registered' }
+    return { ok: true, html: await embedMockupFiles(html, project, { threadId: String(threadId || '') }) }
   })
 
   handleVersioned(ipcMainImpl, 'file:readFile', (_event, { project, filePath }) => {

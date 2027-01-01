@@ -365,7 +365,6 @@ test('executeSendMessage can run a transcript-quiet typed Plan action', () => {
     modeOverride: 'plan',
     options: {
       echoUser: false,
-      echoAssistant: false,
       omitTurnHistoryMessage: true,
       currentUserMessage: '',
       turnOptions: {
@@ -385,16 +384,16 @@ test('executeSendMessage can run a transcript-quiet typed Plan action', () => {
     attachedImagesRef: { current: [] },
     setAttachedImages: () => {},
     addUserMessage: () => assert.fail('must not echo a user message'),
-    addAssistantPlaceholder: () => { assistantPlaceholders += 1; return 'assistant-hidden' },
+    addAssistantPlaceholder: () => { assistantPlaceholders += 1; return 'reply' },
     getChatState: () => ({ messages: [] }),
     chatStream: (...args) => { streamArgs = args },
   })
 
   assert.equal(sent, true)
-  assert.equal(assistantPlaceholders, 0)
+  assert.equal(assistantPlaceholders, 1, 'its thoughts and progress need a reply to show in')
   assert.equal(streamArgs[7], '')
   assert.equal(streamArgs[8], '')
-  assert.equal(streamArgs[9], '')
+  assert.equal(streamArgs[9], 'reply')
   assert.equal(streamArgs[10].planAction.kind, 'synthesize_direction')
 })
 

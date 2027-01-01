@@ -1,6 +1,7 @@
 ﻿import fs from 'fs'
 import path from 'path'
 import crypto from 'node:crypto'
+import { normalizeAutomationDailyLimit } from '../common/automations/automation-record.mjs'
 import { DEFAULT_UI_ZOOM_FACTOR, normalizeUiZoomFactor } from '../common/ui/application-zoom.mjs'
 import { DEFAULT_MOA_POLICY, normalizeMoaPolicy } from './moa/moa-policy.mjs'
 import { DEFAULT_AGENT_SETTINGS, normalizeAgentSettings } from '../common/agents/agent-settings.mjs'
@@ -108,6 +109,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   },
   inlineCompletionEnabled: true,
   turnEndNotificationsEnabled: true,
+  automationDailyLimitHours: normalizeAutomationDailyLimit(),
   commandSafety: { ...DEFAULT_COMMAND_SAFETY },
 
   approvalCommandRules: {},
@@ -214,6 +216,7 @@ function normalize(raw = {}, options = {}) {
     riskyActionPolicy: normalizeRiskyActionPolicy(raw.riskyActionPolicy, DEFAULT_RISKY_ACTION_POLICY),
     inlineCompletionEnabled: raw.inlineCompletionEnabled !== false,
     turnEndNotificationsEnabled: raw.turnEndNotificationsEnabled !== false,
+    automationDailyLimitHours: normalizeAutomationDailyLimit(raw.automationDailyLimitHours),
     commandSafety,
 
     approvalCommandRules: normalizeApprovalCommandRules(raw.approvalCommandRules),

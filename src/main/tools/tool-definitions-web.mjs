@@ -69,7 +69,7 @@ export const WEB_AND_COMMAND_TOOLS = [
         },
         key: {
           type: 'string',
-          description: 'press: one real key or combination, like "Enter" or "ControlOrMeta+Shift+K". Without selector: the focused element. Ctrl+N, Ctrl+T or Ctrl+W never reach the page.',
+          description: 'press: one real key or combination, like "Enter" or "ControlOrMeta+Shift+K". Without selector: the focused element. Ctrl+N, Ctrl+T or Ctrl+W never reach the page, and Ctrl+R or F5 does not reload it: navigate to its address again.',
           maxLength: 32,
         },
         value: {
@@ -201,7 +201,7 @@ export const WEB_AND_COMMAND_TOOLS = [
       properties: {
         reason: {
           type: 'string',
-          description: 'Optional short explanation of why this command is needed.',
+          description: 'Always give: step name for the user, e.g. "Run unit tests".',
           maxLength: 1000,
         },
         command: {

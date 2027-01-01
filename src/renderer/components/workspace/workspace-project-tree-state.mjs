@@ -31,10 +31,14 @@ export function resolveProjectThreadLoadState(rows, error, cachedRows = []) {
       error: String(error?.message || error || 'Failed to load threads.'),
     }
   }
-  const threads = (Array.isArray(rows) ? rows : []).filter((thread) => !isUnusedThread(thread))
+  const used = (Array.isArray(rows) ? rows : []).filter((thread) => !isUnusedThread(thread))
+  const threads = used.filter((thread) => thread.quietAutomationRun !== true)
+  // Chats of automations that ask nothing are not in the list, but a search finds them.
+  const quietThreads = used.filter((thread) => thread.quietAutomationRun === true)
   return {
     status: threads.length > 0 ? 'loaded' : 'empty',
     threads,
+    ...(quietThreads.length > 0 ? { quietThreads } : {}),
     error: '',
   }
 }
@@ -61,9 +65,8 @@ export function filterWorkspaceProjectTree(projects = [], threadStateByProject =
       project?.lastProvider,
       project?.lastModel,
     ].map(normalizeSearchValue).join(' ')
-    const threads = Array.isArray(threadStateByProject?.[project?.id]?.threads)
-      ? threadStateByProject[project.id].threads
-      : []
+    const state = threadStateByProject?.[project?.id]
+    const threads = [...(state?.threads || []), ...(state?.quietThreads || [])]
     const nameMatches = (thread) => normalizeSearchValue(thread?.title).includes(needle)
     const matchingThreads = [
       ...threads.filter(nameMatches),
@@ -162,7 +165,7 @@ function shallowEqualRow(a, b) {
 export function sameThreadLoadState(a, b) {
   if (a === b) return true
   if (!a || !b || a.status !== b.status || a.error !== b.error) return false
-  const rowsA = Array.isArray(a.threads) ? a.threads : []
-  const rowsB = Array.isArray(b.threads) ? b.threads : []
+  const rowsA = [...(a.threads || []), ...(a.quietThreads || [])]
+  const rowsB = [...(b.threads || []), ...(b.quietThreads || [])]
   return rowsA.length === rowsB.length && rowsA.every((row, index) => shallowEqualRow(row, rowsB[index]))
 }

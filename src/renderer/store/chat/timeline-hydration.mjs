@@ -1,6 +1,5 @@
 import { now, trimText, toTimelineTool, withActivityTimestamp } from './activity-builders.mjs'
 import { normalizeComposerRoleTargets } from '../../../common/chat/composer-role-targets.mjs'
-import { omitRedundantCommentaryFallbacks } from './commentary-snapshot-ownership.mjs'
 import { createEmptyContextUsage, createEmptyCostEstimate, normalizeContextUsagePayload } from './usage-normalizers.mjs'
 import { updateThreadSpend } from '../../../common/chat/thread-spend.mjs'
 import { refreshContextLimitFromError } from './context-limit-refresh.mjs'
@@ -11,10 +10,8 @@ import {
   applyHydratedFileChangeActivity,
   buildHydratedReasoningDoneActivity,
   buildMoaHydratedActivity,
-  recoverHydratedTerminalAssistant,
   rememberHydratedReasoningIdentity,
   resolveHydratedReasoningDone,
-  resolveHydratedToolBackedTurns,
   resolveHydratedUserContent,
 } from './timeline-hydration-utils.mjs'
 import { dedupeWriteConflicts, normalizeWriteConflict } from './write-conflict-utils.mjs'
@@ -26,7 +23,7 @@ import {
   appendLiveExecutionToolOutput,
   createEmptyLiveExecutionState,
   markLiveExecutionReasoningDone,
-  pruneDuplicatedFinalReasoningFromLiveExecution,
+  reconcileFinalAssistantTextInLiveExecution,
   replaceLatestLiveExecutionReasoningSnapshot,
   upsertLiveExecutionActivity,
 } from './live-execution-store.mjs'
@@ -50,7 +47,7 @@ export function mapTimelineFromPersistedEvents(events, options = {}) {
 }
 
 function buildTimelineFromPersistedEvents(events, { threadId: hydratedThreadId = '' } = {}) {
-  const rows = omitRedundantCommentaryFallbacks(Array.isArray(events) ? events : [])
+  const rows = Array.isArray(events) ? events : []
   const messages = []
   const toolActivity = []
   const timeline = []
@@ -62,7 +59,6 @@ function buildTimelineFromPersistedEvents(events, { threadId: hydratedThreadId =
   const hydratedReasoningTurns = new Set()
   const hydratedExecutionReasoningKeys = new Map()
   const hydratedExecutionCommentaryTurns = new Set()
-  const toolBackedTurns = resolveHydratedToolBackedTurns(rows)
   const messageById = new Map()
   let pendingQuestionUser = null
   let planProjection = { pendingPlanDirection: null }
@@ -211,7 +207,7 @@ function buildTimelineFromPersistedEvents(events, { threadId: hydratedThreadId =
       notices.push({ id: eventKey, type: meta.type || 'info', text: content, createdAt, meta: { ...meta, turnId } })
       continue
     }
-    if (kind === 'background_helpers_started' || kind === 'background_helpers_completed') continue
+    if (['background_helpers_started', 'background_helpers_completed', 'background_helper_results_read'].includes(kind)) continue
     if (kind === 'background_job_ended') {
       const message = buildBackgroundJobMessage({ notice: meta.notice, content })
       // For the model's history only: the result itself is in the Commands panel.
@@ -222,18 +218,12 @@ function buildTimelineFromPersistedEvents(events, { threadId: hydratedThreadId =
     const turnMessageExecution = hydrateTurnUserMessage({ event, kind, content, turnId, messages, liveExecution })
     if (turnMessageExecution) { liveExecution = turnMessageExecution; continue }
     if (kind === 'user_message' || kind === 'assistant_message') {
-      const recovered = recoverHydratedTerminalAssistant({
-        kind, content, meta, turnId, eventKey, createdAt,
-        hasToolContext: toolBackedTurns.has(turnId), liveExecution,
-      })
-      toolActivity.push(...recovered.commentaryActivities)
-      timeline.push(...recovered.timelineRows)
-      liveExecution = recovered.liveExecution
+      const providerHistoryParts = Array.isArray(meta.providerHistoryParts) ? meta.providerHistoryParts : null
       const message = kind === 'user_message'
-        ? { id: eventKey, role: 'user', content: resolveHydratedUserContent(content, meta), status: 'done', createdAt, composerRoleTargets: normalizeComposerRoleTargets(meta.composerRoleTargets), ...(meta.retryOfTurnId ? { retryOfTurnId: String(meta.retryOfTurnId) } : {}), ...(turnId ? { streamMeta: { turnId } } : {}) }
+        ? { id: eventKey, role: 'user', content: resolveHydratedUserContent(content, meta), status: 'done', createdAt, automation: meta.automation, composerRoleTargets: normalizeComposerRoleTargets(meta.composerRoleTargets), ...(meta.retryOfTurnId ? { retryOfTurnId: String(meta.retryOfTurnId) } : {}), ...(turnId ? { streamMeta: { turnId } } : {}) }
         : buildHydratedAssistantMessage({
-          eventKey, meta: recovered.meta, turnId, content: recovered.content,
-          providerHistoryParts: recovered.providerHistoryParts,
+          eventKey, meta, turnId, content,
+          providerHistoryParts,
         })
       // The persisted event time: when the user sent it, or when the answer was saved.
       if (!message.createdAt) message.createdAt = createdAt
@@ -252,7 +242,11 @@ function buildTimelineFromPersistedEvents(events, { threadId: hydratedThreadId =
       }
       if (kind === 'assistant_message' && turnId) {
         assistantMessageByTurn.set(turnId, message.id)
-        liveExecution = pruneDuplicatedFinalReasoningFromLiveExecution(liveExecution, { turnId, messageId: message.id, assistantText: recovered.content })
+        liveExecution = reconcileFinalAssistantTextInLiveExecution(liveExecution, {
+          turnId,
+          finalText: content,
+          matchOnlyIfEqual: true,
+        })
         const pendingReasoning = String(pendingReasoningByTurn.get(turnId) || '').trim()
         if (pendingReasoning) {
           message.reasoning = pendingReasoning
@@ -341,6 +335,23 @@ function buildTimelineFromPersistedEvents(events, { threadId: hydratedThreadId =
         kind: 'tool',
         createdAt,
         activity: commentaryActivity,
+      })
+      liveExecution = appendLiveExecutionReasoningEvent(liveExecution, {
+        threadId: String(meta.threadId || ''),
+        turnId,
+        eventId: commentaryActivity.id,
+        messageId: commentaryActivity.id,
+        reasoningRole: 'commentary',
+        chunk: detail,
+        forceNewBlock: true,
+        emittedAt: createdAt,
+        streamMeta: {
+          threadId: String(meta.threadId || ''),
+          turnId,
+          providerId: String(meta.providerId || '').trim(),
+          model: String(meta.model || '').trim(),
+          lastChunkAt: createdAt,
+        },
       })
       continue
     }

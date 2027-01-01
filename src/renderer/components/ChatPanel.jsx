@@ -439,7 +439,7 @@ export default function ChatPanel({
     handleEditMessage, handleRetryMessage,
     composerCommandError, clearComposerCommandError, localCommandNotice, dismissLocalCommandNotice,
     handleInsertDirectAgentTarget,
-    handleKeyDown,
+    handleKeyDown, promptHistory, setAside,
     focusComposerInput,
   } = useChatPanelComposerActions({
     fileAttachmentsEnabled,
@@ -580,7 +580,6 @@ export default function ChatPanel({
     'plan',
     {
       echoUser: false,
-      echoAssistant: false,
       omitTurnHistoryMessage: true,
       currentUserMessage: '',
       turnOptions: { planAction, timelineAction: planAction.kind },
@@ -686,7 +685,7 @@ export default function ChatPanel({
     handleOpenBackgroundJobs, commandPaletteEvent, composerInputRef, composerBlocks, composerBlocksSyncVersion, composerDraftText, composerRoleTargets, composerDraftSyncVersion, handleComposerDraftTextChange,
     syncComposerBlocks, handleKeyDown, composerPlaceholder, canSend, composerAgentRoles, composerAgentRolesLoading, loadComposerAgentRoles, handleInsertDirectAgentTarget, focusComposerInput, pendingQuestionUser,
     handleSubmitQuestionUserAnswer, handleSend, handleStopCurrentTurn, attachedImages, handleComposerFilesSelected, setAttachedImages, openAIProviderConfigured, activeProjectId, openAIKnowledgeBaseStateByAttachmentId, openAIKnowledgeBaseBusyAttachmentIds,
-    handleAddAttachmentToOpenAIKnowledgeBase, handlePlanLifecycleAction, turnMessageQueue,
+    handleAddAttachmentToOpenAIKnowledgeBase, handlePlanLifecycleAction, turnMessageQueue, promptHistory, setAside,
   }
 
   return <ChatPanelView {...viewProps} />

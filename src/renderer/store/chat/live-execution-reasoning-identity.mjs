@@ -56,7 +56,7 @@ export function resolveLiveExecutionReasoningIdentity({
       messageId: (
         persistedSegment != null
         && segment > 0
-        && !/:segment:\d+$/.test(normalizedMessageId)
+        && !/:segment:\d+(?::final)?$/.test(normalizedMessageId)
       )
         ? `${normalizedMessageId}:segment:${segment}`
         : normalizedMessageId,

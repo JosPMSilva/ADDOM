@@ -3,17 +3,14 @@
 // grant only; nothing here is read from the request's wording.
 export function delegationNoticeFacts({ policy = null, consumedExtraAgents = 0 } = {}) {
   if (!policy || !Array.isArray(policy.branches)) return null
-  const requested = Math.max(1, Number(policy.requestedCount) || policy.branches.reduce((sum, branch) => sum + (Number(branch?.copies) || 1), 0))
   const effortLowered = policy.branches
     .filter((branch) => branch?.requestedEffort && branch.requestedEffort !== 'provider_default' && branch.effortCeiling && branch.effortCeiling !== branch.requestedEffort)
     .reduce((sum, branch) => sum + (Number(branch.copies) || 1), 0)
-  return {
-    requested,
-    step: String(policy.effectiveStep || 'off'),
-    extraLimit: Math.max(0, Number(policy.extraAgentLimit) || 0),
-    extraUsed: Math.max(0, Number(consumedExtraAgents) || 0),
-    effortLowered,
-  }
+  const extraLimit = Math.max(0, Number(policy.extraAgentLimit) || 0)
+  const extraUsed = Math.max(0, Number(consumedExtraAgents) || 0)
+  const limitReached = extraLimit > 0 && extraUsed >= extraLimit
+  // Only a setting that held the agents back leaves the user something to change.
+  return { extraLimit, extraUsed, effortLowered, limitReached, limited: limitReached || effortLowered > 0 }
 }
 
 /** What a run's Agents group says it was given: the authority owner's current grant. */

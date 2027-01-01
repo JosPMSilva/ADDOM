@@ -247,15 +247,21 @@ export function buildDomInspectionSnapshot(options = {}, boundOptions = null) {
     let parts = []
     let current = element
     let steps = 0
-    while (current && current.nodeType === 1 && current !== document.documentElement && steps < 8) {
-      const tag = current.tagName.toLowerCase()
-      let index = 1
-      let sibling = current.previousElementSibling
-      while (sibling) {
-        if (sibling.tagName.toLowerCase() === tag) index += 1
-        sibling = sibling.previousElementSibling
+    // Eight steps are enough on most pages; a deeper one goes on until the path fits this element alone,
+    // and one in a shadow root still names its host, which may have twins.
+    const shared = () => current.getRootNode().querySelectorAll(parts.join(' > ')).length > 1
+    while (current && current.nodeType === 1 && current !== document.documentElement) {
+      if (steps >= 8 && parts.length && !shared()) {
+        const { host } = current.getRootNode()
+        if (!host) break
+        segments.unshift(parts.join(' > '))
+        parts = []
+        current = host
       }
-      parts.unshift(`${tag}:nth-of-type(${index})`)
+      const tag = current.tagName.toLowerCase()
+      const alike = [...(current.parentNode?.children || [])].filter((sibling) => sibling.tagName.toLowerCase() === tag)
+      // The number is left out where the tag alone says which one it is.
+      parts.unshift(alike.length > 1 ? `${tag}:nth-of-type(${alike.indexOf(current) + 1})` : tag)
       steps += 1
       if (current.parentElement) {
         current = current.parentElement
@@ -268,6 +274,11 @@ export function buildDomInspectionSnapshot(options = {}, boundOptions = null) {
     if (parts.length) segments.unshift(parts.join(' > '))
     return segments.join(' ')
   }
+  // A list often gives every row's button the same label or test id. Such a value picks the first of them.
+  const sharedAttributesFor = (element) => ['id', 'data-testid', 'data-test', 'data-cy', 'aria-label'].filter((name) => {
+    const value = element.getAttribute(name)
+    return Boolean(value) && element.getRootNode().querySelectorAll(`[${name}="${CSS.escape(value)}"]`).length > 1
+  })
   // Many pages draw buttons as plain boxes: a click handler, or a hand cursor that starts at this
   // element. What sits inside a link, a button or a listed box belongs to that one.
   const clickables = new Set()
@@ -313,7 +324,9 @@ export function buildDomInspectionSnapshot(options = {}, boundOptions = null) {
     const haystack = fields[match.mode] || [...fields.text, roleFor(element), nameFor(element), label, placeholder, title, isSensitiveField(element) ? '' : element.value]
     return haystack.some((value) => String(value || '').toLowerCase().includes(needle))
   }
-  const elements = queryDeep(document)
+  // A note is about one element the user chose, whatever it is.
+  const chosen = options.element || null
+  const elements = (chosen ? [chosen] : queryDeep(document))
     .filter((element) => (includeHidden || !isHidden(element)) && matchesQuery(element))
     .slice(0, limit)
     .map((element, index) => {
@@ -337,6 +350,12 @@ export function buildDomInspectionSnapshot(options = {}, boundOptions = null) {
         disabled: element.disabled === true || element.getAttribute('aria-disabled') === 'true',
         hidden: isHidden(element),
         attributes: readAttributes(element),
+        sharedAttributes: sharedAttributesFor(element),
+        ...(chosen ? {
+          className: clean(element.getAttribute('class')),
+          // An icon without a name is known by its button, anything else by its row.
+          row: (!nameFor(element) && nameFor(element.closest('a, button, [role="button"]') || element)) || rowFor(element),
+        } : {}),
         boundingBox: {
           x: rect.x,
           y: rect.y,

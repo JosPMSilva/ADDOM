@@ -4,6 +4,9 @@ import { resolveRegistryModel } from '../../../common/api-clients/model-registry
 import { composerDraftLimitMessage } from './composer-draft-limit-message.mjs'
 import { validateComposerCommand, isAutoCompactCommandText, runAutoCompactCommandLocally, autoCompactMaxTokens } from './composer-local-commands.mjs'
 import useChatMessageActions from './use-chat-message-actions.mjs'
+import { useComposerPromptHistory } from './use-composer-prompt-history.mjs'
+import { useComposerSetAside } from './use-composer-set-aside.mjs'
+import { matchesShortcut } from '../../utils/keyboard-shortcut-input.mjs'
 import useAppStore, { requestAppConfirm } from '../../store/useAppStore.js'
 import useChatStore from '../../store/useChatStore.js'
 import useSettingsStore from '../../store/useSettingsStore.js'
@@ -498,6 +501,11 @@ export function useChatPanelComposerActions({
     composerBlocksRef, composerDraftTextRef, attachedImagesRef, setAttachedImages, setComposerFromMarkdownText,
     fileAttachmentsEnabled, imageAttachmentsEnabled, acceptsFileAttachment, selectedProvider, selectedModel, pushNotice,
   })
+  const setAside = useComposerSetAside({ activeThreadId, composerDraftTextRef, composerBlocksRef, composerRoleTargetsRef, attachedImagesRef,
+    pendingEditorDraftPreludes, setPendingEditorDraftPreludes, setComposerDraftText, setComposerBlocks, setAttachedImages })
+  const focusInput = useCallback(() => { requestAnimationFrame(() => composerInputRef?.current?.focus?.()) }, [composerInputRef])
+  const { handleArrowKey: handleHistoryKey, menu: promptHistory } = useComposerPromptHistory({ activeThreadId, getChatState,
+    composerDraftTextRef, composerBlocksRef, composerRoleTargetsRef, attachedImagesRef, setComposerFromMarkdownText, setAttachedImages, setAside: setAside.setAside, focusInput })
   const handleKeyDown = useCallback((e, meta = {}) => {
     if (devPerfEnabled && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
       if (keydownStartRef) keydownStartRef.current = performance.now()
@@ -516,16 +524,24 @@ export function useChatPanelComposerActions({
       void send({ queue: true })
       return
     }
-    if (e.key === 'ArrowUp' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.isComposing
-      && !String(composerDraftTextRef?.current || '') && !composerBlocksRef?.current?.length && !isStreaming) {
-      const prompt = (getChatState()?.messages || []).findLast((message) => message.role === 'user' && !message.timelineAction)
-      if (prompt) { e.preventDefault(); void handleEditMessage(prompt, { recall: true }); return }
+    if (handleHistoryKey(e)) return
+    if (matchesShortcut('composer.history', e)) {
+      e.preventDefault()
+      promptHistory.open()
+      return
+    }
+    // With nothing to put away or back, the key keeps its meaning elsewhere, as saving a file. Held down
+    // it acts once, or the draft would come and go.
+    if (matchesShortcut('composer.setAside', e) && (e.repeat || setAside.setAside() || setAside.putBack())) {
+      e.preventDefault()
+      e.stopPropagation()
+      return
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       void send()
     }
-  }, [devPerfEnabled, keydownStartRef, send, composerDraftTextRef, composerBlocksRef, attachedImagesRef, isStreaming, getChatState, handleEditMessage])
+  }, [devPerfEnabled, keydownStartRef, send, composerDraftTextRef, composerBlocksRef, attachedImagesRef, isStreaming, handleHistoryKey, promptHistory, setAside])
 
   const focusComposerInput = useCallback((event) => {
     const target = event?.target
@@ -549,6 +565,7 @@ export function useChatPanelComposerActions({
     handleEditMessage, handleRetryMessage,
     handleInsertDirectAgentTarget,
     handleKeyDown,
+    promptHistory, setAside,
     focusComposerInput,
   }
 }

@@ -1,8 +1,8 @@
 import { validBrowserActionEvidence, isBrowserRuntimeContextEvent } from '../../../common/browser-action-evidence.mjs'
 // Only typed, host-recorded execution events establish facts. Prose is never parsed here.
-function decisionTarget(input = {}) {
+function decisionTarget(input = {}, toolName = '') {
   const target = {}
-  for (const key of ['path', 'cwd', 'command', 'url', 'old_path', 'new_path', 'targetNodeId', 'agentId']) {
+  for (const key of ['path', 'cwd', 'command', 'url', 'old_path', 'new_path', 'targetNodeId', 'agentId', ...(toolName === 'automations' ? ['action', 'id', 'name'] : [])]) {
     if (typeof input[key] === 'string') target[key] = input[key]
   }
   if (Array.isArray(input.targetPaths)) target.paths = input.targetPaths.filter(p => typeof p === 'string')
@@ -23,7 +23,7 @@ export function recordedEventFacts(event, { historical = false } = {}) {
     && ['approved', 'denied'].includes(meta.decision)) {
     add('user_decision', { approvalId: meta.approvalId, toolName: meta.toolName,
       decision: meta.decision, denyReason: meta.denyReason || '', scope: meta.scope || 'once',
-      target: decisionTarget(meta.toolInput) })
+      target: decisionTarget(meta.toolInput, meta.toolName) })
   }
   if (event.kind === 'file_change' && meta.isError !== true && meta.filePath) {
     const change = {}

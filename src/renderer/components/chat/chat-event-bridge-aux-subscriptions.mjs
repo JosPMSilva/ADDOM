@@ -70,12 +70,12 @@ export function registerChatEventBridgeAuxSubscriptions({
     if (payload?.notice?.helperRun) {
       const wake = useBackgroundHelperWakeStore.getState()
       const kind = payload.notice.kind === 'agent_message' ? 'agent_message' : 'helper'
-      if (payload.notice.delivered) { wake.helperDelivered(payload.threadId, payload.notice.id, kind); return }
-      // Helpers the last close cut off wait for a turn the user starts.
+      // An interrupted helper never asks for a turn, also not when the turn that read its notice fails.
+      if (payload.notice.delivered) { if (!payload.notice.interrupted) wake.helperDelivered(payload.threadId, payload.notice.id, kind); return }
       if (!payload.notice.interrupted) wake.helperFinished(payload.threadId, payload.notice.id, kind)
     } else if (payload?.notice?.wakeOnExit) {
       const wake = useBackgroundHelperWakeStore.getState()
-      if (payload.notice.delivered) { wake.commandDelivered(payload.threadId, payload.notice.id, payload.notice.command); return }
+      if (payload.notice.delivered) { if (!payload.notice.interrupted) wake.commandDelivered(payload.threadId, payload.notice.id, payload.notice.command); return }
       if (!payload.notice.interrupted) wake.commandFinished(payload.threadId, payload.notice.id, payload.notice.command)
     }
     useChatStore.getState().recordBackgroundJobEnd(payload)
@@ -100,11 +100,11 @@ export function registerChatEventBridgeAuxSubscriptions({
     for (const { threadId, count } of snapshot?.running || []) {
       if (!liveHelpersRunningThreads.has(normalizeId(threadId))) wake.setRunning(threadId, count)
     }
-    for (const { threadId, id } of snapshot?.finished || []) {
+    for (const { threadId, id, restored } of snapshot?.finished || []) {
       const tid = normalizeId(threadId)
       const nid = normalizeId(id)
       const current = wake.getThread(tid)
-      if (nid && !liveEndedIds.has(nid) && !current.openTurnId) wake.helperFinished(tid, nid)
+      if (nid && !liveEndedIds.has(nid) && !current.openTurnId) (restored ? wake.helperRestored : wake.helperFinished)(tid, nid)
     }
     for (const { threadId, count } of snapshot?.runningCommands || []) {
       if (!liveCommandsRunningThreads.has(normalizeId(threadId))) wake.setRunningCommands(threadId, count)

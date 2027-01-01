@@ -69,7 +69,7 @@ function StandardSettingsApiKeyRow({ provider, onSave, onDelete, onSetAuthMethod
     // The Local group heading already says these run locally, so the row names just the app.
     const appName = String(provider.name || '').replace(/\s*\(local\)\s*$/i, '') || provider.name
     return (
-      <div data-ui="settings-provider-credential-row" className="border-b border-divider py-3 last:border-b-0">
+      <div id={`settings-provider-${provider.id}`} data-ui="settings-provider-credential-row" className="border-b border-divider py-3 last:border-b-0">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <ProviderNameCell
             logo={provider.id === 'lmstudio' ? <LMStudioLogo className={PROVIDER_LOGO_SIZE} /> : logoUrl ? (
@@ -228,7 +228,7 @@ function StandardSettingsApiKeyRow({ provider, onSave, onDelete, onSetAuthMethod
   )
 
   return (
-    <div data-ui="settings-provider-credential-row" className="border-b border-divider py-3 last:border-b-0">
+    <div id={`settings-provider-${provider.id}`} data-ui="settings-provider-credential-row" className="border-b border-divider py-3 last:border-b-0">
       {/* Name, route switch, account text and actions share one centre line, like every settings row. */}
       <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
         <ProviderNameCell

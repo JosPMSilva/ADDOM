@@ -73,8 +73,8 @@ test('completed parent turns visibly disclose failed agents and unavailable role
     }),
   )
   assert.match(html, /Completed with errors/)
-  // Same size as the header meta line, scaled with the chat text size; no fixed text-xs.
-  assert.match(html, /<p class="chat-typo-exec-header-meta [^"]*text-warning-soft" data-ui="delegation-failure-notice"/)
+  // Same size as the status line, scaled with the chat text size; no fixed text-xs.
+  assert.match(html, /<p class="chat-typo-exec-header-status [^"]*text-warning-soft" data-ui="delegation-failure-notice"/)
   assert.doesNotMatch(html, /<p[^>]*role="status"[^>]*data-ui="delegation-failure-notice"/)
   assert.match(html, /The delegated agents failed/)
   const { default: Menu } = await ssrLoadRendererModule('/components/chat/ComposerAgentQuickMenu.jsx')

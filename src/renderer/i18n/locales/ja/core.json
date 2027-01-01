@@ -1,5 +1,6 @@
 {
   "slashCommands": {
+    "skills": "スキル",
     "descriptions": {
       "compact": "この会話を要約します。",
       "agent": "保存したエージェント1つにタスクを渡します。",
@@ -201,8 +202,7 @@
       "undoLastChange": "直前の変更を取り消す",
       "removeChange": "変更を削除",
       "submitChanges": "変更を送信",
-      "pendingChanges": "未送信の計画変更",
-      "removeChange": "変更を削除"
+      "pendingChanges": "未送信の計画変更"
     }
   },
   "startup": {
@@ -1274,10 +1274,19 @@
     "outputStopped": "完了前に停止しました。出力は保存されていません。"
   },
   "chat": {
+    "quote": {
+      "button": "引用",
+      "placeholder": "メモを追加（任意）",
+      "add": "引用を追加",
+      "waiting": "{count, plural, other {引用 # 件}}"
+    },
     "planDirection": {
       "open": "プランを開く",
       "questionNavigation": "計画方針の質問",
       "goToQuestion": "質問 {{count}} に移動",
+      "position": "{{current}} / {{total}}",
+      "writeOwn": "自分で回答を入力",
+      "useListed": "選択肢から回答",
       "continue": "続行",
       "changeAnswer": "回答を変更",
       "customPlaceholder": "または別の方向性を入力",
@@ -1349,6 +1358,7 @@
       "chips": {
         "listLabel": "メッセージに追加済み",
         "lines": "{count, plural, other {#行}}",
+        "more": "{count, plural, other {ほか#件}}",
         "open": "{{name}} を開く",
         "remove": "{{name}} を削除"
       }
@@ -1392,10 +1402,8 @@
         "on": "オン",
         "off": "オフ",
         "ultra": "ウルトラ",
-        "buttonTitle": "推論の強度: {{value}}。モデルがどの程度推論するかを制御します。",
         "buttonAriaLabel": "推論の強度: {{value}}",
         "optionsAriaLabel": "推論の強度 オプション",
-        "chipLabel": "推論",
         "chipDefault": "デフォルト"
       },
       "processingMode": {
@@ -1526,7 +1534,6 @@
         "compactionDelta": "圧縮デルタ"
       },
       "tooltipEstimatedLimit": "推定ウィンドウです。プロバイダーが異なる実効上限を報告する場合があります。",
-      "tooltipPercent": "{{usedPercent}}% 使用（{{remainingPercent}}% 残り）",
       "tooltipTitle": "コンテキストウィンドウ",
       "tooltipTitleCompaction": "圧縮まで",
       "tooltipTokensUsed": "{{used}} / {{modelLimit}} トークン使用",
@@ -1783,15 +1790,13 @@
     },
     "writeConflict": {
       "resolved": "{{path}}を解決しました",
-      "conflictBadge": "対立",
-      "showDebugInfo": "デバッグ情報を表示する",
-      "hideDebugInfo": "デバッグ情報を隠す",
+      "conflictBadge": "編集の競合",
       "hideDetails": "詳細を隠す",
-      "viewChanges": "変更内容を確認する",
+      "viewChanges": "変更を表示",
       "loading": "読み込み中...",
       "loadingPreviews": "プレビューを読み込んでいます...",
       "previewUnavailable": "プレビューは利用できません。",
-      "aiMerge": "AI マージ",
+      "aiMerge": "AI によるマージをプレビュー",
       "dismiss": "閉じる",
       "confirm": "確認",
       "noModelSelected": "モデルが選択されていません",
@@ -1907,11 +1912,7 @@
       "localProviderHelp": "{{name}} を起動してローカルサーバーを有効にしてください。「設定 → プロバイダー」でアドレスを設定します。",
       "localProviderSettings": "{{name}} を設定",
       "notRunning": "未起動",
-      "noModelsLoaded": "モデルが読み込まれていません",
-      "contextTokens": "コンテキスト: {{formattedCount}} トークン",
-      "catalogRates": "カタログ基本料金 USD / 100万トークン: 入力 {{input}}、出力 {{output}}",
-      "ratesUnknown": "料金情報なし",
-      "planIncluded": "プランに含まれます"
+      "noModelsLoaded": "モデルが読み込まれていません"
     },
     "compliance": {
       "modelSwitch": "コンプライアンスの確認: モデルが {{from}} から {{to}} に切り替わりました。このスレッドのコンテキストに適用されるプロバイダーとモデルの利用規約を確認してください。",
@@ -1929,7 +1930,6 @@
       "openrouterNoTextOutput": "プレーンテキストの応答を返さないため、チャットのターンを実行できません。"
     },
     "turnMessages": {
-      "sentDuringTurn": "あなた（このターン中）",
       "queueFull": "キューには最大 {{count}} 件まで入ります。1 件削除するか、ターンの終了を待ってください。",
       "tooLongForTurn": "実行中のターンに追加できるメッセージは最大 {{count}} 文字です。このメッセージはキューに入り、独自のターンを開始します。",
       "tooLongItem": "{{count}} 文字超: 独自のターンを開始します",
@@ -1962,6 +1962,7 @@
       "helperWakeFailed": "エージェントが完了しました。前のターンが失敗したため、結果は待機中です。",
       "helperWakeStopped": "エージェントが終了しました。ターンを停止したため、結果は待機中です。",
       "helperWakeLimit": "エージェントが完了しました。自動ターンが3回続いたため、ADDOMは一時停止しました。",
+      "helperWakeRestored": "ADDOM を閉じる前にエージェントが完了しました。結果が待機しています。",
       "wakeUseResult": "{count, plural, one {結果を使う} other {結果を使う}}",
       "commandWakeFailedNamed": "{{command}} は完了しましたが、前回のターンは失敗しました。",
       "commandWakeStoppedNamed": "ターンの停止後に {{command}} が完了しました。",
@@ -2060,7 +2061,9 @@
       "alwaysAllowCommandTitle": "このプロジェクトでは、このコマンドをそのまま確認なしで実行します。設定 > 安全性 からいつでも削除できます。",
       "allowRestOfTurnTitle": "このターンでは、以降のプロジェクト内コマンドを確認なしで実行します。ネットワーク利用、インストール、プロジェクト外の操作は引き続き確認します。",
       "allowBrowserRestOfTurnTitle": "このターンでは同じオリジンでの通常のブラウザー操作を許可します。アップロード、JavaScript、録画には引き続き承認が必要です。",
+      "allowPageScriptsRestOfTurnTitle": "このターンでは、このアドレスでのスクリプトを確認なしで実行します。他のサイトでは引き続き確認します。",
       "allowFetchRestOfTurnTitle": "このターンでは、このサイトの他のページを確認なしで取得します。他のサイトには引き続き承認が必要です。",
+      "allowImagesRestOfTurnTitle": "このターンでは、他の画像を確認なしで生成します。",
       "confirmOnceTitle": "この操作だけを許可します。次回も確認します。"
     },
     "review": {
@@ -2137,6 +2140,7 @@
       "gitCommit": "変更をコミット",
       "gitRestoreFile": "Gitからファイルを復元",
       "fetchPage": "Webページを取得",
+      "generateImage": "画像を生成",
       "webSearch": "Webを検索",
       "listBackgroundJobs": "バックグラウンドタスクを一覧表示",
       "stopBackgroundJob": "バックグラウンドタスクを停止",
@@ -2158,6 +2162,7 @@
       "scopeCommitAll": "すべての変更をステージしてからコミットします。",
       "scopeCommitPaths": "ステージしてコミット: {{paths}}",
       "scopeCommitStaged": "ステージ済みの変更をコミットします。",
+      "scopeImageBilling": "OpenAI に送信され、OpenAI API キーに請求されます。",
       "warningExplicitHost": "プロジェクトだけでなく、コンピューター全体にフルアクセスして実行します。",
       "warningExplicitWsl": "WSL はこのコンピューターのファイルにアクセスできるため、このインストールは分離されません。問題がない場合のみ許可してください。",
       "warningPrivateNetwork": "このページはこのコンピューターまたはローカルネットワーク上にあります。",
@@ -2389,6 +2394,9 @@
         },
         "shortcuts": {
           "title": "キーボードショートカット"
+        },
+        "automations": {
+          "title": "自動化に行く"
         }
       },
       "chat": {
@@ -2540,6 +2548,8 @@
     }
   },
   "executionStream": {
+    "workedFor": "{{time}}作業しました",
+    "morePictures": "{count, plural, other {ほか#枚の画像}}",
     "evidence": {
       "command": "コマンド",
       "path": "パス",
@@ -2574,10 +2584,8 @@
       "completed": "完了",
       "working": "作業中…",
       "waitingForYou": "あなたの判断を待っています",
-      "noActions": "操作は実行されませんでした",
       "outputLimitReached": "出力上限に達しました",
-      "loadingModel": "モデルを読み込み中…",
-      "readingConversation": "会話を読み取り中…"
+      "starting": "開始中…"
     },
     "showEarlier": "以前のイベントを表示（{{total}}）",
     "thought": {
@@ -2585,9 +2593,6 @@
       "show": "推論を表示",
       "hide": "推論を隠す",
       "thinking": "思考中…"
-    },
-    "transport": {
-      "startingTurn": "開始ターン"
     },
     "compaction": {
       "running": "コンテキストを圧縮中...",
@@ -2695,6 +2700,7 @@
       "terminalResizeNamed": "{{terminalLabel}} のサイズを変更しました",
       "terminalSignal": "ターミナルセッションにシグナルを送信しました",
       "terminalSignalNamed": "{{terminalLabel}} にシグナルを送信しました",
+      "backgroundStart": "開始済み",
       "backgroundStop": "バックグラウンドコマンドを停止しました",
       "terminalClose": "ターミナルを閉じました",
       "terminalCloseNamed": "{{terminalLabel}} を閉じました"
@@ -2846,6 +2852,21 @@
           "completed": "ツールを検索しました",
           "failed": "ツールの検索に失敗しました"
         },
+        "guide_read": {
+          "active": "デザインガイドを読み込み中",
+          "completed": "デザインガイドを読み込み済み",
+          "failed": "デザインガイドの読み込み失敗"
+        },
+        "command_check": {
+          "active": "バックグラウンドコマンドを確認中",
+          "completed": "バックグラウンドコマンドを確認しました",
+          "failed": "バックグラウンドコマンドを確認できませんでした"
+        },
+        "saved_output_read": {
+          "active": "保存された出力を読み込み中",
+          "completed": "保存された出力を読み込みました",
+          "failed": "保存された出力を読み込めませんでした"
+        },
         "plan": {
           "active": "計画を更新中",
           "completed": "計画を更新済み",
@@ -2855,6 +2876,11 @@
           "active": "計画を読み込み中",
           "completed": "計画を読み込み済み",
           "failed": "計画の読み込み失敗"
+        },
+        "question": {
+          "active": "回答を依頼中",
+          "completed": "回答を依頼済み",
+          "failed": "回答の依頼失敗"
         },
         "task_list": {
           "active": "タスクリストを更新中",
@@ -2885,6 +2911,16 @@
           "active": "ツールを実行中",
           "completed": "ツールを実行済み",
           "failed": "ツール失敗"
+        },
+        "automation_read": {
+          "active": "自動化を確認中",
+          "completed": "自動化を確認済み",
+          "failed": "自動化の確認失敗"
+        },
+        "automation_change": {
+          "active": "自動化を更新中",
+          "completed": "自動化を更新済み",
+          "failed": "自動化の更新失敗"
         }
       },
       "fallbacks": {
@@ -2948,6 +2984,21 @@
           "completed": "ツールを検索しました",
           "failed": "ツールの検索に失敗しました"
         },
+        "guide_read": {
+          "active": "デザインガイドを読み込み中",
+          "completed": "デザインガイドを読み込み済み",
+          "failed": "デザインガイドの読み込み失敗"
+        },
+        "command_check": {
+          "active": "バックグラウンドコマンドを確認中",
+          "completed": "バックグラウンドコマンドを確認しました",
+          "failed": "バックグラウンドコマンドを確認できませんでした"
+        },
+        "saved_output_read": {
+          "active": "保存された出力を読み込み中",
+          "completed": "保存された出力を読み込みました",
+          "failed": "保存された出力を読み込めませんでした"
+        },
         "plan": {
           "active": "計画を更新中",
           "completed": "計画を更新済み",
@@ -2957,6 +3008,11 @@
           "active": "計画を読み込み中",
           "completed": "計画を読み込み済み",
           "failed": "計画の読み込み失敗"
+        },
+        "question": {
+          "active": "回答を依頼中",
+          "completed": "回答を依頼済み",
+          "failed": "回答の依頼失敗"
         },
         "task_list": {
           "active": "タスクリストを更新中",
@@ -2987,6 +3043,16 @@
           "active": "ツールを実行中",
           "completed": "ツールを実行済み",
           "failed": "ツール失敗"
+        },
+        "automation_read": {
+          "active": "自動化を確認中",
+          "completed": "自動化を確認済み",
+          "failed": "自動化の確認失敗"
+        },
+        "automation_change": {
+          "active": "自動化を更新中",
+          "completed": "自動化を更新済み",
+          "failed": "自動化の更新失敗"
         }
       },
       "stopped": {
@@ -3038,6 +3104,18 @@
           "cancelled": "ツールの検索をキャンセルしました",
           "interrupted": "ツールの検索が中断されました"
         },
+        "guide_read": {
+          "cancelled": "キャンセル済み · デザインガイドの読み込み",
+          "interrupted": "中断 · デザインガイドの読み込み"
+        },
+        "command_check": {
+          "cancelled": "キャンセル済み · バックグラウンドコマンドの確認",
+          "interrupted": "中断 · バックグラウンドコマンドの確認"
+        },
+        "saved_output_read": {
+          "cancelled": "キャンセル済み · 保存された出力の読み込み",
+          "interrupted": "中断 · 保存された出力の読み込み"
+        },
         "plan": {
           "cancelled": "キャンセル済み · 計画の更新",
           "interrupted": "中断 · 計画の更新"
@@ -3045,6 +3123,10 @@
         "plan_read": {
           "cancelled": "キャンセル済み · 計画の読み込み",
           "interrupted": "中断 · 計画の読み込み"
+        },
+        "question": {
+          "cancelled": "キャンセル済み · 回答の依頼",
+          "interrupted": "中断 · 回答の依頼"
         },
         "task_list": {
           "cancelled": "キャンセル済み · タスクリストの更新",
@@ -3101,6 +3183,14 @@
         "tool": {
           "cancelled": "キャンセル済み · ツール",
           "interrupted": "中断 · ツール"
+        },
+        "automation_read": {
+          "cancelled": "キャンセル済み · 自動化の確認",
+          "interrupted": "中断 · 自動化の確認"
+        },
+        "automation_change": {
+          "cancelled": "キャンセル済み · 自動化の更新",
+          "interrupted": "中断 · 自動化の更新"
         }
       },
       "agentsNotStarted": "エージェント未開始",
@@ -3335,20 +3425,27 @@
     "clusters": {
       "command": "{count, plural, one {# 件のコマンドを実行済み} other {# 件のコマンドを実行済み}}",
       "file_read": "{count, plural, one {# 件のファイルを読み込み済み} other {# 件のファイルを読み込み済み}}",
+      "file_read_more": "{count, plural, one {さらに # 件のファイルを読み込み済み} other {さらに # 件のファイルを読み込み済み}}",
       "file_outline": "{count, plural, one {# 件のファイルのアウトラインを取得済み} other {# 件のファイルのアウトラインを取得済み}}",
       "file_list": "{count, plural, one {# 件のフォルダーを一覧表示済み} other {# 件のフォルダーを一覧表示済み}}",
       "folder_create": "{count, plural, one {# 件のフォルダーを作成済み} other {# 件のフォルダーを作成済み}}",
       "file_show": "{count, plural, one {# 件のファイルを表示済み} other {# 件のファイルを表示済み}}",
       "image_generate": "{count, plural, one {# 枚の画像を生成済み} other {# 枚の画像を生成済み}}",
       "file_write": "{count, plural, one {# 件のファイルに書き込み済み} other {# 件のファイルに書き込み済み}}",
+      "file_write_more": "{count, plural, one {さらに # 件のファイルに書き込み済み} other {さらに # 件のファイルに書き込み済み}}",
       "file_edit": "{count, plural, one {# 件のファイルを編集済み} other {# 件のファイルを編集済み}}",
+      "file_edit_more": "{count, plural, one {さらに # 件のファイルを編集済み} other {さらに # 件のファイルを編集済み}}",
       "file_delete": "{count, plural, one {# 件のファイルを削除済み} other {# 件のファイルを削除済み}}",
       "search": "{count, plural, one {# 件の検索を実行済み} other {# 件の検索を実行済み}}",
       "conversation_search": "{count, plural, one {以前の会話を検索しました} other {以前の会話を # 回検索しました}}",
       "conversation_read": "{count, plural, one {以前のソースを再度開きました} other {以前のソースを # 件再度開きました}}",
       "tool_lookup": "{count, plural, other {ツールを # 回検索しました}}",
+      "guide_read": "{count, plural, other {デザインガイドを#回読み込み済み}}",
+      "command_check": "{count, plural, other {バックグラウンドコマンドを # 回確認しました}}",
+      "saved_output_read": "{count, plural, other {保存された出力を # 回読み込みました}}",
       "plan": "計画を更新済み",
       "plan_read": "{count, plural, other {計画を # 回読み込みました}}",
+      "question": "回答を依頼済み",
       "task_list": "タスクリストを更新済み",
       "web_search": "{count, plural, one {ウェブを # 回検索済み} other {ウェブを # 回検索済み}}",
       "web": "{count, plural, one {# 件のページを取得済み} other {# 件のページを取得済み}}",
@@ -3378,7 +3475,9 @@
       "agentFailed": "{count, plural, other {# 個のエージェントが失敗}}",
       "commandFailed": "{count, plural, other {# 件のコマンドが失敗}}",
       "pagesFailed": "{count, plural, other {# ページを開けず}}",
-      "subagents": "{count, plural, other {# サブエージェント}}"
+      "subagents": "{count, plural, other {# サブエージェント}}",
+      "automation_read": "{count, plural, other {自動化を#回確認済み}}",
+      "automation_change": "{count, plural, other {自動化を#回更新済み}}"
     },
     "actions": {
       "continue": "入力欄で続ける",
@@ -3730,6 +3829,7 @@
       "message": "メッセージ",
       "messagePrompt": "このエージェントにメッセージを送信",
       "messageDescription": "実行中のエージェントに追加の指示を送信します。",
+      "commandsInMainChat": "コマンドはメインチャットで使えます。エージェントは必要に応じて自分でコンテキストを圧縮します。",
       "messagePlaceholder": "簡潔な指示を入力…",
       "cancel": "キャンセル",
       "send": "送信",
@@ -3756,18 +3856,16 @@
     "usage": "使用量",
     "fileScope": {
       "read_only": {
-        "label": "ファイルの読み取りのみ",
-        "description": "このエージェントはプロジェクトのファイルを読み取れますが、変更はできません。"
+        "label": "ファイルの読み取りのみ"
       },
       "staged_changes": {
-        "label": "ファイル変更を提案できます",
-        "description": "このエージェントによるファイル変更は提案として保持され、プロジェクトに直接書き込まれることはありません。"
+        "label": "ファイル変更を提案できます"
       }
     }
   },
   "agentStream": {
     "title": "エージェント · {{count}}",
-    "open": "開く",
+    "done": "完了",
     "delegationEchoSuppressed": "委任が完了しました。詳細は Agents を開いてください。"
   },
   "agentTrigger": {
@@ -3807,6 +3905,7 @@
     "accountOverhead": "会話履歴、指示、ツールを含みます。圧縮すると古い履歴は減りますが、指示とツールは毎ターン領域を使用します。",
     "partialResponse": "途中までの応答",
     "retryingIn": "{{seconds}} 秒後に再接続（{{attempts}} 回中 {{attempt}} 回目）",
+    "reconnectingNow": "再接続中…（{{attempts}} 回中 {{attempt}} 回目）",
     "waitingForNetwork": "ネットワークに接続できません。{{seconds}} 秒後に再試行します",
     "nothingToCompact": "圧縮できる以前のメッセージはまだありません。",
     "compactThread": "会話を圧縮",
@@ -3822,7 +3921,7 @@
     "repeatedToolFailure": "同じ操作が繰り返し失敗したため、このターンは停止しました。詳細を確認し、再試行してください。",
     "providerFailure": "モデルはこのターンを完了できませんでした。詳細を確認し、再試行してください。",
     "providerBilling": "このリクエストに使えるプロバイダーアカウントのクレジットが残っていません。プロバイダーでクレジットを追加するか、別のプロバイダーまたはモデルを選んでから、もう一度送信してください。",
-    "accountPlanLimit": "OpenAI アカウントがプランの利用上限に達しました。上限がリセットされた後に続行するか、別のアカウントに切り替えてください。",
+    "accountPlanLimit": "OpenAI アカウントがプランの利用上限に達しました。上限がリセットされた後に続行するか、別のアカウントまたはモデルに切り替えてください。",
     "switchAccount": "アカウントを切り替え",
     "accountPlanLimitReset": "プロバイダーからのリセット情報: {{reset}}",
     "openrouterClassifierRoute": "この OpenRouter モデルは安全性分類器で、チャットモデルではありません。別のモデルを選んでから、もう一度送信してください。",
@@ -3900,9 +3999,7 @@
     "waiting": "承認待ち: {{count}}"
   },
   "costUsage": {
-    "details": "ターンの詳細",
     "tokens": "{{tokens}}トークン",
-    "preTurnCompactionFirst": "送信前：まずコンテキストを要約し、その後で推定を更新します",
     "input": "入力：{{tokens}}",
     "output": "出力：{{tokens}}",
     "estimatedCost": "推定費用：{{cost}}",
@@ -3919,25 +4016,22 @@
     "mainChat": "メインチャット",
     "delegatedAgents": "委任したエージェント",
     "rows": {
-      "input": "入力",
       "cacheRead": "キャッシュ読み取り",
-      "cacheWrite": "キャッシュ書き込み",
-      "output": "出力",
       "total": "合計トークン",
       "cost": "費用",
       "estimatedCost": "推定費用",
       "partialCost": "一部の推定費用",
-      "notAvailable": "情報なし",
-      "estimate": "送信前の推定",
-      "estimateWithCompaction": "送信前の推定（要約を含む）"
+      "notAvailable": "情報なし"
     }
   },
   "composerReferences": {
     "removeRole": "{{name}} の役割を削除",
-    "picker": "プロジェクトファイルとエージェントの役割",
+    "picker": "ファイル、エージェントの役割、チャット、シンボル",
     "files": "プロジェクトファイル",
     "roles": "エージェントの役割",
-    "noMatches": "一致するファイルや役割はありません。",
+    "chats": "チャット",
+    "symbols": "シンボル",
+    "noMatches": "一致するものはありません。",
     "attachUnavailable": "選択したモデルではファイルを添付できません。",
     "attachError": "ファイルを添付できませんでした。下書きは保持されています。",
     "largeDraft": "大きな下書き：約 {{tokens}} トークンです。コンテキストウィンドウの大部分を使用する場合があります。",
@@ -3972,6 +4066,20 @@
     "requestImageByteLimit": "エンコード後の画像を{{limit}} MBの制限内に収められなかったため、リクエストを送信しませんでした。より小さい画像を使用してください。",
     "requestByteLimit": "リクエストが{{limit}} MBを超えているため、送信しませんでした。会話を短くするか、新しい会話を開始してください。"
   },
+  "composerHistory": {
+    "title": "以前のメッセージ",
+    "search": "このチャットのメッセージを検索",
+    "noMatches": "一致するメッセージはありません。",
+    "empty": "このチャットではまだメッセージを送信していません。"
+  },
+  "composerSetAside": {
+    "region": "退避した下書き",
+    "label": "退避中",
+    "putBack": "戻す",
+    "putBackItem": "下書き {{index}} を戻す",
+    "discard": "破棄",
+    "discardItem": "下書き {{index}} を破棄"
+  },
   "uiLabels": {
     "provider": "プロバイダー",
     "model": "モデル",
@@ -3984,7 +4092,8 @@
     "close": "閉じる",
     "artifacts": "成果物",
     "memory": "メモリ",
-    "pages": "ページ"
+    "pages": "ページ",
+    "automations": "自動化"
   },
   "agentQuickMenu": {
     "title": "エージェント",
@@ -4136,11 +4245,16 @@
       "showInFolder": "フォルダーに表示",
       "downloads": "ダウンロード",
       "clearList": "一覧を消去"
+    },
+    "annotate": {
+      "button": "ページに注釈を付ける",
+      "placeholder": "何を変更しますか？",
+      "add": "メモを追加",
+      "save": "保存",
+      "waiting": "{count, plural, other {メモ # 件}}"
     }
   },
   "agentDelegationNotice": {
-    "delegating": "{count, plural, other {# 個のエージェントに委任中}}",
-    "subagents": "サブエージェント: {{step}}",
     "subagentsUsed": "サブエージェント: {{limit}} 中 {{used}} 使用",
     "effortLowered": "{count, plural, other {# 個のエージェントの推論量を下げました}}",
     "change": "変更",
@@ -4163,6 +4277,7 @@
     "columnChange": "変化"
   },
   "mockupBlock": {
+    "showFull": "プレビューをすべて表示",
     "drawing": "モックアップを描画中…",
     "untitled": "モックアップ",
     "showCode": "コード",
@@ -4286,7 +4401,9 @@
         "send": "メッセージを送信",
         "newLine": "改行",
         "queue": "ターン中にメッセージをキューに入れる",
-        "recall": "最後のメッセージを呼び出す",
+        "recall": "以前のメッセージを順に表示する",
+        "history": "以前のメッセージを検索する",
+        "setAside": "下書きを退避する、または戻す",
         "stop": "ターンを停止（2 回押す）",
         "nextMode": "次の入力モード",
         "menus": "@ と / のメニューで移動して選択"
@@ -4328,5 +4445,205 @@
         "nextSession": "次のターミナル"
       }
     }
+  },
+  "automations": {
+    "title": "自動化",
+    "newTitle": "新しい自動化",
+    "editTitle": "自動化を編集",
+    "loading": "自動化を読み込み中…",
+    "empty": {
+      "action": "ADDOM で作成",
+      "draft": "このプロジェクトの自動化を設定したいです。内容は次のとおりです。",
+      "scheduled": "まだ予定はありません。テンプレートから始めるか、自分で作成してください。"
+    },
+    "actions": {
+      "edit": "編集",
+      "pause": "一時停止",
+      "resume": "再開",
+      "runNow": "今すぐ実行",
+      "stop": "停止",
+      "openChat": "チャットを開く",
+      "showMore": "以前の実行を表示",
+      "delete": "削除",
+      "save": "保存",
+      "tryAgain": "再試行",
+      "more": "その他の操作",
+      "markRead": "既読にする"
+    },
+    "deleteConfirm": {
+      "title": "「{{name}}」を削除しますか？",
+      "message": "今後は実行されません。これまでの実行のチャットはプロジェクトに残ります。",
+      "messageRunning": "現在実行中のため、停止します。これまでの実行のチャットはプロジェクトに残ります。"
+    },
+    "schedule": {
+      "once": "1回のみ、{{date}} {{time}}",
+      "everyDay": "毎日 {{time}}",
+      "weekdays": "平日 {{time}}",
+      "days": "{{days}} {{time}}",
+      "everyHour": "1時間ごと",
+      "every": "{{amount}}ごと",
+      "until": "{{schedule}}（{{date}}まで）"
+    },
+    "state": {
+      "running": "実行中",
+      "waiting": "開始待ち",
+      "nextRun": "次回の実行: {{when}}",
+      "nextRunDay": "次回の実行: {{day}} {{time}}",
+      "paused": "一時停止中",
+      "pausedFailures": "3回連続で失敗したため一時停止中",
+      "endedOn": "{{date}}に終了",
+      "ended": "終了",
+      "endedHint": "編集すると再び実行されます。"
+    },
+    "detail": {
+      "project": "プロジェクト",
+      "model": "モデル",
+      "permissions": "権限",
+      "stopsAfter": "実行時間の上限",
+      "modelAndProvider": "{{model}}、{{provider}}",
+      "modelProviderEffort": "{{model}}、{{provider}}、推論 {{effort}}",
+      "runs": "実行履歴",
+      "noRuns": "まだ実行されていません。",
+      "setByAgent": "エージェントが設定"
+    },
+    "run": {
+      "finished": "完了",
+      "worthALook": "要確認",
+      "needsYou": "対応待ち",
+      "failed": "失敗",
+      "stopped": "停止済み",
+      "skipped": "スキップ",
+      "missed": "未実行",
+      "running": "実行中",
+      "waiting": "待機中",
+      "late": "遅れて開始しました（{{time}}）。",
+      "times": "×{{count}}"
+    },
+    "reason": {
+      "approval": "承認の依頼に15分以内の応答がありませんでした。",
+      "question": "エージェントがあなたに質問しています。",
+      "protected_action": "次の手順は、push やプロジェクトの指示の変更など、あなただけが開始できる操作です。",
+      "time_limit": "制限時間に達しました。",
+      "user": "あなたが停止しました。",
+      "app_closed": "ADDOM が終了しました。",
+      "stopped": "停止されました。",
+      "still_running": "前の実行がまだ続いていました。",
+      "still_waiting": "前の実行がまだ開始待ちでした。",
+      "waited_too_long": "ほかの作業が1時間以上続いていました。",
+      "daily_limit": "自動化が1日の上限に達しました。",
+      "paused": "自動化は一時停止されていました。",
+      "closed_or_asleep": "ADDOM が終了していたか、PC がスリープしていました。",
+      "account_plan_limit": "アカウントがプランの利用上限に達しました。",
+      "network_unreachable": "インターネットに接続されていませんでした。",
+      "project_folder_missing": "プロジェクトのフォルダーが見つかりません。",
+      "left_running": "開始したコマンドを停止できませんでした。",
+      "chat_deleted": "この実行のチャットは削除されました。",
+      "keys_locked": "保存されたキーが1時間以上ロックされていました。"
+    },
+    "form": {
+      "name": "名前",
+      "prompt": "指示",
+      "promptPlaceholder": "テストを実行し、失敗があった場合だけ原因とあわせて教えて。",
+      "when": "タイミング",
+      "once": "1回",
+      "interval": "一定間隔",
+      "date": "日付",
+      "time": "時刻",
+      "every": "間隔",
+      "minutes": "分",
+      "hours": "時間",
+      "ends": "終了日（任意）",
+      "runsPerDay": "1日最大{{count}}回実行します。",
+      "effort": "推論",
+      "defaultEffort": "既定の強度",
+      "modeNote": {
+        "ask": "プロジェクトのファイル編集とテスト実行は自動で行います。それ以外は承認を15分間待ちます。",
+        "autonomy": "プロジェクトのファイル編集とプロジェクト内のコマンド実行は自動で行います。ネットワークの利用を含むそれ以外は、承認を15分間待ちます。",
+        "full_access": "確認なしで、このPC上のどこでもファイルを変更し、コマンドを実行します。"
+      },
+      "create": "自動化を作成",
+      "unit": "単位",
+      "allow": "許可",
+      "repeat": "繰り返し",
+      "daily": "毎日",
+      "weekdays": "平日",
+      "custom": "曜日を選択",
+      "advanced": "詳細設定",
+      "discardMessage": "このフォームに入力した内容は失われます。",
+      "keepEditing": "編集を続ける",
+      "days": "日"
+    },
+    "error": {
+      "prompt_empty": "エージェントにさせることを入力してください。",
+      "prompt_too_long": "4,000文字未満にしてください。",
+      "project_missing": "プロジェクトを選択してください。",
+      "model_missing": "プロバイダーとモデルを選択してください。",
+      "interval_invalid": "整数を入力してください。",
+      "interval_too_short": "最短の間隔は5分です。",
+      "interval_too_long": "最長の間隔は7日です。",
+      "date_invalid": "日付を選択してください。",
+      "time_invalid": "時刻を選択してください。",
+      "days_invalid": "曜日を1つ以上選択してください。",
+      "time_passed": "その時刻はすでに過ぎています。",
+      "end_date_invalid": "有効な終了日を選択してください。",
+      "ends_before_first_run": "最初の実行より前に終了してしまいます。",
+      "automation_missing": "この自動化はもう存在しません。",
+      "save_failed": "自動化を保存できませんでした。もう一度お試しください。",
+      "action_failed": "操作に失敗しました",
+      "load_failed": "自動化を読み込めませんでした。"
+    },
+    "wantsAttention": "確認が必要な項目があります",
+    "dailyLimit": "全体の1日の上限",
+    "startLine": {
+      "onTime": "自動化「{{name}}」により開始、{{started}}",
+      "late": "自動化「{{name}}」により開始、予定 {{due}}、開始 {{started}}"
+    },
+    "notice": {
+      "needsYou": "自動化があなたの対応を待っています",
+      "failed": "自動化が失敗しました",
+      "paused": "3回失敗したため自動化を一時停止しました",
+      "worthALook": "自動化が確認すべきものを見つけました",
+      "missed": "自動化が予定の時刻を逃しました"
+    },
+    "projectRemoval": "このプロジェクトの自動化も削除されます。",
+    "card": {
+      "title": {
+        "create": "自動化「{{name}}」を設定しますか？",
+        "change": "自動化「{{name}}」を変更しますか？",
+        "pause": "自動化「{{name}}」を一時停止しますか？",
+        "resume": "自動化「{{name}}」を再開しますか？",
+        "delete": "自動化「{{name}}」を削除しますか？",
+        "run_now": "自動化「{{name}}」を今すぐ実行しますか？"
+      },
+      "prompt": "実際のプロンプト",
+      "editFirst": "先に編集",
+      "startsAgain": "終了していますが、これで再び開始します。"
+    },
+    "search": "自動化を検索",
+    "noMatch": "一致する自動化はありません。",
+    "ideas": {
+      "tests": {
+        "name": "テストを実行",
+        "prompt": "テストを実行し、失敗があった場合だけ原因とあわせて教えて。",
+        "note": "失敗したときだけ、考えられる原因とともに知らせます。"
+      },
+      "dependencies": {
+        "name": "依存関係を確認",
+        "prompt": "依存関係のセキュリティ問題と重要な更新を確認して。何も変更せず、最初にやるべきことを挙げて。",
+        "note": "セキュリティの問題と重要な更新を一覧にします。変更は行いません。"
+      },
+      "review": {
+        "name": "今日の変更をレビュー",
+        "prompt": "今日のコミットをレビューし、バグと不足しているテストを探して。何も変更せず、見つけたことを深刻な順に挙げて。",
+        "note": "今日のコミットからバグと不足しているテストを探します。"
+      },
+      "notes": {
+        "name": "リリースノートを書く",
+        "prompt": "今週のコミットから、短くわかりやすいリリースノートを書いて。チャットで答え、ファイルは変更しないで。",
+        "note": "今週のコミットをわかりやすい言葉でまとめます。"
+      }
+    },
+    "scheduled": "スケジュール済み",
+    "templates": "テンプレート"
   }
 }

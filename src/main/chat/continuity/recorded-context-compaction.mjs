@@ -34,7 +34,7 @@ function dispatchAssemblyRows(history, { threadId, activeTurnId = '', tools = {}
   const request = row => row.role === 'user' && !isCheckpointRow(row)
   const currentRows = history.filter(row => request(row) && (!Array.isArray(row.content) || !row.content.some(p => p.type === 'tool-result'))
     && (row.addomHistory?.turnId === activeTurnId || row === history.findLast(request)))
-  return { systems, currentRows, assembly: { systemMessages: systems, tools,
+  return { systems, currentRows, assembly: { systemMessages: systems, tools, activeTurnId,
     hostContextRows: captureHostContextRows(history),
     sentToolMediaHistory: history.filter(row => row.role === 'tool'
       && Array.isArray(row.content) && row.content.some(part => part.output?.type === 'content')),

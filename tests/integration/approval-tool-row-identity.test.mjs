@@ -178,8 +178,11 @@ test('reading more of a stored result is not counted as another file', () => {
   const rows = items.flatMap((item) => item.kind === 'cluster' ? item.items : [item])
   assert.equal(formatToolClusterSummary(rows, { identities: false }), 'Read 2 files')
   assert.equal(summarizeExecutionActions({ items, t: (_key, options) => options.defaultValue }), 'Read 2 files')
-  // A run of continuation reads alone still says how many reads it holds.
-  assert.equal(formatToolClusterSummary(rows.slice(3), { identities: false }), 'Read 2 files')
+  // On their own they may be the rest of a command's output, so no file is named or counted.
+  const reopened = rows.slice(3)
+  assert.deepEqual(reopened.map((row) => row.label), ['Read saved output', 'Read saved output'])
+  assert.equal(formatToolClusterSummary(reopened, { identities: false }), 'Read saved output 2 times')
+  assert.equal(formatToolClusterSummary(reopened.slice(1)), 'Read saved output')
 })
 
 test('a patch over several files counts them, and over one file names it', () => {

@@ -363,19 +363,22 @@ export function resolveOpenAIBackgroundJobDeliveryState({
       completionEventExists: false,
       failureEventExists: false,
       assistantMessageExists: false,
+      turnAnswerSaved: false,
     }
   }
   const rows = db.prepare(`
     SELECT kind
     FROM chat_events
     WHERE thread_id = ? AND turn_id = ?
-      AND kind IN ('background_response_queued', 'background_response_completed', 'background_response_failed', 'assistant_message')
+      AND kind IN ('background_response_queued', 'background_response_completed', 'background_response_failed', 'assistant_message', 'assistant_final')
   `).all(normalizedThreadId, normalizedTurnId)
   const kinds = new Set(rows.map((row) => normalizeId(row?.kind)))
   return {
     queuedEventExists: kinds.has('background_response_queued'),
     completionEventExists: kinds.has('background_response_completed'),
     failureEventExists: kinds.has('background_response_failed'),
+    // Recovery writes assistant_message; the turn itself ends with assistant_final.
     assistantMessageExists: kinds.has('assistant_message'),
+    turnAnswerSaved: kinds.has('assistant_final'),
   }
 }

@@ -39,21 +39,20 @@ function reference(db, threadId) {
   const latest = (test) => events.filter(test).at(-1) || null
   const lastText = (kind) => latest((event) => event.kind === kind && event.content.trim())?.content || ''
   const lifecycle = latest((event) => LIFECYCLE.has(event.kind))
-  const assistant = latest((event) => event.kind === 'assistant_message')
   const bridge = latest((event) => BRIDGE.has(event.kind))
   const thread = db.prepare('SELECT last_viewed_at FROM chat_threads WHERE id = ?').get(threadId)
   return {
     lastEventAt: events.at(-1)?.created_at || 0,
-    previewText: lastText('user_message') || lastText('assistant_message'),
+    previewText: lastText('user_message') || lastText('assistant_final'),
     persistedActivity: derivePersistedThreadActivity({
       lastViewedAt: thread.last_viewed_at,
       lifecycle: lifecycle && {
+        eventId: lifecycle.event_id,
         kind: lifecycle.kind,
         createdAt: lifecycle.created_at,
         meta: parseMetaJson(lifecycle.meta_json),
         payload: JSON.parse(lifecycle.payload_json || '{}'),
       },
-      assistant: assistant && { eventId: assistant.event_id, createdAt: assistant.created_at, meta: parseMetaJson(assistant.meta_json) },
       latestUserEventId: latest((event) => event.kind === 'user_message')?.event_id || 0,
       bridgeQuestion: bridge && { eventId: bridge.event_id, kind: bridge.kind, createdAt: bridge.created_at },
     }),
@@ -117,12 +116,21 @@ test('the thread list reads the same latest events as a full walk of each thread
   assert.equal(listWorkspaceThreadsFromDb(db, 'project_01')[0].persistedActivity.status, 'completed')
 
   clock += 1
-  legacy.run('turn_02', 'assistant_message', 'assistant', 'Which branch?', JSON.stringify({ stopReason: 'question_user' }), clock)
-  legacy.run('turn_02', 'turn_completed', 'system', '', JSON.stringify({ status: 'ok' }), clock + 1)
+  writerFor('turn_02').commitFinalTurn({
+    donePayload: { full: 'Which branch?' },
+    assistantMeta: { stopReason: 'question_user' },
+    terminalPayload: { stopReason: 'question_user' },
+  })
   assertListMatchesEvents(db, 'ordinary question')
   assert.equal(listWorkspaceThreadsFromDb(db, 'project_01')[0].persistedActivity.status, 'needs_input')
 
-  db.prepare("DELETE FROM chat_events WHERE thread_id = 'thread_busy' AND turn_id = 'turn_02'").run()
+  clock += 1
+  const answer = writerFor('turn_03')
+  answer.persistTimelineEvent('user_message', { role: 'user', content: 'main' })
+  assertListMatchesEvents(db, 'question answered')
+  assert.notEqual(listWorkspaceThreadsFromDb(db, 'project_01')[0].persistedActivity.status, 'needs_input')
+
+  db.prepare("DELETE FROM chat_events WHERE thread_id = 'thread_busy' AND turn_id IN ('turn_02', 'turn_03')").run()
   assertListMatchesEvents(db, 'newest turn deleted')
 
   db.prepare("UPDATE chat_threads SET archived = 1 WHERE id = 'thread_empty'").run()

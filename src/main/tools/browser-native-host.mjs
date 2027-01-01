@@ -4,6 +4,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BaseWindow, Menu, WebContentsView, app, clipboard, ipcMain, nativeImage, session as electronSession, shell, webFrameMain } from 'electron'
+import { isDarkIcon, readCapped } from './browser-page-icon.mjs'
+import { createPageAnnotator } from './browser-annotate.mjs'
 import { agentCoverLook, createAgentCover } from './browser-agent-cover.mjs'
 import { isPdfTab, pdfViewerFrame, preparePdfViewer, readPdfCursor } from './browser-tool-pdf.mjs'
 import { pdfCopy, pdfLayout } from './browser-pdf-form.mjs'
@@ -25,45 +27,7 @@ const FAVICON_MAX_BYTES = 64 * 1024
 const FAVICON_LIMIT = 48
 const FAVICON_TIMEOUT_MS = 5000
 const FAVICON_DATA_URL = /^data:image\/[a-z0-9.+-]+[;,]/i
-
-/** Reads a response body up to `max` bytes; a longer one gives null. */
-async function readCapped(response, max) {
-  if (Number(response.headers.get('content-length') || 0) > max) return null
-  const reader = response.body?.getReader?.()
-  if (!reader) return null
-  const chunks = []
-  let size = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    size += value.byteLength
-    if (size > max) {
-      await reader.cancel().catch(() => {})
-      return null
-    }
-    chunks.push(Buffer.from(value))
-  }
-  return Buffer.concat(chunks)
-}
-
-// Whether an icon is mostly dark ink, which a dark tab would swallow. Reads PNG and JPEG (Electron
-// nativeImage); other formats count as not dark.
-function isDarkIcon(dataUrl) {
-  const image = nativeImage.createFromDataURL(dataUrl)
-  if (image.isEmpty()) return false
-  const bitmap = image.toBitmap()
-  let ink = 0
-  let light = 0
-  for (let at = 0; at + 3 < bitmap.length; at += 4) {
-    if (bitmap[at + 3] < 128) continue
-    ink += 1
-    // BGRA; relative luminance from the sRGB weights.
-    light += (0.0722 * bitmap[at] + 0.7152 * bitmap[at + 1] + 0.2126 * bitmap[at + 2]) / 255
-  }
-  return ink > 0 && light / ink < 0.3
-}
 const CAPTURE_NUDGE_MS = 250
-// A video shows the page alone, without the scrollbars of the window it was in.
 // For the agent; the panel says it in the user's language.
 const LEAVE_MESSAGE = 'Leave this page? Changes you made may not be saved.'
 // A yes covers the navigation it was asked for, repeated soon after, and nothing later.
@@ -71,6 +35,7 @@ const LEAVE_PASS_MS = 60_000
 // The link a page follows is reported at the moment it asks to stay.
 const LINK_WINDOW_MS = 1000
 const PRINT_HOLD_MS = 1000
+// A video shows the page alone, without the scrollbars of the window it was in.
 const RECORDING_CSS = '* { scrollbar-width: none !important }'
 const PAGE_GUARD = fileURLToPath(new URL('../../preload/browser-page-guard.cjs', import.meta.url))
 
@@ -184,6 +149,7 @@ export async function createNativeBrowserHost({
   onPageRequests = () => {},
   // The user pressed Stop on the cover.
   onStop = () => {},
+  onAnnotation = () => {},
   proxyServer = '',
   // A thread whose cookies are kept uses its own disk partition; any other browser forgets everything when it closes.
   savedPartition = '',
@@ -263,7 +229,8 @@ export async function createNativeBrowserHost({
   let quietMenus = 0
   // Each page's icon as a small data URL, for the panel tab; read through the page's own partition.
   const favicons = new Map()
-  const faviconListeners = new Set()
+  const pageListeners = new Set()
+  const tellPageChange = () => { for (const listener of pageListeners) listener() }
 
   // The app, not the page, fetches the icon, so it passes the checks the page's own requests pass:
   // only web pages get one (a page of project files stays inside its folder), the icon must be a
@@ -291,11 +258,16 @@ export async function createNativeBrowserHost({
       favicons.delete(address)
       favicons.set(address, { data, dark: isDarkIcon(data) })
       if (favicons.size > FAVICON_LIMIT) favicons.delete(favicons.keys().next().value)
-      for (const listener of faviconListeners) listener(address)
+      tellPageChange()
     } catch {
       // No icon; the panel shows its globe.
     }
   }
+
+  const annotator = createPageAnnotator({
+    getPage: () => { const page = pages.get(shown); return page && !page.recording && !page.pdf ? page : null },
+    emit: onAnnotation,
+  })
 
   const bridge = createNativeCdpBridge({
     version: { product: `Chrome/${process.versions.chrome}`, userAgent: userAgent || partition.getUserAgent(), jsVersion: process.versions.v8 },
@@ -345,7 +317,10 @@ export async function createNativeBrowserHost({
   function release(page) {
     if (pages.get(page.targetId) !== page) return
     pages.delete(page.targetId)
-    if (shown === page.targetId) shown = ''
+    if (shown === page.targetId) {
+      void annotator.end()
+      shown = ''
+    }
     bridge.removeTarget(page.targetId)
     try {
       page.container?.contentView.removeChildView(page.view)
@@ -507,6 +482,7 @@ export async function createNativeBrowserHost({
       if (page.pdf === pdf) return
       page.pdf = pdf
       placeCover()
+      tellPageChange()
     })
     contents.setWindowOpenHandler((details) => {
       if (!allowPopup(contents.getURL(), details?.url || '')) return { action: 'deny' }
@@ -609,9 +585,12 @@ export async function createNativeBrowserHost({
 
   return {
     endpoint: server.endpoint,
+    annotator,
+    showsPdf: () => pages.get(shown)?.pdf === true,
     /** Which page the pane shows; the others stay off screen. */
     show(targetId = '') {
       if (shown === targetId) return
+      void annotator.end()
       leaveFocus()
       shown = pages.has(targetId) ? targetId : ''
       for (const page of pages.values()) place(page)
@@ -648,10 +627,10 @@ export async function createNativeBrowserHost({
     },
     /** The page's icon as a data URL, or '' until it has one. */
     favicon: (address = '') => favicons.get(address) || null,
-    /** Calls back when a page's icon arrives; returns the way to stop. */
-    onFavicon(listener) {
-      faviconListeners.add(listener)
-      return () => faviconListeners.delete(listener)
+    /** Calls back when a page's icon arrives or a tab turns into a PDF or back; returns the way to stop. */
+    onPageChange(listener) {
+      pageListeners.add(listener)
+      return () => pageListeners.delete(listener)
     },
     /** The size the page has without emulation: the box the pane gives it. */
     size: () => ({ width: surface.width, height: surface.height }),

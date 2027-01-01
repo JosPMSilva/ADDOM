@@ -114,6 +114,15 @@ body,
 [data-file-filter] input:focus-visible {
   outline: none;
 }
+/* The same for a text area that shares its box with other controls: only the text draws this ring,
+   on an empty element after it that covers the box. */
+[data-field-box] > textarea:focus ~ [data-field-ring] {
+  outline: 2px solid rgb(var(--theme-accent-rgb) / 0.7);
+  outline-offset: 1px;
+}
+[data-field-box] > textarea:focus-visible {
+  outline: none;
+}
 [data-file-filter] input::-webkit-search-cancel-button {
   appearance: none;
 }
@@ -187,6 +196,7 @@ body,
 [data-ui="context-meter-compact-at-input"]:focus-visible,
 [data-ui="chat-composer-input-segment"]:focus-visible,
 [data-ui="chat-composer-code-input"]:focus-visible,
+[data-ui="browser-page-note"] textarea:focus-visible,
 [data-ui="project-entry-home-input"]:focus-visible,
 [data-ui="document-companion-search-input"]:focus-visible,
 [data-ui="source-control-commit-message"]:focus-visible,
@@ -260,19 +270,8 @@ body,
 /* Light surfaces need stronger hierarchy without adding more chrome. */
 [data-app-theme='light'] [data-ui='chat-composer-stack-shell'],
 [data-app-theme='light'] [data-ui='agent-conversation-composer-input-surface'] {
-  border-color: rgb(var(--theme-accent-muted-rgb) / 0.72);
   background: rgb(var(--theme-surface-raised-rgb) / 0.98);
-  box-shadow:
-    0 8px 22px rgb(var(--theme-shadow-rgb) / 0.1),
-    inset 0 1px 0 rgb(var(--theme-highlight-rgb) / 0.82);
-}
-
-[data-app-theme='light'] [data-ui='chat-composer-stack-shell']:focus-within,
-[data-app-theme='light'] [data-ui='agent-conversation-composer-input-surface']:focus-within {
-  border-color: rgb(var(--theme-accent-rgb) / 0.8);
-  box-shadow:
-    0 8px 22px rgb(var(--theme-shadow-rgb) / 0.1),
-    0 0 0 2px rgb(var(--theme-accent-rgb) / 0.14);
+  box-shadow: 0 8px 22px rgb(var(--theme-shadow-rgb) / 0.1);
 }
 
 [data-app-theme='light'] [data-ui='project-entry-thread-row'][data-active='true'] {
@@ -334,6 +333,7 @@ body,
   container-type: inline-size scroll-state;
 }
 
+[data-scroll-bottom-fade],
 [data-scroll-top-fade] {
   opacity: 0;
   transition: opacity 120ms linear;
@@ -341,6 +341,12 @@ body,
 
 @container scroll-state(scrollable: top) {
   [data-scroll-top-fade] {
+    opacity: 1;
+  }
+}
+
+@container scroll-state(scrollable: bottom) {
+  [data-scroll-bottom-fade] {
     opacity: 1;
   }
 }
@@ -622,132 +628,4 @@ body,
 
 [data-ui="terminal-viewport-shell"] .xterm-screen canvas {
   image-rendering: auto;
-}
-
-@keyframes addom-thinking-cursor {
-  0% {
-    opacity: 0.15;
-    transform: scaleY(0.66);
-  }
-
-  50% {
-    opacity: 1;
-    transform: scaleY(1.25);
-  }
-
-  100% {
-    opacity: 0.15;
-    transform: scaleY(0.66);
-  }
-}
-
-.thinking-cursor-strong {
-  animation: addom-thinking-cursor 0.9s ease-in-out infinite;
-}
-
-/* Status dot of a running agent or job: a full fade so activity is easy to see. */
-@keyframes addom-activity-blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.05;
-  }
-}
-
-.activity-blink {
-  animation: addom-activity-blink 1.4s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .activity-blink {
-    animation: none;
-  }
-}
-
-/* Work in progress on a text label (a running compaction): a fading band slides across the words, then
-   pauses. The text keeps its colour between sweeps. Fading, not brightening, so the band shows in the
-   light theme too, where secondary and primary text are nearly the same colour. */
-@keyframes addom-shimmer-text {
-  /* Starts and ends just past the text, so the sweep repeats with no visible hold. */
-  from {
-    background-position: 115% 0;
-  }
-
-  to {
-    background-position: -15% 0;
-  }
-}
-
-.addom-shimmer-text {
-  background-image: linear-gradient(90deg,
-      rgb(var(--theme-text-secondary-rgb)) 0%,
-      rgb(var(--theme-text-secondary-rgb)) 32%,
-      rgb(var(--theme-text-secondary-rgb) / 0.3) 50%,
-      rgb(var(--theme-text-secondary-rgb)) 68%,
-      rgb(var(--theme-text-secondary-rgb)) 100%);
-  background-size: 250% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  animation: addom-shimmer-text 1.8s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .addom-shimmer-text {
-    animation: none;
-    background-image: none;
-    color: rgb(var(--theme-text-secondary-rgb));
-  }
-}
-
-/* Empty-state and launch mark entrance: traces in once per mount in a single stroke, then settles flat. */
-@keyframes addom-mark-trace-in {
-  from {
-    stroke-dashoffset: 100;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes addom-mark-trace-fade {
-  0%,
-  62% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes addom-mark-settle {
-  0%,
-  58% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
-.addom-mark-trace {
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  animation:
-    addom-mark-trace-in var(--addom-trace-ms, 815ms) cubic-bezier(0.22, 1, 0.36, 1) forwards,
-    addom-mark-trace-fade var(--addom-fade-ms, 1075ms) ease-out forwards;
-}
-
-.addom-mark-settle {
-  animation: addom-mark-settle var(--addom-settle-ms, 1025ms) ease-out forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .addom-mark-trace,
-  .addom-mark-settle {
-    animation: none;
-  }
 }

@@ -50,13 +50,6 @@ test('every concept alias points at a line icon in the registry', () => {
   assert.equal(resolveLineIcon(''), null)
 })
 
-test('the Changes icon is drawn from straight horizontal and vertical strokes only', () => {
-  assert.equal(resolveLineIcon('plus-minus'), 'addom:changes')
-  const segments = [...LINE_ICON_PATHS['addom:changes'].matchAll(/d="M([\d.]+) ([\d.]+)([hv])([\d.-]+)"/g)]
-  assert.equal(segments.length, 4)
-  assert.deepEqual(segments.map((m) => m[3]).sort(), ['h', 'h', 'h', 'v'])
-})
-
 test('Icon draws every name as a 1em line SVG and nothing for an unknown name', () => {
   const line = render({ name: 'x', size: 14, className: 'text-text-muted' })
   assert.match(line, /^<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2"/)

@@ -1,7 +1,7 @@
 :root {
   /* Shared chat prose */
   --chat-prose-body-size: 0.875rem;
-  --chat-prose-body-line: 1.55;
+  --chat-prose-body-line: 1.6;
   --chat-prose-paragraph-gap: 0.75em;
   --chat-prose-h1-size: 1.36em;
   --chat-prose-h2-size: 1.17em;
@@ -24,7 +24,7 @@
 
   /* Message bubbles */
   --chat-user-body-size: 14px;
-  --chat-user-body-line: 1.7142857143;
+  --chat-user-body-line: 1.6;
   --chat-user-attachment-title-size: 12px;
   --chat-user-attachment-meta-size: 10px;
 
@@ -45,12 +45,13 @@
 
   /* Execution stream */
   --chat-exec-header-title-size: 11px;
-  --chat-exec-header-status-size: 10px;
+  --chat-exec-header-status-size: var(--chat-exec-row-label-size);
   --chat-exec-header-meta-size: 10px;
 
-  --chat-exec-row-label-size: var(--chat-body-sm-size);
-  --chat-exec-row-label-line: var(--chat-body-sm-line);
-  --chat-exec-row-detail-size: 11px;
+  /* Steps read at the size of the text around them; only their colour is quieter. */
+  --chat-exec-row-label-size: var(--chat-prose-body-size);
+  --chat-exec-row-label-line: 1.5;
+  --chat-exec-row-detail-size: 12px;
   --chat-exec-row-detail-line: 1.25rem;
   --chat-exec-row-toggle-size: 11px;
   --chat-exec-row-toggle-line: 1.25rem;
@@ -60,7 +61,7 @@
   --chat-exec-output-badge-size: 10px;
   --chat-exec-output-label-size: 11px;
   --chat-exec-output-meta-size: 10px;
-  --chat-exec-output-body-size: 11px;
+  --chat-exec-output-body-size: 12px;
   --chat-exec-output-body-line: 1.625;
 
   --chat-exec-reasoning-toggle-size: 11px;
@@ -124,13 +125,8 @@
   --chat-conflict-diff-body-line: 1.25rem;
   --chat-conflict-resolved-size: 12px;
   --chat-conflict-header-path-size: 12px;
-  --chat-conflict-header-meta-size: 11px;
-  --chat-conflict-debug-size: 10px;
-  --chat-conflict-toggle-size: 12px;
   --chat-conflict-status-size: 12px;
   --chat-conflict-status-line: 1.5;
-  --chat-conflict-action-size: 12px;
-  --chat-conflict-hint-size: 10px;
   --chat-conflict-explanation-size: 12px;
   --chat-conflict-explanation-line: 1.5;
 }

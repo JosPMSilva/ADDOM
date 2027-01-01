@@ -28,8 +28,10 @@ import {
   previewCommittedText,
   previewMouseButton,
 } from './browser-preview-view-model.mjs'
-import { resolveNativePreviewBox } from './browser-preview-native-surface.mjs'
+import { hasRoomBesideNativePage, resolveNativePreviewBox } from './browser-preview-native-surface.mjs'
 import useNativePreviewSurface from './use-native-preview-surface.js'
+import useBrowserAnnotation from './use-browser-annotation.js'
+import BrowserPageNote from './BrowserPageNote.jsx'
 import useBrowserAgentControl from './use-browser-agent-control.js'
 import { takeBrowserPendingAddress, takeBrowserPendingFile, takeBrowserPendingMockup } from './browser-pending-address.mjs'
 import BrowserDownloadsMenu from './BrowserDownloadsMenu.jsx'
@@ -212,14 +214,6 @@ export default function BrowserPreviewView({ view, shown = true }) {
   const pageShown = Boolean(state.open && viewport)
   const native = state.native === true
   const { still, placement: stillPlacement } = useNativePreviewSurface({ threadId, enabled: native && pageShown, boxRef: pageRef })
-  useBrowserAgentControl({
-    threadId,
-    touched: native && state.agentControl === true,
-    running: threadRunning,
-    message: t('core:browserPreview.agentControl.message', { defaultValue: 'ADDOM is controlling this page' }),
-    stop: t('core:browserPreview.agentControl.stop', { defaultValue: 'Stop' }),
-    zoom,
-  })
   useEffect(() => {
     const node = inputRef.current
     if (!node) return undefined
@@ -235,6 +229,15 @@ export default function BrowserPreviewView({ view, shown = true }) {
   }, [pageShown, threadId])
   const fitted = state.preset === BROWSER_VIEWPORT_FIT
   const nativeBox = native ? resolveNativePreviewBox(viewport, stage, { zoom, fit: fitted }) : null
+  useBrowserAgentControl({
+    threadId,
+    touched: native && state.agentControl === true,
+    running: threadRunning,
+    message: t('core:browserPreview.agentControl.message', { defaultValue: 'ADDOM is controlling this page' }),
+    stop: t('core:browserPreview.agentControl.stop', { defaultValue: 'Stop' }),
+    zoom,
+    beside: hasRoomBesideNativePage(nativeBox, stage),
+  })
   const scale = nativeBox ? nativeBox.scale : viewport ? resolveBrowserPreviewScale(viewport, stage) : 1
   const percent = nativeBox ? Math.round(nativeBox.scale * 100) : viewport ? browserPreviewScalePercent(viewport, stage) : 100
   const presetLabel = browserPreviewPresetLabel(t, state)
@@ -247,6 +250,9 @@ export default function BrowserPreviewView({ view, shown = true }) {
   // The browser's own error page is a white sheet in every theme, so the pane says what happened instead.
   const failedPage = state.open && state.failed && Boolean(errorMessage)
   const blankPage = failedPage || (!state.loading && (!state.url || state.url === 'about:blank'))
+  const canAnnotate = native && pageShown && shown && !blankPage && state.pdf !== true && state.agentControl !== true && !state.question
+  const annotation = useBrowserAnnotation({ threadId, enabled: canAnnotate, shown, loading: state.loading, sectionRef })
+  const annotateLabel = t('core:browserPreview.annotate.button', { defaultValue: 'Annotate the page' })
   const navigate = async (target) => {
     const result = await previewApi()?.open(threadId, target).catch(() => null)
     applyResult(result)
@@ -477,10 +483,25 @@ export default function BrowserPreviewView({ view, shown = true }) {
           />
         </form>
         <button
+          type="button"
+          className={`-mr-1 ml-auto flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-md px-1.5 text-[11px] outline-none transition-colors disabled:opacity-40 ${annotation.on
+            ? 'bg-surface-selected text-text-primary'
+            : 'text-text-tertiary enabled:hover:bg-surface-panel enabled:hover:text-text-primary'}`}
+          disabled={!canAnnotate}
+          aria-pressed={annotation.on}
+          aria-label={annotation.count ? `${annotateLabel}, ${t('core:browserPreview.annotate.waiting', { count: annotation.count, defaultValue: '{count, plural, one {# note} other {# notes}}' })}` : annotateLabel}
+          title={annotateLabel}
+          onClick={annotation.toggle}
+          data-ui="browser-preview-annotate"
+        >
+          <Icon name="annotate" size={15} />
+          {annotation.count ? <span className="tabular-nums">{annotation.count}</span> : null}
+        </button>
+        <button
           ref={presetButtonRef}
           type="button"
           // No gap before the page menu: like maximize and close above them, the two buttons touch and line up.
-          className="-mr-1 ml-auto flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-md px-1.5 text-[11px] text-text-tertiary outline-none transition-colors hover:bg-surface-panel hover:text-text-primary"
+          className="-mr-1 flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-md px-1.5 text-[11px] text-text-tertiary outline-none transition-colors hover:bg-surface-panel hover:text-text-primary"
           aria-haspopup="menu"
           aria-expanded={presetMenu ? true : false}
           aria-label={sizeLabel}
@@ -611,6 +632,10 @@ export default function BrowserPreviewView({ view, shown = true }) {
         <span id={hintId} className="sr-only">
           {t('core:browserPreview.keyboardHint', { defaultValue: 'Keys go to the page. Press F6 to move to the address bar.' })}
         </span>
+        {annotation.draft ? (
+          <BrowserPageNote key={annotation.draft.note.ref} draft={annotation.draft} pageRef={pageRef} viewport={viewport} stage={stage}
+            onText={annotation.setText} onClose={annotation.close} />
+        ) : null}
         {state.question ? <BrowserPageQuestion key={state.question.id} question={state.question} onAnswer={(...answer) => void answerRequest(...answer)} /> : null}
         {native ? null : errorBanner}
       </div>

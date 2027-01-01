@@ -11,7 +11,7 @@ export default function ComposerBlockChips({ blocks = [], disabled = false, onOp
   const { t } = useRendererTranslation(['core'])
   if (!Array.isArray(blocks) || blocks.length === 0) return null
   return (
-    <ul className="flex flex-wrap gap-1.5 pb-1.5 pt-1" data-ui="chat-composer-chips" aria-label={t('core:chat.composer.chips.listLabel', { defaultValue: 'Added to your message' })}>
+    <ul className="contents" data-ui="chat-composer-chips" aria-label={t('core:chat.composer.chips.listLabel', { defaultValue: 'Added to your message' })}>
       {blocks.map((block) => {
         const title = composerChipTitle(block)
         const lines = composerChipLineCount(block)
@@ -28,7 +28,7 @@ export default function ComposerBlockChips({ blocks = [], disabled = false, onOp
               type="button"
               disabled={disabled}
               onClick={() => onOpen?.(block.id)}
-              className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-l-md pl-2 pr-1 text-xs outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:opacity-50"
+              className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-l-md pl-2 pr-1 text-[11px] outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:opacity-50"
               title={t('core:chat.composer.chips.open', { name: title, defaultValue: 'Open {{name}}' })}
             >
               <Icon name={icon} size={13} className="shrink-0 text-text-tertiary" aria-hidden="true" />

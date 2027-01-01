@@ -1,13 +1,28 @@
 [![ADDOM, a coding workspace for local and cloud models](./docs/media/addom-banner.png)](https://www.addom.app)
 
-ADDOM is an open-source Windows app. Work in your own project folders, switch models in a thread, and
-give helper agents their own models and permissions. The developer collects no data through the app.
+**ADDOM is an open-source AI coding workspace built from scratch**—not a VS Code fork and not a CLI
+wrapper. Work in your own project folders with your ChatGPT plan, API keys, or local models via
+Ollama. Switch models inside a thread, delegate parallel tasks to helper agents on different models,
+comment on plans before code changes, leave notes on a live web page, try mockups inside the chat, and
+schedule local automations. No ADDOM account, and zero telemetry.
 
-[Website](https://www.addom.app) · [Microsoft Store](https://apps.microsoft.com/detail/9N3MG7BJRSRB) · [Releases](https://github.com/JosPMSilva/ADDOM/releases) · [Documentation](./docs/README.md)
+[Website](https://www.addom.app) · [Microsoft Store](https://apps.microsoft.com/detail/9N3MG7BJRSRB) · [Releases](https://github.com/JosPMSilva/ADDOM/releases) · [Documentation](./docs/README.md) · [Changelog](./CHANGELOG.md)
 
-![The ADDOM workspace: the project's threads, a conversation that fixes a valve wheel and a pressure gauge in a game, the game open in the side panel browser, and the changed lines below it](./docs/media/addom-chat.png)
+![The ADDOM workspace: the project's threads, a conversation that fixes a valve wheel and a pressure gauge in a game, a replay of the game open in the side panel browser, and the changed lines below it](./docs/media/addom-chat.png)
 
 <sub>Fixing the pump house in Mining Tycoon, a Godot game, with OpenAI GPT-6 Luna. [Watch the 45-second demo](https://www.addom.app). Click a screenshot to see it at full size.</sub>
+
+## Why ADDOM
+
+- **Built from the ground up:** chat, code editor, Git panel, terminal, shared browser, plans,
+  parallel helpers, and scheduled automations in one cohesive local-first app.
+- **Model freedom without lock-in:** combine your ChatGPT plan, cloud API keys (Anthropic, OpenAI,
+  Google Gemini, DeepSeek, xAI, Mistral, Moonshot AI, OpenRouter), and local Ollama models—even
+  switching models mid-thread.
+- **Human-in-the-loop by design:** comment on plans inline before edits happen, review isolated
+  helper-agent changes before merging them, and control approvals with Ask, Autonomy, or Full access.
+- **Local-first and private:** conversations, settings, credentials, and file history stay on your
+  machine. The developer collects no data through the app.
 
 ## Install
 
@@ -33,42 +48,53 @@ Official downloads are Windows-only for now;
 
 The [Quickstart](./docs/quickstart.md) covers the rest.
 
-## Feedback wanted
-
-ADDOM is a beta, and I build it on my own. If something is broken, confusing or missing, please tell me.
-One sentence is enough.
-
-- [Discussions](https://github.com/JosPMSilva/ADDOM/discussions) for questions, ideas and first impressions
-- [Issues](https://github.com/JosPMSilva/ADDOM/issues/new/choose) for bugs and requests
-- [@SilvaJpms](https://x.com/SilvaJpms) on X
-
 ## What It Does
 
-**Plan before changing anything.** Plan mode researches the project and writes a plan you can comment on.
-**Implement** runs it with your current permissions. [Plans](./docs/plans-guide.md)
+**Plan before changing anything.** Plan mode researches the project and writes a plan you can comment
+on inline. **Implement** runs it with your current permissions. [Plans](./docs/plans-guide.md)
 
 ![A plan for a journal entry in the game, open beside the conversation that refined it, with the Implement button above it](./docs/media/addom-plan.png)
 
-**Hand work to helpers.** Helper agents work in parallel, each with its own model. Their file changes are
-kept apart until the main assistant reviews and applies them. [Agents](./docs/agents-guide.md)
+**Hand work to parallel helpers.** Helper agents work in parallel, each with its own model and
+permissions. Their file changes stay in isolated copies until the main assistant reviews and applies
+them. [Agents](./docs/agents-guide.md)
 
 ![A conversation that started two helper reviews and sums up their verdicts, with the review by Gemini 4 Hydrogen open in the side panel](./docs/media/addom-agents.png)
 
-**Edit beside the conversation.** Open two files side by side, with diagnostics, formatting, previews and
-Git changes marked line by line. [Editor](./docs/editor-guide.md)
+**Point at what should change.** You and the assistant share the same browser tabs. Choose **Annotate
+the page**, click an element and write a note: the agent gets your words together with the exact
+element. It can also test what it built, and fill web and PDF forms. [Browser](./docs/browser-guide.md)
+
+![A web page of the game open beside the chat, with a note being written on its Gate button, after the agent finished the three notes sent before](./docs/media/addom-notes.png)
+
+**Try it before it is built.** Ask for a mockup and use it right in the chat, with working buttons and
+your project's own images and fonts. [Mockups](./docs/chat-guide.md#try-a-mockup)
+
+![A working mockup in the chat: a cross-section of the mine where the miner rides a lift between seven stops, drawn with the game's own art](./docs/media/addom-mockup.png)
+
+**Schedule local automations.** Say "every Monday morning" in a chat, or use the **Automations** page.
+An agent always shows a card before it sets one. Normal runs stay out of your chat list until something
+fails, needs you, or is marked worth a look; risky actions like pushing or changing project
+instructions always wait for you. [Automations](./docs/automations-guide.md)
+
+![A chat asking for a check of unused art files every Monday, and the card that shows the schedule, model and instructions before anything is saved](./docs/media/addom-automations.png)
+
+**Write messages faster.** Quote part of a reply to answer just that part, continue lists, bring back
+earlier messages, set a draft aside, and find files, symbols, skills and other chats with `@` and `/`.
+[Chat](./docs/chat-guide.md)
+
+**Edit beside the conversation.** Open two files side by side, with diagnostics, formatting, previews
+and Git changes marked line by line. [Editor](./docs/editor-guide.md)
 
 ![The editor with the project's files, a script whose new lines are marked in green, and its symbol outline](./docs/media/addom-editor.png)
 
-**Review and commit.** See what each turn changed and undo it. Stage, commit, switch branches and resolve
-merge conflicts in the Git panel. [Git](./docs/git-guide.md)
+**Review and commit.** See what each turn changed and undo it. Stage, commit, switch branches and
+resolve merge conflicts in the Git panel. [Git](./docs/git-guide.md)
 
 ![The Git panel beside the conversation, with the changed file open as a full-height diff](./docs/media/addom-git.png)
 
-**Share a browser and a terminal.** You and the assistant use the same pages, so it can test what it built.
-[Browser](./docs/browser-guide.md)
-
-**Keep long conversations going.** Before the context fills, ADDOM summarizes earlier work and rereads your
-instructions. The full conversation stays, and the model can search it.
+**Keep long conversations going.** Before the context fills, ADDOM summarizes earlier work while
+preserving prompt caching and rereading your instructions. Originals stay searchable on disk.
 [Chat](./docs/chat-guide.md#long-conversations)
 
 **Choose when it asks.** Ask, Autonomy and Full access decide which actions need your approval.
@@ -82,7 +108,16 @@ instructions. The full conversation stays, and the model can search it.
 | Anthropic, Google Gemini, DeepSeek, xAI Grok, Mistral, Moonshot AI, OpenRouter | API key |
 | Ollama | A local or configured Ollama server, no key |
 
-Making images needs an OpenAI API key.
+With a saved OpenAI API key, models from any provider can also generate images.
+
+## Feedback wanted
+
+ADDOM is built and maintained by one developer, and I use it daily to build real projects. If
+something is broken, confusing or missing, please tell me—one sentence is enough.
+
+- [Discussions](https://github.com/JosPMSilva/ADDOM/discussions) for questions, ideas and first impressions
+- [Issues](https://github.com/JosPMSilva/ADDOM/issues/new/choose) for bugs and requests
+- [@SilvaJpms](https://x.com/SilvaJpms) on X
 
 ## Before You Install
 

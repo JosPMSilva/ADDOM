@@ -2,6 +2,7 @@ import { agentCutOffReason, agentDisplayStatus } from './agent-display-status.mj
 import {
   ATTENTION_PRIORITY, agentConversationIdentity, selectAgentDescendantSummary, selectCompletedDescendantAgents, selectStartedDescendantAgents,
 } from './agent-run-selectors.mjs'
+import { isHeadingOnlyThought } from '../../components/chat/live-execution-stream-thoughts.mjs'
 import { nodeKey, TERMINAL_STATUSES } from './agent-run-normalizers.mjs'
 
 // A safety cap only: the row ellipsizes at its own width, so wide windows show
@@ -104,6 +105,7 @@ function toReference(state, members) {
     descendantCompleted: completed.size,
     preview: firstLine(node.errorSummary || node.resultSummary || ''),
     spawnedAt: Number(first.node.createdAt || 0),
+    startedAt: Number(node.startedAt || node.createdAt || 0),
   }
 }
 
@@ -214,16 +216,20 @@ export function agentReferenceFingerprint(state, turnId, scope = null) {
       reference.descendantAgents,
       reference.descendantCompleted,
       reference.preview.length,
+      reference.startedAt,
     ].join('|'))
   }
   if (parts.length > 0) parts.push(`subagents|${subagents.size}`, `cutoffs|${selectTurnCutOffCount(state, turnId, scope)}`)
   return parts.join('\n')
 }
 
+/** A cut-off agent failed on record, so its shown status is an ending too. */
+export function isSettledReference(reference = {}) {
+  return TERMINAL_STATUSES.has(reference.status) || reference.status === 'cut_off'
+}
+
 export function allReferencesTerminal(references = []) {
-  return references.length > 0 && references.every((reference) => (
-    TERMINAL_STATUSES.has(reference.status)
-  ))
+  return references.length > 0 && references.every(isSettledReference)
 }
 
 export function highestAttentionStatus(references = []) {
@@ -279,6 +285,7 @@ function anchorIndexFor(anchors, reference) {
 }
 
 const SETTLED_TOOL_STATES = new Set(['succeeded', 'done', 'completed', 'success'])
+const WAITING_TOOL_STATES = new Set([...SETTLED_TOOL_STATES, 'queued', 'active', 'running', 'pending'])
 
 // A finished start or delegation is said by the agents group under it ("Agents · 2"), so with
 // standIn its own "Ran agent" row is left out. A message to an agent says something the group does
@@ -289,6 +296,27 @@ function groupStandsInFor(item) {
   return SETTLED_TOOL_STATES.has(String(item?.state || '').toLowerCase())
 }
 
+// The agents' own rows say they are at work, so with standIn a wait for them says nothing more, and
+// neither does a thought before it that is only a title. A failed wait, or one for an agent this turn does not
+// list, keeps its row.
+function withoutAgentWaits(items, references) {
+  const names = new Set(references.map((reference) => reference.label))
+  const kept = []
+  for (const item of items) {
+    if (item?.toolKind !== 'agent_wait' || !(WAITING_TOOL_STATES.has(String(item.state || '').toLowerCase()))
+      || (item.agentName && !names.has(item.agentName))) {
+      kept.push(item)
+      continue
+    }
+    const thought = kept.at(-1)
+    if (isHeadingOnlyThought(thought)) kept.pop()
+  }
+  return kept
+}
+
+/** The group of agents no step accounts for. */
+export const TRAILING_AGENTS_ID = 'agents:trailing'
+
 /**
  * Places each child reference where its delegation happened rather than at the end of the turn, so
  * the stream reads in the order the work actually occurred. Children with no matching delegation
@@ -298,9 +326,10 @@ export function insertAgentReferenceGroups(items = [], references = [], { standI
   if (references.length === 0) return items
   // The renderer regroups settled tools around these reference rows. Anchor before that
   // regrouping so settling several delegations cannot move their children past later work.
-  const source = items.flatMap((item) => item?.kind === 'cluster'
+  const steps = items.flatMap((item) => item?.kind === 'cluster'
     ? (Array.isArray(item.items) ? item.items : [])
     : [item])
+  const source = standIn ? withoutAgentWaits(steps, references) : steps
   const anchors = []
   source.forEach((item, index) => {
     if (!isDelegationToolItem(item)) return
@@ -337,7 +366,7 @@ export function insertAgentReferenceGroups(items = [], references = [], { standI
     }
   })
   if (trailing.length > 0) {
-    next.push({ id: 'agents:trailing', kind: 'agents', references: trailing })
+    next.push({ id: TRAILING_AGENTS_ID, kind: 'agents', references: trailing })
   }
   return next
 }

@@ -55,6 +55,11 @@ function attachPauseListeners() {
   })
 }
 
+/** Changes when files, staging or commits do; '' until the first read. The stamp covers what the counts miss. */
+export const gitHeaderStatusKey = (status) => (status === undefined ? '' : status
+  ? [status.branch, status.added, status.removed, status.files, status.stamp].join('|')
+  : 'unavailable')
+
 // The folder's latest Git summary: undefined until first read, null when the folder is not a repository.
 export function useGitHeaderStatus(projectFolder = '') {
   const folder = String(projectFolder || '').trim()

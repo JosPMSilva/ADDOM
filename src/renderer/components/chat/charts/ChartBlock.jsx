@@ -5,32 +5,12 @@ import { formatNumber } from '../../../i18n/formatters.mjs'
 import { useRendererFormattingLocale } from '../../../i18n/use-formatting-locale.mjs'
 import CodeSnippetBlock from '../CodeSnippetBlock.jsx'
 import CopyBlockButton from '../CopyBlockButton.jsx'
+import DrawingLine from '../DrawingLine.jsx'
 import { buildChartTable, chartNumericColumns, chartTableToCsv, createChartFormatters } from './chart-format.mjs'
-import { ChartStreamingContext } from './chart-streaming-context.mjs'
-
-const ChartFigure = React.lazy(() => import('./ChartFigure.jsx'))
+import ChartFigure from './ChartFigure.jsx'
+import { useStillWritten } from './chart-streaming-context.mjs'
 
 const TOGGLE_CLASS_NAME = 'chat-typo-code-label rounded px-1.5 py-0.5 text-text-secondary transition-colors hover:bg-surface-panel hover:text-text-primary'
-const PLACEHOLDER_HEIGHTS = { stats: 92, segmented: 112, scatter: 340 }
-const DEFAULT_PLACEHOLDER_HEIGHT = 320
-
-function peekChartType(source) {
-  return /"type"\s*:\s*"([a-z-]+)"/.exec(source)?.[1] || ''
-}
-
-// Inside a chart card the card already draws the frame, so the placeholder drops its own.
-function ChartPlaceholder({ type, label, inCard = false }) {
-  return (
-    <div
-      className={inCard ? 'chart-placeholder chart-placeholder-in-card' : 'chart-placeholder'}
-      data-chat-render="chart-placeholder"
-      style={{ height: PLACEHOLDER_HEIGHTS[type] || DEFAULT_PLACEHOLDER_HEIGHT }}
-      role="status"
-    >
-      {label}
-    </div>
-  )
-}
 
 function ChartDataTable({ table }) {
   const numericColumns = chartNumericColumns(table)
@@ -54,7 +34,8 @@ function ChartDataTable({ table }) {
   )
 }
 
-function ChartCard({ spec }) {
+// Memoized: the answer around it can still be growing.
+const ChartCard = React.memo(function ChartCard({ spec }) {
   const { t } = useTranslation('core')
   const locale = useRendererFormattingLocale()
   const [showData, setShowData] = React.useState(false)
@@ -109,28 +90,24 @@ function ChartCard({ spec }) {
         </div>
       </div>
       {showData ? <ChartDataTable table={table} /> : (
-        <React.Suspense fallback={<ChartPlaceholder type={spec.type} label={t('chartBlock.drawing')} inCard />}>
-          <ChartFigure spec={spec} name={name} exploreLabel={t('chartBlock.explore')} formatters={formatters} percent={percent} />
-        </React.Suspense>
+        <ChartFigure spec={spec} name={name} exploreLabel={t('chartBlock.explore')} formatters={formatters} percent={percent} />
       )}
       {spec.note ? <p className="chart-note">{spec.note}</p> : null}
     </figure>
   )
-}
+})
 
 function ChartBlock({ text }) {
   const { t } = useTranslation('core')
-  const streaming = React.useContext(ChartStreamingContext)
+  const drawing = useStillWritten(text)
   const source = String(text ?? '')
-  const trimmed = source.trim()
-  const complete = !streaming || trimmed.endsWith('}')
-  const result = React.useMemo(() => (complete ? parseChartSpec(trimmed) : null), [complete, trimmed])
+  const result = React.useMemo(() => (drawing ? null : parseChartSpec(source.trim())), [drawing, source])
 
-  if (result?.ok) return <ChartCard spec={result.spec} />
-  if (streaming) return <ChartPlaceholder type={peekChartType(source)} label={t('chartBlock.drawing')} />
+  if (drawing) return <DrawingLine label={t('chartBlock.drawing')} />
+  if (result.ok) return <ChartCard spec={result.spec} />
   return (
     <div className="flex w-full flex-col gap-1" data-chat-render="chart-invalid">
-      <p className="chat-typo-code-label m-0">{t('chartBlock.invalid', { reason: result?.field || result?.code || 'empty' })}</p>
+      <p className="chat-typo-code-label m-0">{t('chartBlock.invalid', { reason: result.field || result.code || 'empty' })}</p>
       <CodeSnippetBlock text={source} language="json" />
     </div>
   )

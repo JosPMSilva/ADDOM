@@ -70,6 +70,7 @@ import { restoreAgentConversationRows } from './agent-conversation-history.mjs'
 import { createTaskNotesReader } from '../chat/task-list-state.mjs'
 import { countRequestContext } from '../chat/context-count-layers.mjs'
 import { readProjectContextBaselineRow } from '../chat/project-context.mjs'
+import { createFileWriteProgress } from '../chat/file-write-progress.mjs'
 import { getUserDataPath } from '../platform/electron-app.mjs'
 const MAX_RETRY_ATTEMPTS = 3
 export {
@@ -371,6 +372,9 @@ async function runAgent(task, role, apiKey, projectFolder, emit, abortSignal, ru
             delta, presentation: userFacingOutput ? 'user' : 'internal' } })
         })
         const onReasoningChunk = reasoningStream.onChunk
+        const fileWrite = createFileWriteProgress({
+          runId: runtime.agentCollaborationContext?.runId, nodeId: runtime.agentCollaborationContext?.nodeId,
+        })
         const executeRoutedToolCall = createAgentToolDispatcher({
           collaborationContext: runtime.agentCollaborationContext,
           tools: roundAgentTools, conclusionsOnly, routeStreamEvent: event => {
@@ -418,7 +422,7 @@ async function runAgent(task, role, apiKey, projectFolder, emit, abortSignal, ru
                 providerId: summaryEvent.providerId || activeProviderId,
                 model: summaryEvent.model || activeModel,
                 authMethod: summaryEvent.authMethod || activeAuthMethod,
-                runtime,
+                purpose: 'summary', runtime,
               })
               runtime.assertCostBudget?.()
             },
@@ -435,6 +439,7 @@ async function runAgent(task, role, apiKey, projectFolder, emit, abortSignal, ru
             contextOrigin: prepared.options.contextOrigin || 'agent',
             onDispatchEnvelope: createAgentDispatchObserver(runtime, routeStreamEvent, taskId),
             providerRuntimeSettings: resolvedProviderRuntimeSettings,
+            onFileWrite: fileWrite.report,
             onProviderToolOutput: (output) => {
               if (output?.toolName === 'image_generation') unsupportedImageOutput = true
             },
@@ -449,7 +454,10 @@ async function runAgent(task, role, apiKey, projectFolder, emit, abortSignal, ru
           },
           onTextChunk,
           onReasoningChunk,
-        ).finally(() => streamEvents.drain())
+        ).finally(() => {
+          fileWrite.ended()
+          return streamEvents.drain()
+        })
         }
         const streamPayload = await dispatchRequest()
         const {

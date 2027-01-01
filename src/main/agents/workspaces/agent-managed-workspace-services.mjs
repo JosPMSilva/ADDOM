@@ -42,7 +42,12 @@ export function createManagedWorkspaceServices({
       if (!recovery) {
         recovery = (async () => {
           await mergeQueue.recoverInterrupted()
-          return workspaceCleanup.recoverInterrupted()
+          const recovered = await workspaceCleanup.recoverInterrupted()
+          // Deleting folders can take a while, and nothing waits for it.
+          void workspaceCleanup.releaseProjectCopies().catch((error) => {
+            console.warn('[agent-workspace] old project copies kept', error?.message || error)
+          })
+          return recovered
         })()
       }
       return recovery

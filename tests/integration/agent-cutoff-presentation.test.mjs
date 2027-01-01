@@ -75,6 +75,10 @@ test('the navigator, header trigger, stream references and summaries count a lim
     selectTurnAgentReferences(state, 'turn').map((row) => [row.label, row.status, row.attentionStatus]),
     [['reviewer', 'cut_off', 'cut_off'], ['probe', 'failed', 'failed']],
   )
+  // Once the user has written again, an earlier failure no longer asks for attention.
+  const later = Math.max(...Object.values(state.nodesById).map((node) => Number(node.finishedAt || 0))) + 1
+  const seen = selectAgentCompanionStatus(state, { projectId: 'project', threadId: 'thread', seenUntil: later })
+  assert.deepEqual([seen.failedCount, seen.cutOffCount, seen.attentionStatus, seen.total], [0, 0, null, companion.total])
   const summary = selectAgentDescendantSummary(state, 'run', 'root')
   assert.equal(summary.failed, 1)
   assert.equal(summary.cutOff, 1)

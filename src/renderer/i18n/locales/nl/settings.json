@@ -635,7 +635,9 @@
         "askBeforeDelegating": "Vragen voor het delegeren",
         "askBeforeDelegatingDescription": "De assistent vraagt het je voordat er agenten starten.",
         "addOverrideShort": "Toevoegen…",
-        "providerOverrideDescription": "Gelijktijdige agents voor deze provider."
+        "providerOverrideDescription": "Gelijktijdige agents voor deze provider.",
+        "setAutomations": "Agents mogen automatiseringen instellen",
+        "setAutomationsDescription": "Vraag je iets voor later of herhaaldelijk, dan kunnen agents een automatisering voorstellen die jij telkens bevestigt. Uitschakelen pauzeert de door hen ingestelde."
       },
       "backToAgents": "Terug naar agenten",
       "backToRoles": "Terug naar rollen"

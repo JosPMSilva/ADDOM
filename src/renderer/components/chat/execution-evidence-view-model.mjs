@@ -156,6 +156,19 @@ function delegationBlockReasons(block = '') {
   return block.match(/<summary>([^<]*)<\/summary>/u)?.[1]?.trim() || ''
 }
 
+// A look at background commands answers the model in data; people see each command and its output.
+function readCommandCheck(result = '') {
+  try {
+    const { job, jobs, output } = JSON.parse(result)
+    return {
+      commands: (Array.isArray(jobs) ? jobs : [job]).map((entry) => entry?.command).filter(Boolean),
+      output: cleanTerminalText(String(output || '')).replace(OTHER_CONTROLS, '').trim(),
+    }
+  } catch {
+    return { commands: [], output: '' }
+  }
+}
+
 export function buildExecutionEvidenceSections({
   toolKind = 'tool',
   evidence = {},
@@ -165,11 +178,12 @@ export function buildExecutionEvidenceSections({
   // A delegation step's input is planner counters, and its result is the block written for the
   // model; the Agents group under the step shows each agent's outcome instead.
   const delegation = kind === 'agent'
-  const input = delegation ? '' : normalizeText(evidence?.input)
+  const input = delegation || kind === 'command_check' ? '' : normalizeText(evidence?.input)
   const rawResult = normalizeText(evidence?.result)
+  const check = kind === 'command_check' ? readCommandCheck(rawResult) : null
   const result = delegation && DELEGATION_BLOCK.test(rawResult)
     ? delegationBlockReasons(rawResult)
-    : (kind === 'search' ? searchResultForDisplay(rawResult) : rawResult)
+    : (kind === 'search' ? searchResultForDisplay(rawResult) : check ? check.output : rawResult)
   const outputs = Array.isArray(evidence?.outputs) ? evidence.outputs : []
   const shownOutputs = new Map()
 
@@ -180,6 +194,8 @@ export function buildExecutionEvidenceSections({
       value: input,
       truncate: false,
     })
+  } else if (check) {
+    check.commands.forEach((command, index) => pushSection(sections, { key: `command:${index}`, label: 'Command', value: command, truncate: false }))
   } else if (kind.startsWith('file_')) {
     pushSection(sections, { key: 'path', label: 'Path', value: input })
   } else if (kind === 'search' || kind === 'web_search' || kind === 'conversation_search') {
@@ -234,7 +250,7 @@ export function buildExecutionEvidenceSections({
     })
     if (sections.at(-1)?.key === 'background-start') sections.at(-1).valueValues = { job: backgroundJob }
   } else if (result && result !== input && !repeatsCommandOutput(result, { kind, shownOutputs, exitCode: evidence?.exitCode })) {
-    pushSection(sections, { key: 'result', label: 'Result', value: result, keepNewest: kind === 'command' })
+    pushSection(sections, { key: 'result', label: 'Result', value: result, keepNewest: kind === 'command' || Boolean(check) })
   }
   if (!result && evidence?.completionMissing === true) {
     pushSection(sections, {

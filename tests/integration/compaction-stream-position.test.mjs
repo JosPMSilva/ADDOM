@@ -31,14 +31,10 @@ test('a compaction takes its place between tool calls: running first, then the c
   const items = buildExecutionStreamItems(running.turnsById['turn-1'])
   assert.equal(items.at(-1).kind, 'compaction')
   assert.equal(items.at(-1).phase, 'running')
-  const html = renderToStaticMarkup(React.createElement(CanonicalExecutionStream, { items, live: true, ...ids }))
-  assert.match(html, /data-ui="execution-compaction-running"/)
-  assert.match(html, /addom-shimmer-text/)
-  assert.match(html, /data-ui="execution-status-running"/)
   // The turn settled with the compaction never applied: it failed, and the turn's error says why.
   const endedHtml = renderToStaticMarkup(React.createElement(CanonicalExecutionStream, { items, ...ids }))
-  assert.match(endedHtml, /data-compaction-kind="failed"[\s\S]*Context compaction failed[\s\S]*data-status-mark="×"/)
-  assert.doesNotMatch(endedHtml, /execution-compaction-running|aria-expanded/)
+  assert.match(endedHtml, /data-compaction-kind="failed"[\s\S]*Context compaction failed/)
+  assert.doesNotMatch(endedHtml, /aria-expanded/)
 
   const applied = apply([...tool(1, 100), compaction('running', 200), compaction('ended', 300),
     compaction('applied', 310, result('cp-1', 90000, 20000)), ...tool(2, 400)])
@@ -49,7 +45,6 @@ test('a compaction takes its place between tool calls: running first, then the c
   assert.equal(row.result.checkpointId, 'cp-1')
   const settledHtml = renderToStaticMarkup(React.createElement(CanonicalExecutionStream, { items: settled, ...ids }))
   assert.match(settledHtml, /data-ui="compaction-notice"/)
-  assert.doesNotMatch(settledHtml, /execution-compaction-running/)
 })
 
 test('a second compaction in the same turn gets its own place', () => {

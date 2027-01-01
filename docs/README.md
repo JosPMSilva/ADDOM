@@ -1,8 +1,8 @@
 # ADDOM Documentation
 
-These guides describe the current `0.3.1-beta` release. Start with the setup path, then use the task guides and references for the surface you are working with.
+These guides describe the current `0.3.2-beta` release. Start with the setup path, then use the task guides and references for the surface you are working with.
 
-Localization remains partial in `0.3.1-beta`: supported locales cover the translation-backed application shell and many primary workflows, but some newer or infrequent renderer surfaces still fall back to English. Commands, paths, provider/model IDs, protocols, and support-critical technical tokens remain canonical English.
+Localization remains partial in `0.3.2-beta`: supported locales cover the translation-backed application shell and many primary workflows, but some newer or infrequent renderer surfaces still fall back to English. Commands, paths, provider/model IDs, protocols, and support-critical technical tokens remain canonical English.
 
 ## Start Here
 
@@ -28,6 +28,7 @@ Localization remains partial in `0.3.1-beta`: supported locales cover the transl
 ## Advanced Features
 
 - [Agents Guide](./agents-guide.md)
+- [Automations Guide](./automations-guide.md)
 - [Memory Guide](./memory-guide.md)
 - [Artifacts Guide](./artifacts-guide.md)
 - [OpenRouter Setup and Compatibility](./openrouter-byok-and-smoke.md)

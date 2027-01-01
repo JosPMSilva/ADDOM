@@ -29,25 +29,6 @@ function project(state, turnId) {
   }
 }
 
-test('hydration keeps completed streamed commentary instead of its redundant account fallback', () => {
-  const snapshot = {
-    eventId: 1, kind: 'execution_commentary_chunk', turnId: 'turn-1', content: 'Checking the site.', createdAt: 100,
-    canonical: { progressiveKey: 'execution_commentary:1:0', lifecycle: 'completed' },
-    meta: { threadId: 'thread-1', assistantMessageId: 'assistant-1', round: 1, reasoningSegment: 0, sequence: 2 },
-  }
-  const fallback = { ...snapshot, eventId: 2, canonical: null,
-    meta: { threadId: 'thread-1', assistantMessageId: 'assistant-1', round: 1 } }
-  const rows = [snapshot, fallback,
-    { ...snapshot, eventId: 3, canonical: { progressiveKey: 'execution_commentary:2:1', lifecycle: 'completed' },
-      meta: { ...snapshot.meta, round: 2, reasoningSegment: 1 } },
-  ]
-  const hydrated = mapTimelineFromPersistedEvents(rows)
-  const commentary = Object.values(hydrated.liveExecution.turnsById['turn-1'].reasoningById).map((entry) => entry.detail.trim())
-  assert.deepEqual(commentary, ['Checking the site.', 'Checking the site.'])
-  const incomplete = mapTimelineFromPersistedEvents([{ ...snapshot, canonical: { ...snapshot.canonical, lifecycle: 'active' } }, fallback])
-  assert.ok(Object.values(incomplete.liveExecution.turnsById['turn-1'].reasoningById).some((entry) => entry.detail.includes('Checking the site.')))
-})
-
 test('persisted commentary records retain round identity in the canonical contract', () => {
   const events = mapPersistedTimelineRecordToExecutionEvents({
     eventId: 1,
@@ -145,7 +126,7 @@ test('token-only reasoning_done stays out of both live and hydrated execution pr
   assert.equal(hydrated.turnsById[turnId], undefined)
 })
 
-test('hydration recovers terminal Kimi progress into commentary and keeps only the marked final answer', () => {
+test('hydration keeps terminal text intact without retroactively splitting FINAL sections', () => {
   const turnId = 'turn-kimi-terminal-progress'
   const threadId = 'thread-kimi-terminal-progress'
   const combined = `**What I will inspect**: README.md and package.json.
@@ -164,19 +145,7 @@ FINAL ACCEPTANCE:
   ])
 
   const assistant = hydrated.messages.find((message) => message.role === 'assistant')
-  assert.equal(assistant?.content, `FINAL ACCEPTANCE:
-- Documented commands: check and start
-- Actual scripts: check and dev
-- Mismatch: start is missing`)
-  const turn = hydrated.liveExecution.turnsById[turnId]
-  const commentary = turn.eventOrder
-    .map((eventId) => turn.eventsById[eventId])
-    .filter((event) => event?.kind === 'reasoning')
-    .map((event) => event.detail.trim())
-  assert.deepEqual(commentary, [
-    '**What I will inspect**: README.md and package.json.',
-    '**Progress update after reading README.md**: Now reading package.json.',
-  ])
+  assert.equal(assistant?.content, combined)
   assert.doesNotMatch(JSON.stringify(hydrated), /reasoning tokens: 359/i)
 })
 
@@ -324,15 +293,19 @@ test('timeline hydration preserves same-round commentary boundaries and removes 
       'tool:session:turn-openai:step-1',
       'reasoning',
       'tool:session:turn-openai:step-2',
+      'reasoning',
     ],
   )
+  const entries = Object.values(turn.reasoningById)
   assert.deepEqual(
-    Object.values(turn.reasoningById).map((reasoning) => reasoning.detail),
+    entries.map((reasoning) => reasoning.detail),
     [
       'I am inspecting the empty project folder first.',
       'I have the structure. Next I am writing the files.',
+      finalAnswer,
     ],
   )
+  assert.equal(entries[2].isTerminalAnswer, true)
   assert.equal(hydrated.messages[0].content, finalAnswer)
 })
 

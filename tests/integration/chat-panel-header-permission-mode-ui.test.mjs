@@ -104,7 +104,7 @@ test('only the lower composer rail derives agent activity for the active thread'
   const dock = fs.readFileSync(path.resolve('src/renderer/components/chat/ComposerTaskDock.jsx'), 'utf8')
   assert.doesNotMatch(dock, /selectAgentCompanionStatus|CHAT_COMPANION_AGENTS/)
   const source = fs.readFileSync(path.resolve('src/renderer/components/chat/ChatComposerControlRailView.jsx'), 'utf8')
-  assert.match(source, /selectAgentCompanionStatus\(state, \{ projectId, threadId \}\)/)
+  assert.match(source, /selectAgentCompanionStatus\(state, \{ projectId, threadId, seenUntil \}\)/)
   assert.match(source, /shouldShowAgentCompanionTrigger\(agentStatus, ''\)/)
 })
 

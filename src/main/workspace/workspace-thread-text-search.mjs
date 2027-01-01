@@ -1,4 +1,5 @@
 import { getDb } from '../memory/db.mjs'
+import { messageAsWritten } from '../../common/chat/message-notes.mjs'
 
 const MIN_QUERY_LENGTH = 2
 const MAX_QUERY_LENGTH = 200
@@ -53,7 +54,7 @@ export function searchThreadTextInDb(db, rawQuery) {
   return rows.map((row) => ({
     threadId: row.thread_id,
     projectId: row.project_id,
-    excerpt: excerptAroundMatch(row.content, query),
+    excerpt: excerptAroundMatch(messageAsWritten(row.content), query),
   }))
 }
 

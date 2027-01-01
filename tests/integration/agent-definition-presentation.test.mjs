@@ -60,11 +60,11 @@ test('agent view shows helper label, route and own cost even without a follow-up
   assert.match(html, /Reviewer A/)
   assert.match(html, /data-ui="agent-conversation-route"/)
   assert.match(html, /DeepSeek.*High/)
-  assert.match(html, /Estimated cost: \$0\.0200/)
+  assert.match(html, /Estimated cost<\/span><span[^>]*>\$0\.0200/)
   assert.doesNotMatch(html, /Preset reviewer/)
 })
 
-test('navigator and step references show the helper route and reasoning', async () => {
+test('the navigator shows the helper route and reasoning, a step row names it on hover', async () => {
   const { default: Row } = await ssrLoadRendererModule('/components/agents/AgentNavigatorRow.jsx')
   const { default: Group } = await ssrLoadRendererModule('/components/agents/AgentStreamReferenceGroup.jsx')
   const row = { ...node, key: 'run-a:helper-a', nodeId: 'helper-a', runId: 'run-a', label: 'Reviewer A', status: 'completed', depth: 0, indent: 0 }
@@ -72,18 +72,17 @@ test('navigator and step references show the helper route and reasoning', async 
   assert.match(navigator, /data-ui="agent-navigator-route"/)
   assert.match(navigator, /DeepSeek.*High/)
   const stream = renderToStaticMarkup(React.createElement(Group, { item: { id: 'agents-a', references: [row] } }))
-  assert.match(stream, /data-ui="agent-stream-reference-route"/)
   assert.match(stream, /Reviewer A/)
-  assert.match(stream, /DeepSeek.*High/)
-  // The role has its own line; route and task follow on the lines below, not beside it.
-  assert.match(stream, /<span class="flex w-full min-w-0 items-center gap-2">.*?Reviewer A.*?<\/span><\/span><span class="[^"]*pl-3\.5[^"]*" data-ui="agent-stream-reference-detail"><span class="block truncate"[^>]*data-ui="agent-stream-reference-route">[^<]*DeepSeek/)
+  // The route is named for screen readers and on hover; the row itself keeps to one line.
+  assert.match(stream, /aria-label="Reviewer A, [^"]*DeepSeek[^"]*High[^"]*, Done, Completed"|aria-label="Reviewer A, [^"]*DeepSeek[^"]*High[^"]*, Done"/)
+  assert.doesNotMatch(stream.replace(/ (?:aria-label|title)="[^"]*"/g, ''), /DeepSeek/)
 })
 
 test('a step reference says how many subagents its agent started', async () => {
   const { default: Group } = await ssrLoadRendererModule('/components/agents/AgentStreamReferenceGroup.jsx')
   const row = { ...node, key: 'run-a:helper-a', nodeId: 'helper-a', runId: 'run-a', label: 'Coordinator', status: 'completed', depth: 0, indent: 0 }
   const withHelper = renderToStaticMarkup(React.createElement(Group, { item: { id: 'agents-a', references: [{ ...row, descendantAgents: 1 }] } }))
-  assert.match(withHelper, /data-ui="agent-stream-reference-subagents"[^>]*><span aria-hidden="true">· <\/span>1 subagent</)
+  assert.match(withHelper, /data-ui="agent-stream-reference-subagents"[^>]*>.*?1 subagent</)
   const alone = renderToStaticMarkup(React.createElement(Group, { item: { id: 'agents-a', references: [{ ...row, descendantAgents: 0 }] } }))
   assert.doesNotMatch(alone, /agent-stream-reference-subagents/)
 })

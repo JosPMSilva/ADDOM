@@ -4,13 +4,11 @@ import { isSettledToolItem } from './live-execution-stream-clusters.mjs'
 // Edited 2 files, Ran 1 command") that expands into the individual entries. Model messages, agent
 // groups, a running or waiting tool and the thought being written stay visible and split the groups.
 //
-// While the turn is live, a run of tools shows its first tool and folds every later one straight into a
-// group row below it, running or not, so a burst of fast reads only updates that row's count instead of
-// adding, settling and regrouping rows. A single later tool stays a row: a group of one would only
-// repeat its label. A finished thought folds into the run with the steps around it, in its place, as it
-// does once the turn settles: models that think between every call (untitled reasoning) would otherwise
-// split each run into single rows. The thought being written stays its own row below the group. A tool
-// waiting on the user stays its own row. The settled layout above takes over when the turn ends.
+// While the turn is live, a run of steps never takes back a line it has given: rows above it would
+// jump. It shows its first tool, one row that every later step folds into, running or not, and below
+// it the newest thought. A finished thought keeps that last line until the next one takes it, and only
+// then folds into the row above. A tool waiting on the user stays its own row. The settled layout
+// takes over when the turn ends.
 const cachedGroupByFirstItem = new WeakMap()
 
 function cachedExecutionGroup(id, items, tools) {
@@ -31,7 +29,7 @@ function cachedExecutionGroup(id, items, tools) {
   return group
 }
 
-export function groupExecutionStreamItems(items = [], { collapseReasoning = false, streamingItem = null, live = false } = {}) {
+export function groupExecutionStreamItems(items = [], { collapseReasoning = false, streamingItem = null, live = false, answerFollows = false } = {}) {
   const isFoldable = live
     ? (item) => (item?.kind === 'tool' && item.toolKind !== 'command_summary' && item.awaitingApproval !== true)
       || (collapseReasoning && item !== streamingItem && item?.kind === 'reasoning')
@@ -40,15 +38,18 @@ export function groupExecutionStreamItems(items = [], { collapseReasoning = fals
     )
   const out = []
   let run = []
-  const flush = () => {
+  const flush = (newest = false) => {
     if (live) {
-      // Rows up to the first tool stay visible; everything after it folds into one group.
       const head = run.findIndex((item) => item.kind === 'tool') + 1 || run.length
       out.push(...run.slice(0, head))
       const rest = run.slice(head)
-      const tools = rest.filter((item) => item.kind === 'tool')
-      if (tools.length >= 2) out.push(cachedExecutionGroup(`group:${rest[0].id || out.length}`, rest, tools))
-      else out.push(...rest)
+      const hasTool = rest.some((item) => item.kind === 'tool')
+      const lastThought = newest && hasTool ? rest.findLast((item) => item.kind === 'reasoning') : null
+      const folded = lastThought ? rest.filter((item) => item !== lastThought) : rest
+      if (hasTool && folded.length >= 2) {
+        out.push(cachedExecutionGroup(`group:${folded[0].id || out.length}`, folded, folded.filter((item) => item.kind === 'tool')))
+      } else out.push(...folded)
+      if (lastThought) out.push(lastThought)
       run = []
       return
     }
@@ -62,6 +63,6 @@ export function groupExecutionStreamItems(items = [], { collapseReasoning = fals
     flush()
     out.push(item)
   }
-  flush()
+  flush(!answerFollows)
   return out
 }

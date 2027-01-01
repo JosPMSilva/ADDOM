@@ -6,6 +6,9 @@ const READERS = new Set(['wc', 'cat', 'head', 'tail', 'stat', 'get-content', 'gc
 const PATH_FLAGS = /^-(?:literalpath|path|filepath|destination|newname|workingdirectory)$|^--(?:directory|cwd|file)$/i
 const VARIABLE = /\$\{([^}]+)\}|\$((?:env:)?[A-Za-z_]\w*)|%([A-Za-z_][\w()]*)%/g
 const PROPERTY = /^\$(?:[A-Za-z_]\w*|\{[^}]+\})(?:\.[A-Za-z_]\w*)+[)}]*$/
+// A statement that only prints a variable or some of its items by number: $a, $a[0], $a[10..20].
+export const PRINTED_VARIABLE = /^\$[A-Za-z_]\w*(?:\[[\d\s,.-]+\])?$/
+const ITEMS_OF_GROUP = /\)\[[\d,.-]+\]$/
 const CONTROL_FLOW = /^(?:if|while|until|case|select|try|catch|function|foreach|switch|for)(?:$|[({])/i
 const MUTATORS = new Set(['set-variable', 'sv', 'clear-variable', 'clv', 'remove-variable', 'rv', 'set-item', 'si',
   'new-variable', 'nv', 'get-variable', 'gv',
@@ -72,10 +75,12 @@ export function commandPathWords(statements, { includeValueVariables = false } =
       const word = words[index]
       if (skip.has(index)) continue
       if (word.isCommand || ['do', 'then', 'else', 'call', 'start'].includes(words[index - 1]?.token)) program = commandProgramName(commandArgumentValue(word)).replace(/\.exe$/, '')
-      const original = commandArgumentValue(word)
+      // (gc file.txt)[0..9] reads file.txt: the closing bracket and the line numbers are not part of its name.
+      const original = word.grammar === 'powershell' && ITEMS_OF_GROUP.test(word.part)
+        ? commandArgumentValue(word).replace(ITEMS_OF_GROUP, '') : commandArgumentValue(word)
       const variable = /\$|%[A-Za-z_]/.test(original)
       if (variable && word.grammar === 'powershell' && !word.explicitCall && word.isCommand && words.length === 1
-        && /^\$(?:[A-Za-z_]\w*|\{[^}]+\})$/.test(original)) continue
+        && (PRINTED_VARIABLE.test(original) || /^\$\{[^}]+\}$/.test(original))) continue
       const pathArgument = word.explicitCall || program === '.' || (word.isCommand && word.grammar === 'posix') || PATH_FLAGS.test(words[index - 1]?.token || '')
         || READERS.has(program) || ['copy-item', 'cp', 'set-content', 'add-content', 'out-file', 'tee', 'move-item', 'mv', 'remove-item', 'rm'].includes(program)
       // A status value, as in if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }: nothing opens it as a path.

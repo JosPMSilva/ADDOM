@@ -1,7 +1,5 @@
 import React from 'react'
-import AttachedImagePreview from './AttachedImagePreview.jsx'
 import ComposerAgentQuickMenu from './ComposerAgentQuickMenu.jsx'
-import ComposerBlockChips from './ComposerBlockChips.jsx'
 import ComposerCodeBlockAdvancedEditorModal from './ComposerCodeBlockAdvancedEditorModal.jsx'
 import ChatComposerAddContentControls from './ChatComposerAddContentControls.jsx'
 import ChatComposerDraftTextarea from './ChatComposerDraftTextarea.jsx'
@@ -17,6 +15,8 @@ import {
   replaceComposerBlockPreservingIdentity,
 } from './chat-composer-block-utils.mjs'
 import { composerChipTitle, shouldPasteAsChip } from './composer-chips.mjs'
+import ComposerTray from './ComposerTray.jsx'
+import { openPageNote } from './page-note-exchange.mjs'
 
 const CLOSED_CHIP_VIEWER_STATE = Object.freeze({
   open: false,
@@ -150,11 +150,13 @@ function ChatComposer({
     commitLocalBlocks([...liveComposerBlocksRef.current, createTextComposerBlock(text.replace(/\r\n/g, '\n'))], { source: 'paste_chip' })
   }, [commitLocalBlocks, disabled])
 
-  const openChip = React.useCallback((blockId) => {
+  const openChip = React.useCallback(async (blockId) => {
     const targetId = String(blockId || '').trim()
     if (!targetId || disabled) return
     const block = liveComposerBlocksRef.current.find((entry) => composerBlockMatchesId(entry, targetId))
     if (!block) return
+    // A note opens beside its element. Without the page, its words open here.
+    if (block.type === 'page_note' && await openPageNote(referenceScopeKey, block)) return
     setViewerState({
       open: true,
       blockId: targetId,
@@ -163,7 +165,16 @@ function ChatComposer({
       language: block.type === 'code' ? String(block.language || 'plaintext') : 'plaintext',
       code: String((block.type === 'code' ? block.code : block.text) || ''),
     })
-  }, [disabled])
+  }, [disabled, referenceScopeKey])
+
+  const changeQuote = React.useCallback((quote) => {
+    commitLocalBlocks(liveComposerBlocksRef.current.map((block) => (block.id === quote.id ? quote : block)), { source: 'quote_note' })
+    focusDraft()
+  }, [commitLocalBlocks, focusDraft])
+
+  const outlineNote = React.useCallback((ref) => {
+    void window.addom?.browserPreview?.annotate?.(referenceScopeKey, 'outline', { ref })
+  }, [referenceScopeKey])
 
   const closeChipViewer = React.useCallback(() => {
     setViewerState(CLOSED_CHIP_VIEWER_STATE)
@@ -182,7 +193,8 @@ function ChatComposer({
       viewerState.blockId,
       (current) => (viewerState.type === 'code'
         ? createCodeComposerBlock({ language: viewerState.language, code: viewerState.code, label: current?.label }, viewerState.blockId)
-        : createTextComposerBlock(viewerState.code, viewerState.blockId, current?.label)),
+        : current?.type === 'page_note' ? { ...current, text: viewerState.code }
+          : createTextComposerBlock(viewerState.code, viewerState.blockId, current?.label)),
     )
     commitLocalBlocks(nextBlocks, { source: 'chip_viewer' })
     setViewerState(CLOSED_CHIP_VIEWER_STATE)
@@ -252,20 +264,22 @@ function ChatComposer({
         <div className="flex h-[38px] shrink-0 items-center self-end">{addContentControls}</div>
 
         <div className={`relative w-full min-w-0 self-start min-h-0 flex flex-col overflow-visible ${centerDraftWithinShell ? 'justify-center' : ''}`}>
-          {attachedImages.length > 0 && (
-            <div>
-              <AttachedImagePreview
-                images={attachedImages}
-                onRemove={onImageRemove}
-                openAIKnowledgeBaseEnabled={openAIKnowledgeBaseEnabled}
-                openAIKnowledgeBaseStateByAttachmentId={openAIKnowledgeBaseStateByAttachmentId}
-                openAIKnowledgeBaseBusyAttachmentIds={openAIKnowledgeBaseBusyAttachmentIds}
-                onAddToOpenAIKnowledgeBase={onAddToOpenAIKnowledgeBase}
-              />
-            </div>
+          {(hasAttachments || hasChips) && (
+            <ComposerTray
+              images={attachedImages}
+              blocks={normalizedBlocks}
+              disabled={disabled}
+              onOpenBlock={openChip}
+              onRemoveBlock={removeBlock}
+              onChangeQuote={changeQuote}
+              onOutlineNote={outlineNote}
+              onRemove={onImageRemove}
+              openAIKnowledgeBaseEnabled={openAIKnowledgeBaseEnabled}
+              openAIKnowledgeBaseStateByAttachmentId={openAIKnowledgeBaseStateByAttachmentId}
+              openAIKnowledgeBaseBusyAttachmentIds={openAIKnowledgeBaseBusyAttachmentIds}
+              onAddToOpenAIKnowledgeBase={onAddToOpenAIKnowledgeBase}
+            />
           )}
-
-          <ComposerBlockChips blocks={normalizedBlocks} disabled={disabled} onOpen={openChip} onRemove={removeBlock} />
 
           <div className="relative shrink-0 min-h-[38px]">
             <div>
@@ -282,6 +296,7 @@ function ChatComposer({
                 placeholder={placeholder}
                 disabled={disabled}
                 slashCommandsEnabled={normalizedBlocks.length === 0}
+                skillsEnabled
                 selectedProvider={selectedProvider} selectedModel={selectedModel}
                 draftTextareaMaxHeight={draftTextareaMaxHeight}
                 minDraftTextareaHeightPx={minDraftTextareaHeightPx}

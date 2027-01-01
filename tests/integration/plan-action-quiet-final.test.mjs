@@ -9,7 +9,7 @@ process.env.ADDOM_USER_DATA_PATH = path.join(fixture, 'profile')
 const { registerProject, createThread, listTimeline } = await import('../../src/main/workspace/workspace-store.mjs')
 const { createChatStreamDelivery } = await import('../../src/main/ipc-handlers/chat-stream-handler-helpers.mjs')
 const { finalizeRoundWithoutTools } = await import('../../src/main/chat/chat-turn-events.mjs')
-const { planActionSettled } = await import('../../src/main/chat/plan-lifecycle-event.mjs')
+const { planActionSettled, planCardEndsTurn } = await import('../../src/main/chat/plan-lifecycle-event.mjs')
 const { savePlanDirection, selectPlanAuthoringProfile, writeManagedPlanDocument } = await import('../../src/main/chat/plan-runtime-state.mjs')
 const { closeDb } = await import('../../src/main/memory/db.mjs')
 after(() => { closeDb(); fs.rmSync(fixture, { recursive: true, force: true }) })
@@ -82,4 +82,14 @@ test('a draft_plan turn whose plan was written stays quiet and records the dropp
 test('no plan action, or one for an unknown plan, is never settled', () => {
   assert.equal(planActionSettled(null), false)
   assert.equal(planActionSettled({ kind: 'revise_plan', planId: 'missing', requestId: 'r1' }, { projectFolder: path.join(fixture, 'none') }), false)
+})
+
+test('a turn may end without words only when its last step put up the plan card', () => {
+  const step = (toolName, extra = {}) => ({ toolName, decision: 'approved', isError: false, ...extra })
+  assert.equal(planCardEndsTurn([step('read_file'), step('plan_direction_update')]), true)
+  assert.equal(planCardEndsTurn([step('plan_document_write')]), true)
+  assert.equal(planCardEndsTurn([step('plan_direction_update'), step('read_file')]), false, 'more work came after the card')
+  assert.equal(planCardEndsTurn([step('plan_direction_update', { isError: true })]), false)
+  assert.equal(planCardEndsTurn([step('plan_direction_update', { decision: 'denied' })]), false)
+  assert.equal(planCardEndsTurn([]), false)
 })

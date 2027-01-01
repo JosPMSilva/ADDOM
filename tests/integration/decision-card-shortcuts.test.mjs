@@ -155,7 +155,8 @@ function renderConflict(mergeProposal, props = {}) {
 test('the write-conflict card puts Enter on the step it offers and Escape on Dismiss', () => {
   const idle = renderConflict(null)
   assert.match(idle, /<section[^>]*tabindex="-1"/)
-  assert.match(buttonWith(idle, 'AI Merge'), /aria-keyshortcuts="Enter"[\s\S]*approval-shortcut-enter/)
+  assert.match(buttonWith(idle, 'Preview AI merge'), /aria-keyshortcuts="Enter"[\s\S]*approval-shortcut-enter/)
+  assert.ok(idle.indexOf('View changes') < idle.indexOf('Dismiss'))
   assert.match(buttonWith(idle, 'Dismiss'), /aria-keyshortcuts="Escape"[\s\S]*approval-shortcut-esc/)
   // Without a model there is no merge to run, so nothing carries Enter.
   assert.doesNotMatch(renderConflict(null, { model: '' }), /approval-shortcut-enter/)

@@ -7,6 +7,9 @@ import {
   shouldShortCircuitToolByPolicy,
 } from './run-command-approval-policy.mjs'
 import { resolveRunCommandApprovalExecution } from './run-command-approval-execution.mjs'
+import { automationCallPolicy } from '../automations/automation-tool.mjs'
+import { automationTurn } from '../automations/automation-turns.mjs'
+import { needsUserAtComputer } from '../automations/unattended-actions.mjs'
 import { isConfirmEachTimePolicy, resolveToolApprovalPromptDecision } from './tool-approval-rules.mjs'
 import {
   hasExactFileAccessGrantForTurn,
@@ -111,6 +114,7 @@ async function decideToolApprovalForStep({
     previewPrevContent,
     approvalToolInput,
     applyPreviewContent,
+    ownBackgroundJob,
   } = await prepareToolApprovalInput({
     tc,
     toolInput,
@@ -120,7 +124,10 @@ async function decideToolApprovalForStep({
   })
 
   const approvalId = `${wid}-${Date.now()}-${crypto.randomUUID().slice(0, 12)}`
-  const approvalPolicy = await buildApprovalPolicyForTool({
+  const approvalPolicy = tc.name === 'automations' ? automationCallPolicy(toolInput, {
+    threadId: activeThreadId, turnId: activeTurnId, projectId: loop?.projectId, providerId: loop?.providerId, model: loop?.model,
+    effort: settings?.providerRuntimeSettings?.[loop?.providerId]?.reasoningEffort, permissionMode: settings?.permissionMode, routes: loop?.agentRouteContext?.routes,
+  }) : await buildApprovalPolicyForTool({
     toolName: tc.name,
     toolInput: approvalToolInput,
     projectFolder,
@@ -137,6 +144,7 @@ async function decideToolApprovalForStep({
     permissionMode: settings?.permissionMode,
     toolInput: approvalToolInput,
     networkApprovalState: loop,
+    ownBackgroundJob,
   })
   const confirmEachTime = isConfirmEachTimePolicy(approvalPolicy)
   const fileSearch = ['find_files', 'search_code'].includes(tc.name)
@@ -166,7 +174,10 @@ async function decideToolApprovalForStep({
     && String(approvalPolicy.executionTarget || 'host') === 'host'
     && String(approvalPolicy.policyDecision || '').trim().toLowerCase() === 'require_elevation'
   )
-  const shortCircuit = shouldShortCircuitToolByPolicy({
+  const automation = automationTurn(activeThreadId, activeTurnId)
+  const leftToUser = Boolean(automation) && needsUserAtComputer({ toolName: tc.name, approvalPolicy, toolInput: approvalToolInput })
+  if (leftToUser) automation.onNeedsYou('protected_action')
+  const shortCircuit = leftToUser ? { action: 'deny', denyReason: 'automation_needs_user' } : shouldShortCircuitToolByPolicy({
     toolName: tc.name,
     approvalPolicy,
   })

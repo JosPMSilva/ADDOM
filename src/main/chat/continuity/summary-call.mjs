@@ -322,7 +322,10 @@ export async function summarizeContext({ envelope = [], tools = {}, modelLimits 
   const overhead = estimateTextTokens(forkPrompt) + estimateTextTokens(SUMMARY_FORMAT_REMINDER) + 64
   const requestTools = schemaTools(tools)
   const count = (messages, withTools) => size(messages, withTools ? requestTools : {})
-  const outputFor = (messages, callTools) => Math.max(0, Math.floor(Math.min(outputCap, window - size(messages, callTools))))
+  // Some providers count the output room asked for into the window, so a refused request is sent again
+  // with less of it, and a shortened one does not hand the freed tokens back to it.
+  let resendOutputCap = Infinity
+  const outputFor = (messages, callTools) => Math.max(0, Math.floor(Math.min(outputCap, resendOutputCap, window - size(messages, callTools))))
   // The largest request that still leaves SUMMARY_HEADROOM of the window (or the route's
   // whole output, when smaller) for the summary.
   const room = Math.min(ceiling, window - Math.min(SUMMARY_HEADROOM, outputCap))
@@ -406,7 +409,7 @@ export async function summarizeContext({ envelope = [], tools = {}, modelLimits 
         record.elapsedMs = Date.now() - record.startedAt
         if (abortSignal?.aborted || error?.name === 'AbortError' || isCompactionDeadlineError(error)) throw error
         const failure = record.providerFailure = summaryProviderFailure(error)
-        if (resolveProviderContextLimitError(error) || Number(error?.statusCode || error?.status) === 413) return { tooLong: true, inputTokens }
+        if (resolveProviderContextLimitError(error)) return { tooLong: true, inputTokens, maxOutputTokens }
         if (attempt === 2 || ['auth', 'billing', 'quota', 'local_invalid_request'].includes(failure.category)
           || failure.category === 'rate_limit' && failure.retryAfterMs > MAX_RATE_LIMIT_WAIT_MS) return { failure }
         const waitMs = Math.max(RETRY_WAITS_MS[attempt], failure.retryAfterMs || 0), waitStart = Date.now()
@@ -452,14 +455,19 @@ export async function summarizeContext({ envelope = [], tools = {}, modelLimits 
     return { ...reply, unusable: reply.complete ? 'summary_template_missing' : 'summary_completion_unverified' }
   }
   let rejected = null
-  for (let rejections = 0; ; rejections++) {
+  for (let rejections = 0; ;) {
     const reply = await send(request)
     if (reply.failure) return finish({ status: 'failed', reason: 'summary_provider_failed', providerFailure: reply.failure })
     if (reply.unusable) return finish({ status: 'failed', reason: reply.unusable, ...(reply.refused ? { refused: true } : {}) })
     if (!reply.tooLong) return finish({ status: 'ready', text: reply.text, path: request.path })
+    // The same request with the least output room comes first: it loses nothing.
+    if (reply.maxOutputTokens > SUMMARY_HEADROOM) {
+      resendOutputCap = SUMMARY_HEADROOM
+      continue
+    }
     // A "too long" rejection means the estimate ran low: resend as text aimed at a
     // shrinking share of the first rejected estimate, then give up.
-    const step = TOO_LONG_RETRY_AIMS[rejections]
+    const step = TOO_LONG_RETRY_AIMS[rejections++]
     if (step === undefined) return finish({ status: 'failed', reason: 'summary_input_exceeds_window' })
     rejected ??= reply.inputTokens
     request = choose(Math.floor(rejected * step), true)

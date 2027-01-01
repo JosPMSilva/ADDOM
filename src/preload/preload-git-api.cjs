@@ -128,6 +128,10 @@ function createSkillsApi({ invokeVersioned, asTrimmedString, asPlainObject }) {
         projectFolder: asTrimmedString(source.projectFolder),
       })
     },
+    // SKILL.md skills a message can name with "/".
+    invocable: (projectFolder = '') => invokeVersioned('skills:invocable', {
+      projectFolder: asTrimmedString(projectFolder),
+    }),
     get: (skillId) => invokeVersioned('skills:get', {
       skillId: asTrimmedString(skillId),
     }),

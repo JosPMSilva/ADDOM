@@ -41,7 +41,7 @@ test('local prompt-budget blocks preserve typed counts, offer Compact, and suppr
     assert.match(markup, /ADDOM stopped this request before sending it/)
     assert.match(markup, /Input budget 92,?000 of 80,?000 tokens/)
     assert.match(markup, /<button[^>]*>Compact thread<\/button>/)
-    assert.doesNotMatch(markup, /aria-label="Retry"/)
+    assert.doesNotMatch(markup, /(?:aria-label="Retry"|>Retry<)/)
     assert.match(markup, /technical details/i)
   }
 })
@@ -96,6 +96,31 @@ test('provider reconnect waits use translated copy, the attempt and the server-r
     formatProviderRetryNotice({ seconds: 3, attempt: 2, attempts: 4 }, createRendererTranslator({ locale: 'pt-BR' })),
     'Reconectando em 3 s (tentativa 2 de 4)',
   )
+})
+
+test('the reconnect countdown keeps the attempt it counts and says when there is no network', async () => {
+  const { default: ChatNoticeText } = await ssrLoadRendererModule('/components/chat/ChatNoticeText.jsx')
+  const shown = extra => renderToStaticMarkup(React.createElement(ChatNoticeText, { notice: {
+    meta: { noticeType: 'provider_retry', seconds: 9, attempt: 7, attempts: 11, retryAt: Date.now() + 9_000, ...extra },
+  } }))
+  assert.match(shown(), /attempt 7 of 11/)
+  assert.match(shown({ offline: true }), /No network/)
+  assert.match(shown({ retryAt: Date.now() - 1 }), /^Reconnecting… \(attempt 7 of 11\)$/)
+})
+
+test('every reconnect attempt updates one notice in place until the wait ends', async () => {
+  const { default: store } = await ssrLoadRendererModule('/store/useChatStore.js')
+  const { getExpiringChatNotice } = await ssrLoadRendererModule('/components/chat/chat-notice-lifetime.mjs')
+  const threadId = 'fixture-reconnect'
+  store.getState().setActiveThread(threadId)
+  const push = meta => store.getState().pushNotice({ text: 'Reconnecting', threadId, meta: { noticeType: 'provider_retry', ...meta } })
+  push({ attempt: 2 })
+  const [{ id }] = store.getState().notices
+  push({ attempt: 3 })
+  assert.deepEqual(store.getState().notices.map(notice => [notice.id, notice.meta.attempt]), [[id, 3]])
+  assert.equal(getExpiringChatNotice(store.getState().notices), undefined)
+  push({ ended: true })
+  assert.deepEqual(store.getState().notices, [])
 })
 
 test('partial replies keep markdown lists and code blocks in the error bubble', async () => {

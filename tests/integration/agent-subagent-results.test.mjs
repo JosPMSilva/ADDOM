@@ -39,15 +39,14 @@ test('child results stay within their ancestor and include only recorded starts 
   assert.equal(collectSubagentResults(graph, 'missing', results), null)
 })
 
-test('child result rows, individual findings, total text and envelope excerpts are bounded with explicit omissions', () => {
+test('subagent reports are passed on whole, and only the number of rows and a safety limit bound them, with explicit omissions', () => {
   const nodes = Array.from({ length: 40 }, (_, i) => ({ id: `child_${i}`, parentNodeId: 'lead', status: 'completed', roleLabel: 'r'.repeat(1000) }))
   const graph = { nodes: [{ id: 'lead' }, ...nodes], attempts: nodes.map(node => ({ nodeId: node.id, startedAt: 1, attemptNumber: 1 })) }
   const results = new Map(nodes.map(node => [node.id, { legacyResult: { output: 'Finding '.repeat(1000) } }]))
   const value = collectSubagentResults(graph, 'lead', results)
   assert.equal(value.agents.length, 16)
   assert.equal(value.omittedCount, 24)
-  assert.ok(value.agents.every(row => row.text.length <= 1200 && row.label.length <= 80))
-  assert.ok(value.agents.reduce((sum, row) => sum + row.text.length, 0) <= 6000)
+  assert.ok(value.agents.every(row => row.text.length >= 7_999 && !row.truncated && row.label.length <= 80))
   for (const limit of [200, 500, 6000]) {
     const text = formatSubagentResults(value, limit)
     assert.ok(text.length <= limit)
@@ -55,7 +54,7 @@ test('child result rows, individual findings, total text and envelope excerpts a
   }
   const agents = Array.from({ length: 10 }, () => ({ role: 'Lead', status: 'budget_exceeded', subagentResults: value }))
   const envelope = formatDelegationToolOutput({ agents, summary: summarizeResults(agents) })
-  assert.ok(envelope.length < 16000)
+  assert.ok(envelope.length < 420_000)
   assert.match(envelope, /further parent\(s\).*omitted/)
 })
 

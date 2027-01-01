@@ -157,3 +157,29 @@ test('approval judges the input the executor runs: absent optionals sent as null
   const sized = await buildApprovalPolicyForTool({ toolName: 'browser_action', projectFolder: fixture, toolInput: { action: 'list_tabs', width: 800 } })
   assert.notEqual(sized.policyDecision, 'deny')
 })
+
+test('scripts on a page this computer serves can be allowed for the turn, for that address only', async () => {
+  const script = { ...policy, action: 'execute_js', approvalClass: 'browser_private_execute_js', elevated: true }
+  const allow = { grant: { scope: 'rest_of_turn' } }
+  for (const targetOrigin of ['http://localhost:3000', 'http://127.0.0.1:5180', 'http://[::1]:8080']) {
+    clearApprovalTurnGrants(scope.threadId, scope.turnId)
+    const own = { ...script, targetOrigin }
+    assert.equal(resolveApprovalGrantOptions({ ...scope, policy: own }).restOfTurn, true, targetOrigin)
+    // One Allow, or the grant for ordinary actions, covers no further script.
+    await recordApprovalGrant({ ...scope, policy: own, approvalMeta: null })
+    await recordApprovalGrant({ ...scope, policy: { ...policy, targetOrigin }, approvalMeta: allow })
+    assert.equal(resolveApprovalGrantSource({ ...scope, policy: own }), '', targetOrigin)
+    assert.equal(await recordApprovalGrant({ ...scope, policy: own, approvalMeta: allow }), 'turn_grant', targetOrigin)
+    assert.equal(resolveApprovalGrantSource({ ...scope, policy: own }), 'turn_grant', targetOrigin)
+    for (const changed of [{ turnId: 'next-turn' }, { projectFolder: path.join(fixture, 'another') },
+      { policy: { ...own, targetOrigin: 'http://localhost:9999' } }, { policy: { ...own, action: 'upload_file' } }]) {
+      assert.equal(resolveApprovalGrantSource({ ...scope, policy: own, ...changed }), '', JSON.stringify(changed))
+    }
+  }
+  clearApprovalTurnGrants(scope.threadId, scope.turnId)
+  for (const other of [
+    { targetOrigin: 'http://192.168.1.20:3000' }, { targetOrigin: 'http://localhost.example.com' },
+    { targetOrigin: 'https://example.com', targetClass: 'public_network', approvalClass: 'browser_public_execute_js' },
+    { policyDecision: 'deny' },
+  ]) assert.equal(resolveApprovalGrantOptions({ ...scope, policy: { ...script, ...other } }).restOfTurn, false, JSON.stringify(other))
+})

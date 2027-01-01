@@ -249,7 +249,6 @@ test('finalizeRoundWithoutTools delegates final and terminal projection to the a
     stopReason: '',
     providerId: 'openai',
     model: 'gpt-5.4',
-    noActionsRan: true,
   })
   assert.equal(loop.turnStateFinalized, true)
 })

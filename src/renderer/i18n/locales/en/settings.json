@@ -768,7 +768,9 @@
         "askBeforeDelegating": "Ask before delegating",
         "askBeforeDelegatingDescription": "The assistant asks you before it starts any agents.",
         "addOverrideShort": "Add…",
-        "providerOverrideDescription": "Agents at once for this provider."
+        "providerOverrideDescription": "Agents at once for this provider.",
+        "setAutomations": "Agents can set automations",
+        "setAutomationsDescription": "When you ask for something later or repeatedly, agents can propose an automation, and you confirm each one. Turning this off pauses the ones they set."
       },
       "backToAgents": "Back to Agents",
       "backToRoles": "Back to roles"

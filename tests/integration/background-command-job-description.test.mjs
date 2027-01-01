@@ -75,7 +75,7 @@ test('the stop approval describes the registered job from ADDOM, not from the mo
     cwd: project, stdio: 'ignore', windowsHide: true,
   })
   await once(child, 'spawn')
-  const job = registerBackgroundJob({ child, projectRoot: project, cwd: project, command: 'node server --secret=1', shell: 'powershell' })
+  const job = registerBackgroundJob({ child, projectRoot: project, cwd: project, command: 'node server --secret=1', shell: 'powershell', threadId: 'thread-1' })
   context.after(async () => {
     await stopBackgroundCommand(job.id, { force: true }).catch(() => {})
     fs.rmSync(project, { recursive: true, force: true })
@@ -91,11 +91,16 @@ test('the stop approval describes the registered job from ADDOM, not from the mo
   assert.deepEqual(described.ports, [port])
   assert.equal(await describeBackgroundCommand(job.id, { projectRoot: other }), null)
 
-  const { approvalToolInput } = await prepareToolApprovalInput({
+  const ask = (threadId, input = {}) => prepareToolApprovalInput({
     tc: { name: 'stop_background_command' },
-    toolInput: { job_id: job.id, cwd: 'C:/elsewhere' },
-    projectFolder: project,
+    toolInput: { job_id: job.id, cwd: 'C:/elsewhere', ...input },
+    projectFolder: project, threadId,
   })
+  const { approvalToolInput, ownBackgroundJob } = await ask('thread-1')
+  // Whose job it is comes from the registry too: only the chat that started it owns it.
+  assert.equal(ownBackgroundJob, true)
+  assert.equal((await ask('thread-2', { threadId: 'thread-2', ownBackgroundJob: true })).ownBackgroundJob, false)
+  assert.equal((await ask('')).ownBackgroundJob, false)
   assert.equal(approvalToolInput.job_id, job.id)
   assert.equal(approvalToolInput.cwd, project)
   assert.equal(approvalToolInput.job.program, 'node')

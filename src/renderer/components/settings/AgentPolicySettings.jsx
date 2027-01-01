@@ -139,6 +139,10 @@ export default function AgentPolicySettings({
   }, [persistAgentSettings, settings])
 
   const subagentsOn = settings.subagentStep !== 'off'
+  const handleAutomationsToggle = React.useCallback(() => {
+    persistAgentSettings({ ...settings, setAutomations: !settings.setAutomations })
+  }, [persistAgentSettings, settings])
+
   const handleSubagentsToggle = React.useCallback(() => {
     if (subagentsOn) lastSubagentStepRef.current = settings.subagentStep
     const subagentStep = subagentsOn ? 'off' : lastSubagentStepRef.current
@@ -293,6 +297,17 @@ export default function AgentPolicySettings({
           onCommit={handleSubagentStepCommit}
         />
       ) : null}
+
+      <SwitchRow
+        dataUi="agent-set-automations"
+        label={t('settings:blocks.moaAgents.runtime.setAutomations', { defaultValue: 'Agents can set automations' })}
+        description={t('settings:blocks.moaAgents.runtime.setAutomationsDescription', {
+          defaultValue: 'When you ask for something later or repeatedly, agents can propose an automation, and you confirm each one. Turning this off pauses the ones they set.',
+        })}
+        checked={settings.setAutomations}
+        disabled={saveState === 'saving'}
+        onClick={handleAutomationsToggle}
+      />
 
       {localProviderSetUp ? (
         <LocalModelsRow limits={settings.localModels} disabled={saveState === 'saving'} onChange={handleLocalModelsChange} />

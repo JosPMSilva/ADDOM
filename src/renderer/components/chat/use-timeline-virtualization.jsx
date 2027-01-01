@@ -37,11 +37,15 @@ const TimelineMeasuredBlock = React.memo(function TimelineMeasuredBlock({
     if (!node) return undefined
     let disposed = false
 
+    let lastMeasuredHeight = 0
     const measureNow = (mounted = false) => {
       if (disposed) return
       const nextHeight = Math.ceil(Number(node.getBoundingClientRect().height) || 0)
       // An empty row is a real 0; a hidden panel (no offsetParent) is not a measurement.
-      if (nextHeight > 0 || node.offsetParent !== null) onMeasure(blockId, nextHeight, node, mounted)
+      if (nextHeight > 0 || node.offsetParent !== null) {
+        lastMeasuredHeight = nextHeight
+        onMeasure(blockId, nextHeight, node, mounted)
+      }
     }
 
     // Read the mounted height at once. A tall row left at its estimate is
@@ -57,9 +61,17 @@ const TimelineMeasuredBlock = React.memo(function TimelineMeasuredBlock({
         requestFrame: (callback) => requestAnimationFrame(callback),
         cancelFrame: (frameId) => cancelAnimationFrame(frameId),
       })
-      // The reading anchor is restored on every resize, before paint; only the height read waits.
+      // The reading anchor is restored on every resize, before paint. Streaming growth waits for
+      // layout to settle, while a large collapse (settled work folding) remeasures immediately so
+      // the virtualizer shrinks paddingTop before paint instead of flashing a blank gap above.
       const unobserve = observeBlock(node, () => {
         onResize(node)
+        const currentHeight = Math.ceil(Number(node.getBoundingClientRect().height) || 0)
+        if (lastMeasuredHeight - currentHeight > 40) {
+          settledMeasure.cancel()
+          measureNow()
+          return
+        }
         settledMeasure.schedule()
       })
       return () => {

@@ -1,4 +1,4 @@
-import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, Notification, session, shell } from 'electron'
+import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, Notification, powerMonitor, session, shell } from 'electron'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { registerAttentionNotifications } from './attention-notification.mjs'
@@ -40,9 +40,13 @@ import * as browserContextTabs from './tools/browser-tool-tabs.mjs'
 import { configureBrowserContextHost } from './tools/browser-context-host.mjs'
 import { loadBrowserSnapshots, saveBrowserSnapshots } from './tools/browser-snapshot-store.mjs'
 import { createBrowserContextWiring } from './tools/browser-context-wiring.mjs'
+import { registerAutomationHandlers } from './ipc-handlers/automations.mjs'
+import { registerAutomations } from './automations/automations.mjs'
+import { createAutomationTurnAdapter } from './automations/automation-turn-adapter.mjs'
+import { keyStoreRead } from './vault-startup.mjs'
 import { createWorkspaceBackgroundJobs } from './ipc-handlers/workspace-background-jobs.mjs'
 import { clearBackgroundJobNotices, clearProjectBackgroundJobNotices, detachDeletedThreadBackgroundJobs, forgetFinishedBackgroundJobs, listBackgroundCommands, recoverBackgroundCommands, stopBackgroundCommand } from './tools/command-tools-background.mjs'
-import { onVersioned, handleVersioned } from './ipc/ipc-versioning.mjs'
+import { onVersioned, handleVersioned, sendVersioned } from './ipc/ipc-versioning.mjs'
 import { validateExternalHttpUrl, validateOpenDirectoryPath, validateOpenProjectPagePath } from './utils/shell-open-guards.mjs'
 import { getEditorLanguageServiceManager } from './editor/editor-language-service-manager.mjs'
 import { getProcessTerminalRuntimeHealth } from './tools/terminal-session-runtime-health.mjs'
@@ -87,20 +91,32 @@ export function registerMainProcessIpcHandlers({
     sessionManager: terminalSessionManager,
   })
   registerTerminalSessionArchiveHandlers()
+  const backgroundJobs = createWorkspaceBackgroundJobs({
+    resolveProjectPath: resolveWorkspaceProjectPath,
+    recover: recoverBackgroundCommands,
+    list: listBackgroundCommands,
+    stop: stopBackgroundCommand,
+  })
+  const automations = registerAutomations({
+    turns: createAutomationTurnAdapter({ getMainWindow, runRegistry: chatRunRegistry, backgroundJobs, terminalSessionManager }),
+    keysReady: keyStoreRead,
+    onWake: (listener) => powerMonitor.on('resume', listener),
+    send: (channel, payload) => {
+      const window = getMainWindow()
+      if (window && !window.isDestroyed()) sendVersioned(window.webContents, channel, payload)
+    },
+  })
+  registerAutomationHandlers({ ipcMain, runner: automations.runner, onChange: automations.onChange })
   registerWorkspaceHandlers({
     runRegistry: chatRunRegistry,
-    backgroundJobs: createWorkspaceBackgroundJobs({
-      resolveProjectPath: resolveWorkspaceProjectPath,
-      recover: recoverBackgroundCommands,
-      list: listBackgroundCommands,
-      stop: stopBackgroundCommand,
-    }),
+    backgroundJobs,
     onActiveProjectPathChanged: (projectPath = '') => {
       workspaceFileWatcher.setProjectPath(projectPath)
       getEditorLanguageServiceManager().handleActiveWorkspaceChanged(projectPath)
     },
     onThreadDisposed: async ({ action = '', threadId } = {}) => {
       const normalizedThreadId = String(threadId || '').trim()
+      automations.onChange()
       if (normalizedThreadId) {
         terminalSessionManager.closeSessionsForThread(normalizedThreadId, {
           archive: String(action || '').trim() !== 'delete-thread',
@@ -131,6 +147,7 @@ export function registerMainProcessIpcHandlers({
         })
       }
       await closeAllBrowserTools()
+      automations.onChange()
     },
   })
   registerAgentHandlers()
@@ -187,6 +204,7 @@ export function registerMainProcessIpcHandlers({
   registerAttentionNotifications({ ipcMain, app, Notification, getMainWindow })
   onVersioned(ipcMain, 'app:startup-ready', () => {
     setRendererStartupReady()
+    if (!isPackagedSmoke) void automations.start()
     logStartupEvent('renderer.startup-ready-ipc')
     tryFinishStartupTransition()
   })

@@ -16,6 +16,6 @@ export default function ChatNoticeText({ notice }) {
     return () => clearInterval(timer)
   }, [deadline])
   return deadline
-    ? formatProviderRetryNotice({ seconds: (deadline - now) / 1000 }, t)
+    ? formatProviderRetryNotice({ ...notice.meta, seconds: (deadline - now) / 1000 }, t)
     : formatRequestImageNotice(notice.meta, t) || formatProviderSwitchComplianceNotice(notice.meta, t) || notice.text
 }

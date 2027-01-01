@@ -58,7 +58,7 @@ test('Cancel preserves the running turn, draft and attachments; confirmation alo
           activeThreadId: 'thread-example', isStreaming: true, canSend: true,
           selectedProvider: 'example-provider', selectedModel: 'example-model',
           fileAttachmentsEnabled: true, imageAttachmentsEnabled: true,
-          composerBlocksRef: { current: [] }, composerDraftTextRef: { current: '/help' }, attachedImagesRef: attachments,
+          composerBlocksRef: { current: [] }, composerDraftTextRef: { current: '/review' }, attachedImagesRef: attachments,
           setComposerDraftText: (value) => clearedDrafts.push(value), setAttachedImages: (value) => clearedAttachments.push(value),
         })
         return null

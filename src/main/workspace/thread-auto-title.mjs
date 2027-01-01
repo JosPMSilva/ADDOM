@@ -1,3 +1,5 @@
+import { splitMessageNotes } from '../../common/chat/message-notes.mjs'
+
 // Long enough to fill a wide header; each surface truncates it to its own width and shows the whole title on hover.
 const AUTO_THREAD_TITLE_MAX_CHARS = 120
 // A longer title stops at its first clause; the start before that break must still say something.
@@ -8,6 +10,9 @@ const CONTEXT_OPENER = /^(?:i(?:['’]m| am|['’]ve| have)|we(?:['’]re| are|[
 // "In Nightly's settings, add a switch": the opening words only say where, so the title goes on past them.
 const PLACE_OPENER = /^(?:in|on|at|for|from|when|while|with|after|before|inside|under)\s/i
 const CLAUSE_BREAK = /[,:]\s|\s[(–—-]\s?(?=\S)|[，、：；（]/gu
+
+// A name in quotation marks right after a colon says what the title is about: Build a page: "Around the Sun".
+const QUOTED_NAME = /^[:：]\s*(?:"[^"]{2,40}"|“[^”]{2,40}”|„[^“”]{2,40}[“”]|«[^»]{2,40}»|「[^」]{2,40}」)/u
 
 function trimAtWordBoundary(value, maxChars) {
   if (value.length <= maxChars) return value
@@ -21,7 +26,9 @@ function firstClause(value) {
   let skip = PLACE_OPENER.test(value) ? 1 : 0
   for (const { index } of value.matchAll(CLAUSE_BREAK)) {
     if (skip-- > 0) continue
-    if (index >= AUTO_THREAD_TITLE_MIN_CLAUSE_CHARS) return value.slice(0, index).trim()
+    if (index < AUTO_THREAD_TITLE_MIN_CLAUSE_CHARS) continue
+    const name = value.slice(index).match(QUOTED_NAME)?.[0] || ''
+    return `${value.slice(0, index).trim()}${name}`
   }
   return value
 }
@@ -80,7 +87,8 @@ function removeConversationPrefix(value) {
 }
 
 export function deriveThreadTitleFromPrompt(prompt) {
-  const normalized = normalizePromptStart(prompt)
+  const { quotes, notes, text } = splitMessageNotes(prompt)
+  const normalized = normalizePromptStart(text.trim() ? text : quotes.find((quote) => quote.text)?.text || notes[0]?.text || quotes[0]?.quote)
   if (!normalized || normalized.startsWith('/')) return ''
 
   const title = removeConversationPrefix(normalized)

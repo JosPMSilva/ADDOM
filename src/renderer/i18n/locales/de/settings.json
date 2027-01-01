@@ -635,7 +635,9 @@
         "askBeforeDelegating": "Vor dem Delegieren fragen",
         "askBeforeDelegatingDescription": "Der Assistent fragt dich, bevor er Agenten startet.",
         "addOverrideShort": "Hinzufügen…",
-        "providerOverrideDescription": "Gleichzeitige Agenten für diesen Anbieter."
+        "providerOverrideDescription": "Gleichzeitige Agenten für diesen Anbieter.",
+        "setAutomations": "Agenten dürfen Automatisierungen einrichten",
+        "setAutomationsDescription": "Wenn du um etwas für später oder wiederholt bittest, können Agenten eine Automatisierung vorschlagen, und du bestätigst jede einzelne. Wenn du dies ausschaltest, werden die von ihnen eingerichteten pausiert."
       },
       "backToAgents": "Zurück zu Agenten",
       "backToRoles": "Zurück zu Rollen"

@@ -66,7 +66,7 @@ test('runtime tool surface preserves apply_patch without requiring explicit word
   })
 
   assert.equal(surface.resolvedToolSurface.shadowIntent.intent, 'targeted_edit')
-  assert.equal(surface.resolvedToolSurface.toolReliabilityProfile.patchExposure, 'restricted')
+  assert.equal(surface.resolvedToolSurface.toolReliabilityProfile.patchExposure, 'normal')
   assert.equal(Boolean(surface.resolvedToolSurface.tools.apply_patch), true)
   assert.equal(Boolean(surface.resolvedToolSurface.tools.edit_file), true)
   assert.equal(Boolean(surface.resolvedToolSurface.tools.write_file), true)
@@ -345,7 +345,7 @@ test('runtime tool surface keeps core tools visible for vague continuation promp
 
   assert.equal(surface.resolvedToolSurface.shadowIntent.intent, 'targeted_edit')
   assert.equal(surface.resolvedToolSurface.shadowIntent.confidence, 'medium')
-  assert.equal(surface.resolvedToolSurface.toolReliabilityProfile.patchExposure, 'restricted')
+  assert.equal(surface.resolvedToolSurface.toolReliabilityProfile.patchExposure, 'normal')
   assert.equal(Boolean(surface.resolvedToolSurface.tools.read_file), true)
   assert.equal(Boolean(surface.resolvedToolSurface.tools.write_file), true)
   assert.equal(Boolean(surface.resolvedToolSurface.tools.edit_file), true)
@@ -371,7 +371,7 @@ test('runtime tool surface keeps write tools visible for live-session debugging 
   })
 
   assert.equal(surface.resolvedToolSurface.shadowIntent.intent, 'targeted_edit')
-  assert.equal(surface.resolvedToolSurface.toolReliabilityProfile.patchExposure, 'restricted')
+  assert.equal(surface.resolvedToolSurface.toolReliabilityProfile.patchExposure, 'normal')
   assert.equal(Boolean(surface.resolvedToolSurface.tools.read_file), true)
   assert.equal(Boolean(surface.resolvedToolSurface.tools.write_file), true)
   assert.equal(Boolean(surface.resolvedToolSurface.tools.edit_file), true)
@@ -379,7 +379,7 @@ test('runtime tool surface keeps write tools visible for live-session debugging 
   assert.equal(Boolean(surface.resolvedToolSurface.tools.run_command), true)
 })
 
-test('runtime tool surface keeps curated OpenRouter ADDOM-native routes on safer write paths', async () => {
+test('runtime tool surface keeps every write tool on curated OpenRouter routes', async () => {
   const surface = await resolveRuntimeToolSurface({
     providerId: 'openrouter',
     modelId: 'openai/gpt-5.1-codex-max',
@@ -398,13 +398,13 @@ test('runtime tool surface keeps curated OpenRouter ADDOM-native routes on safer
 
   assert.equal(surface.resolvedToolSurface.toolSurfaceKind, 'addom_native')
   assert.equal(surface.resolvedToolSurface.toolReliabilityProfile.profileId, 'curated_addom_native')
-  assert.equal(surface.resolvedToolSurface.toolReliabilityProfile.patchExposure, 'restricted')
+  assert.equal(surface.resolvedToolSurface.toolReliabilityProfile.patchExposure, 'normal')
   assert.equal(Boolean(surface.resolvedToolSurface.tools.edit_file), true)
   assert.equal(Boolean(surface.resolvedToolSurface.tools.write_file), true)
   assert.equal(Boolean(surface.resolvedToolSurface.tools.apply_patch), true)
 })
 
-test('runtime tool surface preserves apply_patch when the user explicitly asks for it on a restricted route', async () => {
+test('runtime tool surface preserves apply_patch when the user explicitly asks for it', async () => {
   const surface = await resolveRuntimeToolSurface({
     providerId: 'openrouter',
     modelId: 'openai/gpt-5.1-codex-max',
@@ -422,7 +422,7 @@ test('runtime tool surface preserves apply_patch when the user explicitly asks f
   })
 
   assert.equal(surface.resolvedToolSurface.toolSurfaceKind, 'addom_native')
-  assert.equal(surface.resolvedToolSurface.toolReliabilityProfile.patchExposure, 'restricted')
+  assert.equal(surface.resolvedToolSurface.toolReliabilityProfile.patchExposure, 'normal')
   assert.equal(Boolean(surface.resolvedToolSurface.tools.apply_patch), true)
   assert.equal(
     surface.resolvedToolSurface.excludedToolsWithReasons.some((row) => row.toolName === 'apply_patch' && row.reason === 'excluded_due_to_reliability_weighted_patch_gating'),

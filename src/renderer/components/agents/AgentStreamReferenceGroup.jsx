@@ -1,5 +1,6 @@
 import React from 'react'
-import ExecutionStatusMark, { ExecutionRowCaret } from '../chat/ExecutionStatusMark.jsx'
+import { ExecutionRowCaret } from '../chat/ExecutionStatusMark.jsx'
+import { ExecutionRowMeta, RUNNING_ROW_TEXT } from '../chat/ExecutionToolRowLabel.jsx'
 
 import useAgentRunStore from '../../store/useAgentRunStore.js'
 import useAppStore from '../../store/useAppStore.js'
@@ -9,7 +10,7 @@ import {
 } from '../../store/agents/agent-stream-references.mjs'
 import { presentationKey } from '../../store/agents/agent-run-normalizers.mjs'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
-import { agentStatusDotClass } from './agent-status-tone.mjs'
+import { isAgentRowMoving } from './agent-row-state.mjs'
 import { localModelWaitLabel } from './local-model-wait-label.mjs'
 import { plainAgentPreview } from './plain-agent-preview.mjs'
 import { agentCutOffLine } from './agent-cutoff-line.mjs'
@@ -17,74 +18,78 @@ import { planStreamReturnFocus } from './agent-stream-return-focus.mjs'
 import useVaultStore from '../../store/useVaultStore.js'
 import { openAgentConversation } from './agent-conversation-placement.mjs'
 import { resolveAgentConversationRoutePresentation } from './agent-conversation-view-model.mjs'
+import { RowHeading } from '../chat/LiveTurnTail.jsx'
 import AgentDelegationNotice from './AgentDelegationNotice.jsx'
-import { selectDelegationNotice } from './agent-delegation-notice.mjs'
+import { delegationNoticeFacts, selectDelegationNotice } from './agent-delegation-notice.mjs'
 import { AGENT_DELEGATION_SETTINGS_TARGET } from '../settings/settings-reveal.mjs'
 
 const EMPTY_REFERENCES = Object.freeze([])
 
-function ReferenceRow({ reference, statusLabel, openLabel, onOpen, buttonRef }) {
+const ATTENTION_STATUSES = new Set(['approval_required', 'waiting', 'paused'])
+
+// One line per agent: its name, then what it is doing while it works and how it ended after that. Its
+// model, effort and words are in its own chat, which the row opens.
+function ReferenceRow({ reference, onOpen, buttonRef }) {
   const { t } = useRendererTranslation(['core'])
   const providers = useVaultStore((state) => state.providers)
   const route = resolveAgentConversationRoutePresentation({ node: reference, providers, t })
-  // Same plain text as the Agents panel row: Markdown marks are flattened, never shown.
-  const summary = React.useMemo(() => agentCutOffLine(reference.cutOffReason, t)
-    || plainAgentPreview(reference.preview || reference.task),
-  [reference.cutOffReason, reference.preview, reference.task, t])
+  const { status } = reference
+  const moving = isAgentRowMoving(reference)
+  const statusLabel = localModelWaitLabel(reference, t) || (status === 'completed'
+    ? t('core:agentStream.done', { defaultValue: 'Done' })
+    : t(`core:agentNavigator.status.${status}`, { defaultValue: status }))
+  const task = React.useMemo(() => plainAgentPreview(reference.task), [reference.task])
+  const preview = React.useMemo(() => plainAgentPreview(reference.preview), [reference.preview])
+  // An agent whose own helper needs an answer says so, though it is itself still running.
+  const attention = ATTENTION_STATUSES.has(status) ? status : moving && reference.attentionStatus === 'approval_required' ? reference.attentionStatus : ''
+  const line = attention && attention !== status
+    ? t(`core:agentNavigator.status.${attention}`, { defaultValue: attention })
+    : moving
+      ? (status === 'running' && task !== reference.label && task) || statusLabel
+      : agentCutOffLine(reference.cutOffReason, t) || (status === 'failed' && preview ? `${statusLabel}: ${preview}` : statusLabel)
+  const rolls = moving && !attention
   return (
     <button
       ref={buttonRef}
       type="button"
       onClick={() => onOpen(reference)}
-      className="group flex min-h-7 w-full flex-col justify-center rounded-sm px-2 py-1 text-left outline-none transition-colors hover:bg-surface-panel/35"
+      className="group flex min-h-7 w-full items-center gap-1.5 rounded-sm px-2 py-0.5 text-left outline-none transition-colors hover:bg-surface-panel/35"
       data-ui="agent-stream-reference"
       data-agent-node={reference.nodeId}
-      aria-label={[reference.label, route?.label, statusLabel].filter(Boolean).join(', ')}
+      data-agent-status={status}
+      title={[preview || task, route?.label].filter(Boolean).join('\n') || undefined}
+      aria-label={[reference.label, route?.label, line, line === statusLabel ? '' : statusLabel].filter(Boolean).join(', ')}
     >
-      {/* The role leads; its route and task sit below it, aligned with the role's first letter. */}
-      <span className="flex w-full min-w-0 items-center gap-2">
+      <span className="chat-typo-exec-row-label flex min-w-0 items-baseline">
+        <span className="max-w-[24rem] shrink-0 truncate font-medium text-text-secondary">{reference.label}</span>
+        <span className="chat-typo-exec-row-meta-sep text-text-tertiary" aria-hidden="true">·</span>
         <span
-          aria-hidden="true"
-          data-agent-status={reference.status}
-          className={agentStatusDotClass(reference.status)}
-        />
-        <span className="chat-typo-exec-row-label min-w-0 flex-1 truncate font-medium text-text-secondary">
-          {reference.label}
+          data-ui="agent-stream-reference-line"
+          className={`min-w-0 truncate ${rolls ? RUNNING_ROW_TEXT : attention ? 'text-warning' : 'text-text-tertiary'}`}
+        >
+          {line}
         </span>
-        <span className="shrink-0 text-[10px] text-text-tertiary opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-          {openLabel}
-        </span>
+        {/* The helpers this agent started, so the turn shows who did the work. */}
+        {reference.descendantAgents > 0 ? (
+          <ExecutionRowMeta data-ui="agent-stream-reference-subagents">
+            {t('core:executionStream.clusters.subagents', {
+              count: reference.descendantAgents,
+              defaultValue: `${reference.descendantAgents} subagent${reference.descendantAgents === 1 ? '' : 's'}`,
+            })}
+          </ExecutionRowMeta>
+        ) : null}
       </span>
-      <span className="chat-typo-exec-row-label block w-full min-w-0 pl-3.5 text-text-tertiary" data-ui="agent-stream-reference-detail">
-        {route ? <span className="block truncate" title={route.label} data-ui="agent-stream-reference-route">{route.label}</span> : null}
-        {/* The status is a word, as in the Agents panel, not only the dot's colour. */}
-        <span className="flex min-w-0 items-baseline gap-1.5">
-          <span data-ui="agent-stream-reference-status" className="shrink-0 font-medium text-text-secondary">{statusLabel}</span>
-          {/* The helpers this agent started, so the turn shows who did the work. */}
-          {reference.descendantAgents > 0 ? (
-            <span data-ui="agent-stream-reference-subagents" className="shrink-0">
-              <span aria-hidden="true">· </span>{t('core:executionStream.clusters.subagents', {
-                count: reference.descendantAgents,
-                defaultValue: `${reference.descendantAgents} subagent${reference.descendantAgents === 1 ? '' : 's'}`,
-              })}
-            </span>
-          ) : null}
-          {summary
-            ? <span className="block min-w-0 flex-1 truncate" title={summary}>{summary}</span>
-            : null}
-        </span>
-      </span>
+      <ExecutionRowCaret />
     </button>
   )
 }
 
 /**
- * Direct children of this turn, shown where the delegation happened. The group collapses on its own
- * once every child has settled, but an explicit choice is never overridden by later updates.
+ * Direct children of this turn, shown where the delegation happened. One agent is its own row; several
+ * share a line that names them and collapses once they all settled, unless the user chose otherwise.
  */
 export default function AgentStreamReferenceGroup({ item }) {
   const { t } = useRendererTranslation(['core'])
-  const providers = useVaultStore((state) => state.providers)
   const references = Array.isArray(item?.references) ? item.references : EMPTY_REFERENCES
   const settled = allReferencesTerminal(references)
   const attention = highestAttentionStatus(references)
@@ -96,7 +101,10 @@ export default function AgentStreamReferenceGroup({ item }) {
     runId ? state.presentationByScope[presentationKey(activeThreadId, runId)] || null : null
   ))
   const runsById = useAgentRunStore((state) => state.runsById)
-  const notice = React.useMemo(() => (settled ? null : selectDelegationNotice(runsById, runId)), [runsById, runId, settled])
+  const notice = React.useMemo(() => {
+    const grant = settled ? null : selectDelegationNotice(runsById, runId)
+    return grant && delegationNoticeFacts(grant)?.limited ? grant : null
+  }, [runsById, runId, settled])
   const preference = presentation?.streamGroupCollapsePreference
   const hasUserPreference = Boolean(
     groupId
@@ -104,7 +112,8 @@ export default function AgentStreamReferenceGroup({ item }) {
     && typeof preference === 'object'
     && Object.prototype.hasOwnProperty.call(preference, groupId),
   )
-  const collapsed = hasUserPreference ? preference[groupId] === true : settled
+  const several = references.length > 1
+  const collapsed = several && (hasUserPreference ? preference[groupId] === true : settled)
   const refButtons = React.useRef(new Map())
 
   const handleOpen = React.useCallback((reference) => {
@@ -161,31 +170,30 @@ export default function AgentStreamReferenceGroup({ item }) {
     count: references.length,
     defaultValue: 'Agents · {{count}}',
   })
-  const openLabel = t('core:agentStream.open', { defaultValue: 'Open' })
-  const routeLabel = [...new Set(references.map((reference) => (
-    resolveAgentConversationRoutePresentation({ node: reference, providers, t })?.label
-  )).filter(Boolean))].join('; ')
-  // Closed, the group still says who it holds, then on which route.
-  const nameLabel = references.map((reference) => reference.label).filter(Boolean).join(', ')
   // Closed, it also keeps the helpers they started, as each row does open.
   const descendantTotal = references.reduce((total, reference) => total + (Number(reference.descendantAgents) > 0 ? Math.trunc(reference.descendantAgents) : 0), 0)
-  // The same outcome mark as the other step groups once every agent settled; a cut-off
-  // or waiting agent already says so in words.
-  const statusMark = !settled ? ''
-    : references.some((reference) => reference.status === 'failed') ? '×'
-      : references.some((reference) => reference.status === 'cancelled') ? '–'
-        : attention ? '' : '✓'
+  // Closed, a settled group says in words what did not go well; a cut-off or waiting agent has its own.
+  const outcome = attention || (settled
+    ? ['failed', 'cancelled'].find((status) => references.some((reference) => reference.status === status)) || ''
+    : '')
+  const statusName = (status) => t(`core:agentNavigator.status.${status}`, { defaultValue: status })
+  // Closed, the group still says who it holds, and which of them ended that way when not all did.
+  const named = references.filter((reference) => reference.label)
+  const mixed = Boolean(outcome) && new Set(named.map((reference) => reference.status === outcome)).size > 1
+  const nameLabel = named.map((reference) => (
+    mixed && reference.status === outcome ? `${reference.label} (${statusName(outcome)})` : reference.label
+  )).join(', ')
 
   return (
     <div data-ui="agent-stream-group" data-collapsed={collapsed ? 'true' : 'false'}>
-      <button
+      {several ? <RowHeading><button
         type="button"
         className="group flex min-h-7 w-full items-center rounded-sm px-2 py-0.5 text-left outline-none transition-colors hover:bg-surface-panel/35"
         aria-expanded={!collapsed}
         aria-controls={panelId}
         onClick={() => persistCollapsed(!collapsed)}
       >
-        <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
           <span className="chat-typo-exec-row-label chat-typo-exec-row-verb min-w-0 truncate text-text-tertiary">
             {title}
             {' '}
@@ -202,26 +210,18 @@ export default function AgentStreamReferenceGroup({ item }) {
               </span>
             ) : null}
             {' '}
-            {collapsed && routeLabel ? (
-              <span className="ml-1 text-text-subtle" title={routeLabel} data-ui="agent-stream-group-route">{routeLabel}</span>
-            ) : null}
-            {' '}
-            {collapsed && attention ? (
-              <span className="ml-1 text-warning">
-                {t(`core:agentNavigator.status.${attention}`, { defaultValue: attention })}
+            {collapsed && outcome && !mixed ? (
+              <span className={`ml-1 ${attention ? 'text-warning' : 'text-text-secondary'}`} data-ui="agent-stream-group-outcome">
+                {statusName(outcome)}
               </span>
             ) : null}
           </span>
-          {/* Same caret as the other expandable rows in the turn: right while closed, down while open, on hover. */}
-          <span className="flex shrink-0 items-center gap-1">
-            <ExecutionRowCaret open={!collapsed} className="text-text-tertiary opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
-            <ExecutionStatusMark mark={statusMark} aria-hidden="true" data-ui="agent-stream-group-mark" />
-          </span>
+          <ExecutionRowCaret open={!collapsed} />
         </span>
-      </button>
+      </button></RowHeading> : null}
       <div
         id={panelId}
-        className={collapsed ? 'hidden' : 'space-y-0.5 pb-1'}
+        className={collapsed ? 'hidden' : several ? 'ml-3 border-l border-divider pl-1' : undefined}
         hidden={collapsed}
       >
         {notice ? (
@@ -230,21 +230,18 @@ export default function AgentStreamReferenceGroup({ item }) {
               onChange={() => useAppStore.getState().openSettingsTarget(AGENT_DELEGATION_SETTINGS_TARGET)} />
           </div>
         ) : null}
-        {references.map((reference) => (
-          <ReferenceRow
+        {references.map((reference) => {
+          const row = <ReferenceRow
             key={reference.key}
             reference={reference}
-            statusLabel={localModelWaitLabel(reference, t) || t(`core:agentNavigator.status.${reference.status}`, {
-              defaultValue: reference.status,
-            })}
-            openLabel={openLabel}
             onOpen={handleOpen}
             buttonRef={(node) => {
               if (node) refButtons.current.set(reference.nodeId, node)
               else refButtons.current.delete(reference.nodeId)
             }}
           />
-        ))}
+          return several ? row : <RowHeading key={reference.key}>{row}</RowHeading>
+        })}
       </div>
     </div>
   )

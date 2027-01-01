@@ -1,5 +1,6 @@
 {
   "slashCommands": {
+    "skills": "[Šķïľľš ~~]",
     "descriptions": {
       "compact": "[Šüṁṁàřïžë ŧħïš çõñṽëřšàŧïõñ. ~~~]",
       "agent": "[Ğïṽë à ŧàšķ ŧõ õñë šàṽëď àğëñŧ. ~~~]",
@@ -1273,10 +1274,19 @@
     "outputStopped": "[Šŧõþþëď ƀëƒõřë ïŧ ƒïñïšħëď. Ïŧš õüŧþüŧ ŵàšñ’ŧ ķëþŧ. ~~~~~]"
   },
   "chat": {
+    "quote": {
+      "button": "[Ǫüõŧë ~~]",
+      "placeholder": "[Àďď à ñõŧë (õþŧïõñàľ) ~~]",
+      "add": "[Àďď ʠüõŧë ~~]",
+      "waiting": "[{count, plural, one {# quote} other {# quotes}} ~~]"
+    },
     "planDirection": {
       "open": "[Õþëñ þľàñ ~~]",
       "questionNavigation": "[Þľàñ ďïřëçŧïõñ ʠüëšŧïõñš ~~]",
       "goToQuestion": "[Ğõ ŧõ ʠüëšŧïõñ {{count}} ~~]",
+      "position": "[{{current}} õƒ {{total}} ~~]",
+      "writeOwn": "[Ŵřïŧë ṁÿ õŵñ àñšŵëř ~~]",
+      "useListed": "[Üšë à ľïšŧëď àñšŵëř ~~]",
       "continue": "[Çõñŧïñüë ~~]",
       "changeAnswer": "[Çħàñğë àñšŵëř ~~]",
       "customPlaceholder": "[Õř ďëšçřïƀë àñõŧħëř ďïřëçŧïõñ ~~~]",
@@ -1348,6 +1358,7 @@
       "chips": {
         "listLabel": "[Àďďëď ŧõ ÿõüř ṁëššàğë ~~]",
         "lines": "[{count, plural, one {# line} other {# lines}} ~~]",
+        "more": "[{count, plural, one {# more} other {# more}} ~~]",
         "open": "[Õþëñ {{name}} ~~]",
         "remove": "[Řëṁõṽë {{name}} ~~]"
       }
@@ -1391,10 +1402,8 @@
         "on": "[Õñ ~~]",
         "off": "[Õƒƒ ~~]",
         "ultra": "[Üľŧřà ~~]",
-        "buttonTitle": "[Řëàšõñïñğ ëƒƒõřŧ: {{value}}. Çõñŧřõľš ħõŵ ṁüçħ řëàšõñïñğ ŧħë ṁõďëľ àþþľïëš. ~~~~~~]",
         "buttonAriaLabel": "[Řëàšõñïñğ ëƒƒõřŧ: {{value}} ~~]",
         "optionsAriaLabel": "[Řëàšõñïñğ ëƒƒõřŧ õþŧïõñš ~~]",
-        "chipLabel": "[Ëƒƒõřŧ ~~]",
         "chipDefault": "[Ďëƒàüľŧ ~~]"
       },
       "processingMode": {
@@ -1525,7 +1534,6 @@
         "compactionDelta": "[Çõṁþàçŧïõñ ďëľŧà ~~]"
       },
       "tooltipEstimatedLimit": "[Ëšŧïṁàŧëď ŵïñďõŵ; ŧħë þřõṽïďëř ṁàÿ řëþõřŧ à ďïƒƒëřëñŧ ëƒƒëçŧïṽë ľïṁïŧ. ~~~~~~]",
-      "tooltipPercent": "[{{usedPercent}}% üšëď ({{remainingPercent}}% ľëƒŧ) ~~]",
       "tooltipTitle": "[Çõñŧëẋŧ ŵïñďõŵ ~~]",
       "tooltipTitleCompaction": "[Üñŧïľ çõṁþàçŧïõñ ~~]",
       "tooltipTokensUsed": "[{{used}} / {{modelLimit}} ŧõķëñš üšëď ~~]",
@@ -1797,15 +1805,13 @@
     },
     "writeConflict": {
       "resolved": "[Řëšõľṽëď {{path}} ~~]",
-      "conflictBadge": "[çõñƒľïçŧ ~~]",
-      "showDebugInfo": "[Šħõŵ ďëƀüğ ïñƒõ ~~]",
-      "hideDebugInfo": "[Ħïďë ďëƀüğ ïñƒõ ~~]",
+      "conflictBadge": "[Çõñƒľïçŧïñğ ëďïŧš ~~]",
       "hideDetails": "[Ħïďë ďëŧàïľš ~~]",
-      "viewChanges": "[Ṽïëŵ ŵħàŧ çħàñğëď ~~]",
+      "viewChanges": "[Ṽïëŵ çħàñğëš ~~]",
       "loading": "[Ľõàďïñğ... ~~]",
       "loadingPreviews": "[Ľõàďïñğ þřëṽïëŵš... ~~]",
       "previewUnavailable": "[Þřëṽïëŵ üñàṽàïľàƀľë. ~~]",
-      "aiMerge": "[ÀÏ Ṁëřğë ~~]",
+      "aiMerge": "[Þřëṽïëŵ ÀÏ ṁëřğë ~~]",
       "dismiss": "[Ďïšṁïšš ~~]",
       "confirm": "[Çõñƒïřṁ ~~]",
       "noModelSelected": "[Ñõ ṁõďëľ šëľëçŧëď ~~]",
@@ -1906,11 +1912,7 @@
       "localProviderHelp": "[Šŧàřŧ {{name}} àñď ëñàƀľë ïŧš ľõçàľ šëřṽëř. Çõñƒïğüřë ïŧš àďďřëšš ïñ Šëŧŧïñğš → Þřõṽïďëřš. ~~~~~~~]",
       "localProviderSettings": "[Šëŧ üþ {{name}} ~~]",
       "notRunning": "[Ñõŧ řüññïñğ ~~]",
-      "noModelsLoaded": "[Ñõ ṁõďëľš ľõàďëď ~~]",
-      "contextTokens": "[Çõñŧëẋŧ: {{formattedCount}} ŧõķëñš ~~]",
-      "catalogRates": "[Çàŧàľõğ ƀàšë ÜŠĎ / 1Ṁ ŧõķëñš: {{input}} ïñþüŧ, {{output}} õüŧþüŧ ~~~~]",
-      "ratesUnknown": "[Þřïçë üñàṽàïľàƀľë ~~]",
-      "planIncluded": "[Ïñçľüďëď ïñ þľàñ ~~]"
+      "noModelsLoaded": "[Ñõ ṁõďëľš ľõàďëď ~~]"
     },
     "compliance": {
       "modelSwitch": "[Çõṁþľïàñçë řëṁïñďëř: ṁõďëľ šŵïŧçħëď ƒřõṁ {{from}} ŧõ {{to}}. Řëṽïëŵ þřõṽïďëř/ṁõďëľ üšàğë ŧëřṁš ƒõř ŧħïš ŧħřëàď çõñŧëẋŧ. ~~~~~~~~~]",
@@ -1928,7 +1930,6 @@
       "openrouterNoTextOutput": "[Ďõëš ñõŧ řëŧüřñ þľàïñ ŧëẋŧ řëþľïëš, šõ ïŧ çàññõŧ řüñ çħàŧ ŧüřñš. ~~~~~~]"
     },
     "turnMessages": {
-      "sentDuringTurn": "[Ÿõü, ďüřïñğ ŧħïš ŧüřñ ~~]",
       "queueFull": "[Ŧħë ʠüëüë ħõľďš {{count}} ṁëššàğëš. Řëṁõṽë õñë õř ŵàïŧ ƒõř ŧħë ŧüřñ ŧõ ëñď. ~~~~~~]",
       "tooLongForTurn": "[Ṁëššàğëš àďďëď ŧõ à řüññïñğ ŧüřñ ħõľď üþ ŧõ {{count}} çħàřàçŧëřš. Ŧħïš õñë ïš ʠüëüëď àñď šŧàřŧš ïŧš õŵñ ŧüřñ. ~~~~~~~~~]",
       "tooLongItem": "[Õṽëř {{count}} çħàřàçŧëřš: šŧàřŧš ïŧš õŵñ ŧüřñ ~~~]",
@@ -1961,6 +1962,7 @@
       "helperWakeFailed": "[Àğëñŧš ƒïñïšħëď. Ŧħëïř řëšüľŧš àřë ŵàïŧïñğ ƀëçàüšë ŧħë ľàšŧ ŧüřñ ƒàïľëď. ~~~~~~]",
       "helperWakeStopped": "[Àğëñŧš ëñďëď. Ŧħëïř řëšüľŧš àřë ŵàïŧïñğ ƀëçàüšë ÿõü šŧõþþëď ŧħë ŧüřñ. ~~~~~~]",
       "helperWakeLimit": "[Àğëñŧš ƒïñïšħëď. ADDOM þàüšëď àƒŧëř ŧħřëë àüŧõṁàŧïç ŧüřñš. ~~~~~]",
+      "helperWakeRestored": "[Àğëñŧš ƒïñïšħëď ƀëƒõřë ADDOM çľõšëď. Ŧħëïř řëšüľŧš àřë ŵàïŧïñğ. ~~~~~~]",
       "wakeUseResult": "[{count, plural, one {Use the result} other {Use the results}} ~~]",
       "commandWakeFailedNamed": "[{{command}} ƒïñïšħëď, ƀüŧ ŧħë ľàšŧ ŧüřñ ƒàïľëď. ~~~]",
       "commandWakeStoppedNamed": "[{{command}} ƒïñïšħëď àƒŧëř ÿõü šŧõþþëď ŧħë ŧüřñ. ~~~]",
@@ -2059,7 +2061,9 @@
       "alwaysAllowCommandTitle": "[Řüñ ŧħïš ëẋàçŧ çõṁṁàñď ïñ ŧħïš þřõĵëçŧ ŵïŧħõüŧ àšķïñğ àğàïñ. Řëṁõṽë ïŧ àñÿ ŧïṁë ïñ Šëŧŧïñğš > Šàƒëŧÿ. ~~~~~~~~~]",
       "allowRestOfTurnTitle": "[Řüñ ƒüřŧħëř þřõĵëçŧ çõṁṁàñďš ïñ ŧħïš ŧüřñ ŵïŧħõüŧ àšķïñğ. Ñëŧŵõřķ üšë, ïñšŧàľľš àñď àñÿŧħïñğ õüŧšïďë ŧħë þřõĵëçŧ šŧïľľ àšķ. ~~~~~~~~~~~]",
       "allowBrowserRestOfTurnTitle": "[Àľľõŵ õřďïñàřÿ ƀřõŵšëř àçŧïõñš õñ ŧħë šàṁë õřïğïñ ƒõř ŧħïš ŧüřñ. Üþľõàďš, ĴàṽàŠçřïþŧ àñď řëçõřďïñğš šŧïľľ àšķ. ~~~~~~~~~~]",
+      "allowPageScriptsRestOfTurnTitle": "[Řüñ ƒüřŧħëř šçřïþŧš õñ ŧħïš àďďřëšš ïñ ŧħïš ŧüřñ ŵïŧħõüŧ àšķïñğ. Õŧħëř šïŧëš šŧïľľ àšķ. ~~~~~~~~]",
       "allowFetchRestOfTurnTitle": "[Ƒëŧçħ õŧħëř þàğëš ƒřõṁ ŧħïš šïŧë ïñ ŧħïš ŧüřñ ŵïŧħõüŧ àšķïñğ. Õŧħëř šïŧëš šŧïľľ àšķ. ~~~~~~~]",
+      "allowImagesRestOfTurnTitle": "[Ğëñëřàŧë ṁõřë ïṁàğëš ïñ ŧħïš ŧüřñ ŵïŧħõüŧ àšķïñğ. ~~~~~]",
       "confirmOnceTitle": "[Àľľõŵ ŧħïš õñë àçŧïõñ. Ŧħë ñëẋŧ õñë àšķš àğàïñ. ~~~~]"
     },
     "review": {
@@ -2136,6 +2140,7 @@
       "gitCommit": "[Çõṁṁïŧ çħàñğëš ~~]",
       "gitRestoreFile": "[Řëšŧõřë ƒïľë ƒřõṁ Ğïŧ ~~]",
       "fetchPage": "[Ƒëŧçħ ŵëƀ þàğë ~~]",
+      "generateImage": "[Ğëñëřàŧë ïṁàğë ~~]",
       "webSearch": "[Šëàřçħ ŧħë ŵëƀ ~~]",
       "listBackgroundJobs": "[Ľïšŧ ƀàçķğřõüñď ĵõƀš ~~]",
       "stopBackgroundJob": "[Šŧõþ ƀàçķğřõüñď ĵõƀ ~~]",
@@ -2157,6 +2162,7 @@
       "scopeCommitAll": "[Šŧàğëš àľľ çħàñğëš, ŧħëñ çõṁṁïŧš. ~~~]",
       "scopeCommitPaths": "[Šŧàğëš àñď çõṁṁïŧš: {{paths}} ~~]",
       "scopeCommitStaged": "[Çõṁṁïŧš ŧħë çħàñğëš àľřëàďÿ šŧàğëď. ~~~]",
+      "scopeImageBilling": "[Šëñŧ ŧõ OpenAI àñď ƀïľľëď ŧõ ÿõüř OpenAI API ķëÿ. ~~~~~]",
       "warningExplicitHost": "[Řüñš ŵïŧħ ƒüľľ àççëšš ŧõ ÿõüř çõṁþüŧëř, ñõŧ ĵüšŧ ŧħë þřõĵëçŧ. ~~~~~~]",
       "warningExplicitWsl": "[ŴŠĽ çàñ řëàçħ ŧħë ƒïľëš õñ ÿõüř çõṁþüŧëř, šõ ïŧ ďõëšñ'ŧ ïšõľàŧë ŧħïš ïñšŧàľľ. Àľľõŵ õñľÿ ïƒ ŧħàŧ'š ƒïñë. ~~~~~~~~~]",
       "warningPrivateNetwork": "[Ŧħïš þàğë ïš õñ ŧħïš çõṁþüŧëř õř ÿõüř ľõçàľ ñëŧŵõřķ. ~~~~~]",
@@ -2388,6 +2394,9 @@
         },
         "shortcuts": {
           "title": "[Ķëÿƀõàřď Šħõřŧçüŧš ~~]"
+        },
+        "automations": {
+          "title": "[Ğõ ŧõ Àüŧõṁàŧïõñš ~~]"
         }
       },
       "chat": {
@@ -2539,6 +2548,8 @@
     }
   },
   "executionStream": {
+    "workedFor": "[Ŵõřķëď ƒõř {{time}} ~~]",
+    "morePictures": "[{count, plural, one {# more picture} other {# more pictures}} ~~]",
     "evidence": {
       "command": "[Çõṁṁàñď ~~]",
       "path": "[Þàŧħ ~~]",
@@ -2573,10 +2584,8 @@
       "completed": "[Çõṁþľëŧëď ~~]",
       "working": "[Ŵõřķïñğ… ~~]",
       "waitingForYou": "[Ŵàïŧïñğ ƒõř ÿõü ~~]",
-      "noActions": "[Ñõ àçŧïõñš ŵëřë řüñ ~~]",
       "outputLimitReached": "[Õüŧþüŧ ľïṁïŧ řëàçħëď ~~]",
-      "loadingModel": "[Ľõàďïñğ ŧħë ṁõďëľ… ~~]",
-      "readingConversation": "[Řëàďïñğ ŧħë çõñṽëřšàŧïõñ… ~~~]"
+      "starting": "[Šŧàřŧïñğ… ~~]"
     },
     "showEarlier": "[Šħõŵ ëàřľïëř ëṽëñŧš ({{total}}) ~~]",
     "thought": {
@@ -2584,9 +2593,6 @@
       "show": "[Šħõŵ řëàšõñïñğ ~~]",
       "hide": "[Ħïďë řëàšõñïñğ ~~]",
       "thinking": "[Ŧħïñķïñğ… ~~]"
-    },
-    "transport": {
-      "startingTurn": "[Šŧàřŧïñğ ŧüřñ ~~]"
     },
     "compaction": {
       "running": "[Çõṁþàçŧïñğ çõñŧëẋŧ ~~]",
@@ -2694,6 +2700,7 @@
       "terminalResizeNamed": "[Řëšïžëď {{terminalLabel}} ~~]",
       "terminalSignal": "[Ŧëřṁïñàľ šëššïõñ šïğñàľëď ~~~]",
       "terminalSignalNamed": "[Šïğñàľëď {{terminalLabel}} ~~]",
+      "backgroundStart": "[Šŧàřŧëď ~~]",
       "backgroundStop": "[Šŧõþþëď ƀàçķğřõüñď çõṁṁàñď ~~~]",
       "terminalClose": "[Çľõšëď ŧëřṁïñàľ ~~]",
       "terminalCloseNamed": "[Çľõšëď {{terminalLabel}} ~~]"
@@ -2845,6 +2852,21 @@
           "completed": "[Ľõõķëď üþ ŧõõľš ~~]",
           "failed": "[Ŧõõľ ľõõķüþ ƒàïľëď ~~]"
         },
+        "guide_read": {
+          "active": "[Řëàďïñğ à ďëšïğñ ğüïďë ~~]",
+          "completed": "[Řëàď à ďëšïğñ ğüïďë ~~]",
+          "failed": "[Ƒàïľëď ŧõ řëàď ŧħë ďëšïğñ ğüïďë ~~~]"
+        },
+        "command_check": {
+          "active": "[Çħëçķïñğ ƀàçķğřõüñď çõṁṁàñďš ~~~]",
+          "completed": "[Çħëçķëď ƀàçķğřõüñď çõṁṁàñďš ~~~]",
+          "failed": "[Ƒàïľëď ŧõ çħëçķ ƀàçķğřõüñď çõṁṁàñďš ~~~]"
+        },
+        "saved_output_read": {
+          "active": "[Řëàďïñğ šàṽëď õüŧþüŧ ~~]",
+          "completed": "[Řëàď šàṽëď õüŧþüŧ ~~]",
+          "failed": "[Ƒàïľëď ŧõ řëàď šàṽëď õüŧþüŧ ~~~]"
+        },
         "plan": {
           "active": "[Üþďàŧïñğ þľàñ ~~]",
           "completed": "[Üþďàŧëď þľàñ ~~]",
@@ -2854,6 +2876,11 @@
           "active": "[Řëàďïñğ þľàñ ~~]",
           "completed": "[Řëàď þľàñ ~~]",
           "failed": "[Ƒàïľëď ŧõ řëàď þľàñ ~~]"
+        },
+        "question": {
+          "active": "[Àšķïñğ ƒõř ÿõüř ïñþüŧ ~~]",
+          "completed": "[Àšķëď ƒõř ÿõüř ïñþüŧ ~~]",
+          "failed": "[Çõüľď ñõŧ àšķ ƒõř ÿõüř ïñþüŧ ~~~]"
         },
         "task_list": {
           "active": "[Üþďàŧïñğ ŧàšķ ľïšŧ ~~]",
@@ -2884,6 +2911,16 @@
           "active": "[Řüññïñğ ŧõõľ ~~]",
           "completed": "[Řàñ ŧõõľ ~~]",
           "failed": "[Ŧõõľ ƒàïľëď ~~]"
+        },
+        "automation_read": {
+          "active": "[Çħëçķïñğ àüŧõṁàŧïõñš ~~]",
+          "completed": "[Çħëçķëď àüŧõṁàŧïõñš ~~]",
+          "failed": "[Çõüľď ñõŧ çħëçķ àüŧõṁàŧïõñš ~~~]"
+        },
+        "automation_change": {
+          "active": "[Üþďàŧïñğ àñ àüŧõṁàŧïõñ ~~]",
+          "completed": "[Üþďàŧëď àñ àüŧõṁàŧïõñ ~~]",
+          "failed": "[Àüŧõṁàŧïõñ ŵàš ñõŧ üþďàŧëď ~~~]"
         }
       },
       "fallbacks": {
@@ -2947,6 +2984,21 @@
           "completed": "[Ľõõķëď üþ ŧõõľš ~~]",
           "failed": "[Ŧõõľ ľõõķüþ ƒàïľëď ~~]"
         },
+        "guide_read": {
+          "active": "[Řëàďïñğ à ďëšïğñ ğüïďë ~~]",
+          "completed": "[Řëàď à ďëšïğñ ğüïďë ~~]",
+          "failed": "[Ƒàïľëď ŧõ řëàď ŧħë ďëšïğñ ğüïďë ~~~]"
+        },
+        "command_check": {
+          "active": "[Çħëçķïñğ ƀàçķğřõüñď çõṁṁàñďš ~~~]",
+          "completed": "[Çħëçķëď ƀàçķğřõüñď çõṁṁàñďš ~~~]",
+          "failed": "[Ƒàïľëď ŧõ çħëçķ ƀàçķğřõüñď çõṁṁàñďš ~~~]"
+        },
+        "saved_output_read": {
+          "active": "[Řëàďïñğ šàṽëď õüŧþüŧ ~~]",
+          "completed": "[Řëàď šàṽëď õüŧþüŧ ~~]",
+          "failed": "[Ƒàïľëď ŧõ řëàď šàṽëď õüŧþüŧ ~~~]"
+        },
         "plan": {
           "active": "[Üþďàŧïñğ þľàñ ~~]",
           "completed": "[Üþďàŧëď þľàñ ~~]",
@@ -2956,6 +3008,11 @@
           "active": "[Řëàďïñğ þľàñ ~~]",
           "completed": "[Řëàď þľàñ ~~]",
           "failed": "[Ƒàïľëď ŧõ řëàď þľàñ ~~]"
+        },
+        "question": {
+          "active": "[Àšķïñğ ƒõř ÿõüř ïñþüŧ ~~]",
+          "completed": "[Àšķëď ƒõř ÿõüř ïñþüŧ ~~]",
+          "failed": "[Çõüľď ñõŧ àšķ ƒõř ÿõüř ïñþüŧ ~~~]"
         },
         "task_list": {
           "active": "[Üþďàŧïñğ ŧàšķ ľïšŧ ~~]",
@@ -2986,6 +3043,16 @@
           "active": "[Řüññïñğ ŧõõľ ~~]",
           "completed": "[Řàñ ŧõõľ ~~]",
           "failed": "[Ŧõõľ ƒàïľëď ~~]"
+        },
+        "automation_read": {
+          "active": "[Çħëçķïñğ àüŧõṁàŧïõñš ~~]",
+          "completed": "[Çħëçķëď àüŧõṁàŧïõñš ~~]",
+          "failed": "[Çõüľď ñõŧ çħëçķ àüŧõṁàŧïõñš ~~~]"
+        },
+        "automation_change": {
+          "active": "[Üþďàŧïñğ àñ àüŧõṁàŧïõñ ~~]",
+          "completed": "[Üþďàŧëď àñ àüŧõṁàŧïõñ ~~]",
+          "failed": "[Àüŧõṁàŧïõñ ŵàš ñõŧ üþďàŧëď ~~~]"
         }
       },
       "stopped": {
@@ -3037,6 +3104,18 @@
           "cancelled": "[Ŧõõľ ľõõķüþ çàñçëľľëď ~~]",
           "interrupted": "[Ŧõõľ ľõõķüþ ïñŧëřřüþŧëď ~~]"
         },
+        "guide_read": {
+          "cancelled": "[Ďëšïğñ ğüïďë řëàď çàñçëľľëď ~~~]",
+          "interrupted": "[Ďëšïğñ ğüïďë řëàď ïñŧëřřüþŧëď ~~~]"
+        },
+        "command_check": {
+          "cancelled": "[ßàçķğřõüñď çõṁṁàñď çħëçķ çàñçëľľëď ~~~]",
+          "interrupted": "[ßàçķğřõüñď çõṁṁàñď çħëçķ ïñŧëřřüþŧëď ~~~]"
+        },
+        "saved_output_read": {
+          "cancelled": "[Šàṽëď õüŧþüŧ řëàď çàñçëľľëď ~~~]",
+          "interrupted": "[Šàṽëď õüŧþüŧ řëàď ïñŧëřřüþŧëď ~~~]"
+        },
         "plan": {
           "cancelled": "[Þľàñ üþďàŧë çàñçëľľëď ~~]",
           "interrupted": "[Þľàñ üþďàŧë ïñŧëřřüþŧëď ~~]"
@@ -3044,6 +3123,10 @@
         "plan_read": {
           "cancelled": "[Þľàñ řëàď çàñçëľľëď ~~]",
           "interrupted": "[Þľàñ řëàď ïñŧëřřüþŧëď ~~]"
+        },
+        "question": {
+          "cancelled": "[Ǫüëšŧïõñ çàñçëľľëď ~~]",
+          "interrupted": "[Ǫüëšŧïõñ ïñŧëřřüþŧëď ~~]"
         },
         "task_list": {
           "cancelled": "[Ŧàšķ ľïšŧ üþďàŧë çàñçëľľëď ~~~]",
@@ -3100,6 +3183,14 @@
         "tool": {
           "cancelled": "[Ŧõõľ çàñçëľľëď ~~]",
           "interrupted": "[Ŧõõľ ïñŧëřřüþŧëď ~~]"
+        },
+        "automation_read": {
+          "cancelled": "[Àüŧõṁàŧïõñ çħëçķ çàñçëľľëď ~~~]",
+          "interrupted": "[Àüŧõṁàŧïõñ çħëçķ ïñŧëřřüþŧëď ~~~]"
+        },
+        "automation_change": {
+          "cancelled": "[Àüŧõṁàŧïõñ üþďàŧë çàñçëľľëď ~~~]",
+          "interrupted": "[Àüŧõṁàŧïõñ üþďàŧë ïñŧëřřüþŧëď ~~~]"
         }
       },
       "agentsNotStarted": "[Àğëñŧš ñõŧ šŧàřŧëď ~~]",
@@ -3334,20 +3425,27 @@
     "clusters": {
       "command": "[{count, plural, one {Ran a command} other {Ran # commands}} ~~]",
       "file_read": "[{count, plural, one {Read # file} other {Read # files}} ~~]",
+      "file_read_more": "[{count, plural, one {Read # more file} other {Read # more files}} ~~]",
       "file_outline": "[{count, plural, one {Outlined # file} other {Outlined # files}} ~~]",
       "file_list": "[{count, plural, one {Listed a folder} other {Listed # folders}} ~~]",
       "folder_create": "[{count, plural, one {Created a folder} other {Created # folders}} ~~]",
       "file_show": "[{count, plural, one {Showed # file} other {Showed # files}} ~~]",
       "image_generate": "[{count, plural, one {Generated an image} other {Generated # images}} ~~]",
       "file_write": "[{count, plural, one {Wrote # file} other {Wrote # files}} ~~]",
+      "file_write_more": "[{count, plural, one {Wrote # more file} other {Wrote # more files}} ~~]",
       "file_edit": "[{count, plural, one {Edited # file} other {Edited # files}} ~~]",
+      "file_edit_more": "[{count, plural, one {Edited # more file} other {Edited # more files}} ~~]",
       "file_delete": "[{count, plural, one {Deleted # file} other {Deleted # files}} ~~]",
       "search": "[{count, plural, one {Ran a search} other {Ran # searches}} ~~]",
       "conversation_search": "[{count, plural, one {Searched earlier conversation} other {Searched earlier conversation # times}} ~~]",
       "conversation_read": "[{count, plural, one {Reopened an earlier source} other {Reopened # earlier sources}} ~~]",
       "tool_lookup": "[{count, plural, one {Looked up tools} other {Looked up tools # times}} ~~]",
+      "guide_read": "[{count, plural, one {Read a design guide} other {Read # design guides}} ~~]",
+      "command_check": "[{count, plural, one {Checked background commands} other {Checked background commands # times}} ~~]",
+      "saved_output_read": "[{count, plural, one {Read saved output} other {Read saved output # times}} ~~]",
       "plan": "[Üþďàŧëď þľàñ ~~]",
       "plan_read": "[{count, plural, one {Read plan} other {Read plan # times}} ~~]",
+      "question": "[Àšķëď ƒõř ÿõüř ïñþüŧ ~~]",
       "task_list": "[Üþďàŧëď ŧàšķ ľïšŧ ~~]",
       "web_search": "[{count, plural, one {Searched the web} other {Searched the web # times}} ~~]",
       "web": "[{count, plural, one {Fetched a page} other {Fetched # pages}} ~~]",
@@ -3377,7 +3475,9 @@
       "agentFailed": "[{count, plural, one {# agent failed} other {# agents failed}} ~~]",
       "commandFailed": "[{count, plural, one {# command failed} other {# commands failed}} ~~]",
       "pagesFailed": "[{count, plural, one {# page not opened} other {# pages not opened}} ~~]",
-      "subagents": "[{count, plural, one {# subagent} other {# subagents}} ~~]"
+      "subagents": "[{count, plural, one {# subagent} other {# subagents}} ~~]",
+      "automation_read": "[{count, plural, one {Checked automations} other {Checked automations # times}} ~~]",
+      "automation_change": "[{count, plural, one {Updated an automation} other {Updated automations # times}} ~~]"
     },
     "actions": {
       "continue": "[Çõñŧïñüë ïñ çõṁþõšëř ~~]",
@@ -3385,6 +3485,206 @@
       "continueWithAgents": "[Çõñŧïñüë ŧħë ïñŧëřřüþŧëď ŵõřķ. Üšë ŧħë šàṽëď àğëñŧ šüṁṁàřïëš ƀëľõŵ. Ƒïñïšħ üñƒïñïšħëď ŧàšķš; řëþëàŧ çõṁþľëŧëď ŧàšķš õñľÿ ïƒ ŧħëïř ïñþüŧš çħàñğëď õř ṽëřïƒïçàŧïõñ ïš ñëëďëď. Šüṁṁàřïëš ṁàÿ ƀë šħõřŧëñëď; ïñšþëçŧ ŧħë šàṽëď àğëñŧ çõñṽëřšàŧïõñ ƒõř ďëŧàïľš. ~~~~~~~~~~~~~~~~~~~~~]",
       "agentSummariesUnavailable": "[Šàṽëď àğëñŧ šüṁṁàřïëš çõüľď ñõŧ ƀë ľõàďëď. Çħëçķ çõṁþľëŧëď àğëñŧ çõñṽëřšàŧïõñš ƀëƒõřë řëþëàŧïñğ ŧħëïř ŧàšķš. ~~~~~~~~~]"
     }
+  },
+  "automations": {
+    "title": "[Àüŧõṁàŧïõñš ~~]",
+    "newTitle": "[Ñëŵ àüŧõṁàŧïõñ ~~]",
+    "editTitle": "[Ëďïŧ àüŧõṁàŧïõñ ~~]",
+    "loading": "[Ľõàďïñğ àüŧõṁàŧïõñš… ~~]",
+    "empty": {
+      "action": "[Çřëàŧë ŵïŧħ ADDOM ~~]",
+      "draft": "[Ħëľþ ṁë šëŧ üþ àñ àüŧõṁàŧïõñ ƒõř ŧħïš þřõĵëçŧ. Ï ŵàñŧ ŧõ ~~~~~]",
+      "scheduled": "[Ñõŧħïñğ šçħëďüľëď ÿëŧ. Šŧàřŧ ƒřõṁ à ŧëṁþľàŧë, õř ṁàķë ÿõüř õŵñ. ~~~~~~]"
+    },
+    "actions": {
+      "edit": "[Ëďïŧ ~~]",
+      "pause": "[Þàüšë ~~]",
+      "resume": "[Řëšüṁë ~~]",
+      "runNow": "[Řüñ ñõŵ ~~]",
+      "stop": "[Šŧõþ ~~]",
+      "openChat": "[Õþëñ çħàŧ ~~]",
+      "showMore": "[Šħõŵ õľďëř řüñš ~~]",
+      "delete": "[Ďëľëŧë ~~]",
+      "save": "[Šàṽë ~~]",
+      "tryAgain": "[Ŧřÿ àğàïñ ~~]",
+      "more": "[Ṁõřë àçŧïõñš ~~]",
+      "markRead": "[Ṁàřķ àš řëàď ~~]"
+    },
+    "deleteConfirm": {
+      "title": "[Ďëľëŧë “{{name}}”? ~~]",
+      "message": "[Ïŧ ŵõñ’ŧ řüñ àğàïñ. Ŧħë çħàŧš ƒřõṁ ïŧš řüñš šŧàÿ ïñ ŧħë þřõĵëçŧ. ~~~~~~]",
+      "messageRunning": "[Ïŧ’š řüññïñğ ñõŵ àñď ŵïľľ šŧõþ. Ŧħë çħàŧš ƒřõṁ ïŧš řüñš šŧàÿ ïñ ŧħë þřõĵëçŧ. ~~~~~~~]"
+    },
+    "schedule": {
+      "once": "[Õñçë, {{date}} àŧ {{time}} ~~]",
+      "everyDay": "[Ëṽëřÿ ďàÿ àŧ {{time}} ~~]",
+      "weekdays": "[Ŵëëķďàÿš àŧ {{time}} ~~]",
+      "days": "[{{days}} àŧ {{time}} ~~]",
+      "everyHour": "[Ëṽëřÿ ħõüř ~~]",
+      "every": "[Ëṽëřÿ {{amount}} ~~]",
+      "until": "[{{schedule}}, üñŧïľ {{date}} ~~]"
+    },
+    "state": {
+      "running": "[Řüññïñğ ñõŵ ~~]",
+      "waiting": "[Ŵàïŧïñğ ŧõ šŧàřŧ ~~]",
+      "nextRun": "[Ñëẋŧ řüñ {{when}} ~~]",
+      "nextRunDay": "[Ñëẋŧ řüñ {{day}} àŧ {{time}} ~~]",
+      "paused": "[Þàüšëď ~~]",
+      "pausedFailures": "[Þàüšëď àƒŧëř ŧħřëë ƒàïľüřëš ïñ à řõŵ ~~~]",
+      "endedOn": "[Ëñďëď {{date}} ~~]",
+      "ended": "[Ëñďëď ~~]",
+      "endedHint": "[Ëďïŧ ïŧ ŧõ řüñ ïŧ àğàïñ. ~~]"
+    },
+    "detail": {
+      "project": "[Þřõĵëçŧ ~~]",
+      "model": "[Ṁõďëľ ~~]",
+      "permissions": "[Þëřṁïššïõñš ~~]",
+      "stopsAfter": "[Šŧõþš àƒŧëř ~~]",
+      "modelAndProvider": "[{{model}}, {{provider}} ~~]",
+      "modelProviderEffort": "[{{model}}, {{provider}}, ëƒƒõřŧ {{effort}} ~~]",
+      "runs": "[Řüñš ~~]",
+      "noRuns": "[Ñõ řüñš ÿëŧ. ~~]",
+      "setByAgent": "[Šëŧ ƀÿ àñ àğëñŧ ~~]"
+    },
+    "run": {
+      "finished": "[Ƒïñïšħëď ~~]",
+      "worthALook": "[Ŵõřŧħ à ľõõķ ~~]",
+      "needsYou": "[Ñëëďš ÿõü ~~]",
+      "failed": "[Ƒàïľëď ~~]",
+      "stopped": "[Šŧõþþëď ~~]",
+      "skipped": "[Šķïþþëď ~~]",
+      "missed": "[Ṁïššëď ~~]",
+      "running": "[Řüññïñğ ~~]",
+      "waiting": "[Ŵàïŧïñğ ~~]",
+      "late": "[Šŧàřŧëď ľàŧë, {{time}}. ~~]",
+      "times": "[×{{count}} ~~]"
+    },
+    "reason": {
+      "approval": "[Àñ àþþřõṽàľ ŵàšñ’ŧ àñšŵëřëď ŵïŧħïñ 15 ṁïñüŧëš. ~~~~]",
+      "question": "[Ŧħë àğëñŧ àšķëď ÿõü à ʠüëšŧïõñ. ~~~]",
+      "protected_action": "[Ŧħë ñëẋŧ šŧëþ ïš õñë õñľÿ ÿõü çàñ šŧàřŧ, šüçħ àš à þüšħ õř à çħàñğë ŧõ ŧħë þřõĵëçŧ’š ïñšŧřüçŧïõñš. ~~~~~~~~~]",
+      "time_limit": "[Ïŧ řëàçħëď ïŧš ŧïṁë ľïṁïŧ. ~~~]",
+      "user": "[Ÿõü šŧõþþëď ïŧ. ~~]",
+      "app_closed": "[ADDOM çľõšëď. ~~]",
+      "stopped": "[Ïŧ ŵàš šŧõþþëď. ~~]",
+      "still_running": "[Ŧħë řüñ ƀëƒõřë ïŧ ŵàš šŧïľľ ğõïñğ. ~~~]",
+      "still_waiting": "[Ŧħë řüñ ƀëƒõřë ïŧ ŵàš šŧïľľ ŵàïŧïñğ ŧõ šŧàřŧ. ~~~~]",
+      "waited_too_long": "[Šõṁëŧħïñğ ëľšë ŵàš ŵõřķïñğ ƒõř õṽëř àñ ħõüř. ~~~~]",
+      "daily_limit": "[Àüŧõṁàŧïõñš řëàçħëď ŧħëïř ďàïľÿ ľïṁïŧ. ~~~~]",
+      "paused": "[Ŧħë àüŧõṁàŧïõñ ŵàš þàüšëď. ~~~]",
+      "closed_or_asleep": "[ADDOM ŵàš çľõšëď õř ŧħë ÞÇ ŵàš àšľëëþ. ~~~~]",
+      "account_plan_limit": "[Ŧħë àççõüñŧ řëàçħëď ïŧš þľàñ üšàğë ľïṁïŧ. ~~~~]",
+      "network_unreachable": "[Ŧħëřë ŵàš ñõ ïñŧëřñëŧ çõññëçŧïõñ. ~~~]",
+      "project_folder_missing": "[Ŧħë þřõĵëçŧ’š ƒõľďëř ïš ṁïššïñğ. ~~~]",
+      "left_running": "[À çõṁṁàñď ïŧ šŧàřŧëď çõüľď ñõŧ ƀë šŧõþþëď. ~~~~]",
+      "chat_deleted": "[Ïŧš çħàŧ ŵàš ďëľëŧëď. ~~]",
+      "keys_locked": "[Ÿõüř šàṽëď ķëÿš šŧàÿëď ľõçķëď ƒõř õṽëř àñ ħõüř. ~~~~]"
+    },
+    "form": {
+      "name": "[Ñàṁë ~~]",
+      "prompt": "[Ïñšŧřüçŧïõñš ~~]",
+      "promptPlaceholder": "[Řüñ ŧħë ŧëšŧš àñď ŧëľľ ṁë õñľÿ ïƒ õñë ƒàïľš, ŵïŧħ ŧħë çàüšë. ~~~~~]",
+      "when": "[Ŵħëñ ~~]",
+      "once": "[Õñçë ~~]",
+      "interval": "[Àŧ ïñŧëřṽàľš ~~]",
+      "date": "[Ďàŧë ~~]",
+      "time": "[Ŧïṁë ~~]",
+      "every": "[Ëṽëřÿ ~~]",
+      "minutes": "[ṁïñüŧëš ~~]",
+      "hours": "[ħõüřš ~~]",
+      "ends": "[Ëñďš (õþŧïõñàľ) ~~]",
+      "runsPerDay": "[Üþ ŧõ {{count}} řüñš à ďàÿ. ~~]",
+      "effort": "[Ëƒƒõřŧ ~~]",
+      "defaultEffort": "[Ďëƒàüľŧ ëƒƒõřŧ ~~]",
+      "modeNote": {
+        "ask": "[ßÿ ïŧšëľƒ ïŧ ëďïŧš þřõĵëçŧ ƒïľëš àñď řüñš ŧħë ŧëšŧš. Àñÿŧħïñğ ëľšë ŵàïŧš 15 ṁïñüŧëš ƒõř ÿõüř àþþřõṽàľ. ~~~~~~~~~]",
+        "autonomy": "[ßÿ ïŧšëľƒ ïŧ ëďïŧš þřõĵëçŧ ƒïľëš àñď řüñš çõṁṁàñďš ïñ ŧħë þřõĵëçŧ. Àñÿŧħïñğ ëľšë, ŧħë ñëŧŵõřķ ïñçľüďëď, ŵàïŧš 15 ṁïñüŧëš ƒõř ÿõüř àþþřõṽàľ. ~~~~~~~~~~~~]",
+        "full_access": "[Ïŧ çħàñğëš ƒïľëš àñď řüñš çõṁṁàñďš àñÿŵħëřë õñ ŧħïš ÞÇ ŵïŧħõüŧ àšķïñğ. ~~~~~~]"
+      },
+      "create": "[Çřëàŧë àüŧõṁàŧïõñ ~~]",
+      "unit": "[Üñïŧ ~~]",
+      "allow": "[Àľľõŵ ~~]",
+      "repeat": "[Řëþëàŧ ~~]",
+      "daily": "[Ëṽëřÿ ďàÿ ~~]",
+      "weekdays": "[Ŵëëķďàÿš ~~]",
+      "custom": "[Çħõšëñ ďàÿš ~~]",
+      "advanced": "[Àďṽàñçëď ~~]",
+      "discardMessage": "[Ŵħàŧ ÿõü ëñŧëřëď ïñ ŧħïš ƒõřṁ ŵïľľ ƀë ľõšŧ. ~~~~]",
+      "keepEditing": "[Ķëëþ ëďïŧïñğ ~~]",
+      "days": "[ďàÿš ~~]"
+    },
+    "error": {
+      "prompt_empty": "[Ŵřïŧë ŵħàŧ ŧħë àğëñŧ šħõüľď ďõ. ~~~]",
+      "prompt_too_long": "[Ķëëþ ïŧ üñďëř 4,000 çħàřàçŧëřš. ~~~]",
+      "project_missing": "[Çħõõšë à þřõĵëçŧ. ~~]",
+      "model_missing": "[Çħõõšë à þřõṽïďëř àñď à ṁõďëľ. ~~~]",
+      "interval_invalid": "[Ëñŧëř à ŵħõľë ñüṁƀëř. ~~]",
+      "interval_too_short": "[Ŧħë šħõřŧëšŧ ïñŧëřṽàľ ïš 5 ṁïñüŧëš. ~~~]",
+      "interval_too_long": "[Ŧħë ľõñğëšŧ ïñŧëřṽàľ ïš 7 ďàÿš. ~~~]",
+      "date_invalid": "[Çħõõšë à ďàŧë. ~~]",
+      "time_invalid": "[Çħõõšë à ŧïṁë. ~~]",
+      "days_invalid": "[Çħõõšë àŧ ľëàšŧ õñë ďàÿ. ~~]",
+      "time_passed": "[Ŧħàŧ ŧïṁë ħàš àľřëàďÿ þàššëď. ~~~]",
+      "end_date_invalid": "[Çħõõšë à ṽàľïď ëñď ďàŧë. ~~]",
+      "ends_before_first_run": "[Ïŧ ŵõüľď ëñď ƀëƒõřë ïŧš ƒïřšŧ řüñ. ~~~]",
+      "automation_missing": "[Ŧħïš àüŧõṁàŧïõñ ñõ ľõñğëř ëẋïšŧš. ~~~]",
+      "save_failed": "[Çõüľďñ’ŧ šàṽë ŧħë àüŧõṁàŧïõñ. Ŧřÿ àğàïñ. ~~~~]",
+      "action_failed": "[Ŧħàŧ ďïďñ’ŧ ŵõřķ ~~]",
+      "load_failed": "[Çõüľďñ’ŧ ľõàď ŧħë àüŧõṁàŧïõñš. ~~~]"
+    },
+    "wantsAttention": "[šõṁëŧħïñğ ñëëďš à ľõõķ ~~]",
+    "dailyLimit": "[Ďàïľÿ ľïṁïŧ ƒõř àľľ ~~]",
+    "startLine": {
+      "onTime": "[Šŧàřŧëď ƀÿ ŧħë àüŧõṁàŧïõñ “{{name}}”, {{started}} ~~~]",
+      "late": "[Šŧàřŧëď ƀÿ ŧħë àüŧõṁàŧïõñ “{{name}}”, ďüë {{due}}, šŧàřŧëď {{started}} ~~~~]"
+    },
+    "notice": {
+      "needsYou": "[Àñ àüŧõṁàŧïõñ ñëëďš ÿõü ~~]",
+      "failed": "[Àñ àüŧõṁàŧïõñ ƒàïľëď ~~]",
+      "paused": "[Àñ àüŧõṁàŧïõñ ŵàš þàüšëď àƒŧëř ŧħřëë ƒàïľüřëš ~~~~]",
+      "worthALook": "[Àñ àüŧõṁàŧïõñ ƒõüñď šõṁëŧħïñğ ŧõ ľõõķ àŧ ~~~~]",
+      "missed": "[Àñ àüŧõṁàŧïõñ ṁïššëď ïŧš ŧïṁë ~~~]"
+    },
+    "projectRemoval": "[Ïŧš àüŧõṁàŧïõñš àřë řëṁõṽëď ŧõõ. ~~~]",
+    "card": {
+      "title": {
+        "create": "[Šëŧ ŧħë àüŧõṁàŧïõñ “{{name}}”? ~~]",
+        "change": "[Çħàñğë ŧħë àüŧõṁàŧïõñ “{{name}}”? ~~~]",
+        "pause": "[Þàüšë ŧħë àüŧõṁàŧïõñ “{{name}}”? ~~]",
+        "resume": "[Řëšüṁë ŧħë àüŧõṁàŧïõñ “{{name}}”? ~~~]",
+        "delete": "[Ďëľëŧë ŧħë àüŧõṁàŧïõñ “{{name}}”? ~~~]",
+        "run_now": "[Řüñ ŧħë àüŧõṁàŧïõñ “{{name}}” ñõŵ? ~~~]"
+      },
+      "prompt": "[Ëẋàçŧ þřõṁþŧ ~~]",
+      "editFirst": "[Ëďïŧ ƒïřšŧ ~~]",
+      "startsAgain": "[Ïŧ ħàš ëñďëď; ŧħïš šŧàřŧš ïŧ àğàïñ. ~~~]"
+    },
+    "search": "[Šëàřçħ àüŧõṁàŧïõñš ~~]",
+    "noMatch": "[Ñõ àüŧõṁàŧïõñ ṁàŧçħëš. ~~]",
+    "ideas": {
+      "tests": {
+        "name": "[Řüñ ŧħë ŧëšŧš ~~]",
+        "prompt": "[Řüñ ŧħë þřõĵëçŧ ŧëšŧš. Ïƒ àñÿ ƒàïľ, ŧëľľ ṁë ŵħïçħ ŧëšŧš ƒàïľëď àñď ëẋþľàïñ ŧħë ľïķëľÿ çàüšë. Õŧħëřŵïšë, šŧàÿ ʠüïëŧ. ~~~~~~~~~~]",
+        "note": "[Ŧëľľš ÿõü õñľÿ ïƒ šõṁëŧħïñğ ƒàïľš, ŵïŧħ ŧħë ľïķëľÿ çàüšë. ~~~~~]"
+      },
+      "dependencies": {
+        "name": "[Çħëçķ ŧħë ďëþëñďëñçïëš ~~]",
+        "prompt": "[Çħëçķ ŧħë ďëþëñďëñçïëš ƒõř šëçüřïŧÿ þřõƀľëṁš àñď ïṁþõřŧàñŧ üþďàŧëš. Çħàñğë ñõŧħïñğ; ľïšŧ ŵħàŧ Ï šħõüľď ďõ ƒïřšŧ. ~~~~~~~~~~]",
+        "note": "[Ľïšŧš šëçüřïŧÿ þřõƀľëṁš àñď ïṁþõřŧàñŧ üþďàŧëš. Çħàñğëš ñõŧħïñğ. ~~~~~~]"
+      },
+      "review": {
+        "name": "[Řëṽïëŵ ŧõďàÿ’š çħàñğëš ~~]",
+        "prompt": "[Řëṽïëŵ ŧõďàÿ’š çõṁṁïŧš ƒõř ƀüğš àñď ṁïššïñğ ŧëšŧš. Çħàñğë ñõŧħïñğ; ľïšŧ ŵħàŧ ÿõü ƒõüñď, ŧħë ṁõšŧ šëřïõüš ƒïřšŧ. ~~~~~~~~~~]",
+        "note": "[Ľõõķš ƒõř ƀüğš àñď ṁïššïñğ ŧëšŧš ïñ ŧõďàÿ’š çõṁṁïŧš. ~~~~~]"
+      },
+      "notes": {
+        "name": "[Ŵřïŧë ŧħë řëľëàšë ñõŧëš ~~]",
+        "prompt": "[Ŵřïŧë šħõřŧ řëľëàšë ñõŧëš ïñ þľàïñ ŵõřďš ƒřõṁ ŧħïš ŵëëķ’š çõṁṁïŧš. Àñšŵëř ïñ ŧħë çħàŧ; çħàñğë ñõ ƒïľëš. ~~~~~~~~~]",
+        "note": "[Šüṁš üþ ŧħïš ŵëëķ’š çõṁṁïŧš ïñ þľàïñ ŵõřďš. ~~~~]"
+      }
+    },
+    "scheduled": "[Šçħëďüľëď ~~]",
+    "templates": "[Ŧëṁþľàŧëš ~~]"
   },
   "memoryPanel": {
     "title": "[Ṁëṁõřÿ ~~]",
@@ -3729,6 +4029,7 @@
       "message": "[Ṁëššàğë ~~]",
       "messagePrompt": "[Ṁëššàğë ŧħïš àğëñŧ ~~]",
       "messageDescription": "[Šëñď à ƒõľľõŵ-üþ ïñšŧřüçŧïõñ ŧõ ŧħë řüññïñğ àğëñŧ. ~~~~~]",
+      "commandsInMainChat": "[Çõṁṁàñďš ŵõřķ ïñ ŧħë ṁàïñ çħàŧ. Àñ àğëñŧ šħõřŧëñš ïŧš õŵñ çõñŧëẋŧ ŵħëñ ïŧ ñëëďš ŧõ. ~~~~~~~]",
       "messagePlaceholder": "[Ŵřïŧë à çõñçïšë ïñšŧřüçŧïõñ… ~~~]",
       "cancel": "[Çàñçëľ ~~]",
       "send": "[Šëñď ~~]",
@@ -3755,18 +4056,16 @@
     "usage": "[Üšàğë ~~]",
     "fileScope": {
       "read_only": {
-        "label": "[Řëàďš ƒïľëš õñľÿ ~~]",
-        "description": "[Ŧħïš àğëñŧ çàñ řëàď þřõĵëçŧ ƒïľëš ƀüŧ ñõŧ çħàñğë ŧħëṁ. ~~~~~]"
+        "label": "[Řëàďš ƒïľëš õñľÿ ~~]"
       },
       "staged_changes": {
-        "label": "[Çàñ þřõþõšë ƒïľë çħàñğëš ~~]",
-        "description": "[Ƒïľë çħàñğëš ŧħïš àğëñŧ ṁàķëš àřë ķëþŧ àš þřõþõšàľš; ñõŧħïñğ ïš ŵřïŧŧëñ ŧõ ÿõüř þřõĵëçŧ ďïřëçŧľÿ. ~~~~~~~~~]"
+        "label": "[Çàñ þřõþõšë ƒïľë çħàñğëš ~~]"
       }
     }
   },
   "agentStream": {
     "title": "[Àğëñŧš · {{count}} ~~]",
-    "open": "[Õþëñ ~~]",
+    "done": "[Ďõñë ~~]",
     "delegationEchoSuppressed": "[Ďëľëğàŧïõñ ƒïñïšħëď. Õþëñ Àğëñŧš ƒõř ŧħë ďëŧàïľš. ~~~~~]"
   },
   "agentTrigger": {
@@ -3806,6 +4105,7 @@
     "accountOverhead": "[Ïñçľüďëš çõñṽëřšàŧïõñ ħïšŧõřÿ, ïñšŧřüçŧïõñš àñď ŧõõľš. Çõṁþàçŧïõñ řëďüçëš õľďëř ħïšŧõřÿ; ïñšŧřüçŧïõñš àñď ŧõõľš šŧïľľ ŧàķë šþàçë ëàçħ ŧüřñ. ~~~~~~~~~~~~]",
     "partialResponse": "[Þàřŧïàľ řëšþõñšë ~~]",
     "retryingIn": "[Řëçõññëçŧïñğ ïñ {{seconds}} š (àŧŧëṁþŧ {{attempt}} õƒ {{attempts}}) ~~~]",
+    "reconnectingNow": "[Řëçõññëçŧïñğ… (àŧŧëṁþŧ {{attempt}} õƒ {{attempts}}) ~~~]",
     "waitingForNetwork": "[Ñõ ñëŧŵõřķ. Řëŧřÿïñğ ïñ {{seconds}} š ~~~]",
     "nothingToCompact": "[Ŧħëřë àřë ñõ õľďëř ṁëššàğëš ŧõ çõṁþàçŧ ÿëŧ. ~~~~]",
     "compactThread": "[Çõṁþàçŧ ŧħřëàď ~~]",
@@ -3821,7 +4121,7 @@
     "repeatedToolFailure": "[Ŧħë šàṁë àçŧïõñ ķëþŧ ƒàïľïñğ, šõ ŧħïš ŧüřñ šŧõþþëď. Çħëçķ ŧħë ƒàïľëď àçŧïõñ ďëŧàïľš, ŧħëñ řëŧřÿ. ~~~~~~~~]",
     "providerFailure": "[Ŧħë ṁõďëľ çõüľď ñõŧ ƒïñïšħ ŧħïš ŧüřñ. Çħëçķ ŧħë ďëŧàïľš, ŧħëñ řëŧřÿ. ~~~~~~]",
     "providerBilling": "[Ŧħë þřõṽïďëř àççõüñŧ ħàš ñõ çřëďïŧ ľëƒŧ ƒõř ŧħïš řëʠüëšŧ. Àďď çřëďïŧ ŵïŧħ ŧħë þřõṽïďëř, õř çħõõšë àñõŧħëř þřõṽïďëř õř ṁõďëľ, ŧħëñ šëñď àğàïñ. ~~~~~~~~~~~~]",
-    "accountPlanLimit": "[Ŧħë OpenAI àççõüñŧ ħàš řëàçħëď ïŧš þľàñ üšàğë ľïṁïŧ. Çõñŧïñüë àƒŧëř ïŧ řëšëŧš, õř šŵïŧçħ ŧõ àñõŧħëř àççõüñŧ. ~~~~~~~~~]",
+    "accountPlanLimit": "[Ŧħë OpenAI àççõüñŧ ħàš řëàçħëď ïŧš þľàñ üšàğë ľïṁïŧ. Çõñŧïñüë àƒŧëř ïŧ řëšëŧš, õř šŵïŧçħ ŧõ àñõŧħëř àççõüñŧ õř ṁõďëľ. ~~~~~~~~~~]",
     "switchAccount": "[Šŵïŧçħ àççõüñŧ ~~]",
     "accountPlanLimitReset": "[Þřõṽïďëř řëšëŧ ïñƒõřṁàŧïõñ: {{reset}} ~~~]",
     "openrouterClassifierRoute": "[Ŧħïš OpenRouter ṁõďëľ ïš à šàƒëŧÿ çľàššïƒïëř, ñõŧ à çħàŧ ṁõďëľ. Çħõõšë àñõŧħëř ṁõďëľ, ŧħëñ šëñď àğàïñ. ~~~~~~~~~]",
@@ -3899,9 +4199,7 @@
     "waiting": "[Àþþřõṽàľš ŵàïŧïñğ: {{count}} ~~]"
   },
   "costUsage": {
-    "details": "[Ŧüřñ ďëŧàïľš ~~]",
     "tokens": "[{{tokens}} ŧõķëñš ~~]",
-    "preTurnCompactionFirst": "[ßëƒõřë šëñďïñğ: ŧħë çõñŧëẋŧ ïš çõṁþàçŧëď ƒïřšŧ, ŧħëñ ŧħë ëšŧïṁàŧë üþďàŧëš ~~~~~~~]",
     "input": "[Ïñþüŧ: {{tokens}} ~~]",
     "output": "[Õüŧþüŧ: {{tokens}} ~~]",
     "estimatedCost": "[Ëšŧïṁàŧëď çõšŧ: {{cost}} ~~]",
@@ -3918,25 +4216,22 @@
     "mainChat": "[Ṁàïñ çħàŧ ~~]",
     "delegatedAgents": "[Ďëľëğàŧëď àğëñŧš ~~]",
     "rows": {
-      "input": "[Ïñþüŧ ~~]",
       "cacheRead": "[Çàçħë řëàď ~~]",
-      "cacheWrite": "[Çàçħë ŵřïŧë ~~]",
-      "output": "[Õüŧþüŧ ~~]",
       "total": "[Ŧõŧàľ ŧõķëñš ~~]",
       "cost": "[Çõšŧ ~~]",
       "estimatedCost": "[Ëšŧïṁàŧëď çõšŧ ~~]",
       "partialCost": "[Þàřŧïàľ ëšŧïṁàŧëď çõšŧ ~~]",
-      "notAvailable": "[Ñõŧ àṽàïľàƀľë ~~]",
-      "estimate": "[Ëšŧïṁàŧë ƀëƒõřë šëñďïñğ ~~]",
-      "estimateWithCompaction": "[Ëšŧïṁàŧë ƀëƒõřë šëñďïñğ, çõṁþàçŧïõñ ïñçľüďëď ~~~~]"
+      "notAvailable": "[Ñõŧ àṽàïľàƀľë ~~]"
     }
   },
   "composerReferences": {
     "removeRole": "[Řëṁõṽë {{name}} řõľë ~~]",
-    "picker": "[Þřõĵëçŧ ƒïľëš àñď àğëñŧ řõľëš ~~~]",
+    "picker": "[Ƒïľëš, àğëñŧ řõľëš, çħàŧš àñď šÿṁƀõľš ~~~~]",
     "files": "[Þřõĵëçŧ ƒïľëš ~~]",
     "roles": "[Àğëñŧ řõľëš ~~]",
-    "noMatches": "[Ñõ ṁàŧçħïñğ ƒïľëš õř řõľëš. ~~~]",
+    "chats": "[Çħàŧš ~~]",
+    "symbols": "[Šÿṁƀõľš ~~]",
+    "noMatches": "[Ñõŧħïñğ ṁàŧçħëš. ~~]",
     "attachUnavailable": "[Ƒïľë àŧŧàçħṁëñŧš àřë üñàṽàïľàƀľë ƒõř ŧħë šëľëçŧëď ṁõďëľ. ~~~~~]",
     "attachError": "[Çõüľď ñõŧ àŧŧàçħ ŧħïš ƒïľë. Ÿõüř ďřàƒŧ ŵàš þřëšëřṽëď. ~~~~~]",
     "largeDraft": "[Ľàřğë ďřàƒŧ: àþþřõẋïṁàŧëľÿ {{tokens}} ŧõķëñš. Ŧħïš ṁàÿ üšë à šüƀšŧàñŧïàľ šħàřë õƒ ŧħë çõñŧëẋŧ ŵïñďõŵ. ~~~~~~~~]",
@@ -3971,7 +4266,22 @@
     "requestImageByteLimit": "[Ŧħë řëʠüëšŧ ŵàš ñõŧ šëñŧ ƀëçàüšë àñ ïṁàğë çõüľď ñõŧ ƒïŧ ŧħë {{limit}} Ṁß ëñçõďëď-ïṁàğë ľïṁïŧ. Üšë à šṁàľľëř ïṁàğë. ~~~~~~~~~]",
     "requestByteLimit": "[Ŧħë řëʠüëšŧ ŵàš ñõŧ šëñŧ ƀëçàüšë ïŧ ëẋçëëďš {{limit}} Ṁß. Šħõřŧëñ ŧħë çõñṽëřšàŧïõñ õř šŧàřŧ à ñëŵ ŧħřëàď. ~~~~~~~~]"
   },
+  "composerHistory": {
+    "title": "[Ÿõüř ëàřľïëř ṁëššàğëš ~~]",
+    "search": "[Šëàřçħ ÿõüř ṁëššàğëš ïñ ŧħïš çħàŧ ~~~]",
+    "noMatches": "[Ñõ ṁëššàğëš ṁàŧçħ ÿõüř šëàřçħ. ~~~]",
+    "empty": "[Ÿõü ħàṽë ñõŧ šëñŧ à ṁëššàğë ïñ ŧħïš çħàŧ ÿëŧ. ~~~~]"
+  },
+  "composerSetAside": {
+    "region": "[Ďřàƒŧš šëŧ àšïďë ~~]",
+    "label": "[Šëŧ àšïďë ~~]",
+    "putBack": "[Þüŧ ƀàçķ ~~]",
+    "putBackItem": "[Þüŧ ƀàçķ ďřàƒŧ {{index}} ~~]",
+    "discard": "[Ďïšçàřď ~~]",
+    "discardItem": "[Ďïšçàřď ďřàƒŧ {{index}} ~~]"
+  },
   "uiLabels": {
+    "automations": "[Àüŧõṁàŧïõñš ~~]",
     "provider": "[Þřõṽïďëř ~~]",
     "model": "[Ṁõďëľ ~~]",
     "chat": "[Çħàŧ ~~]",
@@ -4135,18 +4445,23 @@
       "showInFolder": "[Šħõŵ ïñ ƒõľďëř ~~]",
       "downloads": "[Ďõŵñľõàďš ~~]",
       "clearList": "[Çľëàř ľïšŧ ~~]"
+    },
+    "annotate": {
+      "button": "[Àññõŧàŧë ŧħë þàğë ~~]",
+      "placeholder": "[Ŵħàŧ šħõüľď çħàñğë? ~~]",
+      "add": "[Àďď ñõŧë ~~]",
+      "save": "[Šàṽë ~~]",
+      "waiting": "[{count, plural, one {# note} other {# notes}} ~~]"
     }
   },
   "agentDelegationNotice": {
-    "delegating": "[{count, plural, one {Delegating # agent} other {Delegating # agents}} ~~]",
-    "subagents": "[Šüƀàğëñŧš: {{step}} ~~]",
     "subagentsUsed": "[Šüƀàğëñŧš: {{used}} õƒ {{limit}} üšëď ~~]",
     "effortLowered": "[{count, plural, one {Effort lowered for # agent} other {Effort lowered for # agents}} ~~]",
     "change": "[Çħàñğë ~~]",
     "changeHint": "[Õþëñš àğëñŧ šëŧŧïñğš. Çħàñğëš àþþľÿ ŧõ ÿõüř ñëẋŧ řëʠüëšŧ. ~~~~~]"
   },
   "chartBlock": {
-    "drawing": "[Ďřàŵïñğ çħàřŧ… ~~]",
+    "drawing": "[Ďřàŵïñğ à çħàřŧ… ~~]",
     "invalid": "[Ŧħïš çħàřŧ çàñ'ŧ ƀë ďřàŵñ ({{reason}}). ~~~]",
     "showData": "[Ďàŧà ~~]",
     "showChart": "[Çħàřŧ ~~]",
@@ -4162,7 +4477,8 @@
     "columnChange": "[Çħàñğë ~~]"
   },
   "mockupBlock": {
-    "drawing": "[Ďřàŵïñğ ṁõçķüþ… ~~]",
+    "showFull": "[Šħõŵ ƒüľľ þřëṽïëŵ ~~]",
+    "drawing": "[Ďřàŵïñğ à ṁõçķüþ… ~~]",
     "untitled": "[Ṁõçķüþ ~~]",
     "showCode": "[Çõďë ~~]",
     "showMockup": "[Ṁõçķüþ ~~]",
@@ -4285,7 +4601,9 @@
         "send": "[Šëñď ŧħë ṁëššàğë ~~]",
         "newLine": "[Ñëŵ ľïñë ~~]",
         "queue": "[Ǫüëüë ŧħë ṁëššàğë ŵħïľë à ŧüřñ řüñš ~~~]",
-        "recall": "[Řëçàľľ ÿõüř ľàšŧ ṁëššàğë ~~]",
+        "recall": "[Ğõ ŧħřõüğħ ÿõüř ëàřľïëř ṁëššàğëš ~~~]",
+        "history": "[Šëàřçħ ÿõüř ëàřľïëř ṁëššàğëš ~~~]",
+        "setAside": "[Šëŧ ŧħë ďřàƒŧ àšïďë, õř þüŧ ïŧ ƀàçķ ~~~]",
         "stop": "[Šŧõþ ŧħë ŧüřñ (þřëšš ŧŵïçë) ~~~]",
         "nextMode": "[Ñëẋŧ çõṁþõšëř ṁõďë ~~]",
         "menus": "[Ṁõṽë ŧħřõüğħ àñď þïçķ ïñ ŧħë @ àñď / ṁëñüš ~~~~]"

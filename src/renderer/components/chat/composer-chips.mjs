@@ -22,7 +22,7 @@ export function composerChipTitle(block) {
   const label = String(block?.label || '').trim()
   if (label) return label
   if (block?.type === 'code') return String(block.language || '').trim() || 'plaintext'
-  const firstLine = blockBody(block).split(/\r?\n/).map((line) => line.trim()).find(Boolean) || ''
+  const firstLine = (blockBody(block) || String(block?.quote || '')).split(/\r?\n/).map((line) => line.trim()).find(Boolean) || ''
   return firstLine.length > CHIP_EXCERPT_CHARS ? `${firstLine.slice(0, CHIP_EXCERPT_CHARS - 1)}…` : firstLine
 }
 

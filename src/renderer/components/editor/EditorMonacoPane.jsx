@@ -1,3 +1,4 @@
+import { replaceModelText } from '../../store/editor-model-text.mjs'
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
@@ -7,6 +8,7 @@ import EditorMonacoSurface from './EditorMonacoSurface.jsx'
 import { getMonacoDocumentSymbolProviders } from '../../monaco-setup.js'
 import { attachMonacoCursorStatus } from './editor-cursor-status.mjs'
 import useEditorStore from '../../store/useEditorStore.js'
+import { gitHeaderStatusKey, useGitHeaderStatus } from '../../store/useGitHeaderStatus.js'
 import useEditorViewPreferences from '../../store/editor-view-preferences-store.js'
 import {
   MONACO_OPTIONS,
@@ -417,10 +419,12 @@ export function MonacoPane({
     updateGitScopeChipRightOffset(editor)
   }, [onEditorApiChange, onOutlineChange, onProblemsChange, onServiceStateChange, relayout, t, tabFilePath, tabId, tabLanguage, updateGitScopeChipRightOffset])
 
+  // Commits and staging by an agent, a terminal or another app leave the file itself unchanged.
+  const gitStatusKey = gitHeaderStatusKey(useGitHeaderStatus(projectFolder))
   useEffect(() => {
     if (!tabId || !projectFolder || tab?.loading || tab?.error) return
     void refreshTabGitDiff(projectFolder, tabId)
-  }, [projectFolder, refreshTabGitDiff, tab?.dirty, tab?.error, tab?.loading, tabFilePath, tabId])
+  }, [gitStatusKey, projectFolder, refreshTabGitDiff, tab?.dirty, tab?.error, tab?.loading, tabFilePath, tabId])
 
   useEffect(() => {
     gitUiControllerRef.current?.update?.({
@@ -452,12 +456,7 @@ export function MonacoPane({
   useEffect(() => {
     const model = editorRef.current?.getModel?.()
     if (!model) return
-    const nextValue = String(activeInitialValue ?? '')
-    const currentValue = typeof model.getValue === 'function'
-      ? String(model.getValue() ?? '')
-      : ''
-    if (currentValue === nextValue) return
-    model.setValue(nextValue)
+    replaceModelText(model, activeInitialValue)
   }, [activeInitialValue, activeModelUri])
 
   useEffect(() => {

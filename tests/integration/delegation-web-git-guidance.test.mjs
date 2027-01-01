@@ -16,7 +16,7 @@ test('delegate_tasks asks for a full brief, accepts one, and says where root fie
   assert.equal(validateToolInput('delegate_tasks', { tasks: [{ instruction: 'Review the parser' }] }).success, false)
   assert.match(description, /Each task needs instruction and context or paths, or helper_id to continue an earlier agent\. response_language and subagent_step belong at the root\. Load agent_catalog when requested route IDs or readiness are unknown\.$/)
   // The existing contract stays: custom instructions, pins, reasoning, repeated routes and enforced limits.
-  assert.match(description, /^Delegate with custom instructions, any ready model and reasoning\. User pins and counts win; repeated routes are allowed\./)
+  assert.match(description, /^Delegate with custom instructions, on your own model unless the user or project names another\. User pins and counts win; repeated routes are allowed\./)
   assert.match(description, /Hard caps: depth \d+, \d+ live, \d+ descendants/)
 })
 

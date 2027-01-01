@@ -39,7 +39,7 @@ function appendActiveRun(store) {
   }, { eventId: 'event_agent_started', idempotencyKey: 'run_01:agent-started' }))
 }
 
-test('completed conversation paging does not let obsolete assistant deltas hide execution activity', () => {
+test('completed conversation paging leaves out the answer being written and keeps the notes before a step', () => {
   const db = createDatabase()
   try {
     const eventStore = createAgentEventStore(db)
@@ -63,6 +63,12 @@ test('completed conversation paging does not let obsolete assistant deltas hide 
     eventStore.append(makeAgentEventDraft('agent_commentary_delta', { delta: 'Inspecting.' }, {
       eventId: 'event_commentary', idempotencyKey: 'run_01:commentary',
     }))
+    eventStore.append(makeAgentEventDraft('agent_assistant_delta', { delta: 'Reading the file.', presentation: 'user' }, {
+      eventId: 'event_note', idempotencyKey: 'run_01:note',
+    }))
+    eventStore.append(makeAgentEventDraft('agent_tool_started', { toolCallId: 'tool_01', toolName: 'read_file', toolClass: 'read' }, {
+      eventId: 'event_tool', idempotencyKey: 'run_01:tool',
+    }))
     for (let index = 1; index <= 3; index += 1) {
       eventStore.append(makeAgentEventDraft('agent_assistant_delta', {
         delta: `answer-${index} `, presentation: 'user',
@@ -76,12 +82,11 @@ test('completed conversation paging does not let obsolete assistant deltas hide 
       db, repository: createAgentRunRepository(db),
     })
     const page = query.getConversationTranscriptPage({
-      projectId: 'project_01', threadId: 'thread_01', runId: 'run_01', nodeId: 'agent_root', limit: 1,
+      projectId: 'project_01', threadId: 'thread_01', runId: 'run_01', nodeId: 'agent_root', limit: 3,
     })
 
-    assert.equal(page.items.length, 1)
-    assert.equal(page.items[0].kind, 'agent_commentary_delta')
-    assert.equal(page.items[0].content, 'Inspecting.')
+    assert.deepEqual(page.items.map((item) => item.kind), ['agent_commentary_delta', 'agent_assistant_delta', 'agent_tool_started'])
+    assert.equal(page.items[1].content, 'Reading the file.')
     assert.equal(page.hasMore, false)
   } finally {
     db.close()

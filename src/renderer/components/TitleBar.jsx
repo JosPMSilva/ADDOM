@@ -1,6 +1,7 @@
 import React, { startTransition } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useAppStore from '../store/useAppStore.js'
+import useAutomationsStore, { selectAutomationsWantAttention } from '../store/useAutomationsStore.js'
 import ApprovalQueueIndicator from './ApprovalQueueIndicator.jsx'
 import UpdateControl from './UpdateControl.jsx'
 import Icon from './ui/Icon.jsx'
@@ -22,6 +23,10 @@ export default function TitleBar() {
     startTransition(() => { setActivePanel(pageId) })
   }, [setActivePanel])
 
+  // The page's dot shows from any page, so the title bar keeps the automations current.
+  const automationsWantAttention = useAutomationsStore(selectAutomationsWantAttention)
+  React.useEffect(() => useAutomationsStore.getState().start(), [])
+
   const [maximized, setMaximized] = React.useState(false)
   React.useEffect(() => followWindowMaximizedState(window.addom?.window, setMaximized), [])
 
@@ -38,6 +43,7 @@ export default function TitleBar() {
             key={page.id}
             page={page}
             active={activePanel === page.id}
+            attention={page.id === 'automations' && automationsWantAttention ? t('core:automations.wantsAttention') : ''}
             onOpen={openPage}
           />
         ))}
@@ -64,7 +70,7 @@ export default function TitleBar() {
 }
 
 // One page: its icon, with its name unfolding on hover or keyboard focus. The open page has a soft pill.
-function PageButton({ page, active, onOpen }) {
+function PageButton({ page, active, attention = '', onOpen }) {
   const { t } = useRendererTranslation(['core'])
   const label = t(`core:uiLabels.${page.id}`, { defaultValue: page.label })
   return (
@@ -83,8 +89,12 @@ function PageButton({ page, active, onOpen }) {
           : 'text-text-muted hover:bg-text-primary/[0.06] hover:text-text-primary',
       ].join(' ')}
     >
-      <Icon name={page.icon} size={14} className="shrink-0" />
+      <span className="relative flex shrink-0">
+        <Icon name={page.icon} size={14} />
+        {attention ? <span className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-text-primary outline outline-[var(--color-surface-top-bar)]" /> : null}
+      </span>
       <span data-ui="titlebar-page-label">{label}</span>
+      {attention ? <span className="sr-only">, {attention}</span> : null}
     </button>
   )
 }

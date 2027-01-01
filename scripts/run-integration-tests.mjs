@@ -16,8 +16,12 @@ export function resolveIntegrationTestArgs(args = []) {
   let patterns = 0
   for (let n = 0; n < args.length; n++) {
     const arg = args[n]
-    if (valueFlags.has(arg)) { if (++n >= args.length) throw new Error(`Missing value for ${arg}`); continue }
-    if (arg.startsWith('-')) continue
+    if (valueFlags.has(arg) && !patterns) { if (++n >= args.length) throw new Error(`Missing value for ${arg}`); continue }
+    if (arg.startsWith('-')) {
+      // Node reads anything after the first file as an argument for the tests, so the option would do nothing.
+      if (patterns) throw new Error(`Put ${arg} before the test files; Node ignores options after them`)
+      continue
+    }
     if (!path.resolve(arg).startsWith(root)) throw new Error('Test paths outside tests/integration are not allowed by this runner')
     patterns++
   }

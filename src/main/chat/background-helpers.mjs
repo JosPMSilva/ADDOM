@@ -13,6 +13,7 @@ import { followsToolResults } from './chat-turn-user-messages.mjs'
 import { backgroundJobIdsInHistory } from '../../common/chat/background-job-message.mjs'
 import {
   addUndeliveredHelperNotice,
+  hasUndeliveredHelperNotice,
   isBackgroundHelperRunning,
   markRunningAgentSettled,
   registerSpawnedAgents,
@@ -28,6 +29,7 @@ import { AGENT_MESSAGE_NOTICE_LABEL, BACKGROUND_HELPER_NOTICE_LABEL } from '../.
 // child-to-root message becomes a durable notice on the thread, reaching the model at its next step.
 
 const STARTED_KIND = 'background_helpers_started'
+export const HELPER_RESULTS_READ_KIND = 'background_helper_results_read'
 const COMPLETED_KIND = 'background_helpers_completed'
 const FINISHED_KIND = 'background_job_ended'
 const FINISHED_CHANNEL = 'chat:background-job-ended'
@@ -411,13 +413,42 @@ export function reportInterruptedBackgroundHelpers({ db = getDb(), createWriter 
   return reported
 }
 
+/**
+ * Results that were waiting when the app last closed wait again: the thread has no record of a model reading
+ * them, and no turn that began after them has finished (it would have read them as it began). The app only offers them; no turn starts, and nothing is spent, until the user takes them.
+ */
+export function restoreWaitingHelperNotices({ db = getDb() } = {}) {
+  const rows = db.prepare(`SELECT event.thread_id AS threadId, thread.project_id AS projectId, event.content AS content,
+      json_extract(event.payload_json, '$.timeline.meta.notice') AS notice
+      FROM chat_events event JOIN chat_threads thread ON thread.id = event.thread_id
+      WHERE event.kind = ? AND json_extract(event.payload_json, '$.timeline.meta.notice.helperRun') = 1
+        AND NOT EXISTS (SELECT 1 FROM chat_events later WHERE later.thread_id = event.thread_id
+          AND later.kind IN (?, 'background_job_notice_delivered')
+          AND EXISTS (SELECT 1 FROM json_each(COALESCE(json_extract(later.payload_json, '$.timeline.meta.noticeIds'),
+            json_extract(later.payload_json, '$.timeline.meta.backgroundJobIds'), '[]'))
+            WHERE value = json_extract(event.payload_json, '$.timeline.meta.notice.id')))
+        AND NOT EXISTS (SELECT 1 FROM chat_events opener JOIN chat_events final
+          ON final.thread_id = opener.thread_id AND final.turn_id = opener.turn_id AND final.kind = 'assistant_final'
+          WHERE opener.thread_id = event.thread_id AND opener.event_id > event.event_id
+            AND opener.kind IN ('user_message', 'user_action') AND opener.turn_id <> '')
+      ORDER BY event.event_id DESC LIMIT ?`).all(FINISHED_KIND, HELPER_RESULTS_READ_KIND, RECENT_STARTS)
+  let restored = 0
+  for (const { threadId, projectId, content, notice: stored } of rows.reverse()) {
+    const notice = JSON.parse(stored)
+    if (!notice?.id || notice.interrupted || hasUndeliveredHelperNotice(threadId, notice.id)) continue
+    addUndeliveredHelperNotice(threadId, { ...notice, content, restored: true }, String(projectId || ''))
+    restored += 1
+  }
+  return restored
+}
+
 // Returns the report of interrupted runs for startup to call once the splash is open: the report opens
 // the database, which must not hold up the first window.
 export function registerBackgroundHelpers({ send = () => {}, onError = () => {} } = {}) {
   broadcast = send
   onManagedAgentRuntimeCreated((runtime) => subscribeManagedRuntimeRootMessages(runtime))
   subscribeManagedRuntimeRootMessages()
-  return () => { try { reportInterruptedBackgroundHelpers() } catch (error) { onError(error) } }
+  return () => { try { restoreWaitingHelperNotices(); reportInterruptedBackgroundHelpers() } catch (error) { onError(error) } }
 }
 
 function launchText(spawnedAgents = [], requestedCount = 0, notStarted = [], admissionFact = '') {

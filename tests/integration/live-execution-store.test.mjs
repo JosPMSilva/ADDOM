@@ -6,7 +6,7 @@ import {
   appendLiveExecutionToolOutput,
   appendLiveExecutionReasoningEvent,
   createEmptyLiveExecutionState,
-  pruneDuplicatedFinalReasoningFromLiveExecution,
+  reconcileFinalAssistantTextInLiveExecution,
   upsertLiveExecutionActivity,
 } from '../../src/renderer/store/chat/live-execution-store.mjs'
 import { mapTimelineFromPersistedEvents } from '../../src/renderer/store/chat/timeline-hydration.mjs'
@@ -873,54 +873,31 @@ test('appendLiveExecutionReasoningEvent does not truncate long reasoning chunks'
   assert.equal(event.hasPendingTail, false)
 })
 
-test('pruneDuplicatedFinalReasoningFromLiveExecution removes trailing reasoning that duplicates the final assistant text', () => {
+test('reconcileFinalAssistantTextInLiveExecution reconciles trailing commentary in place and supports discarding refused drafts', () => {
   let state = createEmptyLiveExecutionState()
   state = appendLiveExecutionReasoningEvent(state, {
     turnId: 'turn-dedupe',
     threadId: 'thread-dedupe',
-    messageId: 'msg-dedupe',
+    messageId: 'execution_commentary:turn-dedupe:1',
+    reasoningRole: 'commentary',
     chunk: 'Great — continued and finished.',
     emittedAt: 100,
   })
 
-  const next = pruneDuplicatedFinalReasoningFromLiveExecution(state, {
+  const reconciled = reconcileFinalAssistantTextInLiveExecution(state, {
     turnId: 'turn-dedupe',
-    messageId: 'msg-dedupe',
-    assistantText: 'Great — continued and finished.',
+    finalText: 'Great — continued and finished.',
   })
+  const turn = reconciled.turnsById['turn-dedupe']
+  assert.equal(turn.reasoningById['execution_commentary:turn-dedupe:1']?.isTerminalAnswer, true)
+  assert.equal(turn.reasoningById['execution_commentary:turn-dedupe:1']?.state, 'done')
 
-  const turn = next.turnsById['turn-dedupe']
-  assert.ok(turn)
-  const reasoningEvents = turn.eventOrder
-    .map((eventId) => turn.eventsById[eventId])
-    .filter((event) => event?.kind === 'reasoning' && event?.archived !== true)
-  assert.equal(reasoningEvents.length, 0)
-})
-
-test('pruneDuplicatedFinalReasoningFromLiveExecution strips smashed answer leak from reasoning events', () => {
-  let state = createEmptyLiveExecutionState()
-  state = appendLiveExecutionReasoningEvent(state, {
-    turnId: 'turn-smash',
-    threadId: 'thread-smash',
-    messageId: 'msg-smash',
-    chunk: '**Implementing new services page**I\'ll add a new page under app/services.',
-    emittedAt: 100,
-    streamMeta: { providerId: 'openrouter', turnId: 'turn-smash', threadId: 'thread-smash' },
+  const discarded = reconcileFinalAssistantTextInLiveExecution(state, {
+    turnId: 'turn-dedupe',
+    discardTrailing: true,
   })
-
-  const next = pruneDuplicatedFinalReasoningFromLiveExecution(state, {
-    turnId: 'turn-smash',
-    messageId: 'msg-smash',
-    assistantText: 'I\'ll add a new page under app/services.',
-  })
-
-  const turn = next.turnsById['turn-smash']
-  const reasoningEvents = turn.eventOrder
-    .map((eventId) => turn.eventsById[eventId])
-    .filter((event) => event?.kind === 'reasoning' && event?.archived !== true)
-  assert.equal(reasoningEvents.length, 1)
-  assert.equal(reasoningEvents[0].detail, '**Implementing new services page**')
-  assert.doesNotMatch(String(reasoningEvents[0].detail || ''), /I'?ll add a new page/i)
+  assert.equal(discarded.turnsById['turn-dedupe'].itemOrder.length, 0)
+  assert.equal(discarded.turnsById['turn-dedupe'].reasoningById['execution_commentary:turn-dedupe:1'], undefined)
 })
 
 test('store syncs live reasoning state from the streaming assistant message', async () => {
@@ -1091,7 +1068,7 @@ test('execution commentary keeps one stable round slot across intervening tools'
   })
 })
 
-test('finalizeMessage removes settled reasoning that duplicates the assistant conclusion', async () => {
+test('finalizeMessage reconciles trailing streamed commentary in place without losing the final message', async () => {
   await withChatStore(async ({ store }) => {
     const api = store.getState()
     api.setActiveThread('thread-dedupe')
@@ -1102,29 +1079,24 @@ test('finalizeMessage removes settled reasoning that duplicates the assistant co
       threadId: 'thread-dedupe',
       turnId: 'turn-dedupe',
     })
-    api.appendReasoning(messageId, 'Great — continued and finished.')
+    api.appendChunk(messageId, 'Great — continued and finished.', {
+      threadId: 'thread-dedupe',
+      turnId: 'turn-dedupe',
+    })
 
     let turn = store.getState().liveExecution.turnsById['turn-dedupe']
     assert.ok(turn)
-    assert.equal(
-      turn.eventOrder
-        .map((eventId) => turn.eventsById[eventId])
-        .filter((event) => event?.kind === 'reasoning').length,
-      1,
-    )
+    assert.equal(turn.itemOrder.length, 1)
 
     api.finalizeMessage(messageId, 'Great — continued and finished.', {
       threadId: 'thread-dedupe',
     })
-    api.markReasoningDone(messageId, { threadId: 'thread-dedupe' })
 
     turn = store.getState().liveExecution.turnsById['turn-dedupe']
-    const reasoningEvents = turn
-      ? turn.eventOrder
-        .map((eventId) => turn.eventsById[eventId])
-        .filter((event) => event?.kind === 'reasoning' && event?.archived !== true)
-      : []
-    assert.equal(reasoningEvents.length, 0)
+    const entries = Object.values(turn.reasoningById || {})
+    assert.equal(entries.length, 1)
+    assert.equal(entries[0].isTerminalAnswer, true)
+    assert.equal(entries[0].state, 'done')
 
     const message = store.getState().messages.find((entry) => entry.id === messageId)
     assert.equal(String(message?.content || ''), 'Great — continued and finished.')

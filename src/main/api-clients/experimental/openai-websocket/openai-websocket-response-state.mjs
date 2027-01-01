@@ -1,4 +1,5 @@
 import { createOpenAIFinalAnswerText } from '../../openai-final-answer-text.mjs'
+import { createFileWriteInputReader } from '../../file-write-input.mjs'
 import { normalizeUsage } from '../../ai-provider-stream-utils.mjs'
 import { withWebSearchCalls } from '../../web-search-usage.mjs'
 import { normalizeAssistantPhase } from '../../../../common/chat/assistant-phase.mjs'
@@ -111,6 +112,7 @@ export function createOpenAIResponsesWebSocketResponseState({
   onChunk = () => {},
   onReasoning = () => {},
   onProviderToolStatus = () => {},
+  onFileWrite = null,
   onProviderToolOutput = () => {},
   onProgress = () => {},
 } = {}) {
@@ -127,6 +129,7 @@ export function createOpenAIResponsesWebSocketResponseState({
   const functionCallsByCallId = new Map()
   const functionCallOrder = []
   const itemIdToCallId = new Map()
+  const fileWrite = createFileWriteInputReader(onFileWrite)
   const providerToolStatuses = []
   const providerToolOutputs = []
   const providerToolStatusKeys = new Set()
@@ -207,6 +210,7 @@ export function createOpenAIResponsesWebSocketResponseState({
 
     if (String(row.name || '').trim()) {
       existing.name = String(row.name || '').trim()
+      fileWrite.start(callId, existing.name)
     }
     if (Object.prototype.hasOwnProperty.call(row, 'arguments')) {
       existing.argumentsText = String(row.arguments ?? '')
@@ -219,6 +223,7 @@ export function createOpenAIResponsesWebSocketResponseState({
     const existing = functionCallsByCallId.get(callId)
     if (!existing) return
     existing.argumentsText += String(delta ?? '')
+    fileWrite.delta(callId, delta)
   }
 
   function pushProviderToolStatus(item = null) {

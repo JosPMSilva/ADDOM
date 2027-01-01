@@ -1,6 +1,13 @@
 /* Changes panel and Git panel diff lines: the theme's own addition and deletion backgrounds (the ones its
    syntax colours use for diffs), solid, with a bar at the line's left edge in the full success or danger
    colour. Code keeps its normal colours on both, so a removed line stays readable. */
+/* Resizing the panel re-wraps only the lines on screen. Lines that scroll sideways set the diff's width,
+   so they are always laid out. The estimate is one line's height; the real one is kept once seen. */
+[data-ui='changes-diff'][data-wrap='true'] .changes-diff-line {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 18px;
+}
+
 .changes-diff-line[data-kind='add'] {
   background: rgb(var(--theme-success-background-rgb));
 }

@@ -1,5 +1,6 @@
 {
   "slashCommands": {
+    "skills": "Vaardigheden",
     "descriptions": {
       "compact": "Dit gesprek samenvatten.",
       "agent": "Een taak aan één opgeslagen agent geven.",
@@ -201,8 +202,7 @@
       "undoLastChange": "Laatste wijziging ongedaan maken",
       "removeChange": "Wijziging verwijderen",
       "submitChanges": "Wijzigingen indienen",
-      "pendingChanges": "Wachtende planwijzigingen",
-      "removeChange": "Wijziging verwijderen"
+      "pendingChanges": "Wachtende planwijzigingen"
     }
   },
   "startup": {
@@ -1274,10 +1274,19 @@
     "outputStopped": "Gestopt voordat deze klaar was. De uitvoer is niet bewaard."
   },
   "chat": {
+    "quote": {
+      "button": "Citeren",
+      "placeholder": "Notitie toevoegen (optioneel)",
+      "add": "Citaat toevoegen",
+      "waiting": "{count, plural, one {# citaat} other {# citaten}}"
+    },
     "planDirection": {
       "open": "Plan openen",
       "questionNavigation": "Vragen over de planrichting",
       "goToQuestion": "Ga naar vraag {{count}}",
+      "position": "{{current}} van {{total}}",
+      "writeOwn": "Zelf een antwoord schrijven",
+      "useListed": "Een antwoord uit de lijst kiezen",
       "continue": "Doorgaan",
       "changeAnswer": "Antwoord wijzigen",
       "customPlaceholder": "Of beschrijf een andere richting",
@@ -1349,6 +1358,7 @@
       "chips": {
         "listLabel": "Toegevoegd aan je bericht",
         "lines": "{count, plural, one {# regel} other {# regels}}",
+        "more": "{count, plural, one {Nog #} other {Nog #}}",
         "open": "{{name}} openen",
         "remove": "{{name}} verwijderen"
       }
@@ -1392,10 +1402,8 @@
         "on": "Aan",
         "off": "Uit",
         "ultra": "Ultra",
-        "buttonTitle": "Redeneerinspanning: {{value}}. Bepaalt hoeveel het model redeneert.",
         "buttonAriaLabel": "Redeneerinspanning: {{value}}",
         "optionsAriaLabel": "Redeneerinspanning-opties",
-        "chipLabel": "Inspanning",
         "chipDefault": "Standaard"
       },
       "processingMode": {
@@ -1526,7 +1534,6 @@
         "compactionDelta": "Verdichtingsdelta"
       },
       "tooltipEstimatedLimit": "Geschat contextvenster; de aanbieder kan een andere effectieve limiet melden.",
-      "tooltipPercent": "{{usedPercent}}% gebruikt ({{remainingPercent}}% over)",
       "tooltipTitle": "Contextvenster",
       "tooltipTitleCompaction": "Tot verdichting",
       "tooltipTokensUsed": "{{used}} / {{modelLimit}} tokens gebruikt",
@@ -1783,15 +1790,13 @@
     },
     "writeConflict": {
       "resolved": "{{path}} opgelost",
-      "conflictBadge": "conflict",
-      "showDebugInfo": "Foutopsporingsinformatie weergeven",
-      "hideDebugInfo": "Foutopsporingsinformatie verbergen",
+      "conflictBadge": "Conflicterende wijzigingen",
       "hideDetails": "Details verbergen",
-      "viewChanges": "Bekijk wat er is veranderd",
+      "viewChanges": "Wijzigingen bekijken",
       "loading": "Laden...",
       "loadingPreviews": "Voorvertoningen laden...",
       "previewUnavailable": "Voorbeeld niet beschikbaar.",
-      "aiMerge": "AI samenvoegen",
+      "aiMerge": "AI-samenvoeging bekijken",
       "dismiss": "Sluiten",
       "confirm": "Bevestigen",
       "noModelSelected": "Geen model geselecteerd",
@@ -1907,11 +1912,7 @@
       "localProviderHelp": "Start {{name}} en schakel de lokale server in. Stel het adres in via Instellingen → Aanbieders.",
       "localProviderSettings": "{{name}} instellen",
       "notRunning": "Niet actief",
-      "noModelsLoaded": "Geen modellen geladen",
-      "contextTokens": "Contextgrootte: {{formattedCount}} tokens",
-      "catalogRates": "Basistarief catalogus USD / 1 mln. tokens: {{input}} invoer, {{output}} uitvoer",
-      "ratesUnknown": "Prijs niet beschikbaar",
-      "planIncluded": "Inbegrepen in abonnement"
+      "noModelsLoaded": "Geen modellen geladen"
     },
     "compliance": {
       "modelSwitch": "Herinnering aan gebruiksvoorwaarden: het model is gewijzigd van {{from}} naar {{to}}. Controleer de gebruiksvoorwaarden van de aanbieder en het model voor de context van dit gesprek.",
@@ -1929,7 +1930,6 @@
       "openrouterNoTextOutput": "Geeft geen platte tekst terug en kan dus geen chatbeurten uitvoeren."
     },
     "turnMessages": {
-      "sentDuringTurn": "Jij, tijdens deze beurt",
       "queueFull": "De wachtrij bevat maximaal {{count}} berichten. Verwijder er een of wacht tot de beurt klaar is.",
       "tooLongForTurn": "Berichten die aan een lopende beurt worden toegevoegd, bevatten maximaal {{count}} tekens. Dit bericht komt in de wachtrij en start een eigen beurt.",
       "tooLongItem": "Meer dan {{count}} tekens: start een eigen beurt",
@@ -1962,6 +1962,7 @@
       "helperWakeFailed": "Agents zijn klaar. Hun resultaten wachten omdat de laatste beurt is mislukt.",
       "helperWakeStopped": "Agents zijn gestopt. Hun resultaten wachten omdat je de beurt hebt gestopt.",
       "helperWakeLimit": "Agents zijn klaar. ADDOM is gepauzeerd na drie automatische beurten.",
+      "helperWakeRestored": "De agents waren klaar voordat ADDOM werd gesloten. Hun resultaten wachten.",
       "wakeUseResult": "{count, plural, one {Resultaat gebruiken} other {Resultaten gebruiken}}",
       "commandWakeFailedNamed": "{{command}} is klaar, maar de laatste beurt is mislukt.",
       "commandWakeStoppedNamed": "{{command}} was klaar nadat je de beurt had gestopt.",
@@ -2060,7 +2061,9 @@
       "alwaysAllowCommandTitle": "Precies deze opdracht in dit project uitvoeren zonder opnieuw te vragen. Je kunt hem altijd verwijderen via Instellingen > Veiligheid.",
       "allowRestOfTurnTitle": "Verdere projectopdrachten in deze beurt uitvoeren zonder te vragen. Netwerkgebruik, installaties en alles buiten het project vragen nog steeds om goedkeuring.",
       "allowBrowserRestOfTurnTitle": "Sta gewone browseracties op dezelfde oorsprong toe voor deze beurt. Uploads, JavaScript en opnamen vragen nog steeds om toestemming.",
+      "allowPageScriptsRestOfTurnTitle": "Voer in deze beurt verdere scripts op dit adres uit zonder te vragen. Andere sites vragen nog steeds.",
       "allowFetchRestOfTurnTitle": "Haal in deze beurt andere pagina’s van deze site op zonder te vragen. Andere sites vragen nog steeds om toestemming.",
+      "allowImagesRestOfTurnTitle": "Maak in deze beurt meer afbeeldingen zonder te vragen.",
       "confirmOnceTitle": "Alleen deze ene actie toestaan. De volgende vraagt opnieuw."
     },
     "review": {
@@ -2137,6 +2140,7 @@
       "gitCommit": "Wijzigingen committen",
       "gitRestoreFile": "Bestand herstellen uit Git",
       "fetchPage": "Webpagina ophalen",
+      "generateImage": "Afbeelding maken",
       "webSearch": "Op het web zoeken",
       "listBackgroundJobs": "Achtergrondtaken tonen",
       "stopBackgroundJob": "Achtergrondtaak stoppen",
@@ -2158,6 +2162,7 @@
       "scopeCommitAll": "Zet alle wijzigingen klaar en commit ze.",
       "scopeCommitPaths": "Zet klaar en commit: {{paths}}",
       "scopeCommitStaged": "Commit de wijzigingen die al klaarstaan.",
+      "scopeImageBilling": "Wordt naar OpenAI gestuurd en gefactureerd op je OpenAI API-sleutel.",
       "warningExplicitHost": "Draait met volledige toegang tot je computer, niet alleen tot het project.",
       "warningExplicitWsl": "WSL kan bij de bestanden op je computer, dus deze installatie is niet geïsoleerd. Sta het alleen toe als dat goed is.",
       "warningPrivateNetwork": "Deze pagina staat op deze computer of in je lokale netwerk.",
@@ -2389,6 +2394,9 @@
         },
         "shortcuts": {
           "title": "Sneltoetsen"
+        },
+        "automations": {
+          "title": "Ga naar Automatiseringen"
         }
       },
       "chat": {
@@ -2540,6 +2548,8 @@
     }
   },
   "executionStream": {
+    "workedFor": "{{time}} gewerkt",
+    "morePictures": "{count, plural, one {Nog # afbeelding} other {Nog # afbeeldingen}}",
     "evidence": {
       "command": "Opdracht",
       "path": "Pad",
@@ -2574,10 +2584,8 @@
       "completed": "Voltooid",
       "working": "Bezig…",
       "waitingForYou": "Wacht op je beslissing",
-      "noActions": "Er zijn geen acties uitgevoerd",
       "outputLimitReached": "Uitvoerlimiet bereikt",
-      "loadingModel": "Model laden…",
-      "readingConversation": "Gesprek lezen…"
+      "starting": "Starten…"
     },
     "showEarlier": "Eerdere gebeurtenissen tonen ({{total}})",
     "thought": {
@@ -2585,9 +2593,6 @@
       "show": "Redenering tonen",
       "hide": "Redenering verbergen",
       "thinking": "Denkt na…"
-    },
-    "transport": {
-      "startingTurn": "Beurt starten"
     },
     "compaction": {
       "running": "Context comprimeren...",
@@ -2695,6 +2700,7 @@
       "terminalResizeNamed": "{{terminalLabel}} vergroot of verkleind",
       "terminalSignal": "Signaal naar terminalsessie gestuurd",
       "terminalSignalNamed": "Signaal naar {{terminalLabel}} gestuurd",
+      "backgroundStart": "Gestart",
       "backgroundStop": "Achtergrondopdracht gestopt",
       "terminalClose": "Terminal gesloten",
       "terminalCloseNamed": "{{terminalLabel}} gesloten"
@@ -2846,6 +2852,21 @@
           "completed": "Tools opgezocht",
           "failed": "Tools opzoeken mislukt"
         },
+        "guide_read": {
+          "active": "Ontwerpgids lezen",
+          "completed": "Ontwerpgids gelezen",
+          "failed": "Ontwerpgids lezen mislukt"
+        },
+        "command_check": {
+          "active": "Achtergrondopdrachten controleren",
+          "completed": "Achtergrondopdrachten gecontroleerd",
+          "failed": "Achtergrondopdrachten controleren mislukt"
+        },
+        "saved_output_read": {
+          "active": "Opgeslagen uitvoer lezen",
+          "completed": "Opgeslagen uitvoer gelezen",
+          "failed": "Opgeslagen uitvoer lezen mislukt"
+        },
         "plan": {
           "active": "Plan bijwerken",
           "completed": "Plan bijgewerkt",
@@ -2855,6 +2876,11 @@
           "active": "Plan lezen",
           "completed": "Plan gelezen",
           "failed": "Plan lezen mislukt"
+        },
+        "question": {
+          "active": "Om je antwoord vragen",
+          "completed": "Om je antwoord gevraagd",
+          "failed": "Vraag stellen mislukt"
         },
         "task_list": {
           "active": "Takenlijst bijwerken",
@@ -2885,6 +2911,16 @@
           "active": "Hulpmiddel uitvoeren",
           "completed": "Hulpmiddel uitgevoerd",
           "failed": "Hulpmiddel mislukt"
+        },
+        "automation_read": {
+          "active": "Automatiseringen bekijken",
+          "completed": "Automatiseringen bekeken",
+          "failed": "Automatiseringen bekijken mislukt"
+        },
+        "automation_change": {
+          "active": "Automatisering bijwerken",
+          "completed": "Automatisering bijgewerkt",
+          "failed": "Automatisering niet bijgewerkt"
         }
       },
       "fallbacks": {
@@ -2948,6 +2984,21 @@
           "completed": "Tools opgezocht",
           "failed": "Tools opzoeken mislukt"
         },
+        "guide_read": {
+          "active": "Ontwerpgids lezen",
+          "completed": "Ontwerpgids gelezen",
+          "failed": "Ontwerpgids lezen mislukt"
+        },
+        "command_check": {
+          "active": "Achtergrondopdrachten controleren",
+          "completed": "Achtergrondopdrachten gecontroleerd",
+          "failed": "Achtergrondopdrachten controleren mislukt"
+        },
+        "saved_output_read": {
+          "active": "Opgeslagen uitvoer lezen",
+          "completed": "Opgeslagen uitvoer gelezen",
+          "failed": "Opgeslagen uitvoer lezen mislukt"
+        },
         "plan": {
           "active": "Plan bijwerken",
           "completed": "Plan bijgewerkt",
@@ -2957,6 +3008,11 @@
           "active": "Plan lezen",
           "completed": "Plan gelezen",
           "failed": "Plan lezen mislukt"
+        },
+        "question": {
+          "active": "Om je antwoord vragen",
+          "completed": "Om je antwoord gevraagd",
+          "failed": "Vraag stellen mislukt"
         },
         "task_list": {
           "active": "Takenlijst bijwerken",
@@ -2987,6 +3043,16 @@
           "active": "Hulpmiddel uitvoeren",
           "completed": "Hulpmiddel uitgevoerd",
           "failed": "Hulpmiddel mislukt"
+        },
+        "automation_read": {
+          "active": "Automatiseringen bekijken",
+          "completed": "Automatiseringen bekeken",
+          "failed": "Automatiseringen bekijken mislukt"
+        },
+        "automation_change": {
+          "active": "Automatisering bijwerken",
+          "completed": "Automatisering bijgewerkt",
+          "failed": "Automatisering niet bijgewerkt"
         }
       },
       "stopped": {
@@ -3038,6 +3104,18 @@
           "cancelled": "Tools opzoeken geannuleerd",
           "interrupted": "Tools opzoeken onderbroken"
         },
+        "guide_read": {
+          "cancelled": "Geannuleerd · Ontwerpgids lezen",
+          "interrupted": "Onderbroken · Ontwerpgids lezen"
+        },
+        "command_check": {
+          "cancelled": "Geannuleerd · Achtergrondopdrachten controleren",
+          "interrupted": "Onderbroken · Achtergrondopdrachten controleren"
+        },
+        "saved_output_read": {
+          "cancelled": "Geannuleerd · Opgeslagen uitvoer lezen",
+          "interrupted": "Onderbroken · Opgeslagen uitvoer lezen"
+        },
         "plan": {
           "cancelled": "Geannuleerd · Plan bijwerken",
           "interrupted": "Onderbroken · Plan bijwerken"
@@ -3045,6 +3123,10 @@
         "plan_read": {
           "cancelled": "Geannuleerd · Plan lezen",
           "interrupted": "Onderbroken · Plan lezen"
+        },
+        "question": {
+          "cancelled": "Geannuleerd · Vraag stellen",
+          "interrupted": "Onderbroken · Vraag stellen"
         },
         "task_list": {
           "cancelled": "Geannuleerd · Takenlijst bijwerken",
@@ -3101,6 +3183,14 @@
         "tool": {
           "cancelled": "Geannuleerd · Hulpmiddel",
           "interrupted": "Onderbroken · Hulpmiddel"
+        },
+        "automation_read": {
+          "cancelled": "Geannuleerd · Automatiseringen bekijken",
+          "interrupted": "Onderbroken · Automatiseringen bekijken"
+        },
+        "automation_change": {
+          "cancelled": "Geannuleerd · Automatisering bijwerken",
+          "interrupted": "Onderbroken · Automatisering bijwerken"
         }
       },
       "agentsNotStarted": "Agents niet gestart",
@@ -3335,20 +3425,27 @@
     "clusters": {
       "command": "{count, plural, one {# opdracht uitgevoerd} other {# opdrachten uitgevoerd}}",
       "file_read": "{count, plural, one {# bestand gelezen} other {# bestanden gelezen}}",
+      "file_read_more": "{count, plural, one {# bestand extra gelezen} other {# bestanden extra gelezen}}",
       "file_outline": "{count, plural, one {Structuur van # bestand bekeken} other {Structuur van # bestanden bekeken}}",
       "file_list": "{count, plural, one {# map weergegeven} other {# mappen weergegeven}}",
       "folder_create": "{count, plural, one {# map aangemaakt} other {# mappen aangemaakt}}",
       "file_show": "{count, plural, one {# bestand getoond} other {# bestanden getoond}}",
       "image_generate": "{count, plural, one {# afbeelding gegenereerd} other {# afbeeldingen gegenereerd}}",
       "file_write": "{count, plural, one {# bestand geschreven} other {# bestanden geschreven}}",
+      "file_write_more": "{count, plural, one {# bestand extra geschreven} other {# bestanden extra geschreven}}",
       "file_edit": "{count, plural, one {# bestand bewerkt} other {# bestanden bewerkt}}",
+      "file_edit_more": "{count, plural, one {# bestand extra bewerkt} other {# bestanden extra bewerkt}}",
       "file_delete": "{count, plural, one {# bestand verwijderd} other {# bestanden verwijderd}}",
       "search": "{count, plural, one {# zoekopdracht uitgevoerd} other {# zoekopdrachten uitgevoerd}}",
       "conversation_search": "{count, plural, one {Eerder gesprek doorzocht} other {Eerder gesprek # keer doorzocht}}",
       "conversation_read": "{count, plural, one {Eerdere bron opnieuw geopend} other {# eerdere bronnen opnieuw geopend}}",
       "tool_lookup": "{count, plural, one {Tools opgezocht} other {Tools # keer opgezocht}}",
+      "guide_read": "{count, plural, one {Ontwerpgids gelezen} other {Ontwerpgids # keer gelezen}}",
+      "command_check": "{count, plural, one {Achtergrondopdrachten gecontroleerd} other {Achtergrondopdrachten # keer gecontroleerd}}",
+      "saved_output_read": "{count, plural, one {Opgeslagen uitvoer gelezen} other {Opgeslagen uitvoer # keer gelezen}}",
       "plan": "Plan bijgewerkt",
       "plan_read": "{count, plural, one {Plan gelezen} other {Plan # keer gelezen}}",
+      "question": "Om je antwoord gevraagd",
       "task_list": "Takenlijst bijgewerkt",
       "web_search": "{count, plural, one {Gezocht op het web} other {# keer gezocht op het web}}",
       "web": "{count, plural, one {# pagina opgehaald} other {# pagina’s opgehaald}}",
@@ -3378,7 +3475,9 @@
       "agentFailed": "{count, plural, one {# agent mislukt} other {# agenten mislukt}}",
       "commandFailed": "{count, plural, one {# opdracht mislukt} other {# opdrachten mislukt}}",
       "pagesFailed": "{count, plural, one {# pagina niet geopend} other {# pagina’s niet geopend}}",
-      "subagents": "{count, plural, one {# subagent} other {# subagenten}}"
+      "subagents": "{count, plural, one {# subagent} other {# subagenten}}",
+      "automation_read": "{count, plural, one {Automatiseringen bekeken} other {Automatiseringen # keer bekeken}}",
+      "automation_change": "{count, plural, one {Automatisering bijgewerkt} other {Automatiseringen # keer bijgewerkt}}"
     },
     "actions": {
       "continue": "Doorgaan in het berichtveld",
@@ -3730,6 +3829,7 @@
       "message": "Bericht",
       "messagePrompt": "Bericht aan deze agent",
       "messageDescription": "Stuur een vervolginstructie naar de actieve agent.",
+      "commandsInMainChat": "Opdrachten werken in de hoofdchat. Een agent kort zijn eigen context in wanneer dat nodig is.",
       "messagePlaceholder": "Schrijf een beknopte instructie…",
       "cancel": "Annuleren",
       "send": "Versturen",
@@ -3756,18 +3856,16 @@
     "usage": "Gebruik",
     "fileScope": {
       "read_only": {
-        "label": "Leest alleen bestanden",
-        "description": "Deze agent kan projectbestanden lezen, maar niet wijzigen."
+        "label": "Leest alleen bestanden"
       },
       "staged_changes": {
-        "label": "Kan bestandswijzigingen voorstellen",
-        "description": "Bestandswijzigingen van deze agent blijven voorstellen; er wordt niets rechtstreeks in je project geschreven."
+        "label": "Kan bestandswijzigingen voorstellen"
       }
     }
   },
   "agentStream": {
     "title": "Agenten · {{count}}",
-    "open": "Openen",
+    "done": "Klaar",
     "delegationEchoSuppressed": "Delegatie voltooid. Open Agents voor de details."
   },
   "agentTrigger": {
@@ -3807,6 +3905,7 @@
     "accountOverhead": "Omvat chatgeschiedenis, instructies en tools. Comprimeren verkleint oudere geschiedenis; instructies en tools nemen elke beurt nog steeds ruimte in.",
     "partialResponse": "Gedeeltelijk antwoord",
     "retryingIn": "Opnieuw verbinden over {{seconds}} s (poging {{attempt}} van {{attempts}})",
+    "reconnectingNow": "Opnieuw verbinden… (poging {{attempt}} van {{attempts}})",
     "waitingForNetwork": "Geen netwerk. Nieuwe poging over {{seconds}} s",
     "nothingToCompact": "Er zijn nog geen oudere berichten om samen te vatten.",
     "compactThread": "Gesprek samenvatten",
@@ -3822,7 +3921,7 @@
     "repeatedToolFailure": "Dezelfde actie bleef mislukken, dus deze beurt is gestopt. Bekijk de details en probeer het opnieuw.",
     "providerFailure": "Het model kon deze beurt niet afronden. Bekijk de details en probeer het opnieuw.",
     "providerBilling": "Het providertegoed is op voor dit verzoek. Vul tegoed aan bij de aanbieder of kies een andere aanbieder of een ander model en verstuur opnieuw.",
-    "accountPlanLimit": "Het OpenAI-account heeft de gebruikslimiet van het abonnement bereikt. Ga verder nadat de limiet is hersteld, of schakel over naar een ander account.",
+    "accountPlanLimit": "Het OpenAI-account heeft de gebruikslimiet van het abonnement bereikt. Ga verder nadat de limiet is hersteld, of schakel over naar een ander account of model.",
     "switchAccount": "Ander account gebruiken",
     "accountPlanLimitReset": "Informatie van de aanbieder over het herstel: {{reset}}",
     "openrouterClassifierRoute": "Dit OpenRouter-model is een veiligheidsclassificator, geen chatmodel. Kies een ander model en verstuur opnieuw.",
@@ -3900,9 +3999,7 @@
     "waiting": "Wachtende goedkeuringen: {{count}}"
   },
   "costUsage": {
-    "details": "Details van de beurt",
     "tokens": "{{tokens}} tokens",
-    "preTurnCompactionFirst": "Voor verzenden: de context wordt eerst samengevat, daarna wordt de schatting bijgewerkt",
     "input": "Invoer: {{tokens}}",
     "output": "Uitvoer: {{tokens}}",
     "estimatedCost": "Geschatte kosten: {{cost}}",
@@ -3919,25 +4016,22 @@
     "mainChat": "Hoofdchat",
     "delegatedAgents": "Gedelegeerde agents",
     "rows": {
-      "input": "Invoer",
       "cacheRead": "Cache gelezen",
-      "cacheWrite": "Cache geschreven",
-      "output": "Uitvoer",
       "total": "Tokens totaal",
       "cost": "Kosten",
       "estimatedCost": "Geschatte kosten",
       "partialCost": "Gedeeltelijke kostenschatting",
-      "notAvailable": "Niet beschikbaar",
-      "estimate": "Schatting voor verzenden",
-      "estimateWithCompaction": "Schatting voor verzenden, samenvatting inbegrepen"
+      "notAvailable": "Niet beschikbaar"
     }
   },
   "composerReferences": {
     "removeRole": "Rol {{name}} verwijderen",
-    "picker": "Projectbestanden en agentrollen",
+    "picker": "Bestanden, agentrollen, chats en symbolen",
     "files": "Projectbestanden",
     "roles": "Agentrollen",
-    "noMatches": "Geen passende bestanden of rollen.",
+    "chats": "Gesprekken",
+    "symbols": "Symbolen",
+    "noMatches": "Niets gevonden.",
     "attachUnavailable": "Bestandsbijlagen zijn niet beschikbaar voor het gekozen model.",
     "attachError": "Dit bestand kon niet worden bijgevoegd. Je concept blijft behouden.",
     "largeDraft": "Groot concept: ongeveer {{tokens}} tokens. Dit kan een aanzienlijk deel van het contextvenster gebruiken.",
@@ -3972,6 +4066,20 @@
     "requestImageByteLimit": "Het verzoek is niet verzonden omdat een afbeelding na codering niet binnen de limiet van {{limit}} MB paste. Gebruik een kleinere afbeelding.",
     "requestByteLimit": "Het verzoek is niet verzonden omdat het groter is dan {{limit}} MB. Verkort het gesprek of begin een nieuw gesprek."
   },
+  "composerHistory": {
+    "title": "Je eerdere berichten",
+    "search": "Je berichten in deze chat doorzoeken",
+    "noMatches": "Geen berichten gevonden.",
+    "empty": "Je hebt in deze chat nog geen bericht verstuurd."
+  },
+  "composerSetAside": {
+    "region": "Opzijgezette concepten",
+    "label": "Opzijgezet",
+    "putBack": "Terugzetten",
+    "putBackItem": "Concept {{index}} terugzetten",
+    "discard": "Weggooien",
+    "discardItem": "Concept {{index}} weggooien"
+  },
   "uiLabels": {
     "provider": "Aanbieder",
     "model": "Model",
@@ -3984,7 +4092,8 @@
     "close": "Sluiten",
     "artifacts": "Artefacten",
     "memory": "Geheugen",
-    "pages": "Pagina's"
+    "pages": "Pagina's",
+    "automations": "Automatiseringen"
   },
   "agentQuickMenu": {
     "title": "Agenten",
@@ -4136,11 +4245,16 @@
       "showInFolder": "Tonen in map",
       "downloads": "Downloads",
       "clearList": "Lijst wissen"
+    },
+    "annotate": {
+      "button": "Notities op de pagina zetten",
+      "placeholder": "Wat moet er veranderen?",
+      "add": "Notitie toevoegen",
+      "save": "Opslaan",
+      "waiting": "{count, plural, one {# notitie} other {# notities}}"
     }
   },
   "agentDelegationNotice": {
-    "delegating": "{count, plural, one {Delegeert aan # agent} other {Delegeert aan # agenten}}",
-    "subagents": "Subagenten: {{step}}",
     "subagentsUsed": "Subagenten: {{used}} van {{limit}} gebruikt",
     "effortLowered": "{count, plural, one {Inspanning verlaagd voor # agent} other {Inspanning verlaagd voor # agenten}}",
     "change": "Wijzigen",
@@ -4163,6 +4277,7 @@
     "columnChange": "Verandering"
   },
   "mockupBlock": {
+    "showFull": "Volledig voorbeeld tonen",
     "drawing": "Mockup tekenen…",
     "untitled": "Mockup",
     "showCode": "Code",
@@ -4286,7 +4401,9 @@
         "send": "Bericht versturen",
         "newLine": "Nieuwe regel",
         "queue": "Bericht in de wachtrij zetten tijdens een beurt",
-        "recall": "Je laatste bericht terughalen",
+        "recall": "Door je eerdere berichten bladeren",
+        "history": "Je eerdere berichten doorzoeken",
+        "setAside": "Concept opzijzetten of terugzetten",
         "stop": "Beurt stoppen (tweemaal drukken)",
         "nextMode": "Volgende invoermodus",
         "menus": "Bladeren en kiezen in de menu’s @ en /"
@@ -4328,5 +4445,205 @@
         "nextSession": "Volgende terminal"
       }
     }
+  },
+  "automations": {
+    "title": "Automatiseringen",
+    "newTitle": "Nieuwe automatisering",
+    "editTitle": "Automatisering bewerken",
+    "loading": "Automatiseringen laden…",
+    "empty": {
+      "action": "Maken met ADDOM",
+      "draft": "Help me een automatisering voor dit project in te stellen. Ik wil",
+      "scheduled": "Nog niets gepland. Begin met een sjabloon of maak er zelf een."
+    },
+    "actions": {
+      "edit": "Bewerken",
+      "pause": "Pauzeren",
+      "resume": "Hervatten",
+      "runNow": "Nu uitvoeren",
+      "stop": "Stoppen",
+      "openChat": "Chat openen",
+      "showMore": "Oudere runs tonen",
+      "delete": "Verwijderen",
+      "save": "Opslaan",
+      "tryAgain": "Opnieuw proberen",
+      "more": "Meer acties",
+      "markRead": "Markeren als gelezen"
+    },
+    "deleteConfirm": {
+      "title": "“{{name}}” verwijderen?",
+      "message": "Deze wordt niet meer uitgevoerd. De chats van eerdere runs blijven in het project.",
+      "messageRunning": "Deze loopt nu en wordt gestopt. De chats van eerdere runs blijven in het project."
+    },
+    "schedule": {
+      "once": "Eenmalig, {{date}} om {{time}}",
+      "everyDay": "Elke dag om {{time}}",
+      "weekdays": "Op werkdagen om {{time}}",
+      "days": "{{days}} om {{time}}",
+      "everyHour": "Elk uur",
+      "every": "Elke {{amount}}",
+      "until": "{{schedule}}, tot {{date}}"
+    },
+    "state": {
+      "running": "Wordt nu uitgevoerd",
+      "waiting": "Wacht om te starten",
+      "nextRun": "Volgende run {{when}}",
+      "nextRunDay": "Volgende run {{day}} om {{time}}",
+      "paused": "Gepauzeerd",
+      "pausedFailures": "Gepauzeerd na drie mislukkingen op rij",
+      "endedOn": "Beëindigd op {{date}}",
+      "ended": "Beëindigd",
+      "endedHint": "Bewerk deze om opnieuw te starten."
+    },
+    "detail": {
+      "project": "Project",
+      "model": "Model",
+      "permissions": "Rechten",
+      "stopsAfter": "Stopt na",
+      "modelAndProvider": "{{model}}, {{provider}}",
+      "modelProviderEffort": "{{model}}, {{provider}}, inspanning {{effort}}",
+      "runs": "Runs",
+      "noRuns": "Nog geen runs.",
+      "setByAgent": "Ingesteld door een agent"
+    },
+    "run": {
+      "finished": "Voltooid",
+      "worthALook": "Bekijken waard",
+      "needsYou": "Wacht op jou",
+      "failed": "Mislukt",
+      "stopped": "Gestopt",
+      "skipped": "Overgeslagen",
+      "missed": "Gemist",
+      "running": "Bezig",
+      "waiting": "Wachtend",
+      "late": "Laat gestart, {{time}}.",
+      "times": "×{{count}}"
+    },
+    "reason": {
+      "approval": "Een goedkeuring is niet binnen 15 minuten beantwoord.",
+      "question": "De agent heeft je een vraag gesteld.",
+      "protected_action": "De volgende stap kun alleen jij starten, zoals een push of een wijziging in de projectinstructies.",
+      "time_limit": "De tijdslimiet is bereikt.",
+      "user": "Je hebt deze gestopt.",
+      "app_closed": "ADDOM is gesloten.",
+      "stopped": "Deze is gestopt.",
+      "still_running": "De vorige run was nog bezig.",
+      "still_waiting": "De vorige run wachtte nog om te starten.",
+      "waited_too_long": "Er was meer dan een uur iets anders bezig.",
+      "daily_limit": "De daglimiet voor automatiseringen is bereikt.",
+      "paused": "De automatisering was gepauzeerd.",
+      "closed_or_asleep": "ADDOM was gesloten of de pc stond in slaapstand.",
+      "account_plan_limit": "Het account heeft de gebruikslimiet van het abonnement bereikt.",
+      "network_unreachable": "Er was geen internetverbinding.",
+      "project_folder_missing": "De projectmap ontbreekt.",
+      "left_running": "Een gestarte opdracht kon niet worden gestopt.",
+      "chat_deleted": "De chat ervan is verwijderd.",
+      "keys_locked": "Je opgeslagen sleutels waren meer dan een uur vergrendeld."
+    },
+    "form": {
+      "name": "Naam",
+      "prompt": "Instructies",
+      "promptPlaceholder": "Voer de tests uit en meld het alleen als er een mislukt, met de oorzaak.",
+      "when": "Wanneer",
+      "once": "Eenmalig",
+      "interval": "Met interval",
+      "date": "Datum",
+      "time": "Tijd",
+      "every": "Elke",
+      "minutes": "minuten",
+      "hours": "uur",
+      "ends": "Eindigt (optioneel)",
+      "runsPerDay": "Maximaal {{count}} runs per dag.",
+      "effort": "Inspanning",
+      "defaultEffort": "Standaardinspanning",
+      "modeNote": {
+        "ask": "Uit zichzelf bewerkt het projectbestanden en voert het de tests uit. Al het andere wacht 15 minuten op je goedkeuring.",
+        "autonomy": "Uit zichzelf bewerkt het projectbestanden en voert het opdrachten in het project uit. Al het andere, ook het netwerk, wacht 15 minuten op je goedkeuring.",
+        "full_access": "Het wijzigt bestanden en voert opdrachten uit op deze hele pc zonder te vragen."
+      },
+      "create": "Automatisering maken",
+      "unit": "Eenheid",
+      "allow": "Toestaan",
+      "repeat": "Herhalen",
+      "daily": "Elke dag",
+      "weekdays": "Werkdagen",
+      "custom": "Gekozen dagen",
+      "advanced": "Geavanceerd",
+      "discardMessage": "Wat je in dit formulier hebt ingevuld, gaat verloren.",
+      "keepEditing": "Verder bewerken",
+      "days": "dagen"
+    },
+    "error": {
+      "prompt_empty": "Schrijf wat de agent moet doen.",
+      "prompt_too_long": "Houd het onder de 4.000 tekens.",
+      "project_missing": "Kies een project.",
+      "model_missing": "Kies een aanbieder en een model.",
+      "interval_invalid": "Voer een geheel getal in.",
+      "interval_too_short": "Het kortste interval is 5 minuten.",
+      "interval_too_long": "Het langste interval is 7 dagen.",
+      "date_invalid": "Kies een datum.",
+      "time_invalid": "Kies een tijd.",
+      "days_invalid": "Kies minstens één dag.",
+      "time_passed": "Dat tijdstip is al voorbij.",
+      "end_date_invalid": "Kies een geldige einddatum.",
+      "ends_before_first_run": "Deze zou eindigen vóór de eerste run.",
+      "automation_missing": "Deze automatisering bestaat niet meer.",
+      "save_failed": "Kan de automatisering niet opslaan. Probeer het opnieuw.",
+      "action_failed": "Dat is niet gelukt",
+      "load_failed": "Kan de automatiseringen niet laden."
+    },
+    "wantsAttention": "iets vraagt aandacht",
+    "dailyLimit": "Daglimiet voor alle",
+    "startLine": {
+      "onTime": "Gestart door de automatisering “{{name}}”, {{started}}",
+      "late": "Gestart door de automatisering “{{name}}”, gepland {{due}}, gestart {{started}}"
+    },
+    "notice": {
+      "needsYou": "Een automatisering wacht op jou",
+      "failed": "Een automatisering is mislukt",
+      "paused": "Een automatisering is gepauzeerd na drie mislukkingen",
+      "worthALook": "Een automatisering vond iets om te bekijken",
+      "missed": "Een automatisering heeft haar tijdstip gemist"
+    },
+    "projectRemoval": "De automatiseringen ervan worden ook verwijderd.",
+    "card": {
+      "title": {
+        "create": "Automatisering “{{name}}” instellen?",
+        "change": "Automatisering “{{name}}” wijzigen?",
+        "pause": "Automatisering “{{name}}” pauzeren?",
+        "resume": "Automatisering “{{name}}” hervatten?",
+        "delete": "Automatisering “{{name}}” verwijderen?",
+        "run_now": "Automatisering “{{name}}” nu uitvoeren?"
+      },
+      "prompt": "Exacte prompt",
+      "editFirst": "Eerst bewerken",
+      "startsAgain": "Deze is beëindigd; hiermee start je haar opnieuw."
+    },
+    "search": "Automatiseringen zoeken",
+    "noMatch": "Geen automatisering gevonden.",
+    "ideas": {
+      "tests": {
+        "name": "Voer de tests uit",
+        "prompt": "Voer de tests uit en laat het me alleen weten als er een mislukt, met de oorzaak.",
+        "note": "Meldt zich alleen als er iets mislukt, met de waarschijnlijke oorzaak."
+      },
+      "dependencies": {
+        "name": "Controleer de afhankelijkheden",
+        "prompt": "Controleer de afhankelijkheden op beveiligingsproblemen en belangrijke updates. Wijzig niets; noem wat ik eerst moet doen.",
+        "note": "Noemt beveiligingsproblemen en belangrijke updates. Wijzigt niets."
+      },
+      "review": {
+        "name": "Bekijk de wijzigingen van vandaag",
+        "prompt": "Bekijk de commits van vandaag op fouten en ontbrekende tests. Wijzig niets; noem wat je vindt, het ernstigste eerst.",
+        "note": "Zoekt naar bugs en ontbrekende tests in de commits van vandaag."
+      },
+      "notes": {
+        "name": "Schrijf de release-opmerkingen",
+        "prompt": "Schrijf korte, duidelijke release-opmerkingen op basis van de commits van deze week. Antwoord in de chat; wijzig geen bestanden.",
+        "note": "Vat de commits van deze week in gewone woorden samen."
+      }
+    },
+    "scheduled": "Gepland",
+    "templates": "Sjablonen"
   }
 }

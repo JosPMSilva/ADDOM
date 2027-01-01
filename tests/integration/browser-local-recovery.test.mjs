@@ -2,14 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import net from 'node:net'
 
-import { refusedLocalServer, reloadWhenServerReturns } from '../../src/main/tools/browser-local-recovery.mjs'
+import { reloadWhenServerReturns, unreachableLocalServer } from '../../src/main/tools/browser-local-recovery.mjs'
 
-test('only a refused load from this computer is watched', () => {
-  assert.deepEqual(refusedLocalServer('net::ERR_CONNECTION_REFUSED at http://localhost:5173/a'), { host: 'localhost', port: 5173 })
-  assert.deepEqual(refusedLocalServer('net::ERR_CONNECTION_REFUSED at https://[::1]/'), { host: '::1', port: 443 })
+test('only a load that a server on this computer refused or dropped is watched', () => {
+  assert.deepEqual(unreachableLocalServer('net::ERR_CONNECTION_REFUSED at http://localhost:5173/a'), { host: 'localhost', port: 5173, dropped: false })
+  assert.deepEqual(unreachableLocalServer('net::ERR_CONNECTION_REFUSED at https://[::1]/'), { host: '::1', port: 443, dropped: false })
+  for (const reason of ['CONNECTION_RESET', 'CONNECTION_CLOSED', 'EMPTY_RESPONSE']) {
+    assert.deepEqual(unreachableLocalServer(`net::ERR_${reason} at http://localhost:5173/`), { host: 'localhost', port: 5173, dropped: true })
+  }
   for (const error of ['', 'net::ERR_CONNECTION_REFUSED at https://example.com/', 'net::ERR_CONNECTION_REFUSED at http://192.168.1.4:3000/',
-    'net::ERR_CONNECTION_RESET at http://localhost:5173/', 'blocked_target', 'net::ERR_CONNECTION_REFUSED at nowhere']) {
-    assert.equal(refusedLocalServer(error), null, error)
+    'net::ERR_CONNECTION_RESET at https://example.com/', 'net::ERR_NAME_NOT_RESOLVED at http://localhost:5173/', 'blocked_target', 'net::ERR_CONNECTION_REFUSED at nowhere']) {
+    assert.equal(unreachableLocalServer(error), null, error)
   }
 })
 

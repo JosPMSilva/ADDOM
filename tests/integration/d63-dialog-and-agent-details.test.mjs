@@ -57,28 +57,15 @@ test('a job named by its reason keeps its command under it, and three choices sh
   }
 })
 
-test('a collapsed agent step exposes the actual saved-role route', async () => {
+test('several finished agents share one line that names them and the subagents they started', async () => {
   const { default: Group } = await ssrLoadRendererModule('/components/agents/AgentStreamReferenceGroup.jsx')
-  const html = renderToStaticMarkup(React.createElement(Group, { item: { id: 'route-fixture', references: [{
-    key: 'run:helper', runId: 'run', nodeId: 'helper', label: 'Codebase Explorer',
-    status: 'completed', providerId: 'ollama', modelId: 'gemma4:26b',
-  }] } }))
+  const row = (nodeId, label, descendantAgents = 0) => ({ key: `run:${nodeId}`, runId: 'run', nodeId, label,
+    status: 'completed', providerId: 'ollama', modelId: 'gemma4:26b', descendantAgents })
+  const header = (references) => renderToStaticMarkup(React.createElement(Group, { item: { id: 'names-fixture', references } }))
+  const html = header([row('a', 'Codebase Explorer', 2), row('b', 'Reviewer')])
   assert.match(html, /data-collapsed="true"/)
-  const header = html.split('</button>')[0]
-  assert.match(header, /data-ui="agent-stream-group-route"/)
-  assert.match(header, /Ollama.*gemma4:26b/)
-  // The closed group names who it holds, before the route.
-  assert.match(header, /data-ui="agent-stream-group-names"[^>]*>Codebase Explorer<.*agent-stream-group-route/)
-})
-
-test('a collapsed agent step keeps the subagents its agents started', async () => {
-  const { default: Group } = await ssrLoadRendererModule('/components/agents/AgentStreamReferenceGroup.jsx')
-  const render = (descendantCount) => renderToStaticMarkup(React.createElement(Group, { item: { id: 'sub-fixture', references: [{
-    key: 'run:coord', runId: 'run', nodeId: 'coord', label: 'Coordinator Agent',
-    status: 'completed', providerId: 'ollama', modelId: 'gemma4:26b', descendantAgents: descendantCount,
-  }] } })).split('</button>')[0]
-  assert.match(render(2), /data-ui="agent-stream-group-names"[^>]*>Coordinator Agent<.*data-ui="agent-stream-group-subagents"[^>]*>2 subagents</)
-  assert.doesNotMatch(render(0), /agent-stream-group-subagents/)
+  assert.match(html.split('</button>')[0], /data-ui="agent-stream-group-names"[^>]*>Codebase Explorer, Reviewer<.*data-ui="agent-stream-group-subagents"[^>]*>2 subagents</)
+  assert.doesNotMatch(header([row('a', 'Codebase Explorer'), row('b', 'Reviewer')]).split('</button>')[0], /agent-stream-group-subagents/)
 })
 
 test('successful agent tool status stays available without duplicate visible text', async () => {
@@ -87,7 +74,6 @@ test('successful agent tool status stays available without duplicate visible tex
     id: 'agent-step', toolKind: 'agent', label: 'Executou agente', statusMark: '✓',
     accessibleStatus: 'Concluído com sucesso', expandable: false,
   } }))
-  assert.match(html, /data-status-mark="✓"[^>]*aria-hidden="true"><svg[^>]*data-icon="check"/)
   assert.match(html, /class="sr-only">Concluído com sucesso/)
   assert.doesNotMatch(html.replace(/<span class="sr-only">[^<]*<\/span>/g, ''), /Concluído com sucesso/)
 })

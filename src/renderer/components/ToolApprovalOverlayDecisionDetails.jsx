@@ -6,6 +6,7 @@ import { delegationApprovalPolicy, delegationScopeText, delegationWarningText } 
 import { getDecisionTitle, asText } from './tool-approval-decision-title.mjs'
 import { confirmOnceRowKind } from './tool-approval-policy-view.mjs'
 import { instructionGitNote } from './instruction-approval-view.mjs'
+import { CommandText } from './chat/CommandText.jsx'
 
 function commandFromInput(toolName, toolInput = {}) {
   if (asText(toolInput.command)) return asText(toolInput.command)
@@ -60,9 +61,16 @@ function browserActionName(action, t) {
   }
 }
 
+// A terminal submission runs everything on the command line, including text
+// typed earlier without Enter, so the card shows the whole command.
+function commandToRun({ toolName, toolInput = {}, pending = null }) {
+  const submitted = toolName === 'terminal_session_write' ? asText(pending?.policy?.submittedCommand?.command) : ''
+  return submitted || commandFromInput(toolName, toolInput)
+}
+
 function getPrimaryValue({ toolName, toolInput = {}, pending = null, t }) {
   // The title names the instruction file; its path is in Details.
-  if (toolName === 'update_instructions') return ''
+  if (['update_instructions', 'automations'].includes(toolName)) return ''
   if (toolName === 'find_files' || toolName === 'search_code') {
     return [asText(toolInput.path) || '.', asText(toolInput.pattern || toolInput.query),
       Array.isArray(toolInput.file_extensions) ? toolInput.file_extensions.map(asText).join(', ') : ''].filter(Boolean).join('\n')
@@ -82,12 +90,7 @@ function getPrimaryValue({ toolName, toolInput = {}, pending = null, t }) {
   if (toolName === 'git_commit' && asText(toolInput.message)) {
     return asText(toolInput.message).split(/\r?\n/)[0]
   }
-  // A terminal submission runs everything on the command line, including text
-  // typed earlier without Enter, so the card shows the whole command.
-  const submittedTerminalCommand = toolName === 'terminal_session_write'
-    ? asText(pending?.policy?.submittedCommand?.command)
-    : ''
-  const command = submittedTerminalCommand || commandFromInput(toolName, toolInput)
+  const command = commandToRun({ toolName, toolInput, pending })
   if (command) return command
   // An upload names the exact file and where it goes; the page receives its contents.
   const uploadPath = asText(pending?.policy?.upload?.absolutePath)
@@ -131,6 +134,7 @@ function getPrimaryValue({ toolName, toolInput = {}, pending = null, t }) {
   // A key pressed without an element goes to whatever has focus, so the card names the key.
   if (toolName === 'browser_action' && asText(toolInput.action) === 'press' && asText(toolInput.key)) return `${browserActionName('press', t)} ${JSON.stringify(asText(toolInput.key))}`
   if (toolName === 'browser_action') return valueFromInput(toolInput, ['url', 'target', 'href']) || browserActionName(asText(toolInput.action), t)
+  if (toolName === 'generate_image') return asText(toolInput.prompt)
   if (toolName === 'fetch_page' || toolName === 'web_search') return valueFromInput(toolInput, ['url', 'query'])
   if (toolName === 'file_change') {
     const changes = Array.isArray(pending?.changes || toolInput?.changes) ? (pending?.changes || toolInput.changes) : []
@@ -196,6 +200,7 @@ function getScopeText({ pending, toolName = '', toolInput = {}, runCommandPolicy
   if (policy?.type === 'file_tool_policy_v1' && policy.externalPaths?.length > 0) {
     return t('core:toolApprovalOverlay.plainDetails.reason.outsidePath', { defaultValue: 'It uses paths outside the project.' })
   }
+  if (toolName === 'generate_image') return t('core:toolApprovalOverlay.intent.scopeImageBilling', { defaultValue: 'Sent to OpenAI and billed to your OpenAI API key.' })
   if (toolName === 'git_commit') {
     const paths = Array.isArray(toolInput.paths) ? toolInput.paths.map(asText).filter(Boolean) : []
     const branch = asText(policy?.commitBranch)
@@ -331,6 +336,7 @@ export function ApprovalIntentSummary({
     : getPrimaryValue({ toolName, toolInput, pending, t })
   // The diff below names its file, so the same path is not printed twice.
   const primaryValue = asText(diffPath) && rawPrimaryValue === asText(diffPath) ? '' : rawPrimaryValue
+  const primaryIsCommand = Boolean(primaryValue) && primaryValue === commandToRun({ toolName, toolInput: toolInput || {}, pending })
   const { text: rawScopeText, cwd: namedCwd, fullPath } = getScope({
     pending,
     toolName,
@@ -370,9 +376,9 @@ export function ApprovalIntentSummary({
           <code>{primaryValue}</code>
         </pre>
       ) : primaryValue && (
-        // Line breaks in a command are part of what runs, so the card keeps them.
+        // Line breaks in a command are part of what runs, so the card keeps them and adds none.
         <div className="max-h-24 overflow-auto rounded bg-surface px-1.5 py-0.5">
-          <p className="select-text whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-[11px] leading-4 text-text-primary" data-ui="tool-approval-primary-value">{primaryValue}</p>
+          <p className="select-text whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-[11px] leading-4 text-text-primary" data-ui="tool-approval-primary-value">{primaryIsCommand ? <CommandText command={primaryValue} shell={asText(toolInput?.shell)} /> : primaryValue}</p>
         </div>
       )}
       {warningText && (

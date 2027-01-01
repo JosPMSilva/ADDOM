@@ -714,3 +714,8 @@
     table-layout: auto;
   }
 }
+
+/* The passage being quoted, while its note is written. */
+::highlight(reply-quote) {
+  background-color: rgb(var(--theme-accent-rgb) / 0.3);
+}

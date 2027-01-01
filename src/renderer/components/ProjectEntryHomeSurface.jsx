@@ -15,6 +15,9 @@ import { formatRelativeTime, resolveRendererFormattingLocale } from '../i18n/for
 import { resolveHomeRoute } from '../store/chat/new-thread-route.mjs'
 import { providerIsUsable } from './chat/provider-model-selector-view-model.mjs'
 import { PROVIDER_SETTINGS_TARGET } from './chat/provider-settings-target.mjs'
+import { isComposingKey } from './chat/composing-key.mjs'
+import { handleListNewLine } from './chat/list-continuation.mjs'
+import { keepTypingUndoTogether } from './chat/textarea-edit.mjs'
 import { getWorkspaceThreadDisplayTitle } from './workspace/workspace-thread-display-title.mjs'
 import { autoSizeProjectEntryInput, HOME_INPUT_MIN_HEIGHT_PX } from './project-entry-input-layout.mjs'
 import {
@@ -202,10 +205,13 @@ export default function ProjectEntryHomeSurface({
   }, [draftText, startWork])
 
   const handleInputKeyDown = useCallback((event) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    if (isComposingKey(event)) return
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       handleSubmit()
+      return
     }
+    handleListNewLine(event)
   }, [handleSubmit])
 
   const handleProjectTrigger = useCallback(() => {
@@ -407,6 +413,7 @@ export default function ProjectEntryHomeSurface({
                 <textarea
                   ref={(node) => {
                     inputRef.current = node
+                    keepTypingUndoTogether(node)
                     autoSizeProjectEntryInput(node)
                   }}
                   value={draftText}

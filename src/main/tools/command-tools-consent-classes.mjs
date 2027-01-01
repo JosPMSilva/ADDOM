@@ -119,6 +119,18 @@ function removesProject(command, options) {
   return false
 }
 
+/** Every program a command line starts, with its arguments. */
+export function commandInvocations(command, options = {}) {
+  return resolveCommandPathStatements(splitCommandStatements(command, options)).flatMap((words) => words.flatMap((word, index) => {
+    if (!invokedVerb(word, index, words)) return []
+    const next = words.findIndex((candidate, at) => at > index && candidate.isCommand)
+    return [{
+      program: commandProgramName(commandArgumentValue(word)).replace(/\.(?:exe|cmd|bat)$/, ''),
+      args: words.slice(index + 1, next < 0 ? undefined : next).map(commandArgumentValue),
+    }]
+  }))
+}
+
 export function detectCommandConsentClasses(command, options = {}) {
   const reasons = new Set()
   const statements = splitCommandStatements(command, options)

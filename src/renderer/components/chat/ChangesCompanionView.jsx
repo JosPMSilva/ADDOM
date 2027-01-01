@@ -344,9 +344,9 @@ export default function ChangesCompanionView({ view, shown = true }) {
                   <>
                     <span className={`min-w-0 truncate text-text-secondary group-hover/pick:text-text-primary ${formatTurnTime(turn.createdAt, timeFormat) ? '@max-lg/changes-head:hidden' : ''}`}>{turnLabel(turn)}</span>
                     {formatTurnTime(turn.createdAt, timeFormat) ? <span className="shrink-0 @max-lg/changes-head:hidden" aria-hidden="true">·</span> : null}
-                    {/* The time stays whole; the day is what a tight header shortens. */}
+                    {/* The time stays whole: a long name gives way first, then, in a narrow panel, the day. */}
                     {formatTurnTime(turn.createdAt, timeFormat) ? (
-                      <span className="flex min-w-0 gap-1" title={turnLabel(turn)} data-ui="changes-turn-when">
+                      <span className={`flex shrink-0 gap-1 ${timeFormat.withDay ? '@max-lg/changes-head:min-w-0 @max-lg/changes-head:shrink' : ''}`} title={turnLabel(turn)} data-ui="changes-turn-when">
                         {timeFormat.withDay ? <span className="min-w-0 truncate">{formatTurnDay(turn.createdAt, timeFormat)}</span> : null}
                         <span className="shrink-0 whitespace-nowrap">{formatTurnTime(turn.createdAt, { ...timeFormat, withDay: false })}</span>
                       </span>

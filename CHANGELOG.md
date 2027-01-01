@@ -2,6 +2,76 @@
 
 ## Unreleased
 
+## 0.3.2-beta
+
+Changes since 0.3.1-beta. Your settings and threads stay as they are.
+
+### Highlights
+
+- **Automations:** ADDOM can start a chat by itself, once, at intervals (from 5 minutes up to 7 days) or on chosen days, while the app is open or in the tray. Set one on the **Automations** page (**Scheduled** and **Templates** views) or ask an agent, which always shows a confirmation card first. See the [Automations Guide](./docs/automations-guide.md).
+- **Richer mockups and cross-provider images:** Mockups inspect the project before drawing and can use your project's own images, fonts and chat attachments, including in 3D scenes. With a saved OpenAI API key, models from every provider can generate images, including for mockups.
+- **Notes on a web page:** Choose **Annotate the page** in the browser, click an element and write what should change. Your notes go to the agent with your next message.
+- **A better message box:** Quote part of a reply, continue lists, go back through earlier messages, set a draft aside, and find skills, symbols, lines and other chats with `/` and `@`.
+- **Faster multi-edit turns and real long-file diffs:** Recent OpenAI models can edit several places and several files in one step. Files over about 1,000 lines now show real added/removed line counts and only the changed hunks.
+- **Smoother Windows UI and editor polish:** Chromium's newer canvas drawing engine is enabled on Windows, panel handles stay smooth while a diff is open, and the editor preserves your place when a file changes on disk.
+
+### Automations
+
+- **Scheduled** groups items by what needs your attention first, then active schedules, then paused and ended automations. Mark attention items as read without opening their chat, resume paused ones directly, and search when you have nine or more.
+- **Templates** starts common recurring checks (tests, dependencies, daily review, release notes) or opens a chat draft with **Create with ADDOM**.
+- Normal runs stay out of the project chat list until they need you, fail, mark something worth a look, or you write in them. Pushing, publishing, rewriting Git history, global installs, deleting outside the project and editing project instructions always wait for you, even in Full access.
+- All automations share a configurable daily active-time limit, wait up to an hour for busy projects or locked keys, and report the exact skip reason.
+- An automation's page shows its latest five runs, and older ones open in a list that scrolls.
+
+### Mockups and images
+
+- Mockups look at the project before drawing, can show the project's own pictures and fonts (also in 3D scenes) and chat images, and an agent can download a picture into the project for one.
+- A mockup of a whole page is shown in the reply, shrunk to fit, and the globe still opens it in the browser at full size. Small mockups take only the width they need.
+- With a saved OpenAI API key, models from every provider can generate images. Because images are billed to that key, Ask mode asks first and shows the request.
+- Reading a design guide now shows a clear step name in the timeline.
+- Opening a page from your computer again in the browser always shows the latest edit, styles included, instead of a saved copy.
+
+### Message box
+
+- Select part of a reply and choose **Quote** to answer that part, with a note if you like. You can send several quotes at once, also in an agent's chat.
+- `Shift+Enter` in a numbered, bulleted or `[ ]` list starts the next item and renumbers the ones below.
+- In an empty box, the up and down arrows go through the messages you sent in the chat, and `Ctrl+R` searches them.
+- `Ctrl+S` sets a draft aside so you can send something else first, and puts it back later.
+- `/` also lists your skills, anywhere in a message. `@` also finds symbols and other chats of the project, and `@file:10-40` attaches only those lines.
+- Undo works after you pick something from the `/` or `@` menu, and `Enter` no longer sends while you compose Japanese, Chinese or Korean text.
+
+### Chat, models and compaction
+
+- A running turn is one calm stream: the newest step shows the turn's time and is the only row that moves. When the turn ends, its steps fold under **Worked for …**.
+- Cards that wait for you share one look. A question shows its options as clear rows, marks the one the agent recommends, and takes an answer in your own words.
+- A finished chart or mockup appears while the rest of the answer is still being written, and a mockup taller than about half the window starts folded.
+- The project list keeps its **Needs input** mark after a restart, and a generated picture that is also saved in the project shows once.
+- When a plan limit stops compaction, ADDOM says so clearly and lets you continue on another model or account. Compaction also asks for less output room before leaving out part of the conversation.
+- A streaming chat message stays in one paragraph when its last words arrive late.
+- What you can do after a failed or stopped turn shows as quieter buttons on their own line, with **Retry** written out.
+- Commands are coloured and shown line by line under a plain name, in the chat and on approval cards.
+- The image preview opens below the title bar, so its close button is no longer where the window's is.
+- Failures and warnings are as large as the text around them, long tooltips stop at four lines, and the reasoning effort shows as one word beside the model.
+- Notices about agents and background commands above the message box follow your chat text size.
+- Reading the rest of a saved output has a clear step name, unanswered web searches or provider steps no longer stay stuck, **Switch account** opens Settings at the OpenAI account, and shortened thread titles keep a quoted name after a colon.
+
+### Agents and approvals
+
+- Agents start helpers on the chat's own model unless you or the project's instructions name another, save what each helper request read, cached and wrote, and delete a finished helper's isolated copy of the project cleanly.
+- Very short or JSON helper answers reach the calling agent intact, and unread helper results wait in the chat if ADDOM closes before the agent reads them.
+- In Ask mode, reading a line range in a project file and stopping a background command started in the same chat no longer ask for approval. Asking before following a linked name outside the project is enforced.
+- An approval card no longer says a command uses paths outside the project because of a text pattern with backslashes, such as a filter that leaves out `node_modules`.
+- Page scripts on a local address can be allowed for the rest of the turn (other sites still ask each time). Words or comments in scripts no longer trigger delete warnings, and oversized commands are refused with the limit and guidance before showing an approval card.
+
+### Browser, editor and workspace
+
+- The editor keeps your cursor and scroll position when a file changes on disk, shows when more tabs are open, clears Git change marks after a commit made outside ADDOM, and opens the right file when pressing Enter quickly in quick-open.
+- The Changes panel keeps a turn's timestamp whole, panel resize handles stay smooth while a diff is open, and shutdown closes the database cleanly without waiting on refused deletes.
+- The browser keeps the page size an agent set when the panel opens, reloads a local page when its dev server drops the connection, reports hidden elements with page size instead of missing, tells the agent which element has focus after a key press, and stops reporting URL-only script changes as a page replacement.
+- **ADDOM is controlling this page** sits beside a phone-sized page when there is room, so the top of the page stays in view.
+- An agent's click reaches the right element when several share a label or an id.
+- Long lines wrap in **Memory > ADDOM.md**, each with one line number, and the Changes panel shows no line count for pictures.
+
 ## 0.3.1-beta
 
 Changes since 0.3.0-beta. Your settings and threads stay as they are.

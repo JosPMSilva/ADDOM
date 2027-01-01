@@ -110,9 +110,10 @@ function compareLatestNode(left, right) {
 /**
  * Header-trigger state taken from the canonical agent graph so the trigger is right for every run
  * in the thread including nested agents. Multi-turn follow-up executions collapse by durable
- * conversation identity just like the navigator.
+ * conversation identity just like the navigator. An agent that failed or was cut off before `seenUntil`
+ * (the user's latest message) no longer asks for attention; the agents panel keeps showing it.
  */
-export function selectAgentCompanionStatus(state, { projectId, threadId } = {}) {
+export function selectAgentCompanionStatus(state, { projectId, threadId, seenUntil = 0 } = {}) {
   const runIds = state.runIdsByScope?.[scopeKey(projectId, threadId)] || []
   const grouped = new Map()
   for (const runId of runIds) {
@@ -137,6 +138,7 @@ export function selectAgentCompanionStatus(state, { projectId, threadId } = {}) 
     const status = displayStatus(state, node)
     total += 1
     if (!TERMINAL_STATUSES.has(node.status)) activeCount += 1
+    else if (Number(node.finishedAt || 0) < Number(seenUntil || 0)) continue
     if (status === 'failed') failedCount += 1
     if (status === 'cut_off') cutOffCount += 1
     const priority = ATTENTION_PRIORITY[status] || 0

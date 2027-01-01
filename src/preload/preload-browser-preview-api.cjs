@@ -5,6 +5,7 @@ const PREVIEW_EVENT_CHANNELS = [
   'browser-preview:snapshot',
   'browser-preview:focus-address',
   'browser-preview:stop-turn',
+  'browser-preview:annotation',
 ]
 const SURFACE_MODES = new Set(['live', 'capturing', 'covered', 'hidden'])
 const INPUT_TYPES = new Set(['mouse-move', 'mouse-down', 'mouse-up', 'wheel', 'key-down', 'key-up', 'release-keys', 'text'])
@@ -141,6 +142,7 @@ function createBrowserPreviewApi(deps) {
           message: asTrimmedString(source.message),
           stop: asTrimmedString(source.stop),
           zoom: finite(source.zoom),
+          beside: source.beside === true,
           colors: Object.fromEntries(['surface', 'text', 'border', 'hover'].map((name) => [name, asTrimmedString(colors[name])])),
         } : null,
       })
@@ -151,6 +153,15 @@ function createBrowserPreviewApi(deps) {
     onShow: (cb) => subscribe('browser-preview:show', cb),
     onSnapshot: (cb) => subscribe('browser-preview:snapshot', cb),
     onFocusAddress: (cb) => subscribe('browser-preview:focus-address', cb),
+    annotate: (threadId, action, options = {}) => {
+      const source = asPlainObject(options)
+      return invokeVersioned('browser-preview:annotate', {
+        threadId: asTrimmedString(threadId),
+        action: asTrimmedString(action),
+        ref: asTrimmedString(source.ref),
+      })
+    },
+    onAnnotation: (cb) => subscribe('browser-preview:annotation', cb),
     onStopTurn: (cb) => subscribe('browser-preview:stop-turn', cb),
   }
 }

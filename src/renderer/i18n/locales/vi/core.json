@@ -1,5 +1,6 @@
 {
   "slashCommands": {
+    "skills": "Kỹ năng",
     "descriptions": {
       "compact": "Tóm tắt cuộc trò chuyện này.",
       "agent": "Giao việc cho một tác nhân đã lưu.",
@@ -201,8 +202,7 @@
       "undoLastChange": "Hoàn tác thay đổi gần nhất",
       "removeChange": "Xóa thay đổi",
       "submitChanges": "Gửi thay đổi",
-      "pendingChanges": "Thay đổi kế hoạch đang chờ",
-      "removeChange": "Xóa thay đổi"
+      "pendingChanges": "Thay đổi kế hoạch đang chờ"
     }
   },
   "startup": {
@@ -1274,10 +1274,19 @@
     "outputStopped": "Đã dừng trước khi xong. Đầu ra không được lưu."
   },
   "chat": {
+    "quote": {
+      "button": "Trích dẫn",
+      "placeholder": "Thêm ghi chú (không bắt buộc)",
+      "add": "Thêm trích dẫn",
+      "waiting": "{count, plural, other {# trích dẫn}}"
+    },
     "planDirection": {
       "open": "Mở kế hoạch",
       "questionNavigation": "Câu hỏi về hướng kế hoạch",
       "goToQuestion": "Đến câu hỏi {{count}}",
+      "position": "{{current}} / {{total}}",
+      "writeOwn": "Tự viết câu trả lời",
+      "useListed": "Chọn câu trả lời trong danh sách",
       "continue": "Tiếp tục",
       "changeAnswer": "Đổi câu trả lời",
       "customPlaceholder": "Hoặc mô tả một hướng khác",
@@ -1349,6 +1358,7 @@
       "chips": {
         "listLabel": "Đã thêm vào tin nhắn",
         "lines": "{count, plural, other {# dòng}}",
+        "more": "{count, plural, other {Thêm # mục}}",
         "open": "Mở {{name}}",
         "remove": "Xóa {{name}}"
       }
@@ -1392,10 +1402,8 @@
         "on": "Bật",
         "off": "Tắt",
         "ultra": "Siêu cao",
-        "buttonTitle": "Mức suy luận: {{value}}. Điều chỉnh mức độ suy luận của mô hình.",
         "buttonAriaLabel": "Mức suy luận: {{value}}",
         "optionsAriaLabel": "Tùy chọn Mức suy luận",
-        "chipLabel": "Mức suy luận",
         "chipDefault": "Mặc định"
       },
       "processingMode": {
@@ -1526,7 +1534,6 @@
         "compactionDelta": "Chênh lệch sau nén"
       },
       "tooltipEstimatedLimit": "Cửa sổ ước tính; nhà cung cấp có thể báo giới hạn thực tế khác.",
-      "tooltipPercent": "Đã dùng {{usedPercent}}% (còn {{remainingPercent}}%)",
       "tooltipTitle": "Cửa sổ ngữ cảnh",
       "tooltipTitleCompaction": "Đến lúc nén",
       "tooltipTokensUsed": "Đã dùng {{used}} / {{modelLimit}} token",
@@ -1783,15 +1790,13 @@
     },
     "writeConflict": {
       "resolved": "Đã giải quyết {{path}}",
-      "conflictBadge": "xung đột",
-      "showDebugInfo": "Hiển thị thông tin gỡ lỗi",
-      "hideDebugInfo": "Ẩn thông tin gỡ lỗi",
+      "conflictBadge": "Xung đột chỉnh sửa",
       "hideDetails": "Ẩn chi tiết",
-      "viewChanges": "Xem những gì đã thay đổi",
+      "viewChanges": "Xem thay đổi",
       "loading": "Đang tải...",
       "loadingPreviews": "Đang tải bản xem trước...",
       "previewUnavailable": "Xem trước không có sẵn.",
-      "aiMerge": "Hợp nhất AI",
+      "aiMerge": "Xem trước bản hợp nhất bằng AI",
       "dismiss": "Đóng",
       "confirm": "Xác nhận",
       "noModelSelected": "Không có mô hình nào được chọn",
@@ -1907,11 +1912,7 @@
       "localProviderHelp": "Khởi động {{name}} và bật máy chủ cục bộ. Cấu hình địa chỉ trong Cài đặt → Nhà cung cấp.",
       "localProviderSettings": "Thiết lập {{name}}",
       "notRunning": "Chưa chạy",
-      "noModelsLoaded": "Chưa tải mô hình",
-      "contextTokens": "Ngữ cảnh: {{formattedCount}} token",
-      "catalogRates": "Giá cơ bản trong danh mục USD / 1 triệu token: {{input}} đầu vào, {{output}} đầu ra",
-      "ratesUnknown": "Chưa có giá",
-      "planIncluded": "Đã bao gồm trong gói"
+      "noModelsLoaded": "Chưa tải mô hình"
     },
     "compliance": {
       "modelSwitch": "Nhắc nhở tuân thủ: mô hình đã chuyển từ {{from}} sang {{to}}. Hãy xem điều khoản sử dụng của nhà cung cấp và mô hình cho ngữ cảnh cuộc trò chuyện này.",
@@ -1929,7 +1930,6 @@
       "openrouterNoTextOutput": "Không trả về phản hồi văn bản thuần, nên không thể chạy lượt chat."
     },
     "turnMessages": {
-      "sentDuringTurn": "Bạn, trong lượt này",
       "queueFull": "Hàng đợi chứa tối đa {{count}} tin nhắn. Hãy xóa một tin hoặc chờ lượt kết thúc.",
       "tooLongForTurn": "Tin nhắn thêm vào lượt đang chạy chứa tối đa {{count}} ký tự. Tin này được xếp hàng và bắt đầu lượt riêng.",
       "tooLongItem": "Hơn {{count}} ký tự: bắt đầu lượt riêng",
@@ -1962,6 +1962,7 @@
       "helperWakeFailed": "Các tác tử đã xong. Kết quả đang chờ vì lượt trước thất bại.",
       "helperWakeStopped": "Các tác tử đã dừng. Kết quả đang chờ vì bạn đã dừng lượt.",
       "helperWakeLimit": "Các tác tử đã xong. ADDOM tạm dừng sau ba lượt tự động.",
+      "helperWakeRestored": "Các tác nhân đã xong trước khi ADDOM đóng. Kết quả đang chờ.",
       "wakeUseResult": "{count, plural, one {Dùng kết quả} other {Dùng các kết quả}}",
       "commandWakeFailedNamed": "{{command}} đã xong, nhưng lượt gần nhất bị lỗi.",
       "commandWakeStoppedNamed": "{{command}} đã xong sau khi bạn dừng lượt.",
@@ -2060,7 +2061,9 @@
       "alwaysAllowCommandTitle": "Chạy đúng lệnh này trong dự án này mà không hỏi lại. Bạn có thể xóa bất cứ lúc nào trong Cài đặt > An toàn.",
       "allowRestOfTurnTitle": "Chạy các lệnh dự án tiếp theo trong lượt này mà không hỏi. Việc dùng mạng, cài đặt và mọi thứ ngoài dự án vẫn sẽ được hỏi.",
       "allowBrowserRestOfTurnTitle": "Cho phép các thao tác trình duyệt thông thường trên cùng nguồn trong lượt này. Tải tệp lên, JavaScript và ghi hình vẫn cần phê duyệt.",
+      "allowPageScriptsRestOfTurnTitle": "Chạy thêm tập lệnh trên địa chỉ này trong lượt này mà không hỏi. Các trang khác vẫn hỏi.",
       "allowFetchRestOfTurnTitle": "Tải các trang khác của trang web này trong lượt này mà không hỏi. Các trang web khác vẫn cần phê duyệt.",
+      "allowImagesRestOfTurnTitle": "Tạo thêm hình ảnh trong lượt này mà không hỏi.",
       "confirmOnceTitle": "Chỉ cho phép thao tác này. Lần sau sẽ hỏi lại."
     },
     "review": {
@@ -2137,6 +2140,7 @@
       "gitCommit": "Tạo bản ghi",
       "gitRestoreFile": "Khôi phục tệp từ Git",
       "fetchPage": "Tải trang web",
+      "generateImage": "Tạo hình ảnh",
       "webSearch": "Tìm kiếm trên web",
       "listBackgroundJobs": "Liệt kê tác vụ nền",
       "stopBackgroundJob": "Dừng tác vụ nền",
@@ -2158,6 +2162,7 @@
       "scopeCommitAll": "Đưa tất cả thay đổi vào vùng chờ rồi commit.",
       "scopeCommitPaths": "Đưa vào vùng chờ và commit: {{paths}}",
       "scopeCommitStaged": "Commit các thay đổi đã có trong vùng chờ.",
+      "scopeImageBilling": "Được gửi đến OpenAI và tính phí vào khóa API OpenAI của bạn.",
       "warningExplicitHost": "Chạy với toàn quyền truy cập máy tính của bạn, không chỉ dự án.",
       "warningExplicitWsl": "WSL có thể truy cập các tệp trên máy tính của bạn, nên không cô lập bản cài đặt này. Chỉ cho phép nếu điều đó ổn.",
       "warningPrivateNetwork": "Trang này nằm trên máy tính này hoặc trong mạng cục bộ của bạn.",
@@ -2389,6 +2394,9 @@
         },
         "shortcuts": {
           "title": "Phím Tắt"
+        },
+        "automations": {
+          "title": "Đi tới Tự động hóa"
         }
       },
       "chat": {
@@ -2540,6 +2548,8 @@
     }
   },
   "executionStream": {
+    "workedFor": "Đã làm việc trong {{time}}",
+    "morePictures": "{count, plural, other {Thêm # hình ảnh}}",
     "evidence": {
       "command": "Lệnh",
       "path": "Đường dẫn",
@@ -2574,10 +2584,8 @@
       "completed": "Hoàn tất",
       "working": "Đang làm việc…",
       "waitingForYou": "Đang chờ bạn quyết định",
-      "noActions": "Không có thao tác nào được thực hiện",
       "outputLimitReached": "Đã đạt giới hạn đầu ra",
-      "loadingModel": "Đang tải mô hình…",
-      "readingConversation": "Đang đọc cuộc trò chuyện…"
+      "starting": "Đang bắt đầu…"
     },
     "showEarlier": "Hiển thị sự kiện trước đó ({{total}})",
     "thought": {
@@ -2585,9 +2593,6 @@
       "show": "Hiện suy luận",
       "hide": "Ẩn suy luận",
       "thinking": "Đang suy nghĩ…"
-    },
-    "transport": {
-      "startingTurn": "Bắt đầu lượt"
     },
     "compaction": {
       "running": "Đang nén ngữ cảnh...",
@@ -2695,6 +2700,7 @@
       "terminalResizeNamed": "Đã đổi kích thước {{terminalLabel}}",
       "terminalSignal": "Đã gửi tín hiệu đến phiên thiết bị đầu cuối",
       "terminalSignalNamed": "Đã gửi tín hiệu đến {{terminalLabel}}",
+      "backgroundStart": "Đã khởi chạy",
       "backgroundStop": "Đã dừng lệnh chạy nền",
       "terminalClose": "Đã đóng thiết bị đầu cuối",
       "terminalCloseNamed": "Đã đóng {{terminalLabel}}"
@@ -2846,6 +2852,21 @@
           "completed": "Đã tìm công cụ",
           "failed": "Tìm công cụ thất bại"
         },
+        "guide_read": {
+          "active": "Đang đọc hướng dẫn thiết kế",
+          "completed": "Đã đọc hướng dẫn thiết kế",
+          "failed": "Đọc hướng dẫn thiết kế thất bại"
+        },
+        "command_check": {
+          "active": "Đang kiểm tra các lệnh chạy nền",
+          "completed": "Đã kiểm tra các lệnh chạy nền",
+          "failed": "Không kiểm tra được các lệnh chạy nền"
+        },
+        "saved_output_read": {
+          "active": "Đang đọc đầu ra đã lưu",
+          "completed": "Đã đọc đầu ra đã lưu",
+          "failed": "Không đọc được đầu ra đã lưu"
+        },
         "plan": {
           "active": "Đang cập nhật kế hoạch",
           "completed": "Đã cập nhật kế hoạch",
@@ -2855,6 +2876,11 @@
           "active": "Đang đọc kế hoạch",
           "completed": "Đã đọc kế hoạch",
           "failed": "Đọc kế hoạch thất bại"
+        },
+        "question": {
+          "active": "Đang hỏi ý kiến bạn",
+          "completed": "Đã hỏi ý kiến bạn",
+          "failed": "Hỏi ý kiến bạn thất bại"
         },
         "task_list": {
           "active": "Đang cập nhật danh sách việc",
@@ -2885,6 +2911,16 @@
           "active": "Đang chạy công cụ",
           "completed": "Đã chạy công cụ",
           "failed": "Công cụ thất bại"
+        },
+        "automation_read": {
+          "active": "Đang kiểm tra tự động hóa",
+          "completed": "Đã kiểm tra tự động hóa",
+          "failed": "Kiểm tra tự động hóa thất bại"
+        },
+        "automation_change": {
+          "active": "Đang cập nhật tự động hóa",
+          "completed": "Đã cập nhật tự động hóa",
+          "failed": "Chưa cập nhật được tự động hóa"
         }
       },
       "fallbacks": {
@@ -2948,6 +2984,21 @@
           "completed": "Đã tìm công cụ",
           "failed": "Tìm công cụ thất bại"
         },
+        "guide_read": {
+          "active": "Đang đọc hướng dẫn thiết kế",
+          "completed": "Đã đọc hướng dẫn thiết kế",
+          "failed": "Đọc hướng dẫn thiết kế thất bại"
+        },
+        "command_check": {
+          "active": "Đang kiểm tra các lệnh chạy nền",
+          "completed": "Đã kiểm tra các lệnh chạy nền",
+          "failed": "Không kiểm tra được các lệnh chạy nền"
+        },
+        "saved_output_read": {
+          "active": "Đang đọc đầu ra đã lưu",
+          "completed": "Đã đọc đầu ra đã lưu",
+          "failed": "Không đọc được đầu ra đã lưu"
+        },
         "plan": {
           "active": "Đang cập nhật kế hoạch",
           "completed": "Đã cập nhật kế hoạch",
@@ -2957,6 +3008,11 @@
           "active": "Đang đọc kế hoạch",
           "completed": "Đã đọc kế hoạch",
           "failed": "Đọc kế hoạch thất bại"
+        },
+        "question": {
+          "active": "Đang hỏi ý kiến bạn",
+          "completed": "Đã hỏi ý kiến bạn",
+          "failed": "Hỏi ý kiến bạn thất bại"
         },
         "task_list": {
           "active": "Đang cập nhật danh sách việc",
@@ -2987,6 +3043,16 @@
           "active": "Đang chạy công cụ",
           "completed": "Đã chạy công cụ",
           "failed": "Công cụ thất bại"
+        },
+        "automation_read": {
+          "active": "Đang kiểm tra tự động hóa",
+          "completed": "Đã kiểm tra tự động hóa",
+          "failed": "Kiểm tra tự động hóa thất bại"
+        },
+        "automation_change": {
+          "active": "Đang cập nhật tự động hóa",
+          "completed": "Đã cập nhật tự động hóa",
+          "failed": "Chưa cập nhật được tự động hóa"
         }
       },
       "stopped": {
@@ -3038,6 +3104,18 @@
           "cancelled": "Đã hủy tìm công cụ",
           "interrupted": "Tìm công cụ bị gián đoạn"
         },
+        "guide_read": {
+          "cancelled": "Đã hủy · Đọc hướng dẫn thiết kế",
+          "interrupted": "Bị gián đoạn · Đọc hướng dẫn thiết kế"
+        },
+        "command_check": {
+          "cancelled": "Đã hủy · Kiểm tra các lệnh chạy nền",
+          "interrupted": "Bị gián đoạn · Kiểm tra các lệnh chạy nền"
+        },
+        "saved_output_read": {
+          "cancelled": "Đã hủy · Đọc đầu ra đã lưu",
+          "interrupted": "Bị gián đoạn · Đọc đầu ra đã lưu"
+        },
         "plan": {
           "cancelled": "Đã hủy · Cập nhật kế hoạch",
           "interrupted": "Bị gián đoạn · Cập nhật kế hoạch"
@@ -3045,6 +3123,10 @@
         "plan_read": {
           "cancelled": "Đã hủy · Đọc kế hoạch",
           "interrupted": "Bị gián đoạn · Đọc kế hoạch"
+        },
+        "question": {
+          "cancelled": "Đã hủy · Hỏi ý kiến",
+          "interrupted": "Bị gián đoạn · Hỏi ý kiến"
         },
         "task_list": {
           "cancelled": "Đã hủy · Cập nhật danh sách việc",
@@ -3101,6 +3183,14 @@
         "tool": {
           "cancelled": "Đã hủy · Công cụ",
           "interrupted": "Bị gián đoạn · Công cụ"
+        },
+        "automation_read": {
+          "cancelled": "Đã hủy · Kiểm tra tự động hóa",
+          "interrupted": "Bị gián đoạn · Kiểm tra tự động hóa"
+        },
+        "automation_change": {
+          "cancelled": "Đã hủy · Cập nhật tự động hóa",
+          "interrupted": "Bị gián đoạn · Cập nhật tự động hóa"
         }
       },
       "agentsNotStarted": "Chưa khởi động tác nhân",
@@ -3335,20 +3425,27 @@
     "clusters": {
       "command": "Đã chạy · {count, plural, one {# lệnh} other {# lệnh}}",
       "file_read": "Đã đọc · {count, plural, one {# tệp} other {# tệp}}",
+      "file_read_more": "Đã đọc thêm {count, plural, one {# tệp} other {# tệp}}",
       "file_outline": "Đã xem cấu trúc · {count, plural, one {# tệp} other {# tệp}}",
       "file_list": "Đã liệt kê · {count, plural, one {# thư mục} other {# thư mục}}",
       "folder_create": "Đã tạo · {count, plural, one {# thư mục} other {# thư mục}}",
       "file_show": "Đã hiển thị · {count, plural, one {# tệp} other {# tệp}}",
       "image_generate": "Đã tạo · {count, plural, one {# hình ảnh} other {# hình ảnh}}",
       "file_write": "Đã ghi · {count, plural, one {# tệp} other {# tệp}}",
+      "file_write_more": "Đã ghi thêm {count, plural, one {# tệp} other {# tệp}}",
       "file_edit": "Đã sửa · {count, plural, one {# tệp} other {# tệp}}",
+      "file_edit_more": "Đã sửa thêm {count, plural, one {# tệp} other {# tệp}}",
       "file_delete": "Đã xóa · {count, plural, one {# tệp} other {# tệp}}",
       "search": "Đã thực hiện · {count, plural, one {# lượt tìm kiếm} other {# lượt tìm kiếm}}",
       "conversation_search": "{count, plural, other {Đã tìm trong cuộc trò chuyện trước # lần}}",
       "conversation_read": "{count, plural, other {Đã mở lại # nguồn trước đó}}",
       "tool_lookup": "{count, plural, other {Đã tìm công cụ # lần}}",
+      "guide_read": "{count, plural, other {Đã đọc hướng dẫn thiết kế # lần}}",
+      "command_check": "{count, plural, other {Đã kiểm tra các lệnh chạy nền # lần}}",
+      "saved_output_read": "{count, plural, other {Đã đọc đầu ra đã lưu # lần}}",
       "plan": "Đã cập nhật kế hoạch",
       "plan_read": "{count, plural, other {Đã đọc kế hoạch # lần}}",
+      "question": "Đã hỏi ý kiến bạn",
       "task_list": "Đã cập nhật danh sách việc",
       "web_search": "{count, plural, one {Đã tìm trên web # lần} other {Đã tìm trên web # lần}}",
       "web": "Đã tải · {count, plural, one {# trang} other {# trang}}",
@@ -3378,7 +3475,9 @@
       "agentFailed": "{count, plural, other {# tác nhân thất bại}}",
       "commandFailed": "{count, plural, other {# lệnh thất bại}}",
       "pagesFailed": "{count, plural, other {# trang không mở được}}",
-      "subagents": "{count, plural, other {# tác nhân con}}"
+      "subagents": "{count, plural, other {# tác nhân con}}",
+      "automation_read": "{count, plural, other {Đã kiểm tra tự động hóa # lần}}",
+      "automation_change": "{count, plural, other {Đã cập nhật tự động hóa # lần}}"
     },
     "actions": {
       "continue": "Tiếp tục trong ô soạn tin",
@@ -3730,6 +3829,7 @@
       "message": "Tin nhắn",
       "messagePrompt": "Gửi tin nhắn cho tác nhân này",
       "messageDescription": "Gửi hướng dẫn tiếp theo cho tác nhân đang chạy.",
+      "commandsInMainChat": "Lệnh hoạt động trong cuộc trò chuyện chính. Tác nhân tự rút gọn ngữ cảnh khi cần.",
       "messagePlaceholder": "Viết hướng dẫn ngắn gọn…",
       "cancel": "Hủy",
       "send": "Gửi",
@@ -3756,18 +3856,16 @@
     "usage": "Mức sử dụng",
     "fileScope": {
       "read_only": {
-        "label": "Chỉ đọc tệp",
-        "description": "Tác tử này có thể đọc tệp dự án nhưng không thể thay đổi chúng."
+        "label": "Chỉ đọc tệp"
       },
       "staged_changes": {
-        "label": "Có thể đề xuất thay đổi tệp",
-        "description": "Các thay đổi tệp của tác tử này được giữ dưới dạng đề xuất; không có gì được ghi trực tiếp vào dự án của bạn."
+        "label": "Có thể đề xuất thay đổi tệp"
       }
     }
   },
   "agentStream": {
     "title": "Tác nhân · {{count}}",
-    "open": "Mở",
+    "done": "Xong",
     "delegationEchoSuppressed": "Ủy quyền đã hoàn tất. Mở Agents để xem chi tiết."
   },
   "agentTrigger": {
@@ -3807,6 +3905,7 @@
     "accountOverhead": "Bao gồm lịch sử trò chuyện, hướng dẫn và công cụ. Thu gọn giảm lịch sử cũ; hướng dẫn và công cụ vẫn chiếm chỗ mỗi lượt.",
     "partialResponse": "Phản hồi một phần",
     "retryingIn": "Kết nối lại sau {{seconds}} giây (lần {{attempt}}/{{attempts}})",
+    "reconnectingNow": "Đang kết nối lại… (lần {{attempt}}/{{attempts}})",
     "waitingForNetwork": "Không có mạng. Thử lại sau {{seconds}} giây",
     "nothingToCompact": "Chưa có tin nhắn cũ để nén.",
     "compactThread": "Nén cuộc trò chuyện",
@@ -3822,7 +3921,7 @@
     "repeatedToolFailure": "Cùng một thao tác liên tục thất bại nên lượt này đã dừng. Kiểm tra chi tiết rồi thử lại.",
     "providerFailure": "Mô hình không thể hoàn thành lượt này. Kiểm tra chi tiết rồi thử lại.",
     "providerBilling": "Tài khoản nhà cung cấp đã hết tín dụng cho yêu cầu này. Hãy nạp thêm tín dụng tại nhà cung cấp hoặc chọn nhà cung cấp hay mô hình khác, rồi gửi lại.",
-    "accountPlanLimit": "Tài khoản OpenAI đã đạt giới hạn sử dụng của gói. Hãy tiếp tục sau khi giới hạn được đặt lại hoặc chuyển sang tài khoản khác.",
+    "accountPlanLimit": "Tài khoản OpenAI đã đạt giới hạn sử dụng của gói. Hãy tiếp tục sau khi giới hạn được đặt lại hoặc chuyển sang tài khoản hoặc mô hình khác.",
     "switchAccount": "Chuyển tài khoản",
     "accountPlanLimitReset": "Thông tin đặt lại giới hạn từ nhà cung cấp: {{reset}}",
     "openrouterClassifierRoute": "Mô hình OpenRouter này là bộ phân loại an toàn, không phải mô hình chat. Hãy chọn mô hình khác rồi gửi lại.",
@@ -3900,9 +3999,7 @@
     "waiting": "Đang chờ phê duyệt: {{count}}"
   },
   "costUsage": {
-    "details": "Chi tiết lượt",
     "tokens": "{{tokens}} token",
-    "preTurnCompactionFirst": "Trước khi gửi: ngữ cảnh được tóm tắt trước, sau đó ước tính sẽ cập nhật",
     "input": "Đầu vào: {{tokens}}",
     "output": "Đầu ra: {{tokens}}",
     "estimatedCost": "Chi phí ước tính: {{cost}}",
@@ -3919,25 +4016,22 @@
     "mainChat": "Cuộc trò chuyện chính",
     "delegatedAgents": "Tác nhân được giao việc",
     "rows": {
-      "input": "Đầu vào",
       "cacheRead": "Đọc bộ nhớ đệm",
-      "cacheWrite": "Ghi bộ nhớ đệm",
-      "output": "Đầu ra",
       "total": "Tổng token",
       "cost": "Chi phí",
       "estimatedCost": "Chi phí ước tính",
       "partialCost": "Chi phí ước tính một phần",
-      "notAvailable": "Không có",
-      "estimate": "Ước tính trước khi gửi",
-      "estimateWithCompaction": "Ước tính trước khi gửi, đã gồm tóm tắt"
+      "notAvailable": "Không có"
     }
   },
   "composerReferences": {
     "removeRole": "Xóa vai trò {{name}}",
-    "picker": "Tệp dự án và vai trò tác nhân",
+    "picker": "Tệp, vai trò tác nhân, cuộc trò chuyện và ký hiệu",
     "files": "Tệp dự án",
     "roles": "Vai trò tác nhân",
-    "noMatches": "Không có tệp hoặc vai trò phù hợp.",
+    "chats": "Cuộc trò chuyện",
+    "symbols": "Ký hiệu",
+    "noMatches": "Không có kết quả phù hợp.",
     "attachUnavailable": "Mô hình đã chọn không hỗ trợ tệp đính kèm.",
     "attachError": "Không thể đính kèm tệp. Bản nháp được giữ lại.",
     "largeDraft": "Bản nháp lớn: khoảng {{tokens}} token. Có thể dùng phần đáng kể của cửa sổ ngữ cảnh.",
@@ -3972,6 +4066,20 @@
     "requestImageByteLimit": "Không gửi yêu cầu vì ảnh sau khi mã hóa không thể nằm trong giới hạn {{limit}} MB. Hãy dùng ảnh nhỏ hơn.",
     "requestByteLimit": "Không gửi yêu cầu vì vượt quá {{limit}} MB. Hãy rút ngắn cuộc trò chuyện hoặc bắt đầu cuộc trò chuyện mới."
   },
+  "composerHistory": {
+    "title": "Các tin nhắn trước của bạn",
+    "search": "Tìm tin nhắn của bạn trong cuộc trò chuyện này",
+    "noMatches": "Không có tin nhắn nào khớp.",
+    "empty": "Bạn chưa gửi tin nhắn nào trong cuộc trò chuyện này."
+  },
+  "composerSetAside": {
+    "region": "Bản nháp đã cất",
+    "label": "Đã cất",
+    "putBack": "Lấy lại",
+    "putBackItem": "Lấy lại bản nháp {{index}}",
+    "discard": "Bỏ",
+    "discardItem": "Bỏ bản nháp {{index}}"
+  },
   "uiLabels": {
     "provider": "Nhà cung cấp",
     "model": "Mô hình",
@@ -3984,7 +4092,8 @@
     "close": "Đóng",
     "artifacts": "Sản phẩm tạo ra",
     "memory": "Bộ nhớ",
-    "pages": "Trang"
+    "pages": "Trang",
+    "automations": "Tự động hóa"
   },
   "agentQuickMenu": {
     "title": "Tác nhân",
@@ -4136,11 +4245,16 @@
       "showInFolder": "Hiện trong thư mục",
       "downloads": "Tải xuống",
       "clearList": "Xóa danh sách"
+    },
+    "annotate": {
+      "button": "Ghi chú trên trang",
+      "placeholder": "Cần thay đổi điều gì?",
+      "add": "Thêm ghi chú",
+      "save": "Lưu",
+      "waiting": "{count, plural, other {# ghi chú}}"
     }
   },
   "agentDelegationNotice": {
-    "delegating": "{count, plural, other {Đang giao cho # tác nhân}}",
-    "subagents": "Tác nhân con: {{step}}",
     "subagentsUsed": "Tác nhân con: đã dùng {{used}}/{{limit}}",
     "effortLowered": "{count, plural, other {Đã giảm mức nỗ lực cho # tác nhân}}",
     "change": "Thay đổi",
@@ -4163,6 +4277,7 @@
     "columnChange": "Thay đổi"
   },
   "mockupBlock": {
+    "showFull": "Hiển thị toàn bộ bản xem trước",
     "drawing": "Đang vẽ mockup…",
     "untitled": "Mockup",
     "showCode": "Mã",
@@ -4286,7 +4401,9 @@
         "send": "Gửi tin nhắn",
         "newLine": "Dòng mới",
         "queue": "Xếp hàng tin nhắn khi lượt đang chạy",
-        "recall": "Gọi lại tin nhắn cuối",
+        "recall": "Xem lại các tin nhắn trước",
+        "history": "Tìm trong các tin nhắn trước",
+        "setAside": "Cất bản nháp hoặc lấy lại",
         "stop": "Dừng lượt (nhấn hai lần)",
         "nextMode": "Chế độ soạn tiếp theo",
         "menus": "Di chuyển và chọn trong menu @ và /"
@@ -4328,5 +4445,205 @@
         "nextSession": "Terminal tiếp theo"
       }
     }
+  },
+  "automations": {
+    "title": "Tự động hóa",
+    "newTitle": "Tự động hóa mới",
+    "editTitle": "Chỉnh sửa tự động hóa",
+    "loading": "Đang tải các tự động hóa…",
+    "empty": {
+      "action": "Tạo bằng ADDOM",
+      "draft": "Giúp tôi thiết lập tự động hóa cho dự án này. Tôi muốn",
+      "scheduled": "Chưa có gì được lên lịch. Hãy bắt đầu từ một mẫu hoặc tự tạo."
+    },
+    "actions": {
+      "edit": "Chỉnh sửa",
+      "pause": "Tạm dừng",
+      "resume": "Tiếp tục",
+      "runNow": "Chạy ngay",
+      "stop": "Dừng",
+      "openChat": "Mở trò chuyện",
+      "showMore": "Xem lần chạy cũ hơn",
+      "delete": "Xóa",
+      "save": "Lưu",
+      "tryAgain": "Thử lại",
+      "more": "Thao tác khác",
+      "markRead": "Đánh dấu đã đọc"
+    },
+    "deleteConfirm": {
+      "title": "Xóa “{{name}}”?",
+      "message": "Nó sẽ không chạy nữa. Các cuộc trò chuyện từ những lần chạy vẫn còn trong dự án.",
+      "messageRunning": "Nó đang chạy và sẽ bị dừng. Các cuộc trò chuyện từ những lần chạy vẫn còn trong dự án."
+    },
+    "schedule": {
+      "once": "Một lần, {{date}} lúc {{time}}",
+      "everyDay": "Hằng ngày lúc {{time}}",
+      "weekdays": "Ngày trong tuần lúc {{time}}",
+      "days": "{{days}} lúc {{time}}",
+      "everyHour": "Mỗi giờ",
+      "every": "Mỗi {{amount}}",
+      "until": "{{schedule}}, đến {{date}}"
+    },
+    "state": {
+      "running": "Đang chạy",
+      "waiting": "Đang chờ bắt đầu",
+      "nextRun": "Lần chạy tiếp theo: {{when}}",
+      "nextRunDay": "Lần chạy tiếp theo: {{day}} lúc {{time}}",
+      "paused": "Tạm dừng",
+      "pausedFailures": "Tạm dừng sau ba lần thất bại liên tiếp",
+      "endedOn": "Đã kết thúc {{date}}",
+      "ended": "Đã kết thúc",
+      "endedHint": "Chỉnh sửa để chạy lại."
+    },
+    "detail": {
+      "project": "Dự án",
+      "model": "Mô hình",
+      "permissions": "Quyền",
+      "stopsAfter": "Dừng sau",
+      "modelAndProvider": "{{model}}, {{provider}}",
+      "modelProviderEffort": "{{model}}, {{provider}}, mức suy luận {{effort}}",
+      "runs": "Các lần chạy",
+      "noRuns": "Chưa có lần chạy nào.",
+      "setByAgent": "Do tác nhân thiết lập"
+    },
+    "run": {
+      "finished": "Hoàn tất",
+      "worthALook": "Nên xem",
+      "needsYou": "Cần bạn",
+      "failed": "Thất bại",
+      "stopped": "Đã dừng",
+      "skipped": "Đã bỏ qua",
+      "missed": "Bị lỡ",
+      "running": "Đang chạy",
+      "waiting": "Đang chờ",
+      "late": "Bắt đầu muộn, {{time}}.",
+      "times": "×{{count}}"
+    },
+    "reason": {
+      "approval": "Yêu cầu phê duyệt không được trả lời trong 15 phút.",
+      "question": "Tác nhân đã hỏi bạn một câu.",
+      "protected_action": "Bước tiếp theo chỉ bạn mới có thể bắt đầu, chẳng hạn push hoặc đổi chỉ dẫn của dự án.",
+      "time_limit": "Đã đạt giới hạn thời gian.",
+      "user": "Bạn đã dừng.",
+      "app_closed": "ADDOM đã đóng.",
+      "stopped": "Đã bị dừng.",
+      "still_running": "Lần chạy trước vẫn đang diễn ra.",
+      "still_waiting": "Lần chạy trước vẫn đang chờ bắt đầu.",
+      "waited_too_long": "Việc khác đã chạy hơn một giờ.",
+      "daily_limit": "Tự động hóa đã đạt giới hạn hằng ngày.",
+      "paused": "Tự động hóa đang tạm dừng.",
+      "closed_or_asleep": "ADDOM đã đóng hoặc PC đang ngủ.",
+      "account_plan_limit": "Tài khoản đã đạt giới hạn sử dụng của gói.",
+      "network_unreachable": "Không có kết nối internet.",
+      "project_folder_missing": "Không tìm thấy thư mục của dự án.",
+      "left_running": "Không thể dừng một lệnh mà nó đã khởi chạy.",
+      "chat_deleted": "Cuộc trò chuyện của nó đã bị xóa.",
+      "keys_locked": "Các khóa đã lưu của bạn bị khóa hơn một giờ."
+    },
+    "form": {
+      "name": "Tên",
+      "prompt": "Chỉ dẫn",
+      "promptPlaceholder": "Chạy kiểm thử và chỉ báo cho tôi nếu có lỗi, kèm nguyên nhân.",
+      "when": "Thời điểm",
+      "once": "Một lần",
+      "interval": "Theo chu kỳ",
+      "date": "Ngày",
+      "time": "Giờ",
+      "every": "Mỗi",
+      "minutes": "phút",
+      "hours": "giờ",
+      "ends": "Kết thúc (tùy chọn)",
+      "runsPerDay": "Tối đa {{count}} lần chạy mỗi ngày.",
+      "effort": "Mức suy luận",
+      "defaultEffort": "Mức nỗ lực mặc định",
+      "modeNote": {
+        "ask": "Nó tự sửa tệp dự án và chạy kiểm thử. Mọi việc khác chờ bạn phê duyệt trong 15 phút.",
+        "autonomy": "Nó tự sửa tệp dự án và chạy lệnh trong dự án. Mọi việc khác, kể cả dùng mạng, chờ bạn phê duyệt trong 15 phút.",
+        "full_access": "Nó thay đổi tệp và chạy lệnh ở bất cứ đâu trên PC này mà không hỏi."
+      },
+      "create": "Tạo tự động hóa",
+      "unit": "Đơn vị",
+      "allow": "Cho phép",
+      "repeat": "Lặp lại",
+      "daily": "Hằng ngày",
+      "weekdays": "Ngày trong tuần",
+      "custom": "Ngày đã chọn",
+      "advanced": "Nâng cao",
+      "discardMessage": "Nội dung bạn đã nhập trong biểu mẫu này sẽ mất.",
+      "keepEditing": "Tiếp tục chỉnh sửa",
+      "days": "ngày"
+    },
+    "error": {
+      "prompt_empty": "Hãy viết việc tác nhân cần làm.",
+      "prompt_too_long": "Hãy viết dưới 4.000 ký tự.",
+      "project_missing": "Hãy chọn dự án.",
+      "model_missing": "Hãy chọn nhà cung cấp và mô hình.",
+      "interval_invalid": "Hãy nhập số nguyên.",
+      "interval_too_short": "Chu kỳ ngắn nhất là 5 phút.",
+      "interval_too_long": "Chu kỳ dài nhất là 7 ngày.",
+      "date_invalid": "Hãy chọn ngày.",
+      "time_invalid": "Hãy chọn giờ.",
+      "days_invalid": "Hãy chọn ít nhất một ngày.",
+      "time_passed": "Thời điểm đó đã qua.",
+      "end_date_invalid": "Hãy chọn ngày kết thúc hợp lệ.",
+      "ends_before_first_run": "Nó sẽ kết thúc trước lần chạy đầu tiên.",
+      "automation_missing": "Tự động hóa này không còn tồn tại.",
+      "save_failed": "Không thể lưu tự động hóa. Hãy thử lại.",
+      "action_failed": "Thao tác không thành công",
+      "load_failed": "Không thể tải các tự động hóa."
+    },
+    "wantsAttention": "có mục cần xem",
+    "dailyLimit": "Giới hạn hằng ngày cho tất cả",
+    "startLine": {
+      "onTime": "Được khởi chạy bởi tự động hóa “{{name}}”, {{started}}",
+      "late": "Được khởi chạy bởi tự động hóa “{{name}}”, dự kiến {{due}}, bắt đầu {{started}}"
+    },
+    "notice": {
+      "needsYou": "Một tự động hóa cần bạn",
+      "failed": "Một tự động hóa đã thất bại",
+      "paused": "Một tự động hóa đã tạm dừng sau ba lần thất bại",
+      "worthALook": "Một tự động hóa phát hiện điều nên xem",
+      "missed": "Một tự động hóa đã lỡ giờ chạy"
+    },
+    "projectRemoval": "Các tự động hóa của nó cũng bị xóa.",
+    "card": {
+      "title": {
+        "create": "Thiết lập tự động hóa “{{name}}”?",
+        "change": "Thay đổi tự động hóa “{{name}}”?",
+        "pause": "Tạm dừng tự động hóa “{{name}}”?",
+        "resume": "Tiếp tục tự động hóa “{{name}}”?",
+        "delete": "Xóa tự động hóa “{{name}}”?",
+        "run_now": "Chạy tự động hóa “{{name}}” ngay?"
+      },
+      "prompt": "Lời nhắc chính xác",
+      "editFirst": "Sửa trước",
+      "startsAgain": "Nó đã kết thúc; thao tác này sẽ bắt đầu lại."
+    },
+    "search": "Tìm tự động hóa",
+    "noMatch": "Không có tự động hóa nào khớp.",
+    "ideas": {
+      "tests": {
+        "name": "Chạy kiểm thử",
+        "prompt": "Chạy kiểm thử và chỉ báo cho tôi nếu có kiểm thử thất bại, kèm nguyên nhân.",
+        "note": "Chỉ báo cho bạn khi có lỗi, kèm nguyên nhân có thể."
+      },
+      "dependencies": {
+        "name": "Kiểm tra các phụ thuộc",
+        "prompt": "Kiểm tra các phụ thuộc để tìm vấn đề bảo mật và bản cập nhật quan trọng. Không thay đổi gì; liệt kê việc tôi nên làm trước.",
+        "note": "Liệt kê vấn đề bảo mật và bản cập nhật quan trọng. Không thay đổi gì."
+      },
+      "review": {
+        "name": "Xem lại thay đổi hôm nay",
+        "prompt": "Xem lại các commit hôm nay để tìm lỗi và kiểm thử còn thiếu. Không thay đổi gì; liệt kê những gì tìm thấy, nghiêm trọng nhất trước.",
+        "note": "Tìm lỗi và kiểm thử còn thiếu trong các commit hôm nay."
+      },
+      "notes": {
+        "name": "Viết ghi chú phát hành",
+        "prompt": "Viết ghi chú phát hành ngắn gọn, dễ hiểu từ các commit tuần này. Trả lời trong cuộc trò chuyện; không thay đổi tệp nào.",
+        "note": "Tóm tắt các commit tuần này bằng lời lẽ đơn giản."
+      }
+    },
+    "scheduled": "Đã lên lịch",
+    "templates": "Mẫu"
   }
 }

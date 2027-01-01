@@ -635,7 +635,9 @@
         "askBeforeDelegating": "委派前询问",
         "askBeforeDelegatingDescription": "助手在启动任何代理前都会先询问你。",
         "addOverrideShort": "添加…",
-        "providerOverrideDescription": "此提供方可同时运行的代理数。"
+        "providerOverrideDescription": "此提供方可同时运行的代理数。",
+        "setAutomations": "允许代理设置自动化",
+        "setAutomationsDescription": "当你要求稍后或重复执行某事时，代理可以提议自动化，并由你逐一确认。关闭后，代理设置的自动化会暂停。"
       },
       "backToAgents": "返回智能体",
       "backToRoles": "返回角色"

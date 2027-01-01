@@ -58,7 +58,7 @@ test('release build scripts route multi-target packaging through the host-aware 
   const preCommitHookSource = fs.readFileSync(path.join(ROOT, '.githooks', 'pre-commit'), 'utf8')
   const ciWorkflowSource = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci-cross-platform.yml'), 'utf8')
 
-  assert.equal(packageJson.version, '0.3.1-beta')
+  assert.equal(packageJson.version, '0.3.2-beta')
   assert.deepEqual(packageJson.engines, { node: '>=24' })
   assert.equal(String(scripts['native:node'] || ''), 'node scripts/ensure-native-runtime.mjs node')
   assert.equal(String(scripts['native:electron'] || ''), 'node scripts/ensure-native-runtime.mjs electron')
@@ -211,9 +211,13 @@ test('release build scripts route multi-target packaging through the host-aware 
   assert.doesNotMatch(preCommitHookSource, /npm run check:syntax/)
   assert.doesNotMatch(preCommitHookSource, /check:eslint/)
   assert.match(ciWorkflowSource, /validate:\s*\n\s*runs-on: ubuntu-latest/)
-  assert.match(ciWorkflowSource, /integration:\s*\n\s*needs: validate\s*\n\s*runs-on: windows-latest/)
-  assert.match(ciWorkflowSource, /integration:[\s\S]*- name: Run integration tests[\s\S]*npm run test:integration/)
-  assert.match(ciWorkflowSource, /package:\s*\n\s*needs: \[validate, integration\]/)
+  assert.match(ciWorkflowSource, /tests:\s*\n\s*runs-on: windows-latest/)
+  // Merge rules look for a check named `integration`; a skipped one would count as passed, so it always runs.
+  assert.match(ciWorkflowSource, /integration:\s*\n\s*needs: tests\s*\n\s*if: always\(\)[\s\S]*needs\.tests\.result \}\}" = success/)
+  assert.match(ciWorkflowSource, /--test-shard=\$\{\{ matrix\.part \}\}\/\$\{\{ strategy\.job-total \}\}/)
+  assert.match(ciWorkflowSource, /tests:[\s\S]*- name: Run integration tests[\s\S]*npm run test:integration/)
+  // Only the result check waits; a job waiting for another adds their times.
+  assert.deepEqual(ciWorkflowSource.match(/needs: .+/g), ['needs: tests'])
   assert.match(ciWorkflowSource, /validate:[\s\S]*- name: Check syntax[\s\S]*npm run check:syntax/)
   assert.match(ciWorkflowSource, /validate:[\s\S]*- name: Check renderer[\s\S]*npm run check:renderer/)
   assert.match(ciWorkflowSource, /validate:[\s\S]*- name: Check ESLint[\s\S]*npm run check:eslint/)

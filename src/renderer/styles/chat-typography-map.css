@@ -237,29 +237,9 @@
   font-size: var(--chat-conflict-header-path-size);
 }
 
-.chat-typo-conflict-header-meta {
-  font-size: var(--chat-conflict-header-meta-size);
-}
-
-.chat-typo-conflict-debug {
-  font-size: var(--chat-conflict-debug-size);
-}
-
-.chat-typo-conflict-toggle {
-  font-size: var(--chat-conflict-toggle-size);
-}
-
 .chat-typo-conflict-status {
   font-size: var(--chat-conflict-status-size);
   line-height: var(--chat-conflict-status-line);
-}
-
-.chat-typo-conflict-action {
-  font-size: var(--chat-conflict-action-size);
-}
-
-.chat-typo-conflict-hint {
-  font-size: var(--chat-conflict-hint-size);
 }
 
 .chat-typo-conflict-explanation {
@@ -275,6 +255,14 @@
 
 .chat-typo-exec-header-status {
   font-size: var(--chat-exec-header-status-size);
+  line-height: var(--chat-exec-row-label-line);
+}
+
+.chat-typo-exec-header-elapsed {
+  font-size: var(--chat-exec-header-status-size);
+  line-height: var(--chat-exec-row-label-line);
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--color-text-tertiary) 68%, transparent);
 }
 
 .chat-typo-exec-header-meta {
@@ -295,9 +283,9 @@
   color: var(--color-text-subtle);
 }
 
-/* Mono runs wider than the row's sans, so a command takes the step below to read at the same size. */
+/* Mono runs wider than the row's sans, so a command is a little smaller to read at the same size. */
 .chat-typo-exec-row-identity-mono {
-  font-size: var(--chat-exec-row-detail-size);
+  font-size: calc(var(--chat-exec-row-label-size) * 0.9);
 }
 
 /* A row's qualifier (a line range, a thought's running seconds) reads a step smaller and quieter than

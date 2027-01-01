@@ -1,5 +1,5 @@
-import { getDb } from '../memory/db.mjs'
 import { readCachedAttachmentBase64, stageAttachmentFromBytes } from '../attachments/attachment-cache.mjs'
+import { projectIdForThread } from '../attachments/thread-project.mjs'
 import { decodeNativeImageResult } from '../chat/generated-artifact-contract.mjs'
 import { getSettings } from '../settings.mjs'
 import { normalizeOpenAIProviderRuntimeSettings } from '../../common/api-clients/openai-runtime-types.mjs'
@@ -8,7 +8,8 @@ import * as vault from '../vault.mjs'
 // The ChatGPT plan route cannot generate images: token sharing accepts only web_search and
 // developer tools, and its token is refused by /v1/images
 // (developers.openai.com/siwc/token-sharing-open-source/preview-limitations, read 2026-11-11).
-// This tool makes the image with the user's saved OpenAI API key instead, through the Images API
+// Read again 2026-12-26: image generation is still under its unsupported tools. Other providers' models have
+// no image tool here either. This tool makes the image with the user's saved OpenAI API key instead, through the Images API
 // (developers.openai.com/api/reference/resources/images/methods/generate and .../edit, read
 // 2026-11-11), which the image generation guide names for one image from one prompt.
 export const GENERATE_IMAGE_TOOL_NAME = 'generate_image'
@@ -28,11 +29,6 @@ const IMAGE_REQUEST_LIMIT_MS = 5 * 60 * 1000
 
 function clean(value = '') {
   return String(value ?? '').trim()
-}
-
-function projectIdForThread(threadId = '') {
-  const row = getDb().prepare('SELECT project_id FROM chat_threads WHERE id = ? AND archived = 0').get(threadId)
-  return clean(row?.project_id)
 }
 
 async function readErrorMessage(response) {
@@ -115,7 +111,7 @@ export async function generateImage(_projectRoot, input = {}, options = {}, {
   })
   if (!staged?.ok || !staged.descriptor) throw new Error(`The image was made but could not be cached (${clean(staged?.error) || 'stage_failed'}).`)
   return `Image ${editing ? 'edited' : 'generated'} with ${model} (quality ${body.quality}, ${outputFormat}) on the user's OpenAI API key: ${JSON.stringify(fileName)}, attachment_id="${staged.descriptor.attachmentId}". `
-    + 'The user sees it under your final answer. To change it, call generate_image with this attachment_id in images. To use it in the project, call save_attachment with this attachment_id and a project path that keeps the extension.'
+    + 'The user sees it under your final answer. To change it, call generate_image with this attachment_id in images. To show it in a mockup, name it there as attachment: followed by this attachment_id. To use it in the project, call save_attachment with this attachment_id and a project path that keeps the extension.'
 }
 
 // The attachment IDs of the images generate_image cached in this turn, read from its own result text.

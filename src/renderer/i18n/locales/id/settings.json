@@ -635,7 +635,9 @@
         "askBeforeDelegating": "Tanya sebelum mendelegasikan",
         "askBeforeDelegatingDescription": "Asisten bertanya kepada Anda sebelum memulai agen apa pun.",
         "addOverrideShort": "Tambah…",
-        "providerOverrideDescription": "Agen sekaligus untuk penyedia ini."
+        "providerOverrideDescription": "Agen sekaligus untuk penyedia ini.",
+        "setAutomations": "Agen dapat membuat otomatisasi",
+        "setAutomationsDescription": "Saat Anda meminta sesuatu untuk nanti atau berulang, agen dapat mengusulkan otomatisasi, dan Anda mengonfirmasi tiap usulan. Menonaktifkan opsi ini akan menjeda otomatisasi yang mereka buat."
       },
       "backToAgents": "Kembali ke Agen",
       "backToRoles": "Kembali ke peran"

@@ -2,12 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTurnEndNotifications, turnEndKind } from '../../src/renderer/components/turn-end-notifications.mjs'
 
-function setup({ needsAttention = true, enabled = true } = {}) {
+function setup({ needsAttention = true, enabled = true, ownNotice = false } = {}) {
   const state = { needsAttention, enabled, notified: [], dismissed: [], opened: [], timers: new Map() }
   let next = 0
   const notifications = createTurnEndNotifications({
     needsAttention: () => state.needsAttention,
     isEnabled: () => state.enabled,
+    hasOwnNotice: (threadId, turnId) => ownNotice && threadId === 't1' && turnId === 'u1',
     notify: (notification) => state.notified.push(notification),
     dismiss: (id) => state.dismissed.push(id),
     openThread: (target) => state.opened.push(target),
@@ -86,4 +87,11 @@ test('switched off in Settings, an end is not announced, but a question is', () 
   notifications.onTurnState(end())
   settle()
   assert.equal(state.notified[1].title, 'ADDOM finished')
+})
+
+test('a turn that has its own notice by the time it is due is not announced twice', () => {
+  const { state, notifications, settle } = setup({ ownNotice: true })
+  notifications.onTurnState(end())
+  settle()
+  assert.deepEqual(state.notified, [])
 })

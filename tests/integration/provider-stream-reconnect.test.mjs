@@ -67,7 +67,7 @@ test('a step that stalls after showing reasoning reconnects and the next attempt
   await run.advance(15 * 60_000 + 1_000)
   assert.equal(run.outcome(), null, 'the stall is not the end of the step')
   assert.equal(run.notices.at(-1)?.meta?.noticeType, 'provider_retry')
-  assert.deepEqual([run.notices.at(-1).meta.attempt, run.notices.at(-1).meta.attempts], [2, 11])
+  assert.deepEqual([run.notices.at(-1).meta.attempt, run.notices.at(-1).meta.attempts], [1, 10])
   await run.advance(10_000)
   assert.equal(run.streams.length, 2, 'a second attempt was sent')
   run.streams[1].emit({ type: 'reasoning-delta', id: 'rs:0', delta: '**Reading file 8 again**' })

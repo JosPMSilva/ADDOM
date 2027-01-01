@@ -479,6 +479,7 @@ export async function runToolCallBatchForRound({
           fileSystemHostFullAccess: approvalOutcome?.fileSystemHostFullAccess === true,
           browserFileUploadApproval: approvalOutcome?.browserFileUploadApproval || null,
           browserActionApproval: approvalOutcome?.approvalPolicy?.type === 'browser_action_policy_v1' ? approvalOutcome.approvalPolicy : null,
+          automationCall: approvalOutcome?.approvalPolicy?.type === 'automation_call_v1' ? approvalOutcome.approvalPolicy : null,
           terminalSessionApproval: approvalOutcome?.approvalPolicy?.type === 'terminal_session_policy_v1' ? approvalOutcome.approvalPolicy : null,
           applyPreviewContent,
           moaRoles,

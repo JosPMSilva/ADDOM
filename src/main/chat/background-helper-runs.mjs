@@ -243,6 +243,10 @@ export function hasUndeliveredHelperNotices(threadId = '', { agentIds = [], only
   })
 }
 
+export function hasUndeliveredHelperNotice(threadId = '', noticeId = '') {
+  return (undelivered.get(clean(threadId)) || []).some(notice => notice.id === noticeId)
+}
+
 function matchingActiveTargets(threadId, targetSet) {
   const active = listRunningAgents(threadId)
   if (targetSet.size === 0) return active
@@ -399,7 +403,7 @@ export function backgroundHelperSnapshot() {
     running: [...counts].map(([threadId, count]) => ({ threadId, count })),
     // An interrupted notice waits for a turn the user starts, so the window is not told to start one.
     finished: [...undelivered].flatMap(([threadId, notices]) => notices.filter(notice => !notice.interrupted)
-      .map(notice => ({ threadId, id: notice.id }))),
+      .map(notice => ({ threadId, id: notice.id, ...(notice.restored ? { restored: true } : {}) }))),
   }
 }
 

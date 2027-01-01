@@ -163,11 +163,21 @@ export function projectStreamingFinalDocument({
   const canonicalText = String(text ?? '')
   const normalizedMessageId = String(messageId || '').trim() || 'message'
   const previousMatchesMessage = previous?.messageId === normalizedMessageId
-  const previousStableText = previousMatchesMessage
+  let previousBlocks = previousMatchesMessage ? previous.blocks : []
+  let previousStableText = previousMatchesMessage
     ? (typeof previous._stablePrefix === 'string' ? previous._stablePrefix : stablePrefixFromProjection(previous))
     : ''
+  // Settling closes the last block even mid-sentence. Text can still arrive after that (a tool row can
+  // show before the last words are drawn), so the last block is opened again and the text continues in it.
+  const lastBlock = previousMatchesMessage && previous.settled === true && canonicalText !== previous.text
+    ? previousBlocks.at(-1)
+    : null
+  if (lastBlock) {
+    previousBlocks = previousBlocks.slice(0, -1)
+    previousStableText = previousStableText.slice(0, lastBlock.start)
+  }
   const canReuseStableBlocks = previousMatchesMessage && canonicalText.startsWith(previousStableText)
-  const blocks = canReuseStableBlocks ? [...previous.blocks] : []
+  const blocks = canReuseStableBlocks ? [...previousBlocks] : []
   const sourceStart = canReuseStableBlocks ? previousStableText.length : 0
   const source = canonicalText.slice(sourceStart)
   const parseSource = prepareMarkdownMathForBlockParse(source, { allowUnclosedDisplay: !settled })

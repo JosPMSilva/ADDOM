@@ -232,7 +232,7 @@ test('Details is one plain list without labels: no nested technical layer, no re
 
 test('Exact request skips what the card already prints and keeps short lists on one line', () => {
   const command = renderCard({ toolInput: { command: 'npm test', cwd: '.' } })
-  assert.match(command, /data-ui="tool-approval-primary-value">npm test</)
+  assert.match(command, /data-ui="tool-approval-primary-value"><span class="hljs-title">npm<\/span> test</)
   assert.doesNotMatch(command, /data-ui="tool-approval-exact-request"/)
 
   const commit = renderCard({ toolName: 'git_commit', toolInput: { message: 'fix: tidy the parser', paths: ['src/a.js', 'src/b.js'] }, meta: { label: 'Git Commit' } })

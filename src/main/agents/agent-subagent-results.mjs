@@ -2,8 +2,8 @@ import { buildMoaAgentReportMarkdown } from '../../common/moa/moa-display-format
 import { isAgentCutOffStopReason } from '../../common/agents/agent-cut-off.mjs'
 
 const MAX_ROWS = 16
-const MAX_RESULT_CHARS = 1_200
-const MAX_TOTAL_CHARS = 6_000
+// A safety limit for all of a parent's subagents together; their reports are otherwise passed on whole.
+const MAX_TOTAL_CHARS = 200_000
 const clean = value => String(value || '').trim()
 
 // An agent that answered in the call its cap keeps for conclusions is done, at its limit:
@@ -37,7 +37,7 @@ export function collectSubagentResults(graph, parentNodeId, resultsByNode) {
       ? clean(legacy?.reportMarkdown || legacy?.output || result?.summary || node.resultSummary)
       : clean(legacy?.userReport ?? result?.userReport)
     const readable = raw ? clean(buildMoaAgentReportMarkdown({ rawOutput: raw, outputContractType: legacy?.outputContractType }) || raw) : ''
-    const text = readable.slice(0, Math.min(MAX_RESULT_CHARS, remaining))
+    const text = readable.slice(0, remaining)
     remaining -= text.length
     return { nodeId: node.id, parentNodeId: node.parentNodeId, label: clean(node.roleLabel).replace(/\s+/g, ' ').slice(0, 80) || 'Subagent',
       status, stopReason, text, truncated: text.length < readable.length }
@@ -67,8 +67,8 @@ export function formatSubagentResults(value, maxChars = MAX_TOTAL_CHARS) {
     const prefix = `- Subagent ${shown + 1}${label === 'Subagent' ? '' : ` (${label})`} — ${statusText(agent)}`
     const remaining = maxChars - used - prefix.length - 140
     if (remaining < 0) break
-    const raw = clean(agent.text).replace(/\s+/g, ' ')
-    const text = raw.slice(0, Math.min(MAX_RESULT_CHARS, remaining))
+    const raw = clean(agent.text)
+    const text = raw.slice(0, remaining)
     const line = `${prefix}${text ? `: ${text}${agent.truncated || text.length < raw.length ? '…' : ''}`
       : agent.truncated ? ': [result text omitted to keep this return bounded]' : ''}`
     lines.push(line); used += line.length + 1; shown++

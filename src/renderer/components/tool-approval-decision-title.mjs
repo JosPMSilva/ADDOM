@@ -1,11 +1,18 @@
 import { delegationDecisionTitle } from './delegation-approval-view.mjs'
 
+export function automationCallTitle(policy, t) {
+  if (policy?.type !== 'automation_call_v1' || !policy.proposal) return ''
+  return t(`core:automations.card.title.${policy.action}`, { name: (policy.proposal.from || policy.proposal.to).name })
+}
+
 // The card's title, translated; screen readers hear the same words.
 export function getDecisionTitle({ toolName, meta, policy = null, t }) {
   const name = asText(toolName)
   const delegationTitle = delegationDecisionTitle(policy, t)
   if (delegationTitle) return delegationTitle
   if (name === 'update_instructions') return instructionFileTitle(policy, t)
+  const automationTitle = automationCallTitle(policy, t)
+  if (automationTitle) return automationTitle
   const title = Object.hasOwn(DECISION_TITLES, name)
     ? DECISION_TITLES[name]
     : name.startsWith('terminal_session_') ? ['useTerminal', 'Use terminal'] : null
@@ -61,6 +68,7 @@ export const DECISION_TITLES = Object.freeze({
   git_commit: ['gitCommit', 'Commit changes'],
   git_checkout_file: ['gitRestoreFile', 'Restore file from Git'],
   fetch_page: ['fetchPage', 'Fetch web page'],
+  generate_image: ['generateImage', 'Generate image'],
   web_search: ['webSearch', 'Search the web'],
   list_background_commands: ['listBackgroundJobs', 'List background jobs'],
   stop_background_command: ['stopBackgroundJob', 'Stop background job'],

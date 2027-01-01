@@ -1,3 +1,4 @@
+import { replaceModelText } from './editor-model-text.mjs'
 import { restoreLineEndings } from '../../common/text/line-matching.mjs'
 const modelRegistry = new Map()
 
@@ -86,9 +87,7 @@ function readModelValue(model) {
 
 function writeModelValue(model, content) {
   if (!model || typeof model.setValue !== 'function') return
-  const nextContent = String(content ?? '')
-  if (readModelValue(model) === nextContent) return
-  model.setValue(nextContent)
+  replaceModelText(model, content)
 }
 
 function safeDisposeModel(model) {

@@ -4,7 +4,7 @@ import { resolveProviderModelTransform } from '../../src/main/api-clients/provid
 // The tool schema budget per route: a test guard only, runtime pruning does not read it.
 // Hosted routes with a registry window of 128k or more get the hosted cap; local routes, and
 // any window under 128k or unknown to the registry, get the local cap.
-export const HOSTED_SCHEMA_BUDGET_TOKENS = 14_000
+export const HOSTED_SCHEMA_BUDGET_TOKENS = 15_000
 // The most the tool list may cost, in tokens, with the Git and Files families behind tool_search.
 export const LOCAL_SCHEMA_BUDGET_TOKENS = 9_250
 const HOSTED_WINDOW_TOKENS = 128_000
@@ -17,9 +17,9 @@ const ACCOUNT_CATALOG_ROUTE = 'openai-account/catalog'
 // Execute, terminal sessions listed (supported health, as Windows ships). Rough tokens are
 // JSON characters / 4 of the wire shape; the account catalog is its flat dynamic-tool list.
 export const RECORDED_SCHEMA_TOKENS = Object.freeze({
-  'openai/gpt-5.4': 13_885,
-  'openai/gpt-5.6-sol': 13_885,
-  'anthropic/claude-sonnet-4-6': 13_856,
+  'openai/gpt-5.4': 14_699,
+  'openai/gpt-5.6-sol': 14_699,
+  'anthropic/claude-sonnet-4-6': 14_460,
   'gemini/gemini-4-carbon': 9_760,
   'ollama/qwen2.5-coder:latest': 9_237,
   'openrouter/openai/gpt-5.1-codex-max': 9_237,

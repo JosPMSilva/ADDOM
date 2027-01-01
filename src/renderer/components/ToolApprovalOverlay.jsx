@@ -11,6 +11,7 @@ import {
   confirmOnceWarningKind,
   isConfirmOnceApproval,
 } from './tool-approval-policy-view.mjs'
+import { AutomationEditFirst, AutomationProposalSummary } from './automations/AutomationProposal.jsx'
 import ApprovalAttentionNotifier from './ApprovalAttentionNotifier.jsx'
 import { instructionChangeLines } from './instruction-approval-view.mjs'
 import WriteDiffView from './ToolApprovalWriteDiffView.jsx'
@@ -365,9 +366,10 @@ export function ToolApprovalOverlayDialog({
     : ''
   const allowDisabled = approvalExpired || approvalSubmitting
   const repeatedCall = pending?.policy?.type === 'repeated_call_v1'
+  const automationCall = pending?.policy?.type === 'automation_call_v1' ? pending.policy : null
   const allowLabel = repeatedCall
     ? t('core:toolApprovalOverlay.repeatedCall.continue', { defaultValue: 'Continue one more round' })
-    : confirmOnce
+    : confirmOnce && !automationCall
     ? t('core:toolApprovalOverlay.production.allowOnce', { defaultValue: 'Allow once' })
     : t('core:toolApprovalOverlay.production.allow', { defaultValue: 'Allow' })
   const allowTitle = repeatedCall
@@ -434,7 +436,8 @@ export function ToolApprovalOverlayDialog({
               />
             )
           ) : null}
-          <ApprovalDetailsDisclosure
+          {automationCall ? <AutomationProposalSummary policy={automationCall} /> : null}
+          {automationCall ? null : <ApprovalDetailsDisclosure
             id={detailsId}
             open={detailsOpen}
             shownContent={diffFilePath ? toolInput.content : ''}
@@ -444,13 +447,13 @@ export function ToolApprovalOverlayDialog({
             runCommandPolicyView={runCommandPolicyView}
             browserActionPolicyView={browserActionPolicyView}
             terminalSessionPolicyView={terminalSessionPolicyView}
-          />
+          />}
         </div>
 
         <div className="mt-1 flex flex-wrap items-center justify-end gap-1 shrink-0">
           <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
-            <ApprovalDetailsToggle pending={pending} open={detailsOpen} onToggle={() => setDetailsOpen((value) => !value)} controlsId={detailsId} />
-            {(approvalFailedMessage || approvalSubmitting || approvalExpired || (confirmOnce && toolName !== 'update_instructions')) && (
+            {automationCall ? null : <ApprovalDetailsToggle pending={pending} open={detailsOpen} onToggle={() => setDetailsOpen((value) => !value)} controlsId={detailsId} />}
+            {(approvalFailedMessage || approvalSubmitting || approvalExpired || (confirmOnce && !automationCall && toolName !== 'update_instructions')) && (
               <p
                 // Only a named reason is a warning; a note on how far the answer reaches is not.
                 className={`min-w-40 text-[11px] leading-4 ${!approvalFailedMessage && !approvalSubmitting && !approvalExpired && confirmOnceRowKind(pending) === 'warning' ? 'text-warning-soft' : 'text-text-tertiary'}`}
@@ -514,6 +517,10 @@ export function ToolApprovalOverlayDialog({
                 ? t('core:toolApprovalOverlay.production.allowRestOfTurn', { defaultValue: 'Allow for this turn' })
                 : toolName === 'fetch_page'
                 ? t('core:toolApprovalOverlay.actions.allowFetchRestOfTurnTitle', { defaultValue: 'Fetch other pages from this site in this turn without asking. Other sites still ask.' })
+                : toolName === 'generate_image'
+                ? t('core:toolApprovalOverlay.actions.allowImagesRestOfTurnTitle', { defaultValue: 'Generate more images in this turn without asking.' })
+                : toolName === 'browser_action' && pending?.toolInput?.action === 'execute_js'
+                ? t('core:toolApprovalOverlay.actions.allowPageScriptsRestOfTurnTitle', { defaultValue: 'Run further scripts on this address in this turn without asking. Other sites still ask.' })
                 : toolName === 'browser_action'
                 ? t('core:toolApprovalOverlay.actions.allowBrowserRestOfTurnTitle', { defaultValue: 'Allow ordinary browser actions on the same origin for this turn. Uploads, JavaScript and recordings still ask.' })
                 : t('core:toolApprovalOverlay.actions.allowRestOfTurnTitle', { defaultValue: 'Run further project commands in this turn without asking. Network use, installs and anything outside the project still ask.' })}
@@ -598,6 +605,7 @@ export function ToolApprovalOverlayDialog({
             </ActionButton>
           )}
           {/* When only an explicit host or WSL action can answer, the line above says so and no disabled Allow stands in the row. */}
+          {automationCall ? <AutomationEditFirst policy={automationCall} disabled={allowDisabled} onAllow={() => approve(approvalId)} /> : null}
           {(!isLocalServerCall || confirmOnce) && !explicitAllowRequired && <ActionButton
             onClick={() => approve(approvalId)}
             disabled={allowDisabled}

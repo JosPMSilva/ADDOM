@@ -53,11 +53,10 @@ describe('windowed programs started from PowerShell', { skip: process.platform !
   })
 
   test('Start-Process still returns at once and lists what it left running', async () => {
-    const startedAt = Date.now()
-    const output = await run("Start-Process .\\silent.exe '15000 7'")
+    // The program outlives the command's time limit, so a job still running means nothing waited for it.
+    const output = await run("Start-Process .\\silent.exe '60000 7'")
     const jobId = /\[job (bg-\d+-\d+)\]/.exec(output)?.[1]
     assert.ok(jobId, output)
-    assert.ok(Date.now() - startedAt < 10_000)
     await stopBackgroundCommand(jobId, { projectRoot: root })
   })
 

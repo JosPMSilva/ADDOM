@@ -140,7 +140,8 @@ function ChatPanelTimelineArea({
     let reasons = null
     for (const block of resolvedTimelineBlocks) {
       const message = block?.entry?.kind === 'message' ? block.entry.message : null
-      const turnId = String(message?.streamMeta?.turnId || '').trim()
+      // A message sent in this session is its own turn's id.
+      const turnId = String(message?.streamMeta?.turnId || message?.id || '').trim()
       if (!turnId || !timelineActionStartedByAddom(message?.timelineAction)) continue
       reasons = { ...(reasons || {}), [turnId]: message.timelineAction }
     }
@@ -291,7 +292,6 @@ function ChatPanelTimelineArea({
                         isLiveTurn={isLiveRunbook}
                         fileRows={runbookFiles}
                         showFilesHint={runbookHasFilesHint}
-                        usageActivities={block.activities}
                         onContinueInterruptedTurn={onContinueInterruptedTurn}
                         onRetryTurn={isLiveRunbook ? null : turnRetryFor(runbookTurnId)}
                         tuckBelow={runbookTucksBelow({

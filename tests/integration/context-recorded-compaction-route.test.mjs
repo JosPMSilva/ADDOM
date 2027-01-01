@@ -90,3 +90,50 @@ test("a deferred rate limit survives recorded compaction and is the turn's error
   assert.equal(failure.providerFailure.category, 'rate_limit')
   assert.equal(failure.providerFailure.retryAfterMs, 3600000)
 })
+
+test('a plan limit during compaction is named at once, and the chat compacts on another provider', async () => {
+  const { emitStreamFailure } = await import('../../src/main/chat/chat-stream-error-output.mjs')
+  const threadId = registerProject(path.join(scratch, 'plan-limit')).activeThread.id
+  const history = [{ role: 'system', content: 'Runtime' }]
+  for (let n = 0; n < 10; n++) {
+    const turnId = `t${n}`, user = `Request ${n}`, answer = `Original finding ${n}: ` + 'evidence '.repeat(700)
+    appendEvent(threadId, { kind: 'user_message', role: 'user', turnId, content: user })
+    appendEvent(threadId, { kind: 'assistant_message', role: 'assistant', turnId, content: answer })
+    history.push({ role: 'user', content: user, addomHistory: { turnId } }, { role: 'assistant', content: answer, addomHistory: { turnId } })
+  }
+  history.push({ role: 'user', content: 'Continue', addomHistory: { turnId: 'now' } })
+  const routes = []
+  __setCreateStreamWithToolsForTests(async (provider, key, messages) => {
+    routes.push([provider, key])
+    if (provider === 'openai') {
+      throw Object.assign(new Error('Usage limit reached. Try again at 08:08.'), { code: 'subscription_sharing_usage_limit_exceeded' })
+    }
+    return fixtureResponse(messages)
+  })
+  const limited = await createContinuityRuntime({ threadId, turnId: 'now', providerId: 'openai', authMethod: 'chatgpt_plan',
+    modelLimit: 32000, modelMaxOutputTokens: 3000, configuredTriggerTokens: 2000, compactionTriggerTokens: 2000 })
+    .applyBeforeModelCall({ history, model: 'fixture', apiKey: 'plan' }).catch(error => error)
+  assert.deepEqual(routes, [['openai', 'plan']], 'a used-up plan is not asked again')
+  const error = limited instanceof Error ? limited : contextCompactionFailure(limited)
+  let shown
+  emitStreamFailure({ outerErr: error, providerId: 'openai', model: 'fixture', commitFailureTurn: value => { shown = value } })
+  assert.equal(shown.errorMeta.providerErrorCode, 'account_plan_limit')
+  assert.match(shown.errorMeta.accountPlanLimitResetHint, /08:08/)
+
+  const result = await createContinuityRuntime({ threadId, turnId: 'now', providerId: 'anthropic', modelLimit: 16000,
+    modelMaxOutputTokens: 2000, configuredTriggerTokens: 2000, compactionTriggerTokens: 2000 })
+    .applyBeforeModelCall({ history, model: 'other', apiKey: 'second' })
+  assert.equal(result.compacted, true)
+  assert.ok(routes.length > 1 && routes.slice(1).every(([provider, key]) => provider === 'anthropic' && key === 'second'))
+  assert.equal(loadContextCheckpoint({ threadId }).route.providerId, 'anthropic')
+})
+
+test('a retried attempt that did nothing is not replayed beside the retry', async () => {
+  const { contextSourcesToHistory } = await import('../../src/main/chat/continuity/context-source-policy.mjs')
+  const user = (eventId, turnId, retryOfTurnId) => ({ eventId, turnId, kind: 'user_message', role: 'user', content: `Request from ${turnId}`,
+    meta: retryOfTurnId ? { retryOfTurnId } : {} })
+  const turns = rows => contextSourcesToHistory(rows).map(row => row.addomHistory.turnId)
+  assert.deepEqual(turns([user(1, 'a'), user(2, 'b', 'a'), user(3, 'c', 'b')]), ['c'])
+  const answer = { eventId: 2, turnId: 'a', kind: 'assistant_message', role: 'assistant', content: 'Half an answer', meta: {} }
+  assert.deepEqual(turns([user(1, 'a'), answer, user(3, 'b', 'a')]), ['a', 'a', 'b'], 'work already done stays')
+})

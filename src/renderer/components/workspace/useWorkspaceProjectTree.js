@@ -235,6 +235,12 @@ export default function useWorkspaceProjectTree({ enabled = true } = {}) {
     updateThreadState(activeProjectId, resolveProjectThreadLoadState(threads))
   }, [activeProjectId, enabled, threads, threadsProjectId, updateThreadState])
 
+  // The end of an automation's run decides whether its chat is listed; the open project's list comes from the store.
+  useEffect(() => window?.addom?.automations?.onEnded?.(({ automation }) => {
+    if (automation.projectId === activeProjectRef.current) void useWorkspaceStore.getState().loadThreads(automation.projectId, { quiet: true })
+    else if (threadStateRef.current[automation.projectId]) loadProjectThreads(automation.projectId, { force: true }).catch(() => {})
+  }), [loadProjectThreads])
+
   const recentResults = useMemo(() => filterWorkspaceProjectTree(
     recentProjects,
     threadStateByProject,

@@ -44,9 +44,38 @@ test('Plan Direction Card renders the one-question surface with localized minima
   assert.match(html, /Focused slice/)
   assert.match(html, /Ship one bounded outcome/)
   assert.match(html, /Recommended/)
-  assert.match(html, /Or describe another direction/)
+  assert.match(html, /<h2[^>]*>Which boundary should change\?<\/h2>/)
+  assert.match(html, /aria-pressed="true"[^>]*>[\s\S]*Focused slice[\s\S]*data-icon="check"/)
+  assert.match(html, /aria-expanded="false"[^>]*>[\s\S]*Write my own answer/)
+  assert.doesNotMatch(html, /<textarea/)
+  assert.match(html, /1 of 2/)
+  assert.match(html, /Go to question 2/)
   assert.doesNotMatch(html, /Depth<\/h2>/)
   assert.doesNotMatch(html, /â|Ã/)
+})
+
+test('a single question shows no question marker', () => {
+  const question = (id) => ({ id, header: id, question: `${id}?`, answer: null, options: [] })
+  const render = (questions) => renderToStaticMarkup(React.createElement(PlanDirectionCard, {
+    plan: { revision: 1, lifecycle: 'awaiting_decision', direction: { stage: 'collecting_answers', summary: '', questions } },
+  }))
+  assert.match(render([question('a'), question('b')]), /Plan direction questions/)
+  const single = render([question('a')])
+  assert.doesNotMatch(single, /Plan direction questions|Write my own answer/)
+  assert.match(single, /<textarea/)
+})
+
+test('a saved custom direction opens its editor even when an option is recommended', () => {
+  const question = {
+    id: 'scope', question: 'Where?', options: [{ id: 'a', label: 'Here', recommended: true }],
+    answer: { kind: 'custom', text: 'Somewhere else' },
+  }
+  const html = renderToStaticMarkup(React.createElement(PlanDirectionCard, {
+    plan: { direction: { questions: [question] } },
+  }))
+  assert.match(html, /<textarea[^>]*>Somewhere else<\/textarea>/)
+  assert.match(html, /aria-expanded="true"[^>]*>[\s\S]*Use a listed answer/)
+  assert.doesNotMatch(html, /aria-pressed="true"/)
 })
 
 test('Plan Direction Card renders the profile decision state without legacy plan actions', () => {

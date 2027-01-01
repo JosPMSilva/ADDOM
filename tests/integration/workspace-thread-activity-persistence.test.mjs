@@ -12,16 +12,10 @@ test('persisted activity gives unresolved ordinary questions precedence over com
   const activity = derivePersistedThreadActivity({
     lastViewedAt: 100,
     lifecycle: {
+      eventId: 11,
       kind: 'turn_completed',
       createdAt: 220,
       meta: { status: 'ok', stopReason: 'question_user' },
-    },
-    assistant: {
-      eventId: 11,
-      meta: {
-        stopReason: 'question_user',
-        questionUser: { requestId: 'question-1', question: 'Which target?' },
-      },
     },
     latestUserEventId: 10,
   })
@@ -32,14 +26,12 @@ test('persisted activity gives unresolved ordinary questions precedence over com
 test('a later user message clears an ordinary question and acknowledges viewed completion', () => {
   const completedUnread = derivePersistedThreadActivity({
     lastViewedAt: 100,
-    lifecycle: { kind: 'turn_completed', createdAt: 220, meta: { status: 'ok' } },
-    assistant: { eventId: 11, meta: { stopReason: 'question_user' } },
+    lifecycle: { eventId: 11, kind: 'turn_completed', createdAt: 220, meta: { status: 'ok', stopReason: 'question_user' } },
     latestUserEventId: 12,
   })
   const completedViewed = derivePersistedThreadActivity({
     lastViewedAt: 250,
-    lifecycle: { kind: 'turn_completed', createdAt: 220, meta: { status: 'ok' } },
-    assistant: { eventId: 11, meta: { stopReason: 'question_user' } },
+    lifecycle: { eventId: 11, kind: 'turn_completed', createdAt: 220, meta: { status: 'ok', stopReason: 'question_user' } },
     latestUserEventId: 12,
   })
 

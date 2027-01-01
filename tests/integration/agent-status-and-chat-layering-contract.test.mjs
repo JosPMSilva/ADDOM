@@ -18,7 +18,7 @@ test('completed agent markers expose one shared status hook across agent surface
 
   assert.match(navigatorSource, /data-agent-status=\{row\.status\}/)
   assert.match(conversationSource, /data-agent-status=\{displayStatus\}/)
-  assert.match(streamSource, /data-agent-status=\{reference\.status\}/)
+  assert.match(streamSource, /data-agent-status=\{status\}/)
 })
 
 test('a finished agent has a neutral dot, so a review with problems does not look passed', () => {

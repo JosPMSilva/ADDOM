@@ -23,7 +23,7 @@ for (const providerId of ['anthropic', 'deepseek', 'openrouter', 'ollama', 'lmst
   })
 }
 
-test('a tool call moves provisional text out of the answer and into persisted commentary', async () => {
+test('a tool call persists pre-tool prose as commentary without wiping streamed chunks', async () => {
   const sent = []
   const persisted = []
   const result = await executeProviderModelStream({
@@ -35,8 +35,10 @@ test('a tool call moves provisional text out of the answer and into persisted co
       return { text: 'I will read the file.', toolCalls: [{ id: 'read', name: 'read_file' }] }
     },
   })
-  assert.ok(sent.some((event) => event.channel === 'chat:chunk' && event.payload.replaceText === ''))
+  assert.equal(sent.filter((event) => event.channel === 'chat:chunk').length, 1)
+  assert.equal(sent.some((event) => event.channel === 'chat:chunk' && typeof event.payload.replaceText === 'string'), false)
   assert.equal(result.commentaryBuffer, 'I will read the file.')
+  assert.equal(result.unphasedTextClassified, true)
   assert.ok(persisted.some((event) => event.kind === 'execution_commentary_chunk' && event.content === result.commentaryBuffer))
 })
 

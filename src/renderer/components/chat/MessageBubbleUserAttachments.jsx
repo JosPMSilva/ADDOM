@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { splitComposerRoleMentions } from './composer-reference-utils.mjs'
+import { splitMessageNotes } from '../../../common/chat/message-notes.mjs'
+import SentReplyQuotes from './SentReplyQuotes.jsx'
+import PageNotesChip from './PageNotesChip.jsx'
 import { createPortal } from 'react-dom'
 import { DIALOG_Z_ELEVATED } from '../dialog-layering.mjs'
 import ActionButton from '../ui/ActionButton.jsx'
@@ -215,13 +218,15 @@ export default function MessageBubbleUserAttachments({
 
   const indexedParts = parts.map((part, idx) => ({ part, idx }))
   const textParts = indexedParts.filter(({ part }) => part?.type === 'text')
+  const pageNotes = textParts.flatMap(({ part }) => splitMessageNotes(part.text).notes)
+  const quotes = textParts.flatMap(({ part }) => splitMessageNotes(part.text).quotes)
   const imageParts = indexedParts.filter(({ part }) => part?.type === 'image')
   const fileParts = indexedParts.filter(({ part }) => part?.type === 'file')
   // One image keeps its larger preview; several become a thumbnail grid that opens the same preview.
   const imageGrid = imageParts.length > 1
   const renderPart = ({ part, idx }) => {
     if (part?.type === 'text') {
-      const { text } = splitComposerRoleMentions(part.text)
+      const { text } = splitComposerRoleMentions(splitMessageNotes(part.text).text)
       return text ? (
         <div key={idx}><UserMessageCollapse stateKey={`${messageId}:${idx}`}><span className="whitespace-pre-wrap">{text}</span></UserMessageCollapse></div>
       ) : null
@@ -335,15 +340,17 @@ export default function MessageBubbleUserAttachments({
   return (
     <>
       <div className="flex min-w-0 flex-col gap-2">
+        <SentReplyQuotes quotes={quotes} />
         {textParts.map(renderPart)}
         {imageParts.length > 0 && (
           <div className={imageGrid ? 'flex flex-wrap gap-1.5' : 'flex'} data-ui="user-message-images">
             {imageParts.map(renderPart)}
           </div>
         )}
-        {fileParts.length > 0 && (
+        {(fileParts.length > 0 || pageNotes.length > 0) && (
           <div className="flex min-w-0 flex-wrap gap-1.5" data-ui="user-message-files">
             {fileParts.map(renderPart)}
+            <PageNotesChip notes={pageNotes} />
           </div>
         )}
         {attachmentOpenError && (

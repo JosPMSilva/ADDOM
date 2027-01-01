@@ -18,6 +18,7 @@ function insertWorkspace(db, {
   storageRoot,
   status = 'active',
   artifactStatus = null,
+  metadata = undefined,
 }) {
   const workspaceRoot = path.join(storageRoot, id)
   const projectId = `project_${id}`
@@ -70,7 +71,7 @@ function insertWorkspace(db, {
       nodeId,
       attemptId,
       artifactStatus,
-      JSON.stringify({ workspaceId: id }),
+      JSON.stringify({ workspaceId: id, metadata }),
       Date.now(),
       Date.now(),
     )
@@ -108,6 +109,49 @@ test('cleanup retains reviewable artifacts but removes terminal decided workspac
   } finally {
     db.close()
     fs.rmSync(storageRoot, { recursive: true, force: true })
+  }
+})
+
+test('a finished helper keeps its undecided changes, not its copy of the project', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-agent-copies-'))
+  const storageRoot = path.join(folder, 'copies')
+  const captureRoot = path.join(folder, 'captures')
+  const db = new Database(':memory:')
+  runMigrations(db)
+  const add = (id, options, saved = false) => {
+    const root = insertWorkspace(db, { id, storageRoot, status: 'reviewable', artifactStatus: 'staged', ...options })
+    const change = path.join(captureRoot, id, `artifact_${id}`)
+    if (saved) {
+      fs.mkdirSync(path.dirname(change), { recursive: true })
+      fs.writeFileSync(change, 'change', 'utf8')
+    }
+    return { root, change }
+  }
+  try {
+    const finished = add('workspace_finished', { metadata: { contentPath: 'a.txt', snapshot: true } }, true)
+    const earlier = add('workspace_earlier', { metadata: { contentPath: 'a.txt', snapshot: true } }, true)
+    const deletion = add('workspace_deletion', { metadata: { deleted: true } })
+    const unsaved = add('workspace_unsaved', { metadata: { contentPath: 'a.txt', snapshot: true } })
+    const cut = add('workspace_cut', { status: 'interrupted', metadata: { contentPath: 'a.txt', snapshot: true } }, true)
+    db.prepare("UPDATE agent_workspaces SET recovery_json = '{\"interruptedAt\":1}' WHERE id = 'workspace_cut'").run()
+    const cleanup = createAgentWorkspaceCleanup({ db, storageRoot, captureRoot })
+
+    assert.equal((await cleanup.cleanupWorkspace('workspace_finished')).retained, true)
+    assert.equal(fs.existsSync(finished.root), false)
+    assert.equal(fs.readFileSync(finished.change, 'utf8'), 'change')
+    await cleanup.cleanupWorkspace('workspace_cut')
+
+    await cleanup.releaseProjectCopies()
+    assert.deepEqual([earlier, deletion, unsaved, cut].map(({ root }) => fs.existsSync(root)), [false, false, true, true])
+    assert.equal(fs.existsSync(earlier.change), true)
+    assert.equal(cleanup.get('workspace_earlier').status, 'reviewable')
+
+    db.prepare("UPDATE agent_artifact_projections SET status = 'applied'").run()
+    assert.equal((await cleanup.cleanupWorkspace('workspace_finished')).cleaned, true)
+    assert.equal(fs.existsSync(finished.change), false)
+  } finally {
+    db.close()
+    fs.rmSync(folder, { recursive: true, force: true })
   }
 })
 

@@ -1,6 +1,5 @@
 import { isReasoningPhaseBoundary } from '../../../common/chat/reasoning-phase-boundary.mjs'
 import { buildReasoningDisplayState } from './reasoning-stream-segmentation.mjs'
-import { stripLeakedAssistantAnswerFromExecutionDetail } from './execution-answer-leak.mjs'
 
 const MAX_VISIBLE_REASONING_BLOCKS = 50
 const MAX_VISIBLE_REASONING_CHARS = 50000
@@ -324,99 +323,18 @@ export function hasLiveReasoningHistory(state = { turnsById: {} }, {
   )
 }
 
-function normalizeComparableReasoningText(value = '') {
-  return String(value || '')
-    .replace(/\r\n?/g, '\n')
-    .replace(/\n{2,}---\n{2,}/g, '\n')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-export function pruneTrailingDuplicateReasoningEvents(turn = {}, {
-  messageId = '',
-  assistantText = '',
-} = {}) {
+export function removeReasoningEventsByMessageId(turn = {}, messageId = '') {
   const normalizedMessageId = normalizeId(messageId)
-  const normalizedAssistant = normalizeComparableReasoningText(assistantText)
-  if (!normalizedAssistant) return false
-
+  if (!normalizedMessageId) return false
   let changed = false
-  if (normalizedMessageId) {
-    const trailingIds = []
-    const order = Array.isArray(turn?.eventOrder) ? turn.eventOrder : []
-    for (let index = order.length - 1; index >= 0; index -= 1) {
-      const eventId = order[index]
-      const event = turn?.eventsById?.[eventId]
-      if (!event || event.archived === true) break
-      if (String(event.kind || '').trim() !== 'reasoning') break
-      if (normalizeId(event.messageId) !== normalizedMessageId) break
-      trailingIds.unshift(eventId)
-    }
-    if (trailingIds.length > 0) {
-      const trailingText = trailingIds
-        .map((eventId) => String(turn?.eventsById?.[eventId]?.detail || ''))
-        .filter((detail) => detail.trim().length > 0)
-        .join('\n\n---\n\n')
-      if (normalizeComparableReasoningText(trailingText) === normalizedAssistant) {
-        for (const eventId of trailingIds) {
-          removeTurnEvent(turn, eventId)
-        }
-        changed = true
-      }
-    }
-  }
-
-  const commentaryIds = []
-  const order = Array.isArray(turn?.eventOrder) ? turn.eventOrder : []
-  for (let index = order.length - 1; index >= 0; index -= 1) {
-    const eventId = order[index]
-    const event = turn?.eventsById?.[eventId]
-    if (!event || event.archived === true) break
-    if (String(event.kind || '').trim() !== 'reasoning') break
-    const eventMessageId = normalizeId(event.messageId)
-    if (!eventMessageId.startsWith('execution_commentary:')) break
-    commentaryIds.unshift(eventId)
-  }
-  if (commentaryIds.length > 0) {
-    const commentaryText = commentaryIds
-      .map((eventId) => String(turn?.eventsById?.[eventId]?.detail || ''))
-      .filter((detail) => detail.trim().length > 0)
-      .join('\n\n---\n\n')
-    const normalizedCommentary = normalizeComparableReasoningText(commentaryText)
-    if (
-      normalizedCommentary === normalizedAssistant
-      || (normalizedCommentary && normalizedAssistant.includes(normalizedCommentary))
-    ) {
-      for (const eventId of commentaryIds) {
-        removeTurnEvent(turn, eventId)
-      }
-      changed = true
-    }
-  }
-
-  // Strip answer text that commentary repeats. Reasoning is the model's own thought and stays whole.
-  const eventOrder = Array.isArray(turn?.eventOrder) ? turn.eventOrder : []
-  for (const eventId of eventOrder) {
+  for (const eventId of [...(Array.isArray(turn?.eventOrder) ? turn.eventOrder : [])]) {
     const event = turn?.eventsById?.[eventId]
     if (!event || event.archived === true) continue
     if (String(event.kind || '').trim() !== 'reasoning') continue
-    if (normalizeId(event.reasoningRole).toLowerCase() === 'reasoning') continue
-    const detail = String(event.detail || '')
-    const stripped = stripLeakedAssistantAnswerFromExecutionDetail(detail, assistantText)
-    if (stripped === detail) continue
-    if (!String(stripped || '').trim()) {
-      removeTurnEvent(turn, eventId)
-      changed = true
-      continue
-    }
-    turn.eventsById[eventId] = {
-      ...event,
-      detail: stripped,
-      ...buildReasoningDisplayFields(stripped, event.status),
-    }
+    if (normalizeId(event.messageId) !== normalizedMessageId) continue
+    removeTurnEvent(turn, eventId)
     changed = true
   }
-
   if (changed) syncReasoningArchiveEvent(turn)
   return changed
 }

@@ -30,7 +30,7 @@ test('quiet Plan actions get a separate turn marker without changing model histo
     rawContent: 'Internal Plan action',
     selectedProvider: 'example', activeThreadId: 'thread',
     options: {
-      echoUser: false, echoAssistant: false, omitTurnHistoryMessage: true,
+      echoUser: false, omitTurnHistoryMessage: true,
       currentUserMessage: '',
       turnOptions: { timelineAction: 'draft_plan' },
     },
@@ -105,7 +105,7 @@ test('the live Revise plan marker gets the review comments sent with the action'
     rawContent: 'Internal Plan lifecycle action',
     selectedProvider: 'example', activeThreadId: 'thread',
     options: {
-      echoUser: false, echoAssistant: false, omitTurnHistoryMessage: true, currentUserMessage: '',
+      echoUser: false, omitTurnHistoryMessage: true, currentUserMessage: '',
       turnOptions: { timelineAction: 'revise_plan', planAction: { kind: 'revise_plan', reviewNotes } },
     },
     getChatState: () => ({ messages: [] }),

@@ -211,7 +211,7 @@ test('editing preserves an existing draft on Cancel and cannot apply a decision 
   }
 })
 
-test('active turns block Edit, Retry and ArrowUp recall', async () => {
+test('active turns block Edit and Retry', async () => {
   let changes = 0
   const actions = probe({
     isStreaming: true,
@@ -221,16 +221,73 @@ test('active turns block Edit, Retry and ArrowUp recall', async () => {
   })
   assert.equal(await actions.handleEditMessage(messages[0]), false)
   assert.equal(actions.handleRetryMessage(messages[3]), false)
-  actions.handleKeyDown(
-    {
-      key: 'ArrowUp',
-      preventDefault: () => {
-        changes += 1
-      },
-    },
-    { editorKind: 'draft' },
-  )
   assert.equal(changes, 0)
+})
+
+test('Up and Down walk through earlier messages, also while a turn runs, and back to the empty box', () => {
+  const composerDraftTextRef = { current: '' }
+  const composerBlocksRef = { current: [] }
+  const attachedImagesRef = { current: [] }
+  const actions = probe({
+    isStreaming: true,
+    composerDraftTextRef,
+    composerBlocksRef,
+    attachedImagesRef,
+    setComposerFromMarkdownText: (value) => { composerDraftTextRef.current = value },
+    setAttachedImages: (value) => { attachedImagesRef.current = value },
+  })
+  const press = (key) => actions.handleKeyDown({ key, preventDefault() {}, stopPropagation() {} }, { editorKind: 'draft' })
+  press('ArrowUp')
+  assert.equal(composerDraftTextRef.current, 'Explain this image')
+  assert.equal(attachedImagesRef.current[0].attachmentId, 'image-ref')
+  press('ArrowUp')
+  assert.equal(composerDraftTextRef.current, 'Earlier question')
+  assert.deepEqual(attachedImagesRef.current, [])
+  press('ArrowUp')
+  assert.equal(composerDraftTextRef.current, 'Earlier question')
+  press('ArrowDown')
+  assert.equal(composerDraftTextRef.current, 'Explain this image')
+  press('ArrowDown')
+  assert.equal(composerDraftTextRef.current, '')
+  assert.deepEqual(attachedImagesRef.current, [])
+  press('ArrowUp')
+  // Once edited, the text is the user's own.
+  composerDraftTextRef.current = 'Explain this image again'
+  press('ArrowUp')
+  assert.equal(composerDraftTextRef.current, 'Explain this image again')
+})
+
+test('Ctrl+S sets the whole draft aside and brings it back in an empty box', () => {
+  const draft = { text: 'Half a thought', blocks: [{ id: 'chip', type: 'text', text: 'pasted' }], roles: [{ name: 'Reviewer' }], images: [{ id: 'img' }] }
+  const composerDraftTextRef = { current: draft.text }
+  const composerBlocksRef = { current: draft.blocks }
+  const composerRoleTargetsRef = { current: draft.roles }
+  const attachedImagesRef = { current: draft.images }
+  let handled = 0
+  const actions = probe({
+    composerDraftTextRef,
+    composerBlocksRef,
+    composerRoleTargetsRef,
+    attachedImagesRef,
+    setComposerFromMarkdownText: (value) => { composerDraftTextRef.current = value },
+    setComposerDraftText: (value, { roleTargets } = {}) => { composerDraftTextRef.current = value; composerRoleTargetsRef.current = roleTargets },
+    setComposerBlocks: (value) => { composerBlocksRef.current = value },
+    setAttachedImages: (value) => { attachedImagesRef.current = value },
+  })
+  const press = () => actions.handleKeyDown(
+    { key: 's', code: 'KeyS', ctrlKey: true, preventDefault() { handled += 1 }, stopPropagation() {} }, { editorKind: 'draft' })
+  const now = () => ({ text: composerDraftTextRef.current, blocks: composerBlocksRef.current, roles: composerRoleTargetsRef.current, images: attachedImagesRef.current })
+  press()
+  assert.deepEqual(now(), { text: '', blocks: [], roles: [], images: [] })
+  press()
+  assert.deepEqual(now(), draft)
+  assert.equal(handled, 2)
+  // Choosing an earlier message sets the draft aside first, so it is not lost.
+  actions.promptHistory.pick({ id: 'x', text: 'Older', attachments: [], roleTargets: [] })
+  assert.deepEqual(now(), { text: 'Older', blocks: [], roles: [], images: [] })
+  composerDraftTextRef.current = ''
+  press()
+  assert.deepEqual(now(), draft)
 })
 
 test('retry preserves an attachment-only prompt without depending on pending composer attachments', () => {
@@ -302,9 +359,15 @@ test('the hover row mirrors its message: time on the outer edge, copy on the inn
   assert.doesNotMatch(prompt, /tabular-nums/)
   const reply = renderToStaticMarkup(React.createElement(MessageBubble, {
     message: { ...messages[1], createdAt: at },
-    turnActivities: [{ eventKind: 'chat_usage', spendPayload: { turnId: 'turn', round: 1, usage: { inputTokens: 100, outputTokens: 20, totalTokens: 120 }, costUsd: 0.001, costAvailable: true } }],
   }))
-  const [replyTime, details, replyCopy] = order(reply, ['data-ui="message-time"', 'aria-label="Turn details"', 'aria-label="Copy"'])
-  assert.ok(replyTime > 0 && replyTime < details && details < replyCopy, 'reply row: time, Turn details, copy')
-  assert.match(reply, /aria-label="Turn details" aria-describedby="[^"]+"[^>]*><svg [^>]*data-icon="info"/)
+  const [replyTime, replyCopy] = order(reply, ['data-ui="message-time"', 'aria-label="Copy"'])
+  assert.ok(replyTime > 0 && replyTime < replyCopy, 'reply row: time, copy')
+})
+
+test('a reply has one line under it: its changed files, then its time and copy', () => {
+  const html = renderToStaticMarkup(React.createElement(MessageBubble, {
+    message: { ...messages[1], createdAt: Date.now() - 60_000 }, turnChanges: React.createElement('i', null, '1 file'),
+  }))
+  assert.match(html, /data-ui="message-footer"><i>1 file<\/i><div [^>]*data-ui="message-actions"/)
+  assert.equal(html.match(/data-ui="message-actions"/g).length, 1)
 })

@@ -516,18 +516,14 @@ test('the queue panel says when queued messages are sent and offers edit, send a
   assert.match(restarted, /data-ui="chat-turn-message-send-next"/)
 })
 
-test('the message sent during a turn uses the tool-row size, an indent and selectable text', () => {
+test('a message sent during a turn looks like any other message of the user', () => {
   const html = renderToStaticMarkup(React.createElement(ssr.Stream, {
-    items: [{ id: 'turn_message:m1', kind: 'user_message', label: 'Answer in French instead.' }],
+    items: [{ id: 'turn_message:m1', kind: 'user_message', label: 'Answer in French instead.', at: 1_000_000,
+      attachments: [{ type: 'image', attachmentId: 'att_1', previewUrl: 'data:image/png;base64,AA==', filename: 'sky.png' }] }],
   }))
-  const row = html.match(/<div class="([^"]*)" data-ui="execution-user-message">.*?<div class="([^"]*)">[^<]*<\/div><div class="([^"]*)">Answer in French instead\.<\/div>/)
-  assert.ok(row, html)
-  assert.match(row[2], /chat-typo-exec-row-label/)
-  assert.doesNotMatch(row[2], /pl-5/)
-  assert.match(row[3], /chat-typo-exec-row-label/)
-  assert.match(row[3], /text-text-primary/)
-  assert.match(row[3], /pl-5/)
-  assert.match(row[3], /select-text/)
+  assert.match(html, /data-ui="execution-user-message"[\s\S]*justify-end[\s\S]*bg-chat-user-surface[\s\S]*Answer in French instead\./)
+  assert.match(html, /<img[^>]*data:image\/png/)
+  assert.match(html, /data-ui="message-time"/)
 })
 
 test('messages sent to the turn share one status line, can be edited or removed until read, and the card scrolls', () => {

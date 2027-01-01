@@ -27,6 +27,7 @@ const REQUIRED_PAGE_SLUGS = [
   'charts',
   'mockups',
   'instructions',
+  'automations',
   'image-generation',
   'web-fetch',
 ]

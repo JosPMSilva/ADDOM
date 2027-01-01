@@ -36,13 +36,9 @@ test('a plan button the user pressed shows as a user bubble, not a grey label', 
 test('a turn ADDOM started itself has no user row and opens its stream with the reason', async () => {
   for (const [action, label] of [['helpers_finished', 'Helpers reported'], ['command_finished', 'Background command finished']]) {
     const turnId = `wake-${action}`
-    const { rememberDisclosure } = await ssrLoadRendererModule('/components/chat/timeline-disclosure-memory.mjs')
-    const collapsed = await renderThread(actionTurn(turnId, action))
-    assert.ok(!collapsed.includes('You chose') && !collapsed.includes('Helpers finished'), collapsed)
-    rememberDisclosure(`execution-stream:${turnId}`, true)
     const html = await renderThread(actionTurn(turnId, action))
     assert.equal((html.match(/data-ui="chat-user-action"/g) || []).length, 0, html)
-    assert.ok(!html.includes('Helpers finished') && !html.includes('>Command finished<'), html)
+    assert.ok(!html.includes('You chose') && !html.includes('Helpers finished') && !html.includes('>Command finished<'), html)
     const reasonAt = html.indexOf('data-ui="execution-turn-reason"')
     assert.ok(reasonAt >= 0, html)
     assert.ok(html.indexOf(label, reasonAt) > reasonAt, html)
@@ -50,6 +46,20 @@ test('a turn ADDOM started itself has no user row and opens its stream with the 
     const toolAt = html.indexOf('a.txt')
     assert.ok(toolAt < 0 || toolAt > reasonAt, html)
   }
+})
+
+test('a wake turn shows its reason while it happens, not only once it is read back', async () => {
+  const { ChatPanelTimelineArea: Timeline } = await ssrLoadRendererModule('/components/chat/ChatPanelTimelineArea.jsx')
+  const mapped = mapTimelineFromPersistedEvents(actionTurn('wake-now', 'command_finished'))
+  // A message sent in this session has the turn's id as its own and no stream facts yet.
+  const timeline = mapped.timeline.map((row) => (row.message?.timelineAction
+    ? { ...row, id: 'wake-now', message: { ...row.message, id: 'wake-now', streamMeta: undefined } } : row))
+  const html = renderToStaticMarkup(React.createElement(Timeline, {
+    notices: [], visibleTimelineLength: timeline.length,
+    timelineBlocks: buildTimelineBlocks(timeline), liveExecutionTurns: mapped.liveExecution.turnsById,
+    configuredProvidersCount: 1,
+  }))
+  assert.match(html, /data-ui="execution-turn-reason"[^>]*>Background command finished</)
 })
 
 test('a wake turn the user let start from the paused notice shows its button as their bubble and no reason row', async () => {

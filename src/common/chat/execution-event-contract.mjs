@@ -42,6 +42,8 @@ export const EXECUTION_EVENT_KINDS = Object.freeze([
   'tool_started',
   'tool_output',
   'tool_result',
+  // A step the provider began and never answered; its row goes away.
+  'tool_dropped',
   'file_change',
   'diagnostic',
   // A message the user sent while the turn was running, once the turn has taken it.
@@ -271,6 +273,9 @@ export function normalizeExecutionEvent(input = {}) {
     sessionId: trimmed(input?.sessionId),
     messageId: trimmed(input?.messageId),
     reasoningRole,
+    ...(kind === 'reasoning_chunk' && ['commentary', 'final_answer'].includes(trimmed(input?.reasoningPhase).toLowerCase())
+      ? { reasoningPhase: trimmed(input?.reasoningPhase).toLowerCase() }
+      : {}),
     ...(input?.reasoningSegment != null
       ? { reasoningSegment: Math.max(0, finiteNumber(input.reasoningSegment)) }
       : {}),

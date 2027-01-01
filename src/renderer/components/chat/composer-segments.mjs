@@ -1,3 +1,5 @@
+import { serializeMessageNotes } from '../../../common/chat/message-notes.mjs'
+
 let composerSegmentSequence = 0
 
 function nextComposerSegmentId(prefix = 'composer_seg') {
@@ -33,6 +35,36 @@ export function createCodeComposerSegment({ language = 'plaintext', code = '', l
     code: String(code || ''),
   }, label)
 }
+
+/**
+ * A note on an element of the browser's page. `text` is what the user wrote; the rest says what it is
+ * about, as the page read when the note was made.
+ */
+export function createPageNoteBlock({ text = '', address = '', element = '', elementName = '', key = '', ref = '' } = {}, id = '') {
+  return {
+    id: String(id || '').trim() || nextComposerSegmentId('page_note'),
+    type: 'page_note',
+    text: String(text || ''),
+    address: String(address || ''),
+    element: String(element || ''),
+    elementName: String(elementName || ''),
+    key: String(key || ''),
+    ref: String(ref || ''),
+  }
+}
+
+/** A passage quoted from a reply. `text` is the user's note on it, which may be empty. */
+export function createReplyQuoteBlock({ quote = '', text = '' } = {}, id = '') {
+  return {
+    id: String(id || '').trim() || nextComposerSegmentId('reply_quote'),
+    type: 'reply_quote',
+    quote: String(quote || ''),
+    text: String(text || ''),
+  }
+}
+
+/** Blocks that go together after the draft, not among the pastes before it. */
+export const isNoteBlock = (block) => block?.type === 'page_note' || block?.type === 'reply_quote'
 
 export const createTextComposerBlock = createTextComposerSegment
 export const createCodeComposerBlock = createCodeComposerSegment
@@ -100,6 +132,7 @@ function mergeAdjacentTextSegments(segments = [], mergeText = true) {
         label: segment.label,
       }, segment.id))
     }
+    if (isNoteBlock(segment)) merged.push(segment)
   }
   return merged
 }
@@ -113,6 +146,8 @@ function normalizeSegmentInput(segment) {
       label: segment.label,
     }, segment.id)
   }
+  if (segment.type === 'page_note') return createPageNoteBlock(segment, segment.id)
+  if (segment.type === 'reply_quote') return createReplyQuoteBlock(segment, segment.id)
   return createTextComposerSegment(segment.text, segment.id, segment.label)
 }
 
@@ -162,7 +197,7 @@ export function serializeComposerSegments(input = [], options = {}) {
   let previousSegment = null
   let previousChunk = ''
   for (const segment of segments) {
-    if (!segment) continue
+    if (!segment || isNoteBlock(segment)) continue
     let chunk = ''
     if (segment.type === 'code') {
       chunk = serializeCodeFence(segment)
@@ -209,6 +244,8 @@ export function serializeComposerBlocksAndDraft(params = {}) {
     )
     combined += needsBoundary ? `\n\n${trailingDraft}` : trailingDraft
   }
+  const notes = serializeMessageNotes(normalizedInputBlocks)
+  if (notes) combined = combined.trim() ? `${combined}\n\n${notes}` : notes
 
   return trimOuterWhitespace ? combined.trim() : combined
 }

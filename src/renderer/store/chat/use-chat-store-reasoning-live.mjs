@@ -52,8 +52,9 @@ export function markLiveReasoningDoneFromMessage(state, messageId) {
     threadId: String(message?.streamMeta?.threadId || '').trim(),
     turnId: String(message?.streamMeta?.turnId || '').trim(),
     // Tool boundaries split reasoning into distinct execution-stream items.
-    // They all become terminal with the owning assistant message.
+    // Scope to private reasoning thoughts so live commentary prose stays active until turn end.
     messageId: '',
+    reasoningRole: 'reasoning',
     reasoningMeta: message?.reasoningMeta || null,
     streamMeta: message?.streamMeta || null,
   })
@@ -204,6 +205,7 @@ export function appendExecutionCommentaryToLiveExecution(liveExecution, {
   threadId = '',
   turnId = '',
   round = 0,
+  phase = '',
   chunk = '',
   emittedAt = 0,
   forceNewBlock = false,
@@ -213,18 +215,22 @@ export function appendExecutionCommentaryToLiveExecution(liveExecution, {
   const normalizedTurnId = String(turnId || streamMeta?.turnId || '').trim()
   const detail = String(chunk ?? '')
   if (!normalizedTurnId || !detail) return liveExecution || createEmptyLiveExecutionState()
+  const normalizedPhase = String(phase || streamMeta?.phase || '').trim().toLowerCase()
   return appendLiveExecutionReasoningEvent(liveExecution || createEmptyLiveExecutionState(), {
     threadId: String(threadId || streamMeta?.threadId || '').trim(),
     turnId: normalizedTurnId,
     messageId: resolveLiveExecutionCommentaryMessageId(
       normalizedTurnId,
       streamMeta?.round ?? round,
+      { phase: normalizedPhase },
     ),
     reasoningRole: 'commentary',
     chunk: detail,
     forceNewBlock,
     emittedAt: Number(emittedAt || streamMeta?.lastChunkAt || streamMeta?.startedAt || 0) || Date.now(),
     reasoningMeta,
-    streamMeta,
+    streamMeta: normalizedPhase
+      ? { ...(streamMeta || {}), phase: normalizedPhase }
+      : streamMeta,
   })
 }

@@ -768,7 +768,9 @@
         "askBeforeDelegating": "[Àšķ ƀëƒõřë ďëľëğàŧïñğ ~~]",
         "askBeforeDelegatingDescription": "[Ŧħë àššïšŧàñŧ àšķš ÿõü ƀëƒõřë ïŧ šŧàřŧš àñÿ àğëñŧš. ~~~~~]",
         "addOverrideShort": "[Àďď… ~~]",
-        "providerOverrideDescription": "[Àğëñŧš àŧ õñçë ƒõř ŧħïš þřõṽïďëř. ~~~]"
+        "providerOverrideDescription": "[Àğëñŧš àŧ õñçë ƒõř ŧħïš þřõṽïďëř. ~~~]",
+        "setAutomations": "[Àğëñŧš çàñ šëŧ àüŧõṁàŧïõñš ~~~]",
+        "setAutomationsDescription": "[Ŵħëñ ÿõü àšķ ƒõř šõṁëŧħïñğ ľàŧëř õř řëþëàŧëďľÿ, àğëñŧš çàñ þřõþõšë àñ àüŧõṁàŧïõñ, àñď ÿõü çõñƒïřṁ ëàçħ õñë. Ŧüřñïñğ ŧħïš õƒƒ þàüšëš ŧħë õñëš ŧħëÿ šëŧ. ~~~~~~~~~~~~~]"
       },
       "backToAgents": "[ßàçķ ŧõ Àğëñŧš ~~]",
       "backToRoles": "[ßàçķ ŧõ řõľëš ~~]"

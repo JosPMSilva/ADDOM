@@ -23,6 +23,7 @@ import { compactHistoryForContextWindow, estimateHistoryTokens } from '../chat/c
 import { buildPreCallContinuityInput } from '../chat/precall-continuity-input.mjs'
 import { resolveWorkspaceProjectPath, touchProjectUsageByThread } from '../workspace/workspace-store.mjs'
 import { resolveThreadPermissionMode } from '../chat/thread-permission-mode.mjs'
+import { settingsForTurn } from '../automations/automation-turns.mjs'
 import { markWakeTurnOpener } from '../../common/chat/turn-user-message.mjs'
 
 const markIncomingWakeOpener = (rows, timelineAction) => (Array.isArray(rows) && rows.at(-1)?.role === 'user'
@@ -104,7 +105,7 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
     // This thread's mode (its picker writes it; no pick means the default in settings). Every reader of
     // these settings gets the thread's mode, and approvals read it again at each decision.
     const permissionMode = resolveThreadPermissionMode(modeThreadId)
-    const settings = { ...getSettings(), permissionMode }
+    const settings = settingsForTurn({ ...getSettings(), permissionMode }, modeThreadId, String(turnId ?? '').trim())
     const mode = normalizeChatMode(payload.mode)
     const { moaRoles, moaPolicy, agentSettings } = resolveDelegationRuntimeSettings(settings)
 
@@ -141,7 +142,7 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
       model: model ?? '',
       permissionMode,
       readPermissionMode: () => resolveThreadPermissionMode(modeThreadId),
-      readProviderRuntimeSettings: () => getSettings().providerRuntimeSettings || null,
+      readProviderRuntimeSettings: () => settingsForTurn(getSettings(), modeThreadId, activeTurnId).providerRuntimeSettings || null,
       abortController: new AbortController(),
     })
     runRegistry.register(loop)
@@ -354,8 +355,10 @@ export async function handleChatStream(event, payload = {}, runRegistry) {
           agentsEnabled: settings.agentSettings?.enabled !== false,
           taskList: settings.taskListEnabled !== false,
           includeTerminalSessionTools, terminalSessionRuntimeHealth,
-          // The plan route cannot generate images; with a saved API key ADDOM generates them on that key.
-          imageGeneration: openAIExecutionAuth?.authMethod === 'chatgpt_plan' && !!String(vault.getKey('openai') ?? '').trim(),
+          // With a saved OpenAI API key every model can make images on it. OpenAI models on that key have
+          // OpenAI's own image tool instead; the ChatGPT plan has none.
+          imageGeneration: !!String(vault.getKey('openai') ?? '').trim()
+            && (normalizedProviderId !== 'openai' || openAIExecutionAuth?.authMethod === 'chatgpt_plan'),
         })
       const anthropicOrganizationId = String(
         effectiveProviderRuntimeSettings?.anthropic?.organizationId

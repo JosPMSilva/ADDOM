@@ -1,3 +1,4 @@
+import { createFileWriteInputReader } from './file-write-input.mjs'
 import { normalizeAssistantPhase } from '../../common/chat/assistant-phase.mjs'
 
 export function normalizeProviderId(value = '') {
@@ -28,6 +29,7 @@ export function defaultNormalizeWarningText(warning = {}) {
 export function createStreamEventCollector({
   onSource = null,
   onProviderToolStatus = null,
+  onFileWrite = null,
   onProviderToolOutput = null,
 } = {}) {
   const sources = []
@@ -35,6 +37,7 @@ export function createStreamEventCollector({
   const providerToolStatuses = []
   // Local tool calls stream their arguments too; only provider-executed calls get a status row.
   const providerExecutedToolCallIds = new Set()
+  const fileWrite = createFileWriteInputReader(onFileWrite)
 
   return {
     sources,
@@ -76,10 +79,14 @@ export function createStreamEventCollector({
         if (typeof onProviderToolStatus === 'function') onProviderToolStatus(payload)
         return true
       }
+      if (chunk.type === 'tool-input-start') fileWrite.start(chunk.id || chunk.toolCallId, chunk.toolName)
       if (chunk.type === 'tool-input-delta') {
         const toolCallId = String(chunk.id || chunk.toolCallId || '')
         // Counts as progress for the stale-stream monitor without opening a row no output closes.
-        if (!providerExecutedToolCallIds.has(toolCallId)) return true
+        if (!providerExecutedToolCallIds.has(toolCallId)) {
+          fileWrite.delta(toolCallId, chunk.delta ?? chunk.inputTextDelta)
+          return true
+        }
         const payload = {
           type: 'tool-input-delta',
           toolCallId,

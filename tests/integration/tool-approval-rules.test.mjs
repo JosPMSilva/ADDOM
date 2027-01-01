@@ -12,6 +12,15 @@ test.beforeEach(() => {
   clearRiskyActionSessionState()
 })
 
+test('stopping a background job asks only in Ask mode, and only for a job this chat did not start', () => {
+  const action = (permissionMode, ownBackgroundJob, toolInput = { job_id: 'bg-1' }) => resolveToolApprovalPromptDecision({
+    toolName: 'stop_background_command', toolInput, projectFolder: process.cwd(), permissionMode, ownBackgroundJob }).action
+  assert.equal(action('ask', true), 'approve')
+  assert.equal(action('ask', false), 'prompt')
+  assert.equal(action('ask', undefined, { job_id: 'bg-1', ownBackgroundJob: true }), 'prompt')
+  assert.equal(action('autonomy', false), 'approve')
+})
+
 test('a network denial blocks other network tools in the same turn even after session approval', () => {
   const projectFolder = process.cwd()
   recordApprovedRiskyActionSession(buildRiskyActionSessionCandidate({ toolName: 'fetch_page', projectFolder }))

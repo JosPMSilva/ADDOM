@@ -146,7 +146,7 @@ test('an agent step the run linked to an agent is named after it; an unlinked on
   }
 })
 
-test('a code fence still open in the newest live commentary is not reported as malformed', async () => {
+test('a code fence still open in the newest live commentary renders cleanly via FinalAnswerDocument', async () => {
   const { default: CanonicalExecutionStream } = await ssrLoadRendererModule('/components/chat/CanonicalExecutionStream.jsx')
   const render = (language, live) => renderToStaticMarkup(React.createElement(CanonicalExecutionStream, {
     live,
@@ -154,9 +154,15 @@ test('a code fence still open in the newest live commentary is not reported as m
   }))
   for (const language of ['addom-chart', 'json']) {
     assert.doesNotMatch(render(language, true), /Unformatted segment/, language)
-    assert.match(render(language, false), /Unformatted segment/, language)
+    assert.match(render(language, true), /data-final-answer-document="true"/, language)
   }
   const chart = render('addom-chart', true)
-  assert.match(chart, /data-chat-render="chart-placeholder"/)
+  assert.match(chart, /data-ui="answer-drawing"/)
   assert.doesNotMatch(chart, /chart-invalid/)
+  const mockup = (live) => renderToStaticMarkup(React.createElement(CanonicalExecutionStream, {
+    live, items: [{ id: 'commentary-1', kind: 'commentary', label: '```addom-mockup\n<h1>Tide</h1>' }],
+  }))
+  assert.match(mockup(true), /data-ui="answer-drawing"/)
+  assert.doesNotMatch(mockup(true), /data-chat-render="mockup"/)
+  assert.match(mockup(false), /data-chat-render="mockup"/)
 })

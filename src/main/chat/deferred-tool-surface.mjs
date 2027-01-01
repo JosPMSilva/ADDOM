@@ -36,6 +36,8 @@ export const DEFERRED_TOOL_FAMILIES = Object.freeze([
   // never saved them.
   Object.freeze({ title: 'Instructions', tools: Object.freeze(['update_instructions']),
     note: 'also when the user states a lasting rule or preference in passing' }),
+  Object.freeze({ title: 'Automations', tools: Object.freeze(['automations']),
+    note: 'for anything the user wants done later, repeatedly or on a schedule, or to change that' }),
 ])
 
 const FAMILY_BY_TOOL_NAME = new Map(DEFERRED_TOOL_FAMILIES.flatMap((family) => family.tools.map((name) => [name, family])))

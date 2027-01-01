@@ -2,6 +2,7 @@ import i18n from '../../i18n/init.mjs'
 import { mergeReasoningChunks } from '../../store/chat/live-execution-store-reasoning.mjs'
 import { normalizeReasoningPreview } from './live-execution-reasoning-render.mjs'
 import {
+  backgroundStartJob,
   buildExecutionEvidenceSections,
   hasUsefulExecutionEvidence,
 } from './execution-evidence-view-model.mjs'
@@ -10,6 +11,8 @@ import {
   resolveExecutionToolLabelParts,
   resolveReadTargetQualifier,
   resolveShortToolIdentity,
+  resolveBackgroundStartLabelParts,
+  resolveCommandReasonLabelParts,
   resolveBackgroundStopLabelParts,
   resolveTerminalActionLabel,
   executionLabelLanguage,
@@ -18,7 +21,6 @@ import {
 } from './live-execution-stream-labels.mjs'
 import { browserActionSelector, changedUnasked, partlyFilled, resolveBrowserActionLabelParts } from './browser-action-labels.mjs'
 import { formatToolClusterSummary, projectExecutionStreamClusters } from './live-execution-stream-clusters.mjs'
-import { stitchCrossToolCommentaryItems } from './live-execution-stream-commentary-stitch.mjs'
 import { getItemRawText, mergeAdjacentThoughts, setItemRawText } from './live-execution-stream-thoughts.mjs'
 import { extractToolIdentityDetail, resolveToolDisplayPath, stripInternalApprovalDetail } from '../../../common/chat/tool-identity.mjs'
 
@@ -121,6 +123,8 @@ function buildToolItem(session = {}) {
     }
   }
   const failedLike = ['failed', 'error', 'cancelled', 'canceled', 'interrupted'].includes(state)
+  // The app's own drawing instructions say nothing about the work, and two of them read as one step repeated.
+  if (toolKind === 'guide_read' && !failedLike) return null
   // Drop unnamed generic tool failures/orphans — they render as "Tool failed" noise.
   // Keep successful generic "Ran tool" rows for provider-parity fixtures.
   if (
@@ -165,6 +169,11 @@ function buildToolItem(session = {}) {
     : null
   const backgroundStopParts = !effectiveDenyReason && session.awaitingApproval !== true
     ? resolveBackgroundStopLabelParts({ toolName, state, inputDetail: input }) : null
+  const backgroundStartParts = toolKind === 'command' && backgroundStartJob(result)
+    ? resolveBackgroundStartLabelParts({ state, inputDetail: input }) : null
+  const commandReasonParts = resolveCommandReasonLabelParts({
+    toolKind, toolInput: session.toolInput, state, parts: backgroundStartParts || genericLabelParts, startedInBackground: Boolean(backgroundStartParts),
+  })
   // One patch can change several files; with no single name to show, the row counts them as a group does.
   const patch = session.toolInput?.args || session.toolInput
   const severalFiles = toolKind === 'file_edit' && ['succeeded', 'completed', 'done'].includes(state)
@@ -176,7 +185,7 @@ function buildToolItem(session = {}) {
   const labelParts = failureLabel ? { label: failureLabel, verb: failureLabel, identity: '' } : terminalActionLabel
     ? { label: terminalActionLabel, verb: terminalActionLabel, identity: '' }
     : taskListLabel || severalFiles ? { label: taskListLabel || severalFiles, verb: taskListLabel || severalFiles, identity: '' }
-      : backgroundStopParts || browserLabelParts || genericLabelParts
+      : commandReasonParts || backgroundStopParts || backgroundStartParts || browserLabelParts || genericLabelParts
   const targetQualifier = labelParts.identity && !effectiveDenyReason && session.awaitingApproval !== true
     ? resolveReadTargetQualifier({ toolKind, toolInput: session.toolInput, result })
     : { suffix: '', line: undefined, column: undefined }
@@ -195,6 +204,7 @@ function buildToolItem(session = {}) {
     ...(session.agentStopped > 0 ? { agentStopped: session.agentStopped } : {}),
     ...(session.agentCutOff > 0 ? { agentCutOff: session.agentCutOff } : {}),
     ...(session.agentFailed > 0 ? { agentFailed: session.agentFailed } : {}),
+    ...(session.agentName ? { agentName: session.agentName } : {}),
     ...(session.delegationId ? { delegationId: session.delegationId } : {}),
     ...(Array.isArray(session.agentRunIds) && session.agentRunIds.length > 0 ? { agentRunIds: session.agentRunIds } : {}),
     sessionId: String(session?.id || ''),
@@ -208,6 +218,8 @@ function buildToolItem(session = {}) {
     toolInput: session.toolInput || null,
     createdFilePaths: session.createdFilePaths || [],
     label: fullLabel,
+    ...(backgroundStartParts ? { startedInBackground: true } : {}),
+    ...(commandReasonParts ? { namedByReason: true } : {}),
     verb: labelParts.verb,
     identity: labelParts.identity,
     ...(targetQualifier.suffix ? { identitySuffix: targetQualifier.suffix } : {}),
@@ -251,14 +263,21 @@ function shouldRenderReasoningStreamItem({ messageId = '', role = '', capability
 function buildReasoningItem(reasoning = {}, turn = {}) {
   const role = String(reasoning?.role || 'commentary').trim().toLowerCase()
   if (role === 'stage' && String(turn?.status || '').trim().toLowerCase() !== 'active') return null
-  // Keep full provider text — do not strip mid-sentence sealed stubs.
+  // Assistant prose (commentary) passes verbatim to FinalAnswerDocument; only private thoughts run
+  // reasoning preview normalization.
   const rawDetail = String(reasoning?.detail || '')
-  const detail = normalizeReasoningPreview(rawDetail)
-  if (!detail.trim()) return null
+  const detail = role === 'reasoning' ? normalizeReasoningPreview(rawDetail) : rawDetail.trim()
+  if (!detail) return null
+  const reasoningId = String(reasoning?.id || '')
+  const explicitPhase = String(reasoning?.phase || '').trim().toLowerCase()
+  const inferredPhase = explicitPhase
+    || (reasoning?.isTerminalAnswer === true || /:final$/.test(reasoningId) ? 'final_answer' : '')
   return setItemRawText({
-    id: `reasoning:${String(reasoning?.id || '')}`,
+    id: `reasoning:${reasoningId}`,
     kind: role === 'stage' ? 'stage' : (role === 'reasoning' ? 'reasoning' : 'commentary'),
     label: detail,
+    ...(inferredPhase ? { phase: inferredPhase } : {}),
+    ...(reasoning?.isTerminalAnswer === true ? { isTerminalAnswer: true } : {}),
     // A thought being written shows how long it has run.
     startedAt: Number(reasoning?.createdAt || 0) || 0,
     statusMark: '',
@@ -288,9 +307,14 @@ function mergeCommentaryPair(previous, item) {
     if (hit && hit.prevRaw === prevRaw && hit.nextRaw === nextRaw) return hit.merged
   }
   const rawMerged = mergeReasoningChunks([prevRaw, nextRaw])
+  const mergedPhase = (previous?.phase === 'final_answer' || item?.phase === 'final_answer')
+    ? 'final_answer'
+    : (item?.phase || previous?.phase || '')
   const merged = {
     ...previous,
-    label: normalizeReasoningPreview(rawMerged),
+    label: rawMerged,
+    ...(mergedPhase ? { phase: mergedPhase } : {}),
+    ...(item?.isTerminalAnswer === true ? { isTerminalAnswer: true } : {}),
   }
   delete merged.rawLabel
   setItemRawText(merged, rawMerged)
@@ -370,6 +394,7 @@ function cachedUserMessageItem(itemId, message) {
         kind: 'user_message',
         label: String(message?.text || ''),
         ...(attachments.length > 0 ? { attachments } : {}),
+        ...(message.emittedAt ? { at: message.emittedAt } : {}),
         statusMark: '',
         accessibleStatus: '',
         expandable: false,
@@ -511,11 +536,11 @@ export function buildExecutionStreamItems(turn = {}, capabilityProfile = {}, opt
     if (item) items.push(item)
   }
   const coalesced = coalesceFragmentedCommentaryItems(mergeAdjacentThoughts(items))
-  const stitched = disambiguateFileIdentities(stitchCrossToolCommentaryItems(coalesced))
+  const disambiguated = disambiguateFileIdentities(coalesced)
   // Cluster settled contiguous tools even while the turn is still live so the
   // stream can incrementally collapse completed work (active tools stay visible).
   const collapseSettled = options.collapseSettled !== false
-  return projectExecutionStreamClusters(stitched, {
+  return projectExecutionStreamClusters(disambiguated, {
     threshold: Number(options.clusterThreshold || 3) || 3,
     collapseSettled,
   })

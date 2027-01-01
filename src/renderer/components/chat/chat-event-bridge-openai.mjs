@@ -469,7 +469,8 @@ export function registerOpenAIEventBridgeHandlers({
   const unProviderToolOutput = safeSub(chatApi.onProviderToolOutput, (payload = {}) => {
     const state = resolveStoreState(useChatStore)
     const activityId = resolveProviderToolInputActivityId(payload)
-    if (activityId) providerToolInputBufferByActivityId.delete(activityId)
+    // Kept as already shown, so a late input update cannot open the finished step again.
+    if (activityId) providerToolInputBufferByActivityId.set(activityId, { toolName: normalizeProviderToolName(payload, 'tool'), emitted: true })
     flushToolOutputBuffersByStep({
       turnId: normalizeId(payload?.turnId),
       stepId: normalizeId(payload?.toolCallId),

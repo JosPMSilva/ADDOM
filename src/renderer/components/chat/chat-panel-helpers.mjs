@@ -2,6 +2,7 @@ import {
   createTextComposerBlock,
   createCodeComposerBlock,
 } from './composer-segments.mjs'
+import { EDITOR_CONTEXT_MARK } from '../../../common/chat/message-notes.mjs'
 import { normalizeAssistantPhase } from '../../../common/chat/assistant-phase.mjs'
 import { normalizeProviderProcessingMode } from '../../../common/api-clients/provider-processing-mode.mjs'
 import {
@@ -62,7 +63,7 @@ export function buildHiddenPreludeHistoryMessage(payload) {
 
   return {
     role: 'user',
-    content: `[Editor Selection Task Context]
+    content: `${EDITOR_CONTEXT_MARK}
 Use this hidden editor action context to answer the user's next visible message (which contains only the selected code snippet).
 Treat the visible snippet as the primary code to operate on, and use the metadata/context/diagnostics below to guide the response.
 
@@ -471,7 +472,6 @@ export function executeSendMessage({
   const historyRole = options?.historyRole === 'system' ? 'system' : 'user'
   const echoUser = options?.echoUser !== false
   const timelineAction = normalizeTimelineUserAction(options?.turnOptions?.timelineAction)
-  const echoAssistant = options?.echoAssistant !== false
   const omitTurnHistoryMessage = options?.omitTurnHistoryMessage === true
   const currentUserMessage = Object.prototype.hasOwnProperty.call(options || {}, 'currentUserMessage')
     ? String(options.currentUserMessage ?? '')
@@ -540,7 +540,7 @@ export function executeSendMessage({
     })
     : echoUser ? addUserMessage(echoedUserContent, { ...threadOptions, composerRoleTargets: composerRoleTargetsFromDelegation(options?.turnOptions?.requiredAgentDelegation), retryOfTurnId: options?.turnOptions?.retryOfTurnId }) : ''
   if (options.preserveComposerContext !== true) setAttachedImages([])
-  const assistantId = echoAssistant ? addAssistantPlaceholder(threadOptions) : ''
+  const assistantId = addAssistantPlaceholder(threadOptions)
 
   const history = [
     ...priorMessages.map((m) => ({

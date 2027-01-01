@@ -59,8 +59,12 @@ test('WriteConflictCard renders hydrated conflict data', () => {
   )
 
   assert.match(html, /calculator\.py/)
-  assert.match(html, /conflict/)
-  assert.match(html, /AI Merge/)
+  assert.match(html, /Conflicting edits/)
+  assert.match(html, /Preview AI merge/)
+  assert.match(html, /View changes/)
+  assert.match(html, /<section[^>]*border-surface-border bg-surface-panel\b/)
+  assert.doesNotMatch(html, /text-warning-soft/)
+  assert.doesNotMatch(html, /debug info|dots-three-vertical|chat-typo-conflict-header-meta|rev_base|rev_actual/i)
 })
 
 test('WriteConflictCard renders stale-merge apply guidance without retry action', () => {

@@ -16,7 +16,7 @@ after(async () => {
   await closeViteSsrLoader()
 })
 
-test('PromptSurface calm chrome: borderless tonal shell without semantic edge rails', () => {
+test('PromptSurface calm chrome: tonal shell without semantic edge rails', () => {
   assert.equal(typeof PromptSurface, 'function')
 
   const neutral = renderToStaticMarkup(React.createElement(PromptSurface, {
@@ -32,7 +32,8 @@ test('PromptSurface calm chrome: borderless tonal shell without semantic edge ra
 
   const warning = renderToStaticMarkup(React.createElement(PromptSurface, { tone: 'warning' }, 'Warn'))
   assert.match(warning, /data-tone="warning"/)
-  assert.match(warning, /bg-surface-panel-alt/)
+  // A prompt that waits for the user looks like an approval prompt.
+  assert.match(warning, /border border-surface-border bg-surface-panel\b/)
   assert.doesNotMatch(warning, /inset_2px_0_0/)
   assert.doesNotMatch(warning, /border-warning-border/)
   assert.doesNotMatch(warning, /bg-danger-bg/)

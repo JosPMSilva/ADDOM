@@ -120,6 +120,8 @@ test('a tool lookup is named as such, never by the tool ids it asked for, and st
   for (const toolName of ['tool_search', 'tool_search_tool_regex']) assert.equal(resolveCanonicalToolKind({ toolName }), 'tool_lookup')
   assert.equal(labelFor('tool_search', { query: 'git_status git_diff git_log git_commit' }), 'Looked up tools')
   assert.equal(labelFor('tool_search', { query: 'select:git_status,git_diff' }, 'running'), 'Looking up tools')
+  // Reading ADDOM's drawing instructions is its own step, so two different steps never read the same.
+  for (const toolName of ['mockup_guide', 'chart_guide']) assert.equal(labelFor(toolName, {}), 'Read a design guide')
   const step = (toolKind) => ({ kind: 'tool', toolKind, state: 'succeeded' })
   assert.equal(summarizeExecutionActions({ items: [step('tool_lookup'), step('file_read')], t: (key, options) => options?.defaultValue || key }), 'Read 1 file')
 })
@@ -157,4 +159,18 @@ test('applying an agent change says so, alone and in a group', async () => {
   const kind = resolveCanonicalToolKind({ toolName: 'apply_artifact_revision' })
   assert.equal(formatCountPart(kind, 1), 'Applied an agent’s change')
   assert.equal(formatCountPart(kind, 3), 'Applied 3 agent changes')
+})
+
+test('reading the app\'s drawing instructions is a step only when it fails', () => {
+  const rows = (state) => buildExecutionStreamItems({
+    itemOrder: ['tool:g1', 'tool:g2'],
+    sessionsById: {
+      g1: { id: 'g1', toolKind: 'guide_read', toolName: 'mockup_guide', state },
+      g2: { id: 'g2', toolKind: 'guide_read', toolName: 'chart_guide', state },
+    },
+    reasoningById: {},
+  }, { tools: true }, { collapseSettled: false })
+  assert.equal(rows('succeeded').length, 0)
+  assert.equal(rows('running').length, 0)
+  assert.equal(rows('failed').length, 2)
 })

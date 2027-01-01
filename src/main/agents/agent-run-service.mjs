@@ -286,14 +286,16 @@ export function createAgentRunService(
     return completeTransaction(input)
   }
 
-  function recordAttemptUsage({ attemptId, usage }) {
+  /** `usage` is the attempt's total so far; `request` is the one provider request that raised it. */
+  function recordAttemptUsage({ attemptId, usage, request = null }) {
     const entry = scheduler.get(attemptId)
     if (!entry) return
     const { attempt, node } = getAttemptGraph(repository, entry.runId, attemptId)
     if (TERMINAL_STATUSES.has(attempt.status)) return
     eventStore.append(draft('agent_status_changed', {
       runId: attempt.runId, nodeId: attempt.nodeId, parentNodeId: node.parentNodeId, attemptId,
-      payload: { entity: 'attempt', from: attempt.status, to: attempt.status, snapshot: { ...attempt, usage } },
+      payload: { entity: 'attempt', from: attempt.status, to: attempt.status, snapshot: { ...attempt, usage },
+        ...(request ? { requestUsage: request } : {}) },
       idempotencySuffix: `usage:${attemptId}:${usage.inputTokens}:${usage.outputTokens}:${usage.costUsd}`,
     }))
   }

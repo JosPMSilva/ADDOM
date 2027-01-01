@@ -6,6 +6,8 @@ test('an agent tool start records only the fields that name its target, bounded'
   assert.deepEqual(agentToolInputSummary({ path: 'src/a.js', content: 'secret file body' }), { path: 'src/a.js' })
   assert.deepEqual(agentToolInputSummary({ args: { pattern: 'TODO', path: '.' } }), { pattern: 'TODO', path: '.' })
   assert.deepEqual(agentToolInputSummary('{"command":"npm test"}'), { command: 'npm test' })
+  assert.deepEqual(agentToolInputSummary({ command: 'npm test', reason: ' Run the tests ' }), { command: 'npm test', reason: 'Run the tests' })
+  assert.deepEqual(agentToolInputSummary({ url: 'https://example.com', reason: 'Read it' }), { url: 'https://example.com' })
   assert.equal(agentToolInputSummary({ text: 'A message to the parent.', task: 'A brief.' }), null)
   assert.equal(agentToolInputSummary(null), null)
   assert.equal(agentToolInputSummary('not json'), null)

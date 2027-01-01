@@ -59,10 +59,10 @@ test('preload exposes the website preview on versioned channels with clean paylo
 test('preload sends only the look of the agent cover, and null to take it away', async () => {
   const harness = await createPreloadHarness()
   const api = harness.addom.browserPreview
-  api.setControl(' thread_01 ', { message: ' Working ', stop: 'Stop', zoom: '1.25', html: '<b>', colors: { surface: '#111', text: 5, extra: '#222' } })
+  api.setControl(' thread_01 ', { message: ' Working ', stop: 'Stop', zoom: '1.25', beside: 'yes', html: '<b>', colors: { surface: '#111', text: 5, extra: '#222' } })
   api.setControl('thread_01', null)
   assert.deepEqual(harness.sent.map((row) => [row.channel, row.payload]), [
-    ['v1:browser-preview:control', { threadId: 'thread_01', look: { message: 'Working', stop: 'Stop', zoom: 1.25,
+    ['v1:browser-preview:control', { threadId: 'thread_01', look: { message: 'Working', stop: 'Stop', zoom: 1.25, beside: false,
       colors: { surface: '#111', text: '5', border: '', hover: '' } } }],
     ['v1:browser-preview:control', { threadId: 'thread_01', look: null }],
   ])

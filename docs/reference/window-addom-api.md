@@ -32,6 +32,23 @@ Window controls and system notifications.
 
 Events: `onMaximizedChange`, `onNotificationClick`.
 
+## `window.addom.automations`
+
+Chats ADDOM starts at set times.
+
+- `list()`
+- `runs(id, before?)`
+- `save({ id?, value })`
+- `editProposal(id, value)`
+- `pause(id)`
+- `resume(id)`
+- `runNow(id)`
+- `stop(id)`
+- `delete(id)`
+- `opened({ threadId?, runId? })`
+
+Events: `onChanged`, `onEnded`.
+
 ## `window.addom.dialog`
 
 System pickers.
@@ -120,7 +137,7 @@ Turns and their live events.
 - `saveTurnMessageQueue(payload?)`
 - `logComplianceEvent(payload?)`
 
-Events: `onChunk`, `onAssistantCommentary`, `onDone`, `onError`, `onToolsPending`, `onToolExecuting`, `onToolOutput`, `onToolResult`, `onPlanDocumentReady`, `onPlanLifecycleEvent`, `onLocalModelStart`, `onReasoningChunk`, `onReasoningDone`, `onCancelled`, `onUsage`, `onSourceUrl`, `onSourceDocument`, `onProviderToolOutput`, `onProviderToolStatus`, `onRuntimeDiagnostics`, `onCostEstimate`, `onPromptComposition`, `onTurnState`, `onTurnUserMessage`, `onFileChange`, `onArtifactTracking`, `onWriteConflict`, `onContextCompacted`, `onOpenAIContinuityStatus`, `onOpenAIWebSocketReconnect`, `onBackgroundResponseQueued`, `onBackgroundResponseCompleted`, `onBackgroundResponseFailed`, `onApprovalCountdown`, `onApprovalTimeout`, `onComplianceEvent`, `onNotice`, `onBackgroundJobEnded`, `onBackgroundHelpersRunning`, `onBackgroundCommandsRunning`.
+Events: `onChunk`, `onAssistantCommentary`, `onDone`, `onError`, `onToolsPending`, `onToolExecuting`, `onToolOutput`, `onToolResult`, `onPlanDocumentReady`, `onPlanLifecycleEvent`, `onReasoningChunk`, `onReasoningDone`, `onCancelled`, `onUsage`, `onSourceUrl`, `onSourceDocument`, `onProviderToolOutput`, `onProviderToolStatus`, `onRuntimeDiagnostics`, `onCostEstimate`, `onPromptComposition`, `onTurnState`, `onTurnUserMessage`, `onFileChange`, `onArtifactTracking`, `onWriteConflict`, `onContextCompacted`, `onOpenAIContinuityStatus`, `onOpenAIWebSocketReconnect`, `onBackgroundResponseQueued`, `onBackgroundResponseCompleted`, `onBackgroundResponseFailed`, `onApprovalCountdown`, `onApprovalTimeout`, `onComplianceEvent`, `onNotice`, `onBackgroundJobEnded`, `onBackgroundHelpersRunning`, `onBackgroundCommandsRunning`.
 
 ## `window.addom.workspace`
 
@@ -214,6 +231,7 @@ Project files.
 - `suggestReferences(project, query?, options?)`
 - `mutateEntry(project, { action, filePath, newPath }?)`
 - `readFile(project, filePath)`
+- `embedMockupFiles(project, html, threadId?)`
 - `readAttachment(project, filePath)`
 - `openExternal(project, filePath)`
 - `revealEntry(project, filePath)`

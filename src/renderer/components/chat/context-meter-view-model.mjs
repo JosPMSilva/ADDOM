@@ -252,11 +252,7 @@ export function buildContextMeterViewModel({
     ringAriaLabel: exceedsWindow ? `${title}. ${tooltipCompactionLabel}` : title,
     tooltipPercentLabel: ringStyle === 'unavailable'
       ? translateContextMeterText('core:chat.contextMeter.tooltipUnavailable', 'Unavailable')
-      : translateContextMeterText(
-          'core:chat.contextMeter.tooltipPercent',
-          '{{usedPercent}}% used ({{remainingPercent}}% left)',
-          { usedPercent, remainingPercent },
-        ),
+      : `${usedEstimated ? '≈' : ''}${formatNumber(usedPercent / 100, { style: 'percent' })}`,
     tooltipTokensUsedLabel: ringStyle === 'unavailable'
       ? unavailableTitle
       : translateContextMeterText(

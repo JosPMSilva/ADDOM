@@ -46,24 +46,26 @@ export const PROVIDER_POLICY = Object.freeze({
     // A local model may load before it answers, so local routes wait for their first progress instead.
     responseTimeoutMs: 120_000,
     localFirstProgressTimeoutMs: 300_000,
-    // A failed step reconnects unless the failure says a resend cannot pass: up to ten times, 2 s
-    // doubling to a 10 s cap per gap (about 80 s in all). A timeout reconnects at most three times, and a
+    // A failed step reconnects unless the failure says a resend cannot pass: up to ten times, the
+    // first five after 5 s each and the others after 15 s each (100 s in all). A timeout reconnects at most three times, and a
     // stall, which has already waited the whole idle time, once.
     retries: 10,
+    quickRetries: 5,
+    quickDelayMs: 5000,
+    slowDelayMs: 15_000,
     timeoutReconnects: 3,
     stallReconnects: 1,
     // With no network path (no DNS, network down), the step keeps waiting for the network for up to an
-    // hour, 30 s at most between tries.
+    // hour, at the same pace.
     offlineBudgetMs: 3_600_000,
-    offlineMaxDelayMs: 30_000,
     // A provider error event with no transient code reconnects once, and so does any event after answer
     // text was shown (keeping that text): it can come from what the model wrote (a local server failing to
     // parse its tool call), so one resample is worth it and more are not.
     streamErrorReconnects: 1,
     // Inline completions in the editor are short and replaced by the next keystroke.
     inlineRetries: 3,
-    baseDelayMs: 2000,
-    maxDelayMs: 10_000,
+    inlineBaseDelayMs: 2000,
+    inlineMaxDelayMs: 10_000,
   }),
   // Provider token-count endpoints: one attempt, a short deadline, and a route
   // cooldown after a rate limit or a missing endpoint.
@@ -327,8 +329,8 @@ export async function withRetry(fn, {
   retryableFn = isRetryableProviderError,
   onRetry = null,
   abortSignal = null,
-  // Returns the backoff for one failure, when it differs from the call's own.
-  backoffFor = null,
+  // Returns the wait before the next attempt, when the call sets its own pace.
+  delayFor = null,
 } = {}) {
   let attempt = 0
   let lastError = null
@@ -349,8 +351,7 @@ export async function withRetry(fn, {
       const retryAfterMs = !status || status === 429 || status === 503
         ? getProviderRetryAfterSeconds(err) * 1000
         : 0
-      const backoff = backoffFor?.(err) || { baseDelayMs, maxDelayMs }
-      const delayMs = Math.max(retryDelay(attempt, backoff), retryAfterMs)
+      const delayMs = Math.max(delayFor?.(attempt) ?? retryDelay(attempt, { baseDelayMs, maxDelayMs }), retryAfterMs)
       // Longer rate-limit windows need a later user retry, not a silent active turn.
       if (delayMs > 30_000) throw err
       if (typeof onRetry === 'function') {
@@ -501,27 +502,31 @@ export function createStreamRetryOptions({
   let untypedStreamErrors = 0
   let offlineSince = 0
   let lastKind = 'retry'
+  let waiting = false
   return {
     abortSignal,
+    // The provider answered, or no more attempts follow: the reconnect notice goes away.
+    settled: () => {
+      if (!waiting) return
+      waiting = false
+      onProviderWarning({ type: 'info', text: 'Reconnect wait ended', meta: { noticeType: 'provider_retry', ended: true, providerId, modelId } })
+    },
     // The budgets below bound the attempts; waiting for the network can take many short tries.
     retries: retries > 0 ? Number.MAX_SAFE_INTEGER : 0,
-    baseDelayMs: policy.baseDelayMs,
-    maxDelayMs: policy.maxDelayMs,
-    backoffFor: () => (lastKind === 'offline'
-      ? { baseDelayMs: policy.baseDelayMs, maxDelayMs: policy.offlineMaxDelayMs }
-      : null),
+    delayFor: (attempt) => (attempt <= policy.quickRetries ? policy.quickDelayMs : policy.slowDelayMs),
     onRetry: ({ delayMs }) => {
       onAttemptRetry?.({ attempt: reconnects, delayMs })
       if (typeof onProviderWarning !== 'function') return
+      waiting = true
       const seconds = Math.ceil(delayMs / 1000)
       const offline = lastKind === 'offline'
       onProviderWarning({
         type: 'info',
         text: offline
           ? `No network. Retrying in ${seconds} s`
-          : `Reconnecting in ${seconds} s (attempt ${reconnects + 1} of ${retries + 1})`,
+          : `Reconnecting in ${seconds} s (attempt ${reconnects} of ${retries})`,
         meta: {
-          noticeType: 'provider_retry', seconds, attempt: reconnects + 1, attempts: retries + 1,
+          noticeType: 'provider_retry', seconds, attempt: reconnects, attempts: retries,
           retryAt: Date.now() + delayMs, providerId, modelId, ...(offline ? { offline: true } : {}),
         },
       })

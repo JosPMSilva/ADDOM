@@ -31,7 +31,7 @@ test('long server retry windows fail immediately with the original retry guidanc
   }
 })
 
-test('a stream retry wait of three seconds is announced and Stop cancels it', async () => {
+test('a longer wait the provider asks for is announced and Stop cancels it', async () => {
   const controller = new AbortController()
   const notices = []
   const reason = new Error('Stopped by user')
@@ -39,7 +39,7 @@ test('a stream retry wait of three seconds is announced and Stop cancels it', as
   __setSharedStreamTextForTests(async ({ onError }) => {
     attempts += 1
     const root = Object.assign(new Error('Rate limit exceeded'), {
-      statusCode: 429, responseHeaders: { 'retry-after': '3' },
+      statusCode: 429, responseHeaders: { 'retry-after': '8' },
     })
     onError({ error: root })
     return { text: Promise.reject(root) }
@@ -56,7 +56,7 @@ test('a stream retry wait of three seconds is announced and Stop cancels it', as
   try { await assert.rejects(pending, (error) => error === reason) } finally { clearTimeout(fallbackStop) }
   assert.equal(attempts, 1)
   assert.equal(notices[0]?.meta?.noticeType, 'provider_retry')
-  assert.equal(notices[0]?.meta?.seconds, 3)
+  assert.equal(notices[0]?.meta?.seconds, 8)
 })
 
 test('streamed HTTP failures retain status and the provider message, retrying only transient failures', async () => {

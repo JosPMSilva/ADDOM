@@ -6,6 +6,8 @@
  * (page text, screenshot, logs) run without a new card: they send no new request.
  * Allowing one field of a form lets the turn fill in that form's other fields; its buttons,
  * keys, passwords and payment cards still ask, and so does another page.
+ * Scripts the agent runs in a page ask each time, except that a page served from this computer (localhost)
+ * can receive its own turn grant for scripts on that exact address.
  * A web fetch can receive a turn grant for its site, so later fetches there skip the card.
  *
  * Both are offered only for commands that stay inside the project: no network, no install, no
@@ -16,6 +18,7 @@
 import { getSettings, setSettingsPatch } from '../settings.mjs'
 import path from 'node:path'
 import { SITE_WWW_PREFIX } from '../utils/ssrf-guard.mjs'
+import { isLoopbackNetworkHost } from '../tools/command-tools-intent-analysis.mjs'
 import {
   addApprovalCommandRule,
   hasApprovalCommandRule,
@@ -126,6 +129,20 @@ function browserGrantScope(toolName, policy, projectFolder) {
   } catch { return '' }
 }
 
+// Scripts on a page this computer serves (a dev server the user is working on), for that exact address. It is
+// separate from the grant for ordinary actions, and other sites' scripts always ask.
+function localScriptGrantScope(toolName, policy, projectFolder) {
+  if (normalizeId(toolName).toLowerCase() !== 'browser_action' || policy?.type !== 'browser_action_policy_v1'
+    || policy.action !== 'execute_js' || policy.approvalClass !== 'browser_private_execute_js'
+    || policy.targetClass !== 'private_network' || policy.policyDecision !== 'prompt' || !normalizeId(projectFolder)) return ''
+  try {
+    const url = new URL(policy.targetOrigin)
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || !isLoopbackNetworkHost(url.hostname)) return ''
+    const project = path.resolve(projectFolder)
+    return JSON.stringify(['page_script', process.platform === 'win32' ? project.toLowerCase() : project, url.origin])
+  } catch { return '' }
+}
+
 // A fetch grant covers later fetch_page calls to the same public site in the same turn:
 // a research question reads several pages of one site. Another site still asks.
 function fetchGrantScope(toolName, policy, toolInput) {
@@ -137,10 +154,17 @@ function fetchGrantScope(toolName, policy, toolInput) {
   } catch { return '' }
 }
 
+// An image grant covers more images in the same turn: a design often needs a few.
+function imageGrantScope(toolName) {
+  return normalizeId(toolName).toLowerCase() === 'generate_image' ? 'generate_image' : ''
+}
+
 export function resolveApprovalGrantOptions({ toolName = '', policy = null, toolInput = {}, projectFolder = '' } = {}) {
   if (fileSearchGrantScope(toolName, policy, projectFolder)) return { restOfTurn: true, alwaysAllowCommand: false }
   if (browserGrantScope(toolName, policy, projectFolder)) return { restOfTurn: true, alwaysAllowCommand: false }
+  if (imageGrantScope(toolName)) return { restOfTurn: true, alwaysAllowCommand: false }
   if (fetchGrantScope(toolName, policy, toolInput)) return { restOfTurn: true, alwaysAllowCommand: false }
+  if (localScriptGrantScope(toolName, policy, projectFolder)) return { restOfTurn: true, alwaysAllowCommand: false }
   if (!isRunCommandLikeTool(toolName) || !isProjectScopedRunCommandPolicy(policy)) {
     return { restOfTurn: false, alwaysAllowCommand: false }
   }
@@ -172,6 +196,10 @@ export function resolveApprovalGrantSource({
   if (searchScope) return turnGrants.get(turnKey(threadId, turnId))?.has(searchScope) ? 'turn_grant' : ''
   const fetchScope = fetchGrantScope(toolName, policy, toolInput)
   if (fetchScope) return turnGrants.get(turnKey(threadId, turnId))?.has(fetchScope) ? 'turn_grant' : ''
+  const imageScope = imageGrantScope(toolName)
+  if (imageScope) return turnGrants.get(turnKey(threadId, turnId))?.has(imageScope) ? 'turn_grant' : ''
+  const scriptScope = localScriptGrantScope(toolName, policy, projectFolder)
+  if (scriptScope) return turnGrants.get(turnKey(threadId, turnId))?.has(scriptScope) ? 'turn_grant' : ''
   const browserScope = browserGrantScope(toolName, policy, projectFolder)
   if (browserScope) {
     const scopes = turnGrants.get(turnKey(threadId, turnId))
@@ -219,7 +247,7 @@ export async function recordApprovalGrant({
   const options = resolveApprovalGrantOptions({ toolName, policy, toolInput, projectFolder })
   if (grant.scope === 'rest_of_turn' && options.restOfTurn) {
     return addTurnScope(browserScope || fileSearchGrantScope(toolName, policy, projectFolder)
-      || fetchGrantScope(toolName, policy, toolInput) || 'run_command') ? 'turn_grant' : ''
+      || imageGrantScope(toolName) || fetchGrantScope(toolName, policy, toolInput) || localScriptGrantScope(toolName, policy, projectFolder) || 'run_command') ? 'turn_grant' : ''
   }
   if (grant.scope === 'always_allow_command' && options.alwaysAllowCommand) {
     const current = readSettings()?.approvalCommandRules

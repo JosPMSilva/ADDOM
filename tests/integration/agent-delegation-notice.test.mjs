@@ -23,31 +23,29 @@ test('the notice facts come from the grant and the admitted helpers only', () =>
   assert.equal(delegationNoticeFacts({ policy: null }), null)
   assert.equal(delegationNoticeFacts({ policy: { type: 'delegation_policy_v1' } }), null)
   assert.deepEqual(delegationNoticeFacts({ policy: policy(), consumedExtraAgents: 1 }), {
-    requested: 3, step: 'plus_4', extraLimit: 4, extraUsed: 1, effortLowered: 2,
+    extraLimit: 4, extraUsed: 1, effortLowered: 2, limitReached: false, limited: true,
   })
-  const defaults = delegationNoticeFacts({ policy: policy({ requestedCount: 0, effectiveStep: '', branches: [
+  const defaults = delegationNoticeFacts({ policy: policy({ branches: [
     { taskId: 'a', copies: 2, requestedEffort: 'provider_default', effortCeiling: 'low' }] }) })
-  assert.equal(defaults.requested, 2, 'falls back to the branch copies')
-  assert.equal(defaults.step, 'off')
   assert.equal(defaults.effortLowered, 0, 'a provider-default request is never described as lowered')
+  assert.equal(defaults.limited, false)
 })
 
-test('the main chat says in one line what a running delegation was given, with a quiet way to change it', async () => {
+test('the main chat speaks up only when a setting held the agents back, with a quiet way to change it', async () => {
   const { default: Notice } = await ssrLoadRendererModule('/components/agents/AgentDelegationNotice.jsx')
   const render = (props) => renderToStaticMarkup(React.createElement(Notice, props))
+  const plain = [{ taskId: 'a', copies: 1 }]
   assert.equal(render({ policy: null }), '')
+  assert.equal(render({ policy: policy({ branches: plain }), consumedExtraAgents: 2, onChange: () => {} }), '')
 
   const html = render({ policy: policy(), onChange: () => {} })
   assert.match(html, /role="status"/)
-  assert.match(html, /Delegating 3 agents · Subagents: 4 · Effort lowered for 2 agents/)
+  assert.match(html, />Effort lowered for 2 agents</)
   assert.match(html, /data-ui="agent-delegation-notice-change"[^>]*title="Opens agent settings. Changes apply to your next request."[^>]*>Change</)
 
-  const used = render({ policy: policy({ requestedCount: 1, branches: [{ taskId: 'a', copies: 1 }] }), consumedExtraAgents: 2 })
-  assert.match(used, /Delegating 1 agent · Subagents: 2 of 4 used</)
-  assert.doesNotMatch(used, /Effort|Change/, 'no effort or link parts without facts or a handler')
-
-  assert.doesNotMatch(render({ policy: policy({ effectiveStep: 'off', branches: [] }) }), /Subagents/)
-  assert.match(render({ policy: policy({ effectiveStep: 'very_high', branches: [] }) }), /Subagents: Very high/)
+  const reached = render({ policy: policy({ branches: plain }), consumedExtraAgents: 4 })
+  assert.match(reached, />Subagents: 4 of 4 used</)
+  assert.doesNotMatch(reached, /Effort|Change/, 'no effort or link parts without facts or a handler')
 })
 
 test('a continued conversation renders the authority owner grant and helper count after a raise', async () => {

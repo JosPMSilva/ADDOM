@@ -1,3 +1,4 @@
+const PLAN_LIMIT_EXPLANATION = 'The OpenAI account reached its plan usage limit while the conversation was being summarized. The saved conversation was kept; switch to another account or model, or continue after the limit resets.'
 const EXPLANATIONS = {
   compaction_stalled: 'Compaction stopped because the summary model sent nothing for 5 minutes. The saved conversation was kept.',
   context_checkpoint_read_failed: 'The saved summary could not be read. The saved conversation was kept.',
@@ -27,7 +28,8 @@ export function contextCompactionFailure(result, { origin = 'interactive' } = {}
   const status = result.status === 'failed' ? 'failed' : 'blocked'
   const reason = result.reason || 'summary_failed'
   const explanation = result.providerFailure?.category === 'rate_limit'
-    ? 'The provider rate limit prevents compaction right now. Retry when the provider is ready.' : EXPLANATIONS[reason]
+    ? 'The provider rate limit prevents compaction right now. Retry when the provider is ready.'
+    : result.providerFailure?.accountPlanLimit ? PLAN_LIMIT_EXPLANATION : EXPLANATIONS[reason]
   const error = new Error(`${explanation || 'Compaction could not finish. The existing conversation was kept.'}`
     + (origin === 'interactive' ? '' : ' The run stopped and reported this context failure to its parent.'))
   error.code = `context_compaction_${status}`

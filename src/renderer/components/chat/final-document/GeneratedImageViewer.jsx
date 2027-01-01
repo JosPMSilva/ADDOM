@@ -20,7 +20,8 @@ const TRANSPARENCY_BACKDROP = Object.freeze({
 const FRAMED_IMAGE_CLASS = 'rounded-sm border border-white/15 p-3'
 
 /**
- * Full-window image viewer. With more than one image it is a gallery: the arrow keys,
+ * Image viewer over everything below the title bar. There its close button is clear of the window's
+ * own, so a second click cannot close the app. With more than one image it is a gallery: the arrow keys,
  * Home/End and the side buttons step through the turn's images.
  */
 export default function GeneratedImageViewer({
@@ -66,6 +67,17 @@ export default function GeneratedImageViewer({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [currentIndex, hasGallery, image, list.length, onIndexChange, changeZoom, resetZoom])
 
+  // What the title bar opens would show behind the viewer, so the viewer makes way for it.
+  useEffect(() => {
+    if (!image) return undefined
+    const handleClick = (event) => {
+      const button = event.target?.closest?.('[data-surface-region="top-bar"] button')
+      if (button && !button.closest('[data-ui="window-controls"]')) onClose()
+    }
+    window.addEventListener('click', handleClick)
+    return () => window.removeEventListener('click', handleClick)
+  }, [image, onClose])
+
   if (!image || typeof document === 'undefined') return null
   const zoomInLabel = t('core:terminal.viewport.context.zoomIn', { defaultValue: 'Zoom in' })
   const zoomOutLabel = t('core:terminal.viewport.context.zoomOut', { defaultValue: 'Zoom out' })
@@ -85,7 +97,7 @@ export default function GeneratedImageViewer({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className={`fixed inset-0 ${DIALOG_Z_ELEVATED} flex flex-col bg-black/85`}
+      className={`fixed inset-x-0 bottom-0 top-10 ${DIALOG_Z_ELEVATED} flex flex-col bg-black/85`}
       data-chat-render="assistant-generated-image-preview-modal"
       data-gallery-index={hasGallery ? currentIndex : undefined}
       data-gallery-size={hasGallery ? list.length : undefined}

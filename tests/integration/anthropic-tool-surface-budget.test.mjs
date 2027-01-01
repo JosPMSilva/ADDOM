@@ -11,6 +11,7 @@ const ANTHROPIC_EXECUTE_TOOLS = [
   'git_checkout_file', 'git_commit', 'git_diff', 'git_log',
   'list_background_commands', 'rename_file', 'rollback_file', 'stop_background_command',
   'agent_catalog',
+  'automations',
   'delegate_tasks',
   'interrupt_agent',
   'send_message',

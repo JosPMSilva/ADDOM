@@ -1,7 +1,4 @@
 import { resolveExecutionReasoningMessageId } from '../../../common/chat/reasoning-segment.mjs'
-import { splitTerminalTextByExactPrefix } from '../../../common/chat/terminal-text-ownership.mjs'
-import { toTimelineTool, withActivityTimestamp } from './activity-builders.mjs'
-import { appendLiveExecutionReasoningEvent } from './live-execution-store.mjs'
 import { pickTurnNetFields } from '../../../common/chat/file-change-turn-net.mjs'
 
 const MAX_FILE_DATA_CHUNKS = 120
@@ -30,56 +27,6 @@ export function rememberHydratedReasoningIdentity(keys, {
     transportMode: String(transportMode || '').trim().toLowerCase(),
     lastChunkAt: Number(lastChunkAt || 0) || 0,
   })
-}
-
-export function recoverHydratedTerminalAssistant({
-  kind = '', content = '', meta = {}, turnId = '', eventKey = '', createdAt = 0,
-  hasToolContext = false, liveExecution = null,
-} = {}) {
-  const recovered = kind === 'assistant_message'
-    ? splitTerminalTextByExactPrefix({ text: content, hasToolContext })
-    : { finalText: content, commentaryParts: [] }
-  const sourceParts = Array.isArray(meta.providerHistoryParts) ? meta.providerHistoryParts : null
-  const providerHistoryParts = recovered.commentaryParts.length > 0 && sourceParts
-    ? sourceParts.map((part) => {
-      if (String(part?.type || '').trim().toLowerCase() !== 'text') return part
-      // A provider compaction summary is replayed verbatim; it is not answer text.
-      if (String(part?.providerOptions?.anthropic?.type || '').trim().toLowerCase() === 'compaction') return part
-      const partOwnership = splitTerminalTextByExactPrefix({ text: part.text, hasToolContext: true })
-      return partOwnership.commentaryParts.length > 0 ? { ...part, text: partOwnership.finalText } : part
-    })
-    : sourceParts
-  const commentaryActivities = recovered.commentaryParts.map((detail, index) => withActivityTimestamp({
-    id: `${eventKey}:recovered_commentary:${index + 1}`,
-    type: 'reasoning', eventKind: 'assistant_commentary', turnId,
-    threadId: String(meta.threadId || ''), label: 'Assistant update', detail,
-    round: Number(meta.round || 0) || 0,
-    createdAt: createdAt - recovered.commentaryParts.length + index,
-  }))
-  let nextLiveExecution = liveExecution
-  for (const activity of commentaryActivities) {
-    nextLiveExecution = appendLiveExecutionReasoningEvent(nextLiveExecution, {
-      threadId: String(meta.threadId || ''), turnId, eventId: activity.id,
-      messageId: activity.id, reasoningRole: 'commentary', chunk: activity.detail,
-      forceNewBlock: true, emittedAt: activity.createdAt,
-      streamMeta: { threadId: String(meta.threadId || ''), turnId },
-    })
-  }
-  return {
-    content: recovered.finalText,
-    meta: recovered.commentaryParts.length > 0 ? { ...meta, finalDocument: undefined } : meta,
-    providerHistoryParts,
-    commentaryActivities,
-    timelineRows: commentaryActivities.map(toTimelineTool),
-    liveExecution: nextLiveExecution,
-  }
-}
-
-export function resolveHydratedToolBackedTurns(rows = []) {
-  return new Set(rows
-    .filter((event) => ['tool_executing', 'tool_result'].includes(String(event?.kind || '').trim()))
-    .map((event) => String(event?.turnId || '').trim())
-    .filter(Boolean))
 }
 
 export function buildHydratedReasoningDoneActivity({

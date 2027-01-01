@@ -6,6 +6,7 @@ import { finalizeProviderModelRound } from '../../src/main/chat/chat-stream-mode
 import { finalizeRoundWithoutTools } from '../../src/main/chat/chat-turn-events.mjs'
 import { mapTimelineFromPersistedEvents } from '../../src/renderer/store/chat/timeline-hydration.mjs'
 import { toToolEventInput } from '../../src/main/chat/tool-event-mapper.mjs'
+import { hasExecutedTurnActions } from '../../src/main/chat/execute-turn-evidence.mjs'
 import { validateToolInput } from '../../src/main/tools/tool-input-validator.mjs'
 import { closeViteSsrLoader, ssrLoadRendererModule } from '../helpers/vite-ssr-loader.mjs'
 after(closeViteSsrLoader)
@@ -98,27 +99,18 @@ test('denial is not execution, but a failed executed command is still an action'
     [[{ toolName: 'run_command', decision: 'approved', isError: true }], false],
     [[{ toolName: 'read_file', decision: 'approved', isError: false }], false],
   ]) {
-    const states = []
-    finalizeRoundWithoutTools({ mode: 'execute', threadId: 'thread', turnId: 'turn', assistantText: 'I ran it. Result: denied.',
-      turnToolResults, sendTurnState: (_state, meta) => states.push(meta),
-    })
-    assert.equal(states.at(-1).noActionsRan, noActionsRan)
+    assert.equal(hasExecutedTurnActions(turnToolResults), !noActionsRan)
   }
 })
 
-test('a tool-free Execute reply records and displays No actions were run after reload', async () => {
-  const events = []
-  finalizeRoundWithoutTools({ mode: 'execute', threadId: 'thread', turnId: 'turn', assistantText: 'Here is an explanation.',
-    persistTimelineEvent: (kind, value) => events.push({ eventId: events.length + 1, kind, turnId: 'turn', ...value }),
-    sendTurnState: (_state, meta) => events.push({ eventId: events.length + 1, kind: 'turn_completed', turnId: 'turn', meta }),
-  })
-  assert.equal(events.find((event) => event.kind === 'turn_completed').meta.noActionsRan, true)
+test('a reply that only thought folds the thought behind its time, as any other work', async () => {
   const { default: Block } = await ssrLoadRendererModule('/components/chat/LiveExecutionStreamBlock.jsx')
-  const state = mapTimelineFromPersistedEvents(events)
-  const html = renderToStaticMarkup(React.createElement(Block, { turn: state.liveExecution.turnsById.turn }))
-  assert.match(html, /No actions were run/)
-  assert.match(html, /data-quiet="true"/)
-  assert.doesNotMatch(html.slice(0, html.indexOf('data-ui="live-execution-header-shell"')), /bg-surface-panel-alt/)
+  const html = renderToStaticMarkup(React.createElement(Block, { hasAnswer: true, turn: {
+    turnId: 'turn', threadId: 'thread', status: 'done', createdAt: 1_000, completedAt: 14_000, itemOrder: ['reasoning:r1'],
+    reasoningById: { r1: { id: 'r1', role: 'reasoning', status: 'done', detail: '**Comparing methods**\n\nTides depend on the coast.', createdAt: 2_000 } },
+  } }))
+  assert.match(html, /Worked for 13s/)
+  assert.doesNotMatch(html, /live-execution-header-shell/)
 })
 
 test('provider raw errors are disclosed under details beneath a readable summary', async () => {
@@ -146,18 +138,6 @@ test('legacy rejected-claim failures retain their original reload behavior', asy
   const message = store.getState().messages.find(value => value.id === id)
   assert.equal(message.partialAssistantText, '')
   assert.doesNotMatch(message.content, /7a09bc2/)
-})
-
-test('native account actions prevent a false no-actions completion label', () => {
-  const outcome = finish('Done. Commit 7a09bc2.', {
-    streamResult: { text: 'Done. Commit 7a09bc2.', toolCalls: [], usage: {}, reasoning: '', nativeActionsRan: true },
-  })
-  assert.equal(outcome.completed, true)
-  const states = []
-  finalizeRoundWithoutTools({ mode: 'execute', threadId: 'thread', turnId: 'turn', assistantText: 'Done.',
-    loop: { nativeActionsRan: true }, sendTurnState: (_state, meta) => states.push(meta),
-  })
-  assert.equal(states.at(-1).noActionsRan, false)
 })
 
 test('denied and blocked tool attempts preserve the provider final independently of wording or locale', () => {

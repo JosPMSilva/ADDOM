@@ -186,7 +186,7 @@ test('CanonicalExecutionStream caps initial mounted rows on very large live turn
   assert.ok(mountedRows <= 80, `expected at most 80 mounted rows, got ${mountedRows}`)
 })
 
-test('appendChunk does not mutate liveExecution and patchLiveExecutionReasoningMetadata is a no-op once reasoning is done', async () => {
+test('appendChunk streams directly into liveExecution and patchLiveExecutionReasoningMetadata is a no-op once reasoning is done', async () => {
   await withChatStore(async ({ store }) => {
     const api = store.getState()
     const id = api.addAssistantPlaceholder()
@@ -197,18 +197,14 @@ test('appendChunk does not mutate liveExecution and patchLiveExecutionReasoningM
     })
     api.markReasoningDone(id, { threadId: 'thread-chunk' })
 
-    const beforeChunk = store.getState().liveExecution
-    const beforeTurn = beforeChunk.turnsById['turn-chunk']
-    assert.ok(beforeTurn)
-
     api.appendChunk(id, 'Here is the final answer.', {
       threadId: 'thread-chunk',
+      turnId: 'turn-chunk',
       streamMeta: { turnId: 'turn-chunk', threadId: 'thread-chunk', textFlushCount: 1, lastFlushAt: 1_200 },
     })
 
-    const afterChunk = store.getState().liveExecution
-    assert.strictEqual(afterChunk, beforeChunk)
-    assert.strictEqual(afterChunk.turnsById['turn-chunk'], beforeTurn)
+    const afterTurn = store.getState().liveExecution.turnsById['turn-chunk']
+    assert.ok(Object.values(afterTurn.reasoningById).some((entry) => entry.detail === 'Here is the final answer.'))
   })
 
   let state = appendLiveExecutionReasoningEvent(createEmptyLiveExecutionState(), {

@@ -244,19 +244,6 @@ test('older entries reveal as the reader scrolls up in execution streams', () =>
   assert.match(control, /const fromBottom = scroller\.scrollHeight - scroller\.scrollTop\s+flushSync\(\(\) => onClickRef\.current\?\.\(\)\)\s+scroller\.scrollTop = scroller\.scrollHeight - fromBottom/)
 })
 
-test('an opened stream or reasoning row is still open after it scrolls out and back', async () => {
-  const { rememberDisclosure, rememberedDisclosure } = await import('../../src/renderer/components/chat/timeline-disclosure-memory.mjs')
-  assert.equal(rememberedDisclosure('execution-stream:turn-a'), undefined)
-  rememberDisclosure('execution-stream:turn-a', true)
-  rememberDisclosure('reasoning:event-1', false)
-  assert.equal(rememberedDisclosure('execution-stream:turn-a'), true)
-  assert.equal(rememberedDisclosure('reasoning:event-1'), false)
-  rememberDisclosure('', true)
-  assert.equal(rememberedDisclosure(''), undefined)
-  const stream = fs.readFileSync(path.resolve('src/renderer/components/chat/LiveExecutionStreamBlock.jsx'), 'utf8')
-  assert.match(stream, /useState\(\(\) => rememberedDisclosure\(disclosureKey\) \?\? isLiveTurn\)/)
-})
-
 test('an empty row measured at 0 takes no space instead of the estimate', () => {
   const layout = buildTimelineBlockLayout({
     timelineBlocks: [{ id: 'a' }, { id: 'empty' }, { id: 'c' }],

@@ -514,7 +514,9 @@ test('shared stream keeps succeeding by default while activity stays inside the 
   assert.equal(payload.text, 'ABCDE')
 })
 
-test('shared stream tolerates a small provider settle window after the last progress event', async () => {
+test('shared stream tolerates a small provider settle window after the last progress event', async (t) => {
+  // The window is a few milliseconds wide, so a busy computer must not decide it.
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_000_000 })
   __setSharedStreamTextForTests(createFakeStreamText({
     events: [
       { type: 'text-delta', delta: 'A', at: 0 },
@@ -527,7 +529,7 @@ test('shared stream tolerates a small provider settle window after the last prog
     finalDelayMs: 70,
   }))
 
-  const payload = await createSharedStreamWithTools({
+  const pending = createSharedStreamWithTools({
     adapter: createTestAdapter(),
     providerId: 'openai',
     apiKey: 'sk-test',
@@ -538,7 +540,11 @@ test('shared stream tolerates a small provider settle window after the last prog
     },
   })
 
-  assert.equal(payload.text, 'ABCDE')
+  for (let ms = 0; ms < 200; ms += 5) {
+    await new Promise((resolve) => setImmediate(resolve))
+    t.mock.timers.tick(5)
+  }
+  assert.equal((await pending).text, 'ABCDE')
 })
 
 test('shared stream uses strict capability probing when tools are present', async () => {

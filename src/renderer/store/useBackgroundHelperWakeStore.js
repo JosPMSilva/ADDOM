@@ -44,6 +44,9 @@ const useBackgroundHelperWakeStore = create((set, get) => {
         ? {}
         : { pending: [...thread.pending, id], pendingKinds: { ...(thread.pendingKinds || {}), [id]: kind === 'agent_message' ? 'agent_message' : 'helper' } })),
 
+    // Results that were already waiting when ADDOM last closed: the user decides when to use them.
+    helperRestored: (threadId, id) => { get().helperFinished(threadId, id); patch(threadId, thread => ({ hold: thread.hold || 'restored' })) },
+
     commandFinished: (threadId, id, command = '') => patch(threadId, thread => (
       thread.pending.includes(id) || thread.inFlight.includes(id)
         ? {}

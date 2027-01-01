@@ -336,6 +336,7 @@ export async function createExperimentalOpenAIResponsesWebSocketStream({
         onProviderToolStatus: typeof options?.onProviderToolStatus === 'function'
           ? options.onProviderToolStatus
           : () => {},
+        onFileWrite: options?.onFileWrite,
         onProviderToolOutput: typeof options?.onProviderToolOutput === 'function'
           ? options.onProviderToolOutput
           : () => {},

@@ -1,4 +1,5 @@
 import useAppStore from './useAppStore.js'
+import useAutomationsStore from './useAutomationsStore.js'
 import useChatStore from './useChatStore.js'
 import useTerminalStore from './useTerminalStore.js'
 import useBackgroundHelperWakeStore from './useBackgroundHelperWakeStore.js'
@@ -66,6 +67,10 @@ export function createWorkspaceProjectLifecycleActions({
         stopActive: stopActive === true,
       })
       if (!settlement?.ok) return settlement || { ok: false }
+
+      // A project put away does not go on working by itself.
+      const automations = useAutomationsStore.getState().automations || []
+      for (const automation of automations) if (automation.projectId === id && automation.status === 'active') await window.addom.automations.pause(automation.id)
 
       const wasActive = id === normalizeId(get().activeProjectId)
       if (wasActive) {

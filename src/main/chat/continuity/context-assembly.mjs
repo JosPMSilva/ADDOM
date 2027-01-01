@@ -87,7 +87,7 @@ function batchGaps(messages, site) {
 export function assembleContext({ systemMessages = [], currentMessages = [], recentMessages = [],
   trailingMessages = [], keptMessages = [], summaryText = '', workingSetText = '', tools = {}, budget = {}, countTokens = null, measurementRoute = null,
   includeTokenBreakdown = false, sentToolMediaHistory = [],
-  coveredThroughEventId = 0, hostContextRows = [], headRequests = [], keptTailTokens = 0, keepRows = null } = {}) {
+  coveredThroughEventId = 0, hostContextRows = [], headRequests = [], keptTailTokens = 0, keepRows = null, activeTurnId = '' } = {}) {
   countTokens ||= (messages, tools) => countContextEnvelope(messages, tools, measurementRoute)
   // Rows the caller leaves out (a notice sent against an earlier instruction-file baseline) are dropped
   // before anything is paired, counted or hashed.
@@ -121,7 +121,9 @@ export function assembleContext({ systemMessages = [], currentMessages = [], rec
   }
   // A live row of the round and the record of the same request are one request.
   // The live row (with what ADDOM added to it) takes the record's place in the
-  // tail; one whose record is in the checkpoint text is not sent again.
+  // tail. One whose record is among the kept messages is not sent again, except the request
+  // that opened the running turn: checkpoint text is background, so that request stays a message
+  // of its own, in the head, and leaves the text.
   const isRequest = m => m.role === 'user' && !(Array.isArray(m.content) && m.content.some(p => p.type === 'tool-result'))
   const textOf = content => String(typeof content === 'string' ? content : Array.isArray(content)
     ? content.filter(p => p?.type === 'text').map(p => p.text).join('\n') : '').trim()
@@ -130,6 +132,8 @@ export function assembleContext({ systemMessages = [], currentMessages = [], rec
   // its place in the sources (or in the checkpoint). The round's own copy is not sent again: kept
   // here, it would follow the newest steps and move on every request.
   currentMessages = currentMessages.filter(live => !(live.addomHistory?.backgroundJobIds?.length && !live.addomHistory?.sourceEventId))
+  const isTurnOpener = m => !isTurnUserMessageContent(m.content) && !isApplicationNoticeMessage(m)
+  const keptOpeners = []
   const unpaired = currentMessages.filter(live => {
     if (!isRequest(live) || !live.addomHistory?.turnId) return true
     const record = [...keptRecords, ...recentMessages, ...trailingMessages].find(r => isRequest(r) && ![...records.values()].includes(r)
@@ -138,6 +142,9 @@ export function assembleContext({ systemMessages = [], currentMessages = [], rec
       && textOf(live.addomHistory.requestContent ?? live.content) === textOf(r.addomHistory?.requestContent ?? r.content))
     if (!record) return true
     records.set(live, record)
+    if (keptRecords.has(record) && isTurnOpener(live) && live.addomHistory.turnId === activeTurnId) {
+      keptOpeners.push({ ...live, addomHistory: { ...live.addomHistory, sourceEventId: record.addomHistory?.sourceEventId } })
+    }
     return false
   })
   const liveFor = new Map([...records].map(([live, record]) => [record,
@@ -152,7 +159,6 @@ export function assembleContext({ systemMessages = [], currentMessages = [], rec
   // the cut with no request there (for turn openers/notices) or with a later request paired there.
   const turnOf = m => m.addomHistory?.turnId
   const sourceIdOf = m => Number(m.addomHistory?.sourceEventId) || 0
-  const isTurnOpener = m => !isTurnUserMessageContent(m.content) && !isApplicationNoticeMessage(m)
   const tailRows = [...keptMessages, ...recentMessages, ...trailingMessages]
   const tailTurns = new Set(tailRows.map(turnOf).filter(Boolean))
   const tailRequestTurns = new Set(tailRows.filter(m => isRequest(m) && !isApplicationNoticeMessage(m)).map(turnOf).filter(Boolean))
@@ -177,7 +183,9 @@ export function assembleContext({ systemMessages = [], currentMessages = [], rec
   // checkpoint: the turn after a compacting turn then extends the cached prefix instead of
   // starting cold. The held copy stands in for the live row of its own turn.
   const heldTurns = new Set(headRequests.map(turnOf).filter(Boolean))
-  const head = [...headRequests.map(copy), ...earlier.filter(m => !heldTurns.has(turnOf(m)))]
+  const head = [...headRequests.map(copy), ...[...earlier, ...keptOpeners].filter(m => !heldTurns.has(turnOf(m)))]
+  const headSources = new Set(head.map(sourceIdOf).filter(id => id > 0))
+  keptMessages = keptMessages.filter(m => !(isRequest(m) && headSources.has(sourceIdOf(m))))
   const inputLimitTokens = contextInputLimit(budget)
   const placements = new WeakMap()
   const tail = [...recentMessages, ...currentMessages, ...trailingMessages]

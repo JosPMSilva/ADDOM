@@ -33,9 +33,9 @@ test('edit descriptions state scope and keep the revision rule without asking fo
   assert.match(desc.write_file, /current revision in this thread; your own successful writes keep it current\.$/)
   assert.match(desc.edit_file, /^Replace one unique exact old_text match with new_text; empty new_text deletes it\. Preserve indentation and omit displayed line-number prefixes\./)
   assert.match(desc.edit_file, /in this thread; your own successful edits keep it current\.$/)
-  assert.match(desc.apply_patch, /Use ADDOM patch syntax, not a unified diff\. Example:\n\*\*\* Begin Patch\n/)
-  assert.match(desc.apply_patch, /Prefix unchanged context lines with a space, removed lines with -, added lines with \+\./)
-  assert.match(desc.apply_patch, /in this thread; your own successful writes keep them current\.$/)
+  assert.match(desc.apply_patch, /^Make several edits in one call, .* Example:\n\*\*\* Begin Patch\n/)
+  assert.match(desc.apply_patch, /Start unchanged context lines with a space\./)
+  assert.match(desc.apply_patch, /in this thread first; your own writes keep them current\.$/)
   for (const text of Object.values(desc)) assert.doesNotMatch(text, /re-read after changes/i)
 })
 

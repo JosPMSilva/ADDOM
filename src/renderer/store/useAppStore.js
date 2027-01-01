@@ -54,7 +54,7 @@ let confirmSequence = 0
 let chatDraftInjectionSequence = 0
 let managedPlanTurnSequence = 0
 let commandPaletteEventSequence = 0
-const SUPPORTED_WORKSPACE_PANELS = new Set(['chat', 'editor', 'artifacts', 'memory', 'settings'])
+const SUPPORTED_WORKSPACE_PANELS = new Set(['chat', 'editor', 'artifacts', 'automations', 'memory', 'settings'])
 
 function readChatCompanionDock(state) {
   return {
@@ -123,6 +123,7 @@ function normalizeSettingsTargetPayload(payload = {}) {
   return {
     categoryId,
     sectionId,
+    itemId: String(source.itemId || '').trim(),
     requestedAt: Date.now(),
   }
 }
@@ -157,9 +158,8 @@ function normalizeChatDraftInjection(payload = {}) {
   const text = String(payload.text || '').trim()
   const guardVisibleText = String(payload.guardVisibleText || '').trim()
   const modeValue = String(payload.mode || '').trim().toLowerCase()
-  const mode = modeValue === 'replace'
-    ? 'replace'
-    : (modeValue === 'snippet' ? 'snippet' : 'append')
+  // 'once' appends too, unless the draft already has the text.
+  const mode = ['replace', 'snippet', 'once'].includes(modeValue) ? modeValue : 'append'
   const source = String(payload.source || 'editor_selection').trim() || 'editor_selection'
   const composerBlocks = Array.isArray(payload.composerBlocks)
     ? payload.composerBlocks
@@ -419,7 +419,7 @@ const useAppStore = create((set) => ({
     set({ workspaceViewMode: next })
   },
 
-  // 'chat' | 'editor' | 'artifacts' | 'memory' | 'settings'
+  // 'chat' | 'editor' | 'artifacts' | 'automations' | 'memory' | 'settings'
   activePanel: 'chat',
   setActivePanel: (panel) => set({ activePanel: normalizeActivePanel(panel) }),
   // A thread another page asks to open (the Memory panel's "last change" link). App takes it, opens the

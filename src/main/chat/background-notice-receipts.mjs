@@ -1,10 +1,12 @@
 // What the turn records when background notices reach the model: the app hears they were delivered,
-// and each agent message gets its receipt row.
+// each agent message gets its receipt row, and helper results are recorded as read.
 import { acknowledgeBackgroundJobNoticesInHistory } from './background-job-notices.mjs'
-import { acknowledgeBackgroundHelperNoticesInHistory } from './background-helpers.mjs'
+import { acknowledgeBackgroundHelperNoticesInHistory, HELPER_RESULTS_READ_KIND } from './background-helpers.mjs'
 import { commitProjectedTimelineEvent } from './canonical-root-event-writer.mjs'
 
 export function reportAgentMessagesReceived(notices = [], { threadId = '', turnId = '', round = 0, send = () => {}, persistTimelineEvent = () => {} } = {}) {
+  const noticeIds = notices.filter(notice => notice?.helperRun && notice.id).map(notice => notice.id)
+  if (noticeIds.length) persistTimelineEvent(HELPER_RESULTS_READ_KIND, { role: 'system', content: '', meta: { threadId, turnId, round, noticeIds }, turn: turnId })
   for (const notice of notices) {
     if (notice?.kind !== 'agent_message') continue
     const agentName = String(notice.label || 'Agent').trim() || 'Agent'

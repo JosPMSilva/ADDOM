@@ -117,7 +117,7 @@ test('ChatPanel, EditorPanel, and stream runtime guard diagnostics behind develo
   assert.match(finalAnswerSource, /const CHAT_RENDER_DEBUG = import\.meta\.env\.DEV && import\.meta\.env\.VITE_CHAT_PERF_DEBUG === '1'/)
   assert.match(finalAnswerSource, /if \(!CHAT_RENDER_DEBUG \|\| !block\?\.id\) return undefined/)
   assert.doesNotMatch(messageBubbleSource, /parseChatRenderSegments|segmentCacheRef/)
-  assert.match(streamRuntimeSource, /const buffer = getOrCreateChannelBuffer\(\s*isReasoning\s*\?\s*reasoningBufferByMessageId\s*:\s*\(isExecutionText \? executionBufferByMessageId : textBufferByMessageId\),\s*targetId,\s*\)/)
+  assert.match(streamRuntimeSource, /const buffer = getOrCreateChannelBuffer\(\s*isReasoning \? reasoningBufferByMessageId : textBufferByMessageId,\s*targetId,\s*\)/)
   assert.match(streamRuntimeSource, /scheduleBufferedChannelFlush\(targetId, channel\)/)
   assert.doesNotMatch(messageBubbleSource, /useDeferredValue\(/)
   assert.doesNotMatch(messageBubbleSource, /useStreamingRenderText\(/)
@@ -130,9 +130,7 @@ test('internal troubleshooting surfaces are gated behind development builds', ()
   const governanceSource = readSource('src/renderer/components/settings/SettingsBlocksGovernance.jsx')
   const settingsSectionsSource = readSource('src/renderer/components/settings/SettingsPanelSections.jsx')
 
-  assert.match(writeConflictSource, /const SHOW_DEV_CONFLICT_DEBUG = import\.meta\.env\.DEV/)
-  assert.match(writeConflictSource, /SHOW_DEV_CONFLICT_DEBUG \? \(\s*<button[\s\S]*showDebugInfo/)
-  assert.match(writeConflictSource, /SHOW_DEV_CONFLICT_DEBUG && showDiffs && \(/)
+  assert.doesNotMatch(writeConflictSource, /SHOW_DEV_CONFLICT_DEBUG|showDebugInfo|chat-typo-conflict-debug/)
 
   assert.match(settingsCommonSource, /const SHOW_DEV_SETTINGS_SURFACES = import\.meta\.env\.DEV/)
   assert.doesNotMatch(settingsCommonSource, /ExecutionTimelineBlock/)
@@ -194,7 +192,7 @@ test('main and child conversations share timeline measurement and virtualization
   // A streaming row must also restore it while the measurement is deferred.
   assert.match(virtualizationReactSource, /const unobserve = observeBlock\(node, \(\) => measureNow\(\)\)/)
   assert.match(virtualizationReactSource, /const anchored = restoreReadingAnchor\(node\)\s*if \(!normalizedId \|\| previousHeight === nextHeight\) return/)
-  assert.match(virtualizationReactSource, /const unobserve = observeBlock\(node, \(\) => \{\s*onResize\(node\)\s*settledMeasure\.schedule\(\)\s*\}\)/)
+  assert.match(virtualizationReactSource, /const unobserve = observeBlock\(node, \(\) => \{\s*onResize\(node\)[\s\S]*?settledMeasure\.schedule\(\)\s*\}\)/)
   assert.match(virtualizationReactSource, /for \(const entry of entries\) readers\.get\(entry\.target\)\?\.\(\)/)
   assert.match(virtualizationReactSource, /const shouldTrackScrollMetrics = timelineBlocks\.length >= TIMELINE_BLOCK_VIRTUALIZE_MIN_COUNT/)
   assert.match(virtualizationReactSource, /const renderedBlockEntries = virtualizationEnabled/)
@@ -220,7 +218,6 @@ test('final answers use a dedicated faithful renderer while execution content ke
   const messageBubbleSource = readSource('src/renderer/components/chat/MessageBubble.jsx')
   const finalAnswerSource = readSource('src/renderer/components/chat/final-document/FinalAnswerDocument.jsx')
   const finalComponentsSource = readSource('src/renderer/components/chat/final-document/final-answer-markdown-components.jsx')
-  const activitySource = readSource('src/renderer/components/chat/live-execution-stream-activity.jsx')
 
   assert.match(richRendererSource, /const CHAT_RICH_CONTENT_FEATURE_MODE_DEFAULTS = \{/)
   assert.match(richRendererSource, /'execution-stream': \{\s*allowPatchFileGroups: false,\s*\}/s)
@@ -242,8 +239,6 @@ test('final answers use a dedicated faithful renderer while execution content ke
   assert.doesNotMatch(finalAnswerSource, /parseChatRenderSegments|groupPatchSegments|record_list/)
   assert.doesNotMatch(finalComponentsSource, /parseChatRenderSegments|groupPatchSegments|record_list|reference_table/)
 
-  assert.match(activitySource, /import AssistantRichContent from '\.\/AssistantRichContent\.jsx'/)
-  assert.doesNotMatch(activitySource, /DelegationResultsCard|PatchFileGroup|CodeSnippetBlock|DiffCodeBlock|MemoProseMarkdown/)
 })
 
 test('chat markdown runtime is lazy-loaded off the default chat path', () => {
@@ -315,7 +310,7 @@ test('chat composer hot path uses cheap draft metadata and memoized sibling subt
   assert.match(composerSource, /<ChatComposerDraftTextarea/)
   assert.match(composerSource, /const \[liveComposerBlocks, setLiveComposerBlocks\] = React\.useState/)
   assert.match(draftTextareaSource, /const \[draftText, setDraftText\] = React\.useState/)
-  assert.match(draftTextareaSource, /setDraftText\(String\(composerDraftText \|\| ''\)\)/)
+  assert.match(draftTextareaSource, /const next = String\(composerDraftText \|\| ''\)/)
   assert.match(draftTextareaSource, /const \[layout, setLayout\] = React\.useState\(\(\) => \(\{/)
   assert.match(draftTextareaSource, /const liveHeight = Math\.max\(minHeight, Math\.ceil\(Number\(node\.scrollHeight\) \|\| 0\)\)/)
   // A draft that still overflows its current height cannot shrink, so it skips the hidden copy.

@@ -8,6 +8,7 @@
     { "path": "SECURITY.md", "audience": "policy", "purpose": "Supported security-reporting and disclosure process." },
     { "path": "docs/README.md", "audience": "users", "purpose": "Index of public ADDOM documentation." },
     { "path": "docs/agents-guide.md", "audience": "users", "purpose": "Guide to configuring and using delegated agents." },
+    { "path": "docs/automations-guide.md", "audience": "users", "purpose": "Guide to chats ADDOM starts at set times." },
     { "path": "docs/architecture/agent-delegation-workflow.md", "audience": "reference", "purpose": "Public reference for the agent delegation workflow." },
     { "path": "docs/architecture/agent-orchestration.md", "audience": "reference", "purpose": "Public reference for agent orchestration architecture." },
     { "path": "docs/architecture/chat-command-surface.md", "audience": "reference", "purpose": "Public reference for chat command architecture." },

@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
 import { createBrowserSession, ensureBrowserRecordingRuntime } from './browser-session-runtime.mjs'
+import { setCacheForAddress } from './browser-local-cache.mjs'
 import { browserUserSettings, savedBrowserPartitionName } from './browser-user-settings.mjs'
 import { ensureBrowserEgressProxy } from './browser-egress-proxy.mjs'
 import { randomUUID } from 'node:crypto'
@@ -239,6 +240,7 @@ export async function loadRestoredBrowserTab(session) {
   if (saved.file) {
     await openBrowserFile(session, saved.file.root, saved.file.path, { single: saved.file.single })
   } else if (saved.url) {
+    await setCacheForAddress(session, page, saved.url)
     await withSessionNavigationPolicy(session, { targetClass: 'user_preview', targetUrl: saved.url }, async () => {
       await page.goto(saved.url, { waitUntil: 'commit', timeout: NAVIGATION_TIMEOUT_MS })
     })
@@ -302,6 +304,7 @@ async function createNativeBrowserSession(engine, options = {}) {
     onPageLimit: () => { session.pageNotice = TAB_LIMIT_NOTICE },
     onPageRequests: () => emitSessionEvent('page-requests', { key: session.key }),
     onStop: () => emitSessionEvent('stop-turn', { key: session.key }),
+    onAnnotation: (annotation) => emitSessionEvent('annotation', { key: session.key, annotation }),
     onHostWindowClosed: () => endLostSession(session),
     // Otherwise its last page would stay drawn over the panel, with nothing left to hide it.
     onConnectionLost: () => { void endLostSession(session).catch(() => {}) },
@@ -514,6 +517,8 @@ export async function setBrowserToolViewport(session, size = {}, { source = 'age
   const previous = viewportChanges.get(session)
   const change = {}
   viewportChanges.set(session, change)
+  // The panel may open only later; it starts from this instead of its own size.
+  session.agentSized = source !== 'preview'
   emitSessionEvent('viewport-request', { key: session.key, viewport: next, source })
   // Queue native mode and Playwright size together. An older Fit sync must neither finish
   // after a newer agent request nor publish stale metadata while that request is pending.
@@ -754,8 +759,10 @@ async function runBrowserAction(projectRoot, toolInput, options = {}) {
   try {
     const pageSource = pageSourceReceipt(action)
     const key = getSessionKey(options)
-    const result = await runWithPageRequests({ action, key, events: browserToolSessionEvents, getSession: () => browserSessions.get(key),
+    const act = () => runWithPageRequests({ action, key, events: browserToolSessionEvents, getSession: () => browserSessions.get(key),
       run: () => handler(projectRoot, toolInput, { ...options, projectRoot, pageSource }) })
+    const annotator = browserSessions.get(key)?.native?.annotator
+    const result = await (annotator ? annotator.hold(act, { mayResume: () => !browserSessions.get(key)?.agentControl }) : act())
     const session = browserSessions.get(key)
     const shown = pageSource?.page || (['navigate', 'open_file', 'switch_tab'].includes(action) ? session?.page : null)
     return withSessionPageNotice(session, await withPdfNote(shown, withSessionPageSource(pageSource, result)))

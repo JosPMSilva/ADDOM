@@ -250,7 +250,7 @@ test('revision inventory includes change type and uses the projection, not a raw
   assert.doesNotMatch(toolText, /RAW_DUMP_MARKER_/)
 })
 
-test('parse-fail salvage stays clipped and does not re-expand agents[].output', () => {
+test('an unstructured report reaches the main agent whole, and the debug excerpt stays short', () => {
   const huge = `UNPARSED_${'q'.repeat(30_000)}`
   const agents = [{
     taskId: 'task_fail_parse',
@@ -266,8 +266,11 @@ test('parse-fail salvage stays clipped and does not re-expand agents[].output', 
 
   const toolText = formatDelegationToolOutput({ status: 'completed', summary: { completed: 1 }, agents })
   assert.ok(toolText.includes('UNPARSED_'))
-  assert.ok(!toolText.includes(huge))
-  assert.match(toolText, /Result cut at 12000 of 30009 characters/)
+  assert.ok(toolText.includes(huge))
+  assert.doesNotMatch(toolText, /Result cut/)
+  // Only a flood of very long reports is cut, and it says so.
+  const flood = formatDelegationToolOutput({ status: 'completed', summary: { completed: 1 }, agents: Array.from({ length: 20 }, () => agents[0]) })
+  assert.match(flood, /Result cut at \d+ of 30009 characters/)
 })
 
 test("a finding's evidence reaches the orchestrator, so its answer uses the values the agent found", () => {
@@ -284,4 +287,14 @@ test("a finding's evidence reaches the orchestrator, so its answer uses the valu
   const long = projectAgentReturnForOrchestrator({ status: 'completed', outputContractType: 'findings',
     output: JSON.stringify({ summary: 's', findings: [{ issue: 'i', evidence: 'e'.repeat(5_000) }] }) })
   assert.ok(long.text.length < 1_000, 'evidence is bounded')
+})
+
+test('an answer that is valid JSON but not the report shape reaches the main agent as written', () => {
+  for (const output of ['391', 'true', '"Lisbon"', '["a","b"]', '{"answer":391}']) {
+    const { text } = projectAgentReturnForOrchestrator({ status: 'completed', output, outputContractType: 'findings' })
+    assert.equal(text, output)
+  }
+  const report = projectAgentReturnForOrchestrator({ status: 'completed', output: '{"summary":"All good","findings":[]}', outputContractType: 'findings' })
+  assert.match(report.text, /All good/)
+  assert.doesNotMatch(report.text, /findings/)
 })

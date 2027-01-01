@@ -648,10 +648,6 @@
       "value": "Terminal",
       "reason": "This word or label has the same spelling and meaning in French."
     },
-    "core:chat.controlRail.reasoningEffort.chipLabel": {
-      "value": "Effort",
-      "reason": "This word or label has the same spelling and meaning in French."
-    },
     "core:editor.diagnostics.outline.kinds.import": {
       "value": "Import",
       "reason": "Import is the usual French term for a code import."
@@ -695,6 +691,22 @@
     "settings:sections.general.notifications.title": {
       "value": "Notifications",
       "reason": "Notifications is the same word in French."
+    },
+    "core:automations.detail.modelProviderEffort": {
+      "value": "{{model}}, {{provider}}, effort {{effort}}",
+      "reason": "The same word is used in French."
+    },
+    "core:automations.form.date": {
+      "value": "Date",
+      "reason": "The same word is used in French."
+    },
+    "core:automations.form.minutes": {
+      "value": "minutes",
+      "reason": "The same word is used in French."
+    },
+    "core:automations.form.effort": {
+      "value": "Effort",
+      "reason": "The same word is used in French."
     }
   },
   "de": {
@@ -1009,6 +1021,10 @@
     "core:mockupBlock.showMockup": {
       "value": "Mockup",
       "reason": "Mockup is the usual word in German software."
+    },
+    "core:automations.form.name": {
+      "value": "Name",
+      "reason": "The same word is used in German."
     }
   },
   "it": {
@@ -1303,10 +1319,6 @@
       "reason": "Established AI abbreviation in Dutch."
     },
     "core:chat.fileChanges.syncStatus.conflict": {
-      "value": "conflict",
-      "reason": "Same noun in Dutch."
-    },
-    "core:chat.writeConflict.conflictBadge": {
       "value": "conflict",
       "reason": "Same noun in Dutch."
     },
@@ -1621,6 +1633,18 @@
     "core:mockupBlock.showMockup": {
       "value": "Mockup",
       "reason": "Mockup is the usual word in Dutch software."
+    },
+    "core:automations.detail.project": {
+      "value": "Project",
+      "reason": "The same word is used in Dutch."
+    },
+    "core:automations.detail.model": {
+      "value": "Model",
+      "reason": "The same word is used in Dutch."
+    },
+    "core:automations.detail.runs": {
+      "value": "Runs",
+      "reason": "The same word is used in Dutch."
     }
   },
   "id": {
@@ -1887,6 +1911,10 @@
     "core:mockupBlock.showMockup": {
       "value": "Mockup",
       "reason": "Mockup is the usual word in Indonesian software."
+    },
+    "core:automations.detail.model": {
+      "value": "Model",
+      "reason": "The same word is used in Indonesian."
     }
   },
   "pl": {
@@ -2057,6 +2085,10 @@
     "core:browserPreview.requests.ok": {
       "value": "OK",
       "reason": "OK is the usual label of a confirmation button in this language."
+    },
+    "core:automations.detail.model": {
+      "value": "Model",
+      "reason": "The same word is used in Polish."
     }
   },
   "tr": {
@@ -2191,6 +2223,10 @@
     "core:memoryPanel.instructions.order.agents": {
       "value": "AGENTS.md",
       "reason": "A file name, the same in every language."
+    },
+    "core:automations.detail.model": {
+      "value": "Model",
+      "reason": "The same word is used in Turkish."
     }
   },
   "ja": {

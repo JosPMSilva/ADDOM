@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import { formatEvidenceDuration } from './evidence-duration.mjs'
+import CommandBlock from './CommandText.jsx'
 
 // Within this many pixels of the end the box still counts as following the output.
 const FOLLOW_SLACK_PX = 8
@@ -22,7 +23,7 @@ export default function CommandEvidenceCard({ sections = [] }) {
   const followingRef = useRef(true)
   const [following, setFollowing] = useState(true)
   const byKey = new Map(sections.map((section) => [String(section.key || ''), section]))
-  const command = byKey.get('command')?.value || ''
+  const commands = sections.filter((section) => /^command(?::|$)/.test(String(section.key || '')))
   const outputs = sections.filter((section) => String(section.key || '').startsWith('output:'))
   const retention = byKey.get('output-retention')
   const missing = byKey.get('result-missing')
@@ -68,16 +69,11 @@ export default function CommandEvidenceCard({ sections = [] }) {
       className="mb-2 ml-5 mr-5 mt-1 overflow-hidden rounded-lg bg-surface-panel/60"
       data-ui="command-evidence-card"
     >
-      {command ? (
-        // Clamped text is clipped at the padding box, so the clamp sits inside the padding;
-        // otherwise a third line shows through the bottom padding.
-        <div className="px-3 py-2" data-ui="command-evidence-command" title={command}>
-          <div className="chat-typo-exec-output-body line-clamp-2 break-words font-mono text-text-primary">
-            <span className="select-none text-text-tertiary" aria-hidden="true">$ </span>
-            {command}
-          </div>
+      {commands.map((section, index) => (
+        <div key={String(section.key)} className={index > 0 ? 'border-t border-divider' : undefined}>
+          <CommandBlock command={section.value} prompt className="chat-typo-exec-output-body" data-ui="command-evidence-command" />
         </div>
-      ) : null}
+      ))}
       {retention ? (
         <div className="chat-typo-exec-output-body border-t border-divider px-3 pt-1.5 text-text-tertiary" data-ui="command-evidence-retention">
           {translate(retention)}

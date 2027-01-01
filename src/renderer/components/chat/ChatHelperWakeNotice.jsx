@@ -12,6 +12,7 @@ const HOLD_TEXT = {
   commands_stopped: ['commandWakeStoppedByUser', 'Background command stopped. Its result is waiting.'],
   blocked: ['helperWakeBlocked', 'Agents finished. ADDOM could not start a turn for their results.'],
   limit: ['helperWakeLimit', 'Agents finished. ADDOM paused after three automatic turns.'],
+  restored: ['helperWakeRestored', 'Agents finished before ADDOM closed. Their results are waiting.'],
 }
 
 const COMMAND_HOLD_TEXT = {
@@ -83,34 +84,34 @@ export default function ChatHelperWakeNotice({ threadId = '', isStreaming = fals
   return (
     <>
       {running > 0 ? (
-        <section data-ui="chat-helper-running" className="mb-2 flex items-center gap-2 rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm">
+        <section data-ui="chat-helper-running" className="mb-2 flex items-center gap-2 rounded-lg border border-surface-border bg-surface px-3 py-2 chat-typo-exec-header-meta">
           <p role="status" className="min-w-0 flex-1 text-text-secondary">{t('core:chat.turnMessages.helperRunning', { defaultValue: 'Agents are running.' })}</p>
           <button type="button" data-ui="chat-helper-stop"
-            className="min-h-6 shrink-0 rounded-md border border-surface-border px-2 py-0.5 text-xs text-text-secondary transition-colors hover:border-border-hover hover:text-text-primary"
+            className="min-h-6 shrink-0 rounded-md border border-surface-border px-2 py-0.5 text-text-secondary transition-colors hover:border-border-hover hover:text-text-primary"
             onClick={() => { useBackgroundHelperWakeStore.getState().helpersStopped(threadId); window.addom.chat.cancel(threadId) }}>
             {t('core:chat.turnMessages.helperStop', { defaultValue: 'Stop agents' })}
           </button>
         </section>
       ) : null}
       {runningCommands > 0 ? (
-        <section data-ui="chat-command-running" className="mb-2 flex items-center gap-2 rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm">
+        <section data-ui="chat-command-running" className="mb-2 flex items-center gap-2 rounded-lg border border-surface-border bg-surface px-3 py-2 chat-typo-exec-header-meta">
           <p role="status" className="min-w-0 flex-1 text-text-secondary">{commandRunningText}</p>
           <button type="button" data-ui="chat-command-stop" disabled={stoppingCommands}
-            className="min-h-6 shrink-0 rounded-md border border-surface-border px-2 py-0.5 text-xs text-text-secondary transition-colors hover:border-border-hover hover:text-text-primary disabled:opacity-50"
+            className="min-h-6 shrink-0 rounded-md border border-surface-border px-2 py-0.5 text-text-secondary transition-colors hover:border-border-hover hover:text-text-primary disabled:opacity-50"
             onClick={() => { void handleStopCommands() }}>
             {t('core:chat.turnMessages.commandStop', { defaultValue: 'Stop command' })}
           </button>
         </section>
       ) : null}
       {showHold ? (
-        <section data-ui="chat-helper-wake-notice" className="mb-2 flex items-center gap-2 rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm">
+        <section data-ui="chat-helper-wake-notice" className="mb-2 flex items-center gap-2 rounded-lg border border-surface-border bg-surface px-3 py-2 chat-typo-exec-header-meta">
           <p role="status" className="min-w-0 flex-1 text-text-secondary">
             {namedCommand
               ? <NamedCommandText t={t} text={NAMED_COMMAND_HOLD_TEXT[hold]} command={namedCommand} />
               : t(`core:chat.turnMessages.${text[0]}`, { count, defaultValue: text[1] })}
           </p>
           <button type="button" data-ui="chat-helper-wake-continue"
-            className="min-h-6 shrink-0 rounded-md border border-surface-border px-2 py-0.5 text-xs text-text-secondary transition-colors hover:border-border-hover hover:text-text-primary"
+            className="min-h-6 shrink-0 rounded-md border border-surface-border px-2 py-0.5 text-text-secondary transition-colors hover:border-border-hover hover:text-text-primary"
             onClick={() => useBackgroundHelperWakeStore.getState().release(threadId, { byUser: true })}>
             {t('core:chat.turnMessages.wakeUseResult', { count, defaultValue: count === 1 ? 'Use the result' : 'Use the results' })}
           </button>

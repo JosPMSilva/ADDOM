@@ -110,6 +110,7 @@ export function buildTimelineAutoScrollSignal({
     normalizedStreamingId,
     String(streamingMessage?.status || ''),
     Number(String(streamingMessage?.content || '').length || 0),
+    Number(streamingMessage?.streamMeta?.textCharsStreamed || 0),
     Number(String(streamingMessage?.reasoning || '').length || 0),
   ].join('|')
 }
@@ -136,12 +137,14 @@ export function planTimelineFollowFrame({
   const height = Math.max(0, Number(scrollHeight || 0))
   const viewport = Math.max(0, Number(clientHeight || 0))
   const distanceToBottom = Math.max(0, Math.ceil(height - viewport - top))
-  const followSignal = !!pending.signal && !!wasNearBottom && (distanceToBottom > 1 || !!pending.smooth)
+  const prevHeight = Math.max(0, Number(previousScrollHeight || 0))
+  const shrank = prevHeight > 0 && height < prevHeight
+  const followSignal = !!pending.signal && !!wasNearBottom && (distanceToBottom > 1 || (!!pending.smooth && !shrank))
   const growth = pending.growth
     ? resolveTimelineGrowthFollowAction({ wasNearBottom, previousScrollHeight, nextScrollHeight: height, distanceToBottom, thresholdPx })
     : null
-  if (followSignal || growth?.shouldScroll) {
-    const smooth = followSignal && !!pending.smooth
+  if (followSignal || (growth?.shouldScroll && (!shrank || distanceToBottom > 1))) {
+    const smooth = followSignal && !!pending.smooth && !shrank
     return {
       scroll: smooth ? 'smooth' : 'auto',
       nearBottom: true,
@@ -468,7 +471,14 @@ export function useChatPanelBottomAnchor({
     timelineScrollHeightRef.current = readScrollHeight()
 
     if (typeof ResizeObserver === 'function') {
-      resizeObserver = new ResizeObserver(() => scheduleContentFollow())
+      // It reports after layout and before paint, so following here moves the new row and the scroll
+      // together. A frame later, the end of the chat would drop and snap back.
+      resizeObserver = new ResizeObserver(() => {
+        if (disposed) return
+        followPendingRef.current.growth = true
+        if (followFrameRef.current) window.cancelAnimationFrame(followFrameRef.current)
+        runFollowFrame()
+      })
       observeDirectChildren()
     }
 
@@ -490,6 +500,7 @@ export function useChatPanelBottomAnchor({
     }
   }, [
     activeThreadId,
+    runFollowFrame,
     scheduleFollowFrame,
     timelineScrollRef,
   ])

@@ -4,6 +4,8 @@ import os from 'node:os'
 
 // Restricts a file to its owner. On Windows this spawns icacls, so it runs asynchronously and
 // never blocks the main process (database opens call it at startup). Resolves true on success.
+// The owner keeps the right to delete: SQLite removes its -wal and -shm files when it closes, and
+// retries a refused delete for over a second per file while the main process waits.
 export async function applyOwnerOnlyFilePermissions(targetPath, options = {}) {
   const safeTargetPath = String(targetPath || '').trim()
   if (!safeTargetPath) return false
@@ -22,7 +24,7 @@ export async function applyOwnerOnlyFilePermissions(targetPath, options = {}) {
       await new Promise((resolve, reject) => {
         execFileImpl(
           'icacls',
-          [safeTargetPath, '/inheritance:r', '/grant:r', `${safeUsername}:(R,W)`],
+          [safeTargetPath, '/inheritance:r', '/grant:r', `${safeUsername}:(R,W,D)`],
           { windowsHide: true },
           (error) => (error ? reject(error) : resolve()),
         )

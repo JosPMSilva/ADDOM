@@ -1,0 +1,179 @@
+/* Moving marks: the thinking cursor, activity dots, shimmering labels and the launch mark. */
+@keyframes addom-thinking-cursor {
+  0% {
+    opacity: 0.15;
+    transform: scaleY(0.66);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scaleY(1.25);
+  }
+
+  100% {
+    opacity: 0.15;
+    transform: scaleY(0.66);
+  }
+}
+
+.thinking-cursor-strong {
+  animation: addom-thinking-cursor 0.9s ease-in-out infinite;
+}
+
+/* Status dot of a running agent or job: a full fade so activity is easy to see. */
+@keyframes addom-activity-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.05;
+  }
+}
+
+.activity-blink {
+  animation: addom-activity-blink 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-blink {
+    animation: none;
+  }
+}
+
+/* Work in progress on a text label (a running compaction): a fading band slides across the words, then
+   pauses. The text keeps its colour between sweeps. Fading, not brightening, so the band shows in the
+   light theme too, where secondary and primary text are nearly the same colour. */
+@keyframes addom-shimmer-text {
+  /* Starts and ends just past the text, so the sweep repeats with no visible hold. */
+  from {
+    background-position: 115% 0;
+  }
+
+  to {
+    background-position: -15% 0;
+  }
+}
+
+.addom-shimmer-text {
+  background-image: linear-gradient(90deg,
+      rgb(var(--theme-text-secondary-rgb)) 0%,
+      rgb(var(--theme-text-secondary-rgb)) 32%,
+      rgb(var(--theme-text-secondary-rgb) / 0.3) 50%,
+      rgb(var(--theme-text-secondary-rgb)) 68%,
+      rgb(var(--theme-text-secondary-rgb)) 100%);
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: addom-shimmer-text 1.8s linear infinite;
+}
+
+.addom-shimmer-text-quiet {
+  background-image: linear-gradient(90deg,
+      var(--color-text-tertiary) 0%,
+      var(--color-text-tertiary) 32%,
+      color-mix(in srgb, var(--color-text-tertiary) 35%, transparent) 50%,
+      var(--color-text-tertiary) 68%,
+      var(--color-text-tertiary) 100%);
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: addom-shimmer-text 1.8s linear infinite;
+}
+
+/* In a running turn only the row with the turn's time moves, and of a group only its latest step. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-ui='canonical-execution-stream'][data-live='true'] :is(.addom-shimmer-text, .addom-shimmer-text-quiet) {
+    animation: none;
+    background-image: none;
+    color: var(--color-text-tertiary);
+  }
+
+  [data-ui='canonical-execution-stream'][data-live='true'] [data-live-row='true'] :is(
+    .chat-typo-exec-row-label:not([data-ui='agent-stream-reference'] *, [data-ui='execution-group'] *),
+    [data-newest-step],
+    [data-ui='agent-stream-reference-line']
+  ) {
+    background-image: linear-gradient(90deg,
+        var(--color-text-tertiary) 0%,
+        var(--color-text-tertiary) 32%,
+        color-mix(in srgb, var(--color-text-tertiary) 35%, transparent) 50%,
+        var(--color-text-tertiary) 68%,
+        var(--color-text-tertiary) 100%);
+    background-size: 250% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    animation: addom-shimmer-text 1.8s linear infinite;
+  }
+
+  [data-ui='canonical-execution-stream'][data-live='true'] [data-live-row='true'] .chat-typo-exec-row-label:not([data-ui='execution-group'] *) :not(.text-warning) {
+    color: inherit;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .addom-shimmer-text {
+    animation: none;
+    background-image: none;
+    color: rgb(var(--theme-text-secondary-rgb));
+  }
+
+  .addom-shimmer-text-quiet {
+    animation: none;
+    background-image: none;
+    color: var(--color-text-tertiary);
+  }
+}
+
+/* Empty-state and launch mark entrance: traces in once per mount in a single stroke, then settles flat. */
+@keyframes addom-mark-trace-in {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes addom-mark-trace-fade {
+  0%,
+  62% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes addom-mark-settle {
+  0%,
+  58% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.addom-mark-trace {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation:
+    addom-mark-trace-in var(--addom-trace-ms, 815ms) cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    addom-mark-trace-fade var(--addom-fade-ms, 1075ms) ease-out forwards;
+}
+
+.addom-mark-settle {
+  animation: addom-mark-settle var(--addom-settle-ms, 1025ms) ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .addom-mark-trace,
+  .addom-mark-settle {
+    animation: none;
+  }
+}

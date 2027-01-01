@@ -148,7 +148,7 @@ function startTool(api, stepId, createdAt) {
   })
 }
 
-test('a settled thought between tools folds into the tool group with its whole text', async () => {
+test('a settled thought between tools keeps its whole text, on the last line while it is the newest', async () => {
   await withChatStore(async ({ store }) => {
     const api = store.getState()
     const messageId = startStream(api)
@@ -164,9 +164,8 @@ test('a settled thought between tools folds into the tool group with its whole t
     const grouped = groupExecutionStreamItems(items, { collapseReasoning: true, live: true })
     const group = grouped.find((item) => item.kind === 'group')
     assert.ok(group, 'the later tools fold into a group')
-    const thought = group.items.find((item) => item.kind === 'reasoning')
-    assert.ok(thought, 'the thought folds into the group in its place')
-    assert.equal(thought.label, FIRST)
+    assert.equal(grouped.at(-1).kind, 'reasoning')
+    assert.equal(grouped.at(-1).label, FIRST)
   })
 })
 

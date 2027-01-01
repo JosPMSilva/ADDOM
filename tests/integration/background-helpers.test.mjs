@@ -7,7 +7,7 @@ import test, { after } from 'node:test'
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'addom-background-helpers-'))
 process.env.ADDOM_USER_DATA_PATH = path.join(folder, 'profile')
 const { closeDb, getDb } = await import('../../src/main/memory/db.mjs')
-const { acknowledgeBackgroundHelperNoticesInHistory, deliverBackgroundHelperNotices, launchBackgroundHelpers, registerBackgroundHelpers, reportInterruptedBackgroundHelpers } = await import('../../src/main/chat/background-helpers.mjs')
+const { acknowledgeBackgroundHelperNoticesInHistory, deliverBackgroundHelperNotices, launchBackgroundHelpers, registerBackgroundHelpers, reportInterruptedBackgroundHelpers, restoreWaitingHelperNotices } = await import('../../src/main/chat/background-helpers.mjs')
 const { runSingleStreamRound } = await import('../../src/main/chat/chat-stream-round-runner.mjs')
 const { buildAssistantToolUseMessage } = await import('../../src/main/api-clients/ai-provider.mjs')
 const { emitReasoningDone, finalizeRoundWithoutTools } = await import('../../src/main/chat/chat-turn-events.mjs')
@@ -149,6 +149,7 @@ test('notices a compaction replays before the last model call are reported deliv
   assert.ok(done > 0, 'the model answered and the turn ended')
   for (const id of ids) assert.ok(log.indexOf(`delivered:${id}`) >= 0 && log.indexOf(`delivered:${id}`) < done, `${id} is delivered before the turn ends`)
   assert.deepEqual(events.filter(event => event.kind === 'provider_tool_status').map(event => event.content), ['Received a message from Scout'])
+  assert.deepEqual(events.filter(event => event.kind === 'background_helper_results_read').flatMap(event => event.meta.noticeIds), [ids[1]])
   assert.deepEqual(takeBackgroundJobNotices(threadId), [])
   assert.deepEqual(takeBackgroundHelperNotices(threadId), [])
   // The window sees the same order: finished, delivered, then the end of the turn.
@@ -547,4 +548,45 @@ for (const count of [1, 2]) test(`${count} helper(s) already notified one by one
   assert.equal(notices.length, count, 'one notice per agent, none for the run')
   assert.ok(notices.every(notice => !/0 completed, 0 failed, 0 agent/.test(notice)), notices.join('\n---\n'))
   takeBackgroundHelperNotices(threadId)
+})
+
+test('results that were waiting when the app closed are offered again, and start no turn', () => {
+  const db = getDb()
+  const add = (threadId, kind, meta = {}, turnId = 'turn_1') => db.prepare('INSERT INTO chat_events (thread_id, turn_id, kind, content, payload_json, created_at) VALUES (?, ?, ?, ?, ?, 1)')
+    .run(threadId, turnId, kind, 'The result.', JSON.stringify({ timeline: { meta } }))
+  const ended = (id, extra = {}) => ({ notice: { id, helperRun: true, stoppedAt: 5, ...extra } })
+  for (const id of ['w_failed', 'w_read', 'w_placed', 'w_cut', 'w_later']) seedThread(id)
+  // It arrived during the turn's last step, so that turn's own answer did not read it.
+  add('w_failed', 'user_message'); add('w_failed', 'background_job_ended', ended('run_waiting')); add('w_failed', 'assistant_final')
+  // A turn that began after the result read it as it began.
+  add('w_later', 'background_job_ended', ended('run_later')); add('w_later', 'user_action', {}, 'turn_2'); add('w_later', 'assistant_final', {}, 'turn_2')
+  // A turn that failed after it was handed the result keeps it in its history.
+  add('w_read', 'background_job_ended', ended('run_read'))
+  add('w_read', 'background_helper_results_read', { noticeIds: ['run_other', 'run_read'] }); add('w_read', 'turn_failure')
+  // The record of a result placed at a later step of its turn counts as well.
+  add('w_placed', 'user_message'); add('w_placed', 'background_job_ended', ended('run_placed'))
+  add('w_placed', 'background_job_notice_delivered', { backgroundJobIds: ['run_placed'] }); add('w_placed', 'assistant_final')
+  add('w_cut', 'background_job_ended', ended('run_cut', { interrupted: true }))
+  assert.equal(restoreWaitingHelperNotices({ db }) >= 1, true)
+  const waiting = () => backgroundHelperSnapshot().finished.filter(entry => entry.threadId.startsWith('w_'))
+  assert.deepEqual(waiting(), [{ threadId: 'w_failed', id: 'run_waiting', restored: true }])
+  restoreWaitingHelperNotices({ db })
+  assert.equal(waiting().length, 1, 'a second look adds nothing')
+  wake.helperRestored('w_failed', 'run_waiting')
+  assert.equal(decideHelperWake({ thread: wake.getThread('w_failed') }).wake, false)
+  wake.release('w_failed', { byUser: true })
+  assert.equal(decideHelperWake({ thread: wake.getThread('w_failed') }).wake, true)
+  assert.equal(takeBackgroundHelperNotices('w_failed')[0].content, 'The result.')
+  for (const { threadId } of backgroundHelperSnapshot().finished) takeBackgroundHelperNotices(threadId)
+  db.prepare("DELETE FROM chat_events WHERE thread_id LIKE 'w\\_%' ESCAPE '\\'").run()
+})
+
+test('a turn that begins with waiting results records that they were read', async () => {
+  const { runStreamRounds } = await import('../../src/main/chat/chat-stream-turn-rounds.mjs')
+  const threadId = 'thread_first_round', events = []
+  await launchBackgroundHelpers({ runId: 'run_first', threadId, turnId: 'turn_0', createWriter: writer([]), execute: async () => envelope('Found it.') }).done
+  await runStreamRounds({ loop: { cancelled: false }, history: [{ role: 'user', content: 'Go on.', addomHistory: { turnId: 'turn_1' } }],
+    activeThreadId: threadId, activeTurnId: 'turn_1', maxToolRounds: 2,
+    persistTimelineEvent: (kind, row) => events.push({ kind, ...row }), runRound: async () => ({ shouldBreakRoundLoop: true }) })
+  assert.deepEqual(events.filter(event => event.kind === 'background_helper_results_read').map(event => [event.meta.noticeIds, event.meta.round]), [[['run_first'], 1]])
 })

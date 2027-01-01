@@ -843,6 +843,27 @@ test('a load error leaves with the browser that showed it, so the empty pane has
   assert.deepEqual([state.open, state.error], [false, ''])
 })
 
+test('the pane hears that its page is a PDF, which is known only after it loaded', async () => {
+  const h = createHarness({ native: true })
+  let pdf = false
+  let tell = null
+  let stopped = 0
+  await h.manager.attach({ threadId: 't1', sender: h.sender })
+  await h.manager.open({ threadId: 't1', url: 'https://example.test/' })
+  const { native } = h.sessions.get('t1')
+  native.showsPdf = () => pdf
+  native.onPageChange = (listener) => { tell = listener; return () => { stopped += 1 } }
+  await h.manager.detach({ threadId: 't1' })
+  await h.manager.attach({ threadId: 't1', sender: h.sender })
+  await flush()
+  assert.equal(h.states().at(-1).pdf, false)
+  pdf = true
+  tell()
+  assert.equal(h.states().at(-1).pdf, true)
+  await h.manager.detach({ threadId: 't1' })
+  assert.equal(stopped, 1)
+})
+
 test('the page is covered from the agent\'s first input until the pane says its turn ended', async () => {
   const h = createHarness({ native: true })
   await h.manager.attach({ threadId: 't1', sender: h.sender })

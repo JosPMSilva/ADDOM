@@ -86,6 +86,7 @@ test('preview state from the main process is normalized field by field', () => {
     failed: false,
     recording: null,
     native: false,
+    pdf: false,
     tabs: [],
     maxTabs: 1,
     question: null,
@@ -95,6 +96,7 @@ test('preview state from the main process is normalized field by field', () => {
   assert.equal(normalizeBrowserPreviewState({ agentControl: true }).agentControl, true)
   assert.equal(normalizeBrowserPreviewState({ native: 'true' }).native, false)
   assert.equal(normalizeBrowserPreviewState({ native: true }).native, true)
+  assert.equal(normalizeBrowserPreviewState({ pdf: true }).pdf, true)
   const tabs = normalizeBrowserPreviewState({
     maxTabs: 10,
     tabs: [{ id: 1, title: 'A', url: 'https://a.test/', active: 'yes' }, { id: 0 }, { id: 2.5 }, { id: 3, active: true }],

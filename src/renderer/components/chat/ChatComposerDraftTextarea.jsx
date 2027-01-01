@@ -6,8 +6,14 @@ import { useComposerReferencePicker } from './use-composer-reference-picker.jsx'
 import { getAvailableSlashCommands } from './composer-local-commands.mjs'
 import {
   applySlashCommandSelection,
+  resolveSkillQuery,
   resolveSlashCommandMenuState,
 } from './slash-command-registry.mjs'
+import { insertComposerReference } from './composer-reference-utils.mjs'
+import { useComposerSkills } from './use-composer-skills.mjs'
+import { isComposingKey } from './composing-key.mjs'
+import { handleListNewLine } from './list-continuation.mjs'
+import { editTextareaText, keepTypingUndoTogether } from './textarea-edit.mjs'
 const EMPTY_ROLE_TARGETS = Object.freeze([])
 
 function ChatComposerDraftTextarea({
@@ -25,6 +31,8 @@ function ChatComposerDraftTextarea({
   minDraftTextareaHeightPx = 38,
   setPrimaryComposerRef,
   slashCommandsEnabled = true,
+  referencesEnabled = true,
+  skillsEnabled = false,
   selectedProvider = '', selectedModel = '',
 }) {
   const [draftText, setDraftText] = React.useState(() => String(composerDraftText || ''))
@@ -50,6 +58,11 @@ function ChatComposerDraftTextarea({
   const [hasFocus, setHasFocus] = React.useState(false)
   const [selection, setSelection] = React.useState(() => ({ start: 0, end: 0 }))
   const [dismissedSlashToken, setDismissedSlashToken] = React.useState('')
+  // A text put in the box, as an earlier message is, opens no menu for its last word until it is edited.
+  const [placedText, setPlacedText] = React.useState('')
+  const menusQuiet = Boolean(placedText) && placedText === draftText
+  const skillQuery = skillsEnabled && hasFocus ? resolveSkillQuery(draftText, selection.start, selection.end) : null
+  const skills = useComposerSkills({ wanted: Boolean(skillQuery), projectFolder })
   const textareaRef = React.useRef(null)
   const mirrorRef = React.useRef(null)
   const measuredHeightRef = React.useRef(Math.max(Number(minDraftTextareaHeightPx) || 38, 38))
@@ -62,11 +75,15 @@ function ChatComposerDraftTextarea({
 
   const setComposerTextareaRef = React.useCallback((node) => {
     textareaRef.current = node || null
+    keepTypingUndoTogether(node)
     setPrimaryComposerRef?.(node || null)
   }, [setPrimaryComposerRef])
 
   React.useEffect(() => {
-    setDraftText(String(composerDraftText || ''))
+    const next = String(composerDraftText || '')
+    // Ending in a space it asks for the menu itself: "/pipeline " lists the workflows.
+    if (next !== textareaRef.current?.value) setPlacedText(/\s$/.test(next) ? '' : next)
+    setDraftText(next)
   }, [composerDraftSyncVersion, composerDraftText])
   React.useEffect(() => { setRoleTargets(normalizeComposerRoleTargets(composerRoleTargets)) }, [composerRoleTargets, composerDraftSyncVersion])
 
@@ -79,11 +96,12 @@ function ChatComposerDraftTextarea({
       slashCommandsEnabled,
       commands,
       workflows: workflows || [],
+      skills,
     })
     if (nextState.token !== dismissedSlashToken) {
       setDismissedSlashToken('')
     }
-  }, [dismissedSlashToken, visibleDraftText, selection.end, selection.start, slashCommandsEnabled, commands, workflows])
+  }, [dismissedSlashToken, visibleDraftText, selection.end, selection.start, slashCommandsEnabled, commands, workflows, skills])
 
   const measureLayout = React.useCallback(() => {
     const node = textareaRef.current
@@ -170,6 +188,7 @@ function ChatComposerDraftTextarea({
   const handleDraftTextChange = React.useCallback((event) => {
     onClearComposerCommandError?.()
     const rawNext = String(event?.target?.value || '')
+    setPlacedText('')
     setDraftText(rawNext)
     const resolvedNext = typeof onDraftTextChange === 'function'
       ? onDraftTextChange(rawNext, { roleTargets })
@@ -201,10 +220,12 @@ function ChatComposerDraftTextarea({
       slashCommandsEnabled,
       commands,
       workflows: workflows || [],
+      skills,
     })
-  ), [visibleDraftText, selection.end, selection.start, slashCommandsEnabled, commands, workflows])
+  ), [visibleDraftText, selection.end, selection.start, slashCommandsEnabled, commands, workflows, skills])
 
   const slashMenuOpen = hasFocus
+    && !menusQuiet
     && slashMenuState.open
     && slashMenuState.token !== dismissedSlashToken
 
@@ -236,6 +257,8 @@ function ChatComposerDraftTextarea({
     onClearComposerCommandError?.()
     const canonicalNext = nextDraftText
     setDismissedSlashToken('')
+    // Edited in the box first, so Undo can take the command back.
+    editTextareaText(textareaRef.current, canonicalNext)
     setDraftText(canonicalNext)
     const resolvedNext = typeof onDraftTextChange === 'function'
       ? onDraftTextChange(canonicalNext, { roleTargets })
@@ -256,6 +279,8 @@ function ChatComposerDraftTextarea({
 
   const commitReferenceText = (text, targets = roleTargets, caret = null) => {
     onClearComposerCommandError?.()
+    // Edited in the box first, so Undo can take the mention back.
+    editTextareaText(textareaRef.current, text)
     const nextTargets = normalizeComposerRoleTargets(targets)
     setRoleTargets(nextTargets)
     const resolved = onDraftTextChange?.(text, { roleTargets: nextTargets })
@@ -272,13 +297,22 @@ function ChatComposerDraftTextarea({
     }
   }
   const referencePicker = useComposerReferencePicker({
-    text: visibleDraftText, selection, hasFocus, disabled, roles: directAgentRoles,
+    text: visibleDraftText, selection, hasFocus, disabled: disabled || !referencesEnabled || menusQuiet, roles: directAgentRoles,
     projectFolder, onAttachFiles, attachDisabled, selectedProvider, selectedModel, referenceScopeKey,
     onChange: (text, caret) => commitReferenceText(text, roleTargets, caret),
     onAddRole: (role, text) => commitReferenceText(text, [...roleTargets, role]),
     focusInput: () => requestAnimationFrame(() => textareaRef.current?.focus()),
   })
-  const handleTextareaKeyDown = React.useCallback((e) => {
+  const pickSlashItem = (item) => {
+    if (!item?.skill) return applySlashCommand(item)
+    if (!skillQuery) return undefined
+    setDismissedSlashToken('')
+    const next = insertComposerReference(visibleDraftText, skillQuery, item.insertText)
+    return commitReferenceText(next.text, roleTargets, next.caret)
+  }
+  const handleTextareaKeyDown = (e) => {
+    // Enter, Tab and the arrows belong to the input method until the word is confirmed.
+    if (isComposingKey(e)) return
     if (referencePicker.onKeyDown(e)) return
     if (slashMenuOpen && slashItems.length > 0) {
       if (e.key === 'ArrowDown') {
@@ -291,15 +325,16 @@ function ChatComposerDraftTextarea({
         setSlashSelectionIndex((prev) => Math.max(prev - 1, 0))
         return
       }
-      if (e.key === 'Enter' || e.key === 'Tab') {
+      if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
         // A command typed in full that takes no arguments sends on Enter;
         // completing it first would leave the draft unsent with no feedback.
+        const typedText = activeSlashCommand?.skill ? `/${skillQuery?.query}` : visibleDraftText.trim()
         const typedInFull = e.key === 'Enter' && activeSlashCommand
-          && visibleDraftText.trim() === activeSlashCommand.label
+          && typedText === activeSlashCommand.label
           && String(activeSlashCommand.insertText || '').trim() === activeSlashCommand.label
         if (activeSlashCommand && !typedInFull) {
           e.preventDefault()
-          applySlashCommand(activeSlashCommand)
+          pickSlashItem(activeSlashCommand)
           return
         }
       }
@@ -315,7 +350,8 @@ function ChatComposerDraftTextarea({
       blockType: 'text',
       source: 'draft_row',
     })
-  }, [activeSlashCommand, applySlashCommand, onKeyDown, slashItems.length, slashMenuOpen, slashMenuState.token, referencePicker, visibleDraftText])
+    handleListNewLine(e)
+  }
 
   return (
     <div className="relative">
@@ -327,7 +363,7 @@ function ChatComposerDraftTextarea({
         selectedIndex={activeSlashIndex}
         listId={slashListId}
         onHighlight={setSlashSelectionIndex}
-        onSelect={applySlashCommand}
+        onSelect={pickSlashItem}
       />
       <textarea
         ref={setComposerTextareaRef}

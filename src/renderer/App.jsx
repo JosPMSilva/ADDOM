@@ -6,6 +6,7 @@ import WorkspaceRail from './components/workspace/WorkspaceRail.jsx'
 import { WORKSPACE_RAIL_NARROW_MEDIA_QUERY } from './components/workspace/workspace-rail-state.mjs'
 import ToolApprovalBridge from './components/ToolApprovalOverlay.jsx'
 import TurnEndNotifier from './components/TurnEndNotifier.jsx'
+import AutomationNotifier from './components/automations/AutomationNotifier.jsx'
 import StartupNotices from './components/StartupNotices.jsx'
 import ChatEventBridge from './components/ChatEventBridge.jsx'
 import ChatPanel from './components/ChatPanel.jsx'
@@ -17,7 +18,7 @@ import PanelErrorBoundary from './components/PanelErrorBoundary.jsx'
 import AgentFanoutConfirmOverlay from './components/agents/AgentFanoutConfirmOverlay.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
 import ShortcutsDialog from './components/ShortcutsDialog.jsx'
-import { resolveShortcut } from './utils/keyboard-shortcut-input.mjs'
+import { matchesShortcut, resolveShortcut } from './utils/keyboard-shortcut-input.mjs'
 import AppDecisionDialog from './components/ui/AppDecisionDialog.jsx'
 import AppTooltipLayer from './components/ui/AppTooltipLayer.jsx'
 import AppSecondInstanceNotice from './components/AppSecondInstanceNotice.jsx'
@@ -73,6 +74,7 @@ function scheduleIdleWarmup(callback, timeout = 600) {
 
 const loadEditorPanel = () => import('./components/EditorPanel.jsx')
 const loadArtifactsPanel = () => import('./components/ArtifactsPanel.jsx')
+const AutomationsPanelLazy = lazy(() => import('./components/AutomationsPanel.jsx'))
 const loadMemoryPanel = () => import('./components/MemoryPanel.jsx')
 const loadSettingsPanel = () => import('./components/SettingsPanel.jsx')
 const loadAgentsCompanionView = () => import('./components/agents/AgentsCompanionView.jsx')
@@ -297,6 +299,12 @@ export default function App() {
             <ArtifactsPanelLazy />
           </Suspense>
         )
+      case 'automations':
+        return (
+          <Suspense fallback={<WorkspacePanelSkeleton panelLabel={panelLabels.automations} />}>
+            <AutomationsPanelLazy />
+          </Suspense>
+        )
       case 'memory':
         return (
           <Suspense fallback={<WorkspacePanelSkeleton panelLabel={panelLabels.memory} />}>
@@ -340,6 +348,8 @@ export default function App() {
   useEffect(() => {
     const handleGlobalShortcut = (event) => {
       if (exiting) { event.preventDefault(); event.stopImmediatePropagation(); return }
+      // Unhandled, this key reloads the window: Electron's default menu has it. The message box still gets it.
+      if (matchesShortcut('composer.history', event)) event.preventDefault()
       const shortcut = resolveShortcut(['app.commandPalette', 'app.shortcuts', 'app.focusComposer', 'app.openTerminal', 'app.toggleProjects', 'app.toggleSidePanel'], event)
       if (shortcut === 'app.commandPalette') {
         event.preventDefault()
@@ -391,6 +401,8 @@ export default function App() {
 
   // The terminal view may be closed; the running shells still load so they can be offered again.
   const chatPanelActive = activePanel === 'chat' || !activePanel
+  // These pages show without an open project; the others belong to one.
+  const projectFreePanel = activePanel === 'settings' || activePanel === 'automations' ? activePanel : ''
   const chatCompanionVisible = workspaceActive && chatPanelActive && selectChatCompanionPanelOpen({ activeChatCompanion, chatCompanionEmptyOpen, chatCompanionViews })
   useTerminalPanelHydration({
     projectFolder: workspaceActive ? projectFolder : '',
@@ -526,9 +538,9 @@ export default function App() {
 
   useEffect(() => {
     if (workspaceActive) return
-    if (activePanel === 'chat' || activePanel === 'settings') return
+    if (activePanel === 'chat' || projectFreePanel) return
     setActivePanel('chat')
-  }, [activePanel, setActivePanel, workspaceActive])
+  }, [activePanel, projectFreePanel, setActivePanel, workspaceActive])
 
   useLayoutEffect(() => {
     const nextWorkspacePanel = chatPanelActive ? 'chat' : String(activePanel || 'chat')
@@ -643,22 +655,18 @@ export default function App() {
           >
             {!workspaceActive ? (
               <PanelErrorBoundary
-                panelKey={activePanel === 'settings' ? 'workspace:settings' : 'workspace:chat'}
-                panelLabel={activePanel === 'settings' ? panelLabels.settings : panelLabels.projectEntry}
+                panelKey={`workspace:${projectFreePanel || 'chat'}`}
+                panelLabel={projectFreePanel ? panelLabels[projectFreePanel] : panelLabels.projectEntry}
               >
                 <div
                   ref={activeWorkspacePanelRef}
-                  className="w-full h-full relative z-20 flex flex-col bg-surface"
+                  className="w-full h-full relative z-20 flex flex-col bg-surface outline-none"
                   role="region"
-                  aria-label={activePanel === 'settings' ? panelLabels.settings : panelLabels.projectEntry}
+                  aria-label={projectFreePanel ? panelLabels[projectFreePanel] : panelLabels.projectEntry}
                   tabIndex={-1}
                 >
-                  {activePanel === 'settings'
-                    ? (
-                      <Suspense fallback={<WorkspacePanelSkeleton panelLabel={panelLabels.settings} />}>
-                        <SettingsPanelLazy />
-                      </Suspense>
-                      )
+                  {projectFreePanel
+                    ? renderOtherPanel()
                     : <WorkspaceProjectEntry
                         onOpenFolder={handleCreateProject}
                         onOpenWorkspaceRail={openWorkspaceRail}
@@ -671,7 +679,7 @@ export default function App() {
               <>
                 <div
                   ref={chatPanelRef}
-                  className={chatPanelActive ? 'w-full h-full relative z-10 flex flex-col' : 'hidden'}
+                  className={chatPanelActive ? 'w-full h-full relative z-10 flex flex-col outline-none' : 'hidden'}
                   inert={chatPanelActive ? undefined : true}
                   role="region"
                   aria-label={panelLabels.chat}
@@ -692,7 +700,7 @@ export default function App() {
                   {activePanel !== 'chat' && (
                     <div
                       ref={activeWorkspacePanelRef}
-                      className="w-full h-full relative z-20 flex flex-col bg-surface"
+                      className="w-full h-full relative z-20 flex flex-col bg-surface outline-none"
                       role="region"
                       aria-label={panelLabels[String(activePanel || 'chat')] || panelLabels.chat}
                       tabIndex={-1}
@@ -754,6 +762,7 @@ export default function App() {
       <div className="pointer-events-none fixed right-4 top-12 z-[65] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2">
         <ToolApprovalBridge />
         <TurnEndNotifier />
+        <AutomationNotifier />
         <AppSecondInstanceNotice />
         <StartupNotices />
       </div>

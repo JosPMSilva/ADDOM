@@ -16,8 +16,9 @@ export const DELEGATION_RETURN_BUDGETS = Object.freeze({
   stagedInventoryRows: 20,
   envelopeSoftCharsPerAgent: 12_000,
   envelopeHardChars: 48_000,
-  toolResultPerAgent: 12_000,
-  toolResultTotal: 36_000,
+  // Reports reach the main agent whole. Each is already bounded by the delegation setting
+  // max_output_chars; this only stops many very long ones from flooding a single step.
+  toolResultTotal: 400_000,
 })
 
 function clean(value) {

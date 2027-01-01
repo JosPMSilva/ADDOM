@@ -1,4 +1,4 @@
-import { MOCKUP_SCHEME } from '../common/chat/mockup-spec.mjs'
+import { MOCKUP_SCHEME, shortenMockupData } from '../common/chat/mockup-spec.mjs'
 
 // The frame a chat mockup runs in. Every mockup gets a host of its own, so it runs in its own process:
 // one stuck in a loop cannot hold the app. Nothing loads or connects, whatever the page tries.
@@ -6,8 +6,8 @@ const POLICY = [
   "default-src 'none'",
   "script-src 'unsafe-inline'",
   "style-src 'unsafe-inline'",
-  'img-src data:',
-  'font-src data:',
+  'img-src data: blob:',
+  'font-src data: blob:',
   "form-action 'none'",
   "base-uri 'none'",
   'sandbox allow-scripts',
@@ -24,9 +24,11 @@ trustedTypes.createPolicy('default', {
   createScript: (text) => text,
   createScriptURL: (text) => text,
 })
+const shorten = ${shortenMockupData}
+const place = (type, base64) => URL.createObjectURL(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type }))
 addEventListener('message', (event) => {
   if (event.source !== parent || typeof event.data !== 'string') return
-  document.open(); document.write(event.data); document.close()
+  document.open(); document.write(shorten(event.data, place)); document.close()
 }, { once: true })
 parent.postMessage({ mockup: 'ready' }, '*')
 </script>`

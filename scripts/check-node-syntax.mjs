@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import vm from 'node:vm'
 import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 const repoRoot = process.cwd()
 const scanRoots = [
@@ -52,11 +54,21 @@ function resolveModes(filePath = '') {
   return ['commonjs', 'module']
 }
 
-function checkSourceText(sourceText = '', mode = 'module') {
-  return spawnSync(process.execPath, ['--check', `--input-type=${mode}`], {
-    input: sourceText,
-    encoding: 'utf8',
-  })
+// Compiles without running, in this process: the same parser as `node --check`, without starting Node once per file.
+function compiles(sourceText, mode) {
+  try {
+    if (mode === 'module') new vm.SourceTextModule(sourceText)
+    else vm.compileFunction(sourceText, ['exports', 'require', 'module', '__filename', '__dirname'])
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Only a file that failed is worth a Node process: its report names the line and the token.
+function failureReport(sourceText, mode) {
+  const result = spawnSync(process.execPath, ['--check', `--input-type=${mode}`], { input: sourceText, encoding: 'utf8' })
+  return String(result.stderr || result.stdout || '').trim() || 'Syntax check failed.'
 }
 
 function normalizeCliFilePath(inputPath = '') {
@@ -84,27 +96,11 @@ async function main() {
   for (const filePath of files) {
     const sourceText = await fs.readFile(filePath, 'utf8')
     const modes = resolveModes(filePath)
-    let passed = false
-    let firstFailure = null
-    for (const mode of modes) {
-      const result = checkSourceText(sourceText, mode)
-      if (result.status === 0) {
-        passed = true
-        break
-      }
-      if (!firstFailure) {
-        firstFailure = {
-          mode,
-          stderr: String(result.stderr || '').trim(),
-          stdout: String(result.stdout || '').trim(),
-        }
-      }
-    }
-    if (passed) continue
+    if (modes.some((mode) => compiles(sourceText, mode))) continue
     failures.push({
       filePath: path.relative(repoRoot, filePath),
-      mode: firstFailure?.mode || modes[0],
-      message: firstFailure?.stderr || firstFailure?.stdout || 'Syntax check failed.',
+      mode: modes[0],
+      message: failureReport(sourceText, modes[0]),
     })
   }
 
@@ -119,6 +115,11 @@ async function main() {
   process.stdout.write(`Node-side syntax OK (${files.length} files)\n`)
 }
 
+// Node only offers module compilation behind a flag, so the script starts itself once with it.
+if (typeof vm.SourceTextModule !== 'function') {
+  const result = spawnSync(process.execPath, ['--experimental-vm-modules', '--disable-warning=ExperimentalWarning', fileURLToPath(import.meta.url), ...cliTargets], { stdio: 'inherit' })
+  process.exit(result.status ?? 1)
+}
 main().catch((error) => {
   process.stderr.write(`${error?.stack || error?.message || String(error)}\n`)
   process.exit(1)

@@ -17,7 +17,13 @@ import {
 } from './chat/use-chat-store-helpers.mjs'
 import { dedupeWriteConflicts, normalizeWriteConflict } from './chat/write-conflict-utils.mjs'
 import { rememberSettledWriteConflict, withoutSettledWriteConflicts } from './chat/settled-write-conflicts.mjs'
-import { createEmptyLiveExecutionState, upsertLiveExecutionActivity, appendLiveExecutionToolOutput } from './chat/live-execution-store.mjs'
+import {
+  createEmptyLiveExecutionState,
+  upsertLiveExecutionActivity,
+  appendLiveExecutionToolOutput,
+  reconcileFinalAssistantTextInLiveExecution,
+} from './chat/live-execution-store.mjs'
+import { appendExecutionCommentaryToLiveExecution } from './chat/use-chat-store-reasoning-live.mjs'
 import {
   buildChatRouteRestoreState,
   buildThreadSelectionState,
@@ -37,7 +43,7 @@ import { createReasoningActions } from './chat/use-chat-store-reasoning-actions.
 import { createMessageLifecycleActions } from './chat/use-chat-store-message-lifecycle-actions.mjs'
 import { createTurnMessageActions } from './chat/use-chat-store-turn-message-actions.mjs'
 import { createBackgroundJobMessageActions } from './chat/background-job-message-actions.mjs'
-import { normalizeAssistantPhase } from '../../common/chat/assistant-phase.mjs'
+import { ASSISTANT_PHASE_COMMENTARY, normalizeAssistantPhase } from '../../common/chat/assistant-phase.mjs'
 import useAppStore from './useAppStore.js'
 import { normalizeQuestionUserRequest } from '../../common/chat/question-user-request.mjs'
 import { createProcessingModeStoreActions, INITIAL_CHAT_PROCESSING_MODE_STATE } from './chat/chat-processing-mode-store.mjs'
@@ -373,6 +379,18 @@ const useChatStore = create(persist((set, get) => ({
       }
       const shouldCoalesce = normalized.coalesce === true
       const normalizedId = String(normalized.id || '').trim()
+      const resetActiveRoundDraft = (activity) => {
+        const eventKind = String(activity?.eventKind || '').trim().toLowerCase()
+        const type = String(activity?.type || '').trim().toLowerCase()
+        const startsTool = eventKind === 'tool_pending' || eventKind === 'tool_executing'
+          || eventKind === 'provider_tool_status' || type === 'pending' || type === 'executing'
+        if (!startsTool || !thread.streamingId || !activity?.turnId) return null
+        const { messageIndex } = resolveStreamingIndexes(thread, thread.streamingId)
+        const target = messageIndex >= 0 ? thread.messages[messageIndex] : null
+        if (!target || String(target?.streamMeta?.turnId || '').trim() !== String(activity.turnId).trim()) return null
+        if (!String(target?.content || '')) return null
+        return updateMessageAndTimelineById(thread, thread.streamingId, (current) => ({ ...current, content: '' }))
+      }
       if (shouldCoalesce && normalizedId) {
         const existingIdx = thread.toolActivity.findIndex((activity) => String(activity?.id || '').trim() === normalizedId)
         if (existingIdx >= 0) {
@@ -389,12 +407,14 @@ const useChatStore = create(persist((set, get) => ({
           const nextTools = [...thread.toolActivity]
           nextTools[existingIdx] = updated
 
-          const timelineIdx = thread.timeline.findIndex(
+          const cleared = resetActiveRoundDraft(updated)
+          const baseTimeline = cleared?.timeline || thread.timeline
+          const timelineIdx = baseTimeline.findIndex(
             (row) => row?.kind === 'tool' && String(row?.activity?.id || '').trim() === normalizedId,
           )
-          let nextTimeline = thread.timeline
+          let nextTimeline = baseTimeline
           if (timelineIdx >= 0) {
-            nextTimeline = [...thread.timeline]
+            nextTimeline = [...baseTimeline]
             nextTimeline[timelineIdx] = {
               ...nextTimeline[timelineIdx],
               activity: updated,
@@ -402,6 +422,7 @@ const useChatStore = create(persist((set, get) => ({
           }
 
           return ({
+            ...(cleared ? { messages: cleared.messages } : {}),
             toolActivity: nextTools,
             liveExecution: upsertLiveExecutionActivity(thread.liveExecution || createEmptyLiveExecutionState(), updated),
             timeline: nextTimeline,
@@ -409,9 +430,11 @@ const useChatStore = create(persist((set, get) => ({
         }
       }
 
+      const cleared = resetActiveRoundDraft(normalized)
       const nextTools = appendCappedItem(thread.toolActivity, normalized, MAX_TOOL_ACTIVITY_ITEMS)
-      const nextTimeline = appendTimelineRow(thread.timeline, toTimelineTool(normalized))
+      const nextTimeline = appendTimelineRow(cleared?.timeline || thread.timeline, toTimelineTool(normalized))
       return ({
+        ...(cleared ? { messages: cleared.messages } : {}),
         toolActivity: nextTools,
         liveExecution: upsertLiveExecutionActivity(thread.liveExecution || createEmptyLiveExecutionState(), normalized),
         timeline: nextTimeline,
@@ -660,19 +683,57 @@ const useChatStore = create(persist((set, get) => ({
     const delta = String(chunk ?? '')
     if (!delta && options?.replace !== true) return
     const requestedThreadId = String(options?.threadId || '').trim()
+    const phase = normalizeAssistantPhase(options?.phase)
     set((s) => updateThreadSessionState(
       s,
       resolveTargetThreadIdForMessage(s, requestedThreadId, id),
       (thread) => {
-        // A flush's stream figures ride along, so text and figures land in one store update.
-        // Answer text chunks do not modify execution-stream items; leave liveExecution untouched so
-        // LiveExecutionStreamBlock does not rebuild on every 24 ms final-answer flush.
         const streamMeta = options?.streamMeta && typeof options.streamMeta === 'object' ? options.streamMeta : null
-        return updateMessageAndTimelineById(thread, id, (target) => ({
+        const { messageIndex } = resolveStreamingIndexes(thread, id)
+        const existingTarget = messageIndex >= 0 ? thread.messages[messageIndex] : null
+        const turnId = String(options?.turnId || streamMeta?.turnId || existingTarget?.streamMeta?.turnId || '').trim()
+        const threadId = String(requestedThreadId || streamMeta?.threadId || existingTarget?.streamMeta?.threadId || '').trim()
+        const messagePatch = updateMessageAndTimelineById(thread, id, (target) => ({
           ...target,
-          content: options?.replace === true ? delta : String(target?.content || '') + delta,
+          ...(options?.replace === true
+            ? { content: delta }
+            : phase !== ASSISTANT_PHASE_COMMENTARY
+              ? { content: String(target?.content || '') + delta }
+              : {}),
           ...(streamMeta ? { streamMeta: computeDerivedStreamMeta(normalizeStreamMetaPatch(target?.streamMeta, streamMeta)) } : {}),
         }))
+        let liveExecution = thread.liveExecution || createEmptyLiveExecutionState()
+        if (turnId) {
+          if (options?.replace === true) {
+            liveExecution = reconcileFinalAssistantTextInLiveExecution(liveExecution, {
+              turnId,
+              discardTrailing: true,
+            })
+          }
+          if (delta) {
+            const eventAt = Number(options?.emittedAt || streamMeta?.lastChunkAt || streamMeta?.startedAt || 0) || now()
+            liveExecution = appendExecutionCommentaryToLiveExecution(liveExecution, {
+              threadId,
+              turnId,
+              round: options?.round ?? streamMeta?.round ?? 0,
+              phase,
+              chunk: delta,
+              emittedAt: eventAt,
+              streamMeta: {
+                ...(streamMeta || {}),
+                threadId,
+                turnId,
+                ...(options?.round != null ? { round: Math.max(0, Number(options.round) || 0) } : {}),
+                ...(options?.reasoningSegment != null ? { reasoningSegment: Math.max(0, Number(options.reasoningSegment) || 0) } : {}),
+                lastChunkAt: eventAt,
+              },
+            })
+          }
+        }
+        return {
+          ...messagePatch,
+          ...(liveExecution !== thread.liveExecution ? { liveExecution } : {}),
+        }
       },
     ))
   },

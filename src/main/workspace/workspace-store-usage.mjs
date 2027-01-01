@@ -1,4 +1,5 @@
 import { getDb } from '../memory/db.mjs'
+import { automationTurn } from '../automations/automation-turns.mjs'
 import {
   mapEventRow,
   now,
@@ -8,6 +9,12 @@ export function findCanonicalRootEvent(threadId, canonicalEventId) {
   const row = getDb().prepare('SELECT * FROM chat_events WHERE thread_id = ? AND canonical_event_id = ?')
     .get(String(threadId || ''), String(canonicalEventId || ''))
   return row ? mapEventRow(row) : null
+}
+
+/** The last events of one turn, in order: how it ended and what it said last. */
+export function listTurnEndEvents(threadId, turnId, limit = 60) {
+  return getDb().prepare('SELECT * FROM chat_events WHERE thread_id = ? AND turn_id = ? ORDER BY event_id DESC LIMIT ?')
+    .all(threadId, turnId, limit).reverse().map(mapEventRow)
 }
 
 export function listTimeline(threadId, { limit = 1500, afterEventId = 0 } = {}) {
@@ -87,6 +94,7 @@ export function touchProjectUsageByThread(threadId, provider = '', model = '', {
   `).run(ts, routeProvider, routeProvider, routeModel, routeModel, tid)
 
   const row = db.prepare('SELECT project_id FROM chat_threads WHERE id = ?').get(tid)
-  if (!row?.project_id) return false
+  // An automation works with its own model; the project keeps the user's.
+  if (!row?.project_id || automationTurn(tid)) return false
   return touchProjectUsage(row.project_id, providerId, modelId)
 }

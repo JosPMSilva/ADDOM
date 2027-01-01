@@ -78,6 +78,9 @@ function failureText(message, { t, locale }) {
     return [t('core:contextSafety.compactionRateLimit.stopped'), compactionRateLimitRetryText(message.compactionRateLimit, { t, locale })]
       .filter(Boolean).join(' ')
   }
+  // A summary call the provider refused for a known reason: that reason and its next step say more
+  // than that compaction failed.
+  if (message.compactionFailureReason === 'summary_provider_failed' && message.providerErrorCode) return providerFailureText(message, t)
   if (message.compactionFailureReason) return compactionFailureText(message.compactionFailureReason, t)
   switch (message.failureReason) {
     case 'agent_failed':
@@ -127,10 +130,9 @@ function noActionNotice(declinedActions, t) {
   const reasonText = t(`core:chat.noActionNotice.${reason}`, { defaultValue: reasonDefaults[reason] })
   return {
     id: 'turn-no-action-notice',
-    tone: 'warning',
+    // The user's own decision is no news to them.
+    tone: reason === 'declined' ? 'quiet' : 'warning',
     text: `${t('core:chat.noActionNotice.title', { defaultValue: 'No action ran in this turn.' })} ${reasonText}`,
-    // For a row whose status already says that nothing ran.
-    reason: reasonText,
   }
 }
 

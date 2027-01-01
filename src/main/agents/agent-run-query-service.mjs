@@ -266,7 +266,15 @@ export function createAgentRunQueryService({
         ON turns.id = bindings.turn_id AND turns.conversation_id = bindings.conversation_id
       WHERE bindings.conversation_id = ?
         AND (? = 0 OR segments.rowid < ?)
-        AND NOT (segments.kind = 'agent_assistant_delta' AND turns.final_message_id IS NOT NULL)
+        -- A finished turn's answer is its final message; the text before a later step is a progress note.
+        AND NOT (segments.kind = 'agent_assistant_delta' AND turns.final_message_id IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM agent_transcript_segments AS later
+            WHERE later.run_id = segments.run_id AND later.node_id = segments.node_id
+              AND later.node_sequence > segments.node_sequence
+              AND later.attempt_id = segments.attempt_id
+              AND later.kind IN ('agent_tool_started', 'agent_user_turn_message')
+          ))
       ORDER BY segments.rowid DESC
       LIMIT ?
     `).all(binding.conversation_id, beforeSequence, beforeSequence, limit + 1)

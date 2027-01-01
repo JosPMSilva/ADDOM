@@ -89,6 +89,8 @@ Shortcuts work on any keyboard layout, and the dialog shows the keys your keyboa
   - `Ctrl/Cmd++`, `Ctrl/Cmd+-`, `Ctrl/Cmd+0`: zoom the app in, out, or back to its default size
 - Composer:
   - `Ctrl/Cmd+.`: next composer mode
+  - `Ctrl/Cmd+R`: search the messages you sent in this chat
+  - `Ctrl/Cmd+S`: set the draft aside, or put it back when the box is empty
 - Browser:
   - `Ctrl+L` or `F6`: go to the address bar
 - Terminal:

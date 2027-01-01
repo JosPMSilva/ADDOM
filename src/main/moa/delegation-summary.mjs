@@ -58,13 +58,14 @@ function neutralizeResultTags(text = '') {
 }
 
 /**
- * One helper's finished work as the main agent reads it: line breaks kept, bounded, and saying
- * how to get the rest when it was cut.
+ * One helper's work as the main agent reads it: whole, line breaks kept. Only a return past the
+ * shared safety limit is cut, and then it says how to get the rest.
  */
-export function formatHelperResultBody(agent = {}, maxChars = DELEGATION_RETURN_BUDGETS.toolResultPerAgent) {
-  const { text } = projectAgentReturnForOrchestrator(agent, {
-    budgets: { summaryChars: maxChars, parseFailClipChars: Number.MAX_SAFE_INTEGER, itemCount: 40, issueChars: 1_000, evidenceChars: 2_000, suggestionChars: 1_000, rationaleChars: 1_000 },
-  })
+export function formatHelperResultBody(agent = {}, maxChars = DELEGATION_RETURN_BUDGETS.toolResultTotal, report = null) {
+  const whole = Number.MAX_SAFE_INTEGER
+  const text = report ?? projectAgentReturnForOrchestrator(agent, {
+    budgets: { summaryChars: whole, parseFailClipChars: whole, itemCount: whole, issueChars: whole, evidenceChars: whole, suggestionChars: whole, rationaleChars: whole },
+  }).text
   const body = neutralizeResultTags(text)
   if (body.length <= maxChars) return { text: body, cut: false }
   const helper = String(agent?.shortId || agent?.helperId || '').trim()
@@ -101,7 +102,7 @@ export function formatDelegationToolOutput(envelope = {}) {
   const guidance = delegationGuidanceLines(envelope)
   if (guidance.length) lines.push(`<directive>${guidance.join('\n')}</directive>`)
   lines.push('<results>')
-  let childResultBudget = 12_000, hasChildResults = false, omittedChildGroups = 0
+  let childResultBudget = DELEGATION_RETURN_BUDGETS.toolResultTotal, hasChildResults = false, omittedChildGroups = 0
   let resultBudget = DELEGATION_RETURN_BUDGETS.toolResultTotal
   for (const agent of agents) {
     const role = String(
@@ -114,7 +115,7 @@ export function formatDelegationToolOutput(envelope = {}) {
     const helper = String(agent?.shortId || agent?.helperId || '').trim()
     let body
     if (agentStatus === 'completed') {
-      const result = formatHelperResultBody(agent, Math.max(200, Math.min(DELEGATION_RETURN_BUDGETS.toolResultPerAgent, resultBudget)))
+      const result = formatHelperResultBody(agent, Math.max(200, resultBudget))
       body = result.text.includes('\n') ? `\n${result.text}` : result.text
       resultBudget = Math.max(0, resultBudget - result.text.length)
     } else {
@@ -122,8 +123,9 @@ export function formatDelegationToolOutput(envelope = {}) {
     }
     lines.push(`- ${role} (${isAgentReturnCutOff(agent) ? 'cut_off' : agentStatus}${helper ? `, helper_id ${helper}` : ''}): ${body || '(no output)'}`)
     if (agentStatus !== 'completed' && agent.output) {
-      // Keep a separate allowance: a long stop reason must not displace the findings.
-      lines.push(`  Partial results: ${neutralizeResultTags(clipToolOutputLine(agent.output, DELEGATION_RETURN_BUDGETS.failureClipChars))}`)
+      const result = formatHelperResultBody(agent, Math.max(200, resultBudget), String(agent.output).trim())
+      lines.push(`  Partial results:${result.text.includes('\n') ? '\n' : ' '}${result.text}`)
+      resultBudget = Math.max(0, resultBudget - result.text.length)
     }
     if (isAgentReturnCutOff(agent) || answeredAtCallLimit(agent)) {
       const children = neutralizeResultTags(formatSubagentResults(agent.subagentResults, childResultBudget))

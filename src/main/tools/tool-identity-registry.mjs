@@ -54,6 +54,7 @@ const BASE_TOOL_IDENTITIES = Object.freeze({
   chart_guide: { canonicalToolName: 'chart_guide', family: 'chart_guide', label: 'Chart Guide', risk: 'low' },
   mockup_guide: { canonicalToolName: 'mockup_guide', family: 'mockup_guide', label: 'Mockup Guide', risk: 'low' },
   update_instructions: { canonicalToolName: 'update_instructions', family: 'instructions', label: 'Update Instructions', risk: 'medium' },
+  automations: { canonicalToolName: 'automations', family: 'automations', label: 'Automations', risk: 'medium' },
   question_user: { canonicalToolName: 'question_user', family: 'question', label: 'Ask User Question', risk: 'low' },
   show_file: { canonicalToolName: 'show_file', family: 'file_show', label: 'Show File', risk: 'low' },
   generate_image: { canonicalToolName: 'generate_image', family: 'image_generation', label: 'Generate Image', risk: 'high' },

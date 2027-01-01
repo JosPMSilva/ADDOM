@@ -635,7 +635,9 @@
         "askBeforeDelegating": "Hỏi trước khi giao nhiệm vụ",
         "askBeforeDelegatingDescription": "Trợ lý sẽ hỏi bạn trước khi khởi động bất kỳ tác nhân nào.",
         "addOverrideShort": "Thêm…",
-        "providerOverrideDescription": "Số agent chạy cùng lúc cho nhà cung cấp này."
+        "providerOverrideDescription": "Số agent chạy cùng lúc cho nhà cung cấp này.",
+        "setAutomations": "Tác nhân được thiết lập tự động hóa",
+        "setAutomationsDescription": "Khi bạn yêu cầu làm việc gì đó sau này hoặc lặp lại, tác nhân có thể đề xuất một tự động hóa để bạn xác nhận từng cái. Tắt tùy chọn này sẽ tạm dừng những tự động hóa do tác nhân thiết lập."
       },
       "backToAgents": "Quay lại tác nhân",
       "backToRoles": "Quay lại vai trò"

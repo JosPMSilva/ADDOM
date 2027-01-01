@@ -47,7 +47,7 @@ test('shell change detector hydrates exact single-file create diffs and counts',
       hydrationProven: true,
       addedLines: 2,
       removedLines: 0,
-      diffText: '@@ -1,0 +1,2 @@\n+hello\n+world',
+      diffText: '@@ -0,0 +1,2 @@\n+hello\n+world',
     })
     assert.equal(typeof outcome.changes[0].newRevId, 'string')
   } finally {
@@ -104,7 +104,7 @@ test('shell change detector hydrates exact single-file delete diffs and counts',
     assert.equal(outcome.changes[0]?.removedLines, 2)
     assert.equal(
       outcome.changes[0]?.diffText,
-      '@@ -1,2 +1,0 @@\n-first\n-second',
+      '@@ -1,2 +0,0 @@\n-first\n-second',
     )
   } finally {
     fs.rmSync(projectRoot, { recursive: true, force: true })
@@ -131,7 +131,7 @@ test('shell change detector deletes newline-terminated single-line files without
     assert.equal(outcome.changes[0]?.removedLines, 1)
     assert.equal(
       outcome.changes[0]?.diffText,
-      '@@ -1,1 +1,0 @@\n-remove this line',
+      '@@ -1,1 +0,0 @@\n-remove this line',
     )
   } finally {
     fs.rmSync(projectRoot, { recursive: true, force: true })

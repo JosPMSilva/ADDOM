@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import useScrollEdges from './use-scroll-edges.mjs'
 import Icon from '../ui/Icon.jsx'
 import PointerMenu, { POINTER_MENU_SEPARATOR } from '../ui/PointerMenu.jsx'
 import { resolveTabListIndex } from '../ui/tablist-keyboard.mjs'
@@ -61,6 +62,7 @@ export default function EditorTabBar({
   const aiTriggerRef = useRef(null)
   const aiItemRefs = useRef([])
   const tabListRef = useRef(null)
+  const tabListFade = useScrollEdges(tabListRef, tabs.map((tab) => tab.id).join('|'), activeTab)
   const dragStateRef = useRef(null)
   const suppressClickTabIdRef = useRef('')
   const tabButtonRefs = useRef(new Map())
@@ -436,6 +438,7 @@ export default function EditorTabBar({
     <div data-ui="editor-tab-bar" data-surface-region="header" className="relative flex h-panel-header items-start border-b border-divider shrink-0 overflow-visible">
       <div
         ref={tabListRef}
+        style={tabListFade}
         role="tablist"
         aria-label={t('editor.tabBar.openTabsAriaLabel', { defaultValue: 'Open editor tabs' })}
         className="-mb-px flex h-panel-header min-w-0 flex-1 items-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none]"

@@ -65,28 +65,25 @@ function terminalActivity(lifecycle, lastViewedAt) {
 export function derivePersistedThreadActivity({
   lastViewedAt = 0,
   lifecycle = null,
-  assistant = null,
   latestUserEventId = 0,
   bridgeQuestion = null,
 } = {}) {
   const viewedAt = Number(lastViewedAt || 0) || 0
-  const assistantEvent = normalizeEvent(assistant)
+  const lifecycleEvent = normalizePersistedLifecycleEvent(lifecycle)
   const bridgeEvent = normalizeEvent(bridgeQuestion)
   const userEventId = Number(latestUserEventId || 0) || 0
+  // The newest turn ended by asking the user something, and they have not answered.
   const ordinaryQuestionPending = (
-    assistantEvent.eventId > userEventId
-    && String(assistantEvent.meta.stopReason || '').trim().toLowerCase() === 'question_user'
+    lifecycleEvent.eventId > userEventId
+    && lifecycleEvent.kind === 'turn_completed'
+    && String(lifecycleEvent.meta.stopReason || '').trim().toLowerCase() === 'question_user'
   )
   const bridgeQuestionPending = (
     bridgeEvent.eventId > userEventId
     && bridgeEvent.kind === 'question_user_requested'
   )
   if (ordinaryQuestionPending || bridgeQuestionPending) {
-    const updatedAt = Math.max(
-      normalizePersistedLifecycleEvent(lifecycle).createdAt,
-      assistantEvent.createdAt,
-      bridgeEvent.createdAt,
-    )
+    const updatedAt = Math.max(lifecycleEvent.createdAt, bridgeEvent.createdAt)
     return { status: 'needs_input', unread: true, updatedAt }
   }
   return terminalActivity(lifecycle, viewedAt)
@@ -96,15 +93,11 @@ function mapPersistedActivityRow(row = {}) {
   return derivePersistedThreadActivity({
     lastViewedAt: row.last_viewed_at,
     lifecycle: {
+      eventId: row.latest_lifecycle_event_id,
       kind: row.latest_lifecycle_kind,
       createdAt: row.latest_lifecycle_created_at,
       meta: parseMetaJson(row.latest_lifecycle_meta_json),
       payload: parsePayloadJson(row.latest_lifecycle_payload_json),
-    },
-    assistant: {
-      eventId: row.latest_assistant_event_id,
-      createdAt: row.latest_assistant_created_at,
-      meta: parseMetaJson(row.latest_assistant_meta_json),
     },
     latestUserEventId: row.latest_user_event_id,
     bridgeQuestion: {
@@ -138,9 +131,8 @@ export function listWorkspaceThreadsFromDb(db, projectId) {
         -- The newest event by id, a backward seek on (thread_id, event_id); MAX(created_at) read every event.
         (SELECT created_at FROM chat_events WHERE thread_id = t.id ORDER BY event_id DESC LIMIT 1) AS last_event_at,
         (SELECT content FROM chat_events WHERE kind = 'user_message' AND thread_id = t.id AND LENGTH(TRIM(content)) > 0 ORDER BY event_id DESC LIMIT 1) AS latest_user_preview,
-        (SELECT content FROM chat_events WHERE kind = 'assistant_message' AND thread_id = t.id AND LENGTH(TRIM(content)) > 0 ORDER BY event_id DESC LIMIT 1) AS latest_assistant_preview,
+        (SELECT content FROM chat_events WHERE kind = 'assistant_final' AND thread_id = t.id AND LENGTH(TRIM(content)) > 0 ORDER BY event_id DESC LIMIT 1) AS latest_assistant_preview,
         ${latestEventIdOfKinds(['user_message'])} AS latest_user_event_id,
-        ${latestEventIdOfKinds(['assistant_message'])} AS latest_assistant_event_id,
         ${latestEventIdOfKinds(LIFECYCLE_KINDS)} AS latest_lifecycle_event_id,
         ${latestEventIdOfKinds(BRIDGE_QUESTION_KINDS)} AS latest_bridge_question_event_id
       FROM chat_threads t
@@ -152,9 +144,7 @@ export function listWorkspaceThreadsFromDb(db, projectId) {
       latest.latest_user_preview,
       latest.latest_assistant_preview,
       latest.latest_user_event_id,
-      latest.latest_assistant_event_id,
-      assistant.created_at AS latest_assistant_created_at,
-      assistant.meta_json AS latest_assistant_meta_json,
+      latest.latest_lifecycle_event_id,
       lifecycle.kind AS latest_lifecycle_kind,
       lifecycle.created_at AS latest_lifecycle_created_at,
       lifecycle.meta_json AS latest_lifecycle_meta_json,
@@ -173,6 +163,11 @@ export function listWorkspaceThreadsFromDb(db, projectId) {
       origins.source_node_id AS origin_source_node_id,
       origins.provider_provenance_json AS origin_provider_provenance_json,
       snapshots.contract_json AS origin_snapshot_json,
+      -- An automation's chat that asks nothing of the user and that they have not written in, also not while it worked.
+      CASE WHEN automation_chats.quiet = 1 AND NOT EXISTS (
+        SELECT 1 FROM chat_events WHERE thread_id = t.id
+          AND (kind = 'midturn_user_message' OR (kind = 'user_message' AND turn_id <> automation_chats.turn_id)))
+      THEN 1 ELSE 0 END AS quiet_automation_run,
       CASE WHEN EXISTS (
         SELECT 1 FROM agent_node_conversation_bindings AS bindings
         INNER JOIN agent_conversations AS conversations ON conversations.id = bindings.conversation_id
@@ -184,15 +179,16 @@ export function listWorkspaceThreadsFromDb(db, projectId) {
       ) THEN 1 ELSE 0 END AS origin_source_available
     FROM latest
     INNER JOIN chat_threads t ON t.id = latest.thread_id
-    LEFT JOIN chat_events AS assistant ON assistant.event_id = latest.latest_assistant_event_id
     LEFT JOIN chat_events AS lifecycle ON lifecycle.event_id = latest.latest_lifecycle_event_id
     LEFT JOIN chat_events AS bridge ON bridge.event_id = latest.latest_bridge_question_event_id
     LEFT JOIN project_thread_origins AS origins ON origins.thread_id = t.id
     LEFT JOIN agent_promotion_snapshots AS snapshots ON snapshots.id = origins.snapshot_id
+    LEFT JOIN automation_chats ON automation_chats.thread_id = t.id
     ORDER BY t.updated_at DESC, t.created_at DESC
   `).all(id)
   return rows.map((row) => ({
     ...mapThreadRow(row),
+    quietAutomationRun: row.quiet_automation_run === 1,
     persistedActivity: mapPersistedActivityRow(row),
   }))
 }

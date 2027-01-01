@@ -2,7 +2,7 @@ import { getDb } from '../memory/db.mjs'
 import { mapEventRow } from '../workspace/workspace-store-utils.mjs'
 
 // Anything a later attempt has to know about: steps that ran, or what the user added on the way.
-const WORK_KINDS = ['tool_pending', 'tool_result', 'command_result', 'midturn_user_message', 'assistant_message', 'assistant_final']
+export const WORK_KINDS = ['tool_pending', 'tool_result', 'command_result', 'midturn_user_message', 'assistant_message', 'assistant_final']
 
 const turnIdOf = message => String(message?.addomHistory?.turnId || '').trim()
 const hasText = content => (Array.isArray(content) ? content.length > 0 : String(content ?? '').trim().length > 0)

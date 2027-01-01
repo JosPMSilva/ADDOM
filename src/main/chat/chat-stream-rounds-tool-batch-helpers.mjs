@@ -491,15 +491,18 @@ function buildDeniedToolCallResultBody({
     if (approvalPolicy?.reason === 'browser_invalid_input') {
       return { result: `${toolName} did not run: invalid input. ${policyHints[0] || 'Check the required inputs for this action.'}`, isError: true, toolErrorCode: 'browser_invalid_input' }
     }
-    // An instruction-file change that cannot apply: the reason and the file's current text, not a safety block.
-    if (approvalPolicy?.reason === 'instruction_update_refused') {
+    if (approvalPolicy?.reason === 'command_too_long') {
+      return { result: `${toolName} did not run. ${policyHints[0]}`, isError: true, toolErrorCode: 'command_too_long' }
+    }
+    // An instruction-file change or automation that cannot apply: the reason, not a safety block.
+    if (['instruction_update_refused', 'automation_refused'].includes(approvalPolicy?.reason)) {
       return { result: `${toolName} did not run. ${policyHints[0] || 'Check its input.'}`, isError: true,
         toolErrorCode: String(approvalPolicy.code || 'invalid_input') }
     }
     // A selector that matched nothing is a fact about the page, not a safety block.
     if (approvalPolicy?.reason === 'browser_element_not_found') {
       return {
-        result: `Browser element not found: ${toolName}. This tool call did not run. ${policyHints[0] || 'No visible element matched the selector.'}`,
+        result: `Browser element ${approvalPolicy.elementHidden === true ? 'hidden' : 'not found'}: ${toolName}. This tool call did not run. ${policyHints[0] || 'No visible element matched the selector.'}`,
         isError: true,
         toolErrorCode: 'browser_element_not_found',
       }

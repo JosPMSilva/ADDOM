@@ -10,6 +10,7 @@ import useAgentRunStore from '../../store/useAgentRunStore.js'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import { MemoMessageBubble } from '../chat/MessageBubble.jsx'
 import { turnNotices } from '../chat/turn-notices.mjs'
+import { collectPrompts } from '../chat/prompt-history.mjs'
 import AgentAuthoredMessage from './AgentAuthoredMessage.jsx'
 import TurnShell from '../chat/TurnShell.jsx'
 import { hasVisibleMessageContent } from '../chat/message-content-visibility.mjs'
@@ -18,13 +19,14 @@ import useTimelineVirtualization from '../chat/use-timeline-virtualization.jsx'
 import { MenuRow, MenuSurface } from '../ui/MenuSurface.jsx'
 import { AGENT_PLACEMENT_PANEL } from '../../store/agents/agent-conversation-placement-state.mjs'
 import { readReadingAnchor, useRestoredReadingAnchor } from './use-agent-reading-anchor.mjs'
+import ReplyQuoteLayer from '../chat/ReplyQuoteLayer.jsx'
 import AgentConversationComposer from './AgentConversationComposer.jsx'
 import { agentStatusDotClass } from './agent-status-tone.mjs'
 import { PANE_SUBHEADER } from '../ui/pane-subheader.mjs'
 import { runAgentConversationAction, listAgentConversationActions } from './agent-conversation-actions.mjs'
 import useWorkspaceStore from '../../store/useWorkspaceStore.js'
 import useVaultStore from '../../store/useVaultStore.js'
-import TurnUsageDetails from '../chat/TurnUsageDetails.jsx'
+import UsageDetails from '../chat/TurnUsageDetails.jsx'
 import { buildContextMeterUsage, providerSupportsContextMeter } from '../chat/chat-context-meter-usage.mjs'
 import {
   agentConversationCanFollowup,
@@ -148,7 +150,9 @@ export function AgentConversationTurn({ group, threadId = '', parentLabel = '', 
     // The header times the turn from its first to its last event, as the chat does from the turn record.
     const times = group.executionItems.map((item) => Number(item?.createdAt || 0)).filter((value) => value > 0)
     const timing = times.length > 0 ? { createdAt: Math.min(...times), completedAt: Math.max(...times) } : {}
-    return { ...turn, ...timing, sessionsById, turnId: group.turn.id, ...(threadId ? { threadId } : {}), agentScope }
+    // A finished turn folds its work in the chat's own words for it.
+    const status = turnStatus === 'completed' ? 'done' : turn.status
+    return { ...turn, status, ...timing, sessionsById, turnId: group.turn.id, ...(threadId ? { threadId } : {}), agentScope }
   }, [agentScope, group.executionItems, group.turn.id, linkedNodesInfo, rootNodeId, t, threadId, turnStatus])
   const isLiveTurn = agentConversationHasActiveTurn([group.turn])
   const finalAnswerStarted = assistantMessages.some(hasVisibleMessageContent)
@@ -163,14 +167,13 @@ export function AgentConversationTurn({ group, threadId = '', parentLabel = '', 
     ...(failed ? turnNotices({ role: 'assistant', status: 'error', failureReason: 'agent_failed', content: failureText }, { t, locale }) : []),
   ], [cutOffNotice, failed, failureText, locale, t])
   return (
-    <div className="space-y-2" data-agent-turn-id={group.turn.id}>
+    <div className="space-y-4" data-agent-turn-id={group.turn.id}>
       {authoredMessages.map((message) => <AgentAuthoredMessage key={message.id} message={message} parentLabel={parentLabel} parentNodeId={parentNodeId} />)}
       <TurnShell
         turnId={group.turn.id}
         isLiveTurn={isLiveTurn}
         executionTurn={executionTurn}
         finalAnswerStarted={finalAnswerStarted}
-        keepCompactionRow
         notices={notices}
       >
         {assistantMessages.length > 0
@@ -186,7 +189,7 @@ export default function AgentConversationView({ conversation }) {
   const {
     missing, node, ancestry, items, pending, error, close,
     durableConversation, submitting, stopping, submitFollowup, sendMessage,
-    stopActiveTurn, turnMessageQueue, draftText, setDraftText, runningTurn: hookRunningTurn,
+    stopActiveTurn, turnMessageQueue, draftText, setDraftText, quotes, setQuotes, runningTurn: hookRunningTurn,
   } = conversation
   const providers = useVaultStore((state) => state.providers)
   const inPanel = conversation.placement === AGENT_PLACEMENT_PANEL
@@ -236,9 +239,9 @@ export default function AgentConversationView({ conversation }) {
     () => turnGroups.flatMap((group) => group.messages),
     [turnGroups],
   )
-  // The user's own last follow-up, for Up in an empty composer; briefs from the assistant or a parent agent are not theirs.
-  const lastUserPrompt = React.useMemo(
-    () => String(anchorMessages.findLast((message) => message?.role === 'user' && message?.authorKind === 'user')?.content || ''),
+  // The user's own follow-ups, for Up and Down in the composer; briefs from the assistant or a parent agent are not theirs.
+  const userPrompts = React.useMemo(
+    () => collectPrompts(anchorMessages.filter((message) => message?.authorKind === 'user')),
     [anchorMessages],
   )
   const activeStreamingTurnId = activeTurn ? String(executingTurn?.id || latestTurn?.id || '') : ''
@@ -257,6 +260,11 @@ export default function AgentConversationView({ conversation }) {
     ? t('core:chat.turnMessages.sendIntoTurnEnter', { defaultValue: 'Send into this turn (Enter). Tab queues it for after the turn. Esc stops the turn.' })
     : t('core:agentConversation.actions.send', { defaultValue: 'Send' })
   useRestoredReadingAnchor({ selectionKey: conversation.selectionKey, scrollContainerRef, ready: turnGroups.length > 0 })
+  const viewRef = React.useRef(null)
+  const handleQuote = React.useCallback((quote) => {
+    setQuotes((current) => [...current, quote])
+    viewRef.current?.querySelector('[data-ui="agent-conversation-composer"] textarea')?.focus()
+  }, [setQuotes])
   const messageCount = turnGroups.reduce((total, group) => total + group.messages.length, 0)
   const routePresentation = React.useMemo(() => resolveAgentConversationRoutePresentation({
     node,
@@ -281,6 +289,11 @@ export default function AgentConversationView({ conversation }) {
     })
   }, [durableConversation?.contextUsage, node?.modelId, node?.providerId, providers])
   const spend = resolveAgentConversationSpend(node)
+  // What the agent used, and what it may do with files, behind the chat's own details icon.
+  const accessNote = routePresentation?.fileScopeLabel || ''
+  const usageDetails = spend || accessNote
+    ? <UsageDetails spend={spend} note={accessNote} />
+    : null
   const headerWaitLabel = node ? localModelWaitLabel(node, t) : ''
   const backLabel = inPanel
     ? t('core:agentConversation.backToAgents', { defaultValue: 'Back to agents' })
@@ -291,7 +304,7 @@ export default function AgentConversationView({ conversation }) {
   const headerStatusText = headerWaitLabel || t(`core:agentNavigator.status.${displayStatus}`, { defaultValue: displayStatus })
 
   return (
-    <section className="absolute inset-0 z-30 flex flex-col overflow-hidden bg-surface" aria-label={t('core:agentConversation.regionLabel', { defaultValue: 'Agent conversation' })} data-ui="agent-conversation" data-placement={inPanel ? 'panel' : 'main'}>
+    <section ref={viewRef} className="absolute inset-0 z-30 flex flex-col overflow-clip bg-surface" aria-label={t('core:agentConversation.regionLabel', { defaultValue: 'Agent conversation' })} data-ui="agent-conversation" data-placement={inPanel ? 'panel' : 'main'}>
       <div className="@container/agent-head shrink-0">
       <div className={`flex ${PANE_SUBHEADER} items-center ${inPanel ? 'gap-1' : 'gap-2'} border-b border-divider pl-3 pr-2`}>
         <button ref={backRef} type="button" onClick={close} className={`inline-flex shrink-0 items-center rounded-md text-[11px] text-text-secondary hover:text-text-primary ${inPanel ? 'size-7 justify-center' : 'gap-1 px-1.5 py-1'}`} title={inPanel ? backLabel : undefined} aria-label={backLabel} data-ui="agent-conversation-back"><BackIcon />{inPanel ? null : backLabel}</button>
@@ -307,16 +320,17 @@ export default function AgentConversationView({ conversation }) {
         </div>
       </div>
       </div>
+      {followupSupported && setQuotes ? <ReplyQuoteLayer key={conversation.selectionKey} rootRef={scrollContainerRef} onQuote={handleQuote} /> : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* As in the main chat: a 10px gutter on both edges plus 6px padding equals the composer's 16px. */}
         <div ref={scrollContainerRef} data-text-selection-surface="agent-conversation" data-selection-thread-id={conversation.threadId || undefined} onScroll={scrollHandlers.onScroll} onFocusCapture={scrollHandlers.onFocusCapture} onBlurCapture={scrollHandlers.onBlurCapture} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] [scrollbar-gutter:stable_both-edges] px-1.5 py-3 select-text" data-ui="agent-conversation-body" data-scroll-fade-root="">
           <ScrollTopFade inset="-top-3 -mx-1.5" />
           <div className="mx-auto w-full space-y-2" style={{ ...timelineBlocksContainerStyle, maxWidth: 'var(--app-chat-content-max-width)' }}>
-            {/* One quiet line, like the chat: the route, and usage behind the same details trigger. */}
-            {!missing && (routePresentation || spend) ? (
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-[11px] text-text-tertiary">
-                {routePresentation ? <p className="min-w-0 break-words" data-ui="agent-conversation-route">{routePresentation.label}{routePresentation.fileScopeLabel ? <span title={routePresentation.fileScopeDescription} data-ui="agent-conversation-file-scope" data-file-scope={routePresentation.fileScope}>{' · '}{routePresentation.fileScopeLabel}<span className="sr-only">. {routePresentation.fileScopeDescription}</span></span> : null}</p> : null}
-                {spend ? <TurnUsageDetails spend={spend} label={t('core:agentConversation.usage', { defaultValue: 'Usage' })} /> : null}
+            {/* The composer's own line names the route; without a composer it is named here. */}
+            {!missing && !followupSupported && (routePresentation || usageDetails) ? (
+              <div className="min-w-0 break-words pb-2 text-[11px] text-text-tertiary">
+                {routePresentation ? <span data-ui="agent-conversation-route">{routePresentation.label}</span> : null}
+                {usageDetails ? <div className="-my-1.5 ms-0.5 inline-block align-middle">{usageDetails}</div> : null}
               </div>
             ) : null}
             {missing ? <div className="mx-auto max-w-xl pt-10 text-center"><p className="text-xs font-medium text-text-secondary">{t('core:agentConversation.unavailableTitle', { defaultValue: 'Agent unavailable' })}</p><p className="mt-1 text-[11px] text-text-muted">{t('core:agentConversation.unavailableBody', { defaultValue: 'This agent is no longer part of the run.' })}</p></div> : null}
@@ -349,7 +363,7 @@ export default function AgentConversationView({ conversation }) {
           </div>
         ) : null}
       </div>
-      {followupSupported ? <AgentConversationComposer key={composerKey} taskDockKey={composerKey} taskList={durableConversation?.taskList || null} taskRunning={activeTurn} contextUsage={contextMeterUsage} route={routePresentation} active={canStop} running={runningTurn} submitting={submitting} stopping={stopping} queue={turnMessageQueue || null} draftText={setDraftText ? draftText : undefined} lastPrompt={lastUserPrompt} onDraftChange={setDraftText || null} placeholder={composerPlaceholder} sendLabel={t('core:agentConversation.actions.send', { defaultValue: 'Send' })} sendTitle={composerSendTitle} sendingLabel={t('core:agentConversation.actions.sending', { defaultValue: 'Sending…' })} stopLabel={t('core:agentConversation.actions.interrupt', { defaultValue: 'Stop' })} stoppingLabel={t('core:agentConversation.actions.stopping', { defaultValue: 'Stopping…' })} onSubmit={sendMessage || submitFollowup} onStop={stopActiveTurn} /> : null}
+      {followupSupported ? <AgentConversationComposer key={composerKey} taskDockKey={composerKey} taskList={durableConversation?.taskList || null} taskRunning={activeTurn} contextUsage={contextMeterUsage} usageDetails={usageDetails} route={routePresentation} active={canStop} running={runningTurn} submitting={submitting} stopping={stopping} queue={turnMessageQueue || null} draftText={setDraftText ? draftText : undefined} quotes={quotes} onQuotesChange={setQuotes} prompts={userPrompts} onDraftChange={setDraftText || null} placeholder={composerPlaceholder} sendLabel={t('core:agentConversation.actions.send', { defaultValue: 'Send' })} sendTitle={composerSendTitle} sendingLabel={t('core:agentConversation.actions.sending', { defaultValue: 'Sending…' })} stopLabel={t('core:agentConversation.actions.interrupt', { defaultValue: 'Stop' })} stoppingLabel={t('core:agentConversation.actions.stopping', { defaultValue: 'Stopping…' })} onSubmit={sendMessage || submitFollowup} onStop={stopActiveTurn} /> : null}
     </section>
   )
 }

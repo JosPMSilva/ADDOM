@@ -34,13 +34,13 @@ test('an authorized turn continues the work after the helpers report', () => {
   assert.match(text, /Continue the user's request from here/)
 })
 
-test('100 helpers stay inside the result budget', () => {
+test('100 helpers with very long reports stay inside the shared safety limit, and the cut is said', () => {
   const agents = Array.from({ length: 100 }, (_, index) => ({
     taskId: `task_${index + 1}`, role: `Reviewer ${index + 1}`, status: 'completed',
     output: `unique-report-${index + 1} ${'detail '.repeat(2_000)}`,
   }))
   const { delegationEnvelope } = finalizeDelegationResult({ delegationEnvelope: { status: 'completed', summary: { completed: 100 }, agents } })
-  assert.ok(delegationEnvelope.text.length < 70_000, `got ${delegationEnvelope.text.length}`)
+  assert.ok(delegationEnvelope.text.length < 430_000, `got ${delegationEnvelope.text.length}`)
   assert.match(delegationEnvelope.text, /unique-report-1\b/)
   assert.match(delegationEnvelope.text, /Result cut at/)
 })

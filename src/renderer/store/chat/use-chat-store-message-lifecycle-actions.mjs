@@ -1,4 +1,7 @@
-import { pruneDuplicatedFinalReasoningFromLiveExecution } from './live-execution-store.mjs'
+import {
+  createEmptyLiveExecutionState as defaultCreateEmptyLiveExecutionState,
+  reconcileFinalAssistantTextInLiveExecution,
+} from './live-execution-store.mjs'
 import { buildCanonicalFinalDocument } from '../../../common/chat/final-document-contract.mjs'
 import { REPLY_REFUSED } from '../../../common/chat/refused-reply.mjs'
 import { normalizeDeclinedActions } from '../../../common/chat/declined-actions.mjs'
@@ -52,7 +55,7 @@ function buildFinalizedMessageDocument(message = null, meta = {}) {
 export function createMessageLifecycleActions({
   set,
   now,
-  createEmptyLiveExecutionState,
+  createEmptyLiveExecutionState = defaultCreateEmptyLiveExecutionState,
   createEmptyContextUsage,
   createEmptyCostEstimate,
   resolveStreamingIndexes,
@@ -174,12 +177,13 @@ export function createMessageLifecycleActions({
             id,
             () => finalizedMessage,
           )
-          const liveExecution = pruneDuplicatedFinalReasoningFromLiveExecution(
+          const liveExecution = reconcileFinalAssistantTextInLiveExecution(
             thread.liveExecution || createEmptyLiveExecutionState(),
             {
               turnId: String(finalizedMessage?.streamMeta?.turnId || meta?.turnId || '').trim(),
-              messageId: String(id || '').trim(),
-              assistantText: String(finalizedMessage?.content || '').trim(),
+              finalText: String(finalizedMessage?.content || ''),
+              markCompleted: meta?.cancelled !== true && !meta?.error,
+              completedAt: Number(meta?.completedAt || finalizedMessage?.streamMeta?.completedAt || 0) || now(),
             },
           )
           return {
@@ -256,9 +260,20 @@ export function createMessageLifecycleActions({
             id,
             () => fallbackMessage,
           )
+          const errorTurnId = String(fallbackMessage?.streamMeta?.turnId || options?.turnId || '').trim()
+          const discardReply = DISCARDED_REPLY_REASONS.has(options?.failureReason)
+          const liveExecution = errorTurnId
+            ? reconcileFinalAssistantTextInLiveExecution(
+              thread.liveExecution || createEmptyLiveExecutionState(),
+              discardReply
+                ? { turnId: errorTurnId, discardTrailing: true }
+                : { turnId: errorTurnId, finalText: String(fallbackMessage?.partialAssistantText || '') },
+            )
+            : thread.liveExecution
           return {
             messages,
             timeline,
+            liveExecution,
             ...(options?.contextLimitError ? {
               contextUsage: refreshContextLimitFromError(thread.contextUsage, options),
             } : {}),

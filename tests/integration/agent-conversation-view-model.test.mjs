@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { buildCanonicalTurnFromEvents } from '../../src/common/chat/canonical-turn-engine.mjs'
 import {
   agentConversationHasActiveTurn,
   agentConversationHasRunningTurn,
@@ -69,7 +70,6 @@ test("an agent's file scope is shown only from its recorded fact, in plain words
   const route = (fileScope, t) => resolveAgentConversationRoutePresentation({ node: node(fileScope), ...(t ? { t } : {}) })
   assert.equal(route('read_only').fileScopeLabel, 'Reads files only')
   assert.equal(route('staged_changes').fileScopeLabel, 'Can propose file changes')
-  assert.match(route('staged_changes').fileScopeDescription, /nothing is written to your project directly/)
   assert.equal(route('staged_changes').label, 'OpenAI · GPT-6 Luna', 'the route itself stays provider and model')
   // Older agents and the root thread have no record; the task text is never read for it.
   for (const missing of [null, undefined, '', 'read_write', 'all']) {
@@ -128,7 +128,7 @@ test('durable messages and execution evidence group in canonical turn order', ()
   assert.deepEqual(groups[1].executionItems.map((item) => item.content), ['Second work'])
 })
 
-test('natural assistant deltas form one live draft and disappear behind the authoritative final', () => {
+test('an answer being written stays in the live stream and gives way to the final message', () => {
   const executionItems = [
     { id: 'draft_1', turnId: 'turn_live', kind: 'agent_assistant_delta', content: 'The result ', presentation: 'user', transcriptSequence: 1 },
     { id: 'draft_2', turnId: 'turn_live', kind: 'agent_assistant_delta', content: 'is ready.', presentation: 'user', transcriptSequence: 2 },
@@ -141,10 +141,19 @@ test('natural assistant deltas form one live draft and disappear behind the auth
     threadId: 'thread_01',
   })
 
-  assert.deepEqual(live[0].messages.map((message) => message.content), ['Check this', 'The result is ready.'])
-  assert.equal(live[0].messages[1].role, 'assistant')
-  assert.equal(live[0].messages[1].status, 'streaming')
-  assert.equal(live[0].executionItems.length, 0)
+  assert.deepEqual(live[0].messages.map((message) => message.content), ['Check this'])
+  assert.deepEqual(live[0].executionItems.map((item) => [item.kind, item.content]), [
+    ['agent_commentary_delta', 'The result '], ['agent_commentary_delta', 'is ready.'],
+  ])
+
+  // A turn that failed keeps what it had written as its answer.
+  const failed = buildAgentConversationTurnGroups({
+    turns: [{ id: 'turn_live', sequence: 1, status: 'failed' }], messages: [], executionItems, threadId: 'thread_01',
+  })
+  assert.deepEqual(failed[0].messages.map((message) => [message.role, message.status, message.content]), [
+    ['assistant', 'complete', 'The result is ready.'],
+  ])
+  assert.equal(failed[0].executionItems.length, 0)
 
   const settled = buildAgentConversationTurnGroups({
     turns: [{ id: 'turn_live', sequence: 1, status: 'completed' }],
@@ -157,6 +166,30 @@ test('natural assistant deltas form one live draft and disappear behind the auth
   })
   assert.deepEqual(settled[0].messages.map((message) => message.content), ['Check this', 'Authoritative result.'])
   assert.equal(settled[0].executionItems.length, 0)
+})
+
+test('notes an agent writes between its steps stay between them, live and finished', () => {
+  const step = (sequence, kind, extra) => ({ id: `event_${sequence}`, turnId: 'turn_notes', nodeSequence: sequence, transcriptSequence: sequence, kind, ...extra })
+  const note = (sequence, content) => step(sequence, 'agent_assistant_delta', { content, presentation: 'user' })
+  const tool = (sequence, toolCallId) => [
+    step(sequence, 'agent_tool_started', { toolCallId, toolName: 'read_file' }),
+    step(sequence + 1, 'agent_tool_completed', { toolCallId, toolName: 'read_file' }),
+  ]
+  const executionItems = [
+    note(1, 'Reading the '), note(2, 'first file.'), ...tool(3, 'call_1'),
+    note(5, 'Reading the second.'), ...tool(6, 'call_2'),
+    note(8, 'Both are fine.'),
+  ]
+  const order = (status, messages = []) => {
+    const [group] = buildAgentConversationTurnGroups({
+      turns: [{ id: 'turn_notes', sequence: 1, status }], messages, executionItems, threadId: 'thread_01',
+    })
+    const turn = buildCanonicalTurnFromEvents(group.executionItems, { status })
+    return turn.itemOrder.map((key) => (key.startsWith('reasoning:') ? turn.reasoningById[key.slice('reasoning:'.length)].detail : 'step'))
+  }
+  assert.deepEqual(order('running'), ['Reading the first file.', 'step', 'Reading the second.', 'step', 'Both are fine.'])
+  const final = { id: 'final_notes', turnId: 'turn_notes', kind: 'final', contentParts: [{ kind: 'markdown', text: 'Both are fine.' }] }
+  assert.deepEqual(order('completed', [final]), ['Reading the first file.', 'step', 'Reading the second.', 'step'])
 })
 
 test('active durable turns keep the agent composer in queued state', () => {

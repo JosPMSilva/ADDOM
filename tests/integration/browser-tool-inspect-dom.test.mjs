@@ -70,6 +70,21 @@ test('an icon button that names itself and its row keeps both names', { skip }, 
   })
 })
 
+test('elements that share a label or an id each get a selector of their own', { skip }, async (t) => {
+  await withPage(t, async (page) => {
+    const deep = '<div>'.repeat(12)
+    await page.setContent(`<ul><li>Ana <button aria-label="Delete">x</button></li><li>Eva <button aria-label="Delete">x</button></li></ul>
+      <button id="twice">One</button><button id="twice">Two</button><button aria-label="Only">x</button>
+      <section>${deep}<button>Deep one</button></section><section>${deep}<button>Deep two</button></section>`)
+    const elements = (await page.evaluate(buildDomInspectionSnapshot, {})).elements.map(normalizeBrowserElementSummary)
+    const selectors = elements.map(firstCssSelector)
+    assert.equal(selectors.length, 7)
+    for (const selector of selectors) assert.equal(await page.locator(selector).count(), 1, selector)
+    assert.equal(selectors[4], '[aria-label="Only"]')
+    assert.equal(await page.locator(selectors[6]).textContent(), 'Deep two')
+  })
+})
+
 test('wait_for sees an option that appears in a closed list, and not one of a hidden list', { skip }, async (t) => {
   await withPage(t, async (page) => {
     await page.setContent('<select id="city"><option>Porto</option></select><select id="off" hidden><option value="Faro">Faro</option></select>')
@@ -206,6 +221,31 @@ test('an id repeated in two shadow roots gives each widget its own selector', { 
     assert.equal(await page.locator(strong.selector).textContent(), 'second action')
     const fallback = second.selectors.find((candidate) => candidate.type === 'nth-of-type')
     assert.equal(await page.locator(fallback.selector).textContent(), 'second action')
+  })
+})
+
+test('a position path leaves a deep shadow root through its host', { skip }, async (t) => {
+  await withPage(t, async (page) => {
+    await page.setContent('<main><div></div><div></div></main>')
+    await page.evaluate(() => {
+      for (const [index, host] of [...document.querySelectorAll('div')].entries()) {
+        host.attachShadow({ mode: 'open' }).innerHTML = `${'<section>'.repeat(9)}<button>Pay ${index}</button>${'</section>'.repeat(9)}`
+      }
+    })
+    const snapshot = await page.evaluate(buildDomInspectionSnapshot, { match: { mode: 'text', needle: 'Pay 1' } })
+    const button = snapshot.elements.find((element) => element.tag === 'button')
+    const found = page.locator(button.nthOfTypeSelector)
+    assert.equal(await found.count(), 1)
+    assert.equal(await found.textContent(), 'Pay 1')
+  })
+})
+
+test('a position path numbers only the steps whose tag is repeated', { skip }, async (t) => {
+  await withPage(t, async (page) => {
+    await page.setContent('<main><h1>Bread</h1><ul><li>Rye</li><li><button>Remove</button></li></ul></main>')
+    const snapshot = await page.evaluate(buildDomInspectionSnapshot, { match: { mode: 'text', needle: 'Remove' } })
+    const button = snapshot.elements.find((element) => element.tag === 'button')
+    assert.equal(button.nthOfTypeSelector, 'body > main > ul > li:nth-of-type(2) > button')
   })
 })
 

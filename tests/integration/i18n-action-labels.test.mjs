@@ -54,7 +54,8 @@ test('Korean button labels are not dictionary-form verbs', () => {
     const english = flatten(read('en', namespace))
     const offenders = Object.entries(flatten(read('ko', namespace)))
       .filter(([key, value]) => typeof value === 'string' && String(english[key] || '').length <= 25)
-      .filter(([, value]) => value.length <= 12 && /다$/u.test(value) && !/니다$/u.test(value))
+      // "마다" means "every", as in a schedule; it is not a verb ending.
+      .filter(([, value]) => value.length <= 12 && /다$/u.test(value) && !/(?:니|마)다$/u.test(value))
     assert.deepEqual(offenders, [], namespace)
   }
 })

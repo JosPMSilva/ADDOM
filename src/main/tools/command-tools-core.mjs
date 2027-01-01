@@ -1,5 +1,6 @@
 export { buildShellCandidates } from './command-shell-candidates.mjs'
 import fs from 'fs'
+import path from 'path'
 import { classifyPathAccess, safePath } from './path-guards.mjs'
 import { detectPackageRunnerDownload } from './command-tools-package-runner.mjs'
 import { isLikelyLongRunningCommand, resolveAutoCommandShell } from './command-tools-command-classifier.mjs'
@@ -11,6 +12,7 @@ import {
   isLoopbackNetworkHost,
 } from './command-tools-intent-analysis.mjs'
 import { extractCommandPathRefs, isPathWithinRootPath, resolvePathRefForPolicy } from './command-tools-path-refs.mjs'
+import { PRINTED_VARIABLE } from './command-tools-path-variables.mjs'
 import { hasDeleteInvocation, hasInWordCode, hasUnquotedGroup, shellGrammar, splitOutsideQuotes } from './command-tools-statements.mjs'
 import { PIPE_FILTER_PATTERN, SORT_OUTPUT_FILE, onlyPredicateBlocks } from './command-tools-pipe-filters.mjs'
 import { classifyAdditionalReadonlyCheck } from './command-tools-readonly-checks.mjs'
@@ -117,6 +119,12 @@ const FILE_OUTPUT_REDIRECT = /(?:^|[^<>&])\d?>>?(?!&)\s*(?!(?:\$null|nul|\/dev\/
 // `...`, a PowerShell group) or a script block that does more than compare runs anything: not a known command.
 // A read-only segment whose output goes to a file writes that file, whichever rule found it read-only.
 function safeCommandClass(segment = '', options = {}, { filter = false } = {}) {
+  if (!filter && shellGrammar(options.shell) === 'powershell') {
+    if (PRINTED_VARIABLE.test(segment)) return 'project_readonly_shell'
+    // Reading into a variable, or taking some lines of what was read, is as safe as the reading itself.
+    const read = segment.match(/^\$[A-Za-z_]\w*\s*=\s*([a-z][^=].*)$/is)?.[1] || segment.match(/^\(([^()]+)\)\[[\d,.-]+\]$/)?.[1]
+    if (read) return safeCommandClass(read.trim(), options) === 'project_readonly_shell' ? 'project_readonly_shell' : ''
+  }
   if (segment.includes('$(')) return ''
   if (hasInWordCode(segment, shellGrammar(options.shell)) || hasUnquotedGroup(segment, shellGrammar(options.shell))) return ''
   // After a pipe, where is Where-Object rather than where.exe, and a filter's script block runs code.
@@ -234,7 +242,7 @@ export function buildRunCommandPolicySummary(projectRoot, {
   // Read the command as the interpreter that will run it (auto sends cmd-only built-ins to cmd).
   const commandShell = shellPreference === 'auto' && resolveAutoCommandShell(commandText, { background }) === 'cmd' ? 'cmd' : shellPreference
   const deleteIntent = hasDeleteInvocation(commandText, { shell: commandShell })
-  const pathRefs = extractCommandPathRefs(commandText, { shell: commandShell })
+  const pathRefs = extractCommandPathRefs(commandText, { shell: commandShell, skipComparedText: true })
   let network = extractCommandNetworkIntent(commandText, { shell: shellPreference })
   const install = extractCommandInstallIntent(commandText, { shell: shellPreference })
   const envOverrideKeys = env && typeof env === 'object' && !Array.isArray(env)
@@ -323,6 +331,15 @@ export function buildRunCommandPolicySummary(projectRoot, {
       } else {
         resolvedExternalPathRefs.push(resolved)
       }
+    }
+  }
+
+  // A bare name says nothing about where it leads, so a link in the project is followed.
+  if (projectRoot && !cwdOutsideWorkspace) {
+    for (const name of pathRefs.bareNames || []) {
+      if (!isLink(path.resolve(String(resolvedCwd || projectRoot), name))) continue
+      const resolved = resolvePathRefForPolicy(name, { projectRoot: String(projectRoot), resolvedCwd })
+      if (resolved && !isPathWithinRootPath(resolved, projectRoot)) resolvedExternalPathRefs.push(resolved)
     }
   }
 
@@ -745,6 +762,10 @@ export function evaluateRunCommandPolicyDecision(policySummary, settings = {}) {
     denied: decision === 'deny',
     ...((confirmEachTime || classConfirmation) && decision !== 'deny' ? { confirmEachTime: true } : {}),
   }
+}
+
+function isLink(target) {
+  try { return fs.lstatSync(target).isSymbolicLink() } catch { return false }
 }
 
 function toStringList(value) {

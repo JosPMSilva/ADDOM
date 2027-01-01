@@ -3,7 +3,7 @@
 export const IMAGE_TOOLS = [
   {
     name: 'generate_image',
-    description: 'Make or edit one image with OpenAI image generation, billed to the user\'s OpenAI API key. The image appears under your final answer. Use it when the user asks for a picture, illustration, logo, icon or photo, or to change one; write an SVG or code only when they ask for one. To edit, pass the attachment ids of the source images (thread attachments or earlier generate_image results). To put the image in the project, call save_attachment with the attachment_id it returns.',
+    description: 'Make or edit one image with OpenAI image generation, billed to the user\'s OpenAI API key. The image appears under your final answer. Use it when the user asks for a picture, illustration, logo, icon or photo, or to change one, or when a mockup you are making needs artwork; write an SVG or code only when they ask for one. To edit, pass the attachment ids of the source images (thread attachments or earlier generate_image results). To put the image in the project, call save_attachment with the attachment_id it returns.',
     parameters: {
       type: 'object',
       properties: {

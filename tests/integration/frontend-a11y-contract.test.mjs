@@ -14,7 +14,7 @@ test('App routes major panels through PanelErrorBoundary', () => {
   assert.match(source, /import WorkspaceProjectEntry from '\.\/components\/WorkspaceProjectEntry\.jsx'/)
   assert.match(source, /import WorkspaceRail from '\.\/components\/workspace\/WorkspaceRail\.jsx'/)
   assert.match(source, /const panelLabels = React\.useMemo\(\(\) => getPanelLabels\(t\), \[t\]\)/)
-  assert.match(source, /panelKey=\{activePanel === 'settings' \? 'workspace:settings' : 'workspace:chat'\}/)
+  assert.match(source, /panelKey=\{`workspace:\$\{projectFreePanel \|\| 'chat'\}`\}/)
   assert.match(source, /<WorkspaceProjectEntry[\s\S]*onRequestTarget=\{requestWorkspaceTarget\}/)
   assert.match(source, /<PanelErrorBoundary[\s\S]*panelKey=\{`workspace:\$\{String\(activePanel \|\| 'chat'\)\}`\}/)
   assert.match(source, /<PanelErrorBoundary panelKey="workspace:git-companion" panelLabel=\{panelLabels\.git\}>/)
@@ -41,6 +41,8 @@ test('modal overlays expose dialog semantics and focus trapping', () => {
   assert.match(workspaceTargetDialogSource, /aria-modal="true"/)
   assert.match(workspaceTargetDialogSource, /aria-labelledby="workspace-target-dialog-title"/)
   assert.match(generatedImageSource, /useDialogFocusTrap\(!!image,\s*dialogRef\)/)
+  // Its close button must not lie over the window's own.
+  assert.match(generatedImageSource, /fixed inset-x-0 bottom-0 top-10/)
   assert.match(generatedImageSource, /useDialogEscapeDismiss\(!!image,\s*dialogRef,\s*onClose\)/)
   assert.match(generatedImageSource, /role="dialog"/)
   assert.match(generatedImageSource, /aria-modal="true"/)
@@ -80,14 +82,14 @@ test('modal overlays expose dialog semantics and focus trapping', () => {
 
 test('chat controls expose the new accessibility attributes', () => {
   const turnRunbookSource = readSource('src/renderer/components/chat/TurnRunbook.jsx')
-  const liveExecutionSource = readSource('src/renderer/components/chat/LiveExecutionStreamBlock.jsx')
   const liveExecutionHeaderSource = readSource('src/renderer/components/chat/LiveExecutionStreamHeader.jsx')
+  const canonicalStreamSource = readSource('src/renderer/components/chat/CanonicalExecutionStream.jsx')
 
   assert.match(turnRunbookSource, /aria-label=\{expanded[\s\S]*core:chat\.runbook\.aria\.collapse[\s\S]*core:chat\.runbook\.aria\.expand/s)
   assert.match(turnRunbookSource, /aria-expanded=\{expanded\}/)
   assert.match(turnRunbookSource, /aria-pressed=\{filter === chip\.id\}/)
 
-  assert.match(liveExecutionSource, /panelId=\{canExpand \? turnPanelId : undefined\}/)
+  assert.match(canonicalStreamSource, /aria-controls=\{panelId\}/)
   assert.match(liveExecutionHeaderSource, /aria-controls=\{panelId\}/)
 })
 

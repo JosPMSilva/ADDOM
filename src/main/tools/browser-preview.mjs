@@ -10,10 +10,11 @@ import {
 } from '../../common/browser-viewports.mjs'
 import { parseAndValidateHttpUrl } from '../utils/ssrf-guard.mjs'
 import { isUserBlockedSite } from './browser-tool-policy.mjs'
+import { setCacheForAddress } from './browser-local-cache.mjs'
 import { browserUserSettings } from './browser-user-settings.mjs'
 import { browserSearchUrl, isBrowserSearchText } from '../../common/browser/browser-settings.mjs'
 import { normalizeBrowserPreviewAddress } from './browser-preview-address.mjs'
-import { applyPreviewInput, releasePreviewInput } from './browser-preview-input.mjs'
+import { applyPreviewInput, finite, releasePreviewInput } from './browser-preview-input.mjs'
 import { createBrowserPreviewEditing } from './browser-preview-editing.mjs'
 import { TABS_NOT_SAVED, isErrorPage, pageAddress } from './browser-tool-tabs.mjs'
 import { userTabRecordingState } from './browser-user-tab-recording.mjs'
@@ -21,7 +22,7 @@ import { panelNativeHost } from './browser-tool-recording.mjs'
 import { pageTargetId, questionOnPage, untilPageAsks } from './browser-tool-requests.mjs'
 import { answerBrowserPreviewRequest, browserPreviewRequestsState } from './browser-preview-requests.mjs'
 import { browserFileOfUrl } from './browser-file-server.mjs'
-import { refusedLocalServer, reloadWhenServerReturns } from './browser-local-recovery.mjs'
+import { DROPPED_LOAD_RETRIES, reloadWhenServerReturns, unreachableLocalServer } from './browser-local-recovery.mjs'
 
 const FRAME_QUALITY = 70
 const FRAME_STALL_MS = 2_000
@@ -37,11 +38,6 @@ const USER_NAVIGATION_POLICY = Object.freeze({ targetClass: 'user_preview' })
 
 function sessionKey(value = '') {
   return String(value || '').trim() || 'global'
-}
-
-function finite(value, fallback = 0) {
-  const number = Number(value)
-  return Number.isFinite(number) ? number : fallback
 }
 
 /**
@@ -97,6 +93,7 @@ export function createBrowserPreviewManager({
       failed: isErrorPage(session?.page),
       recording: userTabRecordingState(session || entry.key),
       native: Boolean(panelNativeHost(session)),
+      pdf: session?.native?.showsPdf?.() === true,
       // The tab in use shows the title the pane already tracks for its page.
       tabs: session ? listTabs(session).map((tab) => {
         const icon = session.native?.favicon?.(tab.url) || null
@@ -279,9 +276,10 @@ export function createBrowserPreviewManager({
       entry.error = (block?.url === url && String(block.reason || '')) || `${reason} at ${url}`.trim()
       entry.navigationError = entry.error
       emitState(entry)
-      const server = refusedLocalServer(entry.error)
+      const server = unreachableLocalServer(entry.error)
       const failure = entry.failure = {}
-      if (server) void reloadWhenServerReturns(server, {
+      entry.droppedLoads = server?.dropped ? (entry.droppedLoads || 0) + 1 : 0
+      if (server && entry.droppedLoads <= DROPPED_LOAD_RETRIES) void reloadWhenServerReturns(server, {
         stillFailed: () => entry.binding === binding && entry.failure === failure && Boolean(entry.navigationError),
         reload: () => history({ threadId: entry.key, action: 'reload' }),
       }).catch(() => {})
@@ -292,6 +290,7 @@ export function createBrowserPreviewManager({
       if (entry.navigationError && !String(frame.url?.() || '').startsWith('chrome-error:')) {
         if (entry.error === entry.navigationError) entry.error = ''
         entry.navigationError = ''
+        entry.droppedLoads = 0
       }
       void refreshPageState(entry, binding)
     }
@@ -319,8 +318,8 @@ export function createBrowserPreviewManager({
       const info = await cdp.send('Target.getTargetInfo').catch(() => null)
       const targetId = String(info?.targetInfo?.targetId || '')
       if (entry.binding === binding) native.show(targetId)
-      // Which native page each tab is, so the tab can carry that page's icon.
-      if (!entry.faviconOff && native.onFavicon) entry.faviconOff = native.onFavicon(() => emitState(entry))
+      // A page's icon and whether it is a PDF are known only after it loaded.
+      if (!entry.pageChangeOff && native.onPageChange) entry.pageChangeOff = native.onPageChange(() => emitState(entry))
       native.setFit(entry.fit)
     }
     // Shown before the page is asked anything: one that waits for the user's answer replies only after it.
@@ -376,13 +375,15 @@ export function createBrowserPreviewManager({
   async function attach({ threadId, sender, display } = {}) {
     const key = sessionKey(threadId)
     const existing = previews.get(key)
+    const agentSized = getSession({ threadId: key })?.agentSized === true
     const entry = existing && existing.sender === sender ? existing : {
       key,
       sender,
       binding: null,
       display: { width: 0, height: 0, scale: 1 },
       // Like a browser tab, the page takes the pane's size until a fixed size is chosen.
-      fit: true,
+      fit: !agentSized,
+      agentSized,
       desired: null,
       paused: false,
       bindingPage: null,
@@ -442,7 +443,7 @@ export function createBrowserPreviewManager({
     const entry = previews.get(sessionKey(threadId))
     if (!entry) return { ok: true }
     previews.delete(entry.key)
-    entry.faviconOff?.()
+    entry.pageChangeOff?.()
     clearTimer(entry.settleTimer)
     entry.sender?.removeListener?.('destroyed', entry.destroyedHandler)
     entry.sender?.removeListener?.('render-process-gone', entry.destroyedHandler)
@@ -497,6 +498,7 @@ export function createBrowserPreviewManager({
   async function open({ threadId, url } = {}) {
     const entry = requireEntry(threadId)
     entry.error = ''
+    entry.droppedLoads = 0
     let parsed
     try {
       // Words that are not an address go to the search engine the user chose.
@@ -521,6 +523,7 @@ export function createBrowserPreviewManager({
     const session = await openSession(entry)
     markLoading(entry)
     try {
+      await setCacheForAddress(session, session.page, parsed.toString())
       await navigateAsUser(session, { ...USER_NAVIGATION_POLICY, targetUrl: parsed.toString() }, () => session.page.goto(parsed.toString(), {
         waitUntil: 'commit',
         timeout: NAVIGATION_TIMEOUT_MS,

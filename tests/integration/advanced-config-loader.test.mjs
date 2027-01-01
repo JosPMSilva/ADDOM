@@ -336,3 +336,16 @@ test('agent run time comes only from advanced.toml, never from settings.json', a
     try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
   }
 })
+
+test('settings.json cannot turn OpenAI background responses on', async () => {
+  const userDataPath = makeUserData()
+  try {
+    const stored = { providerRuntimeSettings: { openai: { enableBackgroundMode: true } } }
+    fs.writeFileSync(path.join(userDataPath, 'settings.json'), JSON.stringify(stored), 'utf8')
+    const settingsUrl = pathToFileURL(path.resolve('src/main/settings.mjs')).href
+    const settings = await import(`${settingsUrl}?background-off-${Date.now()}`)
+    assert.equal(settings.getSettings().providerRuntimeSettings.openai.enableBackgroundMode, false)
+  } finally {
+    try { fs.rmSync(userDataPath, { recursive: true, force: true }) } catch { /* best-effort test cleanup */ }
+  }
+})

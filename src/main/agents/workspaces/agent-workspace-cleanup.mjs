@@ -3,6 +3,7 @@ import path from 'node:path'
 import { performance } from 'node:perf_hooks'
 
 import { recordAgentRuntimeDiagnostic } from '../agent-runtime-diagnostics.mjs'
+import { resolveArtifactSnapshotPath } from './agent-workspace-artifacts.mjs'
 
 // A failed Apply never wrote its bytes, so the workspace stays until the artifact is discarded.
 const REVIEWABLE_ARTIFACT_STATUSES = new Set(['staged', 'conflicted', 'failed'])
@@ -116,10 +117,45 @@ export function createAgentWorkspaceCleanup({
     return rows.some((row) => REVIEWABLE_ARTIFACT_STATUSES.has(row.status))
   }
 
+  // True when Apply can write every undecided change without the project copy it was made in.
+  async function changesAreSavedApart(workspace) {
+    const rows = db.prepare(`
+      SELECT artifact_id, status, projection_json FROM agent_artifact_projections
+      WHERE json_extract(projection_json, '$.workspaceId') = ?
+    `).all(workspace.id).filter((row) => REVIEWABLE_ARTIFACT_STATUSES.has(row.status))
+    for (const row of rows) {
+      const metadata = parseJson(row.projection_json).metadata || {}
+      if (metadata.deleted === true || typeof metadata.content === 'string') continue
+      const saved = metadata.snapshot === true && resolveArtifactSnapshotPath(captureRoot, workspace.id, row.artifact_id)
+      if (!saved || !await fs.stat(saved).then((stat) => stat.isFile(), () => false)) return false
+    }
+    return true
+  }
+
+  /** A finished helper's copy of the whole project; its undecided changes are kept beside it. */
+  async function releaseProjectCopy(workspace) {
+    if (!workspace.workspaceRoot || workspace.recovery.projectCopyRemovedAt) return workspace
+    // Work that was cut short may hold more than what was captured.
+    if (workspace.status !== 'reviewable' || workspace.recovery.interruptedAt || workspace.recovery.recoveredFromStatus) return workspace
+    if (!await changesAreSavedApart(workspace)) return workspace
+    try {
+      await removeProjectCopy(workspace)
+    } catch (error) {
+      // A program may still hold a file in it; the next start tries again.
+      warn('[agent-workspace] project copy kept', error?.message || error)
+      return workspace
+    }
+    return updateStatus(workspace.id, 'reviewable', { ...workspace.recovery, projectCopyRemovedAt: now() })
+  }
+
   async function removeOwnedRoot(workspace) {
     if (captureRoot) {
       await fs.rm(resolveOwnedWorkspacePath(captureRoot, workspace.id), { recursive: true, force: true })
     }
+    await removeProjectCopy(workspace)
+  }
+
+  async function removeProjectCopy(workspace) {
     if (!workspace.workspaceRoot) return
     const target = assertStoredRootOwned(ownedRoot, workspace.workspaceRoot)
     if (workspace.mode === 'local_worktree' && typeof removeWorktree === 'function') {
@@ -134,11 +170,12 @@ export function createAgentWorkspaceCleanup({
     const workspace = get(workspaceId)
     if (!workspace) throw new TypeError(`Agent workspace ${workspaceId} was not found`)
     if (hasReviewableArtifacts(workspace.id)) {
-      const retained = updateStatus(workspace.id, 'reviewable', {
+      const marked = updateStatus(workspace.id, 'reviewable', {
         ...workspace.recovery,
         retainedReason: 'reviewable_artifacts',
         retainedAt: now(),
       })
+      const retained = workspace.status === 'interrupted' ? marked : await releaseProjectCopy(marked)
       recordAgentRuntimeDiagnostic(diagnostics, {
         kind: 'workspace_cleanup',
         runId: workspace.runId,
@@ -169,6 +206,17 @@ export function createAgentWorkspaceCleanup({
       attributes: { workspace_mode: workspace.mode },
     }, warn)
     return { cleaned: true, workspace: cleaned }
+  }
+
+  /** Copies left by an earlier run, or that something still used when their helper finished. */
+  async function releaseProjectCopies() {
+    const rows = db.prepare(`
+      SELECT * FROM agent_workspaces
+      WHERE status = 'reviewable' AND workspace_root IS NOT NULL
+        AND json_extract(recovery_json, '$.projectCopyRemovedAt') IS NULL
+      ORDER BY created_at ASC, id ASC
+    `).all().map(normalizeRecord)
+    for (const workspace of rows) await releaseProjectCopy(workspace)
   }
 
   async function recoverInterrupted() {
@@ -208,5 +256,6 @@ export function createAgentWorkspaceCleanup({
     cleanupWorkspace,
     get,
     recoverInterrupted,
+    releaseProjectCopies,
   })
 }

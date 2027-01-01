@@ -235,25 +235,6 @@
   line-height: 1.35;
 }
 
-.chart-placeholder {
-  display: flex;
-  width: 100%;
-  margin: 14px 0;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid color-mix(in srgb, var(--color-surface-border) 50%, transparent);
-  border-radius: 6px;
-  background: var(--color-surface-raised);
-  color: var(--color-text-subtle);
-  font-size: var(--chat-code-label-size);
-}
-
-.chart-placeholder-in-card {
-  margin: 0;
-  border: 0;
-  background: transparent;
-}
-
 .chart-table-wrap {
   max-width: 100%;
   overflow-x: auto;

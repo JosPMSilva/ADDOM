@@ -311,7 +311,7 @@ test('text-only attachment selection rejects binary text with localized display-
 
 test('a chosen file keeps its place in the sentence', () => {
   const pick = (text, caret) => insertComposerReference(text, resolveComposerReferenceQuery(text, caret), 'src/app.ts')
-  assert.deepEqual(pick('It is dark. @ap works it out', 15), { text: 'It is dark. src/app.ts works it out', caret: 22 })
+  assert.deepEqual(pick('It is dark. @ap works it out', 15), { text: 'It is dark. src/app.ts works it out', caret: 23 })
   assert.deepEqual(pick('Look at @ap', 11), { text: 'Look at src/app.ts ', caret: 19 })
   assert.equal(pick('Look at @ap, then stop', 11).text, 'Look at src/app.ts, then stop')
 })

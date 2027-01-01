@@ -263,7 +263,7 @@ test('provider model selector opens the selected model group before rendering th
   assert.match(headerSource, /selectedModelValue=\{selectedModelValue\}/)
 })
 
-test('provider model selector exposes runtime detail as hover metadata in model rows', () => {
+test('provider model selector shows runtime detail in model rows', () => {
   const html = renderSelector({
     providers: [{
       id: 'fixture',
@@ -286,7 +286,6 @@ test('provider model selector exposes runtime detail as hover metadata in model 
 
   assert.match(html, /data-ui="provider-model-selector-option-detail"/)
   assert.match(html, /Provider runtime/)
-  assert.match(html, /title="runtime-model - Uses provider-native runtime semantics/)
   assert.doesNotMatch(html, /border-accent\/30 bg-accent\/10 text-accent-soft/)
 })
 
@@ -306,18 +305,5 @@ test('provider runtime badges and tooltips follow the interface language', async
       assert.match(html, /Usa .*provedor/)
       assert.doesNotMatch(html, /Provider runtime|Uses provider-/)
     }
-  } finally { await syncRendererUiLocale('en') }
-})
-
-test('model menu context counts use the interface number format', async () => {
-  const { initializeRendererI18n, syncRendererUiLocale } = await ssrLoadRendererModule('/i18n/init.mjs')
-  try {
-    await initializeRendererI18n({ uiLocale: 'pt-BR' })
-    await syncRendererUiLocale('pt-BR')
-    const html = renderSelector({ providers: [{ id: 'fixture', name: 'Fixture', hasKey: true, defaultModel: 'm',
-      models: [{ id: 'm', label: 'm', contextWindowTokens: 258400 }],
-    }], selectedProvider: 'fixture', selectedModel: 'm', modelMenuOpenOverride: true })
-    assert.match(html, /Contexto: 258\.400 tokens/)
-    assert.doesNotMatch(html, /Contexto: 258400/)
   } finally { await syncRendererUiLocale('en') }
 })

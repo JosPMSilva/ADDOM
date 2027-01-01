@@ -98,3 +98,13 @@ export function planActionSettled(planAction = null, { projectFolder = '', threa
   }
   return false
 }
+
+const PLAN_CARD_TOOLS = new Set(['plan_direction_update', 'plan_direction_finalize', 'plan_document_write'])
+
+// A turn whose last step put up the plan's card (its questions, its direction or the plan itself) has
+// answered there, so ending without words after it is no missing answer.
+export function planCardEndsTurn(turnToolResults = []) {
+  const last = Array.isArray(turnToolResults) ? turnToolResults.at(-1) : null
+  return PLAN_CARD_TOOLS.has(String(last?.toolName || '').trim().toLowerCase())
+    && last.isError !== true && String(last.decision || '').trim().toLowerCase() === 'approved'
+}

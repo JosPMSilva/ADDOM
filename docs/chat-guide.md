@@ -36,18 +36,29 @@ OpenRouter models are grouped by vendor and show the listed price per 1M tokens.
 
 ## Write A Message
 
-- `Enter` sends and `Shift+Enter` adds a line. In an empty box, the up arrow recalls your latest message.
+- `Enter` sends and `Shift+Enter` adds a line. In a numbered, bulleted or `[ ]` list it starts the next item and
+  renumbers the ones below; on an empty item it ends the list.
+- In an empty box, the up and down arrows go through the messages you sent in this chat. `Ctrl/Cmd+R` searches them.
+- `Ctrl/Cmd+S` sets your draft aside, so you can send something else first. In an empty box it puts the draft back.
 - **+** adds files or images; you can also paste or drop them. See the
   [Attachments Guide](./attachments-guide.md).
-- `@` finds project files and agent roles. A chosen file is attached, and its path stays in your
-  message. ADDOM asks first for environment files, hidden paths and names that look like keys, because the
+- `@` finds project files, agent roles, other chats and symbols. A chosen file is attached, and its path stays in
+  your message. Type lines after the path, as in `@src/app.js:10-40`, to attach only those. A function, class or type
+  is found by the first three letters of its name or more, and attaches its own lines. A chat from the same project
+  attaches what you and the assistant wrote in it, the newest first to fit. ADDOM asks first for environment files, hidden paths and names that look like keys, because the
   whole file is sent to the provider.
+- To quote a reply, select part of it and choose **Quote**. Write a note if you like and press `Enter`; `Esc` drops the
+  quote. Quotes wait in the message box, where you can open, change or remove each one, and go with your next message.
+  In an agent's chat they go to that agent.
 - `/` opens commands:
   - `/compact` summarizes earlier conversation now.
   - `/auto-compact` sets when that happens on its own.
   - `/agent` and `/agents` hand work to saved roles.
   - `/pipeline`, `/council` and `/review` run those workflows in your turn.
   - `/shortcuts` lists keyboard shortcuts.
+- `/` also lists your skills (`SKILL.md` folders in the project's `.agents/skills` or `.claude/skills`, in
+  `.agents/skills` in your home folder, or installed ones), anywhere in a message. The model reads a skill you name
+  before it starts. Skills marked `disable-model-invocation: true` stay out of its sight until you name them.
 
 ## Write While A Turn Runs
 
@@ -76,11 +87,15 @@ them, and files already changed are kept. At a plan limit, **Switch account** op
 Ask for a mockup of a component, feature or page before it is built, such as "show me two ways this
 menu could look".
 
-- A small one runs in the reply: its buttons, inputs and scripts work. **Code** shows its HTML.
-- The globe opens it in [ADDOM's browser](./browser-guide.md), beside the chat. A whole page or a
-  redesign only shows a card in the reply and opens there.
-- In the reply a mockup runs apart from the app and cannot reach your files or the network. One that
-  stops responding is closed, and you can run it again.
+- It runs in the reply: its buttons, inputs and scripts work. **Code** shows its HTML.
+- A whole page is shrunk to fit the chat, and a tall mockup starts folded.
+- The globe opens it in [ADDOM's browser](./browser-guide.md), beside the chat. Only you can press it.
+- It can show your project's own images and fonts. When it needs a picture the project does not have, the
+  agent can download one into the project; whether that asks you first follows the chat's access mode.
+- With an OpenAI API key saved, the agent can also generate a picture for it, whichever provider the chat
+  uses. OpenAI bills it to that key. In **Ask** you see the request first; the other modes do not ask.
+- A mockup runs apart from the app. It cannot open your files or reach the network: ADDOM puts the images
+  it names into it. One that stops responding is closed, and you can run it again.
 
 ## Review Changes
 
@@ -148,4 +163,5 @@ See [Troubleshooting](./troubleshooting.md) for more.
 
 - [Plans Guide](./plans-guide.md)
 - [Agents Guide](./agents-guide.md)
+- [Automations Guide](./automations-guide.md)
 - [Command Palette and Shortcuts](./command-palette-and-shortcuts.md)

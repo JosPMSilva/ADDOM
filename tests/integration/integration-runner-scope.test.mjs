@@ -15,6 +15,13 @@ test('focused patterns and flag values cannot open archived probe discovery', ()
   assert.throws(() => resolveIntegrationTestArgs([...args, 'dev-docs']), /outside.*integration/i)
 })
 
+test('an option after the test files is refused, since Node would ignore it', () => {
+  for (const option of ['--test-shard=1/4', '--test-concurrency=2']) {
+    assert.throws(() => resolveIntegrationTestArgs(['tests/integration/*.test.mjs', option]), /before the test files/)
+    assert.deepEqual(resolveIntegrationTestArgs([option, 'tests/integration/*.test.mjs']), [option, 'tests/integration/*.test.mjs'])
+  }
+})
+
 test('worker environments bound auxiliary V8 threads and preserve explicit caller options', () => {
   assert.equal(typeof runner.buildIntegrationTestEnvironment, 'function')
   const inherited = { NODE_OPTIONS: '--stack-trace-limit=50', CUSTOM_SETTING: 'kept' }

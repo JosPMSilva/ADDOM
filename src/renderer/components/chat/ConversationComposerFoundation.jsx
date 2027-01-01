@@ -1,6 +1,8 @@
 import React from 'react'
 
-const INPUT_SURFACE_CLASS = 'overflow-visible rounded-2xl border border-surface-border bg-surface-panel-alt/85 backdrop-blur-sm transition-colors focus-within:border-accent/50'
+// The fill alone draws the field and the caret shows its focus. The clear border keeps the layout and
+// becomes a real edge in high-contrast mode.
+const INPUT_SURFACE_CLASS = 'overflow-visible rounded-2xl border border-transparent bg-surface-panel-alt/85 backdrop-blur-sm'
 // 28 px inside a 2 px margin: the button keeps the 32 px slot, so its centre does not move.
 const ACTION_BUTTON_CLASS = 'm-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-35'
 

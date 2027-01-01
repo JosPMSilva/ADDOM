@@ -27,7 +27,8 @@ const SINGLE_LINE_MAX_PX = 30
  * the text stays with the control through aria-describedby (or aria-label, when the title was
  * its only name) and the title goes back when the control is left. The pointer can rest on
  * the bubble without closing it while clicks pass through to what lies under it, and Escape
- * closes it (WCAG 2.2 SC 1.4.13).
+ * closes it (WCAG 2.2 SC 1.4.13). It shows at most four lines: a tooltip is a hint, and long text
+ * such as a whole script belongs in the view its control opens.
  *
  * A control with `data-tooltip-copy` also gets a copy button in its bubble, for text worth
  * pasting elsewhere (a file's full path); `data-tooltip-copy-label` names the button. Only that
@@ -237,7 +238,7 @@ export default function AppTooltipLayer() {
     >
       {tip.copy ? (
         <>
-          <span className="min-w-0 flex-1">{tip.text}</span>
+          <span className="min-w-0 flex-1"><span className="line-clamp-4" data-ui="app-tooltip-text">{tip.text}</span></span>
           {/* Pointer only: focus never moves into a bubble, and the control has its own way to copy. */}
           <button
             type="button"
@@ -254,7 +255,7 @@ export default function AppTooltipLayer() {
             </span>
           </button>
         </>
-      ) : tip.text}
+      ) : <span className="line-clamp-4" data-ui="app-tooltip-text">{tip.text}</span>}
     </div>,
     document.body,
   )

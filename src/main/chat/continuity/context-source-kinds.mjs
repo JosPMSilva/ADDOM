@@ -29,6 +29,8 @@ declare('command_result', 'model')
 declare('project_context_update', 'model')
 // Mid-turn delivery marker so cross-turn replay puts background notices back where the model read them.
 declare('background_job_notice_delivered', 'operational')
+// Which helper results a model has read, so a restart offers only the others again.
+declare('background_helper_results_read', 'operational')
 declare('openai_continuity_status turn_context_snapshot context_compaction_failed chat_usage runtime_diagnostics approval_countdown approval_timeout provider_tool_status turn_started turn_completed turn_phase turn_cancelled turn_interrupted', 'operational')
 declare('execution_reasoning_chunk reasoning_done tool_executing chat_cost_estimate chat_cancelled', 'mirror')
 declare('approval_decision file_change browser_action plan_created plan_updated plan_completed plan_cancelled plan_rejected', 'model')

@@ -1,3 +1,4 @@
+import { startsWithSlashCommand } from './slash-command-registry.mjs'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import useTurnMessageQueueStore from '../../store/useTurnMessageQueueStore.js'
 import useChatStore from '../../store/useChatStore.js'
@@ -26,7 +27,7 @@ export function isTurnMessageCandidate(content = '', { attachmentCount = 0 } = {
   const text = String(content || '').trim()
   const hasAttachments = Number(attachmentCount) > 0
   if (!text && !hasAttachments) return false
-  if (text.startsWith('/')) return false
+  if (startsWithSlashCommand(text)) return false
   return !isDirectAgentCommandText(text)
 }
 
@@ -224,8 +225,7 @@ export function useTurnMessageComposer({
 
   const queueActions = useMemo(() => {
     const toComposer = (text, attachments = []) => {
-      const draft = String(composerDraftTextRef?.current || '').trim()
-      if (text) setComposerFromMarkdownText(draft ? `${draft}\n\n${text}` : text)
+      if (text) setComposerFromMarkdownText(text, { append: true })
       const normalizedAttachments = normalizeTurnMessageAttachments(attachments)
       if (normalizedAttachments.length > 0) {
         setAttachedImages((prev) => {
@@ -271,7 +271,7 @@ export function useTurnMessageComposer({
         startQueuedTurn(entry)
       },
     }
-  }, [activeThreadId, composerDraftTextRef, deliverToTurn, isStreaming, noticeTooLongForTurn, pushNotice, setAttachedImages, setComposerFromMarkdownText, startQueuedTurn, supportsTurnMessages, t])
+  }, [activeThreadId, deliverToTurn, isStreaming, noticeTooLongForTurn, pushNotice, setAttachedImages, setComposerFromMarkdownText, startQueuedTurn, supportsTurnMessages, t])
 
   const turnMessageQueue = useMemo(() => ({
     queued: thread.queued,

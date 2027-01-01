@@ -1,6 +1,7 @@
 export const loadEditorPanel = () => import('./components/EditorPanel.jsx')
 export const loadSourceControlPanel = () => import('./components/SourceControlPanel.jsx')
 export const loadArtifactsPanel = () => import('./components/ArtifactsPanel.jsx')
+export const loadAutomationsPanel = () => import('./components/AutomationsPanel.jsx')
 export const loadMemoryPanel = () => import('./components/MemoryPanel.jsx')
 export const loadSettingsPanel = () => import('./components/SettingsPanel.jsx')
 
@@ -33,6 +34,7 @@ export function getPanelLabels(t) {
     editor: t('core:app.panelLabels.editor', { defaultValue: 'Editor panel' }),
     git: t('core:app.panelLabels.sourceControl', { defaultValue: 'Git details' }),
     artifacts: t('core:app.panelLabels.artifacts', { defaultValue: 'Artifacts panel' }),
+    automations: t('core:automations.title'),
     memory: t('core:app.panelLabels.memory', { defaultValue: 'Memory panel' }),
     settings: t('core:app.panelLabels.settings', { defaultValue: 'Settings panel' }),
     projectEntry: t('core:app.panelLabels.projectEntry', { defaultValue: 'Project entry' }),

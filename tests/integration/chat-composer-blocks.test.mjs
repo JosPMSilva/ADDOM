@@ -181,3 +181,9 @@ test('Tab queues a follow-up made only of pasted chips or attachments while a tu
   const actions = fs.readFileSync(new URL('../../src/renderer/components/chat/use-chat-panel-composer-actions.mjs', import.meta.url), 'utf8')
   assert.match(actions, /e\.key === 'Tab'[\s\S]{0,160}isStreaming\s*&& \(String\(composerDraftTextRef\?\.current \|\| ''\)\.trim\(\) \|\| composerBlocksRef\?\.current\?\.length \|\| attachedImagesRef\?\.current\?\.length\)\) \{\s*e\.preventDefault\(\)\s*void send\(\{ queue: true \}\)/)
 })
+
+test('a command typed where commands do not run is recognised by its first word', async () => {
+  const { startsWithSlashCommand } = await import('../../src/renderer/components/chat/slash-command-registry.mjs')
+  for (const text of ['/compact', ' /Compact ', '/review the auth module']) assert.equal(startsWithSlashCommand(text), true, text)
+  for (const text of ['', 'compact this', '/src/tide.js is wrong', '/compaction']) assert.equal(startsWithSlashCommand(text), false, text)
+})

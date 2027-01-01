@@ -40,6 +40,11 @@ test('a script that reloads or leaves the page reports the navigation instead of
   await page.waitForLoadState()
   assert.equal(await page.title(), 'Next page')
 
+  // Changing only the address keeps the page, so the value stands alone and an error stays an error.
+  assert.equal(await handlers.execute_js('', { code: "history.pushState({}, '', '/next#here'); document.title" }, await approve()), 'Next page')
+  const pushed = await approve()
+  await assert.rejects(() => handlers.execute_js('', { code: "location.hash = 'there'; throw new Error('after the hash')" }, pushed), /after the hash/)
+
   // Ordinary script errors still fail, without a navigation note.
   const failingOptions = await approve()
   await assert.rejects(() => handlers.execute_js('', { code: 'throw new Error("boom")' }, failingOptions), (error) => {

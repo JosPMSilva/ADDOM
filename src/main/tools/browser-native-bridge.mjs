@@ -163,6 +163,8 @@ export function createNativeCdpBridge({
         }
         children.set(params.sessionId, { target, info: params.targetInfo, parentSession: childSession || target.sessionId })
       }
+      // The user's element picker shares this debugger; the driver has no use for its events.
+      if (method.startsWith('Overlay.')) return
       if (undriven.has(childSession)) return
       if (method === 'Target.detachedFromTarget' && undriven.delete(params?.sessionId)) return
       if (method === 'Target.detachedFromTarget' && params?.sessionId) children.delete(params.sessionId)

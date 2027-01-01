@@ -331,10 +331,6 @@ function ChatComposerControlRail({
   }, [effortOptionsByProvider])
 
   const reasoningEffortLabel = formatEffortLabel(effectiveEffort, t)
-  const reasoningEffortButtonTitle = t('core:chat.controlRail.reasoningEffort.buttonTitle', {
-    defaultValue: `Reasoning effort: ${reasoningEffortLabel}. Controls how much reasoning the model applies.`,
-    value: reasoningEffortLabel,
-  })
   const reasoningEffortButtonAriaLabel = t('core:chat.controlRail.reasoningEffort.buttonAriaLabel', {
     defaultValue: `Reasoning effort: ${reasoningEffortLabel}`,
     value: reasoningEffortLabel,
@@ -395,7 +391,6 @@ function ChatComposerControlRail({
       onProviderChange={onProviderChange}
       providers={providers}
       reasoningEffortButtonAriaLabel={reasoningEffortButtonAriaLabel}
-      reasoningEffortButtonTitle={reasoningEffortButtonTitle}
       reasoningEffortLabel={reasoningEffortLabel}
       reasoningEffortOptionsAriaLabel={reasoningEffortOptionsAriaLabel}
       refreshing={refreshing}

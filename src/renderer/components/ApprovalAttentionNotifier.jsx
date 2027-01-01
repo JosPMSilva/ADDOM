@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useToolStore from '../store/useToolStore.js'
 import useAppStore from '../store/useAppStore.js'
+import useAutomationsStore, { automationRunThreads } from '../store/useAutomationsStore.js'
 import useWorkspaceStore from '../store/useWorkspaceStore.js'
 import { useRendererTranslation } from '../i18n/use-renderer-translation.mjs'
 import {
@@ -26,7 +27,9 @@ export default function ApprovalAttentionNotifier() {
   const pendingByThreadId = useToolStore((s) => s.pendingByThreadId)
   const activeThreadId = useAppStore((s) => s.activeThreadId)
   const activePanel = useAppStore((s) => s.activePanel)
-  const threads = useWorkspaceStore((s) => s.threads)
+  const listedThreads = useWorkspaceStore((s) => s.threads)
+  const automations = useAutomationsStore((s) => s.automations)
+  const threads = useMemo(() => [...listedThreads, ...automationRunThreads(automations)], [listedThreads, automations])
   const seenIdsRef = useRef(new Set())
   const visibleIdsRef = useRef([])
   const notifiedRef = useRef(new Map())

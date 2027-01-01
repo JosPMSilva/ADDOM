@@ -24,7 +24,7 @@ test('reloaded Plan action shows its own marker before its 45-second status card
   }))
   const replyAt = html.indexOf('Previous final answer')
   const markerAt = html.indexOf('Create implementation plan')
-  const durationAt = html.indexOf('>45s<')
+  const durationAt = html.indexOf('>Worked for 45s<')
   assert.ok(replyAt >= 0 && markerAt > replyAt && durationAt > markerAt, html)
   assert.equal((html.match(/data-ui="chat-user-action"/g) || []).length, 1)
 })

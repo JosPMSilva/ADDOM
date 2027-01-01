@@ -94,7 +94,7 @@ test('long failed turns render the prompt, partial answer, localized reason, ret
     assert.match(markup, /fixture dashboard is built; tests remain/)
     assert.match(markup, /limit of 200 tool rounds/)
     assert.match(markup, /interrupted-turn-continue/)
-    assert.match(markup, /aria-label="Retry"/)
+    assert.match(markup, /(?:aria-label="Retry"|>Retry<)/)
   }
 })
 

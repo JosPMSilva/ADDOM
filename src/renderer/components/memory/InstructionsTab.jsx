@@ -198,29 +198,36 @@ function LastChange({ file, t, when }) {
 }
 
 function TextEditor({ value, onChange, onSave, label, readOnly, autoFocus = false }) {
-  const lines = Math.max(1, value.split('\n').length)
   return (
-    <div className="mx-4 flex min-h-0 flex-1 items-start overflow-auto rounded-lg border border-surface-border bg-surface-raised font-mono">
-      <div aria-hidden="true" className="min-w-10 select-none whitespace-pre border-r border-divider px-2.5 py-3 text-right text-[12px] leading-5 text-text-muted">
-        {Array.from({ length: lines }, (_, i) => i + 1).join('\n')}
+    <div className="mx-4 min-h-0 flex-1 overflow-y-auto rounded-lg border border-surface-border bg-surface-raised font-mono text-[12.5px] leading-5">
+      <div className="relative min-h-full">
+        {/* The same text, unseen, gives each line its height, so a wrapped line keeps its one number. */}
+        <div aria-hidden="true" className="absolute inset-y-0 left-0 w-12 border-r border-divider" />
+        <div aria-hidden="true" className="pointer-events-none select-none py-3">
+          {value.split('\n').map((line, index) => (
+            <div key={index} className="flex">
+              <span className="w-12 shrink-0 pr-2.5 text-right text-[12px] text-text-muted">{index + 1}</span>
+              <span className="invisible min-w-0 flex-1 whitespace-pre-wrap px-3.5 [overflow-wrap:anywhere]">{line || ' '}</span>
+            </div>
+          ))}
+        </div>
+        <textarea
+          data-ui="instruction-editor"
+          aria-label={label}
+          spellCheck={false}
+          autoFocus={autoFocus}
+          aria-keyshortcuts="Control+S Meta+S"
+          onKeyDown={(event) => {
+            if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 's') return
+            event.preventDefault()
+            onSave()
+          }}
+          value={value}
+          readOnly={readOnly}
+          onChange={(event) => onChange(event.target.value)}
+          className="absolute inset-y-0 left-12 right-0 block h-full w-[calc(100%-3rem)] resize-none overflow-hidden whitespace-pre-wrap bg-transparent px-3.5 py-3 text-text-primary outline-none [overflow-wrap:anywhere]"
+        />
       </div>
-      <textarea
-        data-ui="instruction-editor"
-        aria-label={label}
-        spellCheck={false}
-        wrap="off"
-        autoFocus={autoFocus}
-        aria-keyshortcuts="Control+S Meta+S"
-        onKeyDown={(event) => {
-          if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 's') return
-          event.preventDefault()
-          onSave()
-        }}
-        value={value}
-        readOnly={readOnly}
-        onChange={(event) => onChange(event.target.value)}
-        className="min-h-full flex-1 resize-none overflow-hidden bg-transparent px-3.5 py-3 text-[12.5px] leading-5 text-text-primary outline-none [field-sizing:content]"
-      />
     </div>
   )
 }

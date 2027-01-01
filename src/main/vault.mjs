@@ -316,6 +316,11 @@ export function getKey(providerId) {
   return readPlain(String(providerId || '').trim())
 }
 
+/** A stored key that Windows or macOS will not open right now, which is not the same as having none. */
+export function keyIsLocked(providerId) {
+  return Boolean(readVaultFile()[providerId]) && readPlain(providerId) === null
+}
+
 export function deleteKey(providerId) {
   const pid = String(providerId || '').trim()
   if (!pid) return Promise.resolve()

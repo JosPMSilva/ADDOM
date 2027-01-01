@@ -1,14 +1,13 @@
 import { memo, useId, useState } from 'react'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
 import AssistantRichContent from './AssistantRichContent.jsx'
-import ExecutionStatusMark, { ExecutionRowCaret } from './ExecutionStatusMark.jsx'
+import { ExecutionRowCaret } from './ExecutionStatusMark.jsx'
 import { buildCompactionNotice } from './compaction-notice-model.mjs'
 
 const ROW = 'group flex min-h-7 w-full items-center rounded-sm px-2 py-0.5 text-left outline-none transition-colors hover:bg-surface-panel/35'
-const COMPACTION_ICON = 'arrows-in-line-vertical'
 
 // A compaction as an ordinary stream row: "Context compacted", one tone up from the step rows and
-// semibold, with its own mark. Opened, it says how many steps the summary replaced and the token
+// semibold. Opened, it says how many steps the summary replaced and the token
 // change, then the summary in a capped box.
 function CompactionNotice({ activity = null, className = '' }) {
   const { t, locale } = useRendererTranslation(['core'])
@@ -19,12 +18,9 @@ function CompactionNotice({ activity = null, className = '' }) {
   const facts = [notice.detail, notice.tokens].filter(Boolean)
   const expandable = facts.length > 0 || Boolean(notice.summary)
   const label = (
-    <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+    <span className="flex min-w-0 flex-1 items-center gap-1.5">
       <span className="chat-typo-exec-row-label min-w-0 truncate font-semibold text-text-secondary">{notice.title}</span>
-      <span className="flex shrink-0 items-center gap-1">
-        {expandable ? <ExecutionRowCaret open={open} className="text-text-tertiary opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" /> : null}
-        <ExecutionStatusMark icon={COMPACTION_ICON} aria-hidden="true" />
-      </span>
+      {expandable ? <ExecutionRowCaret open={open} /> : null}
     </span>
   )
   return (
@@ -76,10 +72,7 @@ export function CompactionFailedRow() {
   const { t } = useRendererTranslation(['core'])
   return (
     <div className="flex min-h-7 w-full items-center px-2 py-0.5" data-ui="compaction-notice" data-compaction-kind="failed">
-      <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-        <span className="chat-typo-exec-row-label min-w-0 truncate font-semibold text-text-secondary">{t('core:executionStream.compaction.failedTitle')}</span>
-        <ExecutionStatusMark mark="×" role="img" aria-label={t('core:executionStream.status.failed')} />
-      </span>
+      <span className="chat-typo-exec-row-label min-w-0 truncate font-semibold text-text-secondary">{t('core:executionStream.compaction.failedTitle')}</span>
     </div>
   )
 }

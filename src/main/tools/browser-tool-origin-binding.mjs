@@ -1,4 +1,4 @@
-import { browserElementLookupError, describeBrowserApprovalElement } from './browser-element-approval.mjs'
+import { browserElementLookupError, describeBrowserApprovalElement, explainElementLookup } from './browser-element-approval.mjs'
 export { describeBrowserApprovalElement } from './browser-element-approval.mjs'
 
 // Chromium's error document (after a blocked or failed load) holds no site content. The session
@@ -116,7 +116,7 @@ export async function withApprovedBrowserElement(page, approval, action, selecto
     // replacement document after navigation; subsequent clicks/fills also use this exact handle.
     const element = await (action === 'wait_for' ? waitUntilShown(root, selector, timeoutMs) : root.waitForSelector(selector, {
       state: action === 'read_text' ? 'attached' : 'visible', timeout: timeoutMs,
-    })).catch(error => { throw browserElementLookupError(error, selector, timeoutMs) })
+    })).catch(async (error) => { throw await explainElementLookup(error, root, selector, timeoutMs) })
     if (!element) throw browserElementLookupError({ code: 'browser_element_not_found' }, selector, timeoutMs)
     try {
       await element.evaluate((node, targetOrigin) => {

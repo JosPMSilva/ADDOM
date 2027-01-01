@@ -396,7 +396,7 @@ test('assistant message bubble uses full timeline width while user bubble stays 
       onPlanRequest: () => {},
     }),
   )
-  assert.match(userHtml, /max-w-\[58%\]/)
+  assert.match(userHtml, /max-w-\[max\(58%,min\(100%,22rem\)\)\]/)
 })
 
 test('streaming assistant open fenced code renders as a code block before the fence closes', () => {

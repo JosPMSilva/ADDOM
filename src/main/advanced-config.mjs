@@ -63,8 +63,6 @@ export const DEFAULT_ADVANCED_CONFIG_TOML = `# ADDOM advanced settings
 # tool_result_budget_chars_override = 0
 # Check the prompt size before sending and keep it under the model's input limit.
 # prompt_preflight_hard_guard_enabled = true
-# Run requests in OpenAI background mode on models that support it (uses the stream transport).
-# enable_background_mode = false
 # How much page text hosted web search adds: "low", "medium" or "high".
 # web_search_context_size = "medium"
 # Send your time zone with hosted web searches for local results.

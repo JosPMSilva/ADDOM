@@ -24,13 +24,13 @@ export default function useChatMessageActions({
   pushNotice,
 }) {
   const handleEditMessage = useCallback(
-    async (message, { recall = false } = {}) => {
+    async (message) => {
       if (isStreaming || message?.role !== 'user') return false
       const pending =
         String(composerDraftTextRef?.current || '').length > 0 ||
         composerBlocksRef?.current?.length > 0 ||
         attachedImagesRef?.current?.length > 0
-      if (pending && !recall) {
+      if (pending) {
         const confirmed = await requestAppConfirm({
           title: t('core:messageActions.replaceTitle'),
           message: t('core:messageActions.replaceDescription'),
@@ -39,7 +39,7 @@ export default function useChatMessageActions({
         })
         if (!confirmed || useChatStore.getState().activeThreadId !== activeThreadId) return false
       }
-      if (!recall || !attachedImagesRef?.current?.length) setAttachedImages(restoreMessageAttachments(message))
+      setAttachedImages(restoreMessageAttachments(message))
       setComposerFromMarkdownText(getMessageSourceText(message), { focusComposer: true, roleTargets: message.composerRoleTargets || [] })
       return true
     },

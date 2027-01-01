@@ -635,7 +635,9 @@
         "askBeforeDelegating": "Chiedi prima di delegare",
         "askBeforeDelegatingDescription": "L'assistente ti chiede conferma prima di avviare agenti.",
         "addOverrideShort": "Aggiungi…",
-        "providerOverrideDescription": "Agenti contemporanei per questo provider."
+        "providerOverrideDescription": "Agenti contemporanei per questo provider.",
+        "setAutomations": "Gli agenti possono impostare automazioni",
+        "setAutomationsDescription": "Quando chiedi qualcosa per dopo o in modo ripetuto, gli agenti possono proporre un’automazione, e tu confermi ciascuna. Disattivando questa opzione, quelle impostate da loro vengono sospese."
       },
       "backToAgents": "Torna agli agenti",
       "backToRoles": "Torna ai ruoli"

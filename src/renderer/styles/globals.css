@@ -3,6 +3,7 @@
 @import "./chat-typography-map.css";
 @import "./globals-foundation.css";
 @import "./globals-runtime.css";
+@import "./globals-motion.css";
 @import "./changes-diff.css";
 @import "./settings-range.css";
 @import "./settings-select.css";

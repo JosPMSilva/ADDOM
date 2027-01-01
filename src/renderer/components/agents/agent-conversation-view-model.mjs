@@ -8,6 +8,8 @@ import {
 } from '../../../common/api-clients/model-registry.mjs'
 
 const TERMINAL_TURN_STATUSES = new Set(['completed', 'failed', 'cancelled'])
+// Text the agent wrote before one of these is a progress note; the text after the last one is its answer.
+const NOTE_BOUNDARY_KINDS = new Set(['agent_tool_started', 'agent_user_turn_message'])
 const ROUTE_PROVIDER_ALIASES = Object.freeze({
   'openai-account': 'openai',
 })
@@ -80,20 +82,19 @@ export function resolveAgentConversationRoutePresentation({ node = null, provide
 }
 
 const FILE_SCOPE_DEFAULTS = Object.freeze({
-  read_only: ['Reads files only', 'This agent can read project files but not change them.'],
-  staged_changes: ['Can propose file changes', 'File changes this agent makes are kept as proposals; nothing is written to your project directly.'],
+  read_only: 'Reads files only',
+  staged_changes: 'Can propose file changes',
 })
 
 // What this agent was given for files, as recorded when it started. Older agents and the root
 // thread have no such record, so nothing is shown rather than a guess from the task or role.
 function resolveAgentFileScopePresentation(node = null, t = interpolateDefault) {
   const fileScope = String(node?.fileScope || '')
-  const defaults = FILE_SCOPE_DEFAULTS[fileScope]
-  if (!defaults) return {}
+  const defaultValue = FILE_SCOPE_DEFAULTS[fileScope]
+  if (!defaultValue) return {}
   return {
     fileScope,
-    fileScopeLabel: t(`core:agentConversation.fileScope.${fileScope}.label`, { defaultValue: defaults[0] }),
-    fileScopeDescription: t(`core:agentConversation.fileScope.${fileScope}.description`, { defaultValue: defaults[1] }),
+    fileScopeLabel: t(`core:agentConversation.fileScope.${fileScope}.label`, { defaultValue }),
   }
 }
 
@@ -212,6 +213,7 @@ export function buildAgentConversationTurnGroups({
   const messagesByTurn = new Map()
   const executionByTurn = new Map()
   const assistantDeltasByTurn = new Map()
+  const lastBoundaryByTurn = new Map()
   for (const message of timeline) {
     const turnId = String(message?.streamMeta?.turnId || '')
     if (!messagesByTurn.has(turnId)) messagesByTurn.set(turnId, [])
@@ -224,6 +226,9 @@ export function buildAgentConversationTurnGroups({
       if (!assistantDeltasByTurn.has(turnId)) assistantDeltasByTurn.set(turnId, [])
       assistantDeltasByTurn.get(turnId).push(item)
       continue
+    }
+    if (NOTE_BOUNDARY_KINDS.has(String(item?.kind || ''))) {
+      lastBoundaryByTurn.set(turnId, Math.max(lastBoundaryByTurn.get(turnId) || 0, Number(item?.transcriptSequence || 0)))
     }
     if (!executionByTurn.has(turnId)) executionByTurn.set(turnId, [])
     executionByTurn.get(turnId).push(item)
@@ -246,17 +251,23 @@ export function buildAgentConversationTurnGroups({
       const turnId = String(turn?.id || '')
       const turnMessages = messagesByTurn.get(turnId) || []
       const hasFinal = turnMessages.some((message) => message.kind === 'final')
-      const draftContent = (assistantDeltasByTurn.get(turnId) || [])
+      const settled = TERMINAL_TURN_STATUSES.has(String(turn?.status || ''))
+      const deltas = (assistantDeltasByTurn.get(turnId) || [])
         .slice()
         .sort((left, right) => Number(left?.transcriptSequence || 0) - Number(right?.transcriptSequence || 0))
-        .map((item) => String(item?.content || ''))
-        .join('')
-      const draft = !hasFinal && draftContent
+      const isNote = (item) => Number(item?.transcriptSequence || 0) < (lastBoundaryByTurn.get(turnId) || 0)
+      // While the turn runs, all its text stays in the stream, in order with the steps.
+      const streamed = deltas.filter((item) => isNote(item) || (!settled && !hasFinal))
+        .map((item) => ({ ...item, kind: 'agent_commentary_delta' }))
+      const draftContent = settled && !hasFinal
+        ? deltas.filter((item) => !isNote(item)).map((item) => String(item?.content || '')).join('')
+        : ''
+      const draft = draftContent
         ? [{
             id: `agent-draft:${turnId}`,
             role: 'assistant',
             kind: 'draft',
-            status: TERMINAL_TURN_STATUSES.has(String(turn?.status || '')) ? 'complete' : 'streaming',
+            status: 'complete',
             content: draftContent,
             streamMeta: { threadId, turnId },
           }]
@@ -264,7 +275,7 @@ export function buildAgentConversationTurnGroups({
       return {
         turn,
         messages: [...turnMessages, ...draft],
-        executionItems: executionByTurn.get(turnId) || [],
+        executionItems: [...(executionByTurn.get(turnId) || []), ...streamed],
       }
     })
   const unboundMessages = messagesByTurn.get('') || []

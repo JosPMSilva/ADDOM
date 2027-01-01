@@ -43,6 +43,8 @@ export default function EditorProjectBrowser({ treeProps, ref }) {
   const [menu, setMenu] = useState(null)
   const [moreMenu, setMoreMenu] = useState(null)
   const dialogRef = useRef(null)
+  // Enter pressed while the list still belongs to the previous text: the first match opens once it is here.
+  const enterWaitsRef = useRef(false)
   // The tree row used last, or the file shown since: New file and New folder start in its folder.
   const placeRef = useRef(null)
   const rememberPlace = useCallback((node) => { placeRef.current = node }, [])
@@ -67,10 +69,12 @@ export default function EditorProjectBrowser({ treeProps, ref }) {
     window.addEventListener('keydown', handleKey, true)
     return () => window.removeEventListener('keydown', handleKey, true)
   }, [busy])
+  const openResultRef = useRef(null)
   const browsing = view?.kind === 'quickOpen' || view?.kind === 'searchProject'
   useEffect(() => {
     if (!browsing) return undefined
     let cancelled = false
+    enterWaitsRef.current = false
     setLoading(true)
     const timer = setTimeout(async () => {
       try {
@@ -80,8 +84,10 @@ export default function EditorProjectBrowser({ treeProps, ref }) {
           : query.trim() ? await api?.searchProjectText?.(projectFolder, query) : { ok: true, matches: [] }
         if (cancelled) return
         if (!result?.ok) throw new Error('file_browser_unavailable')
-        setResults(view.kind === 'quickOpen' ? (result.entries || []).map((entry) => ({ filePath: entry.path })) : result.matches || [])
-        setTruncated(result.truncated === true); setError('')
+        const found = view.kind === 'quickOpen' ? (result.entries || []).map((entry) => ({ filePath: entry.path })) : result.matches || []
+        setResults(found); setTruncated(result.truncated === true); setError('')
+        if (enterWaitsRef.current && found[0]) void openResultRef.current(found[0])
+        enterWaitsRef.current = false
       } catch { if (!cancelled) { setResults([]); setError(t('core:editorBrowser.failed')) } }
       finally { if (!cancelled) setLoading(false) }
     }, 150)
@@ -97,6 +103,7 @@ export default function EditorProjectBrowser({ treeProps, ref }) {
     if (outcome?.ok || PLACEHOLDER_OPEN_REASONS.has(outcome?.errorReason)) setView(null)
     else setError(t('core:editorBrowser.failed'))
   }
+  useEffect(() => { openResultRef.current = openResult })
   // Errors show inside an open dialog; a menu action without one reports through an alert.
   const fail = (message = t('core:editorBrowser.failed'), title = t('core:editorBrowser.fileActions')) => {
     if (view) setError(message)
@@ -212,7 +219,12 @@ export default function EditorProjectBrowser({ treeProps, ref }) {
           <div className="space-y-3">
             <label className="block text-xs">{t('core:editorBrowser.query')}
               <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => { if (event.key === 'Enter' && results[0]) { event.preventDefault(); void openResult(results[0]) } }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter') return
+                  event.preventDefault()
+                  if (loading) enterWaitsRef.current = true
+                  else if (results[0]) void openResult(results[0])
+                }}
                 className="mt-1 block w-full rounded border border-surface-border bg-surface px-3 py-2 text-sm" />
             </label>
             <p className="text-xs text-text-tertiary">{t('core:editorBrowser.scope')}</p>

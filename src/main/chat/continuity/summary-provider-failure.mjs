@@ -1,8 +1,12 @@
 import { isLocalInvalidPromptError } from '../../api-clients/provider-policy.mjs'
+import { resolveOpenAIPlanLimitError } from '../../openai-plan/openai-plan-limit-error.mjs'
 
 // Typed provider metadata only. Never classify billing/auth/network from prose.
 export function summaryProviderFailure(error) {
   if (isLocalInvalidPromptError(error)) return { category: 'local_invalid_request', status: null }
+  // A used-up plan does not come back within a retry, and the user can switch account or model.
+  const planLimit = resolveOpenAIPlanLimitError(error)
+  if (planLimit) return { category: 'quota', status: null, accountPlanLimit: true, resetHint: planLimit.resetHint }
   const failures = []
   for (let current = error, depth = 0; current && depth < 5; current = current.cause || current.lastError, depth++) {
     const detail = current.data?.error || current.error || {}

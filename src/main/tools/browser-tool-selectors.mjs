@@ -46,6 +46,8 @@ function hasStrongCssSelector(candidates = []) {
 export function buildSelectorCandidates(element = {}, options = {}) {
   const candidates = []
   const attributes = normalizeAttributes(element.attributes)
+  // A value other elements carry too finds the first of them, not this one, so it is no selector.
+  const shared = new Set(Array.isArray(element.sharedAttributes) ? element.sharedAttributes : [])
   const tag = cleanString(element.tag || element.tagName).toLowerCase()
   const id = String(element.id || attributes.id || '')
   const includeNthFallback = options.includeNthFallback !== false
@@ -54,7 +56,7 @@ export function buildSelectorCandidates(element = {}, options = {}) {
   const shadowHost = cleanString(element.shadowHostSelector)
   const scoped = (selector) => (shadowHost ? `${shadowHost} ${selector}` : selector)
 
-  if (id.trim()) {
+  if (id.trim() && !shared.has('id')) {
     addCandidate(candidates, {
       type: 'id',
       selector: scoped(safeCssId(id)),
@@ -64,7 +66,7 @@ export function buildSelectorCandidates(element = {}, options = {}) {
 
   for (const attribute of TEST_ID_ATTRIBUTES) {
     const value = String(element[attribute] || attributes[attribute] || '')
-    if (!value.trim()) continue
+    if (!value.trim() || shared.has(attribute)) continue
     addCandidate(candidates, {
       type: 'testid',
       attribute,
@@ -74,7 +76,7 @@ export function buildSelectorCandidates(element = {}, options = {}) {
   }
 
   const ariaLabel = String(attributes['aria-label'] || element.ariaLabel || '')
-  if (ariaLabel.trim()) {
+  if (ariaLabel.trim() && !shared.has('aria-label')) {
     addCandidate(candidates, {
       type: 'aria-label',
       attribute: 'aria-label',

@@ -335,13 +335,13 @@ test('question_user returns a structured clarification payload', async () => {
     header: 'Schema Choice',
     question: 'Should I keep the legacy schema shape or switch to patch-first only?',
     options: [
-      { label: 'Patch-first only', description: 'Simpler Codex-local contract' },
+      { label: 'Patch-first only', description: 'Simpler Codex-local contract', recommended: true },
       { label: 'Keep both', description: 'Broader compatibility but more surface area' },
     ],
   })
 
   assert.equal(result.result.status, 'awaiting_user_response')
   assert.equal(result.result.header, 'Schema Choice')
-  assert.equal(result.result.options.length, 2)
+  assert.deepEqual(result.result.options.map((option) => option.recommended), [true, false])
   assert.match(String(result.result.guidance || ''), /wait for their next response/i)
 })

@@ -84,6 +84,14 @@ const useAgentRunStore = create(persist((set) => ({
     conversationDrafts: writeConversationDraft(state.conversationDrafts, key, next),
   })),
 
+  // Passages quoted from an agent's replies, waiting with that agent's unsent text.
+  conversationQuotes: {},
+  setConversationQuotes: (key, next) => set((state) => {
+    const { [key]: current = [], ...rest } = state.conversationQuotes
+    const quotes = typeof next === 'function' ? next(current) : next
+    return { conversationQuotes: key && quotes.length ? { ...rest, [key]: quotes } : rest }
+  }),
+
   reset: () => set({ ...createAgentRunState() }),
 }), {
   name: STORAGE_KEY,

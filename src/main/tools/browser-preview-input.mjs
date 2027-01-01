@@ -2,7 +2,7 @@ const MAX_TEXT_INPUT = 10_000
 const MOUSE_BUTTONS = new Set(['left', 'middle', 'right'])
 const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta']
 
-function finite(value, fallback = 0) {
+export function finite(value, fallback = 0) {
   const number = Number(value)
   return Number.isFinite(number) ? number : fallback
 }

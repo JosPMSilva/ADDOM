@@ -207,6 +207,14 @@ export default function CommandPalette({
       run: () => setActivePanel('artifacts'),
     })
     push({
+      id: 'nav.automations',
+      title: 'Go to Automations',
+      category: 'Navigation',
+      aliases: ['automations', 'schedule', 'scheduled chats'],
+      getState: () => commandResult(workspaceActive, 'Open a project first'),
+      run: () => setActivePanel('automations'),
+    })
+    push({
       id: 'nav.memory',
       title: 'Go to Memory',
       category: 'Navigation',

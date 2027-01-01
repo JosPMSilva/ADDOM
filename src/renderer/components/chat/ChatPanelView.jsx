@@ -7,6 +7,8 @@ import ChatPanelHeaderBar from './ChatPanelHeaderBar.jsx'
 import { MemoChatPanelTimelineArea as ChatPanelTimelineArea } from './ChatPanelTimelineArea.jsx'
 import { JumpToLatestIcon } from './ChatComposerIcons.jsx'
 import ChatTextSelectionMenu from './ChatTextSelectionMenu.jsx'
+import ReplyQuoteLayer from './ReplyQuoteLayer.jsx'
+import { offerNoteToComposer } from './page-note-exchange.mjs'
 
 const STYLE_CONTAIN = Object.freeze({ contain: 'style' })
 
@@ -14,7 +16,7 @@ export default function ChatPanelView(props) {
   const { t } = useRendererTranslation(['core'])
   const {
     handleEditMessage, handleRetryMessage,
-    composerCommandError, clearComposerCommandError, localCommandNotice, dismissLocalCommandNotice, turnMessageQueue,
+    composerCommandError, clearComposerCommandError, localCommandNotice, dismissLocalCommandNotice, turnMessageQueue, promptHistory, setAside,
     workspaceRailEnabled, workspaceRailOpen, onOpenWorkspaceRail, workspaceRailActivitySummary,
     activeThreadId, activeThreadTitle, timelineLength,
     permissionMode, permissionModeChangePending,
@@ -71,6 +73,12 @@ export default function ChatPanelView(props) {
     return () => window.clearTimeout(timer)
   }, [agentOpen, composerInputRef])
 
+  // The files the running turn changed so far, counted above the composer.
+  const liveTurnId = isStreaming ? String(streamingMessage?.streamMeta?.turnId || '') : ''
+  const liveFileRows = liveTurnId
+    ? timelineBlocks?.findLast?.((block) => String(block?.turnId || '') === liveTurnId && block.fileChanges?.length > 0)?.fileChanges || null
+    : null
+
   // A pick made in the provider and model menus is remembered, so a new thread starts on that route.
   const handleExplicitProviderChange = React.useCallback((providerId) => setSelectedProvider(providerId, { explicit: true }), [setSelectedProvider])
   const handleExplicitModelChange = React.useCallback((modelId) => setSelectedModel(modelId, { explicit: true }), [setSelectedModel])
@@ -78,6 +86,12 @@ export default function ChatPanelView(props) {
     (id) => setAttachedImages((prev) => prev.filter((img) => img.id !== id)),
     [setAttachedImages],
   )
+
+  const timelineRegionRef = React.useRef(null)
+  const handleQuote = React.useCallback((quote) => {
+    offerNoteToComposer(activeThreadId, quote)
+    composerInputRef?.current?.focus()
+  }, [activeThreadId, composerInputRef])
 
   return (
     <ChatTextSelectionMenu threadId={activeThreadId} onRevealComposer={agentOpen ? agentConversation.close : undefined}>
@@ -97,7 +111,9 @@ export default function ChatPanelView(props) {
         className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
         data-ui="chat-panel-content-layer"
       >
+        {agentOpen ? null : <ReplyQuoteLayer key={activeThreadId} rootRef={timelineRegionRef} onQuote={handleQuote} />}
         <div
+          ref={timelineRegionRef}
           className="relative min-h-0 flex-1"
           style={STYLE_CONTAIN}
           data-ui="chat-timeline-region"
@@ -213,7 +229,7 @@ export default function ChatPanelView(props) {
               composerCommandError={composerCommandError}
               onClearComposerCommandError={clearComposerCommandError}
               localCommandNotice={localCommandNotice} onDismissLocalCommandNotice={dismissLocalCommandNotice}
-              turnMessageQueue={turnMessageQueue}
+              turnMessageQueue={turnMessageQueue} promptHistory={promptHistory} setAside={setAside}
               composerDraftSyncVersion={composerDraftSyncVersion}
               onComposerDraftTextChange={handleComposerDraftTextChange}
               onComposerBlocksChange={syncComposerBlocks}
@@ -221,6 +237,7 @@ export default function ChatPanelView(props) {
               composerPlaceholder={composerPlaceholder}
               disabled={!activeThreadId}
               isStreaming={isStreaming}
+              liveTurnId={liveTurnId} liveFileRows={liveFileRows}
               canSend={canSend}
               agentQuickActionsEnabled={Boolean(activeThreadId)}
               directAgentRoles={composerAgentRoles}

@@ -9,11 +9,17 @@ function createFileApi({ invokeVersioned, subVersioned }) {
     suggestReferences: (project, query = '', options = {}) => invokeVersioned('file:suggestReferences', {
       project, query, filesOnly: options?.filesOnly === true,
     }),
+    // Functions, classes and types by name, for the same picker.
+    suggestSymbols: (project, query = '') => invokeVersioned('file:suggestSymbols', { project, query }),
     mutateEntry: (project, { action, filePath, newPath } = {}) => invokeVersioned('file:mutateEntry', {
       project, action, filePath, ...(newPath === undefined ? {} : { newPath }),
     }),
     readFile: (project, filePath) => invokeVersioned('file:readFile', { project, filePath }),
-    readAttachment: (project, filePath) => invokeVersioned('file:readAttachment', { project, filePath }),
+    embedMockupFiles: (project, html, threadId = '') => invokeVersioned('file:embedMockupFiles', { project, html, threadId }),
+    // With lines { startLine, endLine }, only those lines of a text file.
+    readAttachment: (project, filePath, lines = null) => invokeVersioned('file:readAttachment', {
+      project, filePath, ...(lines ? { lines: { startLine: lines.startLine, endLine: lines.endLine } } : {}),
+    }),
     openExternal: (project, filePath) => invokeVersioned('file:openExternal', { project, filePath }),
     revealEntry: (project, filePath) => invokeVersioned('file:revealEntry', { project, filePath }),
     saveFile: (project, filePath, content, encoding = '', expectedDiskRevision = '') => invokeVersioned('file:saveFile', {

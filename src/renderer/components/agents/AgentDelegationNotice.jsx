@@ -1,21 +1,17 @@
 import React from 'react'
 import { useRendererTranslation } from '../../i18n/use-renderer-translation.mjs'
-import { subagentStepLabel } from '../delegation-approval-view.mjs'
 import { delegationNoticeFacts } from './agent-delegation-notice.mjs'
 
-// One quiet line while agents work for this request: how many, the
-// subagent step they were given (left out when off, since it would read as if these agents were
-// off), and a way to change the setting
-// for the next request. It never asks anything; the cards do that.
+// One quiet line while agents work under a setting that held them back: the subagent limit they
+// reached or the effort that was lowered, and a way to change it for the next request.
 export default function AgentDelegationNotice({ policy, consumedExtraAgents, onChange }) {
   const { t } = useRendererTranslation(['core'])
   const facts = delegationNoticeFacts({ policy, consumedExtraAgents })
-  if (!facts) return null
+  if (!facts?.limited) return null
   const parts = [
-    t('core:agentDelegationNotice.delegating', { count: facts.requested }),
-    facts.extraUsed > 0 && facts.extraLimit > 0
+    facts.limitReached
       ? t('core:agentDelegationNotice.subagentsUsed', { used: facts.extraUsed, limit: facts.extraLimit })
-      : facts.step === 'off' ? '' : t('core:agentDelegationNotice.subagents', { step: subagentStepLabel(facts.step, t) }),
+      : '',
     facts.effortLowered > 0 ? t('core:agentDelegationNotice.effortLowered', { count: facts.effortLowered }) : '',
   ].filter(Boolean)
   return (

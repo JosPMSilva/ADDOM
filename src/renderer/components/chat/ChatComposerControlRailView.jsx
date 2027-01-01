@@ -2,6 +2,7 @@ import React from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useAppStore from '../../store/useAppStore.js'
 import useAgentRunStore from '../../store/useAgentRunStore.js'
+import useChatStore from '../../store/useChatStore.js'
 import { selectAgentCompanionStatus } from '../../store/agents/agent-run-selectors.mjs'
 import { CHAT_COMPANION_AGENTS, formatAgentCompanionLabel, shouldShowAgentCompanionTrigger } from './chat-companion-state.mjs'
 import Icon from '../ui/Icon.jsx'
@@ -50,7 +51,6 @@ export default function ChatComposerControlRailView({
   providers,
   selectedProviderRow,
   reasoningEffortButtonAriaLabel,
-  reasoningEffortButtonTitle,
   reasoningEffortLabel,
   reasoningEffortOptionsAriaLabel,
   refreshing,
@@ -76,10 +76,9 @@ export default function ChatComposerControlRailView({
   })
   const processingMode = useProcessingModeState({ provider: selectedProviderRow, modelId: selectedModel, activeThreadId })
   const executeOnly = selectedProviderRow?.capabilities?.requiresExecuteMode === true
-  // The provider's reasoning effort, last in the provider and model pill: "Effort High".
+  // The provider's reasoning effort, last in the provider and model pill: only its value, "High".
   const reasoningControls = effortControlEnabled ? (
     <div ref={effortRef} className="relative flex shrink-0 items-center">
-      <span aria-hidden="true" className="mx-1 h-3 w-px bg-text-muted/35 @max-md:hidden" />
       <button
         ref={effortTriggerRef}
         type="button"
@@ -90,14 +89,12 @@ export default function ChatComposerControlRailView({
             ? 'bg-surface-border/40 text-text-primary'
             : 'text-text-secondary hover:bg-surface-border/30 hover:text-text-primary',
         ].join(' ')}
-        title={reasoningEffortButtonTitle}
         aria-haspopup="listbox"
         aria-expanded={effortMenuOpen}
         aria-label={reasoningEffortButtonAriaLabel}
         data-ui="chat-composer-reasoning-effort"
       >
         <span className={`truncate ${RAIL_LABEL_TEXT}`}>
-          <span className="text-text-tertiary @max-md:hidden">{t('core:chat.controlRail.reasoningEffort.chipLabel', { defaultValue: 'Effort' })} </span>
           {effectiveEffort === 'provider_default'
             ? t('core:chat.controlRail.reasoningEffort.chipDefault', { defaultValue: 'Default' })
             : reasoningEffortLabel}
@@ -132,7 +129,6 @@ export default function ChatComposerControlRailView({
                   ].join(' ')}
                   role="option"
                   aria-selected={selected}
-                  title={label}
                 >
                   <span className="block truncate">{label}</span>
                 </button>
@@ -155,8 +151,8 @@ export default function ChatComposerControlRailView({
   ) : null
 
   return (
-    // One row at every width: below 28rem the mode shows its icon only and effort its value only
-    // (container queries on this line), and the model name truncates.
+    // One row at every width: below 28rem the mode shows its icon only
+    // (a container query on this line), and the model name truncates.
     <div className="@container w-full min-w-0" data-ui="chat-composer-status-line">
       <div className="flex w-full min-w-0 items-center gap-x-1 pl-[13px] pr-[11px] pt-1">
       <div
@@ -216,7 +212,8 @@ export default function ChatComposerControlRailView({
 // The command palette can still open the role picker for another delegation.
 function ComposerAgentControl({ threadId, menuOpen, onMenuOpenChange, isStreaming, t }) {
   const projectId = useAppStore((state) => state.activeProjectId)
-  const agentStatus = useAgentRunStore(useShallow((state) => selectAgentCompanionStatus(state, { projectId, threadId })))
+  const seenUntil = useChatStore((state) => Number(state.messages.findLast((message) => message?.role === 'user')?.createdAt) || 0)
+  const agentStatus = useAgentRunStore(useShallow((state) => selectAgentCompanionStatus(state, { projectId, threadId, seenUntil })))
   const showActivity = !menuOpen && shouldShowAgentCompanionTrigger(agentStatus, '')
   if (!showActivity && isStreaming) return null
 

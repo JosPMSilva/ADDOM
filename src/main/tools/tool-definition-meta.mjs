@@ -31,6 +31,7 @@ export const TOOL_LABELS = {
   chart_guide:             { label: 'Chart Guide',            risk: 'low' },
   mockup_guide:            { label: 'Mockup Guide',           risk: 'low' },
   update_instructions:     { label: 'Update Instructions',    risk: 'medium' },
+  automations:             { label: 'Automations',            risk: 'medium' },
   question_user:           { label: 'Ask User Question',      risk: 'low' },
   show_file:               { label: 'Show File',              risk: 'low' },
   generate_image:          { label: 'Generate Image',         risk: 'high' },

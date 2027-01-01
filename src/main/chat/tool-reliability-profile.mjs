@@ -16,6 +16,10 @@ function uniqueStrings(values = []) {
   return out
 }
 
+// OpenAI trains these models on the "*** Begin Patch" format, so they get the tool that makes several
+// edits in one step. Others keep edit_file, where one exact replacement is easier to get right.
+const PATCH_TRAINED_MODEL = /^(?:openai\/)?gpt-(?:[5-9]|\d{2,})(?![\d])/
+
 export function resolveToolReliabilityProfile({
   providerId = '',
   modelId = '',
@@ -65,6 +69,10 @@ export function resolveToolReliabilityProfile({
     preferredWritePath = 'edit_file_or_write_file'
     shellExposure = 'normal'
     notes = adapterSelection === 'curated' ? ['curated_addom_native'] : ['generic_model_surface']
+  }
+
+  if (surfaceKind === 'addom_native' && ['openai', 'openrouter'].includes(provider) && PATCH_TRAINED_MODEL.test(normalizeLower(model))) {
+    patchExposure = 'normal'
   }
 
   return {

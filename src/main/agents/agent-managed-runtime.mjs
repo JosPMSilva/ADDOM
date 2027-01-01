@@ -708,7 +708,7 @@ export function createManagedAgentRuntime({
       const terminalWorkspace = captureFailed && workspace
         ? workspaceManager.markInterrupted({ workspaceId: workspace.id, reason: 'artifact_capture_failed', detail: captureFailed })
         : workspaceManager.markTerminal({ attemptId: entry.attemptId })
-      if (terminalWorkspace && !captureFailed && terminalWorkspace.status !== 'reviewable') {
+      if (terminalWorkspace && !captureFailed) {
         await workspaceCleanup.cleanupWorkspace(terminalWorkspace.id).catch(() => {})
       }
       notifyNodeSettled(entry.runId, entry.nodeId)

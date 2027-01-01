@@ -120,10 +120,13 @@ export function resolveMoaDelegationTerminalStatus(activity = {}) {
   return 'error'
 }
 
-function isAttachmentSourceRead(activity = {}) {
+function toolArguments(activity = {}) {
   const input = activity?.toolInput && typeof activity.toolInput === 'object' ? activity.toolInput : {}
-  const args = input?.args && typeof input.args === 'object' ? input.args : input
-  return String(args?.source_id || '').trim().startsWith('attachment:')
+  return input.args && typeof input.args === 'object' ? input.args : input
+}
+
+function isAttachmentSourceRead(activity = {}) {
+  return String(toolArguments(activity).source_id || '').trim().startsWith('attachment:')
 }
 
 const OPENED_PAGE_ACTIONS = new Set(['openPage', 'open_page', 'findInPage', 'find_in_page'])
@@ -158,7 +161,15 @@ export function resolveCanonicalToolKind(activity = {}) {
   // Reading an attached file (a PDF's pages, an image) is a file read; other sources are reopened.
   if (toolName === 'read_source') return isAttachmentSourceRead(activity) ? 'file_read' : 'conversation_read'
   // Looking up which tools to load reads nothing in the project; its query is tool ids, not words.
-  if (/^tool_search/.test(toolName) || toolName === 'chart_guide' || toolName === 'mockup_guide') return 'tool_lookup'
+  if (/^tool_search/.test(toolName)) return 'tool_lookup'
+  // The rest of a long result that was kept aside: often a command's output, so not a project file.
+  if (toolName === 'read_tool_result') return 'saved_output_read'
+  // ADDOM's own drawing instructions, so not a project file and not a tool lookup either.
+  if (toolName === 'chart_guide' || toolName === 'mockup_guide') return 'guide_read'
+  // The step is named before its input has arrived; a change is told apart once it has.
+  if (toolName === 'automations') return ['', 'list'].includes(toolArguments(activity).action || '') ? 'automation_read' : 'automation_change'
+  // Looking at a command left in the background runs nothing.
+  if (toolName === 'list_background_commands') return 'command_check'
   if (/command|shell|terminal|exec|bash|run_terminal|^shell$/.test(toolName)) return 'command'
   if (/delete/.test(toolName)) return 'file_delete'
   if (/edit|patch|rename|str_replace|search_replace|apply_patch/.test(toolName)) return 'file_edit'
@@ -177,6 +188,8 @@ export function resolveCanonicalToolKind(activity = {}) {
   if (/search|find_files|grep_file|grep|glob/.test(toolName)) return 'search'
   // Reading the plan (or the planning guide) changes nothing, so it is not shown as a plan update.
   if (toolName === 'plan_read' || toolName === 'planning_skill_read') return 'plan_read'
+  // The planning step that puts questions to the user has not changed the plan yet.
+  if (toolName === 'question_user' || (toolName === 'plan_direction_update' && toolArguments(activity).question_count > 0)) return 'question'
   if (/plan/.test(toolName)) return 'plan'
   if (/browser/.test(toolName)) return 'browser'
   if (/delegate|agent/.test(toolName)) return 'agent'
@@ -292,6 +305,7 @@ export function mapActivityToCanonicalExecutionEvents(activity = {}) {
   if (eventKind === 'provider_tool_status') {
     if (!sessionId) return []
     const status = String(activity?.status || '').trim().toLowerCase()
+    if (status === 'abandoned') return [{ ...base, kind: 'tool_dropped' }]
     const agentName = String(activity?.agentName || '').trim()
     const toolInput = activity?.toolInput && typeof activity.toolInput === 'object'
       ? activity.toolInput

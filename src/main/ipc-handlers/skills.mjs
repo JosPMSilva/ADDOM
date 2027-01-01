@@ -6,6 +6,7 @@
  *   skills:categories – list all available categories
  *   skills:get        – get a single skill by ID
  *   skills:search     – search skills by query
+ *   skills:invocable  – list the SKILL.md skills a message can name with "/"
  *   skills:install    – convert a skill into a MoA role and save to settings
  */
 
@@ -20,6 +21,7 @@ import {
 } from '../moa/skill-registry.mjs'
 import { getSettings, setSettingsPatch, normalizeMoaRoles } from '../settings.mjs'
 import { broadcastSettingsUpdate } from './settings.mjs'
+import { discoverTurnSkills } from '../tools/local-skill-tools.mjs'
 
 function clean(value) {
     return String(value ?? '').trim()
@@ -64,6 +66,12 @@ export function registerSkillHandlers() {
         const category = clean(input.category)
         const results = searchSkills(query, { projectFolder, category })
         return { ok: true, skills: results, count: results.length, query }
+    })
+
+    /* ---- SKILL.md skills for the composer's "/" menu ---- */
+    handleVersioned(ipcMain, 'skills:invocable', async (_event, payload = {}) => {
+        const skills = discoverTurnSkills({ projectFolder: clean(payload?.projectFolder), includeUserOnly: true })
+        return { ok: true, skills: skills.map(({ name, description }) => ({ name, description })) }
     })
 
     /* ---- Install skill as MoA role ---- */

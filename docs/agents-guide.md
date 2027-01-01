@@ -25,6 +25,7 @@ Open **Settings > Agents**. The focused role manager provides:
 - **Ask before delegating:** the assistant asks you before it starts any agents
 - **Agents at once:** how many agents may work concurrently, subagents included
 - **Agents can start subagents:** whether helpers may start additional agents; **Subagents per task** controls the extra allowance
+- **Agents can set automations:** whether agents may propose [automations](./automations-guide.md), each with your approval
 - **Local models at once:** how many Ollama agents, and a local chat reply, may run together
 - **Advanced limits:** agents per request, nesting depth, cost limit per turn, when to confirm a large launch, and limits per provider
 - **Agent roles:** optional reusable presets; the assistant can also create helpers

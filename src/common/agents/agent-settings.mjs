@@ -70,6 +70,8 @@ export function normalizeAgentSettings(raw = {}) {
     subagentStep: normalizeSubagentStep(source.subagentStep),
     // One card before any agent starts. Off unless the user turns it on.
     askBeforeDelegating: source.askBeforeDelegating === true,
+    // Agents may set and change automations, each with the user's yes.
+    setAutomations: source.setAutomations !== false,
     // Hard cap on agents using local models, across every run.
     localModels: normalizeLocalModelLimits(source.localModels),
     fanoutConfirmationThreshold: boundedNumber(

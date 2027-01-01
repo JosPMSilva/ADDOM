@@ -465,7 +465,7 @@ test('buildExecutionBriefPrompt lets the model infer delegation without forcing 
   assert.match(prompt, /parallel or independent specialist work materially helps/i)
   assert.match(prompt, /keep trivial or tightly serial work local/i)
   assert.doesNotMatch(prompt, /two different attempts leave the same problem unchanged/i)
-  assert.match(prompt, /Define agents with custom instructions, any ready model and per-agent reasoning/i)
+  assert.match(prompt, /They run on your own model; set another ready model only when the user or the project instructions name it/)
   assert.match(prompt, /Check cheap agent findings yourself or report them as unverified/i)
   assert.match(prompt, /if you did work an agent was asked to do, say so/i)
   assert.doesNotMatch(prompt, /Lead Engineer and Orchestrator of a multi-agent team/i)

@@ -1,53 +1,45 @@
-// Line-level LCS diff for previews; above the cell budget it falls back to delete-all/add-all.
+import { diffTokens } from '../../common/chat/diff-math.mjs'
+
+// Line-level diff for previews; texts too different to compare show as delete-all/add-all.
 export function buildExactUnifiedDiffRows(beforeLines = [], afterLines = []) {
   const a = Array.isArray(beforeLines) ? beforeLines : []
   const b = Array.isArray(afterLines) ? afterLines : []
-  const maxCells = 1_200_000
-  const cells = (a.length + 1) * (b.length + 1)
+  const steps = diffTokens(a, b) || [{ same: false, from: [0, a.length], to: [0, b.length] }]
+  return steps.flatMap(({ same, from, to }) => same
+    ? b.slice(...to).map((text) => ({ kind: 'context', text }))
+    : [
+        ...a.slice(...from).map((text) => ({ kind: 'delete', text })),
+        ...b.slice(...to).map((text) => ({ kind: 'add', text })),
+      ])
+}
 
-  if (cells > maxCells) {
-    return [
-      ...a.map((line) => ({ kind: 'delete', text: line })),
-      ...b.map((line) => ({ kind: 'add', text: line })),
-    ]
-  }
+const PREFIX = { context: ' ', delete: '-', add: '+' }
 
-  const dp = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1))
-  for (let i = a.length - 1; i >= 0; i -= 1) {
-    for (let j = b.length - 1; j >= 0; j -= 1) {
-      if (a[i] === b[j]) {
-        dp[i][j] = dp[i + 1][j + 1] + 1
-      } else {
-        dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1])
-      }
+// The changed places as unified diff lines, each with `context` unchanged lines around it.
+export function buildUnifiedDiffHunks(beforeLines = [], afterLines = [], context = 3) {
+  const rows = buildExactUnifiedDiffRows(beforeLines, afterLines)
+  const keep = new Uint8Array(rows.length)
+  rows.forEach((row, index) => {
+    if (row.kind !== 'context') keep.fill(1, Math.max(0, index - context), index + context + 1)
+  })
+  const lines = []
+  let header = null
+  let oldLine = 1
+  let newLine = 1
+  rows.forEach((row, index) => {
+    if (!keep[index]) header = null
+    else {
+      if (!header) lines.push(header = { oldStart: oldLine, newStart: newLine, oldCount: 0, newCount: 0 })
+      if (row.kind !== 'add') header.oldCount += 1
+      if (row.kind !== 'delete') header.newCount += 1
+      lines.push(PREFIX[row.kind] + row.text)
     }
-  }
-
-  const rows = []
-  let i = 0
-  let j = 0
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      rows.push({ kind: 'context', text: b[j] })
-      i += 1
-      j += 1
-      continue
-    }
-    if (dp[i + 1][j] >= dp[i][j + 1]) {
-      rows.push({ kind: 'delete', text: a[i] })
-      i += 1
-      continue
-    }
-    rows.push({ kind: 'add', text: b[j] })
-    j += 1
-  }
-  while (i < a.length) {
-    rows.push({ kind: 'delete', text: a[i] })
-    i += 1
-  }
-  while (j < b.length) {
-    rows.push({ kind: 'add', text: b[j] })
-    j += 1
-  }
-  return rows
+    if (row.kind !== 'add') oldLine += 1
+    if (row.kind !== 'delete') newLine += 1
+  })
+  // An empty side starts at the line before it, as in `git diff`.
+  const range = (start, count) => `${count ? start : start - 1},${count}`
+  return lines.map((line) => typeof line === 'string'
+    ? line
+    : `@@ -${range(line.oldStart, line.oldCount)} +${range(line.newStart, line.newCount)} @@`)
 }

@@ -320,7 +320,6 @@ test('the turn block subscribes through the fingerprint rather than the whole ag
 
   assert.match(source, /useAgentRunStore\(\s*\(state\) => agentReferenceFingerprint\(state, turn\?\.turnId, agentScope\),\s*\)/)
   assert.match(source, /insertAgentReferenceGroups\(canonicalItems, references, \{ standIn: true \}\)/)
-  assert.match(source, /items=\{streamItems\}/)
 })
 
 test('the agents group is collapsible and opens the child conversation', () => {
@@ -333,9 +332,8 @@ test('the agents group is collapsible and opens the child conversation', () => {
   assert.match(source, /action\.type === 'expand'/)
   assert.match(source, /openAgentConversation\(\{/)
   assert.doesNotMatch(source, /resultSummary/, 'the group shows previews, not child prose')
-  // One caret family per turn card: the stream rows' right/down caret, revealed on hover or focus.
+  // One caret family per turn card: the stream rows' right/down caret.
   assert.match(source, /<ExecutionRowCaret open=\{!collapsed\}/)
-  assert.match(source, /opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100/)
   assert.doesNotMatch(source, /rotate-180/)
   const stream = readSource('src/renderer/components/chat/CanonicalExecutionStream.jsx')
   assert.match(stream, /<ExecutionRowCaret open=\{expanded\}/)
@@ -358,8 +356,7 @@ test('a reference keeps its whole first line so the row, not a fixed cut, decide
   assert.equal(capped.task.length, 400)
   assert.equal(capped.task.endsWith('…'), true)
   const source = readSource('src/renderer/components/agents/AgentStreamReferenceGroup.jsx')
-  assert.match(source, /className="block min-w-0 flex-1 truncate" title=\{summary\}/)
-  assert.match(source, /plainAgentPreview\(reference\.preview \|\| reference\.task\)/)
+  assert.match(source, /plainAgentPreview\(reference\.task\)/)
 })
 
 test('references anchor to the delegation rows the stream really builds, also inside a cluster', () => {
@@ -441,7 +438,7 @@ test('non-spawning agent tools never anchor children', () => {
   }
 })
 
-test('each agent row says its status in words, as the Agents panel does, not only with a coloured dot', () => {
+test('a local-model wait changes an agent row', () => {
   const state = stateWith([snapshot({ nodes: [
     makeNode('waiting', { status: 'waiting', localModelWaitReason: 'local_model_total' }),
   ] })])
@@ -452,9 +449,6 @@ test('each agent row says its status in words, as the Agents panel does, not onl
     makeNode('waiting', { status: 'waiting' }),
   ] })]), TURN_ID)
   assert.notEqual(before, after, 'a local-model wait changes the row')
-  const source = readSource('src/renderer/components/agents/AgentStreamReferenceGroup.jsx')
-  assert.match(source, /data-ui="agent-stream-reference-status"[^>]*>\{statusLabel\}/)
-  assert.match(source, /statusLabel=\{localModelWaitLabel\(reference, t\) \|\| t\(/)
 })
 
 test('a reference counts the helpers its child finished, and the fingerprint follows them', () => {
@@ -560,22 +554,26 @@ test('each agent turn looks up the agents started by the node that ran it, not t
     [['run_01', 'initial', 0, Infinity], ['run_02', 'next', 0, Infinity]])
 })
 
-test('a settled agents group carries the same outcome mark as the other step groups', async () => {
+test('a closed agents group says in words when an agent failed or was stopped', async () => {
   const { ssrLoadRendererModule, closeViteSsrLoader } = await import('../helpers/vite-ssr-loader.mjs')
   try {
     const React = (await import('react')).default
     const { renderToStaticMarkup } = await import('react-dom/server')
     const { default: AgentStreamReferenceGroup } = await ssrLoadRendererModule('/components/agents/AgentStreamReferenceGroup.jsx')
     const ref = (nodeId, status, attentionStatus = null) => ({ key: nodeId, nodeId, runId: 'run-1', label: nodeId, status, attentionStatus })
-    const mark = (references) => {
+    const outcome = (references) => {
       const found = renderToStaticMarkup(React.createElement(AgentStreamReferenceGroup, { item: { id: 'agents:g', kind: 'agents', references } }))
-        .match(/data-ui="agent-stream-group-mark"(?: data-status-mark="([^"]*)")?/)
-      return found ? (found[1] ?? '') : undefined
+        .match(/data-ui="agent-stream-group-outcome">([^<]*)</)
+      return found?.[1] ?? ''
     }
-    assert.equal(mark([ref('a', 'completed'), ref('b', 'completed')]), '✓')
-    assert.equal(mark([ref('a', 'completed'), ref('b', 'failed', 'failed')]), '×')
-    assert.equal(mark([ref('a', 'cancelled')]), '–')
-    assert.equal(mark([ref('a', 'running')]), '')
+    const names = (references) => renderToStaticMarkup(React.createElement(AgentStreamReferenceGroup, { item: { id: 'agents:g', kind: 'agents', references } }))
+      .match(/data-ui="agent-stream-group-names">([^<]*)</)?.[1]
+    assert.equal(outcome([ref('a', 'completed'), ref('b', 'completed')]), '')
+    assert.match(outcome([ref('a', 'failed'), ref('b', 'failed')]), /failed/i)
+    // When only some ended that way, the word sits next to their names.
+    assert.equal(names([ref('a', 'completed'), ref('b', 'failed')]), 'a, b (Failed)')
+    assert.equal(names([ref('a', 'cancelled'), ref('b', 'completed')]), 'a (Stopped), b')
+    assert.equal(outcome([ref('a', 'running'), ref('b', 'running')]), '')
   } finally { await closeViteSsrLoader() }
 })
 

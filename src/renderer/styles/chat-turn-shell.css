@@ -25,11 +25,11 @@
 }
 
 [data-turn-shell='true'] > [data-turn-shell-slot='execution'] + [data-turn-shell-slot='answer'] {
-  margin-top: 0.5rem;
+  margin-top: 0.25rem;
 }
 
 [data-turn-shell='true'] > [data-turn-shell-slot='execution'] + [data-turn-shell-slot='files'] {
-  margin-top: 1.25rem;
+  margin-top: 0.75rem;
 }
 
 /* The answer's actions row already spaces it from the file card, which stays attached to the answer. */
@@ -37,13 +37,17 @@
   margin-top: 0.25rem;
 }
 
-/* Under an execution header the turn body is indented to line up with the header status text. */
-[data-turn-shell='true'][data-turn-shell-indent='true'] > :not([data-turn-shell-slot='execution']) {
-  margin-left: 0.75rem;
+/* Assistant prose blocks inside the unified stream breathe cleanly against compact tool/thought rows. */
+[data-ui='canonical-execution-stream'] > [data-ui='execution-commentary'] {
+  margin-block: 0.5rem;
 }
 
-[data-turn-shell='true'][data-turn-shell-indent='true'] > [data-turn-shell-slot='files'] {
-  margin-left: 0;
+[data-ui='canonical-execution-stream'] > [data-ui='execution-commentary']:first-child {
+  margin-top: 0;
+}
+
+[data-ui='canonical-execution-stream'] > [data-ui='execution-commentary']:last-child {
+  margin-bottom: 0;
 }
 
 [data-ui='message-actions'] button {
@@ -59,25 +63,15 @@
     transition: opacity 120ms ease;
   }
 
+  [data-turn-shell='true']:hover [data-ui='message-actions'],
+  [data-turn-shell='true']:focus-within [data-ui='message-actions'],
   [data-ui='chat-message']:hover [data-ui='message-actions'],
   [data-ui='chat-message']:focus-within [data-ui='message-actions'] {
     opacity: 1;
   }
 
-  /* A failure's technical details wait for the pointer or the keyboard; open, their button stays. */
-  [data-ui='turn-notice-details-toggle'][aria-expanded='false'] {
-    opacity: 0;
-  }
-
-  [data-live-execution-stream-root]:hover [data-ui='turn-notice-details-toggle'],
-  [data-ui='chat-message']:hover [data-ui='turn-notice-details-toggle'],
-  [data-ui='turn-notice-details-toggle']:focus-visible {
-    opacity: 1;
-  }
-
-  /* Retry after a failed or stopped reply, and an open turn details panel, stay in view. */
-  [data-ui='chat-message'] [data-ui='message-actions'][data-retry-visible='true'],
-  [data-ui='chat-message'] [data-ui='message-actions'][data-details-open='true'] {
+  /* Retry after a failed or stopped reply stays in view. */
+  [data-ui='chat-message'] [data-ui='message-actions'][data-retry-visible='true'] {
     opacity: 1;
   }
 }
@@ -102,10 +96,20 @@
    the peek off until the pointer is outside the dock. */
 .composer-task-dock {
   --task-dock-inset: 1rem;
+  --task-dock-start: var(--task-dock-inset);
+  --task-dock-gap: 0.5rem;
   --task-dock-ease: cubic-bezier(0.2, 0, 0, 1);
   margin-bottom: 0.25rem;
   border-radius: 0.625rem;
   transition: background-color 160ms ease;
+}
+/* Above a composer with an add button, the status marks share that button's centre line and the task
+   text starts where the draft starts. The composer: 1px border, 0.625rem padding, a 2rem button and a
+   0.5rem gap; a mark is 14px wide. The clear border rounds to device pixels as the composer's does. */
+.composer-task-dock[data-add-button-column='true'] {
+  --task-dock-start: calc(0.625rem + (2rem - 14px) / 2);
+  --task-dock-gap: calc((2rem - 14px) / 2 + 0.5rem);
+  border-inline: 1px solid transparent;
 }
 .composer-task-dock[data-has-tasks='true'] { cursor: pointer; }
 .composer-task-dock-head {
@@ -114,7 +118,7 @@
   min-height: 1.875rem;
   align-items: center;
   gap: 0.125rem 0.5rem;
-  padding-inline: var(--task-dock-inset) calc(var(--task-dock-inset) - 0.375rem);
+  padding-inline: var(--task-dock-start) calc(var(--task-dock-inset) - 0.375rem);
 }
 .composer-task-dock-toggle {
   display: flex;
@@ -167,7 +171,7 @@
 .composer-task-dock-list {
   max-height: 40vh;
   overflow: auto;
-  padding: 0.1875rem var(--task-dock-inset) 0.5rem;
+  padding: 0.1875rem var(--task-dock-inset) 0.5rem var(--task-dock-start);
   opacity: 0;
   transition: opacity 140ms ease;
 }
@@ -189,12 +193,12 @@
    back as the list folds. Opacity only, so nothing on the line moves. */
 .composer-task-dock-status,
 .composer-task-dock-current { transition: opacity 180ms ease 60ms; }
-/* The line's icon slot is as wide as a row's mark (14px) and ends a row's gap (0.5rem) from the text,
+/* The line's icon slot is as wide as a row's mark (14px) and ends a row's gap from the text,
    so "Tasks n/m" starts where the task text starts and the icons share a centre. */
 .composer-task-dock-status {
   width: 14px;
   justify-content: center;
-  margin-right: calc(0.5rem - 0.375rem);
+  margin-right: calc(var(--task-dock-gap) - 0.375rem);
 }
 .composer-task-dock[data-open='true'] :is(.composer-task-dock-status, .composer-task-dock-current) {
   opacity: 0;
@@ -227,7 +231,7 @@
   animation: addom-turn-enter 160ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
-/* The live block's steps open under the header, and each new step eases in. */
+/* Each new step of a live turn eases in. Prose eased in where it was written, and moves up as it is. */
 @keyframes addom-row-enter {
   from {
     opacity: 0;
@@ -240,48 +244,12 @@
   }
 }
 
-.addom-stream-body-enter,
-[data-ui="canonical-execution-stream"][data-live="true"] > * {
+.addom-live-answer-enter,
+[data-ui="canonical-execution-stream"][data-live="true"] > *:not([data-ui="execution-commentary"]) {
   animation: addom-row-enter 220ms ease-out backwards;
 }
 
-/* Waiting for the first step: a soft band runs along the header's lower edge. */
-@keyframes addom-wait-bar {
-  from {
-    transform: translateX(-100%);
-  }
-
-  to {
-    transform: translateX(250%);
-  }
-}
-
-.addom-wait-bar {
-  position: absolute;
-  right: 12px;
-  bottom: 0;
-  left: 12px;
-  height: 2px;
-  overflow: hidden;
-  border-radius: 1px;
-  pointer-events: none;
-}
-
-.addom-wait-bar::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 40%;
-  background: linear-gradient(90deg,
-      transparent,
-      rgb(var(--theme-text-secondary-rgb) / 0.9),
-      transparent);
-  animation: addom-wait-bar 1.4s ease-in-out infinite;
-}
-
-/* Reduced motion: fades only, and the band holds still. */
+/* Reduced motion: fades only. */
 @keyframes addom-fade-in {
   from {
     opacity: 0;
@@ -294,14 +262,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .addom-turn-enter,
-  .addom-stream-body-enter,
-  [data-ui="canonical-execution-stream"][data-live="true"] > * {
+  .addom-live-answer-enter,
+  [data-ui="canonical-execution-stream"][data-live="true"] > *:not([data-ui="execution-commentary"]) {
     animation: addom-fade-in 160ms ease-out backwards;
-  }
-
-  .addom-wait-bar::before {
-    width: 100%;
-    animation: none;
-    background: rgb(var(--theme-text-secondary-rgb) / 0.25);
   }
 }

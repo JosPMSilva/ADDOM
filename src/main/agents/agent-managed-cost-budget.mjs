@@ -16,7 +16,7 @@ export function createManagedCostBudgetHooks({ repository, runService, runId, at
         spentCostUsd: () => Number(repository.getTurnHelperSpendUsd(runId) || 0),
       },
     } : {}),
-    onUsageUpdate: (usage) => runService.recordAttemptUsage({ attemptId, usage: canonicalManagedUsage(usage) }),
+    onUsageUpdate: (usage, request) => runService.recordAttemptUsage({ attemptId, usage: canonicalManagedUsage(usage), request }),
     assertCostBudget: () => {
       const limit = Number(repository.getRunGraph(runId)?.run?.budgetSnapshot?.maxCostUsd)
       if (!(limit > 0)) return

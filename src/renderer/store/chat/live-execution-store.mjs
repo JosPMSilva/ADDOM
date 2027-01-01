@@ -5,7 +5,7 @@ import {
   hasLiveReasoningHistory,
   appendReasoningChunk,
   mergeReasoningChunks,
-  pruneTrailingDuplicateReasoningEvents,
+  removeReasoningEventsByMessageId,
   shouldStartNewReasoningBlock,
 } from './live-execution-store-reasoning.mjs'
 import {
@@ -24,7 +24,8 @@ import {
   resolveActivityEventKind,
   resolveMoaDelegationTerminalStatus,
 } from './live-execution-store-activity.mjs'
-import { reduceCanonicalExecutionEvent, pruneDuplicatedExecutionCommentaryFromCanonicalState } from './live-execution-canonical-reducer.mjs'
+import { upsertTurnEvent } from './live-execution-store-turn-events.mjs'
+import { reduceCanonicalExecutionEvent, reconcileFinalAssistantTextInCanonicalState } from './live-execution-canonical-reducer.mjs'
 import { liveExecutionTurnEqual } from './live-execution-store-equality.mjs'
 import { buildReasoningDisplayState } from './reasoning-stream-segmentation.mjs'
 import { normalizeLiveExecutionId as normalizeId, normalizeLiveExecutionNumber as normalizeNumber } from './live-execution-store-normalizers.mjs'
@@ -109,58 +110,6 @@ function ensureSession(turn, sessionId, meta = {}) {
   return session
 }
 
-const EVENT_KIND_PRIORITY = Object.freeze({
-  transport: 1,
-  tool_start: 2,
-  tool_progress: 3,
-  reasoning: 4,
-  compaction: 5,
-  file_change: 6,
-  usage: 7,
-  tool_output: 8,
-  tool_result: 9,
-  warning: 10,
-  error: 11,
-})
-
-// Time, then sequence, then kind. Equal events keep their current order.
-const turnEventSortKey = (event) => [normalizeNumber(event?.createdAt, 0), Number(event?.sequence || event?.activity?.sequence || 0) || 0,
-  EVENT_KIND_PRIORITY[String(event?.kind || '').trim().toLowerCase()] || 99]
-function compareTurnEvents(left, right) {
-  const [a, b] = [turnEventSortKey(left), turnEventSortKey(right)]
-  return (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2])
-}
-
-function upsertTurnEvent(turn, event) {
-  const eventId = normalizeId(event?.id)
-  if (!eventId) return
-  const existing = turn.eventsById[eventId]
-  const previousLastId = turn.eventOrder[turn.eventOrder.length - 1]
-  if (!existing && !turn.eventOrder.includes(eventId)) turn.eventOrder.push(eventId)
-  turn.eventsById[eventId] = existing
-    ? {
-        ...existing,
-        ...event,
-        id: eventId,
-        createdAt: normalizeNumber(existing.createdAt, Date.now()),
-        updatedAt: normalizeNumber(event.updatedAt, Date.now()),
-      }
-    : {
-        ...event,
-        id: eventId,
-        createdAt: normalizeNumber(event.createdAt, Date.now()),
-        updatedAt: normalizeNumber(event.updatedAt, Date.now()),
-      }
-  // A new event that sorts at or after the last one is already in place: skip the full sort. So is an update
-  // (a streamed delta) that keeps the three keys the order is sorted by.
-  const stored = turn.eventsById[eventId]
-  if (existing && compareTurnEvents(existing, stored) === 0) return
-  if (!existing && previousLastId && compareTurnEvents(turn.eventsById[previousLastId], stored) <= 0) return
-  if (!existing && !previousLastId) return
-  // Array.prototype.sort is stable, so equal events keep their current order.
-  turn.eventOrder.sort((leftId, rightId) => compareTurnEvents(turn.eventsById[leftId], turn.eventsById[rightId]))
-}
-
 export function createEmptyLiveExecutionState() {
   return {
     turnsById: {},
@@ -168,10 +117,12 @@ export function createEmptyLiveExecutionState() {
   }
 }
 
-export function resolveLiveExecutionCommentaryMessageId(turnId = '', round = 0) {
+export function resolveLiveExecutionCommentaryMessageId(turnId = '', round = 0, { phase = '' } = {}) {
   const normalizedTurnId = normalizeId(turnId)
   const normalizedRound = Math.max(0, Number(round || 0) || 0)
-  return normalizedTurnId ? `execution_commentary:${normalizedTurnId}:${normalizedRound}` : 'execution_commentary'
+  const normalizedPhase = String(phase || '').trim().toLowerCase()
+  const base = normalizedTurnId ? `execution_commentary:${normalizedTurnId}:${normalizedRound}` : 'execution_commentary'
+  return normalizedPhase === 'final_answer' ? `${base}:final` : base
 }
 
 export function upsertLiveExecutionActivity(state = createEmptyLiveExecutionState(), activity = {}) {
@@ -268,25 +219,66 @@ export function upsertLiveExecutionActivity(state = createEmptyLiveExecutionStat
   return nextState
 }
 
-export function pruneDuplicatedFinalReasoningFromLiveExecution(state = createEmptyLiveExecutionState(), {
+export function reconcileFinalAssistantTextInLiveExecution(state = createEmptyLiveExecutionState(), {
   turnId = '',
-  messageId = '',
-  assistantText = '',
+  finalText = '',
+  matchOnlyIfEqual = false,
+  discardTrailing = false,
+  markCompleted = false,
+  completedAt = 0,
 } = {}) {
   const normalizedTurnId = normalizeId(turnId)
   if (!normalizedTurnId) return state
-  const turn = ensureTurnBucket(state, normalizedTurnId)
-  if (!turn) return state
-  const changed = pruneTrailingDuplicateReasoningEvents(turn, {
-    messageId,
-    assistantText,
-  })
-  let nextState = changed ? finalizeStateWithTurn(state, turn) : state
-  nextState = pruneDuplicatedExecutionCommentaryFromCanonicalState(nextState, {
+  const currentTurn = state?.turnsById?.[normalizedTurnId]
+  if (!currentTurn) return state
+  const order = Array.isArray(currentTurn?.itemOrder) ? currentTurn.itemOrder : []
+  const lastItemId = order.length > 0 ? order[order.length - 1] : ''
+  const trailingMessageId = lastItemId.startsWith('reasoning:') ? lastItemId.slice('reasoning:'.length) : ''
+  const nextState = reconcileFinalAssistantTextInCanonicalState(state, {
     turnId: normalizedTurnId,
-    assistantText,
+    finalText,
+    matchOnlyIfEqual,
+    discardTrailing,
+    markCompleted,
+    completedAt,
   })
-  return nextState
+  if (nextState === state) return nextState
+  const turn = ensureTurnBucket(nextState, normalizedTurnId)
+  if (!turn) return nextState
+  if (markCompleted && !discardTrailing && turn.finalEnding !== true && String(turn.status || '').trim().toLowerCase() === 'active') {
+    turn.status = 'done'
+    if (!Number(turn.completedAt || 0)) turn.completedAt = Number(completedAt || 0) || Date.now()
+  }
+  if (!trailingMessageId) return finalizeStateWithTurn(nextState, turn)
+  if (discardTrailing) {
+    removeReasoningEventsByMessageId(turn, trailingMessageId)
+    return finalizeStateWithTurn(nextState, turn)
+  }
+  const reconciledEntry = nextState?.turnsById?.[normalizedTurnId]?.reasoningById?.[trailingMessageId]
+  if (reconciledEntry?.isTerminalAnswer === true) {
+    const eventIds = getReasoningEventIds(turn, { turnId: normalizedTurnId, messageId: trailingMessageId })
+    const normalizedFinal = String(reconciledEntry.detail ?? '')
+    for (const eventId of eventIds) {
+      const event = turn.eventsById[eventId]
+      if (!event) continue
+      turn.eventsById[eventId] = {
+        ...event,
+        status: 'done',
+        detail: normalizedFinal,
+        ...buildReasoningDisplayFieldsInline(normalizedFinal),
+      }
+    }
+  }
+  return finalizeStateWithTurn(nextState, turn)
+}
+
+function buildReasoningDisplayFieldsInline(detail = '') {
+  const displayState = buildReasoningDisplayState(detail, { terminal: true })
+  return {
+    stableDetail: String(displayState?.stableDetail || ''),
+    pendingTail: String(displayState?.pendingTail || ''),
+    hasPendingTail: displayState?.hasPendingTail === true,
+  }
 }
 
 export function appendLiveExecutionReasoningEvent(state = createEmptyLiveExecutionState(), {
@@ -394,6 +386,7 @@ export function appendLiveExecutionReasoningEvent(state = createEmptyLiveExecuti
     }))
   }
   turn.updatedAt = Math.max(turn.updatedAt || 0, eventAt)
+  const normalizedPhase = String(streamMeta?.phase || reasoningMeta?.phase || '').trim().toLowerCase()
   const nextState = finalizeStateWithTurn(state, turn)
   return reduceCanonicalExecutionEvent(nextState, {
     kind: 'reasoning_chunk',
@@ -402,6 +395,7 @@ export function appendLiveExecutionReasoningEvent(state = createEmptyLiveExecuti
     eventId: normalizedEventId,
     messageId: resolvedMessageId,
     reasoningRole: String(reasoningRole || 'commentary').trim().toLowerCase(),
+    ...(normalizedPhase === 'commentary' || normalizedPhase === 'final_answer' ? { reasoningPhase: normalizedPhase } : {}),
     ...(persistedSegment != null ? { reasoningSegment } : {}),
     state: 'active',
     detail,
@@ -583,6 +577,16 @@ export function markLiveExecutionReasoningDone(state = createEmptyLiveExecutionS
       hasPendingTail: displayState?.hasPendingTail === true,
       reasoningMeta: reasoningMeta && typeof reasoningMeta === 'object' ? { ...reasoningMeta } : event.reasoningMeta || null,
       streamMeta: streamMeta && typeof streamMeta === 'object' ? { ...streamMeta } : event.streamMeta || null,
+    }
+    const canonicalId = normalizeId(event.messageId)
+    if (canonicalId && turn.reasoningById?.[canonicalId] && turn.reasoningById[canonicalId].state !== 'done') {
+      turn.reasoningById = {
+        ...turn.reasoningById,
+        [canonicalId]: {
+          ...turn.reasoningById[canonicalId],
+          state: 'done',
+        },
+      }
     }
   }
   turn.updatedAt = Math.max(turn.updatedAt || 0, updatedAt)

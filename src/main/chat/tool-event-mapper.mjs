@@ -89,7 +89,7 @@ export function toToolEventInput(toolName, toolInput = {}, projectFolder = '') {
       timeout_ms: Number(toolInput.timeout_ms ?? DEFAULT_COMMAND_TIMEOUT_MS) || DEFAULT_COMMAND_TIMEOUT_MS,
       background: !!(toolInput.background || toolInput.wake_on_exit),
       ...(toolInput.wake_on_exit ? { wake_on_exit: true } : {}),
-      // The model's reason titles the command's row in the Commands panel.
+      // The model's reason titles the command's row in the chat and the Commands panel.
       ...(String(toolInput.reason ?? '').trim() ? { reason: trimText(String(toolInput.reason).trim(), 200) } : {}),
     }
   }

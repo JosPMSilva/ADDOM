@@ -4,7 +4,6 @@ import assert from 'node:assert/strict'
 import { buildExecutionStreamItems } from '../../src/renderer/components/chat/live-execution-stream-items.mjs'
 import {
   createStreamRuntime,
-  isBubbleOwnedTextChunk,
 } from '../../src/renderer/components/chat/chat-event-bridge-stream-runtime.mjs'
 
 function wait(ms) {
@@ -115,22 +114,20 @@ test('createStreamRuntime batches plain text chunks before appending to the stor
   await wait(60)
 
   assert.equal(appendCalls.length, 1)
-  const { streamMeta, ...appendOptions } = appendCalls[0].options
+  const { streamMeta, emittedAt, ...appendOptions } = appendCalls[0].options
   assert.deepEqual({ ...appendCalls[0], options: appendOptions }, {
     id: 'msg_1',
     delta: 'Hello world',
-    options: { threadId: 'thread_1' },
+    options: { threadId: 'thread_1', turnId: '' },
   })
+  assert.equal(typeof emittedAt, 'number')
   // The flush's stream figures ride with the text: one store update, no separate meta call.
   assert.equal(streamMeta.threadId, 'thread_1')
   assert.equal(streamMeta.textFlushCount, 1)
   assert.equal(streamMetaCalls.length, 0)
 })
 
-test('commentary text chunks are excluded from the assistant bubble path', async () => {
-  assert.equal(isBubbleOwnedTextChunk({ phase: 'commentary' }), false)
-  assert.equal(isBubbleOwnedTextChunk({ phase: 'final_answer' }), true)
-
+test('commentary and final_answer text chunks both flow through the unified text channel with phase metadata', async () => {
   const appendCalls = []
   const state = {
     appendChunk(id, delta, options = {}) {
@@ -149,43 +146,9 @@ test('commentary text chunks are excluded from the assistant bubble path', async
     },
   })
 
-  runtime.queueBufferedChannelChunk('msg_commentary_only', 'text', 'Inspecting the workspace.', {
-    threadId: 'thread_commentary_only',
-    phase: 'commentary',
-    startedAt: 111,
-  })
-
-  await wait(60)
-
-  assert.equal(appendCalls.length, 0)
-})
-
-test('execution-owned text chunks flush into live execution commentary instead of the assistant bubble', async () => {
-  const appendCalls = []
-  const executionCommentaryCalls = []
-  const state = {
-    appendChunk(id, delta, options = {}) {
-      appendCalls.push({ id, delta, options })
-    },
-    appendExecutionCommentary(payload = {}) {
-      executionCommentaryCalls.push(payload)
-    },
-    appendReasoning() {},
-    setStreamMeta() {},
-    markStreamStarted() {},
-    finalizeStreamMeta() {},
-  }
-  const runtime = createStreamRuntime({
-    useChatStore: {
-      getState() {
-        return state
-      },
-    },
-  })
-
-  runtime.queueBufferedChannelChunk('msg_execution_commentary', 'execution', 'Inspecting the workspace.', {
-    threadId: 'thread_execution_commentary',
-    turnId: 'turn_execution_commentary',
+  runtime.queueBufferedChannelChunk('msg_unified_text', 'text', 'Inspecting the workspace.', {
+    threadId: 'thread_unified_text',
+    turnId: 'turn_unified_text',
     providerId: 'openai',
     model: 'gpt-5.4',
     phase: 'commentary',
@@ -195,33 +158,18 @@ test('execution-owned text chunks flush into live execution commentary instead o
 
   await wait(60)
 
-  assert.equal(appendCalls.length, 0)
-  assert.equal(executionCommentaryCalls.length, 1)
-  assert.deepEqual(executionCommentaryCalls[0], {
-    threadId: 'thread_execution_commentary',
-    turnId: 'turn_execution_commentary',
-    chunk: 'Inspecting the workspace.',
-    emittedAt: executionCommentaryCalls[0].emittedAt,
-    streamMeta: {
-      threadId: 'thread_execution_commentary',
-      turnId: 'turn_execution_commentary',
-      providerId: 'openai',
-      model: 'gpt-5.4',
-      startedAt: 111,
-      lastChunkAt: 140,
-      lastFlushAt: executionCommentaryCalls[0].streamMeta.lastFlushAt,
-    },
-  })
-  assert.equal(typeof executionCommentaryCalls[0].emittedAt, 'number')
-  assert.equal(typeof executionCommentaryCalls[0]?.streamMeta?.lastFlushAt, 'number')
+  assert.equal(appendCalls.length, 1)
+  assert.equal(appendCalls[0].delta, 'Inspecting the workspace.')
+  assert.equal(appendCalls[0].options.phase, 'commentary')
+  assert.equal(appendCalls[0].options.turnId, 'turn_unified_text')
+  assert.equal(appendCalls[0].options.emittedAt, 140)
 })
 
-test('execution commentary phase changes flush into distinct ordered segments', async () => {
-  const executionCommentaryCalls = []
+test('text phase and segment changes flush into distinct ordered segments', async () => {
+  const appendCalls = []
   const state = {
-    appendChunk() {},
-    appendExecutionCommentary(payload = {}) {
-      executionCommentaryCalls.push(payload)
+    appendChunk(id, delta, options = {}) {
+      appendCalls.push({ id, delta, options })
     },
     appendReasoning() {},
     setStreamMeta() {},
@@ -240,20 +188,20 @@ test('execution commentary phase changes flush into distinct ordered segments', 
     round: 1,
   }
 
-  runtime.queueBufferedChannelChunk('msg_segmented_commentary', 'execution', 'Before the first read.', {
+  runtime.queueBufferedChannelChunk('msg_segmented_commentary', 'text', 'Before the first read.', {
     ...base, reasoningSegment: 0, emittedAt: 100,
   })
-  runtime.flushBufferedChannel('msg_segmented_commentary', 'execution', 'provider_tool_boundary')
-  runtime.queueBufferedChannelChunk('msg_segmented_commentary', 'execution', 'After the first read.', {
+  runtime.flushBufferedChannel('msg_segmented_commentary', 'text', 'provider_tool_boundary')
+  runtime.queueBufferedChannelChunk('msg_segmented_commentary', 'text', 'After the first read.', {
     ...base, reasoningSegment: 1, emittedAt: 200,
   })
-  runtime.flushBufferedChannel('msg_segmented_commentary', 'execution', 'test')
+  runtime.flushBufferedChannel('msg_segmented_commentary', 'text', 'test')
 
-  assert.deepEqual(executionCommentaryCalls.map((entry) => ({
-    chunk: entry.chunk,
-    emittedAt: entry.emittedAt,
-    round: entry.streamMeta?.round,
-    reasoningSegment: entry.streamMeta?.reasoningSegment,
+  assert.deepEqual(appendCalls.map((entry) => ({
+    chunk: entry.delta,
+    emittedAt: entry.options.emittedAt,
+    round: entry.options.round,
+    reasoningSegment: entry.options.reasoningSegment,
   })), [
     { chunk: 'Before the first read.', emittedAt: 100, round: 1, reasoningSegment: 0 },
     { chunk: 'After the first read.', emittedAt: 200, round: 1, reasoningSegment: 1 },
@@ -349,7 +297,7 @@ test('execution-owned text survives finalization and stays out of the assistant 
       },
     })
 
-    runtime.queueBufferedChannelChunk(messageId, 'execution', 'Inspecting the workspace first.', {
+    runtime.queueBufferedChannelChunk(messageId, 'text', 'Inspecting the workspace first.', {
       threadId: 'thread_execution_runtime_order',
       turnId: 'turn_execution_runtime_order',
       providerId: 'openai',
@@ -384,7 +332,7 @@ test('execution-owned text survives finalization and stays out of the assistant 
       finishedAt: baseTs + 30,
     })
 
-    runtime.queueBufferedChannelChunk(messageId, 'execution', 'Now patching the renderer path.', {
+    runtime.queueBufferedChannelChunk(messageId, 'text', 'Now patching the renderer path.', {
       threadId: 'thread_execution_runtime_order',
       turnId: 'turn_execution_runtime_order',
       providerId: 'openai',
@@ -929,11 +877,11 @@ test('commentary still buffered when the next step starts on the reasoning chann
     })
     const step = (round, at) => ({ threadId, turnId, providerId: 'openai', model: 'gpt-6-luna', round, reasoningSegment: round - 1, startedAt: t0, emittedAt: t0 + at })
     runtime.queueBufferedChannelChunk(messageId, 'reasoning', '**Listing source files**', step(1, 5))
-    runtime.queueBufferedChannelChunk(messageId, 'execution', 'I will verify the file count first.', { ...step(1, 10), phase: 'commentary' })
+    runtime.queueBufferedChannelChunk(messageId, 'text', 'I will verify the file count first.', { ...step(1, 10), phase: 'commentary' })
     api.pushToolActivity({ id: 'step-flush-run', type: 'executing', eventKind: 'tool_executing', threadId, turnId, stepId: 's1', sequence: 1, toolName: 'list_directory', label: 'List', createdAt: t0 + 20 })
     api.pushToolActivity({ id: 'step-flush-done', type: 'result', eventKind: 'tool_result', threadId, turnId, stepId: 's1', sequence: 1, toolName: 'list_directory', label: 'Listed src', result: 'ok', createdAt: t0 + 21, finishedAt: t0 + 22 })
     runtime.queueBufferedChannelChunk(messageId, 'reasoning', '**Reading file 23**', step(2, 25))
-    runtime.queueBufferedChannelChunk(messageId, 'execution', 'Files 1-22 have been recorded.', { ...step(2, 30), phase: 'commentary' })
+    runtime.queueBufferedChannelChunk(messageId, 'text', 'Files 1-22 have been recorded.', { ...step(2, 30), phase: 'commentary' })
     await wait(150)
     const turn = store.getState().liveExecution.turnsById[turnId]
     const commentary = buildExecutionStreamItems(turn, {}).filter((item) => item.kind === 'commentary').map((item) => item.label)
@@ -941,17 +889,18 @@ test('commentary still buffered when the next step starts on the reasoning chann
   })
 })
 
-test('a labelled final answer marks the stored live message', async () => {
+test('a labelled final answer streams into the unified turn and updates the stored message', async () => {
   await withChatStore(async ({ store }) => {
     const threadId = 'thread_final_answer_phase'
     store.getState().setActiveThread(threadId)
     const labelled = store.getState().addAssistantPlaceholder({ threadId })
     const runtime = createStreamRuntime({ useChatStore: store })
-    runtime.queueBufferedChannelChunk(labelled, 'text', 'The answer.', { threadId, phase: 'final_answer' })
+    runtime.queueBufferedChannelChunk(labelled, 'text', 'The answer.', { threadId, turnId: 'turn_final_answer_phase', phase: 'final_answer' })
     runtime.flushBufferedAllForMessage(labelled)
     const message = store.getState().messages.find((row) => row.id === labelled)
     assert.equal(message.content, 'The answer.')
-    assert.equal(message.streamMeta?.finalAnswerPhase, true)
+    const turn = store.getState().liveExecution.turnsById['turn_final_answer_phase']
+    assert.ok(Object.values(turn.reasoningById).some((entry) => entry.detail === 'The answer.'))
     runtime.clearBuffers()
   })
 })

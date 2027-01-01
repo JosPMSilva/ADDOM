@@ -32,12 +32,6 @@ function rowMeta(item) {
   return item.detail || null
 }
 
-/** What a row's hover card says: the longer detail the row leaves out. */
-function rowTitle(item) {
-  const preview = item.preview || {}
-  return [item.id === 'changes' || item.id === 'git' ? '' : item.detail, preview.text].filter(Boolean).join(' · ') || undefined
-}
-
 function LauncherRow({ item, open }) {
   const meta = rowMeta(item)
   return (
@@ -47,7 +41,6 @@ function LauncherRow({ item, open }) {
         data-launcher-item={item.id}
         disabled={item.disabled}
         onClick={() => open(item.id)}
-        title={rowTitle(item)}
         className="group flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left outline-none transition-colors hover:bg-surface-panel focus-visible:bg-surface-panel disabled:opacity-50"
       >
         <Icon name={item.icon} size={15} className="shrink-0 text-text-secondary group-hover:text-text-primary" />
@@ -60,7 +53,7 @@ function LauncherRow({ item, open }) {
 
 /**
  * The open panel without tabs: what this thread has to show, then the tools, as one-line rows
- * whose details wait in each row's hover card. The browser's field sits in the panel header.
+ * that open their panel. The browser's field sits in the panel header.
  */
 export default function PanelLauncherEmptyState() {
   const { t } = useRendererTranslation(['core'])

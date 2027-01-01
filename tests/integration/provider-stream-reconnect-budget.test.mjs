@@ -40,6 +40,7 @@ async function runFailingStream(context, { providerId = 'openai', makeError, par
   context.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 })
   let attempts = 0
   const notices = []
+  let ended = 0
   __setSharedStreamTextForTests(async ({ onError, onChunk }) => {
     attempts += 1
     if (partialText) onChunk({ chunk: { type: 'text-delta', id: 't', text: partialText } })
@@ -51,20 +52,23 @@ async function runFailingStream(context, { providerId = 'openai', makeError, par
     adapter, providerId, apiKey: 'synthetic-test-key',
     messages: [{ role: 'user', content: 'Fixture request.' }],
     options: { model: 'fixture', onProviderWarning: (notice) => {
+      if (notice.meta.ended) { ended += 1; return }
       notices.push(notice)
       setImmediate(() => context.mock.timers.tick(notice.meta.seconds * 1000 + 1))
     } },
   })
   const error = await pending.catch((caught) => caught)
-  return { attempts, notices, error }
+  return { attempts, notices, error, ended }
 }
 
 test('a connection closed before the response reconnects ten times, then reports the failure', async (context) => {
-  const { attempts, notices, error } = await runFailingStream(context, { makeError: closedBeforeResponse })
+  const { attempts, notices, error, ended } = await runFailingStream(context, { makeError: closedBeforeResponse })
+  assert.equal(ended, 1, 'the reconnect notice ends once, after the last attempt')
   assert.equal(attempts, PROVIDER_POLICY.stream.retries + 1)
   assert.equal(notices.length, PROVIDER_POLICY.stream.retries)
-  assert.deepEqual(notices.map((notice) => notice.meta.attempt), Array.from({ length: 10 }, (_, i) => i + 2))
-  assert.ok(notices.every((notice) => notice.meta.attempts === 11 && notice.meta.seconds <= 10))
+  assert.deepEqual(notices.map((notice) => notice.meta.attempt), Array.from({ length: 10 }, (_, i) => i + 1))
+  assert.ok(notices.every((notice) => notice.meta.attempts === 10))
+  assert.deepEqual(notices.map((notice) => notice.meta.seconds), [5, 5, 5, 5, 5, 15, 15, 15, 15, 15])
   assert.ok(APICallError.isInstance(error))
 })
 
@@ -86,6 +90,7 @@ test('a reconnect that gets through ends the retries', async (context) => {
     adapter, providerId: 'openai', apiKey: 'synthetic-test-key',
     messages: [{ role: 'user', content: 'Fixture request.' }],
     options: { model: 'fixture', onProviderWarning: (notice) => {
+      if (notice.meta.ended) return
       setImmediate(() => context.mock.timers.tick(notice.meta.seconds * 1000 + 1))
     } },
   })
@@ -93,13 +98,13 @@ test('a reconnect that gets through ends the retries', async (context) => {
   assert.equal(result.text, 'Done.')
 })
 
-test('with no network path the step keeps waiting for up to an hour, 30 s at most between tries', async (context) => {
+test('with no network path the step keeps waiting for up to an hour', async (context) => {
   const { attempts, notices } = await runFailingStream(context, { makeError: () => codeError('ENOTFOUND') })
   assert.ok(attempts > PROVIDER_POLICY.stream.retries + 1, `attempts ${attempts}`)
-  assert.ok(notices.every((notice) => notice.meta.offline === true && notice.meta.seconds <= 30))
+  assert.ok(notices.every((notice) => notice.meta.offline === true && notice.meta.seconds <= 15))
   const waitedMs = notices.reduce((sum, notice) => sum + notice.meta.seconds * 1000, 0)
-  assert.ok(waitedMs >= PROVIDER_POLICY.stream.offlineBudgetMs - PROVIDER_POLICY.stream.offlineMaxDelayMs, `waited ${waitedMs}`)
-  assert.ok(waitedMs < PROVIDER_POLICY.stream.offlineBudgetMs + PROVIDER_POLICY.stream.offlineMaxDelayMs)
+  assert.ok(waitedMs >= PROVIDER_POLICY.stream.offlineBudgetMs - PROVIDER_POLICY.stream.slowDelayMs, `waited ${waitedMs}`)
+  assert.ok(waitedMs < PROVIDER_POLICY.stream.offlineBudgetMs + PROVIDER_POLICY.stream.slowDelayMs)
   assert.match(notices[0].text, /^No network\. Retrying in \d+ s$/)
 })
 
@@ -199,7 +204,7 @@ test('real sockets closed before the headers and mid-body reconnect, and the ste
   const result = await pending
   assert.equal(result.text, 'Done.')
   assert.equal(requests(), 3)
-  assert.deepEqual(notices.map((notice) => notice.meta.attempt), [2, 3])
+  assert.deepEqual(notices.map((notice) => notice.meta.attempt || (notice.meta.ended && 'ended')), [1, 'ended', 2, 'ended'])
 })
 
 test('a dropped connection explains itself without blaming the key or the user’s network', () => {

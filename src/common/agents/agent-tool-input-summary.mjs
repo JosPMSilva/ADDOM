@@ -82,6 +82,8 @@ export function agentToolInputSummary(input) {
     const value = Object.hasOwn(args, key) ? args[key] : null
     if (typeof value === 'string' && value.trim()) summary[key] = value.trim().slice(0, MAX_FIELD_CHARS)
   }
+  // The agent's own words for a command name its row.
+  if (summary.command && typeof args.reason === 'string' && args.reason.trim()) summary.reason = args.reason.trim().slice(0, 200)
   for (const key of POSITIVE_INT_IDENTITY_KEYS) {
     if (!Object.hasOwn(args, key) || args[key] == null) continue
     const num = Number(args[key])

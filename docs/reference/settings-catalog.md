@@ -82,9 +82,9 @@ Agent Run store or an alternate renderer path.
 - `maxLoopRecoveryAttempts: 1`
 - `agentStreamIdleTimeoutMs: 1200000`
 - `localAgentStreamIdleTimeoutMs: 1200000`
-- `maxAgentOutputChars: 12000`
+- `maxAgentOutputChars: 100000`
 - `requireConfiguredApiKey: true`
-- `agentWriteAccessEnabled: false`
+- `agentWriteAccessEnabled: true`
 - `agentWriteMode: staged`
 
 ## Agent Timeout Semantics

@@ -6,7 +6,7 @@ export const DEFAULT_EXECUTE_TOOL_NAMES = Object.freeze([
   'delete_file', 'rename_file', 'create_directory', 'rollback_file', 'read_artifact_revision', 'apply_artifact_revision',
   'run_command', 'list_background_commands', 'stop_background_command',
   'fetch_page', 'browser_action', 'question_user', 'show_file', 'chart_guide', 'mockup_guide', 'generate_image', 'task_list_write',
-  'update_instructions',
+  'update_instructions', 'automations',
   'git_status', 'git_diff', 'git_log', 'git_commit', 'git_checkout_file',
   'agent_catalog', 'delegate_tasks', 'wait_agents',
   // Managed helpers receive collaboration tools only through graph capabilities.

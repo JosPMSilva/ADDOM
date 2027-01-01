@@ -48,6 +48,7 @@ import {
 import { resolveCompactionTriggerTokens } from '../../common/chat/price-step-compaction.mjs'
 import { withoutDeferLoadingTools } from '../api-clients/anthropic-tool-references.mjs'
 import { skillListingBudgetChars } from '../tools/discovered-skills.mjs'
+import { userWrittenText } from '../chat/user-written-text.mjs'
 import { discoverTurnSkills } from '../tools/local-skill-tools.mjs'
 
 export async function buildChatStreamRoundContext({
@@ -181,7 +182,8 @@ export async function buildChatStreamRoundContext({
     agentRouteContext.routes = agentCatalog.full_routes
     if (loop) loop.agentRouteContext = agentRouteContext
   }
-  const discoveredSkills = discoverTurnSkills({ projectFolder: effectiveProjectFolder })
+  const discoveredSkills = discoverTurnSkills({ projectFolder: effectiveProjectFolder,
+    readUserText: () => userWrittenText(sourceHistoryMessages, userMessage) })
   if (loop) loop.trustedSkillReadRoots = discoveredSkills.map(skill => skill.dir)
   const executionBriefParts = buildExecutionBriefPrompt({
     asParts: true,

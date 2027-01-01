@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import { mapActivityToCanonicalExecutionEvents } from '../../src/renderer/store/chat/live-execution-store-activity.mjs'
 import {
   closeIncompleteToolSessions,
   MAX_CANONICAL_TOOL_OUTPUT_CHARS,
   MAX_CANONICAL_TOOL_OUTPUT_SEGMENTS,
-  pruneDuplicatedExecutionCommentaryFromCanonicalState,
+  reconcileFinalAssistantTextInCanonicalState,
   reduceCanonicalExecutionEvent,
 } from '../../src/renderer/store/chat/live-execution-canonical-reducer.mjs'
 
@@ -259,49 +260,38 @@ test('mid-sentence same-round commentary stays in its canonical slot across a to
   )
 })
 
-test('pruneDuplicatedExecutionCommentaryFromCanonicalState removes answer commentary duplicated in the final bubble', () => {
-  const state = reduce([
+test('reconcileFinalAssistantTextInCanonicalState keeps pre-tool commentary intact and marks trailing answer terminal', () => {
+  const preTool = reduce([
     event('reasoning_chunk', {
       eventId: 'commentary-1',
-      messageId: 'execution_commentary:turn-1',
+      messageId: 'execution_commentary:turn-1:1',
       reasoningRole: 'commentary',
-      detail: 'Creating a calculator.py file. Run tests with pytest.',
+      detail: 'Creating a calculator.py file.',
       emittedAt: 10,
     }),
-    event('tool_started', { eventId: 'start-1', sessionId: 'step-1', toolKind: 'tool', state: 'active' }),
+    event('tool_started', { eventId: 'start-1', sessionId: 'step-1', toolKind: 'tool', state: 'active', emittedAt: 20 }),
   ])
-  const pruned = pruneDuplicatedExecutionCommentaryFromCanonicalState(state, {
+  const untouched = reconcileFinalAssistantTextInCanonicalState(preTool, {
     turnId: 'turn-1',
-    assistantText: 'Creating a calculator.py file. Run tests with pytest.',
+    finalText: 'Final answer.',
   })
+  assert.equal(untouched.turnsById['turn-1'].reasoningById['execution_commentary:turn-1:1']?.isTerminalAnswer, undefined)
 
-  assert.equal(pruned.turnsById['turn-1'].reasoningById['execution_commentary:turn-1'], undefined)
-  assert.deepEqual(pruned.turnsById['turn-1'].itemOrder, ['tool:step-1'])
-})
-
-test('pruneDuplicatedExecutionCommentaryFromCanonicalState strips smashed final-answer suffixes from reasoning', () => {
-  const state = reduce([
+  const trailing = reduce([
     event('reasoning_chunk', {
-      eventId: 'reason-1',
-      messageId: 'msg-1',
+      eventId: 'commentary-2',
+      messageId: 'execution_commentary:turn-1:2',
       reasoningRole: 'commentary',
-      detail: '**Implementing new services page**I\'ll add a new page under app/services and link it from the header.',
-      emittedAt: 10,
+      detail: 'All done.',
+      emittedAt: 30,
     }),
   ])
-  const pruned = pruneDuplicatedExecutionCommentaryFromCanonicalState(state, {
+  const reconciled = reconcileFinalAssistantTextInCanonicalState(trailing, {
     turnId: 'turn-1',
-    assistantText: 'I\'ll add a new page under app/services and link it from the header.',
+    finalText: 'All done.',
   })
-
-  assert.equal(
-    pruned.turnsById['turn-1'].reasoningById['msg-1'].detail,
-    '**Implementing new services page**',
-  )
-  assert.doesNotMatch(
-    String(pruned.turnsById['turn-1'].reasoningById['msg-1'].detail || ''),
-    /I'?ll add a new page/i,
-  )
+  assert.equal(reconciled.turnsById['turn-1'].reasoningById['execution_commentary:turn-1:2']?.isTerminalAnswer, true)
+  assert.equal(reconciled.turnsById['turn-1'].reasoningById['execution_commentary:turn-1:2']?.state, 'done')
 })
 
 test('a tool first seen as a bare pending step takes its real kind once a later event names it', async () => {
@@ -363,4 +353,12 @@ test('streamed tool output does not copy the seen-event map on every chunk', () 
   const after = reduceCanonicalExecutionEvent(next, event('tool_result', { eventId: 'result-1', sessionId: 'step-1', state: 'succeeded' }))
   assert.notEqual(after.turnsById['turn-1'].seenEventIds, seen)
   assert.equal(seen['result-1'], undefined, 'the earlier state is not changed')
+})
+
+test('a step with automations is named once its input says whether it changed one', () => {
+  const named = (action) => Object.values(reduce([{}, { toolInput: { action } }, {}].flatMap((patch, index) => (
+    mapActivityToCanonicalExecutionEvents({ id: `a${index}`, turnId: 'turn-1', threadId: 'thread-1', stepId: 'step-1', type: 'executing', toolName: 'automations', ...patch })
+  ))).turnsById['turn-1'].sessionsById)[0].toolKind
+  assert.equal(named('list'), 'automation_read')
+  assert.equal(named('change'), 'automation_change')
 })

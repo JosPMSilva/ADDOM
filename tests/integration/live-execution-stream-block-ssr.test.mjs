@@ -7,16 +7,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { closeViteSsrLoader, ssrLoadRendererModule } from '../helpers/vite-ssr-loader.mjs'
 
 let LiveExecutionStreamBlock = null
-let openTurn = () => {}
 
 before(async () => {
   const { initializeRendererI18n } = await ssrLoadRendererModule('/i18n/init.mjs')
   await initializeRendererI18n({ uiLocale: 'en' })
   const mod = await ssrLoadRendererModule('/components/chat/LiveExecutionStreamBlock.jsx')
   LiveExecutionStreamBlock = mod?.default || null
-  // Settled turns start collapsed and mount their rows only when opened, as a user opens them.
-  const { rememberDisclosure } = await ssrLoadRendererModule('/components/chat/timeline-disclosure-memory.mjs')
-  openTurn = (turnId) => rememberDisclosure(`execution-stream:${turnId}`, true)
 })
 
 after(async () => {
@@ -48,19 +44,18 @@ test('canonical command sessions render as one collapsed calm row', () => {
     }),
   )
 
-  assert.match(html, /Working…/)
+  assert.match(html, /data-ui="live-turn-tail"/)
   assert.match(html, /chat-typo-exec-row-verb[^"]*text-text-tertiary[^"]*">Failed</)
   assert.match(html, /chat-typo-exec-row-identity[^"]*text-text-subtle[^"]*">npm test</)
   assert.match(html, /aria-expanded="false"/)
   assert.match(html, /data-ui="execution-evidence-row"[\s\S]*<button[^>]*class="[^"]*\bpx-2\b/)
   assert.match(html, /Failed/)
-  assert.match(html, /data-status-mark="×"[^>]*><svg[^>]*data-icon="x"/)
   assert.doesNotMatch(html, /test failed/)
   assert.doesNotMatch(html, /Execution Stream/)
   assert.doesNotMatch(html, /event/)
 })
 
-test('a collapsed completed turn counts its actions without recovered failures or empty reasoning rows', () => {
+test('a completed turn groups its actions inline without recovered failures or empty reasoning rows', () => {
   const sessions = [
     { id: 'edit-failed', toolKind: 'file_edit', state: 'failed', inputDetail: 'src/math.js', detail: 'Patch did not match' },
     { id: 'edit-retry', toolKind: 'file_edit', state: 'succeeded', inputDetail: 'src/math.js', detail: 'Updated' },
@@ -75,13 +70,12 @@ test('a collapsed completed turn counts its actions without recovered failures o
       reasoningById: { empty: { id: 'empty', role: 'reasoning', detail: ' \n ' } },
     },
   }))
-  assert.match(html, /data-ui="execution-collapsed-summary"[^>]*>Edited 1 file · Ran a command</)
-  assert.match(html, /class="sr-only">Show execution details</)
+  assert.match(html, /data-ui="execution-group"/)
+  assert.match(html, /Edited math\.js, ran npm test/)
   assert.doesNotMatch(html, /data-ui="execution-reasoning"/)
 })
 
-test('collapsed failure mark is an accessible noninteractive status', () => {
-  openTurn('accessible-collapsed-failure')
+test('a closed group with a failed step says so to assistive technology', () => {
   const html = renderToStaticMarkup(React.createElement(LiveExecutionStreamBlock, {
     isLiveTurn: false,
     turn: {
@@ -94,32 +88,48 @@ test('collapsed failure mark is an accessible noninteractive status', () => {
       reasoningById: {},
     },
   }))
-  const status = html.match(/<span[^>]*data-status-mark="×"[^>]*aria-label="Failed"[^>]*>/)?.[0]
-  assert.ok(status)
-  assert.match(status, /role="img"/)
-  assert.doesNotMatch(status, /button|hover:|rounded/)
+  assert.match(html, /<span class="sr-only">Failed<\/span>/)
 })
 
-test('a live turn with no steps yet is its header alone with a waiting bar, and comes out of the prompt', () => {
+test('a live turn with no steps yet is its status alone, and comes out of the prompt', () => {
   const render = (props) => renderToStaticMarkup(React.createElement(LiveExecutionStreamBlock, props))
   const waiting = render({ isLiveTurn: true, turn: { turnId: 'waiting', status: 'active', itemOrder: [], sessionsById: {}, reasoningById: {} } })
-  assert.match(waiting, /data-ui="live-execution-wait-bar"[^>]*aria-hidden="true"/)
   assert.match(waiting, /<section[^>]*class="[^"]*\baddom-turn-enter\b/)
-  // No open body under the header: the empty strip is gone.
-  assert.doesNotMatch(waiting, /addom-stream-body-enter/)
-  assert.match(waiting, /id="live-execution-turn-panel-waiting" class="hidden" hidden=""/)
+  // No open body yet while awaiting the first row.
+  assert.doesNotMatch(waiting, /data-ui="canonical-execution-stream"/)
 
   const firstStep = render({ isLiveTurn: true, turn: { turnId: 'first-step', status: 'active', itemOrder: ['tool:read'],
     sessionsById: { read: { id: 'read', toolKind: 'file_read', state: 'succeeded', inputDetail: 'a.txt' } }, reasoningById: {} } })
-  assert.doesNotMatch(firstStep, /live-execution-wait-bar/)
-  assert.match(firstStep, /addom-stream-body-enter/)
   assert.match(firstStep, /data-ui="canonical-execution-stream" data-live="true"/)
   // A turn opened mid-run, with steps already there, does not slide in.
   assert.doesNotMatch(firstStep, /addom-turn-enter/)
 
   const settled = render({ isLiveTurn: false, turn: { turnId: 'settled', status: 'done', itemOrder: ['tool:read'],
     sessionsById: { read: { id: 'read', toolKind: 'file_read', state: 'succeeded', inputDetail: 'a.txt' } }, reasoningById: {} } })
-  assert.doesNotMatch(settled, /live-execution-wait-bar|addom-turn-enter|addom-stream-body-enter|data-live=/)
+  assert.doesNotMatch(settled, /addom-turn-enter|addom-live-answer-enter|data-live=/)
+})
+
+test('the last words of a live turn are in the answer\'s place, whatever phase the provider gave them', () => {
+  const turn = (extra = {}) => ({
+    turnId: 'words', status: 'active', itemOrder: ['reasoning:thought', 'tool:read', 'reasoning:words'],
+    sessionsById: { read: { id: 'read', toolKind: 'file_read', state: 'succeeded', inputDetail: 'a.txt' } },
+    reasoningById: {
+      thought: { id: 'thought', role: 'reasoning', detail: '**Reading the file**' },
+      words: { id: 'words', role: 'commentary', phase: 'commentary', detail: 'It holds the tide times.' },
+    },
+    ...extra,
+  })
+  const render = (props) => renderToStaticMarkup(React.createElement(LiveExecutionStreamBlock, props))
+  const place = /<\/div><div class="[^"]*" data-ui="execution-commentary" data-execution-item-id="reasoning:words" data-terminal-answer="true">/
+  const live = render({ isLiveTurn: true, turn: turn() })
+  assert.match(live, place)
+  assert.match(live, /Reading the file/)
+  const done = turn({ status: 'done' })
+  done.reasoningById.words.isTerminalAnswer = true
+  assert.match(render({ isLiveTurn: false, turn: done }), place, 'the answer stays where it was written')
+  // Another step follows: the words were progress, and stand among the steps.
+  const more = turn({ itemOrder: ['reasoning:words', 'tool:read'] })
+  assert.doesNotMatch(render({ isLiveTurn: true, turn: more }), /data-terminal-answer/)
 })
 
 test('command evidence has a visible disclosure chevron before hover', () => {
@@ -164,7 +174,6 @@ test('a completed turn with an unrecovered command failure leads with the specif
 })
 
 test('collapsed patch group and completed header share the structural recovery decision', () => {
-  openTurn('patch-recovery-group')
   const patch = '*** Delete File: src/gone.js'
   const targetInput = {
     targetPaths: ['src/gone.js'],
@@ -184,17 +193,17 @@ test('collapsed patch group and completed header share the structural recovery d
   const recovered = render([failed, retry])
   assert.match(recovered, />Completed</)
   assert.doesNotMatch(recovered, /data-ui="execution-failure-summary"/)
-  const group = recovered.match(/<div data-ui="execution-group"[\s\S]*?<\/div>/)?.[0]
+  const group = recovered.match(/<div[^>]*data-ui="execution-group"[\s\S]*?<\/div>/)?.[0]
   assert.ok(group)
-  assert.doesNotMatch(group, /aria-label="Failed"/)
+  assert.doesNotMatch(group, /sr-only">Failed</)
 
   const unresolved = render([failed, { ...retry, toolInput: { ...targetInput, targetPathsTruncated: true } }])
   assert.match(unresolved, /data-ui="execution-failure-summary"/)
-  const failedGroup = unresolved.match(/<div data-ui="execution-group"[\s\S]*?<\/div>/)?.[0]
-  assert.match(failedGroup || '', /aria-label="Failed"/)
+  const failedGroup = unresolved.match(/<div[^>]*data-ui="execution-group"[\s\S]*?<\/div>/)?.[0]
+  assert.match(failedGroup || '', /sr-only">Failed</)
 })
 
-test('canonical commentary renders normalized markdown instead of tokenized bold fragments', () => {
+test('canonical commentary renders rich FinalAnswerDocument markdown verbatim', () => {
   const html = renderToStaticMarkup(
     React.createElement(LiveExecutionStreamBlock, {
       isLiveTurn: true,
@@ -209,7 +218,7 @@ test('canonical commentary renders normalized markdown instead of tokenized bold
           'execution_commentary:turn-canonical-commentary:1': {
             id: 'execution_commentary:turn-canonical-commentary:1',
             role: 'commentary',
-            detail: 'Rendering check passed.\n\n**Rendering\n check\n passed\n**',
+            detail: 'Rendering check passed.\n\n**All checks green.**',
           },
         },
       },
@@ -217,13 +226,13 @@ test('canonical commentary renders normalized markdown instead of tokenized bold
   )
 
   assert.match(html, /data-ui="execution-commentary"/)
-  assert.match(html, /prose-chat/)
+  assert.match(html, /data-final-answer-document="true"/)
   assert.match(html, /Rendering check passed/)
+  assert.match(html, /<strong[^>]*>All checks green\.<\/strong>/)
   assert.doesNotMatch(html, />\*\*</)
-  assert.doesNotMatch(html, />\.<\/strong>/)
 })
 
-test('canonical commentary coalesces legacy persisted token rows into one markdown row', () => {
+test('canonical commentary coalesces fragmented token rows into one markdown row', () => {
   const html = renderToStaticMarkup(
     React.createElement(LiveExecutionStreamBlock, {
       isLiveTurn: true,
@@ -233,7 +242,6 @@ test('canonical commentary coalesces legacy persisted token rows into one markdo
         createdAt: 100,
         updatedAt: 200,
         itemOrder: [
-          'reasoning:execution_commentary:turn-legacy-token-rows',
           'reasoning:persisted:40691:commentary',
           'reasoning:persisted:40692:commentary',
           'reasoning:persisted:40693:commentary',
@@ -242,11 +250,6 @@ test('canonical commentary coalesces legacy persisted token rows into one markdo
         ],
         sessionsById: {},
         reasoningById: {
-          'execution_commentary:turn-legacy-token-rows': {
-            id: 'execution_commentary:turn-legacy-token-rows',
-            role: 'commentary',
-            detail: 'Rendering check passed.',
-          },
           'persisted:40691:commentary': { id: 'persisted:40691:commentary', role: 'commentary', detail: '**' },
           'persisted:40692:commentary': { id: 'persisted:40692:commentary', role: 'commentary', detail: 'Rendering' },
           'persisted:40693:commentary': { id: 'persisted:40693:commentary', role: 'commentary', detail: ' check' },
@@ -263,7 +266,6 @@ test('canonical commentary coalesces legacy persisted token rows into one markdo
 })
 
 test('settled canonical reasoning collapses to Reasoned rows', () => {
-  openTurn('turn-settled-thought')
   const html = renderToStaticMarkup(
     React.createElement(LiveExecutionStreamBlock, {
       isLiveTurn: false,
@@ -292,7 +294,6 @@ test('settled canonical reasoning collapses to Reasoned rows', () => {
 })
 
 test('LiveExecutionStreamBlock SSR collapses long completed reasoning into Reasoned rows', () => {
-  openTurn('turn-ssr-long-reasoning')
   assert.ok(LiveExecutionStreamBlock)
   const html = renderToStaticMarkup(
     React.createElement(LiveExecutionStreamBlock, {
@@ -336,19 +337,16 @@ test('a pending "Launch N agents?" question reads as waiting for the user, like 
   assert.match(activity, /threadIdsWaitingOnDecision\(\{/)
 })
 
-test('a collapsed settled turn mounts no rows until it is opened', () => {
+test('a settled turn renders its steps inline directly without a hidden outer panel', () => {
   const turn = {
-    turnId: 'turn-collapsed-unmounted', status: 'done',
+    turnId: 'turn-inline-settled', status: 'done',
     itemOrder: ['tool:read'],
-    sessionsById: { read: { id: 'read', toolKind: 'file_read', state: 'succeeded', inputDetail: 'collapsed-body-marker.txt' } },
+    sessionsById: { read: { id: 'read', toolKind: 'file_read', state: 'succeeded', inputDetail: 'inline-body-marker.txt' } },
     reasoningById: {},
   }
-  const render = () => renderToStaticMarkup(React.createElement(LiveExecutionStreamBlock, { isLiveTurn: false, turn }))
-  const collapsed = render()
-  assert.match(collapsed, /id="live-execution-turn-panel-turn-collapsed-unmounted"[^>]*hidden=""[^>]*><\/div>/)
-  assert.doesNotMatch(collapsed, /collapsed-body-marker\.txt/)
-  openTurn('turn-collapsed-unmounted')
-  assert.match(render(), /collapsed-body-marker\.txt/)
+  const rendered = renderToStaticMarkup(React.createElement(LiveExecutionStreamBlock, { isLiveTurn: false, turn }))
+  assert.match(rendered, /inline-body-marker\.txt/)
+  assert.doesNotMatch(rendered, /live-execution-turn-panel-/)
 })
 
 test('LiveExecutionStreamBlock SSR renders distinct file_outline rows, ranged/symbol read qualifiers, and disambiguated index paths', () => {
@@ -400,7 +398,6 @@ test('LiveExecutionStreamBlock SSR renders distinct file_outline rows, ranged/sy
     },
     reasoningById: {},
   }
-  openTurn('turn-u2-u3-ssr')
   const html = renderToStaticMarkup(React.createElement(LiveExecutionStreamBlock, { isLiveTurn: false, turn }))
   assert.match(html, /Read 4 files, outlined 1 file/)
   const singleOutline = {
@@ -413,13 +410,12 @@ test('LiveExecutionStreamBlock SSR renders distinct file_outline rows, ranged/sy
     },
     reasoningById: {},
   }
-  openTurn('turn-u2-u3-single')
   const singleHtml = renderToStaticMarkup(React.createElement(LiveExecutionStreamBlock, { isLiveTurn: true, turn: singleOutline }))
   assert.match(singleHtml, />Outlined<\/span>[\s\S]*?>rules\.ts</)
   assert.match(singleHtml, />Read<\/span>[\s\S]*?>cli\.test\.ts<[\s\S]*?data-ui="execution-tool-range"[^>]*><span class="chat-typo-exec-row-meta-sep" aria-hidden="true">·<\/span>L1–225<\/span>/)
 })
 
-test('a live turn that is only a compaction shows its header alone; one among other steps keeps its row', () => {
+test('a running compaction is said once, by the turn\'s own line, alone or among other steps', () => {
   const compaction = { id: 'compaction:running:150', phase: 'running', startedAt: 150 }
   const render = (itemOrder, sessionsById = {}) => renderToStaticMarkup(
     React.createElement(LiveExecutionStreamBlock, {
@@ -441,10 +437,41 @@ test('a live turn that is only a compaction shows its header alone; one among ot
 
   const alone = render([compaction.id])
   assert.equal(header(alone), 'Compacting context')
-  assert.doesNotMatch(alone, /execution-compaction-running/)
 
   const midTurn = render(['tool:read-1', compaction.id], {
     'read-1': { id: 'read-1', toolKind: 'read', state: 'succeeded', inputDetail: 'README.md' },
   })
-  assert.match(midTurn, /data-ui="execution-compaction-running"/)
+  assert.equal(header(midTurn), 'Compacting context')
+  assert.equal(midTurn.match(/>Compacting context</g).length, 1)
+  assert.match(midTurn, /README\.md/)
+})
+
+test('a turn ADDOM stopped for an automation does not say the user stopped it', () => {
+  const header = (reason) => renderToStaticMarkup(React.createElement(LiveExecutionStreamBlock, {
+    isLiveTurn: false,
+    turn: { turnId: 'turn-stop', status: 'cancelled', createdAt: 100, updatedAt: 200, eventOrder: ['end'], eventsById: { end: { id: 'end', activity: { type: 'turn_state', state: 'cancelled', reason } } }, itemOrder: [], sessionsById: {}, reasoningById: {} },
+  }))
+  assert.match(header('Stopped by user.'), /Stopped by you/)
+  assert.doesNotMatch(header('automation:needs_you:protected_action'), /Stopped by you/)
+  assert.match(header('automation:needs_you:protected_action'), />Needs you<.*The next step is one only you can start/s)
+  assert.match(header('automation:stopped:time_limit'), />Stopped</)
+})
+
+test('a live turn reads Starting until the model does something, then says what it does', () => {
+  const header = (props, turn) => renderToStaticMarkup(React.createElement(LiveExecutionStreamBlock, {
+    isLiveTurn: true, turn: { turnId: 'turn-start', status: 'active', createdAt: 100, updatedAt: 100, itemOrder: [], sessionsById: {}, reasoningById: {}, ...turn }, ...props,
+  }))
+  assert.match(header({}), /Starting…/)
+  assert.doesNotMatch(header({}), /Working…/)
+  const working = [
+    header({}, { itemOrder: ['reasoning:c1'], reasoningById: { c1: { id: 'c1', role: 'commentary', detail: 'Let me look.' } } }),
+    header({ finalAnswerStarted: true }),
+  ]
+  const step = header({}, { itemOrder: ['tool:c1'], sessionsById: { c1: { id: 'c1', toolKind: 'command', state: 'running', inputDetail: 'npm test' } } })
+  assert.match(step, /npm test/)
+  assert.doesNotMatch(step, /Starting…|Working…/)
+  for (const html of working) {
+    assert.match(html, /Working…/)
+    assert.doesNotMatch(html, /Starting…/)
+  }
 })

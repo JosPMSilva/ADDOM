@@ -635,7 +635,9 @@
         "askBeforeDelegating": "委任する前に確認",
         "askBeforeDelegatingDescription": "アシスタントはエージェントを開始する前に確認します。",
         "addOverrideShort": "追加…",
-        "providerOverrideDescription": "このプロバイダーで同時に動くエージェント数。"
+        "providerOverrideDescription": "このプロバイダーで同時に動くエージェント数。",
+        "setAutomations": "エージェントによる自動化の設定を許可",
+        "setAutomationsDescription": "後で、または繰り返し行うことを依頼すると、エージェントが自動化を提案し、あなたが1件ずつ確認します。オフにすると、エージェントが設定した自動化は一時停止されます。"
       },
       "backToAgents": "エージェントに戻る",
       "backToRoles": "役割一覧に戻る"

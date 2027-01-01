@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { resolveReleasePackageMatrix } from '../../scripts/release-package-matrix.mjs'
 import { assertWindowsReleaseAssetNames, checkWindowsReleaseAssetDirectory } from '../../scripts/check-release-assets.mjs'
 
-const version = '0.3.1-beta'
+const version = '0.3.2-beta'
 const installer = `ADDOM-Setup-${version}.exe`
 const assets = [installer, `${installer}.blockmap`, 'latest.yml']
 
@@ -70,7 +70,7 @@ test('release workflow selects the tested policy, guards before upload, and keep
   assert.match(workflow, /if: matrix\.target == '--win'/)
   assert.match(workflow, /--publish never/)
   const ci = fs.readFileSync('.github/workflows/ci-cross-platform.yml', 'utf8')
-  assert.match(ci, /package:\s*\n\s*needs: \[validate, integration\][\s\S]*runs-on: windows-latest/)
+  assert.match(ci, /\n {2}package:\s*\n[\s\S]*runs-on: windows-latest/)
   assert.doesNotMatch(ci, /macos|--mac|--linux/)
   // Several commands in one step must stop at the first failure, so the step runs in bash.
   assert.match(ci, /- name: Build Windows app\s*\n\s*shell: bash\n/)

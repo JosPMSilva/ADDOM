@@ -1,5 +1,8 @@
+import { pauseAgentAutomations } from '../automations/automation-store.mjs'
+import { automationsChanged } from '../automations/automations.mjs'
 import { handleVersioned } from '../ipc/ipc-versioning.mjs'
 import { ipcMain, BrowserWindow } from '../electron-api.mjs'
+import { normalizeAutomationDailyLimit } from '../../common/automations/automation-record.mjs'
 import { normalizePermissionMode } from '../../common/chat/permission-mode.mjs'
 import { normalizeRiskyActionPolicy } from '../../common/chat/risky-action-policy.mjs'
 import { isAutoCompactProvider } from '../../common/chat/auto-compact-setting.mjs'
@@ -33,6 +36,7 @@ const NORMAL_SETTINGS_TOP_LEVEL_KEYS = new Set([
   'backgroundTone',
   'appearance',
   'browser',
+  'automationDailyLimitHours',
   'chatTypography',
   'complianceMode',
   'inlineCompletionEnabled',
@@ -134,6 +138,7 @@ export function sanitizeNormalSettingsPatch(input) {
       getSettings()?.approvalCommandRules,
     )
   }
+  if ('automationDailyLimitHours' in input) patch.automationDailyLimitHours = normalizeAutomationDailyLimit(input.automationDailyLimitHours)
   if ('turnEndNotificationsEnabled' in input) patch.turnEndNotificationsEnabled = !!input.turnEndNotificationsEnabled
   if ('inlineCompletionEnabled' in input) {
     patch.inlineCompletionEnabled = !!input.inlineCompletionEnabled
@@ -191,7 +196,9 @@ export function registerSettingsHandlers({ onUiLocaleChange = () => {} } = {}) {
   handleVersioned(ipcMain, 'settings:set', async (event, { patch } = {}) => {
     const { patch: safePatch, rejectedKeys } = sanitizeNormalSettingsPatch(patch)
     if (rejectedKeys.length > 0) rejectAdvancedSettingsPatch(rejectedKeys)
+    const agentsSetAutomations = getSettings().agentSettings.setAutomations
     const next = await setSettingsPatch(safePatch)
+    if (agentsSetAutomations && !next.agentSettings.setAutomations) { pauseAgentAutomations(); automationsChanged() }
     if (Object.prototype.hasOwnProperty.call(safePatch, 'uiZoomFactor')) applyApplicationZoom(next.uiZoomFactor)
     if (
       Object.prototype.hasOwnProperty.call(safePatch, 'appearance')

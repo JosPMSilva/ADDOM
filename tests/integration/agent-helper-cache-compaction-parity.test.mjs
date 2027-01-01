@@ -596,3 +596,53 @@ test('managed helper compaction emits running and applied agent_context_compacti
     db.close()
   }
 })
+
+// Checkpoint text is background and gives no instructions, so the running turn's request must stay a
+// message of its own through every compaction, also one that runs before the turn's first step.
+test('a helper turn that compacts twice still carries its own request', async () => {
+  const db = new Database(':memory:')
+  const project = fs.mkdtempSync(path.join(scratch, 'twice-'))
+  const files = Array.from({ length: 24 }, (_, i) => `part${i}.txt`)
+  for (const file of files) fs.writeFileSync(path.join(project, file), `${file} ${'notes about one subject and its limits. '.repeat(260)}\n`)
+  try {
+    db.pragma('foreign_keys=ON'); runMigrations(db)
+    seedConversation(db, project, 'conv_twice')
+    let sent = [], reads = [], checkpoints = []
+    __setCreateStreamWithToolsForTests(async (_providerId, _apiKey, messages) => {
+      sent.push(messages)
+      checkpoints.push(headCheckpointId(db, 'agent-context:conv_twice') || '')
+      const file = reads.shift()
+      return file
+        ? { text: '', usage: {}, toolCalls: [{ id: `tc_${file}`, name: 'read_file', input: { path: file } }] }
+        : { text: 'Done.', usage: {}, toolCalls: [] }
+    })
+    const runTurn = async (turnId, instruction, files, compactAt) => {
+      sent = []; reads = [...files]; checkpoints = []
+      const base = {
+        projectId: 'project_01', threadId: 'thread_01', turnId: `root_${turnId}`, sourceProjectFolder: project,
+        openAIExecutionAuthSnapshot: { ok: true, authMethod: 'chatgpt_plan', apiKey: 'plan-token' },
+        contextModelLimits: { inputTokens: 60000, outputTokens: 2000 },
+        providerRuntimeSettings: { openai: { autoCompactTokenLimit: compactAt } },
+        compactionSummarizer: async (_p, _k, rows) => fixtureResponse(rows),
+      }
+      const context = createManagedContextRuntime({ db, rootThreadId: 'thread_01', projectId: 'project_01',
+        conversationId: 'conv_twice', turnId, providerId: 'openai', model: 'gpt-6.2-sol', runtime: base })
+      const result = await runSingleAgent({ task_id: turnId, instruction, expected_output_format: 'markdown' },
+        { id: 'r_twice', name: 'Reader', providerId: 'openai', model: 'gpt-6.2-sol', canWriteFiles: false },
+        'plan-token', project, () => {}, null, { ...base, ...context })
+      assert.equal(result.status, 'completed', result.error)
+      context.contextSources.finish(result)
+    }
+    await runTurn('turn_1', 'FIRST-JOB: describe every part.', files.slice(0, 8), 50000)
+    await runTurn('turn_2', 'SECOND-JOB: name the shortest part.', files.slice(8), 20000)
+    assert.ok(new Set(checkpoints).size >= 3, `two compactions in one turn, saw ${new Set(checkpoints).size - 1}`)
+    for (const [index, messages] of sent.entries()) {
+      const holding = messages.filter(row => JSON.stringify(row.content).includes('SECOND-JOB'))
+      assert.equal(holding.length, 1, `round ${index + 1} carries the request once`)
+      assert.ok(holding[0].role === 'user' && holding[0].addomContext?.kind !== 'checkpoint_summary', `round ${index + 1} carries it as a message`)
+    }
+  } finally {
+    __resetCreateStreamWithToolsForTests()
+    db.close()
+  }
+})

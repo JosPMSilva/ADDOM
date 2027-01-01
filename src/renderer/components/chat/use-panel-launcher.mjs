@@ -24,7 +24,6 @@ import { useThreadPlanInProgress } from './use-thread-plan.mjs'
 import { useThreadNotesState } from './use-thread-task-list.mjs'
 import { createThreadChangeTurnsReader, groupChangeRowsByFile } from './changes-panel-model.mjs'
 import { formatGitLineCounts } from './git-header-counts.mjs'
-import { selectBackgroundJobs } from './background-job-state.mjs'
 import { useBackgroundJobCounts } from './use-background-job-counts.mjs'
 import usePanelCommands from './usePanelCommands.js'
 import { getSessionTabLabel, terminalSessionIsRunning } from './chat-terminal-dock-utils.mjs'
@@ -131,8 +130,6 @@ export function usePanelLauncher() {
   // Running jobs in other threads keep Commands in reach so they can still be spotted and stopped.
   const allJobCounts = useBackgroundJobCounts(undefined)
   const commandCount = jobCounts.total + threadCommands.length
-  const latestThreadCommand = selectBackgroundJobs(threadCommands, { scope: 'all' })[0]
-  const ownLatestCommand = jobCounts.latestCommand || String(latestThreadCommand?.command || '').trim()
 
   const git = useGitHeaderStatus(projectFolder)
   // Browser pages already in the panel: the Browser row then opens another page, up to the session limit.
@@ -175,10 +172,9 @@ export function usePanelLauncher() {
   })
   if (inProgressPlanId || openPlanView) {
     const done = tasks.filter((task) => task?.status === 'completed').length
-    const current = tasks.find((task) => task?.status === 'in_progress') || tasks.find((task) => task?.status === 'pending')
     items.push({
       group: 'thread',
-      preview: { text: String(current?.content || '').trim(), progress: tasks.length > 0 ? { done, total: tasks.length } : null },
+      preview: { progress: tasks.length > 0 ? { done, total: tasks.length } : null },
       id: 'plan',
       icon: 'list-checks',
       label: t('core:chat.controlRail.plan', { defaultValue: 'Plan' }),
@@ -196,9 +192,8 @@ export function usePanelLauncher() {
       preview: {
         added: changedFiles.reduce((sum, file) => sum + (Number(file.added) || 0), 0),
         removed: changedFiles.reduce((sum, file) => sum + (Number(file.removed) || 0), 0),
-        text: changedFiles.slice(-3).reverse().map((file) => String(file.filePath).split(/[\\/]/).pop()).join(', '),
       },
-      icon: 'plus-minus',
+      icon: 'file-diff',
       label: t('core:chat.changes.title', { defaultValue: 'Changes' }),
       detail: t('core:panelLauncher.files', { count: changedFiles.length, defaultValue: '{count, plural, one {# file} other {# files}}' }),
       viewKey: createChangesCompanionView({ threadId })?.key || '',
@@ -207,11 +202,9 @@ export function usePanelLauncher() {
   if (commandCount > 0 || allJobCounts.running > 0) {
     const own = commandCount > 0
     const counts = own ? jobCounts : allJobCounts
-    const latestCommand = own ? ownLatestCommand : allJobCounts.latestCommand
     items.push({
       id: 'commands',
       group: own ? 'thread' : 'tools',
-      preview: latestCommand ? { text: latestCommand } : null,
       icon: 'lucide:layout-grid',
       label: t('core:backgroundJobs.title', { defaultValue: 'Commands' }),
       detail: counts.running > 0
@@ -225,7 +218,6 @@ export function usePanelLauncher() {
     items.push({
       id: 'notes',
       group: 'thread',
-      preview: notes.length > 0 ? { text: String(notes[notes.length - 1]?.text || '').trim() } : null,
       icon: 'note',
       label: t('core:taskList.notes', { defaultValue: 'Notes' }),
       detail: notes.length > 0 ? `${notes.length}` : t('core:panelLauncher.earlierNotes', { defaultValue: 'Earlier notes' }),

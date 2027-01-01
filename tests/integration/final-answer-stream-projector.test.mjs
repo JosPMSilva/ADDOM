@@ -157,6 +157,28 @@ test('tail replacement preserves stable block identity while settled reload reco
   )
 })
 
+test('text that arrives after settling continues the last block, streaming or not', () => {
+  const start = 'Opening line.\n\nThe first half of a'
+  const whole = `${start} sentence.`
+  const early = projectStreamingFinalDocument({ messageId: 'late', text: start, settled: true })
+  assert.deepEqual(early.blocks.map((block) => block.text), ['Opening line.\n\n', 'The first half of a'])
+
+  const streaming = projectStreamingFinalDocument({ previous: early, messageId: 'late', text: whole })
+  assert.equal(streaming.blocks[0], early.blocks[0])
+  assert.equal(streaming.blocks.length, 1)
+  assert.equal(streaming.tail.text, 'The first half of a sentence.')
+
+  const settled = projectStreamingFinalDocument({ previous: early, messageId: 'late', text: whole, settled: true })
+  const fresh = projectStreamingFinalDocument({ messageId: 'late', text: whole, settled: true })
+  assert.deepEqual(settled.blocks, fresh.blocks)
+
+  const again = projectStreamingFinalDocument({ previous: settled, messageId: 'late', text: `${whole} More.\n\nNext.`, settled: true })
+  assert.deepEqual(again.blocks.map((block) => block.text), ['Opening line.\n\n', 'The first half of a sentence. More.\n\n', 'Next.'])
+
+  const unchanged = projectStreamingFinalDocument({ previous: settled, messageId: 'late', text: whole, settled: true })
+  assert.equal(unchanged.blocks.at(-1), settled.blocks.at(-1))
+})
+
 test('canonical progression normalizes append, cumulative, final replacement, stale, and duplicate events', () => {
   let state = advanceCanonicalFinalText(null, {
     operation: 'append',

@@ -57,6 +57,14 @@ test('skills are found from the project up to the repository root, then the user
   assert.equal(skills.find(skill => skill.name === 'folded').description, 'Folded text on two lines.')
 })
 
+test('a skill kept for the user is listed only once a message names it', () => {
+  const names = (options) => discover(options).map(skill => skill.name)
+  assert.ok(!names().includes('manual-only'))
+  assert.ok(names({ includeUserOnly: true }).includes('manual-only'))
+  for (const text of ['/manual-only', 'First\n/Manual-Only, then stop', 'Please run /manual-only']) assert.ok(names({ readUserText: () => text }).includes('manual-only'), text)
+  for (const text of ['manual-only', 'see docs/manual-only', '/manual-only-extra', '/manual-only/SKILL.md']) assert.ok(!names({ readUserText: () => text }).includes('manual-only'), text)
+})
+
 test('a folder outside any repository searches only itself', () => {
   const loose = path.join(root, 'loose')
   writeSkill(path.join(loose, '.claude', 'skills', 'loose'), 'name: loose\ndescription: Loose folder skill.')

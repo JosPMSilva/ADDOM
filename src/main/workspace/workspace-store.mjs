@@ -68,6 +68,7 @@ import { closeOpenToolCalls, isToolTerminal, lateToolResult } from '../chat/cont
 import { captureAssistantNativeEvent } from '../chat/native-tool-capture.mjs'
 export {
   listTimeline,
+  listTurnEndEvents,
   findCanonicalRootEvent,
   touchProjectUsage,
   touchProjectUsageByThread,
@@ -225,6 +226,18 @@ export function createThread(projectId, title = 'New Thread', { titleSource: req
   })
 
   return tx()
+}
+
+/** A chat for one automation run. The project's open chat stays the open one. */
+export function createAutomationThread({ projectId, title, providerId, model }) {
+  const db = getDb()
+  const threadId = genId('thread')
+  const ts = now()
+  db.prepare(`
+    INSERT INTO chat_threads (id, project_id, title, title_source, last_provider, last_model, created_at, updated_at, last_viewed_at, archived)
+    VALUES (?, ?, ?, 'manual', ?, ?, ?, ?, ?, 0)
+  `).run(threadId, projectId, normalizeThreadTitle(title), providerId, model, ts, ts, ts)
+  return threadId
 }
 
 export function createThreadFromPromotionSnapshot({ projectId, snapshot, title = '' } = {}) {

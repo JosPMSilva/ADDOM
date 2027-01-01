@@ -94,9 +94,24 @@ export function normalizeGeneratedArtifacts(values = []) {
     const kind = mediaType === 'application/pdf' || video ? 'file' : 'image'
     if (!attachmentId || ((kind === 'image' || video) && !previewUrl.startsWith('addom-attachment://attachment/'))) continue
     const contentHash = /^[a-f0-9]{64}$/.test(clean(value.contentHash)) ? value.contentHash : ''
-    const identity = contentHash ? `${mediaType}:${contentHash}` : attachmentId
-    const previous = seen.get(identity)
+    // One picture can be listed by its attachment alone and again with its content's hash.
+    const contentKey = contentHash ? `${mediaType}:${contentHash}` : ''
+    const previous = seen.get(attachmentId) || (contentKey && seen.get(contentKey))
+    // This entry can show that two listed apart are the same picture.
+    const twin = previous && contentKey ? seen.get(contentKey) : null
+    if (twin && twin !== previous) {
+      artifacts.splice(artifacts.indexOf(twin), 1)
+      for (const [key, artifact] of seen) if (artifact === twin) seen.set(key, previous)
+      previous.references = [...new Set([...(previous.references || []), ...(twin.references || []),
+        twin.sourcePath, twin.relativePath, twin.fileName].filter(Boolean))].slice(0, 8)
+      previous.caption ||= twin.caption
+    }
     if (previous) {
+      seen.set(attachmentId, previous)
+      if (contentKey) {
+        seen.set(contentKey, previous)
+        previous.contentHash ||= contentHash
+      }
       previous.references = [...new Set([...(previous.references || []), ...(value.references || []),
         value.sourcePath, value.relativePath, value.fileName].map(clean).filter(Boolean))].slice(0, 8)
       if (!previous.caption && clean(value.caption)) previous.caption = clean(value.caption).slice(0, 200)
@@ -125,7 +140,8 @@ export function normalizeGeneratedArtifacts(values = []) {
       ...(clean(value.prompt) ? { prompt: clean(value.prompt).slice(0, 400) } : {}),
       ...(value.opaque === true ? { opaque: true } : {}),
     })
-    seen.set(identity, artifacts.at(-1))
+    seen.set(attachmentId, artifacts.at(-1))
+    if (contentKey) seen.set(contentKey, artifacts.at(-1))
   }
   return artifacts
 }

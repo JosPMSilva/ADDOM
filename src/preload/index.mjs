@@ -52,6 +52,7 @@ const {
 } = require('./preload-git-api.cjs')
 const { createAgentsApi } = require('./preload-agents-api.cjs')
 const { createArtifactsApi } = require('./preload-artifacts-api.cjs')
+const { createAutomationsApi } = require('./preload-automations-api.cjs')
 const { createAgentRunsApi } = require('./preload-agent-runs-api.cjs')
 const { createBrowserPreviewApi } = require('./preload-browser-preview-api.cjs')
 
@@ -161,6 +162,7 @@ contextBridge.exposeInMainWorld('addom', {
   }),
   openaiMcp: createOpenAIMcpApi({ invokeVersioned, asTrimmedString, asPlainObject }),
   agents: createAgentsApi({ invokeVersioned, sendVersioned, subVersioned }),
+  automations: createAutomationsApi({ invokeVersioned, subVersioned }),
   artifacts: createArtifactsApi({
     invokeVersioned,
     subVersioned,

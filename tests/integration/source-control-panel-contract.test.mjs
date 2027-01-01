@@ -114,7 +114,9 @@ test('the open Git panel follows changes quietly, skips checks while hidden, and
   // The panel follows the shared summary (one check per folder with the header chip), not its own poll.
   assert.match(panel, /const headerStatus = useGitHeaderStatus\(projectFolder\)/)
   assert.doesNotMatch(panel, /setInterval\(/)
-  assert.match(panel, /: 'unavailable'/)
+  // Open files in the editor follow the same summary, so a commit made elsewhere clears their marks.
+  assert.match(readSource('src/renderer/components/editor/EditorMonacoPane.jsx'), /\[gitStatusKey, projectFolder, refreshTabGitDiff/)
+  assert.match(readSource('src/renderer/store/useGitHeaderStatus.js'), /: 'unavailable'/)
 })
 
 test('every side panel list fades under its top section once it scrolls, through one component', () => {

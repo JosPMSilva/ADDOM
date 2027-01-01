@@ -22,14 +22,14 @@ const ROW_ACTIONS = [
 export const OPEN_CARD_SURFACE = 'bg-surface-panel dark:bg-surface-panel-alt'
 export const ROW_SLOT = 'flex w-4 shrink-0 items-center justify-center'
 
-// `omitZero` leaves out a side with no lines (a deleted file reads −54, a binary file shows none).
-export function Counts({ added = 0, removed = 0, omitZero = false }) {
+/** Changed lines. A side with none is left out: a deleted file reads −54, a picture shows no count. */
+export function Counts({ added = 0, removed = 0 }) {
   // Grouped like the Git panel's counts (+11,028), in the app's formatting locale.
   const locale = useRendererFormattingLocale()
   const count = (value) => formatNumber(Math.max(0, Number(value || 0) || 0), { locale, fallback: '0' })
   return (
     <span className="inline-flex min-w-[5ch] shrink-0 items-center justify-end gap-1.5 font-mono text-[11.5px] tabular-nums">
-      {added || !omitZero ? <span className="changes-count-add">+{count(added)}</span> : null}
+      {added ? <span className="changes-count-add">+{count(added)}</span> : null}
       {removed ? <span className="changes-count-del">−{count(removed)}</span> : null}
     </span>
   )

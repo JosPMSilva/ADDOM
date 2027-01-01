@@ -5,6 +5,7 @@ import { sourceArchivePointers } from './archived-source-pointers.mjs'
 import { capturedToolMessage } from '../native-tool-capture.mjs'
 import { AGENT_MIDTURN_CONTEXT, contextSourceKind, sourceKindsReplayedAs } from './context-source-kinds.mjs'
 import { applyTurnOpeners } from '../turn-opener-history.mjs'
+import { WORK_KINDS } from '../retried-turn-history.mjs'
 import { projectContextUpdateRow } from '../project-context.mjs'
 import {
   APPLICATION_NOTICE_KIND,
@@ -129,8 +130,12 @@ const resultOnly = row => row.role === 'tool' && Array.isArray(row.content) && r
 
 // A turn the provider declined before anything ran: its request, sent again, gets later requests
 // declined too. Notices and instruction updates recorded in it still reach the model.
+// The same goes for a retried attempt that did nothing: its request is the one the retry sent again,
+// so replaying both would only grow the context with every retry.
 function withoutRefusedTurns(sources) {
   const refused = new Set(sources.filter(s => s.kind === 'turn_completed' && s.meta?.leftOutOfHistory === true).map(s => s.turnId).filter(Boolean))
+  const worked = new Set(sources.filter(s => WORK_KINDS.includes(s.kind)).map(s => s.turnId))
+  for (const { meta } of sources) if (meta?.retryOfTurnId && !worked.has(meta.retryOfTurnId)) refused.add(meta.retryOfTurnId)
   return refused.size ? sources.filter(s => !refused.has(s.turnId) || isWakeTimelineAction(s.meta?.timelineAction)
     || !['user_message', 'user_action', 'midturn_user_message', 'assistant_message', 'assistant_final'].includes(s.kind)) : sources
 }

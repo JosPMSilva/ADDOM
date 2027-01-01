@@ -635,7 +635,9 @@
         "askBeforeDelegating": "위임 전에 묻기",
         "askBeforeDelegatingDescription": "어시스턴트가 에이전트를 시작하기 전에 묻습니다.",
         "addOverrideShort": "추가…",
-        "providerOverrideDescription": "이 공급자에서 동시에 실행할 에이전트 수입니다."
+        "providerOverrideDescription": "이 공급자에서 동시에 실행할 에이전트 수입니다.",
+        "setAutomations": "에이전트의 자동화 설정 허용",
+        "setAutomationsDescription": "나중에 하거나 반복할 일을 요청하면 에이전트가 자동화를 제안하고, 사용자가 하나씩 확인합니다. 이 설정을 끄면 에이전트가 설정한 자동화가 일시 중지됩니다."
       },
       "backToAgents": "에이전트로 돌아가기",
       "backToRoles": "역할로 돌아가기"

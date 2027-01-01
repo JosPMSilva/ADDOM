@@ -6,13 +6,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { closeViteSsrLoader, ssrLoadRendererModule } from '../helpers/vite-ssr-loader.mjs'
 import { buildExecutionEvidenceSections } from '../../src/renderer/components/chat/execution-evidence-view-model.mjs'
+import { buildExecutionStreamItems } from '../../src/renderer/components/chat/live-execution-stream-items.mjs'
+import { formatToolClusterSummary } from '../../src/renderer/components/chat/live-execution-stream-clusters.mjs'
+import { resolveCanonicalToolKind } from '../../src/renderer/store/chat/live-execution-store-activity.mjs'
 
 let CommandEvidenceCard = null
-let ExecutionStatusMark = null
 
 before(async () => {
   CommandEvidenceCard = (await ssrLoadRendererModule('/components/chat/CommandEvidenceCard.jsx')).default
-  ExecutionStatusMark = (await ssrLoadRendererModule('/components/chat/ExecutionStatusMark.jsx')).default
 })
 
 after(async () => {
@@ -37,8 +38,8 @@ test('an expanded command is one card: the command, unwrapped output, then durat
   // The footer shows the exit code; a result that only restates it is not repeated.
   assert.doesNotMatch(html, /command-evidence-result/)
   assert.equal((html.match(/data-ui="command-evidence-card"/g) || []).length, 1)
-  assert.match(html, /data-ui="command-evidence-command"[^>]*>.*\$ <\/span>npm run lint</)
-  assert.match(html, /line-clamp-2/)
+  assert.match(html, /data-ui="command-evidence-command"[^>]*>.*\$ <\/span><span class="hljs-title">npm<\/span> run lint</)
+  assert.match(html, /aria-label="Copy"/)
   // Output reads as a terminal: no wrapping, scrolls both ways, thin scrollbars.
   const output = html.match(/<pre[^>]*data-ui="command-evidence-output"[^>]*>/)?.[0] || ''
   assert.match(output, /\bwhitespace-pre\b/)
@@ -97,19 +98,6 @@ test('the output follows live lines until the user scrolls up, and Jump to lates
   assert.doesNotMatch(css.slice(css.indexOf('pre.exec-output-scroll')), /scrollbar-(width|color)/)
 })
 
-test('status marks sit in a centred box: a pulsing dot while running, icons once settled', () => {
-  const mark = (value) => renderToStaticMarkup(React.createElement(ExecutionStatusMark, { mark: value, 'aria-hidden': 'true' }))
-  const running = mark('…')
-  assert.match(running, /inline-flex h-3\.5 w-4 shrink-0 items-center justify-center/)
-  // An SVG circle, drawn like the caret beside it, so both keep one midline on scaled displays.
-  assert.match(running, /<svg data-ui="execution-status-running" class="activity-blink" width="6" height="6"[^>]*><circle cx="3" cy="3" r="3" fill="currentColor"/)
-  assert.doesNotMatch(running, />…</)
-  assert.match(mark('✓'), /data-icon="check"/)
-  assert.match(mark('×'), /data-icon="x"/)
-  assert.match(mark('–'), /data-icon="minus"/)
-  assert.doesNotMatch(mark(''), /<i |execution-status-running/)
-})
-
 test('a command moved to the background shows that it started and its job, not the note written for the model', () => {
   const html = card({
     input: 'npm test --workspace=@orbit/core',
@@ -124,4 +112,63 @@ test('a command moved to the background shows that it started and its job, not t
   assert.match(html, /class="[^"]*\bml-5 mr-5\b[^"]*"/)
   const failedStart = card({ input: 'npm run dev', result: 'Background command stopped before startup completed [job bg-2] (pwsh).' })
   assert.match(failedStart, /Background command stopped before startup completed/, 'other background notes stay as written')
+})
+
+test('the row of a command left in the background says it was started, not that it ran', () => {
+  const row = (result) => buildExecutionStreamItems({
+    turnId: 'turn', status: 'completed', itemOrder: ['tool:run'], reasoningById: {},
+    sessionsById: { run: { id: 'run', toolKind: 'command', toolName: 'run_command', state: 'succeeded', inputDetail: 'npm test', detail: result } },
+  }, { tools: true })[0]
+  assert.equal(row('Background command started [job bg-1-1] (pwsh, pid 3016).')?.label, 'Started npm test')
+  assert.equal(row('12 tests passed')?.label, 'Ran npm test')
+  assert.equal(formatToolClusterSummary([row('Background command started [job bg-1-1] (pwsh, pid 3016).')]), 'Started npm test', 'in a group too')
+})
+
+test('a command the agent described is named by that description, with a word only for what went differently', () => {
+  const row = (session = {}, reason = 'Run the unit tests.') => buildExecutionStreamItems({
+    turnId: 'turn', status: 'completed', itemOrder: ['tool:run'], reasoningById: {},
+    sessionsById: { run: { id: 'run', toolKind: 'command', toolName: 'run_command', state: 'succeeded', inputDetail: 'npm test',
+      fullIdentity: 'npm test', toolInput: { command: 'npm test', reason }, ...session } },
+  }, { tools: true })[0]
+  assert.equal(row().label, 'Run the unit tests')
+  assert.equal(row({ state: 'active' }).label, 'Run the unit tests')
+  assert.equal(row().fullIdentity, 'npm test', 'the hover and the opened row keep the command')
+  assert.equal(formatToolClusterSummary([row()]), 'Run the unit tests', 'in a group too')
+  assert.equal(row({ state: 'failed' }).label, 'Failed · Run the unit tests')
+  assert.equal(row({ state: 'cancelled' }).label, 'Cancelled · Run the unit tests')
+  assert.equal(row({ state: 'active', awaitingApproval: true }).label, 'Waiting for approval · Run the unit tests')
+  assert.equal(row({ denyReason: 'user_denied', state: 'failed' }).identity, 'Run the unit tests')
+  assert.equal(row({ detail: 'Background command started [job bg-1-1] (pwsh, pid 3016).' }).label, 'Started · Run the unit tests')
+  assert.equal(row({ exitCode: 1 }).exitNote, 'Exited with code 1')
+  assert.equal(row({}, '  ').label, 'Ran npm test', 'without a description the command names the row')
+})
+
+test('a step that puts questions to the user says so, and only a changed plan reads as a plan update', () => {
+  const kind = (toolName, args) => resolveCanonicalToolKind({ toolName, toolInput: args })
+  assert.equal(kind('plan_direction_update', { question_count: 2 }), 'question')
+  assert.equal(kind('question_user', {}), 'question')
+  assert.equal(kind('plan_direction_update', { question_count: 0 }), 'plan')
+  const item = buildExecutionStreamItems({
+    turnId: 'turn', status: 'completed', itemOrder: ['tool:ask'], reasoningById: {},
+    sessionsById: { ask: { id: 'ask', toolKind: 'question', toolName: 'plan_direction_update', state: 'succeeded' } },
+  }, { tools: true })[0]
+  assert.equal(item.label, 'Asked for your input')
+  assert.equal(formatToolClusterSummary([item, item]), 'Asked for your input')
+  const written = { toolKind: 'file_write', toolName: 'plan_document_write', state: 'succeeded', identity: 'Plan.md' }
+  const listed = { toolKind: 'file_list', toolName: 'list_directory', state: 'succeeded' }
+  assert.doesNotMatch(formatToolClusterSummary([written, listed]), /Wrote/, 'the plan is not counted as a project file')
+  assert.match(formatToolClusterSummary([written, listed]), /updated plan/i)
+})
+
+test('looking at a background command is named as a check and shows its command and output, not the data', () => {
+  const activity = { toolName: 'list_background_commands' }
+  assert.equal(resolveCanonicalToolKind(activity), 'command_check')
+  const check = (value) => buildExecutionStreamItems({
+    turnId: 'turn', status: 'completed', itemOrder: ['tool:check'], reasoningById: {},
+    sessionsById: { check: { id: 'check', toolKind: 'command_check', ...activity, state: 'succeeded', inputDetail: 'npm test', detail: JSON.stringify(value) } },
+  }, { tools: true })[0]
+  const row = check({ job: { id: 'bg-1', status: 'running', command: 'npm test' }, output: '3 passed\n' })
+  assert.equal(row.label, 'Checked background commands')
+  assert.deepEqual(row.evidenceSections.map((section) => section.value), ['npm test', '3 passed'])
+  assert.deepEqual(check({ jobs: [{ command: 'npm test' }, { command: 'npm run dev' }] }).evidenceSections.map((section) => section.value), ['npm test', 'npm run dev'])
 })

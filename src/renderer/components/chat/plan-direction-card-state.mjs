@@ -12,13 +12,23 @@ function normalizedDraft(value = null) {
   }
 }
 
+// Keep the selected id and the typed text independently when switching answer modes.
+// Only createPlanDirectionAnswer turns a selection into its label for submission.
+function startingDraft(question = null) {
+  const options = Array.isArray(question?.options) ? question.options : []
+  const answer = normalizedDraft(question?.answer)
+  const optionId = answer.optionId || options.find((option) => option?.recommended)?.id || ''
+  const custom = !options.length || (question?.answer && answer.kind === 'custom')
+  return { kind: custom ? 'custom' : 'option', optionId, text: custom ? answer.text : '' }
+}
+
 export function createPlanDirectionDrafts(questions = [], previousDrafts = {}) {
   const prior = previousDrafts && typeof previousDrafts === 'object' ? previousDrafts : {}
   return Object.fromEntries((Array.isArray(questions) ? questions : [])
     .map((question) => {
       const id = questionId(question)
       if (!id) return null
-      return [id, normalizedDraft(Object.hasOwn(prior, id) ? prior[id] : question?.answer)]
+      return [id, normalizedDraft(Object.hasOwn(prior, id) ? prior[id] : startingDraft(question))]
     })
     .filter(Boolean))
 }

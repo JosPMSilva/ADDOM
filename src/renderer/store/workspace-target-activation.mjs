@@ -29,7 +29,7 @@ export function resolveProjectActivationThreadId(activeThread, projectInfo, thre
   if (projectThreadId && threads.some((thread) => normalizeId(thread?.id) === projectThreadId)) {
     return projectThreadId
   }
-  return normalizeId(threads[0]?.id) || null
+  return normalizeId(threads.find((thread) => !thread?.quietAutomationRun)?.id) || null
 }
 
 export function captureWorkspaceTargetRoute(workspaceState = {}, appState = {}) {

@@ -9,6 +9,7 @@ import { CONTINUITY_EPOCH, ensureSchemaMeta, readSchemaMeta, writeSchemaMeta } f
 import { profileNewerError, profileNewerThanApp, readProfileVersionState } from './db-profile-guard.mjs'
 import { ensureContextReadRevisions } from './db-schema-context-revisions.mjs'
 import { getAddomBuildIdentity } from '../runtime/addom-build-identity.mjs'
+import { ensureAutomationTables } from './db-schema-automations.mjs'
 import { ensureWorkspaceTables } from './db-schema-workspace.mjs'
 import { ensureOpenAIProviderTables, ensureProviderBudgetTables } from './db-schema-provider.mjs'
 import { ensureTerminalSessionArchiveTable } from './db-schema-terminal.mjs'
@@ -25,6 +26,7 @@ export function runMigrations(db) {
 
   ensureCoreTables(db)
   ensureWorkspaceTables(db)
+  ensureAutomationTables(db)
   ensureContinuitySourceTables(db)
   ensureContextCheckpointTables(db)
   ensureOpenAIProviderTables(db)

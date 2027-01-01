@@ -73,6 +73,12 @@ const BASE_SLASH_COMMANDS = Object.freeze([
   },
 ])
 
+/** True when the text starts with one of these commands, so a chat without them can say so. */
+export function startsWithSlashCommand(text = '') {
+  const first = String(text ?? '').trim().split(/\s/, 1)[0].toLowerCase()
+  return BASE_SLASH_COMMANDS.some((command) => command.label === first)
+}
+
 function cleanString(value) {
   return String(value ?? '')
 }
@@ -191,6 +197,28 @@ export function workflowMenuItems(workflows = [], query = '') {
     }))
 }
 
+/** The "/word" the caret stands at the end of, anywhere in the message. */
+export function resolveSkillQuery(text = '', start = null, end = start) {
+  const value = cleanString(text)
+  const caret = Number.isFinite(start) ? Number(start) : value.length
+  if (Number.isFinite(end) && Number(end) !== caret) return null
+  if (/^\S/.test(value.slice(caret))) return null
+  const match = value.slice(0, caret).match(/(?:^|\s)\/([^\s/]*)$/)
+  return match ? { query: match[1], start: caret - match[1].length - 1, end: caret } : null
+}
+
+/** Skills by name only: their descriptions are long, and any word in a path would match one. */
+export function skillMenuItems(skills = [], query = '', commands = SLASH_COMMANDS) {
+  const needle = cleanQuery(query)
+  const taken = new Set(commands.map((command) => splitSlashLabel(command.label)))
+  return (Array.isArray(skills) ? skills : [])
+    .map((skill) => ({ name: cleanString(skill?.name), description: cleanString(skill?.description) }))
+    .filter(({ name }) => name && !taken.has(name.toLowerCase()) && name.toLowerCase().includes(needle))
+    .sort((a, b) => Number(b.name.toLowerCase().startsWith(needle)) - Number(a.name.toLowerCase().startsWith(needle))
+      || a.name.localeCompare(b.name))
+    .map(({ name, description }) => ({ id: `skill:${name}`, label: `/${name}`, skill: true, description, insertText: `/${name}` }))
+}
+
 export function resolveSlashCommandMenuState({
   draftText = '',
   selectionStart = null,
@@ -198,6 +226,7 @@ export function resolveSlashCommandMenuState({
   slashCommandsEnabled = true,
   commands = SLASH_COMMANDS,
   workflows = [],
+  skills = [],
 } = {}) {
   const trigger = resolveSlashCommandQuery({
     draftText,
@@ -211,6 +240,10 @@ export function resolveSlashCommandMenuState({
     return { open: items.length > 0, query: workflowTrigger.query, token: workflowTrigger.token, items }
   }
   if (!trigger) {
+    // Commands start a message; a skill can be named anywhere in it.
+    const skillTrigger = resolveSkillQuery(draftText, selectionStart, selectionEnd)
+    const items = skillTrigger ? skillMenuItems(skills, skillTrigger.query) : []
+    if (items.length) return { open: true, query: skillTrigger.query, token: `${skillTrigger.start}:${skillTrigger.query}`, items }
     return {
       open: false,
       query: '',
@@ -219,7 +252,10 @@ export function resolveSlashCommandMenuState({
     }
   }
 
-  const items = filterSlashCommands(trigger.query, commands)
+  // With the caret inside the name there is no word to complete. A skill typed in full comes first.
+  const skillItems = resolveSkillQuery(draftText, selectionStart, selectionEnd) ? skillMenuItems(skills, trigger.query) : []
+  const isNamed = (item) => splitSlashLabel(item.label) === trigger.query
+  const items = [...skillItems.filter(isNamed), ...filterSlashCommands(trigger.query, commands), ...skillItems.filter((item) => !isNamed(item))]
   return {
     open: items.length > 0,
     query: trigger.query,

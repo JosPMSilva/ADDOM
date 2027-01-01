@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import useAppStore from '../store/useAppStore.js'
 import {
   describeSourceControlEntryForScope,
@@ -197,7 +197,7 @@ export const GitFileRow = React.memo(function GitFileRow({
           ) : null}
           hint={hint}
           counts={!conflicted && lineStats.changedLines > 0
-            ? <Counts added={lineStats.addedLines} removed={lineStats.deletedLines} omitZero />
+            ? <Counts added={lineStats.addedLines} removed={lineStats.deletedLines} />
             : <span className="min-w-[5ch] shrink-0" aria-hidden="true" />}
           actions={(
             <FileRowLane
@@ -264,7 +264,7 @@ export function GitSection({ title, entries, section, indexActionPending = '', s
             {picking ? t('core:sourceControl.selection.count', { defaultValue: '{{count}} selected', count: selectedCount }) : ''}
           </span>
         </h3>
-        {added || removed ? <Counts added={added} removed={removed} omitZero /> : <span className="min-w-[5ch] shrink-0" aria-hidden="true" />}
+        {added || removed ? <Counts added={added} removed={removed} /> : <span className="min-w-[5ch] shrink-0" aria-hidden="true" />}
         {/* Over the rows' outer slot, where their stage and unstage buttons sit. */}
         <span className="flex w-[76px] shrink-0 items-center justify-start gap-0.5">
           {section === 'conflicted' ? null : (
@@ -705,10 +705,12 @@ export function GitFileDetail({
 }) {
   const { t } = useRendererTranslation(['core'])
   const filePath = entryPath(entry)
+  const diffText = detailState?.detailKind === 'text_diff' ? String(detailState.detail?.previewContent || '') : ''
+  // The same rows while the text is the same, so resizing the panel does not redraw the diff.
+  const diffRows = useMemo(() => buildPreviewRowsFromUnifiedDiff(diffText.replace(/(?:\r?\n\s*)+$/, '')), [diffText])
   if (!detailState) return <ChangesDiffView loading filePath={filePath} identity={`${scope}:${filePath}`} />
   const detail = detailState.detail
   if (detailState.detailKind === 'text_diff') {
-    const diffRows = buildPreviewRowsFromUnifiedDiff(String(detail?.previewContent || '').replace(/(?:\r?\n\s*)+$/, ''))
     return <ChangesDiffView diffRows={diffRows} filePath={filePath} identity={`${scope}:${filePath}`} />
   }
   if (detailState.detailKind === 'merge_conflict') {

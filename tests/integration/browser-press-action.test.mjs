@@ -61,7 +61,7 @@ test('press sends real keys, records the key, and a dismissing Escape is not a n
   await browser.browserAction(root, { action: 'open_file', path: 'keys.html' }, options)
   const result = String(await browser.browserAction(root, { action: 'press', key: 'Escape' }, options))
   assert.match(result, /^Pressed "Escape" on the focused element/)
-  assert.match(result, /\nADDOM cannot see what this key did\. Read the page or take a screenshot before saying it had an effect\.$/)
+  assert.match(result, /\nADDOM cannot see what else this key did\. Read the page or take a screenshot before saying it had an effect\.$/)
   const escape = pressFacts().at(-1)
   assert.deepEqual(escape.target, { kind: 'key', key: 'Escape' })
   assert.deepEqual(escape.effects, { navigation: false, formSubmission: false })
@@ -73,6 +73,20 @@ test('press sends real keys, records the key, and a dismissing Escape is not a n
   const keys = await pageKeys()
   assert.equal(keys.every(key => key.trusted === true), true)
   assert.equal(keys.some(key => key.key === 'a' && (key.ctrl || key.meta)), true)
+})
+
+test('press says which element has focus, by role and name and never by what was typed', async () => {
+  fs.writeFileSync(path.join(root, 'focus.html'), `<title>Focus</title><button>Save "all"</button>
+<label>Password <input type="password" value="hunter2"></label><label>City <input value="Private town"></label><input>`)
+  await browser.browserAction(root, { action: 'open_file', path: 'focus.html' }, options)
+  const tab = async () => String(await browser.browserAction(root, { action: 'press', key: 'Tab' }, options)).match(/^(?:Focus now|Nothing on).*$/m)?.[0]
+  assert.equal(await tab(), 'Focus now: button "Save \\"all\\""')
+  assert.equal(await tab(), 'Focus now: textbox "Password"')
+  assert.equal(await tab(), 'Focus now: textbox "City"')
+  assert.equal(await tab(), 'Focus now: textbox without a name')
+  await browser.browserAction(root, { action: 'execute_js', code: 'document.activeElement.blur()' }, options)
+  assert.match(String(await browser.browserAction(root, { action: 'press', key: 'Escape' }, options)), /\nNothing on the page has focus now\.\n/)
+  await browser.browserAction(root, { action: 'open_file', path: 'keys.html' }, options)
 })
 
 test('Enter in a form field records a form submission, as a click on submit does', async () => {
